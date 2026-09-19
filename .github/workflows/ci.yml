@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 .NET SDK（global.json 锁定）
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-quality: ga
+
+      - name: 显示 SDK 版本
+        run: dotnet --info
+
+      - name: 构建 + 单测（Debug）
+        run: dotnet test SideDesk.slnx -c Debug --nologo
+
+      - name: 构建 Release
+        run: dotnet build SideDesk.slnx -c Release --nologo
+
+      - name: 构建国际版（ApiRegion=en）
+        run: dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en --nologo
+
+      - name: i18n 门禁（ERROR/WARN 任一>0 即失败）
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1
