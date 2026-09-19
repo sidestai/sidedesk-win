@@ -6,9 +6,10 @@ Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板
 ## 常用命令（仓库根执行）
 
 ```powershell
-dotnet build SideDesk.slnx -c Debug                    # 主工程 + SystemCleaner
+dotnet build SideDesk.slnx -c Debug                    # 主工程 + SystemCleaner + 测试工程
+dotnet test SideDesk.slnx -c Debug                     # 单测（新逻辑必须带测试）
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
-powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 校验，提交前必跑
+powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
 ```
 
 ## 红线（违反即返工）
@@ -46,6 +47,7 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 校�
 | 找功能入口、巨文件导航 | `docs/file-map.md` |
 | 理解整体分层与数据流 | `docs/architecture.md` |
 | 历史决策 | `docs/decisions/`（ADR） |
+| 开发飞轮/PR 流程 | `docs/workflow.md`（issue→分支→测试→CI→合并） |
 
 ## 提交规范
 
