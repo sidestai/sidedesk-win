@@ -83,7 +83,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[GlobalHotkey] failed to refresh enabled state: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[GlobalHotkey] failed to refresh enabled state: {ex.Message}");
             }
         }
 

@@ -65,7 +65,7 @@ namespace SideDesk.Framework
             catch (Exception ex)
             {
                 // 词典文件缺失或损坏时回落为空词典（最终回落键本身）
-                System.Diagnostics.Debug.WriteLine($"[Lang] failed to load dictionary {lang}.json: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Lang] failed to load dictionary {lang}.json: {ex.Message}");
             }
             return new Dictionary<string, string>();
         }
@@ -125,7 +125,7 @@ namespace SideDesk.Framework
             if (Current != En && EnMap.TryGetValue(key, out var enValue)) return enValue;
             if (Current != En && _missingKeys.TryAdd(key, 0))
             {
-                System.Diagnostics.Debug.WriteLine("[Lang] missing: " + key);
+                Framework.RuntimeLog.Debug("[Lang] missing: " + key);
             }
             return key;
         }

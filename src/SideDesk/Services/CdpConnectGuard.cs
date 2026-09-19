@@ -29,7 +29,7 @@ public static class CdpConnectGuard
         {
             if (_inflight.TryGetValue(port, out var existing))
             {
-                Debug.WriteLine($"[CdpGuard] port {port} already has a connection attempt in progress, reusing (no duplicate dialog)");
+                Framework.RuntimeLog.Debug($"[CdpGuard] port {port} already has a connection attempt in progress, reusing (no duplicate dialog)");
                 return existing;
             }
 

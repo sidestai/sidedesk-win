@@ -734,11 +734,11 @@ namespace SideDesk
             try
             {
                 var (ok, msg) = await Services.FriendService.Instance.UpdateMyProfileAsync(nickName, avatarUrl);
-                if (!ok) System.Diagnostics.Debug.WriteLine($"[Settings] profile sync to backend failed: {msg}");
+                if (!ok) Framework.RuntimeLog.Debug($"[Settings] profile sync to backend failed: {msg}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] profile sync to backend error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Settings] profile sync to backend error: {ex.Message}");
             }
         }
 
@@ -753,14 +753,14 @@ namespace SideDesk
                 string? url = await Services.FriendService.Instance.UploadAvatarToCacheAsync(bytes);
                 if (string.IsNullOrEmpty(url))
                 {
-                    System.Diagnostics.Debug.WriteLine("[Settings] avatar OSS cache upload failed, skipping backend sync this time");
+                    Framework.RuntimeLog.Debug("[Settings] avatar OSS cache upload failed, skipping backend sync this time");
                     return;
                 }
                 await SyncProfileToBackendAsync(null, url);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] avatar sync to backend error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Settings] avatar sync to backend error: {ex.Message}");
             }
         }
 
@@ -4048,7 +4048,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[TitleLock] failed to toggle enabled state: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[TitleLock] failed to toggle enabled state: {ex.Message}");
             }
         }
 
@@ -4163,7 +4163,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] MCP Server toggle error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Settings] MCP Server toggle error: {ex.Message}");
             }
         }
 
@@ -4260,7 +4260,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] HTTP Server toggle error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Settings] HTTP Server toggle error: {ex.Message}");
             }
             UpdateHttpServerStatus();
         }
@@ -4293,7 +4293,7 @@ namespace SideDesk
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[Settings] HTTP Server port change error: {ex.Message}");
+                        Framework.RuntimeLog.Debug($"[Settings] HTTP Server port change error: {ex.Message}");
                     }
                 }
             }
@@ -4330,7 +4330,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] window usage collection toggle error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Settings] window usage collection toggle error: {ex.Message}");
             }
         }
 
@@ -4352,7 +4352,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] floating context window toggle error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Settings] floating context window toggle error: {ex.Message}");
             }
         }
 
@@ -5686,7 +5686,7 @@ namespace SideDesk
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Settings] failed to pull window list: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[Settings] failed to pull window list: {ex.Message}");
                 }
             }
 

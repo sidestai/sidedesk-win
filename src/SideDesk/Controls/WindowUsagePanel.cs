@@ -264,7 +264,7 @@ namespace SideDesk.Controls
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UsagePanel] window usage collection toggle error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[UsagePanel] window usage collection toggle error: {ex.Message}");
             }
             UpdateEnableBanner();
             LoadData();

@@ -55,13 +55,13 @@ namespace SideDesk.Services
                 _cts = new CancellationTokenSource();
                 CurrentPort = port;
                 _running = true;
-                Debug.WriteLine($"[HttpServer] started, listening on http://{Host}:{port}/");
+                Framework.RuntimeLog.Debug($"[HttpServer] started, listening on http://{Host}:{port}/");
                 _ = AcceptLoopAsync(_cts.Token);
             }
             catch (Exception ex)
             {
                 _running = false;
-                Debug.WriteLine($"[HttpServer] start failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[HttpServer] start failed: {ex.Message}");
             }
         }
 
@@ -78,7 +78,7 @@ namespace SideDesk.Services
             try { _cts?.Dispose(); } catch { }
             _cts = null;
 
-            Debug.WriteLine("[HttpServer] stopped");
+            Framework.RuntimeLog.Debug("[HttpServer] stopped");
         }
 
         /// <summary>接受连接循环</summary>
@@ -98,7 +98,7 @@ namespace SideDesk.Services
                 catch (Exception ex)
                 {
                     if (!_running) break;
-                    Debug.WriteLine($"[HttpServer] accept connection error: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[HttpServer] accept connection error: {ex.Message}");
                     continue;
                 }
 
@@ -129,7 +129,7 @@ namespace SideDesk.Services
 
                 // 请求日志：记录方法、路径、查询串与来源地址
                 var query = req.Url?.Query;
-                Debug.WriteLine($"[HttpServer] {method} {path}{query} <- {req.RemoteEndPoint}");
+                Framework.RuntimeLog.Debug($"[HttpServer] {method} {path}{query} <- {req.RemoteEndPoint}");
 
                 // GET / 或 /status → 服务状态
                 if (method == "GET" && (path == "/" || path == "/status"))
@@ -196,7 +196,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[HttpServer] request handling error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[HttpServer] request handling error: {ex.Message}");
                 try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
             }
         }
@@ -341,7 +341,7 @@ namespace SideDesk.Services
             catch { /* 非法 JSON 原样转发，由上游报错 */ }
 
             var url = modelInfo.ApiBaseUrl.TrimEnd('/') + "/v1/chat/completions";
-            Debug.WriteLine($"[HttpServer] AI Chat forward: POST {url}");
+            Framework.RuntimeLog.Debug($"[HttpServer] AI Chat forward: POST {url}");
 
             HttpResponseMessage upResp;
             try
@@ -373,7 +373,7 @@ namespace SideDesk.Services
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[HttpServer] AI Chat forward aborted: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[HttpServer] AI Chat forward aborted: {ex.Message}");
                 }
                 finally
                 {
@@ -498,7 +498,7 @@ namespace SideDesk.Services
                     result["forwarded"] = fwdOk;
                     if (!fwdOk) result["forwardError"] = fwdMsg;
                     results.Add(result);
-                    Debug.WriteLine($"[HttpServer] set variable {key} = {value} (found={found}, corpId={corpId ?? "-"}, forwarded={fwdOk})");
+                    Framework.RuntimeLog.Debug($"[HttpServer] set variable {key} = {value} (found={found}, corpId={corpId ?? "-"}, forwarded={fwdOk})");
                 }
                 WriteJson(resp, 200, new JObject { ["ok"] = true, ["count"] = results.Count, ["results"] = results }.ToString());
                 return;
@@ -561,14 +561,14 @@ namespace SideDesk.Services
                 req.Content = new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json");
                 using var resp = await _proxyHttp.SendAsync(req).ConfigureAwait(false);
                 var text = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                Debug.WriteLine($"[HttpServer] variable forward to backend {(int)resp.StatusCode}: {text}");
+                Framework.RuntimeLog.Debug($"[HttpServer] variable forward to backend {(int)resp.StatusCode}: {text}");
                 var root = JObject.Parse(text);
                 if ((root["code"]?.Value<int>() ?? 0) == 200) return (true, "");
                 return (false, root["msg"]?.ToString() ?? "转发失败");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[HttpServer] variable forward to backend error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[HttpServer] variable forward to backend error: {ex.Message}");
                 return (false, ex.Message);
             }
         }

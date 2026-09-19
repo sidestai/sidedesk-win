@@ -43,11 +43,11 @@ public sealed class VelopackUpdateService
             _resolvedUpdateUrl = _sourceUrl;
             var source = new SimpleWebSource(_resolvedUpdateUrl);
             _updateManager = new UpdateManager(source);
-            Debug.WriteLine($"[VelopackUpdate] update manager initialized, source: {_resolvedUpdateUrl}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] update manager initialized, source: {_resolvedUpdateUrl}");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[VelopackUpdate] failed to init update manager: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] failed to init update manager: {ex.Message}");
         }
     }
 
@@ -58,7 +58,7 @@ public sealed class VelopackUpdateService
     {
         if (_updateManager == null)
         {
-            Debug.WriteLine("[VelopackUpdate] update manager not initialized");
+            Framework.RuntimeLog.Debug("[VelopackUpdate] update manager not initialized");
             UpdateStatusChanged?.Invoke(Framework.Lang.T("update.updateManagerNotInitialized"));
             return null;
         }
@@ -68,7 +68,7 @@ public sealed class VelopackUpdateService
         // 提前拦截：跳过网络诊断与检查，给出明确本地化提示，避免异常噪音（此类运行方式本就不支持自更新）。
         if (!_updateManager.IsInstalled)
         {
-            Debug.WriteLine("[VelopackUpdate] application is not installed (portable/dev run); update check unavailable");
+            Framework.RuntimeLog.Debug("[VelopackUpdate] application is not installed (portable/dev run); update check unavailable");
             UpdateStatusChanged?.Invoke(Framework.Lang.T("update.notInstalled"));
             return null;
         }
@@ -76,14 +76,14 @@ public sealed class VelopackUpdateService
         try
         {
             UpdateStatusChanged?.Invoke(Framework.Lang.T("update.checkingForUpdates"));
-            Debug.WriteLine("[VelopackUpdate] checking for updates...");
+            Framework.RuntimeLog.Debug("[VelopackUpdate] checking for updates...");
 
             // 预诊断网络连通性
             var networkOk = await DiagnoseNetworkAsync();
             if (!networkOk)
             {
                 UpdateStatusChanged?.Invoke(Framework.Lang.T("update.networkUnavailable"));
-                Debug.WriteLine("[VelopackUpdate] network diagnostics failed, skipping update check");
+                Framework.RuntimeLog.Debug("[VelopackUpdate] network diagnostics failed, skipping update check");
                 return null;
             }
 
@@ -92,12 +92,12 @@ public sealed class VelopackUpdateService
             if (updateInfo != null)
             {
                 UpdateStatusChanged?.Invoke(Framework.Lang.TF("update.newVersionFound", updateInfo.TargetFullRelease.Version));
-                Debug.WriteLine($"[VelopackUpdate] new version found: {updateInfo.TargetFullRelease.Version}");
+                Framework.RuntimeLog.Debug($"[VelopackUpdate] new version found: {updateInfo.TargetFullRelease.Version}");
             }
             else
             {
                 UpdateStatusChanged?.Invoke(Framework.Lang.T("update.alreadyLatest"));
-                Debug.WriteLine("[VelopackUpdate] already on the latest version");
+                Framework.RuntimeLog.Debug("[VelopackUpdate] already on the latest version");
             }
 
             return updateInfo;
@@ -106,7 +106,7 @@ public sealed class VelopackUpdateService
         {
             var friendlyMsg = BuildFriendlyErrorMessage(ex);
             UpdateStatusChanged?.Invoke(friendlyMsg);
-            Debug.WriteLine($"[VelopackUpdate] update check failed: {ex}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] update check failed: {ex}");
             return null;
         }
     }
@@ -118,7 +118,7 @@ public sealed class VelopackUpdateService
     {
         if (_updateManager == null || _isDownloading)
         {
-            Debug.WriteLine("[VelopackUpdate] update manager not initialized or download in progress");
+            Framework.RuntimeLog.Debug("[VelopackUpdate] update manager not initialized or download in progress");
             return false;
         }
 
@@ -126,14 +126,14 @@ public sealed class VelopackUpdateService
         {
             _isDownloading = true;
             UpdateStatusChanged?.Invoke(Framework.Lang.T("settings.downloadingUpdate"));
-            Debug.WriteLine($"[VelopackUpdate] downloading update: {updateInfo.TargetFullRelease.Version}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] downloading update: {updateInfo.TargetFullRelease.Version}");
 
             await _updateManager.DownloadUpdatesAsync(updateInfo, progress =>
             {
                 DownloadProgressChanged?.Invoke(progress);
                 if (progress % 20 == 0)
                 {
-                    Debug.WriteLine($"[VelopackUpdate] download progress: {progress}%");
+                    Framework.RuntimeLog.Debug($"[VelopackUpdate] download progress: {progress}%");
                 }
             });
 
@@ -141,14 +141,14 @@ public sealed class VelopackUpdateService
             IsUpdateReady = true;
             UpdateReadyChanged?.Invoke();
             UpdateStatusChanged?.Invoke(Framework.Lang.TF("update.updateReady", updateInfo.TargetFullRelease.Version));
-            Debug.WriteLine($"[VelopackUpdate] download complete, update ready");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] download complete, update ready");
             return true;
         }
         catch (Exception ex)
         {
             var friendlyMsg = BuildFriendlyErrorMessage(ex);
             UpdateStatusChanged?.Invoke(Framework.Lang.TF("update.failedToDownloadUpdate", friendlyMsg));
-            Debug.WriteLine($"[VelopackUpdate] update download failed: {ex}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] update download failed: {ex}");
             return false;
         }
         finally
@@ -164,20 +164,20 @@ public sealed class VelopackUpdateService
     {
         if (_updateManager == null)
         {
-            Debug.WriteLine("[VelopackUpdate] update manager not initialized, cannot apply update");
+            Framework.RuntimeLog.Debug("[VelopackUpdate] update manager not initialized, cannot apply update");
             return;
         }
 
         try
         {
             UpdateStatusChanged?.Invoke(Framework.Lang.T("update.applyingUpdateRestartingSoon"));
-            Debug.WriteLine("[VelopackUpdate] applying update and restarting...");
+            Framework.RuntimeLog.Debug("[VelopackUpdate] applying update and restarting...");
             _updateManager.ApplyUpdatesAndRestart(updateInfo);
         }
         catch (Exception ex)
         {
             UpdateStatusChanged?.Invoke(Framework.Lang.TF("update.applyFailed", ex.Message));
-            Debug.WriteLine($"[VelopackUpdate] failed to apply update: {ex}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] failed to apply update: {ex}");
         }
     }
 
@@ -194,24 +194,24 @@ public sealed class VelopackUpdateService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[VelopackUpdate] failed to get auto-update settings: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] failed to get auto-update settings: {ex.Message}");
             return;
         }
 
         if (!enableAutoUpdate)
         {
-            Debug.WriteLine("[VelopackUpdate] auto-update disabled, skipping silent check");
+            Framework.RuntimeLog.Debug("[VelopackUpdate] auto-update disabled, skipping silent check");
             return;
         }
 
         // 超过最大静默检查失败次数，不再尝试
         if (_silentCheckFailureCount >= MaxSilentCheckFailures)
         {
-            Debug.WriteLine($"[VelopackUpdate] silent check failure limit reached ({MaxSilentCheckFailures}), stopping auto checks");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] silent check failure limit reached ({MaxSilentCheckFailures}), stopping auto checks");
             return;
         }
 
-        Debug.WriteLine("[VelopackUpdate] starting silent update check...");
+        Framework.RuntimeLog.Debug("[VelopackUpdate] starting silent update check...");
 
         try
         {
@@ -229,36 +229,36 @@ public sealed class VelopackUpdateService
             {
                 try
                 {
-                    Debug.WriteLine($"[VelopackUpdate] silent download attempt {attempt}/{maxRetries}");
+                    Framework.RuntimeLog.Debug($"[VelopackUpdate] silent download attempt {attempt}/{maxRetries}");
                     await DownloadUpdatesAsync(updateInfo);
 
                     if (IsUpdateReady)
                     {
-                        Debug.WriteLine("[VelopackUpdate] silent update download succeeded");
+                        Framework.RuntimeLog.Debug("[VelopackUpdate] silent update download succeeded");
                         _silentCheckFailureCount = 0; // 成功后重置失败计数
                         return;
                     }
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[VelopackUpdate] silent download attempt {attempt} failed: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[VelopackUpdate] silent download attempt {attempt} failed: {ex.Message}");
                 }
 
                 if (attempt < maxRetries)
                 {
-                    Debug.WriteLine($"[VelopackUpdate] retrying in {retryDelayMs}ms...");
+                    Framework.RuntimeLog.Debug($"[VelopackUpdate] retrying in {retryDelayMs}ms...");
                     await Task.Delay(retryDelayMs);
                 }
             }
 
             // 所有重试都失败
             _silentCheckFailureCount++;
-            Debug.WriteLine($"[VelopackUpdate] silent update failed, total failures: {_silentCheckFailureCount}/{MaxSilentCheckFailures}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] silent update failed, total failures: {_silentCheckFailureCount}/{MaxSilentCheckFailures}");
         }
         catch (Exception ex)
         {
             _silentCheckFailureCount++;
-            Debug.WriteLine($"[VelopackUpdate] silent update check error: {ex.Message}, total failures: {_silentCheckFailureCount}/{MaxSilentCheckFailures}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] silent update check error: {ex.Message}, total failures: {_silentCheckFailureCount}/{MaxSilentCheckFailures}");
         }
     }
 
@@ -273,27 +273,27 @@ public sealed class VelopackUpdateService
             httpClient.Timeout = TimeSpan.FromSeconds(10);
 
             var testUrl = $"{_resolvedUpdateUrl}/RELEASES";
-            Debug.WriteLine($"[VelopackUpdate] network diagnostics: GET {testUrl}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] network diagnostics: GET {testUrl}");
 
             var response = await httpClient.GetAsync(testUrl, HttpCompletionOption.ResponseHeadersRead);
             var isSuccess = response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.Found;
 
-            Debug.WriteLine($"[VelopackUpdate] network diagnostics result: {response.StatusCode} (reachable={isSuccess})");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] network diagnostics result: {response.StatusCode} (reachable={isSuccess})");
             return isSuccess;
         }
         catch (TaskCanceledException)
         {
-            Debug.WriteLine("[VelopackUpdate] network diagnostics timed out");
+            Framework.RuntimeLog.Debug("[VelopackUpdate] network diagnostics timed out");
             return false;
         }
         catch (HttpRequestException ex)
         {
-            Debug.WriteLine($"[VelopackUpdate] network diagnostics request failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] network diagnostics request failed: {ex.Message}");
             return false;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[VelopackUpdate] network diagnostics error: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[VelopackUpdate] network diagnostics error: {ex.Message}");
             return false;
         }
     }

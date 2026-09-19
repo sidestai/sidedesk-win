@@ -86,13 +86,13 @@ namespace SideDesk.Services
                         {
                             _listenerHwnd = mainWindowHandle;
                             _isRunning = true;
-                            System.Diagnostics.Debug.WriteLine("[ClipboardService] clipboard monitor started (main window WndProc)");
+                            Framework.RuntimeLog.Debug("[ClipboardService] clipboard monitor started (main window WndProc)");
                             return;
                         }
                         // 失败时清理 hook
                         _mainWindowHwndSource.RemoveHook(MessageWndProc);
                         _mainWindowHwndSource = null;
-                        System.Diagnostics.Debug.WriteLine($"[ClipboardService] main window AddClipboardFormatListener failed, error: {Marshal.GetLastWin32Error()}");
+                        Framework.RuntimeLog.Debug($"[ClipboardService] main window AddClipboardFormatListener failed, error: {Marshal.GetLastWin32Error()}");
                     }
                 }
 
@@ -115,7 +115,7 @@ namespace SideDesk.Services
                 bool success2 = NativeMethods.AddClipboardFormatListener(hwnd);
                 if (!success2)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ClipboardService] fallback AddClipboardFormatListener failed, error: {Marshal.GetLastWin32Error()}");
+                    Framework.RuntimeLog.Debug($"[ClipboardService] fallback AddClipboardFormatListener failed, error: {Marshal.GetLastWin32Error()}");
                     _messageWindowSource.Dispose();
                     _messageWindowSource = null;
                     return;
@@ -123,11 +123,11 @@ namespace SideDesk.Services
 
                 _listenerHwnd = hwnd;
                 _isRunning = true;
-                System.Diagnostics.Debug.WriteLine("[ClipboardService] clipboard monitor started (standalone message window fallback)");
+                Framework.RuntimeLog.Debug("[ClipboardService] clipboard monitor started (standalone message window fallback)");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ClipboardService] Start error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[ClipboardService] Start error: {ex.Message}");
             }
         }
 

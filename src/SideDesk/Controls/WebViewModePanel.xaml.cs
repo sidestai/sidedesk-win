@@ -30,20 +30,20 @@ namespace SideDesk.Controls
             {
                 await webView.EnsureCoreWebView2Async(await SideDesk.Services.WebView2Shared.GetAsync());
                 _isInitialized = true;
-                Debug.WriteLine("[WebViewModePanel] WebView2 init succeeded");
+                Framework.RuntimeLog.Debug("[WebViewModePanel] WebView2 init succeeded");
 
                 // 初始化完成后，执行待处理的导航
                 if (!string.IsNullOrEmpty(_pendingUrl))
                 {
                     var pendingUrl = _pendingUrl;
                     _pendingUrl = null;
-                    Debug.WriteLine($"[WebViewModePanel] executing pending navigation: {pendingUrl}");
+                    Framework.RuntimeLog.Debug($"[WebViewModePanel] executing pending navigation: {pendingUrl}");
                     webView.CoreWebView2.Navigate(pendingUrl);
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[WebViewModePanel] WebView2 init failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[WebViewModePanel] WebView2 init failed: {ex.Message}");
             }
         }
 
@@ -66,7 +66,7 @@ namespace SideDesk.Controls
                     && !current.Equals("about:blank", StringComparison.OrdinalIgnoreCase)
                     && string.Equals(current, target, StringComparison.OrdinalIgnoreCase))
                 {
-                    Debug.WriteLine($"[WebViewModePanel] same URL, skipping Navigate: {url}");
+                    Framework.RuntimeLog.Debug($"[WebViewModePanel] same URL, skipping Navigate: {url}");
                     return;
                 }
 
@@ -76,14 +76,14 @@ namespace SideDesk.Controls
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[WebViewModePanel] Navigate failed (invalid URL): {url} - {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[WebViewModePanel] Navigate failed (invalid URL): {url} - {ex.Message}");
                 }
             }
             else
             {
                 // WebView2 尚未初始化完成，保存待处理URL
                 _pendingUrl = url;
-                Debug.WriteLine($"[WebViewModePanel] WebView2 not ready, URL stashed: {url}");
+                Framework.RuntimeLog.Debug($"[WebViewModePanel] WebView2 not ready, URL stashed: {url}");
             }
         }
 

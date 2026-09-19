@@ -124,7 +124,7 @@ namespace SideDesk.Services
         private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[Team] {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[Team] {(int)resp.StatusCode}: {json}");
             if (!resp.IsSuccessStatusCode)
             {
                 // HTTP 层失败（极少见，后端通常统一返回 200）
@@ -152,7 +152,7 @@ namespace SideDesk.Services
         private static async Task<(bool Ok, string Msg, JToken? Data)> ParseResponseWithMsgAsync(HttpResponseMessage resp)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[Team] {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[Team] {(int)resp.StatusCode}: {json}");
             if (!resp.IsSuccessStatusCode)
             {
                 if ((int)resp.StatusCode == 401 || (int)resp.StatusCode == 403)
@@ -190,7 +190,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to get team list: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to get team list: {ex.Message}");
                 return null;
             }
         }
@@ -217,7 +217,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to create team: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to create team: {ex.Message}");
                 return null;
             }
         }
@@ -240,7 +240,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to apply to join team: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to apply to join team: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -258,7 +258,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to get join requests: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to get join requests: {ex.Message}");
                 return null;
             }
         }
@@ -277,7 +277,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to handle join request: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to handle join request: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -296,7 +296,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to invite member: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to invite member: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -314,7 +314,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to get team invitations: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to get team invitations: {ex.Message}");
                 return null;
             }
         }
@@ -333,7 +333,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to handle team invitation: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to handle team invitation: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -359,7 +359,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to get team library: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to get team library: {ex.Message}");
                 return null;
             }
         }
@@ -384,7 +384,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to query module creator: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to query module creator: {ex.Message}");
                 return null;
             }
         }
@@ -418,7 +418,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to publish team template: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to publish team template: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -437,7 +437,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to delete team template: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to delete team template: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -467,7 +467,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to get market template details: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to get market template details: {ex.Message}");
                 return null;
             }
         }
@@ -485,7 +485,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Team] failed to pull team template list: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Team] failed to pull team template list: {ex.Message}");
                 return null;
             }
         }

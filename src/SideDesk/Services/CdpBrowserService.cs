@@ -110,36 +110,36 @@ public class CdpBrowserService : IDisposable
     /// <param name="selector">CSS Selector 或 XPath（以 // 开头）</param>
     public async Task<string> FetchFromRunningBrowserAsync(int port, string url, string selector)
     {
-        Debug.WriteLine($"[CDP] === FetchFromRunningBrowser start === port={port}, url={url}, selector={selector}");
+        Framework.RuntimeLog.Debug($"[CDP] === FetchFromRunningBrowser start === port={port}, url={url}, selector={selector}");
         try
         {
             // 复用缓存的 WebSocket CDP 连接（避免重复新建连接触发浏览器弹窗）
             var client = await GetOrConnectBrowserAsync(port);
             if (client == null)
             {
-                Debug.WriteLine($"[CDP] ✗ cannot connect via WebSocket to 127.0.0.1:{port}");
+                Framework.RuntimeLog.Debug($"[CDP] ✗ cannot connect via WebSocket to 127.0.0.1:{port}");
                 return "--";
             }
-            Debug.WriteLine($"[CDP] ✓ CDP connection acquired (cached={_cachedClient != null})");
+            Framework.RuntimeLog.Debug($"[CDP] ✓ CDP connection acquired (cached={_cachedClient != null})");
 
             // 查找匹配 URL 的 Tab
             var targetId = await FindTabByUrlAsync(client, url);
             if (targetId == null)
             {
-                Debug.WriteLine($"[CDP] ✗ no tab matching URL: {url}");
+                Framework.RuntimeLog.Debug($"[CDP] ✗ no tab matching URL: {url}");
                 return "--";
             }
-            Debug.WriteLine($"[CDP] ✓ target tab found: targetId={targetId}");
+            Framework.RuntimeLog.Debug($"[CDP] ✓ target tab found: targetId={targetId}");
 
             // Attach 到目标 Tab 并执行 JS
             var result = await EvaluateOnTargetAsync(client, targetId, selector);
-            Debug.WriteLine($"[CDP] ✓ fetch result: \"{result}\"");
+            Framework.RuntimeLog.Debug($"[CDP] ✓ fetch result: \"{result}\"");
             return result;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[CDP] ✗ FetchFromRunningBrowser error: {ex.GetType().Name}: {ex.Message}");
-            Debug.WriteLine($"[CDP]   StackTrace: {ex.StackTrace}");
+            Framework.RuntimeLog.Debug($"[CDP] ✗ FetchFromRunningBrowser error: {ex.GetType().Name}: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[CDP]   StackTrace: {ex.StackTrace}");
             // 连接可能已断开，清除缓存以便下次重连
             InvalidateCachedClient();
             return "--";
@@ -209,12 +209,12 @@ public class CdpBrowserService : IDisposable
                 // 太短会在用户确认前超时重试、叠加弹窗；连接被拒绝时仍会快速失败。
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 await client.ConnectAsync(cts.Token);
-                Debug.WriteLine($"[CDP] WebSocket connected: {wsUri}");
+                Framework.RuntimeLog.Debug($"[CDP] WebSocket connected: {wsUri}");
                 return client;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[CDP] connection to {wsUri} failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CDP] connection to {wsUri} failed: {ex.Message}");
                 client.Dispose();
             }
         }
@@ -258,9 +258,9 @@ public class CdpBrowserService : IDisposable
     {
         var result = await client.SendCommandAsync(Target.GetTargets());
         var pages = result.TargetInfos.Where(t => t.Type == "page").ToList();
-        Debug.WriteLine($"[CDP] GetTargets: {result.TargetInfos.Count} targets in total, {pages.Count} pages");
+        Framework.RuntimeLog.Debug($"[CDP] GetTargets: {result.TargetInfos.Count} targets in total, {pages.Count} pages");
         foreach (var p in pages)
-            Debug.WriteLine($"[CDP]   page: \"{p.Title}\" -> {p.Url}");
+            Framework.RuntimeLog.Debug($"[CDP]   page: \"{p.Title}\" -> {p.Url}");
 
         // 精确匹配或前缀匹配
         foreach (var tab in pages)
@@ -268,7 +268,7 @@ public class CdpBrowserService : IDisposable
             var tabUrl = tab.Url ?? "";
             if (tabUrl.StartsWith(url, StringComparison.OrdinalIgnoreCase) || url.StartsWith(tabUrl, StringComparison.OrdinalIgnoreCase))
             {
-                Debug.WriteLine($"[CDP] URL matched: \"{tabUrl}\" ~ \"{url}\"");
+                Framework.RuntimeLog.Debug($"[CDP] URL matched: \"{tabUrl}\" ~ \"{url}\"");
                 return tab.TargetId;
             }
         }
@@ -276,11 +276,11 @@ public class CdpBrowserService : IDisposable
         // 如果只有一个页面 Tab，直接使用它
         if (pages.Count == 1)
         {
-            Debug.WriteLine($"[CDP] only 1 page, using it directly: {pages[0].Url}");
+            Framework.RuntimeLog.Debug($"[CDP] only 1 page, using it directly: {pages[0].Url}");
             return pages[0].TargetId;
         }
 
-        Debug.WriteLine($"[CDP] ✗ no URL match with {pages.Count} pages, returning null");
+        Framework.RuntimeLog.Debug($"[CDP] ✗ no URL match with {pages.Count} pages, returning null");
         return null;
     }
 
@@ -292,20 +292,20 @@ public class CdpBrowserService : IDisposable
         // Attach 到目标 Tab，获取 sessionId
         var attachResult = await client.SendCommandAsync(Target.AttachToTarget(targetId, Flatten: true));
         var sessionId = attachResult.SessionId.Value;
-        Debug.WriteLine($"[CDP] AttachToTarget ok, sessionId={sessionId}");
+        Framework.RuntimeLog.Debug($"[CDP] AttachToTarget ok, sessionId={sessionId}");
 
         // 构建 JS 表达式：支持 CSS Selector 和 XPath
         var jsExpression = BuildElementTextJs(selector);
-        Debug.WriteLine($"[CDP] executing JS: {jsExpression}");
+        Framework.RuntimeLog.Debug($"[CDP] executing JS: {jsExpression}");
 
         // 通过 session 执行 Runtime.evaluate
         var evalResult = await client.SendCommandAsync(
             Runtime.Evaluate(jsExpression, ReturnByValue: true),
             sessionId: sessionId);
 
-        Debug.WriteLine($"[CDP] Evaluate returned: type={evalResult.Result?.Type}, value={evalResult.Result?.Value}, subtype={evalResult.Result?.Subtype}");
+        Framework.RuntimeLog.Debug($"[CDP] Evaluate returned: type={evalResult.Result?.Type}, value={evalResult.Result?.Value}, subtype={evalResult.Result?.Subtype}");
         if (evalResult.ExceptionDetails != null)
-            Debug.WriteLine($"[CDP] ✗ JS exception: {evalResult.ExceptionDetails.Text} (line {evalResult.ExceptionDetails.LineNumber})");
+            Framework.RuntimeLog.Debug($"[CDP] ✗ JS exception: {evalResult.ExceptionDetails.Text} (line {evalResult.ExceptionDetails.LineNumber})");
 
         var value = evalResult.Result?.Value?.ToString();
         return string.IsNullOrWhiteSpace(value) ? "--" : value;
@@ -349,7 +349,7 @@ public class CdpBrowserService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[CDP] FetchElementValue failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[CDP] FetchElementValue failed: {ex.Message}");
             return "--";
         }
     }
@@ -360,7 +360,7 @@ public class CdpBrowserService : IDisposable
     private async Task<CdpBrowserInstance?> GetOrCreateInstanceAsync(string browserExePath, string profileDir, string instanceKey)
     {
         // 【已禁用】CDP浏览器服务 - 2026-06-09 禁用，解决重复启动问题
-        Debug.WriteLine("[CDP] service disabled, skipping browser launch");
+        Framework.RuntimeLog.Debug("[CDP] service disabled, skipping browser launch");
         return null;
         
         /*
@@ -419,12 +419,12 @@ public class CdpBrowserService : IDisposable
                 _instances[instanceKey] = instance;
             }
 
-            Debug.WriteLine($"[CDP] browser instance launched: {instanceKey}, port={port}");
+            Framework.RuntimeLog.Debug($"[CDP] browser instance launched: {instanceKey}, port={port}");
             return instance;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[CDP] failed to launch browser: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[CDP] failed to launch browser: {ex.Message}");
             return null;
         }
         */
@@ -505,7 +505,7 @@ public class CdpBrowserService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[CDP] tab management failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[CDP] tab management failed: {ex.Message}");
         }
 
         return null;
@@ -587,24 +587,24 @@ public class CdpBrowserService : IDisposable
                 UseShellExecute = false
             };
 
-            Debug.WriteLine($"[CDP] launching visible browser: {browserExePath} {args}");
+            Framework.RuntimeLog.Debug($"[CDP] launching visible browser: {browserExePath} {args}");
             var process = Process.Start(psi);
             if (process == null) return (port, null);
 
             var ready = await WaitForCdpReadyAsync(port, TimeSpan.FromSeconds(30));
             if (!ready)
             {
-                Debug.WriteLine($"[CDP] CDP ready check timed out, port={port}");
+                Framework.RuntimeLog.Debug($"[CDP] CDP ready check timed out, port={port}");
                 try { process.Kill(); } catch { }
                 return (port, null);
             }
 
-            Debug.WriteLine($"[CDP] visible browser launched: port={port}, url={url}");
+            Framework.RuntimeLog.Debug($"[CDP] visible browser launched: port={port}, url={url}");
             return (port, process);
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[CDP] failed to launch visible browser: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[CDP] failed to launch visible browser: {ex.Message}");
             return (port, null);
         }
     }
@@ -641,7 +641,7 @@ public class CdpBrowserService : IDisposable
         var browserClient = await ConnectBrowserAsync(port);
         if (browserClient == null)
         {
-            Debug.WriteLine($"[CDP] failed to get tab list: cannot connect to browser CDP (port={port})");
+            Framework.RuntimeLog.Debug($"[CDP] failed to get tab list: cannot connect to browser CDP (port={port})");
             return null;
         }
 
@@ -677,7 +677,7 @@ public class CdpBrowserService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[CDP] failed to get tab list: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[CDP] failed to get tab list: {ex.Message}");
         }
         finally
         {
@@ -753,7 +753,7 @@ public class CdpBrowserService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[CDP] PickElementSelector failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[CDP] PickElementSelector failed: {ex.Message}");
         }
 
         return null;
@@ -874,7 +874,7 @@ public class CdpBrowserService : IDisposable
                     if (!kvp.Value.BrowserProcess.HasExited)
                     {
                         kvp.Value.BrowserProcess.Kill();
-                        Debug.WriteLine($"[CDP] browser instance closed: {kvp.Key}");
+                        Framework.RuntimeLog.Debug($"[CDP] browser instance closed: {kvp.Key}");
                     }
                 }
                 catch { }

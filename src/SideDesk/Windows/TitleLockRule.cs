@@ -250,7 +250,7 @@ namespace SideDesk.Windows
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[TitleLockRuleManager] Save failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[TitleLockRuleManager] Save failed: {ex.Message}");
             }
         }
     }

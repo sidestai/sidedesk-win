@@ -101,7 +101,7 @@ public partial class MarketWindow : Window
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[MarketWindow] WebView2 init failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[MarketWindow] WebView2 init failed: {ex.Message}");
             MessageBox.Show(Framework.Lang.TF("common.webview2InitializationFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

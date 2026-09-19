@@ -39,7 +39,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[AutoStart] failed to set auto-start: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[AutoStart] failed to set auto-start: {ex.Message}");
             }
         }
     }

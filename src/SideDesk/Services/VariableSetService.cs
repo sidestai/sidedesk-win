@@ -167,7 +167,7 @@ public sealed class VariableSetService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[VariableSet] failed to pull cloud variable sets: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[VariableSet] failed to pull cloud variable sets: {ex.Message}");
         }
     }
 

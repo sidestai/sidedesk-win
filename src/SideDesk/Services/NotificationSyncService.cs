@@ -38,7 +38,7 @@ namespace SideDesk.Services
                 req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + app.AppSettings.AccountToken);
                 using var resp = await _http.SendAsync(req).ConfigureAwait(false);
                 var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                Debug.WriteLine($"[NotificationSync] {(int)resp.StatusCode}: {json}");
+                Framework.RuntimeLog.Debug($"[NotificationSync] {(int)resp.StatusCode}: {json}");
 
                 var obj = JObject.Parse(json);
                 if ((int?)obj["code"] != 200 || obj["data"] is not JArray arr)
@@ -50,7 +50,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[NotificationSync] list sync failed, fallback to team pending backfill: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[NotificationSync] list sync failed, fallback to team pending backfill: {ex.Message}");
                 await TeamNotificationService.Instance.BackfillPendingAsync().ConfigureAwait(false);
             }
         }
@@ -172,11 +172,11 @@ namespace SideDesk.Services
                 req.Content = new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json");
                 using var resp = await _http.SendAsync(req).ConfigureAwait(false);
                 var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                Debug.WriteLine($"[NotificationSync] POST {path} -> {(int)resp.StatusCode}: {json}");
+                Framework.RuntimeLog.Debug($"[NotificationSync] POST {path} -> {(int)resp.StatusCode}: {json}");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[NotificationSync] POST {path} failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[NotificationSync] POST {path} failed: {ex.Message}");
             }
         }
 

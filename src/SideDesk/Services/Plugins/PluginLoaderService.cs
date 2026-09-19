@@ -147,7 +147,7 @@ public class PluginLoaderService
         {
             _plugins.Add(plugin);
             _pluginMap[plugin.Config.Id] = plugin;
-            Debug.WriteLine($"[PluginLoader] dev plugin loaded: {plugin.Config.Name} v{plugin.Config.Version}");
+            Framework.RuntimeLog.Debug($"[PluginLoader] dev plugin loaded: {plugin.Config.Name} v{plugin.Config.Version}");
         }
         return plugin;
     }
@@ -176,13 +176,13 @@ public class PluginLoaderService
         {
             if (config.ApiVersion > 1)
             {
-                Debug.WriteLine($"[PluginLoader] html plugin requires unsupported apiVersion {config.ApiVersion}: {config.Id}");
+                Framework.RuntimeLog.Debug($"[PluginLoader] html plugin requires unsupported apiVersion {config.ApiVersion}: {config.Id}");
                 return null;
             }
             var moduleHtml = config.ModuleHtml ?? "";
             if (string.IsNullOrEmpty(moduleHtml) || !File.Exists(Path.Combine(dir, moduleHtml)))
             {
-                Debug.WriteLine($"[PluginLoader] html plugin moduleHtml missing: {dir}/{moduleHtml}");
+                Framework.RuntimeLog.Debug($"[PluginLoader] html plugin moduleHtml missing: {dir}/{moduleHtml}");
                 return null;
             }
             config.SourceDirectory = dir;
@@ -203,7 +203,7 @@ public class PluginLoaderService
             var dllPath = Path.Combine(dir, config.Entry);
             if (!File.Exists(dllPath))
             {
-                Debug.WriteLine($"[PluginLoader] DLL not found: {dllPath}");
+                Framework.RuntimeLog.Debug($"[PluginLoader] DLL not found: {dllPath}");
                 return null;
             }
 
@@ -226,7 +226,7 @@ public class PluginLoaderService
 
             if (pluginType == null)
             {
-                Debug.WriteLine($"[PluginLoader] no ISideDeskPlugin implementation found: {dllPath}");
+                Framework.RuntimeLog.Debug($"[PluginLoader] no ISideDeskPlugin implementation found: {dllPath}");
                 loadContext.Unload();
                 return null;
             }
@@ -312,7 +312,7 @@ public class PluginLoaderService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[PluginLoader] failed to create plugin UI ({pluginId}): {ex.Message}");
+            Framework.RuntimeLog.Debug($"[PluginLoader] failed to create plugin UI ({pluginId}): {ex.Message}");
             return null;
         }
     }
@@ -338,7 +338,7 @@ public class PluginLoaderService
 
         _plugins.Remove(plugin);
         _pluginMap.Remove(pluginId);
-        Debug.WriteLine($"[PluginLoader] plugin unloaded: {pluginId}");
+        Framework.RuntimeLog.Debug($"[PluginLoader] plugin unloaded: {pluginId}");
     }
 
     /// <summary>

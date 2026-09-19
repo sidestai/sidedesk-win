@@ -68,7 +68,7 @@ namespace SideDesk.Models
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ProgramRegistry] save failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[ProgramRegistry] save failed: {ex.Message}");
             }
         }
 
@@ -84,7 +84,7 @@ namespace SideDesk.Models
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ProgramRegistry] load failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[ProgramRegistry] load failed: {ex.Message}");
             }
             return new ProgramRegistryManager();
         }

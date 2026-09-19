@@ -149,7 +149,7 @@ namespace SideDesk.Services
             // 内存结构不属于当前账号作用域（或仍为未归属的 local）：上传即等于让服务端清空该账号全部窗口 —— 整次对账作废
             if (MustRejectStructureUpload(app.WindowConfigs, settings))
             {
-                System.Diagnostics.Debug.WriteLine("[CloudSync] reconcile skipped: structure upload unsafe (scope stale or still 'local' while authenticated)");
+                Framework.RuntimeLog.Debug("[CloudSync] reconcile skipped: structure upload unsafe (scope stale or still 'local' while authenticated)");
                 return false;
             }
 
@@ -203,7 +203,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] reconcile failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] reconcile failed: {ex.Message}");
                 StatusChanged?.Invoke(CloudSyncState.Failed, Framework.Lang.T("cloudDrive.syncFailed") + ex.Message);
                 return false;
             }
@@ -230,7 +230,7 @@ namespace SideDesk.Services
             // 同 ReconcileAsync：严禁把旧作用域或仍未归属的 local 结构当作该账号的全量上报
             if (MustRejectStructureUpload(app.WindowConfigs, settings))
             {
-                System.Diagnostics.Debug.WriteLine("[CloudSync] sync skipped: structure upload unsafe (scope stale or still 'local' while authenticated)");
+                Framework.RuntimeLog.Debug("[CloudSync] sync skipped: structure upload unsafe (scope stale or still 'local' while authenticated)");
                 return false;
             }
 
@@ -256,7 +256,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] sync failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] sync failed: {ex.Message}");
                 StatusChanged?.Invoke(CloudSyncState.Failed, Framework.Lang.T("cloudDrive.syncFailed") + ex.Message);
                 return false;
             }
@@ -273,7 +273,7 @@ namespace SideDesk.Services
             // 不安全的结构一旦上传，服务端 bar 级对账会软删该账号全部窗口，本地与云端同时不可自愈
             if (MustRejectStructureUpload(mgr, settings))
             {
-                System.Diagnostics.Debug.WriteLine("[CloudSync] structure upload rejected: scope stale or still 'local' while authenticated");
+                Framework.RuntimeLog.Debug("[CloudSync] structure upload rejected: scope stale or still 'local' while authenticated");
                 return false;
             }
             // 折叠：本地无 serverId 的 bar 不得上传成新 bar —— 组件并入第一个已同步 bar 后删除该本地 bar
@@ -294,7 +294,7 @@ namespace SideDesk.Services
             // 结构化载荷：使用内存中的实时窗口配置（bars/items）+ 删除墓碑
             string bundle = BuildSyncPayloadJson(mgr, deletedBars: deletedBars, deletedItems: deletedItems);
             // 打印上传载荷到调试日志（缩进格式，便于复制给接口实现方；Release 构建自动移除）
-            System.Diagnostics.Debug.WriteLine("[CloudSync] upload payload POST " + SyncEndpoint + ":\n" + BuildSyncPayloadJson(mgr, indented: true, deletedBars: deletedBars, deletedItems: deletedItems));
+            Framework.RuntimeLog.Debug("[CloudSync] upload payload POST " + SyncEndpoint + ":\n" + BuildSyncPayloadJson(mgr, indented: true, deletedBars: deletedBars, deletedItems: deletedItems));
             using var content = new StringContent(bundle, Encoding.UTF8, "application/json");
             using var req = new HttpRequestMessage(HttpMethod.Post, SyncEndpoint) { Content = content };
             req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + settings.AccountToken);
@@ -302,14 +302,14 @@ namespace SideDesk.Services
             using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] structure upload failed HTTP {(int)resp.StatusCode}");
+                Framework.RuntimeLog.Debug($"[CloudSync] structure upload failed HTTP {(int)resp.StatusCode}");
                 return false;
             }
 
             // 读取服务器响应，保存 localId -> serverId 映射到本地
             string responseJson = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             // 打印服务器响应到调试日志（Release 构建自动移除）
-            System.Diagnostics.Debug.WriteLine("[CloudSync] server response: " + responseJson);
+            Framework.RuntimeLog.Debug("[CloudSync] server response: " + responseJson);
             ApplyServerIdMappings(responseJson, settings, mgr);
 
             // 墓碑已被服务端受理（HTTP 2xx 且返回了 serverId 映射）：只把本次上报过的那些标为已确认，
@@ -336,7 +336,7 @@ namespace SideDesk.Services
             try
             {
                 string payload = NJson.JsonConvert.SerializeObject(new { type, serverId });
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] delete request POST {DeleteEndpoint}: {payload}");
+                Framework.RuntimeLog.Debug($"[CloudSync] delete request POST {DeleteEndpoint}: {payload}");
 
                 using var content = new StringContent(payload, Encoding.UTF8, "application/json");
                 using var req = new HttpRequestMessage(HttpMethod.Post, DeleteEndpoint) { Content = content };
@@ -344,12 +344,12 @@ namespace SideDesk.Services
 
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 string responseJson = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] delete response: {responseJson}");
+                Framework.RuntimeLog.Debug($"[CloudSync] delete response: {responseJson}");
                 return resp.IsSuccessStatusCode;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] delete failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] delete failed: {ex.Message}");
                 return false;
             }
         }
@@ -380,7 +380,7 @@ namespace SideDesk.Services
                     bar = BuildSyncBar(win)
                 };
                 string json = NJson.JsonConvert.SerializeObject(payload, NJson.Formatting.None, _syncPayloadSettings);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] create window request POST {CreateBarEndpoint}: {json}");
+                Framework.RuntimeLog.Debug($"[CloudSync] create window request POST {CreateBarEndpoint}: {json}");
 
                 using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var req = new HttpRequestMessage(HttpMethod.Post, CreateBarEndpoint) { Content = content };
@@ -388,7 +388,7 @@ namespace SideDesk.Services
 
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 string responseJson = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] create window response: {responseJson}");
+                Framework.RuntimeLog.Debug($"[CloudSync] create window response: {responseJson}");
                 if (!resp.IsSuccessStatusCode) return false;
 
                 // 响应格式与全量同步一致，复用映射回写逻辑
@@ -397,7 +397,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] create window submit failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] create window submit failed: {ex.Message}");
                 return false;
             }
         }
@@ -449,7 +449,7 @@ namespace SideDesk.Services
 
                 var payload = new { serverId = item.ServerId, corpId };
                 string json = NJson.JsonConvert.SerializeObject(payload);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] module owner change POST {ItemOwnerEndpoint}: {json}");
+                Framework.RuntimeLog.Debug($"[CloudSync] module owner change POST {ItemOwnerEndpoint}: {json}");
 
                 using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var req = new HttpRequestMessage(HttpMethod.Post, ItemOwnerEndpoint) { Content = content };
@@ -457,7 +457,7 @@ namespace SideDesk.Services
 
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 string responseJson = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] module owner change response: {responseJson}");
+                Framework.RuntimeLog.Debug($"[CloudSync] module owner change response: {responseJson}");
                 if (!resp.IsSuccessStatusCode)
                 {
                     LastOwnershipError = Framework.Lang.TF("cloudDrive.serverRejected", (int)resp.StatusCode);
@@ -481,7 +481,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] module owner change failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] module owner change failed: {ex.Message}");
                 LastOwnershipError = ex.Message;
                 return false;
             }
@@ -538,12 +538,12 @@ namespace SideDesk.Services
                 if (changed)
                 {
                     System.Windows.Application.Current?.Dispatcher?.Invoke(() => mgr.Save());
-                    System.Diagnostics.Debug.WriteLine("[CloudSync] team module data updated to latest server version");
+                    Framework.RuntimeLog.Debug("[CloudSync] team module data updated to latest server version");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] failed to pull team module data: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] failed to pull team module data: {ex.Message}");
             }
         }
 
@@ -633,13 +633,13 @@ namespace SideDesk.Services
                     }
                     // Windows + 两侧 dock 移除并落库；无 serverId 不打墓碑，服务端无感知
                     mgr.Remove(bar.Id);
-                    System.Diagnostics.Debug.WriteLine($"[CloudSync] folded unsynced bar into first bar: {bar.Name} -> {target.Name}");
+                    Framework.RuntimeLog.Debug($"[CloudSync] folded unsynced bar into first bar: {bar.Name} -> {target.Name}");
                 }
                 return true;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] fold unbound bars failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] fold unbound bars failed: {ex.Message}");
                 return false;
             }
         }
@@ -718,7 +718,7 @@ namespace SideDesk.Services
                             {
                                 w.ServerId = barServerId;
                                 localWin = w;
-                                System.Diagnostics.Debug.WriteLine($"[CloudSync] claimed local unsynced window: {w.Name} -> {barServerId}");
+                                Framework.RuntimeLog.Debug($"[CloudSync] claimed local unsynced window: {w.Name} -> {barServerId}");
                                 break;
                             }
                         }
@@ -737,7 +737,7 @@ namespace SideDesk.Services
                                 // 云端补齐的窗口同步进入两侧 dock，所有窗口顶部标签可见
                                 mgr.AddToAllDocks(win);
                                 changed = true;
-                                System.Diagnostics.Debug.WriteLine($"[CloudSync] restored missing window from cloud: {win.Name} ({items.Count} modules)");
+                                Framework.RuntimeLog.Debug($"[CloudSync] restored missing window from cloud: {win.Name} ({items.Count} modules)");
                             }
                             continue;
                         }
@@ -751,14 +751,14 @@ namespace SideDesk.Services
                     if (MergeServerItemsIntoWindow(localWin, items, newPanelsOut, tombItemSet))
                     {
                         changed = true;
-                        System.Diagnostics.Debug.WriteLine($"[CloudSync] backfilled new cloud modules for window {localWin.Name}");
+                        Framework.RuntimeLog.Debug($"[CloudSync] backfilled new cloud modules for window {localWin.Name}");
                     }
                 }
                 return changed;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] structure pull failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] structure pull failed: {ex.Message}");
                 return false;
             }
         }
@@ -983,7 +983,7 @@ namespace SideDesk.Services
                         mgr.Windows.RemoveAt(i);
                         removedWindowIds.Add(w.Id);
                         changed = true;
-                        System.Diagnostics.Debug.WriteLine($"[CloudSync] share expired, removing imported window: {w.Name}");
+                        Framework.RuntimeLog.Debug($"[CloudSync] share expired, removing imported window: {w.Name}");
                     }
                 }
 
@@ -994,7 +994,7 @@ namespace SideDesk.Services
                     if (RemoveRevokedSharedPanels(w.Panels, structureItemIds, validItemServerIds, validImportLocalIds, revokedItemUids))
                     {
                         changed = true;
-                        System.Diagnostics.Debug.WriteLine($"[CloudSync] share expired, cleaned leftover shared components in window {w.Name}");
+                        Framework.RuntimeLog.Debug($"[CloudSync] share expired, cleaned leftover shared components in window {w.Name}");
                     }
                 }
 
@@ -1013,7 +1013,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] expired share cleanup failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] expired share cleanup failed: {ex.Message}");
                 return false;
             }
         }
@@ -1087,7 +1087,7 @@ namespace SideDesk.Services
                         }
                         if (needStructure)
                         {
-                            System.Diagnostics.Debug.WriteLine("[CloudSync] unsynced modules exist, uploading structure first to obtain ServerId");
+                            Framework.RuntimeLog.Debug("[CloudSync] unsynced modules exist, uploading structure first to obtain ServerId");
                             await UploadStructureAsync(settings, app.WindowConfigs).ConfigureAwait(false);
                         }
 
@@ -1095,7 +1095,7 @@ namespace SideDesk.Services
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[CloudSync] instant row push failed: {ex.Message}");
+                        Framework.RuntimeLog.Debug($"[CloudSync] instant row push failed: {ex.Message}");
                     }
                 };
             }
@@ -1213,7 +1213,7 @@ namespace SideDesk.Services
             if (!RowChangeTracker.IsRowSyncable(p.Type)) return;
             if (string.IsNullOrEmpty(p.ServerId))
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] row push skipped ({p.Type}): ServerId is empty (module not yet synced to server)");
+                Framework.RuntimeLog.Debug($"[CloudSync] row push skipped ({p.Type}): ServerId is empty (module not yet synced to server)");
                 return;
             }
 
@@ -1225,7 +1225,7 @@ namespace SideDesk.Services
                 return;
             }
 
-            System.Diagnostics.Debug.WriteLine($"[CloudSync] row push check ({p.Type}) ServerId={p.ServerId}, dataLength={currentJson.Length}");
+            Framework.RuntimeLog.Debug($"[CloudSync] row push check ({p.Type}) ServerId={p.ServerId}, dataLength={currentJson.Length}");
 
             // 计算差异
             var oldRows = _rowSnapshots.TryGetValue(p.Id, out var snap) ? ParseRowsFromJson(snap) : new Dictionary<string, JObject>();
@@ -1302,8 +1302,8 @@ namespace SideDesk.Services
             {
                 var payload = new { itemServerId = serverId, rows = changedRows, deletedRowIds, deletedRowServerIds };
                 string json = NJson.JsonConvert.SerializeObject(payload);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] row push POST {RowPushEndpoint}: {changedRows.Count} row changes, {deletedRowServerIds.Count} pk deletes, {deletedRowIds.Count} GUID fallback deletes");
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] row push payload: {json.Substring(0, Math.Min(json.Length, 500))}");
+                Framework.RuntimeLog.Debug($"[CloudSync] row push POST {RowPushEndpoint}: {changedRows.Count} row changes, {deletedRowServerIds.Count} pk deletes, {deletedRowIds.Count} GUID fallback deletes");
+                Framework.RuntimeLog.Debug($"[CloudSync] row push payload: {json.Substring(0, Math.Min(json.Length, 500))}");
 
                 using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var req = new HttpRequestMessage(HttpMethod.Post, RowPushEndpoint) { Content = content };
@@ -1311,7 +1311,7 @@ namespace SideDesk.Services
 
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 string respBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] row push response HTTP {(int)resp.StatusCode}: {respBody.Substring(0, Math.Min(respBody.Length, 300))}");
+                Framework.RuntimeLog.Debug($"[CloudSync] row push response HTTP {(int)resp.StatusCode}: {respBody.Substring(0, Math.Min(respBody.Length, 300))}");
                 if (!resp.IsSuccessStatusCode) return false;
 
                 // 业务层失败（HTTP 200 但 code≠200，如“无权操作此模块”）也视为推送失败：
@@ -1322,7 +1322,7 @@ namespace SideDesk.Services
                     int bizCode = root["code"]?.ToObject<int>() ?? 200;
                     if (bizCode != 200)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[CloudSync] row push rejected by business layer: code={bizCode}, msg={root["msg"]}");
+                        Framework.RuntimeLog.Debug($"[CloudSync] row push rejected by business layer: code={bizCode}, msg={root["msg"]}");
                         // 「模块不存在」：服务端模块被对账软删而本地仍存在（多窗口/多设备上报竞态）。
                         // 触发一次全量结构同步，服务端 processItems 会复活该模块；行数据不丢，后续推送重试即可成功。
                         // 60 秒节流，避免多个面板同时被拒时连环触发全量同步
@@ -1355,7 +1355,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] row push failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] row push failed: {ex.Message}");
                 return false;
             }
         }
@@ -1480,7 +1480,7 @@ namespace SideDesk.Services
                 ApplyListDataToPanel(p, JArray.Parse(json));
                 _rowSnapshots[p.Id] = json;
             }
-            System.Diagnostics.Debug.WriteLine($"[CloudSync] aligned {group.Count} views of the same module, {mergedRows.Count} rows in total");
+            Framework.RuntimeLog.Debug($"[CloudSync] aligned {group.Count} views of the same module, {mergedRows.Count} rows in total");
             System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
             {
                 var app = (SideDesk.App)System.Windows.Application.Current;
@@ -1513,7 +1513,7 @@ namespace SideDesk.Services
             if (anyChanged)
             {
                 System.Windows.Application.Current?.Dispatcher?.Invoke(() => mgr.Save());
-                System.Diagnostics.Debug.WriteLine("[CloudSync] row pull completed, local data updated");
+                Framework.RuntimeLog.Debug("[CloudSync] row pull completed, local data updated");
             }
         }
 
@@ -1572,7 +1572,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] PullSharedItemMetaAsync failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] PullSharedItemMetaAsync failed: {ex.Message}");
                 return false;
             }
         }
@@ -1689,7 +1689,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] PullSharedSourceBarAsync failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] PullSharedSourceBarAsync failed: {ex.Message}");
                 return false;
             }
         }
@@ -1726,7 +1726,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] row pull failed ({p.Type}): {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] row pull failed ({p.Type}): {ex.Message}");
                 return false;
             }
         }
@@ -2002,13 +2002,13 @@ namespace SideDesk.Services
                 }
                 if (mirrored)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[CloudSync] mirrored row data to other views of the same module ({p.Type})");
+                    Framework.RuntimeLog.Debug($"[CloudSync] mirrored row data to other views of the same module ({p.Type})");
                     app.RefreshAllMainWindows();
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] sibling view sync failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] sibling view sync failed: {ex.Message}");
             }
         }
 
@@ -2379,7 +2379,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] failed to parse server ID mapping: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] failed to parse server ID mapping: {ex.Message}");
             }
         }
 
@@ -2504,7 +2504,7 @@ namespace SideDesk.Services
 
                 var payload = new { settings = items };
                 string json = NJson.JsonConvert.SerializeObject(payload);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] settings sync POST {SettingSyncEndpoint}");
+                Framework.RuntimeLog.Debug($"[CloudSync] settings sync POST {SettingSyncEndpoint}");
 
                 using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var req = new HttpRequestMessage(HttpMethod.Post, SettingSyncEndpoint) { Content = content };
@@ -2515,16 +2515,16 @@ namespace SideDesk.Services
                 {
                     settings.LastSettingsSyncTime = DateTime.Now;
                     settings.Save();
-                    System.Diagnostics.Debug.WriteLine("[CloudSync] settings sync succeeded");
+                    Framework.RuntimeLog.Debug("[CloudSync] settings sync succeeded");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[CloudSync] settings sync failed: HTTP {(int)resp.StatusCode}");
+                    Framework.RuntimeLog.Debug($"[CloudSync] settings sync failed: HTTP {(int)resp.StatusCode}");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] settings sync error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] settings sync error: {ex.Message}");
             }
         }
 
@@ -2579,7 +2579,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] failed to restore settings: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] failed to restore settings: {ex.Message}");
                 return -1;
             }
         }
@@ -2623,7 +2623,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Backup] backup failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Backup] backup failed: {ex.Message}");
                 return false;
             }
         }
@@ -2680,7 +2680,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Backup] restore failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Backup] restore failed: {ex.Message}");
                 return -1;
             }
         }
@@ -2698,7 +2698,7 @@ namespace SideDesk.Services
                 if (File.Exists(dbSnap))
                 {
                     try { LocalDbService.ReplaceDbWithFile(dbSnap); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Backup] failed to replace SQLite db: {ex.Message}"); }
+                    catch (Exception ex) { Framework.RuntimeLog.Debug($"[Backup] failed to replace SQLite db: {ex.Message}"); }
                 }
                 string bundle = Path.Combine(tmp, "config-bundle.json");
                 if (!File.Exists(bundle)) return 0;
@@ -2706,7 +2706,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Backup] restore from zip failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Backup] restore from zip failed: {ex.Message}");
                 return -1;
             }
             finally
@@ -2728,7 +2728,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Backup] restore from file failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Backup] restore from file failed: {ex.Message}");
                 return -1;
             }
         }
@@ -2755,7 +2755,7 @@ namespace SideDesk.Services
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Backup] failed to write back {prop.Name}: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[Backup] failed to write back {prop.Name}: {ex.Message}");
                 }
             }
 
@@ -2771,7 +2771,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Backup] failed to re-import windows.json into SQLite: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Backup] failed to re-import windows.json into SQLite: {ex.Message}");
             }
             return count;
         }
@@ -2870,7 +2870,7 @@ namespace SideDesk.Services
 
                 var payload = new { resourceType, items, corpId };
                 string json = NJson.JsonConvert.SerializeObject(payload);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] sort push POST {ResourcePosEndpoint}: type={resourceType}, count={items.Count}, corpId={corpId}");
+                Framework.RuntimeLog.Debug($"[CloudSync] sort push POST {ResourcePosEndpoint}: type={resourceType}, count={items.Count}, corpId={corpId}");
 
                 using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var req = new HttpRequestMessage(HttpMethod.Post, ResourcePosEndpoint) { Content = content };
@@ -2878,11 +2878,11 @@ namespace SideDesk.Services
 
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 string respBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] sort push response HTTP {(int)resp.StatusCode}: {respBody.Substring(0, Math.Min(respBody.Length, 200))}");
+                Framework.RuntimeLog.Debug($"[CloudSync] sort push response HTTP {(int)resp.StatusCode}: {respBody.Substring(0, Math.Min(respBody.Length, 200))}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] sort push failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] sort push failed: {ex.Message}");
             }
         }
 
@@ -2920,7 +2920,7 @@ namespace SideDesk.Services
                     }
                 };
                 string json = NJson.JsonConvert.SerializeObject(payload);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] create module POST {CreateItemEndpoint}: localId={item.Id}");
+                Framework.RuntimeLog.Debug($"[CloudSync] create module POST {CreateItemEndpoint}: localId={item.Id}");
 
                 using var content = new StringContent(json, Encoding.UTF8, "application/json");
                 using var req = new HttpRequestMessage(HttpMethod.Post, CreateItemEndpoint) { Content = content };
@@ -2928,7 +2928,7 @@ namespace SideDesk.Services
 
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 string respBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] create module response: {respBody}");
+                Framework.RuntimeLog.Debug($"[CloudSync] create module response: {respBody}");
 
                 var root = JObject.Parse(respBody);
                 if (root["code"]?.ToObject<int>() == 200)
@@ -2944,7 +2944,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] create module failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] create module failed: {ex.Message}");
                 return null;
             }
         }

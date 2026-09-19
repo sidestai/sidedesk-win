@@ -47,7 +47,7 @@ public static class LocalDbService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] snapshot failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] snapshot failed: {ex.Message}");
             return false;
         }
     }
@@ -394,7 +394,7 @@ DROP TABLE local_data_variable_old;";
         // 宁可丢弃这一次保存（未落盘的改动在重启重载后由用户重做），也绝不毁数据。
         if (!string.IsNullOrEmpty(mgr.LoadedScope) && mgr.LoadedScope != scope)
         {
-            System.Diagnostics.Debug.WriteLine(
+            Framework.RuntimeLog.Debug(
                 $"[LocalDb] save rejected: manager scope '{mgr.LoadedScope}' != current scope '{scope}' (account switched, window reload pending)");
             return;
         }
@@ -627,7 +627,7 @@ WHERE row_uid = $uid;";
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] failed to write back server row ID: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] failed to write back server row ID: {ex.Message}");
         }
     }
 
@@ -659,7 +659,7 @@ WHERE row_uid = $uid;";
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] failed to query server row ID: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] failed to query server row ID: {ex.Message}");
         }
         return result;
     }
@@ -1056,7 +1056,7 @@ ON CONFLICT(key) DO UPDATE SET value=excluded.value;";
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] load delete tombstones failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] load delete tombstones failed: {ex.Message}");
         }
         return (bars, items);
 
@@ -1090,7 +1090,7 @@ ON CONFLICT(key) DO UPDATE SET value=excluded.value;";
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] mark tombstones synced failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] mark tombstones synced failed: {ex.Message}");
         }
 
         static void Mark(SqliteConnection conn, string table, string scope, IReadOnlyList<string> ids)
@@ -1135,7 +1135,7 @@ ON CONFLICT(key) DO UPDATE SET value=excluded.value;";
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] hard delete rows failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] hard delete rows failed: {ex.Message}");
         }
 
         // 只删当前作用域的行；按 IN 分批规避 SQLite 参数上限
@@ -1182,11 +1182,11 @@ ON CONFLICT(key) DO UPDATE SET value=excluded.value;";
                 total += cmd.ExecuteNonQuery();
             }
             tx.Commit();
-            if (total > 0) System.Diagnostics.Debug.WriteLine($"[LocalDb] purged {total} expired delete tombstones");
+            if (total > 0) Framework.RuntimeLog.Debug($"[LocalDb] purged {total} expired delete tombstones");
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] purge tombstones failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] purge tombstones failed: {ex.Message}");
         }
     }
 
@@ -1607,7 +1607,7 @@ ON CONFLICT(date) DO NOTHING;";
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] failed to import windows.json: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] failed to import windows.json: {ex.Message}");
             return false;
         }
     }

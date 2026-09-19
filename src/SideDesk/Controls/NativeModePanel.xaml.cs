@@ -222,7 +222,7 @@ namespace SideDesk.Controls
             _todoReminderTimer.Tick += TodoReminderTick;
             _todoReminderTimer.Start();
 
-            Debug.WriteLine("[NativeModePanel] global services initialized");
+            Framework.RuntimeLog.Debug("[NativeModePanel] global services initialized");
         }
 
         private void NativeModePanel_Loaded(object sender, RoutedEventArgs e)
@@ -313,7 +313,7 @@ namespace SideDesk.Controls
             foreach (var wv in _panelWebViews)
             {
                 try { wv.Dispose(); }
-                catch (Exception ex) { Debug.WriteLine($"[NativeModePanel] failed to dispose embedded web component: {ex.Message}"); }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[NativeModePanel] failed to dispose embedded web component: {ex.Message}"); }
             }
             _panelWebViews.Clear();
         }
@@ -948,7 +948,7 @@ namespace SideDesk.Controls
             }
             catch (System.Exception ex)
             {
-                Debug.WriteLine($"[NativeModePanel] failed to notify server to delete module: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[NativeModePanel] failed to notify server to delete module: {ex.Message}");
             }
         }
 
@@ -994,7 +994,7 @@ namespace SideDesk.Controls
             if (!stillReferenced)
             {
                 Services.Plugins.PluginLoaderService.Instance.UnloadPlugin(pluginId);
-                Debug.WriteLine($"[NativeModePanel] plugin {pluginId} has no remaining references, DLL unloaded");
+                Framework.RuntimeLog.Debug($"[NativeModePanel] plugin {pluginId} has no remaining references, DLL unloaded");
 
                 // AssemblyLoadContext.Unload() 是异步的，实际需要 Gen2 GC 才能回收 ALC 及其程序集。
                 // 延迟执行避免阻塞 UI；必须 Gen2 + WaitForPendingFinalizers + 二次 Collect。
@@ -1013,7 +1013,7 @@ namespace SideDesk.Controls
                     }
                     catch { /* ignore */ }
 
-                    Debug.WriteLine($"[NativeModePanel] plugin {pluginId} ALC reclaim completed");
+                    Framework.RuntimeLog.Debug($"[NativeModePanel] plugin {pluginId} ALC reclaim completed");
                 });
             }
         }
@@ -2048,7 +2048,7 @@ namespace SideDesk.Controls
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[WebBaidu] WebView2 init failed: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[WebBaidu] WebView2 init failed: {ex.Message}");
                 }
             };
 
@@ -8637,7 +8637,7 @@ namespace SideDesk.Controls
                                 : Services.DataPollingService.Instance.FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
                             await Services.DataPollingService.Instance.RefreshItemAsync(target);
                         }
-                        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[DataDashboard] manual refresh failed {capturedDash.Label}: {ex.Message}"); }
+                        catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataDashboard] manual refresh failed {capturedDash.Label}: {ex.Message}"); }
                     };
                     dashItemMenu.Items.Add(refreshItem);
 
@@ -10666,7 +10666,7 @@ namespace SideDesk.Controls
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[VoiceHotkey] start failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[VoiceHotkey] start failed: {ex.Message}");
                 _voiceSession = false;
                 return false;
             }
@@ -10702,7 +10702,7 @@ namespace SideDesk.Controls
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[VoiceButton] start failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[VoiceButton] start failed: {ex.Message}");
                 _voiceSession = false;
             }
         }
@@ -10753,7 +10753,7 @@ namespace SideDesk.Controls
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[MobileVoice] remote start failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[MobileVoice] remote start failed: {ex.Message}");
                 _voiceSession = false;
                 _voiceSessionByRemote = false;
                 return false;
@@ -10890,7 +10890,7 @@ namespace SideDesk.Controls
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[MobileVoice] open QR popup failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[MobileVoice] open QR popup failed: {ex.Message}");
                 if (_voiceQrStatusRef != null)
                     _voiceQrStatusRef.Text = Framework.Lang.TF("nativePanel.voiceInitializationFailed", ex.Message);
             }
@@ -11151,7 +11151,7 @@ namespace SideDesk.Controls
                 // 7. 更新UI显示
                 UpdateTeleportWidget();
 
-                Debug.WriteLine($"window teleported to left dock area: {windowInfo.Title}");
+                Framework.RuntimeLog.Debug($"window teleported to left dock area: {windowInfo.Title}");
             }
             catch (Exception ex)
             {
@@ -11218,7 +11218,7 @@ namespace SideDesk.Controls
                 NativeMethods.SetWindowPos(hwnd, IntPtr.Zero,
                     work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top,
                     SetWindowPosFlags.SWP_NOZORDER | SetWindowPosFlags.SWP_NOACTIVATE | SetWindowPosFlags.SWP_FRAMECHANGED);
-                Debug.WriteLine($"teleported window maximize clamped to work area: {hwnd}");
+                Framework.RuntimeLog.Debug($"teleported window maximize clamped to work area: {hwnd}");
             }
 
             if (listChanged) UpdateTeleportWidget();
@@ -11244,11 +11244,11 @@ namespace SideDesk.Controls
                     SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOZORDER |
                     SetWindowPosFlags.SWP_NOACTIVATE | SetWindowPosFlags.SWP_FRAMECHANGED);
 
-                Debug.WriteLine($"window hidden from taskbar: {hwnd}");
+                Framework.RuntimeLog.Debug($"window hidden from taskbar: {hwnd}");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"failed to hide taskbar icon: {ex.Message}");
+                Framework.RuntimeLog.Debug($"failed to hide taskbar icon: {ex.Message}");
             }
         }
 
@@ -11442,7 +11442,7 @@ namespace SideDesk.Controls
                 // 更新UI
                 UpdateTeleportWidget();
 
-                Debug.WriteLine($"window restored to taskbar: {hwnd}");
+                Framework.RuntimeLog.Debug($"window restored to taskbar: {hwnd}");
             }
             catch (Exception ex)
             {
@@ -11471,11 +11471,11 @@ namespace SideDesk.Controls
                 // 确保窗口显示
                 NativeMethods.ShowWindow(hwnd, NativeMethods.SW_SHOW);
                 
-                Debug.WriteLine($"window brought to foreground: {hwnd}");
+                Framework.RuntimeLog.Debug($"window brought to foreground: {hwnd}");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"failed to bring window to foreground: {ex.Message}");
+                Framework.RuntimeLog.Debug($"failed to bring window to foreground: {ex.Message}");
             }
         }
 

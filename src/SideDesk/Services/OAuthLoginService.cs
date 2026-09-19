@@ -51,7 +51,7 @@ namespace SideDesk.Services
                 listener = StartLoopbackListener(out int port);
                 if (listener == null)
                 {
-                    Debug.WriteLine("[OAuth] no loopback port available, abort browser login");
+                    Framework.RuntimeLog.Debug("[OAuth] no loopback port available, abort browser login");
                     return null;
                 }
                 string redirectUri = $"http://127.0.0.1:{port}/callback";
@@ -60,7 +60,7 @@ namespace SideDesk.Services
                 string authorizeUrl = BuildAuthorizeUrl(redirectUri, codeChallenge, state);
                 if (!TryOpenBrowser(authorizeUrl))
                 {
-                    Debug.WriteLine("[OAuth] failed to launch system browser");
+                    Framework.RuntimeLog.Debug("[OAuth] failed to launch system browser");
                     return null;
                 }
 
@@ -75,7 +75,7 @@ namespace SideDesk.Services
                 }
                 catch (OperationCanceledException)
                 {
-                    Debug.WriteLine("[OAuth] login timed out or cancelled");
+                    Framework.RuntimeLog.Debug("[OAuth] login timed out or cancelled");
                     return null;
                 }
                 if (string.IsNullOrEmpty(code)) return null;
@@ -85,7 +85,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[OAuth] browser login error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[OAuth] browser login error: {ex.Message}");
                 return null;
             }
             finally
@@ -125,12 +125,12 @@ namespace SideDesk.Services
                     listener.Prefixes.Add($"http://127.0.0.1:{p}/");
                     listener.Start();
                     port = p;
-                    Debug.WriteLine($"[OAuth] loopback listener started on http://127.0.0.1:{p}/callback");
+                    Framework.RuntimeLog.Debug($"[OAuth] loopback listener started on http://127.0.0.1:{p}/callback");
                     return listener;
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[OAuth] bind 127.0.0.1:{p} failed (attempt {attempt + 1}/5): {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[OAuth] bind 127.0.0.1:{p} failed (attempt {attempt + 1}/5): {ex.Message}");
                     try { listener.Close(); } catch { }
                 }
             }
@@ -172,7 +172,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[OAuth] Process.Start(browser) failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[OAuth] Process.Start(browser) failed: {ex.Message}");
                 return false;
             }
         }
@@ -203,7 +203,7 @@ namespace SideDesk.Services
                 catch (Exception ex)
                 {
                     // 监听被停止等致命错误：结束等待
-                    Debug.WriteLine($"[OAuth] listener accept error: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[OAuth] listener accept error: {ex.Message}");
                     return null;
                 }
 
@@ -232,7 +232,7 @@ namespace SideDesk.Services
 
                     if (string.IsNullOrEmpty(code) || !string.Equals(recvState, expectedState, StringComparison.Ordinal))
                     {
-                        Debug.WriteLine($"[OAuth] callback rejected: state mismatch or missing code (state={recvState})");
+                        Framework.RuntimeLog.Debug($"[OAuth] callback rejected: state mismatch or missing code (state={recvState})");
                         WriteHtml(ctx.Response, 400, BuildCallbackHtml(false, "登录状态校验失败（state 不匹配或缺少授权码），请返回客户端重试。"));
                         return null;
                     }
@@ -242,7 +242,7 @@ namespace SideDesk.Services
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[OAuth] callback handling error: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[OAuth] callback handling error: {ex.Message}");
                     return null;
                 }
             }
@@ -277,17 +277,17 @@ namespace SideDesk.Services
                 string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
-                    Debug.WriteLine($"[OAuth] token exchange failed {(int)resp.StatusCode}: {body}");
+                    Framework.RuntimeLog.Debug($"[OAuth] token exchange failed {(int)resp.StatusCode}: {body}");
                     return null;
                 }
                 string? accessToken = ExtractAccessToken(body);
                 if (string.IsNullOrEmpty(accessToken))
-                    Debug.WriteLine($"[OAuth] token response has no access_token: {body}");
+                    Framework.RuntimeLog.Debug($"[OAuth] token response has no access_token: {body}");
                 return accessToken;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[OAuth] token exchange error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[OAuth] token exchange error: {ex.Message}");
                 return null;
             }
         }
@@ -344,12 +344,12 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[OAuth] handoff: read AccountToken failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[OAuth] handoff: read AccountToken failed: {ex.Message}");
                 return null;
             }
             if (string.IsNullOrEmpty(token))
             {
-                Debug.WriteLine("[OAuth] handoff: not logged in, skip code issuing");
+                Framework.RuntimeLog.Debug("[OAuth] handoff: not logged in, skip code issuing");
                 return null;
             }
 
@@ -367,17 +367,17 @@ namespace SideDesk.Services
                 string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
-                    Debug.WriteLine($"[OAuth] handoff code request failed {(int)resp.StatusCode}: {body}");
+                    Framework.RuntimeLog.Debug($"[OAuth] handoff code request failed {(int)resp.StatusCode}: {body}");
                     return null;
                 }
                 string? code = ExtractHandoffCode(body);
                 if (string.IsNullOrEmpty(code))
-                    Debug.WriteLine($"[OAuth] handoff response has no code: {body}");
+                    Framework.RuntimeLog.Debug($"[OAuth] handoff response has no code: {body}");
                 return code;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[OAuth] handoff code error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[OAuth] handoff code error: {ex.Message}");
                 return null;
             }
         }

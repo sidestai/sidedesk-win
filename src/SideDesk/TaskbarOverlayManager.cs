@@ -305,7 +305,7 @@ namespace SideDesk
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[GetWindowDetails][WMI] {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[GetWindowDetails][WMI] {ex.Message}");
                 }
             }
 
@@ -450,13 +450,13 @@ namespace SideDesk
                     }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine($"[Rescan][{w.Title}] {ex.Message}");
+                        Framework.RuntimeLog.Debug($"[Rescan][{w.Title}] {ex.Message}");
                     }
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Rescan] {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Rescan] {ex.Message}");
             }
         }
 
@@ -546,7 +546,7 @@ namespace SideDesk
                     }
                     catch (Exception saveEx)
                     {
-                        Debug.WriteLine($"[LockWindowTitle][SaveRule] {saveEx.Message}");
+                        Framework.RuntimeLog.Debug($"[LockWindowTitle][SaveRule] {saveEx.Message}");
                     }
                 }
 
@@ -554,7 +554,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[LockWindowTitle] Failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[LockWindowTitle] Failed: {ex.Message}");
                 return false;
             }
         }
@@ -607,7 +607,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[UnlockWindowTitle] Failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[UnlockWindowTitle] Failed: {ex.Message}");
                 return false;
             }
         }
@@ -666,7 +666,7 @@ namespace SideDesk
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[Watchdog] hwnd=0x{hwnd.ToInt64():X} {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[Watchdog] hwnd=0x{hwnd.ToInt64():X} {ex.Message}");
                 }
             }
 
@@ -727,13 +727,13 @@ namespace SideDesk
                     }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine($"[RestoreLocksFromRules][{w.Title}] {ex.Message}");
+                        Framework.RuntimeLog.Debug($"[RestoreLocksFromRules][{w.Title}] {ex.Message}");
                     }
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[RestoreLocksFromRules] {ex.Message}");
+                Framework.RuntimeLog.Debug($"[RestoreLocksFromRules] {ex.Message}");
             }
 
             // 启动重扫定时器：即使本轮未命中任何窗口，后续有应用启动时也能被识别。

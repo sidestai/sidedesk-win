@@ -146,7 +146,7 @@ public class DataTemplateManager
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DataTemplate] failed to load template file {file}: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[DataTemplate] failed to load template file {file}: {ex.Message}");
                 }
             }
         }

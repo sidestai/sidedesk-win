@@ -69,7 +69,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[VoiceHotkey] start error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[VoiceHotkey] start error: {ex.Message}");
             }
         }
 
@@ -108,7 +108,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[VoiceHotkey] stop error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[VoiceHotkey] stop error: {ex.Message}");
             }
         }
 
@@ -126,7 +126,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[VoiceButton] finish error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[VoiceButton] finish error: {ex.Message}");
             }
         }
 

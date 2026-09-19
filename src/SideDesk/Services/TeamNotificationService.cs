@@ -126,7 +126,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[TeamNotify] backfill pending team notifications failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[TeamNotify] backfill pending team notifications failed: {ex.Message}");
             }
         }
 
@@ -202,7 +202,7 @@ namespace SideDesk.Services
             NotificationService.Instance.ForgetReadMarker(payload.Id);
             NotificationService.Instance.RemoveById(payload.Id);
             lock (_seen) _seen.Remove(payload.Id);
-            Debug.WriteLine($"[TeamNotify] repush team notification: {payload.Id}");
+            Framework.RuntimeLog.Debug($"[TeamNotify] repush team notification: {payload.Id}");
             Enqueue(payload);
         }
 
@@ -218,7 +218,7 @@ namespace SideDesk.Services
             if (NotificationService.Instance.ContainsId(payload.Id)) return;
 
             NotificationService.Instance.Enqueue(payload);
-            Debug.WriteLine($"[TeamNotify] enqueued team notification: {payload.Id} (mode={payload.DisplayMode})");
+            Framework.RuntimeLog.Debug($"[TeamNotify] enqueued team notification: {payload.Id} (mode={payload.DisplayMode})");
         }
 
         #endregion

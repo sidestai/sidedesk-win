@@ -130,7 +130,7 @@ namespace SideDesk.Services
             req.Headers.TryAddWithoutValidation("Authorization",
                 $"AWS4-HMAC-SHA256 Credential={_src.AccessKeyId}/{scope}, SignedHeaders={signedHeaders}, Signature={signature}");
 
-            System.Diagnostics.Debug.WriteLine($"[S3] {method.Method} {url}");
+            Framework.RuntimeLog.Debug($"[S3] {method.Method} {url}");
             return await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
         }
 
@@ -162,7 +162,7 @@ namespace SideDesk.Services
                     string xml = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (!resp.IsSuccessStatusCode)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[S3] list failed: HTTP {(int)resp.StatusCode} - {xml}");
+                        Framework.RuntimeLog.Debug($"[S3] list failed: HTTP {(int)resp.StatusCode} - {xml}");
                         return null;
                     }
 
@@ -201,7 +201,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[S3] list error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[S3] list error: {ex.Message}");
                 return null;
             }
         }
@@ -266,7 +266,7 @@ namespace SideDesk.Services
                 if (!resp.IsSuccessStatusCode)
                 {
                     string err = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    System.Diagnostics.Debug.WriteLine($"[S3] upload failed: HTTP {(int)resp.StatusCode} - {err}");
+                    Framework.RuntimeLog.Debug($"[S3] upload failed: HTTP {(int)resp.StatusCode} - {err}");
                     LastUploadError = resp.StatusCode == HttpStatusCode.Forbidden
                         ? Framework.Lang.T("cloudDrive.uploadNoWritePermission")
                         : Framework.Lang.T("cloudDrive.uploadFailedReason");
@@ -278,7 +278,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[S3] upload error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[S3] upload error: {ex.Message}");
                 LastUploadError = Framework.Lang.T("cloudDrive.uploadFailedReason");
                 return false;
             }
@@ -303,7 +303,7 @@ namespace SideDesk.Services
                 if (!resp.IsSuccessStatusCode)
                 {
                     string err = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    System.Diagnostics.Debug.WriteLine($"[S3] download failed: HTTP {(int)resp.StatusCode} - {err}");
+                    Framework.RuntimeLog.Debug($"[S3] download failed: HTTP {(int)resp.StatusCode} - {err}");
                     return false;
                 }
 
@@ -329,7 +329,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[S3] download error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[S3] download error: {ex.Message}");
                 return false;
             }
         }
@@ -346,7 +346,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[S3] mkdir error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[S3] mkdir error: {ex.Message}");
                 return false;
             }
         }
@@ -361,7 +361,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[S3] delete error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[S3] delete error: {ex.Message}");
                 return false;
             }
         }

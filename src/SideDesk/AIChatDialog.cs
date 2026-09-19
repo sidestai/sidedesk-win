@@ -551,8 +551,8 @@ namespace SideDesk
             // 注册表生效时（已登录）用服务端清单，否则内置工具（隐私模式）
             var tools = McpToolRegistryService.GetActiveToolDefinitions();
 
-            System.Diagnostics.Debug.WriteLine($"[AIChat] request: POST {url}");
-            System.Diagnostics.Debug.WriteLine($"[AIChat] model: {modelId}, ApiKey: {(string.IsNullOrEmpty(apiKey) ? "(empty)" : apiKey.Substring(0, Math.Min(6, apiKey.Length)) + "***")}");
+            Framework.RuntimeLog.Debug($"[AIChat] request: POST {url}");
+            Framework.RuntimeLog.Debug($"[AIChat] model: {modelId}, ApiKey: {(string.IsNullOrEmpty(apiKey) ? "(empty)" : apiKey.Substring(0, Math.Min(6, apiKey.Length)) + "***")}");
 
             // 构建带 system prompt 的消息列表
             var apiMessages = new List<Dictionary<string, object>>();
@@ -585,12 +585,12 @@ namespace SideDesk
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[AIChat] request failed: {(int)response.StatusCode} {response.StatusCode}");
-                    System.Diagnostics.Debug.WriteLine($"[AIChat] response body: {responseJson}");
+                    Framework.RuntimeLog.Debug($"[AIChat] request failed: {(int)response.StatusCode} {response.StatusCode}");
+                    Framework.RuntimeLog.Debug($"[AIChat] response body: {responseJson}");
                     throw new Exception($"{(int)response.StatusCode} {response.StatusCode} - {TruncateForDisplay(responseJson)}");
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[AIChat] response ok, length: {responseJson.Length}");
+                Framework.RuntimeLog.Debug($"[AIChat] response ok, length: {responseJson.Length}");
                 var responseObj = JObject.Parse(responseJson);
                 var choice = responseObj["choices"]?[0];
                 var message = choice?["message"];
@@ -624,7 +624,7 @@ namespace SideDesk
                     // UI 反馈
                     if (_statusText != null)
                         _statusText.Text = Framework.Lang.TF("aiChat.callingTool", funcName);
-                    System.Diagnostics.Debug.WriteLine($"[AIChat] tool call: {funcName}({funcArgs})");
+                    Framework.RuntimeLog.Debug($"[AIChat] tool call: {funcName}({funcArgs})");
 
                     // 执行工具
                     string toolResult = AIToolService.ExecuteTool(funcName, funcArgs);
@@ -655,7 +655,7 @@ namespace SideDesk
                 modelId = modelInfo.DefaultModelId;
 
             string url = apiBase + "/v1/chat/completions";
-            System.Diagnostics.Debug.WriteLine($"[AIChat] CallApiAsync request: POST {url}, model: {modelId}");
+            Framework.RuntimeLog.Debug($"[AIChat] CallApiAsync request: POST {url}, model: {modelId}");
 
             var requestBody = new
             {
@@ -675,8 +675,8 @@ namespace SideDesk
 
             if (!response.IsSuccessStatusCode)
             {
-                System.Diagnostics.Debug.WriteLine($"[AIChat] CallApiAsync request failed: {(int)response.StatusCode} {response.StatusCode}");
-                System.Diagnostics.Debug.WriteLine($"[AIChat] response body: {responseJson}");
+                Framework.RuntimeLog.Debug($"[AIChat] CallApiAsync request failed: {(int)response.StatusCode} {response.StatusCode}");
+                Framework.RuntimeLog.Debug($"[AIChat] response body: {responseJson}");
                 throw new Exception($"{(int)response.StatusCode} {response.StatusCode} - {TruncateForDisplay(responseJson)}");
             }
 
@@ -749,7 +749,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[AIChat] web mode WebView2 init failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[AIChat] web mode WebView2 init failed: {ex.Message}");
             }
         }
 

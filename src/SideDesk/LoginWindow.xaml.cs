@@ -186,7 +186,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Login] failed to intercept token: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Login] failed to intercept token: {ex.Message}");
             }
         }
 

@@ -85,12 +85,12 @@ namespace SideDesk.Services
             // 身份变更（访客↔已登录，或切换账号）→ 先停止旧连接再重新连接
             if (_running && _token != token)
             {
-                Debug.WriteLine("[BackendWS] connection identity changed, reconnecting");
+                Framework.RuntimeLog.Debug("[BackendWS] connection identity changed, reconnecting");
                 StopInternal();
             }
             else if (_running)
             {
-                Debug.WriteLine("[BackendWS] already running, skipping duplicate start");
+                Framework.RuntimeLog.Debug("[BackendWS] already running, skipping duplicate start");
                 return;
             }
 
@@ -98,7 +98,7 @@ namespace SideDesk.Services
             _running = true;
             _reconnectAttempts = 0;
             _cts = new CancellationTokenSource();
-            Debug.WriteLine(_token == null ? Framework.Lang.T("system.backendWsStartedGuest") : Framework.Lang.T("system.backendWsStartedLoggedIn"));
+            Framework.RuntimeLog.Debug(_token == null ? Framework.Lang.T("system.backendWsStartedGuest") : Framework.Lang.T("system.backendWsStartedLoggedIn"));
             _ = ConnectLoopAsync(_cts.Token);
         }
 
@@ -108,9 +108,9 @@ namespace SideDesk.Services
         public void Stop()
         {
             if (!_running) return;
-            Debug.WriteLine("[BackendWS] stopping...");
+            Framework.RuntimeLog.Debug("[BackendWS] stopping...");
             StopInternal();
-            Debug.WriteLine("[BackendWS] stopped");
+            Framework.RuntimeLog.Debug("[BackendWS] stopped");
         }
 
         private void StopInternal()
@@ -175,7 +175,7 @@ namespace SideDesk.Services
                         ? $"?deviceId={Uri.EscapeDataString(deviceId)}"
                         : $"?token={Uri.EscapeDataString(_token)}&deviceId={Uri.EscapeDataString(deviceId)}";
                     var uri = new Uri($"{wsBase}{query}");
-                    Debug.WriteLine($"[BackendWS] connecting to {wsBase.Host}:{probePort} ({(string.IsNullOrEmpty(_token) ? "guest" : "logged in")}) ...");
+                    Framework.RuntimeLog.Debug($"[BackendWS] connecting to {wsBase.Host}:{probePort} ({(string.IsNullOrEmpty(_token) ? "guest" : "logged in")}) ...");
 
                     using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(token);
                     connectCts.CancelAfter(TimeSpan.FromSeconds(10)); // 连接超时 10 秒
@@ -185,7 +185,7 @@ namespace SideDesk.Services
                     // 连接成功
                     _connected = true;
                     _reconnectAttempts = 0;
-                    Debug.WriteLine("[BackendWS] connected");
+                    Framework.RuntimeLog.Debug("[BackendWS] connected");
                     Connected?.Invoke();
                     StartHeartbeat(token);
 
@@ -198,7 +198,7 @@ namespace SideDesk.Services
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[BackendWS] connection error: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[BackendWS] connection error: {ex.Message}");
                 }
 
                 // 连接断开
@@ -215,13 +215,13 @@ namespace SideDesk.Services
                     _reconnectAttempts++;
                     if (_reconnectAttempts > MaxReconnectAttempts)
                     {
-                        Debug.WriteLine($"[BackendWS] max reconnect attempts ({MaxReconnectAttempts}) reached, giving up");
+                        Framework.RuntimeLog.Debug($"[BackendWS] max reconnect attempts ({MaxReconnectAttempts}) reached, giving up");
                         _running = false;
                         break;
                     }
 
                     int delay = Math.Min(BaseReconnectDelayMs * (1 << Math.Min(_reconnectAttempts - 1, 5)), 60_000);
-                    Debug.WriteLine($"[BackendWS] retry #{_reconnectAttempts} in {delay / 1000}s...");
+                    Framework.RuntimeLog.Debug($"[BackendWS] retry #{_reconnectAttempts} in {delay / 1000}s...");
                     try { await Task.Delay(delay, token).ConfigureAwait(false); }
                     catch (OperationCanceledException) { break; }
                 }
@@ -243,7 +243,7 @@ namespace SideDesk.Services
                     result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
                     if (result.MessageType == WebSocketMessageType.Close)
                     {
-                        Debug.WriteLine($"[BackendWS] server closed connection: {result.CloseStatusDescription}");
+                        Framework.RuntimeLog.Debug($"[BackendWS] server closed connection: {result.CloseStatusDescription}");
                         try
                         {
                             await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "closing",
@@ -259,9 +259,9 @@ namespace SideDesk.Services
                 if (ms.Length > 0 && result.MessageType == WebSocketMessageType.Text)
                 {
                     var text = Encoding.UTF8.GetString(ms.ToArray());
-                    Debug.WriteLine($"[BackendWS] message received: {text}");
+                    Framework.RuntimeLog.Debug($"[BackendWS] message received: {text}");
                     try { MessageReceived?.Invoke(text); }
-                    catch (Exception ex) { Debug.WriteLine($"[BackendWS] message dispatch error (swallowed, receive loop unaffected): {ex}"); }
+                    catch (Exception ex) { Framework.RuntimeLog.Debug($"[BackendWS] message dispatch error (swallowed, receive loop unaffected): {ex}"); }
                 }
             }
         }
@@ -285,7 +285,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[BackendWS] send failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[BackendWS] send failed: {ex.Message}");
             }
             finally
             {

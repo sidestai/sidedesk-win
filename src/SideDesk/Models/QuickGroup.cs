@@ -492,7 +492,7 @@ namespace SideDesk.Models
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[QuickGroup] quickgroups.json migration failed: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[QuickGroup] quickgroups.json migration failed: {ex.Message}");
                 }
                 return changed;
             }
@@ -577,7 +577,7 @@ namespace SideDesk.Models
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[QuickGroup] {fileName} migration failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[QuickGroup] {fileName} migration failed: {ex.Message}");
                 return false;
             }
         }

@@ -241,7 +241,7 @@ public partial class TeamLibraryWindow : Window
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[TeamLibrary] failed to restore module data: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[TeamLibrary] failed to restore module data: {ex.Message}");
             }
         }
 
@@ -317,12 +317,12 @@ public partial class TeamLibraryWindow : Window
                         panel.FileItems = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.List<FileAreaItem>>(listJson) ?? new();
                         break;
                 }
-                System.Diagnostics.Debug.WriteLine($"[TeamLibrary] module row data pulled: {panel.Type}, {rowsArr.Count} rows");
+                Framework.RuntimeLog.Debug($"[TeamLibrary] module row data pulled: {panel.Type}, {rowsArr.Count} rows");
             });
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[TeamLibrary] failed to pull row data: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[TeamLibrary] failed to pull row data: {ex.Message}");
         }
     }
 

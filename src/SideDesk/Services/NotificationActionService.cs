@@ -87,13 +87,13 @@ namespace SideDesk.Services
                         break;
 
                     default:
-                        Debug.WriteLine($"[NotificationAction] unknown action type: {action.Type}");
+                        Framework.RuntimeLog.Debug($"[NotificationAction] unknown action type: {action.Type}");
                         break;
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[NotificationAction] action {action.Type} error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[NotificationAction] action {action.Type} error: {ex.Message}");
             }
         }
 
@@ -158,7 +158,7 @@ namespace SideDesk.Services
                 return;
             }
 
-            Debug.WriteLine($"[NotificationAction] team {(isInvite ? "invite" : "apply")} {applicationId} {decision}ed");
+            Framework.RuntimeLog.Debug($"[NotificationAction] team {(isInvite ? "invite" : "apply")} {applicationId} {decision}ed");
             TeamNotificationService.Instance.RemoveForApplication(applicationId);
             // 接受邀请才改变本人成员关系（需重建团队切换下拉）；管理员审批他人申请只刷新团队页列表
             (Application.Current as App)?.NotifySettingsTeamChanged(membershipChanged: isInvite && accepted);
@@ -317,12 +317,12 @@ namespace SideDesk.Services
                     if (process != null)
                     {
                         await process.WaitForExitAsync();
-                        Debug.WriteLine($"[NotificationAction] command finished (exit={process.ExitCode}): {command}");
+                        Framework.RuntimeLog.Debug($"[NotificationAction] command finished (exit={process.ExitCode}): {command}");
                     }
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[NotificationAction] command execution failed: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[NotificationAction] command execution failed: {ex.Message}");
                 }
             });
         }

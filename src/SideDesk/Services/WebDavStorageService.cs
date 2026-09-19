@@ -66,7 +66,7 @@ namespace SideDesk.Services
                 string xml = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode && (int)resp.StatusCode != 207)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[WebDAV] PROPFIND failed: HTTP {(int)resp.StatusCode}");
+                    Framework.RuntimeLog.Debug($"[WebDAV] PROPFIND failed: HTTP {(int)resp.StatusCode}");
                     return null;
                 }
 
@@ -114,7 +114,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[WebDAV] PROPFIND error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[WebDAV] PROPFIND error: {ex.Message}");
                 return null;
             }
         }
@@ -194,7 +194,7 @@ namespace SideDesk.Services
                 if (!resp.IsSuccessStatusCode)
                 {
                     string err = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    System.Diagnostics.Debug.WriteLine($"[WebDAV] upload failed: HTTP {(int)resp.StatusCode} - {err}");
+                    Framework.RuntimeLog.Debug($"[WebDAV] upload failed: HTTP {(int)resp.StatusCode} - {err}");
                     LastUploadError = resp.StatusCode == HttpStatusCode.Forbidden
                         ? Framework.Lang.T("cloudDrive.uploadNoWritePermission")
                         : Framework.Lang.T("cloudDrive.uploadFailedReason");
@@ -206,7 +206,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[WebDAV] upload error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[WebDAV] upload error: {ex.Message}");
                 LastUploadError = Framework.Lang.T("cloudDrive.uploadFailedReason");
                 return false;
             }
@@ -231,7 +231,7 @@ namespace SideDesk.Services
                 using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[WebDAV] download failed: HTTP {(int)resp.StatusCode}");
+                    Framework.RuntimeLog.Debug($"[WebDAV] download failed: HTTP {(int)resp.StatusCode}");
                     return false;
                 }
 
@@ -257,7 +257,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[WebDAV] download error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[WebDAV] download error: {ex.Message}");
                 return false;
             }
         }
@@ -274,7 +274,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[WebDAV] mkdir error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[WebDAV] mkdir error: {ex.Message}");
                 return false;
             }
         }
@@ -290,7 +290,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[WebDAV] delete error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[WebDAV] delete error: {ex.Message}");
                 return false;
             }
         }

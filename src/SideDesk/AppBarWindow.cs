@@ -74,7 +74,7 @@ namespace SideDesk
             data.uCallbackMessage = _callbackMessageId;
             NativeMethods.SHAppBarMessage(AppBarMessage.ABM_NEW, ref data);
             
-            System.Diagnostics.Debug.WriteLine($"[AppBar] ABM_NEW registered - hwnd={hwnd}");
+            Framework.RuntimeLog.Debug($"[AppBar] ABM_NEW registered - hwnd={hwnd}");
             LogEvent($"AppBarRegistered - hwnd={hwnd}");
 
             IsAppBarRegistered = true;
@@ -96,7 +96,7 @@ namespace SideDesk
         {
             if (!IsAppBarRegistered) return;
 
-            System.Diagnostics.Debug.WriteLine($"[AppBar] UnregisterAppBar called");
+            Framework.RuntimeLog.Debug($"[AppBar] UnregisterAppBar called");
             LogEvent("AppBarUnregister");
 
             UnlockPosition();
@@ -109,7 +109,7 @@ namespace SideDesk
             {
                 var data = CreateAppBarData(hwnd);
                 NativeMethods.SHAppBarMessage(AppBarMessage.ABM_REMOVE, ref data);
-                System.Diagnostics.Debug.WriteLine($"[AppBar] ABM_REMOVE called with hwnd={hwnd}");
+                Framework.RuntimeLog.Debug($"[AppBar] ABM_REMOVE called with hwnd={hwnd}");
                 LogEvent($"AppBarRemoved - hwnd={hwnd}");
             }
 
@@ -144,8 +144,8 @@ namespace SideDesk
                 double scaleY = dpiY / 96.0;
                 int appBarWidthPhysical = (int)Math.Round(AppBarWidth * scaleX);
 
-                System.Diagnostics.Debug.WriteLine($"[AppBar] Monitor: L={monitorRect.Left} T={monitorRect.Top} R={monitorRect.Right} B={monitorRect.Bottom}");
-                System.Diagnostics.Debug.WriteLine($"[AppBar] WorkArea: L={workArea.Left} T={workArea.Top} R={workArea.Right} B={workArea.Bottom}");
+                Framework.RuntimeLog.Debug($"[AppBar] Monitor: L={monitorRect.Left} T={monitorRect.Top} R={monitorRect.Right} B={monitorRect.Bottom}");
+                Framework.RuntimeLog.Debug($"[AppBar] WorkArea: L={workArea.Left} T={workArea.Top} R={workArea.Right} B={workArea.Bottom}");
 
                 // 计算 AppBar 占用区域（物理像素）
                 var data = CreateAppBarData(hwnd);
@@ -166,7 +166,7 @@ namespace SideDesk
                     data.rc.Bottom = workArea.Bottom;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[AppBar] Before QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
+                Framework.RuntimeLog.Debug($"[AppBar] Before QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
 
                 // 保存期望矩形：当系统 AppBar 协调失败返回无效矩形时用于回退，
                 // 避免窗口停留在初始的居中大尺寸位置
@@ -174,15 +174,15 @@ namespace SideDesk
 
                 // 查询并设置位置
                 NativeMethods.SHAppBarMessage(AppBarMessage.ABM_QUERYPOS, ref data);
-                System.Diagnostics.Debug.WriteLine($"[AppBar] After QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
+                Framework.RuntimeLog.Debug($"[AppBar] After QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
 
                 NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
-                System.Diagnostics.Debug.WriteLine($"[AppBar] After SETPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
+                Framework.RuntimeLog.Debug($"[AppBar] After SETPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
 
                 // 系统返回无效矩形时回退到期望矩形，确保窗口仍停靠到屏幕边缘
                 if (data.rc.Width <= 0 || data.rc.Height <= 0)
                 {
-                    System.Diagnostics.Debug.WriteLine("[AppBar] SETPOS returned invalid rect, falling back to expected rect");
+                    Framework.RuntimeLog.Debug("[AppBar] SETPOS returned invalid rect, falling back to expected rect");
                     LogEvent($"PositionAppBar fallback - expected L={expectedRc.Left} T={expectedRc.Top} R={expectedRc.Right} B={expectedRc.Bottom}");
                     data.rc = expectedRc;
                     // 回退矩形必须重新注册给系统，否则工作区不会为 AppBar 保留空间，
@@ -190,14 +190,14 @@ namespace SideDesk
                     NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[AppBar] DPI: {dpiX}x{dpiY}, Scale: {scaleX}x{scaleY}");
+                Framework.RuntimeLog.Debug($"[AppBar] DPI: {dpiX}x{dpiY}, Scale: {scaleX}x{scaleY}");
 
                 // 移动窗口到 AppBar 位置（转换为 WPF 逻辑像素）
                 double newLeft = data.rc.Left / scaleX;
                 double newTop = data.rc.Top / scaleY;
                 double newWidth = data.rc.Width / scaleX;
                 double newHeight = data.rc.Height / scaleY;
-                System.Diagnostics.Debug.WriteLine($"[AppBar] Window pos: Left={newLeft} Top={newTop} Width={newWidth} Height={newHeight}");
+                Framework.RuntimeLog.Debug($"[AppBar] Window pos: Left={newLeft} Top={newTop} Width={newWidth} Height={newHeight}");
 
                 UnlockPosition();
                 this.Left = newLeft;
@@ -279,7 +279,7 @@ namespace SideDesk
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
             // 确保关闭前释放 AppBar
-            System.Diagnostics.Debug.WriteLine($"[AppBarWindow] OnClosing - Reason: {e}");
+            Framework.RuntimeLog.Debug($"[AppBarWindow] OnClosing - Reason: {e}");
             LogEvent("OnClosing");
             UnregisterAppBar();
             base.OnClosing(e);
@@ -287,7 +287,7 @@ namespace SideDesk
 
         protected override void OnClosed(EventArgs e)
         {
-            System.Diagnostics.Debug.WriteLine($"[AppBarWindow] OnClosed");
+            Framework.RuntimeLog.Debug($"[AppBarWindow] OnClosed");
             LogEvent("OnClosed");
             UnregisterAppBar();
             base.OnClosed(e);
@@ -307,7 +307,7 @@ namespace SideDesk
                 string timestamp = DateTime.Now.ToString("HH:mm:ss.fff");
                 string logLine = $"[{timestamp}] [AppBarWindow] {eventName} - Title={Title}, Handle={new System.Windows.Interop.WindowInteropHelper(this).Handle}";
                 
-                System.Diagnostics.Debug.WriteLine(logLine);
+                Framework.RuntimeLog.Debug(logLine);
                 
                 // 写入文件日志
                 string logDir = System.IO.Path.Combine(

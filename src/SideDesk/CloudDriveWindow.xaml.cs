@@ -291,7 +291,7 @@ namespace SideDesk
 
                 if (ok) successCount++;
                 else
-                    System.Diagnostics.Debug.WriteLine($"[CloudDrive] \u4E0A\u4F20\u5931\u8D25: {fileName}");
+                    Framework.RuntimeLog.Debug($"[CloudDrive] \u4E0A\u4F20\u5931\u8D25: {fileName}");
             }
 
             _uploading = false;

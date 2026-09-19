@@ -475,7 +475,7 @@ public class WindowConfigManager
                 {
                     // db 损坏/读取失败：改名留存坏库便于人工修复（SQLite WAL 下极罕见）；
                     // windows.json 快照已停止写盘不再作为回滚源，窗口数据由云同步从服务端重新拉取
-                    System.Diagnostics.Debug.WriteLine($"[LocalDb] database read failed: {dbEx.Message}");
+                    Framework.RuntimeLog.Debug($"[LocalDb] database read failed: {dbEx.Message}");
                     try
                     {
                         string corrupt = Services.LocalDbService.DbPath + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
@@ -611,7 +611,7 @@ public class WindowConfigManager
                     mgr.LeftDock.WindowIds.Remove(w.Id);
                     mgr.RightDock.WindowIds.Remove(w.Id);
                     changed = true;
-                    System.Diagnostics.Debug.WriteLine($"[WindowConfig] merged duplicate windows: removed {w.Name} ({w.Id}), kept {keep.Id}");
+                    Framework.RuntimeLog.Debug($"[WindowConfig] merged duplicate windows: removed {w.Name} ({w.Id}), kept {keep.Id}");
                 }
             }
             File.WriteAllText(flagPath, DateTime.Now.ToString("o"));
@@ -687,7 +687,7 @@ public class WindowConfigManager
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LocalDb] save failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[LocalDb] save failed: {ex.Message}");
         }
     
         // 行级同步：任何配置保存后通知 CloudSyncService（防抖 2s + 快照对比确保不重复推送）
@@ -902,6 +902,6 @@ public class WindowConfigManager
             if (!RightDock.WindowIds.Contains(win.Id)) { RightDock.WindowIds.Add(win.Id); changed = true; }
         }
         if (changed)
-            System.Diagnostics.Debug.WriteLine($"[WindowConfig] dock membership repaired: {LeftDock.WindowIds.Count} left / {RightDock.WindowIds.Count} right");
+            Framework.RuntimeLog.Debug($"[WindowConfig] dock membership repaired: {LeftDock.WindowIds.Count} left / {RightDock.WindowIds.Count} right");
     }
 }

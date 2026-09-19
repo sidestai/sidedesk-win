@@ -149,7 +149,7 @@ public class DataPollingService : IDisposable
             var varValue = (string?)data?["value"] ?? (string?)data?["varValue"];
             if (varValue == null) ClearVariableValue(varKey);
             else SetVariableValue(varKey, varValue);
-            Debug.WriteLine($"[DataPolling] applied backend-pushed variable value: {varKey} = {varValue ?? "(manual value cleared)"}");
+            Framework.RuntimeLog.Debug($"[DataPolling] applied backend-pushed variable value: {varKey} = {varValue ?? "(manual value cleared)"}");
         }
         catch { /* 非 JSON 或其它消息：忽略 */ }
     }
@@ -181,7 +181,7 @@ public class DataPollingService : IDisposable
                 catch (Exception ex)
                 {
                     adopted = null;
-                    Debug.WriteLine($"[DataPolling] failed to promote orphaned data: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[DataPolling] failed to promote orphaned data: {ex.Message}");
                 }
             }
 
@@ -211,7 +211,7 @@ public class DataPollingService : IDisposable
                     }
                 }
             }
-            catch (Exception ex) { Debug.WriteLine($"[DataPolling] failed to load manual variable values: {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] failed to load manual variable values: {ex.Message}"); }
         }
 
         // 晋升的数据补传服务器（重放离线期间的写入；个人/团队作用域按随行 corpId 区分），fire-and-forget
@@ -230,10 +230,10 @@ public class DataPollingService : IDisposable
             try
             {
                 var (ok, msg) = await HttpServerService.ForwardVariableToBackendAsync(k, v, c).ConfigureAwait(false);
-                if (ok) Debug.WriteLine($"[DataPolling] promoted variable backfilled: {k}");
-                else Debug.WriteLine($"[DataPolling] promoted variable backfill failed {k}: {msg}");
+                if (ok) Framework.RuntimeLog.Debug($"[DataPolling] promoted variable backfilled: {k}");
+                else Framework.RuntimeLog.Debug($"[DataPolling] promoted variable backfill failed {k}: {msg}");
             }
-            catch (Exception ex) { Debug.WriteLine($"[DataPolling] promoted variable backfill error {k}: {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] promoted variable backfill error {k}: {ex.Message}"); }
         }
     }
 
@@ -247,7 +247,7 @@ public class DataPollingService : IDisposable
         {
             // 布局与内容类数据（窗口/卡片/便签/待办/剪贴板收藏等）同步晋升：未归属 local 数据归入当前登录者
             try { LocalDbService.AdoptScope("local", scope); }
-            catch (Exception ex) { Debug.WriteLine($"[DataPolling] local-db scoped promotion failed: {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] local-db scoped promotion failed: {ex.Message}"); }
         }
         EnsureManualLoaded(scope);
         if (scope == "local") return;
@@ -274,7 +274,7 @@ public class DataPollingService : IDisposable
         EnsureManualLoaded(scope);
         lock (_manualLock) _manualValues[varKey] = value;
         try { LocalDbService.UpsertDataVariable(scope, varKey, value, string.IsNullOrWhiteSpace(corpId) ? null : corpId); }
-        catch (Exception ex) { Debug.WriteLine($"[DataPolling] failed to save manual variable values: {ex.Message}"); }
+        catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] failed to save manual variable values: {ex.Message}"); }
 
         var item = FindItemByVarKey(varKey);
         if (item == null) return false;
@@ -292,7 +292,7 @@ public class DataPollingService : IDisposable
         lock (_manualLock) removed = _manualValues.Remove(varKey.Trim());
         if (!removed) return false;
         try { LocalDbService.DeleteDataVariable(scope, varKey.Trim()); }
-        catch (Exception ex) { Debug.WriteLine($"[DataPolling] failed to delete manual variable values: {ex.Message}"); }
+        catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] failed to delete manual variable values: {ex.Message}"); }
         return true;
     }
 
@@ -392,7 +392,7 @@ public class DataPollingService : IDisposable
         }
 
         RebuildTimers();
-        Debug.WriteLine($"[DataPolling] SyncFromConfigs: {totalBefore} data items in total, {_items.Count} polling instances after dedup");
+        Framework.RuntimeLog.Debug($"[DataPolling] SyncFromConfigs: {totalBefore} data items in total, {_items.Count} polling instances after dedup");
     }
 
     /// <summary>获取当前所有数据项（只读副本引用）</summary>
@@ -470,7 +470,7 @@ public class DataPollingService : IDisposable
         }
 
         SetConnectionState(key, ConnectionState.Disconnected);
-        Debug.WriteLine($"[DataPolling] disconnected: {key}");
+        Framework.RuntimeLog.Debug($"[DataPolling] disconnected: {key}");
     }
 
     /// <summary>立即刷新指定数据项（手动触发：允许再试一次自动启动浏览器）</summary>
@@ -514,7 +514,7 @@ public class DataPollingService : IDisposable
                     {
                         await PollItemAsync(capturedItem);
                     }
-                    catch (Exception ex) { Debug.WriteLine($"[DataPolling] scheduled poll failed {capturedItem.Label}: {ex.Message}"); }
+                    catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] scheduled poll failed {capturedItem.Label}: {ex.Message}"); }
                     finally { _pollingItems.TryRemove(capturedItem.Id, out _); }
                 };
                 timer.Start();
@@ -572,7 +572,7 @@ public class DataPollingService : IDisposable
             var lParam = (IntPtr)((180 << 16) | (350 & 0xFFFF));
             NativeMethods.SendMessage(surfaceHwnd, NativeMethods.WM_LBUTTONDOWN, (IntPtr)NativeMethods.MK_LBUTTON, lParam);
             NativeMethods.SendMessage(surfaceHwnd, NativeMethods.WM_LBUTTONUP, IntPtr.Zero, lParam);
-            Debug.WriteLine($"[DataPolling] ✓ remote debugging auto-allowed (dialog hwnd=0x{dialogHwnd.ToInt64():X}, clicked 350,180)");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✓ remote debugging auto-allowed (dialog hwnd=0x{dialogHwnd.ToInt64():X}, clicked 350,180)");
 
             // 主窗口气泡通知（15 秒内只提一次，避免弹窗未消失时反复提醒）
             var now = DateTime.Now;
@@ -594,7 +594,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] remote debugging dialog scan error: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] remote debugging dialog scan error: {ex.Message}");
         }
     }
 
@@ -607,7 +607,7 @@ public class DataPollingService : IDisposable
         // 手动值覆盖：外部已设置值时跳过轮询（含 API 模式），保持手动值直到解除
         if (!string.IsNullOrEmpty(item.VarKey) && GetManualValue(item.VarKey!) != null)
         {
-            Debug.WriteLine($"[DataPolling] ↷ \"{item.Label}\" has manual value, skipping poll");
+            Framework.RuntimeLog.Debug($"[DataPolling] ↷ \"{item.Label}\" has manual value, skipping poll");
             return;
         }
 
@@ -621,7 +621,7 @@ public class DataPollingService : IDisposable
         var appSettings = ((App)Application.Current).AppSettings;
         var key = GetConnectionKey(item);
 
-        Debug.WriteLine($"[DataPolling] === polling \"{item.Label}\" === key={key}, url={item.TargetUrl}");
+        Framework.RuntimeLog.Debug($"[DataPolling] === polling \"{item.Label}\" === key={key}, url={item.TargetUrl}");
 
         try
         {
@@ -629,7 +629,7 @@ public class DataPollingService : IDisposable
             var conn = await GetOrCreateConnectionAsync(item, appSettings, forceLaunch);
             if (conn?.Client == null)
             {
-                Debug.WriteLine($"[DataPolling] ✗ cannot establish connection: {key}");
+                Framework.RuntimeLog.Debug($"[DataPolling] ✗ cannot establish connection: {key}");
                 UpdateItemValue(item, "--");
                 return;
             }
@@ -659,7 +659,7 @@ public class DataPollingService : IDisposable
                     var allowOpen = forceLaunch || attempts < MaxAutoOpenAttempts;
                     if (!allowOpen)
                     {
-                        Debug.WriteLine($"[DataPolling] ↷ target page {item.TargetUrl} auto-opened {MaxAutoOpenAttempts} times with no data, no more auto-opens (right-click 'Refresh Data Now' to retry)");
+                        Framework.RuntimeLog.Debug($"[DataPolling] ↷ target page {item.TargetUrl} auto-opened {MaxAutoOpenAttempts} times with no data, no more auto-opens (right-click 'Refresh Data Now' to retry)");
                         UpdateItemValue(item, "--");
                         return;
                     }
@@ -682,7 +682,7 @@ public class DataPollingService : IDisposable
                     }
                     else
                     {
-                        Debug.WriteLine($"[DataPolling] ↷ target page {item.TargetUrl} already has a launch in progress, skipping");
+                        Framework.RuntimeLog.Debug($"[DataPolling] ↷ target page {item.TargetUrl} already has a launch in progress, skipping");
                         UpdateItemValue(item, "--");
                         return;
                     }
@@ -691,7 +691,7 @@ public class DataPollingService : IDisposable
 
             if (targetId == null)
             {
-                Debug.WriteLine($"[DataPolling] ✗ no matching tab found: {item.TargetUrl}");
+                Framework.RuntimeLog.Debug($"[DataPolling] ✗ no matching tab found: {item.TargetUrl}");
                 UpdateItemValue(item, "--");
                 return;
             }
@@ -700,11 +700,11 @@ public class DataPollingService : IDisposable
             ReassertHiddenAppWindows(item.TargetUrl);
             var value = await EvaluateOnTargetAsync(conn.Client, targetId, item.SelectorType, item.Selector);
             UpdateItemValue(item, value);
-            Debug.WriteLine($"[DataPolling] ✓ \"{item.Label}\" = \"{value}\"");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✓ \"{item.Label}\" = \"{value}\"");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] ✗ poll error \"{item.Label}\": {ex.GetType().Name}: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ poll error \"{item.Label}\": {ex.GetType().Name}: {ex.Message}");
             // 连接可能已断开，清除以便下次重连
             InvalidateConnection(key);
             UpdateItemValue(item, "--");
@@ -727,17 +727,17 @@ public class DataPollingService : IDisposable
             using (var resp = await _httpClient.SendAsync(req))
             {
                 if (!resp.IsSuccessStatusCode)
-                    Debug.WriteLine($"[DataPolling] ✗ API request failed \"{item.Label}\": HTTP {(int)resp.StatusCode}");
+                    Framework.RuntimeLog.Debug($"[DataPolling] ✗ API request failed \"{item.Label}\": HTTP {(int)resp.StatusCode}");
                 body = await resp.Content.ReadAsStringAsync();
             }
 
             var value = ExtractApiValue(body, item.ResponseExtract);
             UpdateItemValue(item, value);
-            Debug.WriteLine($"[DataPolling] ✓ API \"{item.Label}\" = \"{value}\"");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✓ API \"{item.Label}\" = \"{value}\"");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] ✗ API request error \"{item.Label}\": {ex.GetType().Name}: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ API request error \"{item.Label}\": {ex.GetType().Name}: {ex.Message}");
             UpdateItemValue(item, "--");
         }
     }
@@ -758,7 +758,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] response extraction failed ({extract}): {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] response extraction failed ({extract}): {ex.Message}");
             return string.IsNullOrWhiteSpace(body) ? "--" : body.Trim();
         }
     }
@@ -825,7 +825,7 @@ public class DataPollingService : IDisposable
                 var conn = new BrowserConnection { Key = key, Client = client, Port = port, State = ConnectionState.Connected };
                 lock (_connections) { _connections[key] = conn; }
                 SetConnectionState(key, ConnectionState.Connected);
-                Debug.WriteLine($"[DataPolling] ✓ browser connected: {key}, port={port}");
+                Framework.RuntimeLog.Debug($"[DataPolling] ✓ browser connected: {key}, port={port}");
                 return conn;
             }
 
@@ -842,7 +842,7 @@ public class DataPollingService : IDisposable
             if (!allowLaunch)
             {
                 SetConnectionState(key, ConnectionState.Error);
-                Debug.WriteLine($"[DataPolling] ↷ hidden browser {key} already auto-launched once, no relaunch after failure");
+                Framework.RuntimeLog.Debug($"[DataPolling] ↷ hidden browser {key} already auto-launched once, no relaunch after failure");
                 return null;
             }
 
@@ -941,7 +941,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] failed to read default browser: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] failed to read default browser: {ex.Message}");
         }
 
         // 兜底：Edge 优先（Windows 自带）
@@ -992,7 +992,7 @@ public class DataPollingService : IDisposable
                 WindowStyle = mode == "headless" ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Minimized
             };
 
-            Debug.WriteLine($"[DataPolling] launching hidden browser: {exePath} {args}");
+            Framework.RuntimeLog.Debug($"[DataPolling] launching hidden browser: {exePath} {args}");
             var process = Process.Start(psi);
             if (process == null) return null;
             _launchedProcesses.Add(process);
@@ -1002,7 +1002,7 @@ public class DataPollingService : IDisposable
             var client = await ConnectWhenReadyAsync(port, TimeSpan.FromSeconds(15));
             if (client == null)
             {
-                Debug.WriteLine($"[DataPolling] ✗ CDP ready timeout, port={port}");
+                Framework.RuntimeLog.Debug($"[DataPolling] ✗ CDP ready timeout, port={port}");
                 try { process.Kill(); } catch { }
                 return null;
             }
@@ -1016,12 +1016,12 @@ public class DataPollingService : IDisposable
                 State = ConnectionState.Connected
             };
             lock (_connections) { _connections[key] = conn; }
-            Debug.WriteLine($"[DataPolling] ✓ hidden browser launched: {key}, port={port}, mode={mode}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✓ hidden browser launched: {key}, port={port}, mode={mode}");
             return conn;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] ✗ failed to launch hidden browser: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ failed to launch hidden browser: {ex.Message}");
             return null;
         }
     }
@@ -1045,7 +1045,7 @@ public class DataPollingService : IDisposable
                     using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
                     await client.ConnectAsync(cts.Token);
                     var n = Interlocked.Increment(ref _totalConnections);
-                    Debug.WriteLine($"[DataPolling] ★ CDP connection #{n} established (hidden browser ready): {wsUri}");
+                    Framework.RuntimeLog.Debug($"[DataPolling] ★ CDP connection #{n} established (hidden browser ready): {wsUri}");
                     return client; // 连接成功，直接复用，不 Dispose
                 }
                 catch
@@ -1070,12 +1070,12 @@ public class DataPollingService : IDisposable
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 await client.ConnectAsync(cts.Token);
                 var n = Interlocked.Increment(ref _totalConnections);
-                Debug.WriteLine($"[DataPolling] ★ CDP connection #{n} established (attaching to running browser): {wsUri}");
+                Framework.RuntimeLog.Debug($"[DataPolling] ★ CDP connection #{n} established (attaching to running browser): {wsUri}");
                 return client;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[DataPolling] connection to {wsUri} failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DataPolling] connection to {wsUri} failed: {ex.Message}");
                 client.Dispose();
             }
         }
@@ -1172,13 +1172,13 @@ public class DataPollingService : IDisposable
         try
         {
             var result = await client.SendCommandAsync(Target.CreateTarget(url));
-            Debug.WriteLine($"[DataPolling] new tab: {url} -> {result.TargetId}");
+            Framework.RuntimeLog.Debug($"[DataPolling] new tab: {url} -> {result.TargetId}");
             await Task.Delay(2000); // 等待页面加载
             return result.TargetId;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] ✗ failed to create tab: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ failed to create tab: {ex.Message}");
             return null;
         }
     }
@@ -1205,19 +1205,19 @@ public class DataPollingService : IDisposable
                     try
                     {
                         await client.SendCommandAsync(Target.CloseTarget(extra.TargetId));
-                        Debug.WriteLine($"[DataPolling] 🧹 closing duplicate app-mode window: {extra.TargetId} ({extra.Url})");
+                        Framework.RuntimeLog.Debug($"[DataPolling] 🧹 closing duplicate app-mode window: {extra.TargetId} ({extra.Url})");
                     }
-                    catch (Exception ex) { Debug.WriteLine($"[DataPolling] failed to close duplicate window: {ex.Message}"); }
+                    catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] failed to close duplicate window: {ex.Message}"); }
                 }
                 var existing = matches[0];
                 lock (_openedAppTargetsLock) { _openedAppTargets.Add((client, existing.TargetId, url)); }
-                Debug.WriteLine($"[DataPolling] ✓ reusing existing app-mode page: {url} -> {existing.TargetId} (actual URL: {existing.Url})");
+                Framework.RuntimeLog.Debug($"[DataPolling] ✓ reusing existing app-mode page: {url} -> {existing.TargetId} (actual URL: {existing.Url})");
                 // 仅当页面位于单标签窗口（我们打开的 app 窗口）才最小化；
                 // 多标签窗口说明可能是用户自己在主浏览器开的页，不能把用户整个浏览器最小化
                 if (await IsSingleTabWindowAsync(client, existing.TargetId))
                     await MinimizeTargetWindowAsync(client, existing.TargetId);
                 else
-                    Debug.WriteLine("[DataPolling] reused page is in a multi-tab window (not an app window), skipping hide to avoid affecting the user's browser");
+                    Framework.RuntimeLog.Debug("[DataPolling] reused page is in a multi-tab window (not an app window), skipping hide to avoid affecting the user's browser");
                 return existing.TargetId;
             }
 
@@ -1243,7 +1243,7 @@ public class DataPollingService : IDisposable
                 {
                     // 记录本次打开的页面，关闭软件时经 CDP 关闭该窗口；点击数据项时也用它直接显示已打开的窗口
                     lock (_openedAppTargetsLock) { _openedAppTargets.Add((client, found.TargetId, url)); }
-                    Debug.WriteLine($"[DataPolling] ✓ app-mode page ready: {url} -> {found.TargetId} (actual URL: {found.Url})");
+                    Framework.RuntimeLog.Debug($"[DataPolling] ✓ app-mode page ready: {url} -> {found.TargetId} (actual URL: {found.Url})");
                     // 稍候委托完成（启动进程退出）再判断是否需要 CDP 兜底：
                     // 进程自持 → HideAppWindowWhenReadyAsync 已用 SW_HIDE 处理；已委托 → 监视器已 SW_HIDE，最小化仅作兜底
                     for (int w = 0; w < 8; w++)
@@ -1263,12 +1263,12 @@ public class DataPollingService : IDisposable
             //   被委托给拥有默认用户数据目录的实例，而 SideDesk 连接的不是它）；
             // - 列表中有目标页但 URL 不同 → 页面重定向改写了地址
             var visible = lastUrls == null || lastUrls.Count == 0 ? "（无页面）" : string.Join(" | ", lastUrls);
-            Debug.WriteLine($"[DataPolling] ✗ app-mode page wait timeout: {url}; visible pages on current connection: {visible}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ app-mode page wait timeout: {url}; visible pages on current connection: {visible}");
             return null;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] ✗ app-mode page wait error: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ app-mode page wait error: {ex.Message}");
             return null;
         }
     }
@@ -1319,12 +1319,12 @@ public class DataPollingService : IDisposable
                     _ = Task.Run(() => ExcludeNewAppWindowFromTaskbarAsync(browserName, whitelist!));
                 }
             }
-            Debug.WriteLine($"[DataPolling] launching in app mode: {exePath} {args}");
+            Framework.RuntimeLog.Debug($"[DataPolling] launching in app mode: {exePath} {args}");
             return proc;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] ✗ app-mode launch failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ app-mode launch failed: {ex.Message}");
             return null;
         }
     }
@@ -1344,7 +1344,7 @@ public class DataPollingService : IDisposable
                 if (hwnd != IntPtr.Zero)
                 {
                     NativeMethods.ShowWindow(hwnd, NativeMethods.SW_HIDE);
-                    Debug.WriteLine("[DataPolling] 🙈 app-mode window hidden (background window of data module; click the data item to show again)");
+                    Framework.RuntimeLog.Debug("[DataPolling] 🙈 app-mode window hidden (background window of data module; click the data item to show again)");
                     return;
                 }
                 await Task.Delay(200);
@@ -1352,7 +1352,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] failed to hide app window: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] failed to hide app window: {ex.Message}");
         }
     }
 
@@ -1403,7 +1403,7 @@ public class DataPollingService : IDisposable
                         if (!IsBrowserTopWindow(hwnd, browserName)) return true;
                         NativeMethods.ShowWindow(hwnd, NativeMethods.SW_HIDE);
                         lock (_appModeHiddenHwnds) { _appModeHiddenHwnds[hwnd] = url; }
-                        Debug.WriteLine($"[DataPolling] 🙈 newly opened app-mode window hidden (hwnd=0x{hwnd.ToInt64():X}); click the data item to show again");
+                        Framework.RuntimeLog.Debug($"[DataPolling] 🙈 newly opened app-mode window hidden (hwnd=0x{hwnd.ToInt64():X}); click the data item to show again");
                     }
                     catch { }
                     return true;
@@ -1413,7 +1413,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] app window watcher error: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] app window watcher error: {ex.Message}");
         }
     }
 
@@ -1453,7 +1453,7 @@ public class DataPollingService : IDisposable
                 if (styledAny)
                 {
                     if (++styledPasses == 1)
-                        Debug.WriteLine("[DataPolling] 🙈 removed clicked app-mode window from taskbar (show/hide still managed by clicking the data item)");
+                        Framework.RuntimeLog.Debug("[DataPolling] 🙈 removed clicked app-mode window from taskbar (show/hide still managed by clicking the data item)");
                     if (styledPasses >= 10) break; // 连续重套约 2 秒后停止
                 }
                 await Task.Delay(200);
@@ -1461,7 +1461,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] app window taskbar-removal watcher error: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] app window taskbar-removal watcher error: {ex.Message}");
         }
     }
 
@@ -1517,7 +1517,7 @@ public class DataPollingService : IDisposable
             }
             catch { }
         }
-        if (shown) Debug.WriteLine($"[DataPolling] ✓ hidden app-mode window shown: {url}");
+        if (shown) Framework.RuntimeLog.Debug($"[DataPolling] ✓ hidden app-mode window shown: {url}");
         return shown;
     }
 
@@ -1553,11 +1553,11 @@ public class DataPollingService : IDisposable
             await client.SendCommandAsync(Browser.SetWindowBounds(win.WindowId,
                 new Browser.BoundsType(null, null, null, null, new Browser.WindowStateType("minimized"))));
             _cdpHiddenTargets[targetId] = 0;
-            Debug.WriteLine("[DataPolling] 🙈 window delegated to running browser, hidden via CDP (minimized; click the data item to show)");
+            Framework.RuntimeLog.Debug("[DataPolling] 🙈 window delegated to running browser, hidden via CDP (minimized; click the data item to show)");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] failed to hide window via CDP: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] failed to hide window via CDP: {ex.Message}");
         }
     }
 
@@ -1599,7 +1599,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] failed to remove CDP window from taskbar: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] failed to remove CDP window from taskbar: {ex.Message}");
         }
     }
 
@@ -1615,7 +1615,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] failed to restore window: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] failed to restore window: {ex.Message}");
         }
     }
 
@@ -1682,11 +1682,11 @@ public class DataPollingService : IDisposable
                     NativeMethods.SetForegroundWindow(hwnd);
                     HideWindowFromTaskbar(hwnd); // 数据卡片窗口重套去任务栏样式（防浏览器重置）
                     lock (_appModeHiddenHwnds) { _appModeHiddenHwnds.Remove(hwnd); }
-                    Debug.WriteLine($"[DataPolling] ✓ previously opened app window activated and shown: {url}");
+                    Framework.RuntimeLog.Debug($"[DataPolling] ✓ previously opened app window activated and shown: {url}");
                     return true;
                 }
             }
-            catch (Exception ex) { Debug.WriteLine($"[DataPolling] failed to activate app window: {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] failed to activate app window: {ex.Message}"); }
         }
 
         // 2. 委托给已运行浏览器的窗口被新窗口监视器 SW_HIDE 隐藏过 → 按句柄直接恢复显示
@@ -1746,12 +1746,12 @@ public class DataPollingService : IDisposable
             if (!result.TargetInfos.Any(t => t.TargetId == targetId)) return false;
             var attachResult = await client.SendCommandAsync(Target.AttachToTarget(targetId, Flatten: true));
             await client.SendCommandAsync(Page.BringToFront(), sessionId: attachResult.SessionId.Value);
-            Debug.WriteLine($"[DataPolling] ✓ previously opened app window brought to front: {targetId}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✓ previously opened app window brought to front: {targetId}");
             return true;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] failed to show opened window: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] failed to show opened window: {ex.Message}");
             return false;
         }
     }
@@ -1779,14 +1779,14 @@ public class DataPollingService : IDisposable
                 if (targetId != null)
                 {
                     lock (_openedAppTargetsLock) { _openedAppTargets.Add((conn.Client, targetId, item.TargetUrl)); }
-                    Debug.WriteLine($"[DataPolling] ✓ recorded clicked app window: {item.TargetUrl}");
+                    Framework.RuntimeLog.Debug($"[DataPolling] ✓ recorded clicked app window: {item.TargetUrl}");
                     return;
                 }
             }
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] failed to record app window: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] failed to record app window: {ex.Message}");
         }
     }
 
@@ -1824,7 +1824,7 @@ public class DataPollingService : IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataPolling] ✗ navigation failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ navigation failed: {ex.Message}");
             return null;
         }
     }
@@ -1841,7 +1841,7 @@ public class DataPollingService : IDisposable
             sessionId: sessionId);
 
         if (evalResult.ExceptionDetails != null)
-            Debug.WriteLine($"[DataPolling] ✗ JS exception: {evalResult.ExceptionDetails.Text}");
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ JS exception: {evalResult.ExceptionDetails.Text}");
 
         var value = evalResult.Result?.Value?.ToString();
         return string.IsNullOrWhiteSpace(value) ? "--" : value;

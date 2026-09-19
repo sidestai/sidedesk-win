@@ -303,7 +303,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] save failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Settings] save failed: {ex.Message}");
             }
         }
 
@@ -344,7 +344,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] load failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Settings] load failed: {ex.Message}");
             }
             return new Settings();
         }

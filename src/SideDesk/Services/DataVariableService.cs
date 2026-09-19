@@ -64,7 +64,7 @@ namespace SideDesk.Services
         private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[DataVariable] {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[DataVariable] {(int)resp.StatusCode}: {json}");
             if (!resp.IsSuccessStatusCode) return null;
 
             var root = JObject.Parse(json);
@@ -91,7 +91,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DataVariable] uniqueness check failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DataVariable] uniqueness check failed: {ex.Message}");
                 return true; // 后端不可达时不阻断
             }
         }
@@ -115,7 +115,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DataVariable] failed to get variable list: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DataVariable] failed to get variable list: {ex.Message}");
                 return null;
             }
         }
@@ -139,7 +139,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DataVariable] failed to get variable set list: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DataVariable] failed to get variable set list: {ex.Message}");
                 return null;
             }
         }
@@ -163,7 +163,7 @@ namespace SideDesk.Services
                 req.Content = new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), System.Text.Encoding.UTF8, "application/json");
                 using var resp = await _http.SendAsync(req).ConfigureAwait(false);
                 string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Diagnostics.Debug.WriteLine($"[DataVariable] {(int)resp.StatusCode}: {json}");
+                Framework.RuntimeLog.Debug($"[DataVariable] {(int)resp.StatusCode}: {json}");
                 if (!resp.IsSuccessStatusCode) return false;
                 // 业务码兑底：ResultData.ok() 无载荷，仅校验 code=200
                 var root = JObject.Parse(json);
@@ -171,7 +171,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DataVariable] failed to delete server variable set: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DataVariable] failed to delete server variable set: {ex.Message}");
                 return false;
             }
         }

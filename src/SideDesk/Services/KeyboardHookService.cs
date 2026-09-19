@@ -148,7 +148,7 @@ namespace SideDesk.Services
                     {
                         string altTabLog = $"[{timestamp}] *** ALT+TAB DETECTED ***";
                         WriteLog(altTabLog);
-                        Debug.WriteLine(altTabLog);
+                        Framework.RuntimeLog.Debug(altTabLog);
                     }
                     
                     // 特别记录可能导致退出的组合键
@@ -158,7 +158,7 @@ namespace SideDesk.Services
                         {
                             string altF4Log = Framework.Lang.TF("nativePanel.altF4Detected", timestamp);
                             WriteLog(altF4Log);
-                            Debug.WriteLine(altF4Log);
+                            Framework.RuntimeLog.Debug(altF4Log);
                         }
                     }
 
@@ -264,7 +264,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[KeyboardHook] failed to write log: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[KeyboardHook] failed to write log: {ex.Message}");
             }
         }
 

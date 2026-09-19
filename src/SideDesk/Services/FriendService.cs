@@ -69,7 +69,7 @@ namespace SideDesk.Services
         private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[Friend] {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[Friend] {(int)resp.StatusCode}: {json}");
             if (!resp.IsSuccessStatusCode)
             {
                 if ((int)resp.StatusCode == 401 || (int)resp.StatusCode == 403)
@@ -95,7 +95,7 @@ namespace SideDesk.Services
         private static async Task<(bool ok, string msg)> ParseResultAsync(HttpResponseMessage resp)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[Friend] {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[Friend] {(int)resp.StatusCode}: {json}");
 
             var root = JObject.Parse(json);
             int bizCode = root["code"]?.Value<int>() ?? 0;
@@ -122,7 +122,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to search users: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to search users: {ex.Message}");
                 return null;
             }
         }
@@ -144,7 +144,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to send friend request: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to send friend request: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -166,7 +166,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to get friend requests: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to get friend requests: {ex.Message}");
                 return null;
             }
         }
@@ -188,7 +188,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to handle friend request: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to handle friend request: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -210,7 +210,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to get friend list: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to get friend list: {ex.Message}");
                 return null;
             }
         }
@@ -232,7 +232,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to delete friend: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to delete friend: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -255,7 +255,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to get friend code: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to get friend code: {ex.Message}");
                 return (null, true);
             }
         }
@@ -277,7 +277,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to rotate friend code: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to rotate friend code: {ex.Message}");
                 return null;
             }
         }
@@ -299,7 +299,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to set searchable state: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to set searchable state: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -323,7 +323,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to update my profile: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to update my profile: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }
@@ -358,7 +358,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] failed to get cloud drive cache config: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] failed to get cloud drive cache config: {ex.Message}");
                 return null;
             }
         }
@@ -392,7 +392,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] avatar cache upload failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] avatar cache upload failed: {ex.Message}");
                 return null;
             }
         }
@@ -427,7 +427,7 @@ namespace SideDesk.Services
                 if (!resp.IsSuccessStatusCode)
                 {
                     string errBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    System.Diagnostics.Debug.WriteLine($"[Friend] avatar OSS upload failed: HTTP {(int)resp.StatusCode} - {errBody}");
+                    Framework.RuntimeLog.Debug($"[Friend] avatar OSS upload failed: HTTP {(int)resp.StatusCode} - {errBody}");
                     return false;
                 }
                 await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
@@ -435,7 +435,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Friend] avatar OSS upload error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] avatar OSS upload error: {ex.Message}");
                 return false;
             }
         }

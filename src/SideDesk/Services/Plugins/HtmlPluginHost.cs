@@ -103,7 +103,7 @@ public class HtmlPluginHost : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HtmlPluginHost] WebView2 init failed ({_config.Id}): {ex.Message}");
+            Framework.RuntimeLog.Debug($"[HtmlPluginHost] WebView2 init failed ({_config.Id}): {ex.Message}");
             Content = new TextBlock
             {
                 Text = Framework.Lang.TF("common.webview2InitializationFailed", ex.Message),
@@ -164,7 +164,7 @@ public class HtmlPluginHost : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HtmlPluginHost] serve document failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[HtmlPluginHost] serve document failed: {ex.Message}");
         }
     }
 
@@ -200,7 +200,7 @@ public class HtmlPluginHost : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HtmlPluginHost] open url failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[HtmlPluginHost] open url failed: {ex.Message}");
         }
     }
 
@@ -308,7 +308,7 @@ public class HtmlPluginHost : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[HtmlPluginHost] web message error ({_config.Id}): {ex.Message}");
+            Framework.RuntimeLog.Debug($"[HtmlPluginHost] web message error ({_config.Id}): {ex.Message}");
         }
     }
 
@@ -325,7 +325,7 @@ public class HtmlPluginHost : UserControl, IDisposable
         if (ok) response["data"] = data ?? JValue.CreateNull();
         else response["error"] = error;
         try { _webView.CoreWebView2.PostWebMessageAsJson(response.ToString(Formatting.None)); }
-        catch (Exception ex) { Debug.WriteLine($"[HtmlPluginHost] post response failed: {ex.Message}"); }
+        catch (Exception ex) { Framework.RuntimeLog.Debug($"[HtmlPluginHost] post response failed: {ex.Message}"); }
     }
 
     // ==================== 主题广播 ====================
@@ -343,7 +343,7 @@ public class HtmlPluginHost : UserControl, IDisposable
                 ["data"] = new JObject { ["theme"] = App.FrontendThemeParam }
             };
             try { _webView.CoreWebView2.PostWebMessageAsJson(evt.ToString(Formatting.None)); }
-            catch (Exception ex) { Debug.WriteLine($"[HtmlPluginHost] broadcast theme failed: {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[HtmlPluginHost] broadcast theme failed: {ex.Message}"); }
         };
         if (Dispatcher.CheckAccess()) broadcast();
         else Dispatcher.BeginInvoke(broadcast);
@@ -407,7 +407,7 @@ internal static class HtmlPluginDataStore
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[HtmlPluginDataStore] load failed ({pluginId}): {ex.Message}");
+                Framework.RuntimeLog.Debug($"[HtmlPluginDataStore] load failed ({pluginId}): {ex.Message}");
                 return new JObject();
             }
         }

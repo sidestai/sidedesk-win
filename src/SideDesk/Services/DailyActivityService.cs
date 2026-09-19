@@ -85,7 +85,7 @@ namespace SideDesk.Services
         private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp, string tag)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[DailyActivity] {tag} {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[DailyActivity] {tag} {(int)resp.StatusCode}: {json}");
             if (!resp.IsSuccessStatusCode) return null;
 
             var root = JObject.Parse(json);
@@ -121,7 +121,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DailyActivity] failed to get type list: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DailyActivity] failed to get type list: {ex.Message}");
                 return null;
             }
         }
@@ -153,7 +153,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DailyActivity] failed to get value: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DailyActivity] failed to get value: {ex.Message}");
                 return null;
             }
         }
@@ -193,7 +193,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DailyActivity] increment failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DailyActivity] increment failed: {ex.Message}");
                 return false;
             }
         }

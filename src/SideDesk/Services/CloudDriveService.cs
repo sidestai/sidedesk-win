@@ -135,7 +135,7 @@ namespace SideDesk.Services
         private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[CloudDrive] {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[CloudDrive] {(int)resp.StatusCode}: {json}");
             if (!resp.IsSuccessStatusCode) return null;
 
             var root = JObject.Parse(json);
@@ -154,8 +154,8 @@ namespace SideDesk.Services
                 if (!string.IsNullOrEmpty(AgentId)) url += $"&agentid={AgentId}";
 
                 string token = GetToken();
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] STS request: POST {url}");
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] STS Token: Bearer {token[..Math.Min(token.Length, 30)]}...");
+                Framework.RuntimeLog.Debug($"[CloudDrive] STS request: POST {url}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] STS Token: Bearer {token[..Math.Min(token.Length, 30)]}...");
 
                 using var req = CreateRequest(HttpMethod.Post, url);
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
@@ -167,7 +167,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] failed to get STS credentials: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] failed to get STS credentials: {ex.Message}");
                 return null;
             }
         }
@@ -213,7 +213,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] failed to upload file: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] failed to upload file: {ex.Message}");
                 return null;
             }
         }
@@ -245,7 +245,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] failed to create directory: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] failed to create directory: {ex.Message}");
                 return null;
             }
         }
@@ -265,14 +265,14 @@ namespace SideDesk.Services
 
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] delete response: {json}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] delete response: {json}");
                 if (!resp.IsSuccessStatusCode) return false;
                 var root = JObject.Parse(json);
                 return root["code"]?.Value<int>() == 200;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] delete failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] delete failed: {ex.Message}");
                 return false;
             }
         }
@@ -296,7 +296,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] failed to get file list: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] failed to get file list: {ex.Message}");
                 return null;
             }
         }
@@ -393,7 +393,7 @@ namespace SideDesk.Services
                 if (!resp.IsSuccessStatusCode)
                 {
                     string errBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    System.Diagnostics.Debug.WriteLine($"[CloudDrive] OSS upload failed: HTTP {(int)resp.StatusCode} - {errBody}");
+                    Framework.RuntimeLog.Debug($"[CloudDrive] OSS upload failed: HTTP {(int)resp.StatusCode} - {errBody}");
                     LastUploadError = resp.StatusCode == System.Net.HttpStatusCode.Forbidden
                         ? Framework.Lang.T("cloudDrive.uploadNoWritePermission")
                         : Framework.Lang.T("cloudDrive.uploadFailedReason");
@@ -406,7 +406,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] OSS upload error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] OSS upload error: {ex.Message}");
                 LastUploadError = Framework.Lang.T("cloudDrive.uploadFailedReason");
                 return false;
             }
@@ -498,7 +498,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] presign failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] presign failed: {ex.Message}");
                 return null;
             }
         }
@@ -512,7 +512,7 @@ namespace SideDesk.Services
                 if (!resp.IsSuccessStatusCode)
                 {
                     string errBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    System.Diagnostics.Debug.WriteLine($"[CloudDrive] download failed: HTTP {(int)resp.StatusCode} - {errBody}");
+                    Framework.RuntimeLog.Debug($"[CloudDrive] download failed: HTTP {(int)resp.StatusCode} - {errBody}");
                     return false;
                 }
                 long total = resp.Content.Headers.ContentLength ?? -1;
@@ -537,7 +537,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudDrive] download error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudDrive] download error: {ex.Message}");
                 return false;
             }
         }

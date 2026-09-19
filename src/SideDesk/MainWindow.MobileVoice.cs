@@ -74,7 +74,7 @@ namespace SideDesk
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[MobileVoice] session start error: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[MobileVoice] session start error: {ex.Message}");
                 }
             }));
         }
@@ -103,7 +103,7 @@ namespace SideDesk
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[MobileVoice] session stop error: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[MobileVoice] session stop error: {ex.Message}");
                 }
             }));
         }
@@ -134,7 +134,7 @@ namespace SideDesk
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[MobileVoice] session abort error: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[MobileVoice] session abort error: {ex.Message}");
                 }
             }));
         }

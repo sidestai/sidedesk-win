@@ -203,7 +203,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[PluginLoader] startup loading error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[PluginLoader] startup loading error: {ex.Message}");
             }
 
             // 应用主题
@@ -228,7 +228,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[VirtualDesktop] init error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[VirtualDesktop] init error: {ex.Message}");
             }
 
             ApplyLayout(save: false);
@@ -252,7 +252,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[WebSocketServer] start error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[WebSocketServer] start error: {ex.Message}");
             }
 
             // 订阅后端 WebSocket 消息（好友请求等通知），无论哪条登录路径都生效
@@ -266,7 +266,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[BackendWS] message subscription error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[BackendWS] message subscription error: {ex.Message}");
             }
 
             // 订阅通知服务事件：队列就绪的通知转发到所有已加载的主窗口渲染
@@ -279,7 +279,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Notification] notification service subscription error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Notification] notification service subscription error: {ex.Message}");
             }
 
             // 启动 MCP Server (127.0.0.1:19192)，仅在开启时
@@ -290,7 +290,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[McpServer] start error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[McpServer] start error: {ex.Message}");
             }
 
             // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具）
@@ -305,7 +305,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[HttpServer] start error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[HttpServer] start error: {ex.Message}");
             }
 
             // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装）
@@ -315,7 +315,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[GlobalHotkey] start error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[GlobalHotkey] start error: {ex.Message}");
             }
 
             // 启动窗口使用时长采集（仅在开启“使用时长分析”时）
@@ -326,7 +326,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[WindowUsage] start error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[WindowUsage] start error: {ex.Message}");
             }
 
             // 启动时恢复上次保存的标题锁定规则（仅在功能开启时）
@@ -335,12 +335,12 @@ namespace SideDesk
                 if (AppSettings.EnableTitleLock)
                 {
                     int restored = TaskbarOverlayManager.RestoreLocksFromRules();
-                    System.Diagnostics.Debug.WriteLine($"[TitleLock] restored lock rules on startup, matched {restored} windows");
+                    Framework.RuntimeLog.Debug($"[TitleLock] restored lock rules on startup, matched {restored} windows");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[TitleLock] failed to restore lock rules on startup: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[TitleLock] failed to restore lock rules on startup: {ex.Message}");
             }
 
             // 启动云同步（仅在已登录且已开启时；未开启时不做任何行级/结构同步）
@@ -351,7 +351,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CloudSync] start error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[CloudSync] start error: {ex.Message}");
             }
 
             // 启动时验证 Token 有效性（延迟 2 秒，避免阻塞启动流程）
@@ -369,7 +369,7 @@ namespace SideDesk
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Silent update check error: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"Silent update check error: {ex.Message}");
                 }
             }, TaskScheduler.Default);
         }
@@ -424,7 +424,7 @@ namespace SideDesk
 
                     // 未登录 → 以访客（设备）身份建立后端 WebSocket 连接，使本设备可接收“按设备/未登录用户”维度的通知
                     try { Services.BackendWebSocketService.Instance.Start(null); }
-                    catch (Exception wsEx) { System.Diagnostics.Debug.WriteLine($"[BackendWS] guest start error: {wsEx.Message}"); }
+                    catch (Exception wsEx) { Framework.RuntimeLog.Debug($"[BackendWS] guest start error: {wsEx.Message}"); }
                     return;
                 }
 
@@ -435,7 +435,7 @@ namespace SideDesk
 
                 using var resp = await Services.HttpLog.SendAsync(http, req);
                 string body = await resp.Content.ReadAsStringAsync();
-                System.Diagnostics.Debug.WriteLine($"[Auth] token verification response ({(int)resp.StatusCode}): {body}");
+                Framework.RuntimeLog.Debug($"[Auth] token verification response ({(int)resp.StatusCode}): {body}");
 
                 // HTTP 层失败（502/504/证书错误等）→ 视为离线，不清 Token
                 if (!resp.IsSuccessStatusCode)
@@ -475,7 +475,7 @@ namespace SideDesk
 
                     // Token 有效 → 启动后端 WebSocket 长连接（消息订阅已在 OnStartup 统一建立）
                     try { Services.BackendWebSocketService.Instance.Start(token); }
-                    catch (Exception wsEx) { System.Diagnostics.Debug.WriteLine($"[BackendWS] start error: {wsEx.Message}"); }
+                    catch (Exception wsEx) { Framework.RuntimeLog.Debug($"[BackendWS] start error: {wsEx.Message}"); }
 
                     // 登录态有效 → 同步服务端 MCP 工具注册表
                     try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
@@ -490,7 +490,7 @@ namespace SideDesk
                 // code=401/403 表示 Token 明确无效（过期/被踢）
                 if (bizCode == 401 || bizCode == 403)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Auth] token verification failed (code={bizCode}), clearing local login state");
+                    Framework.RuntimeLog.Debug($"[Auth] token verification failed (code={bizCode}), clearing local login state");
                     AccountTokenExpiredMessage = Framework.Lang.T("settings.loginExpired");
 
                     // 作用域即将从 u:A 回退到未归属 local：先记录是否曾登录（首次启动就失效时无需提示重启）
@@ -531,7 +531,7 @@ namespace SideDesk
             catch (Exception ex)
             {
                 // 网络不可达等异常：视为离线，账户页显示未登录 + 离线通知
-                System.Diagnostics.Debug.WriteLine($"[Auth] token verification skipped on startup: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Auth] token verification skipped on startup: {ex.Message}");
                 if (!string.IsNullOrEmpty(AppSettings.AccountToken))
                     MarkAccountOffline(true);
             }
@@ -696,7 +696,7 @@ namespace SideDesk
                         }
                         catch (Exception avatarEx)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[Auth] avatar download failed: {avatarEx.Message}");
+                            Framework.RuntimeLog.Debug($"[Auth] avatar download failed: {avatarEx.Message}");
                         }
                     }
                     else
@@ -716,7 +716,7 @@ namespace SideDesk
                     adoptTask = Task.Run(() =>
                     {
                         try { Services.DataPollingService.Instance.AdoptPendingLocalData(); }
-                        catch (Exception adoptEx) { System.Diagnostics.Debug.WriteLine($"[Auth] orphaned data promotion error: {adoptEx.Message}"); }
+                        catch (Exception adoptEx) { Framework.RuntimeLog.Debug($"[Auth] orphaned data promotion error: {adoptEx.Message}"); }
                     });
                 }
 
@@ -734,7 +734,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Auth] failed to get user details: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Auth] failed to get user details: {ex.Message}");
             }
         }
 
@@ -851,7 +851,7 @@ namespace SideDesk
             int monitorCount = MonitorEnumerator.GetMonitorsPrimaryFirst().Count;
             if (monitorCount <= 0) monitorCount = 1;
 
-            System.Diagnostics.Debug.WriteLine($"[App] display settings changed, monitors={monitorCount} (last={_lastMonitorCount})");
+            Framework.RuntimeLog.Debug($"[App] display settings changed, monitors={monitorCount} (last={_lastMonitorCount})");
 
             if (monitorCount != _lastMonitorCount)
                 ApplyLayout(save: false);
@@ -869,7 +869,7 @@ namespace SideDesk
 
             Dispatcher.Invoke(() =>
             {
-                System.Diagnostics.Debug.WriteLine($"[App] virtual desktop switched, reapplying layout: {newDesktopId}");
+                Framework.RuntimeLog.Debug($"[App] virtual desktop switched, reapplying layout: {newDesktopId}");
                 ApplyLayout(save: false);
             });
         }
@@ -910,7 +910,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] WebView2 dispose error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] WebView2 dispose error: {ex.Message}");
             }
         }
 
@@ -1024,7 +1024,7 @@ namespace SideDesk
         /// </summary>
         private void OnWebSocketMessageReceived(Guid clientId, string message)
         {
-            System.Diagnostics.Debug.WriteLine($"[App] ★★★ WS message received [{clientId}]: {message}");
+            Framework.RuntimeLog.Debug($"[App] ★★★ WS message received [{clientId}]: {message}");
             Dispatcher.Invoke(() =>
             {
                 try
@@ -1041,16 +1041,16 @@ namespace SideDesk
                         var requestId = (string?)obj["requestId"] ?? "";
                         var error = (string?)obj["error"] ?? "";
 
-                        System.Diagnostics.Debug.WriteLine($"[App] fetchResult: success={success}, label={label}, value={value}, requestId={requestId}");
+                        Framework.RuntimeLog.Debug($"[App] fetchResult: success={success}, label={label}, value={value}, requestId={requestId}");
 
                         // 回调给注册的 UI 组件（更新数据看板值）
                         if (!string.IsNullOrEmpty(requestId) && _fetchCallbacks.TryRemove(requestId, out var cb))
                         {
-                            try { cb(success, value, error); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[App] fetchCallback error: {ex.Message}"); }
+                            try { cb(success, value, error); } catch (Exception ex) { Framework.RuntimeLog.Debug($"[App] fetchCallback error: {ex.Message}"); }
                         }
                         else
                         {
-                            System.Diagnostics.Debug.WriteLine($"[App] no callback found for requestId: {requestId}");
+                            Framework.RuntimeLog.Debug($"[App] no callback found for requestId: {requestId}");
                         }
 
                         return; // fetchResult 不弹窗，由回调更新UI
@@ -1063,7 +1063,7 @@ namespace SideDesk
                         var url = (string?)obj["url"] ?? "";
                         int? tabId = obj["tabId"] != null ? (int?)obj["tabId"] : null;
                         Services.WebSocketServerService.Instance.UpdateClientInfo(clientId, uniqId, title, url, tabId);
-                        System.Diagnostics.Debug.WriteLine($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
+                        Framework.RuntimeLog.Debug($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
                         return; // register 不弹窗
                     }
 
@@ -1109,7 +1109,7 @@ namespace SideDesk
                         return;
                     }
                 }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[App] WS message parse error: {ex.Message}"); }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[App] WS message parse error: {ex.Message}"); }
 
                 // 非 fetchResult/register 消息弹窗提示
                 MessageBox.Show(message, Framework.Lang.T("nativePanel.extensionMessageReceived"), MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1121,7 +1121,7 @@ namespace SideDesk
         /// </summary>
         private void OnBackendWsMessage(string message)
         {
-            System.Diagnostics.Debug.WriteLine($"[App] backend WS message: {message}");
+            Framework.RuntimeLog.Debug($"[App] backend WS message: {message}");
             try
             {
                 var obj = Newtonsoft.Json.Linq.JObject.Parse(message);
@@ -1149,7 +1149,7 @@ namespace SideDesk
                             }
                             catch (Exception ex)
                             {
-                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to show friend request notification on main window: {ex}");
+                                Framework.RuntimeLog.Debug($"[BackendWS] failed to show friend request notification on main window: {ex}");
                                 // 降级为简单气泡通知（不走富通知卡的模板/ToolTip 构建路径）
                                 try { mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.friendRequestEmoji", fromName)); anyShown = true; } catch { }
                             }
@@ -1164,10 +1164,10 @@ namespace SideDesk
                             }
                             catch (Exception ex)
                             {
-                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh friend requests on settings window: {ex}");
+                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend requests on settings window: {ex}");
                             }
                         }
-                        System.Diagnostics.Debug.WriteLine($"[BackendWS] friend_request notification handled, anyShown={anyShown}");
+                        Framework.RuntimeLog.Debug($"[BackendWS] friend_request notification handled, anyShown={anyShown}");
                     });
                 }
                 else if (evt == "friend_request_result" && data != null)
@@ -1200,7 +1200,7 @@ namespace SideDesk
                             }
                             catch (Exception ex)
                             {
-                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh friends on settings window: {ex}");
+                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friends on settings window: {ex}");
                             }
                         }
                     });
@@ -1229,7 +1229,7 @@ namespace SideDesk
                             }
                             catch (Exception ex)
                             {
-                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
+                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
                             }
                         }
                     });
@@ -1256,7 +1256,7 @@ namespace SideDesk
                             }
                             catch (Exception ex)
                             {
-                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
+                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
                             }
                         }
                     });
@@ -1427,7 +1427,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] backend WS message parse error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] backend WS message parse error: {ex.Message}");
             }
         }
 
@@ -1454,11 +1454,11 @@ namespace SideDesk
                         try { mw.ShowBubbleNotification(text!); } catch { }
                     }
                 });
-                System.Diagnostics.Debug.WriteLine($"[App] team notice shown: {evt} :: {text}");
+                Framework.RuntimeLog.Debug($"[App] team notice shown: {evt} :: {text}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to handle team notice {evt}: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to handle team notice {evt}: {ex.Message}");
             }
         }
 
@@ -1508,13 +1508,13 @@ namespace SideDesk
 
                 foreach (var corpId in local.Where(id => !joined.Contains(id)).ToList())
                 {
-                    System.Diagnostics.Debug.WriteLine($"[App] team membership lost (offline reconcile), purging corp={corpId}");
+                    Framework.RuntimeLog.Debug($"[App] team membership lost (offline reconcile), purging corp={corpId}");
                     await Dispatcher.InvokeAsync(() => PurgeTeamDataLocal(corpId));
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] team membership reconcile failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] team membership reconcile failed: {ex.Message}");
             }
         }
 
@@ -1538,7 +1538,7 @@ namespace SideDesk
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh team page on settings window: {ex}");
+                    Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh team page on settings window: {ex}");
                 }
             }
         }
@@ -1576,7 +1576,7 @@ namespace SideDesk
                 if (forceFull)
                 {
                     bool changed = await Services.CloudSyncService.Instance.PullItemFullAsync(target);
-                    System.Diagnostics.Debug.WriteLine($"[App] forced full refresh {(changed ? "changed" : "no change")}: {target.Type}");
+                    Framework.RuntimeLog.Debug($"[App] forced full refresh {(changed ? "changed" : "no change")}: {target.Type}");
                     await Dispatcher.InvokeAsync(() =>
                     {
                         foreach (var mw in _windows)
@@ -1591,7 +1591,7 @@ namespace SideDesk
                 // 合并语义全量拉取：只增改、通过墓碑删除，不会整体删除未返回的本地行；
                 // 绑定同一 ServerId 的其他视图由 CloudSyncService 内部镜像同步
                 bool mergeChanged = await Services.CloudSyncService.Instance.PullItemMergeFullAsync(target);
-                System.Diagnostics.Debug.WriteLine($"[App] team row update applied: {target.Type}, {(mergeChanged ? "changed" : "no change")}");
+                Framework.RuntimeLog.Debug($"[App] team row update applied: {target.Type}, {(mergeChanged ? "changed" : "no change")}");
                 if (mergeChanged)
                 {
                     await Dispatcher.InvokeAsync(() =>
@@ -1606,7 +1606,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to handle team row update: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to handle team row update: {ex.Message}");
             }
         }
 
@@ -1642,7 +1642,7 @@ namespace SideDesk
 
                 bool metaChanged = await Services.CloudSyncService.Instance.PullSharedItemMetaAsync(target);
                 bool rowsChanged = await Services.CloudSyncService.Instance.PullItemMergeFullAsync(target);
-                System.Diagnostics.Debug.WriteLine($"[App] share item meta update applied: {target.Type}, meta={metaChanged}, rows={rowsChanged}");
+                Framework.RuntimeLog.Debug($"[App] share item meta update applied: {target.Type}, meta={metaChanged}, rows={rowsChanged}");
                 if (metaChanged || rowsChanged)
                 {
                     await Dispatcher.InvokeAsync(() =>
@@ -1654,7 +1654,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to handle share item meta update: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to handle share item meta update: {ex.Message}");
             }
         }
 
@@ -1685,7 +1685,7 @@ namespace SideDesk
                         Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
-                        System.Diagnostics.Debug.WriteLine($"[App] share source bar removed: {win.Name}");
+                        Framework.RuntimeLog.Debug($"[App] share source bar removed: {win.Name}");
                     }));
                     return;
                 }
@@ -1697,7 +1697,7 @@ namespace SideDesk
                 if (entry == null) return;
 
                 bool changed = await Services.CloudSyncService.Instance.PullSharedSourceBarAsync(entry);
-                System.Diagnostics.Debug.WriteLine($"[App] share source bar items changed: {entry.Name}, {(changed ? "updated" : "no change")}");
+                Framework.RuntimeLog.Debug($"[App] share source bar items changed: {entry.Name}, {(changed ? "updated" : "no change")}");
                 if (changed)
                 {
                     WindowConfigs.Save();
@@ -1710,7 +1710,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to handle share source bar update: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to handle share source bar update: {ex.Message}");
             }
         }
 
@@ -1798,7 +1798,7 @@ namespace SideDesk
                         Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
-                        System.Diagnostics.Debug.WriteLine($"[App] share cancelled: removing imported window localId={win.Id}, refItems={refItemUids.Count}");
+                        Framework.RuntimeLog.Debug($"[App] share cancelled: removing imported window localId={win.Id}, refItems={refItemUids.Count}");
                     }
                     else
                     {
@@ -1813,13 +1813,13 @@ namespace SideDesk
                         Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RefreshNativePanels();
-                        System.Diagnostics.Debug.WriteLine($"[App] share cancelled: removing imported component localId={localId}, ServerId={itemServerId}, panels={refItemUids.Count}");
+                        Framework.RuntimeLog.Debug($"[App] share cancelled: removing imported component localId={localId}, ServerId={itemServerId}, panels={refItemUids.Count}");
                     }
                 }));
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to handle share-cancel notification: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to handle share-cancel notification: {ex.Message}");
             }
         }
 
@@ -1948,13 +1948,13 @@ namespace SideDesk
                 }
                 NotifySettingsTeamChanged(membershipChanged: true);
 
-                System.Diagnostics.Debug.WriteLine(
+                Framework.RuntimeLog.Debug(
                     $"[App] team data purged: corp={corpId}, windows={teamWindows.Count}, items={removedItemUids.Count}, " +
                     $"bgItems={bgRemoved}, varSets={setRemoved}, drives={driveRemoved}, selectionReset={selectionReset}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to purge team data: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to purge team data: {ex.Message}");
             }
         }
 
@@ -1977,11 +1977,11 @@ namespace SideDesk
                 Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
                 foreach (var mw in _windows)
                     if (mw.IsLoaded) mw.RefreshNativePanels();
-                System.Diagnostics.Debug.WriteLine($"[App] team item removed: serverId={itemServerId}, panels={removedItemUids.Count}");
+                Framework.RuntimeLog.Debug($"[App] team item removed: serverId={itemServerId}, panels={removedItemUids.Count}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to remove team item: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to remove team item: {ex.Message}");
             }
         }
 
@@ -2001,11 +2001,11 @@ namespace SideDesk
                 Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
                 foreach (var mw in _windows)
                     if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
-                System.Diagnostics.Debug.WriteLine($"[App] team window removed: {win.Name} (serverId={barServerId})");
+                Framework.RuntimeLog.Debug($"[App] team window removed: {win.Name} (serverId={barServerId})");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to remove team window: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to remove team window: {ex.Message}");
             }
         }
 
@@ -2024,7 +2024,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[App] failed to purge team data templates: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[App] failed to purge team data templates: {ex.Message}");
             }
         }
 
@@ -2470,7 +2470,7 @@ namespace SideDesk
 
                 if (staleProcesses.Count > 0)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[AppBar] found {staleProcesses.Count} stale SideDesk processes, cleaning up...");
+                    Framework.RuntimeLog.Debug($"[AppBar] found {staleProcesses.Count} stale SideDesk processes, cleaning up...");
                     foreach (var p in staleProcesses)
                     {
                         try { p.Kill(); p.WaitForExit(3000); }
@@ -2487,7 +2487,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[AppBar] failed to clean stale processes: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[AppBar] failed to clean stale processes: {ex.Message}");
             }
         }
 
@@ -2500,7 +2500,7 @@ namespace SideDesk
         {
             var task = System.Threading.Tasks.Task.Run(ResetWorkAreaCore);
             if (!task.Wait(TimeSpan.FromMilliseconds(maxWaitMs)))
-                System.Diagnostics.Debug.WriteLine("[AppBar] workspace reset timed out, giving up waiting (continuing in background)");
+                Framework.RuntimeLog.Debug("[AppBar] workspace reset timed out, giving up waiting (continuing in background)");
         }
 
         private static void ResetWorkAreaCore()
@@ -2558,7 +2558,7 @@ namespace SideDesk
                             // 窗口通知由下方带超时保护的 BroadcastSettingChange 负责。
                             NativeMethods.SystemParametersInfo(
                                 NativeMethods.SPI_SETWORKAREA, 0, ref workRect, 0);
-                            System.Diagnostics.Debug.WriteLine(
+                            Framework.RuntimeLog.Debug(
                                 $"[AppBar] 重置工作区: L={workRect.Left} T={workRect.Top} R={workRect.Right} B={workRect.Bottom}");
                         }
                         return true;
@@ -2569,7 +2569,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[AppBar] workspace reset failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[AppBar] workspace reset failed: {ex.Message}");
             }
         }
 
@@ -2623,7 +2623,7 @@ namespace SideDesk
                 if ((leftGap > 0 && !taskbarOnLeft) || (rightGap > 0 && !taskbarOnRight))
                     needReset = true;
 
-                System.Diagnostics.Debug.WriteLine(
+                Framework.RuntimeLog.Debug(
                     $"[AppBar] 退出检查: leftGap={leftGap}, rightGap={rightGap}, needReset={needReset}");
             }
 
@@ -3020,7 +3020,7 @@ namespace SideDesk
             if (useSoftware)
                 System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
-            System.Diagnostics.Debug.WriteLine($"[Render] render mode: {(useSoftware ? "software" : "default (hardware acceleration)")} (forced={AppSettings.ForceSoftwareRendering} auto={autoSoftware} primaryAdapter={primaryAdapter ?? "unknown"})");
+            Framework.RuntimeLog.Debug($"[Render] render mode: {(useSoftware ? "software" : "default (hardware acceleration)")} (forced={AppSettings.ForceSoftwareRendering} auto={autoSoftware} primaryAdapter={primaryAdapter ?? "unknown"})");
 
             // 异步诊断（WMI 查显卡驱动较慢），完成后写日志并按需弹窗提示
             Dispatcher.BeginInvoke(new Action(() => DiagnoseRendering(AppSettings.ForceSoftwareRendering, autoSoftware, primaryAdapter)));
@@ -3100,7 +3100,7 @@ namespace SideDesk
                         lines.Add($"显卡: {gpuInfo}");
                         WriteRenderingLog(lines);
                         foreach (var l in lines)
-                            System.Diagnostics.Debug.WriteLine($"[Render] {l}");
+                            Framework.RuntimeLog.Debug($"[Render] {l}");
 
                         if (forcedSoftware)
                         {
@@ -3119,7 +3119,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Render] diagnostics failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Render] diagnostics failed: {ex.Message}");
             }
         }
 
@@ -3150,7 +3150,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Render] failed to show prompt dialog: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Render] failed to show prompt dialog: {ex.Message}");
             }
         }
         
@@ -3237,7 +3237,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[NotifyIcon] init failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[NotifyIcon] init failed: {ex.Message}");
             }
         }
 

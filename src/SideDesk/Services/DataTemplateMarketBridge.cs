@@ -39,7 +39,7 @@ public static class DataTemplateMarketBridge
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DataTemplateMarket] scheme handling error: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DataTemplateMarket] scheme handling error: {ex.Message}");
             return (500, $"{{\"ok\":false,\"message\":{JsonConvert.SerializeObject(ex.Message)}}}");
         }
     }
@@ -66,7 +66,7 @@ public static class DataTemplateMarketBridge
             var tpl = await TeamService.Instance.GetMarketTemplateAsync(tid);
             if (tpl == null)
             {
-                System.Diagnostics.Debug.WriteLine("[DataTemplateMarket] failed to fetch template details or it has been removed");
+                Framework.RuntimeLog.Debug("[DataTemplateMarket] failed to fetch template details or it has been removed");
                 return;
             }
             Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
@@ -77,7 +77,7 @@ public static class DataTemplateMarketBridge
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DataTemplateMarket] failed to open config dialog: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[DataTemplateMarket] failed to open config dialog: {ex.Message}");
                 }
             }));
         });
@@ -118,7 +118,7 @@ public static class DataTemplateMarketBridge
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DataTemplateMarket] failed to add module: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[DataTemplateMarket] failed to add module: {ex.Message}");
             }
         }));
         return (200, "{\"ok\":true}");

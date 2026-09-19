@@ -78,7 +78,7 @@ namespace SideDesk.Services
             // silent 模式：仅进入通知中心，不弹出
             if (payload.DisplayMode == NotificationDisplayMode.Silent)
             {
-                Debug.WriteLine($"[Notification] silent notification stored in notification center: {payload.Title}");
+                Framework.RuntimeLog.Debug($"[Notification] silent notification stored in notification center: {payload.Title}");
                 return;
             }
 
@@ -98,7 +98,7 @@ namespace SideDesk.Services
                         var existingIndex = _queue.FindIndex(q => q.GroupId == payload.GroupId);
                         if (existingIndex >= 0)
                         {
-                            Debug.WriteLine($"[Notification] same-group notification replaced in queue: group={payload.GroupId}");
+                            Framework.RuntimeLog.Debug($"[Notification] same-group notification replaced in queue: group={payload.GroupId}");
                             _queue[existingIndex] = payload;
                             SortQueue();
                             return;
@@ -108,14 +108,14 @@ namespace SideDesk.Services
                     // 按优先级插入队列
                     _queue.Add(payload);
                     SortQueue();
-                    Debug.WriteLine($"[Notification] enqueued: {payload.Title} (priority={payload.Priority}, queueLength={_queue.Count})");
+                    Framework.RuntimeLog.Debug($"[Notification] enqueued: {payload.Title} (priority={payload.Priority}, queueLength={_queue.Count})");
                 }
             }
 
             // 事件在锁外触发，避免与 UI 线程死锁
             if (isGroupUpdate)
             {
-                Debug.WriteLine($"[Notification] same-group notification is showing, updating in place: group={payload.GroupId}");
+                Framework.RuntimeLog.Debug($"[Notification] same-group notification is showing, updating in place: group={payload.GroupId}");
                 NotificationUpdated?.Invoke(payload);
                 return;
             }
@@ -184,7 +184,7 @@ namespace SideDesk.Services
                     app.AppSettings.Save();
                 }
             }
-            Debug.WriteLine($"[Notification] notification dismissed: {payload.Title}");
+            Framework.RuntimeLog.Debug($"[Notification] notification dismissed: {payload.Title}");
             ProcessQueue();
         }
 
@@ -196,7 +196,7 @@ namespace SideDesk.Services
         public void Snooze(NotificationPayload payload, double minutes = 5)
         {
             if (minutes <= 0) minutes = 5;
-            Debug.WriteLine($"[Notification] snoozed: {payload.Title}, in {minutes} minutes");
+            Framework.RuntimeLog.Debug($"[Notification] snoozed: {payload.Title}, in {minutes} minutes");
 
             Timer? timer = null;
             timer = new Timer(_ =>
@@ -267,7 +267,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Notification] persist read id failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Notification] persist read id failed: {ex.Message}");
             }
         }
 
@@ -319,7 +319,7 @@ namespace SideDesk.Services
             }
             if (removed)
             {
-                Debug.WriteLine($"[Notification] history item removed: {id}");
+                Framework.RuntimeLog.Debug($"[Notification] history item removed: {id}");
                 HistoryChanged?.Invoke();
             }
             return removed;
@@ -378,9 +378,9 @@ namespace SideDesk.Services
                     try { SystemSounds.Asterisk.Play(); } catch { }
                 }
 
-                Debug.WriteLine($"[Notification] showing notification: {payload.Title} (mode={payload.DisplayMode})");
+                Framework.RuntimeLog.Debug($"[Notification] showing notification: {payload.Title} (mode={payload.DisplayMode})");
                 try { NotificationReady?.Invoke(payload); }
-                catch (Exception ex) { Debug.WriteLine($"[Notification] NotificationReady handling error: {ex.Message}"); }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[Notification] NotificationReady handling error: {ex.Message}"); }
             }
         }
 

@@ -41,7 +41,7 @@ public sealed class DigitalEmployeeApiService
     private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp)
     {
         string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-        System.Diagnostics.Debug.WriteLine($"[DigitalEmployee] {(int)resp.StatusCode}: {json}");
+        Framework.RuntimeLog.Debug($"[DigitalEmployee] {(int)resp.StatusCode}: {json}");
         if (!resp.IsSuccessStatusCode)
         {
             if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized || resp.StatusCode == System.Net.HttpStatusCode.Forbidden)
@@ -72,7 +72,7 @@ public sealed class DigitalEmployeeApiService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DigitalEmployee] failed to get my digital employee list: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DigitalEmployee] failed to get my digital employee list: {ex.Message}");
             return null;
         }
     }
@@ -100,7 +100,7 @@ public sealed class DigitalEmployeeApiService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DigitalEmployee] failed to update employee settings: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DigitalEmployee] failed to update employee settings: {ex.Message}");
             return (false, ex.Message);
         }
     }

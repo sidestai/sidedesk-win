@@ -58,7 +58,7 @@ public partial class DigitalEmployeeWebWindow : Window
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DigitalEmployeeWebWindow] WebView2 init failed: {ex.Message}");
+            Framework.RuntimeLog.Debug($"[DigitalEmployeeWebWindow] WebView2 init failed: {ex.Message}");
             MessageBox.Show(Framework.Lang.TF("common.webview2InitializationFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

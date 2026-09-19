@@ -350,7 +350,7 @@ FROM local_screen_time_hourly";
         private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp, string tag)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[ScreenTime] {tag} {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[ScreenTime] {tag} {(int)resp.StatusCode}: {json}");
             if (!resp.IsSuccessStatusCode) return null;
             var root = JObject.Parse(json);
             int bizCode = root["code"]?.Value<int>() ?? 0;
@@ -399,7 +399,7 @@ FROM local_screen_time_hourly";
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ScreenTime] cloud push failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[ScreenTime] cloud push failed: {ex.Message}");
                 return false;
             }
         }
@@ -435,7 +435,7 @@ FROM local_screen_time_hourly";
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ScreenTime] cloud query failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[ScreenTime] cloud query failed: {ex.Message}");
                 return null;
             }
         }

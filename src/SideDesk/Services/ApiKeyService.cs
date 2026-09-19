@@ -57,7 +57,7 @@ namespace SideDesk.Services
         private static async Task<(JToken? data, string err)> ParseAsync(HttpResponseMessage resp)
         {
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            System.Diagnostics.Debug.WriteLine($"[ApiKey] {(int)resp.StatusCode}: {json}");
+            Framework.RuntimeLog.Debug($"[ApiKey] {(int)resp.StatusCode}: {json}");
             try
             {
                 var root = JObject.Parse(json);
@@ -84,7 +84,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ApiKey] list fetch failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[ApiKey] list fetch failed: {ex.Message}");
                 return null;
             }
         }
@@ -106,7 +106,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ApiKey] create failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[ApiKey] create failed: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"), "");
             }
         }
@@ -126,7 +126,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ApiKey] delete failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[ApiKey] delete failed: {ex.Message}");
                 return (false, Framework.Lang.T("common.networkError"));
             }
         }

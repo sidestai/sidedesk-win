@@ -88,7 +88,7 @@ namespace SideDesk
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[FloatingContext] Ask AI failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[FloatingContext] Ask AI failed: {ex.Message}");
             }
         }
 

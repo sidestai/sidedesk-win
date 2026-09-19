@@ -70,9 +70,9 @@ namespace SideDesk.Services
                 _uiClaimOwner = null;
             }
             if (!hadSession) return;
-            Debug.WriteLine("[MobileVoice] backend WS disconnected, session aborted");
+            Framework.RuntimeLog.Debug("[MobileVoice] backend WS disconnected, session aborted");
             try { SessionAborted?.Invoke(); }
-            catch (Exception ex) { Debug.WriteLine($"[MobileVoice] SessionAborted handler error (swallowed): {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[MobileVoice] SessionAborted handler error (swallowed): {ex.Message}"); }
         }
 
         /// <summary>
@@ -88,7 +88,7 @@ namespace SideDesk.Services
                 // 断连等异常路径已清空 _activeCode，此时退化为生成新码（见下方）
                 if ((_sessionStream != null || _uiClaimOwner != null) && !string.IsNullOrEmpty(_activeCode))
                 {
-                    Debug.WriteLine($"[MobileVoice] active session, reuse pair code: {_activeCode}");
+                    Framework.RuntimeLog.Debug($"[MobileVoice] active session, reuse pair code: {_activeCode}");
                     return _activeCode;
                 }
             }
@@ -106,7 +106,7 @@ namespace SideDesk.Services
 
             var msg = JsonSerializer.Serialize(new { @event = "voice_pair_claim", data = new { code } });
             await BackendWebSocketService.Instance.SendAsync(msg).ConfigureAwait(false);
-            Debug.WriteLine($"[MobileVoice] pair code claimed: {code}");
+            Framework.RuntimeLog.Debug($"[MobileVoice] pair code claimed: {code}");
             return code;
         }
 
@@ -124,7 +124,7 @@ namespace SideDesk.Services
             }
             var msg = JsonSerializer.Serialize(new { @event = "voice_stop", data = new { code } });
             await BackendWebSocketService.Instance.SendAsync(msg).ConfigureAwait(false);
-            Debug.WriteLine($"[MobileVoice] start failed, voice_stop sent to terminate session: {code}");
+            Framework.RuntimeLog.Debug($"[MobileVoice] start failed, voice_stop sent to terminate session: {code}");
         }
 
         /// <summary>多主窗口去重（带归属）：同一会话仅首个窗口认领成功返回 true，记录 owner</summary>
@@ -189,7 +189,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[MobileVoice] message parse error (ignored): {ex.Message}");
+                Framework.RuntimeLog.Debug($"[MobileVoice] message parse error (ignored): {ex.Message}");
             }
         }
 
@@ -213,9 +213,9 @@ namespace SideDesk.Services
                 _sessionStream = stream;
                 _uiClaimOwner = null; // 新会话重置认领归属，由窗口重新竞争认领
             }
-            Debug.WriteLine($"[MobileVoice] phone joined, session started: {code}");
+            Framework.RuntimeLog.Debug($"[MobileVoice] phone joined, session started: {code}");
             try { SessionStarted?.Invoke(code); }
-            catch (Exception ex) { Debug.WriteLine($"[MobileVoice] SessionStarted handler error (swallowed): {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[MobileVoice] SessionStarted handler error (swallowed): {ex.Message}"); }
         }
 
         private void HandleChunk(JsonDocument doc)
@@ -235,25 +235,25 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[MobileVoice] chunk decode/write failed (ignored): {ex.Message}");
+                Framework.RuntimeLog.Debug($"[MobileVoice] chunk decode/write failed (ignored): {ex.Message}");
             }
         }
 
         private void HandleStop(string? code)
         {
             if (string.IsNullOrEmpty(code) || !IsActiveCode(code)) return;
-            Debug.WriteLine($"[MobileVoice] voice_stop received: {code}");
+            Framework.RuntimeLog.Debug($"[MobileVoice] voice_stop received: {code}");
 
             // 关闭缓冲流写入端：识别引擎读到流尾自然收尾（UI 层同时会 RecognizeAsyncStop 确保收尾）
             lock (_gate) { try { _sessionStream?.Complete(); } catch { } }
             try { SessionStopRequested?.Invoke(); }
-            catch (Exception ex) { Debug.WriteLine($"[MobileVoice] SessionStopRequested handler error (swallowed): {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[MobileVoice] SessionStopRequested handler error (swallowed): {ex.Message}"); }
         }
 
         private void HandleSessionClosed(string? code)
         {
             if (string.IsNullOrEmpty(code) || !IsActiveCode(code)) return;
-            Debug.WriteLine($"[MobileVoice] voice_session_closed received: {code}");
+            Framework.RuntimeLog.Debug($"[MobileVoice] voice_session_closed received: {code}");
 
             lock (_gate)
             {
@@ -261,7 +261,7 @@ namespace SideDesk.Services
                 _sessionStream = null;
             }
             try { SessionAborted?.Invoke(); }
-            catch (Exception ex) { Debug.WriteLine($"[MobileVoice] SessionAborted handler error (swallowed): {ex.Message}"); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[MobileVoice] SessionAborted handler error (swallowed): {ex.Message}"); }
         }
 
         private bool IsActiveCode(string code)
