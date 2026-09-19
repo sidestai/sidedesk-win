@@ -6791,8 +6791,18 @@ namespace SideDesk.Controls
             };
             root.Children.Add(dotsPanel);
 
-            // TODO(数据看板-活跃小点): 根据当日活动数据动态添加，示例：
-            // AddActivityDot(dotsPanel, "BrushAccent");
+            // 近 7 天活跃小点：颜色按活动强度分级（复用 BuildDailyActivityWidget 的数据管线）。
+            // screen 类型走本地统计即时渲染；服务端类型缓存未命中时异步拉取，到达后 RenderPanels 自动重绘
+            string dotType = string.IsNullOrEmpty(item.DailyActivityType) ? "screen" : item.DailyActivityType;
+            string? dotCorpId = GetDailyActivityCorpId();
+            if (dotType != "screen")
+                EnsureDailyActivityLoaded(dotCorpId, dotType, DateTime.Today.AddDays(-6), DateTime.Today);
+            for (int i = 6; i >= 0; i--)
+            {
+                var day = DateTime.Today.AddDays(-i);
+                double? v = GetDailyActivityValue(dotCorpId, dotType, day);
+                if (v is > 0) AddActivityDot(dotsPanel, GetActivityLevelBrush(GetActivityLevel(v.Value)));
+            }
 
             // ===== 悬停弹出完整月历 =====
             var popup = new Popup
@@ -6822,12 +6832,16 @@ namespace SideDesk.Controls
 
         /// <summary>添加活动小点（日历卡片用）</summary>
         private void AddActivityDot(StackPanel panel, string brushKey)
+            => AddActivityDot(panel, (Brush)FindResource(brushKey));
+
+        /// <summary>小点重载：直接以 Brush 填充（活跃等级颜色是即时构造的 SolidColorBrush，无资源键）</summary>
+        private void AddActivityDot(StackPanel panel, Brush brush)
         {
             panel.Children.Add(new Ellipse
             {
                 Width = 5,
                 Height = 5,
-                Fill = (Brush)FindResource(brushKey),
+                Fill = brush,
                 Margin = new Thickness(2, 0, 2, 0)
             });
         }
