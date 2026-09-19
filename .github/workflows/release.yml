@@ -28,7 +28,7 @@ jobs:
 
       - name: 计算 packVersion（exe FileVersion 前三段）
         id: ver
-        shell: powershell
+        shell: pwsh
         run: |
           $exe = "src/SideDesk/bin/Release/net10.0-windows10.0.19041/SideDesk.exe"
           $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe))
@@ -37,16 +37,17 @@ jobs:
           Write-Host "packVersion = $packVer"
 
       - name: vpk 打包（有签名 secret 则签名）
-        shell: powershell
+        shell: pwsh
         env:
           VPK_SIGN_PARAMS: ${{ secrets.VPK_SIGN_PARAMS }}
         run: |
+          # 注意：内联脚本保持 ASCII——GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文
           $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
           $outDir = "src/SideDesk/bin/updates"
           $packVer = "${{ steps.ver.outputs.packVersion }}"
           $vpk = "$env:USERPROFILE\.dotnet\tools\vpk.exe"
           if ([string]::IsNullOrWhiteSpace($env:VPK_SIGN_PARAMS)) {
-            Write-Warning "[Release] 未配置 VPK_SIGN_PARAMS secret——产物未签名，仅限内测分发"
+            Write-Warning "[Release] VPK_SIGN_PARAMS secret not set - artifact is UNSIGNED, internal testing only"
             & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer
           } else {
             & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer --signParams $env:VPK_SIGN_PARAMS
