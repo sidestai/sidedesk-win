@@ -1,0 +1,35 @@
+# 可观察性
+
+## 日志通道总览
+
+| 通道 | 文件 | 级别/滚动 | 用途 |
+|---|---|---|---|
+| **RuntimeLog**（主力） | `%LocalAppData%\SideDesk\Logs\app.log` | Debug~Error；8MB→app.old.log | 应用全链路运行日志，Release 可用 |
+| Crash | `...\Logs\crash.log` | 滚动保留 5 份，启动清理豁免 | 三兜底处理器（AppDomain/Dispatcher/TaskScheduler）的崩溃证据 |
+| HttpLog | `...\Logs\http.log` | 8MB 滚动；Authorization 脱敏；**8 位关联 ID** 配对 `-->`/`<--` | 后端请求/响应全量 |
+| 专项文件 | window/rendering/keyboard/lang-missing.log | 固定名，启动清空 | 各子系统独立诊断 |
+
+## RuntimeLog 用法
+
+```csharp
+Framework.RuntimeLog.Info("update", "new version found: 1.0.9");   // 双参：category + message
+Framework.RuntimeLog.Warn("CloudSync", $"retry: {ex.Message}");
+Framework.RuntimeLog.Error("startup", ex);                        // 异常重载带堆栈
+Framework.RuntimeLog.Debug($"[LegacyTag] ...");                   // 单参（迁移兼容形态）
+```
+
+- **级别语义**：Debug=仅调试器可见（默认不落盘）；Info=关键里程碑；Warn=可恢复异常/重试；Error=功能失败
+- **category 命名**：短小写单词（update/ws/PluginLoader/CloudSync/LocalDb/startup）；迁移自旧 `[Tag]` 前缀的可用单参形态保留原文
+- **级别门槛**：`Settings.LogLevel`（默认 Info），环境变量 `SIDESK_LOG_LEVEL` 优先
+- **红线**：新代码禁止裸 `Debug.WriteLine` 作唯一日志（Release 编译剔除 = 线上静默）
+
+## 埋点（OBS-4）
+
+- 启动耗时：`app.log` 首行 `boot done in {N}ms (first bar shown)`
+- 插件加载：`[PluginLoader] loaded N plugins in Xms` + 每插件耗时
+
+## 已知边界（见 docs/issues.md）
+
+- OBS-5/6：日志无用户出口、keyboard.log 无开关（UI 迭代解锁）
+- OBS-7：60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）
+- 存量 ~320 处空 catch 未补痕（按文件触碰时渐进，见 conventions）

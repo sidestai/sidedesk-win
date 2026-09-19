@@ -15,10 +15,10 @@
 
 | 编号 | 标题 | 优先级 | 状态 |
 |---|---|---|---|
-| [OBS-1](#obs-1) | 生产环境日志真空（Release 无日志） | P0 | in-progress |
-| [OBS-2](#obs-2) | crash.log 重启即清，崩溃证据丢失 | P0 | in-progress |
-| [OBS-3](#obs-3) | 空 catch 无痕吞异常（高危路径 15 处） | P1 | in-progress |
-| [OBS-4](#obs-4) | 零指标：无启动耗时/插件加载耗时 | P1 | in-progress |
+| [OBS-1](#obs-1) | 生产环境日志真空（Release 无日志） | P0 | done（4103dae/6ca8b02/3790e21） |
+| [OBS-2](#obs-2) | crash.log 重启即清，崩溃证据丢失 | P0 | done（4103dae） |
+| [OBS-3](#obs-3) | 空 catch 无痕吞异常（高危路径 15 处） | P1 | done（3790e21） |
+| [OBS-4](#obs-4) | 零指标：无启动耗时/插件加载耗时 | P1 | done（4103dae） |
 | [OBS-5](#obs-5) | 日志无用户出口（设置页无诊断区） | P2 | deferred |
 | [OBS-6](#obs-6) | keyboard.log 无开关（隐私边界） | P3 | deferred |
 | [OBS-7](#obs-7) | 60+ 处裸 SendAsync 绕过 HttpLog | P2 | deferred |
@@ -70,7 +70,7 @@
 
 - **现象**：34 处走 `HttpLog.SendAsync`（有日志/脱敏/关联 ID），但 TeamService ×15、FriendService ×14、WebDavStorage ×6 等 **60+ 处**裸 `_http.SendAsync`。
 - **影响**：这些请求无日志、无关联 ID、无脱敏。
-- **决策**：deferred（本轮只在 HttpLog 内加 reqId，34 个调用点零改动受益）；接管裸调用点列入后续迭代。
+- **决策**：HttpLog 内 reqId 已加（4103dae，34 调用点受益）；接管 60+ 裸调用点 deferred 列入后续迭代。
 
 ### OBS-8 TODO 存量 4 处
 

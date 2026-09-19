@@ -9,7 +9,8 @@
 | [i18n.md](i18n.md) | 多语言全流程：键命名/词典生成/校验/回退链 | 改任何用户可见文案 |
 | [plugins.md](plugins.md) | 插件系统：native DLL + HTML 双模式、工程规范 | 写插件、改插件宿主 |
 | [html-plugin-spec.md](html-plugin-spec.md) | HTML 插件规范全文（apiVersion 1） | 开发 HTML 插件 |
-| [conventions.md](conventions.md) | 代码风格、命名、提交规范 | 写任何代码之前 |
+| [conventions.md](conventions.md) | 代码风格、命名、日志、提交规范 | 写任何代码之前 |
+| [observability.md](observability.md) | 日志通道、RuntimeLog 用法、埋点 | 写日志/排查问题 |
 | [file-map.md](file-map.md) | 巨型文件导航、功能入口速查 | 找代码位置 |
 | [decisions/](decisions/) | ADR 架构决策记录 | 想知道"为什么这么做" |
 | [issues.md](issues.md) | 问题与技术债登记（OBS-* 等） | 发现问题、查已知问题、动手前登记 |

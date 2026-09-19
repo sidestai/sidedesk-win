@@ -15,6 +15,13 @@
 - 用户可见文案用 `{l:T 键}`（`xmlns:l="clr-namespace:SideDesk.Framework"`），禁止硬编码
 - 主题资源引用走 `Themes/` 字典（DarkTheme/LightTheme/Styles/Typography），不要在控件里写死颜色
 
+## 日志
+
+- 一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（Release 下被编译剔除 = 线上静默）
+- 级别语义与 category 命名见 `docs/observability.md`；新代码用双参形态 `RuntimeLog.Info("category", "message")`
+- 空 `catch { }` 禁止新增；存量触碰某文件时顺手补 `catch (Exception ex) { RuntimeLog.Warn(...); }`
+- 用户可见报错走 UI（ThemedMessageBox），日志是诊断面不是报错面
+
 ## 巨型文件策略
 
 App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.cs（~110KB）已按功能拆出 partial（如 `SettingsWindow.ApiKey.cs`）。**在这些类上新增功能时，新建 partial 文件**而不是写回主文件；partial 命名：`<类>.<功能域>.cs`。
