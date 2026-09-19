@@ -1,0 +1,50 @@
+# AGENTS.md — SideDesk（元桌微屏）
+
+Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘 + 双模式插件系统（native DLL + HTML/WebView2）。
+技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。无测试工程。
+
+## 常用命令（仓库根执行）
+
+```powershell
+dotnet build SideDesk.slnx -c Debug                    # 主工程 + SystemCleaner
+dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
+powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 校验，提交前必跑
+```
+
+## 红线（违反即返工）
+
+1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
+2. **提交前必须过 `check-i18n.ps1`**（允许既有警告，不允许新增错误）。
+3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
+4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
+5. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
+
+## 目录速览
+
+```
+├── SideDesk.slnx              解决方案（主工程 + SystemCleaner）
+├── src/SideDesk/              主工程全部源码（csproj 在此）
+│   ├── Framework/             基础设施：Lang(i18n核心) AppSettings
+│   ├── Services/              52+ 服务；Plugins/ 子目录为插件全链路
+│   ├── Models/ Controls/ Windows/ Themes/
+│   ├── langs/ resources/ data-templates/    运行时资源（CopyToOutput）
+├── plugins/                   4 个插件（SystemCleaner 进宿主 bin；DeskClock/HelloWorld 进 _PACK 市场样例；HelloWorldHtml 无 csproj）
+├── tools/i18n/                词典生成与校验脚本
+└── docs/                      领域文档（见下表）
+```
+
+## 文档地图（按需读取，不要全量加载）
+
+| 任务场景 | 先读 |
+|---|---|
+| 改构建/打包/发布 | `docs/build.md` |
+| 改 UI 文案、新增多语言键 | `docs/i18n.md` |
+| 写插件或改插件宿主 | `docs/plugins.md`、`docs/html-plugin-spec.md`（HTML 插件规范全文） |
+| 代码风格/命名/提交规范 | `docs/conventions.md` |
+| 找功能入口、巨文件导航 | `docs/file-map.md` |
+| 理解整体分层与数据流 | `docs/architecture.md` |
+| 历史决策 | `docs/decisions/`（ADR） |
+
+## 提交规范
+
+中文 conventional commits：`feat:` / `fix:` / `docs:` / `refactor:` / `chore:` + 中文描述。

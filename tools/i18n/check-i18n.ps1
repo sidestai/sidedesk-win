@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $Root     = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$LangsDir = Join-Path $Root 'langs'
+$LangsDir = Join-Path $Root 'src\SideDesk\langs'
 $KeymapP  = Join-Path $PSScriptRoot 'keymap.json'
 $ReportP  = Join-Path $PSScriptRoot 'check-report.md'
 

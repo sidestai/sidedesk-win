@@ -10,7 +10,7 @@
 #   - 跳过 Framework\LangEn.cs（词典数据）与 tools/obj/bin 目录。
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File tools\i18n\replace-cs.ps1 `
-#     -Pattern 'Services\*' [-Dry]
+#     -Pattern 'src\SideDesk\Services\*' [-Dry]
 #   -Pattern 支持相对仓库根的通配路径（可多个），-Dry 只报告不落盘。
 # 输出：控制台统计 + tools\i18n\replace-log.md（追加）
 # =============================================================================

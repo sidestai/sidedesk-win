@@ -1,0 +1,28 @@
+# 代码约定
+
+## C#
+
+- 命名空间 `SideDesk.*`（插件工程用自己的根命名空间，如 `SystemCleaner`）
+- **新代码一律 file-scoped namespace**：`namespace SideDesk.Services;`
+- 注释用中文（`///` XML 注释与行内注释），公共 API 必须有 `///` 摘要
+- `Nullable` + `ImplicitUsings` 已全局启用，新代码不写冗余 using
+- 4 空格缩进；UTF-8（详见 `.editorconfig`）
+
+## XAML
+
+- 2 空格缩进
+- 用户可见文案用 `{l:T 键}`（`xmlns:l="clr-namespace:SideDesk.Framework"`），禁止硬编码
+- 主题资源引用走 `Themes/` 字典（DarkTheme/LightTheme/Styles/Typography），不要在控件里写死颜色
+
+## 巨型文件策略
+
+App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.cs（~110KB）已按功能拆出 partial（如 `SettingsWindow.ApiKey.cs`）。**在这些类上新增功能时，新建 partial 文件**而不是写回主文件；partial 命名：`<类>.<功能域>.cs`。
+
+## 提交
+
+- 中文 conventional commits：`feat:` `fix:` `docs:` `refactor:` `chore:` `perf:` `test:`
+- 一次提交一件事；改文案的提交必须先过 `check-i18n.ps1`
+
+## 分支
+
+- 主开发分支 `main`；大改动走特性分支（如 `restructure/ai-coding-layout`）

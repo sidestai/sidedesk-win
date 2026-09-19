@@ -1,6 +1,19 @@
-.vs
-bin
-obj
-SideDesk.csproj.user
-.qoder
-_PACK
+# 构建产物
+.vs/
+bin/
+obj/
+_PACK/
+
+# IDE / 工具
+*.user
+.idea/
+.vscode/
+
+# Claude Code 本地配置（settings.json 与 commands/ 随仓库共享）
+.claude/settings.local.json
+.claude/todos/
+
+# 测试与临时文件
+TestResults/
+*.tmp
+*.binlog

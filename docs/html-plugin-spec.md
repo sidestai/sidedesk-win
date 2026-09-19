@@ -1,7 +1,7 @@
 # SideDesk HTML 组件模式插件规范（apiVersion 1）
 
 > 适用宿主：SideDesk Windows 客户端（WPF / .NET，内嵌 WebView2）
-> 对应实现：`Services/Plugins/`（PluginConfig / HtmlPluginHost / HtmlPluginAdapter / PluginLoaderService / PluginMarketBridge）、`Windows/PluginSettingsWindow`、示例 `plugins/HelloWorldHtml/`
+> 对应实现：`src/SideDesk/Services/Plugins/`（PluginConfig / HtmlPluginHost / HtmlPluginAdapter / PluginLoaderService / PluginMarketBridge）、`src/SideDesk/Windows/PluginSettingsWindow`、示例 `plugins/HelloWorldHtml/`
 
 ---
 

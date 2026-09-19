@@ -1,0 +1,15 @@
+# docs/ 索引
+
+单文件单主题，按需加载；彼此不交叉引用，统一从这里出发。
+
+| 文档 | 主题 | 何时读 |
+|---|---|---|
+| [architecture.md](architecture.md) | 分层结构、数据流、插件管线、i18n 管线 | 改架构、理清模块边界 |
+| [build.md](build.md) | 构建命令、ApiRegion 开关、插件构建、vpk 打包 | 构建失败、发版 |
+| [i18n.md](i18n.md) | 多语言全流程：键命名/词典生成/校验/回退链 | 改任何用户可见文案 |
+| [plugins.md](plugins.md) | 插件系统：native DLL + HTML 双模式、工程规范 | 写插件、改插件宿主 |
+| [html-plugin-spec.md](html-plugin-spec.md) | HTML 插件规范全文（apiVersion 1） | 开发 HTML 插件 |
+| [conventions.md](conventions.md) | 代码风格、命名、提交规范 | 写任何代码之前 |
+| [file-map.md](file-map.md) | 巨型文件导航、功能入口速查 | 找代码位置 |
+| [decisions/](decisions/) | ADR 架构决策记录 | 想知道"为什么这么做" |
+| [元桌微屏-产品介绍.md](元桌微屏-产品介绍.md) | 产品定位与功能介绍（人读） | 了解产品全貌 |

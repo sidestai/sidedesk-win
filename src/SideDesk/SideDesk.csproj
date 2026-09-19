@@ -53,19 +53,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 排除插件目录，插件为独立项目 -->
-    <Compile Remove="plugins\**" />
-    <EmbeddedResource Remove="plugins\**" />
-    <None Remove="plugins\**" />
-    <Page Remove="plugins\**" />
-    <!-- 排除打包暂存目录（含市场插件样例，不属于主工程） -->
-    <Compile Remove="_PACK\**" />
-    <EmbeddedResource Remove="_PACK\**" />
-    <None Remove="_PACK\**" />
-    <Page Remove="_PACK\**" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="ChromeProtocol.Domains" Version="2.1.1" />
     <PackageReference Include="ChromeProtocol.Runtime" Version="2.1.1" />
     <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
