@@ -78,7 +78,7 @@
 | 测试 | xUnit，tests/SideDesk.Tests；新纯函数优先覆盖；InternalsVisibleTo 已配 | `tests/` |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关） | — |
-| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`） | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 双指标 i18n 门禁零容忍；测试不绿不合入。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——四道门禁不消费 markdown。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
 | 发布 | tag `v*` → vpk 打包 → **GitHub Release 正式条目**（永久可下载+自动 changelog） | `.github/workflows/release.yml` |
