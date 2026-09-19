@@ -22,6 +22,11 @@
 - 空 `catch { }` 禁止新增；存量触碰某文件时顺手补 `catch (Exception ex) { RuntimeLog.Warn(...); }`
 - 用户可见报错走 UI（ThemedMessageBox），日志是诊断面不是报错面
 
+## 文档维护纪律
+
+- 文档与实况不符时：**禁止只手动补内容**——先用 `docs/workflow.md` 的「能力 ↔ 文档 映射表」反查为什么没及时更新（缺映射？缺 PR 检查项？），**修机制，机制修完再补内容**
+- 改能力文件（workflows / i18n 脚本 / csproj / RuntimeLog 等）时，按映射表同步归属文档
+
 ## 巨型文件策略
 
 App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.cs（~110KB）已按功能拆出 partial（如 `SettingsWindow.ApiKey.cs`）。**在这些类上新增功能时，新建 partial 文件**而不是写回主文件；partial 命名：`<类>.<功能域>.cs`。

@@ -22,6 +22,25 @@
 └────────────────────────────────────────────────────────────────┘
 ```
 
+## 能力 ↔ 文档 映射（入口反查表）
+
+改了左列的能力，**必须**同步右列文档——PR 自查时按此表反查。发现文档与实况不符时，修复方式不是手动补内容了事：**先用本表反查为什么没及时更新**（缺映射？缺检查项？），修机制，机制修完再补内容。
+
+| 能力（改动触发点） | 归属文档 |
+|---|---|
+| `.github/workflows/ci.yml` | 本文档（CI 环）+ `AGENTS.md` 常用命令 |
+| `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
+| `.github/dependabot.yml` | 本文档（依赖环） |
+| `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE | 本文档 |
+| `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
+| `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
+| csproj / ApiRegion / global.json / SDK | `docs/build.md` |
+| 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |
+| 插件系统 | `docs/plugins.md` + `docs/html-plugin-spec.md` |
+| 日志观测/埋点变化 | `docs/observability.md` |
+
+> 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
+
 ## 合并 = 仓库主人的最终确认（核心语义）
 
 - **合并前一切皆提案态**：分支上的代码、测试、文档都只是"提议"，不存在"已完成"——issue 保持 open，修复提交的 `fixes #N` 也只在合并进 main 时才触发关闭
@@ -50,7 +69,7 @@
 - [ ] 新逻辑有对应测试（`dotnet test` 全绿）
 - [ ] 用户可见文案走了 i18n 流程（keymap → gen-dicts → 补译）
 - [ ] 日志用 RuntimeLog（禁止新增裸 Debug.WriteLine）
-- [ ] 涉及行为变化的文档已更新
+- [ ] **改动触发了「能力 ↔ 文档 映射表」的哪一行？对应文档已同步**
 - [ ] 提交信息含 `fixes #N`（或说明为何无关联 issue）
 
 ## 本地等价命令（提交前自查 = CI 同款门禁）

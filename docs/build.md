@@ -34,20 +34,25 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/gen-dicts.ps1    # 重建词
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1  # 一致性校验（提交前必跑）
 ```
 
-## 打包（Velopack / vpk）
+## 发布（tag 触发 CI 自动打包）
 
-```powershell
-# 版本号取 Release 构建产物的 FileVersion 前三段（SemVer，粒度到天）
-$exe = "<发布目录>\bin\Release\net10.0-windows10.0.19041\SideDesk.exe"
-$vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-$packVer = "$($vi.FileMajorPart).$($vi.FileMinorPart).$($vi.FileBuildPart)"
-
-vpk pack --packId com.desktxp.sidedesk `
-  --packDir <发布目录>\bin\Release\net10.0-windows10.0.19041 `
-  --mainExe SideDesk.exe --shortcuts None `
-  --outputDir <发布目录>\bin\updates `
-  --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" `
-  --packVersion $packVer
+```bash
+git tag v1.0.626 && git push origin v1.0.626
 ```
 
-> 注意：发布 exe 在**独立的发布检出目录**构建（与源码仓库分离），签名参数（`--signParams`）按发布环境配置，不在本仓库硬编码。
+打 tag `v*` 后 `.github/workflows/release.yml` 自动执行：Release 构建 → 读 exe FileVersion 前三段作 packVersion → `vpk pack` → 上传 **Actions artifact（90 天过期）** + 创建 **GitHub Release 正式条目（产物永久可下载 + 自动 changelog）**。
+
+- 签名：读仓库 secret `VPK_SIGN_PARAMS`（未配置则出未签名内测包并警告）
+- 版本号由 csproj 按构建时间自动生成（`1.0.<天数>`），tag 名应与构建产物版本一致
+
+### 本地手工打包（调试备选）
+
+```powershell
+dotnet build src/SideDesk/SideDesk.csproj -c Release
+$exe = "src\SideDesk\bin\Release\net10.0-windows10.0.19041\SideDesk.exe"
+$vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+$packVer = "$($vi.FileMajorPart).$($vi.FileMinorPart).$($vi.FileBuildPart)"
+vpk pack --packId com.desktxp.sidedesk --packDir src\SideDesk\bin\Release\net10.0-windows10.0.19041 --mainExe SideDesk.exe --shortcuts None --outputDir src\SideDesk\bin\updates --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer
+```
+
+> 注意：WinRT 投影文件（Microsoft.Windows.SDK.NET.dll / WinRT.Runtime.dll）**必须保留**在输出中——WebView2.Wpf 真实依赖它们，删除会导致 CDP 场景崩溃（历史教训见 csproj 内注释）。
