@@ -63,6 +63,13 @@ public sealed class VelopackUpdateService
             return null;
         }
 
+        // 开发模式（调试器挂载/环境变量/构建目录运行）：跳过更新检查，避免调试期间被自动更新重启
+        if (Framework.RuntimeMode.IsDev && _updateManager.IsInstalled)
+        {
+            Framework.RuntimeLog.Warn("[VelopackUpdate] dev mode (debugger/SIDESK_DEV), update check skipped");
+            return null;
+        }
+
         // 未经 Velopack 安装（直接从构建输出目录运行的开发版/便携版）时，
         // CheckForUpdatesAsync 内部 EnsureInstalled() 会抛 NotInstalledException。
         // 提前拦截：跳过网络诊断与检查，给出明确本地化提示，避免异常噪音（此类运行方式本就不支持自更新）。

@@ -23,6 +23,20 @@ Framework.RuntimeLog.Debug($"[LegacyTag] ...");                   // 单参（�
 - **级别门槛**：`Settings.LogLevel`（默认 Info），环境变量 `SIDESK_LOG_LEVEL` 优先
 - **红线**：新代码禁止裸 `Debug.WriteLine` 作唯一日志（Release 编译剔除 = 线上静默）
 
+## 开发/生产双模式（Framework/RuntimeMode）
+
+判定（短路顺序，进程内一次）：`SIDESK_DEV=1` 环境变量 → `Debugger.IsAttached` → exe 在 `...\bin\...` 构建输出目录 → Prod。
+
+| 行为 | Dev | Prod |
+|---|---|---|
+| RuntimeLog 级别 | 强制 Debug（全量落盘） | Settings.LogLevel（默认 Info） |
+| HttpLog | 强制开启 | 跟随设置 |
+| Velopack 更新检查 | 跳过（防调试中被重启） | 正常 |
+
+- 显式 `SIDESK_LOG_LEVEL` 仍优先于 Dev 的 Debug 强制
+- 与 `_updateManager.IsInstalled` 独立：便携版是 Prod 但不可更新，IsInstalled 仍是更新能力的权威判定
+- 日志首行带 `mode=dev|prod`
+
 ## 埋点（OBS-4）
 
 - 启动耗时：`app.log` 首行 `boot done in {N}ms (first bar shown)`

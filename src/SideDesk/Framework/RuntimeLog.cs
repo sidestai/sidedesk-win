@@ -43,13 +43,15 @@ namespace SideDesk.Framework
         /// <summary>app.log 完整路径</summary>
         public static string FilePath => _filePath;
 
-        /// <summary>按 Settings 字符串设置级别（非法值回落 Info）；环境变量 SIDESK_LOG_LEVEL 存在时以其为准</summary>
+        /// <summary>按 Settings 字符串设置级别（非法值回落 Info）；优先级：SIDESK_LOG_LEVEL 环境变量 > 开发模式(Debug) > Settings</summary>
         public static void ApplyConfig(string? settingsLevel)
         {
             MinLevel = ParseLevel(settingsLevel);
             var env = Environment.GetEnvironmentVariable("SIDESK_LOG_LEVEL");
             if (!string.IsNullOrWhiteSpace(env))
                 MinLevel = ParseLevel(env);
+            else if (RuntimeMode.IsDev)
+                MinLevel = Level.Debug; // 开发模式全量落盘（显式 SIDESK_LOG_LEVEL 仍优先）
         }
 
         private static Level ParseLevel(string? s) => s?.Trim().ToLowerInvariant() switch

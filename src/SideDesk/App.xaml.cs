@@ -152,7 +152,7 @@ namespace SideDesk
 #else
             string apiRegion = "default";
 #endif
-            Framework.RuntimeLog.Info("startup", $"SideDesk starting: v{typeof(App).Assembly.GetName().Version} apiRegion={apiRegion}");
+            Framework.RuntimeLog.Info("startup", $"SideDesk starting: v{typeof(App).Assembly.GetName().Version} apiRegion={apiRegion} mode={Framework.RuntimeMode.Name}");
 
             // 渲染管线回退：必须在任何窗口创建前设置（支持 --software-rendering 启动参数、设置项、虚拟/远程主显示自动检测）
             ApplyRenderingModeFallback(e.Args);
@@ -173,8 +173,8 @@ namespace SideDesk
             // 窗口使用时长原始日志 windowlog_*.txt 仅保留最近 7 天，清理更早的（数据已聚合入库，与开关状态无关）
             Services.ScreenTimeHourlyService.PruneOldWindowLogs();
 
-            // 网络请求日志开关（默认开启；日志写入 %LocalAppData%\SideDesk\Logs\http.log）
-            Services.HttpLog.Enabled = AppSettings.HttpLogEnabled;
+            // 网络请求日志开关（默认开启；日志写入 %LocalAppData%\SideDesk\Logs\http.log）；开发模式强制开启
+            Services.HttpLog.Enabled = Framework.RuntimeMode.IsDev || AppSettings.HttpLogEnabled;
 
             // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动
             _ = Task.Run(() => { var _ = Services.DeviceIdService.DeviceId; });
