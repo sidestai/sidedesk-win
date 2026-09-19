@@ -149,8 +149,8 @@ foreach ($x in $phIssues) {
 
 # ---------------------------------------------------------------------------
 Write-Host "[4/5] 代码字面量键 ↔ 词典键 双向孤儿检测 ..."
-$csFiles  = @(Get-ChildItem -Path $Root -Recurse -Include '*.cs'  | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
-$xamlFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.xaml' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+$csFiles  = @(Get-ChildItem -Path $Root -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })   # tests 为单测夹具，非用户可见产品代码
+$xamlFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.xaml' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })   # tests 为单测夹具，非用户可见产品代码
 
 $usedSem = New-Object System.Collections.Generic.HashSet[string]
 $litNotFound = New-Object System.Collections.Generic.List[object]   # 代码字面量无法映射到词典
@@ -205,6 +205,9 @@ foreach ($k in ($dictUnused | Sort-Object)) {
 # ---------------------------------------------------------------------------
 Write-Host '[5/5] 硬编码中文字面量扫描（XAML Text/Header/Content/ToolTip/PlaceholderText 属性 与 C# .Text/.Content/.Header 赋值、对象初始化器）...'
 $zhRe = '[\u4e00-\u9fff]'
+# 白名单：语言自名——语言选择器里"每种语言用自身文字显示"是有意不翻译的 UX（I18N-1）
+$languageSelfNames = @('简体中文', '繁體中文', 'English', '日本語', '한국어', 'Deutsch', 'Français', 'Español', 'Italiano', 'Polski', 'Português', 'Русский', 'Türkçe')
+
 # 白名单：日志 / 协议文件路径（按行内容特征豁免）
 function Test-Whitelisted([string]$line) {
     if ($line -match '(?i)\b(Log|Logger|Debug\.WriteLine|Trace\.|Console\.(Write|Error)|AppendLog|AddLog|NotifyLog)\s*\(') { return $true }
@@ -221,7 +224,7 @@ foreach ($f in $xamlFiles) {
         $ln = $lines[$i]
         foreach ($m in $rxXamlAttr.Matches($ln)) {
             $v = $m.Groups[2].Value
-            if ($v -match $zhRe -and $v -notmatch '^\s*\{' -and -not (Test-Whitelisted $ln)) {
+            if ($v -match $zhRe -and $v -notmatch '^\s*\{' -and $languageSelfNames -notcontains $v -and -not (Test-Whitelisted $ln)) {
                 [void]$hardcoded.Add([pscustomobject]@{ File = ($f.FullName.Substring($Root.Length + 1)); Line = ($i + 1); Attr = $m.Groups[1].Value; Text = $v })
             }
         }
@@ -239,13 +242,13 @@ foreach ($f in $csFiles) {
         if ($ln.TrimStart().StartsWith('//')) { continue }   # 剔除注释行，避免示例文案误报
         foreach ($m in $rxCsText.Matches($ln)) {
             $v = $m.Groups[2].Value
-            if ($v -match $zhRe -and -not (Test-Whitelisted $ln)) {
+            if ($v -match $zhRe -and $languageSelfNames -notcontains $v -and -not (Test-Whitelisted $ln)) {
                 [void]$hardcoded.Add([pscustomobject]@{ File = ($f.FullName.Substring($Root.Length + 1)); Line = ($i + 1); Attr = ('.' + $m.Groups[1].Value); Text = (ConvertFrom-CSharpLiteral $v) })
             }
         }
         foreach ($m in $rxCsInit.Matches($ln)) {
             $v = $m.Groups[2].Value
-            if ($v -match $zhRe -and -not (Test-Whitelisted $ln)) {
+            if ($v -match $zhRe -and $languageSelfNames -notcontains $v -and -not (Test-Whitelisted $ln)) {
                 # 与点前缀规则重叠时避免重复上报：若该行同位置已被 .Text/.Content/.Header 规则命中则跳过
                 $dup = $false
                 foreach ($m2 in $rxCsText.Matches($ln)) { if ($m2.Groups[2].Value -eq $m.Groups[2].Value) { $dup = $true; break } }
@@ -297,4 +300,4 @@ foreach ($lvl in @('ERROR', 'WARN', 'INFO')) {
 }
 [System.IO.File]::WriteAllText($ReportP, $md.ToString(), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("报告已写出: {0}" -f $ReportP)
-if ($errN -gt 0) { exit 1 }
+if ($errN -gt 0 -or $warnN -gt 0) { exit 1 }

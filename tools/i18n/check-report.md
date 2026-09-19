@@ -1,49 +1,27 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-20 00:38:49
+生成时间: 2026-09-20 01:07:27
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1674 |
-| en | 1674 |
-| de | 1674 |
-| es | 1674 |
-| fr | 1674 |
-| it | 1674 |
-| ja | 1674 |
-| ko | 1674 |
-| pl | 1674 |
-| pt-BR | 1674 |
-| ru | 1674 |
-| tr | 1674 |
-| zh-TW | 1674 |
-| keymap 语义键(唯一) | 1674 |
+| zh-CN | 1678 |
+| en | 1678 |
+| de | 1678 |
+| es | 1678 |
+| fr | 1678 |
+| it | 1678 |
+| ja | 1678 |
+| ko | 1678 |
+| pl | 1678 |
+| pt-BR | 1678 |
+| ru | 1678 |
+| tr | 1678 |
+| zh-TW | 1678 |
+| keymap 语义键(唯一) | 1678 |
 
-## 问题汇总（ERROR 14 / WARN 2 / INFO 81）
-
-### ERROR（14）
-
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Controls\NativeModePanel.xaml.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\CloudDriveService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\CloudDriveService.cs] cloudDrive.uploadStsFailed
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\S3StorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\S3StorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\S3StorageService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\S3StorageService.cs] cloudDrive.uploadProbeFailed
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\WebDavStorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\WebDavStorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\WebDavStorageService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [src\SideDesk\Services\WebDavStorageService.cs] cloudDrive.uploadProbeFailed
-
-### WARN（2）
-
-- [检查5] [src\SideDesk\SettingsWindow.xaml:90] Content = 繁體中文
-- [检查5] [src\SideDesk\SettingsWindow.xaml:92] Content = 日本語
+## 问题汇总（ERROR 0 / WARN 0 / INFO 81）
 
 ### INFO（81）
 
