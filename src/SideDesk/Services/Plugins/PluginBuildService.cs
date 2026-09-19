@@ -197,7 +197,7 @@ public class PluginBuildService
 
             result.Success = true;
             result.OutputPath = dllPath;
-            Framework.RuntimeLog.Debug($"[PluginBuild] build succeeded: {dllPath}");
+            Framework.RuntimeLog.Info($"[PluginBuild] build succeeded: {dllPath}");
         }
         catch (Exception ex)
         {
@@ -302,7 +302,7 @@ public class PluginBuildService
             }
             catch (IOException) when (i < maxRetries - 1)
             {
-                Framework.RuntimeLog.Debug($"[PluginBuild] file in use, retry ({i + 1}/{maxRetries}): {path}");
+                Framework.RuntimeLog.Warn($"[PluginBuild] file in use, retry ({i + 1}/{maxRetries}): {path}");
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 Thread.Sleep(300);

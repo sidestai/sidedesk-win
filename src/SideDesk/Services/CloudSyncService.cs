@@ -520,7 +520,7 @@ namespace SideDesk.Services
                     string? itemDataStr = entry["itemData"]?.ToString();
                     if (string.IsNullOrEmpty(serverId) || string.IsNullOrEmpty(itemDataStr)) continue;
                     try { serverDataMap[serverId!] = JObject.Parse(itemDataStr!); }
-                    catch { }
+                    catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"entry itemData parse failed (serverId={serverId}): {ex.Message}"); }
                 }
 
                 if (serverDataMap.Count == 0) return;
@@ -587,7 +587,7 @@ namespace SideDesk.Services
                     p.TeamName = teamName;
                     changed = true;
                 }
-                catch { }
+                catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"item team-name patch failed (serverId={p.ServerId}): {ex.Message}"); }
             }
 
             if (p.ChildPanels != null)
@@ -1976,7 +1976,7 @@ namespace SideDesk.Services
                     if (!string.IsNullOrEmpty(id)) map[id!] = (JObject)item.DeepClone();
                 }
             }
-            catch { }
+            catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"item map build failed: {ex.Message}"); }
             return map;
         }
 
@@ -2152,7 +2152,7 @@ namespace SideDesk.Services
                 var app = (SideDesk.App)System.Windows.Application.Current;
                 corpId = app?.AppSettings?.SelectedCorpId;
             }
-            catch { }
+            catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"read SelectedCorpId failed: {ex.Message}"); }
 
             var payload = new
             {
@@ -2660,8 +2660,8 @@ namespace SideDesk.Services
             }
             finally
             {
-                try { if (File.Exists(tmpZip)) File.Delete(tmpZip); } catch { }
-                try { if (dbSnap != null && File.Exists(dbSnap)) File.Delete(dbSnap); } catch { }
+                try { if (File.Exists(tmpZip)) File.Delete(tmpZip); } catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"tmpZip cleanup failed: {ex.Message}"); }
+                try { if (dbSnap != null && File.Exists(dbSnap)) File.Delete(dbSnap); } catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"dbSnap cleanup failed: {ex.Message}"); }
             }
         }
 
@@ -2711,7 +2711,7 @@ namespace SideDesk.Services
             }
             finally
             {
-                try { Directory.Delete(tmp, true); } catch { }
+                try { Directory.Delete(tmp, true); } catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"tmp dir cleanup failed: {ex.Message}"); }
             }
         }
 
@@ -2806,7 +2806,7 @@ namespace SideDesk.Services
                 if (Application.Current is App app && app.WindowConfigs != null)
                     files["windows.json"] = NJson.JsonConvert.SerializeObject(app.WindowConfigs, NJson.Formatting.Indented);
             }
-            catch { }
+            catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"serialize windows.json failed: {ex.Message}"); }
 
             // 主配置(app-settings.json)、用户模板(user-templates.json)、程序注册表(program-registry.json)
             // 已迁到 %LocalAppData%\SideDesk\ 根目录，由上面第 1) 步的 *.json 遍历统一收录，无需再单独添加
@@ -2832,7 +2832,7 @@ namespace SideDesk.Services
                     TryAddFile(files, path, key);
                 }
             }
-            catch { }
+            catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"collect dir scan failed: {ex.Message}"); }
         }
 
         private static void TryAddFile(Dictionary<string, string> files, string path, string key)
@@ -2842,7 +2842,7 @@ namespace SideDesk.Services
                 if (File.Exists(path))
                     files[key] = File.ReadAllText(path);
             }
-            catch { }
+            catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"collect file failed ({key}): {ex.Message}"); }
         }
 
         #region 资源排序同步

@@ -120,7 +120,7 @@ public static class LocalDbService
             using var conn = Open();
             UpsertState(conn, ScopedKey(key, CurrentScope()), "1");
         }
-        catch { }
+        catch (Exception ex) { Framework.RuntimeLog.Warn("LocalDb", $"SetStateFlag({key}) failed: {ex.Message}"); }
     }
 
     /// <summary>打开连接并初始化 PRAGMA / 建表。</summary>
@@ -409,7 +409,8 @@ DROP TABLE local_data_variable_old;";
             // 的分组数据写入对应快捷面板，此后快捷项随面板走行级存储
             if (GetState(conn, "quickgroup_migrated") != "1")
             {
-                try { QuickGroupManager.MigrateLegacyOnce(); } catch { }
+                try { QuickGroupManager.MigrateLegacyOnce(); }
+                catch (Exception ex) { Framework.RuntimeLog.Warn("LocalDb", $"quickgroup legacy migration failed: {ex.Message}"); }
                 UpsertState(conn, "quickgroup_migrated", "1");
             }
 
@@ -1262,7 +1263,8 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
                 PanelItem? p = null;
                 if (!string.IsNullOrEmpty(dataJson))
                 {
-                    try { p = JsonConvert.DeserializeObject<PanelItem>(dataJson); } catch { }
+                    try { p = JsonConvert.DeserializeObject<PanelItem>(dataJson); }
+                    catch (Exception ex) { Framework.RuntimeLog.Warn("LocalDb", $"panel item row discarded (deserialize failed): {ex.Message}"); }
                 }
                 p ??= new PanelItem();
                 p.Id = uid;
@@ -1413,7 +1415,7 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
                 var item = JsonConvert.DeserializeObject<T>(content);
                 if (item != null) (list ??= new List<T>()).Add(item);
             }
-            catch { }
+            catch (Exception ex) { Framework.RuntimeLog.Warn("LocalDb", $"row discarded in list loader ({typeof(T).Name}): {ex.Message}"); }
         }
         return list;
     }
@@ -1602,7 +1604,8 @@ ON CONFLICT(date) DO NOTHING;";
             var mgr = JsonConvert.DeserializeObject<WindowConfigManager>(json);
             if (mgr == null) return false;
             SaveManager(mgr);
-            try { File.Move(jsonPath, jsonPath + ".bak-migrated", overwrite: true); } catch { }
+            try { File.Move(jsonPath, jsonPath + ".bak-migrated", overwrite: true); }
+            catch (Exception ex) { Framework.RuntimeLog.Warn("LocalDb", $"legacy json backup-move failed ({jsonPath}): {ex.Message}"); }
             return true;
         }
         catch (Exception ex)

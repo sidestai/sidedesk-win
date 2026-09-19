@@ -58,7 +58,7 @@ public static class PluginMarketBridge
         }
         catch (Exception ex)
         {
-            Framework.RuntimeLog.Debug($"[PluginMarketBridge] HandleScheme error: {ex.Message}");
+            Framework.RuntimeLog.Warn($"[PluginMarketBridge] HandleScheme error: {ex.Message}");
             return (500, "{\"ok\":false,\"message\":\"internal error\"}");
         }
     }
@@ -88,7 +88,7 @@ public static class PluginMarketBridge
         }
         catch (Exception ex)
         {
-            Framework.RuntimeLog.Debug($"[PluginMarketBridge] GetInstalled failed: {ex.Message}");
+            Framework.RuntimeLog.Warn($"[PluginMarketBridge] GetInstalled failed: {ex.Message}");
             return "[]";
         }
     }
@@ -146,7 +146,7 @@ public static class PluginMarketBridge
         }
         catch (Exception ex)
         {
-            Framework.RuntimeLog.Debug($"[PluginMarketBridge] install failed: {ex.Message}");
+            Framework.RuntimeLog.Warn($"[PluginMarketBridge] install failed: {ex.Message}");
             Notify(false, Framework.Lang.TF("market.pluginInstallFailed", ex.Message), notifyTitle);
         }
         finally
@@ -226,7 +226,7 @@ public static class PluginMarketBridge
         }
         catch (Exception ex)
         {
-            Framework.RuntimeLog.Debug($"[PluginMarketBridge] install failed: {ex.Message}");
+            Framework.RuntimeLog.Warn($"[PluginMarketBridge] install failed: {ex.Message}");
             Notify(false, Framework.Lang.TF("market.pluginInstallFailed", ex.Message), notifyTitle);
         }
         finally
@@ -275,7 +275,7 @@ public static class PluginMarketBridge
         }
         catch (Exception ex)
         {
-            Framework.RuntimeLog.Debug($"[PluginMarketBridge] failed to pull source: {ex.Message}");
+            Framework.RuntimeLog.Warn($"[PluginMarketBridge] failed to pull source: {ex.Message}");
             Notify(false, Framework.Lang.TF("market.sourceFetchFailed", ex.Message), Framework.Lang.T("market.pluginMarket"));
         }
         finally
