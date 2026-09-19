@@ -251,6 +251,11 @@ namespace SideDesk.Services
         /// </summary>
         private void WriteLog(string message)
         {
+            // 隐私闸门（Settings.KeyboardLogEnabled，默认开）：关闭后不落盘；
+            // 计数链路（_todayKeyCount → SaveKeyCount）在本方法之外，不受影响
+            if (((SideDesk.App)System.Windows.Application.Current)?.AppSettings?.KeyboardLogEnabled != true)
+                return;
+
             try
             {
                 string logDir = Path.GetDirectoryName(_logFilePath)!;
