@@ -1,10 +1,16 @@
 name: CI
 
 on:
+  # 门禁主战场在 PR：覆盖所有目标分支，合并前必绿。
+  # push 只保留 main（合并后主干验证）——特性分支 push 不再触发，
+  # 避免与已开 PR 的 synchronize 双跑（windows runner 私有仓 2 倍计费）。
+  # 纯文档变更（*.md / docs/）跳过：四道门禁均不消费 markdown。
   push:
-    branches: ['**']
-  pull_request:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    branches: ['**']
+    paths-ignore: ['**.md', 'docs/**']
 
 concurrency:
   group: ci-${{ github.ref }}
