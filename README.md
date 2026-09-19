@@ -34,7 +34,8 @@ dotnet run --project src/SideDesk
 
 | 主题 | 文档 |
 |---|---|
-| 构建与打包 | [docs/build.md](docs/build.md) |
+| 开发飞轮 / PR 流程 | [docs/workflow.md](docs/workflow.md)、[CONTRIBUTING.md](CONTRIBUTING.md) |
+| 构建与发布 | [docs/build.md](docs/build.md) |
 | 多语言（i18n） | [docs/i18n.md](docs/i18n.md) |
 | 插件系统 | [docs/plugins.md](docs/plugins.md)、[docs/html-plugin-spec.md](docs/html-plugin-spec.md) |
 | 架构 | [docs/architecture.md](docs/architecture.md) |

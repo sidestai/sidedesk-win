@@ -31,7 +31,7 @@
 | `.github/workflows/ci.yml` | 本文档（CI 环）+ `AGENTS.md` 常用命令 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
-| `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE | 本文档 |
+| `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
@@ -40,6 +40,27 @@
 | 日志观测/埋点变化 | `docs/observability.md` |
 
 > 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
+
+## GitHub 能力速查（标签 / 里程碑 / 合并方式）
+
+### 标签体系
+
+| 标签 | 含义 |
+|---|---|
+| `P0` ~ `P3` | 优先级：P0 致命 / P1 重要 / P2 改进 / P3 低 |
+| `deferred` | 显式延后，必须注明解锁条件 |
+| `bug` / `enhancement` | issue 模板自动打 |
+| `dependencies` | Dependabot 依赖更新 PR 专用 |
+
+### 里程碑
+
+按验收批次归拢 issue（如「重组与飞轮 v1」）——**合并范围可视**：一个里程碑 = 一个 PR 批次 = 一次主人验收。批次合并完、issue 清空，里程碑关闭。
+
+### 合并方式建议
+
+- 大批次 PR（含返工吸收的 merge commit、多 issue）：**merge commit**——保留全程叙事与提交边界
+- 单 issue 小 PR：**squash**——线性历史，一 issue 一提交
+- 无论哪种：提交信息保留 `fixes #N` / `Closes #N`（squash 时写在 squash 信息里）
 
 ## 合并 = 仓库主人的最终确认（核心语义）
 
