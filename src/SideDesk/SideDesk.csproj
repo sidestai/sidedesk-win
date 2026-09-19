@@ -52,6 +52,11 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
   </ItemGroup>
 
+  <!-- 单测可见性：仅暴露测试目标，见 docs/workflow.md -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="SideDesk.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="ChromeProtocol.Domains" Version="2.1.1" />
     <PackageReference Include="ChromeProtocol.Runtime" Version="2.1.1" />

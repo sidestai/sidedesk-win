@@ -210,7 +210,7 @@ namespace SideDesk.Windows
         }
 
         /// <summary>从 URL 提取域名（简化版）</summary>
-        private static string ExtractDomain(string url)
+        internal static string ExtractDomain(string url)
         {
             if (string.IsNullOrEmpty(url)) return string.Empty;
             try

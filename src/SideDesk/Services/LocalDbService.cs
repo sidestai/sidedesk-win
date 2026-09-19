@@ -143,7 +143,7 @@ public static class LocalDbService
         return conn;
     }
 
-    private static void EnsureSchema(SqliteConnection conn)
+    internal static void EnsureSchema(SqliteConnection conn)
     {
         // 兼容早期构建：表曾用名 sidedesk_bar/sidedesk_item/sidedesk_item_row，统一改为 local_*
         RenameLegacyTable(conn, "sidedesk_bar", "local_bar");
@@ -342,7 +342,7 @@ DROP TABLE local_data_variable_old;";
     }
 
     /// <summary>旧表名存在且新表名不存在时，无损改名（早期构建兼容）。</summary>
-    private static void RenameLegacyTable(SqliteConnection conn, string oldName, string newName)
+    internal static void RenameLegacyTable(SqliteConnection conn, string oldName, string newName)
     {
         long Count(string name)
         {
@@ -358,7 +358,7 @@ DROP TABLE local_data_variable_old;";
     }
 
     /// <summary>表缺列时补列（早期构建兼容）。表不存在时跳过（全新库由后续 CREATE TABLE 建出含新列的表）。</summary>
-    private static void AddColumnIfMissing(SqliteConnection conn, string table, string column, string colType)
+    internal static void AddColumnIfMissing(SqliteConnection conn, string table, string column, string colType)
     {
         using (var exists = conn.CreateCommand())
         {

@@ -54,7 +54,7 @@ namespace SideDesk.Framework
                 MinLevel = Level.Debug; // 开发模式全量落盘（显式 SIDESK_LOG_LEVEL 仍优先）
         }
 
-        private static Level ParseLevel(string? s) => s?.Trim().ToLowerInvariant() switch
+        internal static Level ParseLevel(string? s) => s?.Trim().ToLowerInvariant() switch
         {
             "debug" => Level.Debug,
             "warn" or "warning" => Level.Warn,
@@ -120,7 +120,7 @@ namespace SideDesk.Framework
         /// 大小滚动：path 超 maxBytes 时把 path.ext → path.1.ext … path.{keep-1}.ext，最旧一份删除。
         /// keep=1 即 HttpLog 的老模式（xxx.log → xxx.old.log 之外的简化版：直接滚动一号）。
         /// </summary>
-        private static void RollIfNeeded(string path, string ext, int keep, long maxBytes)
+        internal static void RollIfNeeded(string path, string ext, int keep, long maxBytes)
         {
             var info = new FileInfo(path);
             if (!info.Exists || info.Length <= maxBytes) return;

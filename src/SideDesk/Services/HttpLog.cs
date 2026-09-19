@@ -97,7 +97,7 @@ namespace SideDesk.Services
         };
 
         /// <summary>URI 脱敏：query 中的敏感参数值仅保留前 4 字符（无敏感参数时原样返回，避免热路径分配）</summary>
-        private static string RedactUri(Uri? uri)
+        internal static string RedactUri(Uri? uri)
         {
             if (uri == null) return "";
             string s = uri.ToString();
@@ -126,7 +126,7 @@ namespace SideDesk.Services
             return changed ? s[..(q + 1)] + string.Join('&', pairs) : s;
         }
 
-        private static string FormatAuth(HttpRequestMessage req)
+        internal static string FormatAuth(HttpRequestMessage req)
         {
             string? auth = null;
             if (req.Headers.TryGetValues("Authorization", out var vals))
@@ -143,7 +143,7 @@ namespace SideDesk.Services
             return $" [Auth: {auth}]";
         }
 
-        private static string Truncate(string? s)
+        internal static string Truncate(string? s)
         {
             if (string.IsNullOrEmpty(s)) return "(empty)";
             if (s!.Length <= MaxBodyLen) return s;
