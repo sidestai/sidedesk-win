@@ -109,7 +109,7 @@ public partial class AddWindowDialog : Window
             req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
             req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
 
-            using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+            using var resp = await Services.HttpLog.SendAsync(_http, req).ConfigureAwait(false);
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             Framework.RuntimeLog.Debug($"[AddWindow] create web bar {(int)resp.StatusCode}: {json}");
 

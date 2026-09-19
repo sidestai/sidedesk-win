@@ -392,7 +392,7 @@ FROM local_screen_time_hourly";
                         .Select(r => new { date = dateStr, hour = r.Hour, process = r.Process, seconds = r.Seconds });
                     var body = JsonConvert.SerializeObject(new { deviceId = DeviceIdService.DeviceId, records = chunk });
                     using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/sidebar/screen-time/sync", body);
-                    using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                    using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                     if (await ParseResponseTokenAsync(resp, "sync") == null) return false;
                 }
                 return true;
@@ -418,7 +418,7 @@ FROM local_screen_time_hourly";
                 if (dateFrom != null) url += $"&start={dateFrom.Value:yyyy-MM-dd}";
                 if (dateTo != null) url += $"&end={dateTo.Value:yyyy-MM-dd}";
                 using var req = CreateRequest(HttpMethod.Get, url);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp, "stats").ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 var list = new List<StatRow>();

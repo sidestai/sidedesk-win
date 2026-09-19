@@ -182,7 +182,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/team/list");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
 
@@ -209,7 +209,7 @@ namespace SideDesk.Services
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/team/create");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
 
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JObject obj) return null;
 
@@ -234,7 +234,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["code"] = code };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/team/join");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (ok, msg, _) = await ParseResponseWithMsgAsync(resp).ConfigureAwait(false);
                 return (ok, msg);
             }
@@ -251,7 +251,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/team/applications");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<TeamApplication>>() ?? new List<TeamApplication>();
@@ -271,7 +271,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["applicationId"] = applicationId, ["action"] = action };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/team/application/handle");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (ok, msg, _) = await ParseResponseWithMsgAsync(resp).ConfigureAwait(false);
                 return (ok, msg);
             }
@@ -290,7 +290,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["corpId"] = corpId, ["userName"] = userName };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/team/invite");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (ok, msg, _) = await ParseResponseWithMsgAsync(resp).ConfigureAwait(false);
                 return (ok, msg);
             }
@@ -307,7 +307,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/team/invitations");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<TeamInvitation>>() ?? new List<TeamInvitation>();
@@ -327,7 +327,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["applicationId"] = applicationId, ["action"] = action };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/team/invitation/handle");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (ok, msg, _) = await ParseResponseWithMsgAsync(resp).ConfigureAwait(false);
                 return (ok, msg);
             }
@@ -351,7 +351,7 @@ namespace SideDesk.Services
                     ? $"{BaseUrl}/api/sidebar/item/team-library"
                     : $"{BaseUrl}/api/sidebar/item/team-library?corpId={corpId}";
                 using var req = CreateRequest(HttpMethod.Get, url);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
 
@@ -373,7 +373,7 @@ namespace SideDesk.Services
                 if (string.IsNullOrEmpty(ids)) return new Dictionary<string, ItemOwnerInfo>();
 
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/sidebar/item/creators?ids={Uri.EscapeDataString(ids)}");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
 
@@ -412,7 +412,7 @@ namespace SideDesk.Services
                 };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/sidebar/data-template/team/save");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (ok, msg, _) = await ParseResponseWithMsgAsync(resp).ConfigureAwait(false);
                 return (ok, msg);
             }
@@ -431,7 +431,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["corpId"] = corpId, ["localId"] = localId };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/sidebar/data-template/team/delete");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (ok, msg, _) = await ParseResponseWithMsgAsync(resp).ConfigureAwait(false);
                 return (ok, msg);
             }
@@ -448,7 +448,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/sidebar/data-template/market/detail?tid={Uri.EscapeDataString(tid)}");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JObject obj) return null;
                 return new Models.DataTemplate
@@ -478,7 +478,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/sidebar/data-template/team/list?corpId={Uri.EscapeDataString(corpId)}");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<TeamTemplateInfo>>() ?? new List<TeamTemplateInfo>();

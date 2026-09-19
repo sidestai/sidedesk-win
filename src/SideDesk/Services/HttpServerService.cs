@@ -559,7 +559,7 @@ namespace SideDesk.Services
                 using var req = new HttpRequestMessage(HttpMethod.Post, $"{Constants.URLs.ServerBaseUrl}/api/sidebar/data-variable/value/set");
                 req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
                 req.Content = new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _proxyHttp.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_proxyHttp, req).ConfigureAwait(false);
                 var text = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 Framework.RuntimeLog.Debug($"[HttpServer] variable forward to backend {(int)resp.StatusCode}: {text}");
                 var root = JObject.Parse(text);

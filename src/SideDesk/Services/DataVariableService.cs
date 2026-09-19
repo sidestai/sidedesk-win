@@ -85,7 +85,7 @@ namespace SideDesk.Services
                 var url = $"{BaseUrl}/api/sidebar/data-variable/check?varKey={Uri.EscapeDataString(varKey)}";
                 if (!string.IsNullOrEmpty(corpId)) url += $"&corpId={Uri.EscapeDataString(corpId)}";
                 using var req = CreateRequest(HttpMethod.Get, url);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 return data?["available"]?.Value<bool>() ?? true;
             }
@@ -108,7 +108,7 @@ namespace SideDesk.Services
                 var url = $"{BaseUrl}/api/sidebar/data-variable/list";
                 if (!string.IsNullOrEmpty(corpId)) url += $"?corpId={Uri.EscapeDataString(corpId)}";
                 using var req = CreateRequest(HttpMethod.Get, url);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<DataVariableInfo>>() ?? new List<DataVariableInfo>();
@@ -132,7 +132,7 @@ namespace SideDesk.Services
                 var url = $"{BaseUrl}/api/sidebar/data-variable/sets";
                 if (!string.IsNullOrEmpty(corpId)) url += $"?corpId={Uri.EscapeDataString(corpId)}";
                 using var req = CreateRequest(HttpMethod.Get, url);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<VariableSetInfo>>() ?? new List<VariableSetInfo>();
@@ -161,7 +161,7 @@ namespace SideDesk.Services
                 };
                 using var req = CreateRequest(HttpMethod.Post, url);
                 req.Content = new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), System.Text.Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 Framework.RuntimeLog.Debug($"[DataVariable] {(int)resp.StatusCode}: {json}");
                 if (!resp.IsSuccessStatusCode) return false;

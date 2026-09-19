@@ -128,7 +128,7 @@ public static class PluginMarketBridge
                 using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, url);
                 if (!string.IsNullOrEmpty(authorization))
                     req.Headers.TryAddWithoutValidation("Authorization", authorization);
-                using var resp = await http.SendAsync(req);
+                using var resp = await HttpLog.SendAsync(http, req, logBody: false);
                 if (!resp.IsSuccessStatusCode)
                 {
                     var code = (int)resp.StatusCode;

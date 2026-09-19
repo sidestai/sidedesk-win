@@ -295,7 +295,7 @@ namespace SideDesk.Services
             {
                 using var req = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/list");
                 req.Headers.Add("Authorization", "Bearer " + token);
-                using var resp = await _http.SendAsync(req);
+                using var resp = await HttpLog.SendAsync(_http, req);
                 if (!resp.IsSuccessStatusCode) return null;
 
                 var root = JObject.Parse(await resp.Content.ReadAsStringAsync());
@@ -342,7 +342,7 @@ namespace SideDesk.Services
                     Content = new StringContent(body, Encoding.UTF8, "application/json")
                 };
                 req.Headers.Add("Authorization", "Bearer " + token);
-                using var resp = await _http.SendAsync(req);
+                using var resp = await HttpLog.SendAsync(_http, req);
                 Framework.RuntimeLog.Debug($"[McpRegistry] seed sync: HTTP {(int)resp.StatusCode}");
             }
             catch (Exception ex)

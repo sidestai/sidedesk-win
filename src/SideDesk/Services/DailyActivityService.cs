@@ -108,7 +108,7 @@ namespace SideDesk.Services
                 var url = $"{BaseUrl}/api/sidebar/daily-activity/types";
                 if (!string.IsNullOrEmpty(corpId)) url += $"?corpId={Uri.EscapeDataString(corpId)}";
                 using var req = CreateRequest(HttpMethod.Get, url);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp, "types").ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 var list = new List<string>();
@@ -139,7 +139,7 @@ namespace SideDesk.Services
                     + $"&start={start:yyyy-MM-dd}&end={end:yyyy-MM-dd}";
                 if (!string.IsNullOrEmpty(corpId)) url += $"&corpId={Uri.EscapeDataString(corpId)}";
                 using var req = CreateRequest(HttpMethod.Get, url);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp, "list").ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 var dict = new Dictionary<string, double>();
@@ -175,7 +175,7 @@ namespace SideDesk.Services
                     delta
                 });
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/sidebar/daily-activity/add", body);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp, "add").ConfigureAwait(false);
                 if (data == null) return false;
 

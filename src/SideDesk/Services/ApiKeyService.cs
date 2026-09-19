@@ -77,7 +77,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/sidebar/api-key/list");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (data, _) = await ParseAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<ApiKeyInfo>>() ?? new List<ApiKeyInfo>();
@@ -99,7 +99,7 @@ namespace SideDesk.Services
                 if (!string.IsNullOrEmpty(corpId)) body["corpId"] = corpId;
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/sidebar/api-key/create");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (data, err) = await ParseAsync(resp).ConfigureAwait(false);
                 if (data == null) return (false, err, "");
                 return (true, "", data.Value<string>("key") ?? "");
@@ -119,7 +119,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["id"] = id };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/sidebar/api-key/delete");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var (data, err) = await ParseAsync(resp).ConfigureAwait(false);
                 if (err != "") return (false, err);
                 return (true, "");

@@ -62,7 +62,7 @@ namespace SideDesk.Services
                 using var req = CreateRequest(Propfind, relPath, new StringContent(PropfindBody, Encoding.UTF8, "application/xml"));
                 req.Headers.TryAddWithoutValidation("Depth", depth.ToString());
 
-                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req, logBody: true, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
                 string xml = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode && (int)resp.StatusCode != 207)
                 {
@@ -228,7 +228,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, relPath);
-                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req, logBody: false, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
                     Framework.RuntimeLog.Debug($"[WebDAV] download failed: HTTP {(int)resp.StatusCode}");
@@ -269,7 +269,7 @@ namespace SideDesk.Services
             {
                 string relPath = parentDir + name.Trim().TrimEnd('/') + "/";
                 using var req = CreateRequest(Mkcol, relPath);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 return resp.StatusCode == HttpStatusCode.Created;
             }
             catch (Exception ex)
@@ -285,7 +285,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Delete, relPath);
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 return resp.IsSuccessStatusCode;
             }
             catch (Exception ex)
@@ -302,7 +302,7 @@ namespace SideDesk.Services
             {
                 using var req = CreateRequest(Propfind, "", new StringContent(PropfindBody, Encoding.UTF8, "application/xml"));
                 req.Headers.TryAddWithoutValidation("Depth", "0");
-                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req, logBody: true, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
                 await resp.Content.LoadIntoBufferAsync().ConfigureAwait(false);
                 if (resp.IsSuccessStatusCode || (int)resp.StatusCode == 207) return (true, "");
                 string text = (int)resp.StatusCode == 401 ? "401 Unauthorized" : $"HTTP {(int)resp.StatusCode}";

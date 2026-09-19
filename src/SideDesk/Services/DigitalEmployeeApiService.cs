@@ -65,7 +65,7 @@ public sealed class DigitalEmployeeApiService
         try
         {
             using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/digital-employee/my");
-            using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+            using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
             var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
             if (data is not JArray arr) return null;
             return arr.ToObject<List<RemoteDigitalEmployee>>() ?? new List<RemoteDigitalEmployee>();
@@ -91,7 +91,7 @@ public sealed class DigitalEmployeeApiService
             if (status != null) body["status"] = status;
             if (teamName != null) body["teamName"] = teamName;
             req.Content = new StringContent(body.ToString(), System.Text.Encoding.UTF8, "application/json");
-            using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+            using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
             string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             var root = JObject.Parse(json);
             int bizCode = root["code"]?.Value<int>() ?? 0;

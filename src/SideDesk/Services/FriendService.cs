@@ -115,7 +115,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/search?keyword={Uri.EscapeDataString(keyword)}");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<FriendUser>>() ?? new List<FriendUser>();
@@ -139,7 +139,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["friendUserId"] = friendUserId };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/friend/add");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 return await ParseResultAsync(resp).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -159,7 +159,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/requests");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<FriendRequest>>() ?? new List<FriendRequest>();
@@ -183,7 +183,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["requestId"] = requestId, ["action"] = action };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/friend/handle");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 return await ParseResultAsync(resp).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -203,7 +203,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/list");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JArray arr) return null;
                 return arr.ToObject<List<FriendUser>>() ?? new List<FriendUser>();
@@ -227,7 +227,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["friendUserId"] = friendUserId };
                 using var req = CreateRequest(HttpMethod.Delete, $"{BaseUrl}/api/friend/remove");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 return await ParseResultAsync(resp).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -247,7 +247,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/myCode");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 var code = data?["friendCode"]?.Value<string>();
                 var allow = (data?["allowFriendSearch"]?.Value<int>() ?? 1) == 1;
@@ -271,7 +271,7 @@ namespace SideDesk.Services
             {
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/friend/refreshCode");
                 req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 return data?["friendCode"]?.Value<string>();
             }
@@ -294,7 +294,7 @@ namespace SideDesk.Services
                 var body = new JObject { ["allow"] = allow ? 1 : 0 };
                 using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/friend/setSearchable");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 return await ParseResultAsync(resp).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -318,7 +318,7 @@ namespace SideDesk.Services
                 if (avatar != null) body["avatar"] = avatar;
                 using var req = CreateRequest(HttpMethod.Put, $"{BaseUrl}/api/friend/profile");
                 req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 return await ParseResultAsync(resp).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -350,7 +350,7 @@ namespace SideDesk.Services
             try
             {
                 using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/ossCacheConfig");
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
                 if (data is not JObject obj) return null;
                 _ossCacheConfig = obj.ToObject<OssCacheConfig>();

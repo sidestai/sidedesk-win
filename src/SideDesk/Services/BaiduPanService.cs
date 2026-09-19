@@ -481,7 +481,7 @@ namespace SideDesk.Services
                 using var req = new HttpRequestMessage(HttpMethod.Get, url);
                 req.Headers.UserAgent.ParseAdd("pan.baidu.com");
 
-                using var resp = await _uploadHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                using var resp = await HttpLog.SendAsync(_uploadHttp, req, logBody: false, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
                     Framework.RuntimeLog.Debug($"[BaiduPan] download failed: HTTP {(int)resp.StatusCode}");
