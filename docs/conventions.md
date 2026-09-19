@@ -7,6 +7,7 @@
 - 注释用中文（`///` XML 注释与行内注释），公共 API 必须有 `///` 摘要
 - `Nullable` + `ImplicitUsings` 已全局启用，新代码不写冗余 using
 - 4 空格缩进；UTF-8（详见 `.editorconfig`）
+- TODO 统一格式 `// TODO(上下文): 描述`（上下文=日期或关联功能域），禁止裸 TODO；修完即删，不用 TODO 记需求
 
 ## XAML
 

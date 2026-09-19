@@ -7,7 +7,7 @@ Program.cs            Velopack 引导 → 单实例 → App 启动（无 Startup
   └─ App.xaml.cs      启动装配/主题切换/全局热键/托盘（160KB 巨文件，改动拆 partial）
       └─ MainWindow   侧栏主壳（AppBar 吸附、模块布局、拖拽）
           ├─ Controls/   面板控件（NativeModePanel、SidebarPanel、StickyNotePanel…）
-          ├─ Windows/    22 个窗口/对话框（设置、市场、登录、云盘…）
+          ├─ Windows/    22 个文件（窗口 + 窗口辅助类：市场、登录、云盘、WindowFinder…）
           ├─ Services/   52+ 服务：AI 对话、云盘(S3/WebDAV/百度)、语音、截屏、更新…
           ├─ Models/     15 个数据模型（WindowConfig、StickyNote、S3Source…）
           └─ Framework/  Lang(i18n)、AppSettings、TripleClickSelect

@@ -9,7 +9,7 @@
 | `src/SideDesk/SettingsWindow.xaml.cs` | ~330KB | 设置主窗体；已拆 `.ApiKey` `.HtmlPlugins` `.LlmKeys` `.MyData` 四个 partial |
 | `src/SideDesk/App.xaml.cs` | ~160KB | 启动装配、主题切换、全局热键、托盘、多语言初始化 |
 | `src/SideDesk/MainWindow.xaml.cs` | ~110KB | 侧栏主壳；已拆 `.FloatingContext` `.MobileVoice` `.VoiceHotkey` |
-| `src/SideDesk/Controls/NativeModePanel.xaml.cs` | ~8k 行 | 原生模式面板（多个 partial） |
+| `src/SideDesk/Controls/NativeModePanel.xaml.cs` | ~11.5k 行 | 原生模式面板（另有 CheckIn/Countdown/Pomodoro/ScreenTime 四个 partial 共 ~2.2k 行） |
 
 ## 功能入口速查
 
