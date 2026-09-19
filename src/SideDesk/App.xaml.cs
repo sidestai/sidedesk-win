@@ -134,11 +134,25 @@ namespace SideDesk
 
             base.OnStartup(e);
 
+            // 启动耗时度量（OBS-4）：从 OnStartup 入口到首个侧栏窗口 ApplyLayout 完成
+            var bootWatch = System.Diagnostics.Stopwatch.StartNew();
+
             // 清理残留 AppBar：杀掉其他 SideDesk 进程
             CleanupStaleAppBar();
 
             // 加载上次保存的设置
             AppSettings = Settings.Load();
+
+            // 运行时日志：应用级别配置（Settings.LogLevel，环境变量 SIDESK_LOG_LEVEL 优先）
+            Framework.RuntimeLog.ApplyConfig(AppSettings.LogLevel);
+#if API_REGION_ZH
+            string apiRegion = "zh";
+#elif API_REGION_EN
+            string apiRegion = "en";
+#else
+            string apiRegion = "default";
+#endif
+            Framework.RuntimeLog.Info("startup", $"SideDesk starting: v{typeof(App).Assembly.GetName().Version} apiRegion={apiRegion}");
 
             // 渲染管线回退：必须在任何窗口创建前设置（支持 --software-rendering 启动参数、设置项、虚拟/远程主显示自动检测）
             ApplyRenderingModeFallback(e.Args);
@@ -218,6 +232,10 @@ namespace SideDesk
             }
 
             ApplyLayout(save: false);
+
+            // 启动耗时落点（OBS-4）：首个侧栏窗口已显示
+            bootWatch.Stop();
+            Framework.RuntimeLog.Info("startup", $"boot done in {bootWatch.ElapsedMilliseconds}ms (first bar shown)");
 
             // 监听系统显示设置变化（分辨率/缩放/显示器增删），防抖后重新布局 AppBar
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -2941,9 +2959,12 @@ namespace SideDesk
         }
 
         /// <summary>
-        /// 每次启动清空上一次运行留下的调试日志：日志不再按天分文件（统一 window.log / crash.log /
+        /// 每次启动清空上一次运行留下的调试日志：日志不再按天分文件（统一 window.log /
         /// rendering.log / http.log / keyboard.log / lang-missing.log 等固定名），重开即清，只保留本次运行的记录。
-        /// 例外：windowlog_*.txt 是「使用时长分析 / 屏幕时长」功能按天累积的历史数据源，必须保留、且仍按天分文件。
+        /// 例外（OBS-2）：
+        /// - windowlog_*.txt 是「使用时长分析 / 屏幕时长」功能按天累积的历史数据源，必须保留、且仍按天分文件；
+        /// - crash*.log 崩溃证据持久保留（滚动淘汰由 RuntimeLog.Crash 负责，保留最近 5 份）；
+        /// - app*.log 运行时日志保留上一轮（app.log → app.old.log 由 RuntimeLog 滚动），便于对照崩溃前后的运行日志。
         /// </summary>
         private static void ClearDebugLogsOnStartup()
         {
@@ -2957,6 +2978,10 @@ namespace SideDesk
                     string name = Path.GetFileName(f);
                     // 保留窗口使用时长数据（windowlog_yyyyMMdd.txt），其余调试日志一律清掉
                     if (name.StartsWith("windowlog_", StringComparison.OrdinalIgnoreCase)) continue;
+                    // 保留崩溃证据（crash.log / crash.1.log …，滚动淘汰交给 RuntimeLog.Crash）
+                    if (name.StartsWith("crash", StringComparison.OrdinalIgnoreCase)) continue;
+                    // 保留运行时日志（app.log / app.old.log，滚动交给 RuntimeLog）
+                    if (name.StartsWith("app.", StringComparison.OrdinalIgnoreCase) || name.Equals("app.log", StringComparison.OrdinalIgnoreCase)) continue;
                     try { File.Delete(f); } catch { }
                 }
             }
@@ -2964,34 +2989,11 @@ namespace SideDesk
         }
 
         /// <summary>
-        /// 记录崩溃信息
+        /// 记录崩溃信息（薄包装：格式化与持久化由 Framework.RuntimeLog.Crash 负责，滚动保留最近 5 份）
         /// </summary>
         private void LogCrash(string source, Exception ex, string? extra = null)
         {
-            string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
-            string logLine = $"""
-                [{timestamp}] [CRASH] {source}
-                类型: {ex.GetType().FullName}
-                消息: {ex.Message}
-                堆栈: {ex.StackTrace}
-                {(extra != null ? $"内部异常:\n{extra}" : "")}
-                """;
-            
-            System.Diagnostics.Debug.WriteLine(logLine);
-            
-            // 写入日志文件
-            try
-            {
-                string logDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "SideDesk",
-                    "Logs");
-                Directory.CreateDirectory(logDir);
-                
-                string crashLog = Path.Combine(logDir, "crash.log");
-                File.AppendAllText(crashLog, logLine);
-            }
-            catch { }
+            Framework.RuntimeLog.Crash(source, ex, extra);
         }
 
         /// <summary>

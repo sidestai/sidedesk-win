@@ -39,6 +39,9 @@ namespace SideDesk.Services
             if (!Enabled)
                 return await http.SendAsync(req).ConfigureAwait(false);
 
+            // 关联 ID：同一请求的 --> 与 <-- 行携带同一短 ID，便于在并发日志中配对
+            string rid = Guid.NewGuid().ToString("N")[..8];
+
             // 读取请求体（发送前读取不影响发送：StringContent 可重复读取）
             string? reqBody = null;
             try
@@ -48,7 +51,7 @@ namespace SideDesk.Services
             }
             catch { }
 
-            Log($"--> {req.Method} {req.RequestUri}{FormatAuth(req)}\n{Truncate(reqBody)}");
+            Log($"--> #{rid} {req.Method} {req.RequestUri}{FormatAuth(req)}\n{Truncate(reqBody)}");
 
             HttpResponseMessage resp;
             try
@@ -57,7 +60,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Log($"<-- !! {req.Method} {req.RequestUri} request error: {ex.Message}");
+                Log($"<-- !! #{rid} {req.Method} {req.RequestUri} request error: {ex.Message}");
                 throw;
             }
 
@@ -66,7 +69,7 @@ namespace SideDesk.Services
             try { respBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false); } catch { }
             resp.Content = new StringContent(respBody, System.Text.Encoding.UTF8, "application/json");
 
-            Log($"<-- {(int)resp.StatusCode} {req.Method} {req.RequestUri}\n{Truncate(respBody)}");
+            Log($"<-- #{rid} {(int)resp.StatusCode} {req.Method} {req.RequestUri}\n{Truncate(respBody)}");
             return resp;
         }
 

@@ -52,9 +52,12 @@ public class PluginLoaderService
         _plugins.Clear();
         _pluginMap.Clear();
 
+        // 加载耗时度量（OBS-4）：总量 + 每插件耗时，暴露拖慢启动的插件
+        var totalWatch = System.Diagnostics.Stopwatch.StartNew();
+
         if (!Directory.Exists(PluginsDirectory))
         {
-            Debug.WriteLine($"[PluginLoader] plugins directory not found: {PluginsDirectory}");
+            Framework.RuntimeLog.Info("PluginLoader", $"plugins directory not found: {PluginsDirectory}");
             return;
         }
 
@@ -62,6 +65,7 @@ public class PluginLoaderService
         {
             // 跳过隐藏/暂存目录（如插件市场安装中的 .staging_xxx）
             if (Path.GetFileName(dir).StartsWith(".")) continue;
+            var pluginWatch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 var plugin = LoadPluginFromDirectory(dir);
@@ -70,21 +74,23 @@ public class PluginLoaderService
                     // 跳过用户手动禁用的插件
                     if (disabledIds != null && disabledIds.Contains(plugin.Config.Id))
                     {
-                        Debug.WriteLine($"[PluginLoader] plugin disabled by user, skipping: {plugin.Config.Name}");
+                        Framework.RuntimeLog.Info("PluginLoader", $"plugin disabled by user, skipping: {plugin.Config.Name}");
                         continue;
                     }
                     _plugins.Add(plugin);
                     _pluginMap[plugin.Config.Id] = plugin;
-                    Debug.WriteLine($"[PluginLoader] plugin loaded: {plugin.Config.Name} v{plugin.Config.Version}");
+                    pluginWatch.Stop();
+                    Framework.RuntimeLog.Info("PluginLoader", $"plugin loaded: {plugin.Config.Name} v{plugin.Config.Version} in {pluginWatch.ElapsedMilliseconds}ms");
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[PluginLoader] failed to load plugin ({dir}): {ex.Message}");
+                Framework.RuntimeLog.Warn("PluginLoader", $"failed to load plugin ({dir}): {ex.Message}");
             }
         }
 
-        Debug.WriteLine($"[PluginLoader] loaded {_plugins.Count} plugins in total");
+        totalWatch.Stop();
+        Framework.RuntimeLog.Info("PluginLoader", $"loaded {_plugins.Count} plugins in {totalWatch.ElapsedMilliseconds}ms");
     }
 
     /// <summary>
