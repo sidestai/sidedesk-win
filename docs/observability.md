@@ -37,13 +37,13 @@ Framework.RuntimeLog.Debug($"[LegacyTag] ...");                   // 单参（�
 - 与 `_updateManager.IsInstalled` 独立：便携版是 Prod 但不可更新，IsInstalled 仍是更新能力的权威判定
 - 日志首行带 `mode=dev|prod`
 
-## 埋点（OBS-4）
+## 埋点
 
 - 启动耗时：`app.log` 首行 `boot done in {N}ms (first bar shown)`
 - 插件加载：`[PluginLoader] loaded N plugins in Xms` + 每插件耗时
 
-## 已知边界（见 docs/issues.md）
+## 已知边界（跟踪于 GitHub Issues，异步操作）
 
-- OBS-5/6：日志无用户出口、keyboard.log 无开关（UI 迭代解锁）
-- OBS-7：60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）
+- 日志无用户出口、keyboard.log 无开关（UI 迭代解锁）
+- 60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）
 - 存量 ~320 处空 catch 未补痕（按文件触碰时渐进，见 conventions）

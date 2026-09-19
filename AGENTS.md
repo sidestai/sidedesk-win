@@ -18,6 +18,7 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 校�
 3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
 4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
+6. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。
 5. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
 
 ## 目录速览
@@ -45,7 +46,6 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 校�
 | 找功能入口、巨文件导航 | `docs/file-map.md` |
 | 理解整体分层与数据流 | `docs/architecture.md` |
 | 历史决策 | `docs/decisions/`（ADR） |
-| 已知问题/技术债 | `docs/issues.md`（动手前先查/登记） |
 
 ## 提交规范
 

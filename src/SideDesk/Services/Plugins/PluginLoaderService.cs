@@ -52,7 +52,7 @@ public class PluginLoaderService
         _plugins.Clear();
         _pluginMap.Clear();
 
-        // 加载耗时度量（OBS-4）：总量 + 每插件耗时，暴露拖慢启动的插件
+        // 加载耗时度量：总量 + 每插件耗时，暴露拖慢启动的插件
         var totalWatch = System.Diagnostics.Stopwatch.StartNew();
 
         if (!Directory.Exists(PluginsDirectory))

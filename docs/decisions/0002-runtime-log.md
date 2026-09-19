@@ -2,7 +2,7 @@
 
 - 日期：2026-09-19
 - 状态：已实施（commits 4103dae / 6ca8b02 / 3790e21）
-- 关联：docs/issues.md OBS-1~4、docs/observability.md
+- 关联：docs/observability.md；问题跟踪在 GitHub Issues（异步，不在代码流内）
 
 ## 背景
 
