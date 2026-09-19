@@ -1,0 +1,27 @@
+version: 2
+updates:
+  # NuGet 依赖（主工程 + 插件 + 测试）：每周检查，PR 走 CI 门禁
+  - package-ecosystem: "nuget"
+    directory: "/src/SideDesk"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+  - package-ecosystem: "nuget"
+    directory: "/plugins/SystemCleaner"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    labels: ["dependencies"]
+  - package-ecosystem: "nuget"
+    directory: "/tests/SideDesk.Tests"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    labels: ["dependencies"]
+  # GitHub Actions 版本
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]

@@ -32,15 +32,18 @@
 
 | 环 | 规范 | 落点 |
 |---|---|---|
-| issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准 | `.github/ISSUE_TEMPLATE/` |
+| issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准 | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
 | 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 main 切 | — |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | xUnit，tests/SideDesk.Tests；新纯函数优先覆盖；InternalsVisibleTo 已配 | `tests/` |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关） | — |
-| CI | 双指标 i18n 门禁零容忍；测试不绿不合入 | `.github/workflows/ci.yml` |
+| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| CI | 双指标 i18n 门禁零容忍；测试不绿不合入 | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
-| 发布 | 打 tag `v*` 触发 vpk 打包上传 artifact（`release.yml`） | `.github/workflows/release.yml` |
+| 发布 | tag `v*` → vpk 打包 → **GitHub Release 正式条目**（永久可下载+自动 changelog） | `.github/workflows/release.yml` |
+| 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
+| 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
 
 ## PR 自查清单
 

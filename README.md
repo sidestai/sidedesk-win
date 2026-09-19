@@ -1,5 +1,7 @@
 # SideDesk（元桌微屏）
 
+[![CI](https://github.com/gozhhu/sidedesk-win/actions/workflows/ci.yml/badge.svg)](https://github.com/gozhhu/sidedesk-win/actions/workflows/ci.yml)
+
 Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘（S3/WebDAV/百度）+ 插件系统。
 产品介绍见 [docs/元桌微屏-产品介绍.md](docs/元桌微屏-产品介绍.md)。
 
