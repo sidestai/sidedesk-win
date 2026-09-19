@@ -128,7 +128,7 @@ namespace SideDesk
                 ? Framework.Lang.T("settings.noVariableDefinitions")
                 : Framework.Lang.TF("settings.variablesInBackground", vars.Count + setVarCount, bgVarCount);
 
-            // TODO
+            // ----- 待办功能统计 -----
             int todoPending = 0, todoDone = 0;
             WalkPanels((w, p) =>
             {
@@ -1201,7 +1201,7 @@ namespace SideDesk
             return picked;
         }
 
-        // ----- TODO -----
+        // ----- 待办功能：详情 -----
 
         private async void ShowTodoDetail()
         {

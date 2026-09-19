@@ -1,3 +1,8 @@
+// ============================================================================
+// NativeModePanel.xaml.cs — 原生模式面板（~11.5k 行巨文件）
+// 已拆 partial：CheckIn(签到) / Countdown(倒计时) / Pomodoro(番茄钟) / ScreenTime(屏幕时长)
+// 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
+// ============================================================================
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -6786,7 +6791,7 @@ namespace SideDesk.Controls
             };
             root.Children.Add(dotsPanel);
 
-            // TODO: 根据当日活动数据动态添加小点，示例：
+            // TODO(数据看板-活跃小点): 根据当日活动数据动态添加，示例：
             // AddActivityDot(dotsPanel, "BrushAccent");
 
             // ===== 悬停弹出完整月历 =====

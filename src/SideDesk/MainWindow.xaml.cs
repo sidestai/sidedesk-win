@@ -1,3 +1,8 @@
+// ============================================================================
+// MainWindow.xaml.cs — 侧栏主壳：AppBar 吸附 / 模块布局 / 拖拽（~108KB 巨文件）
+// 已拆 partial：FloatingContext(悬浮上下文) / MobileVoice(移动端语音) / VoiceHotkey(语音热键)
+// 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
+// ============================================================================
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,3 +1,8 @@
+// ============================================================================
+// SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
+// 已拆 partial：ApiKey / HtmlPlugins / LlmKeys / MyData
+// 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
+// ============================================================================
 using System;
 using System.Collections.Generic;
 using System.Linq;

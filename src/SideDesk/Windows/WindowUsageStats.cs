@@ -147,7 +147,7 @@ namespace SideDesk.Windows
                     {
                         ProcessName = g.Key,
                         ExePath = g.FirstOrDefault(x => !string.IsNullOrEmpty(x.ExePath))?.ExePath ?? "",
-                        Category = "", // TODO: integrate later - ProgramCategoryManager
+                        Category = "", // TODO(窗口统计-分类): 接入 ProgramCategoryManager 填充
                         TotalDuration = TimeSpan.FromTicks(g.Sum(x => x.Duration.Ticks))
                     };
 
@@ -176,7 +176,7 @@ namespace SideDesk.Windows
                     .Select(g => new AppUsageSubItem
                     {
                         Name = g.Key,
-                        Category = "", // TODO: integrate later - ProgramCategoryManager
+                        Category = "", // TODO(窗口统计-分类): 接入 ProgramCategoryManager 填充
                         TotalDuration = TimeSpan.FromTicks(g.Sum(x => x.Duration.Ticks))
                     })
                     .OrderByDescending(x => x.TotalDuration)
@@ -196,7 +196,7 @@ namespace SideDesk.Windows
                     .Select(g => new AppUsageSubItem
                     {
                         Name = g.Key,
-                        Category = "", // TODO: integrate later - ProgramCategoryManager
+                        Category = "", // TODO(窗口统计-分类): 接入 ProgramCategoryManager 填充
                         TotalDuration = TimeSpan.FromTicks(g.Sum(x => x.Duration.Ticks))
                     })
                     .OrderByDescending(x => x.TotalDuration)
