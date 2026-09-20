@@ -18,7 +18,10 @@ namespace SideDesk.IntegrationTests
     {
         private const int WaitMs = 15000;
 
-        /// <summary>①游戏先全屏、SideDesk 后启动——ABN_FULLSCREENAPP 已发过不会补发，注册自查必须让位（修复前红）</summary>
+        /// <summary>①游戏先全屏、SideDesk 后启动——ABN_FULLSCREENAPP 已发过不会补发，注册自查必须让位（修复前红）。
+        /// 断言语义 = 游戏窗口在全局 Z 序中高于 SideDesk 的每个 AppBar 窄条（遮挡是跨进程 Z 序现象，
+        /// "无 topmost"只是单进程代理断言，抓不住"非 topmost 但仍压在游戏上"的形态）。
+        /// poll-assert：RegisterAppBar 发生在 MainWindow_Loaded（窗口可见之后），立即断言是竞态。</summary>
         [Fact]
         public async Task E2E_游戏先全屏_后启动SideDesk_AppBar让位不覆盖()
         {
@@ -26,9 +29,18 @@ namespace SideDesk.IntegrationTests
             using var host = await ProcessHost.StartAsync(withBars: true);
             Assert.True(await WaitForBarAsync(host), "侧栏窗口未出现：" + WindowProbe.Dump(GetPid(host)));
 
-            // 游戏仍全屏在前：AppBar 必须已让位置底——不得存在任何可见 topmost 窗口
-            Assert.False(WindowProbe.HasTopmostVisibleWindow(GetPid(host)),
-                "AppBar 覆盖在全屏游戏上（注册时序漏洞 #35）：" + Environment.NewLine + WindowProbe.Dump(GetPid(host)));
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < WaitMs)
+            {
+                if (host.Process is { HasExited: true }) break;
+                var bars = WindowProbe.FindEdgeBars(GetPid(host));
+                if (bars.Count > 0 && bars.All(b => WindowProbe.IsAboveHwnd(game.Hwnd, b.Hwnd) == true))
+                    return; // 让位完成：游戏高于所有 bar
+                await Task.Delay(200);
+            }
+            Assert.Fail("AppBar 覆盖在全屏游戏上（注册时序漏洞 #35，游戏应高于全部 bar）：" +
+                Environment.NewLine + WindowProbe.Dump(GetPid(host)) +
+                Environment.NewLine + "game hwnd=" + game.Hwnd);
         }
 
         /// <summary>②SideDesk 先启动、游戏后全屏——ABN_FULLSCREENAPP 通知路径让位（现有逻辑回归保护）</summary>
@@ -37,9 +49,14 @@ namespace SideDesk.IntegrationTests
         {
             using var host = await ProcessHost.StartAsync(withBars: true);
             Assert.True(await WaitForBarAsync(host), "侧栏窗口未出现");
-            // 环境守卫：本机已有真实全屏应用（如正在挂游戏）时，启动自查会正确让位，
-            // "启动后应置顶"前提不成立——通知路径无法在占用环境验证，跳过（CI 干净环境全断言照跑）
-            if (!WindowProbe.HasTopmostVisibleWindow(GetPid(host))) return;
+            // 环境守卫：主动检测环境中是否已有全屏应用（如正在挂游戏）——不能用"bar 非 topmost"倒推，
+            // 那会把"置顶逻辑真回归"误判为环境占用而永远假绿。守卫触发时输出可见标记（本地 Console / 失败时随断言可见）。
+            if (WindowProbe.HasFullscreenOverlayApp())
+            {
+                Console.WriteLine("[SKIP] 环境已有全屏应用，通知路径无法验证（CI 干净环境全跑）");
+                return;
+            }
+            Assert.True(WindowProbe.HasTopmostVisibleWindow(GetPid(host)), "启动后应常驻置顶：" + Environment.NewLine + WindowProbe.Dump(GetPid(host)));
 
             using (var game = new FakeGameWindow())
             {
@@ -55,7 +72,8 @@ namespace SideDesk.IntegrationTests
         {
             using var host = await ProcessHost.StartAsync(withBars: true);
             Assert.True(await WaitForBarAsync(host), "侧栏窗口未出现");
-            if (!WindowProbe.HasTopmostVisibleWindow(GetPid(host))) return; // 环境守卫（同用例②）
+            if (WindowProbe.HasFullscreenOverlayApp()) { Console.WriteLine("[SKIP] 环境已有全屏应用（同用例②）"); return; }
+            Assert.True(WindowProbe.HasTopmostVisibleWindow(GetPid(host)), "启动后应常驻置顶：" + Environment.NewLine + WindowProbe.Dump(GetPid(host)));
 
             var game = new FakeGameWindow();
             await Task.Delay(2000);
