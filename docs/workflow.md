@@ -73,6 +73,20 @@
 
 > 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
 
+## GitHub 资源生命周期（audit-flywheel.ps1 B 组，2026-09-20 补齐）
+
+| 检查 | 发现什么 | 阈值 |
+|---|---|---|
+| B1/B2 | open issue 无里程碑/无标签 | 即时 |
+| B3 | 里程碑完结但无回顾 issue | 即时 |
+| B4 | stale PR（审查队列积压信号） | 开放超 14 天未更新 |
+| B5 | 已合并未删分支 / 无 PR 挂靠孤儿分支 | 即时 |
+| B6 | 飞轮断链：open issue 无任何 PR 引用（僵尸候选） | 超 7 天 |
+
+⚠️ 生效前提：audit.yml 的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
+需手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
+审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
+
 ## 里程碑完结自动回顾（飞轮自动升级——批次层）
 
 里程碑内所有 issue 关闭时（`open_issues == 0`），**必须创建一个回顾 issue**：
