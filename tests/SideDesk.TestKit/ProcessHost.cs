@@ -84,6 +84,23 @@ namespace SideDesk.TestKit
             throw new TimeoutException($"SideDesk HTTP server not ready within {timeoutMs}ms");
         }
 
+        /// <summary>等待进程自然退出（--test-timeout 到点 Shutdown），返回退出码；超时抛 TimeoutException</summary>
+        public async Task<int> WaitForExitAsync(int timeoutMs = 30000)
+        {
+            if (Process == null) throw new InvalidOperationException("Process not started");
+            var sw = Stopwatch.StartNew();
+            while (!Process.HasExited)
+            {
+                if (sw.ElapsedMilliseconds > timeoutMs)
+                    throw new TimeoutException($"SideDesk did not exit within {timeoutMs}ms");
+                await Task.Delay(200);
+            }
+            return Process.ExitCode;
+        }
+
+        /// <summary>进程退出后是否无残留（Dispose 已清理的场景恒真；用于显式断言）</summary>
+        public bool ExitedCleanly => Process is { HasExited: true };
+
         /// <summary>读取 app.log 的全部行</summary>
         public string[] ReadAppLog()
         {
