@@ -142,21 +142,16 @@ namespace SideDesk.Services
 
             // 候选列表：页面解析出的图标链接在前，/favicon.ico 兜底
             var candidates = new List<string>();
-            try
-            {
-                string html = await _http.GetStringAsync(url);
-                var parsed = ParseFaviconLink(html, url);
-                Framework.RuntimeLog.Debug("Favicon", $"page {url} len={html.Length} parsed={(parsed ?? "<null>")}");
-                if (!string.IsNullOrEmpty(parsed)) candidates.Add(parsed);
-            }
-            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"page {url} fetch failed: {ex.Message}"); }
+            var parsed = await ResolvePageIconAsync(url);
+            if (!string.IsNullOrEmpty(parsed)) candidates.Add(parsed);
             candidates.Add(key.TrimEnd('/') + "/favicon.ico");
 
             foreach (var favUrl in candidates)
             {
                 try
                 {
-                    byte[] bytes = await _http.GetByteArrayAsync(favUrl);
+                    byte[]? bytes = await DownloadIconAsync(favUrl);
+                    if (bytes == null) continue;
                     string? ext = GuessExt(favUrl, bytes);
                     Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} len={bytes.Length} ext={(ext ?? "<reject>")}");
                     if (ext == null) continue;   // 内容不是图片（HTML 错误页/防爬页）——尝试下一个候选
@@ -174,6 +169,57 @@ namespace SideDesk.Services
                 catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} failed: {ex.Message}"); }
             }
             return null;
+        }
+
+        /// <summary>CDP 兜底抓取接缝（单测注入假抓取器）；默认让真实浏览器取字节（issue #49）。</summary>
+        internal static Func<string, Task<CdpFetchResult?>> CdpFetchOverride { get; set; } = url => CdpPageFetcher.TryFetchAsync(url);
+
+        /// <summary>
+        /// 解析页面声明的图标链接。直连抓页面；直连失败（空体/反爬页）或页面无图标声明时，
+        /// 经 CDP 浏览器重抓同一页面再解析（部分站点对 .NET HttpClient 直连返回 202 空体）。
+        /// </summary>
+        private static async Task<string?> ResolvePageIconAsync(string url)
+        {
+            string? html = null;
+            try { html = await _http.GetStringAsync(url); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"page {url} fetch failed: {ex.Message}"); }
+
+            string? parsed = null;
+            if (!string.IsNullOrWhiteSpace(html)) parsed = ParseFaviconLink(html, url);
+            Framework.RuntimeLog.Debug("Favicon", $"page {url} len={html?.Length ?? 0} parsed={(parsed ?? "<null>")}");
+            if (parsed != null) return parsed;
+
+            var viaCdp = await CdpFetchOverride(url);
+            if (viaCdp == null) return null;
+            var cdpHtml = DecodeText(viaCdp.Bytes);
+            var parsedViaCdp = string.IsNullOrEmpty(cdpHtml) ? null : ParseFaviconLink(cdpHtml, url);
+            Framework.RuntimeLog.Debug("Favicon", $"page {url} via cdp len={cdpHtml?.Length ?? 0} parsed={(parsedViaCdp ?? "<null>")}");
+            return parsedViaCdp;
+        }
+
+        /// <summary>
+        /// 下载图标字节。直连取到有效图片即用；直连失败或内容被判非图片（防爬页）时，
+        /// 经 CDP 浏览器兜底重取同一 URL。
+        /// </summary>
+        private static async Task<byte[]?> DownloadIconAsync(string favUrl)
+        {
+            try
+            {
+                var bytes = await _http.GetByteArrayAsync(favUrl);
+                if (GuessExt(favUrl, bytes) != null) return bytes;
+                Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct 内容非图片 → cdp 兜底");
+            }
+            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct failed: {ex.Message} → cdp 兜底"); }
+
+            var viaCdp = await CdpFetchOverride(favUrl);
+            return viaCdp?.Bytes;
+        }
+
+        /// <summary>响应体按 UTF-8 解码为文本（图标链接是 ASCII，编码不完美也不影响解析）。</summary>
+        private static string DecodeText(byte[] bytes)
+        {
+            try { return System.Text.Encoding.UTF8.GetString(bytes); }
+            catch { return ""; }
         }
 
         /// <summary>

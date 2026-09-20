@@ -66,6 +66,7 @@
 | 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |
 | 插件系统 | `docs/plugins.md` + `docs/html-plugin-spec.md` |
 | AppBar/窗口行为（全屏让位/停靠/热键） | `docs/architecture.md`（分层）+ 如涉日志则同步 `docs/observability.md` |
+| 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | 日志观测/埋点变化 | `docs/observability.md` |
 
 > 联动教训（2026-09-20）：PR #11 正文只写了模板占位 `fixes #N` 而非实际编号，且漏归后续 issue 里程碑——

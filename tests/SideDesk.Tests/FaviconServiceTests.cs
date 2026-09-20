@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using SideDesk.Services;
 using Xunit;
 
@@ -140,6 +142,99 @@ namespace SideDesk.Tests
             var src = FaviconService.LoadFileIcon(ico);
             Assert.NotNull(src);
             Assert.Equal(32, src!.PixelWidth); // 修复前 BitmapImage 取第 0 帧(16)
+        }
+
+        // ---------- CDP 兜底降级链(issue #49):直连失败/被拒 → 真实浏览器取字节 ----------
+
+        // 丢弃端口(RFC 863):连上去立即被拒,直连必失败且无等待——用它模拟"直连抓不到"的站点
+        private const string DeadUrl = "http://127.0.0.1:9/";
+        private static readonly byte[] PngBytes = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
+
+        private static CdpFetchResult Html(string s) => new(Encoding.UTF8.GetBytes(s));
+
+        [Fact]
+        public async Task 直连全失败_CDP兜底抓页面并解析图标入库()
+        {
+            FaviconService.DirOverride = _dir;
+            var origin = FaviconService.CdpFetchOverride;
+            var asked = new List<string>();
+            try
+            {
+                FaviconService.CdpFetchOverride = url =>
+                {
+                    asked.Add(url);
+                    return Task.FromResult<CdpFetchResult?>(url.EndsWith("/icon.png")
+                        ? new CdpFetchResult(PngBytes)
+                        : Html("<head><link rel=\"apple-touch-icon\" href=\"/icon.png\" sizes=\"180x180\"></head>"));
+                };
+
+                var path = await FaviconService.FetchFaviconAsync(DeadUrl);
+
+                Assert.NotNull(path);
+                Assert.EndsWith(".png", path!);
+                Assert.Equal(PngBytes, File.ReadAllBytes(path!));       // 落盘的是 CDP 取回的真图标
+                Assert.Contains("http://127.0.0.1:9/icon.png", asked);  // 页面声明的候选也走 CDP 取回
+            }
+            finally { FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task 直连返回反爬HTML_判非图片_转CDP取真图标()
+        {
+            FaviconService.DirOverride = _dir;
+            var origin = FaviconService.CdpFetchOverride;
+            var asked = new List<string>();
+            using var server = new StubHttpServer(req => req.Path.StartsWith("/icon")
+                ? ("text/html", Encoding.UTF8.GetBytes("<html>anti-bot challenge</html>"))   // 图标 URL 直连拿到反爬页
+                : ("text/html", Encoding.UTF8.GetBytes("<head><link rel=\"icon\" href=\"/icon.png\" sizes=\"180x180\"></head>")));
+            try
+            {
+                FaviconService.CdpFetchOverride = url =>
+                {
+                    asked.Add(url);
+                    return Task.FromResult<CdpFetchResult?>(new CdpFetchResult(PngBytes));
+                };
+
+                var path = await FaviconService.FetchFaviconAsync(server.BaseUrl);
+
+                Assert.NotNull(path);
+                Assert.EndsWith(".png", path!);
+                Assert.Equal(PngBytes, File.ReadAllBytes(path!));
+                Assert.Contains(server.BaseUrl + "icon.png", asked);    // 直连内容被拒后确实走了 CDP
+            }
+            finally { FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task CDP也无浏览器_保持空占位_不写坏缓存()
+        {
+            FaviconService.DirOverride = _dir;
+            var origin = FaviconService.CdpFetchOverride;
+            try
+            {
+                FaviconService.CdpFetchOverride = _ => Task.FromResult<CdpFetchResult?>(null);
+
+                Assert.Null(await FaviconService.FetchFaviconAsync(DeadUrl));
+                Assert.False(Directory.Exists(Path.Combine(_dir, "favicons")),
+                    "兜底同样失败时不应落任何文件（保持空占位，等下次重抓）");
+            }
+            finally { FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task CDP取回的也是反爬页_判非图片_不落缓存()
+        {
+            FaviconService.DirOverride = _dir;
+            var origin = FaviconService.CdpFetchOverride;
+            try
+            {
+                FaviconService.CdpFetchOverride = _ => Task.FromResult<CdpFetchResult?>(Html("<html>blocked</html>"));
+
+                Assert.Null(await FaviconService.FetchFaviconAsync(DeadUrl));
+                Assert.False(Directory.Exists(Path.Combine(_dir, "favicons")),
+                    "非图片内容被 GuessExt 拒绝后不得落盘（否则又是坏图标占坑）");
+            }
+            finally { FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
         }
     }
 }
