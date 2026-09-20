@@ -45,6 +45,7 @@
 | release.yml 改后 build.md 过时 | 手动补内容 | 能力↔文档映射表 + PR 检查项 #4 |
 | 8 个 issue 合并不自动关 | 手动补 PR 正文关键字 | PR 模板逐行列出 + deferred 防误关 + 里程碑归组规则 |
 | 文档引用已移走文件 | 手动改路径 | check-registry 第 5 项 docPaths 门禁 |
+| PR 正文过时（创建后新增 14 提交未反映） | 手动补一次正文 | workflow 规则"push 后更新 PR 正文" + 模板提醒 + PR 小而短命约束 |
 
 ## 能力 ↔ 文档 映射（入口反查表）
 
@@ -106,8 +107,8 @@
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | xUnit，tests/SideDesk.Tests；新纯函数优先覆盖；InternalsVisibleTo 已配 | `tests/` |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
-| 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据） | `.github/PULL_REQUEST_TEMPLATE.md` |
-| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`） | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
+| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 五道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / **注册表双向孤儿检测**。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——四道门禁不消费 markdown。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
