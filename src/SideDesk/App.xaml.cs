@@ -136,9 +136,11 @@ namespace SideDesk
 
             // 测试模式（--test-mode）：数据目录隔离到 %TEMP%\SideDesk-test + 跳过 GUI/钩子/自启/更新等副作用（ADR-0004）。
             // 必须在 Settings.Load / 日志初始化 / 任何服务拿路径之前完成 DirOverride 布置。
+            bool testWithBars = false;
             if (e.Args.Contains("--test-mode", StringComparer.OrdinalIgnoreCase))
             {
                 Framework.RuntimeMode.IsTestMode = true;
+                testWithBars = e.Args.Contains("--test-with-bars", StringComparer.OrdinalIgnoreCase); // 窗口级 E2E：恢复 AppBar 注册/Z 序（fixes #35），其余守卫保持
                 string testDir = Path.Combine(Path.GetTempPath(), "SideDesk-test");
                 try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性
                 Services.LocalDbService.DirOverride = testDir;
@@ -255,8 +257,9 @@ namespace SideDesk
                 }
             }
 
-            // 创建侧栏窗口（test-mode 跳过——E2E 只验证服务/持久化/日志，零视觉侵入）
-            if (!Framework.RuntimeMode.IsTestMode)
+            // 创建侧栏窗口（test-mode 跳过——E2E 只验证服务/持久化/日志，零视觉侵入；
+            // --test-with-bars：窗口级 E2E 需要真实 AppBar 注册与 Z 序让位链路，fixes #35）
+            if (!Framework.RuntimeMode.IsTestMode || testWithBars)
                 ApplyLayout(save: false);
 
             // 启动耗时落点：首个侧栏窗口已显示（test-mode 下为服务就绪）
