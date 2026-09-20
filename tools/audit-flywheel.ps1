@@ -95,6 +95,19 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         $findings.Add("$($orphanBranches.Count) 个无 PR 挂靠的孤儿分支（$($orphanBranches -join ', ')）——要么补 PR 要么删除")
     }
 
+    # B7: 语言规范——issue/PR 标题必须中文（conventions.md 语言规范；#38 英文标题教训）
+    $badTitles = @()
+    foreach ($t in @(gh issue list -R $Repo --state all --limit 20 --json number,title -q '.[] | "#\(.number) \(.title)"' 2>$null)) {
+        if ($t -notmatch '[一-鿿]') { $badTitles += $t }
+    }
+    # PR 排除 bot 作者（Dependabot 自动 PR 标题英文且不可控，不在规范范围）
+    foreach ($t in @(gh pr list -R $Repo --state all --limit 20 --json number,title,author -q '.[] | select(.author.__typename != "Bot" or .author.login != "dependabot[bot]") | "PR#\(.number) \(.title)"' 2>$null)) {
+        if ($t -notmatch '[一-鿿]') { $badTitles += $t }
+    }
+    if ($badTitles.Count -gt 0) {
+        $findings.Add("$($badTitles.Count) 个 issue/PR 标题无中文（$($badTitles -join '；')）——仓库协作内容必须中文（conventions.md 语言规范）")
+    }
+
     # B6: 飞轮断链——open issue 超 7 天且无任何 PR 正文引用（僵尸候选）
     $referenced = @{}
     foreach ($prBody in @(gh pr list -R $Repo --state all --json body -q '.[].body' 2>$null)) {
@@ -153,8 +166,8 @@ if ($CreateIssue -and $findings.Count -gt 0 -and (Get-Command gh -ErrorAction Si
     if ([int]($existing | Select-Object -First 1) -eq 0) {
         $reportText = ($findings | ForEach-Object { "- $_" }) -join "`n"
         $suggText = ($suggestions | ForEach-Object { "- $_" }) -join "`n"
-        gh issue create -R $Repo --title "[AUDIT] flywheel health check - $($findings.Count) findings" `
-            --body "Automated audit report ($($findings.Count) findings).`n`n## 发现`n$reportText`n`n## 建议`n$suggText`n`n_由 audit-flywheel.ps1 -CreateIssue 自动创建_" --label "P2" | Out-Null
+        gh issue create -R $Repo --title "[AUDIT] 飞轮健康审计——$($findings.Count) 项发现" `
+            --body "自动化飞轮审计报告（$($findings.Count) 项发现）。`n`n## 发现`n$reportText`n`n## 建议`n$suggText`n`n_由 audit-flywheel.ps1 -CreateIssue 自动创建（规则见 docs/conventions.md 语言规范节）_" --label "P2" | Out-Null
         Write-Host "[AUDIT] issue 已创建（流转闭环）"
     } else {
         Write-Host "[AUDIT] issue 已存在，跳过（防重复）"
