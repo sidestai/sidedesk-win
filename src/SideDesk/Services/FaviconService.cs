@@ -20,10 +20,13 @@ namespace SideDesk.Services
     /// </summary>
     public static class FaviconService
     {
-        private static readonly string DataDir = Path.Combine(
+        // 测试缝隙：置为临时目录可隔离真实 LocalAppData（否则单测会读写用户真实缓存索引）
+        internal static string? DirOverride;
+
+        private static string DataDir => DirOverride ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk");
-        private static readonly string CacheDir = Path.Combine(DataDir, "favicons");
-        private static readonly string IndexFile = Path.Combine(DataDir, "favicon-cache.json");
+        private static string CacheDir => Path.Combine(DataDir, "favicons");
+        private static string IndexFile => Path.Combine(DataDir, "favicon-cache.json");
 
         private static readonly HttpClient _http = CreateHttp();
         private static readonly Dictionary<string, string> _index = LoadIndex();
@@ -83,6 +86,36 @@ namespace SideDesk.Services
             catch { return null; }
         }
 
+        /// <summary>测试隔离：切换 DirOverride 后重载索引并清空内存缓存。</summary>
+        internal static void ResetCacheForTests()
+        {
+            lock (_index) { _index.Clear(); }
+            lock (_iconCache) { _iconCache.Clear(); }
+            lock (_fetchFailed) { _fetchFailed.Clear(); }
+            foreach (var kv in LoadIndex()) lock (_index) { _index[kv.Key] = kv.Value; }
+        }
+
+        /// <summary>
+        /// 取缓存并校验可解码：不可解码（如旧版把 200 返回的 HTML 错误页存成 .ico）则删除缓存、
+        /// 返回 null 让调用方走重抓自愈。命中即信会让坏文件永久占坑——Heal 触发的重抓同样被
+        /// TryGetCached 短路，图标永远空白（issue #42 实机取证发现）。
+        /// </summary>
+        internal static string? GetValidCachedOrPurge(string url)
+        {
+            var key = NormalizeKey(url);
+            if (key == null) return null;
+            var cached = TryGetCached(url);
+            if (cached == null) return null;
+            if (LoadFileIcon(cached) != null) return cached;
+            try
+            {
+                lock (_index) { _index.Remove(key); File.Delete(cached); SaveIndex(); }
+                Framework.RuntimeLog.Info("Favicon", "缓存自愈：删除不可解码的坏图标 " + cached);
+            }
+            catch { }
+            return null;
+        }
+
         /// <summary>尝试直接命中缓存，返回本地 favicon 文件路径（未命中返回 null）。</summary>
         public static string? TryGetCached(string url)
         {
@@ -104,7 +137,7 @@ namespace SideDesk.Services
             var key = NormalizeKey(url);
             if (key == null) return null;
 
-            var cached = TryGetCached(url);
+            var cached = GetValidCachedOrPurge(url);
             if (cached != null) return cached;
 
             // 候选列表：页面解析出的图标链接在前，/favicon.ico 兜底
@@ -113,9 +146,10 @@ namespace SideDesk.Services
             {
                 string html = await _http.GetStringAsync(url);
                 var parsed = ParseFaviconLink(html, url);
+                Framework.RuntimeLog.Debug("Favicon", $"page {url} len={html.Length} parsed={(parsed ?? "<null>")}");
                 if (!string.IsNullOrEmpty(parsed)) candidates.Add(parsed);
             }
-            catch { }
+            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"page {url} fetch failed: {ex.Message}"); }
             candidates.Add(key.TrimEnd('/') + "/favicon.ico");
 
             foreach (var favUrl in candidates)
@@ -123,8 +157,8 @@ namespace SideDesk.Services
                 try
                 {
                     byte[] bytes = await _http.GetByteArrayAsync(favUrl);
-                    if (bytes.Length == 0) continue;
                     string? ext = GuessExt(favUrl, bytes);
+                    Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} len={bytes.Length} ext={(ext ?? "<reject>")}");
                     if (ext == null) continue;   // 内容不是图片（HTML 错误页/防爬页）——尝试下一个候选
                     if (ext == ".svg") continue; // WPF 无法直接渲染 svg，尝试下一个候选
                     Directory.CreateDirectory(CacheDir);
@@ -137,7 +171,7 @@ namespace SideDesk.Services
                     }
                     return localPath;
                 }
-                catch { }
+                catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} failed: {ex.Message}"); }
             }
             return null;
         }
@@ -149,7 +183,7 @@ namespace SideDesk.Services
         /// </summary>
         public static async Task<string?> FetchFaviconThrottledAsync(string url)
         {
-            var cached = TryGetCached(url);
+            var cached = GetValidCachedOrPurge(url);
             if (cached != null) return cached;
 
             var key = NormalizeKey(url);
@@ -159,7 +193,10 @@ namespace SideDesk.Services
             lock (_fetchFailed)
             {
                 if (_fetchFailed.TryGetValue(key, out var ts) && DateTime.UtcNow - ts < _fetchRetryInterval)
+                {
+                    Framework.RuntimeLog.Debug("Favicon", $"throttled {key} suppressed (failed {(int)(DateTime.UtcNow - ts).TotalMinutes} min ago)");
                     return null;
+                }
             }
 
             await _fetchThrottle.WaitAsync().ConfigureAwait(false);

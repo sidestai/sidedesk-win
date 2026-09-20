@@ -3744,7 +3744,8 @@ namespace SideDesk.Services
             System.Threading.Tasks.Task.Run(async () =>
             {
                 string? path = null;
-                try { path = await FaviconService.FetchFaviconThrottledAsync(url); } catch { }
+                try { path = await FaviconService.FetchFaviconThrottledAsync(url); } catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", "heal fetch threw: " + ex.Message); }
+                Framework.RuntimeLog.Debug("Favicon", $"heal {url} -> {(path ?? "<null>")}");
                 if (string.IsNullOrEmpty(path)) return;
                 // 预加载进内存缓存，确保回填后按钮重建必命中，不会再次空白
                 var src = FaviconService.LoadFileIcon(path);

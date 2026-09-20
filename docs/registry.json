@@ -997,6 +997,7 @@
     "DataPolling",
     "DataTemplateMarket",
     "DeskClock",
+    "Favicon",
     "HttpServer",
     "Lang",
     "LocalDb",

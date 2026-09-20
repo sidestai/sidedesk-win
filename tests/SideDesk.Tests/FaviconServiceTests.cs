@@ -85,6 +85,49 @@ namespace SideDesk.Tests
             Assert.Equal("https://x.com/page/img/fav.ico", FaviconService.ParseFaviconLink(html, "https://x.com/page/")); // HTML 相对路径按当前页解析
         }
 
+        // ---------- GetValidCachedOrPurge:坏缓存自愈(实机取证驱动) ----------
+
+        [Fact]
+        public void 坏缓存_不可解码_被清除且返回null()
+        {
+            FaviconService.DirOverride = _dir;
+            FaviconService.ResetCacheForTests();
+            try
+            {
+                // 伪造旧版遗留:HTML 内容存成 .ico(实机取证的原样形态)
+                var bad = Path.Combine(_dir, "favicons", "https___chat_deepseek_com.ico");
+                Directory.CreateDirectory(Path.GetDirectoryName(bad)!);
+                File.WriteAllText(bad, "<!DOCTYPE html><html>anti-bot page</html>");
+                File.WriteAllText(Path.Combine(_dir, "favicon-cache.json"),
+                    "{\"https://chat.deepseek.com\": " + System.Text.Json.JsonSerializer.Serialize(bad) + "}");
+                FaviconService.ResetCacheForTests();
+
+                var got = FaviconService.GetValidCachedOrPurge("https://chat.deepseek.com");
+                Assert.Null(got);                    // 不可解码 → null（调用方据此重抓）
+                Assert.False(File.Exists(bad));      // 坏文件已删（否则永久占坑,heal 被短路）
+            }
+            finally { FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public void 好缓存_直接返回路径()
+        {
+            FaviconService.DirOverride = _dir;
+            try
+            {
+                var ico = Path.Combine(AppContext.BaseDirectory, "fixtures", "multi-frame.ico");
+                Directory.CreateDirectory(Path.Combine(_dir, "favicons"));
+                var good = Path.Combine(_dir, "favicons", "ok.ico");
+                File.Copy(ico, good, true);
+                File.WriteAllText(Path.Combine(_dir, "favicon-cache.json"),
+                    "{\"https://ok.example\": " + System.Text.Json.JsonSerializer.Serialize(good) + "}");
+                FaviconService.ResetCacheForTests();
+
+                Assert.Equal(good, FaviconService.GetValidCachedOrPurge("https://ok.example"));
+            }
+            finally { FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
         // ---------- 多帧 ICO 解码:选最大帧 ----------
 
         [Fact]
