@@ -61,6 +61,8 @@
 | `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
+| `Framework/RuntimeConfig`（运行时配置：端口等，环境变量>文件>默认） | `docs/decisions/0005-runtime-config.md` |
+| `Services/OnboardingService`（首次使用引导多步通知） | 本文档 + `docs/registry.json` 条目 |
 | `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
 | 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |

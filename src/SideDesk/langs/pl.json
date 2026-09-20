@@ -1683,5 +1683,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Nie włączono statystyk użytkowania oprogramowania",
   "window.webMode": "Tryb web",
   "window.webModeLoginRequired": "Okna w trybie web wymagają najpierw zalogowania",
-  "window.windowLabel": "Okno: {0}"
+  "window.windowLabel": "Okno: {0}",
+  "onboarding.step2.title": "Jak działa pasek",
+  "onboarding.step2.body": "Najedź na krawędź, aby rozwinąć; kliknij prawym przyciskiem, aby otworzyć menu",
+  "onboarding.step3.title": "Dodaj coś",
+  "onboarding.step3.body": "Kliknij prawym, aby dodać: strony, notatki, zadania, pulpity danych — lub rozszerzenia z rynku",
+  "onboarding.step4.title": "Dostosuj do siebie",
+  "onboarding.step4.body": "Jasny/ciemny motyw i 10 schematów kolorów w ustawieniach; szerokość zmienisz w każdej chwili"
 }

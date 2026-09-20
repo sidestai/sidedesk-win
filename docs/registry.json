@@ -1,4 +1,4 @@
-{
+﻿{
   "_readme": "代码对象注册表：AI 感知入口 + CI 一致性基线（tools/check-registry.ps1 双向孤儿检测）。格式与注册流程见 docs/registry.md。只登记身份与指针，不登记状态（体量/版本等必腐数据不入表）。",
   "settings": [
     {
@@ -986,6 +986,12 @@
       "file": "src/SideDesk/Services/WebSocketServerService.cs",
       "summary": "本地 WebSocket 服务端：程序启动时监听 127.0.0.1:19191， 供浏览器扩展 / 外部程序与 SideDesk 双向通信。 基于 HttpListener + System.Net.WebSockets 实现，无需额外依",
       "docRef": ""
+    },
+    {
+      "name": "OnboardingService",
+      "file": "src/SideDesk/Services/OnboardingService.cs",
+      "summary": "首次使用引导多步通知序列：欢迎→停靠玩法→添加模块→个性化，逐键免打扰（issue #40）",
+      "docRef": "docs/workflow.md"
     }
   ],
   "logCategories": [

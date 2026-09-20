@@ -1683,5 +1683,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ No has activado las estadísticas de uso de software",
   "window.webMode": "Modo web",
   "window.webModeLoginRequired": "Las ventanas en modo web requieren iniciar sesión primero",
-  "window.windowLabel": "Ventana: {0}"
+  "window.windowLabel": "Ventana: {0}",
+  "onboarding.step2.title": "Así funciona la barra",
+  "onboarding.step2.body": "Pasa el cursor por el borde para expandirla; clic derecho para abrir el menú",
+  "onboarding.step3.title": "Añade algo",
+  "onboarding.step3.body": "Clic derecho para añadir: páginas web, notas, tareas, paneles de datos, o extensiones del mercado",
+  "onboarding.step4.title": "Hazla tuya",
+  "onboarding.step4.body": "Tema claro/oscuro y 10 esquemas de color en ajustes; ancho ajustable en cualquier momento"
 }

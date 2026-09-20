@@ -1683,5 +1683,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 您沒有開啟軟體使用統計功能",
   "window.webMode": "網頁模式",
   "window.webModeLoginRequired": "網頁模式視窗需要先登入",
-  "window.windowLabel": "視窗：{0}"
+  "window.windowLabel": "視窗：{0}",
+  "onboarding.step2.title": "側欄這樣用",
+  "onboarding.step2.body": "滑鼠懸停側欄可浮動展開加寬，右鍵側欄開啟選單",
+  "onboarding.step3.title": "裝點什麼",
+  "onboarding.step3.body": "右鍵側欄新增模組：網頁、便利貼、待辦、資料看板，或從外掛市集安裝擴充",
+  "onboarding.step4.title": "調成你的樣子",
+  "onboarding.step4.body": "設定裡可切換深淺主題與 10 套配色，側欄寬度隨時可調"
 }

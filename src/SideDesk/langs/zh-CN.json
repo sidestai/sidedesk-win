@@ -1683,5 +1683,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 您没有开启软件使用统计功能",
   "window.webMode": "网页模式",
   "window.webModeLoginRequired": "网页模式窗口需要先登录",
-  "window.windowLabel": "窗口：{0}"
+  "window.windowLabel": "窗口：{0}",
+  "onboarding.step2.title": "侧栏这样用",
+  "onboarding.step2.body": "鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单",
+  "onboarding.step3.title": "装点什么",
+  "onboarding.step3.body": "右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展",
+  "onboarding.step4.title": "调成你的样子",
+  "onboarding.step4.body": "设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调"
 }

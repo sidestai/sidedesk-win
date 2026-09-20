@@ -134,6 +134,9 @@ namespace SideDesk
 
             base.OnStartup(e);
 
+            // 运行时配置层：exe 旁无 runtime-config.json 时写默认模板（自文档化；已存在不覆盖）——issue #39
+            Framework.RuntimeConfig.WriteTemplateIfMissing();
+
             // 启动耗时度量：从 OnStartup 入口到首个侧栏窗口 ApplyLayout 完成
             var bootWatch = System.Diagnostics.Stopwatch.StartNew();
 

@@ -69,45 +69,13 @@ namespace SideDesk
             // Ctrl+1~9 快速切换窗口标签
             PreviewKeyDown += MainWindow_PreviewKeyDown;
 
-            // 启动引导通知（富通知）：点击在独立 WebView2 窗口打开网页；
-            // 免打扰标记只控制气泡不再弹：已点击/已阅过时仍以已读静默条目保留在通知中心，直到用户清空
+            // 首次使用引导（issue #40 多步通知序列）：欢迎(帮助页)→停靠玩法→添加模块→个性化；
+            // 逻辑收敛在 Services.OnboardingService，逐键免打扰，已阅步骤静默保留在通知中心
             var app = (App)Application.Current;
-            const string welcomeNoticeKey = "welcome_open_webview";
             if (!_welcomeNoticeEnqueued)
             {
                 _welcomeNoticeEnqueued = true;
-                // 分区域准备「欢迎使用」引导页：中文版走 bigjing 主域名，英文版使用独立品牌域名 sidedesktop.com
-#if API_REGION_EN
-                const string welcomeHelpUrl = "https://sidedesktop.com/help";
-                const string welcomeHelpTitle = "Hello, I am SideDesktop";
-#else
-                const string welcomeHelpUrl = "https://sidedesk.bigjing.com/help";
-                const string welcomeHelpTitle = "欢迎使用微屏";
-#endif
-                var welcomePayload = new NotificationPayload
-                {
-                    Title = welcomeHelpTitle,
-                    Body = Framework.Lang.T("nativePanel.browseTheWebIn"),
-                    NoticeKey = welcomeNoticeKey,
-                    ClickMain = new NotificationAction
-                    {
-                        Type = "open_webview",
-                        Payload = new Dictionary<string, object>
-                        {
-                            ["url"] = welcomeHelpUrl,
-                            ["title"] = welcomeHelpTitle
-                        }
-                    }
-                };
-                if (!app.AppSettings.ShouldShowNotice(welcomeNoticeKey))
-                {
-                    // 已点击/已阅过：不弹气泡，以已读条目入中心；发送时间用首次确认时间保持列表日期真实
-                    welcomePayload.DisplayMode = NotificationDisplayMode.Silent;
-                    welcomePayload.IsRead = true;
-                    if (app.AppSettings.DismissedNotices.TryGetValue(welcomeNoticeKey, out var ackTime))
-                        welcomePayload.Timestamp = ackTime;
-                }
-                Services.NotificationService.Instance.Enqueue(welcomePayload);
+                Services.OnboardingService.EnqueueAll(app);
             }
         }
 

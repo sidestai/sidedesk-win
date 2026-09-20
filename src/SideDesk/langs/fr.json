@@ -1683,5 +1683,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Vous n'avez pas activé les statistiques d'utilisation des logiciels",
   "window.webMode": "Mode web",
   "window.webModeLoginRequired": "Les fenêtres en mode web nécessitent d'abord une connexion",
-  "window.windowLabel": "Fenêtre : {0}"
+  "window.windowLabel": "Fenêtre : {0}",
+  "onboarding.step2.title": "La barre latérale",
+  "onboarding.step2.body": "Survolez le bord de la barre pour la déployer ; clic droit pour ouvrir le menu",
+  "onboarding.step3.title": "Ajoutez des modules",
+  "onboarding.step3.body": "Clic droit pour ajouter : pages web, notes, à faire, tableaux de bord — ou installez des extensions depuis le marché",
+  "onboarding.step4.title": "Personnalisez-la",
+  "onboarding.step4.body": "Thèmes clair/sombre et 10 palettes dans les réglages ; largeur ajustable à tout moment"
 }

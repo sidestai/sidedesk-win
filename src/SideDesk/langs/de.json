@@ -1683,5 +1683,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Sie haben die Software-Nutzungsstatistik nicht aktiviert",
   "window.webMode": "Web-Modus",
   "window.webModeLoginRequired": "Fenster im Web-Modus erfordern zuerst eine Anmeldung",
-  "window.windowLabel": "Fenster: {0}"
+  "window.windowLabel": "Fenster: {0}",
+  "onboarding.step2.title": "So funktioniert die Sidebar",
+  "onboarding.step2.body": "Sidebar-Rand berühren zum Ausklappen; Rechtsklick öffnet das Menü",
+  "onboarding.step3.title": "Bau etwas ein",
+  "onboarding.step3.body": "Rechtsklick zum Hinzufügen: Webseiten, Notizen, To-dos, Dashboards – oder Erweiterungen aus dem Plugin-Markt",
+  "onboarding.step4.title": "Mach sie zu deiner",
+  "onboarding.step4.body": "Hell-/Dunkel-Design und 10 Farbschemata in den Einstellungen; Breite jederzeit anpassbar"
 }

@@ -17,7 +17,8 @@ namespace SideDesk.Services
         public static McpServerService Instance => _instance.Value;
 
         /// <summary>MCP HTTP 监听端口</summary>
-        public const int Port = 19192;
+        /// <summary>监听端口：RuntimeConfig 读取（环境变量 SIDESK_MCP_PORT > runtime-config.json mcp.port > 默认 19192，issue #39）</summary>
+        public static readonly int Port = Framework.RuntimeConfig.GetInt("mcp.port", Framework.RuntimeConfig.McpPortDefault);
 
         private McpApp? _mcpApp;
         private CancellationTokenSource? _cts;

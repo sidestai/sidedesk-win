@@ -1683,5 +1683,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Yazılım kullanım istatistikleri özelliğini açmadınız",
   "window.webMode": "Web modu",
   "window.webModeLoginRequired": "Web modu pencereleri önce oturum açmayı gerektirir",
-  "window.windowLabel": "Pencere: {0}"
+  "window.windowLabel": "Pencere: {0}",
+  "onboarding.step2.title": "Panel böyle kullanılır",
+  "onboarding.step2.body": "Kenara gelerek genişletin; sağ tık menüyü açar",
+  "onboarding.step3.title": "Bir şeyler ekle",
+  "onboarding.step3.body": "Sağ tık ile ekle: web sayfaları, notlar, yapılacaklar, panolar — veya marketten uzantılar",
+  "onboarding.step4.title": "Kendine göre yap",
+  "onboarding.step4.body": "Ayarlar’da açık/koyu tema ve 10 renk şeması; genişlik her zaman ayarlanabilir"
 }

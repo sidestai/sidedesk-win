@@ -1683,5 +1683,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Non hai attivato le statistiche di utilizzo del software",
   "window.webMode": "Modalità web",
   "window.webModeLoginRequired": "Le finestre in modalità web richiedono prima l'accesso",
-  "window.windowLabel": "Finestra: {0}"
+  "window.windowLabel": "Finestra: {0}",
+  "onboarding.step2.title": "Come usare la barra",
+  "onboarding.step2.body": "Passa il mouse sul bordo per espanderla; clic destro per aprire il menu",
+  "onboarding.step3.title": "Aggiungi qualcosa",
+  "onboarding.step3.body": "Clic destro per aggiungere: pagine web, note, attività, dashboard — o estensioni dal market",
+  "onboarding.step4.title": "Rendila tua",
+  "onboarding.step4.body": "Tema chiaro/scuro e 10 schemi colori nelle impostazioni; larghezza regolabile sempre"
 }
