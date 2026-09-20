@@ -9,8 +9,9 @@ using System.Threading.Tasks;
 namespace SideDesk.TestKit
 {
     /// <summary>
-    /// SideDesk 进程宿主：启动 exe → 等就绪（HTTP 可达） → 提供 HTTP 客户端 → 退出时清理。
-    /// 集成测试用法：using var host = await ProcessHost.StartAsync();  var resp = await host.Http.GetStringAsync("/health");
+    /// SideDesk 进程宿主：以 --test-mode 启动 exe（数据隔离到 %TEMP%\SideDesk-test，零窗口/钩子/托盘）
+    /// → 等就绪（HTTP 可达） → 提供 HTTP 客户端 → 退出时清理。
+    /// 集成测试用法：using var host = await ProcessHost.StartAsync();  var resp = await host.Http.GetStringAsync("/");
     /// </summary>
     public sealed class ProcessHost : IDisposable
     {
@@ -30,18 +31,21 @@ namespace SideDesk.TestKit
             Http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{HttpPort}") };
         }
 
+        /// <summary>test-mode 固定数据目录（与 App.OnStartup 的 --test-mode 重定向一致）</summary>
+        public static string TestModeDir => Path.Combine(Path.GetTempPath(), "SideDesk-test");
+
         /// <summary>
         /// 启动 SideDesk 进程并等待就绪（内置 HTTP server 可达）。
         /// exePath 为 null 时自动探测常见构建输出路径。
         /// </summary>
-        public static async Task<ProcessHost> StartAsync(string? exePath = null, int timeoutMs = 30000)
+        public static async Task<ProcessHost> StartAsync(string? exePath = null, int timeoutMs = 30000, int testTimeoutSec = 120)
         {
             exePath ??= AutoDetect();
             if (!File.Exists(exePath))
                 throw new FileNotFoundException($"SideDesk.exe not found: {exePath}");
 
-            var appData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk");
+            // test-mode：数据目录由 App.OnStartup 重定向到固定临时目录（进程会先清空它保证确定性）
+            var appData = TestModeDir;
 
             // 杀掉可能残留的旧实例（AppBar 单实例机制也会杀，但提前清理更干净）
             foreach (var p in Process.GetProcessesByName("SideDesk"))
@@ -50,6 +54,7 @@ namespace SideDesk.TestKit
             var psi = new ProcessStartInfo
             {
                 FileName = exePath,
+                Arguments = $"--test-mode --test-timeout {testTimeoutSec}",
                 WorkingDirectory = Path.GetDirectoryName(exePath)!,
                 UseShellExecute = false,
             };
@@ -57,7 +62,7 @@ namespace SideDesk.TestKit
             var proc = Process.Start(psi)
                 ?? throw new InvalidOperationException("Failed to start SideDesk process");
 
-            var host = new ProcessHost(exePath, appData);
+            var host = new ProcessHost(exePath, appData) { Process = proc };
 
             // 等待内置 HTTP server 就绪（轮询 / 端口可达）
             var sw = Stopwatch.StartNew();

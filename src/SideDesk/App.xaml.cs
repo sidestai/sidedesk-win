@@ -134,11 +134,25 @@ namespace SideDesk
 
             base.OnStartup(e);
 
+            // 测试模式（--test-mode）：数据目录隔离到 %TEMP%\SideDesk-test + 跳过 GUI/钩子/自启/更新等副作用（ADR-0004）。
+            // 必须在 Settings.Load / 日志初始化 / 任何服务拿路径之前完成 DirOverride 布置。
+            if (e.Args.Contains("--test-mode", StringComparer.OrdinalIgnoreCase))
+            {
+                Framework.RuntimeMode.IsTestMode = true;
+                string testDir = Path.Combine(Path.GetTempPath(), "SideDesk-test");
+                try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性
+                Services.LocalDbService.DirOverride = testDir;
+                Settings.DirOverride = testDir;
+                SideDesk.Windows.ProgramCategoryManager.DirOverride = testDir; // 全限定：避免与 Application.Windows 属性撞名
+                Framework.RuntimeLog.DirOverride = Path.Combine(testDir, "Logs");
+            }
+
             // 启动耗时度量：从 OnStartup 入口到首个侧栏窗口 ApplyLayout 完成
             var bootWatch = System.Diagnostics.Stopwatch.StartNew();
 
-            // 清理残留 AppBar：杀掉其他 SideDesk 进程
-            CleanupStaleAppBar();
+            // 清理残留 AppBar：杀掉其他 SideDesk 进程（test-mode 跳过——可能误杀真实实例）
+            if (!Framework.RuntimeMode.IsTestMode)
+                CleanupStaleAppBar();
 
             // 加载上次保存的设置
             AppSettings = Settings.Load();
@@ -155,29 +169,35 @@ namespace SideDesk
             Framework.RuntimeLog.Info("startup", $"SideDesk starting: v{typeof(App).Assembly.GetName().Version} apiRegion={apiRegion} mode={Framework.RuntimeMode.Name}");
 
             // 渲染管线回退：必须在任何窗口创建前设置（支持 --software-rendering 启动参数、设置项、虚拟/远程主显示自动检测）
-            ApplyRenderingModeFallback(e.Args);
+            if (!Framework.RuntimeMode.IsTestMode)
+                ApplyRenderingModeFallback(e.Args);
 
-            // 开机自启：按设置同步注册表 Run 项（每次启动同步，可自动修正 exe 路径变化）
-            Services.AutoStartService.Apply(Framework.AppSettings.Instance.RunAtStartup);
+            // 开机自启：按设置同步注册表 Run 项（每次启动同步，可自动修正 exe 路径变化；test-mode 跳过——不动真实注册表）
+            if (!Framework.RuntimeMode.IsTestMode)
+                Services.AutoStartService.Apply(Framework.AppSettings.Instance.RunAtStartup);
 
             // 多语言：按已保存的语言偏好初始化（auto/zh-CN/en）
             Framework.Lang.Init(AppSettings.Language ?? Framework.Lang.Auto);
 
-            // 旧日志文件迁移到统一的 Logs 目录（需在各类日志器写入前执行）
-            MigrateLogsToLogsFolder();
+            // 旧日志文件迁移到统一的 Logs 目录（需在各类日志器写入前执行；test-mode 跳过——不做破坏性文件操作）
+            if (!Framework.RuntimeMode.IsTestMode)
+                MigrateLogsToLogsFolder();
 
             // 每次启动清空上一次运行留下的调试日志（日志已改为固定名、不再按天分文件）
             // 例外：windowlog_*.txt 是「使用时长/屏幕时长」功能的历史数据，保留不清
-            ClearDebugLogsOnStartup();
+            if (!Framework.RuntimeMode.IsTestMode)
+                ClearDebugLogsOnStartup();
 
             // 窗口使用时长原始日志 windowlog_*.txt 仅保留最近 7 天，清理更早的（数据已聚合入库，与开关状态无关）
-            Services.ScreenTimeHourlyService.PruneOldWindowLogs();
+            if (!Framework.RuntimeMode.IsTestMode)
+                Services.ScreenTimeHourlyService.PruneOldWindowLogs();
 
             // 网络请求日志开关（默认开启；日志写入 %LocalAppData%\SideDesk\Logs\http.log）；开发模式强制开启
             Services.HttpLog.Enabled = Framework.RuntimeMode.IsDev || AppSettings.HttpLogEnabled;
 
-            // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动
-            _ = Task.Run(() => { var _ = Services.DeviceIdService.DeviceId; });
+            // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动（test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+                _ = Task.Run(() => { var _ = Services.DeviceIdService.DeviceId; });
 
             // 加载窗口配置
             WindowConfigs = WindowConfigManager.Load();
@@ -190,8 +210,9 @@ namespace SideDesk
 
             // 初始化变量集服务（多变量聚合生成本地新变量，依赖中央数据源的运行中变量）
             Services.VariableSetService.Instance.Init(WindowConfigs);
-            // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过
-            _ = Services.VariableSetService.Instance.PullRemoteAsync();
+            // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过（test-mode 跳过——不发网络请求）
+            if (!Framework.RuntimeMode.IsTestMode)
+                _ = Services.VariableSetService.Instance.PullRemoteAsync();
 
             // 加载程序注册表
             ProgramRegistry = ProgramRegistryManager.Load();
@@ -219,29 +240,36 @@ namespace SideDesk
             if (AppSettings.Monitors.Count == 0)
                 AppSettings.GetMonitor(0).Layout = LayoutMode.Left;
 
-            // 初始化虚拟桌面服务
-            try
+            // 初始化虚拟桌面服务（test-mode 跳过——COM 交互仅在有真实桌面会话时有意义）
+            if (!Framework.RuntimeMode.IsTestMode)
             {
-                VirtualDesktop = new Services.VirtualDesktopService();
-                if (VirtualDesktop.IsAvailable)
-                    VirtualDesktop.DesktopSwitched += OnVirtualDesktopSwitched;
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[VirtualDesktop] init error: {ex.Message}");
+                try
+                {
+                    VirtualDesktop = new Services.VirtualDesktopService();
+                    if (VirtualDesktop.IsAvailable)
+                        VirtualDesktop.DesktopSwitched += OnVirtualDesktopSwitched;
+                }
+                catch (Exception ex)
+                {
+                    Framework.RuntimeLog.Debug($"[VirtualDesktop] init error: {ex.Message}");
+                }
             }
 
-            ApplyLayout(save: false);
+            // 创建侧栏窗口（test-mode 跳过——E2E 只验证服务/持久化/日志，零视觉侵入）
+            if (!Framework.RuntimeMode.IsTestMode)
+                ApplyLayout(save: false);
 
-            // 启动耗时落点：首个侧栏窗口已显示
+            // 启动耗时落点：首个侧栏窗口已显示（test-mode 下为服务就绪）
             bootWatch.Stop();
-            Framework.RuntimeLog.Info("startup", $"boot done in {bootWatch.ElapsedMilliseconds}ms (first bar shown)");
+            Framework.RuntimeLog.Info("startup", $"boot done in {bootWatch.ElapsedMilliseconds}ms (first bar shown{(Framework.RuntimeMode.IsTestMode ? ", test-mode" : "")})");
 
-            // 监听系统显示设置变化（分辨率/缩放/显示器增删），防抖后重新布局 AppBar
-            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            // 监听系统显示设置变化（分辨率/缩放/显示器增删），防抖后重新布局 AppBar（test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
-            // 初始化系统托盘图标
-            InitNotifyIcon();
+            // 初始化系统托盘图标（test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+                InitNotifyIcon();
 
             // 启动本地 WebSocket 服务端 (127.0.0.1:19191)，无条件启动：
             // 除浏览器插件外，插件市场 / 插件编辑器也依赖此桥与宿主通信
@@ -282,10 +310,10 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[Notification] notification service subscription error: {ex.Message}");
             }
 
-            // 启动 MCP Server (127.0.0.1:19192)，仅在开启时
+            // 启动 MCP Server (127.0.0.1:19192)，仅在开启时（test-mode 跳过——E2E 不覆盖 MCP）
             try
             {
-                if (AppSettings.EnableMcpServer)
+                if (AppSettings.EnableMcpServer && !Framework.RuntimeMode.IsTestMode)
                     Services.McpServerService.Instance.Start();
             }
             catch (Exception ex)
@@ -293,9 +321,12 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[McpServer] start error: {ex.Message}");
             }
 
-            // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具）
-            try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); }
-            catch { }
+            // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具；test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+            {
+                try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); }
+                catch { }
+            }
 
             // 启动内置 HTTP Server (127.0.0.1:HttpServerPort)，默认开启
             try
@@ -308,20 +339,21 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[HttpServer] start error: {ex.Message}");
             }
 
-            // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装）
+            // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装；test-mode 跳过——不装键盘钩子）
             try
             {
-                GlobalHotkeyService.RefreshState();
+                if (!Framework.RuntimeMode.IsTestMode)
+                    GlobalHotkeyService.RefreshState();
             }
             catch (Exception ex)
             {
                 Framework.RuntimeLog.Debug($"[GlobalHotkey] start error: {ex.Message}");
             }
 
-            // 启动窗口使用时长采集（仅在开启“使用时长分析”时）
+            // 启动窗口使用时长采集（仅在开启“使用时长分析”时；test-mode 跳过——不监控真实窗口）
             try
             {
-                if (SideDesk.Framework.AppSettings.Instance.ShowUsageStats)
+                if (SideDesk.Framework.AppSettings.Instance.ShowUsageStats && !Framework.RuntimeMode.IsTestMode)
                     Services.WindowUsageService.Instance.Start();
             }
             catch (Exception ex)
@@ -330,10 +362,10 @@ namespace SideDesk
             }
 
             // 已配置标题锁定规则、但总开关还是旧默认值关闭、且用户从未主动关过 → 自动开启，
-            // 避免"规则保存了却永远不执行"的陷阱（尊重主动关闭：TitleLockUserOptOut）
+            // 避免"规则保存了却永远不执行"的陷阱（尊重主动关闭：TitleLockUserOptOut；test-mode 跳过）
             try
             {
-                if (!AppSettings.EnableTitleLock && !AppSettings.TitleLockUserOptOut
+                if (!AppSettings.EnableTitleLock && !AppSettings.TitleLockUserOptOut && !Framework.RuntimeMode.IsTestMode
                     && SideDesk.Windows.TitleLockRuleManager.GetAll()?.Count > 0)
                 {
                     AppSettings.EnableTitleLock = true;
@@ -346,10 +378,10 @@ namespace SideDesk
                 Framework.RuntimeLog.Warn("TitleLock", $"auto-enable check error: {ex.Message}");
             }
 
-            // 启动时恢复上次保存的标题锁定规则（仅在功能开启时）
+            // 启动时恢复上次保存的标题锁定规则（仅在功能开启时；test-mode 跳过——不碰外部窗口）
             try
             {
-                if (AppSettings.EnableTitleLock)
+                if (AppSettings.EnableTitleLock && !Framework.RuntimeMode.IsTestMode)
                 {
                     int restored = TaskbarOverlayManager.RestoreLocksFromRules();
                     Framework.RuntimeLog.Debug($"[TitleLock] restored lock rules on startup, matched {restored} windows");
@@ -360,10 +392,10 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[TitleLock] failed to restore lock rules on startup: {ex.Message}");
             }
 
-            // 启动云同步（仅在已登录且已开启时；未开启时不做任何行级/结构同步）
+            // 启动云同步（仅在已登录且已开启时；未开启时不做任何行级/结构同步；test-mode 跳过——不发网络请求）
             try
             {
-                if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
+                if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken) && !Framework.RuntimeMode.IsTestMode)
                     Services.CloudSyncService.Instance.Start();
             }
             catch (Exception ex)
@@ -371,24 +403,43 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[CloudSync] start error: {ex.Message}");
             }
 
-            // 启动时验证 Token 有效性（延迟 2 秒，避免阻塞启动流程）
-            _ = ValidateTokenOnStartupAsync();
+            // 启动时验证 Token 有效性（延迟 2 秒，避免阻塞启动流程；test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+                _ = ValidateTokenOnStartupAsync();
 
             // 启动 5 秒后静默检查并后台下载更新（尊重设置里的「自动更新」开关）。
             // 注意：静默流程只检查 + 下载，绝不自动应用/重启（2026-06-09 曾因自动重启禁用，
             // 现恢复为“下载完成后通知条提示，由用户在设置→关于里手动重启更新”）。
-            Services.VelopackUpdateService.Instance.UpdateReadyChanged += OnUpdateReadyNotify;
-            _ = Task.Delay(5000).ContinueWith(async _ =>
+            // test-mode 跳过——E2E 断言点之一（scenario: test-mode 下跳过更新检查）。
+            if (!Framework.RuntimeMode.IsTestMode)
             {
-                try
+                Services.VelopackUpdateService.Instance.UpdateReadyChanged += OnUpdateReadyNotify;
+                _ = Task.Delay(5000).ContinueWith(async _ =>
                 {
-                    await Services.VelopackUpdateService.Instance.StartSilentUpdateCheckAndDownloadAsync();
-                }
-                catch (Exception ex)
+                    try
+                    {
+                        await Services.VelopackUpdateService.Instance.StartSilentUpdateCheckAndDownloadAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        Framework.RuntimeLog.Debug($"Silent update check error: {ex.Message}");
+                    }
+                }, TaskScheduler.Default);
+            }
+
+            // test-mode 退出机制：--test-timeout <秒>（默认 60）后干净 Shutdown（OnExit 正常走），供 E2E 验证生命周期
+            if (Framework.RuntimeMode.IsTestMode)
+            {
+                int timeoutSec = 60;
+                var timeoutArg = e.Args.SkipWhile(a => !string.Equals(a, "--test-timeout", StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault();
+                if (int.TryParse(timeoutArg, out var parsed) && parsed > 0) timeoutSec = parsed;
+                Framework.RuntimeLog.Info("startup", $"test-mode: auto shutdown in {timeoutSec}s (override with --test-timeout <seconds>)");
+                _ = Task.Delay(TimeSpan.FromSeconds(timeoutSec)).ContinueWith(_ =>
                 {
-                    Framework.RuntimeLog.Debug($"Silent update check error: {ex.Message}");
-                }
-            }, TaskScheduler.Default);
+                    try { Dispatcher.BeginInvoke(() => Shutdown()); }
+                    catch (Exception ex) { Framework.RuntimeLog.Debug($"[TestMode] shutdown error: {ex.Message}"); }
+                }, TaskScheduler.Default);
+            }
         }
 
         /// <summary>静默下载完成后触发：在主窗口通知条提示新版本就绪，点击打开设置→关于页手动应用重启</summary>

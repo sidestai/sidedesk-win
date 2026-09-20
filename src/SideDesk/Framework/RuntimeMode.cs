@@ -27,6 +27,9 @@ namespace SideDesk.Framework
         /// <summary>是否开发模式（进程内首次访问时判定并缓存）</summary>
         public static bool IsDev => _isDev ??= Detect();
 
+        /// <summary>测试模式（--test-mode 启动参数）：数据目录隔离到临时目录 + 跳过 GUI/钩子/自启/更新等副作用，供 E2E 进程测试（ADR-0004）</summary>
+        public static bool IsTestMode { get; internal set; }
+
         private static bool? _isDev;
 
         /// <summary>重置模式缓存（测试缝隙：变更环境变量/判定输入后重新判定）</summary>
@@ -54,7 +57,7 @@ namespace SideDesk.Framework
             return false;
         }
 
-        /// <summary>模式名（"dev" / "prod"），供日志首行等展示</summary>
-        public static string Name => IsDev ? "dev" : "prod";
+        /// <summary>模式名（"test" / "dev" / "prod"），供日志首行等展示</summary>
+        public static string Name => IsTestMode ? "test" : IsDev ? "dev" : "prod";
     }
 }
