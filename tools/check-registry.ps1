@@ -25,7 +25,7 @@ if (-not (Test-Path $RegistryP)) { Write-Error "registry.json 不存在"; exit 1
 $reg = (Read-Utf8 $RegistryP) | ConvertFrom-Json
 
 # ---------------------------------------------------------------------------
-Write-Host "[1/4] settings：Settings.cs 公有属性 ↔ 注册表 ..."
+Write-Host "[1/5] settings：Settings.cs 公有属性 ↔ 注册表 ..."
 $settingsCode = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($m in [regex]::Matches((Read-Utf8 (Join-Path $SrcDir 'Settings.cs')),
         '(?m)^\s*public\s+[\w<>?\[\],\. ]+?\s+(\w+)\s*\{\s*get;')) {
@@ -38,7 +38,7 @@ foreach ($n in $settingsReg) { if (-not $settingsCode.Contains($n)) { $errors.Ad
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $settingsCode.Count, $settingsReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[2/4] services：Services/ 公有类 ↔ 注册表 ..."
+Write-Host "[2/5] services：Services/ 公有类 ↔ 注册表 ..."
 $svcCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $svcFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'Services') -Recurse -Include '*.cs' |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
@@ -55,7 +55,7 @@ foreach ($n in $svcReg) { if (-not $svcCode.Contains($n)) { $errors.Add("[servic
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $svcCode.Count, $svcReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[3/4] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
+Write-Host "[3/5] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
 $catsCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })
 $allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
@@ -73,7 +73,7 @@ foreach ($n in $catsReg) { if (-not $catsCode.Contains($n)) { $errors.Add("[logC
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $catsCode.Count, $catsReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[4/4] docRef：注册表引用的文档存在性 ..."
+Write-Host "[4/5] docRef：注册表引用的文档存在性 ..."
 $docRefCount = 0
 foreach ($s in @($reg.settings) + @($reg.services)) {
     if ($s.PSObject.Properties['docRef'] -and $s.docRef) {
@@ -89,6 +89,29 @@ foreach ($d in $reg.resources.domains) {
     }
 }
 Write-Host ("    校验 docRef/source {0} 条" -f $docRefCount)
+
+# ---------------------------------------------------------------------------
+Write-Host "[5/5] docPaths：文档中的 src/ 路径引用存在性 ..."
+# 扫描全部 .md 文件中的 src/ tools/ tests/ plugins/ 路径引用，验证文件存在
+# 防文档引用了已移动/删除的文件（映射表纪律的自动化兜底）
+$mdFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.md' -File |
+    Where-Object { $_.FullName -notmatch '\\(bin|obj|\.git|node_modules|_PACK)\\' -and $_.Name -ne 'MY-NOTES.md' })
+$rxSrcPath = [regex]'(?:src|tools|tests|plugins)/[\w\-./]+\.(?:csproj|xaml|ps1|py|json|cs)'
+$docPathCount = 0
+foreach ($f in $mdFiles) {
+    $text = Read-Utf8 $f.FullName
+    $relFile = $f.FullName.Substring($Root.Length + 1)
+    foreach ($m in $rxSrcPath.Matches($text)) {
+        # 跳过构建产物路径（bin/obj 常出现在构建命令示例里）
+        if ($m.Value -match '/(?:bin|obj)/') { continue }
+        $docPathCount++
+        $full = Join-Path $Root ($m.Value -replace '/', '\')
+        if (-not (Test-Path $full)) {
+            $errors.Add("[docPaths] $relFile 引用不存在文件: $($m.Value)")
+        }
+    }
+}
+Write-Host ("    校验路径引用 {0} 条" -f $docPathCount)
 
 # ---------------------------------------------------------------------------
 Write-Host ''
