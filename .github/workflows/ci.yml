@@ -46,3 +46,11 @@ jobs:
       - name: 注册表门禁（代码对象 ↔ registry.json 双向孤儿检测）
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1
+
+      - name: PR 联动审计（GitHub 内容纳入 CI：正文关键字 + Framework 须 ADR）
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools/check-pr.ps1 ${{ github.event.number }}
