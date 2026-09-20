@@ -12,6 +12,10 @@ on:
     branches: ['**']
     paths-ignore: ['**.md', 'docs/**']
 
+permissions:
+  contents: read
+  pull-requests: read   # PR 联动审计需要读 PR 正文与文件清单
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
