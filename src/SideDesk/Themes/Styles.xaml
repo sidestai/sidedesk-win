@@ -841,7 +841,7 @@
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Thumb" 
                                                        Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                       To="16" Duration="0:0:0.15" />
+                                                       To="16" Duration="{DynamicResource UiAnimDuration}" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
@@ -850,7 +850,7 @@
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Thumb" 
                                                        Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                       To="0" Duration="0:0:0.15" />
+                                                       To="0" Duration="{DynamicResource UiAnimDuration}" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>

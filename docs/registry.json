@@ -1015,7 +1015,8 @@
     "WebViewModePanel",
     "startup",
     "update",
-    "Theme"
+    "Theme",
+    "A11y"
   ],
   "resources": {
     "domains": [

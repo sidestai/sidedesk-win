@@ -133,8 +133,9 @@ namespace SideDesk
                 return;
             }
 
-            // 本地模式：按设置的背景透明度应用半透明背景色
-            double opacity = app.AppSettings.BackgroundOpacity / 100.0;
+            // 本地模式：按设置的背景透明度应用半透明背景色；
+            // 高对比度模式强制不透明（issue #48）——半透明会稀释对比度，违背可访问性目标
+            double opacity = (Framework.SystemPreferences.HighContrast ? 100 : app.AppSettings.BackgroundOpacity) / 100.0;
             var bgColor = (Color)FindResource("ColorBG");
             Background = new SolidColorBrush(Color.FromArgb(
                 (byte)(opacity * 255), bgColor.R, bgColor.G, bgColor.B));
@@ -1935,7 +1936,7 @@ namespace SideDesk
 
             holder.Timer?.Stop();
 
-            var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(250));
+            var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1, 0, Framework.Motion.Fade(250));
             fadeOut.Completed += (_, _) =>
             {
                 notificationStack.Children.Remove(holder.Card);
@@ -2345,7 +2346,7 @@ namespace SideDesk
             bubbleStack.Children.Add(bubble);
 
             // 淡入
-            var fadeIn = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200));
+            var fadeIn = new System.Windows.Media.Animation.DoubleAnimation(0, 1, Framework.Motion.Fade(200));
             bubble.BeginAnimation(OpacityProperty, fadeIn);
 
             // 定时淡出并移除
@@ -2353,7 +2354,7 @@ namespace SideDesk
             timer.Tick += (s, e) =>
             {
                 timer.Stop();
-                var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(400));
+                var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1, 0, Framework.Motion.Fade(400));
                 fadeOut.Completed += (_, _) => bubbleStack.Children.Remove(bubble);
                 bubble.BeginAnimation(OpacityProperty, fadeOut);
             };

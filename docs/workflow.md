@@ -62,6 +62,7 @@
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
 | `Themes/*.xaml` 令牌（字体/圆角）与 `ThemeManager` v2 样式层 | `docs/decisions/0007-theme-v2-style.md` |
+| 环境适应层（`Framework/SystemPreferences`、`Motion`、字号合并管线、尺寸档位） | `docs/decisions/0008-adaptive-environment.md` |
 | `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
 | 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |

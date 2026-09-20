@@ -209,11 +209,21 @@ namespace SideDesk
             // 应用主题
             ApplyTheme(AppSettings.ThemeMode);
 
+            // —— 环境适应层（issue #48）：系统偏好 + 文本缩放 + 尺寸档位 + 高对比度 ——
+            Framework.SystemPreferences.Init();
+            Framework.SystemPreferences.Changed += OnSystemPreferencesChanged;
+            Framework.Motion.ApplyToResources();
+
             // 恢复用户上次选择的 JSON 自定义主题（若配置了且文件有效）
             if (!string.IsNullOrWhiteSpace(Framework.AppSettings.Instance.CurrentTheme))
             {
                 Services.ThemeManager.RestoreFromName(Framework.AppSettings.Instance.CurrentTheme);
             }
+
+            Services.ThemeManager.UpdateTierFromSettings();
+            Services.ThemeManager.ApplyFontScale();
+            if (Framework.SystemPreferences.HighContrast)
+                Services.ThemeManager.ApplyHighContrast(); // 高对比度接管在主题之后（优先级最高）
 
             // 首次启动（无任何显示器配置）：默认主显示器左侧停靠，保持旧默认行为
             if (AppSettings.Monitors.Count == 0)
@@ -2807,6 +2817,29 @@ namespace SideDesk
         /// <summary>
         /// 获取当前主题是否为浅色模式（考虑 System 模式与 JSON 自定义主题覆盖）
         /// </summary>
+        /// <summary>系统偏好变化（高对比度/减少动效，issue #48）：重新应用环境适应层</summary>
+        private static void OnSystemPreferencesChanged()
+        {
+            try
+            {
+                Framework.Motion.ApplyToResources();
+                if (Framework.SystemPreferences.HighContrast)
+                {
+                    Services.ThemeManager.ApplyHighContrast();
+                    return;
+                }
+                // 关闭高对比度 → 恢复用户主题（有则恢复，无则回默认 XAML 主题）
+                var name = Framework.AppSettings.Instance.CurrentTheme;
+                if (!string.IsNullOrWhiteSpace(name)) Services.ThemeManager.RestoreFromName(name);
+                else Services.ThemeManager.ClearTheme();
+                Services.ThemeManager.ApplyFontScale(); // 文本缩放可能同时变了
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Warn("A11y", $"偏好变更应用失败: {ex.Message}");
+            }
+        }
+
         public static bool IsCurrentThemeLight()
         {
             // JSON 自定义主题优先：其背景明暗决定标题栏深浅

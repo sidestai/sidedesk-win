@@ -200,15 +200,16 @@ namespace SideDesk.Services
             // 版本门控：v1 主题（历史 10 套）只声明颜色，外观零变化；v2 主题启用 font/layout 应用。
             // 依据：真实 Codex 应用的样式令牌（reCodex/ui-harvest 采集自 Chromium 151 CSS）——
             // 中性灰 + hairline 边框 + 14px 基准 + 6px 圆角；现有主题的 font/layout 此前是"死字段"。
+            if (theme.Version < 2)
+                _themeFontFactor = 1.0; // v1：主题不碰字体，但文本缩放/档位管线仍需生效（issue #48）
             if (theme.Version >= 2)
             {
                 var family = string.IsNullOrWhiteSpace(theme.Font.Family) ? "Microsoft YaHei UI" : theme.Font.Family;
                 Set(res, "FontFamilyMain", new System.Windows.Media.FontFamily(family));
 
-                // 字号阶梯等比缩放（以现状 FontSizeNormal=13 为基准）
-                double factor = theme.Font.Size > 0 ? theme.Font.Size / 13.0 : 1.0;
-                foreach (var (key, baseSize) in BaseFontSizes)
-                    Set(res, key, Math.Round(baseSize * factor, 1));
+                // 字号：主题因子进管线（× 系统文本缩放 × 尺寸档位，issue #48）
+                _themeFontFactor = theme.Font.Size > 0 ? theme.Font.Size / 13.0 : 1.0;
+                ApplyFontScale();
 
                 // 圆角四档派生：主题 cornerRadius 视作 Medium，上下各推一档
                 var radii = DeriveRadii(theme.Layout.CornerRadius);
@@ -232,6 +233,8 @@ namespace SideDesk.Services
         public static void ClearTheme()
         {
             ClearOverrides();
+            _themeFontFactor = 1.0;
+            ApplyFontScale(); // 主题清掉后，系统文本缩放/尺寸档位继续生效（issue #48）
             Current = null;
             App.SetCustomThemeLightOverride(null);
             App.RaiseThemeChanged();
@@ -244,6 +247,81 @@ namespace SideDesk.Services
             if (theme == null) return false;
             ApplyTheme(theme);
             return true;
+        }
+
+        // ==================== issue #48：环境适应层（文本缩放/尺寸档位/高对比度） ====================
+
+        private static double _themeFontFactor = 1.0; // v2 主题 font.size/13；v1/无主题 = 1.0
+        private static double _tierScale = 1.0;       // 侧栏停靠宽度档位（L2）
+
+        /// <summary>字号合并管线：base × 主题因子 × 系统文本缩放 × 尺寸档位。任何一项变化后重调。</summary>
+        internal static void ApplyFontScale()
+        {
+            var res = Application.Current?.Resources;
+            if (res == null) return; // 单测/无 UI 环境
+            double f = _themeFontFactor * Framework.SystemPreferences.TextScale * _tierScale;
+            foreach (var (key, baseSize) in BaseFontSizes)
+                Set(res, key, Math.Round(baseSize * f, 1));
+        }
+
+        /// <summary>尺寸档位缩放（纯函数，单测用）：停靠宽度 DIP 决定密度档——
+        /// &lt;90 紧凑(0.92) / 90-159 标准(1.0，历史默认外观) / ≥160 宽松(1.08)。
+        /// 借鉴 Codex 容器查询（按容器宽度而非视口自适应）；档位取"停靠静息宽度"而非悬浮瞬态，避免悬停时抖动</summary>
+        internal static double ComputeTierScale(int restingWidthDip)
+            => restingWidthDip < 90 ? 0.92 : restingWidthDip < 160 ? 1.0 : 1.08;
+
+        /// <summary>按当前停靠侧设置宽度更新档位（启动与布局重建后调用；值未变则免动）</summary>
+        public static void UpdateTierFromSettings()
+        {
+            try
+            {
+                var s = (Application.Current as App)?.AppSettings;
+                if (s == null) return;
+                int width = s.Layout == LayoutMode.Right ? s.RightPanelWidth : s.LeftPanelWidth;
+                double scale = ComputeTierScale(width);
+                if (Math.Abs(scale - _tierScale) < 0.001) return;
+                _tierScale = scale;
+                ApplyFontScale();
+                Framework.RuntimeLog.Info("Theme", $"尺寸档位: 停靠宽度={width} → 缩放={scale}");
+            }
+            catch (Exception ex) { Framework.RuntimeLog.Debug("Theme", $"档位更新失败: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// 高对比度适配（issue #48）：系统 Contrast theme 开启时用 SystemColors 覆盖可见色键，
+        /// 保证在任意主题下可读（Codex 对应物 = @media (forced-colors:active) ×16）。
+        /// 关闭高对比度时由调用方重新应用普通主题。
+        /// </summary>
+        public static void ApplyHighContrast()
+        {
+            var res = Application.Current?.Resources;
+            if (res == null) return;
+            var bg = System.Windows.SystemColors.WindowColor;
+            var fg = System.Windows.SystemColors.WindowTextColor;
+            var accent = System.Windows.SystemColors.HighlightColor;
+            var accentText = System.Windows.SystemColors.HighlightTextColor;
+            var border = System.Windows.SystemColors.ActiveBorderColor;
+            var input = System.Windows.SystemColors.ControlColor;
+
+            Set(res, "ColorBG", bg); Set(res, "BrushBG", Brush(bg));
+            Set(res, "BrushDialogBG", Brush(bg));
+            Set(res, "BrushContextMenuBG", Brush(System.Windows.SystemColors.MenuColor));
+            Set(res, "BrushContextMenuBorder", Brush(border));
+            Set(res, "ColorTextMain", fg); Set(res, "BrushTextMain", Brush(fg));
+            Set(res, "ColorTextSec", fg); Set(res, "BrushTextSec", Brush(fg));
+            Set(res, "ColorTextMuted", fg); Set(res, "BrushTextMuted", Brush(fg));
+            Set(res, "ColorAccent", accent); Set(res, "BrushAccent", Brush(accent));
+            Set(res, "BrushAccentText", Brush(accentText));
+            Set(res, "ColorBorder", border); Set(res, "BrushBorder", Brush(border));
+            Set(res, "BrushSeparator", Brush(border));
+            Set(res, "ColorInputBG", input); Set(res, "BrushInputBG", Brush(input));
+            Set(res, "BrushListViewItemMouseOver", Brush(System.Windows.SystemColors.HighlightColor));
+            Set(res, "BrushListViewItemSelectedBG", Brush(accent));
+            Set(res, "BrushListViewItemSelectedBorder", Brush(accent));
+            Set(res, "BrushMenuItemHighlightBG", Brush(accent));
+            Current = null; // 高对比度接管：不保留 JSON 主题状态（关闭后由调用方恢复）
+            Framework.RuntimeLog.Info("Theme", "高对比度适配已应用（SystemColors 覆盖）");
+            App.RaiseThemeChanged(); // 窗口背景是快照式 SolidColorBrush（非 DynamicResource），须驱动重绘
         }
 
         private static void ClearOverrides()
