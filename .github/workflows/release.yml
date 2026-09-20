@@ -90,12 +90,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          # 内联脚本保持 ASCII（同上）
+          # 内联脚本保持 ASCII（同上）；整参数组一次 splat，避免内联 @splat 歧义
           $tag = "${{ github.ref_name }}"
           $channel = "${{ steps.ch.outputs.channel }}"
           $files = @(Get-ChildItem "src/SideDesk/bin/updates/*" -File | ForEach-Object { $_.FullName })
           $title = if ($channel -eq 'staging') { "SideDesk $tag (beta)" } else { "SideDesk $tag" }
-          $preArgs = if ($channel -eq 'staging') { @('--prerelease') } else { @() }
+          $ghArgs = @('release', 'create', $tag, '--title', $title, '--generate-notes', '--repo', $env:GITHUB_REPOSITORY)
+          if ($channel -eq 'staging') { $ghArgs += '--prerelease' }
+          $ghArgs += $files
           Write-Host "Attaching $($files.Count) files to $channel release $tag"
-          gh release create $tag --title $title --generate-notes @preArgs --repo $env:GITHUB_REPOSITORY @files
+          & gh @ghArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
