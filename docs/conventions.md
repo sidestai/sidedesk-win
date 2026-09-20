@@ -39,6 +39,14 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 - 中文 conventional commits：`feat:` `fix:` `docs:` `refactor:` `chore:` `perf:` `test:`
 - 一次提交一件事；改文案的提交必须先过 `check-i18n.ps1`
 
+## 行尾纪律（2026-09-20 立：autocrlf 三连坑后）
+
+仓库 C# / 词典 JSON 等基线 blob 为 **CRLF**，而本机 `core.autocrlf=true` 会在 `git add` 时把工作区 CRLF 转成 **LF 入库** → 与基线全文件 diff（PR #41/#43 各中招一次，22k/7.6k 行假 diff）。
+
+- **程序化修改文件**（python/脚本）必须字节级读写，保留原行尾与 BOM——禁止"读文本→重写"丢行尾
+- **绕过转换入库**：`git -c core.autocrlf=false add <files>`（工作区 CRLF 原样入库 == 基线）
+- 提交前自查：`git show --stat` 出现全文件级 +/-（数百上千行）即行尾事故，停下修复而非推送
+
 ## 分支
 
 - 主开发分支 `main`；大改动走特性分支（如 `restructure/ai-coding-layout`）
