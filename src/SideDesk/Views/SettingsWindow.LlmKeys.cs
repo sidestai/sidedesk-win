@@ -324,7 +324,7 @@ namespace SideDesk
                 Background = (Brush)FindResource("BrushInputBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(14),
                 Margin = new Thickness(0, 14, 0, 0),
                 Visibility = Visibility.Collapsed

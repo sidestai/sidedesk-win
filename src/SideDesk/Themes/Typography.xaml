@@ -13,4 +13,8 @@
     <sys:Double x:Key="FontSizeTitle">20</sys:Double>
     <sys:Double x:Key="FontSizeHeader">24</sys:Double>
     <sys:Double x:Key="FontSizeHero">32</sys:Double>
+
+    <!-- 全局字体（issue #46）：JSON 主题 v2 可覆盖（ApplyTheme 设置 FontFamilyMain）；
+         应用级隐式样式把此键挂到所有窗口/弹出菜单上，实现整站字体随主题切换 -->
+    <FontFamily x:Key="FontFamilyMain">Microsoft YaHei UI</FontFamily>
 </ResourceDictionary>

@@ -15,7 +15,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
                         <Border x:Name="tabBorder" Padding="16,6" Margin="0,0,4,0"
-                                Background="Transparent" CornerRadius="6" Cursor="Hand">
+                                Background="Transparent" CornerRadius="{DynamicResource CornerRadiusMedium}" Cursor="Hand">
                             <ContentPresenter ContentSource="Header"
                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>

@@ -49,7 +49,7 @@ public static class ThemedMessageBox
             Background = (Brush)GetResource(owner, "BrushDialogBG"),
             BorderBrush = (Brush)GetResource(owner, "BrushBorder"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10)
+            CornerRadius = Services.ThemeTokens.Radius(10)
         };
 
         var outerGrid = new Grid();
@@ -349,7 +349,7 @@ public static class ThemedMessageBox
             Background = (Brush)GetResource(owner, "BrushDialogBG"),
             BorderBrush = (Brush)GetResource(owner, "BrushBorder"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10)
+            CornerRadius = Services.ThemeTokens.Radius(10)
         };
 
         var grid = new Grid();

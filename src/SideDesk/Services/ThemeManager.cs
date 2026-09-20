@@ -196,7 +196,30 @@ namespace SideDesk.Services
             Set(res, "BrushMenuItemGestureText", Brush(WithAlpha(isLight ? black : white, 0.50)));
             Set(res, "BrushMenuItemDisabledText", Brush(WithAlpha(isLight ? black : white, 0.25)));
 
+            // —— v2 样式层（issue #46）：字体/圆角随主题切换 ——
+            // 版本门控：v1 主题（历史 10 套）只声明颜色，外观零变化；v2 主题启用 font/layout 应用。
+            // 依据：真实 Codex 应用的样式令牌（reCodex/ui-harvest 采集自 Chromium 151 CSS）——
+            // 中性灰 + hairline 边框 + 14px 基准 + 6px 圆角；现有主题的 font/layout 此前是"死字段"。
+            if (theme.Version >= 2)
+            {
+                var family = string.IsNullOrWhiteSpace(theme.Font.Family) ? "Microsoft YaHei UI" : theme.Font.Family;
+                Set(res, "FontFamilyMain", new System.Windows.Media.FontFamily(family));
+
+                // 字号阶梯等比缩放（以现状 FontSizeNormal=13 为基准）
+                double factor = theme.Font.Size > 0 ? theme.Font.Size / 13.0 : 1.0;
+                foreach (var (key, baseSize) in BaseFontSizes)
+                    Set(res, key, Math.Round(baseSize * factor, 1));
+
+                // 圆角四档派生：主题 cornerRadius 视作 Medium，上下各推一档
+                var radii = DeriveRadii(theme.Layout.CornerRadius);
+                Set(res, "CornerRadiusSmall", new CornerRadius(radii.Small));
+                Set(res, "CornerRadiusMedium", new CornerRadius(radii.Medium));
+                Set(res, "CornerRadiusLarge", new CornerRadius(radii.Large));
+                Set(res, "CornerRadiusXLarge", new CornerRadius(radii.XLarge));
+            }
+
             Current = theme;
+            Framework.RuntimeLog.Info("Theme", $"应用主题 {theme.Name} v{theme.Version}");
 
             // 通知 App 同步标题栏明暗（自定义主题背景可能与默认深浅模式不一致）
             App.SetCustomThemeLightOverride(isLight);
@@ -304,5 +327,48 @@ namespace SideDesk.Services
         }
 
         #endregion
+
+        /// <summary>字号阶梯基表（与 Typography.xaml 的 11 个键一致；v2 主题按 font.size 等比缩放）</summary>
+        internal static readonly (string Key, double BaseSize)[] BaseFontSizes =
+        {
+            ("FontSizeTiny", 10), ("FontSizeSmall", 11), ("FontSizeSmallPlus", 12),
+            ("FontSizeNormal", 13), ("FontSizeNormalPlus", 14), ("FontSizeLarge", 15),
+            ("FontSizeLargePlus", 16), ("FontSizeSubtitle", 18), ("FontSizeTitle", 20),
+            ("FontSizeHeader", 24), ("FontSizeHero", 32),
+        };
+
+        /// <summary>v2 圆角派生（纯函数，单测用）：主题 cornerRadius 为 Medium，上下各推一档</summary>
+        internal static (double Small, double Medium, double Large, double XLarge) DeriveRadii(double cornerRadius)
+        {
+            double r = Math.Max(0, cornerRadius);
+            return (Math.Max(0, r - 2), r, r + 2, r + 4);
+        }
+    }
+
+    /// <summary>
+    /// C# 侧圆角令牌读取（issue #46）：动态创建的控件圆角随主题 v2 缩放；
+    /// 取不到资源（无 Application/未加载主题）时回落传入的字面量，行为与改造前一致。
+    /// </summary>
+    internal static class ThemeTokens
+    {
+        /// <summary>按字面量档位取圆角：≤5→Small、6/8/10→Medium/Large/XLarge，其余原样返回</summary>
+        public static CornerRadius Radius(double literal)
+        {
+            var key = literal switch
+            {
+                <= 5 => "CornerRadiusSmall",
+                6 => "CornerRadiusMedium",
+                8 => "CornerRadiusLarge",
+                10 => "CornerRadiusXLarge",
+                _ => null,
+            };
+            if (key == null) return new CornerRadius(literal);
+            try
+            {
+                if (System.Windows.Application.Current?.Resources[key] is CornerRadius cr) return cr;
+            }
+            catch { /* 无 Application（单测/设计器）回落字面量 */ }
+            return new CornerRadius(literal);
+        }
     }
 }

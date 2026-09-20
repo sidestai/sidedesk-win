@@ -12,6 +12,18 @@
                 <ResourceDictionary Source="Themes/DarkTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- 全局字体（issue #46）：窗口与弹出菜单（独立视觉树、不继承 Window）各挂隐式样式，
+                 字体随 JSON 主题 v2 切换；显式 Style 的窗口不受影响 -->
+            <Style TargetType="Window">
+                <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
+            </Style>
+            <Style TargetType="ContextMenu">
+                <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
+            </Style>
+            <Style TargetType="ToolTip">
+                <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
+            </Style>
+
             <!-- ===== Converters ===== -->
             <local:MetricLabelConverter x:Key="MetricLabelConverter" />
             <local:FontToSpaceConverter x:Key="FontToSpaceConverter" />
@@ -103,7 +115,7 @@
                         <ControlTemplate TargetType="{x:Type Button}">
                             <Border x:Name="PART_Border"
                                     Background="{TemplateBinding Background}"
-                                    CornerRadius="4"
+                                    CornerRadius="{DynamicResource CornerRadiusSmall}"
                                     Padding="{TemplateBinding Padding}"
                                     SnapsToDevicePixels="True">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -228,7 +240,7 @@
                         <ControlTemplate TargetType="{x:Type Thumb}">
                             <Grid x:Name="Grid">
                                 <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Width="Auto" Height="Auto" Fill="Transparent" />
-                                <Border x:Name="CornerScrollBarRectangle" CornerRadius="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Width="Auto" Height="Auto" Margin="0,1" Background="{TemplateBinding Background}" Opacity="0.6" />
+                                <Border x:Name="CornerScrollBarRectangle" CornerRadius="{DynamicResource CornerRadiusSmall}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Width="Auto" Height="Auto" Margin="0,1" Background="{TemplateBinding Background}" Opacity="0.6" />
                             </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="Tag" Value="Horizontal">
@@ -326,7 +338,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type Button}">
-                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="4">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="{DynamicResource CornerRadiusSmall}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </ControlTemplate>

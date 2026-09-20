@@ -845,7 +845,7 @@ namespace SideDesk
                 Background = (System.Windows.Media.Brush)TryFindResource("BrushDialogBG"),
                 BorderBrush = (System.Windows.Media.Brush)TryFindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10)
+                CornerRadius = Services.ThemeTokens.Radius(10)
             };
 
             var outerStack = new StackPanel();
@@ -927,7 +927,7 @@ namespace SideDesk
                 Padding = new Thickness(12),
                 BorderThickness = new Thickness(1),
                 BorderBrush = (System.Windows.Media.Brush)TryFindResource("BrushBorder"),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = (System.Windows.Media.Brush)TryFindResource("BrushInputBG"),
                 Visibility = Visibility.Collapsed
             };
@@ -1471,7 +1471,7 @@ namespace SideDesk
             // 模板一经使用即被密封，之后再对 Factory 调用 SetValue 会抛 InvalidOperationException
             var tplRoot = new FrameworkElementFactory(typeof(Border));
             tplRoot.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
-            tplRoot.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            tplRoot.SetValue(Border.CornerRadiusProperty, Services.ThemeTokens.Radius(6));
             var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
             presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
@@ -1675,7 +1675,7 @@ namespace SideDesk
                 Background = (Brush)FindResource("BrushDialogBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10)
+                CornerRadius = Services.ThemeTokens.Radius(10)
             };
 
             var grid = new Grid();

@@ -482,7 +482,7 @@ public partial class ExtensionEditorWindow
         {
             Width = 44,
             Height = 44,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = Services.ThemeTokens.Radius(10),
             Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(_selectedColor)!),
             Child = new Viewbox { Child = _previewIcon, Margin = new Thickness(8) }
         };
@@ -510,7 +510,7 @@ public partial class ExtensionEditorWindow
         {
             BorderBrush = (Brush)FindResource("BrushBorder"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = Services.ThemeTokens.Radius(10),
             Padding = new Thickness(12),
             Margin = new Thickness(0, 0, 0, 16),
             Child = previewDock
@@ -619,7 +619,7 @@ public partial class ExtensionEditorWindow
                 Width = 28,
                 Height = 28,
                 Margin = new Thickness(0, 0, 8, 8),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = (SolidColorBrush)new BrushConverter().ConvertFrom(color)!,
                 BorderBrush = color == _selectedColor ? accentBrush : Brushes.Transparent,
                 BorderThickness = new Thickness(2),

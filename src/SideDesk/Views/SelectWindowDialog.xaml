@@ -33,7 +33,7 @@
                             <ControlTemplate TargetType="ListBoxItem">
                                 <Border x:Name="Root"
                                         Padding="{TemplateBinding Padding}"
-                                        CornerRadius="4"
+                                        CornerRadius="{DynamicResource CornerRadiusSmall}"
                                         Background="Transparent">
                                     <ContentPresenter />
                                 </Border>

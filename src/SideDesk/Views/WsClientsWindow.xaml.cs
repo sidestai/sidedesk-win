@@ -70,7 +70,7 @@ namespace SideDesk
                     Background = (Brush)FindResource("BrushInputBG"),
                     BorderBrush = (Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = Services.ThemeTokens.Radius(6),
                     Padding = new Thickness(12),
                     Margin = new Thickness(0, 0, 0, 8)
                 };
@@ -102,7 +102,7 @@ namespace SideDesk
                     var tag = new Border
                     {
                         Background = new SolidColorBrush(Color.FromRgb(34, 197, 94)),
-                        CornerRadius = new CornerRadius(3),
+                        CornerRadius = Services.ThemeTokens.Radius(3),
                         Padding = new Thickness(6, 2, 6, 2),
                         Margin = new Thickness(8, 0, 0, 0),
                         Child = new TextBlock
@@ -119,7 +119,7 @@ namespace SideDesk
                     var tag = new Border
                     {
                         Background = new SolidColorBrush(Color.FromRgb(239, 68, 68)),
-                        CornerRadius = new CornerRadius(3),
+                        CornerRadius = Services.ThemeTokens.Radius(3),
                         Padding = new Thickness(6, 2, 6, 2),
                         Margin = new Thickness(8, 0, 0, 0),
                         Child = new TextBlock

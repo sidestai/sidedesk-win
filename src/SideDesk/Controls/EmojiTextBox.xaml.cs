@@ -189,7 +189,7 @@ namespace SideDesk.Controls
                 };
                 var bg = new Border
                 {
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = Services.ThemeTokens.Radius(6),
                     Padding = new Thickness(4, 5, 4, 5),
                     Margin = new Thickness(0, 0, 0, 4),
                     Background = Brushes.Transparent,

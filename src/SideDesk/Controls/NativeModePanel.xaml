@@ -65,14 +65,14 @@
     <DockPanel x:Name="nativeContent" LastChildFill="True">
         
         <!-- 底部工具栏（工具按钮区域，按钮居中对齐） -->
-        <Border x:Name="toolsBar" DockPanel.Dock="Bottom" Margin="2,2" Padding="2,3" CornerRadius="3"
+        <Border x:Name="toolsBar" DockPanel.Dock="Bottom" Margin="2,2" Padding="2,3" CornerRadius="{DynamicResource CornerRadiusSmall}"
                 Background="{Binding GroupBGColor, Source={x:Static framework:AppSettings.Instance}, Converter={StaticResource StringToSolidColorBrushConverter}}"
                 Visibility="Collapsed">
             <StackPanel x:Name="toolsBarContent" Orientation="Vertical" HorizontalAlignment="Stretch"/>
         </Border>
         
         <!-- 底部状态栏（鼠键记录器开启时才显示） -->
-        <Border x:Name="statusBarBorder" DockPanel.Dock="Bottom" Margin="5,2" Padding="5,3" CornerRadius="3"
+        <Border x:Name="statusBarBorder" DockPanel.Dock="Bottom" Margin="5,2" Padding="5,3" CornerRadius="{DynamicResource CornerRadiusSmall}"
                 Background="{Binding GroupBGColor, Source={x:Static framework:AppSettings.Instance}, Converter={StaticResource StringToSolidColorBrushConverter}}">
             <StackPanel x:Name="statusBar" Orientation="Horizontal">
                 <TextBlock x:Name="keyCountText" Text="⌨ 0" Margin="0,0,10,0" FontSize="11" Style="{StaticResource DataText}"/>

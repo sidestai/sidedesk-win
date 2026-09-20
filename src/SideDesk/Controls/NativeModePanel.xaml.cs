@@ -432,7 +432,7 @@ namespace SideDesk.Controls
                 {
                     Child = hintStack,
                     Background = scrim,
-                    CornerRadius = new CornerRadius(8),
+                    CornerRadius = Services.ThemeTokens.Radius(8),
                     Padding = new Thickness(12, 10, 12, 10),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -1354,7 +1354,7 @@ namespace SideDesk.Controls
             {
                 Width = 28, Height = 28,
                 Margin = new Thickness(0, 0, 6, 6),
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = Services.ThemeTokens.Radius(4),
                 Background = (Brush)FindResource("BrushInputBG"),
                 BorderBrush = selectedColor == null ? accentBrush : Brushes.Transparent,
                 BorderThickness = new Thickness(2),
@@ -1389,7 +1389,7 @@ namespace SideDesk.Controls
                 {
                     Width = 28, Height = 28,
                     Margin = new Thickness(0, 0, 6, 6),
-                    CornerRadius = new CornerRadius(4),
+                    CornerRadius = Services.ThemeTokens.Radius(4),
                     Background = (SolidColorBrush)new BrushConverter().ConvertFrom(c)!,
                     BorderBrush = string.Equals(c, selectedColor, StringComparison.OrdinalIgnoreCase) ? accentBrush : Brushes.Transparent,
                     BorderThickness = new Thickness(2),
@@ -3336,7 +3336,7 @@ namespace SideDesk.Controls
                 Background = (Brush)FindResource("BrushBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4)
+                CornerRadius = Services.ThemeTokens.Radius(4)
             };
 
             // 右键菜单：计时器级 + 卡片级操作
@@ -3784,7 +3784,7 @@ namespace SideDesk.Controls
                 Margin = new Thickness(0, 0, 0, 5),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(3),
+                CornerRadius = Services.ThemeTokens.Radius(3),
                 AllowDrop = true,
                 Background = Brushes.Transparent
             };
@@ -3827,7 +3827,7 @@ namespace SideDesk.Controls
                     Background = Brushes.Transparent,
                     BorderBrush = (Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(3),
+                    CornerRadius = Services.ThemeTokens.Radius(3),
                     Padding = new Thickness(4)
                 };
 
@@ -3964,7 +3964,7 @@ namespace SideDesk.Controls
                             };
                             var delIconBorder = new Border
                             {
-                                CornerRadius = new CornerRadius(8),
+                                CornerRadius = Services.ThemeTokens.Radius(8),
                                 Child = delIconBtn
                             };
                             delIconBtn.Click += (s, e) =>
@@ -4716,7 +4716,7 @@ namespace SideDesk.Controls
                 Background = (Brush)FindResource("BrushBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Padding = new Thickness(4),
                 MinWidth = 190,
                 Child = popupScroll
@@ -4774,7 +4774,7 @@ namespace SideDesk.Controls
             var row = new Border
             {
                 Padding = new Thickness(8, 5, 8, 5),
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = Services.ThemeTokens.Radius(4),
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand
             };
@@ -5317,7 +5317,7 @@ namespace SideDesk.Controls
                 Background = (Brush)FindResource("BrushDialogBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(8),
                 Margin = new Thickness(10), // 为阴影留出空间
                 Effect = new System.Windows.Media.Effects.DropShadowEffect
@@ -6513,7 +6513,7 @@ namespace SideDesk.Controls
             {
                 Width = 64,
                 Height = 64,
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Background = GetActivityLevelBrush(level),
                 BorderBrush = (Brush)FindResource("BrushAccent"),
                 BorderThickness = new Thickness(1.5),
@@ -6600,7 +6600,7 @@ namespace SideDesk.Controls
                 {
                     Width = 14,
                     Height = 14,
-                    CornerRadius = new CornerRadius(3),
+                    CornerRadius = Services.ThemeTokens.Radius(3),
                     Background = GetActivityLevelBrush(level),
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(4, 0, 6, 0),
@@ -6704,7 +6704,7 @@ namespace SideDesk.Controls
                     Margin = new Thickness(CellMargin),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Top,
-                    CornerRadius = new CornerRadius(3)
+                    CornerRadius = Services.ThemeTokens.Radius(3)
                 };
 
                 if (isFuture)
@@ -6951,7 +6951,7 @@ namespace SideDesk.Controls
                 Background = (Brush)FindResource("BrushDialogBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(14),
                 Margin = new Thickness(10), // 为阴影留出空间
                 Effect = new System.Windows.Media.Effects.DropShadowEffect
@@ -8886,7 +8886,7 @@ namespace SideDesk.Controls
                 var swatch = new Border
                 {
                     Width = 28, Height = 28,
-                    CornerRadius = new CornerRadius(4),
+                    CornerRadius = Services.ThemeTokens.Radius(4),
                     BorderBrush = (Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
                     Cursor = Cursors.Hand
@@ -8928,7 +8928,7 @@ namespace SideDesk.Controls
                     {
                         Width = 24, Height = 24,
                         Margin = new Thickness(2),
-                        CornerRadius = new CornerRadius(3),
+                        CornerRadius = Services.ThemeTokens.Radius(3),
                         Background = (SolidColorBrush)new BrushConverter().ConvertFrom(c)!,
                         BorderBrush = Brushes.Transparent,
                         BorderThickness = new Thickness(2),
@@ -10502,7 +10502,7 @@ namespace SideDesk.Controls
             var voiceBtnBorder = new Border
             {
                 Background = (Brush)FindResource("BrushAccent"),
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = Services.ThemeTokens.Radius(4),
                 MinHeight = ShowPhoneScanEntry ? 82 : 62,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -10825,7 +10825,7 @@ namespace SideDesk.Controls
                 Background = (Brush)FindResource("BrushBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(12),
                 Child = box
             };
@@ -11372,7 +11372,7 @@ namespace SideDesk.Controls
             {
                 Margin = new Thickness(0, 0, 0, 6),
                 Padding = new Thickness(3),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = (Brush)FindResource("BrushInputBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1)

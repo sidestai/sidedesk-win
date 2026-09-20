@@ -232,7 +232,7 @@ namespace SideDesk.Services
                     Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
                     BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10)
+                    CornerRadius = Services.ThemeTokens.Radius(10)
                 };
 
                 var stack = new StackPanel { Margin = new Thickness(20) };
@@ -354,7 +354,7 @@ namespace SideDesk.Services
                     Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
                     BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10)
+                    CornerRadius = Services.ThemeTokens.Radius(10)
                 };
 
                 var stack = new StackPanel { Margin = new Thickness(16) };

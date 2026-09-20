@@ -54,7 +54,7 @@
                      底色/字色取主题前景与背景色做反相（单色、无蓝块，深浅主题均最高对比） -->
                 <Border x:Name="activeIndexBadge" Grid.Column="0" Visibility="Collapsed"
                         VerticalAlignment="Center" Margin="5,0,2,0"
-                        Background="{DynamicResource BrushTextMain}" CornerRadius="3" Padding="4,1">
+                        Background="{DynamicResource BrushTextMain}" CornerRadius="{DynamicResource CornerRadiusSmall}" Padding="4,1">
                     <TextBlock x:Name="activeIndexText" Text="1" FontSize="11" FontWeight="Bold"
                                Foreground="{DynamicResource BrushBG}"
                                VerticalAlignment="Center" HorizontalAlignment="Center"/>

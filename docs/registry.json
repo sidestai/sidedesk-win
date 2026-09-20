@@ -1,4 +1,4 @@
-{
+﻿{
   "_readme": "代码对象注册表：AI 感知入口 + CI 一致性基线（tools/check-registry.ps1 双向孤儿检测）。格式与注册流程见 docs/registry.md。只登记身份与指针，不登记状态（体量/版本等必腐数据不入表）。",
   "settings": [
     {
@@ -925,7 +925,7 @@
       "name": "ThemeManager",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "JSON 自定义主题管理器。 扫描 resources/themes/*.json，把其中定义的颜色解析并覆盖到应用程序级资源字典， 从而在保留 XAML 主题底座（DarkTheme/LightTheme）的前提下实现\"一套 JSON =",
-      "docRef": ""
+      "docRef": "docs/decisions/0007-theme-v2-style.md"
     },
     {
       "name": "VariableSetInfo",
@@ -1014,7 +1014,8 @@
     "WebSocketServer",
     "WebViewModePanel",
     "startup",
-    "update"
+    "update",
+    "Theme"
   ],
   "resources": {
     "domains": [

@@ -56,7 +56,7 @@ namespace SideDesk.Controls
                 Background = (Brush)FindResource("BrushBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4)
+                CornerRadius = Services.ThemeTokens.Radius(4)
             };
 
             // 右键菜单

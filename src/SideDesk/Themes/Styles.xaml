@@ -3,6 +3,13 @@
         xmlns:l="clr-namespace:SideDesk.Framework"
                     xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf">
 
+    <!-- ===== 圆角令牌（issue #46）：JSON 主题 v2 可整体缩放（ApplyTheme 覆盖四键）。
+         默认值 = 历史字面量主力值（4/6/8/10）——v1 主题与无主题时外观零变化 -->
+    <CornerRadius x:Key="CornerRadiusSmall">4</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusMedium">6</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusLarge">8</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusXLarge">10</CornerRadius>
+
     <!-- ===== 主题化弹出菜单（ContextMenu / MenuItem / Separator）=====
          隐式（无 Key）样式会自动应用到全应用所有弹出菜单
          （含 XAML 声明与代码动态创建的），并随深色/浅色主题切换。
@@ -41,7 +48,7 @@
                     <Border Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Padding="{TemplateBinding Padding}"
                             Margin="0,2,10,10"
                             MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
@@ -92,7 +99,7 @@
                             <Grid>
                                 <Border x:Name="Root"
                                         Background="{TemplateBinding Background}"
-                                        CornerRadius="5"
+                                        CornerRadius="{DynamicResource CornerRadiusSmall}"
                                         Padding="{TemplateBinding Padding}"
                                         Margin="2,1"
                                         SnapsToDevicePixels="True">
@@ -137,7 +144,7 @@
                                     <Border Background="{DynamicResource BrushContextMenuBG}"
                                             BorderBrush="{DynamicResource BrushContextMenuBorder}"
                                             BorderThickness="1"
-                                            CornerRadius="8"
+                                            CornerRadius="{DynamicResource CornerRadiusLarge}"
                                             Padding="4"
                                             Margin="0,2,10,10"
                                             MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
@@ -202,7 +209,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6">
+                            CornerRadius="{DynamicResource CornerRadiusMedium}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center"
                                           Margin="{TemplateBinding Padding}" />
@@ -234,7 +241,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
                             SnapsToDevicePixels="True">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center"
@@ -269,7 +276,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="Transparent"
                             BorderThickness="1"
-                            CornerRadius="5"
+                            CornerRadius="{DynamicResource CornerRadiusSmall}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter VerticalAlignment="Center" />
                     </Border>
@@ -306,7 +313,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
                             SnapsToDevicePixels="True">
                         <ScrollViewer x:Name="PART_ContentHost" 
                                       Margin="{TemplateBinding Padding}"
@@ -347,7 +354,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
                             SnapsToDevicePixels="True">
                         <ScrollViewer x:Name="PART_ContentHost" 
                                       Margin="{TemplateBinding Padding}"
@@ -398,7 +405,7 @@
                                             Background="{TemplateBinding Background}"
                                             BorderBrush="{TemplateBinding BorderBrush}"
                                             BorderThickness="{TemplateBinding BorderThickness}"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource CornerRadiusMedium}"
                                             SnapsToDevicePixels="True">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -451,7 +458,7 @@
                             <Border Background="{DynamicResource BrushBG}"
                                     BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource CornerRadiusLarge}"
                                     Margin="0,4,0,0"
                                     MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="{TemplateBinding MaxDropDownHeight}">
@@ -482,7 +489,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CalendarDayButton">
                     <Border x:Name="Root" Background="{TemplateBinding Background}"
-                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Margin="1">
+                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}" Margin="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -517,7 +524,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CalendarButton">
-                    <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="6" Margin="2">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource CornerRadiusMedium}" Margin="2">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -544,7 +551,7 @@
                     </ControlTemplate.Resources>
                     <Border Background="{DynamicResource BrushBG}"
                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                            CornerRadius="8" Padding="6">
+                            CornerRadius="{DynamicResource CornerRadiusLarge}" Padding="6">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -559,7 +566,7 @@
                                 <Button x:Name="PART_PreviousButton" Grid.Column="0" Focusable="False">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border x:Name="b" Background="Transparent" CornerRadius="5" Padding="8,4">
+                                            <Border x:Name="b" Background="Transparent" CornerRadius="{DynamicResource CornerRadiusSmall}" Padding="8,4">
                                                 <Path Data="M6,0 L0,5 L6,10 Z" Fill="{DynamicResource BrushTextMain}"
                                                       Width="6" Height="10" Stretch="Uniform" />
                                             </Border>
@@ -575,7 +582,7 @@
                                         Foreground="{DynamicResource BrushTextMain}" FontWeight="SemiBold">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border x:Name="b" Background="Transparent" CornerRadius="5" Padding="6,4">
+                                            <Border x:Name="b" Background="Transparent" CornerRadius="{DynamicResource CornerRadiusSmall}" Padding="6,4">
                                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                                                   TextBlock.Foreground="{DynamicResource BrushTextMain}" />
                                             </Border>
@@ -590,7 +597,7 @@
                                 <Button x:Name="PART_NextButton" Grid.Column="2" Focusable="False">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border x:Name="b" Background="Transparent" CornerRadius="5" Padding="8,4">
+                                            <Border x:Name="b" Background="Transparent" CornerRadius="{DynamicResource CornerRadiusSmall}" Padding="8,4">
                                                 <Path Data="M0,0 L6,5 L0,10 Z" Fill="{DynamicResource BrushTextMain}"
                                                       Width="6" Height="10" Stretch="Uniform" />
                                             </Border>
@@ -679,7 +686,7 @@
                     <Border x:Name="Root" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6" SnapsToDevicePixels="True">
+                            CornerRadius="{DynamicResource CornerRadiusMedium}" SnapsToDevicePixels="True">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -731,7 +738,7 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Border x:Name="Root"
                             Padding="{TemplateBinding Padding}"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Background="Transparent">
                         <ContentPresenter />
                     </Border>
@@ -754,7 +761,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="Root" Background="{DynamicResource BrushBorder}" CornerRadius="3" Margin="2" />
+                    <Border x:Name="Root" Background="{DynamicResource BrushBorder}" CornerRadius="{DynamicResource CornerRadiusSmall}" Margin="2" />
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushTextSec}" />
@@ -812,7 +819,7 @@
                 <ControlTemplate TargetType="CheckBox">
                     <Grid Width="36" Height="20">
                         <Border x:Name="Track"
-                                CornerRadius="10"
+                                CornerRadius="{DynamicResource CornerRadiusXLarge}"
                                 Background="{DynamicResource BrushBorder}" />
                         <Ellipse x:Name="Thumb"
                                 Width="16"
@@ -864,7 +871,7 @@
                     <Grid Width="14" Height="14">
                         <Border x:Name="Box"
                                 Width="14" Height="14"
-                                CornerRadius="4"
+                                CornerRadius="{DynamicResource CornerRadiusSmall}"
                                 Background="Transparent"
                                 BorderBrush="{DynamicResource BrushTextSec}"
                                 BorderThickness="1.5" />
@@ -906,7 +913,7 @@
                         <Grid Width="18" Height="18" Margin="0,0,8,0">
                             <Border x:Name="Box"
                                     Width="18" Height="18"
-                                    CornerRadius="3"
+                                    CornerRadius="{DynamicResource CornerRadiusSmall}"
                                     Background="{DynamicResource BrushInputBG}"
                                     BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1.5" />
@@ -997,7 +1004,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center" />
@@ -1036,7 +1043,7 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center" />

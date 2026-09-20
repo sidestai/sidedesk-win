@@ -125,7 +125,7 @@ public partial class TeamLibraryWindow : Window
     {
         var border = new Border
         {
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = Services.ThemeTokens.Radius(6),
             Background = (Brush)FindResource("BrushInputBG"),
             Padding = new Thickness(10, 8, 10, 8),
             Margin = new Thickness(0, 0, 0, 8)

@@ -61,7 +61,7 @@ namespace SideDesk.Services
         {
             var wrapper = new Border
             {
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = Services.ThemeTokens.Radius(4),
                 Margin = new Thickness(0, 0, 0, 5),
                 Padding = new Thickness(2),
                 Child = content
@@ -1085,7 +1085,7 @@ namespace SideDesk.Services
                 Background = (Brush)Application.Current.FindResource("BrushBG"),
                 BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Padding = new Thickness(4),
                 MinWidth = 160,
                 Child = popupScroll
@@ -1373,7 +1373,7 @@ namespace SideDesk.Services
         {
             var card = new Border
             {
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(3),
                 Margin = new Thickness(0, 0, 0, 3)
             };
@@ -2790,7 +2790,7 @@ namespace SideDesk.Services
                 Background = (Brush)Application.Current.FindResource("BrushInputBG"),
                 BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Padding = new Thickness(12)
             };
             rootPanel.Children.Add(tabContentArea);
@@ -2961,7 +2961,7 @@ namespace SideDesk.Services
             {
                 Width = 32, Height = 32,
                 Margin = new Thickness(0, 0, 8, 8),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = Brushes.Transparent,
                 BorderBrush = (Brush)Application.Current.FindResource("BrushAccent"),
                 BorderThickness = new Thickness(2),
@@ -2996,7 +2996,7 @@ namespace SideDesk.Services
                 {
                     Width = 32, Height = 32,
                     Margin = new Thickness(0, 0, 8, 8),
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = Services.ThemeTokens.Radius(6),
                     Background = (SolidColorBrush)new BrushConverter().ConvertFrom(color)!,
                     BorderBrush = color == selectedColor ? (Brush)Application.Current.FindResource("BrushAccent") : Brushes.Transparent,
                     BorderThickness = new Thickness(2),
@@ -3249,7 +3249,7 @@ namespace SideDesk.Services
                     var row = new Border
                     {
                         Padding = new Thickness(6, 5, 6, 5),
-                        CornerRadius = new CornerRadius(4),
+                        CornerRadius = Services.ThemeTokens.Radius(4),
                         Cursor = Cursors.Hand
                     };
                     var dock = new DockPanel();
@@ -3426,7 +3426,7 @@ namespace SideDesk.Services
             {
                 Width = 28, Height = 28,
                 Margin = new Thickness(0, 0, 8, 8),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = Brushes.Transparent,
                 BorderBrush = selectedColor == null ? accentBrush : Brushes.Transparent,
                 BorderThickness = new Thickness(2),
@@ -3455,7 +3455,7 @@ namespace SideDesk.Services
                 {
                     Width = 28, Height = 28,
                     Margin = new Thickness(0, 0, 8, 8),
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = Services.ThemeTokens.Radius(6),
                     Background = (SolidColorBrush)new BrushConverter().ConvertFrom(color)!,
                     BorderBrush = color.Equals(selectedColor, StringComparison.OrdinalIgnoreCase) ? accentBrush : Brushes.Transparent,
                     BorderThickness = new Thickness(2),
@@ -3660,7 +3660,7 @@ namespace SideDesk.Services
                 // 既作“空的默认图标”占位，又保证按钮高度与相邻有图标项一致、不塌下去
                 var placeholder = new Border
                 {
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = Services.ThemeTokens.Radius(6),
                     BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
                     Background = (Brush)Application.Current.FindResource("BrushInputBG"),

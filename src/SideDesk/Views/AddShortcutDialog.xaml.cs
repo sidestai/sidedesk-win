@@ -105,7 +105,7 @@ public partial class AddShortcutDialog : Window
             {
                 Width = 32, Height = 32,
                 Margin = new Thickness(0, 0, 8, 8),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = (SolidColorBrush)new BrushConverter().ConvertFrom(color)!,
                 BorderBrush = color == _selectedColor ? accentBrush : Brushes.Transparent,
                 BorderThickness = new Thickness(2),
