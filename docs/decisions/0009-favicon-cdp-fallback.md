@@ -39,6 +39,27 @@ CDP 事件流实测（`tests/SideDesk.Tests/CdpPageFetcherTests.cs` 的 Trace �
 | 事件到达顺序 ≠ 导航先后 | 只取「最后认领的文档」会取错（实测取回门页）→ 须按帧树 **live LoaderId** 反查「当前显示的文档」 |
 | WAF 挑战页靠 JS 解出 token 后 `location.reload(true)` | 只取第一个文档拿到的是**挑战壳**，必须等页面自刷新落定（结算窗口 1.2s） |
 
+## 实机验收（2026-09-21，真机 + headless Edge 153，端口 9222）
+
+冷 profile 首抓（隐藏浏览器无 UA 覆盖）→ 边缘 403 拦截页（919 字节），空占位；
+**同 profile 第二次抓取即整链成功**：
+
+```
+[Favicon] page https://chat.deepseek.com len=0                      ← .NET 直连：202 空体
+[CDP] WebSocket connected: ws://127.0.0.1:9222/...                  ← 应用复用既有 CDP 连接
+[Favicon] cdp ok https://chat.deepseek.com len=10072                ← 浏览器取回真页面
+[Favicon] page ... via cdp len=9824 parsed=https://fe-static.deepseek.com/chat/icon-180.png
+[Favicon] cand https://fe-static.deepseek.com/chat/icon-180.png len=7384 ext=.png
+[Favicon] heal https://chat.deepseek.com -> ...favicons\https___chat_deepseek_com.png
+```
+
+落盘文件经校验为 **180×180 真 PNG（7384 字节）**。两条实证推论：
+
+- **冷 profile 首访只能拿到 WAF 挑战页**（挑战在标签页里继续解、token 落进 profile）→ 预热后重试成功；
+  用户真实浏览器 profile 天然是热的 → 首次即成功。节流重试（10 分钟 TTL）正好覆盖这条预热路径。
+- 隐藏浏览器**不覆盖 UA** 时带 `HeadlessChrome` 标记，部分站点（CloudFront 边缘）直接 403，
+  连挑战页都不给；换成普通 Chrome UA 即进入挑战流程（同一 profile 实测对比）。
+
 ## 影响
 
 - 反爬站点（AWS WAF / CloudFront / TLS 指纹类）的图标可在**用户的真实浏览器上下文**取回：用户浏览器已过闸（有 token cookie），隐藏浏览器亦可自解 JS 挑战。
