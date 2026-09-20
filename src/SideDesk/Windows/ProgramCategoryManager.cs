@@ -126,6 +126,16 @@ namespace SideDesk.Windows
             }
         }
 
+        /// <summary>重置内存缓存（测试缝隙：切换 DirOverride 后强制从新目录重载；生产代码勿调用）</summary>
+        internal static void ResetCacheForTests()
+        {
+            lock (_lock)
+            {
+                _rules = new List<ProgramCategory>();
+                _loaded = false;
+            }
+        }
+
         private static void Load()
         {
             try

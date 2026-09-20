@@ -298,8 +298,9 @@ namespace SideDesk
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk");
 
         /// <summary>主配置文件路径：%LocalAppData%\SideDesk\app-settings.json（文件名与云同步 key 一致，
-        /// 且区别于 Framework.AppSettings 的 settings.json，避免同目录撞名）</summary>
-        private static readonly string SettingsPath = Path.Combine(SettingsDir, "app-settings.json");
+        /// 且区别于 Framework.AppSettings 的 settings.json，避免同目录撞名）。
+        /// 表达式属性：readonly 字段会在类型初始化时固化原始路径，导致 DirOverride 缝隙（ADR-0003）失效</summary>
+        private static string SettingsPath => Path.Combine(SettingsDir, "app-settings.json");
 
         public void Save()
         {

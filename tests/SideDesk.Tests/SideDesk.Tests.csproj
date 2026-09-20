@@ -18,6 +18,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SideDesk\SideDesk.csproj" />
+    <ProjectReference Include="..\SideDesk.TestKit\SideDesk.TestKit.csproj" />
+  </ItemGroup>
+
+  <!-- 拷贝真实主题工件到测试输出：ThemeManager 集成测试验证 10 个内置主题全部可解析（测真文件而非复制品） -->
+  <ItemGroup>
+    <Content Include="..\..\src\SideDesk\resources\themes\*.json" CopyToOutputDirectory="PreserveNewest" Link="resources\themes\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
