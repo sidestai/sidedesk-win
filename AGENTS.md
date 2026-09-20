@@ -1,7 +1,7 @@
 # AGENTS.md — SideDesk（元桌微屏）
 
 Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘 + 双模式插件系统（native DLL + HTML/WebView2）。
-技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。无测试工程。
+技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。测试见 `tests/` 三层结构。
 
 ## AI 会话启动检查（每次新会话必须执行）
 
@@ -16,7 +16,7 @@ Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板
 
 ```powershell
 dotnet build SideDesk.slnx -c Debug                    # 主工程 + SystemCleaner + 测试工程
-dotnet test SideDesk.slnx -c Debug                     # 单测（新逻辑必须带测试）
+dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"  # 单测（集成测试需显式跑：--filter Category=Integration）
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册表门禁（新对象未登记即失败）
