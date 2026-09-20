@@ -50,7 +50,7 @@ jobs:
         run: |
           # 内联 ASCII；用 GitHub API 取变更文件（浅克隆 git diff 不可靠）
           if ("${{ github.event_name }}" -eq "pull_request") {
-            $files = gh pr view ${{ github.event.number }} --json files -q '.files[].filename'
+            $files = gh pr view ${{ github.event.number }} --json files -q '.files[].path'  # gh pr view 字段是 path（gh api 才是 filename——曾错致 hasCode 恒 False，条件步骤从未执行）
           } else {
             $files = gh api repos/${{ github.repository }}/commits/${{ github.sha }} --jq '.files[].filename'
           }
