@@ -48,6 +48,7 @@ namespace SideDesk
         private IntPtr _registeredHwnd = IntPtr.Zero; // 保存注册时的窗口句柄
         private bool _isHoverExpanded = false;
         private bool _allowZOrderChange = false; // 自身主动发起 Z 序变更（全屏让位）时置 true，PreventMoveHook 据此放行
+        private bool _fullscreenYielded = false; // 当前是否因全屏应用而让位（沉底）中——退出通知据此决定是否恢复
 
         #endregion
 
@@ -326,6 +327,24 @@ namespace SideDesk
 
         #region Private Methods
 
+        /// <summary>
+        /// 判断"当前全屏的应用"（前台窗口）是否与自身 AppBar 在同一显示器——
+        /// ABN_FULLSCREENAPP 是全局通知，不分屏；副屏放全屏视频时主屏侧栏不应让位。
+        /// 以两窗口各自所在的显示器句柄做同源比较。
+        /// </summary>
+        private bool IsFullscreenAppOnMyMonitor(IntPtr myHwnd)
+        {
+            try
+            {
+                var fg = NativeMethods.GetForegroundWindow();
+                if (fg == IntPtr.Zero || fg == myHwnd) return false; // 自己不可能是全屏触发者
+                var fgMon = NativeMethods.MonitorFromWindow(fg, NativeMethods.MONITOR_DEFAULTTONEAREST);
+                var myMon = NativeMethods.MonitorFromWindow(myHwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
+                return fgMon != IntPtr.Zero && fgMon == myMon;
+            }
+            catch { return false; }   // 判断失败视为不同屏（保守：不让位，保持侧栏可见）
+        }
+
         private APPBARDATA CreateAppBarData(IntPtr hwnd)
         {
             var data = new APPBARDATA();
@@ -354,26 +373,36 @@ namespace SideDesk
                         break;
 
                     case AppBarNotify.ABN_FULLSCREENAPP:
-                        // 全屏让位的 Z 序调整是自身主动行为，需放行（PreventMoveHook 据 _allowZOrderChange 跳过 Z 序保护）
-                        _allowZOrderChange = true;
-                        try
+                        // 全屏让位（ABN_FULLSCREENAPP 是全局通知，不区分显示器）：
+                        // 只对"与自身同屏"的全屏应用让位——副屏放全屏视频不应把主屏侧栏压底；
+                        // 且只在自己让过位后才恢复置顶，避免虚假恢复干扰 Z 序、错过退出通知时侧栏永久沉底
+                        bool fullscreenEntering = lParam.ToInt64() != 0;
+                        if (fullscreenEntering)
                         {
-                            if (lParam.ToInt32() == 1)
+                            if (IsFullscreenAppOnMyMonitor(hwnd))
                             {
-                                // 全屏进入，置底
-                                NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_BOTTOM, 0, 0, 0, 0,
-                                    SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
+                                _allowZOrderChange = true;
+                                try
+                                {
+                                    // 全屏进入，置底
+                                    NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_BOTTOM, 0, 0, 0, 0,
+                                        SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
+                                    _fullscreenYielded = true;
+                                }
+                                finally { _allowZOrderChange = false; }
                             }
-                            else
+                        }
+                        else if (_fullscreenYielded)
+                        {
+                            _allowZOrderChange = true;
+                            try
                             {
                                 // 全屏退出，恢复常驻置顶（与 MainWindow.xaml Topmost=True 保持一致）
                                 NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_TOPMOST, 0, 0, 0, 0,
                                     SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
                             }
-                        }
-                        finally
-                        {
-                            _allowZOrderChange = false;
+                            finally { _allowZOrderChange = false; }
+                            _fullscreenYielded = false;
                         }
                         break;
                 }
