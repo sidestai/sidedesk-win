@@ -12,6 +12,7 @@
 | [workflow.md](workflow.md) | 开发飞轮：issue→分支→测试→CI→合并全流程与 PR 自查单 | 开始任何工作之前 |
 | [conventions.md](conventions.md) | 代码风格、命名、日志、提交规范 | 写任何代码之前 |
 | [observability.md](observability.md) | 日志通道、RuntimeLog 用法、埋点 | 写日志/排查问题 |
+| [registry.md](registry.md) + [registry.json](registry.json) | 代码对象注册表：新对象登记流程与 AI 感知入口 | 新增 设置项/服务类/日志分类/环境资源 时 |
 | [file-map.md](file-map.md) | 巨型文件导航、功能入口速查 | 找代码位置 |
 | [decisions/](decisions/) | ADR 架构决策记录 | 想知道"为什么这么做" |
 | [元桌微屏-产品介绍.md](元桌微屏-产品介绍.md) | 产品定位与功能介绍（人读） | 了解产品全貌 |

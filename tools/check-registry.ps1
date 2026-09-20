@@ -1,0 +1,99 @@
+﻿# =============================================================================
+# check-registry.ps1 — 代码对象注册表一致性校验（[FLY-3]）
+# 范式同 check-i18n 的双向孤儿检测，推广到通用代码对象：
+#   [1] settings：Settings.cs 公有自动属性 ↔ registry.settings（双向）
+#   [2] services：Services/ 下公有类 ↔ registry.services（双向）
+#   [3] logCategories：代码实际使用的 RuntimeLog 分类 ↔ registry.logCategories（双向）
+#   [4] docRef：注册表条目引用的文档必须存在（指向已删/改名文档 = ERROR）
+# 原则：注册表只登记身份与指针（id/文件/文档锚点），不登记状态（体量等必腐数据）。
+# 输出：控制台摘要；任一 ERROR 则 exit 1（CI 第五道门禁）。
+# 用法：powershell -ExecutionPolicy Bypass -File tools\check-registry.ps1
+# =============================================================================
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+$Root      = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$SrcDir    = Join-Path $Root 'src\SideDesk'
+$RegistryP = Join-Path $Root 'docs\registry.json'
+
+function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
+
+$errors = New-Object System.Collections.Generic.List[string]
+$infos  = New-Object System.Collections.Generic.List[string]
+
+if (-not (Test-Path $RegistryP)) { Write-Error "registry.json 不存在"; exit 1 }
+$reg = (Read-Utf8 $RegistryP) | ConvertFrom-Json
+
+# ---------------------------------------------------------------------------
+Write-Host "[1/4] settings：Settings.cs 公有属性 ↔ 注册表 ..."
+$settingsCode = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($m in [regex]::Matches((Read-Utf8 (Join-Path $SrcDir 'Settings.cs')),
+        '(?m)^\s*public\s+[\w<>?\[\],\. ]+?\s+(\w+)\s*\{\s*get;')) {
+    [void]$settingsCode.Add($m.Groups[1].Value)
+}
+$settingsReg = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($s in $reg.settings) { [void]$settingsReg.Add($s.name) }
+foreach ($n in $settingsCode) { if (-not $settingsReg.Contains($n)) { $errors.Add("[settings] 代码有而注册表无: $n（新增设置必须登记 registry.json）") } }
+foreach ($n in $settingsReg) { if (-not $settingsCode.Contains($n)) { $errors.Add("[settings] 注册表有而代码无: $n（对象已删/改名，表未清理）") } }
+Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $settingsCode.Count, $settingsReg.Count)
+
+# ---------------------------------------------------------------------------
+Write-Host "[2/4] services：Services/ 公有类 ↔ 注册表 ..."
+$svcCode = New-Object 'System.Collections.Generic.HashSet[string]'
+$svcFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'Services') -Recurse -Include '*.cs' |
+    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+foreach ($f in $svcFiles) {
+    foreach ($m in [regex]::Matches((Read-Utf8 $f.FullName),
+            'public\s+(?:static\s+|sealed\s+|abstract\s+){0,2}(?:partial\s+)?class\s+(\w+)')) {
+        [void]$svcCode.Add($m.Groups[1].Value)
+    }
+}
+$svcReg = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($s in $reg.services) { [void]$svcReg.Add($s.name) }
+foreach ($n in $svcCode) { if (-not $svcReg.Contains($n)) { $errors.Add("[services] 代码有而注册表无: $n（新增服务类必须登记 registry.json）") } }
+foreach ($n in $svcReg) { if (-not $svcCode.Contains($n)) { $errors.Add("[services] 注册表有而代码无: $n（对象已删/改名，表未清理）") } }
+Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $svcCode.Count, $svcReg.Count)
+
+# ---------------------------------------------------------------------------
+Write-Host "[3/4] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
+$catsCode = New-Object 'System.Collections.Generic.HashSet[string]'
+$allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })
+$allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+$rxBracket = [regex]'RuntimeLog\.(?:Debug|Info|Warn|Error)\("\[([A-Za-z0-9_]+)\]'
+$rxTwoArg  = [regex]'RuntimeLog\.(?:Debug|Info|Warn|Error)\("([A-Za-z0-9_]+)",'
+foreach ($f in $allCs) {
+    $t = Read-Utf8 $f.FullName
+    foreach ($m in $rxBracket.Matches($t)) { [void]$catsCode.Add($m.Groups[1].Value) }
+    foreach ($m in $rxTwoArg.Matches($t))  { [void]$catsCode.Add($m.Groups[1].Value) }
+}
+$catsReg = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($c in $reg.logCategories) { [void]$catsReg.Add($c) }
+foreach ($n in $catsCode) { if (-not $catsReg.Contains($n)) { $errors.Add("[logCategories] 代码用而注册表无: $n") } }
+foreach ($n in $catsReg) { if (-not $catsCode.Contains($n)) { $errors.Add("[logCategories] 注册表有而代码未用: $n（死分类清理）") } }
+Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $catsCode.Count, $catsReg.Count)
+
+# ---------------------------------------------------------------------------
+Write-Host "[4/4] docRef：注册表引用的文档存在性 ..."
+$docRefCount = 0
+foreach ($s in @($reg.settings) + @($reg.services)) {
+    if ($s.PSObject.Properties['docRef'] -and $s.docRef) {
+        $docRefCount++
+        $p = Join-Path $Root ($s.docRef -replace '/', '\')
+        if (-not (Test-Path $p)) { $errors.Add("[docRef] 失效引用: $($s.name) -> $($s.docRef)") }
+    }
+}
+foreach ($d in $reg.resources.domains) {
+    if ($d.PSObject.Properties['source'] -and $d.source) {
+        $p = Join-Path $Root ($d.source -replace '/', '\')
+        if (-not (Test-Path $p)) { $errors.Add("[resources] 失效 source: $($d.name) -> $($d.source)") }
+    }
+}
+Write-Host ("    校验 docRef/source {0} 条" -f $docRefCount)
+
+# ---------------------------------------------------------------------------
+Write-Host ''
+Write-Host '=== 问题摘要 ==='
+Write-Host ("    ERROR: {0}" -f $errors.Count)
+foreach ($e in $errors) { Write-Host "    - $e" }
+if ($errors.Count -gt 0) { exit 1 }
+exit 0

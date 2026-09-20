@@ -10,17 +10,19 @@ dotnet build SideDesk.slnx -c Debug                    # 主工程 + SystemClean
 dotnet test SideDesk.slnx -c Debug                     # 单测（新逻辑必须带测试）
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册表门禁（新对象未登记即失败）
 ```
 
 ## 红线（违反即返工）
 
 1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
-2. **提交前必须过 `check-i18n.ps1`**（允许既有警告，不允许新增错误）。
+2. 提交前必须过两道脚本门禁：`check-i18n.ps1`（ERROR/WARN 零容忍）与 `check-registry.ps1`（注册表双向一致）。
 3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
 4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
-6. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。
-5. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
+6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制）；注册表只登记身份与指针，不登记体量等必腐状态。
+7. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。
+8. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
 
 ## 目录速览
 
@@ -48,6 +50,7 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门�
 | 理解整体分层与数据流 | `docs/architecture.md` |
 | 历史决策 | `docs/decisions/`（ADR） |
 | 开发飞轮/PR 流程 | `docs/workflow.md`（issue→分支→测试→CI→合并） |
+| 对象注册表 / 新对象如何被感知 | `docs/registry.md` + `docs/registry.json` |
 
 ## 提交规范
 

@@ -4,12 +4,14 @@
 
 ## 巨型文件（改动先看 partial 结构）
 
-| 文件 | 体量 | 内容 |
+> 只登记身份与职责（体量等状态数据必腐，不入表；对象级注册见 `registry.json`）
+
+| 文件 | 内容 |
 |---|---|---|
-| `src/SideDesk/SettingsWindow.xaml.cs` | ~330KB | 设置主窗体；已拆 `.ApiKey` `.HtmlPlugins` `.LlmKeys` `.MyData` 四个 partial |
-| `src/SideDesk/App.xaml.cs` | ~160KB | 启动装配、主题切换、全局热键、托盘、多语言初始化 |
-| `src/SideDesk/MainWindow.xaml.cs` | ~110KB | 侧栏主壳；已拆 `.FloatingContext` `.MobileVoice` `.VoiceHotkey` |
-| `src/SideDesk/Controls/NativeModePanel.xaml.cs` | ~11.5k 行 | 原生模式面板（另有 CheckIn/Countdown/Pomodoro/ScreenTime 四个 partial 共 ~2.2k 行） |
+| `src/SideDesk/SettingsWindow.xaml.cs` | 设置主窗体（全库最大）；已拆 `.ApiKey` `.HtmlPlugins` `.LlmKeys` `.MyData` partial |
+| `src/SideDesk/App.xaml.cs` | 启动装配、主题切换、全局热键、托盘、多语言初始化（巨文件） |
+| `src/SideDesk/MainWindow.xaml.cs` | 侧栏主壳；已拆 `.FloatingContext` `.MobileVoice` `.VoiceHotkey` partial |
+| `src/SideDesk/Controls/NativeModePanel.xaml.cs` | 原生模式面板（另有 CheckIn/Countdown/Pomodoro/ScreenTime partial） |
 
 ## 功能入口速查
 
