@@ -4,7 +4,7 @@
 # 输出：控制台报告 + 建议创建的 issue 清单
 # 退出码：0=健康 / 1=有缺口（不阻断 CI，仅报告——缺口由人或定时任务转 issue）
 # =============================================================================
-param()
+param([switch]$CreateIssue)
 
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -144,6 +144,22 @@ Write-Host ("建议: {0} 项" -f $suggestions.Count)
 foreach ($s in $suggestions) { Write-Host "  → $s" -ForegroundColor Cyan }
 if ($findings.Count -eq 0) { Write-Host "  ✅ 全部健康" -ForegroundColor Green }
 Write-Host "=========================================="
+
+# ---------------------------------------------------------------------------
+# 流转：发现 > 0 且 -CreateIssue 时自动建 [AUDIT] issue（本地/CI 同一逻辑，单一事实源）
+# （此前建 issue 逻辑只在 audit.yml 内联——本地跑脚本=报告断头，流转从不发生）
+if ($CreateIssue -and $findings.Count -gt 0 -and (Get-Command gh -ErrorAction SilentlyContinue)) {
+    $existing = gh issue list -R $Repo --state open --search "[AUDIT]" --json number -q 'length' 2>$null
+    if ([int]($existing | Select-Object -First 1) -eq 0) {
+        $reportText = ($findings | ForEach-Object { "- $_" }) -join "`n"
+        $suggText = ($suggestions | ForEach-Object { "- $_" }) -join "`n"
+        gh issue create -R $Repo --title "[AUDIT] flywheel health check - $($findings.Count) findings" `
+            --body "Automated audit report ($($findings.Count) findings).`n`n## 发现`n$reportText`n`n## 建议`n$suggText`n`n_由 audit-flywheel.ps1 -CreateIssue 自动创建_" --label "P2" | Out-Null
+        Write-Host "[AUDIT] issue 已创建（流转闭环）"
+    } else {
+        Write-Host "[AUDIT] issue 已存在，跳过（防重复）"
+    }
+}
 
 if ($findings.Count -gt 0) { exit 1 }
 exit 0
