@@ -67,7 +67,7 @@ if ($commitFixNums.Count -eq 0) {
         }
     }
     if ($missing.Count -gt 0) {
-        $missList = $missing | ForEach-Object { "#$_" } | Join-String -Separator ', '
+        $missList = ($missing | ForEach-Object { "#$_" }) -join ', '
         $errors.Add("[PR正文过时] commit 中有 $missList 但 PR 正文未提及——push 后必须同步更新 PR 正文（机械执行，不再靠记忆）")
     } else {
         Write-Host "    commit 中 $($commitFixNums.Count) 个 fixes/closes 全部已同步到 PR 正文"
