@@ -3,6 +3,15 @@
 Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘 + 双模式插件系统（native DLL + HTML/WebView2）。
 技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。无测试工程。
 
+## AI 会话启动检查（每次新会话必须执行）
+
+1. 读 `docs/registry.json`——获取全量对象索引（替代全库扫描）
+2. 读 `docs/workflow.md` 映射表——了解当前能力↔文档绑定
+3. 查 GitHub open issues——了解当前待办与 deferred 项
+4. **如发现缺口（文档过时/对象未注册/规则缺 CI 检查）→ 先建 issue，再开始干活**
+
+这一步确保每次会话从当前最新状态出发，不重复旧错、不遗漏已知缺口。
+
 ## 常用命令（仓库根执行）
 
 ```powershell

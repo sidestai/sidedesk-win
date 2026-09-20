@@ -54,6 +54,7 @@
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
+| `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节） |
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
@@ -71,6 +72,21 @@
 > 导致 8 个 issue 合并时不会自动关。根因：各环表没规定"PR 正文必须列关闭关键字"+"创建时归里程碑"。补规则后修的是机制。
 
 > 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
+
+## 里程碑完结自动回顾（飞轮自动升级——批次层）
+
+里程碑内所有 issue 关闭时（`open_issues == 0`），**必须创建一个回顾 issue**：
+
+```markdown
+### 回顾：<里程碑名>
+
+1. 本批次中哪些操作靠人肉记忆？（应升为 CI 门禁）
+2. 哪些规则写进了文档但没有被执行？（需加 CI 检查或改流程）
+3. 新发现了什么类型的问题？（需建新映射规则？）
+4. 下个批次要改进什么？（创建改进 issue）
+```
+
+自动化：周期审计（audit.yml）检测到完结里程碑无回顾 issue → 自动创建。
 
 ## GitHub 能力速查（标签 / 里程碑 / 合并方式）
 
