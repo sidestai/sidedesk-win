@@ -1,6 +1,13 @@
 ## 关联 issue
 
-（必填：`fixes #N` 或 `关联 #N`；无 issue 请先建——异步规范）
+（必填；每个 issue 一行，格式如下）
+
+- fixes #N    ← 应随合并自动关闭的
+- fixes #N    ← 同上（多个逐行列出，**不要写占位 fixes #N**——GitHub 只认字面编号）
+- 关联 #N    ← deferred 不该关的（**禁用 fixes/closes**，否则合并时误关）
+- 无 issue 请先建——异步规范
+
+⚠️ 自查：commit 里的每个 `fixes #N` 是否都出现在上面？deferred 的 issue 是否确保**没有**关闭关键字？
 
 ## 变更说明
 

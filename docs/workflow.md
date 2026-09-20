@@ -40,6 +40,9 @@
 | 插件系统 | `docs/plugins.md` + `docs/html-plugin-spec.md` |
 | 日志观测/埋点变化 | `docs/observability.md` |
 
+> 联动教训（2026-09-20）：PR #11 正文只写了模板占位 `fixes #N` 而非实际编号，且漏归后续 issue 里程碑——
+> 导致 8 个 issue 合并时不会自动关。根因：各环表没规定"PR 正文必须列关闭关键字"+"创建时归里程碑"。补规则后修的是机制。
+
 > 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
 
 ## GitHub 能力速查（标签 / 里程碑 / 合并方式）
@@ -73,12 +76,12 @@
 
 | 环 | 规范 | 落点 |
 |---|---|---|
-| issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准 | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
+| issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准；**创建时归入当前里程碑**（批次可视） | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
 | 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 main 切 | — |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | xUnit，tests/SideDesk.Tests；新纯函数优先覆盖；InternalsVisibleTo 已配 | `tests/` |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
-| 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关） | — |
+| 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`） | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 五道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / **注册表双向孤儿检测**。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——四道门禁不消费 markdown。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
