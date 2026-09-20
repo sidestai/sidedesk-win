@@ -133,7 +133,7 @@
 | 环 | 规范 | 落点 |
 |---|---|---|
 | issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准；**创建时归入当前里程碑**（批次可视） | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
-| 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 main 切 | — |
+| 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 dev 切（日常开发合入 dev，稳定后 dev→main PR 最终验收） | — |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | xUnit，tests/SideDesk.Tests；新纯函数优先覆盖；InternalsVisibleTo 已配 | `tests/` |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
