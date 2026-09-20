@@ -1,0 +1,102 @@
+using System;
+using System.IO;
+using System.Text;
+using SideDesk.Services;
+using Xunit;
+
+namespace SideDesk.Tests
+{
+    /// <summary>favicon 抓取/解码修复（issue #42）：HTML 伪装检测、大尺寸优先、多帧 ICO 选最大帧</summary>
+    public class FaviconServiceTests : IDisposable
+    {
+        private readonly string _dir = Path.Combine(Path.GetTempPath(), "sidedesk-favicon-test-" + Guid.NewGuid().ToString("N"));
+
+        public FaviconServiceTests() => Directory.CreateDirectory(_dir);
+        public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+        // ---------- GuessExt:魔数与伪装检测 ----------
+
+        [Theory]
+        [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, "https://x/a.ico", ".png")]   // PNG 魔数优先于 URL 后缀
+        [InlineData(new byte[] { 0xFF, 0xD8, 0xFF }, "https://x/a", ".jpg")]
+        [InlineData(new byte[] { (byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'9', (byte)'a' }, "https://x/a", ".gif")]
+        [InlineData(new byte[] { 0, 0, 1, 0, 4, 0 }, "https://x/favicon.ico", ".ico")]    // 真 ICO 魔数
+        public void 魔数识别(byte[] bytes, string url, string expected)
+            => Assert.Equal(expected, FaviconService.GuessExt(url, bytes));
+
+        [Theory]
+        [InlineData("<!DOCTYPE html><html>404</html>")]   // HTML 错误页（200 返回）——曾被存成 .ico
+        [InlineData("  \r\n<html>blocked</html>")]        // 带空白前缀的 HTML
+        public void HTML伪装内容_返回null(string html)
+            => Assert.Null(FaviconService.GuessExt("https://x/favicon.ico", Encoding.UTF8.GetBytes(html)));
+
+        [Fact]
+        public void 未知内容且URL非ico_返回null()
+            => Assert.Null(FaviconService.GuessExt("https://x/icon?id=1", new byte[] { 0x01, 0x02, 0x03 })); // 无图片后缀且魔数不识
+
+        [Fact]
+        public void 未知内容但URL是ico_交给解码器()
+            => Assert.Equal(".ico", FaviconService.GuessExt("https://x/favicon.ico", new byte[] { 0x01, 0x02, 0x03 }));
+
+        // ---------- ParseFaviconLink:尺寸优先 ----------
+
+        [Fact]
+        public void 多icon声明_取最大sizes()
+        {
+            var html = "<head>"
+                + "<link rel=\"icon\" href=\"/16.png\" sizes=\"16x16\">"
+                + "<link rel=\"icon\" href=\"/180.png\" sizes=\"180x180\">"
+                + "<link rel=\"icon\" href=\"/32.png\" sizes=\"32x32\">"
+                + "</head>";
+            Assert.Equal("https://x.com/180.png", FaviconService.ParseFaviconLink(html, "https://x.com/"));
+        }
+
+        [Fact]
+        public void apple_touch_icon_参与竞选_可胜过小icon()
+        {
+            var html = "<head>"
+                + "<link rel=\"icon\" href=\"/16.png\" sizes=\"16x16\">"
+                + "<link rel=\"apple-touch-icon\" href=\"/180.png\" sizes=\"180x180\">"
+                + "</head>";
+            Assert.Equal("https://x.com/180.png", FaviconService.ParseFaviconLink(html, "https://x.com/"));
+        }
+
+        [Fact]
+        public void 无sizes声明_仍是有效候选()
+        {
+            var html = "<head><link rel=\"icon\" href=\"/f.png\"></head>";
+            Assert.Equal("https://x.com/f.png", FaviconService.ParseFaviconLink(html, "https://x.com/"));
+        }
+
+        [Fact]
+        public void dataURI跳过_取下一个()
+        {
+            var html = "<head>"
+                + "<link rel=\"icon\" href=\"data:image/png;base64,xxxx\">"
+                + "<link rel=\"icon\" href=\"/real.png\" sizes=\"32x32\">"
+                + "</head>";
+            Assert.Equal("https://x.com/real.png", FaviconService.ParseFaviconLink(html, "https://x.com/"));
+        }
+
+        [Fact]
+        public void 相对href_解析为绝对()
+        {
+            var html = "<head><link rel=\"shortcut icon\" href=\"img/fav.ico\"></head>";
+            Assert.Equal("https://x.com/page/img/fav.ico", FaviconService.ParseFaviconLink(html, "https://x.com/page/")); // HTML 相对路径按当前页解析
+        }
+
+        // ---------- 多帧 ICO 解码:选最大帧 ----------
+
+        [Fact]
+        public void 多帧ICO_LoadFileIcon取最大帧()
+        {
+            // fixture 由 python(zlib 真压缩)生成:16×16 + 32×32 双 PNG 帧——手工 C# 拼 PNG 的 CRC/deflate 易错,
+            // 二进制 fixture 比生成器可靠(与「测真工件而非复制品」同则)
+            var ico = Path.Combine(AppContext.BaseDirectory, "fixtures", "multi-frame.ico");
+            Assert.True(File.Exists(ico), "fixture 未拷贝到输出目录");
+            var src = FaviconService.LoadFileIcon(ico);
+            Assert.NotNull(src);
+            Assert.Equal(32, src!.PixelWidth); // 修复前 BitmapImage 取第 0 帧(16)
+        }
+    }
+}

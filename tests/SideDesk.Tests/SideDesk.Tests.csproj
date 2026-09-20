@@ -20,4 +20,7 @@
     <ProjectReference Include="..\..\src\SideDesk\SideDesk.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="fixtures\*.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

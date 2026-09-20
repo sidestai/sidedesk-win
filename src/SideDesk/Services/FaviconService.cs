@@ -124,7 +124,8 @@ namespace SideDesk.Services
                 {
                     byte[] bytes = await _http.GetByteArrayAsync(favUrl);
                     if (bytes.Length == 0) continue;
-                    string ext = GuessExt(favUrl, bytes);
+                    string? ext = GuessExt(favUrl, bytes);
+                    if (ext == null) continue;   // 内容不是图片（HTML 错误页/防爬页）——尝试下一个候选
                     if (ext == ".svg") continue; // WPF 无法直接渲染 svg，尝试下一个候选
                     Directory.CreateDirectory(CacheDir);
                     string localPath = Path.Combine(CacheDir, SafeFileName(key) + ext);
@@ -175,38 +176,61 @@ namespace SideDesk.Services
         }
 
         /// <summary>从页面 HTML 解析 &lt;link rel="icon"&gt; 的 href（支持相对路径/协议相对路径）。</summary>
-        private static string? ParseFaviconLink(string html, string baseUrl)
+        /// <summary>解析页面 favicon 声明：收集全部 icon 类 link（含 apple-touch-icon），按 sizes 面积降序
+        /// 取最大尺寸——首个 rel=icon 常是 16×16 低质帧，大图标模式放大模糊「LOGO 不正确」（issue #42）。</summary>
+        internal static string? ParseFaviconLink(string html, string baseUrl)
         {
-            string? best = null;
+            (string Url, long Area)? best = null;
             foreach (Match tag in Regex.Matches(html, @"<link\b[^>]*>", RegexOptions.IgnoreCase))
             {
                 var relM = Regex.Match(tag.Value, @"rel\s*=\s*[""']([^""']*)[""']", RegexOptions.IgnoreCase);
                 if (!relM.Success) continue;
                 string rel = relM.Groups[1].Value.Trim().ToLowerInvariant();
-                bool isIcon = rel == "icon" || rel == "shortcut icon" || rel.Split(' ').Contains("icon");
+                bool isIcon = rel == "icon" || rel == "shortcut icon" || rel.Split(' ').Contains("icon")
+                    || rel.Split(' ').Contains("apple-touch-icon"); // apple-touch-icon 通常 180×180 高质量
                 if (!isIcon) continue;
                 var hrefM = Regex.Match(tag.Value, @"href\s*=\s*[""']([^""']+)[""']", RegexOptions.IgnoreCase);
                 if (!hrefM.Success) continue;
                 string hrefVal = hrefM.Groups[1].Value.Trim();
                 if (string.IsNullOrEmpty(hrefVal) || hrefVal.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) continue;
-                try { best = new Uri(new Uri(baseUrl), hrefVal).AbsoluteUri; } catch { continue; }
-                if (rel == "icon" || rel == "shortcut icon") break; // 精确匹配优先
+                string abs;
+                try { abs = new Uri(new Uri(baseUrl), hrefVal).AbsoluteUri; } catch { continue; }
+
+                long area = 0; // 无 sizes 声明按 0（排序垫底但仍是有效候选）
+                var sizeM = Regex.Match(tag.Value, @"sizes\s*=\s*[""']([^""']*)[""']", RegexOptions.IgnoreCase);
+                if (sizeM.Success)
+                {
+                    var dim = Regex.Match(sizeM.Groups[1].Value, @"(\d+)\s*[x×]\s*(\d+)", RegexOptions.IgnoreCase);
+                    if (dim.Success) area = long.Parse(dim.Groups[1].Value) * long.Parse(dim.Groups[2].Value);
+                }
+                if (best == null || area > best.Value.Area)
+                    best = (abs, area);
             }
-            return best;
+            return best?.Url;
         }
 
-        /// <summary>按文件魔数/扩展名推断图片格式。</summary>
-        private static string GuessExt(string url, byte[] bytes)
+        /// <summary>按文件魔数/扩展名推断图片格式；内容不是图片（如 200 返回的 HTML 错误/防爬页）返回 null。</summary>
+        internal static string? GuessExt(string url, byte[] bytes)
         {
             if (bytes.Length >= 4 && bytes[0] == 0x89 && bytes[1] == 0x50) return ".png";
             if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) return ".jpg";
             if (bytes.Length >= 6 && bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F') return ".gif";
+            // ICO 魔数校验（00 00 01 00）：URL 以 .ico 结尾但内容不是 ICO 的（HTML 错误页/防爬页常见，
+            // 曾被原样存成 .ico → 渲染垃圾）
+            if (bytes.Length >= 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 1 && bytes[3] == 0) return ".ico";
+            // 内容以 '<' 开头 = HTML/XML（错误页、首页跳转），不是任何图片格式 → null 让调用方试下一候选
+            foreach (var b in bytes)
+            {
+                if (b == 0x3C /* '<' */) return null;
+                if (b != 0x20 && b != 0x09 && b != 0x0D && b != 0x0A) break;
+            }
             string path = url.Split('?')[0].ToLowerInvariant();
             if (path.EndsWith(".png")) return ".png";
             if (path.EndsWith(".jpg") || path.EndsWith(".jpeg")) return ".jpg";
             if (path.EndsWith(".gif")) return ".gif";
             if (path.EndsWith(".svg")) return ".svg";
-            return ".ico";
+            // 魔数与后缀都无法识别：URL 以 .ico 结尾仍交给解码器（解码失败不入缓存，自愈链路可重试）；其余无效
+            return path.EndsWith(".ico") ? ".ico" : null;
         }
 
         private static string SafeFileName(string key)
@@ -283,6 +307,28 @@ namespace SideDesk.Services
         /// <summary>解码 png/jpg/ico 等图片文件，失败抛异常由调用方兜底。</summary>
         private static BitmapSource DecodeImageFile(string path)
         {
+            // 多帧 ICO：BitmapImage 默认取第 0 帧（通常 16×16），大图标模式放大即模糊「LOGO 不正确」——
+            // 用 IconBitmapDecoder 显式选像素面积最大的帧（issue #42）。其余格式保持原路径。
+            if (path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    using var fs = File.OpenRead(path);
+                    var decoder = new IconBitmapDecoder(fs, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                    BitmapSource? biggest = null; long bestPx = 0;
+                    foreach (var f in decoder.Frames)
+                    {
+                        long px = (long)f.PixelWidth * f.PixelHeight;
+                        if (px > bestPx) { bestPx = px; biggest = f; }
+                    }
+                    if (biggest != null)
+                    {
+                        if (biggest.CanFreeze) biggest.Freeze();
+                        return biggest;
+                    }
+                }
+                catch { /* 帧枚举失败（非标准 ICO）回退 BitmapImage */ }
+            }
             var bi = new BitmapImage();
             bi.BeginInit();
             bi.UriSource = new Uri(path, UriKind.Absolute);
