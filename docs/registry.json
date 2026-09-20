@@ -1041,7 +1041,7 @@
       {
         "name": "support.qq.com/products/801966",
         "purpose": "功能建议社区（设置-关于，仅中文显示）",
-        "source": "src/SideDesk/SettingsWindow.xaml.cs"
+        "source": "src/SideDesk/Views/SettingsWindow.xaml.cs"
       }
     ],
     "secrets": [

@@ -28,7 +28,8 @@ powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册
 
 ```
 ├── SideDesk.slnx              解决方案（主工程 + SystemCleaner）
-├── src/SideDesk/              主工程全部源码（csproj 在此）
+├── src/SideDesk/              主工程全部源码（csproj 在此；根仅入口+基建 ~14 文件）
+│   ├── Views/                 全部 UI 视图（60 文件：对话框/窗口/消息框/屏幕工具）
 │   ├── Framework/             基础设施：Lang(i18n核心) AppSettings
 │   ├── Services/              52+ 服务；Plugins/ 子目录为插件全链路
 │   ├── Models/ Controls/ Windows/ Themes/
