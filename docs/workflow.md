@@ -81,7 +81,7 @@
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`） | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 双指标 i18n 门禁零容忍；测试不绿不合入。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——四道门禁不消费 markdown。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
-| 发布 | tag `v*` → vpk 打包 → **GitHub Release 正式条目**（永久可下载+自动 changelog） | `.github/workflows/release.yml` |
+| 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
 | 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
 

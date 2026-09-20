@@ -34,15 +34,18 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/gen-dicts.ps1    # 重建词
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1  # 一致性校验（提交前必跑）
 ```
 
-## 发布（tag 触发 CI 自动打包）
+## 发布（tag 触发 CI 自动打包，三环境分流）
 
-```bash
-git tag v1.0.626 && git push origin v1.0.626
-```
+| 环境 | 触发 | 签名 | 产物 |
+|---|---|---|---|
+| **staging（内测）** | `git tag v1.0.626-beta && git push origin v1.0.626-beta`（或 Actions 手动触发） | 不签 | prerelease Release + artifact（名称带 staging） |
+| **production** | `git tag v1.0.626 && git push origin v1.0.626` | `VPK_SIGN_PARAMS`（未配则警告出未签名包） | 正式 Release（自动 changelog） |
 
-打 tag `v*` 后 `.github/workflows/release.yml` 自动执行：Release 构建 → 读 exe FileVersion 前三段作 packVersion → `vpk pack` → 上传 **Actions artifact（90 天过期）** + 创建 **GitHub Release 正式条目（产物永久可下载 + 自动 changelog）**。
+流程：Release 构建 → 读 exe FileVersion 前三段作 packVersion → `vpk pack` → artifact（90 天）+ GitHub Release（永久，staging 标 Pre-release）。
 
-- 签名：读仓库 secret `VPK_SIGN_PARAMS`（未配置则出未签名内测包并警告）
+- Environments 审批门（production 需主人批准后才能跑）：**待管理员**在 settings→Environments 建 `staging`/`production` 后，取消 release.yml 中 `environment:` 行注释
+- 已知边界：beta 包为**手动安装内测**——应用内更新源单一（Constants.cs 指向生产 CDN），beta 自动更新通道切换需应用侧改造（后续 issue）
+- 生产更新源上传（cdn.bigjing.com）需 CDN 凭证 secret，暂未接入：Release 产物目前需手工发布到更新源
 - 版本号由 csproj 按构建时间自动生成（`1.0.<天数>`），tag 名应与构建产物版本一致
 
 ### 本地手工打包（调试备选）

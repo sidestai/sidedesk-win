@@ -1,8 +1,10 @@
 name: Release
 
-# 发布流水线：打 tag（v1.0.626 形如）触发 Velopack 打包并上传 artifact。
-# 签名走仓库 secret VPK_SIGN_PARAMS（格式同 --signParams 的引号内内容）；
-# secret 未配置时不签名仍出包（内测可用），日志醒目警告。
+# 三环境发布流水线（issue #12）：
+#   staging（内测）  tag v*-beta* 或 workflow_dispatch → 不签名 → prerelease Release + artifact
+#   production       tag v*（非 beta）                → 签名(VPK_SIGN_PARAMS) → 正式 Release
+# 发布源提示：生产更新源（cdn.bigjing.com）上传需 CDN 凭证 secret，暂未接入——
+# 当前 Release 产物需手工发布到更新源；beta 包为手动安装内测（应用侧更新源单一，见 issue #12 边界说明）。
 
 on:
   push:
@@ -15,6 +17,10 @@ permissions:
 jobs:
   pack:
     runs-on: windows-latest
+    # Environments 审批门槛（发布=主人最终确认的延伸）：
+    #   管理员在 settings → Environments 建好 staging / production 后，取消下一行注释启用；
+    #   引用不存在的 environment 会导致 job 失败，故默认注释。
+    # environment: ${{ (github.ref_type == 'tag' && !contains(github.ref_name, 'beta')) && 'production' || 'staging' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +28,18 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-quality: ga
+
+      - name: 识别发布通道
+        id: ch
+        shell: pwsh
+        run: |
+          # 内联脚本保持 ASCII——GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文
+          $isTag = "${{ github.ref_type }}" -eq 'tag'
+          $isBeta = $isTag -and ("${{ github.ref_name }}" -like '*beta*')
+          if ($isTag -and -not $isBeta) { $ch = 'production' } else { $ch = 'staging' }
+          "channel=$ch" >> $env:GITHUB_OUTPUT
+          "isPrerelease=$($ch -eq 'staging')" >> $env:GITHUB_OUTPUT
+          Write-Host "channel=$ch isTag=$isTag"
 
       - name: Release 构建
         run: dotnet build src/SideDesk/SideDesk.csproj -c Release --nologo
@@ -39,39 +57,45 @@ jobs:
           "packVersion=$packVer" >> $env:GITHUB_OUTPUT
           Write-Host "packVersion = $packVer"
 
-      - name: vpk 打包（有签名 secret 则签名）
+      - name: vpk 打包（仅 production 且配置了签名 secret 才签名）
         shell: pwsh
         env:
           VPK_SIGN_PARAMS: ${{ secrets.VPK_SIGN_PARAMS }}
         run: |
-          # 注意：内联脚本保持 ASCII——GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文
+          # 内联脚本保持 ASCII（同上，PS5.1 无 BOM 编码坑）
           $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
           $outDir = "src/SideDesk/bin/updates"
           $packVer = "${{ steps.ver.outputs.packVersion }}"
           $vpk = "$env:USERPROFILE\.dotnet\tools\vpk.exe"
-          if ([string]::IsNullOrWhiteSpace($env:VPK_SIGN_PARAMS)) {
-            Write-Warning "[Release] VPK_SIGN_PARAMS secret not set - artifact is UNSIGNED, internal testing only"
-            & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer
-          } else {
-            & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer --signParams $env:VPK_SIGN_PARAMS
+          $channel = "${{ steps.ch.outputs.channel }}"
+          $signArgs = @()
+          if ($channel -eq 'production' -and -not [string]::IsNullOrWhiteSpace($env:VPK_SIGN_PARAMS)) {
+            $signArgs = @('--signParams', $env:VPK_SIGN_PARAMS)
+          } elseif ($channel -eq 'production') {
+            Write-Warning "[Release] PRODUCTION without VPK_SIGN_PARAMS secret - artifact is UNSIGNED"
           }
+          & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer @signArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 上传更新包 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sidedesk-updates-${{ steps.ver.outputs.packVersion }}
+          name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
           path: src/SideDesk/bin/updates/**
           if-no-files-found: error
 
-      - name: 发布 GitHub Release（正式条目挂 vpk 产物，替代 90 天过期的 artifact）
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: 发布 GitHub Release（staging=prerelease；production=正式条目）
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
+          # 内联脚本保持 ASCII（同上）
           $tag = "${{ github.ref_name }}"
+          $channel = "${{ steps.ch.outputs.channel }}"
           $files = @(Get-ChildItem "src/SideDesk/bin/updates/*" -File | ForEach-Object { $_.FullName })
-          Write-Host "Attaching $($files.Count) files to release $tag"
-          gh release create $tag --title "SideDesk $tag" --generate-notes --repo $env:GITHUB_REPOSITORY @files
+          $title = if ($channel -eq 'staging') { "SideDesk $tag (beta)" } else { "SideDesk $tag" }
+          $preArgs = if ($channel -eq 'staging') { @('--prerelease') } else { @() }
+          Write-Host "Attaching $($files.Count) files to $channel release $tag"
+          gh release create $tag --title $title --generate-notes @preArgs --repo $env:GITHUB_REPOSITORY @files
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
