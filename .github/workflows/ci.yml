@@ -26,10 +26,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装 .NET SDK（global.json 锁定）
+      - name: 安装 .NET SDK（global.json 锁定，含 NuGet 包缓存）
         uses: actions/setup-dotnet@v4
         with:
           dotnet-quality: ga
+          cache: true
+          cache-dependency-path: |
+            src/SideDesk/SideDesk.csproj
+            plugins/SystemCleaner/SystemCleaner.csproj
+            tests/SideDesk.Tests/SideDesk.Tests.csproj
 
       - name: 显示 SDK 版本
         run: dotnet --info
@@ -37,10 +42,24 @@ jobs:
       - name: 构建 + 单测（Debug）
         run: dotnet test SideDesk.slnx -c Debug --nologo
 
+      - name: 检测代码变更（src/tests 是否有改动）
+        id: code
+        shell: pwsh
+        run: |
+          # 内联 ASCII；对比 base 分支，检测 src/ tests/ 是否有代码变更
+          $baseRef = "${{ github.event.pull_request.base.sha }}"
+          if (-not $baseRef) { $baseRef = "HEAD~1" }
+          $changed = git diff --name-only $baseRef..HEAD 2>$null | Select-String -Pattern '^(src/|tests/)'
+          $hasCode = ($changed | Measure-Object).Count -gt 0
+          "hasCode=$hasCode" >> $env:GITHUB_OUTPUT
+          Write-Host "hasCode=$hasCode changed=$($changed.Count) files"
+
       - name: 构建 Release
+        if: steps.code.outputs.hasCode == 'true'
         run: dotnet build SideDesk.slnx -c Release --nologo
 
       - name: 构建国际版（ApiRegion=en）
+        if: steps.code.outputs.hasCode == 'true'
         run: dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en --nologo
 
       - name: i18n 门禁（ERROR/WARN 任一>0 即失败）
