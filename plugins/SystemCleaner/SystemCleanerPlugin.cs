@@ -20,11 +20,11 @@ public class SystemCleanerPlugin : ISideDeskPlugin
 
     public void OnLoaded()
     {
-        System.Diagnostics.Debug.WriteLine("[SystemCleaner] plugin loaded");
+        SideDesk.Framework.RuntimeLog.Debug("[SystemCleaner] plugin loaded");
     }
 
     public void OnUnloaded()
     {
-        System.Diagnostics.Debug.WriteLine("[SystemCleaner] plugin unloaded");
+        SideDesk.Framework.RuntimeLog.Debug("[SystemCleaner] plugin unloaded");
     }
 }

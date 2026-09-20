@@ -1,49 +1,27 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-18 20:12:49
+生成时间: 2026-09-20 12:09:48
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1681 |
-| en | 1681 |
-| de | 1681 |
-| es | 1681 |
-| fr | 1681 |
-| it | 1681 |
-| ja | 1681 |
-| ko | 1681 |
-| pl | 1681 |
-| pt-BR | 1681 |
-| ru | 1681 |
-| tr | 1681 |
-| zh-TW | 1681 |
-| keymap 语义键(唯一) | 1681 |
+| zh-CN | 1685 |
+| en | 1685 |
+| de | 1685 |
+| es | 1685 |
+| fr | 1685 |
+| it | 1685 |
+| ja | 1685 |
+| ko | 1685 |
+| pl | 1685 |
+| pt-BR | 1685 |
+| ru | 1685 |
+| tr | 1685 |
+| zh-TW | 1685 |
+| keymap 语义键(唯一) | 1685 |
 
-## 问题汇总（ERROR 14 / WARN 2 / INFO 81）
-
-### ERROR（14）
-
-- [检查4] 代码字面量无词典映射 [Controls\NativeModePanel.xaml.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadStsFailed
-- [检查4] 代码字面量无词典映射 [Services\S3StorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\S3StorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\S3StorageService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [Services\S3StorageService.cs] cloudDrive.uploadProbeFailed
-- [检查4] 代码字面量无词典映射 [Services\WebDavStorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\WebDavStorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\WebDavStorageService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [Services\WebDavStorageService.cs] cloudDrive.uploadProbeFailed
-
-### WARN（2）
-
-- [检查5] [SettingsWindow.xaml:90] Content = 繁體中文
-- [检查5] [SettingsWindow.xaml:92] Content = 日本語
+## 问题汇总（ERROR 0 / WARN 0 / INFO 81）
 
 ### INFO（81）
 

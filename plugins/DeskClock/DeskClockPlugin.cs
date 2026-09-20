@@ -63,13 +63,13 @@ public class DeskClockPlugin : ISideDeskPlugin
 
     public void OnLoaded()
     {
-        System.Diagnostics.Debug.WriteLine("[DeskClock] plugin loaded");
+        SideDesk.Framework.RuntimeLog.Debug("[DeskClock] plugin loaded");
     }
 
     public void OnUnloaded()
     {
         _timer?.Stop();
         _timer = null;
-        System.Diagnostics.Debug.WriteLine("[DeskClock] plugin unloaded");
+        SideDesk.Framework.RuntimeLog.Debug("[DeskClock] plugin unloaded");
     }
 }

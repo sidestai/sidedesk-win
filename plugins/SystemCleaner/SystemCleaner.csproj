@@ -9,14 +9,14 @@
     <RootNamespace>SystemCleaner</RootNamespace>
     <AssemblyName>SystemCleaner</AssemblyName>
     <!-- 输出到主项目的 plugins 目录 -->
-    <OutputPath>..\..\bin\$(Configuration)\net10.0-windows10.0.19041\plugins\SystemCleaner\</OutputPath>
+    <OutputPath>..\..\src\SideDesk\bin\$(Configuration)\net10.0-windows10.0.19041\plugins\SystemCleaner\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- 引用宿主项目以获取 ISideDeskPlugin 接口（仅编译时引用，不复制到输出） -->
-    <ProjectReference Include="..\..\SideDesk.csproj">
+    <ProjectReference Include="..\..\src\SideDesk\SideDesk.csproj">
       <Private>false</Private>
       <ExcludeAssets>runtime</ExcludeAssets>
     </ProjectReference>

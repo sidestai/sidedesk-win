@@ -677,7 +677,7 @@ vpk pack --packId com.desktxp.sidedesk `
 2. `powershell -ExecutionPolicy Bypass -File tools\i18n\gen-dicts.ps1`（幂等重建 `langs/`，新键非英以英文占位并登记待译清单）；
 3. 补译写入 `translations-override.json` 后重跑；
 4. **提交前**跑 `tools\i18n\check-i18n.ps1` 校验（键集一致、占位符一致、双向孤儿检查、硬编码中文扫描）。
-   - 亦可使用 `tools/i18n/add-keys.ps1 -Data <utf8-json>` 批量落地语义键。
+   - 亦可使用 `tools/i18n/add-new-keys.ps1 -Data <utf8-json>` 批量落地语义键。
 
 **回退链**：当前语言词典 → en（懒加载缓存）→ 键本身；中文旧键经 `_legacy.json` 归一化后同轨查询。缺键退出时写入 `%LocalAppData%\SideDesk\Logs\lang-missing.log`。
 

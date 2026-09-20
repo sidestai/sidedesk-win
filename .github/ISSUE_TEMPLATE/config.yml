@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 开发流程与 PR 自查单
+    url: https://github.com/gozhhu/sidedesk-win/blob/main/docs/workflow.md
+    about: 提交前先读开发飞轮（issue → 分支 → 测试 → CI → 合并验收）

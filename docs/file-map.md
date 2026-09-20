@@ -1,0 +1,31 @@
+# 关键文件地图
+
+找功能入口先查这里，避免在巨文件里盲搜。
+
+## 巨型文件（改动先看 partial 结构）
+
+> 只登记身份与职责（体量等状态数据必腐，不入表；对象级注册见 `registry.json`）
+
+| 文件 | 内容 |
+|---|---|---|
+| `src/SideDesk/Views/SettingsWindow.xaml.cs` | 设置主窗体（全库最大）；已拆 `.ApiKey` `.HtmlPlugins` `.LlmKeys` `.MyData` partial |
+| `src/SideDesk/App.xaml.cs` | 启动装配、主题切换、全局热键、托盘、多语言初始化（巨文件） |
+| `src/SideDesk/Views/MainWindow.xaml.cs` | 侧栏主壳；已拆 `.FloatingContext` `.MobileVoice` `.VoiceHotkey` partial |
+| `src/SideDesk/Controls/NativeModePanel.xaml.cs` | 原生模式面板（另有 CheckIn/Countdown/Pomodoro/ScreenTime partial） |
+
+## 功能入口速查
+
+| 功能 | 入口 |
+|---|---|
+| 程序入口/Velopack 引导 | `Program.cs` |
+| i18n 核心（Lang.T/TF、词典加载） | `Framework/Lang.cs` |
+| 设置持久化 | `Settings.cs`、`Framework/AppSettings.cs` |
+| 主题/皮肤 | `Services/ThemeManager.cs` + `Themes/*.xaml` + `resources/themes/*.json` |
+| 插件加载/编译/市场 | `Services/Plugins/`（Loader/Build/MarketBridge/HtmlHost） |
+| AI 对话 | `AIChatDialog.cs`、`Services/` 下 AI 相关服务 |
+| 云盘（S3/WebDAV/百度） | `Models/S3Source.cs`、`Models/WebDavSource.cs`、`BaiduPanWindow.*`、`CloudDrivePickerWindow.*` |
+| 数据看板模板 | `Models/DataDashboard.cs` + `data-templates/builtin-templates.json` |
+| 语音/热键 | `MainWindow.*Voice*.cs` partial |
+| Win32 互操作 | `NativeMethods.cs`、`AppBarWindow.cs` |
+| 命令/转换器 | `Commands.cs`、`Converters.cs` |
+| ApiRegion 后端域名 | `Constants.cs`（开关定义在 csproj `Choose` 块） |

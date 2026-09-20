@@ -1,0 +1,169 @@
+# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│ ① 建 issue（模板：要解决的问题/背景/验收标准——异步、独立、先于代码） │
+│                    ↓                                           │
+│ ② 开分支  feat/#N-简述 / fix/#N-简述                            │
+│                    ↓                                           │
+│ ③ 按 AGENTS.md 红线实现（AI 协作：Claude Code / Qoder 均可）     │
+│                    ↓                                           │
+│ ④ 测试随代码进 tests/（新逻辑必须带测试；纯函数优先）              │
+│                    ↓                                           │
+│ ⑤ 文档随代码更新（涉及行为变化时同步 docs/ 对应篇目）             │
+│                    ↓                                           │
+│ ⑥ 提交信息带 fixes #N → push → PR                              │
+│                    ↓                                           │
+│ ⑦ CI 门禁（ci.yml）：单测 76+ / Release / 国际版构建 / i18n 零容忍 │
+│                    ↓                                           │
+│ ⑧ 仓库主人 review ──打回返工──→ 回到 ③ 原分支继续提交 → 再 push   │
+│                    ↓ 合并                                       │
+│ ⑨ 合并 = 仓库主人最终确认 → issue 自动关闭 → 下一个 issue          │
+└────────────────────────────────────────────────────────────────┘
+```
+
+## 修复方法论：修机制，不补症状
+
+适用于飞轮中发现的**任何问题**——bug、文档不一致、流程断链、模板缺规则、CI 配置错误：
+
+```
+发现问题 → 停下，先问："什么机制缺失让它能发生？"
+              ↓
+         修机制（让同类问题不再发生）
+              ↓
+         然后才补内容/修症状（当前实例）
+```
+
+**为什么**：手动补症状 = 这一次对了，下次还会漏——因为没有改变"让它发生"的条件。
+只有修了机制（加规则/加检查项/加映射/加门禁），同类问题才被系统性消灭。
+
+**已落地的机制修复实例**（教训记录）：
+
+| 问题 | 症状治疗（不够） | 机制修复（治本） |
+|---|---|---|
+| docs/issues.md 与代码同流 | 废除文件 | GitHub Issues 异步模型 + AGENTS 红线 #7 |
+| release.yml 改后 build.md 过时 | 手动补内容 | 能力↔文档映射表 + PR 检查项 #4 |
+| 8 个 issue 合并不自动关 | 手动补 PR 正文关键字 | PR 模板逐行列出 + deferred 防误关 + 里程碑归组规则 |
+| 文档引用已移走文件 | 手动改路径 | check-registry 第 5 项 docPaths 门禁 |
+| PR 正文过时（创建后新增 14 提交未反映） | 手动补一次正文 | workflow 规则"push 后更新 PR 正文" + 模板提醒 + PR 小而短命约束 |
+| PR 拆分指引只在对话中说了没落档 | 对话里的正确做法无法传递给下次会话 | workflow.md 新增 PR 拆分指引节（本行自指——落这条的机制也是修机制） |
+
+## 能力 ↔ 文档 映射（入口反查表）
+
+改了左列的能力，**必须**同步右列文档——PR 自查时按此表反查。发现文档与实况不符时，修复方式不是手动补内容了事：**先用本表反查为什么没及时更新**（缺映射？缺检查项？），修机制，机制修完再补内容。
+
+| 能力（改动触发点） | 归属文档 |
+|---|---|
+| `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节） |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令 |
+| `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
+| `.github/dependabot.yml` | 本文档（依赖环） |
+| `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
+| `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
+| `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
+| `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |
+| csproj / ApiRegion / global.json / SDK | `docs/build.md` |
+| 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |
+| 插件系统 | `docs/plugins.md` + `docs/html-plugin-spec.md` |
+| AppBar/窗口行为（全屏让位/停靠/热键） | `docs/architecture.md`（分层）+ 如涉日志则同步 `docs/observability.md` |
+| 日志观测/埋点变化 | `docs/observability.md` |
+
+> 联动教训（2026-09-20）：PR #11 正文只写了模板占位 `fixes #N` 而非实际编号，且漏归后续 issue 里程碑——
+> 导致 8 个 issue 合并时不会自动关。根因：各环表没规定"PR 正文必须列关闭关键字"+"创建时归里程碑"。补规则后修的是机制。
+
+> 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
+
+## 里程碑完结自动回顾（飞轮自动升级——批次层）
+
+里程碑内所有 issue 关闭时（`open_issues == 0`），**必须创建一个回顾 issue**：
+
+```markdown
+### 回顾：<里程碑名>
+
+1. 本批次中哪些操作靠人肉记忆？（应升为 CI 门禁）
+2. 哪些规则写进了文档但没有被执行？（需加 CI 检查或改流程）
+3. 新发现了什么类型的问题？（需建新映射规则？）
+4. 下个批次要改进什么？（创建改进 issue）
+```
+
+自动化：周期审计（audit.yml）检测到完结里程碑无回顾 issue → 自动创建。
+
+## GitHub 能力速查（标签 / 里程碑 / 合并方式）
+
+### 标签体系
+
+| 标签 | 含义 |
+|---|---|
+| `P0` ~ `P3` | 优先级：P0 致命 / P1 重要 / P2 改进 / P3 低 |
+| `deferred` | 显式延后，必须注明解锁条件 |
+| `bug` / `enhancement` | issue 模板自动打 |
+| `dependencies` | Dependabot 依赖更新 PR 专用 |
+
+### 里程碑
+
+按验收批次归拢 issue（如「重组与飞轮 v1」）——**合并范围可视**：一个里程碑 = 一个 PR 批次 = 一次主人验收。批次合并完、issue 清空，里程碑关闭。
+
+### 合并方式建议
+
+- 大批次 PR（含返工吸收的 merge commit、多 issue）：**merge commit**——保留全程叙事与提交边界
+- 单 issue 小 PR：**squash**——线性历史，一 issue 一提交
+- 无论哪种：提交信息保留 `fixes #N` / `Closes #N`（squash 时写在 squash 信息里）
+
+## PR 拆分指引
+
+**原则**：一个 PR = 一个 issue 或一小批紧密相关的 issue。生命周期越短，正文越不会过时，审查越精准。
+
+| 议题类型 | PR 规模 | 分支命名 |
+|---|---|---|
+| 单 bug 修复 | 1-3 个提交 | `fix/#N-描述` |
+| 单功能 / 单改进 | 3-10 个提交 | `feat/#N-描述` |
+| 一批相关重构 | ≤10 个提交，里程碑归组 | `refactor/#N-描述` |
+| 飞轮冷启动（仅首次） | 不限（特例，此后不再有） | — |
+
+**打回返工与拆分的关系**：主人打回 = 在原 PR 分支返工（不换分支）；如果打回原因是"这个 PR 太大了拆一下"，才另开新分支拆分。
+
+## 合并 = 仓库主人的最终确认（核心语义）
+
+- **合并前一切皆提案态**：分支上的代码、测试、文档都只是"提议"，不存在"已完成"——issue 保持 open，修复提交的 `fixes #N` 也只在合并进 main 时才触发关闭
+- **打回返工是常态，不是异常**：仓库主人有权对任何 PR 要求返工；返工 = 在**原分支**继续提交后重新 push，不换分支不换 issue
+- 协作者（不负责合并的一方）的自我定位：交付的是"待验收提案"，收到返工意见是正常工作流的一环
+
+## 各环规范
+
+| 环 | 规范 | 落点 |
+|---|---|---|
+| issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准；**创建时归入当前里程碑**（批次可视） | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
+| 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 dev 切（日常开发合入 dev，稳定后 dev→main PR 最终验收） | — |
+| 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
+| 测试 | xUnit，tests/SideDesk.Tests；新纯函数优先覆盖；InternalsVisibleTo 已配 | `tests/` |
+| 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
+| 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
+| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| CI | 六道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / 注册表双向孤儿检测 / **PR 联动审计**（GitHub 内容：正文关键字 + Framework 须 ADR）。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——门禁不消费 markdown；Release/国际版构建仅在 src/tests 有变更时执行（脚本/配置-only 变更跳过，省 ~2min）。NuGet 包缓存启用。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
+| 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
+| 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
+| 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
+| 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
+
+## PR 自查清单
+
+- [ ] 新逻辑有对应测试（`dotnet test` 全绿）
+- [ ] 用户可见文案走了 i18n 流程（keymap → gen-dicts → 补译）
+- [ ] 日志用 RuntimeLog（禁止新增裸 Debug.WriteLine）
+- [ ] **改动触发了「能力 ↔ 文档 映射表」的哪一行？对应文档已同步**
+- [ ] 提交信息含 `fixes #N`（或说明为何无关联 issue）
+
+## 本地等价命令（提交前自查 = CI 同款门禁）
+
+```powershell
+dotnet test SideDesk.slnx -c Debug
+dotnet build SideDesk.slnx -c Release
+dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
+powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（五道门禁）
+```
+
+## 建议（需仓库管理员操作）
+
+- 分支保护：main 禁 force-push、要求 CI 通过才能合并
+- 配置 secret `VPK_SIGN_PARAMS` 启用发布签名（未配置时出未签名内测包）
