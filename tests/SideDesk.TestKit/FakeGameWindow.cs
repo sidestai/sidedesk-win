@@ -47,7 +47,19 @@ namespace SideDesk.TestKit
 
             SetWindowPos(Hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
             PumpOnce();
+
+            // 非交互会话(GitHub runner)上 WS_VISIBLE 样式可能不足以让窗口真正进入可见窗口列表
+            // (实测 CI:窗口创建成功但 IsWindowVisible=false,全局 Z 序不可见)——显式 ShowWindow 兜底并输出诊断
+            if (!IsWindowVisible(Hwnd))
+            {
+                ShowWindow(Hwnd, SW_SHOW);
+                PumpOnce();
+                Console.WriteLine($"[FakeGameWindow] WS_VISIBLE 未生效,已显式 SW_SHOW,现在可见={IsWindowVisible(Hwnd)}");
+            }
         }
+
+        /// <summary>窗口当前是否系统可见（诊断用；测试断言前可自查）</summary>
+        public bool IsVisible => IsWindowVisible(Hwnd);
 
         /// <summary>泵一轮消息让窗口真正进入系统窗口管理（Z 序参与判定）。
         /// 必须 DispatchMessage：WM_PAINT 不经窗口过程处理就不会移除，纯 Peek 会死循环。</summary>
@@ -96,6 +108,8 @@ namespace SideDesk.TestKit
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern ushort RegisterClass(ref WNDCLASS wc);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr CreateWindowEx(int exStyle, ushort classAtom, string name, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
         [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmdShow);
         [DllImport("user32.dll")] private static extern IntPtr DefWindowProcW(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] private static extern bool PeekMessage(out MSG msg, IntPtr hwnd, uint min, uint max, uint remove);
         [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG msg);
@@ -111,6 +125,7 @@ namespace SideDesk.TestKit
         private static readonly IntPtr HWND_TOPMOST = new(-1);
         private const uint SWP_NOMOVE = 0x0002, SWP_NOSIZE = 0x0001, SWP_SHOWWINDOW = 0x0040;
         private const uint PM_REMOVE = 1;
+        private const int SW_SHOW = 5;
         private const uint MONITOR_DEFAULTTOPRIMARY = 1;
 
         #endregion
