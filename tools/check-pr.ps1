@@ -6,10 +6,10 @@
 # 前置条件：GH_TOKEN 环境变量已设置（ci.yml 传 GITHUB_TOKEN）
 # 用法：powershell -ExecutionPolicy Bypass -File tools/check-pr.ps1 <PR编号>
 # =============================================================================
+param([int]$PrNumber)
+
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-
-param([int]$PrNumber)
 
 if ($PrNumber -le 0) { Write-Host "非 PR 事件，跳过"; exit 0 }
 
