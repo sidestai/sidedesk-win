@@ -22,7 +22,7 @@ $errors = New-Object System.Collections.Generic.List[string]
 
 # ---------------------------------------------------------------------------
 Write-Host "[1/3] PR 正文 issue 关联检查 ..."
-$body = gh pr view $PrNumber --repo $Repo --json body -q '.body' 2>$null
+$body = (gh pr view $PrNumber --repo $Repo --json body -q '.body' 2>$null) -join "`n"
 if (-not $body) { $body = "" }
 $hasKeyword = $body -match '(?i)(fixes|closes|resolves|关联)\s+#\d+'
 if (-not $hasKeyword) {
