@@ -989,6 +989,7 @@
     }
   ],
   "logCategories": [
+    "AddShortcut",
     "AppBar",
     "BackendWS",
     "CDP",
