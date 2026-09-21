@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // NativeModePanel.xaml.cs — 原生模式面板（~11.5k 行巨文件）
 // 已拆 partial：CheckIn(签到) / Countdown(倒计时) / Pomodoro(番茄钟) / ScreenTime(屏幕时长)
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
@@ -10438,8 +10438,12 @@ namespace SideDesk.Controls
                 FontSize = FS(10),
                 Opacity = 0.75,
                 TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(12, 0, 12, 0)
+                Margin = new Thickness(6, 0, 6, 0)
             };
+            // 前景显式挂动态资源（#83 用户反馈：该行没跟随 UI 配色）——
+            // 原先它落在 BrushAccent 蓝底按钮上靠继承取白字，按钮改圆钮后宿主换成了面板底色，
+            // 继承链落到默认前景（深色主题下黑字压深底）。动态引用同时兼顾主题实时切换。
+            hotkeyText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
 
             // ③ 手机扫码（悬停浮动显示二维码，经后端 WS 中继远程语音）——由 ShowPhoneScanEntry 控制显隐，隐藏时不构建该行及悬停订阅（二维码浮层为懒构建，不会触发）
             Border? scanRow = null;
@@ -10458,19 +10462,24 @@ namespace SideDesk.Controls
                     Opacity = 0.85,
                     TextAlignment = TextAlignment.Center
                 };
+                scanText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain"); // 同热键行：面板底色上要走主题正文色
                 scanRow.Child = scanText;
             }
 
-            // 状态文本（放入按钮内部，不再作为按钮右侧的独立元素）
+            // 状态文本（圆钮下方的常驻状态行）
             var statusText = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("common.ready"),
                 FontSize = FS(10),
                 Opacity = 0.85,
                 TextAlignment = TextAlignment.Center,
-                Foreground = (Brush)FindResource("BrushAccentText"),
                 Name = "VoiceInputStatus"
             };
+            // 同样挂动态资源：状态行现在落在面板底色上，BrushAccentText（白）在浅色主题下会看不见
+            statusText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
+            // 空闲不留"就绪"行（#83 用户反馈）：文本回到就绪占位即收起，其余状态（聆听/识别/错误/远程）显示。
+            // 所有状态写入统一走 SetVoiceStatus（Emoji.Wpf.TextBlock 没有 TextChanged 事件可挂）
+            statusText.Visibility = Visibility.Collapsed;
 
             // 模型选择器（#71）：圆钮上方一行"当前模型"，点击上拉三段式选择器
             // （微屏提供的 API / 分割线 / 已添加自定义模型 / 底部添加）
@@ -10527,13 +10536,13 @@ namespace SideDesk.Controls
                         {
                             _voiceSessionText += recognizedText;
                             var shown = Framework.Lang.TF("nativePanel.recognized", _voiceSessionText);
-                            statusText.Text = shown;
+                            SetVoiceStatus(statusText, shown);
                             orb.ShowBubble(shown); // 气泡随识别结果实时刷新（状态通知，见 #84）
                             VoiceTextChanged?.Invoke(_voiceSessionText);
                         }
                         else
                         {
-                            statusText.Text = Framework.Lang.TF("nativePanel.recognized", recognizedText);
+                            SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.recognized", recognizedText));
                             HandleVoiceInput(recognizedText);
                         }
                     });
@@ -10545,7 +10554,7 @@ namespace SideDesk.Controls
                     Dispatcher.Invoke(() =>
                     {
                         orb.SetRecording(false);
-                        statusText.Text = Framework.Lang.T("common.ready");
+                        SetVoiceStatus(statusText, Framework.Lang.T("common.ready"));
                         _isVoiceRecording = false;
                         _voiceSession = false;
                         _voiceSessionByRemote = false; // 一并复位远程会话标志，避免残留影响下一轮会话的路径判定
@@ -10556,7 +10565,7 @@ namespace SideDesk.Controls
                 _recognizer.InputLevel += orb.OnLevel;
 
                 if (!_recognizer.IsAvailable)
-                    statusText.Text = Framework.Lang.TF("nativePanel.voiceInitializationFailed", "no available engine");
+                    SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.voiceInitializationFailed", "no available engine"));
 
                 // 点击切换录音：点击开始，再点一次停止（不再按住；Ctrl+B 走同一套启停路径）
                 orb.ToggleRequested += async on =>
@@ -10573,8 +10582,19 @@ namespace SideDesk.Controls
             }
             catch (Exception ex)
             {
-                statusText.Text = Framework.Lang.TF("nativePanel.voiceInitializationFailed", ex.Message);
+                SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.voiceInitializationFailed", ex.Message));
             }
+        }
+
+        /// <summary>
+        /// 语音状态行写入的唯一入口：文本为"就绪"占位时整行收起（#83 用户反馈：不需要就绪行），
+        /// 其余状态（聆听/识别结果/初始化失败/远程）显示。所有状态写入路径都必须走这里，
+        /// 否则会出现"该显示时没显示/该收起时留一行空文案"的不一致。
+        /// </summary>
+        private static void SetVoiceStatus(TextBlock status, string text)
+        {
+            status.Text = text;
+            status.Visibility = text == Framework.Lang.T("common.ready") ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void StartVoiceRecognition(TextBlock statusText, VoiceOrbButton? orb)
@@ -10583,12 +10603,12 @@ namespace SideDesk.Controls
             {
                 _isVoiceRecording = true;
                 orb?.SetRecording(true); // Logo/文字隐藏 → 声波柱随音量震动（热键与远程路径同样走这里）
-                statusText.Text = Framework.Lang.T("nativePanel.listening");
+                SetVoiceStatus(statusText, Framework.Lang.T("nativePanel.listening"));
                 _recognizer?.StartMic();
             }
             catch (Exception ex)
             {
-                statusText.Text = Framework.Lang.TF("nativePanel.failedToStart", ex.Message);
+                SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.failedToStart", ex.Message));
                 _isVoiceRecording = false;
                 orb?.SetRecording(false);
             }
@@ -10604,7 +10624,7 @@ namespace SideDesk.Controls
             }
             catch (Exception ex)
             {
-                statusText.Text = Framework.Lang.TF("nativePanel.failedToStop", ex.Message);
+                SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.failedToStop", ex.Message));
             }
         }
 
@@ -10711,7 +10731,7 @@ namespace SideDesk.Controls
                 // 麦克风恢复（SAPI 特有）已下沉到 SapiVoiceRecognizer 收尾自动处理
                 _recognizer.StartStream(audioStream);
                 StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
-                if (_voiceStatusRef != null) _voiceStatusRef.Text = Framework.Lang.T("nativePanel.voiceRemoteListening");
+                if (_voiceStatusRef != null) SetVoiceStatus(_voiceStatusRef, Framework.Lang.T("nativePanel.voiceRemoteListening"));
                 return _isVoiceRecording;
             }
             catch (Exception ex)
@@ -10804,7 +10824,7 @@ namespace SideDesk.Controls
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (_voiceQrStatusRef != null) _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voicePhoneConnected");
-                if (_voiceStatusRef != null && !_isVoiceRecording) _voiceStatusRef.Text = Framework.Lang.T("nativePanel.voicePhoneConnected");
+                if (_voiceStatusRef != null && !_isVoiceRecording) SetVoiceStatus(_voiceStatusRef, Framework.Lang.T("nativePanel.voicePhoneConnected"));
             }));
         }
 

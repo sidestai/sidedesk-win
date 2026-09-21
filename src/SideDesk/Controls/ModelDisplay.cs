@@ -33,10 +33,11 @@ internal static class ModelDisplay
         ["cohere"] = ("🔗", "Cohere"),
     };
 
-    /// <summary>deepseek 模型 ID → 版本简写（V4.1 Flash 为 2026-09 现行规范 ID）。</summary>
+    /// <summary>deepseek 模型 ID → 版本简写（V4.1 Flash 为 2026-09 现行规范 ID）。
+    /// 大小写规整：Flash 用首字母大写（全大写 FLASH 在小面板里更宽且更吵，2026-09-21 用户定稿）。</summary>
     private static readonly System.Collections.Generic.Dictionary<string, string> DeepseekModelShort = new()
     {
-        ["deepseek-flash"] = "DS 4.1 FLASH",
+        ["deepseek-flash"] = "DS 4.1 Flash",
         ["deepseek-v4-pro"] = "DS V4 Pro",
     };
 
@@ -55,6 +56,7 @@ internal static class ModelDisplay
         return string.IsNullOrWhiteSpace(model.DefaultModelId) ? model.Name : model.DefaultModelId;
     }
 
-    /// <summary>选择器行 / 当前模型行的完整展示："🐋 DS 4.1 Flash"。</summary>
+    /// <summary>选择器行 / 当前模型行的完整展示："🐋 DS 4.1 Flash"。
+    /// 侧栏面板最窄约 97px：展示串要能整行放下（2026-09-21 实机截图确认 "DS 4.1 FLASH" 被面板右缘截断成 "DS 4.1 FLA"）。</summary>
     internal static string Display(AIModelInfo model) => $"{Logo(model)} {Short(model)}";
 }

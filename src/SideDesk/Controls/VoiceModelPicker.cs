@@ -32,11 +32,13 @@ public static class VoiceModelPicker
             Opacity = 0.9,
             TextAlignment = TextAlignment.Center,
         };
-        text.SetResourceReference(TextBlock.ForegroundProperty, "BrushAccentText");
+        // 面板底色上的普通文本，用主题正文色（原 BrushAccentText=白是给蓝底按钮配的，浅色主题下会看不见）
+        text.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
         var row = new Border
         {
             Background = Brushes.Transparent,
-            Padding = new Thickness(12, 3, 12, 3),
+            // 窄面板留白从 12 收到 2：侧栏最窄 ~97px，12+12 会把"🐋 DS 4.1 Flash"挤到面板右缘外截断
+            Padding = new Thickness(2, 3, 2, 3),
             Cursor = Cursors.Hand,
             Child = text,
             ToolTip = Framework.Lang.T("voice.model.providedApi"),
