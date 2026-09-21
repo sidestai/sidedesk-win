@@ -98,6 +98,8 @@ namespace SideDesk
                 string text = panel.StopVoiceFromHotkey();
                 // 本次按键已完成停止：同键切换时压制各窗口紧随的启动事件，实现「再按一次停止」
                 _lastVoiceStopAt = DateTime.UtcNow;
+                // ASR 观测（#82）：识别文本必须留痕——此前空文本静默 return，语音链路断在应用侧无从取证
+                Framework.RuntimeLog.Info($"[VoiceHotkey] ASR 结果: " + (string.IsNullOrWhiteSpace(text) ? "(空)" : $"[{text.Length}字] {text}"));
                 if (string.IsNullOrWhiteSpace(text)) return;
 
                 // 浮动窗保留最终文本，方便继续查看或点「问AI」
@@ -122,6 +124,8 @@ namespace SideDesk
         {
             try
             {
+                // ASR 观测（#82）：按钮路径同样留痕（空文本不再静默）
+                Framework.RuntimeLog.Info($"[VoiceButton] ASR 结果: " + (string.IsNullOrWhiteSpace(text) ? "(空)" : $"[{text.Length}字] {text}"));
                 if (string.IsNullOrWhiteSpace(text)) return;
 
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
@@ -156,6 +160,7 @@ namespace SideDesk
             _ = Task.Run(async () =>
             {
                 var mode = await Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
+                Framework.RuntimeLog.Info($"[VoiceHotkey] 路由结果: mode={mode ?? "null(失败)"}"); // #82 取证链
                 if (mode != "chat" && mode != "agent")
                     System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => fallback(text));
             });
