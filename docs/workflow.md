@@ -62,6 +62,8 @@
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper） | 本文档（测试环） |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
+| `Services/Voice/*`（语音识别：Whisper 引擎/引擎工厂/分段器/SAPI 兜底） | `docs/decisions/0006-whisper-asr.md` |
+| 语音模型预置与打包链（tools/whisper-downloader、release.yml 模型步骤） | `docs/build.md` 打包节 + ADR-0006 |
 | `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
 | 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |

@@ -1734,5 +1734,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ ソフトウェア使用統計機能が有効になっていません",
   "window.webMode": "ウェブモード",
   "window.webModeLoginRequired": "ウェブモードのウィンドウは先にログインが必要です",
-  "window.windowLabel": "ウィンドウ: {0}"
+  "window.windowLabel": "ウィンドウ: {0}",
+  "settings.voiceEngine": "認識エンジン",
+  "settings.voiceEngineAuto": "自動（推奨）",
+  "settings.voiceEngineWhisper": "ローカル Whisper",
+  "settings.voiceEngineSapi": "システム音声"
 }

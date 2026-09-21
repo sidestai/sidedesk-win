@@ -1734,5 +1734,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 您没有开启软件使用统计功能",
   "window.webMode": "网页模式",
   "window.webModeLoginRequired": "网页模式窗口需要先登录",
-  "window.windowLabel": "窗口：{0}"
+  "window.windowLabel": "窗口：{0}",
+  "settings.voiceEngine": "识别引擎",
+  "settings.voiceEngineAuto": "自动（推荐）",
+  "settings.voiceEngineWhisper": "本地 Whisper",
+  "settings.voiceEngineSapi": "系统语音"
 }

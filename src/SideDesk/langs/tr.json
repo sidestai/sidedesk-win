@@ -1734,5 +1734,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Yazılım kullanım istatistikleri özelliğini açmadınız",
   "window.webMode": "Web modu",
   "window.webModeLoginRequired": "Web modu pencereleri önce oturum açmayı gerektirir",
-  "window.windowLabel": "Pencere: {0}"
+  "window.windowLabel": "Pencere: {0}",
+  "settings.voiceEngine": "Tanıma motoru",
+  "settings.voiceEngineAuto": "Otomatik (önerilir)",
+  "settings.voiceEngineWhisper": "Yerel Whisper",
+  "settings.voiceEngineSapi": "Sistem konuşması"
 }

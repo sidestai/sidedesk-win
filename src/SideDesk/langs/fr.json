@@ -1734,5 +1734,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Vous n'avez pas activé les statistiques d'utilisation des logiciels",
   "window.webMode": "Mode web",
   "window.webModeLoginRequired": "Les fenêtres en mode web nécessitent d'abord une connexion",
-  "window.windowLabel": "Fenêtre : {0}"
+  "window.windowLabel": "Fenêtre : {0}",
+  "settings.voiceEngine": "Moteur de reconnaissance",
+  "settings.voiceEngineAuto": "Auto (recommandé)",
+  "settings.voiceEngineWhisper": "Whisper local",
+  "settings.voiceEngineSapi": "Parole système"
 }

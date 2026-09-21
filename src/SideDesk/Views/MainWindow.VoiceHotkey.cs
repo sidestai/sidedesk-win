@@ -92,8 +92,8 @@ namespace SideDesk
             catch { }
         }
 
-        /// <summary>停止热键：结束识别，把累计文字粘贴到当前焦点位置</summary>
-        private void VoiceHotkey_OnStop()
+        /// <summary>停止热键：结束识别（等待引擎尾段冲刷），把累计文字粘贴到当前焦点位置</summary>
+        private async void VoiceHotkey_OnStop()
         {
             try
             {
@@ -102,9 +102,10 @@ namespace SideDesk
                 // 未在录音：停止事件无事可做（同键切换时由后续启动事件开始录音）
                 if (!panel.IsVoiceRecording) { Framework.RuntimeLog.Info("[VoiceHotkey] stop 早退：未在录音（状态与UI可能脱节，#82 取证）"); return; }
 
-                string text = panel.StopVoiceFromHotkey();
-                // 本次按键已完成停止：同键切换时压制各窗口紧随的启动事件，实现「再按一次停止」
+                // 停止已受理即打点：同键切换时压制各窗口紧随的启动事件，实现「再按一次停止」
+                // （须在 await 前打点——冲刷期间到来的启动事件也属"本次按键"）
                 _lastVoiceStopAt = DateTime.UtcNow;
+                string text = await panel.StopVoiceFromHotkeyAsync();
                 // ASR 观测（#82）：识别文本必须留痕——此前空文本静默 return，语音链路断在应用侧无从取证
                 Framework.RuntimeLog.Info($"[VoiceHotkey] ASR 结果: " + (string.IsNullOrWhiteSpace(text) ? "(空)" : $"[{text.Length}字] {text}"));
                 if (string.IsNullOrWhiteSpace(text)) return;

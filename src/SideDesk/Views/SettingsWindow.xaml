@@ -1305,6 +1305,16 @@
                                              GotFocus="VoiceHotkeyBox_GotFocus" LostFocus="VoiceHotkeyBox_LostFocus"
                                              ToolTip="{l:T settings.hotkeyEditHint}"/>
                                 </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Text="{l:T settings.voiceEngine}" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource BrushTextMain}"/>
+                                    <ComboBox x:Name="voiceEngineCombo" Width="170" Margin="8,0,0,0"
+                                              SelectionChanged="VoiceEngineCombo_SelectionChanged">
+                                        <ComboBoxItem Content="{l:T settings.voiceEngineAuto}" Tag="auto"/>
+                                        <ComboBoxItem Content="{l:T settings.voiceEngineWhisper}" Tag="whisper"/>
+                                        <ComboBoxItem Content="{l:T settings.voiceEngineSapi}" Tag="sapi"/>
+                                    </ComboBox>
+                                </StackPanel>
                                 <TextBlock Text="{l:T settings.voiceHotkeyInterceptNote}"
                                            Foreground="{DynamicResource BrushTextMuted}"
                                            FontSize="{DynamicResource FontSizeSmall}"

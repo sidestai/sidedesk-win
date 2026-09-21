@@ -10380,7 +10380,7 @@ namespace SideDesk.Controls
         }
 
         private StackPanel? _voiceInputContainer;
-        private System.Speech.Recognition.SpeechRecognitionEngine? _speechEngine;
+        private Services.Voice.IVoiceRecognizer? _recognizer; // 引擎抽象（issue #44）：Whisper 优先、SAPI 兜底，由工厂选定
         private bool _isVoiceRecording = false;
         // 语音会话（热键或按钮长按触发）：累计识别文本；热键结束粘贴到焦点位置，按钮结束显示到浮动窗并复制剪贴板；
         // 按钮/状态控件引用供热键路径同步状态（工具栏未启用语音工具时容器仍会被创建）
@@ -10396,7 +10396,6 @@ namespace SideDesk.Controls
         private TextBlock? _voiceHoldTextRef;   // 按钮第一行“按住录音”文本（聆听状态指示复用）
         private Border? _voiceScanRowRef;       // “手机扫码”行（悬停打开二维码浮层）
         private bool _voiceSessionByRemote = false; // 手机扫码远程会话标志（与热键/按钮路径互斥，避免误停）
-        private bool _pendingRestoreMic = false;    // 远程会话结束后恢复麦克风输入（本地按住录音仍可用）
         private Popup? _voiceQrPopup;
         private Image? _voiceQrImageRef;
         private TextBlock? _voiceQrStatusRef;
@@ -10550,19 +10549,15 @@ namespace SideDesk.Controls
         {
             try
             {
-                _speechEngine = new System.Speech.Recognition.SpeechRecognitionEngine(
-                    new System.Globalization.CultureInfo("zh-CN"));
+                // 引擎由工厂选定（auto=Whisper 随包优先/SAPI 兜底，issue #44）；SAPI 特有物
+                //（语法/输入设备/麦克风恢复/RecognizeCompleted）已下沉到 SapiVoiceRecognizer
+                _recognizer = Services.Voice.VoiceEngineFactory.Create();
 
-                // 创建语法：识别所有语音
-                var dictationGrammar = new System.Speech.Recognition.DictationGrammar();
-                _speechEngine.LoadGrammar(dictationGrammar);
-
-                // 语音识别完成事件：会话模式（热键/按钮长按）逐句累计并实时推送显示；否则保留旧的单句行为
-                _speechEngine.SpeechRecognized += (s, e) =>
+                // 增量识别事件：会话模式（热键/按钮/远程）逐句累计并实时推送显示；否则保留单句行为
+                _recognizer.SentenceRecognized += recognizedText =>
                 {
                     Dispatcher.Invoke(() =>
                     {
-                        var recognizedText = e.Result.Text;
                         if (_voiceSession)
                         {
                             _voiceSessionText += recognizedText;
@@ -10577,8 +10572,8 @@ namespace SideDesk.Controls
                     });
                 };
 
-                // 识别结束事件：复位按钮状态（三行布局保持不变，仅复位第一行文案与配色）
-                _speechEngine.RecognizeCompleted += (s, e) =>
+                // 收尾完成：复位按钮状态（三行布局保持不变，仅复位第一行文案与配色）
+                _recognizer.Completed += () =>
                 {
                     Dispatcher.Invoke(() =>
                     {
@@ -10589,21 +10584,11 @@ namespace SideDesk.Controls
                         _isVoiceRecording = false;
                         _voiceSession = false;
                         _voiceSessionByRemote = false; // 一并复位远程会话标志，避免残留影响下一轮会话的路径判定
-                        // 远程会话结束后恢复麦克风输入，确保本地按住录音之后仍可用
-                        if (_pendingRestoreMic)
-                        {
-                            _pendingRestoreMic = false;
-                            try { _speechEngine?.SetInputToDefaultAudioDevice(); }
-                            catch (Exception exMic)
-                            {
-                                statusText.Text = Framework.Lang.TF("nativePanel.voiceInitializationFailed", exMic.Message);
-                            }
-                        }
                     });
                 };
 
-                // 设置音频输入
-                _speechEngine.SetInputToDefaultAudioDevice();
+                if (!_recognizer.IsAvailable)
+                    statusText.Text = Framework.Lang.TF("nativePanel.voiceInitializationFailed", "no available engine");
 
                 // 按住说话：按下开始录音，松开停止（捕获鼠标后在按钮外松开也会停止）
                 // 热区仅“按住录音”行：手机扫码行悬停有独立事件，不会误触发按下录音；
@@ -10614,10 +10599,10 @@ namespace SideDesk.Controls
                     holdRow.CaptureMouse();
                     e.Handled = true;
                 };
-                holdRow.PreviewMouseLeftButtonUp += (s, e) =>
+                holdRow.PreviewMouseLeftButtonUp += async (s, e) =>
                 {
                     if (holdRow.IsMouseCaptured) holdRow.ReleaseMouseCapture();
-                    string text = StopVoiceFromButton();
+                    string text = await StopVoiceFromButtonAsync(); // 等待尾段冲刷完成（最后一句不丢）
                     if (!string.IsNullOrWhiteSpace(text))
                         VoiceButtonSessionCompleted?.Invoke(text);
                     e.Handled = true;
@@ -10638,7 +10623,7 @@ namespace SideDesk.Controls
                 if (_voiceHoldTextRef != null) _voiceHoldTextRef.Text = Framework.Lang.T("nativePanel.listeningEmoji");
                 voiceBtnBorder.Background = Brushes.Red;
                 statusText.Text = Framework.Lang.T("nativePanel.listening");
-                _speechEngine?.RecognizeAsync(System.Speech.Recognition.RecognizeMode.Multiple);
+                _recognizer?.StartMic();
             }
             catch (Exception ex)
             {
@@ -10647,11 +10632,12 @@ namespace SideDesk.Controls
             }
         }
 
-        private void StopVoiceRecognition(Button voiceBtn, TextBlock statusText, Border voiceBtnBorder)
+        /// <summary>停止并等待引擎收尾（Whisper 冲刷尾段需等待转写；SAPI 即时返回，UI 复位由 Completed 驱动）</summary>
+        private async Task StopVoiceRecognitionAsync(Button voiceBtn, TextBlock statusText, Border voiceBtnBorder)
         {
             try
             {
-                _speechEngine?.RecognizeAsyncStop();
+                if (_recognizer != null) await _recognizer.StopAsync();
                 _isVoiceRecording = false;
             }
             catch (Exception ex)
@@ -10673,7 +10659,8 @@ namespace SideDesk.Controls
             {
                 if (_isVoiceRecording) return true;
                 if (_voiceInputContainer == null) _voiceInputContainer = CreateVoiceInputContainer();
-                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null || _speechEngine == null) return false;
+                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null
+                    || _recognizer == null || !_recognizer.IsAvailable) return false;
 
                 _voiceSession = true;
                 _voiceSessionByHotkey = true;
@@ -10693,12 +10680,12 @@ namespace SideDesk.Controls
         /// <summary>
         /// 全局热键停止语音识别：返回本轮会话累计文本（仅热键启动的会话；按钮状态由 RecognizeCompleted 复位）。
         /// </summary>
-        public string StopVoiceFromHotkey()
+        public async Task<string> StopVoiceFromHotkeyAsync()
         {
             if (!_voiceSession || !_voiceSessionByHotkey) return "";
-            _voiceSession = false;
             if (_voiceBtnRef != null && _voiceStatusRef != null && _voiceBtnBorderRef != null)
-                StopVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+                await StopVoiceRecognitionAsync(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+            _voiceSession = false;
             string text = _voiceSessionText;
             _voiceSessionText = "";
             return text;
@@ -10710,7 +10697,8 @@ namespace SideDesk.Controls
             try
             {
                 if (_isVoiceRecording) return;
-                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null || _speechEngine == null) return;
+                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null
+                    || _recognizer == null || !_recognizer.IsAvailable) return;
 
                 _voiceSession = true;
                 _voiceSessionByHotkey = false;
@@ -10726,12 +10714,12 @@ namespace SideDesk.Controls
         }
 
         /// <summary>按钮按住说话：松开停止录音，返回本轮累计文本（远程会话进行中时忽略，避免误停远程识别）</summary>
-        private string StopVoiceFromButton()
+        private async Task<string> StopVoiceFromButtonAsync()
         {
             if (!_voiceSession || _voiceSessionByHotkey || _voiceSessionByRemote) return "";
-            _voiceSession = false;
             if (_voiceBtnRef != null && _voiceStatusRef != null && _voiceBtnBorderRef != null)
-                StopVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+                await StopVoiceRecognitionAsync(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+            _voiceSession = false;
             string text = _voiceSessionText;
             _voiceSessionText = "";
             return text;
@@ -10749,22 +10737,17 @@ namespace SideDesk.Controls
             {
                 if (_isVoiceRecording || _voiceSession) return false;
                 if (_voiceInputContainer == null) _voiceInputContainer = CreateVoiceInputContainer();
-                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null || _speechEngine == null) return false;
+                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null
+                    || _recognizer == null || !_recognizer.IsAvailable) return false;
 
                 _voiceSession = true;
                 _voiceSessionByHotkey = false;
                 _voiceSessionByRemote = true;
                 _voiceSessionText = "";
                 VoiceTextChanged?.Invoke(""); // 浮动窗先展示“正在聆听”占位（复用现有订阅链路）
-                // 切到远程流喂入时即置位麦克风恢复兜底：无论会话以何种路径结束（正常停止/异常中止/
-                // 缓冲流被 Complete 后引擎读到流尾），RecognizeCompleted 都会触发并恢复麦克风，
-                // 保证本地按住录音/热键在远程会话结束后始终可用
-                _pendingRestoreMic = true;
-                // 音频格式为冻结协议：16kHz/16bit/单声道裸 PCM（经阻塞缓冲流喂入）
-                _speechEngine.SetInputToAudioStream(audioStream,
-                    new System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,
-                        System.Speech.AudioFormat.AudioBitsPerSample.Sixteen,
-                        System.Speech.AudioFormat.AudioChannel.Mono));
+                // 音频格式为冻结协议：16kHz/16bit/单声道裸 PCM（经阻塞缓冲流喂入）；
+                // 麦克风恢复（SAPI 特有）已下沉到 SapiVoiceRecognizer 收尾自动处理
+                _recognizer.StartStream(audioStream);
                 StartVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
                 if (_voiceStatusRef != null) _voiceStatusRef.Text = Framework.Lang.T("nativePanel.voiceRemoteListening");
                 return _isVoiceRecording;
@@ -10783,14 +10766,13 @@ namespace SideDesk.Controls
         /// 结束后在 RecognizeCompleted 中恢复麦克风输入，确保本地按住录音之后仍可用；
         /// 异常中止（手机断连/超时）同样走此路径，是否粘贴由编排层定夺。
         /// </summary>
-        public string StopVoiceFromRemote()
+        public async Task<string> StopVoiceFromRemoteAsync()
         {
             if (!_voiceSession || !_voiceSessionByRemote) return "";
-            _voiceSession = false;
             _voiceSessionByRemote = false;
-            _pendingRestoreMic = true; // RecognizeCompleted 时恢复 SetInputToDefaultAudioDevice
             if (_voiceBtnRef != null && _voiceStatusRef != null && _voiceBtnBorderRef != null)
-                StopVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+                await StopVoiceRecognitionAsync(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+            _voiceSession = false;
             string text = _voiceSessionText;
             _voiceSessionText = "";
             return text;
