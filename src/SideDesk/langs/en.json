@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Verifying login status with the server…",
   "settings.viewDashboards": "📊 View Dashboards",
   "settings.virtualDesktopUnsupported": "The current system does not support virtual desktops, or there is only one desktop.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (recommended)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Same as the other voice hotkey, please choose another",
   "settings.voiceHotkeyHint": "Press the start key in any app to begin voice recognition (recognized text is shown live in the AI Picks floating window, and the voice button shows the state change); press the stop key to finish and paste the text at the current focus position",
   "settings.voiceHotkeyInterceptNote": "Note: click a box and press a key combination to change it; when enabled, the hotkeys are intercepted globally (default Ctrl+B conflicts with the browser bold shortcut)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Software usage statistics is not enabled",
   "window.webMode": "Web mode",
   "window.webModeLoginRequired": "Web-mode windows require login first",
-  "window.windowLabel": "Window: {0}",
-  "settings.voiceEngine": "Recognition engine",
-  "settings.voiceEngineAuto": "Auto (recommended)",
-  "settings.voiceEngineWhisper": "Local Whisper",
-  "settings.voiceEngineSapi": "System speech"
+  "window.windowLabel": "Window: {0}"
 }

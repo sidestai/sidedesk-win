@@ -1661,5 +1661,6 @@
   "未配置模型": "No model configured",
   "暂无已配置的内置模型": "No built-in model configured",
   "暂无自定义模型": "No custom model yet",
-  "请填写 Base URL、模型 ID 与 API Key": "Please fill in Base URL, model ID and API key"
+  "请填写 Base URL、模型 ID 与 API Key": "Please fill in Base URL, model ID and API key",
+  "SenseVoice（推荐）": "SenseVoice (recommended)"
 }

@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "서버와 로그인 상태를 확인하는 중…",
   "settings.viewDashboards": "📊 대시보드 보기",
   "settings.virtualDesktopUnsupported": "현재 시스템이 가상 데스크톱을 지원하지 않거나 데스크톱이 1개뿐입니다.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice(권장)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "다른 음성 단축키와 같습니다. 다른 것으로 변경하세요",
   "settings.voiceHotkeyHint": "아무 앱에서나 시작 키를 누르면 음성 인식이 시작됩니다(인식 내용은 AI 추천 플로팅 창에 실시간 표시되고, 하단 음성 버튼에도 상태가 동기 표시됩니다). 중지 키를 누르면 종료되고 텍스트가 현재 포커스 위치에 붙여넣어집니다",
   "settings.voiceHotkeyInterceptNote": "참고: 입력란을 클릭한 후 키 조합을 누르면 변경됩니다. 활성화하면 해당 단축키가 전역으로 가로채집니다(기본 Ctrl+B는 브라우저 굵게 단축키와 중복됨)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 소프트웨어 사용 통계 기능이 켜져 있지 않습니다",
   "window.webMode": "웹 모드",
   "window.webModeLoginRequired": "웹 모드 창은 먼저 로그인해야 합니다",
-  "window.windowLabel": "창: {0}",
-  "settings.voiceEngine": "인식 엔진",
-  "settings.voiceEngineAuto": "자동 (권장)",
-  "settings.voiceEngineWhisper": "로컬 Whisper",
-  "settings.voiceEngineSapi": "시스템 음성"
+  "window.windowLabel": "창: {0}"
 }

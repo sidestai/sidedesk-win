@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Verificando el estado de sesión con el servidor…",
   "settings.viewDashboards": "📊 Ver paneles",
   "settings.virtualDesktopUnsupported": "El sistema actual no admite escritorios virtuales, o solo hay un escritorio.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (recomendado)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Igual que el otro atajo de voz; elige otro",
   "settings.voiceHotkeyHint": "Pulsa la tecla de inicio en cualquier aplicación para empezar el reconocimiento de voz (el texto reconocido se muestra en vivo en la ventana flotante de Sugerencias de IA y el botón de voz indica el estado); pulsa la tecla de detención para finalizar y pegar el texto en la posición con foco",
   "settings.voiceHotkeyInterceptNote": "Nota: haz clic en un campo y pulsa una combinación de teclas para cambiarla; cuando está activado, los atajos se interceptan globalmente (por defecto Ctrl+B coincide con el atajo de negrita del navegador)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ No has activado las estadísticas de uso de software",
   "window.webMode": "Modo web",
   "window.webModeLoginRequired": "Las ventanas en modo web requieren iniciar sesión primero",
-  "window.windowLabel": "Ventana: {0}",
-  "settings.voiceEngine": "Motor de reconocimiento",
-  "settings.voiceEngineAuto": "Automático (recomendado)",
-  "settings.voiceEngineWhisper": "Whisper local",
-  "settings.voiceEngineSapi": "Voz del sistema"
+  "window.windowLabel": "Ventana: {0}"
 }

@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Verificando o estado de login com o servidor…",
   "settings.viewDashboards": "📊 Ver painéis",
   "settings.virtualDesktopUnsupported": "O sistema atual não suporta áreas de trabalho virtuais ou há apenas uma área de trabalho.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (recomendado)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Igual ao outro atalho de voz; escolha outro",
   "settings.voiceHotkeyHint": "Pressione a tecla de início em qualquer aplicativo para começar o reconhecimento de voz (o texto reconhecido é exibido ao vivo na janela flutuante de Sugestões de IA e o botão de voz mostra o estado); pressione a tecla de parada para terminar e colar o texto na posição com foco",
   "settings.voiceHotkeyInterceptNote": "Nota: clique em um campo e pressione uma combinação de teclas para alterá-la; quando ativados, os atalhos são interceptados globalmente (por padrão Ctrl+B conflita com o atalho de negrito do navegador)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Você não ativou as estatísticas de uso de software",
   "window.webMode": "Modo web",
   "window.webModeLoginRequired": "Janelas em modo web exigem login primeiro",
-  "window.windowLabel": "Janela: {0}",
-  "settings.voiceEngine": "Motor de reconhecimento",
-  "settings.voiceEngineAuto": "Automático (recomendado)",
-  "settings.voiceEngineWhisper": "Whisper local",
-  "settings.voiceEngineSapi": "Fala do sistema"
+  "window.windowLabel": "Janela: {0}"
 }

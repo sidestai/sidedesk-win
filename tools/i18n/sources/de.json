@@ -1328,5 +1328,6 @@
   "暂无已配置的内置模型": "Kein integriertes Modell konfiguriert",
   "暂无自定义模型": "Noch kein eigenes Modell",
   "移除": "Entfernen",
-  "请填写 Base URL、模型 ID 与 API Key": "Bitte Base URL, Modell-ID und API-Key ausfüllen"
+  "请填写 Base URL、模型 ID 与 API Key": "Bitte Base URL, Modell-ID und API-Key ausfüllen",
+  "SenseVoice（推荐）": "SenseVoice (empfohlen)"
 }

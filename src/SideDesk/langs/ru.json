@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Проверка состояния входа на сервере…",
   "settings.viewDashboards": "📊 Просмотр панелей",
   "settings.virtualDesktopUnsupported": "Текущая система не поддерживает виртуальные рабочие столы, либо существует только один стол.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (рекомендуется)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Совпадает с другой голосовой горячей клавишей, выберите другую",
   "settings.voiceHotkeyHint": "Нажмите клавишу начала в любом приложении, чтобы запустить распознавание речи (распознанный текст отображается в реальном времени в плавающем окне «Рекомендации ИИ», кнопка голоса показывает состояние); нажмите клавишу остановки, чтобы завершить и вставить текст в текущую позицию фокуса",
   "settings.voiceHotkeyInterceptNote": "Примечание: щёлкните по полю и нажмите комбинацию клавиш, чтобы изменить её; при включении горячие клавиши перехватываются глобально (по умолчанию Ctrl+B совпадает с сочетанием «жирный» в браузере)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Вы не включили статистику использования программ",
   "window.webMode": "Веб-режим",
   "window.webModeLoginRequired": "Окна в веб-режиме требуют предварительного входа",
-  "window.windowLabel": "Окно: {0}",
-  "settings.voiceEngine": "Движок распознавания",
-  "settings.voiceEngineAuto": "Авто (рекомендуется)",
-  "settings.voiceEngineWhisper": "Локальный Whisper",
-  "settings.voiceEngineSapi": "Системная речь"
+  "window.windowLabel": "Окно: {0}"
 }

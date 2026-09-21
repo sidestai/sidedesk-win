@@ -49,6 +49,9 @@ namespace SideDesk
         private bool _isHoverExpanded = false;
         private bool _allowZOrderChange = false; // 自身主动发起 Z 序变更（全屏让位）时置 true，PreventMoveHook 据此放行
         private bool _fullscreenYielded = false; // 当前是否因全屏应用而让位（沉底）中——退出通知据此决定是否恢复
+        private IntPtr _yieldTriggerHwnd = IntPtr.Zero; // 触发本次让位的前台窗口——看门狗据此判断让位条件是否仍成立
+        private int _yieldInvalidTicks = 0; // 让位条件连续失效计数（过滤加载/切换的瞬时闪断，达阈值才恢复）
+        private const int YieldRecoverTicks = 6; // 250ms × 6 = 1.5s：Win+D 最小化游戏后侧栏恢复置顶的等待上限
         private DispatcherTimer? _topmostWatchdog; // 常驻置顶看门狗：周期自检 topmost 位，兜底无消息的摘除路径（#52）
 
         #endregion
@@ -424,12 +427,14 @@ namespace SideDesk
                     case AppBarNotify.ABN_FULLSCREENAPP:
                         // 全屏让位（ABN_FULLSCREENAPP 是全局通知，不区分显示器）：
                         // 只对"与自身同屏"的全屏应用让位——副屏放全屏视频不应把主屏侧栏压底；
-                        // 且只在自己让过位后才恢复置顶，避免虚假恢复干扰 Z 序、错过退出通知时侧栏永久沉底
+                        // 且只在自己让过位后才恢复置顶，避免虚假恢复干扰 Z 序。
+                        // 退出通知可能不来（如 Win+D 最小化游戏时实测缺席）→ 看门狗让位自检兜底恢复
                         bool fullscreenEntering = lParam.ToInt64() != 0;
                         if (fullscreenEntering)
                         {
                             if (IsFullscreenAppOnMyMonitor(hwnd))
                             {
+                                _yieldTriggerHwnd = NativeMethods.GetForegroundWindow(); // 记录触发窗，供看门狗判活
                                 _allowZOrderChange = true;
                                 try
                                 {
@@ -443,15 +448,7 @@ namespace SideDesk
                         }
                         else if (_fullscreenYielded)
                         {
-                            _allowZOrderChange = true;
-                            try
-                            {
-                                // 全屏退出，恢复常驻置顶（与 MainWindow.xaml Topmost=True 保持一致）
-                                NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_TOPMOST, 0, 0, 0, 0,
-                                    SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
-                            }
-                            finally { _allowZOrderChange = false; }
-                            _fullscreenYielded = false;
+                            RestoreFromFullscreenYield(hwnd);
                         }
                         break;
                 }
@@ -517,9 +514,66 @@ namespace SideDesk
             _topmostWatchdog.Tick += (s, e) =>
             {
                 var hwnd = _registeredHwnd != IntPtr.Zero ? _registeredHwnd : new WindowInteropHelper(this).Handle;
-                if (hwnd != IntPtr.Zero) EnsureTopmost(hwnd);
+                if (hwnd == IntPtr.Zero) return;
+                if (_fullscreenYielded)
+                {
+                    // 让位状态自检：触发窗已销毁/最小化/不再整屏覆盖本屏（Win+D 最小化游戏、错过 ABN
+                    // 退出通知等），连续失效达阈值即恢复置顶——否则侧栏沉在桌面层下永久"隐藏"（#52）
+                    if (IsYieldTriggerStillFullscreen(hwnd)) _yieldInvalidTicks = 0;
+                    else if (++_yieldInvalidTicks >= YieldRecoverTicks) RestoreFromFullscreenYield(hwnd);
+                }
+                else
+                {
+                    EnsureTopmost(hwnd);
+                }
             };
             _topmostWatchdog.Start();
+        }
+
+        /// <summary>
+        /// 本次全屏让位的触发窗口是否仍处于"整屏覆盖本屏"的全屏状态：
+        /// 窗口已销毁/最小化/不再覆盖本 AppBar 所在显示器，即视为让位条件失效，应恢复置顶。
+        /// 注意不能用"前台是否全屏"判断——无边框全屏游戏挂后台 + 用户在副屏工作是合法让位场景。
+        /// </summary>
+        private bool IsYieldTriggerStillFullscreen(IntPtr myHwnd)
+        {
+            var trigger = _yieldTriggerHwnd;
+            if (trigger == IntPtr.Zero || trigger == myHwnd) return false;
+            if (!NativeMethods.IsWindow(trigger) || NativeMethods.IsIconic(trigger) ||
+                !NativeMethods.IsWindowVisible(trigger)) return false;
+            var triggerMon = NativeMethods.MonitorFromWindow(trigger, NativeMethods.MONITOR_DEFAULTTONEAREST);
+            var myMon = NativeMethods.MonitorFromWindow(myHwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
+            if (triggerMon == IntPtr.Zero || triggerMon != myMon) return false;
+            var info = new MONITORINFO();
+            info.cbSize = Marshal.SizeOf<MONITORINFO>();
+            if (!NativeMethods.GetMonitorInfo(triggerMon, ref info)) return false;
+            if (!NativeMethods.GetWindowRect(trigger, out var rect)) return false;
+            return CoversMonitor(rect, info.rcMonitor);
+        }
+
+        /// <summary>窗口矩形是否完整覆盖显示器区域（纯函数便于单测）。</summary>
+        internal static bool CoversMonitor(RECT window, RECT monitor)
+            => window.Left <= monitor.Left && window.Top <= monitor.Top
+               && window.Right >= monitor.Right && window.Bottom >= monitor.Bottom;
+
+        /// <summary>
+        /// 从全屏让位中恢复常驻置顶（与 MainWindow.xaml Topmost=True 保持一致）。
+        /// ABN_FULLSCREENAPP 退出分支与看门狗让位自检共用；错过退出通知时由看门狗兜底调用。
+        /// </summary>
+        private void RestoreFromFullscreenYield(IntPtr hwnd)
+        {
+            _allowZOrderChange = true;
+            try
+            {
+                NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_TOPMOST, 0, 0, 0, 0,
+                    SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
+            }
+            finally { _allowZOrderChange = false; }
+            _fullscreenYielded = false;
+            _yieldTriggerHwnd = IntPtr.Zero;
+            _yieldInvalidTicks = 0;
+            Framework.RuntimeLog.Debug("[AppBar] 全屏让位结束（退出通知或看门狗自检），恢复常驻置顶");
+            LogEvent("FullscreenYieldRestored");
         }
 
         /// <summary>

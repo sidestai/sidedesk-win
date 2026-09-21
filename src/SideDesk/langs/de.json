@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Anmeldestatus wird mit dem Server abgeglichen …",
   "settings.viewDashboards": "📊 Dashboards anzeigen",
   "settings.virtualDesktopUnsupported": "Das aktuelle System unterstützt keine virtuellen Desktops, oder es gibt nur einen Desktop.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (empfohlen)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Identisch mit dem anderen Sprach-Hotkey, bitte wählen Sie einen anderen",
   "settings.voiceHotkeyHint": "Drücken Sie in einer beliebigen App die Starttaste, um die Spracherkennung zu beginnen (der erkannte Text wird live im KI-Empfehlungsfenster angezeigt, die Sprachschaltfläche zeigt den Status); drücken Sie die Stopp-Taste, um zu beenden und den Text an der aktuellen Fokusposition einzufügen",
   "settings.voiceHotkeyInterceptNote": "Hinweis: Klicken Sie in ein Feld und drücken Sie eine Tastenkombination, um sie zu ändern; wenn aktiviert, werden die Hotkeys global abgefangen (das standardmäßige Ctrl+B kollidiert mit der Fett-Schaltfläche des Browsers)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Sie haben die Software-Nutzungsstatistik nicht aktiviert",
   "window.webMode": "Web-Modus",
   "window.webModeLoginRequired": "Fenster im Web-Modus erfordern zuerst eine Anmeldung",
-  "window.windowLabel": "Fenster: {0}",
-  "settings.voiceEngine": "Erkennungs-Engine",
-  "settings.voiceEngineAuto": "Automatisch (empfohlen)",
-  "settings.voiceEngineWhisper": "Lokales Whisper",
-  "settings.voiceEngineSapi": "System-Sprache"
+  "window.windowLabel": "Fenster: {0}"
 }

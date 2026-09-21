@@ -1312,5 +1312,6 @@
   "暂无已配置的内置模型": "Yapılandırılmış yerleşik model yok",
   "暂无自定义模型": "Henüz özel model yok",
   "移除": "Kaldır",
-  "请填写 Base URL、模型 ID 与 API Key": "Base URL, model kimliği ve API anahtarını doldurun"
+  "请填写 Base URL、模型 ID 与 API Key": "Base URL, model kimliği ve API anahtarını doldurun",
+  "SenseVoice（推荐）": "SenseVoice (önerilen)"
 }

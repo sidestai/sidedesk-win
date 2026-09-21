@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Verifica dello stato di accesso con il server…",
   "settings.viewDashboards": "📊 Vedi dashboard",
   "settings.virtualDesktopUnsupported": "Il sistema attuale non supporta i desktop virtuali, oppure c'è un solo desktop.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (consigliato)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Uguale all'altra scorciatoia vocale, scegline un'altra",
   "settings.voiceHotkeyHint": "Premi il tasto di avvio in qualsiasi app per iniziare il riconoscimento vocale (il testo riconosciuto appare in tempo reale nella finestra flottante Suggerimenti IA e il pulsante vocale mostra lo stato); premi il tasto di arresto per terminare e incollare il testo nella posizione attiva",
   "settings.voiceHotkeyInterceptNote": "Nota: fai clic su un campo e premi una combinazione di tasti per modificarla; se attive, le scorciatoie vengono intercettate globalmente (per impostazione predefinita Ctrl+B è in conflitto con la scorciatoia grassetto del browser)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Non hai attivato le statistiche di utilizzo del software",
   "window.webMode": "Modalità web",
   "window.webModeLoginRequired": "Le finestre in modalità web richiedono prima l'accesso",
-  "window.windowLabel": "Finestra: {0}",
-  "settings.voiceEngine": "Motore di riconoscimento",
-  "settings.voiceEngineAuto": "Automatico (consigliato)",
-  "settings.voiceEngineWhisper": "Whisper locale",
-  "settings.voiceEngineSapi": "Voce di sistema"
+  "window.windowLabel": "Finestra: {0}"
 }

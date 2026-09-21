@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "正在向服务器确认登录状态…",
   "settings.viewDashboards": "📊 查看数据看板",
   "settings.virtualDesktopUnsupported": "当前系统不支持虚拟桌面，或仅有 1 个桌面。",
+  "settings.voiceEngine": "识别引擎",
+  "settings.voiceEngineAuto": "自动（推荐）",
+  "settings.voiceEngineSapi": "系统语音",
+  "settings.voiceEngineSenseVoice": "SenseVoice（推荐）",
+  "settings.voiceEngineWhisper": "本地 Whisper",
   "settings.voiceHotkeyDuplicate": "与另一个语音快捷键相同，请换一个",
   "settings.voiceHotkeyHint": "任意应用中按启动键开始语音识别（识别内容实时显示在 AI推荐 浮动窗，底部语音按钮同步提示状态），按停止键结束并把文字粘贴到当前焦点位置",
   "settings.voiceHotkeyInterceptNote": "注：点击输入框后按下组合键即可修改；开启后会拦截对应快捷键（默认 Ctrl+B 与浏览器加粗快捷键相同）",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 您没有开启软件使用统计功能",
   "window.webMode": "网页模式",
   "window.webModeLoginRequired": "网页模式窗口需要先登录",
-  "window.windowLabel": "窗口：{0}",
-  "settings.voiceEngine": "识别引擎",
-  "settings.voiceEngineAuto": "自动（推荐）",
-  "settings.voiceEngineWhisper": "本地 Whisper",
-  "settings.voiceEngineSapi": "系统语音"
+  "window.windowLabel": "窗口：{0}"
 }

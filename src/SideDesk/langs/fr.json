@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Vérification de l'état de connexion auprès du serveur…",
   "settings.viewDashboards": "📊 Voir les tableaux de bord",
   "settings.virtualDesktopUnsupported": "Le système actuel ne prend pas en charge les bureaux virtuels, ou il n'y a qu'un seul bureau.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (recommandé)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Identique à l'autre raccourci vocal, veuillez en choisir un autre",
   "settings.voiceHotkeyHint": "Appuyez sur la touche de démarrage dans n'importe quelle application pour lancer la reconnaissance vocale (le texte reconnu s'affiche en direct dans la fenêtre flottante Suggestions IA, et le bouton vocal indique l'état) ; appuyez sur la touche d'arrêt pour terminer et coller le texte à la position active",
   "settings.voiceHotkeyInterceptNote": "Remarque : cliquez sur un champ puis appuyez sur une combinaison de touches pour la modifier ; lorsqu'ils sont activés, les raccourcis sont interceptés globalement (par défaut Ctrl+B entre en conflit avec le raccourci gras du navigateur)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Vous n'avez pas activé les statistiques d'utilisation des logiciels",
   "window.webMode": "Mode web",
   "window.webModeLoginRequired": "Les fenêtres en mode web nécessitent d'abord une connexion",
-  "window.windowLabel": "Fenêtre : {0}",
-  "settings.voiceEngine": "Moteur de reconnaissance",
-  "settings.voiceEngineAuto": "Auto (recommandé)",
-  "settings.voiceEngineWhisper": "Whisper local",
-  "settings.voiceEngineSapi": "Parole système"
+  "window.windowLabel": "Fenêtre : {0}"
 }

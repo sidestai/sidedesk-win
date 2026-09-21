@@ -1691,7 +1691,6 @@
   "🧮 变量集": "settings.variableSets",
   "🧹 清理内存": "systemCleaner.cleanMemoryButton",
   "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "settings.windowItemsSummary",
-<<<<<<< HEAD
   "内置浏览器打开": "webpopup.openBuiltin",
   "链接已复制": "webpopup.copied",
   "未检测到运行中的可分享应用": "webpopup.noRunningApp",
@@ -1742,11 +1741,10 @@
   "未配置模型": "voice.model.none",
   "暂无已配置的内置模型": "voice.model.noBuiltin",
   "暂无自定义模型": "voice.model.noCustom",
-  "请填写 Base URL、模型 ID 与 API Key": "voice.model.needAllFields"
-=======
+  "请填写 Base URL、模型 ID 与 API Key": "voice.model.needAllFields",
   "识别引擎": "settings.voiceEngine",
   "自动（推荐）": "settings.voiceEngineAuto",
   "本地 Whisper": "settings.voiceEngineWhisper",
-  "系统语音": "settings.voiceEngineSapi"
->>>>>>> origin/dev
+  "系统语音": "settings.voiceEngineSapi",
+  "SenseVoice（推荐）": "settings.voiceEngineSenseVoice"
 }

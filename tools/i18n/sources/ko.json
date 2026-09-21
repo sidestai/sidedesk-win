@@ -1312,5 +1312,6 @@
   "暂无已配置的内置模型": "설정된 기본 모델이 없습니다",
   "暂无自定义模型": "사용자 모델이 없습니다",
   "移除": "제거",
-  "请填写 Base URL、模型 ID 与 API Key": "Base URL, 모델 ID, API 키를 입력하세요"
+  "请填写 Base URL、模型 ID 与 API Key": "Base URL, 모델 ID, API 키를 입력하세요",
+  "SenseVoice（推荐）": "SenseVoice(권장)"
 }

@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "正在向伺服器確認登入狀態…",
   "settings.viewDashboards": "📊 檢視數據看板",
   "settings.virtualDesktopUnsupported": "目前系統不支援虛擬桌面，或僅有 1 個桌面。",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice（推薦）",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "與另一個語音快捷鍵相同，請換一個",
   "settings.voiceHotkeyHint": "任意應用中按啟動鍵開始語音辨識（辨識內容即時顯示在 AI推薦 浮動窗，底部語音按鈕同步提示狀態），按停止鍵結束並把文字貼到目前焦點位置",
   "settings.voiceHotkeyInterceptNote": "注：點擊輸入框後按下組合鍵即可修改；開啟後會攔截對應快捷鍵（預設 Ctrl+B 與瀏覽器加粗快捷鍵相同）",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 您沒有開啟軟體使用統計功能",
   "window.webMode": "網頁模式",
   "window.webModeLoginRequired": "網頁模式視窗需要先登入",
-  "window.windowLabel": "視窗：{0}",
-  "settings.voiceEngine": "辨識引擎",
-  "settings.voiceEngineAuto": "自動（推薦）",
-  "settings.voiceEngineWhisper": "本機 Whisper",
-  "settings.voiceEngineSapi": "系統語音"
+  "window.windowLabel": "視窗：{0}"
 }

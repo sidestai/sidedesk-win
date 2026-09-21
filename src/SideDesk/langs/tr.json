@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Sunucudan oturum durumu doğrulanıyor…",
   "settings.viewDashboards": "📊 Panoları Görüntüle",
   "settings.virtualDesktopUnsupported": "Mevcut sistem sanal masaüstlerini desteklemiyor veya yalnızca bir masaüstü var.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (önerilen)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Diğer ses kısayoluyla aynı, lütfen başka bir tane seçin",
   "settings.voiceHotkeyHint": "Herhangi bir uygulamada başlat tuşuna basarak ses tanımayı başlatın (tanınan metin AI Önerileri yüzen penceresinde canlı gösterilir, alttaki ses düğmesi de durumu eşzamanlı gösterir); durdur tuşuna basınca biter ve metin geçerli odak konumuna yapıştırılır",
   "settings.voiceHotkeyInterceptNote": "Not: giriş alanına tıklayıp bir tuş kombinasyonuna basarak değiştirebilirsiniz; etkinleştirildiğinde ilgili kısayollar global olarak yakalanır (varsayılan Ctrl+B, tarayıcının kalın yazı kısayoluyla çakışır)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Yazılım kullanım istatistikleri özelliğini açmadınız",
   "window.webMode": "Web modu",
   "window.webModeLoginRequired": "Web modu pencereleri önce oturum açmayı gerektirir",
-  "window.windowLabel": "Pencere: {0}",
-  "settings.voiceEngine": "Tanıma motoru",
-  "settings.voiceEngineAuto": "Otomatik (önerilir)",
-  "settings.voiceEngineWhisper": "Yerel Whisper",
-  "settings.voiceEngineSapi": "Sistem konuşması"
+  "window.windowLabel": "Pencere: {0}"
 }

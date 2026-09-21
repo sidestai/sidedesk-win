@@ -1,4 +1,4 @@
-<Window x:Class="SideDesk.SettingsWindow"
+﻿<Window x:Class="SideDesk.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:SideDesk.Framework"
@@ -1311,6 +1311,7 @@
                                     <ComboBox x:Name="voiceEngineCombo" Width="170" Margin="8,0,0,0"
                                               SelectionChanged="VoiceEngineCombo_SelectionChanged">
                                         <ComboBoxItem Content="{l:T settings.voiceEngineAuto}" Tag="auto"/>
+                                        <ComboBoxItem Content="{l:T settings.voiceEngineSenseVoice}" Tag="sensevoice"/>
                                         <ComboBoxItem Content="{l:T settings.voiceEngineWhisper}" Tag="whisper"/>
                                         <ComboBoxItem Content="{l:T settings.voiceEngineSapi}" Tag="sapi"/>
                                     </ComboBox>

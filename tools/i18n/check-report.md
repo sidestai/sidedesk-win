@@ -1,29 +1,29 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-20 22:28:25
+生成时间: 2026-09-21 21:19:13
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1689 |
-| en | 1689 |
-| de | 1689 |
-| es | 1689 |
-| fr | 1689 |
-| it | 1689 |
-| ja | 1689 |
-| ko | 1689 |
-| pl | 1689 |
-| pt-BR | 1689 |
-| ru | 1689 |
-| tr | 1689 |
-| zh-TW | 1689 |
-| keymap 语义键(唯一) | 1689 |
+| zh-CN | 1741 |
+| en | 1741 |
+| de | 1741 |
+| es | 1741 |
+| fr | 1741 |
+| it | 1741 |
+| ja | 1741 |
+| ko | 1741 |
+| pl | 1741 |
+| pt-BR | 1741 |
+| ru | 1741 |
+| tr | 1741 |
+| zh-TW | 1741 |
+| keymap 语义键(唯一) | 1741 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 81）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 96）
 
-### INFO（81）
+### INFO（96）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -32,6 +32,11 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTeam
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTime
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTodo
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionRuntime
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
@@ -102,6 +107,16 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.customList
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noBuiltin
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noCustom
+- [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.schemeOpened
+- [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.summonHint
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.dingtalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.feishu
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.qq
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.wechat
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.wecom
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.browserLaunchFailed
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.removed
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.teleportMovedNotice

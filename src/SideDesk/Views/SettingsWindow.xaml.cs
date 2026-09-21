@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：ApiKey / HtmlPlugins / LlmKeys / MyData
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
@@ -133,7 +133,7 @@ namespace SideDesk
             voiceStopHotkeyBox.Text = string.IsNullOrWhiteSpace(_app.AppSettings.VoiceStopHotkey) ? "Ctrl+B" : _app.AppSettings.VoiceStopHotkey;
             // 识别引擎选择（issue #44）：按 Tag 匹配设置值（auto/whisper/sapi），未知值回落 auto
             var engineTag = (_app.AppSettings.VoiceEngine ?? "auto").Trim().ToLowerInvariant();
-            voiceEngineCombo.SelectedIndex = engineTag switch { "whisper" => 1, "sapi" => 2, _ => 0 };
+            voiceEngineCombo.SelectedIndex = engineTag switch { "sensevoice" => 1, "whisper" => 2, "sapi" => 3, _ => 0 };
             UpdateVoiceHotkeyUIEnabled();
             mcpServerSwitch.IsChecked = _app.AppSettings.EnableMcpServer;
             var aiMode = _app.AppSettings.AIChatMode ?? "web";

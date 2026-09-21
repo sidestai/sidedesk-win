@@ -37,5 +37,30 @@ namespace SideDesk.Tests
         [Fact]
         public void IsTopmostRemoval_OtherWindowInsert_NotRemoval()
             => Assert.False(AppBarWindow.IsTopmostRemoval(Pos(new IntPtr(0x1234))));
+
+        // ---------- CoversMonitor（全屏让位判活：触发窗是否仍整屏覆盖显示器） ----------
+
+        private static RECT Rect(int l, int t, int r, int b)
+            => new RECT { Left = l, Top = t, Right = r, Bottom = b };
+
+        [Fact]
+        public void CoversMonitor_ExactMatch_Covers()
+            => Assert.True(AppBarWindow.CoversMonitor(Rect(0, 0, 2560, 1440), Rect(0, 0, 2560, 1440)));
+
+        [Fact]
+        public void CoversMonitor_LargerThanMonitor_Covers()
+            => Assert.True(AppBarWindow.CoversMonitor(Rect(-10, -10, 2570, 1450), Rect(0, 0, 2560, 1440)));
+
+        [Fact]
+        public void CoversMonitor_SlightlyInside_NotCovers()
+            => Assert.False(AppBarWindow.CoversMonitor(Rect(0, 0, 2559, 1440), Rect(0, 0, 2560, 1440)));
+
+        [Fact]
+        public void CoversMonitor_OffsetWindow_NotCovers()
+            => Assert.False(AppBarWindow.CoversMonitor(Rect(100, 100, 2660, 1540), Rect(0, 0, 2560, 1440)));
+
+        [Fact]
+        public void CoversMonitor_MinimizedEmptyRect_NotCovers()
+            => Assert.False(AppBarWindow.CoversMonitor(Rect(-32000, -32000, -31840, -31972), Rect(0, 0, 2560, 1440)));
     }
 }

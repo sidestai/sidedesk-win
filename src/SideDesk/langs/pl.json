@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "Sprawdzanie stanu logowania z serwerem…",
   "settings.viewDashboards": "📊 Zobacz pulpity",
   "settings.virtualDesktopUnsupported": "Bieżący system nie obsługuje pulpitów wirtualnych lub istnieje tylko jeden pulpit.",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice (zalecane)",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "Taki sam jak inny skrót głosowy, wybierz inny",
   "settings.voiceHotkeyHint": "Naciśnij klawisz startu w dowolnej aplikacji, aby rozpocząć rozpoznawanie mowy (rozpoznany tekst jest wyświetlany na żywo w pływającym oknie Podpowiedzi AI, a przycisk głosu pokazuje stan); naciśnij klawisz stopu, aby zakończyć i wkleić tekst w bieżącym miejscu fokusu",
   "settings.voiceHotkeyInterceptNote": "Uwaga: kliknij pole i naciśnij kombinację klawiszy, aby ją zmienić; po włączeniu skróty są przechwytywane globalnie (domyślnie Ctrl+B jest zgodny ze skrótem pogrubienia w przeglądarce)",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Nie włączono statystyk użytkowania oprogramowania",
   "window.webMode": "Tryb web",
   "window.webModeLoginRequired": "Okna w trybie web wymagają najpierw zalogowania",
-  "window.windowLabel": "Okno: {0}",
-  "settings.voiceEngine": "Silnik rozpoznawania",
-  "settings.voiceEngineAuto": "Auto (zalecane)",
-  "settings.voiceEngineWhisper": "Lokalny Whisper",
-  "settings.voiceEngineSapi": "Mowa systemowa"
+  "window.windowLabel": "Okno: {0}"
 }

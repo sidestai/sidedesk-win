@@ -1573,6 +1573,11 @@
   "settings.verifyingLoginStatus": "サーバーにログイン状態を確認しています…",
   "settings.viewDashboards": "📊 ダッシュボードを表示",
   "settings.virtualDesktopUnsupported": "現在のシステムは仮想デスクトップに対応していないか、デスクトップが 1 つしかありません。",
+  "settings.voiceEngine": "Recognition engine",
+  "settings.voiceEngineAuto": "Auto (recommended)",
+  "settings.voiceEngineSapi": "System speech",
+  "settings.voiceEngineSenseVoice": "SenseVoice（推奨）",
+  "settings.voiceEngineWhisper": "Local Whisper",
   "settings.voiceHotkeyDuplicate": "もう一方の音声ホットキーと同じです。別のものにしてください",
   "settings.voiceHotkeyHint": "任意のアプリで開始キーを押すと音声認識が始まります（認識内容は AI おすすめフローティングウィンドウにリアルタイム表示され、下部の音声ボタンも状態を同期表示）。停止キーを押すと終了し、テキストを現在のフォーカス位置に貼り付けます",
   "settings.voiceHotkeyInterceptNote": "注：入力欄をクリックしてからキー組み合わせを押すと変更できます。有効化後は対応するホットキーがグローバルにインターセプトされます（デフォルトの Ctrl+B はブラウザの太字ショートカットと重複します）",
@@ -1734,9 +1739,5 @@
   "window.usageStatisticsDisabledWarning": "⚠️ ソフトウェア使用統計機能が有効になっていません",
   "window.webMode": "ウェブモード",
   "window.webModeLoginRequired": "ウェブモードのウィンドウは先にログインが必要です",
-  "window.windowLabel": "ウィンドウ: {0}",
-  "settings.voiceEngine": "認識エンジン",
-  "settings.voiceEngineAuto": "自動（推奨）",
-  "settings.voiceEngineWhisper": "ローカル Whisper",
-  "settings.voiceEngineSapi": "システム音声"
+  "window.windowLabel": "ウィンドウ: {0}"
 }
