@@ -1683,5 +1683,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Nie włączono statystyk użytkowania oprogramowania",
   "window.webMode": "Tryb web",
   "window.webModeLoginRequired": "Okna w trybie web wymagają najpierw zalogowania",
-  "window.windowLabel": "Okno: {0}"
+  "window.windowLabel": "Okno: {0}",
+  "settings.voiceEngine": "Silnik rozpoznawania",
+  "settings.voiceEngineAuto": "Auto (zalecane)",
+  "settings.voiceEngineWhisper": "Lokalny Whisper",
+  "settings.voiceEngineSapi": "Mowa systemowa"
 }

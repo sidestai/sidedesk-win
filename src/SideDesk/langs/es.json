@@ -1683,5 +1683,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ No has activado las estadísticas de uso de software",
   "window.webMode": "Modo web",
   "window.webModeLoginRequired": "Las ventanas en modo web requieren iniciar sesión primero",
-  "window.windowLabel": "Ventana: {0}"
+  "window.windowLabel": "Ventana: {0}",
+  "settings.voiceEngine": "Motor de reconocimiento",
+  "settings.voiceEngineAuto": "Automático (recomendado)",
+  "settings.voiceEngineWhisper": "Whisper local",
+  "settings.voiceEngineSapi": "Voz del sistema"
 }

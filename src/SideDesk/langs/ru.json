@@ -1683,5 +1683,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Вы не включили статистику использования программ",
   "window.webMode": "Веб-режим",
   "window.webModeLoginRequired": "Окна в веб-режиме требуют предварительного входа",
-  "window.windowLabel": "Окно: {0}"
+  "window.windowLabel": "Окно: {0}",
+  "settings.voiceEngine": "Движок распознавания",
+  "settings.voiceEngineAuto": "Авто (рекомендуется)",
+  "settings.voiceEngineWhisper": "Локальный Whisper",
+  "settings.voiceEngineSapi": "Системная речь"
 }

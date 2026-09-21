@@ -1683,5 +1683,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 소프트웨어 사용 통계 기능이 켜져 있지 않습니다",
   "window.webMode": "웹 모드",
   "window.webModeLoginRequired": "웹 모드 창은 먼저 로그인해야 합니다",
-  "window.windowLabel": "창: {0}"
+  "window.windowLabel": "창: {0}",
+  "settings.voiceEngine": "인식 엔진",
+  "settings.voiceEngineAuto": "자동 (권장)",
+  "settings.voiceEngineWhisper": "로컬 Whisper",
+  "settings.voiceEngineSapi": "시스템 음성"
 }

@@ -24,6 +24,11 @@
 	<Deterministic>False</Deterministic>
 	<!-- 项目已使用 JSON 做 i18n，排除 NuGet 包卫星资源 DLL（Roslyn 等包的本地化消息） -->
 	<SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- RID 固定 win-x64：Foundry Local 原生运行时包（foundry_local.dll）只在 RID 特定资产里，restore 需要它（issue #44） -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- 输出路径不带 RID 后缀（保持 bin/<Cfg>/net10.0-windows10.0.19041/）：
+         五处硬编码该路径的打包/发布/命令脚本与插件输出路径（SystemCleaner.csproj OutputPath）零改动 -->
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
 
   <!-- API 域名区域开关：构建时传 -p:ApiRegion=zh 或 -p:ApiRegion=en 选择后端域名；不传默认 zh（见 Constants.cs） -->
@@ -72,6 +77,10 @@
     <PackageReference Include="MinimalMcp" Version="0.1.0-alpha" />
     <PackageReference Include="Newtonsoft.Json" Version="13.*" />
     <PackageReference Include="QRCoder" Version="1.6.*" />
+    <!-- 本地 Whisper 语音识别引擎（issue #44）：托管壳 + 进程内原生运行时（win-x64 12MB） -->
+    <PackageReference Include="Microsoft.AI.Foundry.Local" Version="2.0.1" />
+    <!-- 麦克风原始 PCM 采集（Whisper 需自行采集喂流；SAPI 走内置采集不需要） -->
+    <PackageReference Include="NAudio" Version="2.*" />
     <PackageReference Include="gong-wpf-dragdrop" Version="3.*" />
     <PackageReference Include="Slions.VirtualDesktop" Version="6.9.2" />
     <PackageReference Include="System.Drawing.Common" Version="9.*" />

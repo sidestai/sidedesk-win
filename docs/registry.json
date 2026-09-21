@@ -1,4 +1,4 @@
-{
+﻿{
   "_readme": "代码对象注册表：AI 感知入口 + CI 一致性基线（tools/check-registry.ps1 双向孤儿检测）。格式与注册流程见 docs/registry.md。只登记身份与指针，不登记状态（体量/版本等必腐数据不入表）。",
   "settings": [
     {
@@ -396,6 +396,11 @@
       "file": "src/SideDesk/Settings.cs",
       "summary": "停止语音识别的全局热键（格式如 \"Ctrl+B\"，默认与启动键相同表示同一键切换开始/结束，可在 设置-快捷键 中修改）",
       "docRef": ""
+    },
+    {
+      "name": "VoiceEngine",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "语音识别引擎选择（issue #44）：auto=模型随包就位优先本地 Whisper，否则回落系统 SAPI；whisper/sapi 强制指定"
     }
   ],
   "services": [
@@ -986,6 +991,30 @@
       "file": "src/SideDesk/Services/WebSocketServerService.cs",
       "summary": "本地 WebSocket 服务端：程序启动时监听 127.0.0.1:19191， 供浏览器扩展 / 外部程序与 SideDesk 双向通信。 基于 HttpListener + System.Net.WebSockets 实现，无需额外依",
       "docRef": ""
+    },
+    {
+      "name": "WhisperVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/WhisperVoiceRecognizer.cs",
+      "summary": "Whisper 本地离线识别引擎（Foundry Local，whisper-tiny 随包预置）：麦克风采集/远程流泵→能量分段→段级转写",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "SapiVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/SapiVoiceRecognizer.cs",
+      "summary": "SAPI 兜底识别引擎（System.Speech，SAPI 5.3 遗留层）：零下载可用，新装缺语音组件时由工厂判定不可用",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "VoiceEngineFactory",
+      "file": "src/SideDesk/Services/Voice/VoiceEngineFactory.cs",
+      "summary": "语音引擎工厂：设置 auto/whisper/sapi + 模型预检决定实现（双引擎策略决策点）",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "VoiceSegmenter",
+      "file": "src/SideDesk/Services/Voice/VoiceSegmenter.cs",
+      "summary": "能量阈值语音分段器（纯逻辑）：16k/16bit/mono PCM→整段语音，供 Whisper 段级批量转写",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
     }
   ],
   "logCategories": [
@@ -1014,7 +1043,9 @@
     "WebSocketServer",
     "WebViewModePanel",
     "startup",
-    "update"
+    "update",
+    "Voice",
+    "Whisper"
   ],
   "resources": {
     "domains": [

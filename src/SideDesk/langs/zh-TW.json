@@ -1683,5 +1683,9 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 您沒有開啟軟體使用統計功能",
   "window.webMode": "網頁模式",
   "window.webModeLoginRequired": "網頁模式視窗需要先登入",
-  "window.windowLabel": "視窗：{0}"
+  "window.windowLabel": "視窗：{0}",
+  "settings.voiceEngine": "辨識引擎",
+  "settings.voiceEngineAuto": "自動（推薦）",
+  "settings.voiceEngineWhisper": "本機 Whisper",
+  "settings.voiceEngineSapi": "系統語音"
 }

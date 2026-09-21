@@ -2,6 +2,10 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041</TargetFramework>
+    <!-- RID 与主工程一致（ProjectReference 传递 RID，assets 需含 win-x64 目标——issue #44）；
+         输出路径不带 RID 后缀，保持既有路径（TestKit 探测/插件加载依赖） -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -131,6 +131,9 @@ namespace SideDesk
             voiceInputHotkeySwitch.IsChecked = _app.AppSettings.EnableVoiceInputHotkey;
             voiceStartHotkeyBox.Text = string.IsNullOrWhiteSpace(_app.AppSettings.VoiceStartHotkey) ? "Ctrl+B" : _app.AppSettings.VoiceStartHotkey;
             voiceStopHotkeyBox.Text = string.IsNullOrWhiteSpace(_app.AppSettings.VoiceStopHotkey) ? "Ctrl+B" : _app.AppSettings.VoiceStopHotkey;
+            // 识别引擎选择（issue #44）：按 Tag 匹配设置值（auto/whisper/sapi），未知值回落 auto
+            var engineTag = (_app.AppSettings.VoiceEngine ?? "auto").Trim().ToLowerInvariant();
+            voiceEngineCombo.SelectedIndex = engineTag switch { "whisper" => 1, "sapi" => 2, _ => 0 };
             UpdateVoiceHotkeyUIEnabled();
             mcpServerSwitch.IsChecked = _app.AppSettings.EnableMcpServer;
             var aiMode = _app.AppSettings.AIChatMode ?? "web";
@@ -4119,6 +4122,16 @@ namespace SideDesk
         }
 
         // ═══════════ 语音输入快捷键 ═══════════
+
+        /// <summary>识别引擎下拉：写设置（下次侧栏窗口重建/应用重启后由工厂生效——issue #44）</summary>
+        private void VoiceEngineCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (voiceEngineCombo?.SelectedItem is not System.Windows.Controls.ComboBoxItem item) return;
+            var tag = item.Tag as string ?? "auto";
+            if (_app.AppSettings.VoiceEngine == tag) return;
+            _app.AppSettings.VoiceEngine = tag;
+            _app.AppSettings.Save();
+        }
 
         private void VoiceInputHotkeySwitch_Changed(object sender, RoutedEventArgs e)
         {
