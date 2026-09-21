@@ -1,29 +1,29 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-21 16:12:44
+生成时间: 2026-09-21 17:12:25
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1729 |
-| en | 1729 |
-| de | 1729 |
-| es | 1729 |
-| fr | 1729 |
-| it | 1729 |
-| ja | 1729 |
-| ko | 1729 |
-| pl | 1729 |
-| pt-BR | 1729 |
-| ru | 1729 |
-| tr | 1729 |
-| zh-TW | 1729 |
-| keymap 语义键(唯一) | 1729 |
+| zh-CN | 1737 |
+| en | 1737 |
+| de | 1737 |
+| es | 1737 |
+| fr | 1737 |
+| it | 1737 |
+| ja | 1737 |
+| ko | 1737 |
+| pl | 1737 |
+| pt-BR | 1737 |
+| ru | 1737 |
+| tr | 1737 |
+| zh-TW | 1737 |
+| keymap 语义键(唯一) | 1737 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 103）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 106）
 
-### INFO（103）
+### INFO（106）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -117,6 +117,9 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.customList
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noBuiltin
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noCustom
 - [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.schemeOpened
 - [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.summonHint
 - [检查4] 词典键未被静态引用（可能动态拼接）: webshare.dingtalk

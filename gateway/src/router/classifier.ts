@@ -1,13 +1,13 @@
 import { classify as regexClassify, stripPrefix, type TaskMode } from "../router.ts";
 import { CHAT_PROVIDERS, DEFAULT_CHAT_PROVIDER, resolveProvider } from "../chat/providers.ts";
-import { createNanoJev } from "./nanojev.ts";
 import { profileFor } from "../chat/params.ts";
 import { recordLlmCall } from "../observability/calllog.ts";
 
 /**
- * 任务分类四级链（#69）：**JEV → NanoJev → deepseek-flash → 正则**。
+ * 任务分类四级链（#69）：**JEV → OpenJev → deepseek-flash → 正则**。
  * - JEV（TypeSafe System One 官方）：仅在客户具备 Codex/OpenAI 时启用（宿主/服务层门控）。
- * - NanoJev（内置）：Jev 范式的本地零成本实现，默认对所有用户可用。
+ * - OpenJev（Jev 线路兼容开源实现，外部服务）：本地守护进程/自建端点，边车零模型体积；
+ *   未配置端点则该级跳过。原内置 NanoJev 打分器已移除（用户定向：改用 OpenJev）。
  * - LLM：deepseek-flash（chat 密钥已在手）单 token 判定。
  * - 正则：确定性兜底（离线/无密钥时仍可用）。
  * 每级失败或低置信自动降级；返回 source 供观测。
@@ -20,7 +20,7 @@ export interface ClassifyInput {
 
 export interface ClassifyResult {
   mode: TaskMode;
-  source: "jev" | "nanojev" | "llm" | "regex";
+  source: "jev" | "openjev" | "llm" | "regex";
   confidence?: number;
 }
 
@@ -32,8 +32,8 @@ export interface JevAdapter {
 export interface ClassifyDeps {
   /** 官方 JEV（仅客户具备 Codex/OpenAI 时注入；缺省跳过该级） */
   jev?: JevAdapter | null;
-  /** 内置 NanoJev（默认创建；显式传 null 可关闭） */
-  nanojev?: JevAdapter | null;
+  /** OpenJev（Jev 线路兼容开源实现，外部服务；未配置端点传 null 即跳过该级） */
+  openjev?: JevAdapter | null;
   /** chat 凭据（用于 LLM 分类；缺省时跳过该级） */
   chat?: { provider: string; apiKey: string; model?: string; baseUrl?: string } | null;
   /** 置信度阈值：低于此值视为不确定，降级到下一级（Jev 返回完整概率分布） */
@@ -69,14 +69,13 @@ export async function classifyTask(input: ClassifyInput, deps: ClassifyDeps = {}
     }
   }
 
-  // ② NanoJev：内置决策层（默认启用；低置信自动交下一级）
-  const nano = deps.nanojev === undefined ? createNanoJev({ confidenceFloor: threshold }) : deps.nanojev;
-  if (nano != null) {
+  // ② OpenJev：Jev 线路兼容开源实现（外部服务；低置信自动交下一级）
+  if (deps.openjev != null) {
     try {
-      const out = await nano.decide(state, CLASSIFY_QUESTION, [OPTION_CHAT, OPTION_AGENT]);
+      const out = await deps.openjev.decide(state, CLASSIFY_QUESTION, [OPTION_CHAT, OPTION_AGENT]);
       if (out !== null && out.confidence >= threshold) {
         const mode = out.label.toLowerCase().includes(OPTION_AGENT) ? "agent" : "chat";
-        return { mode, source: "nanojev", confidence: out.confidence };
+        return { mode, source: "openjev", confidence: out.confidence };
       }
     } catch {
       /* 降级 */

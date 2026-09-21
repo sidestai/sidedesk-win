@@ -1734,5 +1734,13 @@
   "任务失败：{0}": "agent.task.failed",
   "任务已取消": "agent.task.cancelled",
   "未找到已安装的编码工具": "agent.task.noAgent",
-  "网关不可用（需要 Node ≥ 22.6）": "agent.task.gatewayUnavailable"
+  "网关不可用（需要 Node ≥ 22.6）": "agent.task.gatewayUnavailable",
+  "微屏提供的 API": "voice.model.providedApi",
+  "已添加自定义模型": "voice.model.customList",
+  "添加自定义模型": "voice.model.addCustom",
+  "模型：{0}": "voice.model.current",
+  "未配置模型": "voice.model.none",
+  "暂无已配置的内置模型": "voice.model.noBuiltin",
+  "暂无自定义模型": "voice.model.noCustom",
+  "请填写 Base URL、模型 ID 与 API Key": "voice.model.needAllFields"
 }

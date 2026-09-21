@@ -120,7 +120,10 @@ namespace SideDesk
             }
         }
 
-        /// <summary>按钮按住说话结束（松开）：累计文本显示到 AI推荐 浮动窗，并复制到剪贴板</summary>
+        /// <summary>
+        /// 按钮按住说话结束（松开）：累计文本显示到 AI推荐 浮动窗，并复制到剪贴板。
+        /// 任务前缀文本同热键路径一样路由下发（#65/#69）——按钮是语音主入口，接线不可缺。
+        /// </summary>
         private void VoiceButton_OnCompleted(string text)
         {
             try
@@ -129,6 +132,14 @@ namespace SideDesk
 
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
                     ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
+
+                // 任务路由（与 VoiceHotkey_OnStop 同语义）：前缀命中 → 边车分类并分发（chat/agent），
+                // 不再复制原始任务文本到剪贴板（路由结果经通知回落）
+                if (Services.AgentGateway.AgentGatewayClient.LooksLikeTask(text))
+                {
+                    _ = Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
+                    return;
+                }
 
                 try { Clipboard.SetText(text); } catch { }
             }
