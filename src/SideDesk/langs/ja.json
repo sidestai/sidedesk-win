@@ -1667,7 +1667,6 @@
   "update.updateManagerNotInitialized": "アップデートマネージャーが初期化されていません",
   "update.updateReady": "アップデート準備完了: {0}。再起動後に有効になります",
   "voice.model.addCustom": "カスタムモデルを追加",
-  "voice.model.current": "モデル：{0}",
   "voice.model.customList": "追加済みカスタムモデル",
   "voice.model.needAllFields": "Base URL・モデル ID・API キーを入力してください",
   "voice.model.noBuiltin": "設定済みの組み込みモデルはありません",

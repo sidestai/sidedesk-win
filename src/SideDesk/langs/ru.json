@@ -1667,7 +1667,6 @@
   "update.updateManagerNotInitialized": "Менеджер обновлений не инициализирован",
   "update.updateReady": "Обновление готово: {0}. Вступит в силу после перезапуска",
   "voice.model.addCustom": "Добавить свою модель",
-  "voice.model.current": "Модель: {0}",
   "voice.model.customList": "Свои модели",
   "voice.model.needAllFields": "Заполните Base URL, ID модели и API-ключ",
   "voice.model.noBuiltin": "Нет настроенных встроенных моделей",

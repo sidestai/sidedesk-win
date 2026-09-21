@@ -1081,7 +1081,6 @@
   "检测到 WPF 硬件加速不可用（可能是显卡驱动问题），界面已自动降级为软件渲染。若弹窗内容仍空白，可尝试 设置 → 常规 中开启“软件渲染模式”后重启应用。": "nativePanel.wpfAccelerationUnavailable",
   "检测到主显示器为虚拟/远程显示（{0}），WPF 硬件加速在此类驱动下易出现窗口空白，已自动启用软件渲染。": "nativePanel.virtualDisplayDetected",
   "模型 ID": "settings.llm.modelId",
-  "模型：{0}": "voice.model.current",
   "模式：": "common.mode",
   "模拟 Ctrl+V": "advanced.pasteModeCtrlV",
   "模拟按键": "advanced.typeKeys",

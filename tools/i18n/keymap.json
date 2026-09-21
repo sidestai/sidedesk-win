@@ -1738,7 +1738,6 @@
   "微屏提供的 API": "voice.model.providedApi",
   "已添加自定义模型": "voice.model.customList",
   "添加自定义模型": "voice.model.addCustom",
-  "模型：{0}": "voice.model.current",
   "未配置模型": "voice.model.none",
   "暂无已配置的内置模型": "voice.model.noBuiltin",
   "暂无自定义模型": "voice.model.noCustom",

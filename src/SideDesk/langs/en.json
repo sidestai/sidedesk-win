@@ -1667,7 +1667,6 @@
   "update.updateManagerNotInitialized": "Update manager not initialized",
   "update.updateReady": "Update ready: {0}. It takes effect after restart",
   "voice.model.addCustom": "Add custom model",
-  "voice.model.current": "Model: {0}",
   "voice.model.customList": "Custom models",
   "voice.model.needAllFields": "Please fill in Base URL, model ID and API key",
   "voice.model.noBuiltin": "No built-in model configured",
