@@ -37,10 +37,12 @@ test("任务分类：点名/动作词 → agent；问句/闲聊 → chat", () =>
   assert.equal(classify("任务 修复登录bug", installed), "agent");
   assert.equal(classify("任务 实现一个导出功能", installed), "agent");
   assert.equal(classify("任务 把这个模块重构一下", installed), "agent");
-  // 问句/闲聊 → chat
+  // 问句/闲聊（带前缀=强制路由）→ chat
   assert.equal(classify("任务 记忆存储用什么方案", installed), "chat");
   assert.equal(classify("任务 解释一下什么是 RAG", installed), "chat");
-  assert.equal(classify("今天天气如何", installed), "chat");
+  // #80 三分类：无前缀非动作 → PASTE（正则级保守；问句可被 LLM 层纠正为 CHAT）
+  assert.equal(classify("今天天气如何", installed), "paste");
+  assert.equal(classify("帮我在桌面创建一个文件", installed), "agent", "创建类动作词应命中 agent");
   // 未安装的 agent 点名不触发 agent 路径（回落到动作词/chat 判定）
   assert.equal(classify("任务 用gemini查一下资料", ["claude"]), "chat");
 });

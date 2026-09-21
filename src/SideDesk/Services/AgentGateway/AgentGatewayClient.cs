@@ -234,10 +234,10 @@ public static class AgentGatewayClient
     }
 
     /// <summary>
-    /// 下发任务并订阅进度：事件经 onEvent 上抛并同步映射为人话通知（routed/started/done/failed/cancelled）。
+    /// 下发任务并订阅进度（#80：返回路由模式 "paste"/"chat"/"agent"；失败 null）：事件经 onEvent 上抛并同步映射为人话通知（routed/started/done/failed/cancelled）。
     /// 边车不可用/无可用 agent 返回 null 并已给出失败通知。
     /// </summary>
-    public static async Task<bool> DispatchAsync(string rawText, Action<AgentEvent>? onEvent = null,
+    public static async Task<string?> DispatchAsync(string rawText, Action<AgentEvent>? onEvent = null,
         CancellationToken ct = default)
     {
         try
@@ -245,7 +245,7 @@ public static class AgentGatewayClient
             if (!await EnsureSidecarAsync())
             {
                 Notify(Framework.Lang.T("agent.task.gatewayUnavailable"), null);
-                return false;
+                return null;
             }
 
             // 下发（#67/#69：[provider] 令牌 → 本地密钥 → agent 进程 env 注入 + chat API 凭据）
@@ -270,10 +270,12 @@ public static class AgentGatewayClient
                         d.GetProperty("displayName").GetString() ?? "",
                         d.GetProperty("channelKind").GetString() ?? "");
             }
+            // 普通听写（#80 三分类）：不订阅、不通知——宿主拿到 "paste" 后照常粘贴/复制
+            if (mode == "paste") return "paste";
             if (mode == "agent" && decision == null)
             {
                 Notify(Framework.Lang.T("agent.task.noAgent"), null);
-                return false;
+                return null;
             }
             if (mode == "chat")
             {
@@ -315,13 +317,13 @@ public static class AgentGatewayClient
                 onEvent?.Invoke(ev);
                 NotifyEvent(ev);
             }
-            return true;
+            return mode;
         }
         catch (Exception ex)
         {
             Framework.RuntimeLog.Info("[AgentGateway] dispatch error: " + ex.Message);
             Notify(Framework.Lang.TF("agent.task.failed", ex.Message), null);
-            return false;
+            return null;
         }
     }
 

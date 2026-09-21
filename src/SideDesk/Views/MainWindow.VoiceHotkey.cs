@@ -104,15 +104,9 @@ namespace SideDesk
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
                     ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
 
-                // Agent 网关桥（#65）：任务前缀文本路由下发（ACP/MCP/CLI 三通道，边车执行），
-                // 不再粘贴；普通听写文本照常粘贴。失败/进度经通知人话汇报。
-                if (Services.AgentGateway.AgentGatewayClient.LooksLikeTask(text))
-                {
-                    _ = Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
-                    return;
-                }
-
-                PasteTextToForeground(text);
+                // Agent 网关桥（#65/#80）：auto 模式下全量文本先经边车三分类
+                // （PASTE/CHAT/AGENT），paste/失败回退粘贴；prefix 模式维持前缀门。
+                RouteOrPaste(text, PasteTextToForeground);
             }
             catch (Exception ex)
             {
@@ -133,20 +127,38 @@ namespace SideDesk
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
                     ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
 
-                // 任务路由（与 VoiceHotkey_OnStop 同语义）：前缀命中 → 边车分类并分发（chat/agent），
-                // 不再复制原始任务文本到剪贴板（路由结果经通知回落）
-                if (Services.AgentGateway.AgentGatewayClient.LooksLikeTask(text))
-                {
-                    _ = Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
-                    return;
-                }
-
-                try { Clipboard.SetText(text); } catch { }
+                RouteOrPaste(text, t => { try { Clipboard.SetText(t); } catch { } });
             }
             catch (Exception ex)
             {
                 Framework.RuntimeLog.Debug($"[VoiceButton] finish error: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// 语音文本统一出口（#80）：routeMode=auto → 全量先 dispatch 三分类，
+        /// 结果为 paste 或失败（null）时回退本地动作（粘贴/复制）；routeMode=prefix → 维持「任务」前缀门。
+        /// 回退动作经 Dispatcher 回 UI 线程（剪贴板与 SendInput 均要求）。
+        /// </summary>
+        private static void RouteOrPaste(string text, Action<string> fallback)
+        {
+            var auto = Framework.Tuning.String("router", "routeMode", "auto") == "auto";
+            if (!auto)
+            {
+                if (Services.AgentGateway.AgentGatewayClient.LooksLikeTask(text))
+                {
+                    _ = Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
+                    return;
+                }
+                fallback(text);
+                return;
+            }
+            _ = Task.Run(async () =>
+            {
+                var mode = await Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
+                if (mode != "chat" && mode != "agent")
+                    System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => fallback(text));
+            });
         }
 
         /// <summary>把文本粘贴到当前前台窗口的焦点位置（记录前台窗口 → 剪贴板 → 模拟 Ctrl+V → 恢复原剪贴板文本）</summary>

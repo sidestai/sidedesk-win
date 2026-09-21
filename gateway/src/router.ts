@@ -73,11 +73,11 @@ type AgentId = string;
  * ② 命中动作词（修复/实现/重构/开发/写/改/调试/部署/执行/跑/build/fix/implement/refactor…）→ agent；
  * ③ 其余（问句/解释/总结/闲聊）→ chat。
  */
-export type TaskMode = "chat" | "agent";
+export type TaskMode = "chat" | "agent" | "paste";
 
 /** 动作词表兜底（外置 #78：tuning.json router.actionPattern）。 */
 const FALLBACK_ACTION_PATTERN =
-  "修复|修一下|实现|重构|开发|编写|改造|迁移|升级|调试|部署|执行|运行|跑一下|跑个|写个|写一个|改一下|改成|加上|删掉|移除|排查|定位|build|fix|implement|refactor|debug|deploy|migrate|test";
+  "修复|修一下|实现|重构|开发|编写|创建|新建|生成|改造|迁移|升级|调试|部署|执行|运行|跑一下|跑个|写个|写一个|改一下|改成|加上|删掉|移除|排查|定位|build|fix|implement|refactor|debug|deploy|migrate|test";
 
 /** 用数据层模式串构造正则（非法正则回退兜底串）。 */
 function actionPattern(): RegExp {
@@ -90,13 +90,16 @@ function actionPattern(): RegExp {
 }
 
 export function classify(text: string | null | undefined, installedIds: string[]): TaskMode {
+  // #80 三分类：PASTE=普通听写（无前缀且无动作信号，LLM 层可纠正问句为 CHAT）
+  const forced = looksLikeTask(text);
   const t = stripPrefix(text);
-  if (t.length === 0) return "chat";
+  if (t.length === 0) return "paste";
   for (const agent of AGENTS) {
     if (!installedIds.includes(agent.id)) continue;
     for (const alias of agent.aliases) {
       if (t.toLowerCase().includes(alias.toLowerCase())) return "agent";
     }
   }
-  return actionPattern().test(t) ? "agent" : "chat";
+  if (actionPattern().test(t)) return "agent";
+  return forced ? "chat" : "paste"; // 前缀=强制路由口令：绝不 PASTE
 }
