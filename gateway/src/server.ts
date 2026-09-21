@@ -52,9 +52,14 @@ async function runJob(
   decisionPre: RouteDecision | null = null,
   env?: Record<string, string>,
   assembled?: string,
-  mode: "chat" | "agent" = "agent",
+  mode: "chat" | "agent" | "paste" = "agent",
   chatCfg?: ChatConfig,
 ): Promise<void> {
+  // paste 路径（#80）：普通听写——完job即返，不调 LLM 不起 agent，宿主照常粘贴
+  if (mode === "paste") {
+    complete(job, { ok: true, result: text, seconds: 0 });
+    return;
+  }
   // chat 路径：内部装配的提示词直连 LLM API（不经过 agent 通道）
   if (mode === "chat") {
     if (chatCfg === undefined || chatCfg.apiKey.length === 0) {
@@ -189,14 +194,16 @@ const server = createServer(async (req, res) => {
       const taskText = decision?.taskText ?? stripPrefix(text);
       const assembled =
         mode === "chat"
-          ? assembleContext({
+          ? assembleContext({ /* #80 chat 才装配上下文 */
               task: taskText,
               // 记忆与物料由边车直读 md + sqlite（记忆层存储即事实源，不经宿主中转）
               memory: body.context?.memory ?? recallMemory(taskText) ?? undefined,
               materials: body.context?.materials ?? readMaterials() ?? undefined,
               skillCatalog: body.context?.skills,
             })
-          : { prompt: taskText, sections: ["task/user"] };
+          : mode === "agent"
+            ? { prompt: taskText, sections: ["task/user"] }
+            : { prompt: "", sections: [] }; // paste：无事可装
       json(res, 200, {
         jobId: job.id,
         mode,

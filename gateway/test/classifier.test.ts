@@ -146,3 +146,37 @@ test("Jev env 装配：未配置返回 null", () => {
   assert.equal(jevFromEnv({ JEV_ENDPOINT: "  " } as NodeJS.ProcessEnv), null);
   assert.notEqual(jevFromEnv({ JEV_ENDPOINT: "http://127.0.0.1:4319" } as NodeJS.ProcessEnv), null);
 });
+
+test("#80 三分类（auto）：LLM 判 PASTE → 原样粘贴", async () => {
+  const r = await classifyTask(
+    { text: "帮我把这段话发出去", installedIds: ["claude"] },
+    {
+      jev: null, openjev: null,
+      chat: { provider: "deepseek", apiKey: "sk-x" },
+      fetchImpl: (async () => new Response(JSON.stringify({ choices: [{ message: { content: "PASTE" } }] }))) as typeof fetch,
+    },
+  );
+  assert.equal(r.mode, "paste");
+  assert.equal(r.source, "llm");
+});
+
+test("#80 强制口令（任务前缀）：LLM 答 PASTE 不采纳 → 逐级下穿至正则", async () => {
+  const r = await classifyTask(
+    { text: "任务 今天天气如何", installedIds: ["claude"] },
+    {
+      jev: null, openjev: null,
+      chat: { provider: "deepseek", apiKey: "sk-x" },
+      fetchImpl: (async () => new Response(JSON.stringify({ choices: [{ message: { content: "PASTE" } }] }))) as typeof fetch,
+    },
+  );
+  assert.equal(r.source, "regex", "前缀强制时 paste 应被守卫拦下，落到正则（forced→chat）");
+  assert.equal(r.mode, "chat");
+});
+
+test("#80 parseLlmMode：PASTE 识别与冲突回退", () => {
+  assert.equal(parseLlmMode("PASTE"), "paste");
+  assert.equal(parseLlmMode(" 粘贴。"), "paste");
+  assert.equal(parseLlmMode("AGENT"), "agent");
+  assert.equal(parseLlmMode("CHAT"), "chat");
+  assert.equal(parseLlmMode("PASTE CHAT 混杂"), null);
+});
