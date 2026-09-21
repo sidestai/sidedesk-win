@@ -247,7 +247,7 @@ public static class AgentGatewayClient
 
             // 下发（#67/#69：[provider] 令牌 → 本地密钥 → agent 进程 env 注入 + chat API 凭据）
             var (taskText, injectEnv, chatCfg) = BuildDispatchPayload(rawText);
-            string jobId; DispatchDecision? decision = null;
+            string jobId; string mode; DispatchDecision? decision = null;
             var dispatchBody = new System.Collections.Generic.Dictionary<string, object?> { ["text"] = taskText };
             if (injectEnv != null) dispatchBody["env"] = injectEnv;
             if (chatCfg != null) dispatchBody["chat"] = chatCfg;
@@ -259,18 +259,32 @@ public static class AgentGatewayClient
                 using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
                 var root = doc.RootElement;
                 jobId = root.GetProperty("jobId").GetString()!;
+                // 模式由边车分类决定（#69）：chat 路径没有 agent 决策（decision=null），不可据此判失败
+                mode = root.TryGetProperty("mode", out var m) ? m.GetString() ?? "agent" : "agent";
                 if (root.TryGetProperty("decision", out var d) && d.ValueKind == JsonValueKind.Object)
                     decision = new DispatchDecision(
                         d.GetProperty("agentId").GetString() ?? "",
                         d.GetProperty("displayName").GetString() ?? "",
                         d.GetProperty("channelKind").GetString() ?? "");
             }
-            if (decision == null)
+            if (mode == "agent" && decision == null)
             {
                 Notify(Framework.Lang.T("agent.task.noAgent"), null);
                 return false;
             }
-            Notify(Framework.Lang.TF("agent.task.routed", decision.DisplayName, decision.ChannelKind.ToUpperInvariant()), "route");
+            if (mode == "chat")
+            {
+                // chat：路由到本地选中的模型（#71 选择器）
+                var chatProviderId = chatCfg != null && chatCfg.TryGetValue("provider", out var pv) && pv is string ps && ps.Length > 0
+                    ? ps : "deepseek";
+                var chatModelName = Models.AIConfigManager.SupportedModels
+                    .Find(x => x.Id == chatProviderId)?.Name ?? chatProviderId;
+                Notify(Framework.Lang.TF("agent.task.routed", chatModelName, "CHAT"), "route");
+            }
+            else
+            {
+                Notify(Framework.Lang.TF("agent.task.routed", decision!.DisplayName, decision.ChannelKind.ToUpperInvariant()), "route");
+            }
 
             // SSE 订阅：data: {事件}，event: end 结束
             using var sse = await Http.GetAsync($"/jobs/{jobId}", HttpCompletionOption.ResponseHeadersRead, ct);
