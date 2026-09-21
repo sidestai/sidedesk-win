@@ -1035,6 +1035,12 @@
       "docRef": "docs/decisions/0006-whisper-asr.md"
     },
     {
+      "name": "SenseVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/SenseVoiceRecognizer.cs",
+      "summary": "SenseVoice-Small int8 本地识别引擎（sherpa-onnx，五家横评主力）：麦克风采集/远程流泵→能量分段→段级转写，ITN+标点原生",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
       "name": "SapiVoiceRecognizer",
       "file": "src/SideDesk/Services/Voice/SapiVoiceRecognizer.cs",
       "summary": "SAPI 兜底识别引擎（System.Speech，SAPI 5.3 遗留层）：零下载可用，新装缺语音组件时由工厂判定不可用",
@@ -1076,6 +1082,7 @@
     "NativeModePanel",
     "OAuth",
     "PluginLoader",
+    "SenseVoice",
     "Settings",
     "SidebarPanel",
     "SystemCleaner",
