@@ -13,10 +13,11 @@ export async function runAcp(
   task: string,
   onEvent: (ev: AgentEvent) => void,
   signal?: AbortSignal,
+  env?: Record<string, string>,
 ): Promise<ChannelRunResult> {
   // ACP 适配器多为 npx 形态（cmd /c npx -y pkg）——注册表 args 已含完整垫片参数
   const argList = args.trim().length === 0 ? [] : args.split(" ").filter((a) => a.length > 0);
-  const child = spawn(command, argList, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  const child = spawn(command, argList, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: { ...process.env, ...env } });
   const started = Date.now();
   let nextId = 1;
 

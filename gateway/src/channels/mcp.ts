@@ -13,9 +13,10 @@ export async function runMcp(
   task: string,
   onEvent: (ev: AgentEvent) => void,
   signal?: AbortSignal,
+  env?: Record<string, string>,
 ): Promise<ChannelRunResult> {
   const argList = args.trim().length === 0 ? [] : args.split(" ").filter((a) => a.length > 0);
-  const child = spawn(command, argList, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  const child = spawn(command, argList, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: { ...process.env, ...env } });
   const started = Date.now();
   let nextId = 1;
 

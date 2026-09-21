@@ -86,6 +86,7 @@ export async function runCli(
   task: string,
   onEvent: (ev: AgentEvent) => void,
   signal?: AbortSignal,
+  env?: Record<string, string>,
 ): Promise<ChannelRunResult> {
   const isClaude = spec.args.includes("--output-format stream-json");
   // 任务注入：claude 走 stdin（规避转义/长度），其余工具作末参（spawn 数组传参无引号问题）
@@ -93,8 +94,8 @@ export async function runCli(
   // .cmd 垫片须过 cmd /c；原生 exe 直启
   const useCmd = spec.command.toLowerCase().endsWith(".cmd") || spec.command === "claude";
   const child = useCmd
-    ? spawn("cmd.exe", ["/c", spec.command, ...argList], cliSpawnOpts())
-    : spawn(spec.command, argList, cliSpawnOpts());
+    ? spawn("cmd.exe", ["/c", spec.command, ...argList], cliSpawnOpts(env))
+    : spawn(spec.command, argList, cliSpawnOpts(env));
   const started = Date.now();
   // claude 的 stream-json 自带 system/init 事件 → started；通用工具无事件流，由这里补发（避免双发）
   if (!isClaude) onEvent({ kind: "started" });
@@ -167,8 +168,9 @@ export interface CommandSpec {
   args: string;
 }
 
-function cliSpawnOpts(): SpawnOptions {
-  return { stdio: ["pipe", "pipe", "pipe"], windowsHide: true };
+function cliSpawnOpts(env?: Record<string, string>): SpawnOptions {
+  // 任务级临时注入（#67）：合并当前环境，宿主传来的 API Key 等仅存在于子进程环境
+  return { stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: { ...process.env, ...env } };
 }
 
 function splitArgs(args: string): string[] {

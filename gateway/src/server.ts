@@ -39,7 +39,12 @@ function json(res: ServerResponse, code: number, body: unknown): void {
   res.end(text);
 }
 
-async function runJob(job: Job, text: string, decisionPre: RouteDecision | null = null): Promise<void> {
+async function runJob(
+  job: Job,
+  text: string,
+  decisionPre: RouteDecision | null = null,
+  env?: Record<string, string>,
+): Promise<void> {
   const decision = decisionPre ?? route(text, installedAgents().map((a) => a.id));
   if (decision === null) {
     job.events.push({ kind: "failed", arg: "no agent installed" });
@@ -58,10 +63,10 @@ async function runJob(job: Job, text: string, decisionPre: RouteDecision | null 
       const onEvent = (ev: AgentEvent) => pushEvent(job, ev);
       const result =
         ch.kind === "acp"
-          ? await runAcp(ch.command, ch.args, decision.taskText, onEvent, ac.signal)
+          ? await runAcp(ch.command, ch.args, decision.taskText, onEvent, ac.signal, env)
           : ch.kind === "mcp"
-            ? await runMcp(ch.command, ch.args, decision.taskText, onEvent, ac.signal)
-            : await runCli(ch, decision.taskText, onEvent, ac.signal);
+            ? await runMcp(ch.command, ch.args, decision.taskText, onEvent, ac.signal, env)
+            : await runCli(ch, decision.taskText, onEvent, ac.signal, env);
       if (result.ok || ch === agent.channels[agent.channels.length - 1]) {
         complete(job, result);
         return;
@@ -128,7 +133,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "POST" && url === "/dispatch") {
-      const body = JSON.parse((await readBody(req)) || "{}") as { text?: string };
+      const body = JSON.parse((await readBody(req)) || "{}") as { text?: string; env?: Record<string, string> };
       const installed = installedAgents().map((a) => a.id);
       const decision = route(body.text ?? "", installed);
       const job: Job = { id: crypto.randomUUID(), events: [], cursor: 0, done: false, result: null, waiters: [] };
@@ -144,7 +149,7 @@ const server = createServer(async (req, res) => {
                 channelKind: decision.channelKind,
               },
       });
-      void runJob(job, body.text ?? "", decision);
+      void runJob(job, body.text ?? "", decision, body.env);
       return;
     }
     const jobMatch = /^\/jobs\/([\w-]+)$/.exec(url);

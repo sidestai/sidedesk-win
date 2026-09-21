@@ -47,6 +47,91 @@ public static class AgentGatewayClient
         return TaskPrefixes.Any(p => t.StartsWith(p, StringComparison.OrdinalIgnoreCase));
     }
 
+    // ---------- 任务级 API Key 临时注入（#67） ----------
+
+    /// <summary>
+    /// 剥离任务开头的 provider 方括号令牌：`[deepseek] 修复bug` → (deepseek, 修复bug)。
+    /// 无令牌返回 (null, 原文)。令牌须紧跟"任务"前缀之后（语音链路先剥前缀再至此）。
+    /// </summary>
+    internal static (string? Provider, string Task) ExtractProviderToken(string taskText)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(taskText.TrimStart(), @"^\[([A-Za-z0-9_-]{1,32})\]\s*");
+        return m.Success
+            ? (m.Groups[1].Value.ToLowerInvariant(), taskText.TrimStart()[m.Length..].Trim())
+            : (null, taskText.Trim());
+    }
+
+    /// <summary>
+    /// provider → 注入子进程的环境变量映射（纯函数）。deepseek 特化三套通路：
+    /// DEEPSEEK_API_KEY（原生）+ ANTHROPIC_BASE_URL/AUTH_TOKEN（Anthropic 兼容端点，claude CLI 官方 env）
+    /// + OPENAI_BASE_URL/API_KEY（OpenAI 兼容，codex 等）。未知 provider 回退 {ID大写}_API_KEY。
+    /// </summary>
+    internal static System.Collections.Generic.Dictionary<string, string> BuildProviderEnv(string providerId, string apiKey)
+    {
+        var env = new System.Collections.Generic.Dictionary<string, string>();
+        switch (providerId)
+        {
+            case "deepseek":
+                env["DEEPSEEK_API_KEY"] = apiKey;
+                env["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic";
+                env["ANTHROPIC_AUTH_TOKEN"] = apiKey;
+                env["ANTHROPIC_MODEL"] = "deepseek-chat";
+                env["OPENAI_BASE_URL"] = "https://api.deepseek.com/v1";
+                env["OPENAI_API_KEY"] = apiKey;
+                break;
+            case "openai":
+                env["OPENAI_API_KEY"] = apiKey;
+                break;
+            case "anthropic":
+                env["ANTHROPIC_API_KEY"] = apiKey;
+                break;
+            case "google":
+                env["GEMINI_API_KEY"] = apiKey;
+                env["GOOGLE_API_KEY"] = apiKey;
+                break;
+            case "qwen":
+                env["DASHSCOPE_API_KEY"] = apiKey;
+                break;
+            case "glm":
+                env["ZHIPUAI_API_KEY"] = apiKey;
+                env["GLM_API_KEY"] = apiKey;
+                break;
+            case "kimi":
+                env["MOONSHOT_API_KEY"] = apiKey;
+                break;
+            case "groq":
+                env["GROQ_API_KEY"] = apiKey;
+                break;
+            case "xai":
+                env["XAI_API_KEY"] = apiKey;
+                break;
+            case "mistral":
+                env["MISTRAL_API_KEY"] = apiKey;
+                break;
+            default:
+                env[providerId.ToUpperInvariant() + "_API_KEY"] = apiKey;
+                break;
+        }
+        return env;
+    }
+
+    /// <summary>
+    /// 组装任务的下发载荷：剥离 provider 令牌；本地密钥库有该 provider 的 key 则构建注入 env
+    /// （未配置则不注入——agent 用自身登录态）。密钥仅在 127.0.0.1 请求体内短暂经过。
+    /// </summary>
+    internal static (string TaskText, System.Collections.Generic.Dictionary<string, string>? Env) BuildDispatchPayload(string rawTaskText)
+    {
+        var (provider, task) = ExtractProviderToken(rawTaskText);
+        if (provider == null) return (task, null);
+        var key = Models.AIConfigManager.GetApiKeyFor(provider);
+        if (string.IsNullOrEmpty(key))
+        {
+            Framework.RuntimeLog.Info("[AgentGateway] provider " + provider + " has no local key, dispatch without env");
+            return (task, null);
+        }
+        return (task, BuildProviderEnv(provider, key));
+    }
+
     private static async Task<bool> HealthAsync(int timeoutMs = 600)
     {
         try
@@ -136,9 +221,11 @@ public static class AgentGatewayClient
                 return false;
             }
 
-            // 下发
+            // 下发（#67：[provider] 令牌 → 本地密钥 → 任务级 env 临时注入）
+            var (taskText, injectEnv) = BuildDispatchPayload(rawText);
             string jobId; DispatchDecision? decision = null;
-            using (var content = new StringContent(JsonSerializer.Serialize(new { text = rawText }), Encoding.UTF8, "application/json"))
+            using (var content = new StringContent(
+                JsonSerializer.Serialize(new { text = taskText, env = injectEnv }), Encoding.UTF8, "application/json"))
             using (var resp = await Http.PostAsync("/dispatch", content, ct))
             {
                 resp.EnsureSuccessStatusCode();
