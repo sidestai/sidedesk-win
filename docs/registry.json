@@ -568,6 +568,12 @@
       "docRef": ""
     },
     {
+      "name": "DialogService",
+      "file": "src/SideDesk/Services/UI/DialogService.cs",
+      "summary": "对话框统一入口：集中解析 owner 窗口，收口散落的 new XxxDialog{Owner=...}.ShowDialog() 与裸 MessageBox.Show。消息类委托给已有 ThemedMessageBox（不重复实现渲染），窗口类负责 owner 解析与结果返回。",
+      "docRef": ""
+    },
+    {
       "name": "DigitalEmployeeApiService",
       "file": "src/SideDesk/Services/DigitalEmployeeApiService.cs",
       "summary": "数字员工后端 API 服务：从后端获取用户已选择的数字员工信息与状态。 卡片展示的员工来自\"我的员工\"列表（sidedesk_user_digital_employee），多处展示数据唯一。",
@@ -1029,6 +1035,7 @@
     "DataPolling",
     "DataTemplateMarket",
     "DeskClock",
+    "DialogService",
     "EnvScan",
     "HttpServer",
     "Lang",
@@ -1045,6 +1052,7 @@
     "SystemCleaner",
     "TitleLock",
     "VelopackUpdate",
+    "ViewModel",
     "WebShare",
     "WebSocketServer",
     "WebViewModePanel",

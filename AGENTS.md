@@ -57,6 +57,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 | 改 UI 文案、新增多语言键 | `docs/i18n.md` |
 | 写插件或改插件宿主 | `docs/plugins.md`、`docs/html-plugin-spec.md`（HTML 插件规范全文） |
 | 代码风格/命名/提交规范 | `docs/conventions.md` |
+| 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |
 | 找功能入口、巨文件导航 | `docs/file-map.md` |
 | 理解整体分层与数据流 | `docs/architecture.md` |
 | 历史决策 | `docs/decisions/`（ADR） |
