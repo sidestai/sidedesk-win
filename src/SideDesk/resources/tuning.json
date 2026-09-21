@@ -1,0 +1,27 @@
+{
+  "_readme": "调参数据层（#78）：改本文件即生效，无需编译/重启（边车按 mtime 热加载；C# 侧 Tuning.cs 经 FileSystemWatcher 热加载）。仅放参数与文案，不放逻辑。",
+  "classify": {
+    "timeoutMs": 3000,
+    "cacheTtlMs": 60000,
+    "cacheMax": 128,
+    "confidenceThreshold": 0.6
+  },
+  "context": {
+    "budgets": {
+      "core/base": 600,
+      "core/environment": 300,
+      "core/tools": 300,
+      "skill/catalog": 600,
+      "memory/recall": 1500,
+      "project/materials": 2500,
+      "task/user": 1500
+    }
+  },
+  "router": {
+    "taskPrefixes": ["任务 ", "任务:", "任务："],
+    "actionPattern": "修复|修一下|实现|重构|开发|编写|改造|迁移|升级|调试|部署|执行|运行|跑一下|跑个|写个|写一个|改一下|改成|加上|删掉|移除|排查|定位|build|fix|implement|refactor|debug|deploy|migrate|test"
+  },
+  "gateway": {
+    "port": 19701
+  }
+}

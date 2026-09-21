@@ -1,3 +1,5 @@
+import { readTuning } from "../config/resources.ts";
+
 /**
  * 上下文来源注册表（#69）：融合两套参考实现——
  * - opencode V2 System Context Registry：稳定命名空间键 + 确定性键序 + 重复键报错
@@ -31,16 +33,16 @@ export interface ContextSource {
   key: SectionKey;
   /** 已渲染内容（空字符串视为缺省，装配时跳过） */
   content: string;
-  /** 段字符预算（超出头尾保留截断；未指定用 DEFAULT_BUDGETS） */
+  /** 段字符预算（超出头尾保留截断；未指定用 budgetFor：tuning.json → FALLBACK_BUDGETS） */
   budget?: number;
 }
 
 /**
- * 各段默认字符预算（颗粒度控制；v1 用字符近似 token）。
- * 固定预算的语义对齐 dsh-memory-pyramid：在固定阅读预算下，recall 成本不随记忆量增长——
- * 记忆再多，进入上下文的也封顶 4000 字符（头尾保留截断）。
+ * 各段预算兜底值（颗粒度控制）。
+ * 固定预算语义对齐 dsh-memory-pyramid：固定阅读预算下 recall 成本不随记忆量增长。
+ * 调参外置（#78）：实际值读 resources/tuning.json 的 context.budgets。
  */
-export const DEFAULT_BUDGETS: Record<SectionKey, number> = {
+export const FALLBACK_BUDGETS: Record<SectionKey, number> = {
   "core/base": 600,
   "core/environment": 300,
   "core/tools": 300, // 渐进披露：小预算即"首轮最小集"的近似
@@ -49,6 +51,17 @@ export const DEFAULT_BUDGETS: Record<SectionKey, number> = {
   "project/materials": 2500,
   "task/user": 1500,
 };
+
+/** 取某段预算：优先 tuning.json context.budgets，缺失回退 FALLBACK_BUDGETS。 */
+export function budgetFor(key: SectionKey): number {
+  const tuning = readTuning().context;
+  if (typeof tuning === "object" && tuning !== null) {
+    const budgets = (tuning as { budgets?: Record<string, unknown> }).budgets;
+    const v = budgets?.[key];
+    if (typeof v === "number" && Number.isFinite(v)) return v;
+  }
+  return FALLBACK_BUDGETS[key];
+}
 
 /** 截断标记（头尾保留时中间插入）。 */
 export const TRUNCATION_MARK = "\n…[truncated]…\n";
@@ -83,5 +96,5 @@ export function normalize(sources: ContextSource[]): ContextSource[] {
 export function combine(sources: ContextSource[]): ContextSource[] {
   return normalize(sources)
     .filter((s) => s.content.trim().length > 0)
-    .map((s) => ({ ...s, content: truncateHeadTail(s.content, s.budget ?? DEFAULT_BUDGETS[s.key]) }));
+    .map((s) => ({ ...s, content: truncateHeadTail(s.content, s.budget ?? budgetFor(s.key)) }));
 }

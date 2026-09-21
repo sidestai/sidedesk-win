@@ -19,7 +19,8 @@ namespace SideDesk.Services.AgentGateway;
 /// </summary>
 public static class AgentGatewayClient
 {
-    private const int Port = 19701;
+    /// <summary>边车端口（调参外置 #78：tuning.json gateway.port；改文件需重启边车生效）。</summary>
+    private static int Port => Framework.Tuning.Int("gateway", "port", 19701);
 
     /// <summary>边车事件（与 gateway/src/channels/cli.ts 的 AgentEvent 一一对应）。</summary>
     public sealed record AgentEvent(string Kind, string? Arg, double? Seconds, int Turns = 0);
@@ -192,6 +193,8 @@ public static class AgentGatewayClient
                 CreateNoWindow = true,
                 WorkingDirectory = Path.GetDirectoryName(serverTs)!,
             };
+            // 数据层目录注入（#78）：边车与宿主读同一份 prompts/tuning.json，两侧参数保持一致
+            psi.Environment["SD_RESOURCES_DIR"] = Framework.Tuning.ResourcesDir;
             _sidecar = Process.Start(psi);
             for (var i = 0; i < 20; i++) // 最长 ~6s 等探活
             {

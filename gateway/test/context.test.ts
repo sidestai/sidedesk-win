@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { combine, DEFAULT_BUDGETS, normalize, SECTION_ORDER, truncateHeadTail, TRUNCATION_MARK } from "../src/context/registry.ts";
+import { combine, FALLBACK_BUDGETS, normalize, SECTION_ORDER, truncateHeadTail, TRUNCATION_MARK } from "../src/context/registry.ts";
 import { assembleContext, SECTION_SEPARATOR } from "../src/context/assembler.ts";
 
 test("normalize：按固定段序排序（声明序无关）", () => {
@@ -37,11 +37,11 @@ test("truncateHeadTail：预算内原样；超限头 2/3 尾 1/3 中间标记", 
 
 test("combine：空内容段剔除 + 逐段预算截断（dsh-memory-pyramid 固定阅读预算）", () => {
   const out = combine([
-    { key: "memory/recall", content: "x".repeat(DEFAULT_BUDGETS["memory/recall"] + 500) },
+    { key: "memory/recall", content: "x".repeat(FALLBACK_BUDGETS["memory/recall"] + 500) },
     { key: "core/tools", content: "   " }, // 空白 → 剔除
   ]);
   assert.deepEqual(out.map((s) => s.key), ["memory/recall"]);
-  assert.ok(out[0]!.content.length <= DEFAULT_BUDGETS["memory/recall"]);
+  assert.ok(out[0]!.content.length <= FALLBACK_BUDGETS["memory/recall"]);
   assert.ok(out[0]!.content.includes(TRUNCATION_MARK));
 });
 

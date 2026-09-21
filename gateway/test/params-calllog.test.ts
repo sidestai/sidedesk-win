@@ -6,7 +6,7 @@ import { before, test } from "node:test";
 import { profileFor, SCENE_PROFILES } from "../src/chat/params.ts";
 import { parseUsageLine } from "../src/chat/chat.ts";
 import { clearRecent, logDir, recentCalls, recordLlmCall } from "../src/observability/calllog.ts";
-import { DEFAULT_BUDGETS } from "../src/context/registry.ts";
+import { FALLBACK_BUDGETS } from "../src/context/registry.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "sd-calllog-"));
 before(() => {
@@ -57,9 +57,9 @@ test("调用记录：环形缓冲 + JSONL 落盘（完整参数）", () => {
 });
 
 test("上下文预算已收紧（省 token）", () => {
-  assert.ok(DEFAULT_BUDGETS["memory/recall"] <= 2000);
-  assert.ok(DEFAULT_BUDGETS["project/materials"] <= 3000);
-  assert.ok(DEFAULT_BUDGETS["task/user"] <= 2000);
-  const total = Object.values(DEFAULT_BUDGETS).reduce((a, b) => a + b, 0);
+  assert.ok(FALLBACK_BUDGETS["memory/recall"] <= 2000);
+  assert.ok(FALLBACK_BUDGETS["project/materials"] <= 3000);
+  assert.ok(FALLBACK_BUDGETS["task/user"] <= 2000);
+  const total = Object.values(FALLBACK_BUDGETS).reduce((a, b) => a + b, 0);
   assert.ok(total <= 8000, `段预算总和 ${total} 应显著小于旧值(18200)`);
 });

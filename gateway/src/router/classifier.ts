@@ -2,6 +2,7 @@ import { classify as regexClassify, stripPrefix, type TaskMode } from "../router
 import { CHAT_PROVIDERS, DEFAULT_CHAT_PROVIDER, resolveProvider } from "../chat/providers.ts";
 import { profileFor } from "../chat/params.ts";
 import { recordLlmCall } from "../observability/calllog.ts";
+import { readPrompt, tuningNumber } from "../config/resources.ts";
 
 /**
  * 任务分类四级链（#69）：**JEV → OpenJev → deepseek-flash → 正则**。
@@ -52,7 +53,7 @@ const OPTION_AGENT = "agent";
 export async function classifyTask(input: ClassifyInput, deps: ClassifyDeps = {}): Promise<ClassifyResult> {
   const task = stripPrefix(input.text);
   if (task.length === 0) return { mode: "chat", source: "regex" };
-  const threshold = deps.confidenceThreshold ?? 0.6;
+  const threshold = deps.confidenceThreshold ?? tuningNumber("classify", "confidenceThreshold", 0.6);
 
   const state = buildState(task, input.installedIds);
 
@@ -112,25 +113,27 @@ export function parseLlmMode(output: string | null | undefined): TaskMode | null
   return null;
 }
 
-const LLM_PROMPT =
-  "你是任务路由器。判断下面的用户请求应该走哪条路径，只回答一个词：\n" +
-  "AGENT —— 需要执行/开发/修改代码或文件（修复、实现、重构、调试、部署、跑测试等）；\n" +
-  "CHAT —— 只需要问答/解释/总结/闲聊，不需要动代码或文件。\n" +
-  "只输出 AGENT 或 CHAT，不要任何其他文字。";
+/** 提示词外置（#78）：resources/prompts/classify.md —— 改文件即生效，无需编译/重启。 */
+const LLM_PROMPT_FALLBACK =
+  "路由判定：AGENT=要改代码/文件（修复实现重构调试部署等）；CHAT=仅问答解释总结闲聊。只回一个词：AGENT 或 CHAT";
 
-/** LLM 分类超时：超过即降级（此前无超时——DeepSeek 挂起会卡住整个 dispatch 响应） */
-const LLM_TIMEOUT_MS = 3000;
+function llmPrompt(): string {
+  return readPrompt("classify", LLM_PROMPT_FALLBACK);
+}
 
-/** 分类结果短 TTL 缓存：语音误触/重复说同一句时零延迟零成本复用（#69 优化） */
-const CACHE_TTL_MS = 60_000;
-const CACHE_MAX = 128;
+/** LLM 分类超时（调参外置 #78：tuning.json classify.timeoutMs） */
+const DEFAULT_LLM_TIMEOUT_MS = 3000;
+
+/** 分类结果短 TTL 缓存（调参外置 #78：tuning.json classify.cacheTtlMs / cacheMax） */
+const DEFAULT_CACHE_TTL_MS = 60_000;
+const DEFAULT_CACHE_MAX = 128;
 const classifyCache = new Map<string, { mode: TaskMode; at: number }>();
 
 /** 缓存查询（纯函数式：过期即视为未命中并清理）。 */
 export function cacheGet(key: string, now = Date.now()): TaskMode | null {
   const hit = classifyCache.get(key);
   if (hit === undefined) return null;
-  if (now - hit.at > CACHE_TTL_MS) {
+  if (now - hit.at > tuningNumber("classify", "cacheTtlMs", DEFAULT_CACHE_TTL_MS)) {
     classifyCache.delete(key);
     return null;
   }
@@ -138,7 +141,7 @@ export function cacheGet(key: string, now = Date.now()): TaskMode | null {
 }
 
 export function cachePut(key: string, mode: TaskMode, now = Date.now()): void {
-  if (classifyCache.size >= CACHE_MAX) {
+  if (classifyCache.size >= tuningNumber("classify", "cacheMax", DEFAULT_CACHE_MAX)) {
     const oldest = [...classifyCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
     if (oldest !== undefined) classifyCache.delete(oldest[0]);
   }
@@ -170,7 +173,7 @@ async function llmClassify(
   const t0 = Date.now();
   // 超时保护：AbortSignal.timeout（Node 18+）；超时→抛错→上层降级到正则
   const resp = await fetchImpl(`${baseUrl}/chat/completions`, {
-    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    signal: AbortSignal.timeout(tuningNumber("classify", "timeoutMs", DEFAULT_LLM_TIMEOUT_MS)),
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${chat.apiKey}` },
     body: JSON.stringify({
@@ -178,7 +181,7 @@ async function llmClassify(
       stream: false,
       ...params,
       messages: [
-        { role: "system", content: LLM_PROMPT },
+        { role: "system", content: llmPrompt() },
         { role: "user", content: task },
       ],
     }),
