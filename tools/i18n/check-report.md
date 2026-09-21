@@ -1,29 +1,29 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-21 13:56:45
+生成时间: 2026-09-21 14:08:20
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1719 |
-| en | 1719 |
-| de | 1719 |
-| es | 1719 |
-| fr | 1719 |
-| it | 1719 |
-| ja | 1719 |
-| ko | 1719 |
-| pl | 1719 |
-| pt-BR | 1719 |
-| ru | 1719 |
-| tr | 1719 |
-| zh-TW | 1719 |
-| keymap 语义键(唯一) | 1719 |
+| zh-CN | 1721 |
+| en | 1721 |
+| de | 1721 |
+| es | 1721 |
+| fr | 1721 |
+| it | 1721 |
+| ja | 1721 |
+| ko | 1721 |
+| pl | 1721 |
+| pt-BR | 1721 |
+| ru | 1721 |
+| tr | 1721 |
+| zh-TW | 1721 |
+| keymap 语义键(唯一) | 1721 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 101）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 103）
 
-### INFO（101）
+### INFO（103）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -36,11 +36,13 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.disk
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.estimate
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.found
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.foundGui
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.gpu
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.gpuNone
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.mem
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.missing
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.missingGui
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionRuntime

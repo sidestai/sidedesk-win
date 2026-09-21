@@ -82,6 +82,42 @@ public class EnvScanServiceTests : IDisposable
     }
 
     [Fact]
+    public void 工具表_四家国产工具齐备且带GUI探测定义()
+    {
+        foreach (var id in new[] { "qoder", "workbuddy", "doubao", "trae" })
+        {
+            var def = EnvScanService.ToolTable.FirstOrDefault(t => t.Id == id);
+            Assert.NotNull(def);
+            Assert.Equal("agent", def!.Category);
+            Assert.True(def.HasGuiProbe, $"{id} 必须带 GUI 探测定义（关键词或已知路径）");
+        }
+        // claude 等纯 CLI 工具无 GUI 探测定义
+        Assert.False(EnvScanService.ToolTable.First(t => t.Id == "claude").HasGuiProbe);
+    }
+
+    [Fact]
+    public void GUI关键词匹配_忽略大小写且命中任一关键词()
+    {
+        var names = new List<string> { "Trae", "Qoder (AI IDE)", "Some Other App" };
+        Assert.True(EnvScanService.MatchesGuiKeyword(names, new[] { "Trae" }));
+        Assert.True(EnvScanService.MatchesGuiKeyword(names, new[] { "trae" }));
+        Assert.False(EnvScanService.MatchesGuiKeyword(names, new[] { "vscode" }));
+        // 空关键词/空列表不误报
+        Assert.False(EnvScanService.MatchesGuiKeyword(names, Array.Empty<string>()));
+        Assert.False(EnvScanService.MatchesGuiKeyword(new List<string>(), new[] { "Trae" }));
+        // 空显示名不参与匹配（不抛异常）
+        Assert.False(EnvScanService.MatchesGuiKeyword(new List<string> { "" }, new[] { "Trae" }));
+    }
+
+    [Fact]
+    public void GUI状态片段_按探测结果生成_无探测为null()
+    {
+        Assert.Equal("GUI ✓", new EnvScanService.ToolResult("qoder", "Qoder", "agent", true, null, null, true).GuiFragment);
+        Assert.Equal("GUI ✗", new EnvScanService.ToolResult("qoder", "Qoder", "agent", false, null, null, false).GuiFragment);
+        Assert.Null(new EnvScanService.ToolResult("claude", "Claude Code", "agent", true, null, null).GuiFragment);
+    }
+
+    [Fact]
     public void 报告_包含硬件与三组工具段_未安装项有标记()
     {
         // Lang 未初始化时 T 回落键本身——断言结构不断言译文

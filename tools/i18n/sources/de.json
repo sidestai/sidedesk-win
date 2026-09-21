@@ -1318,5 +1318,7 @@
   "复制报告":  "Bericht kopieren",
   "CPU: {0} ({1} 核 {2} 线程)":  "CPU: {0} ({1} Kerne, {2} Threads)",
   "扫描本机 CLI 编码工具、运行时依赖与 AI 相关硬件":  "Lokale CLI-Coding-Tools, Runtime-Abhängigkeiten und KI-relevante Hardware scannen",
-  "AI 环境体检":  "KI-Umgebungscheck"
+  "AI 环境体检":  "KI-Umgebungscheck",
+  "  [✓] {0} {1} | {2}":  "  [✓] {0} {1} | {2}",
+  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} nicht installiert | {1}"
 }

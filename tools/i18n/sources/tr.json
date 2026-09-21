@@ -1294,5 +1294,7 @@
   "复制报告":  "Raporu kopyala",
   "CPU: {0} ({1} 核 {2} 线程)":  "CPU: {0} ({1} çekirdek, {2} iş parçacığı)",
   "扫描本机 CLI 编码工具、运行时依赖与 AI 相关硬件":  "Yerel CLI kodlama araçlarını, çalışma zamanı bağımlılıklarını ve AI donanımını tara",
-  "AI 环境体检":  "AI ortam kontrolü"
+  "AI 环境体检":  "AI ortam kontrolü",
+  "  [✓] {0} {1} | {2}":  "  [✓] {0} {1} | {2}",
+  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} yüklü değil | {1}"
 }

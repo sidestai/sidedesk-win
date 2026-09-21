@@ -21,8 +21,13 @@ namespace SideDesk.Services;
 /// </summary>
 public static class EnvScanService
 {
-    /// <summary>探测到的工具信息：Found=false 时 Version/Path 为空。</summary>
-    public sealed record ToolResult(string Id, string Name, string Category, bool Found, string? Version, string? Path);
+    /// <summary>探测到的工具信息：Found=false 时 Version/Path 为空；GuiInstalled=null 表示该工具无 GUI 探测定义。</summary>
+    public sealed record ToolResult(string Id, string Name, string Category, bool Found, string? Version, string? Path,
+        bool? GuiInstalled = null)
+    {
+        /// <summary>GUI 状态展示片段（无探测定义为 null）："GUI ✓" / "GUI ✗"——符号字形，不属翻译文案</summary>
+        public string? GuiFragment => GuiInstalled == null ? null : GuiInstalled == true ? "GUI ✓" : "GUI ✗";
+    }
 
     /// <summary>硬件摘要（AI 相关子集，非全量系统信息）。</summary>
     public sealed record HardwareInfo(
@@ -35,28 +40,46 @@ public static class EnvScanService
         /// <summary>VramExact=false 表示显存来自 WMI 估算（可能被 uint32 截断），仅供参考</summary>
     }
 
-    /// <summary>工具探测表：分类 agent=CLI 编码工具 / runtime=本地推理运行时 / dep=开发依赖。</summary>
-    internal static readonly (string Id, string Name, string Category, string[] Exes)[] ToolTable =
+    /// <summary>
+    /// 工具探测定义：分类 agent=CLI 编码工具 / runtime=本地推理运行时 / dep=开发依赖。
+    /// GuiKeywords/GuiPaths 提供 GUI 版探测（注册表卸载项 DisplayName 关键词 + 常见安装路径），二者均空则只探 CLI。
+    /// </summary>
+    internal sealed record ToolDef(string Id, string Name, string Category, string[] Exes,
+        string[]? GuiKeywords = null, string[]? GuiPaths = null)
     {
-        // CLI 编码工具
-        ("claude",  "Claude Code",  "agent",   new[] { "claude", "claude.cmd" }),
-        ("codex",   "Codex CLI",    "agent",   new[] { "codex", "codex.cmd" }),
-        ("gemini",  "Gemini CLI",   "agent",   new[] { "gemini", "gemini.cmd" }),
-        ("aider",   "Aider",        "agent",   new[] { "aider" }),
-        ("opencode","OpenCode",     "agent",   new[] { "opencode", "opencode.cmd" }),
+        public bool HasGuiProbe => (GuiKeywords is { Length: > 0 }) || (GuiPaths is { Length: > 0 });
+    }
+
+    /// <summary>工具探测表：分类 agent=CLI 编码工具 / runtime=本地推理运行时 / dep=开发依赖。</summary>
+    internal static readonly ToolDef[] ToolTable =
+    {
+        // CLI 编码工具（前四家带 GUI 版探测：CLI 与桌面版安装相互独立）
+        new("claude",  "Claude Code",  "agent",   new[] { "claude", "claude.cmd" }),
+        new("codex",   "Codex CLI",    "agent",   new[] { "codex", "codex.cmd" }),
+        new("gemini",  "Gemini CLI",   "agent",   new[] { "gemini", "gemini.cmd" }),
+        new("aider",   "Aider",        "agent",   new[] { "aider" }),
+        new("opencode","OpenCode",     "agent",   new[] { "opencode", "opencode.cmd" }),
+        new("qoder",   "Qoder",        "agent",   new[] { "qoder", "qoder.cmd" },
+            new[] { "Qoder" }, new[] { @"%LocalAppData%\Programs\Qoder\Qoder.exe" }),
+        new("workbuddy","WorkBuddy",   "agent",   new[] { "workbuddy", "wbuddy" },
+            new[] { "WorkBuddy", "Work Buddy" }, new[] { @"%LocalAppData%\Programs\WorkBuddy\WorkBuddy.exe" }),
+        new("doubao",  "豆包",         "agent",   new[] { "doubao", "doubao.cmd" },
+            new[] { "豆包", "Doubao" }, new[] { @"%LocalAppData%\Doubao\Doubao.exe", @"%LocalAppData%\Programs\Doubao\Doubao.exe" }),
+        new("trae",    "Trae",         "agent",   new[] { "trae", "trae.cmd" },
+            new[] { "Trae" }, new[] { @"%LocalAppData%\Programs\Trae\Trae.exe" }),
         // 本地推理运行时（呼应 #44 Foundry Local + Whisper）
-        ("ollama",  "Ollama",       "runtime", new[] { "ollama", "ollama.exe" }),
-        ("foundry", "Foundry Local","runtime", new[] { "foundry", "foundry.cmd" }),
+        new("ollama",  "Ollama",       "runtime", new[] { "ollama", "ollama.exe" }),
+        new("foundry", "Foundry Local","runtime", new[] { "foundry", "foundry.cmd" }),
         // 开发依赖
-        ("node",    "Node.js",      "dep",     new[] { "node", "node.exe" }),
-        ("npm",     "npm",          "dep",     new[] { "npm", "npm.cmd" }),
-        ("pnpm",    "pnpm",         "dep",     new[] { "pnpm", "pnpm.cmd" }),
-        ("bun",     "Bun",          "dep",     new[] { "bun", "bun.exe" }),
-        ("python",  "Python",       "dep",     new[] { "python", "python3", "python.exe" }),
-        ("uv",      "uv",           "dep",     new[] { "uv", "uv.exe" }),
-        ("git",     "Git",          "dep",     new[] { "git", "git.exe" }),
-        ("dotnet",  ".NET SDK",     "dep",     new[] { "dotnet", "dotnet.exe" }),
-        ("ffmpeg",  "FFmpeg",       "dep",     new[] { "ffmpeg", "ffmpeg.exe" }),
+        new("node",    "Node.js",      "dep",     new[] { "node", "node.exe" }),
+        new("npm",     "npm",          "dep",     new[] { "npm", "npm.cmd" }),
+        new("pnpm",    "pnpm",         "dep",     new[] { "pnpm", "pnpm.cmd" }),
+        new("bun",     "Bun",          "dep",     new[] { "bun", "bun.exe" }),
+        new("python",  "Python",       "dep",     new[] { "python", "python3", "python.exe" }),
+        new("uv",      "uv",           "dep",     new[] { "uv", "uv.exe" }),
+        new("git",     "Git",          "dep",     new[] { "git", "git.exe" }),
+        new("dotnet",  ".NET SDK",     "dep",     new[] { "dotnet", "dotnet.exe" }),
+        new("ffmpeg",  "FFmpeg",       "dep",     new[] { "ffmpeg", "ffmpeg.exe" }),
     };
 
     #region 工具探测（纯逻辑，可单测）
@@ -91,12 +114,13 @@ public static class EnvScanService
         return firstLine.Length > 40 ? firstLine[..40] : firstLine;
     }
 
-    /// <summary>扫描全部工具（PATH 解析 + 已装工具并行取版本，单工具 3s 超时、并发限 4）。</summary>
+    /// <summary>扫描全部工具（PATH 解析 + 已装工具并行取版本 + GUI 版安装探测；单工具 3s 超时、并发限 4）。</summary>
     public static async Task<List<ToolResult>> ScanToolsAsync()
     {
         var pathDirs = (Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var results = new List<ToolResult>();
+        // 注册表卸载项 DisplayName 一次取全，所有 GUI 探测共用（避免逐工具重复扫注册表）
+        var displayNames = await Task.Run(ListInstalledDisplayNames).ConfigureAwait(false);
         var throttle = new SemaphoreSlim(4, 4);
 
         var tasks = ToolTable.Select(async t =>
@@ -109,10 +133,69 @@ public static class EnvScanService
                 try { version = await QueryVersionAsync(path).ConfigureAwait(false); }
                 finally { throttle.Release(); }
             }
-            return new ToolResult(t.Id, t.Name, t.Category, path != null, version, path);
+            bool? gui = t.HasGuiProbe ? DetectGuiApp(t, displayNames) : null;
+            return new ToolResult(t.Id, t.Name, t.Category, path != null, version, path, gui);
         });
+        var results = new List<ToolResult>();
         results.AddRange(await Task.WhenAll(tasks).ConfigureAwait(false));
         return results;
+    }
+
+    /// <summary>GUI 版安装探测：已知安装路径存在 或 注册表卸载项 DisplayName 命中关键词，任一即视为已装。</summary>
+    internal static bool DetectGuiApp(ToolDef def, IReadOnlyList<string> installedDisplayNames)
+    {
+        if (def.GuiPaths is { Length: > 0 })
+        {
+            foreach (var raw in def.GuiPaths)
+            {
+                try { if (File.Exists(Environment.ExpandEnvironmentVariables(raw))) return true; }
+                catch { /* 路径非法跳过 */ }
+            }
+        }
+        return MatchesGuiKeyword(installedDisplayNames, def.GuiKeywords);
+    }
+
+    /// <summary>DisplayName 关键词匹配（纯函数）：任一显示名包含任一关键词（忽略大小写）即命中。</summary>
+    internal static bool MatchesGuiKeyword(IReadOnlyList<string> displayNames, string[]? keywords)
+    {
+        if (keywords == null || keywords.Length == 0) return false;
+        foreach (var name in displayNames)
+        {
+            if (string.IsNullOrEmpty(name)) continue;
+            foreach (var k in keywords)
+            {
+                if (name.Contains(k, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>枚举注册表卸载项 DisplayName（HKCU/HKLM/HKLM-WOW6432Node 三处），供 GUI 版探测关键词匹配。</summary>
+    private static List<string> ListInstalledDisplayNames()
+    {
+        var names = new List<string>();
+        var roots = new (Microsoft.Win32.RegistryHive Hive, string Path)[]
+        {
+            (Microsoft.Win32.RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Microsoft.Win32.RegistryHive.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Microsoft.Win32.RegistryHive.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+        };
+        foreach (var (hive, path) in roots)
+        {
+            try
+            {
+                using var baseKey = Microsoft.Win32.RegistryKey.OpenBaseKey(hive, Microsoft.Win32.RegistryView.Default);
+                using var key = baseKey.OpenSubKey(path);
+                if (key == null) continue;
+                foreach (var sub in key.GetSubKeyNames())
+                {
+                    using var sk = key.OpenSubKey(sub);
+                    if (sk?.GetValue("DisplayName") is string dn) names.Add(dn);
+                }
+            }
+            catch { /* 单根失败不影响其余 */ }
+        }
+        return names;
     }
 
     /// <summary>执行 `tool --version` 取版本（3s 超时；claude/codex 等长启动 CLI 超时即留空，不阻塞整体扫描）。</summary>
@@ -287,9 +370,17 @@ public static class EnvScanService
         {
             sb.AppendLine(T(sectionKey));
             foreach (var t in tools.Where(t => t.Category == cat))
-                sb.AppendLine(t.Found
-                    ? TF("aienv.report.found", t.Name, t.Version ?? "")
-                    : TF("aienv.report.missing", t.Name));
+            {
+                // 带 GUI 探测的工具（qoder/workbuddy/豆包/trae 等）行尾追加 GUI 安装状态
+                if (t.GuiFragment != null)
+                    sb.AppendLine(t.Found
+                        ? TF("aienv.report.foundGui", t.Name, t.Version ?? "", t.GuiFragment)
+                        : TF("aienv.report.missingGui", t.Name, t.GuiFragment));
+                else
+                    sb.AppendLine(t.Found
+                        ? TF("aienv.report.found", t.Name, t.Version ?? "")
+                        : TF("aienv.report.missing", t.Name));
+            }
             sb.AppendLine();
         }
         return sb.ToString();

@@ -972,7 +972,7 @@
     {
       "name": "EnvScanService",
       "file": "src/SideDesk/Services/EnvScanService.cs",
-      "summary": "AI 环境体检服务（#61）：CLI 编码工具/运行时依赖探测（PATH 目录扫描纯函数 + 命中后并行 --version 限流取版）+ AI 相关硬件扫描（WMI CPU/GPU + GlobalMemoryStatusEx 内存 + nvidia-smi 精确显存）+ 纯文本报告生成器。UI 见 Views/EnvScanWindow（设置-开发者页入口）。",
+      "summary": "AI 环境体检服务（#61）：CLI 编码工具/运行时依赖探测（PATH 目录扫描纯函数 + 命中后并行 --version 限流取版；qoder/workbuddy/豆包/trae 另带 GUI 版安装探测：注册表卸载项关键词 + 已知安装路径）+ AI 相关硬件扫描（WMI CPU/GPU + GlobalMemoryStatusEx 内存 + nvidia-smi 精确显存）+ 纯文本报告生成器。UI 见 Views/EnvScanWindow（设置-开发者页入口）。",
       "docRef": ""
     },
     {

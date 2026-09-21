@@ -79,10 +79,16 @@ public partial class EnvScanWindow : Window
         {
             toolsPanel.Children.Add(Line(T(sectionKey), bold: true, marginTop: 8));
             foreach (var t in tools.Where(t => t.Category == cat))
-                toolsPanel.Children.Add(Line(t.Found
-                    ? TF("aienv.report.found", t.Name, t.Version ?? "").Trim()
-                    : TF("aienv.report.missing", t.Name).Trim(),
-                    muted: !t.Found));
+            {
+                var line = t.GuiFragment != null
+                    ? (t.Found
+                        ? TF("aienv.report.foundGui", t.Name, t.Version ?? "", t.GuiFragment)
+                        : TF("aienv.report.missingGui", t.Name, t.GuiFragment))
+                    : (t.Found
+                        ? TF("aienv.report.found", t.Name, t.Version ?? "")
+                        : TF("aienv.report.missing", t.Name));
+                toolsPanel.Children.Add(Line(line.Trim(), muted: !t.Found));
+            }
         }
     }
 

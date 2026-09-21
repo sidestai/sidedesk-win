@@ -1318,5 +1318,7 @@
   "复制报告":  "Kopiuj raport",
   "CPU: {0} ({1} 核 {2} 线程)":  "CPU: {0} ({1} rdzeni, {2} wątków)",
   "扫描本机 CLI 编码工具、运行时依赖与 AI 相关硬件":  "Skanuj lokalne narzędzia CLI, zależności i sprzęt AI",
-  "AI 环境体检":  "Kontrola środowiska AI"
+  "AI 环境体检":  "Kontrola środowiska AI",
+  "  [✓] {0} {1} | {2}":  "  [✓] {0} {1} | {2}",
+  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} nie zainstalowano | {1}"
 }
