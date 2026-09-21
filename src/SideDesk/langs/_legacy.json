@@ -1207,6 +1207,7 @@
   "点击通知主体即可跳转": "settings.notificationClickBodyHint",
   "点击通知打开网页": "settings.notificationClickWebHint",
   "点我打开百度": "settings.demoOpenBaidu",
+  "点我说话": "voice.orb.tapToTalk",
   "热键：{0}": "nativePanel.voiceHotkeyLine",
   "父进程 ID：{0}": "window.detailParentPid",
   "父进程名：{0}": "window.detailParentName",

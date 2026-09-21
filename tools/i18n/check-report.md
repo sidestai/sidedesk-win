@@ -1,29 +1,29 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-21 21:19:13
+生成时间: 2026-09-21 21:53:30
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1741 |
-| en | 1741 |
-| de | 1741 |
-| es | 1741 |
-| fr | 1741 |
-| it | 1741 |
-| ja | 1741 |
-| ko | 1741 |
-| pl | 1741 |
-| pt-BR | 1741 |
-| ru | 1741 |
-| tr | 1741 |
-| zh-TW | 1741 |
-| keymap 语义键(唯一) | 1741 |
+| zh-CN | 1742 |
+| en | 1742 |
+| de | 1742 |
+| es | 1742 |
+| fr | 1742 |
+| it | 1742 |
+| ja | 1742 |
+| ko | 1742 |
+| pl | 1742 |
+| pt-BR | 1742 |
+| ru | 1742 |
+| tr | 1742 |
+| zh-TW | 1742 |
+| keymap 语义键(唯一) | 1742 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 96）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 98）
 
-### INFO（96）
+### INFO（98）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -76,6 +76,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToOpenA
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToStart
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataTemplatesLegacy
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.myDataDashboardLegacy
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetBreath
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetMedicine
@@ -83,6 +84,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledBarNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenWithModulesConfirm

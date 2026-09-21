@@ -1678,6 +1678,7 @@
   "voice.model.noCustom": "Henüz özel model yok",
   "voice.model.none": "Model yapılandırılmadı",
   "voice.model.providedApi": "SideDesk tarafından sağlanır",
+  "voice.orb.tapToTalk": "Konuşmak için dokunun",
   "webpopup.copied": "Bağlantı kopyalandı",
   "webpopup.noRunningApp": "Paylaşılacak çalışan uygulama bulunamadı",
   "webpopup.openBuiltin": "Yerleşik tarayıcıda aç",

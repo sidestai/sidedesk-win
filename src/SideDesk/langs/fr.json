@@ -1678,6 +1678,7 @@
   "voice.model.noCustom": "Aucun modèle personnalisé",
   "voice.model.none": "Aucun modèle configuré",
   "voice.model.providedApi": "Fourni par SideDesk",
+  "voice.orb.tapToTalk": "Appuyez pour parler",
   "webpopup.copied": "Lien copié",
   "webpopup.noRunningApp": "Aucune application en cours à cibler",
   "webpopup.openBuiltin": "Ouvrir dans le navigateur intégré",

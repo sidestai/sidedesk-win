@@ -1678,6 +1678,7 @@
   "voice.model.noCustom": "No custom model yet",
   "voice.model.none": "No model configured",
   "voice.model.providedApi": "Provided by SideDesk",
+  "voice.orb.tapToTalk": "Tap to talk",
   "webpopup.copied": "Link copied",
   "webpopup.noRunningApp": "No running apps detected to share to",
   "webpopup.openBuiltin": "Open in built-in browser",

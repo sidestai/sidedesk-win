@@ -1678,6 +1678,7 @@
   "voice.model.noCustom": "カスタムモデルはありません",
   "voice.model.none": "モデル未設定",
   "voice.model.providedApi": "SideDesk 提供 API",
+  "voice.orb.tapToTalk": "タップして話す",
   "webpopup.copied": "リンクをコピーしました",
   "webpopup.noRunningApp": "共有先のアプリが実行中ではありません",
   "webpopup.openBuiltin": "内蔵ブラウザで開く",

@@ -32,6 +32,7 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
 
     public event Action<string>? SentenceRecognized;
     public event Action? Completed;
+    public event Action<double>? InputLevel;
 
     private readonly VoiceSegmenter _segmenter = new();
     private WaveInEvent? _waveIn;
@@ -44,6 +45,7 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
     public WhisperVoiceRecognizer()
     {
         _segmenter.SegmentReady += EnqueueTranscription;
+        _segmenter.FrameEnergy += v => InputLevel?.Invoke(v); // 声波动画供源（#84）
     }
 
     // ---------- 可用性（工厂静态预检：廉价、无副作用） ----------

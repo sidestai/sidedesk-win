@@ -24,6 +24,11 @@ public sealed class SapiVoiceRecognizer : IVoiceRecognizer
     public event Action<string>? SentenceRecognized;
     public event Action? Completed;
 
+    /// <summary>接口契约成员：SAPI 不暴露逐帧能量，永不触发（按钮声波动画在 SAPI 兜底档保持待机脉动，见 #84）</summary>
+#pragma warning disable CS0067 // 接口契约要求声明，但 SAPI 档位没有能量回调源
+    public event Action<double>? InputLevel;
+#pragma warning restore CS0067
+
     public SapiVoiceRecognizer()
     {
         try

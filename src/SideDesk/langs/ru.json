@@ -1678,6 +1678,7 @@
   "voice.model.noCustom": "Своих моделей пока нет",
   "voice.model.none": "Модель не настроена",
   "voice.model.providedApi": "Предоставлено SideDesk",
+  "voice.orb.tapToTalk": "Нажмите, чтобы говорить",
   "webpopup.copied": "Ссылка скопирована",
   "webpopup.noRunningApp": "Не найдено запущенных приложений для отправки",
   "webpopup.openBuiltin": "Открыть во встроенном браузере",

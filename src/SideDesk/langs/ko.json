@@ -1678,6 +1678,7 @@
   "voice.model.noCustom": "사용자 모델이 없습니다",
   "voice.model.none": "모델 미설정",
   "voice.model.providedApi": "SideDesk 제공 API",
+  "voice.orb.tapToTalk": "탭하여 말하기",
   "webpopup.copied": "링크가 복사되었습니다",
   "webpopup.noRunningApp": "공유 가능한 실행 중인 앱이 없습니다",
   "webpopup.openBuiltin": "내장 브라우저로 열기",

@@ -28,6 +28,7 @@ public sealed class SenseVoiceRecognizer : IVoiceRecognizer
 
     public event Action<string>? SentenceRecognized;
     public event Action? Completed;
+    public event Action<double>? InputLevel;
 
     private readonly VoiceSegmenter _segmenter = new();
     private WaveInEvent? _waveIn;
@@ -42,6 +43,7 @@ public sealed class SenseVoiceRecognizer : IVoiceRecognizer
     public SenseVoiceRecognizer()
     {
         _segmenter.SegmentReady += EnqueueTranscription;
+        _segmenter.FrameEnergy += v => InputLevel?.Invoke(v); // 声波动画供源（#84）
     }
 
     /// <summary>模型与词表是否随包就位（廉价文件探测，工厂决策用）。</summary>

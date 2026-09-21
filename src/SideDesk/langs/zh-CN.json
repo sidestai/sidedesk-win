@@ -1678,6 +1678,7 @@
   "voice.model.noCustom": "暂无自定义模型",
   "voice.model.none": "未配置模型",
   "voice.model.providedApi": "微屏提供的 API",
+  "voice.orb.tapToTalk": "点我说话",
   "webpopup.copied": "链接已复制",
   "webpopup.noRunningApp": "未检测到运行中的可分享应用",
   "webpopup.openBuiltin": "内置浏览器打开",

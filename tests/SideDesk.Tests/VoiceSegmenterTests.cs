@@ -139,5 +139,22 @@ namespace SideDesk.Tests
             Assert.Equal(1000.0, VoiceSegmenter.ComputeRms(frame), 1);
             Assert.Equal(0.0, VoiceSegmenter.ComputeRms(new byte[VoiceSegmenter.FrameBytes]), 1);
         }
+
+        /// <summary>逐帧能量回调（#84 声波动画供源）：每帧一次、归一化到 [0,1]、语音帧显著高于静音帧</summary>
+        [Fact]
+        public void 帧能量回调_每帧一次且归一化()
+        {
+            var seg = new VoiceSegmenter();
+            var levels = new List<double>();
+            seg.FrameEnergy += levels.Add;
+
+            seg.Feed(Speech(10), 0, 10 * Frame);
+            seg.Feed(Silence(5), 0, 5 * Frame);
+
+            Assert.Equal(15, levels.Count);                       // 每个完整帧一次（与是否在语音段无关）
+            Assert.All(levels, v => Assert.InRange(v, 0.0, 1.0)); // 归一化
+            Assert.True(levels[0] > 0.1, "语音帧能量应明显大于 0"); // 8000 振幅 / 32768 ≈ 0.17
+            Assert.Equal(0.0, levels[^1]);                        // 静音帧为 0
+        }
     }
 }

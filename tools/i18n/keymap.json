@@ -1746,5 +1746,6 @@
   "自动（推荐）": "settings.voiceEngineAuto",
   "本地 Whisper": "settings.voiceEngineWhisper",
   "系统语音": "settings.voiceEngineSapi",
-  "SenseVoice（推荐）": "settings.voiceEngineSenseVoice"
+  "SenseVoice（推荐）": "settings.voiceEngineSenseVoice",
+  "点我说话": "voice.orb.tapToTalk"
 }
