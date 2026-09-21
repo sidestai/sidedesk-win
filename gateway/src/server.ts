@@ -1,9 +1,14 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { AGENTS, findAgent, installedAgents } from "./registry.ts";
-import { looksLikeTask, route, type RouteDecision } from "./router.ts";
+import { looksLikeTask, route, stripPrefix, type RouteDecision } from "./router.ts";
+import { classifyTask } from "./router/classifier.ts";
+import { jevFromEnv } from "./router/jev.ts";
 import { runAcp } from "./channels/acp.ts";
 import { runCli, type AgentEvent } from "./channels/cli.ts";
 import { runMcp } from "./channels/mcp.ts";
+import { assembleContext } from "./context/assembler.ts";
+import { readMaterials, recallMemory } from "./context/memory.ts";
+import { runChat, type ChatConfig } from "./chat/chat.ts";
 
 /**
  * 网关 HTTP 服务（零依赖，node:http）：
@@ -44,7 +49,21 @@ async function runJob(
   text: string,
   decisionPre: RouteDecision | null = null,
   env?: Record<string, string>,
+  assembled?: string,
+  mode: "chat" | "agent" = "agent",
+  chatCfg?: ChatConfig,
 ): Promise<void> {
+  // chat 路径：内部装配的提示词直连 LLM API（不经过 agent 通道）
+  if (mode === "chat") {
+    if (chatCfg === undefined || chatCfg.apiKey.length === 0) {
+      pushEvent(job, { kind: "failed", arg: "no chat provider key configured" });
+      complete(job, { ok: false, result: "", seconds: 0 });
+      return;
+    }
+    const r = await runChat(chatCfg, assembled ?? text, (ev) => pushEvent(job, ev));
+    complete(job, r);
+    return;
+  }
   const decision = decisionPre ?? route(text, installedAgents().map((a) => a.id));
   if (decision === null) {
     job.events.push({ kind: "failed", arg: "no agent installed" });
@@ -61,12 +80,14 @@ async function runJob(
     const ac = new AbortController();
     try {
       const onEvent = (ev: AgentEvent) => pushEvent(job, ev);
+      // 送通道的是装配后的完整提示词（含记忆召回等段）；决策里的裸任务文本仅用于路由
+      const prompt = assembled ?? decision.taskText;
       const result =
         ch.kind === "acp"
-          ? await runAcp(ch.command, ch.args, decision.taskText, onEvent, ac.signal, env)
+          ? await runAcp(ch.command, ch.args, prompt, onEvent, ac.signal, env)
           : ch.kind === "mcp"
-            ? await runMcp(ch.command, ch.args, decision.taskText, onEvent, ac.signal, env)
-            : await runCli(ch, decision.taskText, onEvent, ac.signal, env);
+            ? await runMcp(ch.command, ch.args, prompt, onEvent, ac.signal, env)
+            : await runCli(ch, prompt, onEvent, ac.signal, env);
       if (result.ok || ch === agent.channels[agent.channels.length - 1]) {
         complete(job, result);
         return;
@@ -133,13 +154,40 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "POST" && url === "/dispatch") {
-      const body = JSON.parse((await readBody(req)) || "{}") as { text?: string; env?: Record<string, string> };
+      const body = JSON.parse((await readBody(req)) || "{}") as {
+        text?: string;
+        env?: Record<string, string>;
+        context?: { memory?: string; materials?: string; skills?: string };
+        chat?: { provider: string; apiKey: string; model?: string; baseUrl?: string };
+      };
       const installed = installedAgents().map((a) => a.id);
-      const decision = route(body.text ?? "", installed);
+      const text = body.text ?? "";
+      // 三级分类链：Jev → deepseek-flash → 正则（失败/低置信逐级降级）
+      const cls = await classifyTask({ text, installedIds: installed }, { jev: jevFromEnv(), chat: body.chat ?? null });
+      const mode = cls.mode;
+      const decision = mode === "agent" ? route(text, installed) : null;
       const job: Job = { id: crypto.randomUUID(), events: [], cursor: 0, done: false, result: null, waiters: [] };
       jobs.set(job.id, job);
+      // 上下文装配（#69）：固定七段分层拼装完整提示词（段清单随响应回带，便于调试观测）
+      const agentDef = decision === null ? undefined : findAgent(decision.agentId);
+      // 双路径（#69 架构）：chat → 内部装配上下文（记忆召回 + 物料）调 LLM API；
+      // agent（执行/开发）→ claude CLI 自带记忆文件，只送裸任务文本（不注入记忆段）
+      const taskText = decision?.taskText ?? stripPrefix(text);
+      const assembled =
+        mode === "chat"
+          ? assembleContext({
+              task: taskText,
+              // 记忆与物料由边车直读 md + sqlite（记忆层存储即事实源，不经宿主中转）
+              memory: body.context?.memory ?? recallMemory(taskText) ?? undefined,
+              materials: body.context?.materials ?? readMaterials() ?? undefined,
+              skillCatalog: body.context?.skills,
+            })
+          : { prompt: taskText, sections: ["task/user"] };
       json(res, 200, {
         jobId: job.id,
+        mode,
+        classify: { source: cls.source, confidence: cls.confidence },
+        sections: assembled.sections,
         decision:
           decision === null
             ? null
@@ -149,7 +197,7 @@ const server = createServer(async (req, res) => {
                 channelKind: decision.channelKind,
               },
       });
-      void runJob(job, body.text ?? "", decision, body.env);
+      void runJob(job, taskText, decision, body.env, assembled.prompt, mode, body.chat);
       return;
     }
     const jobMatch = /^\/jobs\/([\w-]+)$/.exec(url);

@@ -59,3 +59,27 @@ export function route(
 }
 
 type AgentId = string;
+
+/**
+ * 任务分类（#69 架构）：chat 类 → 内部拼上下文调 LLM API；执行/开发类 → claude CLI（自带记忆）。
+ * 规则（按优先级）：
+ * ① 点名了已安装 agent（claude/codex/qoder…）→ agent；
+ * ② 命中动作词（修复/实现/重构/开发/写/改/调试/部署/执行/跑/build/fix/implement/refactor…）→ agent；
+ * ③ 其余（问句/解释/总结/闲聊）→ chat。
+ */
+export type TaskMode = "chat" | "agent";
+
+const ACTION_PATTERN =
+  /(修复|修一下|实现|重构|开发|编写|改造|迁移|升级|调试|部署|执行|运行|跑一下|跑个|写个|写一个|改一下|改成|加上|删掉|移除|排查|定位|build|fix|implement|refactor|debug|deploy|migrate|test)/i;
+
+export function classify(text: string | null | undefined, installedIds: string[]): TaskMode {
+  const t = stripPrefix(text);
+  if (t.length === 0) return "chat";
+  for (const agent of AGENTS) {
+    if (!installedIds.includes(agent.id)) continue;
+    for (const alias of agent.aliases) {
+      if (t.toLowerCase().includes(alias.toLowerCase())) return "agent";
+    }
+  }
+  return ACTION_PATTERN.test(t) ? "agent" : "chat";
+}

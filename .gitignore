@@ -21,3 +21,5 @@ TestResults/
 # 个人协作笔记（本地私有，不提交）
 MY-NOTES.md
 gateway/node_modules/
+gateway/dist/
+*_wpftmp.csproj

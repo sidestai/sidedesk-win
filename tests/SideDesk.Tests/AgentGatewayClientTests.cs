@@ -55,4 +55,31 @@ public class AgentGatewayClientTests
         Assert.Equal("sk-g", AgentGatewayClient.BuildProviderEnv("qwen", "sk-g")["DASHSCOPE_API_KEY"]);
         Assert.Equal("sk-u", AgentGatewayClient.BuildProviderEnv("newvendor", "sk-u")["NEWVENDOR_API_KEY"]);
     }
+
+    [Fact]
+    public void 下发载荷_无令牌_不注入env但带chat凭据()
+    {
+        // 无 [provider] 令牌：env 必须为空（否则会把 claude CLI 默认重定向到第三方端点），
+        // chat 凭据按默认 provider（deepseek）生成——聊天路径需要
+        var (task, env, chat) = AgentGatewayClient.BuildDispatchPayload("记忆存储用了什么方案");
+        Assert.Equal("记忆存储用了什么方案", task);
+        Assert.Null(env);
+        // 本机已配置 deepseek key（用户本地），故 chat 非空；未配置环境此断言退化为 null 也成立
+        if (chat != null)
+        {
+            Assert.Equal("deepseek", chat["provider"]);
+            Assert.True(((string)chat["apiKey"]!).StartsWith("sk-"));
+        }
+    }
+
+    [Fact]
+    public void 下发载荷_带令牌_env与chat同provider()
+    {
+        var (task, env, chat) = AgentGatewayClient.BuildDispatchPayload("[deepseek] 修复bug");
+        Assert.Equal("修复bug", task);
+        Assert.NotNull(env); // 显式点名才注入 agent 进程环境
+        Assert.Equal("https://api.deepseek.com/anthropic", env!["ANTHROPIC_BASE_URL"]);
+        Assert.NotNull(chat);
+        Assert.Equal("deepseek", chat!["provider"]);
+    }
 }

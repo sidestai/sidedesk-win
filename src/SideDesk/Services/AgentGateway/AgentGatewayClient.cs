@@ -116,20 +116,32 @@ public static class AgentGatewayClient
     }
 
     /// <summary>
-    /// 组装任务的下发载荷：剥离 provider 令牌；本地密钥库有该 provider 的 key 则构建注入 env
-    /// （未配置则不注入——agent 用自身登录态）。密钥仅在 127.0.0.1 请求体内短暂经过。
+    /// 组装任务的下发载荷（#69 双路径）：剥离 provider 令牌后——
+    /// env：仅显式点名 provider 时构建（agent 路径的进程环境注入，会把 claude CLI 指向该 provider）；
+    /// chat：chat 路径的 API 凭据（默认 provider deepseek，本地密钥库无 key 则为 null）。
+    /// 密钥仅在 127.0.0.1 请求体内短暂经过；模型名由边车提供商表决定（deepseek → deepseek-flash）。
     /// </summary>
-    internal static (string TaskText, System.Collections.Generic.Dictionary<string, string>? Env) BuildDispatchPayload(string rawTaskText)
+    internal static (string TaskText, System.Collections.Generic.Dictionary<string, string>? Env,
+        System.Collections.Generic.Dictionary<string, object?>? Chat) BuildDispatchPayload(string rawTaskText)
     {
         var (provider, task) = ExtractProviderToken(rawTaskText);
-        if (provider == null) return (task, null);
-        var key = Models.AIConfigManager.GetApiKeyFor(provider);
-        if (string.IsNullOrEmpty(key))
+
+        // agent 路径：仅显式点名时注入（避免默认把 claude CLI 重定向到第三方端点）
+        System.Collections.Generic.Dictionary<string, string>? env = null;
+        if (provider != null)
         {
-            Framework.RuntimeLog.Info("[AgentGateway] provider " + provider + " has no local key, dispatch without env");
-            return (task, null);
+            var key = Models.AIConfigManager.GetApiKeyFor(provider);
+            if (!string.IsNullOrEmpty(key)) env = BuildProviderEnv(provider, key);
+            else Framework.RuntimeLog.Info("[AgentGateway] provider " + provider + " has no local key, dispatch without env");
         }
-        return (task, BuildProviderEnv(provider, key));
+
+        // chat 路径：默认 provider（deepseek），有本地 key 才带凭据
+        var chatProvider = provider ?? "deepseek";
+        var chatKey = Models.AIConfigManager.GetApiKeyFor(chatProvider);
+        System.Collections.Generic.Dictionary<string, object?>? chat = null;
+        if (!string.IsNullOrEmpty(chatKey))
+            chat = new System.Collections.Generic.Dictionary<string, object?> { ["provider"] = chatProvider, ["apiKey"] = chatKey };
+        return (task, env, chat);
     }
 
     private static async Task<bool> HealthAsync(int timeoutMs = 600)
@@ -221,11 +233,14 @@ public static class AgentGatewayClient
                 return false;
             }
 
-            // 下发（#67：[provider] 令牌 → 本地密钥 → 任务级 env 临时注入）
-            var (taskText, injectEnv) = BuildDispatchPayload(rawText);
+            // 下发（#67/#69：[provider] 令牌 → 本地密钥 → agent 进程 env 注入 + chat API 凭据）
+            var (taskText, injectEnv, chatCfg) = BuildDispatchPayload(rawText);
             string jobId; DispatchDecision? decision = null;
+            var dispatchBody = new System.Collections.Generic.Dictionary<string, object?> { ["text"] = taskText };
+            if (injectEnv != null) dispatchBody["env"] = injectEnv;
+            if (chatCfg != null) dispatchBody["chat"] = chatCfg;
             using (var content = new StringContent(
-                JsonSerializer.Serialize(new { text = taskText, env = injectEnv }), Encoding.UTF8, "application/json"))
+                JsonSerializer.Serialize(dispatchBody), Encoding.UTF8, "application/json"))
             using (var resp = await Http.PostAsync("/dispatch", content, ct))
             {
                 resp.EnsureSuccessStatusCode();
