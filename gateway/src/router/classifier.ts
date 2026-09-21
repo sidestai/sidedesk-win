@@ -118,18 +118,59 @@ const LLM_PROMPT =
   "CHAT —— 只需要问答/解释/总结/闲聊，不需要动代码或文件。\n" +
   "只输出 AGENT 或 CHAT，不要任何其他文字。";
 
+/** LLM 分类超时：超过即降级（此前无超时——DeepSeek 挂起会卡住整个 dispatch 响应） */
+const LLM_TIMEOUT_MS = 3000;
+
+/** 分类结果短 TTL 缓存：语音误触/重复说同一句时零延迟零成本复用（#69 优化） */
+const CACHE_TTL_MS = 60_000;
+const CACHE_MAX = 128;
+const classifyCache = new Map<string, { mode: TaskMode; at: number }>();
+
+/** 缓存查询（纯函数式：过期即视为未命中并清理）。 */
+export function cacheGet(key: string, now = Date.now()): TaskMode | null {
+  const hit = classifyCache.get(key);
+  if (hit === undefined) return null;
+  if (now - hit.at > CACHE_TTL_MS) {
+    classifyCache.delete(key);
+    return null;
+  }
+  return hit.mode;
+}
+
+export function cachePut(key: string, mode: TaskMode, now = Date.now()): void {
+  if (classifyCache.size >= CACHE_MAX) {
+    const oldest = [...classifyCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (oldest !== undefined) classifyCache.delete(oldest[0]);
+  }
+  classifyCache.set(key, { mode, at: now });
+}
+
+/** 测试/诊断用：清空分类缓存。 */
+export function cacheClear(): void {
+  classifyCache.clear();
+}
+
 async function llmClassify(
   task: string,
   chat: { provider: string; apiKey: string; model?: string; baseUrl?: string },
   fetchImpl: typeof fetch,
 ): Promise<TaskMode | null> {
+  const cached = cacheGet(task);
+  if (cached !== null) {
+    recordLlmCall({ scene: "classify", provider: chat.provider, model: chat.model ?? "(cached)",
+      params: { temperature: 0, top_p: 1, max_tokens: 0, reasoning_effort: "none" },
+      promptChars: task.length, answerChars: cached.length, ms: 0, ok: true, note: "cache-hit" });
+    return cached;
+  }
   const providerId = chat.provider || DEFAULT_CHAT_PROVIDER;
   const provider = resolveProvider(providerId) ?? CHAT_PROVIDERS[DEFAULT_CHAT_PROVIDER]!;
   const baseUrl = (chat.baseUrl ?? provider.baseUrl).replace(/\/$/, "");
   const model = chat.model ?? provider.defaultModel;
   const params = profileFor("classify"); // 决策场景档：关思考 + temperature 0 + 小上限
   const t0 = Date.now();
+  // 超时保护：AbortSignal.timeout（Node 18+）；超时→抛错→上层降级到正则
   const resp = await fetchImpl(`${baseUrl}/chat/completions`, {
+    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${chat.apiKey}` },
     body: JSON.stringify({
@@ -154,5 +195,6 @@ async function llmClassify(
   const mode = parseLlmMode(data.choices?.[0]?.message?.content);
   recordLlmCall({ scene: "classify", provider: providerId, model, params, promptChars: task.length,
     answerChars: mode?.length ?? 0, ms: Date.now() - t0, ok: mode !== null, usage: data.usage });
+  if (mode !== null) cachePut(task, mode); // 只缓存确定结果（解析失败不缓存，避免污染）
   return mode;
 }

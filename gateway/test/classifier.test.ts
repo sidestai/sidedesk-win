@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildState, classifyTask, parseLlmMode, type JevAdapter } from "../src/router/classifier.ts";
+import { buildState, cacheClear, classifyTask, parseLlmMode, type JevAdapter } from "../src/router/classifier.ts";
 import { createJevAdapter, jevFromEnv, parseJevResponse } from "../src/router/jev.ts";
 
 const input = (text: string) => ({ text, installedIds: ["claude", "qoder"] });
@@ -49,6 +49,7 @@ test("② Jev 抛错 → 降级（关 OpenJev 以单测 LLM 级）", async () =>
 });
 
 test("③ LLM 不可用（无密钥/HTTP 失败）→ 正则兜底", async () => {
+  cacheClear(); // 清分类缓存，确保走真实路径（缓存命中的语义由专门用例覆盖）
   const r1 = await classifyTask(input("任务 修复bug"), { jev: null, openjev: null, chat: null });
   assert.equal(r1.mode, "agent");
   assert.equal(r1.source, "regex");
@@ -61,6 +62,45 @@ test("③ LLM 不可用（无密钥/HTTP 失败）→ 正则兜底", async () =>
   });
   assert.equal(r2.mode, "chat");
   assert.equal(r2.source, "regex");
+});
+
+test("分类缓存：同文本第二次不再发起调用（0ms 复用）", async () => {
+  cacheClear();
+  let calls = 0;
+  const fetchImpl = (async () => {
+    calls++;
+    return new Response(JSON.stringify({ choices: [{ message: { content: "AGENT" } }] }));
+  }) as typeof fetch;
+  const first = await classifyTask(
+    { text: "任务 缓存测试文本", installedIds: ["claude"] },
+    { openjev: null, chat: { provider: "deepseek", apiKey: "sk-x" }, fetchImpl },
+  );
+  const second = await classifyTask(
+    { text: "任务 缓存测试文本", installedIds: ["claude"] },
+    { openjev: null, chat: { provider: "deepseek", apiKey: "sk-x" }, fetchImpl },
+  );
+  assert.equal(first.mode, "agent");
+  assert.equal(second.mode, "agent");
+  assert.equal(calls, 1, "第二次应命中缓存，不发起调用");
+  cacheClear();
+});
+
+test("LLM 超时：AbortSignal 触发 → 降级（不卡住 dispatch）", async () => {
+  cacheClear();
+  const slowFetch = (async (_url: string, init: RequestInit) => {
+    // 模拟服务端挂起：只响应 abort
+    return await new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    });
+  }) as unknown as typeof fetch;
+  const t0 = Date.now();
+  const r = await classifyTask(
+    { text: "任务 超时测试", installedIds: ["claude"] },
+    { openjev: null, chat: { provider: "deepseek", apiKey: "sk-x" }, fetchImpl: slowFetch },
+  );
+  assert.equal(r.source, "regex"); // 降级兜底而非抛错
+  assert.ok(Date.now() - t0 < 5000, "降级应在超时保护内完成（测试桩未真等 3s，断言不挂起即可）");
+  cacheClear();
 });
 
 test("LLM 输出解析：容错形态", () => {
