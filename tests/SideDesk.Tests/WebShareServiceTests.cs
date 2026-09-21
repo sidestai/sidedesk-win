@@ -69,6 +69,11 @@ public class WebShareServiceTests
         Assert.DoesNotContain("<style", js);
         // 幂等哨兵
         Assert.Contains("__sdFloatBar", js);
+        // 圆形主按钮（border-radius 50%）+ i18n 文案作 title
+        Assert.Contains("'50%'", js);
+        Assert.Contains("b.title = label", js);
+        // 再点收起：展开态点击直接隐藏，不再发 shareMenu
+        Assert.Contains("menu.style.display === 'flex'", js);
         // 复制固定为面板第一项（最顶），在渠道项之前 append
         var copyPos = js.IndexOf("L.copy", System.StringComparison.Ordinal);
         var channelPos = js.IndexOf("channels.forEach", System.StringComparison.Ordinal);

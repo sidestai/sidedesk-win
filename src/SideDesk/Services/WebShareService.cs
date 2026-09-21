@@ -95,8 +95,8 @@ public static class WebShareService
     }
 
     /// <summary>
-    /// 生成页内悬浮按钮注入脚本：右下角 fixed 单一"分享"按钮，点击后经宿主回填渠道列表、
-    /// 面板自底向上展开——复制固定为面板第一项（最顶），渠道随后（#57 终版交互）。
+    /// 生成页内悬浮按钮注入脚本：右下角 fixed 圆形"分享"按钮（i18n 文案作 title），点击展开
+    /// 渠道面板、再点收起；面板自底向上展开——复制固定为面板第一项（最顶），渠道随后（#57 终版交互）。
     /// 样式全部走 CSSOM（element.style）——不注入 style 标签文本，任何站点 CSP 下可用；
     /// 仅顶层文档注入（iframe 直接返回）；重复注入幂等（__sdFloatBar 哨兵）。
     /// labels 为宿主侧 Lang.T 翻译后的文案，JSON 序列化嵌入。
@@ -127,6 +127,20 @@ public static class WebShareService
     b.onclick = fn;
     return b;
   }
+  // 圆形悬浮主按钮：固定 40px 圆，i18n 文案作 title 提示（避免长译文撑破圆形）
+  function roundBtn(label, glyph, fn){
+    var b = document.createElement('div');
+    b.textContent = glyph;
+    b.title = label;
+    style(b, {width:'40px',height:'40px',borderRadius:'50%',background:'rgba(20,20,20,0.72)',
+      color:'#fff',fontSize:'18px',lineHeight:'40px',textAlign:'center',cursor:'pointer',
+      userSelect:'none',opacity:'0.75',boxShadow:'0 2px 8px rgba(0,0,0,0.3)',
+      transition:'opacity .15s',fontFamily:'system-ui,-apple-system,"Segoe UI",sans-serif'});
+    b.onmouseenter = function(){ b.style.opacity = '1'; };
+    b.onmouseleave = function(){ b.style.opacity = '0.75'; };
+    b.onclick = fn;
+    return b;
+  }
   function post(msg){ window.chrome.webview && window.chrome.webview.postMessage(msg); }
   var root = document.createElement('div');
   style(root, {position:'fixed',right:'16px',bottom:'16px',zIndex:'2147483647',display:'flex',
@@ -150,7 +164,11 @@ public static class WebShareService
       setTimeout(function(){ toastEl && toastEl.remove(); toastEl = null; }, 350);
     }, 2200);
   }
-  root.appendChild(btn(L.share, function(){ post({type:'shareMenu'}); }));
+  // 圆形分享按钮：点击展开渠道面板，再点收起（面板外点击同样收起）
+  root.appendChild(roundBtn(L.share, '↗', function(){
+    if (menu.style.display === 'flex') { menu.style.display = 'none'; return; }
+    post({type:'shareMenu'});
+  }));
   root.appendChild(menu);
   window.__sdFloatBar = {
     showChannels: function(channels){
