@@ -45,14 +45,13 @@ public static class VoiceModelPicker
         return row;
     }
 
-    /// <summary>当前选中模型的展示名（未配置时给出提示文案）。</summary>
+    /// <summary>当前选中模型的展示名（#81：logo+简写，如 🐋 DS 4.1 Flash；未配置时给提示文案）。</summary>
     internal static string CurrentModelLabel()
     {
         var cfg = AIConfigManager.GetConfig();
         var model = AIConfigManager.SupportedModels.Find(m => m.Id == cfg.SelectedModelId);
-        var name = model?.Name;
-        if (string.IsNullOrEmpty(name))
-            name = AIConfigManager.GetCustomModels().FirstOrDefault()?.Name;
+        if (model != null) return Framework.Lang.TF("voice.model.current", ModelDisplay.Display(model));
+        var name = AIConfigManager.GetCustomModels().FirstOrDefault()?.Name;
         return string.IsNullOrEmpty(name)
             ? Framework.Lang.T("voice.model.none")
             : Framework.Lang.TF("voice.model.current", name!);
@@ -169,7 +168,7 @@ public static class VoiceModelPicker
         // Popup 不在视觉树 → 前景必须显式挂动态资源（继承断链，见类注释）
         var name = new TextBlock
         {
-            Text = (selected ? "✓ " : "　") + model.Name,
+            Text = (selected ? "✓ " : "　") + ModelDisplay.Display(model),
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
