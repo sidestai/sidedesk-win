@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SideDesk\SideDesk.csproj" />
+    <ProjectReference Include="..\SideDesk.TestKit\SideDesk.TestKit.csproj" />
   </ItemGroup>
 
 </Project>

@@ -60,6 +60,7 @@
 | `.github/dependabot.yml` | 本文档（依赖环） |
 | `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
+| `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper） | 本文档（测试环） |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
 | `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
@@ -135,7 +136,7 @@
 | issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准；**创建时归入当前里程碑**（批次可视） | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
 | 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 dev 切（日常开发合入 dev，稳定后 dev→main PR 最终验收） | — |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
-| 测试 | 分层：**单测**（tests/SideDesk.Tests，76 用例，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost）/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；InternalsVisibleTo 已配 | `tests/` |
+| 测试 | 分层：**单测**（tests/SideDesk.Tests，76 用例，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost/ProcessReaper）/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；InternalsVisibleTo 已配；**进程回收**（#54）：TestKit 拉起的进程全部挂 kill-on-close 作业（ProcessReaper）——宿主崩溃/被杀时内核兜底整体回收（含子进程），Dispose 走整树杀；测试后手动清扫：`tools/tests/cleanup-test-processes.ps1` | `tests/` |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
@@ -161,6 +162,7 @@ dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（五道门禁）
+powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # 可选：测试后回收残留进程（MSBuild 节点/构建产物实例）
 ```
 
 ## 建议（需仓库管理员操作）
