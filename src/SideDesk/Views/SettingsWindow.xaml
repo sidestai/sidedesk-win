@@ -1533,6 +1533,27 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- AI 环境体检（#61） -->
+                    <Border Background="{DynamicResource BrushInputBG}"
+                            BorderBrush="{DynamicResource BrushBorder}"
+                            BorderThickness="1" CornerRadius="8"
+                            Padding="16" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="{l:T aienv.title}"
+                                       Foreground="{DynamicResource BrushTextMain}"
+                                       FontSize="{DynamicResource FontSizeNormal}"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Text="{l:T settings.envScan.hint}"
+                                       Foreground="{DynamicResource BrushTextMuted}"
+                                       FontSize="{DynamicResource FontSizeSmall}"
+                                       Margin="0,2,0,0" TextWrapping="Wrap"/>
+                            <Button Content="{l:T settings.envScan.open}" Click="EnvScanOpen_Click"
+                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
+                                    Margin="0,10,0,0" Cursor="Hand"
+                                    HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </Border>
+
                     <!-- 隐藏测试面板宿主：连按 10 次 F12 后填充并显示 -->
                     <StackPanel x:Name="devTestHost" Visibility="Collapsed"/>
                 </StackPanel>

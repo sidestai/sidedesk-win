@@ -970,6 +970,12 @@
       "docRef": ""
     },
     {
+      "name": "EnvScanService",
+      "file": "src/SideDesk/Services/EnvScanService.cs",
+      "summary": "AI 环境体检服务（#61）：CLI 编码工具/运行时依赖探测（PATH 目录扫描纯函数 + 命中后并行 --version 限流取版）+ AI 相关硬件扫描（WMI CPU/GPU + GlobalMemoryStatusEx 内存 + nvidia-smi 精确显存）+ 纯文本报告生成器。UI 见 Views/EnvScanWindow（设置-开发者页入口）。",
+      "docRef": ""
+    },
+    {
       "name": "WebShareService",
       "file": "src/SideDesk/Services/WebShareService.cs",
       "summary": "网页弹窗分享服务（#57）：分享渠道表（微信/企业微信/QQ/飞书/钉钉）+ 本机进程检测 + 分享动作规划（钉钉/飞书官方 scheme，其余剪贴板+唤起）+ 页内悬浮分享按钮的注入脚本生成。纯逻辑层，剪贴板/启动等副作用由 WebViewWindow 执行。",
@@ -1003,6 +1009,7 @@
     "DataPolling",
     "DataTemplateMarket",
     "DeskClock",
+    "EnvScan",
     "HttpServer",
     "Lang",
     "LocalDb",

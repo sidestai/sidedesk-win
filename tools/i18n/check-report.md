@@ -1,29 +1,29 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-21 13:04:08
+生成时间: 2026-09-21 13:56:45
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1696 |
-| en | 1696 |
-| de | 1696 |
-| es | 1696 |
-| fr | 1696 |
-| it | 1696 |
-| ja | 1696 |
-| ko | 1696 |
-| pl | 1696 |
-| pt-BR | 1696 |
-| ru | 1696 |
-| tr | 1696 |
-| zh-TW | 1696 |
-| keymap 语义键(唯一) | 1696 |
+| zh-CN | 1719 |
+| en | 1719 |
+| de | 1719 |
+| es | 1719 |
+| fr | 1719 |
+| it | 1719 |
+| ja | 1719 |
+| ko | 1719 |
+| pl | 1719 |
+| pt-BR | 1719 |
+| ru | 1719 |
+| tr | 1719 |
+| zh-TW | 1719 |
+| keymap 语义键(唯一) | 1719 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 88）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 101）
 
-### INFO（88）
+### INFO（101）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -32,6 +32,19 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTeam
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTime
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTodo
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.cpu
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.disk
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.estimate
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.found
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.gpu
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.gpuNone
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.mem
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.missing
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionRuntime
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
