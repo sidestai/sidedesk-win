@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
@@ -12,10 +11,11 @@ namespace SideDesk.Controls;
 
 /// <summary>
 /// 圆形语音按钮（#84）：
-/// - 常态：圆形底 + 微屏 Logo（main.ico 随包资源，半透明水印）+ 中央"点我说话"；
+/// - 常态：纯色（主题 accent，BrushAccent）圆底 + 中央"点我说话"；
 ///   点击切换录音（不再按住），Ctrl+B 等外部路径经 SetRecording 驱动同一套视觉
-/// - 录音态：Logo 与文字隐藏，5 根声波柱随麦克风音量震动（OnLevel 由引擎逐帧喂入）
+/// - 录音态：文字隐藏，5 根声波柱随麦克风音量震动（OnLevel 由引擎逐帧喂入）
 /// - 状态气泡：从按钮右侧弹出带尾巴的 Popup，文本走 Lang.T（i18n 文本模块）
+/// - 2026-09-21 用户定稿：底色用纯色不用 Logo 水印（Logo 版观感像贴了个白方块）
 /// </summary>
 public sealed class VoiceOrbButton : IDisposable
 {
@@ -23,7 +23,6 @@ public sealed class VoiceOrbButton : IDisposable
 
     private readonly Border _orb;
     private readonly TextBlock _centerLabel;
-    private readonly Image _logo;
     private readonly Canvas _waveCanvas;
     private readonly Rectangle[] _bars = new Rectangle[5];
     private readonly Popup _bubble;
@@ -70,20 +69,7 @@ public sealed class VoiceOrbButton : IDisposable
             _waveCanvas.Children.Add(bar);
         }
 
-        // ---- 微屏 Logo（随包资源 main.ico，作为圆形底的品牌水印）----
-        _logo = new Image
-        {
-            Source = TryLoadLogo(),
-            Width = 34,
-            Height = 34,
-            Stretch = Stretch.Uniform,
-            Opacity = 0.55,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false,
-        };
-
-        // ---- 中央文字："点我说话"（描边保证在 Logo 上仍清晰）----
+        // ---- 中央文字："点我说话"（浅阴影兜底：自定义主题可能给出浅色 accent）----
         _centerLabel = new TextBlock
         {
             Text = Framework.Lang.T("voice.orb.tapToTalk"),
@@ -98,7 +84,6 @@ public sealed class VoiceOrbButton : IDisposable
         _centerLabel.SetResourceReference(TextBlock.ForegroundProperty, "BrushAccentText");
 
         var content = new Grid();
-        content.Children.Add(_logo);
         content.Children.Add(_waveCanvas);
         content.Children.Add(_centerLabel);
 
@@ -178,7 +163,6 @@ public sealed class VoiceOrbButton : IDisposable
     {
         if (_disposed) return;
         _recording = on;
-        _logo.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         _centerLabel.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         _waveCanvas.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (on)
@@ -234,26 +218,6 @@ public sealed class VoiceOrbButton : IDisposable
             _bars[i].Height = 4;
             Canvas.SetTop(_bars[i], 11);
             _barTargets[i] = 4;
-        }
-    }
-
-    /// <summary>加载随包 Logo（csproj 已登记为 WPF Resource）；失败仅影响观感，按钮仍可用</summary>
-    private static ImageSource? TryLoadLogo()
-    {
-        try
-        {
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.UriSource = new Uri("pack://application:,,,/main.ico");
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.EndInit();
-            bmp.Freeze();
-            return bmp;
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Warn("Voice", $"语音按钮 Logo 加载失败（按钮功能不受影响）: {ex.Message}");
-            return null;
         }
     }
 

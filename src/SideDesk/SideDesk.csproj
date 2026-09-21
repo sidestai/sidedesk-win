@@ -65,8 +65,6 @@
   <ItemGroup>
     <!-- 微信客服二维码（设置→关于，仅中文语言显示；SDK 不自动包含 png，需显式声明） -->
     <Resource Include="resources\wechat-support-qr.png" />
-    <!-- 应用图标同时登记为 WPF 资源：语音圆钮（#84）需要按 pack URI 取用 Logo（ApplicationIcon 只进 Win32 资源段，pack URI 取不到） -->
-    <Resource Include="main.ico" />
   </ItemGroup>
 
   <ItemGroup>
