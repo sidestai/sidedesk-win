@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import type { SpawnOptions } from "node:child_process";
 import type { ChannelSpec } from "../registry.ts";
+import { tuningString } from "../config/resources.ts";
 
 /** 通道统一事件：与宿主 C# 侧通知映射一一对应。 */
 export interface AgentEvent {
@@ -90,7 +91,10 @@ export async function runCli(
 ): Promise<ChannelRunResult> {
   const isClaude = spec.args.includes("--output-format stream-json");
   // 任务注入：claude 走 stdin（规避转义/长度），其余工具作末参（spawn 数组传参无引号问题）
-  const argList = isClaude ? splitArgs(spec.args) : [...splitArgs(spec.args), task];
+  // 权限档（#77）：headless 无人批准——默认 acceptEdits 让写入类任务真正落地；档位经 tuning.json agent.permissionMode 热调
+  const argList = isClaude
+    ? [...splitArgs(spec.args), ...claudePermissionArgs(tuningString("agent", "permissionMode", "acceptEdits"))]
+    : [...splitArgs(spec.args), task];
   // .cmd 垫片须过 cmd /c；原生 exe 直启
   const useCmd = spec.command.toLowerCase().endsWith(".cmd") || spec.command === "claude";
   const child = useCmd
@@ -166,6 +170,16 @@ export async function runCli(
 export interface CommandSpec {
   command: string;
   args: string;
+}
+
+/** claude 支持的权限档（#77）：default=逐次批准（headless 下写入必被拒）；acceptEdits=编辑/写入免交互；plan=只读。 */
+const CLAUDE_PERMISSION_MODES = new Set(["default", "acceptEdits", "plan", "bypassPermissions"]);
+
+/** 权限档 → 命令行参数（纯函数）：非法档返回空（用 claude 默认），bypassPermissions 仅经 tuning.json 显式开启。 */
+export function claudePermissionArgs(mode: string): string[] {
+  const m = mode.trim();
+  if (m.length === 0 || m === "default" || !CLAUDE_PERMISSION_MODES.has(m)) return [];
+  return [`--permission-mode=${m}`];
 }
 
 function cliSpawnOpts(env?: Record<string, string>): SpawnOptions {
