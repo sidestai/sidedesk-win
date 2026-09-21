@@ -48,16 +48,23 @@ namespace SideDesk
             try
             {
                 // 同键切换：本次按键已由停止事件结束录音，跳过紧随的启动事件实现「再按一次停止」
-                if ((DateTime.UtcNow - _lastVoiceStopAt).TotalMilliseconds < 500) return;
+                if ((DateTime.UtcNow - _lastVoiceStopAt).TotalMilliseconds < 500)
+                {
+                    Framework.RuntimeLog.Info("[VoiceHotkey] start 被压制（500ms 停后窗口）"); // #82 取证
+                    return;
+                }
 
                 var panel = VoiceHotkeyPanel;
-                if (panel == null) return;
+                if (panel == null) { Framework.RuntimeLog.Info("[VoiceHotkey] start 早退：无语音面板"); return; }
                 // 已有主窗口在录音则不重复启动
-                if (panel.IsVoiceRecording) return;
+                if (panel.IsVoiceRecording) { Framework.RuntimeLog.Info("[VoiceHotkey] start 早退：已在录音"); return; }
                 foreach (Window w in Application.Current.Windows)
                 {
                     if (w is MainWindow other && other != this && other.VoiceHotkeyPanel?.IsVoiceRecording == true)
+                    {
+                        Framework.RuntimeLog.Info("[VoiceHotkey] start 早退：其他窗口录音中"); // #82 取证
                         return;
+                    }
                 }
 
                 if (!panel.StartVoiceFromHotkey()) return;
@@ -91,9 +98,9 @@ namespace SideDesk
             try
             {
                 var panel = VoiceHotkeyPanel;
-                if (panel == null) return;
+                if (panel == null) { Framework.RuntimeLog.Info("[VoiceHotkey] stop 早退：无语音面板"); return; }
                 // 未在录音：停止事件无事可做（同键切换时由后续启动事件开始录音）
-                if (!panel.IsVoiceRecording) return;
+                if (!panel.IsVoiceRecording) { Framework.RuntimeLog.Info("[VoiceHotkey] stop 早退：未在录音（状态与UI可能脱节，#82 取证）"); return; }
 
                 string text = panel.StopVoiceFromHotkey();
                 // 本次按键已完成停止：同键切换时压制各窗口紧随的启动事件，实现「再按一次停止」
