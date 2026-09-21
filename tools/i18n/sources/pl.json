@@ -1,4 +1,4 @@
-{
+﻿{
     "  (无法获取，可能需要管理员权限)":  "  (Nie można pobrać; mogą być wymagane uprawnienia administratora)",
     "  |  变量: {0}":  "  |  Zmienna: {0}",
     "  |  团队: {0}":  "  |  Zespół: {0}",
@@ -1284,5 +1284,16 @@
   "标题文字粗体": "Pogrubienie tekstu tytułu",
   "数据文字粗体": "Pogrubienie tekstu wartości"
 ,
-  "数据项「{0}」多次尝试打开目标页面后仍未取到数据，是否重新打开页面并重试？": "Element danych „{0}” nie mógł pobrać danych po wielu próbach otwarcia strony docelowej. Otworzyć stronę ponownie i spróbować jeszcze raz?"
+  "数据项「{0}」多次尝试打开目标页面后仍未取到数据，是否重新打开页面并重试？": "Element danych „{0}” nie mógł pobrać danych po wielu próbach otwarcia strony docelowej. Otworzyć stronę ponownie i spróbować jeszcze raz?",
+  "内置浏览器打开":  "Otwórz w wbudowanej przeglądarce",
+  "已在 {0} 中打开":  "Otwarto w {0}",
+  "钉钉":  "DingTalk",
+  "QQ":  "QQ",
+  "分享动作失败":  "Nie udało się udostępnić",
+  "未检测到运行中的可分享应用":  "Nie wykryto uruchomionych aplikacji do udostępniania",
+  "已复制链接，请在 {0} 中粘贴":  "Link skopiowany - wklej go w {0}",
+  "企业微信":  "WeCom",
+  "微信":  "WeChat",
+  "链接已复制":  "Link skopiowany",
+  "飞书":  "Feishu"
 }

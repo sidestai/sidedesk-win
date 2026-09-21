@@ -1,4 +1,4 @@
-{
+﻿{
     "  (无法获取，可能需要管理员权限)":  "  (Impossibile ottenere; potrebbero essere necessari i privilegi di amministratore)",
     "  |  变量: {0}":  "  |  Variabile: {0}",
     "  |  团队: {0}":  "  |  Team: {0}",
@@ -1284,5 +1284,16 @@
   "标题文字粗体": "Titolo in grassetto",
   "数据文字粗体": "Valore in grassetto"
 ,
-  "数据项「{0}」多次尝试打开目标页面后仍未取到数据，是否重新打开页面并重试？": "L'elemento dati «{0}» non è riuscito a recuperare i dati dopo vari tentativi di aprire la pagina di destinazione. Riaprire la pagina e riprovare?"
+  "数据项「{0}」多次尝试打开目标页面后仍未取到数据，是否重新打开页面并重试？": "L'elemento dati «{0}» non è riuscito a recuperare i dati dopo vari tentativi di aprire la pagina di destinazione. Riaprire la pagina e riprovare?",
+  "内置浏览器打开":  "Apri nel browser integrato",
+  "已在 {0} 中打开":  "Aperto in {0}",
+  "钉钉":  "DingTalk",
+  "QQ":  "QQ",
+  "分享动作失败":  "Azione di condivisione non riuscita",
+  "未检测到运行中的可分享应用":  "Nessuna app in esecuzione con cui condividere",
+  "已复制链接，请在 {0} 中粘贴":  "Link copiato: incollalo in {0}",
+  "企业微信":  "WeCom",
+  "微信":  "WeChat",
+  "链接已复制":  "Link copiato",
+  "飞书":  "Feishu"
 }

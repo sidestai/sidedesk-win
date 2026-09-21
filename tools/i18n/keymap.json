@@ -1,4 +1,4 @@
-{
+﻿{
   "\n其中 {0} 个已发布到团队模板": "data.templatePublishCount",
   "\n部分团队模板发布失败，可在模板管理中重新保存": "data.templatePublishPartialFailed",
   "  (无法获取，可能需要管理员权限)": "window.detailCannotRetrieveAdmin",
@@ -1690,5 +1690,16 @@
   "🧪 插件测试": "market.pluginTest",
   "🧮 变量集": "settings.variableSets",
   "🧹 清理内存": "systemCleaner.cleanMemoryButton",
-  "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "settings.windowItemsSummary"
+  "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "settings.windowItemsSummary",
+  "内置浏览器打开": "webpopup.openBuiltin",
+  "链接已复制": "webpopup.copied",
+  "未检测到运行中的可分享应用": "webpopup.noRunningApp",
+  "已复制链接，请在 {0} 中粘贴": "webpopup.summonHint",
+  "已在 {0} 中打开": "webpopup.schemeOpened",
+  "分享动作失败": "webpopup.shareFailed",
+  "微信": "webshare.wechat",
+  "企业微信": "webshare.wecom",
+  "QQ": "webshare.qq",
+  "飞书": "webshare.feishu",
+  "钉钉": "webshare.dingtalk"
 }

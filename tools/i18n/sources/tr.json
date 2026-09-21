@@ -1,4 +1,4 @@
-{
+﻿{
   "  (无法获取，可能需要管理员权限)": "  (Alınamıyor; yönetici ayrıcalıkları gerekebilir)",
   "  |  变量: {0}": "  |  Değişken: {0}",
   "  |  团队: {0}": "  |  Ekip: {0}",
@@ -1260,5 +1260,16 @@
   "（请选择云盘）": "(Lütfen bir bulut sürücüsü seçin)",
   "，准时提醒": ", zamanında hatırlat",
   "，提前{0}分钟": ", {0} dakika erken",
-  "，提前{0}分钟提醒": ", {0} dakika erken hatırlat"
+  "，提前{0}分钟提醒": ", {0} dakika erken hatırlat",
+  "内置浏览器打开":  "Yerleşik tarayıcıda aç",
+  "已在 {0} 中打开":  "{0} içinde açıldı",
+  "钉钉":  "DingTalk",
+  "QQ":  "QQ",
+  "分享动作失败":  "Paylaşım eylemi başarısız",
+  "未检测到运行中的可分享应用":  "Paylaşılacak çalışan uygulama bulunamadı",
+  "已复制链接，请在 {0} 中粘贴":  "Bağlantı kopyalandı - {0} içine yapıştırın",
+  "企业微信":  "WeCom",
+  "微信":  "WeChat",
+  "链接已复制":  "Bağlantı kopyalandı",
+  "飞书":  "Feishu"
 }

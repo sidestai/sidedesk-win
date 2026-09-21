@@ -1996,7 +1996,15 @@ namespace SideDesk.Services
                 else
                 {
                     // URL
-                    LogDebug($"open url: item={item.Name} target={item.Target} appMode={item.UseAppMode} browserId={item.BrowserId} profileId={item.ProfileId} exeId={item.BrowserExeId} legacyProfileId={item.BrowserProfileId}");
+                    LogDebug($"open url: item={item.Name} target={item.Target} appMode={item.UseAppMode} builtin={item.UseBuiltinBrowser} browserId={item.BrowserId} profileId={item.ProfileId} exeId={item.BrowserExeId} legacyProfileId={item.BrowserProfileId}");
+
+                    // 内置 WebView2 弹窗打开（#57）：页内悬浮复制/分享按钮，不走外部浏览器链路
+                    if (item.UseBuiltinBrowser)
+                    {
+                        var popup = new Windows.WebViewWindow(item.Target, item.Name, enableFloatBar: true);
+                        popup.Show();
+                        return;
+                    }
                     // 优先检查 ProgramRegistry 浏览器配置
                     if (!string.IsNullOrEmpty(item.BrowserId))
                     {
@@ -2699,6 +2707,7 @@ namespace SideDesk.Services
                                 Type = "url",
                                 Target = result.Url,
                                 UseAppMode = result.IsAppMode,
+                                UseBuiltinBrowser = result.UseBuiltinBrowser,
                                 BrowserId = result.BrowserId,
                                 ProfileId = result.ProfileId
                             };
@@ -2719,6 +2728,7 @@ namespace SideDesk.Services
                             Type = "url",
                             Target = result.Url,
                             UseAppMode = result.IsAppMode,
+                            UseBuiltinBrowser = result.UseBuiltinBrowser,
                             BrowserId = result.BrowserId,
                             ProfileId = result.ProfileId,
                             BackgroundColor = result.BackgroundColor
@@ -3403,6 +3413,29 @@ namespace SideDesk.Services
             appModePanel.Children.Add(appModeLabel);
             rootPanel.Children.Add(appModePanel);
 
+            // 内置浏览器打开开关（#57）：WebView2 弹窗 + 页内悬浮分享按钮
+            var builtinPanel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 10, 0, 0)
+            };
+            var builtinSwitch = new CheckBox
+            {
+                IsChecked = item.UseBuiltinBrowser,
+                Style = (Style)Application.Current.FindResource("RaycastSwitchStyle"),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var builtinLabel = new Emoji.Wpf.TextBlock
+            {
+                Text = Framework.Lang.T("webpopup.openBuiltin"),
+                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0)
+            };
+            builtinPanel.Children.Add(builtinSwitch);
+            builtinPanel.Children.Add(builtinLabel);
+            rootPanel.Children.Add(builtinPanel);
+
             // 按钮颜色
             rootPanel.Children.Add(new Emoji.Wpf.TextBlock
             {
@@ -3499,6 +3532,7 @@ namespace SideDesk.Services
                 item.Icon = string.IsNullOrEmpty(iconBox.Text.Trim()) ? null : iconBox.Text.Trim();
                 item.Target = targetBox.Text.Trim();
                 item.UseAppMode = appModeSwitch.IsChecked == true;
+                item.UseBuiltinBrowser = builtinSwitch.IsChecked == true;
                 item.BackgroundColor = selectedColor;
                 QuickGroupManager.UpdateGroup(QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == groupId) ?? new QuickGroup());
                 QuickGroupManager.Save();

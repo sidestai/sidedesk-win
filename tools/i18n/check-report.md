@@ -1,29 +1,29 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-20 12:45:36
+生成时间: 2026-09-21 13:04:08
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1685 |
-| en | 1685 |
-| de | 1685 |
-| es | 1685 |
-| fr | 1685 |
-| it | 1685 |
-| ja | 1685 |
-| ko | 1685 |
-| pl | 1685 |
-| pt-BR | 1685 |
-| ru | 1685 |
-| tr | 1685 |
-| zh-TW | 1685 |
-| keymap 语义键(唯一) | 1685 |
+| zh-CN | 1696 |
+| en | 1696 |
+| de | 1696 |
+| es | 1696 |
+| fr | 1696 |
+| it | 1696 |
+| ja | 1696 |
+| ko | 1696 |
+| pl | 1696 |
+| pt-BR | 1696 |
+| ru | 1696 |
+| tr | 1696 |
+| zh-TW | 1696 |
+| keymap 语义键(唯一) | 1696 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 81）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 88）
 
-### INFO（81）
+### INFO（88）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -102,6 +102,13 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
+- [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.schemeOpened
+- [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.summonHint
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.dingtalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.feishu
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.qq
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.wechat
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.wecom
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.browserLaunchFailed
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.removed
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.teleportMovedNotice

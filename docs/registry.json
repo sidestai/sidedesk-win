@@ -970,6 +970,12 @@
       "docRef": ""
     },
     {
+      "name": "WebShareService",
+      "file": "src/SideDesk/Services/WebShareService.cs",
+      "summary": "网页弹窗分享服务（#57）：分享渠道表（微信/企业微信/QQ/飞书/钉钉）+ 本机进程检测 + 分享动作规划（钉钉/飞书官方 scheme，其余剪贴板+唤起）+ 页内悬浮分享按钮的注入脚本生成。纯逻辑层，剪贴板/启动等副作用由 WebViewWindow 执行。",
+      "docRef": ""
+    },
+    {
       "name": "WebView2Shared",
       "file": "src/SideDesk/Services/WebView2Shared.cs",
       "summary": "WebView2 共享环境：所有“默认” WebView2 控件统一使用 %LocalAppData%\\SideDesk\\WebView2.Shared 作为用户数据目录（缓存 / Cookie / localStorage / 网页登录态",
@@ -1011,6 +1017,7 @@
     "SystemCleaner",
     "TitleLock",
     "VelopackUpdate",
+    "WebShare",
     "WebSocketServer",
     "WebViewModePanel",
     "startup",

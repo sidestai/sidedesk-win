@@ -18,6 +18,9 @@ namespace SideDesk.Models
         public string Target { get; set; }
         /// <summary>URL 类型：是否 App 模式打开</summary>
         public bool UseAppMode { get; set; } = true;
+
+        /// <summary>URL 类型：是否用内置 WebView2 弹窗打开（页内悬浮复制/分享按钮，#57）；默认外部浏览器</summary>
+        public bool UseBuiltinBrowser { get; set; } = false;
         public string BackgroundColor { get; set; }
         public DateTime CreatedAt { get; set; }
 
