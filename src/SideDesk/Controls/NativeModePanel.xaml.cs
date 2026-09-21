@@ -10536,8 +10536,8 @@ namespace SideDesk.Controls
                         {
                             _voiceSessionText += recognizedText;
                             var shown = Framework.Lang.TF("nativePanel.recognized", _voiceSessionText);
-                            SetVoiceStatus(statusText, shown);
-                            orb.ShowBubble(shown); // 气泡随识别结果实时刷新（状态通知，见 #84）
+                            // 会话期间状态只走气泡一处（#83 用户反馈：底部状态行与气泡重复显示同一件事）
+                            orb.ShowBubble(shown);
                             VoiceTextChanged?.Invoke(_voiceSessionText);
                         }
                         else
@@ -10602,9 +10602,32 @@ namespace SideDesk.Controls
             try
             {
                 _isVoiceRecording = true;
-                orb?.SetRecording(true); // Logo/文字隐藏 → 声波柱随音量震动（热键与远程路径同样走这里）
-                SetVoiceStatus(statusText, Framework.Lang.T("nativePanel.listening"));
-                _recognizer?.StartMic();
+                // Logo/文字隐藏 → 声波柱随音量震动（热键与远程路径同样走这里）；
+                // "正在聆听"只出现在圆钮气泡这一处（#83 用户反馈：底部状态行重复，已去掉）
+                orb?.SetRecording(true);
+                // 开麦延后到本帧绘制之后再执行（#83 用户反馈"点了按钮字慢半拍才出来"）：
+                // 下面这些都会阻塞 UI 线程——WaveInEvent.StartRecording 要打开音频设备，
+                // 浮动窗刷新要建窗/布局；同步执行会把"正在聆听"的可见时刻推到它们之后。
+                // 视觉属性先改，帧末即绘；慢活排在渲染之后，两处状态因此同时上屏。
+                DeferAfterPaint(() =>
+                {
+                    try
+                    {
+                        // 极快双击（点开→点停排在同一帧）会让停止先于开麦执行：此时不要再开麦，
+                        // 否则麦克风会在"已停止"状态下打开且无人收尾
+                        if (!_isVoiceRecording) return;
+                        var sw = System.Diagnostics.Stopwatch.StartNew();
+                        _recognizer?.StartMic();
+                        // 开麦耗时留痕（#83）：用户可见的"状态上屏延迟"就来自这里与浮动窗刷新
+                        Framework.RuntimeLog.Debug("Voice", $"开麦耗时 {sw.ElapsedMilliseconds}ms（延后到绘制之后执行）");
+                    }
+                    catch (Exception ex)
+                    {
+                        SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.failedToStart", ex.Message));
+                        _isVoiceRecording = false;
+                        orb?.SetRecording(false);
+                    }
+                });
             }
             catch (Exception ex)
             {
@@ -10613,6 +10636,13 @@ namespace SideDesk.Controls
                 orb?.SetRecording(false);
             }
         }
+
+        /// <summary>
+        /// 把动作排到本帧绘制之后执行（Background 优先级低于 Render）：用于"先把状态显示出来，
+        /// 再做会阻塞 UI 线程的慢活"的场景。异常不得逃逸——后台优先级回调里抛出会打崩进程。
+        /// </summary>
+        private void DeferAfterPaint(Action action) =>
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, action);
 
         /// <summary>停止并等待引擎收尾（SenseVoice/Whisper 冲刷尾段需等待转写；SAPI 即时返回，UI 复位由 Completed 驱动）</summary>
         private async Task StopVoiceRecognitionAsync(TextBlock statusText)
@@ -10647,8 +10677,9 @@ namespace SideDesk.Controls
                 _voiceSession = true;
                 _voiceSessionByHotkey = true;
                 _voiceSessionText = "";
-                VoiceTextChanged?.Invoke(""); // 通知浮动窗先展示“正在聆听”占位
                 StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
+                // 浮动窗占位延后（建窗/布局是 UI 线程慢活，排前面会拖住圆钮上屏，见 DeferAfterPaint）
+                DeferAfterPaint(() => VoiceTextChanged?.Invoke(""));
                 return _isVoiceRecording;
             }
             catch (Exception ex)
@@ -10685,8 +10716,9 @@ namespace SideDesk.Controls
                 _voiceSession = true;
                 _voiceSessionByHotkey = false;
                 _voiceSessionText = "";
-                VoiceTextChanged?.Invoke(""); // 浮动窗先展示“正在聆听”占位
                 StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
+                // 浮动窗占位延后（同上：先让圆钮/气泡上屏）
+                DeferAfterPaint(() => VoiceTextChanged?.Invoke(""));
             }
             catch (Exception ex)
             {
@@ -10726,12 +10758,12 @@ namespace SideDesk.Controls
                 _voiceSessionByHotkey = false;
                 _voiceSessionByRemote = true;
                 _voiceSessionText = "";
-                VoiceTextChanged?.Invoke(""); // 浮动窗先展示“正在聆听”占位（复用现有订阅链路）
                 // 音频格式为冻结协议：16kHz/16bit/单声道裸 PCM（经阻塞缓冲流喂入）；
                 // 麦克风恢复（SAPI 特有）已下沉到 SapiVoiceRecognizer 收尾自动处理
                 _recognizer.StartStream(audioStream);
                 StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
                 if (_voiceStatusRef != null) SetVoiceStatus(_voiceStatusRef, Framework.Lang.T("nativePanel.voiceRemoteListening"));
+                DeferAfterPaint(() => VoiceTextChanged?.Invoke("")); // 浮动窗占位延后（同上）
                 return _isVoiceRecording;
             }
             catch (Exception ex)
