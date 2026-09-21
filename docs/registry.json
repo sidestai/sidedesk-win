@@ -478,6 +478,12 @@
       "docRef": ""
     },
     {
+      "name": "ClaudeCliService",
+      "file": "src/SideDesk/Services/ClaudeCliService.cs",
+      "summary": "Claude Code CLI 任务下发与进度监控（#63 P2）：PATH 解析 claude/claude.cmd → cmd /c claude -p --output-format stream-json，逐行解析事件流（纯函数 ParseStreamLine）上抛语义事件（started/thinking/tool/done/failed），支持取消杀进程树。人话通知映射由调用方接线（P3）。",
+      "docRef": ""
+    },
+    {
       "name": "ClipboardEntry",
       "file": "src/SideDesk/Services/ClipboardService.cs",
       "summary": "",
@@ -709,6 +715,12 @@
       "name": "McpToolRegistryService",
       "file": "src/SideDesk/Services/McpToolRegistryService.cs",
       "summary": "MCP 工具注册表服务（网页版工具配置的客户端侧）： 已登录时从服务端拉取用户工具清单，首次自动回传内置工具种子；清单变化时通知 MCP Server 重建。 未登录（隐私模式）时不使用服务端清单，MCP/AI 回退内置工具。",
+      "docRef": ""
+    },
+    {
+      "name": "MemoryStoreService",
+      "file": "src/SideDesk/Services/MemoryStoreService.cs",
+      "summary": "记忆存储服务（#63 P1）：md+sqlite 双层（md 人类可读物料层 / memory.db 检索层，独立于 local.db）。管线：CleanContent 清洗 → ChunkMarkdown 分段（## 标题优先 + 段落聚合）→ Ingest 幂等入库（source+hash，可选双写 md）→ Recall 召回（SQL LIKE 候选 + C# 评分，中文友好；FTS5/向量留 P3）→ BuildContext 上下文装配。sqlite-vec（vec0.dll）随包分发，可用则建 float[512] 向量表（维度选型调研见 issue #63）。",
       "docRef": ""
     },
     {
@@ -1004,6 +1016,7 @@
     "AppBar",
     "BackendWS",
     "CDP",
+    "ClaudeCli",
     "ClipboardService",
     "CloudSync",
     "DataPolling",
@@ -1015,6 +1028,7 @@
     "LocalDb",
     "McpRegistry",
     "McpServer",
+    "MemoryStore",
     "MobileVoice",
     "NativeModePanel",
     "OAuth",
