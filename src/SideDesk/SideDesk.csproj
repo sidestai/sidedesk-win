@@ -88,6 +88,13 @@
     <Content Include="resources\sqlite-vec\vec0.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- 数据层（#78）：提示词与调参改文件即生效，无需编译/重启 -->
+    <Content Include="resources\tuning.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="resources\prompts\*.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <!-- Agent 网关边车源码（node ≥22.6 原生跑 .ts，零 npm 运行时依赖；#65） -->
     <Content Include="..\..\gateway\src\**\*.ts">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
