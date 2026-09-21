@@ -11,7 +11,7 @@ public class ModelDisplayTests
     public void DeepSeek_按模型ID带版本简写()
     {
         var flash = new AIModelInfo { Id = "deepseek", Name = "深度求索 (DeepSeek)", DefaultModelId = "deepseek-flash", Region = "cn" };
-        Assert.Equal("🐋 DS 4.1 Flash", ModelDisplay.Display(flash));
+        Assert.Equal("🐋 DS 4.1 FLASH", ModelDisplay.Display(flash));
         var pro = new AIModelInfo { Id = "deepseek", Name = "深度求索 (DeepSeek)", DefaultModelId = "deepseek-v4-pro", Region = "cn" };
         Assert.Equal("🐋 DS V4 Pro", ModelDisplay.Display(pro));
     }

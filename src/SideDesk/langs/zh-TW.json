@@ -1667,7 +1667,6 @@
   "update.updateManagerNotInitialized": "更新管理器未初始化",
   "update.updateReady": "更新已就緒: {0}，重新啟動後生效",
   "voice.model.addCustom": "新增自訂模型",
-  "voice.model.current": "模型：{0}",
   "voice.model.customList": "已新增自訂模型",
   "voice.model.needAllFields": "請填寫 Base URL、模型 ID 與 API Key",
   "voice.model.noBuiltin": "尚無已設定的內建模型",

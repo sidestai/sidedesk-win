@@ -45,16 +45,16 @@ public static class VoiceModelPicker
         return row;
     }
 
-    /// <summary>当前选中模型的展示名（#81：logo+简写，如 🐋 DS 4.1 Flash；未配置时给提示文案）。</summary>
+    /// <summary>当前选中模型的展示（#81：去掉"模型："前缀，直接 logo+简写，如 🐋 DS 4.1 FLASH）。</summary>
     internal static string CurrentModelLabel()
     {
         var cfg = AIConfigManager.GetConfig();
         var model = AIConfigManager.SupportedModels.Find(m => m.Id == cfg.SelectedModelId);
-        if (model != null) return Framework.Lang.TF("voice.model.current", ModelDisplay.Display(model));
+        if (model != null) return ModelDisplay.Display(model);
         var name = AIConfigManager.GetCustomModels().FirstOrDefault()?.Name;
         return string.IsNullOrEmpty(name)
             ? Framework.Lang.T("voice.model.none")
-            : Framework.Lang.TF("voice.model.current", name!);
+            : name!;
     }
 
     private static void TogglePopup(FrameworkElement anchor, TextBlock label, Action? onChanged)

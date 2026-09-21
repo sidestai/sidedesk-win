@@ -36,7 +36,7 @@ internal static class ModelDisplay
     /// <summary>deepseek 模型 ID → 版本简写（V4.1 Flash 为 2026-09 现行规范 ID）。</summary>
     private static readonly System.Collections.Generic.Dictionary<string, string> DeepseekModelShort = new()
     {
-        ["deepseek-flash"] = "DS 4.1 Flash",
+        ["deepseek-flash"] = "DS 4.1 FLASH",
         ["deepseek-v4-pro"] = "DS V4 Pro",
     };
 

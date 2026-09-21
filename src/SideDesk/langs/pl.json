@@ -1667,7 +1667,6 @@
   "update.updateManagerNotInitialized": "Menedżer aktualizacji niezainicjalizowany",
   "update.updateReady": "Aktualizacja gotowa: {0}. Zacznie obowiązywać po ponownym uruchomieniu",
   "voice.model.addCustom": "Dodaj własny model",
-  "voice.model.current": "Model: {0}",
   "voice.model.customList": "Własne modele",
   "voice.model.needAllFields": "Podaj Base URL, ID modelu i klucz API",
   "voice.model.noBuiltin": "Brak skonfigurowanego modelu wbudowanego",
