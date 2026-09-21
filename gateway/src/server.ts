@@ -3,6 +3,7 @@ import { AGENTS, findAgent, installedAgents } from "./registry.ts";
 import { looksLikeTask, route, stripPrefix, type RouteDecision } from "./router.ts";
 import { classifyTask } from "./router/classifier.ts";
 import { jevFromEnv } from "./router/jev.ts";
+import { openJevFromEnv } from "./router/openjev.ts";
 import { recentCalls } from "./observability/calllog.ts";
 import { runAcp } from "./channels/acp.ts";
 import { runCli, type AgentEvent } from "./channels/cli.ts";
@@ -175,7 +176,7 @@ const server = createServer(async (req, res) => {
       const hasOpenAi = installed.includes("codex") || (body.chat?.provider === "openai" && (body.chat?.apiKey?.length ?? 0) > 0);
       const cls = await classifyTask(
         { text, installedIds: installed },
-        { jev: hasOpenAi ? jevFromEnv() : null, chat: body.chat ?? null },
+        { jev: hasOpenAi ? jevFromEnv() : null, openjev: openJevFromEnv(), chat: body.chat ?? null },
       );
       const mode = cls.mode;
       const decision = mode === "agent" ? route(text, installed) : null;
