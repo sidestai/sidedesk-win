@@ -1,4 +1,5 @@
 import { combine, type ContextSource } from "./registry.ts";
+import { readPrompt } from "../config/resources.ts";
 
 /**
  * 上下文装配器（#69）：按固定顺序分层拼装派发给 agent 的完整提示词。
@@ -46,10 +47,10 @@ const SECTION_TITLES: Record<string, string> = {
   "task/user": "## Task",
 };
 
-/** 基础角色段（固定不变，v1 常量；后续可按 agent 定制——对应 dsh 的 persona 唯一系统提示）。 */
-const BASE_PROMPT =
-  "You are an execution agent invoked by SideDesk desktop assistant. " +
-  "Follow the task precisely; keep answers concise; report blockers explicitly.";
+/** 基础角色段兜底（外置提示词见 resources/prompts/chat-base.md；#78 数据/程序分离）。 */
+const BASE_PROMPT_FALLBACK =
+  "You are SideDesk desktop assistant. Answer from the provided context; keep it concise; " +
+  "if the context lacks the answer, say so instead of guessing.";
 
 /** 渲染单段：`## Title\n内容`（阈值内的确定性格式）。 */
 export function renderSection(key: string, content: string): string {
@@ -76,7 +77,7 @@ export function assembleContext(input: AssembleInput, options?: AssembleOptions)
   ];
 
   const builtin: ContextSource[] = [
-    { key: "core/base", content: BASE_PROMPT },
+    { key: "core/base", content: readPrompt("chat-base", BASE_PROMPT_FALLBACK) },
     { key: "core/environment", content: envParts.join("\n") },
     { key: "core/tools", content: input.tools ?? "" },
     { key: "skill/catalog", content: input.skillCatalog ?? "" },

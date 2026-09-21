@@ -1,4 +1,5 @@
 import { AGENTS, findAgent } from "./registry.ts";
+import { tuningStrings, tuningString } from "./config/resources.ts";
 
 /** 路由决策：目标 agent + 首选通道 + 剥离前缀后的任务文本。 */
 export interface RouteDecision {
@@ -7,17 +8,22 @@ export interface RouteDecision {
   taskText: string;
 }
 
-/** 语音任务前缀：命中才进路由，否则视为普通听写文本（零误伤）。 */
-export const TASK_PREFIXES = ["任务 ", "任务:", "任务："];
+/** 语音任务前缀兜底（外置 #78：tuning.json router.taskPrefixes）。 */
+export const FALLBACK_TASK_PREFIXES = ["任务 ", "任务:", "任务："];
+
+/** 当前生效前缀（读数据层：改文件即生效，无需编译/重启）。 */
+export function taskPrefixes(): string[] {
+  return tuningStrings("router", "taskPrefixes", FALLBACK_TASK_PREFIXES);
+}
 
 export function looksLikeTask(text: string | null | undefined): boolean {
   const t = (text ?? "").trimStart();
-  return TASK_PREFIXES.some((p) => t.toLowerCase().startsWith(p.toLowerCase()));
+  return taskPrefixes().some((p) => t.toLowerCase().startsWith(p.toLowerCase()));
 }
 
 export function stripPrefix(text: string | null | undefined): string {
   const t = (text ?? "").trimStart();
-  for (const p of TASK_PREFIXES) {
+  for (const p of taskPrefixes()) {
     if (t.toLowerCase().startsWith(p.toLowerCase())) return t.slice(p.length).trim();
   }
   return t;
@@ -69,8 +75,19 @@ type AgentId = string;
  */
 export type TaskMode = "chat" | "agent";
 
-const ACTION_PATTERN =
-  /(修复|修一下|实现|重构|开发|编写|改造|迁移|升级|调试|部署|执行|运行|跑一下|跑个|写个|写一个|改一下|改成|加上|删掉|移除|排查|定位|build|fix|implement|refactor|debug|deploy|migrate|test)/i;
+/** 动作词表兜底（外置 #78：tuning.json router.actionPattern）。 */
+const FALLBACK_ACTION_PATTERN =
+  "修复|修一下|实现|重构|开发|编写|改造|迁移|升级|调试|部署|执行|运行|跑一下|跑个|写个|写一个|改一下|改成|加上|删掉|移除|排查|定位|build|fix|implement|refactor|debug|deploy|migrate|test";
+
+/** 用数据层模式串构造正则（非法正则回退兜底串）。 */
+function actionPattern(): RegExp {
+  const raw = tuningString("router", "actionPattern", FALLBACK_ACTION_PATTERN);
+  try {
+    return new RegExp("(" + raw + ")", "i");
+  } catch {
+    return new RegExp("(" + FALLBACK_ACTION_PATTERN + ")", "i");
+  }
+}
 
 export function classify(text: string | null | undefined, installedIds: string[]): TaskMode {
   const t = stripPrefix(text);
@@ -81,5 +98,5 @@ export function classify(text: string | null | undefined, installedIds: string[]
       if (t.toLowerCase().includes(alias.toLowerCase())) return "agent";
     }
   }
-  return ACTION_PATTERN.test(t) ? "agent" : "chat";
+  return actionPattern().test(t) ? "agent" : "chat";
 }
