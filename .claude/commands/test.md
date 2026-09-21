@@ -9,9 +9,11 @@ dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1
+powershell -ExecutionPolicy Bypass -File tools/check-style.ps1
 ```
 
-四步全绿 = 与 `.github/workflows/ci.yml` 等价的本地门禁。流程说明见 docs/workflow.md。
+全绿 = 与 `.github/workflows/ci.yml` 等价的本地门禁。流程说明见 docs/workflow.md。
 
 测试跑完后回收残留进程（可选但建议——dotnet test 后 MSBuild 节点复用进程会常驻）：
 

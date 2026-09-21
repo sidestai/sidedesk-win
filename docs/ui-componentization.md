@@ -92,7 +92,35 @@ CopyCommand = new RelayCommand(Copy, () => _hw is not null);
 - 输入：`GlobalTextBoxStyle` / `GlobalPasswordBoxStyle` / `GlobalComboBoxStyle`
 - 卡片：`ModuleBorder` / `ModuleHeaderTitle` / `ModuleMenuButton` / `ModuleResizeGrip`
 
-颜色一律 `{DynamicResource Brush*}`，字号 `{DynamicResource FontSize*}`——**不要写死色值**（写死会在换肤时破相，且 `check-i18n` 之外的样式审计也会记一笔）。
+颜色一律 `{DynamicResource Brush*}`，字号 `{DynamicResource FontSize*}`——**不要写死色值**（写死会在换肤时破相，`tools/check-style.ps1` 会记一笔）。
+
+## 颜色与主题（C# 构造 UI 同样适用）
+
+面板大量界面是 code-behind 命令式构造的（NativeModePanel / QuickGroupUIService / 各 Dialog），
+XAML 侧的 `{DynamicResource}` 规则在这里没有等价物，靠自觉必然复发。2026-09-21 一天内两次实例：
+弹层里文字落系统默认黑（#80）、语音面板热键行脱离配色（#83）。规则如下：
+
+1. **取色只用主题键，且用动态引用**：`el.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain")`。
+   `FindResource` 是快照（换肤不跟随），仅在必须立即取值的场合用；`TryFindResource` 取不到会静默给 null。
+2. **前景色的语义按底而定**，别按"哪个亮用哪个"：
+   - `BrushAccentText`（白）**只用于 accent 色底之上**（蓝底按钮、徽标）
+   - 面板/对话框底色之上用 `BrushTextMain`（正文）/ `BrushTextSec`（次要）/ `BrushTextMuted`（弱化）
+   - 把蓝底上的元素搬到普通底上时，前景色要跟着换——**这是最容易漏的一步**（#83 即此）
+3. **Popup 内容不在视觉树**，前景继承断链，必须显式挂前景（#80）。
+4. **不要新造色值**：`Brushes.X` / `Color.FromRgb` / `#RRGGBB` 只允许出现在 `Themes/` 与主题 JSON 里。
+5. 新增主题键：`DarkTheme.xaml` 与 `LightTheme.xaml` **必须同时加**（`check-style.ps1` 强制对称），
+   `resources/themes/*.json` 的自定义主题按需补。
+
+### 门禁与自查
+
+`tools/check-style.ps1`（CI + `/test` 同款）：
+
+- ERROR：主题键 Dark↔Light 不对称；代码引用的资源键在仓库 XAML 中不存在（键名笔误 → null → 不跟随主题）
+- WARN（报告级）：C# 构造的 `TextBlock` 未显式设置前景色——多数是靠宿主窗口继承的合法写法，
+  但**宿主底色一变就破相**，改动这类元素的宿主时先看这个计数有没有涨
+
+**换肤自查**：新增/改动界面后，浅色与深色主题各看一眼（命令式赋值的文本本就无法实时刷新，
+换主题要重建控件才准），这是机制之外的唯一兜底。
 
 ### 值转换器
 

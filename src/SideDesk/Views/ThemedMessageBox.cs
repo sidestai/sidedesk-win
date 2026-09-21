@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -94,7 +94,7 @@ public static class ThemedMessageBox
         {
             Text = Framework.Lang.T("messageBox.shareCreatedHint"),
             FontSize = 12,
-            Foreground = (Brush)GetResource(owner, "BrushTextSub"),
+            Foreground = (Brush)GetResource(owner, "BrushTextSec"), // 键名笔误修复：原 BrushTextSub 全仓不存在，解析为 null → 颜色不跟随主题（check-style 门禁抓出）
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(16, 4, 16, 12)
         };
