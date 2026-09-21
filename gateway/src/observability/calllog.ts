@@ -18,6 +18,8 @@ export interface LlmCallRecord {
   answerChars: number;
   ms: number;
   ok: boolean;
+  /** 备注（如 cache-hit：命中本地分类缓存，未发起调用） */
+  note?: string;
   /** 服务端返回的 token 用量（可用时） */
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   error?: string;
