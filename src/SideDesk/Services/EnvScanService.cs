@@ -345,24 +345,31 @@ public static class EnvScanService
 
     /// <summary>生成纯文本体检报告（复制到剪贴板/发给 AI 助手均用此格式）。文案全走 Lang.T（用户可见）。</summary>
     public static string BuildReport(HardwareInfo hw, List<ToolResult> tools)
+        => BuildReportCore(hw, tools, Framework.Lang.T, (key, args) => Framework.Lang.TF(key, args));
+
+    /// <summary>
+    /// 报告生成核心（翻译器可注入）：单测注入哑翻译器即可脱离 Lang 全局状态断言结构——
+    /// CI 教训（2026-09-21）：测试进程 Lang 字典是否初始化取决于其它测试的执行顺序，属顺序竞态。
+    /// </summary>
+    internal static string BuildReportCore(HardwareInfo hw, List<ToolResult> tools,
+        Func<string, string> T, Func<string, object?[], string> TF)
     {
-        var T = Framework.Lang.T;
-        var TF = Framework.Lang.TF;
         var unknown = T("common.unknown");
         var sb = new StringBuilder();
         sb.AppendLine($"== {T("aienv.title")} ==");
-        sb.AppendLine(TF("aienv.report.time", $"{DateTime.Now:yyyy-MM-dd HH:mm}", hw.OsVersion));
+        sb.AppendLine(TF("aienv.report.time", new object?[] { $"{DateTime.Now:yyyy-MM-dd HH:mm}", hw.OsVersion }));
         sb.AppendLine();
         sb.AppendLine(T("aienv.report.hwSection"));
-        sb.AppendLine(TF("aienv.report.cpu", hw.CpuName ?? unknown, hw.CpuCores, hw.CpuThreads));
-        sb.AppendLine(TF("aienv.report.mem", Format.GB(hw.RamTotalBytes), Format.GB(hw.RamAvailableBytes)));
-        sb.AppendLine(TF("aienv.report.disk", Format.GB(hw.SystemDiskFreeBytes)));
+        sb.AppendLine(TF("aienv.report.cpu", new object?[] { hw.CpuName ?? unknown, hw.CpuCores, hw.CpuThreads }));
+        sb.AppendLine(TF("aienv.report.mem", new object?[] { Format.GB(hw.RamTotalBytes), Format.GB(hw.RamAvailableBytes) }));
+        sb.AppendLine(TF("aienv.report.disk", new object?[] { Format.GB(hw.SystemDiskFreeBytes) }));
         if (hw.Gpus.Count == 0) sb.AppendLine(T("aienv.report.gpuNone"));
         foreach (var g in hw.Gpus)
         {
             var vram = g.VramBytes > 0 ? Format.GB(g.VramBytes) : unknown;
-            if (!g.VramExact && g.VramBytes > 0) vram = TF("aienv.report.estimate", vram);
-            sb.AppendLine(TF("aienv.report.gpu", g.Name, vram, string.IsNullOrEmpty(g.DriverVersion) ? unknown : g.DriverVersion!));
+            if (!g.VramExact && g.VramBytes > 0) vram = TF("aienv.report.estimate", new object?[] { vram });
+            sb.AppendLine(TF("aienv.report.gpu", new object?[]
+                { g.Name, vram, string.IsNullOrEmpty(g.DriverVersion) ? unknown : g.DriverVersion }));
         }
         sb.AppendLine();
         foreach (var (cat, sectionKey) in new[]
@@ -374,12 +381,12 @@ public static class EnvScanService
                 // 带 GUI 探测的工具（qoder/workbuddy/豆包/trae 等）行尾追加 GUI 安装状态
                 if (t.GuiFragment != null)
                     sb.AppendLine(t.Found
-                        ? TF("aienv.report.foundGui", t.Name, t.Version ?? "", t.GuiFragment)
-                        : TF("aienv.report.missingGui", t.Name, t.GuiFragment));
+                        ? TF("aienv.report.foundGui", new object?[] { t.Name, t.Version ?? "", t.GuiFragment })
+                        : TF("aienv.report.missingGui", new object?[] { t.Name, t.GuiFragment }));
                 else
                     sb.AppendLine(t.Found
-                        ? TF("aienv.report.found", t.Name, t.Version ?? "")
-                        : TF("aienv.report.missing", t.Name));
+                        ? TF("aienv.report.found", new object?[] { t.Name, t.Version ?? "" })
+                        : TF("aienv.report.missing", new object?[] { t.Name }));
             }
             sb.AppendLine();
         }

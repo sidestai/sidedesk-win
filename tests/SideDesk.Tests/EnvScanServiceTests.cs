@@ -120,23 +120,32 @@ public class EnvScanServiceTests : IDisposable
     [Fact]
     public void 报告_包含硬件与三组工具段_未安装项有标记()
     {
-        // Lang 未初始化时 T 回落键本身——断言结构不断言译文
+        // 哑翻译器直调 Core：摆脱 Lang 全局字典是否初始化的测试顺序竞态（CI 教训 2026-09-21：
+        // 测试进程 Lang 未初始化时 T 回落键本身且 TF 不带参数，本地过 CI 挂）
+        string T(string k) => k;
+        string TF(string k, object?[] args) => $"{k}[{string.Join("|", args)}]";
+
         var hw = new EnvScanService.HardwareInfo("Test CPU", 8, 16, 32L * 1024 * 1024 * 1024, 8L * 1024 * 1024 * 1024,
             new List<EnvScanService.GpuInfo> { new("Test GPU", "555.0", 24L * 1024 * 1024 * 1024, true) },
             "Windows NT 10.0.26100", 100L * 1024 * 1024 * 1024);
         var tools = new List<EnvScanService.ToolResult>
         {
             new("claude", "Claude Code", "agent", true, "1.0.34", "C:\\x\\claude.cmd"),
+            new("doubao", "豆包", "agent", false, null, null, false),
             new("ollama", "Ollama", "runtime", false, null, null),
         };
-        var report = EnvScanService.BuildReport(hw, tools);
+        var report = EnvScanService.BuildReportCore(hw, tools, T, TF);
 
-        // 断言品牌/参数透传内容（与词典是否初始化无关），段标题翻译随环境不定不硬断
-        Assert.Contains("Test CPU", report);
-        Assert.Contains("Test GPU", report);
-        Assert.Contains("Claude Code 1.0.34", report);
-        Assert.Contains("Ollama", report);
-        // 三段齐全：每段至少各有一行条目（✓/✗ 标记由 aienv.report.found/missing 模板提供）
-        Assert.Matches(@"\[\S\]", report);
+        // 硬件行参数透传
+        Assert.Contains("aienv.report.cpu[Test CPU|8|16]", report);
+        Assert.Contains("aienv.report.gpu[Test GPU|24.0 GB|555.0]", report);
+        // 工具行：纯 CLI found / 带 GUI 探测 missing（GUI 片段入参）/ 纯 missing
+        Assert.Contains("aienv.report.found[Claude Code|1.0.34]", report);
+        Assert.Contains("aienv.report.missingGui[豆包|GUI ✗]", report);
+        Assert.Contains("aienv.report.missing[Ollama]", report);
+        // 三段标题齐全
+        Assert.Contains("aienv.report.sectionAgent", report);
+        Assert.Contains("aienv.report.sectionRuntime", report);
+        Assert.Contains("aienv.report.sectionDep", report);
     }
 }
