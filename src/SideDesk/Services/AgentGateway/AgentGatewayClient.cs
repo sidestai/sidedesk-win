@@ -75,7 +75,7 @@ public static class AgentGatewayClient
                 env["DEEPSEEK_API_KEY"] = apiKey;
                 env["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic";
                 env["ANTHROPIC_AUTH_TOKEN"] = apiKey;
-                env["ANTHROPIC_MODEL"] = "deepseek-chat";
+                env["ANTHROPIC_MODEL"] = "deepseek-flash"; // V4.1-Flash 现行 ID（deepseek-chat 已退役）
                 env["OPENAI_BASE_URL"] = "https://api.deepseek.com/v1";
                 env["OPENAI_API_KEY"] = apiKey;
                 break;
@@ -135,12 +135,24 @@ public static class AgentGatewayClient
             else Framework.RuntimeLog.Info("[AgentGateway] provider " + provider + " has no local key, dispatch without env");
         }
 
-        // chat 路径：默认 provider（deepseek），有本地 key 才带凭据
-        var chatProvider = provider ?? "deepseek";
+        // chat 路径：用语音面板当前选中的模型（#71）；显式 [provider] 令牌优先。
+        // 内置模型只传 provider+key（模型/基址以网关提供商表为准，避免宿主预设过期值覆盖）；
+        // 自定义模型（Region=custom）传 baseUrl+model（网关对未知 provider 凭这两项放行）。
+        var cfg = Models.AIConfigManager.GetConfig();
+        var chatProvider = provider ?? cfg.SelectedModelId ?? "deepseek";
         var chatKey = Models.AIConfigManager.GetApiKeyFor(chatProvider);
         System.Collections.Generic.Dictionary<string, object?>? chat = null;
         if (!string.IsNullOrEmpty(chatKey))
+        {
             chat = new System.Collections.Generic.Dictionary<string, object?> { ["provider"] = chatProvider, ["apiKey"] = chatKey };
+            var def = Models.AIConfigManager.SupportedModels.Find(m => m.Id == chatProvider);
+            var isCustom = def != null && (def.Region == "custom" || chatProvider.StartsWith("custom", StringComparison.OrdinalIgnoreCase));
+            if (isCustom && def != null)
+            {
+                if (!string.IsNullOrEmpty(def.ApiBaseUrl)) chat["baseUrl"] = def.ApiBaseUrl;
+                if (!string.IsNullOrEmpty(def.DefaultModelId)) chat["model"] = def.DefaultModelId;
+            }
+        }
         return (task, env, chat);
     }
 

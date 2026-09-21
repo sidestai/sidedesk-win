@@ -65,12 +65,13 @@ export async function runChat(
 ): Promise<ChannelRunResult> {
   const started = Date.now();
   const provider = resolveProvider(cfg.provider);
-  if (provider === null) {
+  // 自定义模型（#71）：不在提供商表内，但提供了 baseUrl + model 时放行（用户自建端点）
+  if (provider === null && !(cfg.baseUrl && cfg.model)) {
     onEvent({ kind: "failed", arg: `unknown chat provider: ${cfg.provider}` });
     return { ok: false, result: "", seconds: elapsed(started) };
   }
-  const baseUrl = (cfg.baseUrl ?? provider.baseUrl).replace(/\/$/, "");
-  const model = cfg.model ?? provider.defaultModel;
+  const baseUrl = (cfg.baseUrl ?? provider!.baseUrl).replace(/\/$/, "");
+  const model = cfg.model ?? provider!.defaultModel;
 
   // 场景参数档（#69）：chat 关思考 + 温度/上限按场景固化，可被调用方覆盖
   const params = profileFor("chat", cfg.params);

@@ -10509,6 +10509,10 @@ namespace SideDesk.Controls
                 Child = voiceBtn
             };
 
+            // 模型选择器（#71）：按钮上方一行"当前模型"，点击上拉三段式选择器
+            // （微屏提供的 API / 分割线 / 已添加自定义模型 / 底部添加）
+            var modelRow = VoiceModelPicker.CreateRow();
+            container.Children.Add(modelRow);
             container.Children.Add(voiceBtnBorder);
 
             // 保存控件引用：供全局热键路径同步按钮状态（工具栏未启用语音工具时容器仍会被创建）

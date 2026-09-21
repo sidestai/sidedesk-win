@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseChatSseLine, shouldEmitChunk } from "../src/chat/chat.ts";
 import { CHAT_PROVIDERS, resolveProvider } from "../src/chat/providers.ts";
+import { runChat } from "../src/chat/chat.ts";
 import { classify } from "../src/router.ts";
 
 test("SSE 帧解析：增量文本 / [DONE] / 非内容帧 / 噪声", () => {
@@ -42,4 +43,46 @@ test("任务分类：点名/动作词 → agent；问句/闲聊 → chat", () =>
   assert.equal(classify("今天天气如何", installed), "chat");
   // 未安装的 agent 点名不触发 agent 路径（回落到动作词/chat 判定）
   assert.equal(classify("任务 用gemini查一下资料", ["claude"]), "chat");
+});
+
+test("自定义模型（#71）：未知 provider 但带 baseUrl+model 时放行", async () => {
+  let capturedUrl = "";
+  let capturedBody: Record<string, unknown> = {};
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    capturedUrl = url;
+    capturedBody = JSON.parse(init.body as string) as Record<string, unknown>;
+    // 返回一个最小 SSE 流（结束帧）
+    const body = new ReadableStream({
+      start(c) {
+        const enc = new TextEncoder();
+        c.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"ok"}}]}\n\n'));
+        c.enqueue(enc.encode("data: [DONE]\n\n"));
+        c.close();
+      },
+    });
+    return new Response(body, { status: 200 });
+  }) as unknown as typeof fetch;
+  try {
+    const events: string[] = [];
+    const r = await runChat(
+      { provider: "custom-abc123", apiKey: "sk-x", baseUrl: "https://my.endpoint/v1", model: "my-model" },
+      "你好",
+      (ev) => events.push(ev.kind),
+    );
+    assert.equal(r.ok, true);
+    assert.equal(r.result, "ok");
+    assert.equal(capturedUrl, "https://my.endpoint/v1/chat/completions");
+    assert.equal(capturedBody["model"], "my-model");
+    assert.equal(capturedBody["reasoning_effort"], "none"); // 场景档：chat 关思考
+    assert.ok(events.includes("started") && events.includes("done"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("自定义模型：未知 provider 且无 baseUrl/model → 明确失败", async () => {
+  const events: string[] = [];
+  const r = await runChat({ provider: "custom-nope", apiKey: "sk-x" }, "你好", (ev) => events.push(ev.kind));
+  assert.equal(r.ok, false);
 });

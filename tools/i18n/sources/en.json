@@ -1654,5 +1654,13 @@
   "任务已下发，开始执行": "Task dispatched, running",
   "正在执行：{0}": "Running: {0}",
   "已路由到 {0}（{1} 通道）": "Routed to {0} ({1} channel)",
-  "网关不可用（需要 Node ≥ 22.6）": "Gateway unavailable (Node >= 22.6 required)"
+  "网关不可用（需要 Node ≥ 22.6）": "Gateway unavailable (Node >= 22.6 required)",
+  "微屏提供的 API": "Provided by SideDesk",
+  "已添加自定义模型": "Custom models",
+  "添加自定义模型": "Add custom model",
+  "模型：{0}": "Model: {0}",
+  "未配置模型": "No model configured",
+  "暂无已配置的内置模型": "No built-in model configured",
+  "暂无自定义模型": "No custom model yet",
+  "请填写 Base URL、模型 ID 与 API Key": "Please fill in Base URL, model ID and API key"
 }

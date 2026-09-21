@@ -42,7 +42,7 @@ public class AgentGatewayClientTests
         Assert.Equal("sk-x", env["DEEPSEEK_API_KEY"]);
         Assert.Equal("https://api.deepseek.com/anthropic", env["ANTHROPIC_BASE_URL"]);
         Assert.Equal("sk-x", env["ANTHROPIC_AUTH_TOKEN"]);
-        Assert.Equal("deepseek-chat", env["ANTHROPIC_MODEL"]);
+        Assert.Equal("deepseek-flash", env["ANTHROPIC_MODEL"]);
         Assert.Equal("https://api.deepseek.com/v1", env["OPENAI_BASE_URL"]);
         Assert.Equal("sk-x", env["OPENAI_API_KEY"]);
     }
