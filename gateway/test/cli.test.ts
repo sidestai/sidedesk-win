@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseClaudeStreamLine } from "../src/channels/cli.ts";
+import { claudePermissionArgs, parseClaudeStreamLine } from "../src/channels/cli.ts";
 import { AGENTS, findAgent } from "../src/registry.ts";
 
 test("claude stream-json：init/工具/文本/结果 各形态", () => {
@@ -42,4 +42,14 @@ test("注册表：claude 仅 CLI（用户约束），qoder/trae/gemini 首选 AC
   assert.equal(findAgent("gemini")!.channels[0]!.kind, "acp");
   // 全表无 MCP 绑定（v1 预留）
   assert.equal(AGENTS.every((a) => a.channels.every((c) => c.kind !== "mcp")), true);
+});
+
+test("#77 权限档参数：档位映射与非法值回退", () => {
+  assert.deepEqual(claudePermissionArgs("default"), []);
+  assert.deepEqual(claudePermissionArgs(""), []);
+  assert.deepEqual(claudePermissionArgs("not-a-mode"), []);
+  assert.deepEqual(claudePermissionArgs("acceptEdits"), ["--permission-mode=acceptEdits"]);
+  assert.deepEqual(claudePermissionArgs(" plan "), ["--permission-mode=plan"]);
+  // bypassPermissions 仅经 tuning.json 显式开启（高风险，代码不默认给）
+  assert.deepEqual(claudePermissionArgs("bypassPermissions"), ["--permission-mode=bypassPermissions"]);
 });

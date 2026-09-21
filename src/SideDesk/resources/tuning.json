@@ -22,6 +22,9 @@
     "taskPrefixes": ["任务 ", "任务:", "任务："],
     "actionPattern": "修复|修一下|实现|重构|开发|编写|创建|新建|生成|改造|迁移|升级|调试|部署|执行|运行|跑一下|跑个|写个|写一个|改一下|改成|加上|删掉|移除|排查|定位|build|fix|implement|refactor|debug|deploy|migrate|test"
   },
+  "agent": {
+    "permissionMode": "acceptEdits"
+  },
   "gateway": {
     "port": 19701
   }

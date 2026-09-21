@@ -14,7 +14,9 @@ namespace SideDesk.Controls;
 /// 语音面板模型选择器（#71）：按住说话按钮上方的一行"当前模型"，点击向上弹出选择器——
 /// 三段式：微屏提供的 API（内置预设，已配 Key 的）/ 分割线 / 已添加自定义模型列表 / 底部"添加自定义模型"。
 /// 选中即持久化（AIConfigManager.SelectModel），chat 路径按选中模型下发。
-/// 独立控件文件（守红线 #8，不再膨胀 NativeModePanel）。
+/// 主题（#80 用户反馈修复）：Popup 内容**不在视觉树上**——前景继承断链（文字落系统默认黑，
+/// 深色主题下看不清）且静态取色不随主题切换。故所有颜色一律 SetResourceReference（动态资源引用），
+/// 文本元素显式挂主题前景，不依赖继承。
 /// </summary>
 public static class VoiceModelPicker
 {
@@ -30,6 +32,7 @@ public static class VoiceModelPicker
             Opacity = 0.9,
             TextAlignment = TextAlignment.Center,
         };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "BrushAccentText");
         var row = new Border
         {
             Background = Brushes.Transparent,
@@ -63,22 +66,23 @@ public static class VoiceModelPicker
             return;
         }
         var panel = BuildPanel(label, onChanged, () => _popup!.IsOpen = false);
+        var card = new Border
+        {
+            Padding = new Thickness(8),
+            CornerRadius = new CornerRadius(8),
+        };
+        // 动态资源引用：主题/自定义 JSON 主题切换时实时跟随（静态 FindResource 是快照，不跟随）
+        card.SetResourceReference(Border.BackgroundProperty, "BrushDialogBG");
+        card.SetResourceReference(Border.BorderBrushProperty, "BrushBorder");
+        card.BorderThickness = new Thickness(1);
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = panel };
         _popup = new Popup
         {
             PlacementTarget = anchor,
             Placement = PlacementMode.Top, // 上拉
             StaysOpen = false,
             AllowsTransparency = true,
-            Child = new Border
-            {
-                Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
-                BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(8),
-                MaxHeight = 420,
-                Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = panel },
-            },
+            Child = card,
         };
         _popup.IsOpen = true;
     }
@@ -97,12 +101,9 @@ public static class VoiceModelPicker
             panel.Children.Add(ModelRow(m, label, onChanged, close, deletable: false));
 
         // ② 分割线
-        panel.Children.Add(new Border
-        {
-            Height = 1,
-            Margin = new Thickness(0, 6, 0, 6),
-            Background = (Brush)Application.Current.FindResource("BrushBorder"),
-        });
+        var sep = new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6) };
+        sep.SetResourceReference(Border.BackgroundProperty, "BrushBorder");
+        panel.Children.Add(sep);
 
         // ③ 已添加自定义模型
         panel.Children.Add(SectionHeader("voice.model.customList"));
@@ -165,14 +166,15 @@ public static class VoiceModelPicker
             grid.Children.Add(del);
         }
 
+        // Popup 不在视觉树 → 前景必须显式挂动态资源（继承断链，见类注释）
         var name = new TextBlock
         {
             Text = (selected ? "✓ " : "　") + model.Name,
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = (Brush)Application.Current.FindResource(selected ? "BrushAccent" : "BrushTextMain"),
         };
+        name.SetResourceReference(TextBlock.ForegroundProperty, selected ? "BrushAccent" : "BrushTextMain");
         grid.Children.Add(name);
 
         var row = new Border
@@ -193,21 +195,31 @@ public static class VoiceModelPicker
         return row;
     }
 
-    private static TextBlock SectionHeader(string key) => new()
+    private static TextBlock SectionHeader(string key)
     {
-        Text = Framework.Lang.T(key),
-        FontSize = 10,
-        FontWeight = FontWeights.SemiBold,
-        Opacity = 0.75,
-        Margin = new Thickness(6, 2, 6, 2),
-    };
+        var t = new TextBlock
+        {
+            Text = Framework.Lang.T(key),
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
+            Opacity = 0.75,
+            Margin = new Thickness(6, 2, 6, 2),
+        };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
+        return t;
+    }
 
-    private static TextBlock HintText(string key) => new()
+    private static TextBlock HintText(string key)
     {
-        Text = Framework.Lang.T(key),
-        FontSize = 10,
-        Opacity = 0.55,
-        Margin = new Thickness(6, 2, 6, 2),
-        TextWrapping = TextWrapping.Wrap,
-    };
+        var t = new TextBlock
+        {
+            Text = Framework.Lang.T(key),
+            FontSize = 10,
+            Opacity = 0.55,
+            Margin = new Thickness(6, 2, 6, 2),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
+        return t;
+    }
 }
