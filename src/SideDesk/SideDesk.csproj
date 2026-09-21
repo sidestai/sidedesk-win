@@ -88,6 +88,11 @@
     <Content Include="resources\sqlite-vec\vec0.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- Agent 网关边车源码（node ≥22.6 原生跑 .ts，零 npm 运行时依赖；#65） -->
+    <Content Include="..\..\gateway\src\**\*.ts">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>gateway\src\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Content>
     <Content Include="langs\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

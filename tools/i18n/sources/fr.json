@@ -1320,5 +1320,13 @@
   "扫描本机 CLI 编码工具、运行时依赖与 AI 相关硬件":  "Scanner les outils CLI, dépendances et matériel liés à l'IA",
   "AI 环境体检":  "Bilan d'environnement IA",
   "  [✓] {0} {1} | {2}":  "  [✓] {0} {1} | {2}",
-  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} non installé | {1}"
+  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} non installé | {1}",
+  "未找到已安装的编码工具":  "Aucun outil de codage installé",
+  "任务已取消":  "Tâche annulée",
+  "任务失败：{0}":  "Échec : {0}",
+  "任务完成（{0} 秒）":  "Tâche terminée ({0}s)",
+  "任务已下发，开始执行":  "Tâche envoyée, en cours",
+  "正在执行：{0}":  "En cours : {0}",
+  "已路由到 {0}（{1} 通道）":  "Routé vers {0} (canal {1})",
+  "网关不可用（需要 Node ≥ 22.6）":  "Passerelle indisponible (Node >= 22.6 requis)"
 }

@@ -1,0 +1,236 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace SideDesk.Services.AgentGateway;
+
+/// <summary>
+/// Agent 网关边车客户端（#65）：拉起 gateway/（Node+TS ≥7，零运行时依赖，node 24 原生跑 .ts）
+/// 子进程并经 HTTP+SSE 通信。路由与三通道（ACP/MCP/CLI）调用逻辑的唯一事实源在边车
+/// （gateway/src/registry.ts 等），本类只负责：进程生命周期 / 探活 / 任务下发 / SSE 事件接收 /
+/// 人话通知映射（NotificationService）。
+/// 语音桥：LooksLikeTask 为本地廉价前缀检查（与边 TASK_PREFIXES 同语义），命中才下发不粘贴。
+/// </summary>
+public static class AgentGatewayClient
+{
+    private const int Port = 19701;
+
+    /// <summary>边车事件（与 gateway/src/channels/cli.ts 的 AgentEvent 一一对应）。</summary>
+    public sealed record AgentEvent(string Kind, string? Arg, double? Seconds, int Turns = 0);
+
+    /// <summary>/dispatch 响应携带的路由决策（供"已路由到 X"通知）。</summary>
+    public sealed record DispatchDecision(string AgentId, string DisplayName, string ChannelKind);
+
+    private static readonly HttpClient Http = new()
+    {
+        BaseAddress = new Uri($"http://127.0.0.1:{Port}"),
+        Timeout = TimeSpan.FromSeconds(10),
+    };
+    private static Process? _sidecar;
+    private static readonly SemaphoreSlim _ensureGate = new(1, 1);
+    private static int _ensureFailed; // 环境不支持（无 node 等）时本进程内不再反复尝试
+
+    // 与边车 TASK_PREFIXES 同语义的本地检查：决定语音文本"路由下发"还是"照常粘贴"，
+    // 必须廉价（此刻边车可能未启动）
+    private static readonly string[] TaskPrefixes = { "任务 ", "任务:", "任务：" };
+
+    /// <summary>语音文本是否携带任务前缀。</summary>
+    public static bool LooksLikeTask(string? text)
+    {
+        var t = (text ?? "").TrimStart();
+        return TaskPrefixes.Any(p => t.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static async Task<bool> HealthAsync(int timeoutMs = 600)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(timeoutMs);
+            using var resp = await Http.GetAsync("/health", cts.Token);
+            return resp.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>确保边车在跑：探活 → 失败则拉起（node 解析复用 EnvScanService 的 PATH 扫描）→ 轮询探活。</summary>
+    public static async Task<bool> EnsureSidecarAsync()
+    {
+        if (await HealthAsync()) return true;
+        if (Interlocked.CompareExchange(ref _ensureFailed, 0, 0) != 0) return false;
+        await _ensureGate.WaitAsync();
+        try
+        {
+            if (await HealthAsync()) return true;
+            var node = ResolveNode();
+            var serverTs = FindServerTs();
+            if (node == null || serverTs == null)
+            {
+                Framework.RuntimeLog.Info("[AgentGateway] sidecar not startable: node=" + (node != null) + " server=" + (serverTs != null));
+                Interlocked.Exchange(ref _ensureFailed, 1);
+                return false;
+            }
+            var psi = new ProcessStartInfo
+            {
+                FileName = node,
+                Arguments = $"\"{serverTs}\" --port {Port}",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = Path.GetDirectoryName(serverTs)!,
+            };
+            _sidecar = Process.Start(psi);
+            for (var i = 0; i < 20; i++) // 最长 ~6s 等探活
+            {
+                await Task.Delay(300);
+                if (await HealthAsync(1500)) return true;
+            }
+            Framework.RuntimeLog.Info("[AgentGateway] sidecar health timeout");
+            return false;
+        }
+        finally { _ensureGate.Release(); }
+    }
+
+    private static string? ResolveNode()
+    {
+        var pathDirs = (Environment.GetEnvironmentVariable("PATH") ?? "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return EnvScanService.ResolveOnPath(pathDirs, new[] { "node.exe", "node" });
+    }
+
+    /// <summary>定位边车入口：输出目录 gateway/（csproj Content 复制）→ 仓库根 gateway/（开发态兜底）。</summary>
+    private static string? FindServerTs()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "gateway", "src", "server.ts"),
+            Path.Combine(FindRepoRoot(), "gateway", "src", "server.ts"),
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "SideDesk.slnx")))
+            dir = Directory.GetParent(dir)?.FullName;
+        return dir ?? AppContext.BaseDirectory;
+    }
+
+    /// <summary>
+    /// 下发任务并订阅进度：事件经 onEvent 上抛并同步映射为人话通知（routed/started/done/failed/cancelled）。
+    /// 边车不可用/无可用 agent 返回 null 并已给出失败通知。
+    /// </summary>
+    public static async Task<bool> DispatchAsync(string rawText, Action<AgentEvent>? onEvent = null,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            if (!await EnsureSidecarAsync())
+            {
+                Notify(Framework.Lang.T("agent.task.gatewayUnavailable"), null);
+                return false;
+            }
+
+            // 下发
+            string jobId; DispatchDecision? decision = null;
+            using (var content = new StringContent(JsonSerializer.Serialize(new { text = rawText }), Encoding.UTF8, "application/json"))
+            using (var resp = await Http.PostAsync("/dispatch", content, ct))
+            {
+                resp.EnsureSuccessStatusCode();
+                using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+                var root = doc.RootElement;
+                jobId = root.GetProperty("jobId").GetString()!;
+                if (root.TryGetProperty("decision", out var d) && d.ValueKind == JsonValueKind.Object)
+                    decision = new DispatchDecision(
+                        d.GetProperty("agentId").GetString() ?? "",
+                        d.GetProperty("displayName").GetString() ?? "",
+                        d.GetProperty("channelKind").GetString() ?? "");
+            }
+            if (decision == null)
+            {
+                Notify(Framework.Lang.T("agent.task.noAgent"), null);
+                return false;
+            }
+            Notify(Framework.Lang.TF("agent.task.routed", decision.DisplayName, decision.ChannelKind.ToUpperInvariant()), "route");
+
+            // SSE 订阅：data: {事件}，event: end 结束
+            using var sse = await Http.GetAsync($"/jobs/{jobId}", HttpCompletionOption.ResponseHeadersRead, ct);
+            using var stream = await sse.Content.ReadAsStreamAsync(ct);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            while (!reader.EndOfStream)
+            {
+                var line = await reader.ReadLineAsync(ct);
+                if (line == null) break;
+                if (!line.StartsWith("data: ")) continue;
+                var payload = line["data: ".Length..].Trim();
+                AgentEvent? ev = null;
+                try
+                {
+                    var e = JsonDocument.Parse(payload).RootElement;
+                    var kind = e.TryGetProperty("kind", out var k) ? k.GetString() : null;
+                    if (kind is "done" or "failed" or "cancelled" or "started" or "thinking" or "tool")
+                        ev = new AgentEvent(kind!,
+                            e.TryGetProperty("arg", out var a) ? a.GetString() : null,
+                            e.TryGetProperty("seconds", out var s) && s.TryGetDouble(out var sec) ? sec : null,
+                            e.TryGetProperty("turns", out var t) && t.TryGetInt32(out var tn) ? tn : 0);
+                }
+                catch { /* 非事件行忽略 */ }
+                if (ev == null) continue;
+                onEvent?.Invoke(ev);
+                NotifyEvent(ev);
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Info("[AgentGateway] dispatch error: " + ex.Message);
+            Notify(Framework.Lang.TF("agent.task.failed", ex.Message), null);
+            return false;
+        }
+    }
+
+    /// <summary>事件 → 人话通知：routed/started 简报；thinking/tool 折叠为进度更新（GroupId 复用同一条）；done/failed/cancelled 终态。</summary>
+    private static void NotifyEvent(AgentEvent ev)
+    {
+        switch (ev.Kind)
+        {
+            case "started":
+                Notify(Framework.Lang.T("agent.task.started"), "task");
+                break;
+            case "tool":
+                Notify(Framework.Lang.TF("agent.task.tool", ev.Arg ?? ""), "task");
+                break;
+            case "thinking":
+                // 文本块只在无更具体信息时有价值：v1 折叠不弹（避免刷屏），进 onEvent 由调用方决定展示
+                break;
+            case "done":
+                Notify(Framework.Lang.TF("agent.task.done", ev.Seconds ?? 0), null);
+                break;
+            case "failed":
+                Notify(Framework.Lang.TF("agent.task.failed", ev.Arg ?? "-"), null);
+                break;
+            case "cancelled":
+                Notify(Framework.Lang.T("agent.task.cancelled"), null);
+                break;
+        }
+    }
+
+    private static void Notify(string title, string? groupId)
+    {
+        try
+        {
+            NotificationService.Instance.Enqueue(new Models.NotificationPayload
+            {
+                Title = title,
+                GroupId = groupId,
+                Timeout = groupId == null ? 8 : 15,
+            });
+        }
+        catch { /* 通知层异常不影响任务执行 */ }
+    }
+}

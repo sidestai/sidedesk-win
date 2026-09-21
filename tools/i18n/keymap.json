@@ -1726,5 +1726,13 @@
   "扫描 CLI 编码工具 / 运行时依赖 / AI 硬件（GPU·CPU·内存）就绪度": "settings.envScan.hint",
   "打开体检": "settings.envScan.open",
   "  [✓] {0} {1} | {2}": "aienv.report.foundGui",
-  "  [✗] {0} 未安装 | {1}": "aienv.report.missingGui"
+  "  [✗] {0} 未安装 | {1}": "aienv.report.missingGui",
+  "已路由到 {0}（{1} 通道）": "agent.task.routed",
+  "任务已下发，开始执行": "agent.task.started",
+  "正在执行：{0}": "agent.task.tool",
+  "任务完成（{0} 秒）": "agent.task.done",
+  "任务失败：{0}": "agent.task.failed",
+  "任务已取消": "agent.task.cancelled",
+  "未找到已安装的编码工具": "agent.task.noAgent",
+  "网关不可用（需要 Node ≥ 22.6）": "agent.task.gatewayUnavailable"
 }

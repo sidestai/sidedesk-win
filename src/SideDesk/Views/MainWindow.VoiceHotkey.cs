@@ -104,6 +104,14 @@ namespace SideDesk
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
                     ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
 
+                // Agent 网关桥（#65）：任务前缀文本路由下发（ACP/MCP/CLI 三通道，边车执行），
+                // 不再粘贴；普通听写文本照常粘贴。失败/进度经通知人话汇报。
+                if (Services.AgentGateway.AgentGatewayClient.LooksLikeTask(text))
+                {
+                    _ = Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
+                    return;
+                }
+
                 PasteTextToForeground(text);
             }
             catch (Exception ex)

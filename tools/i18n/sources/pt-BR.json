@@ -1320,5 +1320,13 @@
   "扫描本机 CLI 编码工具、运行时依赖与 AI 相关硬件":  "Verificar ferramentas CLI, dependências e hardware de IA",
   "AI 环境体检":  "Diagnóstico de ambiente IA",
   "  [✓] {0} {1} | {2}":  "  [✓] {0} {1} | {2}",
-  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} não instalado | {1}"
+  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} não instalado | {1}",
+  "未找到已安装的编码工具":  "Nenhuma ferramenta de código instalada",
+  "任务已取消":  "Tarefa cancelada",
+  "任务失败：{0}":  "Falha: {0}",
+  "任务完成（{0} 秒）":  "Tarefa concluída ({0}s)",
+  "任务已下发，开始执行":  "Tarefa enviada, executando",
+  "正在执行：{0}":  "Executando: {0}",
+  "已路由到 {0}（{1} 通道）":  "Roteado para {0} (canal {1})",
+  "网关不可用（需要 Node ≥ 22.6）":  "Gateway indisponível (Node >= 22.6)"
 }

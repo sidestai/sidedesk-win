@@ -1296,5 +1296,13 @@
   "扫描本机 CLI 编码工具、运行时依赖与 AI 相关硬件":  "Yerel CLI kodlama araçlarını, çalışma zamanı bağımlılıklarını ve AI donanımını tara",
   "AI 环境体检":  "AI ortam kontrolü",
   "  [✓] {0} {1} | {2}":  "  [✓] {0} {1} | {2}",
-  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} yüklü değil | {1}"
+  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} yüklü değil | {1}",
+  "未找到已安装的编码工具":  "Yüklü kodlama aracı yok",
+  "任务已取消":  "Görev iptal edildi",
+  "任务失败：{0}":  "Başarısız: {0}",
+  "任务完成（{0} 秒）":  "Görev tamamlandı ({0} sn)",
+  "任务已下发，开始执行":  "Görev gönderildi, çalışıyor",
+  "正在执行：{0}":  "Çalışıyor: {0}",
+  "已路由到 {0}（{1} 通道）":  "{0} hedefine yönlendirildi ({1} kanal)",
+  "网关不可用（需要 Node ≥ 22.6）":  "Ağ geçidi kullanılamıyor (Node >= 22.6 gerekli)"
 }

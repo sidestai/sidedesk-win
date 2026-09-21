@@ -1320,5 +1320,13 @@
   "扫描本机 CLI 编码工具、运行时依赖与 AI 相关硬件":  "Skanuj lokalne narzędzia CLI, zależności i sprzęt AI",
   "AI 环境体检":  "Kontrola środowiska AI",
   "  [✓] {0} {1} | {2}":  "  [✓] {0} {1} | {2}",
-  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} nie zainstalowano | {1}"
+  "  [✗] {0} 未安装 | {1}":  "  [✗] {0} nie zainstalowano | {1}",
+  "未找到已安装的编码工具":  "Brak zainstalowanych narzędzi",
+  "任务已取消":  "Zadanie anulowane",
+  "任务失败：{0}":  "Błąd: {0}",
+  "任务完成（{0} 秒）":  "Zadanie ukończone ({0}s)",
+  "任务已下发，开始执行":  "Zadanie wysłane, wykonywanie",
+  "正在执行：{0}":  "Wykonywanie: {0}",
+  "已路由到 {0}（{1} 通道）":  "Skierowano do {0} (kanał {1})",
+  "网关不可用（需要 Node ≥ 22.6）":  "Brama niedostępna (wymagany Node >= 22.6)"
 }
