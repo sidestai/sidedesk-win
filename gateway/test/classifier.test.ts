@@ -22,10 +22,11 @@ test("① Jev 高置信 → 直接采用，不触发后续级", async () => {
   assert.equal(llmCalled, false, "Jev 命中后不应调用 LLM");
 });
 
-test("② Jev 低置信 → 降级到 LLM 分类", async () => {
+test("② Jev 低置信 → 降级（关 NanoJev 以单测 LLM 级）", async () => {
   const jev: JevAdapter = { decide: async () => ({ label: "chat", confidence: 0.4 }) };
   const r = await classifyTask(input("任务 记忆存储用什么方案"), {
     jev,
+    nanojev: null,
     chat: { provider: "deepseek", apiKey: "sk-x" },
     fetchImpl: (async () =>
       new Response(JSON.stringify({ choices: [{ message: { content: "CHAT" } }] }))) as typeof fetch,
@@ -34,10 +35,11 @@ test("② Jev 低置信 → 降级到 LLM 分类", async () => {
   assert.equal(r.source, "llm");
 });
 
-test("② Jev 抛错 → 降级到 LLM", async () => {
+test("② Jev 抛错 → 降级（关 NanoJev 以单测 LLM 级）", async () => {
   const jev: JevAdapter = { decide: async () => { throw new Error("connection refused"); } };
   const r = await classifyTask(input("任务 修复bug"), {
     jev,
+    nanojev: null,
     chat: { provider: "deepseek", apiKey: "sk-x" },
     fetchImpl: (async () =>
       new Response(JSON.stringify({ choices: [{ message: { content: "AGENT" } }] }))) as typeof fetch,
@@ -47,12 +49,13 @@ test("② Jev 抛错 → 降级到 LLM", async () => {
 });
 
 test("③ LLM 不可用（无密钥/HTTP 失败）→ 正则兜底", async () => {
-  const r1 = await classifyTask(input("任务 修复bug"), { jev: null, chat: null });
+  const r1 = await classifyTask(input("任务 修复bug"), { jev: null, nanojev: null, chat: null });
   assert.equal(r1.mode, "agent");
   assert.equal(r1.source, "regex");
 
   const r2 = await classifyTask(input("任务 记忆存储用什么方案"), {
     jev: null,
+    nanojev: null,
     chat: { provider: "deepseek", apiKey: "sk-x" },
     fetchImpl: (async () => new Response("err", { status: 500 })) as typeof fetch,
   });

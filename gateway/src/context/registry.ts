@@ -41,13 +41,13 @@ export interface ContextSource {
  * 记忆再多，进入上下文的也封顶 4000 字符（头尾保留截断）。
  */
 export const DEFAULT_BUDGETS: Record<SectionKey, number> = {
-  "core/base": 2000,
-  "core/environment": 800,
-  "core/tools": 500, // 渐进披露：小预算即"首轮最小集"的近似
-  "skill/catalog": 1200,
-  "memory/recall": 4000,
-  "project/materials": 8000,
-  "task/user": 4000,
+  "core/base": 600,
+  "core/environment": 300,
+  "core/tools": 300, // 渐进披露：小预算即"首轮最小集"的近似
+  "skill/catalog": 600,
+  "memory/recall": 1500, // 收紧：固定阅读预算下 recall 成本不随记忆量增长（dsh-memory-pyramid）
+  "project/materials": 2500,
+  "task/user": 1500,
 };
 
 /** 截断标记（头尾保留时中间插入）。 */

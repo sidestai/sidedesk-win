@@ -1,10 +1,14 @@
 import { classify as regexClassify, stripPrefix, type TaskMode } from "../router.ts";
 import { CHAT_PROVIDERS, DEFAULT_CHAT_PROVIDER, resolveProvider } from "../chat/providers.ts";
+import { createNanoJev } from "./nanojev.ts";
+import { profileFor } from "../chat/params.ts";
+import { recordLlmCall } from "../observability/calllog.ts";
 
 /**
- * 任务分类三级链（#69）：**Jev → deepseek-flash → 正则**（用户指定优先级）。
- * - Jev（TypeSafe System One）：决策层模型，输入 state+问题 → 类型化选项 + 置信度；首选，最快最省。
- * - LLM 分类：deepseek-flash（chat 密钥已在手），产出单 token 判定；Jev 不可用时启用。
+ * 任务分类四级链（#69）：**JEV → NanoJev → deepseek-flash → 正则**。
+ * - JEV（TypeSafe System One 官方）：仅在客户具备 Codex/OpenAI 时启用（宿主/服务层门控）。
+ * - NanoJev（内置）：Jev 范式的本地零成本实现，默认对所有用户可用。
+ * - LLM：deepseek-flash（chat 密钥已在手）单 token 判定。
  * - 正则：确定性兜底（离线/无密钥时仍可用）。
  * 每级失败或低置信自动降级；返回 source 供观测。
  */
@@ -16,7 +20,7 @@ export interface ClassifyInput {
 
 export interface ClassifyResult {
   mode: TaskMode;
-  source: "jev" | "llm" | "regex";
+  source: "jev" | "nanojev" | "llm" | "regex";
   confidence?: number;
 }
 
@@ -26,7 +30,10 @@ export interface JevAdapter {
 }
 
 export interface ClassifyDeps {
+  /** 官方 JEV（仅客户具备 Codex/OpenAI 时注入；缺省跳过该级） */
   jev?: JevAdapter | null;
+  /** 内置 NanoJev（默认创建；显式传 null 可关闭） */
+  nanojev?: JevAdapter | null;
   /** chat 凭据（用于 LLM 分类；缺省时跳过该级） */
   chat?: { provider: string; apiKey: string; model?: string; baseUrl?: string } | null;
   /** 置信度阈值：低于此值视为不确定，降级到下一级（Jev 返回完整概率分布） */
@@ -47,10 +54,11 @@ export async function classifyTask(input: ClassifyInput, deps: ClassifyDeps = {}
   if (task.length === 0) return { mode: "chat", source: "regex" };
   const threshold = deps.confidenceThreshold ?? 0.6;
 
-  // ① Jev：决策层首选
+  const state = buildState(task, input.installedIds);
+
+  // ① 官方 JEV：仅当客户具备 Codex/OpenAI（由调用方门控是否注入）
   if (deps.jev != null) {
     try {
-      const state = buildState(task, input.installedIds);
       const out = await deps.jev.decide(state, CLASSIFY_QUESTION, [OPTION_CHAT, OPTION_AGENT]);
       if (out !== null && out.confidence >= threshold) {
         const mode = out.label.toLowerCase().includes(OPTION_AGENT) ? "agent" : "chat";
@@ -61,7 +69,21 @@ export async function classifyTask(input: ClassifyInput, deps: ClassifyDeps = {}
     }
   }
 
-  // ② LLM（deepseek-flash）：Jev 不可用/低置信时
+  // ② NanoJev：内置决策层（默认启用；低置信自动交下一级）
+  const nano = deps.nanojev === undefined ? createNanoJev({ confidenceFloor: threshold }) : deps.nanojev;
+  if (nano != null) {
+    try {
+      const out = await nano.decide(state, CLASSIFY_QUESTION, [OPTION_CHAT, OPTION_AGENT]);
+      if (out !== null && out.confidence >= threshold) {
+        const mode = out.label.toLowerCase().includes(OPTION_AGENT) ? "agent" : "chat";
+        return { mode, source: "nanojev", confidence: out.confidence };
+      }
+    } catch {
+      /* 降级 */
+    }
+  }
+
+  // ③ LLM（deepseek-flash）：决策层不可用/低置信时
   if (deps.chat != null && deps.chat.apiKey.length > 0) {
     try {
       const mode = await llmClassify(task, deps.chat, deps.fetchImpl ?? fetch);
@@ -71,7 +93,7 @@ export async function classifyTask(input: ClassifyInput, deps: ClassifyDeps = {}
     }
   }
 
-  // ③ 正则兜底：确定性、离线可用
+  // ④ 正则兜底：确定性、离线可用
   return { mode: regexClassify(task, input.installedIds), source: "regex" };
 }
 
@@ -106,24 +128,32 @@ async function llmClassify(
   const provider = resolveProvider(providerId) ?? CHAT_PROVIDERS[DEFAULT_CHAT_PROVIDER]!;
   const baseUrl = (chat.baseUrl ?? provider.baseUrl).replace(/\/$/, "");
   const model = chat.model ?? provider.defaultModel;
+  const params = profileFor("classify"); // 决策场景档：关思考 + temperature 0 + 小上限
+  const t0 = Date.now();
   const resp = await fetchImpl(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${chat.apiKey}` },
     body: JSON.stringify({
       model,
       stream: false,
-      // 分类是决策任务：关思考（实测 reasoning_effort:none 零推理 token、finish=stop 直接出词；
-      // 开启时 32 token 预算会被 reasoning 占满导致 content 为空）
-      reasoning_effort: "none",
-      max_tokens: 32,
-      temperature: 0,
+      ...params,
       messages: [
         { role: "system", content: LLM_PROMPT },
         { role: "user", content: task },
       ],
     }),
   });
-  if (!resp.ok) return null;
-  const data = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  return parseLlmMode(data.choices?.[0]?.message?.content);
+  if (!resp.ok) {
+    recordLlmCall({ scene: "classify", provider: providerId, model, params, promptChars: task.length,
+      answerChars: 0, ms: Date.now() - t0, ok: false, error: `HTTP ${resp.status}` });
+    return null;
+  }
+  const data = (await resp.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  };
+  const mode = parseLlmMode(data.choices?.[0]?.message?.content);
+  recordLlmCall({ scene: "classify", provider: providerId, model, params, promptChars: task.length,
+    answerChars: mode?.length ?? 0, ms: Date.now() - t0, ok: mode !== null, usage: data.usage });
+  return mode;
 }

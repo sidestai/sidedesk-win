@@ -3,6 +3,7 @@ import { AGENTS, findAgent, installedAgents } from "./registry.ts";
 import { looksLikeTask, route, stripPrefix, type RouteDecision } from "./router.ts";
 import { classifyTask } from "./router/classifier.ts";
 import { jevFromEnv } from "./router/jev.ts";
+import { recentCalls } from "./observability/calllog.ts";
 import { runAcp } from "./channels/acp.ts";
 import { runCli, type AgentEvent } from "./channels/cli.ts";
 import { runMcp } from "./channels/mcp.ts";
@@ -144,6 +145,12 @@ function sseJob(res: ServerResponse, job: Job): void {
 const server = createServer(async (req, res) => {
   const url = req.url ?? "/";
   try {
+    if (req.method === "GET" && url.startsWith("/llm-calls")) {
+      // 调用参数审计（#69）：最近 N 条 LLM 调用的完整参数/用量/延迟（?n=50）
+      const n = Number(new URLSearchParams(url.split("?")[1] ?? "").get("n") ?? "20");
+      json(res, 200, { calls: recentCalls(Number.isFinite(n) && n > 0 ? n : 20) });
+      return;
+    }
     if (req.method === "GET" && url === "/health") {
       json(res, 200, { ok: true, agents: installedAgents().map((a) => a.id) });
       return;
@@ -162,8 +169,14 @@ const server = createServer(async (req, res) => {
       };
       const installed = installedAgents().map((a) => a.id);
       const text = body.text ?? "";
-      // 三级分类链：Jev → deepseek-flash → 正则（失败/低置信逐级降级）
-      const cls = await classifyTask({ text, installedIds: installed }, { jev: jevFromEnv(), chat: body.chat ?? null });
+      // 分类链：JEV → NanoJev → deepseek-flash → 正则。
+      // 官方 JEV 门控（用户定向）：仅当客户具备 Codex/OpenAI（装了 codex 或配了 openai key）才启用；
+      // 平时走内置 NanoJev（零成本本地决策层）
+      const hasOpenAi = installed.includes("codex") || (body.chat?.provider === "openai" && (body.chat?.apiKey?.length ?? 0) > 0);
+      const cls = await classifyTask(
+        { text, installedIds: installed },
+        { jev: hasOpenAi ? jevFromEnv() : null, chat: body.chat ?? null },
+      );
       const mode = cls.mode;
       const decision = mode === "agent" ? route(text, installed) : null;
       const job: Job = { id: crypto.randomUUID(), events: [], cursor: 0, done: false, result: null, waiters: [] };
@@ -186,7 +199,7 @@ const server = createServer(async (req, res) => {
       json(res, 200, {
         jobId: job.id,
         mode,
-        classify: { source: cls.source, confidence: cls.confidence },
+        classify: { source: cls.source, confidence: cls.confidence, jevGated: hasOpenAi },
         sections: assembled.sections,
         decision:
           decision === null

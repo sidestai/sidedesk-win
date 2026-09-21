@@ -1,5 +1,7 @@
 import type { AgentEvent, ChannelRunResult } from "../channels/cli.ts";
 import { resolveProvider } from "./providers.ts";
+import { profileFor, type LlmCallParams } from "./params.ts";
+import { recordLlmCall } from "../observability/calllog.ts";
 
 /**
  * Chat 路径（#69）：内部装配上下文 → 直连 LLM API（OpenAI 兼容，SSE 流式）。
@@ -14,6 +16,8 @@ export interface ChatConfig {
   model?: string;
   /** 覆盖基址（自建/代理端点） */
   baseUrl?: string;
+  /** 覆盖场景参数档字段（默认取 SCENE_PROFILES.chat） */
+  params?: Partial<LlmCallParams>;
 }
 
 /** 解析一行 OpenAI 兼容 SSE：返回增量文本；[DONE]/空行/非内容帧返回 null（纯函数可测）。 */
@@ -29,6 +33,18 @@ export function parseChatSseLine(line: string): string | null {
     return typeof delta === "string" && delta.length > 0 ? delta : null;
   } catch {
     return null;
+  }
+}
+
+/** 解析末帧 usage（stream_options.include_usage 开启时返回）；无则 undefined。 */
+export function parseUsageLine(line: string): { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined {
+  const t = (line ?? "").trim();
+  if (!t.startsWith("data: ")) return undefined;
+  try {
+    const root = JSON.parse(t.slice(6)) as { usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } };
+    return root.usage ?? undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -56,6 +72,8 @@ export async function runChat(
   const baseUrl = (cfg.baseUrl ?? provider.baseUrl).replace(/\/$/, "");
   const model = cfg.model ?? provider.defaultModel;
 
+  // 场景参数档（#69）：chat 关思考 + 温度/上限按场景固化，可被调用方覆盖
+  const params = profileFor("chat", cfg.params);
   onEvent({ kind: "started" });
   try {
     const resp = await fetch(`${baseUrl}/chat/completions`, {
@@ -67,18 +85,23 @@ export async function runChat(
       body: JSON.stringify({
         model,
         stream: true,
+        stream_options: { include_usage: true }, // 末帧带 usage，供调用记录
+        ...params,
         messages: [{ role: "user", content: prompt }],
       }),
       signal,
     });
     if (!resp.ok || resp.body === null) {
       const detail = await resp.text().catch(() => "");
+      recordLlmCall({ scene: "chat", provider: cfg.provider, model, params, promptChars: prompt.length,
+        answerChars: 0, ms: Date.now() - started, ok: false, error: `HTTP ${resp.status} ${detail.slice(0, 120)}` });
       onEvent({ kind: "failed", arg: `HTTP ${resp.status} ${detail.slice(0, 120)}` });
       return { ok: false, result: "", seconds: elapsed(started) };
     }
 
     let full = "";
     let pending = "";
+    let usage: Record<string, number> | undefined;
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -91,7 +114,12 @@ export async function runChat(
         const line = buffer.slice(0, idx);
         buffer = buffer.slice(idx + 1);
         const delta = parseChatSseLine(line);
-        if (delta === null) continue;
+        if (delta === null) {
+          // 末帧 usage（stream_options.include_usage）
+          const u = parseUsageLine(line);
+          if (u !== undefined) usage = u as unknown as Record<string, number>;
+          continue;
+        }
         full += delta;
         pending += delta;
         if (shouldEmitChunk(pending)) {
@@ -102,8 +130,12 @@ export async function runChat(
     }
     if (pending.trim().length > 0) onEvent({ kind: "thinking", arg: pending.trim() });
     onEvent({ kind: "done", arg: truncate(full), seconds: elapsed(started) });
+    recordLlmCall({ scene: "chat", provider: cfg.provider, model, params, promptChars: prompt.length,
+      answerChars: full.length, ms: Date.now() - started, ok: true, usage });
     return { ok: true, result: full, seconds: elapsed(started) };
   } catch (err) {
+    recordLlmCall({ scene: "chat", provider: cfg.provider, model, params, promptChars: prompt.length,
+      answerChars: 0, ms: Date.now() - started, ok: false, error: (err as Error).message });
     onEvent({ kind: "failed", arg: (err as Error).message });
     return { ok: false, result: "", seconds: elapsed(started) };
   }
