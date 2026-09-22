@@ -597,54 +597,22 @@ public partial class QuickGroupUIService
             if (ScheduleUrlIconHeal)
                 HealUrlIconAsync(btn, item, largeIcon);
             
-            // 拖拽开始：检测鼠标移动距离后启动拖拽
-            Point? dragStartPoint = null;
+            // 长按抓取拖拽（#93 与卡片同款）：按住 ≥450ms 抓起、短按=点击打开、等待期移动=划动取消
             bool isDragging = false;
-            
-            btn.PreviewMouseLeftButtonDown += (s, ev) =>
+            Controls.LongPressDrag.Attach(btn, () =>
             {
-                if (!isDragging)
+                if (isDragging) return;
+                isDragging = true;
+                btn.Opacity = 0.65; // 抓起反馈
+                try
                 {
-                    dragStartPoint = ev.GetPosition(btn);
+                    var dragData = new DataObject("QuickItemId", item.Id);
+                    dragData.SetData("QuickItemGroupId", groupId);
+                    DragDrop.DoDragDrop(btn, dragData, DragDropEffects.Move);
                 }
-            };
+                finally { isDragging = false; btn.Opacity = 1; }
+            });
 
-            // 抬起即清除拖拽起点：残留的起点会让之后的悬停移动被误判为拖拽（假 DoDragDrop 的 Drop/DragLeave 会抹掉高亮黄框）
-            btn.PreviewMouseLeftButtonUp += (s, ev) => dragStartPoint = null;
-            
-            btn.PreviewMouseMove += (s, ev) =>
-            {
-                if (dragStartPoint == null || isDragging) return;
-
-                // 仅在左键按住时才可能是拖拽；悬停划过直接丢弃起点，绝不发起 DoDragDrop
-                if (ev.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
-                {
-                    dragStartPoint = null;
-                    return;
-                }
-                
-                Point currentPoint = ev.GetPosition(btn);
-                Vector diff = dragStartPoint.Value - currentPoint;
-                
-                // 鼠标移动超过阈值，启动拖拽
-                if (Math.Abs(diff.X) > SystemParameters.MinimumHorizontalDragDistance ||
-                    Math.Abs(diff.Y) > SystemParameters.MinimumVerticalDragDistance)
-                {
-                    isDragging = true;
-                    try
-                    {
-                        var dragData = new DataObject("QuickItemId", item.Id);
-                        dragData.SetData("QuickItemGroupId", groupId);
-                        DragDrop.DoDragDrop(btn, dragData, DragDropEffects.Move);
-                    }
-                    finally
-                    {
-                        isDragging = false;
-                        dragStartPoint = null;
-                    }
-                }
-            };
-            
             // 拖拽进入：显示可放置提示
             btn.DragEnter += (s, ev) =>
             {
