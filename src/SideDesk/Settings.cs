@@ -101,6 +101,9 @@ namespace SideDesk
         /// <summary>停止语音识别的全局热键（格式如 "Ctrl+B"，默认与启动键相同表示同一键切换开始/结束，可在 设置-快捷键 中修改）</summary>
         public string VoiceStopHotkey { get; set; } = "Ctrl+B";
 
+        /// <summary>语音识别引擎（issue #44）：auto=模型随包就位优先本地 Whisper，否则回落系统 SAPI；whisper/sapi 为强制指定</summary>
+        public string VoiceEngine { get; set; } = "auto";
+
         /// <summary>是否开启 MCP Server（HTTP/SSE，端口 19192）</summary>
         public bool EnableMcpServer { get; set; } = false;
 
@@ -290,8 +293,11 @@ namespace SideDesk
             return profile.GetMonitor(monitorIndex);
         }
 
+        /// <summary>测试缝隙：覆盖配置目录（集成测试隔离 LocalAppData 用；null=真实路径）</summary>
+        internal static string? DirOverride;
+
         /// <summary>配置目录：%LocalAppData%\SideDesk（与 sidedesk.db、日志同目录，稳定不随版本更新被清空）</summary>
-        private static readonly string SettingsDir = Path.Combine(
+        private static string SettingsDir => DirOverride ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk");
 
         /// <summary>主配置文件路径：%LocalAppData%\SideDesk\app-settings.json（文件名与云同步 key 一致，

@@ -2,11 +2,15 @@ name: CI
 
 on:
   # 门禁主战场在 PR：覆盖所有目标分支，合并前必绿。
-  # push 只保留 main（合并后主干验证）——特性分支 push 不再触发，
+  # push 保留主干（main + dev）——特性分支 push 不再触发，
   # 避免与已开 PR 的 synchronize 双跑（windows runner 私有仓 2 倍计费）。
+  #
+  # 为何必须带上 dev（#103）：dev 是实际集成分支，合并后不复验会漏。
+  # 实测教训：某 PR 单独看 CI 全绿，与另一 PR 叠加后才越过冻结基线（#101），
+  # 而 dev 上没有门禁，没人发现 —— 主干复验是「单 PR 绿 ≠ 合并后绿」的唯一兜底。
   # 纯文档变更（*.md / docs/）跳过：四道门禁均不消费 markdown。
   push:
-    branches: [main]
+    branches: [main, dev]
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
     branches: ['**']
@@ -24,39 +28,60 @@ jobs:
   build-test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: 安装 .NET SDK（global.json 锁定，含 NuGet 包缓存）
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-quality: ga
-          cache: true
-          cache-dependency-path: |
-            src/SideDesk/SideDesk.csproj
-            plugins/SystemCleaner/SystemCleaner.csproj
-            tests/SideDesk.Tests/SideDesk.Tests.csproj
+      # windows-latest 镜像已预装 .NET 10 SDK，而 global.json 锁的是 10.0.100-rc.2
+      # （rollForward:latestFeature + allowPrerelease）——同 major.minor 内向前滚动即可命中自带 SDK。
+      # 原 actions/setup-dotnet 实测 57s（大头是 SDK 下载，不是缓存还原），故移除；
+      # 但把「镜像仍带 .NET 10」变成一条显式断言，免得将来镜像变更时以难懂的方式失败。
+      - name: 校验预装 SDK 满足 global.json
+        shell: pwsh
+        run: |
+          $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          Write-Host "global.json 要求 $want（latestFeature / allowPrerelease）"
+          $sdks = @(& dotnet --list-sdks)
+          $sdks | ForEach-Object { Write-Host "  已装: $_" }
+          if (-not ($sdks -match '^10\.0\.')) {
+            Write-Host '::error::镜像未提供 .NET 10 SDK，需恢复 actions/setup-dotnet@v4'
+            exit 1
+          }
+          Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
 
-      - name: 显示 SDK 版本
-        run: dotnet --info
-
+      # 刻意**不缓存** NuGet 包（#103）：
+      #   ① 速度上打平 —— 实测命中时解压 21s、只省约 23s 还原（冷 1s+120s vs 热 21s+97s）
+      #   ② 存储上极贵 —— 每份 753MB；键随 csproj/global.json 变更失效，每换一次 key 就多一份，
+      #      且各分支各存一份。实测积累 4 份 = 3.0GB，而私有仓免费存储额度只有 500MB
+      # 综合下来这笔缓存是负收益：省不下时间，却能把配额吃穿。
       - name: 构建 + 单测（Debug）
         run: dotnet test SideDesk.slnx -c Debug --nologo --filter "Category!=Integration"
 
+      # 变更文件清单走 API（浅克隆下 git diff 不可靠）。原实现用两次 gh CLI 调用实测 19s
+      # （进程冷启动 + 两趟往返）；github-script 跑在 node 里、单趟分页取全，且是一线 action。
       - name: 检测代码变更（src/tests 是否有改动）
         id: code
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # 内联 ASCII；用 GitHub API 取变更文件（浅克隆 git diff 不可靠）
-          if ("${{ github.event_name }}" -eq "pull_request") {
-            $files = gh pr view ${{ github.event.number }} --json files -q '.files[].filename'
-          } else {
-            $files = gh api repos/${{ github.repository }}/commits/${{ github.sha }} --jq '.files[].filename'
-          }
-          $hasCode = @($files | Where-Object { $_ -match '^(src/|tests/)' }).Count -gt 0
-          "hasCode=$hasCode" >> $env:GITHUB_OUTPUT
-          Write-Host "hasCode=$hasCode changed=$(@($files).Count) files"
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const names = []
+            if (context.eventName === 'pull_request') {
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.issue.number,
+                per_page: 100,
+              })
+              for (const f of files) names.push(f.filename)
+            } else {
+              const res = await github.rest.repos.getCommit({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: context.sha,
+              })
+              for (const f of res.data.files ?? []) names.push(f.filename)
+            }
+            const hasCode = names.some(n => /^(src|tests)\//.test(n))
+            core.setOutput('hasCode', String(hasCode))
+            core.info(`hasCode=${hasCode} changed=${names.length} files`)
 
       - name: 构建 Release
         if: steps.code.outputs.hasCode == 'true'
@@ -66,18 +91,67 @@ jobs:
         if: steps.code.outputs.hasCode == 'true'
         run: dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en --nologo
 
-      - name: i18n 门禁（ERROR/WARN 任一>0 即失败）
-        shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1
+  # 作业二：门禁与边车检查（#94）。与作业一**并行**跑，故不需要 .NET SDK，
+  # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
+  # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
+  gates:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: 注册表门禁（代码对象 ↔ registry.json 双向孤儿检测）
-        shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1
+      # 五道门禁合并为一个 pwsh 步骤。原先每道是「shell: powershell 里再起一个 powershell -File」，
+      # 一道两个进程，冷启动实测 1.17s/次 —— 5 道白扔约 11s；同宿主内 & 串行则零额外启动。
+      # ::group:: 保留逐道日志分区；$LASTEXITCODE 每次显式归零，防止上一道的退出码串到下一道。
+      - name: 门禁五项（i18n / 注册表 / 视觉 / 接线 / 解耦）
+        shell: pwsh
+        run: |
+          $gates = @(
+            'tools/i18n/check-i18n.ps1',
+            'tools/check-registry.ps1',
+            'tools/check-style.ps1',
+            'tools/check-wiring.ps1',
+            'tools/check-ui-decoupling.ps1'
+          )
+          $failed = @()
+          foreach ($g in $gates) {
+            Write-Host "::group::$g"
+            $global:LASTEXITCODE = 0
+            & $g
+            $rc = $LASTEXITCODE
+            Write-Host "::endgroup::"
+            if ($rc -ne 0) {
+              Write-Host "::error::$g 未通过（exit $rc）"
+              $failed += $g
+            } else {
+              Write-Host "  $g 通过"
+            }
+          }
+          if ($failed.Count -gt 0) {
+            Write-Host "门禁失败: $($failed -join ', ')"
+            exit 1
+          }
+          Write-Host '五道门禁全部通过'
+
+      - name: 安装 Node（TS 边车检查用；边车靠 node 原生 type-stripping 直跑 .ts）
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          # npm 走缓存：gateway/package-lock.json 未变时免去 npm ci 的下载
+          cache: npm
+          cache-dependency-path: gateway/package-lock.json
+
+      - name: TS 边车类型检查 + 单测 + 契约漂移（此前 CI 对 2091 行 TS 与 874 行测试零覆盖）
+        working-directory: gateway
+        run: |
+          npm ci
+          npm run check
+          npm test
+          node tools/gen-contract.ts --check
 
       - name: PR 联动审计（GitHub 内容纳入 CI：正文关键字 + Framework 须 ADR）
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools/check-pr.ps1 ${{ github.event.number }}
+        shell: pwsh
+        run: ./tools/check-pr.ps1 ${{ github.event.number }}

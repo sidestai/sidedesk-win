@@ -57,7 +57,16 @@ namespace SideDesk.TestKit
             var proc = Process.Start(psi)
                 ?? throw new InvalidOperationException("Failed to start SideDesk process");
 
-            var host = new ProcessHost(exePath, appData);
+            // 挂 kill-on-close 作业（#54）：宿主异常退出时内核兜底回收本进程及其子进程（隐藏浏览器等）；
+            // 必须在进程启动后立即挂载——之后 spawn 的子进程才会自动继承作业
+            ProcessReaper.Attach(proc);
+
+            var host = new ProcessHost(exePath, appData)
+            {
+                // 此前漏赋值：Process 恒为 null → Dispose 的清理分支永不命中 → 每次集成测试
+                // 都泄漏一个真实 SideDesk.exe（AppBar 窗口+键盘钩子）在桌面上（#54）
+                Process = proc,
+            };
 
             // 等待内置 HTTP server 就绪（轮询 / 端口可达）
             var sw = Stopwatch.StartNew();
@@ -119,7 +128,8 @@ namespace SideDesk.TestKit
             {
                 if (Process is { HasExited: false })
                 {
-                    Process.Kill();
+                    // 整树杀：SideDesk 可能已拉起隐藏浏览器等子进程，只杀父进程会漏（#54）
+                    Process.Kill(entireProcessTree: true);
                     Process.WaitForExit(5000);
                 }
             }
