@@ -21,7 +21,7 @@ if (-not $Repo) { Write-Host "非 CI 环境，跳过"; exit 0 }
 $errors = New-Object System.Collections.Generic.List[string]
 
 # ---------------------------------------------------------------------------
-Write-Host "[1/3] PR 正文 issue 关联检查 ..."
+Write-Host "[1/4] PR 正文 issue 关联检查 ..."
 $body = (gh pr view $PrNumber --repo $Repo --json body -q '.body' 2>$null) -join "`n"
 if (-not $body) { $body = "" }
 $hasKeyword = $body -match '(?i)(fixes|closes|resolves|关联)\s+#\d+'
@@ -33,7 +33,7 @@ if (-not $hasKeyword) {
 }
 
 # ---------------------------------------------------------------------------
-Write-Host "[2/3] Framework 变更须有 ADR ..."
+Write-Host "[2/4] Framework 变更须有 ADR ..."
 $files = @(gh pr view $PrNumber --repo $Repo --json files -q '.files[].filename' 2>$null)
 $touchesFramework = @($files | Where-Object { $_ -match '^src/SideDesk/Framework/' })
 $addsADR = @($files | Where-Object { $_ -match '^docs/decisions/' })
@@ -48,7 +48,7 @@ if ($touchesFramework.Count -gt 0 -and $addsADR.Count -eq 0) {
 }
 
 # ---------------------------------------------------------------------------
-Write-Host "[3/3] commit 里的 fixes #N 必须同步到 PR 正文 ..."
+Write-Host "[3/4] commit 里的 fixes #N 必须同步到 PR 正文 ..."
 # 取 PR 全部 commit message，提取每个 fixes/closes #N，验证出现在 PR 正文中
 $commitMsgs = @(gh pr view $PrNumber --repo $Repo --json commits -q '.commits[].messageHeadline' 2>$null)
 $commitFixNums = New-Object 'System.Collections.Generic.HashSet[int]'
@@ -72,6 +72,32 @@ if ($commitFixNums.Count -eq 0) {
     } else {
         Write-Host "    commit 中 $($commitFixNums.Count) 个 fixes/closes 全部已同步到 PR 正文"
     }
+}
+
+# ---------------------------------------------------------------------------
+Write-Host "[4/4] PR 正文 fixes #N 虚报检测（声称修复但 commit 历史无对应提交） ..."
+# 方向与 [3/4] 相反：正文写了 fixes #N 但全部 commit 消息都没提 #N ——
+# 合并时 GitHub 会关闭 #N，但代码可能根本不在本 PR（叠加分支拿错基线/复制粘贴错编号）。
+# 实例：PR #36 曾误写 fixes #33 而 TempEnv 修复在独立分支上，人工审查发现——本检查把这类误关挡在 CI。
+if ($commitFixNums.Count -eq 0) {
+    Write-Host "    commit 无 fixes/closes（正文关闭式 PR，如纯文档），跳过虚报检测"
+} else {
+$bodyFixNums = New-Object 'System.Collections.Generic.HashSet[int]'
+foreach ($m in [regex]::Matches($body, '(?i)(?:fixes|closes|resolves)\s+#(\d+)')) {
+    [void]$bodyFixNums.Add([int]$m.Groups[1].Value)
+}
+$falseClaims = @()
+foreach ($n in ($bodyFixNums | Sort-Object)) {
+    if ($commitFixNums -notcontains $n) {
+        $falseClaims += $n
+    }
+}
+if ($falseClaims.Count -gt 0) {
+    $fcList = ($falseClaims | ForEach-Object { "#$_" }) -join ', '
+    $errors.Add("[fixes虚报] PR 正文声称 $fcList 但 commit 历史无对应修复——移除该行或改用「关联 #N」（防合并误关 issue）")
+} else {
+    Write-Host "    正文 $($bodyFixNums.Count) 个 fixes/closes 均有 commit 对应"
+}
 }
 
 # ---------------------------------------------------------------------------

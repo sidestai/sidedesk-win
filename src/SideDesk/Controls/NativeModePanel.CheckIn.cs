@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -91,7 +91,7 @@ namespace SideDesk.Controls
                         IsCheckable = true,
                         IsChecked = item.CheckInColumns == colCount
                     };
-                    colItem.Click += (s, e) => { item.CheckInColumns = colCount; _configManager?.Save(); RenderPanels(); };
+                    colItem.Click += (s, e) => { item.CheckInColumns = colCount; CardCtx.ConfigManager?.Save(); RenderPanels(); };
                     columnsMenu.Items.Add(colItem);
                 }
                 mc.AddCustomMenuItem(columnsMenu);
@@ -108,7 +108,7 @@ namespace SideDesk.Controls
                         IsCheckable = true,
                         IsChecked = capturedValue == style
                     };
-                    styleItem.Click += (s, e) => { item.CheckInStyle = capturedValue; _configManager?.Save(); RenderPanels(); };
+                    styleItem.Click += (s, e) => { item.CheckInStyle = capturedValue; CardCtx.ConfigManager?.Save(); RenderPanels(); };
                     styleMenu.Items.Add(styleItem);
                 }
                 mc.AddCustomMenuItem(styleMenu);
@@ -259,7 +259,7 @@ namespace SideDesk.Controls
             {
                 panel.CheckInItems?.Remove(ci);
                 ReindexCheckIn(panel);
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
                 RenderPanels();
             };
             menu.Items.Add(delMi);
@@ -279,11 +279,11 @@ namespace SideDesk.Controls
             string text = (ci.Text ?? "").Trim();
             if (!string.IsNullOrEmpty(text))
             {
-                string? corpId = _currentWindowConfig?.OwnerType == "team" ? _currentWindowConfig?.CorpId : null;
+                string? corpId = CardCtx.CurrentConfig?.OwnerType == "team" ? CardCtx.CurrentConfig?.CorpId : null;
                 _ = Services.DailyActivityService.Instance.AddAsync(corpId, text, DateTime.Now, 1);
             }
 
-            _configManager?.Save();
+            CardCtx.ConfigManager?.Save();
         }
 
         // ==================== 添加 / 管理弹窗 ====================
@@ -411,7 +411,7 @@ namespace SideDesk.Controls
                     {
                         item.CheckInItems.RemoveAt(idx);
                         ReindexCheckIn(item);
-                        _configManager?.Save();
+                        CardCtx.ConfigManager?.Save();
                         RenderList();
                     };
                     rightBtns.Children.Add(delBtn);
@@ -455,7 +455,7 @@ namespace SideDesk.Controls
 
             dialog.Content = root;
             // 关闭时统一提交并刷新卡片（预设/自定义/删除均已实时落库，这里保证卡片重绘反映最终状态）
-            dialog.Closed += (s, e) => { _configManager?.Save(); RenderPanels(); };
+            dialog.Closed += (s, e) => { CardCtx.ConfigManager?.Save(); RenderPanels(); };
             dialog.ShowDialog();
         }
 
@@ -472,7 +472,7 @@ namespace SideDesk.Controls
             };
             panel.CheckInItems.Add(ci);
             ReindexCheckIn(panel);
-            _configManager?.Save();
+            CardCtx.ConfigManager?.Save();
         }
 
         /// <summary>
@@ -635,7 +635,7 @@ namespace SideDesk.Controls
                     existing.Color = curColor;
                 }
                 ReindexCheckIn(panel);
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
                 RenderPanels();
                 dialog.Close();
             };

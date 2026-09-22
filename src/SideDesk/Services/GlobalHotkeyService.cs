@@ -21,6 +21,10 @@ namespace SideDesk.Services
         private const int WH_KEYBOARD_LL = 13;
         private const int WM_KEYDOWN = 0x0100;
         private const int WM_SYSKEYDOWN = 0x0104;
+        private const int WM_KEYUP = 0x0101;
+        private const int WM_SYSKEYUP = 0x0105;
+        // 按键边沿过滤（#82）：按住时系统自动重复（~30Hz）不再当作按压——同键切换热键（Ctrl+B 语音启停）防抖
+        private readonly KeyTransitionFilter _keyEdge = new();
         private const int VK_CONTROL = 0x11;
         private const int VK_SHIFT = 0x10;
         private const int VK_MENU = 0x12;
@@ -54,6 +58,7 @@ namespace SideDesk.Services
             _proc = HookCallback;
             using Process curProcess = Process.GetCurrentProcess();
             using ProcessModule curModule = curProcess.MainModule!;
+            _keyEdge.Reset(); // 重装钩子清边沿状态（防陈旧按住标记，#82）
             _hookId = NativeMethods.SetWindowsHookEx(
                 WH_KEYBOARD_LL, _proc,
                 NativeMethods.GetModuleHandle(curModule.ModuleName), 0);
@@ -89,9 +94,18 @@ namespace SideDesk.Services
 
         private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
+            if (nCode >= 0 && (wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP))
+            {
+                // 抬起只维护边沿状态（#82）：漏抬会导致该键永久判为重复
+                var up = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                _keyEdge.OnKeyUp(up.vkCode);
+                return NativeMethods.CallNextHookEx(_hookId, nCode, wParam, lParam);
+            }
             if (nCode >= 0 && (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
             {
                 var data = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                // 防抖核心（#82）：仅 up→down 跳变是真实按压；按住产生的自动重复判 false
+                var firstDown = _keyEdge.OnKeyDown(data.vkCode);
                 var settings = (Application.Current as App)?.AppSettings;
 
                 // 语音输入热键：停止组合更具体，优先匹配；修饰键必须完全一致（避免 Ctrl+Alt+B 同时命中 Ctrl+B）。
@@ -109,8 +123,12 @@ namespace SideDesk.Services
 
                     if (stopHit || startHit)
                     {
-                        if (stopHit) FireOnUI(() => VoiceStopRequested?.Invoke());
-                        if (startHit) FireOnUI(() => VoiceStartRequested?.Invoke());
+                        // 重复仍整体吞掉（前台应用吃不到按住期间的残余 Ctrl+B），仅首按触发（#82）
+                        if (firstDown)
+                        {
+                            if (stopHit) FireOnUI(() => VoiceStopRequested?.Invoke());
+                            if (startHit) FireOnUI(() => VoiceStartRequested?.Invoke());
+                        }
                         return (IntPtr)1;
                     }
                 }
@@ -127,7 +145,8 @@ namespace SideDesk.Services
                         if (index >= 0)
                         {
                             int idx = index;
-                            FireOnUI(() => (Application.Current as App)?.SwitchWindowTabByHotkey(idx));
+                            if (firstDown) // 按住 Ctrl+1~9 连发防抖（#82）
+                                FireOnUI(() => (Application.Current as App)?.SwitchWindowTabByHotkey(idx));
                             return (IntPtr)1; // 吞掉按键，阻止传递给前台应用
                         }
                     }

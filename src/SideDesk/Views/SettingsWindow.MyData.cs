@@ -996,8 +996,8 @@ namespace SideDesk
                 // 变量名允许重复：同名变量在多 Profile/账号下的值全部参与聚合
                 var running = DataPollingService.Instance.GetAllItems()
                     .Where(i => !string.IsNullOrEmpty(i.VarKey))
-                    .GroupBy(i => i.VarKey, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(g => g.Key, g => g.Select(i => i.Value ?? "").ToList(), StringComparer.OrdinalIgnoreCase);
+                    .GroupBy(i => i.VarKey ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.Select(x => x.Value ?? "").ToList(), StringComparer.OrdinalIgnoreCase);
                 var valueCount = matched.Sum(k => running.TryGetValue(k, out var vs) ? vs.Count : 0);
                 preview.Text = Framework.Lang.TF("settings.variableMatchSummary",
                     valueCount > 0 ? valueCount : matched.Count, VariableSetService.ComputeValue(temp, running));
@@ -1254,7 +1254,7 @@ namespace SideDesk
                 _ = Task.Run(async () =>
                 {
                     try { await render(); }
-                    catch { Dispatcher.InvokeAsync(() => { body.Children.Clear(); body.Children.Add(DetailTip(Framework.Lang.T("settings.statsFailedRetry"))); }); }
+                    catch { await Dispatcher.InvokeAsync(() => { body.Children.Clear(); body.Children.Add(DetailTip(Framework.Lang.T("settings.statsFailedRetry"))); }); }
                 });
             }
 
@@ -1301,7 +1301,7 @@ namespace SideDesk
             }
             catch
             {
-                Dispatcher.InvokeAsync(() =>
+                await Dispatcher.InvokeAsync(() =>
                 {
                     body.Children.Clear();
                     body.Children.Add(DetailTip(Framework.Lang.T("settings.readScreenTimeFailed")));
@@ -1320,7 +1320,7 @@ namespace SideDesk
                                      .ToList()))
                 .ToList();
 
-            Dispatcher.InvokeAsync(() =>
+            await Dispatcher.InvokeAsync(() =>
             {
                 body.Children.Clear();
                 if (grouped.Count == 0)

@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // MainWindow.xaml.cs — 侧栏主壳：AppBar 吸附 / 模块布局 / 拖拽（~108KB 巨文件）
 // 已拆 partial：FloatingContext(悬浮上下文) / MobileVoice(移动端语音) / VoiceHotkey(语音热键)
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
@@ -382,7 +382,7 @@ namespace SideDesk
         }
 
         /// <summary>通用主题化确认对话框（返回是否点击了确定）。</summary>
-        internal bool ShowConfirmDialog(string title, string message, string okText = null, string cancelText = null)
+        internal bool ShowConfirmDialog(string title, string message, string? okText = null, string? cancelText = null)
         {
             okText ??= Framework.Lang.T("common.ok");
             cancelText ??= Framework.Lang.T("common.cancel");
@@ -887,7 +887,7 @@ namespace SideDesk
             {
                 Text = Framework.Lang.T("settings.enterTheShareShort"),
                 FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSub"),
+                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 6)
             });
             var inputRow = new Grid();
@@ -936,13 +936,13 @@ namespace SideDesk
                 Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextMain"),
                 Margin = new Thickness(0, 0, 0, 4) };
             var previewType   = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSub"),
+                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 2) };
             var previewMode   = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSub"),
+                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 2) };
             var previewCount  = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSub") };
+                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec") };
             previewStack.Children.Add(previewTitle);
             previewStack.Children.Add(previewType);
             previewStack.Children.Add(previewMode);

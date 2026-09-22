@@ -16,48 +16,29 @@ jobs:
   audit:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: .NET SDK（check-registry 依赖）
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-quality: ga
-          cache: true
-          cache-dependency-path: src/SideDesk/SideDesk.csproj
+      # 不再用 actions/setup-dotnet（#103）：镜像本就预装 .NET 10 SDK，而它的 cache:true 是
+      # 存储大户 —— 实测积累 27 份 dotnet-cache 共 7.2GB，而私有仓免费存储额度只有 500MB。
+      # 与 ci.yml 同一策略：断言自带 SDK 满足 global.json，不下载、不缓存。
+      - name: 校验预装 SDK 满足 global.json
+        shell: pwsh
+        run: |
+          $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          Write-Host "global.json 要求 $want（latestFeature / allowPrerelease）"
+          $sdks = @(& dotnet --list-sdks)
+          if (-not ($sdks -match '^10\.0\.')) {
+            Write-Host '::error::镜像未提供 .NET 10 SDK，需恢复 actions/setup-dotnet@v6'
+            exit 1
+          }
+          Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
 
-      - name: 飞轮健康审计
-        id: audit
+      - name: 飞轮健康审计（发现自动转 [AUDIT] issue，流转逻辑收敛在脚本内——本地/CI 同一份）
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          $output = powershell -ExecutionPolicy Bypass -File tools/audit-flywheel.ps1 2>&1
-          $output | Write-Host
-          $exitCode = $LASTEXITCODE
-          $findings = ($output | Select-String '发现: (\d+) 项').Matches[0].Groups[1].Value
-          "findings=$findings" >> $env:GITHUB_OUTPUT
-          "report<<EOF" >> $env:GITHUB_OUTPUT
-          $output | ForEach-Object { $_ >> $env:GITHUB_OUTPUT }
-          "EOF" >> $env:GITHUB_OUTPUT
-          # 审计发现缺口不阻断（exit 0），缺口由后续步骤转 issue
+          powershell -ExecutionPolicy Bypass -File tools/audit-flywheel.ps1 -CreateIssue
+          # 脚本退出码 1=有发现（已建/已跳过 issue，不阻断 workflow）
           exit 0
-
-      - name: 缺口自动转 issue（仅审计有发现时）
-        if: steps.audit.outputs.findings != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          # 内联 ASCII
-          $report = "${{ steps.audit.outputs.report }}"
-          $title = "[AUDIT] Weekly flywheel health check - ${{ steps.audit.outputs.findings }} findings"
-          $body = "Automated weekly audit report.`n`n```````n$report`n`````"
-          # Check if similar audit issue already exists (avoid duplicates)
-          $existing = gh issue list -R $env:GITHUB_REPOSITORY --state open --search "[AUDIT]" --json number -q 'length' 2>$null
-          if ([int]$existing -eq 0) {
-            gh issue create -R $env:GITHUB_REPOSITORY --title $title --body $body --label "P2"
-            Write-Host "Audit issue created"
-          } else {
-            Write-Host "Audit issue already open, skipping"
-          }

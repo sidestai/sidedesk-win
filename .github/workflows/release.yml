@@ -44,6 +44,15 @@ jobs:
       - name: Release 构建
         run: dotnet build src/SideDesk/SideDesk.csproj -c Release --nologo
 
+      - name: 预置 Whisper 模型（随包分发，issue #44）
+        shell: pwsh
+        run: |
+          # ASCII inline (PS5.1 no-BOM encoding pitfall)
+          # Download whisper-tiny into packDir/models so the installer ships offline-ready ASR
+          $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
+          dotnet run --project tools/whisper-downloader -c Release -- "$packDir/models"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: 安装 vpk（Velopack 打包器）
         run: dotnet tool install -g vpk
 

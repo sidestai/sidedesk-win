@@ -11,8 +11,8 @@ namespace SideDesk.Windows
     /// </summary>
     public class ProgramCategory
     {
-        public string ProcessName { get; set; }
-        public string Category { get; set; }
+        public string ProcessName { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -84,7 +84,8 @@ namespace SideDesk.Windows
         /// <summary>
         /// 设置指定进程名的分类（自动持久化）
         /// </summary>
-        public static void SetCategory(string processName, string category)
+        /// <summary>设置进程的分类规则；category 为 null/空表示清除该进程的分类。</summary>
+        public static void SetCategory(string processName, string? category)
         {
             if (string.IsNullOrEmpty(processName)) return;
             lock (_lock)
@@ -151,7 +152,8 @@ namespace SideDesk.Windows
         {
             try
             {
-                string dir = Path.GetDirectoryName(DataFilePath);
+                string? dir = Path.GetDirectoryName(DataFilePath);
+                if (string.IsNullOrEmpty(dir)) return; // 理论不可达：DataFilePath 为绝对路径
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 string json = JsonConvert.SerializeObject(_rules, Formatting.Indented);
                 File.WriteAllText(DataFilePath, json);

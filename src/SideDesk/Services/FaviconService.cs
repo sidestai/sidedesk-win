@@ -20,10 +20,13 @@ namespace SideDesk.Services
     /// </summary>
     public static class FaviconService
     {
-        private static readonly string DataDir = Path.Combine(
+        // 测试缝隙：置为临时目录可隔离真实 LocalAppData（否则单测会读写用户真实缓存索引）
+        internal static string? DirOverride;
+
+        private static string DataDir => DirOverride ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk");
-        private static readonly string CacheDir = Path.Combine(DataDir, "favicons");
-        private static readonly string IndexFile = Path.Combine(DataDir, "favicon-cache.json");
+        private static string CacheDir => Path.Combine(DataDir, "favicons");
+        private static string IndexFile => Path.Combine(DataDir, "favicon-cache.json");
 
         private static readonly HttpClient _http = CreateHttp();
         private static readonly Dictionary<string, string> _index = LoadIndex();
@@ -83,6 +86,36 @@ namespace SideDesk.Services
             catch { return null; }
         }
 
+        /// <summary>测试隔离：切换 DirOverride 后重载索引并清空内存缓存。</summary>
+        internal static void ResetCacheForTests()
+        {
+            lock (_index) { _index.Clear(); }
+            lock (_iconCache) { _iconCache.Clear(); }
+            lock (_fetchFailed) { _fetchFailed.Clear(); }
+            foreach (var kv in LoadIndex()) lock (_index) { _index[kv.Key] = kv.Value; }
+        }
+
+        /// <summary>
+        /// 取缓存并校验可解码：不可解码（如旧版把 200 返回的 HTML 错误页存成 .ico）则删除缓存、
+        /// 返回 null 让调用方走重抓自愈。命中即信会让坏文件永久占坑——Heal 触发的重抓同样被
+        /// TryGetCached 短路，图标永远空白（issue #42 实机取证发现）。
+        /// </summary>
+        internal static string? GetValidCachedOrPurge(string url)
+        {
+            var key = NormalizeKey(url);
+            if (key == null) return null;
+            var cached = TryGetCached(url);
+            if (cached == null) return null;
+            if (LoadFileIcon(cached) != null) return cached;
+            try
+            {
+                lock (_index) { _index.Remove(key); File.Delete(cached); SaveIndex(); }
+                Framework.RuntimeLog.Info("Favicon", "缓存自愈：删除不可解码的坏图标 " + cached);
+            }
+            catch { }
+            return null;
+        }
+
         /// <summary>尝试直接命中缓存，返回本地 favicon 文件路径（未命中返回 null）。</summary>
         public static string? TryGetCached(string url)
         {
@@ -104,27 +137,24 @@ namespace SideDesk.Services
             var key = NormalizeKey(url);
             if (key == null) return null;
 
-            var cached = TryGetCached(url);
+            var cached = GetValidCachedOrPurge(url);
             if (cached != null) return cached;
 
             // 候选列表：页面解析出的图标链接在前，/favicon.ico 兜底
             var candidates = new List<string>();
-            try
-            {
-                string html = await _http.GetStringAsync(url);
-                var parsed = ParseFaviconLink(html, url);
-                if (!string.IsNullOrEmpty(parsed)) candidates.Add(parsed);
-            }
-            catch { }
+            var parsed = await ResolvePageIconAsync(url);
+            if (!string.IsNullOrEmpty(parsed)) candidates.Add(parsed);
             candidates.Add(key.TrimEnd('/') + "/favicon.ico");
 
             foreach (var favUrl in candidates)
             {
                 try
                 {
-                    byte[] bytes = await _http.GetByteArrayAsync(favUrl);
-                    if (bytes.Length == 0) continue;
-                    string ext = GuessExt(favUrl, bytes);
+                    byte[]? bytes = await DownloadIconAsync(favUrl);
+                    if (bytes == null) continue;
+                    string? ext = GuessExt(favUrl, bytes);
+                    Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} len={bytes.Length} ext={(ext ?? "<reject>")}");
+                    if (ext == null) continue;   // 内容不是图片（HTML 错误页/防爬页）——尝试下一个候选
                     if (ext == ".svg") continue; // WPF 无法直接渲染 svg，尝试下一个候选
                     Directory.CreateDirectory(CacheDir);
                     string localPath = Path.Combine(CacheDir, SafeFileName(key) + ext);
@@ -136,9 +166,60 @@ namespace SideDesk.Services
                     }
                     return localPath;
                 }
-                catch { }
+                catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} failed: {ex.Message}"); }
             }
             return null;
+        }
+
+        /// <summary>CDP 兜底抓取接缝（单测注入假抓取器）；默认让真实浏览器取字节（issue #49）。</summary>
+        internal static Func<string, Task<CdpFetchResult?>> CdpFetchOverride { get; set; } = url => CdpPageFetcher.TryFetchAsync(url);
+
+        /// <summary>
+        /// 解析页面声明的图标链接。直连抓页面；直连失败（空体/反爬页）或页面无图标声明时，
+        /// 经 CDP 浏览器重抓同一页面再解析（部分站点对 .NET HttpClient 直连返回 202 空体）。
+        /// </summary>
+        private static async Task<string?> ResolvePageIconAsync(string url)
+        {
+            string? html = null;
+            try { html = await _http.GetStringAsync(url); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"page {url} fetch failed: {ex.Message}"); }
+
+            string? parsed = null;
+            if (!string.IsNullOrWhiteSpace(html)) parsed = ParseFaviconLink(html, url);
+            Framework.RuntimeLog.Debug("Favicon", $"page {url} len={html?.Length ?? 0} parsed={(parsed ?? "<null>")}");
+            if (parsed != null) return parsed;
+
+            var viaCdp = await CdpFetchOverride(url);
+            if (viaCdp == null) return null;
+            var cdpHtml = DecodeText(viaCdp.Bytes);
+            var parsedViaCdp = string.IsNullOrEmpty(cdpHtml) ? null : ParseFaviconLink(cdpHtml, url);
+            Framework.RuntimeLog.Debug("Favicon", $"page {url} via cdp len={cdpHtml?.Length ?? 0} parsed={(parsedViaCdp ?? "<null>")}");
+            return parsedViaCdp;
+        }
+
+        /// <summary>
+        /// 下载图标字节。直连取到有效图片即用；直连失败或内容被判非图片（防爬页）时，
+        /// 经 CDP 浏览器兜底重取同一 URL。
+        /// </summary>
+        private static async Task<byte[]?> DownloadIconAsync(string favUrl)
+        {
+            try
+            {
+                var bytes = await _http.GetByteArrayAsync(favUrl);
+                if (GuessExt(favUrl, bytes) != null) return bytes;
+                Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct 内容非图片 → cdp 兜底");
+            }
+            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct failed: {ex.Message} → cdp 兜底"); }
+
+            var viaCdp = await CdpFetchOverride(favUrl);
+            return viaCdp?.Bytes;
+        }
+
+        /// <summary>响应体按 UTF-8 解码为文本（图标链接是 ASCII，编码不完美也不影响解析）。</summary>
+        private static string DecodeText(byte[] bytes)
+        {
+            try { return System.Text.Encoding.UTF8.GetString(bytes); }
+            catch { return ""; }
         }
 
         /// <summary>
@@ -148,7 +229,7 @@ namespace SideDesk.Services
         /// </summary>
         public static async Task<string?> FetchFaviconThrottledAsync(string url)
         {
-            var cached = TryGetCached(url);
+            var cached = GetValidCachedOrPurge(url);
             if (cached != null) return cached;
 
             var key = NormalizeKey(url);
@@ -158,7 +239,10 @@ namespace SideDesk.Services
             lock (_fetchFailed)
             {
                 if (_fetchFailed.TryGetValue(key, out var ts) && DateTime.UtcNow - ts < _fetchRetryInterval)
+                {
+                    Framework.RuntimeLog.Debug("Favicon", $"throttled {key} suppressed (failed {(int)(DateTime.UtcNow - ts).TotalMinutes} min ago)");
                     return null;
+                }
             }
 
             await _fetchThrottle.WaitAsync().ConfigureAwait(false);
@@ -175,38 +259,61 @@ namespace SideDesk.Services
         }
 
         /// <summary>从页面 HTML 解析 &lt;link rel="icon"&gt; 的 href（支持相对路径/协议相对路径）。</summary>
-        private static string? ParseFaviconLink(string html, string baseUrl)
+        /// <summary>解析页面 favicon 声明：收集全部 icon 类 link（含 apple-touch-icon），按 sizes 面积降序
+        /// 取最大尺寸——首个 rel=icon 常是 16×16 低质帧，大图标模式放大模糊「LOGO 不正确」（issue #42）。</summary>
+        internal static string? ParseFaviconLink(string html, string baseUrl)
         {
-            string? best = null;
+            (string Url, long Area)? best = null;
             foreach (Match tag in Regex.Matches(html, @"<link\b[^>]*>", RegexOptions.IgnoreCase))
             {
                 var relM = Regex.Match(tag.Value, @"rel\s*=\s*[""']([^""']*)[""']", RegexOptions.IgnoreCase);
                 if (!relM.Success) continue;
                 string rel = relM.Groups[1].Value.Trim().ToLowerInvariant();
-                bool isIcon = rel == "icon" || rel == "shortcut icon" || rel.Split(' ').Contains("icon");
+                bool isIcon = rel == "icon" || rel == "shortcut icon" || rel.Split(' ').Contains("icon")
+                    || rel.Split(' ').Contains("apple-touch-icon"); // apple-touch-icon 通常 180×180 高质量
                 if (!isIcon) continue;
                 var hrefM = Regex.Match(tag.Value, @"href\s*=\s*[""']([^""']+)[""']", RegexOptions.IgnoreCase);
                 if (!hrefM.Success) continue;
                 string hrefVal = hrefM.Groups[1].Value.Trim();
                 if (string.IsNullOrEmpty(hrefVal) || hrefVal.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) continue;
-                try { best = new Uri(new Uri(baseUrl), hrefVal).AbsoluteUri; } catch { continue; }
-                if (rel == "icon" || rel == "shortcut icon") break; // 精确匹配优先
+                string abs;
+                try { abs = new Uri(new Uri(baseUrl), hrefVal).AbsoluteUri; } catch { continue; }
+
+                long area = 0; // 无 sizes 声明按 0（排序垫底但仍是有效候选）
+                var sizeM = Regex.Match(tag.Value, @"sizes\s*=\s*[""']([^""']*)[""']", RegexOptions.IgnoreCase);
+                if (sizeM.Success)
+                {
+                    var dim = Regex.Match(sizeM.Groups[1].Value, @"(\d+)\s*[x×]\s*(\d+)", RegexOptions.IgnoreCase);
+                    if (dim.Success) area = long.Parse(dim.Groups[1].Value) * long.Parse(dim.Groups[2].Value);
+                }
+                if (best == null || area > best.Value.Area)
+                    best = (abs, area);
             }
-            return best;
+            return best?.Url;
         }
 
-        /// <summary>按文件魔数/扩展名推断图片格式。</summary>
-        private static string GuessExt(string url, byte[] bytes)
+        /// <summary>按文件魔数/扩展名推断图片格式；内容不是图片（如 200 返回的 HTML 错误/防爬页）返回 null。</summary>
+        internal static string? GuessExt(string url, byte[] bytes)
         {
             if (bytes.Length >= 4 && bytes[0] == 0x89 && bytes[1] == 0x50) return ".png";
             if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) return ".jpg";
             if (bytes.Length >= 6 && bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F') return ".gif";
+            // ICO 魔数校验（00 00 01 00）：URL 以 .ico 结尾但内容不是 ICO 的（HTML 错误页/防爬页常见，
+            // 曾被原样存成 .ico → 渲染垃圾）
+            if (bytes.Length >= 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 1 && bytes[3] == 0) return ".ico";
+            // 内容以 '<' 开头 = HTML/XML（错误页、首页跳转），不是任何图片格式 → null 让调用方试下一候选
+            foreach (var b in bytes)
+            {
+                if (b == 0x3C /* '<' */) return null;
+                if (b != 0x20 && b != 0x09 && b != 0x0D && b != 0x0A) break;
+            }
             string path = url.Split('?')[0].ToLowerInvariant();
             if (path.EndsWith(".png")) return ".png";
             if (path.EndsWith(".jpg") || path.EndsWith(".jpeg")) return ".jpg";
             if (path.EndsWith(".gif")) return ".gif";
             if (path.EndsWith(".svg")) return ".svg";
-            return ".ico";
+            // 魔数与后缀都无法识别：URL 以 .ico 结尾仍交给解码器（解码失败不入缓存，自愈链路可重试）；其余无效
+            return path.EndsWith(".ico") ? ".ico" : null;
         }
 
         private static string SafeFileName(string key)
@@ -283,6 +390,28 @@ namespace SideDesk.Services
         /// <summary>解码 png/jpg/ico 等图片文件，失败抛异常由调用方兜底。</summary>
         private static BitmapSource DecodeImageFile(string path)
         {
+            // 多帧 ICO：BitmapImage 默认取第 0 帧（通常 16×16），大图标模式放大即模糊「LOGO 不正确」——
+            // 用 IconBitmapDecoder 显式选像素面积最大的帧（issue #42）。其余格式保持原路径。
+            if (path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    using var fs = File.OpenRead(path);
+                    var decoder = new IconBitmapDecoder(fs, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                    BitmapSource? biggest = null; long bestPx = 0;
+                    foreach (var f in decoder.Frames)
+                    {
+                        long px = (long)f.PixelWidth * f.PixelHeight;
+                        if (px > bestPx) { bestPx = px; biggest = f; }
+                    }
+                    if (biggest != null)
+                    {
+                        if (biggest.CanFreeze) biggest.Freeze();
+                        return biggest;
+                    }
+                }
+                catch { /* 帧枚举失败（非标准 ICO）回退 BitmapImage */ }
+            }
             var bi = new BitmapImage();
             bi.BeginInit();
             bi.UriSource = new Uri(path, UriKind.Absolute);
