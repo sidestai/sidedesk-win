@@ -223,7 +223,7 @@ public partial class AddShortcutDialog : Window
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[AddShortcut] create profile dir failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("AddShortcut", $"create profile dir failed: {ex.Message}");
             ThemedMessageBox.Show(this, Framework.Lang.T("common.operationFailed"), Framework.Lang.T("common.notice"));
             return null;
         }

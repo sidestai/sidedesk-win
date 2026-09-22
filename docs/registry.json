@@ -5,7 +5,7 @@
       "name": "AIChatMode",
       "file": "src/SideDesk/Settings.cs",
       "summary": "AI 对话模式：\"web\" = 网页版（默认，未登录也可打开），\"client\" = 本地化（完全本机运行保护隐私），\"auto\" = 已登录用网页版/未登录用本地化",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "AccountAvatar",
@@ -119,25 +119,25 @@
       "name": "EnableAutoUpdate",
       "file": "src/SideDesk/Settings.cs",
       "summary": "",
-      "docRef": ""
+      "docRef": "docs/build.md"
     },
     {
       "name": "EnableCloudSync",
       "file": "src/SideDesk/Settings.cs",
       "summary": "是否开启云同步（开启后定时把本地全部配置备份到服务器）",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "EnableHttpServer",
       "file": "src/SideDesk/Settings.cs",
       "summary": "是否开启内置 HTTP Server（默认开启，监听 127.0.0.1:HttpServerPort）",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "EnableMcpServer",
       "file": "src/SideDesk/Settings.cs",
       "summary": "是否开启 MCP Server（HTTP/SSE，端口 19192）",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "EnablePerVirtualDesktop",
@@ -149,7 +149,7 @@
       "name": "EnableTitleLock",
       "file": "src/SideDesk/Settings.cs",
       "summary": "任务栏标题锁定总开关（启动自动恢复锁定 + 后台重扫自动捕捉重开的目标窗口）。 默认开启：配置了规则就应当执行，避免“规则保存了却永远不生效”的陷阱。",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "EnableVoiceInputHotkey",
@@ -167,7 +167,7 @@
       "name": "ForceSoftwareRendering",
       "file": "src/SideDesk/Settings.cs",
       "summary": "强制软件渲染（禁用 WPF GPU 硬件加速）。显卡驱动与 DirectX 握手失败导致弹窗内容空白时可开启，重启应用后生效",
-      "docRef": ""
+      "docRef": "docs/build.md"
     },
     {
       "name": "HasLoggedInBefore",
@@ -185,7 +185,7 @@
       "name": "HttpLogEnabled",
       "file": "src/SideDesk/Settings.cs",
       "summary": "是否记录网络请求日志（request/response 写入 %LocalAppData%\\SideDesk\\Logs\\http.log，默认开启便于排查）",
-      "docRef": ""
+      "docRef": "docs/observability.md"
     },
     {
       "name": "HttpServerPort",
@@ -197,13 +197,13 @@
       "name": "KeyboardLogEnabled",
       "file": "src/SideDesk/Settings.cs",
       "summary": "是否写 keyboard.log 键盘事件日志（VK 键名，非输入内容；钩子本身按侧栏的鼠键记录器开关启用，此项是额外的隐私闸门，默认开）。UI 入口待诊断区迭代",
-      "docRef": ""
+      "docRef": "docs/observability.md"
     },
     {
       "name": "Language",
       "file": "src/SideDesk/Settings.cs",
       "summary": "界面语言偏好：auto（跟随系统）/ zh-CN / en",
-      "docRef": ""
+      "docRef": "docs/i18n.md"
     },
     {
       "name": "LastCloudSyncTime",
@@ -269,7 +269,7 @@
       "name": "LogLevel",
       "file": "src/SideDesk/Settings.cs",
       "summary": "运行时日志级别（app.log 文件写入门槛：Debug/Info/Warn/Error，默认 Info——Debug 级仅调试器可见不落盘）。环境变量 SIDESK_LOG_LEVEL 优先于此设置",
-      "docRef": ""
+      "docRef": "docs/observability.md"
     },
     {
       "name": "Monitors",
@@ -359,7 +359,7 @@
       "name": "SyncEncryptEnabled",
       "file": "src/SideDesk/Settings.cs",
       "summary": "是否启用加密同步（敏感设置项加密后再上传）",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "ThemeMode",
@@ -516,7 +516,7 @@
       "name": "CloudSyncService",
       "file": "src/SideDesk/Services/CloudSyncService.cs",
       "summary": "云同步服务（事件驱动模型）： - 启动时对账：推送本地未同步结构 → 拉取服务端全量结构补齐本地 → 拉取行级数据； - 运行中：本地编辑通过行级推送接口即时更新服务端，远端变更通过 WebSocket 通知后拉取； - 退出/手动同步时做",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "DailyActivityService",
@@ -630,19 +630,19 @@
       "name": "HtmlPluginAdapter",
       "file": "src/SideDesk/Services/Plugins/HtmlPluginAdapter.cs",
       "summary": "HTML 组件模式插件的适配器：把 HtmlPluginHost 包装成 ISideDeskPlugin， 使安装/市场/挂载/启停/卸载全部复用现有 DLL 插件链路（零改动）。",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "HtmlPluginHost",
       "file": "src/SideDesk/Services/Plugins/HtmlPluginHost.cs",
       "summary": "HTML 组件模式插件的唯一 WebView2 沙箱封装（模块页与设置页共用）。 沙箱模型（对齐 Chrome extension 的受控运行环境）： - 每个插件一个专属虚拟主机：https://sd-plugin-&lt;id&gt;.",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "HttpLog",
       "file": "src/SideDesk/Services/HttpLog.cs",
       "summary": "网络请求日志：把发往后端的 request/response 全量写入本地日志文件，便于排查同步问题。 日志文件：%LocalAppData%\\SideDesk\\Logs\\http.log（超过大小上限自动滚动为 http.old.log）",
-      "docRef": ""
+      "docRef": "docs/observability.md"
     },
     {
       "name": "HttpServerService",
@@ -672,25 +672,25 @@
       "name": "JsonTheme",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "JsonThemeColor",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "JsonThemeFont",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "JsonThemeLayout",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "KeyboardHookService",
@@ -702,13 +702,13 @@
       "name": "LoadedPlugin",
       "file": "src/SideDesk/Services/Plugins/PluginConfig.cs",
       "summary": "已加载的插件实例信息",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "LocalDbService",
       "file": "src/SideDesk/Services/LocalDbService.cs",
       "summary": "本地 SQLite 持久层：镜像服务端 bar / item / item_row + 独立数据表（sticky_note/todo_item/clipboard_item）的结构， 替代整文件 windows.json 的全量序列化写盘。",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "McpServerService",
@@ -792,43 +792,43 @@
       "name": "PluginBuildError",
       "file": "src/SideDesk/Services/Plugins/PluginBuildService.cs",
       "summary": "",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "PluginBuildRequest",
       "file": "src/SideDesk/Services/Plugins/PluginBuildService.cs",
       "summary": "插件编译请求",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "PluginBuildResult",
       "file": "src/SideDesk/Services/Plugins/PluginBuildService.cs",
       "summary": "插件编译结果",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "PluginBuildService",
       "file": "src/SideDesk/Services/Plugins/PluginBuildService.cs",
       "summary": "插件本地编译服务 使用 Roslyn 在运行时编译用户编写的 C# 插件代码为 DLL",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "PluginConfig",
       "file": "src/SideDesk/Services/Plugins/PluginConfig.cs",
       "summary": "插件 JSON 配置文件模型（对应 plugin.json）",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "PluginLoaderService",
       "file": "src/SideDesk/Services/Plugins/PluginLoaderService.cs",
       "summary": "插件加载与管理服务 扫描 plugins 目录，读取 plugin.json 配置，加载 DLL 并实例化插件",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "PluginMarketBridge",
       "file": "src/SideDesk/Services/Plugins/PluginMarketBridge.cs",
       "summary": "插件市场本地桥：处理 desktxp://sidedesk/* 自定义协议请求（由 MarketWindow 的 WebView2 拦截转发）， 无需 WebSocket。安装/拉源码为 fire-and-forget：立即返回，完成后由宿",
-      "docRef": ""
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "QuickGroupUIService",
@@ -954,7 +954,7 @@
       "name": "ThemeManager",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "JSON 自定义主题管理器。 扫描 resources/themes/*.json，把其中定义的颜色解析并覆盖到应用程序级资源字典， 从而在保留 XAML 主题底座（DarkTheme/LightTheme）的前提下实现\"一套 JSON =",
-      "docRef": ""
+      "docRef": "docs/architecture.md"
     },
     {
       "name": "VariableSetInfo",
@@ -972,7 +972,7 @@
       "name": "VelopackUpdateService",
       "file": "src/SideDesk/Services/VelopackUpdateService.cs",
       "summary": "",
-      "docRef": ""
+      "docRef": "docs/build.md"
     },
     {
       "name": "VirtualDesktopService",
@@ -1066,6 +1066,7 @@
     }
   ],
   "logCategories": [
+    "AddShortcut",
     "AgentGateway",
     "AppBar",
     "BackendWS",
