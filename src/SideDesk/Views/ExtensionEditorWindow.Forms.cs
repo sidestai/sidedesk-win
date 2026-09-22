@@ -666,9 +666,8 @@ public partial class ExtensionEditorWindow
             _previewIconBg.Background = (SolidColorBrush)new BrushConverter().ConvertFrom(_selectedColor)!;
         }
         catch { }
-        _previewIcon.Text = string.IsNullOrWhiteSpace(_iconBox?.Text ?? "")
-            ? TypeMeta[_actionType].Emoji
-            : _iconBox.Text.Trim();
+        string iconText = _iconBox?.Text?.Trim() ?? "";
+        _previewIcon.Text = string.IsNullOrWhiteSpace(iconText) ? TypeMeta[_actionType].Emoji : iconText;
         string name = _nameBox?.Text?.Trim() ?? "";
         _previewName.Text = string.IsNullOrEmpty(name) ? Framework.Lang.T(TypeMeta[_actionType].NameKey) : name;
         _previewDesc.Text = _descBox?.Text?.Trim() ?? "";

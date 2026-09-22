@@ -21,12 +21,12 @@ namespace SideDesk.Windows
     /// </summary>
     public class TitleLockRule
     {
-        public string ProcessName { get; set; }
-        public string OriginalTitle { get; set; }
-        public string ExecutableDir { get; set; }
-        public string LockText { get; set; }
-        // 可选的模糊匹配字符串。非空时优先用于 RestoreLocksFromRules 和主动匹配。
-        public string MatchPattern { get; set; }
+        public string ProcessName { get; set; } = string.Empty;
+        public string OriginalTitle { get; set; } = string.Empty;
+        public string ExecutableDir { get; set; } = string.Empty;
+        public string LockText { get; set; } = string.Empty;
+        // 可选的模糊匹配字符串。非空时优先用于 RestoreLocksFromRules 和主动匹配；为 null 表示走精确匹配。
+        public string? MatchPattern { get; set; }
         public TitleMatchMode MatchMode { get; set; } = TitleMatchMode.Contains;
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
@@ -106,8 +106,9 @@ namespace SideDesk.Windows
 
         /// <summary>
         /// 按进程名 + 锁定前标题删除（忽略目录）。常用于解锁时清理。
+        /// originalTitle 为 null 时按空串比较（与规则内的空值归一化一致）。
         /// </summary>
-        public static void Remove(string processName, string originalTitle)
+        public static void Remove(string processName, string? originalTitle)
         {
             if (string.IsNullOrEmpty(processName)) return;
             lock (_lock)
@@ -122,7 +123,7 @@ namespace SideDesk.Windows
         /// <summary>
         /// 在给定窗口信息中找到第一条匹配的规则；未匹配返回 null。
         /// </summary>
-        public static TitleLockRule FindMatch(string processName, string currentTitle, string executableDir)
+        public static TitleLockRule? FindMatch(string processName, string currentTitle, string? executableDir)
         {
             if (string.IsNullOrEmpty(processName)) return null;
             string title = currentTitle ?? string.Empty;

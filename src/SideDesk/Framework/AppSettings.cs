@@ -35,13 +35,13 @@ namespace SideDesk.Framework
 
         private static AppSettings Load()
         {
-            AppSettings result = null;
+            AppSettings? result = null;
 
             if (File.Exists(SettingsFilePath))
             {
                 using (StreamReader reader = File.OpenText(SettingsFilePath))
                 {
-                    result = (AppSettings)new JsonSerializer().Deserialize(reader, typeof(AppSettings));
+                    result = (AppSettings?)new JsonSerializer().Deserialize(reader, typeof(AppSettings));
                 }
             }
 
@@ -53,7 +53,7 @@ namespace SideDesk.Framework
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
 
-        public event PropertyChangedEventHandler PropertyChanged;
+        public event PropertyChangedEventHandler? PropertyChanged;   // 与接口一致的可空声明；无订阅者时 Invoke 为 no-op
 
         // ========== 通用设置 ==========
 
@@ -643,7 +643,7 @@ namespace SideDesk.Framework
 
         // ========== 单例 ==========
 
-        private static AppSettings _instance { get; set; } = null;
+        private static AppSettings? _instance { get; set; }
 
         public static AppSettings Instance
         {
@@ -674,9 +674,9 @@ namespace SideDesk.Framework
             FontSize = fontSize;
         }
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
-            FontSetting that = obj as FontSetting;
+            FontSetting? that = obj as FontSetting;
             if (that == null) return false;
             return this.FontSize == that.FontSize;
         }
@@ -729,7 +729,7 @@ namespace SideDesk.Framework
         }
 
         [JsonProperty]
-        public string Format { get; set; }
+        public string? Format { get; set; }   // 日期格式串；无参构造仅供反序列化，未赋值时为 null
 
         public string Display
         {
@@ -743,9 +743,9 @@ namespace SideDesk.Framework
             }
         }
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
-            DateSetting that = obj as DateSetting;
+            DateSetting? that = obj as DateSetting;
             if (that == null) return false;
             return string.Equals(this.Format, that.Format, StringComparison.Ordinal);
         }

@@ -67,6 +67,17 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         $findings.Add("GitHub Environments staging/production 未创建——release.yml 审批门仍为注释态")
         $suggestions.Add("管理员在 settings → Environments 创建 staging 和 production")
     }
+
+    # B6: open PR 存在失败/未完成 check（CI 红灯无消费——2026-09-21 复盘：#53/#55 红 9 小时无感知，
+    #     门禁全部正常工作，断的是"红灯 → 人的注意力"这段信号链）
+    $openPRs = @(gh pr list -R $Repo --state open --json number --jq '.[].number' 2>$null)
+    foreach ($n in $openPRs) {
+        $checksOut = gh pr checks $n --repo $Repo 2>&1
+        if ($LASTEXITCODE -ne 0 -and "$checksOut" -notmatch 'no checks') {
+            $findings.Add("PR #$n 存在失败/未完成的 CI check——红灯须当天消费（修复/重跑/明确记录原因），红链上不叠新 PR")
+            $suggestions.Add("查看 PR #$n 的 checks 并处理（gh pr checks $n）")
+        }
+    }
 } else {
     Write-Host "    gh CLI 不可用，跳过 GitHub 内容检查"
 }
@@ -91,6 +102,36 @@ foreach ($r in $rules) {
 $gitignore = Read-Utf8 (Join-Path $Root '.gitignore')
 if ($gitignore -notmatch 'MY-NOTES') {
     $findings.Add("MY-NOTES.md 未在 .gitignore 中——个人笔记可能被误提交")
+}
+
+# C3: 测试命令一致性——AGENTS.md 与 /test 技能的 dotnet test 过滤参数须一致
+#     （漂移曾真实发生：/test 曾漏 Category!=Integration，集成测试未经声明跑上真实桌面）
+$agentsLine = (Read-Utf8 (Join-Path $Root 'AGENTS.md')) -split "`n" |
+    Where-Object { $_ -match 'dotnet test' } | Select-Object -First 1
+$skillLine = (Read-Utf8 (Join-Path $Root '.claude\commands\test.md')) -split "`n" |
+    Where-Object { $_ -match 'dotnet test SideDesk' } | Select-Object -First 1
+if (-not $agentsLine -or -not $skillLine) {
+    $findings.Add("AGENTS.md 或 /test 技能缺 dotnet test 命令——测试入口文档不完整")
+} elseif (($agentsLine -match 'Category!=Integration') -ne ($skillLine -match 'Category!=Integration')) {
+    $findings.Add("dotnet test 过滤参数漂移：AGENTS.md 与 /test 技能对 Category!=Integration 的处理不一致")
+    $suggestions.Add("对齐两处命令（集成测试是否默认排除必须唯一定义）")
+}
+
+# ---------------------------------------------------------------------------
+Write-Host "=== [D] E2E 冒烟（仅 CI 环境） ==="
+# 显式跑集成套件防腐烂：Category=Integration 被有意排除出默认门禁（95162f6，防 GUI 污染桌面），
+# 但"显式跑"若无任何周期执行点必然腐烂（ProcessHost.Process 恒 null 泄漏长期未发现即例证）。
+# 仅在 CI 跑（GITHUB_ACTIONS）：本地执行会拉起真实 GUI 进程污染桌面。#32（test-mode）合入后由常规 CI 接管。
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    & dotnet test (Join-Path $Root 'SideDesk.slnx') -c Debug --filter "Category=Integration" --nologo 2>&1 | Select-Object -Last 3 | Write-Host
+    if ($LASTEXITCODE -ne 0) {
+        $findings.Add("E2E 集成套件（Category=Integration）失败——长期无执行点的套件会腐烂，失败项须修或在用例内显式跳过环境依赖")
+        $suggestions.Add("本地复现：dotnet test SideDesk.slnx -c Debug --filter Category=Integration（注意会拉起真实 SideDesk 进程）")
+    } else {
+        Write-Host "    E2E 冒烟通过"
+    }
+} else {
+    Write-Host "    非 CI 环境跳过（避免在本地桌面拉起真实 GUI 进程）"
 }
 
 # ---------------------------------------------------------------------------
