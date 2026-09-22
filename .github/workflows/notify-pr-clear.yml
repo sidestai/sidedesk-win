@@ -1,0 +1,148 @@
+name: PR 清零通知
+
+# dev 分支的 PR 全部清零时，往企业微信群机器人推一条验收通知（@验收人 + 该次合并的
+# Build 产物下载地址），把「盯 PR 列表」这件事去掉。
+#
+# 为什么是 pull_request closed 而不是 push/workflow_run：
+#   push 到 dev 也会触发（比如直接推主干），那种情况下发「请验收」是噪声；
+#   workflow_run(Build) 则每次 dev 构建成功都发一遍，PR 没清零时同样误报。
+#   只有「PR 关闭」这一刻才是真正的候选时机，再用「dev 已无开放 PR」把中间态挡掉。
+#
+# 凭据：webhook 全 URL 存在 Actions secret WECOM_WEBHOOK（仓库为私有仓，
+#       但 key 等同于向该群发消息的权限，不进仓库文件）。缺 secret 时只告警不失败，
+#       避免通知环节把合并这件事本身搞红。
+on:
+  pull_request:
+    types: [closed]
+    branches: [dev]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 只打印消息内容，不真的发送
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+
+# 同一时刻只允许一个实例，避免并发关闭多个 PR 时两次推送
+concurrency:
+  group: pr-clear-notify-dev
+  cancel-in-progress: false
+
+env:
+  # 验收人手机号：企业微信机器人只有拿到手机号/账号才能真 @ 到人，
+  # 光在正文里写 @华华 只是普通文字，不会触发提醒。换人改这里。
+  MENTION_MOBILE: '[redacted-phone]'
+  MENTION_NAME: '华华'
+  BRANCH: 'dev'
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 判断 dev 是否已无开放 PR
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "手动触发：跳过 PR 清零判定（空跑/真发由 dry_run 决定）"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 只在「合并」时通知：关掉一个被放弃的 PR 不产生新产物，没有可验收的东西
+          if [ "${{ github.event.pull_request.merged }}" != "true" ]; then
+            echo "PR 是关闭而非合并，无新产物可验收，跳过"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$BRANCH" --state open --json number --jq 'length')
+          echo "dev 上仍有开放 PR：$open 个"
+          if [ "$open" != "0" ]; then
+            echo "尚未清零，本次不推送"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "PR 已清零"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 等本次合并的 Build 跑完并取产物链接
+        id: artifact
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
+          head_sha=$(gh api "repos/$REPO/commits/$BRANCH" --jq '.sha')
+          echo "dev HEAD = $head_sha"
+
+          run_id=""
+          for i in $(seq 1 45); do          # 每分钟探一次，最多约 45 分钟（自托管 runner 单次构建实测 ~3-11 分钟）
+            run_id=$(gh run list --repo "$REPO" --workflow build.yml --branch "$BRANCH" \
+                       --limit 30 --json databaseId,headSha,status,conclusion \
+                       --jq "[.[] | select(.headSha==\"$head_sha\")][0].databaseId // empty")
+            if [ -n "$run_id" ]; then
+              status=$(gh run view "$run_id" --repo "$REPO" --json status --jq '.status')
+              echo "第 $i 次：run $run_id 状态 $status"
+              if [ "$status" = "completed" ]; then break; fi
+            else
+              echo "第 $i 次：还没找到 $head_sha 对应的 Build 运行"
+            fi
+            sleep 60
+          done
+
+          if [ -z "$run_id" ]; then
+            echo "超时：未找到本次合并的 Build 运行"
+            echo "url=https://github.com/$REPO/actions" >> "$GITHUB_OUTPUT"
+            echo "note=（未找到构建产物，请到 Actions 页面查看）" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          conclusion=$(gh run view "$run_id" --repo "$REPO" --json conclusion --jq '.conclusion')
+          artifact_id=$(gh api "repos/$REPO/actions/runs/$run_id/artifacts" --jq '.artifacts[0].id // empty')
+          if [ "$conclusion" = "success" ] && [ -n "$artifact_id" ]; then
+            echo "url=https://github.com/$REPO/actions/runs/$run_id/artifacts/$artifact_id" >> "$GITHUB_OUTPUT"
+            echo "note=" >> "$GITHUB_OUTPUT"
+          else
+            # 构建未成功/无产物时照样通知，但把「下载地址」换成运行页并说明，不假装有包可验收
+            echo "构建结论 $conclusion，无可用产物，改推运行页"
+            echo "url=https://github.com/$REPO/actions/runs/$run_id" >> "$GITHUB_OUTPUT"
+            echo "note=（构建结论：$conclusion，暂无产物）" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 推送企业微信
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WECOM_WEBHOOK:-}" ]; then
+            echo "::error::未配置 secret WECOM_WEBHOOK，无法推送（见 docs/workflow.md 通知环）"
+            exit 1
+          fi
+          repo_name="${GITHUB_REPOSITORY#*/}"
+          content="${repo_name}仓库${BRANCH}分支PR已清零，@${MENTION_NAME}请验收。二进制下载地址：${{ steps.artifact.outputs.url }}"
+          if [ -n "${{ steps.artifact.outputs.note }}" ]; then
+            content="${content}${{ steps.artifact.outputs.note }}"
+          fi
+
+          DRY="${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}"
+          echo "----- 消息内容 -----"
+          echo "$content"
+          echo "--------------------"
+          if [ "$DRY" = "true" ]; then
+            echo "dry_run 开启，未实际发送"
+            exit 0
+          fi
+
+          payload=$(jq -n --arg c "$content" --arg m "$MENTION_MOBILE" \
+            '{msgtype:"text", text:{content:$c, mentioned_mobile_list:[$m]}}')
+          resp=$(curl -sS -X POST "$WECOM_WEBHOOK" -H 'Content-Type: application/json' -d "$payload")
+          echo "企业微信返回：$resp"
+          echo "$resp" | jq -e '.errcode == 0' > /dev/null
