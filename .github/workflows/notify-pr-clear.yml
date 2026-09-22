@@ -33,9 +33,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # 验收人手机号：企业微信机器人只有拿到手机号/账号才能真 @ 到人，
-  # 光在正文里写 @华华 只是普通文字，不会触发提醒。换人改这里。
+  # 验收人标识：企业微信机器人只有拿到**通讯录里的**手机号或 userid 才能真 @ 到人，
+  # 光在正文里写 @华华 只是普通文字。换人改这里。
+  #
+  # ⚠️ #115 实测：'[redacted-phone]' 未能 @ 成功（消息里 @华华 是纯文本，没人被提醒）——
+  # 企业微信对匹配不上的手机号**不报错**，照样返回 errcode 0，所以只能靠群里实际观察。
+  # 手机号必须是企业通讯录里登记的那个；拿不到就改用 MENTION_USERID。
   MENTION_MOBILE: '[redacted-phone]'
+  # 备选：企业微信 userid（通讯录里的账号，不是昵称）。填了就一并带上。
+  MENTION_USERID: ''
   MENTION_NAME: '华华'
   BRANCH: 'dev'
 
@@ -70,7 +76,7 @@ jobs:
             echo "go=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 等本次合并的 Build 跑完并取产物链接
+      - name: 等本次构建成功并取产物链接
         id: artifact
         if: steps.gate.outputs.go == 'true'
         env:
@@ -81,42 +87,49 @@ jobs:
           head_sha=$(gh api "repos/$REPO/commits/$BRANCH" --jq '.sha')
           echo "dev HEAD = $head_sha"
 
+          # 规则（仓库主人定，见 #115）：**本次构建没成功就不推送**。
+          # 理由：这条消息的全部价值就是让验收人去下载那个包；构建没成功时发出去，
+          # 点开拿不到东西，反而制造"到底验什么"的困惑。
+          # 代价是无法即时送达——要等构建跑完（自托管 runner 干净构建实测 ~10 分钟），
+          # 这是"只有成功才发"的固有代价，不接受就只能退回"发运行页"那版。
+          #
+          # 失败/取消时**不立刻退出**：同一次 run 可以被重跑（re-run 会把同一 run_id
+          # 置回 in_progress），所以继续轮询等待，重跑成功照样能收到通知。
           run_id=""
-          for i in $(seq 1 45); do          # 每分钟探一次，最多约 45 分钟（自托管 runner 单次构建实测 ~3-11 分钟）
+          for i in $(seq 1 30); do          # 每分钟一轮，最多约 30 分钟
             run_id=$(gh run list --repo "$REPO" --workflow build.yml --branch "$BRANCH" \
-                       --limit 30 --json databaseId,headSha,status,conclusion \
+                       --limit 30 --json databaseId,headSha \
                        --jq "[.[] | select(.headSha==\"$head_sha\")][0].databaseId // empty")
-            if [ -n "$run_id" ]; then
-              status=$(gh run view "$run_id" --repo "$REPO" --json status --jq '.status')
-              echo "第 $i 次：run $run_id 状态 $status"
-              if [ "$status" = "completed" ]; then break; fi
+            if [ -z "$run_id" ]; then
+              echo "第 $i 次：本次构建尚未出现"
             else
-              echo "第 $i 次：还没找到 $head_sha 对应的 Build 运行"
+              status=$(gh run view "$run_id" --repo "$REPO" --json status --jq '.status')
+              if [ "$status" = "completed" ]; then
+                conclusion=$(gh run view "$run_id" --repo "$REPO" --json conclusion --jq '.conclusion // ""')
+                if [ "$conclusion" = "success" ]; then
+                  artifact_id=$(gh api "repos/$REPO/actions/runs/$run_id/artifacts" --jq '.artifacts[0].id // empty')
+                  if [ -n "$artifact_id" ]; then
+                    echo "第 $i 次：构建成功，产物 id=$artifact_id"
+                    echo "ready=true" >> "$GITHUB_OUTPUT"
+                    echo "url=https://github.com/$REPO/actions/runs/$run_id/artifacts/$artifact_id" >> "$GITHUB_OUTPUT"
+                    exit 0
+                  fi
+                  echo "第 $i 次：构建成功但暂无产物，继续等待（可能仍在归档）"
+                else
+                  echo "第 $i 次：本次构建结论 $conclusion（非成功），按规则不推送；若重跑成功仍会推送"
+                fi
+              else
+                echo "第 $i 次：run $run_id 状态 $status"
+              fi
             fi
             sleep 60
           done
 
-          if [ -z "$run_id" ]; then
-            echo "超时：未找到本次合并的 Build 运行"
-            echo "url=https://github.com/$REPO/actions" >> "$GITHUB_OUTPUT"
-            echo "note=（未找到构建产物，请到 Actions 页面查看）" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          conclusion=$(gh run view "$run_id" --repo "$REPO" --json conclusion --jq '.conclusion')
-          artifact_id=$(gh api "repos/$REPO/actions/runs/$run_id/artifacts" --jq '.artifacts[0].id // empty')
-          if [ "$conclusion" = "success" ] && [ -n "$artifact_id" ]; then
-            echo "url=https://github.com/$REPO/actions/runs/$run_id/artifacts/$artifact_id" >> "$GITHUB_OUTPUT"
-            echo "note=" >> "$GITHUB_OUTPUT"
-          else
-            # 构建未成功/无产物时照样通知，但把「下载地址」换成运行页并说明，不假装有包可验收
-            echo "构建结论 $conclusion，无可用产物，改推运行页"
-            echo "url=https://github.com/$REPO/actions/runs/$run_id" >> "$GITHUB_OUTPUT"
-            echo "note=（构建结论：$conclusion，暂无产物）" >> "$GITHUB_OUTPUT"
-          fi
+          echo "等待超时或构建未成功：本次不推送"
+          echo "ready=false" >> "$GITHUB_OUTPUT"
 
       - name: 推送企业微信
-        if: steps.gate.outputs.go == 'true'
+        if: steps.gate.outputs.go == 'true' && steps.artifact.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
@@ -128,9 +141,6 @@ jobs:
           fi
           repo_name="${GITHUB_REPOSITORY#*/}"
           content="${repo_name}仓库${BRANCH}分支PR已清零，@${MENTION_NAME}请验收。二进制下载地址：${{ steps.artifact.outputs.url }}"
-          if [ -n "${{ steps.artifact.outputs.note }}" ]; then
-            content="${content}${{ steps.artifact.outputs.note }}"
-          fi
 
           DRY="${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}"
           echo "----- 消息内容 -----"
@@ -141,8 +151,15 @@ jobs:
             exit 0
           fi
 
-          payload=$(jq -n --arg c "$content" --arg m "$MENTION_MOBILE" \
-            '{msgtype:"text", text:{content:$c, mentioned_mobile_list:[$m]}}')
+          # @ 的两种写法都给上（哪个配了就带哪个）：企业微信**不校验**手机号/账号是否
+          # 真在通讯录里——匹配不上时照样返回 errcode 0，只是不提醒任何人。所以配错不会报错，
+          # 只会「静默不 @」，必须靠群里实际观察确认（#115 就是这么发现的）。
+          payload=$(jq -n --arg c "$content" --arg mob "$MENTION_MOBILE" --arg uid "$MENTION_USERID" \
+            '{msgtype:"text", text: (
+               {content:$c}
+               + (if $mob != "" then {mentioned_mobile_list: ($mob | split(","))} else {} end)
+               + (if $uid != "" then {mentioned_list: ($uid | split(","))} else {} end)
+            )}')
           resp=$(curl -sS -X POST "$WECOM_WEBHOOK" -H 'Content-Type: application/json' -d "$payload")
           echo "企业微信返回：$resp"
           echo "$resp" | jq -e '.errcode == 0' > /dev/null
