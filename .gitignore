@@ -23,6 +23,3 @@ MY-NOTES.md
 gateway/node_modules/
 gateway/dist/
 *_wpftmp.csproj
-
-# i18n 门禁的生成报告（每次跑都变时间戳，被跟踪则每个 PR 必冲突；见 #103）
-tools/i18n/check-report.md

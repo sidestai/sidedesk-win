@@ -296,10 +296,12 @@ $infoN = @($issues | Where-Object { $_.Level -eq 'INFO' }).Count
 Write-Host ("    ERROR: {0} | WARN: {1} | INFO: {2}" -f $errN, $warnN, $infoN)
 
 # 报告
+# 刻意**不写生成时间**（#103）：本报告被跟踪，而时间戳每次运行都变 —— 后果是
+# 每个跑过 i18n 门禁的分支都会改动它，于是每个 PR 与主干必然冲突（实测 #25/#26 的
+# 冲突全部来自这一个文件）。去掉时间戳后，报告只在词典真正变化时才改，
+# 冲突也就只剩「两个分支都真改了词典」这一种有意义的情形。
 $md = New-Object System.Text.StringBuilder
 [void]$md.AppendLine('# check-i18n 校验报告')
-[void]$md.AppendLine('')
-[void]$md.AppendLine(('生成时间: {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')))
 [void]$md.AppendLine('')
 [void]$md.AppendLine('## 词典键数')
 [void]$md.AppendLine('')
