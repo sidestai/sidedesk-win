@@ -27,4 +27,7 @@
     <ProjectReference Include="..\SideDesk.TestKit\SideDesk.TestKit.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="fixtures\*.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -1078,6 +1078,7 @@
     "DeskClock",
     "DialogService",
     "EnvScan",
+    "Favicon",
     "HttpServer",
     "Lang",
     "LocalDb",

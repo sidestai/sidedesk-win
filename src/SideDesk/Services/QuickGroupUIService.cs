@@ -1080,6 +1080,30 @@ namespace SideDesk.Services
         #region Helpers
 
         /// <summary>大图标模式内容：桌面快捷方式风格，纯大图标在上 + 名称在下（居中、单行超长省略），无按钮背景。</summary>
+        /// <summary>
+        /// 快捷项名称文本：纯文本用原生 TextBlock——它按容器实际宽度（= 用户设置的侧栏/悬浮宽度）正确
+        /// TextTrimming 截断（带省略号），宽度变化（收起 105 ↔ 悬浮展开）时自动重排（issue #42）。
+        /// Emoji.Wpf.TextBlock 是自绘管线、不支持 TextTrimming：超宽文本被硬裁成「显示不全」且不随宽度
+        /// 重排——仅当名称确实含 emoji（代理对）时才用它（保 emoji 渲染，牺牲 Trim）。
+        /// 两种都挂 ToolTip：被截断时悬停可见全名。
+        /// </summary>
+        private System.Windows.Controls.TextBlock CreateNameTextBlock(string? name, bool center)
+        {
+            bool hasEmoji = (name ?? "").Any(char.IsHighSurrogate);
+            System.Windows.Controls.TextBlock tb = hasEmoji
+                ? new Emoji.Wpf.TextBlock { Text = name ?? "" }
+                : new System.Windows.Controls.TextBlock { Text = name ?? "", TextTrimming = TextTrimming.CharacterEllipsis };
+            tb.FontSize = 11;
+            tb.VerticalAlignment = VerticalAlignment.Center;
+            tb.ToolTip = name;
+            if (center)
+            {
+                tb.HorizontalAlignment = HorizontalAlignment.Stretch;
+                tb.TextAlignment = TextAlignment.Center;
+            }
+            return tb;
+        }
+
         private object BuildLargeIconContent(QuickItem item)
         {
             BitmapSource? imgIcon = null;
@@ -1151,14 +1175,7 @@ namespace SideDesk.Services
             iconEl.Margin = new Thickness(0, 0, 0, 4);
             panel.Children.Add(iconEl);
 
-            panel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = item.Name,
-                FontSize = 11,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                TextAlignment = TextAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            });
+            panel.Children.Add(CreateNameTextBlock(item.Name, center: true));
 
             return panel;
         }
@@ -1199,7 +1216,8 @@ namespace SideDesk.Services
             System.Threading.Tasks.Task.Run(async () =>
             {
                 string? path = null;
-                try { path = await FaviconService.FetchFaviconThrottledAsync(url); } catch { }
+                try { path = await FaviconService.FetchFaviconThrottledAsync(url); } catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", "heal fetch threw: " + ex.Message); }
+                Framework.RuntimeLog.Debug("Favicon", $"heal {url} -> {(path ?? "<null>")}");
                 if (string.IsNullOrEmpty(path)) return;
                 // 预加载进内存缓存，确保回填后按钮重建必命中，不会再次空白
                 var src = FaviconService.LoadFileIcon(path);
@@ -1231,7 +1249,7 @@ namespace SideDesk.Services
             if (imgIcon == null && emojiIcon == null && item.Type == "program")
                 imgIcon = FaviconService.LoadFileIcon(item.Target);
 
-            var nameTb = new Emoji.Wpf.TextBlock { Text = item.Name, VerticalAlignment = VerticalAlignment.Center };
+            var nameTb = CreateNameTextBlock(item.Name, center: false);
 
             if (emojiIcon != null)
             {
