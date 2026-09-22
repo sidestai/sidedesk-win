@@ -1,4 +1,4 @@
-# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
+﻿# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -152,7 +152,7 @@
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 六道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / 注册表双向孤儿检测 / **PR 联动审计**（GitHub 内容：正文关键字 + Framework 须 ADR）。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——门禁不消费 markdown；Release/国际版构建仅在 src/tests 有变更时执行（脚本/配置-only 变更跳过，省 ~2min）。NuGet 包缓存启用。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
+| CI | 八道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / 注册表双向孤儿检测 / UI 视觉（check-style）/ 接线（check-wiring）/ **PR 联动审计**（GitHub 内容：正文关键字 + Framework 须 ADR）。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——门禁不消费 markdown；Release/国际版构建仅在 src/tests 有变更时执行（脚本/配置-only 变更跳过，省 ~2min）。NuGet 包缓存启用。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
@@ -173,7 +173,9 @@ dotnet test SideDesk.slnx -c Debug
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过
-powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（五道门禁）
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过
+powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）
+powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 才算过（接线：随包资源进包 + WebView2 宿主释放登记）
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # 可选：测试后回收残留进程（MSBuild 节点/构建产物实例）
 ```
 

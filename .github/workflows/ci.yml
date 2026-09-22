@@ -78,6 +78,10 @@ jobs:
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools/check-style.ps1
 
+      - name: 接线门禁（随包资源进包 + WebView2 宿主释放登记）
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1
+
       - name: PR 联动审计（GitHub 内容纳入 CI：正文关键字 + Framework 须 ADR）
         if: github.event_name == 'pull_request'
         env:
