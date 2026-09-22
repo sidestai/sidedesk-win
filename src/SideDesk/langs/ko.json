@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "메모 “{0}”을(를) 삭제할까요? 이 작업은 되돌릴 수 없습니다.",
   "sticky.detailsTitle": "메모 · 세부 정보",
   "sticky.empty": "(비어 있음)",
+  "sticky.switchToEdit": "소스 편집",
+  "sticky.switchToPreview": "미리보기",
   "system.backendWsStartedGuest": "[BackendWS] 서비스 시작됨 (게스트 모드), 백엔드 WebSocket 연결 준비 중",
   "system.backendWsStartedLoggedIn": "[BackendWS] 서비스 시작됨 (로그인 모드), 백엔드 WebSocket 연결 준비 중",
   "system.fetchConfigFailed": "구성 가져오기 실패",

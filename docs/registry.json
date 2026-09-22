@@ -735,6 +735,12 @@
       "docRef": ""
     },
     {
+      "name": "MarkdownService",
+      "file": "src/SideDesk/Services/MarkdownService.cs",
+      "summary": "Markdown → HTML 纯函数（#87 便签渲染）：Markdig + GFM/数学扩展，mermaid 围栏转容器、公式转 KaTeX 占位；前端 resources/mdview 只负责画（KaTeX/Prism/mermaid 全随包离线）",
+      "docRef": ""
+    },
+    {
       "name": "MemoryStoreService",
       "file": "src/SideDesk/Services/MemoryStoreService.cs",
       "summary": "记忆存储服务（#63 P1）：md+sqlite 双层（md 人类可读物料层 / memory.db 检索层，独立于 local.db）。管线：CleanContent 清洗 → ChunkMarkdown 分段（## 标题优先 + 段落聚合）→ Ingest 幂等入库（source+hash，可选双写 md）→ Recall 召回（SQL LIKE 候选 + C# 评分，中文友好；FTS5/向量留 P3）→ BuildContext 上下文装配。sqlite-vec（vec0.dll）随包分发，可用则建 float[512] 向量表（维度选型调研见 issue #63）。",
@@ -1086,6 +1092,7 @@
     "Settings",
     "SidebarPanel",
     "SystemCleaner",
+    "StickyMarkdown",
     "Tuning",
     "TitleLock",
     "VelopackUpdate",

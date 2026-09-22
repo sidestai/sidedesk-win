@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "Usunąć notatkę „{0}”? Tej operacji nie można cofnąć.",
   "sticky.detailsTitle": "Notatka · Szczegóły",
   "sticky.empty": "(Pusto)",
+  "sticky.switchToEdit": "Edytuj źródło",
+  "sticky.switchToPreview": "Podgląd",
   "system.backendWsStartedGuest": "[BackendWS] Usługa uruchomiona (tryb gościa), łączenie z WebSocket backendu",
   "system.backendWsStartedLoggedIn": "[BackendWS] Usługa uruchomiona (tryb zalogowany), łączenie z WebSocket backendu",
   "system.fetchConfigFailed": "Nie udało się pobrać konfiguracji",

@@ -1747,5 +1747,7 @@
   "本地 Whisper": "settings.voiceEngineWhisper",
   "系统语音": "settings.voiceEngineSapi",
   "SenseVoice（推荐）": "settings.voiceEngineSenseVoice",
-  "点我说话": "voice.orb.tapToTalk"
+  "点我说话": "voice.orb.tapToTalk",
+  "编辑源码": "sticky.switchToEdit",
+  "渲染预览": "sticky.switchToPreview"
 }

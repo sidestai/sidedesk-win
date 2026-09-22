@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "Eliminare la nota adesiva «{0}»? L'operazione non può essere annullata.",
   "sticky.detailsTitle": "Nota · Dettagli",
   "sticky.empty": "(Vuoto)",
+  "sticky.switchToEdit": "Modifica sorgente",
+  "sticky.switchToPreview": "Anteprima",
   "system.backendWsStartedGuest": "[BackendWS] Servizio avviato (modalità ospite), connessione al WebSocket del backend",
   "system.backendWsStartedLoggedIn": "[BackendWS] Servizio avviato (modalità con accesso), connessione al WebSocket del backend",
   "system.fetchConfigFailed": "Recupero della configurazione non riuscito",

@@ -1,29 +1,29 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-21 22:19:20
+生成时间: 2026-09-22 10:00:10
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1742 |
-| en | 1742 |
-| de | 1742 |
-| es | 1742 |
-| fr | 1742 |
-| it | 1742 |
-| ja | 1742 |
-| ko | 1742 |
-| pl | 1742 |
-| pt-BR | 1742 |
-| ru | 1742 |
-| tr | 1742 |
-| zh-TW | 1742 |
-| keymap 语义键(唯一) | 1742 |
+| zh-CN | 1744 |
+| en | 1744 |
+| de | 1744 |
+| es | 1744 |
+| fr | 1744 |
+| it | 1744 |
+| ja | 1744 |
+| ko | 1744 |
+| pl | 1744 |
+| pt-BR | 1744 |
+| ru | 1744 |
+| tr | 1744 |
+| zh-TW | 1744 |
+| keymap 语义键(唯一) | 1744 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 98）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 99）
 
-### INFO（98）
+### INFO（99）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -106,6 +106,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingDisabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingEnabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.voiceHotkeyDuplicate
+- [检查4] 词典键未被静态引用（可能动态拼接）: sticky.switchToPreview
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow

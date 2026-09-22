@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "Удалить заметку «{0}»? Это действие нельзя отменить.",
   "sticky.detailsTitle": "Заметка · Подробности",
   "sticky.empty": "(Пусто)",
+  "sticky.switchToEdit": "Изменить исходник",
+  "sticky.switchToPreview": "Предпросмотр",
   "system.backendWsStartedGuest": "[BackendWS] Служба запущена (гостевой режим), подключение к WebSocket бэкенда",
   "system.backendWsStartedLoggedIn": "[BackendWS] Служба запущена (режим с авторизацией), подключение к WebSocket бэкенда",
   "system.fetchConfigFailed": "Не удалось получить конфигурацию",

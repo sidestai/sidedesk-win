@@ -71,6 +71,7 @@
     <PackageReference Include="ChromeProtocol.Domains" Version="2.1.1" />
     <PackageReference Include="ChromeProtocol.Runtime" Version="2.1.1" />
     <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
+    <PackageReference Include="Markdig" Version="1.4.0" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.*" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.*" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.*" />
@@ -113,6 +114,10 @@
       <Link>gateway\src\%(RecursiveDir)%(Filename)%(Extension)</Link>
     </Content>
     <Content Include="langs\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 便签 Markdown 渲染页与随包前端库（#87）：katex/prism/mermaid 全离线，不走 CDN -->
+    <Content Include="resources\mdview\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

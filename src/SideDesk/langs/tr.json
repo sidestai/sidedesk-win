@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "“{0}” yapışkan notu silinsin mi? Bu işlem geri alınamaz.",
   "sticky.detailsTitle": "Yapışkan Not · Ayrıntılar",
   "sticky.empty": "(Boş)",
+  "sticky.switchToEdit": "Kaynağı düzenle",
+  "sticky.switchToPreview": "Önizleme",
   "system.backendWsStartedGuest": "[BackendWS] Hizmet başladı (ziyaretçi modu), arka uç WebSocket'e bağlanıyor",
   "system.backendWsStartedLoggedIn": "[BackendWS] Hizmet başladı (giriş yapılmış mod), arka uç WebSocket'e bağlanıyor",
   "system.fetchConfigFailed": "Yapılandırma alınamadı",

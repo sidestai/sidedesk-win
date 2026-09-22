@@ -987,6 +987,12 @@ namespace SideDesk
                 {
                     try { wv2.Dispose(); } catch { }
                 }
+                // 视觉宿主版是独立类型（不是 WebView2 子类）：便签预览（#87）用它，
+                // 漏掉这一支 = 退出时进程被 WebView2 事件循环吊住退不掉
+                else if (child is Microsoft.Web.WebView2.Wpf.WebView2CompositionControl wvc)
+                {
+                    try { wvc.Dispose(); } catch { }
+                }
                 DisposeWebView2InVisualTree(child);
             }
         }

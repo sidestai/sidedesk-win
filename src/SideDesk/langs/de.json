@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "Haftnotiz „{0}“ löschen? Dies kann nicht rückgängig gemacht werden.",
   "sticky.detailsTitle": "Notiz · Details",
   "sticky.empty": "(Leer)",
+  "sticky.switchToEdit": "Quelltext bearbeiten",
+  "sticky.switchToPreview": "Vorschau",
   "system.backendWsStartedGuest": "[BackendWS] Dienst gestartet (Gastmodus), verbinde mit Backend-WebSocket",
   "system.backendWsStartedLoggedIn": "[BackendWS] Dienst gestartet (angemeldeter Modus), verbinde mit Backend-WebSocket",
   "system.fetchConfigFailed": "Konfiguration konnte nicht abgerufen werden",

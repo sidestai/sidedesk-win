@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "确定删除便签「{0}」？此操作不可撤销。",
   "sticky.detailsTitle": "便签 · 详情",
   "sticky.empty": "(空)",
+  "sticky.switchToEdit": "编辑源码",
+  "sticky.switchToPreview": "渲染预览",
   "system.backendWsStartedGuest": "[BackendWS] 服务启动（访客模式），准备连接后端 WebSocket",
   "system.backendWsStartedLoggedIn": "[BackendWS] 服务启动（已登录模式），准备连接后端 WebSocket",
   "system.fetchConfigFailed": "获取配置失败",

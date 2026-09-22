@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "Excluir a nota adesiva “{0}”? Esta ação não pode ser desfeita.",
   "sticky.detailsTitle": "Nota adesiva · Detalhes",
   "sticky.empty": "(Vazio)",
+  "sticky.switchToEdit": "Editar código-fonte",
+  "sticky.switchToPreview": "Pré-visualizar",
   "system.backendWsStartedGuest": "[BackendWS] Serviço iniciado (modo visitante), conectando ao WebSocket do backend",
   "system.backendWsStartedLoggedIn": "[BackendWS] Serviço iniciado (modo conectado), conectando ao WebSocket do backend",
   "system.fetchConfigFailed": "Falha ao obter a configuração",

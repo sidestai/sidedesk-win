@@ -22,6 +22,13 @@ namespace SideDesk.Controls
         private Action<StickyNote> _onCommitNew = null;  // 新便签提交回调：非 null 表示这是一条尚未入库的新便签
         private bool _isNewNote = false;                  // 是否为尚未提交入库的新便签
 
+        // Markdown 预览（#87）：与编辑框同格叠放，默认显示预览、双击正文切回编辑
+        private MarkdownPreviewHost _previewHost = null;
+        private Button _modeButton = null;                // 标题栏「预览/编辑」切换（保证随时能切回去）
+        private bool _previewVisible = false;             // 当前是否预览态
+        private bool _previewFailed = false;              // 预览初始化失败过 → 不再尝试、隐藏切换按钮
+        private bool _disposed = false;                   // 本窗口已关闭（异步回调据此早退；新窗口在 Show 里复位）
+
         [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface ITaskbarList
         {
@@ -55,6 +62,8 @@ namespace SideDesk.Controls
             _onSaved = onSaved;
             _onCommitNew = onCommitNew;
             _isNewNote = onCommitNew != null;
+            _disposed = false;       // 上一扇窗关闭时置过 true（同一个面板实例复用），这里复位
+            _previewFailed = false;
             _owner = owner;
             _currentNote = note;
             _originalContent = note.Content;
@@ -79,12 +88,18 @@ namespace SideDesk.Controls
                 new System.Windows.Data.Binding("Background") { Source = owner });
 
             _dialog.Closing += (s, e) => SaveIfChanged();
+            // 窗口一关就退出 Application.Windows，App.DisposeAllWebView2 的兜底就够不着了 → 这里主动释放
+            _dialog.Closed += (s, e) => DisposePreview();
 
             _dialog.KeyDown += (s, e) =>
             {
                 if (e.Key == Key.Escape)
                 {
-                    SaveAndClose();
+                    // ESC 两段语义（#87）：预览态 → 编辑态 → 关闭。
+                    // 两段都先落库（SaveIfChanged），所以中途 ESC 不会丢内容；只影响"一把关掉"的习惯
+                    if (_previewVisible) SwitchToEdit();
+                    else SaveAndClose();
+                    e.Handled = true;
                 }
                 else if (e.Key == Key.S &&
                     (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
@@ -92,12 +107,25 @@ namespace SideDesk.Controls
                     ExplicitSave();
                     e.Handled = true;
                 }
+                else if (e.Key == Key.Enter &&
+                    (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    // Ctrl+Enter：保存 + 回预览（与 Ctrl+S 的"保存但留在原地"互补）
+                    ExplicitSave();
+                    ShowPreview();
+                    e.Handled = true;
+                }
             };
 
             BuildUI();
 
             _dialog.Show();
-            _contentBox?.Focus();
+
+            // 打开时的初始态（#87 用户定稿）：有内容 → 直接渲染；新便签/空便签 → 编辑态。
+            // 新便签必须落在编辑态：切到预览会让 SaveIfChanged 把 _isNewNote 复位并丢掉 _onCommitNew，
+            // 这条新便签就再也入不了库（空内容也没什么可渲染的）
+            if (!_isNewNote && !string.IsNullOrWhiteSpace(note.Content)) ShowPreview();
+            else _contentBox?.Focus();
         }
 
         private void BuildUI()
@@ -200,6 +228,27 @@ namespace SideDesk.Controls
             DockPanel.SetDock(closeButton, Dock.Right); // ✅ 关键：停靠到右侧
             titleBar.Children.Add(closeButton);
 
+            // 「编辑源码 / 渲染预览」切换（#87）：唯一一条纯鼠标可达的回预览路径（另两条是 Ctrl+Enter、ESC）
+            _modeButton = new Button
+            {
+                Content = Framework.Lang.T("sticky.switchToEdit"),
+                Height = 24,
+                Padding = new Thickness(10, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 4, 0),
+                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
+                Cursor = Cursors.Hand,
+                Visibility = Visibility.Collapsed,   // 编辑态的初始值由 ShowPreview/SwitchToEdit 决定
+                ToolTip = Framework.Lang.T("sticky.switchToEdit")
+            };
+            _modeButton.Click += (s, e) =>
+            {
+                if (_previewVisible) SwitchToEdit();
+                else ShowPreview();
+            };
+            DockPanel.SetDock(_modeButton, Dock.Right);
+            titleBar.Children.Add(_modeButton);
+
             // 使标题栏可拖动窗口
             titleBar.MouseLeftButtonDown += (s, e) => 
             {
@@ -243,7 +292,21 @@ namespace SideDesk.Controls
                     _onSaved?.Invoke();
                 }
             };
-            contentPanel.Children.Add(_contentBox);
+            // 预览宿主（#87）：与编辑框同格叠放，靠 Visibility 互斥切换——
+            // 布局/外边距/窗口尺寸全不动，且 _contentBox.Text 仍是内容唯一真源（保存路径零改动）
+            _previewHost = new MarkdownPreviewHost
+            {
+                Background = (Brush)Application.Current.FindResource("BrushInputBG"), // 与面板同底，避免首帧白闪
+            };
+            _previewHost.DoubleClicked += SwitchToEdit;                       // 页内双击
+            _previewHost.LinkClicked += OpenExternalLink;
+            _previewHost.Failed += OnPreviewFailed;
+
+            var contentStack = new Grid();
+            contentStack.Children.Add(_contentBox);
+            contentStack.Children.Add(_previewHost);
+            Grid.SetRow(contentStack, 0);
+            contentPanel.Children.Add(contentStack);
 
             // 底部按钮栏
             var footerPanel = new DockPanel
@@ -286,6 +349,95 @@ namespace SideDesk.Controls
 
             mainGrid.Children.Add(contentPanel);
             _dialog.Content = outerBorder;
+        }
+
+        /// <summary>
+        /// 进入预览态：把编辑框的当前文本转 HTML 交渲染页画出来（#87）。
+        /// 失败（WebView2 运行时缺失等）自动退回编辑态，不打断用户。
+        /// </summary>
+        private async void ShowPreview()
+        {
+            if (_previewHost == null || _previewFailed || _disposed) return;
+
+            // 预览前先落库：列表/统计立刻反映最新内容，也避免切来切去丢改动
+            SaveIfChanged();
+
+            _previewVisible = true;
+            _contentBox.Visibility = Visibility.Collapsed;
+            _previewHost.Visibility = Visibility.Visible;
+
+            var ok = await _previewHost.EnsureReadyAsync();
+            if (_disposed) return;
+            if (!ok)
+            {
+                SwitchToEdit();   // OnPreviewFailed 已提示，这里只复位视图
+                return;
+            }
+            _previewHost.Render(Services.MarkdownService.ToHtml(_contentBox.Text));
+            UpdateModeButton();
+        }
+
+        /// <summary>切回源码编辑态。内容唯一真源始终是编辑框，这里不做任何回写。</summary>
+        private void SwitchToEdit()
+        {
+            if (_disposed) return;
+            _previewVisible = false;
+            _previewHost?.Clear();                                   // 释放页内渲染对象（图/SVG 不小）
+            if (_previewHost != null) _previewHost.Visibility = Visibility.Collapsed;
+            if (_contentBox != null)
+            {
+                _contentBox.Visibility = Visibility.Visible;
+                _contentBox.Focus();
+            }
+            UpdateModeButton();
+        }
+
+        /// <summary>切换按钮的文案与可用性：显示的是"点下去会变成什么"。</summary>
+        private void UpdateModeButton()
+        {
+            if (_modeButton == null) return;
+            if (_previewFailed) { _modeButton.Visibility = Visibility.Collapsed; return; }
+            _modeButton.Visibility = Visibility.Visible;
+            var key = _previewVisible ? "sticky.switchToEdit" : "sticky.switchToPreview";
+            _modeButton.Content = Framework.Lang.T(key);
+            _modeButton.ToolTip = Framework.Lang.T(key);
+        }
+
+        /// <summary>预览不可用（WebView2 初始化失败）：留在编辑态，按钮隐掉，行为等同改造前。</summary>
+        private void OnPreviewFailed(string message)
+        {
+            _previewFailed = true;
+            _previewVisible = false;
+            if (_previewHost != null) _previewHost.Visibility = Visibility.Collapsed;
+            if (_contentBox != null)
+            {
+                _contentBox.Visibility = Visibility.Visible;
+                _contentBox.Focus();
+            }
+            UpdateModeButton();
+        }
+
+        /// <summary>预览页里的外链：交系统默认浏览器打开（页面自身不导航）</summary>
+        private static void OpenExternalLink(string url)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(url)) return;
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[StickyNote] 打开外链失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>释放预览宿主（窗口关闭时调用；App 退出兜底只见可视树里的实例，窗口一关就够不着了）</summary>
+        private void DisposePreview()
+        {
+            _disposed = true;
+            var host = _previewHost;
+            _previewHost = null;
+            try { host?.Dispose(); } catch { }
         }
 
         private void SaveIfChanged()

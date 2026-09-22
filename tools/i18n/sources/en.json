@@ -1663,5 +1663,7 @@
   "暂无自定义模型": "No custom model yet",
   "请填写 Base URL、模型 ID 与 API Key": "Please fill in Base URL, model ID and API key",
   "SenseVoice（推荐）": "SenseVoice (recommended)",
-  "点我说话": "Tap to talk"
+  "点我说话": "Tap to talk",
+  "编辑源码": "Edit source",
+  "渲染预览": "Rendered preview"
 }

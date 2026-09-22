@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "Supprimer la note adhésive « {0} » ? Cette action est irréversible.",
   "sticky.detailsTitle": "Note · Détails",
   "sticky.empty": "(Vide)",
+  "sticky.switchToEdit": "Modifier le code source",
+  "sticky.switchToPreview": "Aperçu",
   "system.backendWsStartedGuest": "[BackendWS] Service démarré (mode invité), connexion au WebSocket du backend",
   "system.backendWsStartedLoggedIn": "[BackendWS] Service démarré (mode connecté), connexion au WebSocket du backend",
   "system.fetchConfigFailed": "Échec de la récupération de la configuration",

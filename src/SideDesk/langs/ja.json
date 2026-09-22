@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "付箋「{0}」を削除しますか？この操作は取り消せません。",
   "sticky.detailsTitle": "ふせん · 詳細",
   "sticky.empty": "（空）",
+  "sticky.switchToEdit": "ソースを編集",
+  "sticky.switchToPreview": "プレビュー",
   "system.backendWsStartedGuest": "[BackendWS] サービス開始（ゲストモード）、バックエンド WebSocket に接続中",
   "system.backendWsStartedLoggedIn": "[BackendWS] サービス開始（ログイン済みモード）、バックエンド WebSocket に接続中",
   "system.fetchConfigFailed": "設定の取得に失敗しました",

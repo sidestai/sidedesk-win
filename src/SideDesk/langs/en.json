@@ -1609,6 +1609,8 @@
   "sticky.deleteNoteConfirm": "Delete sticky note \"{0}\"? This cannot be undone.",
   "sticky.detailsTitle": "Sticky Note · Details",
   "sticky.empty": "(Empty)",
+  "sticky.switchToEdit": "Edit source",
+  "sticky.switchToPreview": "Rendered preview",
   "system.backendWsStartedGuest": "[BackendWS] Service started (guest mode), connecting to backend WebSocket",
   "system.backendWsStartedLoggedIn": "[BackendWS] Service started (logged-in mode), connecting to backend WebSocket",
   "system.fetchConfigFailed": "Failed to fetch the configuration",
