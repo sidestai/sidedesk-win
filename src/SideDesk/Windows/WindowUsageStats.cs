@@ -12,11 +12,11 @@ namespace SideDesk.Windows
     public class WindowRecord
     {
         public DateTime Timestamp { get; set; }
-        public string ClassName { get; set; }
-        public string Title { get; set; }
-        public string ProcessName { get; set; }
-        public string ExePath { get; set; }
-        public string Url { get; set; }
+        public string ClassName { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string ProcessName { get; set; } = string.Empty;
+        public string ExePath { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
         public TimeSpan Duration { get; set; }
     }
 
@@ -25,12 +25,12 @@ namespace SideDesk.Windows
     /// </summary>
     public class AppUsageItem
     {
-        public string ProcessName { get; set; }
-        public string ExePath { get; set; }
-        public string Category { get; set; }
+        public string ProcessName { get; set; } = string.Empty;
+        public string ExePath { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
         public TimeSpan TotalDuration { get; set; }
-        /// <summary>子项（浏览器按域名、微信按标题等），无子项时为 null</summary>
-        public List<AppUsageSubItem> SubItems { get; set; }
+        /// <summary>子项（浏览器按域名、微信按标题等），无子项时为空列表</summary>
+        public List<AppUsageSubItem> SubItems { get; set; } = new List<AppUsageSubItem>();
     }
 
     /// <summary>
@@ -38,8 +38,8 @@ namespace SideDesk.Windows
     /// </summary>
     public class AppUsageSubItem
     {
-        public string Name { get; set; }
-        public string Category { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
         public TimeSpan TotalDuration { get; set; }
     }
 
@@ -160,7 +160,7 @@ namespace SideDesk.Windows
             return grouped;
         }
 
-        /// <summary>为特定进程构建子项（域名/标题维度）</summary>
+        /// <summary>为特定进程构建子项（域名/标题维度）；无子项时返回空列表</summary>
         private static List<AppUsageSubItem> BuildSubItems(string processName, List<WindowRecord> records)
         {
             string lower = processName.ToLowerInvariant();
@@ -206,7 +206,7 @@ namespace SideDesk.Windows
                     return titleGroups;
             }
 
-            return null;
+            return new List<AppUsageSubItem>();   // 非浏览器/微信进程：无子项
         }
 
         /// <summary>从 URL 提取域名（简化版）</summary>

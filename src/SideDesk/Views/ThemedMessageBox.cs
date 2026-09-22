@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -11,14 +11,14 @@ namespace SideDesk;
 /// </summary>
 public static class ThemedMessageBox
 {
-    /// <summary>显示仅含"确定"按钮的消息框</summary>
-    public static void Show(Window? owner, string message, string title = null)
+    /// <summary>显示仅含"确定"按钮的消息框（title 为空时用默认标题）</summary>
+    public static void Show(Window? owner, string message, string? title = null)
     {
         ShowCore(owner, message, title ?? Framework.Lang.T("common.notice"), withCancel: false);
     }
 
-    /// <summary>显示"确定 / 取消"确认框，返回是否点击了"确定"</summary>
-    public static bool Confirm(Window? owner, string message, string title = null)
+    /// <summary>显示"确定 / 取消"确认框，返回是否点击了"确定"（title 为空时用默认标题）</summary>
+    public static bool Confirm(Window? owner, string message, string? title = null)
     {
         return ShowCore(owner, message, title ?? Framework.Lang.T("common.confirm"), withCancel: true);
     }
@@ -94,7 +94,7 @@ public static class ThemedMessageBox
         {
             Text = Framework.Lang.T("messageBox.shareCreatedHint"),
             FontSize = 12,
-            Foreground = (Brush)GetResource(owner, "BrushTextSub"),
+            Foreground = (Brush)GetResource(owner, "BrushTextSec"), // 键名笔误修复：原 BrushTextSub 全仓不存在，解析为 null → 颜色不跟随主题（check-style 门禁抓出）
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(16, 4, 16, 12)
         };

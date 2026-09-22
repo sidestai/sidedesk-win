@@ -1,7 +1,8 @@
-<Window x:Class="SideDesk.RenameDialog"
+<controls:ThemedWindow x:Class="SideDesk.RenameDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:SideDesk.Framework"
+        xmlns:controls="clr-namespace:SideDesk.Controls"
         Title="{l:T common.rename}" Height="150" Width="300"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         Background="{DynamicResource BrushDialogBG}" Foreground="{DynamicResource BrushTextMain}">
@@ -24,4 +25,4 @@
                     Style="{StaticResource StandardButtonStyle}"/>
         </StackPanel>
     </Grid>
-</Window>
+</controls:ThemedWindow>

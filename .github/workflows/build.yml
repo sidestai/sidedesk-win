@@ -1,0 +1,126 @@
+﻿name: Build
+
+# Build + package on the self-hosted Windows runner.
+#
+# Releases are deliberately NOT handled here. The repo already has
+# release.yml, which owns everything under a v* tag (three-environment
+# staging/production pipeline, signing, CDN upload). Handling tags here too
+# would make both workflows create a Release for the same tag.
+on:
+  # 触发策略（#94）：特性分支 push 不再触发。
+  # 原 `push: branches: ['**']` + `pull_request:` 会让**同一提交被跑两遍**——有 PR 的分支上，
+  # push 与 PR synchronize 各触发一次，抢同一台自托管 runner 排队：实测同一提交一个 9m30s 完工、
+  # 另一个被拖到 18m49s，端到端反馈直接翻倍，runner 占用也翻倍。
+  # 现在：PR 覆盖特性分支（构建检查照常显示在 PR 上），dev/main 的 push 覆盖合并后主干。
+  push:
+    branches: [dev, main]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# There is exactly one self-hosted runner taking ~8 min per build, so a couple of
+# quick pushes would queue for a long time. Always cancel a superseded run -- with
+# no tag builds here, there is nothing that must be allowed to finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT: src/SideDesk/SideDesk.csproj  # 修正：项目在 src/SideDesk/ 下，原相对仓库根的路径 MSB1009（管理员 f3ded66 引入，dev 上本身即红）
+  CONFIGURATION: Release
+  # Framework-dependent by default: end users need the .NET 10 Desktop Runtime
+  # installed. Set to 'true' to bundle the runtime -- a much larger archive and
+  # a slower build, but it then runs on a clean Windows box with nothing on it.
+  SELF_CONTAINED: 'false'
+
+jobs:
+  build:
+    # Matches the custom label on the self-hosted runner.
+    runs-on: sidedesk-win
+
+    # A clean build is measured at ~10m43s on this runner. Leave generous
+    # headroom so a slow-but-healthy build is never mistaken for a hang.
+    timeout-minutes: 60
+
+    steps:
+      # 注：曾试过 clean: false 走增量编译，**实测无效，已撤回**（#94）。
+      # 理由：本 runner 的工作区并不跨 run 持久 —— 每次作业跑完后 obj/ bin/ 连同源码树都不在了
+      # （事后查工作区仅剩 .git 内部文件 19 个，无任何源文件与 obj）。实测三次 Publish：
+      # 273s(clean:true) / 272s(clean:false 首跑) / 291s(clean:false 次跑)，全冷、无增量收益。
+      # 该变更还带产物陈旧的正确性风险（dotnet publish -o 不清理输出目录），故不留。
+      # 工作区为何不持久尚未定论 —— 它同时也是每次 Checkout 都要重新拉取的根因，另行追踪。
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Surfaces the exact toolchain in the log. The runner already carries
+      # SDK 10.0.401, so no setup-dotnet step -- that would add a network
+      # dependency for no benefit on a pinned machine.
+      - name: Report toolchain
+        shell: pwsh
+        run: |
+          dotnet --version
+          dotnet --list-sdks
+          git --version
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          $params = @($env:PROJECT)
+          if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
+          dotnet restore @params
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          # 增量编译的配套动作：dotnet publish -o 不会清理输出目录，若沿用上一轮的 publish/，
+          # 已从本项目移除的文件会作为陈旧内容被打进产物。必须先清空（与 Checkout clean:false 成对）。
+          Remove-Item publish -Recurse -Force -ErrorAction SilentlyContinue
+          $params = @($env:PROJECT, '-c', $env:CONFIGURATION, '-o', 'publish', '--no-restore')
+          if ($env:SELF_CONTAINED -eq 'true') {
+            $params += @('-r', 'win-x64', '--self-contained', 'true')
+          }
+          Write-Host "dotnet publish $($params -join ' ')"
+          dotnet publish @params
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $label = "$env:GITHUB_SHA".Substring(0, 7)
+          $name = "SideDesk-$label-win-x64"
+          Write-Host "packaging $name.zip"
+          # 用 .NET 原生 ZipFile 而非 Compress-Archive（#94）。同目录实测（122 文件 / 83.5MB）：
+          #   Compress-Archive      3629 ms -> 32.1MB（其 9.5s 的旧测值波动大，机器负载敏感）
+          #   .NET ZipFile Optimal  1963 ms -> 32.1MB
+          #   .NET ZipFile Fastest   603 ms -> 41.4MB  ← 体积大 29%，上传会反噬，不取
+          # 也试过 Windows 自带 bsdtar：`tar -a -c -f x.zip -C dir .` 实测产出 0 字节坏包，弃用。
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            (Resolve-Path publish).Path,
+            (Join-Path (Get-Location).Path "$name.zip"),
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false)
+          if (-not (Test-Path "$name.zip") -or (Get-Item "$name.zip").Length -eq 0) {
+            Write-Host '::error::打包产物为空'
+            exit 1
+          }
+          Write-Host "  -> $((Get-Item "$name.zip").Length / 1MB -as [int]) MB"
+          "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
+
+      # 产物只对主干上传（#103）：实测 17 个 artifact 累计 838MB，而私有仓 GitHub Free
+      # 的 artifact 存储额度是 500MB —— 已超。PR/特性分支跑构建只为验证「可发布性」，
+      # 不必留 35MB 产物；主干留包即可满足「每个合并点有可下载安装包」的诉求。
+      - name: Upload artifact
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          # 30 → 14 天（#103）：主干留两周足够回溯，配合「只对主干上传」把占用压回配额内
+          retention-days: 14

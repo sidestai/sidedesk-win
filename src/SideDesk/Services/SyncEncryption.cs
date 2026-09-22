@@ -23,8 +23,8 @@ namespace SideDesk.Services
         public static byte[] DeriveKey(string password, string userId)
         {
             byte[] salt = Encoding.UTF8.GetBytes($"sidedesk-sync:{userId}");
-            using var pbkdf2 = new Rfc2898DeriveBytes(password, salt, SaltIterations, HashAlgorithmName.SHA256);
-            return pbkdf2.GetBytes(KeySizeBytes);
+            // 静态 Pbkdf2：与旧构造函数（Rfc2898DeriveBytes 实例）算法/迭代/长度完全一致
+            return Rfc2898DeriveBytes.Pbkdf2(password, salt, SaltIterations, HashAlgorithmName.SHA256, KeySizeBytes);
         }
 
         /// <summary>
