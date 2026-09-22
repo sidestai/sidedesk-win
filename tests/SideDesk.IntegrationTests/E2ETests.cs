@@ -45,17 +45,17 @@ namespace SideDesk.IntegrationTests
         }
 
         [Fact]
-        public void E2E_插件加载完成_日志有PluginLoader行()
+        public async Task E2E_插件加载完成_日志有PluginLoader行()
         {
-            using var host = ProcessHost.StartAsync().GetAwaiter().GetResult();
+            using var host = await ProcessHost.StartAsync();
             var lines = host.ReadAppLog();
             Assert.Contains(lines, l => l.Contains("[PluginLoader] loaded"));
         }
 
         [Fact]
-        public void E2E_数据隔离_日志目录在临时测试目录()
+        public async Task E2E_数据隔离_日志目录在临时测试目录()
         {
-            using var host = ProcessHost.StartAsync().GetAwaiter().GetResult();
+            using var host = await ProcessHost.StartAsync();
             // 日志读出来本身已证明路径正确；再显式断言目录归属
             Assert.StartsWith(ProcessHost.TestModeDir, host.LogsDir, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(host.ReadAppLog(), l => l.Contains("mode=test"));
