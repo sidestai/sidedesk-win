@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   # 门禁主战场在 PR：覆盖所有目标分支，合并前必绿。
@@ -90,6 +90,11 @@ jobs:
       - name: 构建国际版（ApiRegion=en）
         if: steps.code.outputs.hasCode == 'true'
         run: dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en --nologo
+
+
+      - name: 集成测试（--test-mode 真实进程，串行）
+        if: steps.code.outputs.hasCode == 'true'
+        run: dotnet test tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj -c Debug --nologo --filter "Category=Integration"
 
   # 作业二：门禁与边车检查（#94）。与作业一**并行**跑，故不需要 .NET SDK，
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
