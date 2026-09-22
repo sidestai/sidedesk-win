@@ -103,12 +103,16 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
             Opacity = 0;
             IsHitTestVisible = false;
             UpdateLayout();
+            var t0 = System.Diagnostics.Stopwatch.StartNew();
 
-            // ① 环境与控件初始化：历史上这里吊死过（模板缺合成面），必须带超时
-            var initTask = _view.EnsureCoreWebView2Async(await Services.WebView2Shared.GetAsync());
+            // ① 环境 + 控件初始化：这里会拉一个浏览器渲染进程，是首次打开的主要成本
+            var env = await Services.WebView2Shared.GetAsync();
+            var tEnv = t0.ElapsedMilliseconds;
+            var initTask = _view.EnsureCoreWebView2Async(env);
             if (await Task.WhenAny(initTask, Task.Delay(15000)) != initTask)
                 throw new TimeoutException("WebView2 初始化超时（15s）");
             await initTask;
+            var tInit = t0.ElapsedMilliseconds;
             if (_disposed) return false;
 
             var core = _view.CoreWebView2;
@@ -132,7 +136,9 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
                 throw new TimeoutException("渲染页就绪超时（脚本未执行或资源缺失）");
             if (_disposed) return false;
 
-            Framework.RuntimeLog.Debug("StickyMarkdown", "预览页就绪");
+            // 分段耗时留痕：定位"慢在哪一段"靠这行，不靠猜（环境 / WebView2 初始化 / 页面加载）
+            Framework.RuntimeLog.Debug("StickyMarkdown",
+                $"预览初始化分段: 环境 {tEnv}ms / WebView2 初始化 {tInit - tEnv}ms / 导航到页面就绪 {t0.ElapsedMilliseconds - tInit}ms");
             return true;
         }
         catch (Exception ex)

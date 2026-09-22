@@ -26,6 +26,7 @@ namespace SideDesk.Controls
         private MarkdownPreviewHost _previewHost = null;
         private Button _modeButton = null;                // 标题栏「预览/编辑」切换（保证随时能切回去）
         private Button _saveButton = null;                // 渲染态下隐藏（不在编辑态时"保存"无意义）
+        private Emoji.Wpf.TextBlock _timeText = null;     // 标题栏时间（复用窗口时按便签更新）
         private bool _previewVisible = false;             // 当前是否预览态
         private bool _previewFailed = false;              // 预览初始化失败过 → 不再尝试、隐藏切换按钮
         private bool _previewPreparing = false;           // 首次预览初始化进行中（防重复起，也防切换按钮被连点）
@@ -50,94 +51,118 @@ namespace SideDesk.Controls
         public void Show(Window owner, double left, double top, double width, double height,
             StickyNote note, Action onSaved = null, Action<StickyNote> onCommitNew = null)
         {
-            // 如果已打开且是同一条便签，仅激活
-            if (IsOpen && _currentNote?.Id == note.Id)
+            // 同一条便签且已经显示 → 只激活
+            if (_dialog != null && _dialog.IsVisible && _currentNote?.Id == note.Id)
             {
                 _dialog.Activate();
                 return;
             }
 
-            // 如果打开的是不同便签，先保存旧的再关闭（仍使用旧便签的提交状态）
-            if (IsOpen)
-                SaveAndClose();
+            // **窗口与预览宿主复用**（2026-09-22 性能整改）：关便签只是 Hide，窗口与其中的 WebView2 留着，
+            // 于是"建控件 + 拉浏览器渲染进程 + 导航 + 页面就绪"这一串（实测 ~1s）整个应用只付一次，
+            // 之后每次打开接近瞬时。原来每次打开都重建窗口 → 每次都重付这 1 秒
+            var reuseWindow = _dialog != null;
+
+            if (reuseWindow)
+            {
+                SaveIfChanged();      // 上一条的改动先落库（含"空的新便签丢弃"语义）
+                _previewHost?.Clear(); // 清掉上一条的渲染内容，避免切换瞬间露出旧内容
+            }
 
             _onSaved = onSaved;
             _onCommitNew = onCommitNew;
             _isNewNote = onCommitNew != null;
-            _disposed = false;       // 上一扇窗关闭时置过 true（同一个面板实例复用），这里复位
+            _disposed = false;
             _previewFailed = false;
             _owner = owner;
             _currentNote = note;
             _originalContent = note.Content;
 
-            _dialog = new Window
+            if (!reuseWindow)
             {
-                Title = Framework.Lang.T("common.stickyNotes"),
-                Width = 420,
-                Height = height,
-                Left = left,  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
-                Top = top,
-                WindowStartupLocation = WindowStartupLocation.Manual,
-                ResizeMode = ResizeMode.NoResize,  // 改为不可调整大小
-                WindowStyle = WindowStyle.None,     // 移除标题栏
-                AllowsTransparency = true,          // 允许透明
-                Background = Brushes.Transparent,   // 透明背景
-                Owner = owner,
-                ShowInTaskbar = false               // 不显示在任务栏
-            };
-            _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
-            _dialog.SetBinding(Window.BackgroundProperty,
-                new System.Windows.Data.Binding("Background") { Source = owner });
+                _dialog = new Window
+                {
+                    Title = Framework.Lang.T("common.stickyNotes"),
+                    Width = 420,
+                    Height = height,
+                    Left = left,  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
+                    Top = top,
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    ResizeMode = ResizeMode.NoResize,  // 改为不可调整大小
+                    WindowStyle = WindowStyle.None,     // 移除标题栏
+                    AllowsTransparency = true,          // 允许透明
+                    Background = Brushes.Transparent,   // 透明背景
+                    Owner = owner,
+                    ShowInTaskbar = false               // 不显示在任务栏
+                };
+                _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
+                _dialog.SetBinding(Window.BackgroundProperty,
+                    new System.Windows.Data.Binding("Background") { Source = owner });
 
-            _dialog.Closing += (s, e) => SaveIfChanged();
-            // 窗口一关就退出 Application.Windows，App.DisposeAllWebView2 的兜底就够不着了 → 这里主动释放
-            _dialog.Closed += (s, e) => DisposePreview();
+                _dialog.Closing += (s, e) => SaveIfChanged();
+                // 真关闭（应用退出）时才释放；Hide 路径保留宿主以复用
+                _dialog.Closed += (s, e) => DisposePreview();
 
-            _dialog.KeyDown += (s, e) =>
+                _dialog.KeyDown += (s, e) =>
+                {
+                    if (e.Key == Key.Escape)
+                    {
+                        // ESC 两段语义（#87）：预览态 → 编辑态 → 关闭（关闭=Hide，宿主留着复用）
+                        if (_previewVisible) SwitchToEdit();
+                        else SaveAndClose();
+                        e.Handled = true;
+                    }
+                    else if (e.Key == Key.S &&
+                        (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                    {
+                        ExplicitSave();
+                        e.Handled = true;
+                    }
+                    else if (e.Key == Key.Enter &&
+                        (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                    {
+                        // Ctrl+Enter：保存 + 回预览（与 Ctrl+S 的"保存但留在原地"互补）
+                        ExplicitSave();
+                        ShowPreview();
+                        e.Handled = true;
+                    }
+                };
+
+                BuildUI();
+            }
+            else
             {
-                if (e.Key == Key.Escape)
-                {
-                    // ESC 两段语义（#87）：预览态 → 编辑态 → 关闭。
-                    // 两段都先落库（SaveIfChanged），所以中途 ESC 不会丢内容；只影响"一把关掉"的习惯
-                    if (_previewVisible) SwitchToEdit();
-                    else SaveAndClose();
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.S &&
-                    (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-                {
-                    ExplicitSave();
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.Enter &&
-                    (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-                {
-                    // Ctrl+Enter：保存 + 回预览（与 Ctrl+S 的"保存但留在原地"互补）
-                    ExplicitSave();
-                    ShowPreview();
-                    e.Handled = true;
-                }
-            };
-
-            BuildUI();
+                // 复用：只换内容与几何（布局/控件树不动，预览宿主保持热态）
+                _dialog.Owner = owner;                 // 调用方可能不同（侧栏 ↔ 设置窗「我的数据」）
+                _dialog.Left = left;
+                _dialog.Top = top;
+                _dialog.Height = height;
+                if (_timeText != null) _timeText.Text = note.CreatedAt.ToString("MM-dd HH:mm");
+                if (_contentBox != null && _contentBox.Text != note.Content) _contentBox.Text = note.Content;
+                _contentBox?.ScrollToHome();
+            }
 
             // 打开时的初始态（#87 用户定稿）：有内容 → 直接渲染；新便签/空便签 → 编辑态。
             // 新便签必须落在编辑态：切到预览会让 SaveIfChanged 把 _isNewNote 复位并丢掉 _onCommitNew，
             // 这条新便签就再也入不了库（空内容也没什么可渲染的）
             var willPreview = !_isNewNote && !string.IsNullOrWhiteSpace(note.Content);
-            if (willPreview && _contentBox != null)
+            if (willPreview)
             {
-                // **首帧就不要露源码**（用户反馈"打开便签内容会闪烁"）：原先先画编辑框、预览就绪后再换成
-                // 渲染视图，视觉上就是"源码 → 渲染"的跳变。这里让编辑框从一开始就隐藏，
-                // 内容区先是"透明占位 + 面板底色"，渲染完再一次性显形；失败路径才回落到编辑框
-                _contentBox.Visibility = Visibility.Collapsed;
-                _saveButton.Visibility = Visibility.Collapsed;
+                // **首帧就不要露源码**（用户反馈"打开便签内容会闪烁"）：编辑框从一开始就隐藏，
+                // 内容区先是面板底色，渲染完再一次性显形；失败路径才回落到编辑框
+                if (_contentBox != null) _contentBox.Visibility = Visibility.Collapsed;
+                if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
+            }
+            else if (_contentBox != null)
+            {
+                _contentBox.Visibility = Visibility.Visible;
             }
 
             _dialog.Show();
+            if (reuseWindow) _dialog.Activate();
 
             if (willPreview) ShowPreview();
-            else _contentBox?.Focus();
+            else SwitchToEdit();   // 复用窗口时可能停在上一轮的预览态：走 SwitchToEdit 才能把宿主收起并接管焦点
         }
 
         private void BuildUI()
@@ -171,8 +196,8 @@ namespace SideDesk.Controls
             titleBar.Margin = new Thickness(0);
             Grid.SetRow(titleBar, 0);
 
-            // 先添加时间信息（左侧）
-            var timeText = new Emoji.Wpf.TextBlock
+            // 先添加时间信息（左侧）——提为字段：复用窗口换便签时要更新它
+            _timeText = new Emoji.Wpf.TextBlock
             {
                 Text = _currentNote.CreatedAt.ToString("MM-dd HH:mm"),
                 FontSize = Framework.AppSettings.Instance.FS(11),
@@ -180,8 +205,8 @@ namespace SideDesk.Controls
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(10, 0, 0, 0)
             };
-            DockPanel.SetDock(timeText, Dock.Left);
-            titleBar.Children.Add(timeText);
+            DockPanel.SetDock(_timeText, Dock.Left);
+            titleBar.Children.Add(_timeText);
 
             // 标题文本（中间，自动填充）
             var titleLabel = new Emoji.Wpf.TextBlock
@@ -537,14 +562,15 @@ namespace SideDesk.Controls
             handler?.Invoke(_currentNote);
         }
 
+        /// <summary>
+        /// 关闭便签视图。**只 Hide 不 Close**（2026-09-22 性能整改）：窗口连同其中的 WebView2 留着重用，
+        /// 下次打开便签不必重建浏览器进程（实测省掉约 1 秒）。真释放走应用退出时的
+        /// <c>App.DisposeAllWebView2</c>（隐藏窗口仍在 Application.Windows 里，兜得住）。
+        /// </summary>
         private void SaveAndClose()
         {
             SaveIfChanged();
-            if (IsOpen)
-            {
-                try { _dialog.Close(); } catch { }
-            }
-            _dialog = null;
+            try { _dialog?.Hide(); } catch { }
             _currentNote = null;
         }
 
