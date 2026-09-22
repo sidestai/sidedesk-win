@@ -64,7 +64,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $url = 'https://github.com/gozhhu/sidedesk-win.git'
+          $env:GIT_CURL_VERBOSE = '1'
+          $env:GIT_TRACE = '1'
           function Test-GitRoute([string]$label, [string]$proxyArg) {
+            Remove-Item "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue
             if ($proxyArg) {
               $p = Start-Process git -ArgumentList '-c', "http.proxy=$proxyArg", 'ls-remote', $url, 'HEAD' `
                      -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
@@ -75,11 +78,15 @@ jobs:
             }
             if (-not $p.WaitForExit(15000)) {
               try { $p.Kill() } catch { }
-              Write-Host "  $label => 挂死（15s 强杀）"
+              Write-Host "  $label => 挂死（15s 强杀）；git 追踪尾部："
+              Get-Content "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 6 | ForEach-Object { Write-Host "    | $_" }
               return $false
             }
             $ok = $p.ExitCode -eq 0
             Write-Host "  $label => $(if ($ok) { '通' } else { '失败 exit=' + $p.ExitCode })"
+            if (-not $ok) {
+              Get-Content "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 4 | ForEach-Object { Write-Host "    | $_" }
+            }
             return $ok
           }
 
