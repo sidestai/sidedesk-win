@@ -5,14 +5,14 @@
   "description": "SideDesk Agent 网关边车（#65）：ACP/MCP/CLI 三通道调用 + 任务路由，宿主经 HTTP+SSE 通信",
   "type": "module",
   "scripts": {
-    "check": "tsgo -p tsconfig.json",
+    "check": "tsc -p tsconfig.json",
     "build": "npm run check",
     "start": "node src/server.ts",
     "test": "node --test"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "@typescript/native-preview": "^7.0.0-dev.20260707.2",
     "typescript": "^7.0.2"
-  }
+  },
+  "//": "check 原用 tsgo（@typescript/native-preview@7.0.0-dev.20260707.2）——Go 原生编译器，但是带日期的 dev 快照，无稳定性承诺、不收修复。typescript@7.0.2 同为 Go 原生（lib/tsc.js 仅 609 字节转发壳，实际执行 @typescript/typescript-<platform>/lib/tsc.exe），故改用它并摘掉 native-preview。两者实测等价：同一 file(line,col) + 同 TS2322、退出码 1/0 一致、耗时 483ms vs 546ms。"
 }
