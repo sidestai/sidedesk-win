@@ -9,7 +9,7 @@
 #   [1] 巨类冻结：基线里登记的大文件（≥500 行）行数不得增加
 #   [2] 新文件上限：不在基线里的 .cs 不得超过 800 行（防止再造一个巨类）
 #   [3] UI 层计数只减不增：Views/ + Controls/ 下的
-#       `.Instance` 静态单例调用 / 裸 `MessageBox.Show(` / 裸 `new *Dialog(`
+#       `.Instance` 静态单例调用 / 裸 `MessageBox.Show(`（前不能是字母，否则 ThemedMessageBox 被误计）/ 裸 `new *Dialog(`
 #   [4] 裸 Window 子类只减不增：全库 `class X : Window`（ADR-0011 要求走 ThemedWindow）
 #
 # 基线：tools/ui-baseline.json，**由本脚本 -UpdateBaseline 生成**（不手抄——手抄必腐）。
@@ -50,7 +50,7 @@ $uiInstance = 0; $uiMessageBox = 0; $uiBareDialog = 0
 foreach ($f in $uiFiles) {
     $t = Read-Utf8 $f.FullName
     $uiInstance += Count-Matches $t '\.Instance\b'
-    $uiMessageBox += Count-Matches $t 'MessageBox\.Show\s*\('
+    $uiMessageBox += Count-Matches $t '(?<![A-Za-z])MessageBox\.Show\s*\('
     $uiBareDialog += Count-Matches $t 'new\s+[A-Za-z_][A-Za-z0-9_]*Dialog\s*\('
 }
 $bareWindowSubclass = 0

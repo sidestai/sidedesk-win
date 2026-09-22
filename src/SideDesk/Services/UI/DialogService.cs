@@ -62,6 +62,18 @@ public sealed class DialogService
     }
 
     /// <summary>
+    /// 构造并模态显示对话框（默认构造），返回结果与实例——调用方常需要在关闭后读对话框属性
+    /// （如 <c>AddShortcutDialog.BatchResults</c>），所以把实例一并交回。
+    /// 集中构造也让「裸 new XxxDialog」从 UI 调用点消失（check-ui-decoupling 计数项）。
+    /// </summary>
+    public (bool? Result, T Dialog) ShowDialog<T>(Action<T>? configure = null) where T : Window, new()
+    {
+        var dialog = new T();
+        configure?.Invoke(dialog);
+        return (ShowDialog(dialog), dialog);
+    }
+
+    /// <summary>
     /// 统一的异常兜底：失败写日志并以消息框提示用户
     /// （约定「用户可见报错走 UI，日志是诊断面」）。
     /// </summary>
