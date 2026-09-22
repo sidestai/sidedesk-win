@@ -68,7 +68,7 @@ public class AgentGatewayClientTests
         if (chat != null)
         {
             Assert.Equal("deepseek", chat["provider"]);
-            Assert.True(((string)chat["apiKey"]!).StartsWith("sk-"));
+            Assert.StartsWith("sk-", (string)chat["apiKey"]!);
         }
     }
 
