@@ -47,16 +47,11 @@ jobs:
           }
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
 
-      # NuGet 包缓存（原由 setup-dotnet 的 cache:true 代管）。键随 csproj / global.json 变更失效，
-      # restore-keys 保留前缀兜底，避免键一变就全量冷还原。
-      - name: 缓存 NuGet 包
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'global.json', 'Directory.Packages.props') }}
-          restore-keys: |
-            nuget-${{ runner.os }}-
-
+      # 刻意**不缓存** NuGet 包（#103）：
+      #   ① 速度上打平 —— 实测命中时解压 21s、只省约 23s 还原（冷 1s+120s vs 热 21s+97s）
+      #   ② 存储上极贵 —— 每份 753MB；键随 csproj/global.json 变更失效，每换一次 key 就多一份，
+      #      且各分支各存一份。实测积累 4 份 = 3.0GB，而私有仓免费存储额度只有 500MB
+      # 综合下来这笔缓存是负收益：省不下时间，却能把配额吃穿。
       - name: 构建 + 单测（Debug）
         run: dotnet test SideDesk.slnx -c Debug --nologo --filter "Category!=Integration"
 
