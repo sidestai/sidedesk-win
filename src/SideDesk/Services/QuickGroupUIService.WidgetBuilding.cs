@@ -29,9 +29,9 @@ public partial class QuickGroupUIService
         #region Module Widget Building
 
         /// <summary>
-        /// 构建卡片widget（便签、计时器等）
+        /// 构建卡片widget（便签、计时器等）；面板类型不受支持时返回 null。
         /// </summary>
-        private FrameworkElement BuildModuleWidget(PanelItem panel, string groupId)
+        private FrameworkElement? BuildModuleWidget(PanelItem panel, string groupId)
         {
             switch (panel.Type)
             {
@@ -96,6 +96,10 @@ public partial class QuickGroupUIService
             return WrapWithThemeBackground(container);
         }
 
+        /// <summary>解析 #RRGGBB 颜色串为画刷（调用点均为固定字面量；解析失败退回透明）</summary>
+        private static Brush ParseBrush(string hex) =>
+            new BrushConverter().ConvertFrom(hex) as Brush ?? Brushes.Transparent;
+
         private FrameworkElement BuildStickyNoteItem(StickyNote note, PanelItem panel)
         {
             var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
@@ -108,7 +112,7 @@ public partial class QuickGroupUIService
                 Height = 20,
                 FontSize = 14,
                 Background = Brushes.Transparent,
-                Foreground = (Brush)new BrushConverter().ConvertFrom("#FF6B6B"),
+                Foreground = ParseBrush("#FF6B6B"),
                 BorderThickness = new Thickness(0),
                 Cursor = Cursors.Hand
             };
@@ -119,7 +123,7 @@ public partial class QuickGroupUIService
             var textBlock = new Emoji.Wpf.TextBlock
             {
                 Text = string.IsNullOrEmpty(note.Content) ? Framework.Lang.T("common.emptyNote") : note.Content,
-                Foreground = (Brush)new BrushConverter().ConvertFrom("#CCCCCC"),
+                Foreground = ParseBrush("#CCCCCC"),
                 FontSize = 11,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -130,7 +134,7 @@ public partial class QuickGroupUIService
 
             delBtn.Click += (s, e) =>
             {
-                panel.StickyNotes.RemoveAll(n => n.Id == note.Id);
+                panel.StickyNotes?.RemoveAll(n => n.Id == note.Id);
                 QuickGroupManager.Save();
                 LoadGroups();
                 e.Handled = true;
@@ -308,7 +312,7 @@ public partial class QuickGroupUIService
                 Height = 24,
                 FontSize = 12,
                 Background = Brushes.Transparent,
-                Foreground = (Brush)new BrushConverter().ConvertFrom("#9CA3AF"),
+                Foreground = ParseBrush("#9CA3AF"),
                 BorderThickness = new Thickness(0),
                 Cursor = Cursors.Hand
             };
@@ -326,7 +330,7 @@ public partial class QuickGroupUIService
                 var todayText = new Emoji.Wpf.TextBlock
                 {
                     Text = Framework.Lang.TF("nativePanel.today", FormatTimeSpan(TimeSpan.FromSeconds(todaySeconds))),
-                    Foreground = (Brush)new BrushConverter().ConvertFrom("#9CA3AF"),
+                    Foreground = ParseBrush("#9CA3AF"),
                     FontSize = 11,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 4, 0, 0)

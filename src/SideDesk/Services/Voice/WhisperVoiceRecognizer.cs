@@ -180,6 +180,8 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
 
     // ---------- 模型初始化（进程内一次，多窗口共享） ----------
 
+#pragma warning disable CS0618 // OpenAIAudioClient 已弃用（建议 new AudioSession(model)）：新 API 为低层 Item/Request 形态，
+    // 且其实时流路径实测不可用；此处按段复用批量转写客户端，弃用警告可接受（升级时随 SDK 一起评估）
     private static readonly SemaphoreSlim InitLock = new(1, 1);
     private static Task? _initTask;
     private static OpenAIAudioClient? _client;
@@ -208,15 +210,15 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
         await FoundryLocalManager.CreateAsync(config, RuntimeLogLogger.Instance, null).ConfigureAwait(false);
         var catalog = await FoundryLocalManager.Instance.GetCatalogAsync(null).ConfigureAwait(false);
         var model = await catalog.GetModelAsync(ModelAlias, null).ConfigureAwait(false);
+        if (model == null)
+            throw new InvalidOperationException($"本地模型 {ModelAlias} 不可用（未随包就位或缓存未命中）");
         await model.LoadAsync().ConfigureAwait(false);
-#pragma warning disable CS0618 // GetAudioClientAsync 已弃用（建议 new AudioSession(model)）：新 API 为低层 Item/Request 形态，
-        // 且其实时流路径实测不可用；此处按段复用批量转写客户端，弃用警告可接受（升级时随 SDK 一起评估）
         var client = await model.GetAudioClientAsync(null).ConfigureAwait(false);
-#pragma warning restore CS0618
         client.Settings.Language = "zh"; // 必须：不设会触发 Whisper 翻译行为（实测输出英文）
         client.Settings.Temperature = 0; // 贪心解码：听写需确定性输出（默认采样导致同音频转写结果波动）
         _client = client;
         Framework.RuntimeLog.Info("Whisper", $"引擎就绪：模型 {model.Id} 初始化+加载 {sw.ElapsedMilliseconds}ms");
+#pragma warning restore CS0618
     }
 
     // ---------- WAV 封装（16kHz/16bit/mono 裸 PCM → 44 字节头标准 wav） ----------

@@ -1710,7 +1710,7 @@ namespace SideDesk
 
                 if (action == "bar_removed")
                 {
-                    Dispatcher.BeginInvoke(new Action(() =>
+                    _ = Dispatcher.BeginInvoke(new Action(() =>   // 有意 fire-and-forget：WS 回调不必等 UI 删窗口，时序不变
                     {
                         var win = WindowConfigs.Windows.FirstOrDefault(w => w.SourceBarId == sourceBarId);
                         if (win == null) return;

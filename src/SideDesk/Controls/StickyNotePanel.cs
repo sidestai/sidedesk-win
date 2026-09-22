@@ -14,20 +14,19 @@ namespace SideDesk.Controls
     /// </summary>
     public class StickyNotePanel
     {
-        private Window _dialog = null;
-        private TextBox _contentBox = null;
-        private StickyNote _currentNote = null;
-        private string _originalContent = null;
-        private Window _owner = null;
-        private Action _onSaved = null;
-        private Action<StickyNote> _onCommitNew = null;  // 新便签提交回调：非 null 表示这是一条尚未入库的新便签
+        private Window? _dialog;   // 以下控件引用由 EnsureWindow/BuildUI 构建，窗口关闭（DisposePreview/Hide）时释放回 null
+        private TextBox? _contentBox;
+        private StickyNote? _currentNote;
+        private string? _originalContent;
+        private Action? _onSaved;
+        private Action<StickyNote>? _onCommitNew;  // 新便签提交回调：非 null 表示这是一条尚未入库的新便签
         private bool _isNewNote = false;                  // 是否为尚未提交入库的新便签
 
         // Markdown 预览（#87）：与编辑框同格叠放，默认显示预览、双击正文切回编辑
-        private MarkdownPreviewHost _previewHost = null;
-        private Button _modeButton = null;                // 标题栏「预览/编辑」切换（保证随时能切回去）
-        private Button _saveButton = null;                // 渲染态下隐藏（不在编辑态时"保存"无意义）
-        private Emoji.Wpf.TextBlock _timeText = null;     // 标题栏时间（复用窗口时按便签更新）
+        private MarkdownPreviewHost? _previewHost;
+        private Button? _modeButton = null;                // 标题栏「预览/编辑」切换（保证随时能切回去）
+        private Button? _saveButton = null;                // 渲染态下隐藏（不在编辑态时"保存"无意义）
+        private Emoji.Wpf.TextBlock? _timeText = null;     // 标题栏时间（复用窗口时按便签更新）
         private bool _previewVisible = false;             // 当前是否预览态
         private bool _previewFailed = false;              // 预览初始化失败过 → 不再尝试、隐藏切换按钮
         private bool _previewPreparing = false;           // 首次预览初始化进行中（防重复起，也防切换按钮被连点）
@@ -50,7 +49,7 @@ namespace SideDesk.Controls
         /// </summary>
         /// <param name="onSaved">保存后的回调（用于刷新侧边栏列表）</param>
         public void Show(Window owner, double left, double top, double width, double height,
-            StickyNote note, Action onSaved = null, Action<StickyNote> onCommitNew = null)
+            StickyNote note, Action? onSaved = null, Action<StickyNote>? onCommitNew = null)
         {
             // 同一条便签且已经显示 → 只激活
             if (_dialog != null && _dialog.IsVisible && _currentNote?.Id == note.Id)
@@ -62,9 +61,9 @@ namespace SideDesk.Controls
             // **窗口与预览宿主复用**（2026-09-22 性能整改）：关便签只是 Hide，窗口与其中的 WebView2 留着，
             // 于是"建控件 + 拉浏览器渲染进程 + 导航 + 页面就绪"这一串（实测 ~1s）整个应用只付一次，
             // 之后每次打开接近瞬时。原来每次打开都重建窗口 → 每次都重付这 1 秒
-            var reuseWindow = _dialog != null;
+            var existing = _dialog;   // 非 null = 复用已有窗口（含其中的 WebView2 热态）
 
-            if (reuseWindow)
+            if (existing != null)
             {
                 SaveIfChanged();      // 上一条的改动先落库（含"空的新便签丢弃"语义）
                 _previewHost?.Clear(); // 清掉上一条的渲染内容，避免切换瞬间露出旧内容
@@ -75,25 +74,21 @@ namespace SideDesk.Controls
             _isNewNote = onCommitNew != null;
             _disposed = false;
             _previewFailed = false;
-            _owner = owner;
             _currentNote = note;
             _originalContent = note.Content;
 
-            if (!reuseWindow)
-            {
-                EnsureWindow(owner, left, top, height);
-            }
-            else
+            if (existing != null)
             {
                 // 复用：只换内容与几何（布局/控件树不动，预览宿主保持热态）
-                _dialog.Owner = owner;                 // 调用方可能不同（侧栏 ↔ 设置窗「我的数据」）
-                _dialog.Left = left;
-                _dialog.Top = top;
-                _dialog.Height = height;
+                existing.Owner = owner;              // 调用方可能不同（侧栏 ↔ 设置窗「我的数据」）
+                existing.Left = left;
+                existing.Top = top;
+                existing.Height = height;
                 if (_timeText != null) _timeText.Text = note.CreatedAt.ToString("MM-dd HH:mm");
                 if (_contentBox != null && _contentBox.Text != note.Content) _contentBox.Text = note.Content;
                 _contentBox?.ScrollToHome();
             }
+            var dialog = existing ?? EnsureWindow(owner, left, top, height);
 
             // 打开时的初始态（#87 用户定稿）：有内容 → 直接渲染；新便签/空便签 → 编辑态。
             // 新便签必须落在编辑态：切到预览会让 SaveIfChanged 把 _isNewNote 复位并丢掉 _onCommitNew，
@@ -111,17 +106,17 @@ namespace SideDesk.Controls
                 _contentBox.Visibility = Visibility.Visible;
             }
 
-            _dialog.Show();
-            if (reuseWindow) _dialog.Activate();
+            dialog.Show();
+            if (existing != null) dialog.Activate();
 
             if (willPreview) ShowPreview();
             else SwitchToEdit();   // 复用窗口时可能停在上一轮的预览态：走 SwitchToEdit 才能把宿主收起并接管焦点
         }
 
-        /// <summary>建窗口 + 订阅事件 + 建 UI（正式打开与预热共用；复用路径不会走到这里）</summary>
-        private void EnsureWindow(Window owner, double left, double top, double height)
+        /// <summary>建窗口 + 订阅事件 + 建 UI（正式打开与预热共用；复用路径不会走到这里），返回新建的窗口。</summary>
+        private Window EnsureWindow(Window owner, double left, double top, double height)
         {
-            _dialog = new Window
+            var dialog = _dialog = new Window
             {
                 Title = Framework.Lang.T("common.stickyNotes"),
                 Width = 420,
@@ -137,15 +132,15 @@ namespace SideDesk.Controls
                 ShowInTaskbar = false,              // 不显示在任务栏
                 ShowActivated = false               // 不抢焦点（预热时尤其重要）
             };
-            _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
-            _dialog.SetBinding(Window.BackgroundProperty,
+            dialog.Loaded += (s, e) => HideFromTaskbar(dialog);
+            dialog.SetBinding(Window.BackgroundProperty,
                 new System.Windows.Data.Binding("Background") { Source = owner });
 
-            _dialog.Closing += (s, e) => SaveIfChanged();
+            dialog.Closing += (s, e) => SaveIfChanged();
             // 真关闭（应用退出）时才释放；Hide 路径保留宿主以复用
-            _dialog.Closed += (s, e) => DisposePreview();
+            dialog.Closed += (s, e) => DisposePreview();
 
-            _dialog.KeyDown += (s, e) =>
+            dialog.KeyDown += (s, e) =>
             {
                 if (e.Key == Key.Escape)
                 {
@@ -170,7 +165,8 @@ namespace SideDesk.Controls
                 }
             };
 
-            BuildUI();
+            BuildUI(dialog);
+            return dialog;
         }
 
         /// <summary>
@@ -190,16 +186,15 @@ namespace SideDesk.Controls
                 // 临时便签只用于把 UI 建起来（不入库：内容为空且 SaveIfChanged 会因内容未变而早退）
                 _currentNote = new StickyNote { Content = "" };
                 _originalContent = "";
-                _owner = owner;
                 _isNewNote = false;
                 _onSaved = null;
                 _onCommitNew = null;
                 _disposed = false;
                 _previewFailed = false;
 
-                EnsureWindow(owner, -32000, -32000, 600);    // 深离屏：不闪烁、不抢焦点
-                _dialog.Show();
-                var ok = await _previewHost!.EnsureReadyAsync();
+                var dialog = EnsureWindow(owner, -32000, -32000, 600);    // 深离屏：不闪烁、不抢焦点
+                dialog.Show();
+                var ok = _previewHost != null && await _previewHost.EnsureReadyAsync();
                 Framework.RuntimeLog.Debug("StickyMarkdown", ok ? "便签预览预热完成" : "便签预览预热失败（首次打开时将重付成本）");
             }
             finally
@@ -213,8 +208,9 @@ namespace SideDesk.Controls
             }
         }
 
-        private void BuildUI()
+        private void BuildUI(Window dialog)
         {
+
             // 创建带圆角和阴影的外层容器
             var outerBorder = new Border
             {
@@ -247,7 +243,7 @@ namespace SideDesk.Controls
             // 先添加时间信息（左侧）——提为字段：复用窗口换便签时要更新它
             _timeText = new Emoji.Wpf.TextBlock
             {
-                Text = _currentNote.CreatedAt.ToString("MM-dd HH:mm"),
+                Text = _currentNote?.CreatedAt.ToString("MM-dd HH:mm") ?? "",
                 FontSize = Framework.AppSettings.Instance.FS(11),
                 Foreground = (Brush)Application.Current.FindResource("BrushTextMuted"),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -338,7 +334,7 @@ namespace SideDesk.Controls
             titleBar.MouseLeftButtonDown += (s, e) => 
             {
                 if (e.ClickCount == 2) return; // 双击不处理
-                _dialog.DragMove();
+                dialog.DragMove();
             };
 
             mainGrid.Children.Add(titleBar);
@@ -351,7 +347,7 @@ namespace SideDesk.Controls
             // 编辑区（TextBox）
             _contentBox = new TextBox
             {
-                Text = _currentNote.Content,
+                Text = _currentNote?.Content ?? "",
                 AcceptsReturn = true,
                 AcceptsTab = true,
                 TextWrapping = TextWrapping.Wrap,
@@ -441,7 +437,7 @@ namespace SideDesk.Controls
             UpdateModeButton();
 
             mainGrid.Children.Add(contentPanel);
-            _dialog.Content = outerBorder;
+            dialog.Content = outerBorder;
         }
 
         /// <summary>
@@ -450,7 +446,7 @@ namespace SideDesk.Controls
         /// </summary>
         private async void ShowPreview()
         {
-            if (_previewHost == null || _previewFailed || _disposed || _previewPreparing) return;
+            if (_previewHost is not { } host || _contentBox is not { } box || _previewFailed || _disposed || _previewPreparing) return;
 
             // 预览前先落库：列表/统计立刻反映最新内容，也避免切来切去丢改动
             SaveIfChanged();
@@ -464,7 +460,7 @@ namespace SideDesk.Controls
             try
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var ok = await _previewHost.EnsureReadyAsync();
+                var ok = await host.EnsureReadyAsync();
                 if (_disposed) return;
                 if (!ok)
                 {
@@ -475,13 +471,13 @@ namespace SideDesk.Controls
                 Framework.RuntimeLog.Debug("StickyMarkdown", $"预览就绪耗时 {sw.ElapsedMilliseconds}ms");
 
                 _previewVisible = true;
-                _contentBox.Visibility = Visibility.Collapsed;
-                _previewHost.Render(Services.MarkdownService.ToHtml(_contentBox.Text));
+                box.Visibility = Visibility.Collapsed;
+                host.Render(Services.MarkdownService.ToHtml(box.Text));
                 // 等内容真画上去再显形：否则先露出"空的底色面板"再跳出内容，又是一次闪烁
-                var painted = await _previewHost.WaitFirstRenderAsync(2000);
+                var painted = await host.WaitFirstRenderAsync(2000);
                 if (_disposed) return;
                 if (!painted) Framework.RuntimeLog.Debug("StickyMarkdown", "首帧渲染回报超时，直接显形");
-                _previewHost.MakeInteractive();
+                host.MakeInteractive();
                 UpdateModeButton();
             }
             finally
@@ -610,7 +606,7 @@ namespace SideDesk.Controls
             _isNewNote = false;
             var handler = _onCommitNew;
             _onCommitNew = null;
-            handler?.Invoke(_currentNote);
+            if (_currentNote is { } note) handler?.Invoke(note);
         }
 
         /// <summary>
@@ -633,18 +629,18 @@ namespace SideDesk.Controls
 
         public void SyncPosition(double left, double top, double width, double height)
         {
-            if (IsOpen)
+            if (_dialog is { IsLoaded: true } dialog)   // 与 IsOpen 同一条件
             {
-                _dialog.Left = left;  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
-                _dialog.Top = top;
-                _dialog.Height = height;
+                dialog.Left = left;  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
+                dialog.Top = top;
+                dialog.Height = height;
             }
         }
 
         public void Activate()
         {
-            if (IsOpen)
-                _dialog.Activate();
+            if (_dialog is { IsLoaded: true } dialog)   // 与 IsOpen 同一条件
+                dialog.Activate();
         }
 
         public void Close()
@@ -658,8 +654,9 @@ namespace SideDesk.Controls
             {
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
                 if (hwnd == IntPtr.Zero) return;
-                var taskbarList = (ITaskbarList)Activator.CreateInstance(
-                    Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090")));
+                Type? clsid = Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"));
+                if (clsid == null) return;
+                if ((ITaskbarList?)Activator.CreateInstance(clsid) is not { } taskbarList) return;
                 taskbarList.HrInit();
                 taskbarList.DeleteTab(hwnd);
                 Marshal.ReleaseComObject(taskbarList);

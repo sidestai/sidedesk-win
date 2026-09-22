@@ -319,7 +319,8 @@ public static class AgentGatewayClient
             using var sse = await Http.GetAsync($"/jobs/{jobId}", HttpCompletionOption.ResponseHeadersRead, ct);
             using var stream = await sse.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            while (!reader.EndOfStream)
+            // 不用 EndOfStream 判定（CA2024：异步方法中它会同步阻塞等待数据）；ReadLineAsync 返回 null 即流结束
+            while (true)
             {
                 var line = await reader.ReadLineAsync(ct);
                 if (line == null) break;

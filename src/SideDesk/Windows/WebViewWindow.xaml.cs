@@ -27,7 +27,7 @@ public partial class WebViewWindow : Window
     /// <param name="url">要加载的网址</param>
     /// <param name="title">窗口标题（默认"网页"）</param>
     /// <param name="enableFloatBar">是否注入页内悬浮复制/分享按钮（默认否）</param>
-    public WebViewWindow(string url, string title = null, bool enableFloatBar = false)
+    public WebViewWindow(string url, string? title = null, bool enableFloatBar = false)
     {
         InitializeComponent();
         _url = url;

@@ -164,7 +164,8 @@ namespace SideDesk.Models
             Save();
         }
 
-        public static StickyNote GetById(string id)
+        /// <summary>按 Id 查便签；不存在返回 null。</summary>
+        public static StickyNote? GetById(string id)
         {
             lock (_lock)
             {

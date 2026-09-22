@@ -84,9 +84,9 @@ namespace SideDesk
         public class WindowInfo
         {
             public IntPtr Handle { get; set; }
-            public string Title { get; set; }
-            public string ProcessName { get; set; }
-            public BitmapSource Icon { get; set; }
+            public string Title { get; set; } = string.Empty;
+            public string ProcessName { get; set; } = string.Empty;
+            public BitmapSource? Icon { get; set; }   // 进程图标；取不到时为 null（见 GetExeIconSafe）
         }
 
         public static List<WindowInfo> GetTaskbarWindows()
@@ -111,7 +111,7 @@ namespace SideDesk
                 GetWindowThreadProcessId(hWnd, out pid);
 
                 string processName = "Unknown";
-                string exePath = null;
+                string? exePath = null;
                 try
                 {
                     using (var proc = Process.GetProcessById((int)pid))
@@ -170,7 +170,7 @@ namespace SideDesk
         // 注意：原 GetWindowIcon 通过 SendMessage(WM_GETICON) 跨进程同步获取图标，
         // 一旦目标窗口 UI 线程繁忙/挂起，会导致本进程被无限期阻塞（点击"任务栏标记"卡死的根因）。
         // 改为基于 PID → exe 路径 → ExtractAssociatedIcon 的本地文件 IO 方式，永不卡。
-        private static BitmapSource GetExeIconSafe(string exePath)
+        private static BitmapSource? GetExeIconSafe(string? exePath)
         {
             if (string.IsNullOrEmpty(exePath)) return null;
             try
@@ -195,19 +195,19 @@ namespace SideDesk
         public class WindowDetails
         {
             public IntPtr Handle { get; set; }
-            public string Title { get; set; }
-            public string ClassName { get; set; }
+            public string Title { get; set; } = string.Empty;
+            public string ClassName { get; set; } = string.Empty;
             public long StyleFlags { get; set; }
             public long ExStyleFlags { get; set; }
             public int ProcessId { get; set; }
             public int ParentProcessId { get; set; }
-            public string ProcessName { get; set; }
-            public string ExecutablePath { get; set; }
-            public string CommandLine { get; set; }
-            public string WorkingDirectory { get; set; }
-            public string UserName { get; set; }
+            public string ProcessName { get; set; } = string.Empty;
+            public string? ExecutablePath { get; set; }    // 进程可执行文件路径；权限不足或进程已退出时为 null
+            public string? CommandLine { get; set; }       // 完整命令行（需 WMI 且通常要求管理员权限）；取不到时为 null
+            public string? WorkingDirectory { get; set; }  // 工作目录（由 ExecutablePath 推导或 WMI 提供）；取不到时为 null
+            public string? UserName { get; set; }          // 窗口所属用户名（domain\user）；WMI 取不到时为 null
             public DateTime? StartTime { get; set; }
-            public string ParentProcessName { get; set; }
+            public string? ParentProcessName { get; set; }   // 父进程名；父进程已退出或未取到时为 null
         }
 
         private const int GWL_EXSTYLE = -20;
@@ -278,8 +278,8 @@ namespace SideDesk
                             {
                                 var outParams = new object[] { string.Empty, string.Empty };
                                 mo.InvokeMethod("GetOwner", outParams);
-                                string user = outParams[0] as string;
-                                string domain = outParams[1] as string;
+                                string? user = outParams[0] as string;
+                                string? domain = outParams[1] as string;
                                 if (!string.IsNullOrEmpty(user))
                                     d.UserName = string.IsNullOrEmpty(domain) ? user : domain + "\\" + user;
                             }
@@ -322,8 +322,8 @@ namespace SideDesk
         // 被锁定窗口 → 期望显示的标题文字（守望狗依据此表周期性覆盖）
         private static readonly Dictionary<IntPtr, string> _lockedTitles = new Dictionary<IntPtr, string>();
         private static readonly object _lockSync = new object();
-        private static System.Threading.Timer _watchdogTimer;
-        private static System.Threading.Timer _rescanTimer;
+        private static System.Threading.Timer? _watchdogTimer;   // 未启动时为 null（EnsureWatchdogStarted / EnsureRescanStarted 惰性创建）
+        private static System.Threading.Timer? _rescanTimer;
         // 默认刷新间隔 5秒；AppSettings.TitleLockWatchdogInterval 将覆盖为用户配置值。
         private const int DefaultWatchdogIntervalMs = 5000;
         // 默认重扫全部窗口间隔 15秒（用于检测重开的应用）。
@@ -415,7 +415,7 @@ namespace SideDesk
             }
         }
 
-        private static void RescanTick(object state)
+        private static void RescanTick(object? state)
         {
             RescanPass();
         }
@@ -490,9 +490,9 @@ namespace SideDesk
         /// </summary>
         /// <param name="hwnd">目标窗口句柄</param>
         /// <param name="text">锁定后显示的文字（1-2 个字符）</param>
-        /// <param name="matchPattern">可选的模糊匹配字符串，用于下次启动自动恢复</param>
+        /// <param name="matchPattern">可选的模糊匹配字符串，用于下次启动自动恢复；null 表示不启用</param>
         /// <param name="matchMode">匹配模式，仅当 matchPattern 非空时生效</param>
-        public static bool LockWindowTitle(IntPtr hwnd, string text, string matchPattern, TitleMatchMode matchMode)
+        public static bool LockWindowTitle(IntPtr hwnd, string text, string? matchPattern, TitleMatchMode matchMode)
         {
             return LockWindowTitleCore(hwnd, text, matchPattern, matchMode, persistRule: true);
         }
@@ -500,13 +500,13 @@ namespace SideDesk
         /// <summary>
         /// 内部核心实现。persistRule=false 时不写入本地规则（用于启动自动恢复，避免重复 Upsert）。
         /// </summary>
-        private static bool LockWindowTitleCore(IntPtr hwnd, string text, string matchPattern, TitleMatchMode matchMode, bool persistRule)
+        private static bool LockWindowTitleCore(IntPtr hwnd, string text, string? matchPattern, TitleMatchMode matchMode, bool persistRule)
         {
             if (hwnd == IntPtr.Zero) return false;
             try
             {
                 // 备份原标题（仅首次）
-                string originalTitle = null;
+                string? originalTitle = null;
                 if (!_originalTitles.ContainsKey(hwnd))
                 {
                     originalTitle = GetWindowTitle(hwnd);
@@ -585,8 +585,8 @@ namespace SideDesk
             try
             {
                 // 处理持久化规则删除（需在覆盖标题前读取 ProcessName）
-                string processNameForRule = null;
-                string originalTitleForRule = null;
+                string? processNameForRule = null;
+                string? originalTitleForRule = null;
                 try
                 {
                     var details = GetWindowDetails(hwnd);
@@ -608,7 +608,7 @@ namespace SideDesk
                 styleVal &= ~TITLE_LOCK_FLAG;
                 SetWindowLongPtr(hwnd, GWL_STYLE, new IntPtr(styleVal));
 
-                if (_originalTitles.TryGetValue(hwnd, out string original))
+                if (_originalTitles.TryGetValue(hwnd, out string? original))
                 {
                     SetWindowText(hwnd, original);
                     _originalTitles.Remove(hwnd);
@@ -644,7 +644,7 @@ namespace SideDesk
             _watchdogTimer = null;
         }
 
-        private static void WatchdogTick(object state)
+        private static void WatchdogTick(object? state)
         {
             List<KeyValuePair<IntPtr, string>> snapshot;
             lock (_lockSync)

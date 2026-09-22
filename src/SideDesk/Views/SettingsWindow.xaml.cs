@@ -6669,7 +6669,7 @@ namespace SideDesk
                 // 卡片显示名：优先后端返回的 title（QuickGroup 等后端已回退 itemData 内分组名）；
                 // 仍为空（便签等显示名不在 title 列的类型）按卡片类型回退本地化默认标题；
                 // 后端仅当源模块确实不存在时才返回「已删除」，此处原样显示
-                string itemTitle = s["itemTitle"]?.ToString();
+                string itemTitle = s["itemTitle"]?.ToString() ?? "";
                 if (string.IsNullOrEmpty(itemTitle))
                 {
                     itemTitle = s["itemType"]?.ToString() switch

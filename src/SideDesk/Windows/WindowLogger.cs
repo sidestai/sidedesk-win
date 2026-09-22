@@ -10,13 +10,16 @@ namespace SideDesk.Windows
 {
     public class WindowLogger : IDisposable
     {
-        private Timer _timer;
+        // 未启动/已释放时为 null（Start 创建、Dispose 释放）
+        private Timer? _timer;
         private readonly string _logFolder;
-        private string _currentLogFile;
+        // 由构造函数中的 UpdateLogFilePath() 赋值为当日日志路径
+        private string _currentLogFile = string.Empty;
         private DateTime _currentDate;
         private readonly object _lock = new object();
         private bool _isRunning = false;
-        private string _lastWindowKey = null;
+        // 上一条记录的窗口特征；尚无记录时为 null
+        private string? _lastWindowKey;
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
@@ -69,7 +72,7 @@ namespace SideDesk.Windows
             _timer?.Change(Timeout.Infinite, Timeout.Infinite);
         }
 
-        private void OnTimerTick(object state)
+        private void OnTimerTick(object? state)
         {
             try
             {
@@ -158,7 +161,8 @@ namespace SideDesk.Windows
             return p == "chrome" || p == "msedge" || p == "firefox" || p == "opera" || p == "brave" || p == "vivaldi" || p == "waterfox";
         }
 
-        private string TryGetBrowserUrl(IntPtr hwnd, string processName)
+        /// <summary>尝试从浏览器地址栏（UI Automation）取当前网址；取不到返回 null。</summary>
+        private string? TryGetBrowserUrl(IntPtr hwnd, string processName)
         {
             try
             {
