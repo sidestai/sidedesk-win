@@ -11,6 +11,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <RootNamespace>SideDesk.TestKit</RootNamespace>
+    <!-- CA2255：TempEnv.PurgeStaleRoots 用 [ModuleInitializer] 在模块加载时清理超过 24 小时的
+         临时残留目录。分析器的顾虑是「库里的模块初始化器会在每次加载时运行」—— 对测试基建而言
+         这正是想要的行为（每次测试进程启动先回收上一轮残留），故按项目声明豁免，
+         而不在每个调用点散 #pragma。 -->
+    <NoWarn>$(NoWarn);CA2255</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
