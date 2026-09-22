@@ -13,8 +13,9 @@ namespace SideDesk
     /// </summary>
     public partial class LockTitleDialog : Window
     {
-        private readonly TaskbarOverlayManager.WindowInfo _window;
-        private readonly TitleLockRule _editRule; // 非 null 表示编辑模式
+        // 两个字段分别由两个构造函数之一赋值：窗口模式有 _window 无 _editRule，编辑模式反之。
+        private readonly TaskbarOverlayManager.WindowInfo? _window;
+        private readonly TitleLockRule? _editRule; // 非 null 表示编辑模式
 
         /// <summary>本次对话框最终应用的锁定文字（未锁定时为空）。</summary>
         public string ResultLockText { get; private set; } = string.Empty;
@@ -27,7 +28,7 @@ namespace SideDesk
             InitializeComponent();
             _window = window ?? throw new ArgumentNullException(nameof(window));
             SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(this);
-            Loaded += (s, e) => InitFromWindow();
+            Loaded += (s, e) => InitFromWindow(window);
         }
 
         /// <summary>编辑模式：基于已有规则打开对话框进行修改。</summary>
@@ -36,23 +37,23 @@ namespace SideDesk
             InitializeComponent();
             _editRule = rule ?? throw new ArgumentNullException(nameof(rule));
             SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(this);
-            Loaded += (s, e) => InitFromRule();
+            Loaded += (s, e) => InitFromRule(rule);
         }
 
         /// <summary>
         /// 编辑模式初始化：从已有规则预填界面。
         /// </summary>
-        private void InitFromRule()
+        private void InitFromRule(TitleLockRule rule)
         {
-            Title = Framework.Lang.TF("nativePanel.editRuleNamed", _editRule.LockText, _editRule.ProcessName);
-            windowInfoText.Text = Framework.Lang.TF("window.processLabel", _editRule.ProcessName);
-            processInfoText.Text = !string.IsNullOrEmpty(_editRule.OriginalTitle)
-                ? Framework.Lang.TF("window.originalTitle", _editRule.OriginalTitle)
-                : Framework.Lang.TF("window.directoryLabel", _editRule.ExecutableDir);
+            Title = Framework.Lang.TF("nativePanel.editRuleNamed", rule.LockText, rule.ProcessName);
+            windowInfoText.Text = Framework.Lang.TF("window.processLabel", rule.ProcessName);
+            processInfoText.Text = !string.IsNullOrEmpty(rule.OriginalTitle)
+                ? Framework.Lang.TF("window.originalTitle", rule.OriginalTitle)
+                : Framework.Lang.TF("window.directoryLabel", rule.ExecutableDir);
 
-            lockTextBox.Text = _editRule.LockText ?? string.Empty;
-            matchPatternBox.Text = _editRule.MatchPattern ?? string.Empty;
-            if (_editRule.MatchMode == TitleMatchMode.Equals)
+            lockTextBox.Text = rule.LockText;
+            matchPatternBox.Text = rule.MatchPattern ?? string.Empty;
+            if (rule.MatchMode == TitleMatchMode.Equals)
                 equalsRadio.IsChecked = true;
             else
                 containsRadio.IsChecked = true;
@@ -62,14 +63,14 @@ namespace SideDesk
 
             // 详细信息区显示规则摘要
             var sb = new StringBuilder();
-            sb.AppendLine(Framework.Lang.TF("window.detailProcessName", _editRule.ProcessName));
-            sb.AppendLine(Framework.Lang.TF("window.originalTitle", _editRule.OriginalTitle));
-            sb.AppendLine(Framework.Lang.TF("window.detailExeDir", _editRule.ExecutableDir));
-            sb.AppendLine(Framework.Lang.TF("window.detailLockText", _editRule.LockText));
-            sb.AppendLine(Framework.Lang.TF("window.detailMatchPattern", _editRule.MatchPattern));
-            sb.AppendLine(Framework.Lang.TF("window.detailMatchMode", _editRule.MatchMode == TitleMatchMode.Equals ? Framework.Lang.T("common.exactlyTheSame") : Framework.Lang.T("common.contains")));
-            sb.AppendLine(Framework.Lang.TF("window.detailCreatedAt", _editRule.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")));
-            sb.AppendLine(Framework.Lang.TF("window.detailUpdatedAt", _editRule.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss")));
+            sb.AppendLine(Framework.Lang.TF("window.detailProcessName", rule.ProcessName));
+            sb.AppendLine(Framework.Lang.TF("window.originalTitle", rule.OriginalTitle));
+            sb.AppendLine(Framework.Lang.TF("window.detailExeDir", rule.ExecutableDir));
+            sb.AppendLine(Framework.Lang.TF("window.detailLockText", rule.LockText));
+            sb.AppendLine(Framework.Lang.TF("window.detailMatchPattern", rule.MatchPattern));
+            sb.AppendLine(Framework.Lang.TF("window.detailMatchMode", rule.MatchMode == TitleMatchMode.Equals ? Framework.Lang.T("common.exactlyTheSame") : Framework.Lang.T("common.contains")));
+            sb.AppendLine(Framework.Lang.TF("window.detailCreatedAt", rule.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")));
+            sb.AppendLine(Framework.Lang.TF("window.detailUpdatedAt", rule.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss")));
             detailsBox.Text = sb.ToString();
 
             lockTextBox.Focus();
@@ -79,24 +80,24 @@ namespace SideDesk
         /// <summary>
         /// 根据目标窗口初始化界面：标题信息、初始锁定文字、已存在的匹配规则、窗口详情。
         /// </summary>
-        private void InitFromWindow()
+        private void InitFromWindow(TaskbarOverlayManager.WindowInfo window)
         {
-            Title = Framework.Lang.TF("nativePanel.lockTitleStatus", _window.Title);
-            windowInfoText.Text = Framework.Lang.TF("window.windowLabel", _window.Title);
-            processInfoText.Text = Framework.Lang.TF("window.processLabel", _window.ProcessName);
+            Title = Framework.Lang.TF("nativePanel.lockTitleStatus", window.Title);
+            windowInfoText.Text = Framework.Lang.TF("window.windowLabel", window.Title);
+            processInfoText.Text = Framework.Lang.TF("window.processLabel", window.ProcessName);
 
             // 初始锁定文字：已锁定文字 > 标题前 2 字符
             string initialText = string.Empty;
             try
             {
                 var locked = TaskbarOverlayManager.GetLockedWindows();
-                if (locked != null && locked.TryGetValue(_window.Handle, out string lockedText) && !string.IsNullOrEmpty(lockedText))
+                if (locked != null && locked.TryGetValue(window.Handle, out string? lockedText) && !string.IsNullOrEmpty(lockedText))
                 {
                     initialText = lockedText;
                 }
-                else if (!string.IsNullOrEmpty(_window.Title))
+                else if (!string.IsNullOrEmpty(window.Title))
                 {
-                    string t = _window.Title.Trim();
+                    string t = window.Title.Trim();
                     initialText = t.Length >= 2 ? t.Substring(0, 2) : t;
                 }
             }
@@ -104,11 +105,11 @@ namespace SideDesk
             lockTextBox.Text = initialText;
 
             // 预填已存在的匹配规则（匹配字符串 + 模式）
-            string preMatchPattern = _window.Title ?? string.Empty;
+            string preMatchPattern = window.Title;
             TitleMatchMode preMatchMode = TitleMatchMode.Contains;
             try
             {
-                var details = TaskbarOverlayManager.GetWindowDetails(_window.Handle);
+                var details = TaskbarOverlayManager.GetWindowDetails(window.Handle);
                 if (details != null)
                 {
                     var match = TitleLockRuleManager.FindMatch(details.ProcessName, details.Title, details.WorkingDirectory);
@@ -171,9 +172,11 @@ namespace SideDesk
 
         private void UnlockButton_Click(object sender, RoutedEventArgs e)
         {
+            // 编辑模式无活动窗口（按钮已隐藏），此处直接返回
+            if (_window is not { } window) return;
             try
             {
-                TaskbarOverlayManager.UnlockWindowTitle(_window.Handle);
+                TaskbarOverlayManager.UnlockWindowTitle(window.Handle);
             }
             catch { }
             IsLocked = false;
@@ -198,20 +201,20 @@ namespace SideDesk
                 : TitleMatchMode.Contains;
 
             // ===== 编辑模式：更新已有规则 =====
-            if (_editRule != null)
+            if (_editRule is { } editRule)
             {
                 var newRule = new TitleLockRule
                 {
-                    ProcessName = _editRule.ProcessName,
-                    OriginalTitle = _editRule.OriginalTitle,
-                    ExecutableDir = _editRule.ExecutableDir,
+                    ProcessName = editRule.ProcessName,
+                    OriginalTitle = editRule.OriginalTitle,
+                    ExecutableDir = editRule.ExecutableDir,
                     LockText = lockText,
                     MatchPattern = string.IsNullOrEmpty(pattern) ? null : pattern,
                     MatchMode = mode,
-                    CreatedAt = _editRule.CreatedAt
+                    CreatedAt = editRule.CreatedAt
                 };
                 // 键可能变化（MatchPattern 被修改），先删旧规则再写入新规则
-                TitleLockRuleManager.RemoveExact(_editRule);
+                TitleLockRuleManager.RemoveExact(editRule);
                 TitleLockRuleManager.Upsert(newRule);
                 // 编辑模式只写存储不会碰活动窗口：立即跑一轮匹配应用，
                 // 让修改当场生效（后台重扫定时器未启动时否则永远不生效）。
@@ -225,8 +228,10 @@ namespace SideDesk
             }
 
             // ===== 新建模式：锁定活动窗口 =====
+            // 走到此处必为窗口模式（编辑模式已在上方 return），构造函数的空值校验保证 _window 非 null
+            if (_window is not { } target) return;
             bool ok = TaskbarOverlayManager.LockWindowTitle(
-                _window.Handle,
+                target.Handle,
                 lockText,
                 string.IsNullOrEmpty(pattern) ? null : pattern,
                 mode);

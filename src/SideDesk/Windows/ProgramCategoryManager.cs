@@ -11,8 +11,8 @@ namespace SideDesk.Windows
     /// </summary>
     public class ProgramCategory
     {
-        public string ProcessName { get; set; }
-        public string Category { get; set; }
+        public string ProcessName { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -20,7 +20,12 @@ namespace SideDesk.Windows
     /// </summary>
     public static class ProgramCategoryManager
     {
-        private static readonly string DataFilePath;
+        /// <summary>测试缝隙：覆盖数据目录（集成测试隔离 LocalAppData 用；null=真实路径）</summary>
+        internal static string? DirOverride;
+
+        private static string DataFilePath => DirOverride == null
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "program_categories.json")
+            : Path.Combine(DirOverride, "program_categories.json");
         private static readonly object _lock = new object();
         private static List<ProgramCategory> _rules = new List<ProgramCategory>();
         private static bool _loaded = false;
@@ -53,11 +58,7 @@ namespace SideDesk.Windows
             };
         }
 
-        static ProgramCategoryManager()
-        {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            DataFilePath = Path.Combine(appData, "SideDesk", "program_categories.json");
-        }
+        // 数据文件路径为表达式属性（支持测试缝隙 DirOverride），无需静态构造
 
         private static void EnsureLoaded()
         {
@@ -83,7 +84,8 @@ namespace SideDesk.Windows
         /// <summary>
         /// 设置指定进程名的分类（自动持久化）
         /// </summary>
-        public static void SetCategory(string processName, string category)
+        /// <summary>设置进程的分类规则；category 为 null/空表示清除该进程的分类。</summary>
+        public static void SetCategory(string processName, string? category)
         {
             if (string.IsNullOrEmpty(processName)) return;
             lock (_lock)
@@ -150,7 +152,8 @@ namespace SideDesk.Windows
         {
             try
             {
-                string dir = Path.GetDirectoryName(DataFilePath);
+                string? dir = Path.GetDirectoryName(DataFilePath);
+                if (string.IsNullOrEmpty(dir)) return; // 理论不可达：DataFilePath 为绝对路径
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
                 string json = JsonConvert.SerializeObject(_rules, Formatting.Indented);
                 File.WriteAllText(DataFilePath, json);

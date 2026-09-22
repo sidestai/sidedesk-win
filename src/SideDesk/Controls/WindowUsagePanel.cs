@@ -16,13 +16,12 @@ namespace SideDesk.Controls
     /// </summary>
     public class WindowUsagePanel
     {
-        private Window _dialog = null;
-        private Canvas _pieCanvas = null;
-        private StackPanel _summaryStack = null;
-        private StackPanel _recentStack = null;
-        private TextBlock _totalTimeText = null;
-        private Border _enableBanner = null;
-        private Window _owner = null;
+        private Window? _dialog;   // 以下控件引用由 Show() 构建、Close() 时释放回 null，各使用点先判空
+        private Canvas? _pieCanvas;
+        private StackPanel? _summaryStack;
+        private StackPanel? _recentStack;
+        private TextBlock? _totalTimeText;
+        private Border? _enableBanner;
         private HashSet<string> _expandedItems = new HashSet<string>(); // 记录展开的进程名
 
         [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -39,16 +38,14 @@ namespace SideDesk.Controls
 
         public void Show(Window owner, double left, double top, double width, double height)
         {
-            if (IsOpen)
+            if (_dialog is { IsLoaded: true } openDialog)
             {
                 UpdateEnableBanner();
-                _dialog.Activate();
+                openDialog.Activate();
                 return;
             }
 
-            _owner = owner;
-
-            _dialog = new Window
+            var dialog = _dialog = new Window
             {
                 Title = Framework.Lang.T("common.usageStatistics"),
                 Width = 420,
@@ -59,10 +56,10 @@ namespace SideDesk.Controls
                 ResizeMode = ResizeMode.CanResize,
                 Owner = owner
             };
-            _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
-            _dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(_dialog);
+            dialog.Loaded += (s, e) => HideFromTaskbar(dialog);
+            dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog);
             // ESC 关闭窗口（走公共 Close 以同步清理 _dialog 引用）
-            _dialog.PreviewKeyDown += (s, e) =>
+            dialog.PreviewKeyDown += (s, e) =>
             {
                 if (e.Key == System.Windows.Input.Key.Escape)
                 {
@@ -71,16 +68,16 @@ namespace SideDesk.Controls
                 }
             };
             // 背景走主题资源绑定，切换主题时自动刷新
-            _dialog.SetResourceReference(Window.BackgroundProperty, "BrushDialogBG");
+            dialog.SetResourceReference(Window.BackgroundProperty, "BrushDialogBG");
 
-            BuildUI();
+            BuildUI(dialog);
             UpdateEnableBanner();
             LoadData();
 
-            _dialog.Show();
+            dialog.Show();
         }
 
-        private void BuildUI()
+        private void BuildUI(Window dialog)
         {
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: 未开启提示条
@@ -201,7 +198,7 @@ namespace SideDesk.Controls
             Grid.SetRow(contentScroll, 3);
             grid.Children.Add(contentScroll);
 
-            _dialog.Content = grid;
+            dialog.Content = grid;
         }
 
         /// <summary>区块卡片：主题绑定的圆角卡片 + 左侧 accent 竖条标题，返回卡片的 Child 为 StackPanel，调用方往里追加内容</summary>
@@ -272,7 +269,7 @@ namespace SideDesk.Controls
 
         private void LoadData(bool keepExpanded = false)
         {
-            if (_summaryStack == null || _recentStack == null) return;
+            if (_summaryStack == null || _recentStack == null || _totalTimeText == null) return;
 
             // 如果需要保持展开状态，先记录当前展开的进程名
             if (keepExpanded)
@@ -386,7 +383,7 @@ namespace SideDesk.Controls
                 double seconds = item.TotalDuration.TotalSeconds;
 
                 // 有子项的进程：主行不参与分类统计，只用子项的分类
-                bool hasSub = item.SubItems != null && item.SubItems.Count > 0;
+                bool hasSub = item.SubItems.Count > 0;
                 if (hasSub)
                 {
                     // 主行时长分配到子项分类中
@@ -553,7 +550,7 @@ namespace SideDesk.Controls
             // 主行
             var panel = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
 
-            bool hasSub = item.SubItems != null && item.SubItems.Count > 0;
+            bool hasSub = item.SubItems.Count > 0;
             bool isBrowser = IsBrowserProcess(item.ProcessName);
             bool isWechat = IsWechatProcess(item.ProcessName);
             // 有子项时：主行不显示时长+分类按钮（只展示进程名和展开箭头）
@@ -860,25 +857,25 @@ namespace SideDesk.Controls
 
         public void SyncPosition(double left, double top, double width, double height)
         {
-            if (IsOpen)
+            if (_dialog is { IsLoaded: true } openDialog)   // 与 IsOpen 同一条件
             {
-                _dialog.Left = left;  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
-                _dialog.Top = top;
-                _dialog.Height = height;
+                openDialog.Left = left;  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
+                openDialog.Top = top;
+                openDialog.Height = height;
             }
         }
 
         public void Activate()
         {
-            if (IsOpen)
-                _dialog.Activate();
+            if (_dialog is { IsLoaded: true } openDialog)   // 与 IsOpen 同一条件
+                openDialog.Activate();
         }
 
         public void Close()
         {
-            if (IsOpen)
+            if (_dialog is { IsLoaded: true } openDialog)
             {
-                try { _dialog.Close(); } catch { }
+                try { openDialog.Close(); } catch { }
             }
             _dialog = null;
         }
@@ -889,11 +886,10 @@ namespace SideDesk.Controls
             {
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
                 if (hwnd == IntPtr.Zero) return;
-                var taskbarList = (ITaskbarList)Activator.CreateInstance(
-                    Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090")));
-                taskbarList.HrInit();
-                taskbarList.DeleteTab(hwnd);
-                Marshal.ReleaseComObject(taskbarList);
+                Type? clsid = Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"));
+                if (clsid == null) return;
+                if ((ITaskbarList?)Activator.CreateInstance(clsid) is not { } taskbarList) return;
+                taskbarList.HrInit(); taskbarList.DeleteTab(hwnd); Marshal.ReleaseComObject(taskbarList);
             }
             catch { }
         }

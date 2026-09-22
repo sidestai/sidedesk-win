@@ -214,8 +214,8 @@ public sealed class VariableSetService
         // 各占一个值，聚合时全部参与，如 SUM(xiaohongshu.visit_count) 汇总 10 个账户）
         var running = DataPollingService.Instance.GetAllItems()
             .Where(i => !string.IsNullOrEmpty(i.VarKey))
-            .GroupBy(i => i.VarKey, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Select(i => i.Value ?? "").ToList(), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(i => i.VarKey ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Value ?? "").ToList(), StringComparer.OrdinalIgnoreCase);
 
         foreach (var set in sets)
         {

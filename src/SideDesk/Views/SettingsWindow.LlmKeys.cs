@@ -482,15 +482,15 @@ namespace SideDesk
                 var preset = AIConfigManager.SupportedModels.Find(m => m.Id == providerId);
                 if (isCustom)
                 {
-                    // 自定义厂商：覆盖 custom 定义（本机单条自定义）
-                    AIConfigManager.AddOrUpdateModel(new AIModelInfo
+                    // 自定义厂商（#71）：持久化进 CustomModels 列表（多条目支持；编辑时沿用原 id）
+                    AIConfigManager.AddOrUpdateCustomModel(new AIModelInfo
                     {
-                        Id = "custom",
+                        Id = _llmEditingProvider != null && _llmEditingProvider.StartsWith("custom") ? _llmEditingProvider : "",
                         Name = string.IsNullOrEmpty(name) ? Framework.Lang.T("common.custom") : name,
                         ApiBaseUrl = baseUrl,
                         DefaultModelId = modelId,
                         Region = "custom"
-                    });
+                    }, apiKey);
                 }
                 else if (preset != null && (!string.IsNullOrEmpty(modelId) && modelId != preset.DefaultModelId))
                 {

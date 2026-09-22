@@ -691,7 +691,7 @@ namespace SideDesk.Services
                     string sliceJson = await sliceResp.Content.ReadAsStringAsync().ConfigureAwait(false);
 
                     var sliceObj = JObject.Parse(sliceJson);
-                    if (sliceObj["error_code"] != null && sliceObj["error_code"].Value<int>() != 0)
+                    if (sliceObj["error_code"] is { } errorToken && errorToken.Value<int>() != 0)
                     {
                         Framework.RuntimeLog.Debug($"[BaiduPan] slice {i} upload failed: {sliceJson}");
                         return false;

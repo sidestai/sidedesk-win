@@ -1,4 +1,4 @@
-# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
+﻿# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -60,13 +60,17 @@
 | `.github/dependabot.yml` | 本文档（依赖环） |
 | `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
+| `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper） | 本文档（测试环） |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
+| `Services/Voice/*`（语音识别：Whisper 引擎/引擎工厂/分段器/SAPI 兜底） | `docs/decisions/0006-whisper-asr.md` |
+| 语音模型预置与打包链（tools/whisper-downloader、release.yml 模型步骤） | `docs/build.md` 打包节 + ADR-0006 |
 | `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
 | 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |
 | 插件系统 | `docs/plugins.md` + `docs/html-plugin-spec.md` |
 | AppBar/窗口行为（全屏让位/停靠/热键） | `docs/architecture.md`（分层）+ 如涉日志则同步 `docs/observability.md` |
 | 日志观测/埋点变化 | `docs/observability.md` |
+| UI 层写法（ViewModel / 绑定 / 对话框 / 组件化迁移） | `docs/ui-componentization.md` |
 
 > 联动教训（2026-09-20）：PR #11 正文只写了模板占位 `fixes #N` 而非实际编号，且漏归后续 issue 里程碑——
 > 导致 8 个 issue 合并时不会自动关。根因：各环表没规定"PR 正文必须列关闭关键字"+"创建时归里程碑"。补规则后修的是机制。
@@ -87,6 +91,13 @@
 ```
 
 自动化：周期审计（audit.yml）检测到完结里程碑无回顾 issue → 自动创建。
+
+### 周期审计覆盖（audit.yml → audit-flywheel.ps1，每周一 02:23 UTC；发现缺口自动转 P2 issue）
+
+- 磁盘一致性（复用 registry / i18n 门禁）+ GitHub 内容健康（issue 里程碑与标签、里程碑回顾、PR 年龄、Environments）
+- **PR CI 红灯检测**：open PR 存在失败/未完成 check → finding（[FLY-6] 教训：#53/#55 红灯 9 小时无感知——门禁全部正常，断的是"红灯 → 注意力"的信号链）
+- **测试命令一致性**：AGENTS.md ↔ `/test` 技能的 dotnet test 过滤参数（漂移曾致集成测试未经声明跑上桌面）
+- **E2E 冒烟（仅 CI 环境）**：显式执行 `Category=Integration` 防套件腐烂——"显式跑"若无周期执行点必然腐烂；#32（test-mode + CI 接入）合入后由常规 CI 接管
 
 ## GitHub 能力速查（标签 / 里程碑 / 合并方式）
 
@@ -122,7 +133,11 @@
 
 **打回返工与拆分的关系**：主人打回 = 在原 PR 分支返工（不换分支）；如果打回原因是"这个 PR 太大了拆一下"，才另开新分支拆分。
 
-**叠加分支（stacked PR）纪律**：串行依赖的 PR 链（A→B→C，B 基于 A 的分支）每层正文都要提及下层历史里的全部 `fixes #N`（check-pr.ps1 [3] 按 commit 历史机械比对）。**从叠加链上新开独立议题的分支时，禁止从链顶切**——会继承整条链的 fixes 历史导致正文误报；应 `git rebase --onto origin/dev <链顶commit> <新分支>` 摘到 dev 基线上（实例：#34 曾因此红灯后改基修复）。
+**堆叠 PR 纪律**（[FLY-6] 与 #34 两条教训合并）：
+- **基底 PR 必须 CI 全绿**再叠新层——红灯意味着审计/门禁有话说，先消费信号再继续；红链上叠新会把断链埋进更深的堆栈。
+- **基底选 `dev`**（日常开发），不要选 `main`（除非是刻意的 dev→main 晋升 PR，正文须列出携带的全部 `fixes #N`）。
+- **每层正文都要提及下层历史里的全部 `fixes #N`**（check-pr.ps1 [3] 按 commit 历史机械比对）。
+- **从叠加链上新开独立议题的分支时，禁止从链顶切**——会继承整条链的 fixes 历史导致正文误报；应 `git rebase --onto origin/dev <链顶commit> <新分支>` 摘到 dev 基线上（实例：#34 曾因此红灯后改基修复）。
 
 ## 合并 = 仓库主人的最终确认（核心语义）
 
@@ -137,11 +152,11 @@
 | issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准；**创建时归入当前里程碑**（批次可视） | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
 | 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 dev 切（日常开发合入 dev，稳定后 dev→main PR 最终验收） | — |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
-| 测试 | 分层：**单测**（tests/SideDesk.Tests，76 用例，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost）/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；InternalsVisibleTo 已配 | `tests/` |
+| 测试 | 分层：**单测**（tests/SideDesk.Tests，76 用例，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost/ProcessReaper）/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；InternalsVisibleTo 已配；**进程回收**（#54）：TestKit 拉起的进程全部挂 kill-on-close 作业（ProcessReaper）——宿主崩溃/被杀时内核兜底整体回收（含子进程），Dispose 走整树杀；测试后手动清扫：`tools/tests/cleanup-test-processes.ps1` | `tests/` |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 六道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / 注册表双向孤儿检测 / **PR 联动审计**（GitHub 内容：正文关键字 + Framework 须 ADR）。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——门禁不消费 markdown；Release/国际版构建仅在 src/tests 有变更时执行（脚本/配置-only 变更跳过，省 ~2min）。NuGet 包缓存启用。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
+| CI | 十道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / 注册表双向孤儿检测 / UI 视觉（check-style）/ 接线（check-wiring）/ UI 解耦（check-ui-decoupling）/ TS 边车（tsc + node --test）/ **PR 联动审计**（GitHub 内容：正文关键字 + Framework 须 ADR）。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——门禁不消费 markdown；Release/国际版构建仅在 src/tests 有变更时执行（脚本/配置-only 变更跳过，省 ~2min）。NuGet 包缓存启用。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
@@ -162,7 +177,11 @@ dotnet test SideDesk.slnx -c Debug
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过
-powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（五道门禁）
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过
+powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）
+powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 才算过（接线：随包资源进包 + WebView2 宿主释放登记）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 计数只减不增）
+powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # 可选：测试后回收残留进程（MSBuild 节点/构建产物实例）
 ```
 
 ## 建议（需仓库管理员操作）

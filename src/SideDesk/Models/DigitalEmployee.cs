@@ -102,7 +102,7 @@ public class DigitalEmployeeManager
 
     public DigitalEmployee? GetById(string id) => Employees.FirstOrDefault(e => e.Id == id);
 
-    public DigitalEmployee Add(string name = null)
+    public DigitalEmployee Add(string? name = null)
     {
         name ??= Framework.Lang.T("digitalEmployee.newEmployee");
         var emp = new DigitalEmployee { Name = name };
