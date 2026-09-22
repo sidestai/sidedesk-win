@@ -581,8 +581,8 @@ namespace SideDesk.Controls
         /// <summary>格式化倒计时显示：始终 HH:MM:SS</summary>
         private static string FormatCountdown(TimeSpan ts)
         {
-            int totalHours = (int)ts.TotalHours;
-            return $"{totalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}";
+            var c = TimeSpan.FromSeconds(Math.Ceiling(ts.TotalSeconds)); // 天花板取整（修 15:00 跳 14:58）：剩余带小数，截断会跳秒
+            return $"{(int)c.TotalHours:D2}:{c.Minutes:D2}:{c.Seconds:D2}";
         }
 
         /// <summary>摘要行：总时长 + 提醒方式</summary>
