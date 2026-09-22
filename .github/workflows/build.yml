@@ -51,32 +51,31 @@ jobs:
     # Matches the custom label on the self-hosted runner.
     runs-on: sidedesk-win
 
-    # 临时诊断（checkout 前跑，用与 checkout 完全相同的 job 上下文）：
-    # 本机各路独立探测（Administrator/SYSTEM × curl/git）全通，唯独 checkout 的 git 连代理
-    # 稳定失败（~2.05s 超时）。此步对照：job 里 curl 经代理 / git -c 指定代理 / git 走 env 三种。
-    # 定位后删除。
-    - name: 连通性自检（临时诊断）
-      shell: pwsh
-      run: |
-        $ErrorActionPreference = 'Continue'
-        Write-Host "===== job 内代理变量 ====="
-        foreach ($n in 'HTTPS_PROXY','HTTP_PROXY','NO_PROXY') {
-          Write-Host ("{0}=[{1}]" -f $n, [Environment]::GetEnvironmentVariable($n))
-        }
-        Write-Host "===== curl 经代理 ====="
-        & curl.exe -s -o NUL -w "curl => %{http_code}`n" -m 10 -x http://127.0.0.1:10800 https://github.com/
-        Write-Host "===== git -c 指定代理 ====="
-        & git -c http.proxy=http://127.0.0.1:10800 ls-remote https://github.com/gozhhu/sidedesk-win.git HEAD
-        Write-Host "git(-c) 退出码: $LASTEXITCODE"
-        Write-Host "===== git 走环境变量 ====="
-        & git ls-remote https://github.com/gozhhu/sidedesk-win.git HEAD
-        Write-Host "git(env) 退出码: $LASTEXITCODE"
-
     # A clean build is measured at ~10m43s on this runner. Leave generous
     # headroom so a slow-but-healthy build is never mistaken for a hang.
     timeout-minutes: 60
 
     steps:
+      # 临时诊断（checkout 前跑，用与 checkout 完全相同的 job 上下文）：
+      # 本机各路独立探测（Administrator/SYSTEM × curl/git）全通，唯独 checkout 的 git 连代理
+      # 稳定失败（~2.05s 超时）。此步对照：job 里 curl 经代理 / git -c 指定代理 / git 走 env 三种。
+      # 定位后删除。
+      - name: 连通性自检（临时诊断）
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Write-Host "===== job 内代理变量 ====="
+          foreach ($n in 'HTTPS_PROXY','HTTP_PROXY','NO_PROXY') {
+            Write-Host ("{0}=[{1}]" -f $n, [Environment]::GetEnvironmentVariable($n))
+          }
+          Write-Host "===== curl 经代理 ====="
+          & curl.exe -s -o NUL -w "curl => %{http_code}`n" -m 10 -x http://127.0.0.1:10800 https://github.com/
+          Write-Host "===== git -c 指定代理 ====="
+          & git -c http.proxy=http://127.0.0.1:10800 ls-remote https://github.com/gozhhu/sidedesk-win.git HEAD
+          Write-Host "git(-c) 退出码: $LASTEXITCODE"
+          Write-Host "===== git 走环境变量 ====="
+          & git ls-remote https://github.com/gozhhu/sidedesk-win.git HEAD
+          Write-Host "git(env) 退出码: $LASTEXITCODE"
       # 注：曾试过 clean: false 走增量编译，**实测无效，已撤回**（#94）。
       # 理由：本 runner 的工作区并不跨 run 持久 —— 每次作业跑完后 obj/ bin/ 连同源码树都不在了
       # （事后查工作区仅剩 .git 内部文件 19 个，无任何源文件与 obj）。实测三次 Publish：
