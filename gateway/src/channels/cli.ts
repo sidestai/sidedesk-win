@@ -3,9 +3,15 @@ import type { SpawnOptions } from "node:child_process";
 import type { ChannelSpec } from "../registry.ts";
 import { tuningString } from "../config/resources.ts";
 
+/** 事件 kind 的运行时清单——宿主 C# 侧的名单由此生成（gateway/tools/gen-contract.ts，ADR-0013），单一事实源在本文件。 */
+export const AGENT_EVENT_KINDS = ["started", "thinking", "tool", "done", "failed", "cancelled"] as const;
+
+/** SSE 事件帧前缀：server.ts 的 sseJob 与宿主 C# 的行解析共用（生成进 GatewayContract）。 */
+export const SSE_DATA_PREFIX = "data: ";
+
 /** 通道统一事件：与宿主 C# 侧通知映射一一对应。 */
 export interface AgentEvent {
-  kind: "started" | "thinking" | "tool" | "done" | "failed" | "cancelled";
+  kind: (typeof AGENT_EVENT_KINDS)[number];
   arg?: string;
   seconds?: number;
   turns?: number;

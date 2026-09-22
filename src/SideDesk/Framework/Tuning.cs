@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 
 namespace SideDesk.Framework;
@@ -117,6 +118,24 @@ public static class Tuning
             var token = obj[key];
             if (token != null && token.Type == Newtonsoft.Json.Linq.JTokenType.String)
                 return token.ToObject<string>() ?? fallback;
+        }
+        return fallback;
+    }
+
+    /// <summary>
+    /// 取字符串数组（缺失/非法/含非字符串项回退默认）。两侧共享的清单（如任务前缀）走这里——
+    /// ADR-0013：宿主与边车同读 tuning.json 同一键，不再各写一份硬编码（散弹式修改点之一）。
+    /// </summary>
+    public static string[] Strings(string section, string key, string[] fallback)
+    {
+        if (Root().TryGetValue(section, out var s) && s is Newtonsoft.Json.Linq.JObject obj)
+        {
+            if (obj[key] is Newtonsoft.Json.Linq.JArray arr
+                && arr.All(t => t.Type == Newtonsoft.Json.Linq.JTokenType.String))
+            {
+                var values = arr.Select(t => (string?)t).Where(v => !string.IsNullOrEmpty(v)).Cast<string>().ToArray();
+                if (values.Length > 0) return values;
+            }
         }
         return fallback;
     }

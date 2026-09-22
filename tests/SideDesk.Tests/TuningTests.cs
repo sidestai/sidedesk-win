@@ -21,7 +21,7 @@ public class TuningTests : IDisposable
         {
           "classify": { "timeoutMs": 1500, "confidenceThreshold": 0.75 },
           "gateway": { "port": 19999 },
-          "router": { "actionPattern": "修复|实现" }
+          "router": { "actionPattern": "修复|实现", "taskPrefixes": ["任务 ", "任务:", "任务："] }
         }
         """);
         File.WriteAllText(Path.Combine(_dir, "prompts", "classify.md"), "第一版提示词");
@@ -50,6 +50,15 @@ public class TuningTests : IDisposable
         // 字符串位置给了数字 → 回退
         Assert.Equal("回退", Tuning.String("classify", "timeoutMs", "回退"));
         Assert.Equal("修复|实现", Tuning.String("router", "actionPattern", "回退"));
+    }
+
+    [Fact]
+    public void 字符串数组_读取与回退()
+    {
+        // ADR-0013：任务前缀清单宿主与边车同读 tuning.json，读取器必须稳
+        Assert.Equal(new[] { "任务 ", "任务:", "任务：" }, Tuning.Strings("router", "taskPrefixes", new[] { "任务:" }));
+        Assert.Equal(new[] { "任务:" }, Tuning.Strings("router", "notThere", new[] { "任务:" }));       // 缺键回退
+        Assert.Equal(new[] { "任务:" }, Tuning.Strings("classify", "timeoutMs", new[] { "任务:" }));     // 非数组回退
     }
 
     [Fact]

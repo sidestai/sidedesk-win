@@ -489,12 +489,6 @@
       "docRef": ""
     },
     {
-      "name": "ClaudeCliService",
-      "file": "src/SideDesk/Services/ClaudeCliService.cs",
-      "summary": "Claude Code CLI 任务下发与进度监控（#63 P2）：PATH 解析 claude/claude.cmd → cmd /c claude -p --output-format stream-json，逐行解析事件流（纯函数 ParseStreamLine）上抛语义事件（started/thinking/tool/done/failed），支持取消杀进程树。人话通知映射由调用方接线（P3）。",
-      "docRef": ""
-    },
-    {
       "name": "ClipboardEntry",
       "file": "src/SideDesk/Services/ClipboardService.cs",
       "summary": "",
@@ -1076,7 +1070,6 @@
     "AppBar",
     "BackendWS",
     "CDP",
-    "ClaudeCli",
     "ClipboardService",
     "CloudSync",
     "DataPolling",

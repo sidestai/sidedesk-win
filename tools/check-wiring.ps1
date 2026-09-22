@@ -142,7 +142,9 @@ foreach ($n in $needAttr) {
 Write-Host '[3/3] WebView2 宿主的释放登记 ...'
 $wvTypes = @('WebView2', 'WebView2CompositionControl')
 $csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
-$appText = Read-Utf8 $AppCs
+# App 是 partial 组（红线 8：巨类拆分）——释放名单可能落在任一分片，全组都要认
+$appText = (@(Get-ChildItem -Path $SrcDir -Filter 'App*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) |
+    ForEach-Object { Read-Utf8 $_.FullName }) -join "`n"
 $instantiated = @{}   # 类型 → 文件列表
 foreach ($f in $csFiles) {
     $t = Read-Utf8 $f.FullName

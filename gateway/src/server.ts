@@ -6,7 +6,7 @@ import { jevFromEnv } from "./router/jev.ts";
 import { openJevFromEnv } from "./router/openjev.ts";
 import { recentCalls } from "./observability/calllog.ts";
 import { runAcp } from "./channels/acp.ts";
-import { runCli, type AgentEvent } from "./channels/cli.ts";
+import { runCli, type AgentEvent, SSE_DATA_PREFIX } from "./channels/cli.ts";
 import { runMcp } from "./channels/mcp.ts";
 import { assembleContext } from "./context/assembler.ts";
 import { readMaterials, recallMemory } from "./context/memory.ts";
@@ -135,11 +135,11 @@ function sseJob(res: ServerResponse, job: Job): void {
   });
   const pump = () => {
     while (job.cursor < job.events.length) {
-      res.write(`data: ${JSON.stringify(job.events[job.cursor])}\n\n`);
+      res.write(`${SSE_DATA_PREFIX}${JSON.stringify(job.events[job.cursor])}\n\n`);
       job.cursor++;
     }
     if (job.done) {
-      res.write(`event: end\ndata: ${JSON.stringify(job.result)}\n\n`);
+      res.write(`event: end\n${SSE_DATA_PREFIX}${JSON.stringify(job.result)}\n\n`);
       res.end();
       return;
     }
@@ -237,9 +237,15 @@ const server = createServer(async (req, res) => {
   }
 });
 
+// 端口必填（ADR-0013）：此前这里有第二份默认值 19701，与宿主 tuning.json 各写一份必然漂移。
+// 宿主 Always 传 --port；漏传即 fail-fast，好过静默听错端口
 const port = (() => {
   const i = process.argv.indexOf("--port");
-  return i >= 0 && process.argv[i + 1] !== undefined ? Number(process.argv[i + 1]) : 19701;
+  if (i < 0 || process.argv[i + 1] === undefined || !Number(process.argv[i + 1])) {
+    process.stderr.write("[agent-gateway] missing --port <n> (host passes tuning.json gateway.port)\n");
+    process.exit(1);
+  }
+  return Number(process.argv[i + 1]);
 })();
 
 server.listen(port, "127.0.0.1", () => {

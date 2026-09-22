@@ -15,12 +15,17 @@ namespace SideDesk.Services.AgentGateway;
 /// 子进程并经 HTTP+SSE 通信。路由与三通道（ACP/MCP/CLI）调用逻辑的唯一事实源在边车
 /// （gateway/src/registry.ts 等），本类只负责：进程生命周期 / 探活 / 任务下发 / SSE 事件接收 /
 /// 人话通知映射（NotificationService）。
-/// 语音桥：LooksLikeTask 为本地廉价前缀检查（与边 TASK_PREFIXES 同语义），命中才下发不粘贴。
+/// 语音桥：LooksLikeTask 为本地廉价前缀检查（前缀清单与边车同读 tuning.json router.taskPrefixes，
+/// ADR-0013 后不再各写一份硬编码），命中才下发不粘贴。
+/// 契约（事件 kind / SSE 前缀 / chat 提供商）：GatewayContract.cs 由 gateway/tools/gen-contract.ts
+/// 从 TS 侧生成，CI 校验漂移——本文件不再出现这些字符串字面量。
 /// </summary>
 public static class AgentGatewayClient
 {
-    /// <summary>边车端口（调参外置 #78：tuning.json gateway.port；改文件需重启边车生效）。</summary>
-    private static int Port => Framework.Tuning.Int("gateway", "port", 19701);
+    /// <summary>边车端口（tuning.json gateway.port）。**快照**而非逐次读取：HttpClient 基址与
+    /// spawn 参数必须永远是同一个值——逐次读 Tuning 会在会话中途改配置时出现
+    /// "探活旧端口 / 拉起到新端口"的错配（ADR-0013）。改端口重启生效，与边车端口必填制一致。</summary>
+    private static readonly int Port = Framework.Tuning.Int("gateway", "port", 19701);
 
     /// <summary>边车事件（与 gateway/src/channels/cli.ts 的 AgentEvent 一一对应）。</summary>
     public sealed record AgentEvent(string Kind, string? Arg, double? Seconds, int Turns = 0);
@@ -37,9 +42,10 @@ public static class AgentGatewayClient
     private static readonly SemaphoreSlim _ensureGate = new(1, 1);
     private static int _ensureFailed; // 环境不支持（无 node 等）时本进程内不再反复尝试
 
-    // 与边车 TASK_PREFIXES 同语义的本地检查：决定语音文本"路由下发"还是"照常粘贴"，
-    // 必须廉价（此刻边车可能未启动）
-    private static readonly string[] TaskPrefixes = { "任务 ", "任务:", "任务：" };
+    // 与边车同源的本地检查：两侧都读 tuning.json 的 router.taskPrefixes（ADR-0013 单源），
+    // 决定语音文本"路由下发"还是"照常粘贴"；必须廉价（此刻边车可能未启动）
+    private static string[] TaskPrefixes =>
+        Framework.Tuning.Strings("router", "taskPrefixes", new[] { "任务 ", "任务:", "任务：" });
 
     /// <summary>语音文本是否携带任务前缀。</summary>
     public static bool LooksLikeTask(string? text)
@@ -195,17 +201,35 @@ public static class AgentGatewayClient
             };
             // 数据层目录注入（#78）：边车与宿主读同一份 prompts/tuning.json，两侧参数保持一致
             psi.Environment["SD_RESOURCES_DIR"] = Framework.Tuning.ResourcesDir;
-            _sidecar = Process.Start(psi);
+            // 双保险之一：kill-on-close 作业兜底（宿主崩溃/被杀时内核回收边车及其子进程）；
+            // 之二是 OnExit 的显式 Shutdown
+            _sidecar = Process.Start(psi) ?? throw new InvalidOperationException("node 进程启动失败");
+            SidecarReaper.Attach(_sidecar);
             for (var i = 0; i < 20; i++) // 最长 ~6s 等探活
             {
                 await Task.Delay(300);
                 if (await HealthAsync(1500)) return true;
             }
-            Framework.RuntimeLog.Info("[AgentGateway] sidecar health timeout");
+            // 超时必须清场（体检 bug：此前既不杀进程也不置失败位，下次 Start 覆盖句柄 →
+            // 反复失败可堆出多个 node 孤儿）。不置永久失败闩：超时可能是冷启动慢，允许下次重试
+            Framework.RuntimeLog.Info("[AgentGateway] sidecar health timeout, killing orphan");
+            KillSidecar();
             return false;
         }
         finally { _ensureGate.Release(); }
     }
+
+    /// <summary>杀掉并清空边车句柄（超时清场 / 退出回收共用）。</summary>
+    private static void KillSidecar()
+    {
+        var p = Interlocked.Exchange(ref _sidecar, null);
+        if (p == null) return;
+        try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch { /* 已退出/权限不足：忽略 */ }
+        try { p.Dispose(); } catch { }
+    }
+
+    /// <summary>应用退出时显式回收边车（App.OnExit 调用；kill-on-close 作业是崩溃路径的兜底，双保险）。</summary>
+    public static void Shutdown() => KillSidecar();
 
     private static string? ResolveNode()
     {
@@ -291,7 +315,7 @@ public static class AgentGatewayClient
                 Notify(Framework.Lang.TF("agent.task.routed", decision!.DisplayName, decision.ChannelKind.ToUpperInvariant()), "route");
             }
 
-            // SSE 订阅：data: {事件}，event: end 结束
+            // SSE 订阅：帧前缀与事件 kind 名单都来自 GatewayContract（TS 侧生成，ADR-0013）
             using var sse = await Http.GetAsync($"/jobs/{jobId}", HttpCompletionOption.ResponseHeadersRead, ct);
             using var stream = await sse.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -299,15 +323,15 @@ public static class AgentGatewayClient
             {
                 var line = await reader.ReadLineAsync(ct);
                 if (line == null) break;
-                if (!line.StartsWith("data: ")) continue;
-                var payload = line["data: ".Length..].Trim();
+                if (!line.StartsWith(GatewayContract.SseDataPrefix)) continue;
+                var payload = line[GatewayContract.SseDataPrefix.Length..].Trim();
                 AgentEvent? ev = null;
                 try
                 {
                     var e = JsonDocument.Parse(payload).RootElement;
                     var kind = e.TryGetProperty("kind", out var k) ? k.GetString() : null;
-                    if (kind is "done" or "failed" or "cancelled" or "started" or "thinking" or "tool")
-                        ev = new AgentEvent(kind!,
+                    if (kind != null && GatewayContract.AgentEventKinds.Contains(kind))
+                        ev = new AgentEvent(kind,
                             e.TryGetProperty("arg", out var a) ? a.GetString() : null,
                             e.TryGetProperty("seconds", out var s) && s.TryGetDouble(out var sec) ? sec : null,
                             e.TryGetProperty("turns", out var t) && t.TryGetInt32(out var tn) ? tn : 0);
