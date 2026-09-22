@@ -586,7 +586,7 @@ namespace SideDesk.Controls
         /// <summary>
         /// 通用面板包裹器：基于 ModuleControl 基础组件，提供统一的标题、菜单、外框、拖拽能力
         /// </summary>
-        private UIElement WrapWidget(string defaultTitle, UIElement content, PanelItem item, Action? onAddClick = null, ContextMenu? actionMenu = null, string addMenuHeader = null, bool fillContent = false)
+        private UIElement WrapWidget(string defaultTitle, UIElement content, PanelItem item, Action? onAddClick = null, ContextMenu? actionMenu = null, string? addMenuHeader = null, bool fillContent = false)
         {
             addMenuHeader ??= Framework.Lang.T("common.add");
             var module = CreateModuleControl(defaultTitle, item, fillMode: fillContent);
@@ -1538,7 +1538,7 @@ namespace SideDesk.Controls
         }
 
         /// <summary>主题风格确认弹框，返回 true 表示用户点击了“确定”</summary>
-        private bool ShowConfirmDialog(string title, string message, string okText = null, string cancelText = null)
+        private bool ShowConfirmDialog(string title, string message, string? okText = null, string? cancelText = null)
         {
             okText ??= Framework.Lang.T("common.ok");
             cancelText ??= Framework.Lang.T("common.cancel");
@@ -2183,8 +2183,10 @@ namespace SideDesk.Controls
             var src = Services.DataPollingService.Instance.FindItemByVarKey(c.VarKey);
             var missing = src == null || string.IsNullOrEmpty(src.Value) || src.Value == "--";
             if (string.Equals(c.Op, "MISSING", StringComparison.OrdinalIgnoreCase)) return missing;
-            if (missing) return false;
-            var val = src.Value.Trim();
+            // 与上面的 missing 等价（MISSING 分支已在前面返回）：值缺失/为空/占位符 "--" 时不满足
+            string rawValue = src?.Value ?? "";
+            if (rawValue.Length == 0 || rawValue == "--") return false;
+            var val = rawValue.Trim();
             var expect = (c.Value ?? "").Trim();
             if (string.Equals(c.Op, "GT", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(c.Op, "LT", StringComparison.OrdinalIgnoreCase))
@@ -4648,7 +4650,7 @@ namespace SideDesk.Controls
             string title = string.IsNullOrEmpty(item.Title) ? Framework.Lang.T("common.fileArea") : item.Title;
             string label = StripLeadingEmoji(title);
             if (label.Length == 0) label = Framework.Lang.T("common.fileArea");
-            label = $"{label}（{item.FileItems.Count}）";
+            label = $"{label}（{item.FileItems?.Count ?? 0}）";
 
             // 竖排：上方大图标 + 下方 label（桌面快捷方式风格）
             var triggerContent = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Center };
@@ -4687,7 +4689,8 @@ namespace SideDesk.Controls
             };
 
             var popupStack = new StackPanel { Orientation = Orientation.Vertical };
-            if (item.FileItems.Count == 0)
+            var fileItems = item.FileItems;   // 未初始化（null）等同于没有文件项
+            if (fileItems is not { Count: > 0 })
             {
                 // 空状态提示：点击直接打开添加文件对话框（并关闭弹窗）
                 popupStack.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noFilesClickTo"),
@@ -4696,7 +4699,7 @@ namespace SideDesk.Controls
             }
             else
             {
-                foreach (var fileItem in item.FileItems.OrderByDescending(f => f.AddedAt))
+                foreach (var fileItem in fileItems.OrderByDescending(f => f.AddedAt))
                     popupStack.Children.Add(BuildFileAreaPopupItem(fileItem, item, itemPopup));
             }
 
@@ -5419,9 +5422,9 @@ namespace SideDesk.Controls
         }
 
         /// <summary>轻量级分组名称输入对话框，返回分组名；取消返回 null</summary>
-        private string ShowGroupNameDialog()
+        private string? ShowGroupNameDialog()
         {
-            string resultName = null;
+            string? resultName = null;
             var dialog = new Window
             {
                 Title = Framework.Lang.T("nativePanel.newShortcut"),
@@ -7746,7 +7749,7 @@ namespace SideDesk.Controls
             return row;
         }
 
-        private void OpenPanelStickyNoteEditor(StickyNote note, StackPanel container, PanelItem item, Action<StickyNote> onCommitNew = null)
+        private void OpenPanelStickyNoteEditor(StickyNote note, StackPanel container, PanelItem item, Action<StickyNote>? onCommitNew = null)
         {
             if (_stickyNotePanelDialog == null)
                 _stickyNotePanelDialog = new StickyNotePanel();
@@ -8234,7 +8237,7 @@ namespace SideDesk.Controls
                     {
                         var rowPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
 
-                        ImageSource iconSrc = null;
+                        ImageSource? iconSrc = null;
                         if (!string.IsNullOrEmpty(r.ExecutableDir) && !string.IsNullOrEmpty(r.ProcessName))
                         {
                             try
@@ -8410,7 +8413,8 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        private static ImageSource GetExeIconSource(string exePath)
+        /// <summary>从 exe 路径提取图标；路径无效或提取失败返回 null。</summary>
+        private static ImageSource? GetExeIconSource(string exePath)
         {
             if (string.IsNullOrEmpty(exePath)) return null;
             try
@@ -10387,6 +10391,7 @@ namespace SideDesk.Controls
 
             // ③ 手机扫码（悬停浮动显示二维码，经后端 WS 中继远程语音）——由 ShowPhoneScanEntry 控制显隐，隐藏时不构建该行及悬停订阅（二维码浮层为懒构建，不会触发）
             Border? scanRow = null;
+#pragma warning disable CS0162 // 有意保留的手机扫码入口代码：开关 ShowPhoneScanEntry 恒为 false（需要时改回 true），此分支当前不可达
             if (ShowPhoneScanEntry)
             {
                 scanRow = new Border
@@ -10405,6 +10410,7 @@ namespace SideDesk.Controls
                 scanText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain"); // 同热键行：面板底色上要走主题正文色
                 scanRow.Child = scanText;
             }
+#pragma warning restore CS0162
 
             // 状态文本（圆钮下方的常驻状态行）
             var statusText = new Emoji.Wpf.TextBlock

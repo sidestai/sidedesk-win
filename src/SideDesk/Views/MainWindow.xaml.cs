@@ -382,7 +382,7 @@ namespace SideDesk
         }
 
         /// <summary>通用主题化确认对话框（返回是否点击了确定）。</summary>
-        internal bool ShowConfirmDialog(string title, string message, string okText = null, string cancelText = null)
+        internal bool ShowConfirmDialog(string title, string message, string? okText = null, string? cancelText = null)
         {
             okText ??= Framework.Lang.T("common.ok");
             cancelText ??= Framework.Lang.T("common.cancel");

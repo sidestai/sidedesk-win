@@ -18,15 +18,15 @@ namespace SideDesk
 {
     public class AIChatDialog
     {
-        private Window _dialog = null;
-        private StackPanel _chatStack = null;
-        private ScrollViewer _chatScrollViewer = null;
-        private TextBox _inputBox = null;
-        private ComboBox _modelCombo = null;
-        private TextBlock _statusText = null;
-        private Microsoft.Web.WebView2.Wpf.WebView2 _webView = null;
-        private UIElement _inputPanel = null;
-        private Button _sendBtn = null;
+        private Window? _dialog;   // 以下 UI 控件引用由 Show() 构建、对话框 Closed 时释放回 null，各使用点先判空
+        private StackPanel? _chatStack;
+        private ScrollViewer? _chatScrollViewer;
+        private TextBox? _inputBox;
+        private ComboBox? _modelCombo;
+        private TextBlock? _statusText;
+        private Microsoft.Web.WebView2.Wpf.WebView2? _webView;
+        private UIElement? _inputPanel;
+        private Button? _sendBtn;
         private bool _webModeReady = false;
         private const string WebModeTag = "__web__";
         private IntPtr _escHookId = IntPtr.Zero;
@@ -34,15 +34,15 @@ namespace SideDesk
         private HttpClient _httpClient = new HttpClient();
         private List<Dictionary<string, string>> _messages = new List<Dictionary<string, string>>();
         private bool _isProcessing = false;
-        private Window _owner = null;
+        private Window? _owner;
 
         public bool IsOpen => _dialog != null && _dialog.IsLoaded;
 
-        public void Show(Window owner, double left, double top, double width, double height, string submitText = null)
+        public void Show(Window owner, double left, double top, double width, double height, string? submitText = null)
         {
-            if (IsOpen)
+            if (_dialog is { IsLoaded: true } openDialog)
             {
-                _dialog.Activate();
+                openDialog.Activate();
                 return;
             }
 
@@ -270,15 +270,10 @@ namespace SideDesk
             _dialog.Closed += (s, ev) =>
             {
                 UninstallEscapeHook();
-                _dialog = null;
-                _chatStack = null;
-                _chatScrollViewer = null;
-                _inputBox = null;
-                _modelCombo = null;
-                _statusText = null;
-                _webView = null;
-                _inputPanel = null;
-                _sendBtn = null;
+                // 释放控件引用（含 WebView2），字段回到未构建状态
+                _dialog = null; _chatStack = null; _chatScrollViewer = null;
+                _inputBox = null; _modelCombo = null; _statusText = null;
+                _webView = null; _inputPanel = null; _sendBtn = null;
                 _webModeReady = false;
             };
 
@@ -297,9 +292,9 @@ namespace SideDesk
         /// <summary>向已打开的对话框提交并发送一条消息（仅本地模式有效）</summary>
         public async Task<bool> SubmitText(string text)
         {
-            if (!IsOpen || _inputBox == null) return false;
-            _dialog.Activate();
-            _inputBox.Text = text ?? "";
+            if (_dialog is not { IsLoaded: true } dialog || _inputBox is not { } inputBox) return false;
+            dialog.Activate();
+            inputBox.Text = text ?? "";
             return await SendMessageCore();
         }
 
@@ -373,7 +368,8 @@ namespace SideDesk
         /// <summary>发送输入框当前内容；返回是否真正发起请求</summary>
         private async Task<bool> SendMessageCore()
         {
-            string text = _inputBox.Text.Trim();
+            if (_inputBox is not { } inputBox || _sendBtn is not { } sendBtn || _statusText is not { } statusText) return false;   // 已关闭
+            string text = inputBox.Text.Trim();
             if (string.IsNullOrEmpty(text) || _isProcessing)
                 return false;
 
@@ -385,41 +381,41 @@ namespace SideDesk
             }
 
             AddMessage("user", text);
-            _inputBox.Text = "";
-            _inputBox.IsEnabled = false;
-            _sendBtn.IsEnabled = false;
+            inputBox.Text = "";
+            inputBox.IsEnabled = false;
+            sendBtn.IsEnabled = false;
             _isProcessing = true;
-            _statusText.Text = Framework.Lang.T("aiChat.thinking");
+            statusText.Text = Framework.Lang.T("aiChat.thinking");
 
             var assistantMsg = AddMessage("assistant", "");
             _messages.Add(new Dictionary<string, string> { { "role", "user" }, { "content", text } });
 
             try
             {
-                string response = await CallApiWithToolsAsync(cfg, assistantMsg);
+                string response = await CallApiWithToolsAsync(cfg);
                 _messages.Add(new Dictionary<string, string> { { "role", "assistant" }, { "content", response } });
                 UpdateMessage(assistantMsg, response);
-                _statusText.Text = Framework.Lang.T("common.ready");
+                statusText.Text = Framework.Lang.T("common.ready");
             }
             catch (Exception ex)
             {
                 UpdateMessage(assistantMsg, Framework.Lang.T("common.requestFailed") + ex.Message);
-                _statusText.Text = Framework.Lang.T("common.error");
+                statusText.Text = Framework.Lang.T("common.error");
             }
             finally
             {
-                _inputBox.IsEnabled = true;
-                _sendBtn.IsEnabled = true;
+                inputBox.IsEnabled = true;
+                sendBtn.IsEnabled = true;
                 _isProcessing = false;
-                _inputBox.Focus();
+                inputBox.Focus();
             }
             return true;
         }
 
         public void Activate()
         {
-            if (IsOpen)
-                _dialog.Activate();
+            if (_dialog is { IsLoaded: true } openDialog)   // 与 IsOpen 同一条件
+                openDialog.Activate();
         }
 
         private void HideFromTaskbar(Window window)
@@ -428,10 +424,10 @@ namespace SideDesk
             {
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
                 if (hwnd == IntPtr.Zero) return;
-                var taskbarList = (ITaskbarList)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090")));
-                taskbarList.HrInit();
-                taskbarList.DeleteTab(hwnd);
-                Marshal.ReleaseComObject(taskbarList);
+                Type? clsid = Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"));
+                if (clsid == null) return;
+                if ((ITaskbarList?)Activator.CreateInstance(clsid) is not { } taskbarList) return;
+                taskbarList.HrInit(); taskbarList.DeleteTab(hwnd); Marshal.ReleaseComObject(taskbarList);
             }
             catch { }
         }
@@ -448,23 +444,24 @@ namespace SideDesk
 
         public void Close()
         {
-            if (IsOpen)
-                _dialog.Close();
+            if (_dialog is { IsLoaded: true } openDialog)   // 与 IsOpen 同一条件
+                openDialog.Close();
         }
 
         public void SyncPosition(double left, double top, double width, double height)
         {
-            if (IsOpen)
+            if (_dialog is { IsLoaded: true } openDialog)   // 与 IsOpen 同一条件
             {
-                _dialog.Left = left;  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
-                _dialog.Top = top;
-                _dialog.Height = height;
+                openDialog.Left = left;  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
+                openDialog.Top = top;
+                openDialog.Height = height;
             }
         }
 
-        public TextBlock AddMessage(string role, string message)
+        /// <summary>追加一条消息气泡；对话框未构建时返回 null（调用方需容忍）。</summary>
+        public TextBlock? AddMessage(string role, string message)
         {
-            if (_chatStack == null)
+            if (_chatStack is not { } chatStack)
                 return null;
 
             var container = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
@@ -513,13 +510,13 @@ namespace SideDesk
 
             msgBorder.Child = msgText;
             container.Children.Add(msgBorder);
-            _chatStack.Children.Add(container);
+            chatStack.Children.Add(container);
 
             _chatScrollViewer?.ScrollToBottom();
             return msgText;
         }
 
-        private void UpdateMessage(TextBlock msgText, string message)
+        private void UpdateMessage(TextBlock? msgText, string message)
         {
             if (msgText != null)
             {
@@ -537,7 +534,7 @@ namespace SideDesk
             _chatScrollViewer?.ScrollToBottom();
         }
 
-        private async Task<string> CallApiWithToolsAsync(AIConfig config, TextBlock statusBlock)
+        private async Task<string> CallApiWithToolsAsync(AIConfig config)
         {
             const int MaxToolRounds = 8;
             var modelInfo = AIConfigManager.GetSelectedModel();
@@ -680,12 +677,13 @@ namespace SideDesk
                 throw new Exception($"{(int)response.StatusCode} {response.StatusCode} - {TruncateForDisplay(responseJson)}");
             }
 
-            var responseObj = JsonConvert.DeserializeObject<dynamic>(responseJson);
+            // 用 JObject 而非 dynamic：dynamic 下编译器无法跟踪空状态（choices 的二次解引用会报 CS8602）
+            var responseObj = JsonConvert.DeserializeObject<JObject>(responseJson);
 
-            if (responseObj.choices != null && responseObj.choices.Count > 0)
-            {
-                return responseObj.choices[0].message.content.ToString();
-            }
+            // 取 choices[0].message.content（任一层缺失都回退到“无内容”提示）
+            string? content = responseObj?["choices"]?[0]?["message"]?["content"]?.ToString();
+            if (!string.IsNullOrEmpty(content))
+                return content;
 
             return Framework.Lang.T("aiChat.noResponseContent");
         }
@@ -698,7 +696,7 @@ namespace SideDesk
             => model.Id == "custom" ? Framework.Lang.T("common.custom") : model.Name;
 
         /// <summary>重建服务商下拉：仅已配置的 + 网页版；返回是否选中网页版</summary>
-        private bool RefreshModelCombo(string preferTag)
+        private bool RefreshModelCombo(string? preferTag)
         {
             if (_modelCombo == null) return false;
             if (string.IsNullOrEmpty(preferTag))
@@ -726,26 +724,27 @@ namespace SideDesk
         /// <summary>切换到网页版：内嵌 WebView2 加载前端聊天页（无需本地配置，需登录）</summary>
         private async void SwitchToWebMode()
         {
-            if (_webView == null) return;
-            _chatScrollViewer.Visibility = Visibility.Collapsed;
+            // 对话框未构建（控件引用已释放）时不做事
+            if (_webView is not { } webView || _chatScrollViewer is not { } chatScroll) return;
+            chatScroll.Visibility = Visibility.Collapsed;
             if (_inputPanel != null) _inputPanel.Visibility = Visibility.Collapsed;
-            _webView.Visibility = Visibility.Visible;
+            webView.Visibility = Visibility.Visible;
             if (_statusText != null) _statusText.Text = Framework.Lang.T("common.webVersion");
 
             if (_webModeReady) return;
             _webModeReady = true;
             try
             {
-                await _webView.EnsureCoreWebView2Async(await SideDesk.Services.WebView2Shared.GetAsync());
-                _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
-                _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
+                await webView.EnsureCoreWebView2Async(await SideDesk.Services.WebView2Shared.GetAsync());
+                webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
+                webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
 
                 // 与 AIChatWebWindow 一致的参数：proxy 本机代理 / token 登录态 / theme 宿主主题
                 var app = (App)Application.Current;
                 var proxy = $"http://127.0.0.1:{Services.HttpServerService.Instance.CurrentPort}";
                 var token = app.AppSettings.AccountToken ?? "";
                 var url = $"{Constants.URLs.FrontendBaseUrl}/#/ai-chat?proxy={Uri.EscapeDataString(proxy)}&token={Uri.EscapeDataString(token)}&theme={App.FrontendThemeParam}";
-                _webView.CoreWebView2.Navigate(url);
+                webView.CoreWebView2.Navigate(url);
             }
             catch (Exception ex)
             {
@@ -756,8 +755,8 @@ namespace SideDesk
         /// <summary>切换回客户端内置对话（本地已配置的服务商）</summary>
         private void SwitchToClientMode()
         {
-            if (_webView == null) return;
-            _webView.Visibility = Visibility.Collapsed;
+            if (_webView is not { } webView) return;
+            webView.Visibility = Visibility.Collapsed;
             if (_chatScrollViewer != null) _chatScrollViewer.Visibility = Visibility.Visible;
             if (_inputPanel != null) _inputPanel.Visibility = Visibility.Visible;
             if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
@@ -856,7 +855,7 @@ namespace SideDesk
             modelCombo.SelectionChanged += (s, e) =>
             {
                 var sel = modelCombo.SelectedItem as ComboBoxItem;
-                if (sel != null) keyBox.Text = AIConfigManager.GetApiKeyFor(sel.Tag.ToString());
+                if (sel != null) keyBox.Text = AIConfigManager.GetApiKeyFor(sel.Tag?.ToString() ?? string.Empty);
             };
 
             // Custom Model ID
@@ -905,7 +904,7 @@ namespace SideDesk
             saveBtn.Click += (s, ev) =>
             {
                 var selected = modelCombo.SelectedItem as ComboBoxItem;
-                cfg.SelectedModelId = selected != null ? selected.Tag.ToString() : "deepseek";
+                cfg.SelectedModelId = selected?.Tag?.ToString() ?? "deepseek";
                 // Key 按服务商保存；清空视为未配置，主下拉中隐藏
                 if (cfg.ApiKeys == null) cfg.ApiKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 string newKey = keyBox.Text.Trim();

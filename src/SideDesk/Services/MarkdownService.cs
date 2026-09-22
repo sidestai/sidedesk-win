@@ -74,8 +74,9 @@ internal sealed class MermaidCodeBlockRenderer : CodeBlockRenderer
 {
     protected override void Write(HtmlRenderer renderer, CodeBlock obj)
     {
+        // Info 为空（未标注语言的围栏）时按非 mermaid 处理
         if (obj is FencedCodeBlock fenced
-            && fenced.Info.ToString().Trim().Equals("mermaid", StringComparison.OrdinalIgnoreCase))
+            && (fenced.Info?.ToString()?.Trim() ?? string.Empty).Equals("mermaid", StringComparison.OrdinalIgnoreCase))
         {
             renderer.EnsureLine();
             renderer.Write("<div class=\"mermaid\" data-mermaid-source=\"");
