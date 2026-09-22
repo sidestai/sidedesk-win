@@ -221,7 +221,7 @@ namespace SideDesk.Controls
                 {
                     Width = 10,
                     Height = 10,
-                    CornerRadius = new CornerRadius(5),
+                    CornerRadius = Services.ThemeTokens.Radius(5),
                     Background = new SolidColorBrush(color),
                     Margin = new Thickness(0, 0, 6, 0),
                     VerticalAlignment = VerticalAlignment.Center
@@ -347,7 +347,7 @@ namespace SideDesk.Controls
             var track = new Border
             {
                 Height = 6,
-                CornerRadius = new CornerRadius(3),
+                CornerRadius = Services.ThemeTokens.Radius(3),
                 Background = (Brush)FindResource("BrushInputBG"),
                 ClipToBounds = true
             };

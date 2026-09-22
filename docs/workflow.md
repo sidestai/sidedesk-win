@@ -65,6 +65,8 @@
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
 | `Framework/RuntimeConfig`（运行时配置：端口等，环境变量>文件>默认） | `docs/decisions/0005-runtime-config.md` |
 | `Services/OnboardingService`（首次使用引导多步通知） | 本文档 + `docs/registry.json` 条目 |
+| `Themes/*.xaml` 令牌（字体/圆角）与 `ThemeManager` v2 样式层 | `docs/decisions/0007-theme-v2-style.md` |
+| 环境适应层（`Framework/SystemPreferences`、`Motion`、字号合并管线、尺寸档位） | `docs/decisions/0008-adaptive-environment.md` |
 | `Services/Voice/*`（语音识别：Whisper 引擎/引擎工厂/分段器/SAPI 兜底） | `docs/decisions/0006-whisper-asr.md` |
 | 语音模型预置与打包链（tools/whisper-downloader、release.yml 模型步骤） | `docs/build.md` 打包节 + ADR-0006 |
 | `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |

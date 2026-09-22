@@ -91,7 +91,7 @@ namespace SideDesk.Controls
                 Margin = new Thickness(12, 10, 12, 0),
                 Padding = new Thickness(12, 10, 12, 10),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Visibility = Visibility.Collapsed
             };
             _enableBanner.SetResourceReference(Border.BackgroundProperty, "BrushInputBG");
@@ -126,7 +126,7 @@ namespace SideDesk.Controls
                 Height = 180,
                 Margin = new Thickness(12, 8, 12, 8),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6)
+                CornerRadius = Services.ThemeTokens.Radius(6)
             };
             pieBorder.SetResourceReference(Border.BackgroundProperty, "BrushInputBG");
             pieBorder.SetResourceReference(Border.BorderBrushProperty, "BrushBorder");
@@ -209,7 +209,7 @@ namespace SideDesk.Controls
                 Margin = new Thickness(0, 10, 0, 0),
                 Padding = new Thickness(10, 8, 10, 8),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6)
+                CornerRadius = Services.ThemeTokens.Radius(6)
             };
             card.SetResourceReference(Border.BackgroundProperty, "BrushInputBG");
             card.SetResourceReference(Border.BorderBrushProperty, "BrushBorder");

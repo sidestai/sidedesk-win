@@ -19,7 +19,7 @@
         </StackPanel>
 
         <!-- 内容区（目前为空，仅列出拖入的文件） -->
-        <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="4">
+        <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusSmall}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                 <StackPanel x:Name="filesPanel"/>
             </ScrollViewer>

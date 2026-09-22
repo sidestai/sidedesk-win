@@ -62,7 +62,7 @@
                                           VerticalAlignment="Center"
                                           IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"/>
                             <Border x:Name="headerBorder" Grid.Row="0" Grid.Column="1"
-                                    Padding="4,4" CornerRadius="6" Background="Transparent">
+                                    Padding="4,4" CornerRadius="{DynamicResource CornerRadiusMedium}" Background="Transparent">
                                 <ContentPresenter x:Name="PART_Header" ContentSource="Header"
                                                   HorizontalAlignment="Stretch"/>
                             </Border>

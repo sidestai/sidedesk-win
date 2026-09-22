@@ -37,7 +37,7 @@
                 Background="{DynamicResource BrushInputBG}"
                 BorderBrush="{DynamicResource BrushBorder}"
                 BorderThickness="1"
-                CornerRadius="6"
+                CornerRadius="{DynamicResource CornerRadiusMedium}"
                 Height="36">
             <!-- Emoji.Wpf.TextBox：编辑框内彩色渲染 emoji -->
             <emoji:TextBox x:Name="textBox"

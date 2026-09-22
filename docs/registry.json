@@ -906,7 +906,7 @@
       "name": "ThemeManager",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "JSON 自定义主题管理器。 扫描 resources/themes/*.json，把其中定义的颜色解析并覆盖到应用程序级资源字典， 从而在保留 XAML 主题底座（DarkTheme/LightTheme）的前提下实现\"一套 JSON =",
-      "docRef": "docs/architecture.md"
+      "docRef": "docs/decisions/0007-theme-v2-style.md"
     },
     {
       "name": "VariableSetInfo",
@@ -1064,7 +1064,9 @@
     "update",
     "Warmup",
     "Voice",
-    "Whisper"
+    "Whisper",
+    "Theme",
+    "A11y"
   ],
   "resources": {
     "domains": [

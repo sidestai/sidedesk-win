@@ -290,7 +290,7 @@ namespace SideDesk.Controls
             {
                 Margin = new Thickness(0, 0, 0, 6),
                 Padding = new Thickness(3),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = ApplyDashColor(BGColorOverride ?? Item.BGColor, "BrushInputBG"),
                 BorderBrush = specialBrush ?? GetBrush("BrushBorder"),
                 BorderThickness = new Thickness(specialThickness),

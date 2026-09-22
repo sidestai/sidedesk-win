@@ -26,7 +26,7 @@
         </StackPanel>
 
         <!-- 候选列表 -->
-        <Border CornerRadius="6" Background="{DynamicResource BrushInputBG}"
+        <Border CornerRadius="{DynamicResource CornerRadiusMedium}" Background="{DynamicResource BrushInputBG}"
                 BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" Padding="6">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="listPanel"/>

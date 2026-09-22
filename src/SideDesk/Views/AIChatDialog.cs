@@ -494,7 +494,7 @@ namespace SideDesk
             var msgBorder = new System.Windows.Controls.Border
             {
                 Background = bgBrush,
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(10),
                 Margin = new Thickness(0),
                 HorizontalAlignment = hAlign,

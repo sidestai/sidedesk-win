@@ -264,7 +264,7 @@ public partial class ExtensionEditorWindow : Window
                 Width = 220,
                 Padding = new Thickness(12, 10, 12, 10),
                 Margin = new Thickness(0, 0, 10, 10),
-                CornerRadius = new CornerRadius(10),
+                CornerRadius = Services.ThemeTokens.Radius(10),
                 BorderThickness = new Thickness(1.5),
                 Background = (Brush)FindResource("BrushInputBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),

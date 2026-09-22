@@ -37,7 +37,7 @@ namespace SideDesk.Windows
                 Background = (Brush)FindResource("BrushDialogBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10)
+                CornerRadius = Services.ThemeTokens.Radius(10)
             };
 
             var grid = new Grid();
@@ -318,7 +318,7 @@ namespace SideDesk.Windows
             {
                 Child = stack,
                 Padding = new Thickness(10, 8, 10, 8),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = Brushes.Transparent,
                 Cursor = Cursors.Hand
             };

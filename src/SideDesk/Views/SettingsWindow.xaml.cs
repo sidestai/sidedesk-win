@@ -517,7 +517,7 @@ namespace SideDesk
                 Background = (Brush)FindResource("BrushInputBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(16),
                 Margin = new Thickness(0, 0, 0, 12),
                 Child = stack
@@ -2969,7 +2969,7 @@ namespace SideDesk
                 var swatch = new Border
                 {
                     Width = 18, Height = 18, Margin = new Thickness(0, 0, 5, 0),
-                    CornerRadius = new CornerRadius(3),
+                    CornerRadius = Services.ThemeTokens.Radius(3),
                     Cursor = Cursors.Hand, Tag = c, ToolTip = c,
                     BorderThickness = new Thickness(2)
                 };
@@ -3319,7 +3319,7 @@ namespace SideDesk
                 Background = (Brush)FindResource("BrushInputBG"),
                 BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Padding = new Thickness(12),
                 Margin = new Thickness(0, 0, 0, 16),
                 Child = panel
@@ -3470,7 +3470,7 @@ namespace SideDesk
                 var more = new Border
                 {
                     Width = 38, Height = 38, Margin = new Thickness(4),
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = Services.ThemeTokens.Radius(6),
                     Background = (Brush)FindResource("BrushInputBG"),
                     BorderBrush = (Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
@@ -3496,7 +3496,7 @@ namespace SideDesk
             var tile = new Border
             {
                 Width = 38, Height = 38, Margin = new Thickness(4),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 ToolTip = app.Name,
                 Child = new Emoji.Wpf.TextBlock
                 {
@@ -3689,7 +3689,7 @@ namespace SideDesk
                     Background = (Brush)FindResource("BrushInputBG"),
                     BorderBrush = (Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = Services.ThemeTokens.Radius(6),
                     Padding = new Thickness(12),
                     Margin = new Thickness(0, 0, 0, 8)
                 };
@@ -3927,7 +3927,7 @@ namespace SideDesk
                     Background = (System.Windows.Media.Brush)FindResource("BrushInputBG"),
                     BorderBrush = (System.Windows.Media.Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
+                    CornerRadius = Services.ThemeTokens.Radius(8),
                     Padding = new Thickness(16, 12, 16, 12),
                     Margin = new Thickness(0, 0, 0, 10)
                 };
@@ -5846,7 +5846,7 @@ namespace SideDesk
             var border = new Border
             {
                 Background = (System.Windows.Media.Brush)FindResource("BrushInputBG"),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Services.ThemeTokens.Radius(6),
                 Padding = new Thickness(10, 8, 10, 8),
                 Margin = new Thickness(0, 0, 0, 4)
             };
@@ -6696,7 +6696,7 @@ namespace SideDesk
                     Background = (System.Windows.Media.Brush)FindResource("BrushInputBG"),
                     BorderBrush = (System.Windows.Media.Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
+                    CornerRadius = Services.ThemeTokens.Radius(8),
                     Padding = new Thickness(14, 10, 14, 10),
                     Margin = new Thickness(0, 0, 0, 8)
                 };

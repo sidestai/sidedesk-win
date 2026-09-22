@@ -124,7 +124,7 @@ namespace SideDesk.Controls
 
             var card = new Border
             {
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Background = WithAlpha(color, 0.14),
                 BorderBrush = WithAlpha(color, 0.55),
                 BorderThickness = new Thickness(1),
@@ -553,7 +553,7 @@ namespace SideDesk.Controls
             var swatchWrapper = new Border { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
             var swatch = new Border
             {
-                Width = 28, Height = 28, CornerRadius = new CornerRadius(4),
+                Width = 28, Height = 28, CornerRadius = Services.ThemeTokens.Radius(4),
                 BorderBrush = (Brush)FindResource("BrushBorder"), BorderThickness = new Thickness(1),
                 Background = new SolidColorBrush(TryParseCheckInColor(curColor)), Cursor = Cursors.Hand
             };
@@ -578,7 +578,7 @@ namespace SideDesk.Controls
             {
                 var cell = new Border
                 {
-                    Width = 24, Height = 24, Margin = new Thickness(2), CornerRadius = new CornerRadius(3),
+                    Width = 24, Height = 24, Margin = new Thickness(2), CornerRadius = Services.ThemeTokens.Radius(3),
                     Background = new SolidColorBrush(TryParseCheckInColor(c)), Cursor = Cursors.Hand
                 };
                 string capturedColor = c;

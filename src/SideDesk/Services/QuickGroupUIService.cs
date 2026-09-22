@@ -77,7 +77,7 @@ namespace SideDesk.Services
         {
             var wrapper = new Border
             {
-                CornerRadius = new CornerRadius(4),
+                CornerRadius = Services.ThemeTokens.Radius(4),
                 Margin = new Thickness(0, 0, 0, 5),
                 Padding = new Thickness(2),
                 Child = content
@@ -1132,7 +1132,7 @@ namespace SideDesk.Services
                 // 既作“空的默认图标”占位，又保证按钮高度与相邻有图标项一致、不塌下去
                 var placeholder = new Border
                 {
-                    CornerRadius = new CornerRadius(6),
+                    CornerRadius = Services.ThemeTokens.Radius(6),
                     BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
                     Background = (Brush)Application.Current.FindResource("BrushInputBG"),

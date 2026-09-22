@@ -7,7 +7,7 @@
     <Border x:Name="rootBorder"
             Background="{DynamicResource BrushInputBG}"
             BorderBrush="{DynamicResource BrushAccent}"
-            BorderThickness="1" CornerRadius="8"
+            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
             Margin="1,4">
         <DockPanel Margin="8,6">
             <!-- 头部：标题（AI推荐） + 关闭按钮 -->

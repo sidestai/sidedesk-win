@@ -29,7 +29,7 @@ namespace SideDesk.Controls
             // ===== 红色卡片容器（自包含，不依赖卡片背景色）=====
             var card = new Border
             {
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = Services.ThemeTokens.Radius(8),
                 Background = PomodoroRedBrush,
                 Padding = new Thickness(8, 8, 8, 10),
                 Margin = new Thickness(0, 0, 0, 2)
@@ -487,7 +487,7 @@ namespace SideDesk.Controls
             var template = new ControlTemplate(typeof(Button));
             var border = new FrameworkElementFactory(typeof(Border));
             border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+            border.SetValue(Border.CornerRadiusProperty, Services.ThemeTokens.Radius(5));
             border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
             var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
             presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);

@@ -78,7 +78,7 @@
                     <!-- 界面语言 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Padding="16" Margin="0,0,0,16">
                         <DockPanel>
                             <ComboBox x:Name="languageCombo" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -116,7 +116,7 @@
                     <!-- 虚拟桌面独立配置开关 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Padding="16" Margin="0,0,0,16">
                         <StackPanel>
                             <DockPanel>
@@ -155,7 +155,7 @@
                     <!-- AI 对话模式（本地化 / 网页版） -->
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="8" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             Padding="16" Margin="0,0,0,16">
                         <DockPanel>
                             <ComboBox x:Name="aiChatModeCombo" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -182,7 +182,7 @@
                     <!-- MCP 工具配置（服务端下载更新） -->
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="8" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             Padding="16" Margin="0,0,0,16">
                         <DockPanel>
                             <Button x:Name="downloadMcpConfigBtn" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -205,7 +205,7 @@
                     <!-- 软件渲染模式（禁用 GPU 硬件加速） -->
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="8" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             Padding="16" Margin="0,0,0,16">
                         <DockPanel>
                             <CheckBox x:Name="softwareRenderSwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -228,7 +228,7 @@
                     <!-- 显示AI推荐提示窗（全局根级项：不属于任何屏幕/显示器配置） -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Padding="16" Margin="0,0,0,16">
                         <DockPanel>
                             <CheckBox x:Name="floatingContextSwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -261,7 +261,7 @@
                     <!-- 个人资料卡片（含登录状态） -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Padding="16" Margin="0,0,0,16">
                         <StackPanel>
                             <!-- 个人资料详情（仅登录后显示） -->
@@ -304,7 +304,7 @@
                                                    FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,6"/>
                                         <!-- 展示态：默认只显示昵称，悬停浮现编辑提示，点击进入编辑 -->
                                         <Border x:Name="nicknameDisplayHost" Background="Transparent"
-                                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="6"
+                                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                                                 Padding="8,6" MinHeight="30" Cursor="Hand"
                                                 ToolTip="{l:T settings.clickToChangeNickname}"
                                                 MouseEnter="NicknameDisplay_MouseEnter"
@@ -363,7 +363,7 @@
                     <!-- 云同步卡片 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8" Padding="16">
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" Padding="16">
                         <StackPanel>
                             <DockPanel>
                                 <CheckBox x:Name="cloudSyncSwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -436,7 +436,7 @@
                     <!-- 本地备份 / 导出 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,16,0,0">
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" Padding="16" Margin="0,16,0,0">
                         <StackPanel>
                             <TextBlock Text="{l:T settings.backupExport}"
                                        Foreground="{DynamicResource BrushTextMain}"
@@ -499,7 +499,7 @@
 
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12" Margin="0,0,0,8">
                         <StackPanel x:Name="cloudSpaceListPanel"/>
                     </Border>
@@ -534,7 +534,7 @@
                     <!-- 待处理加入申请区（管理员可见）：放在团队列表之上，待办事项首屏可见，不用往下翻 -->
                     <Border x:Name="teamApplySection" Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12" Margin="0,0,0,8" Visibility="Collapsed">
                         <StackPanel>
                             <TextBlock Text="{l:T settings.pendingJoinRequests}" FontWeight="SemiBold"
@@ -546,7 +546,7 @@
                     <!-- 我收到的团队邀请区：同属待办，一并置顶 -->
                     <Border x:Name="teamInviteSection" Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12" Margin="0,0,0,8" Visibility="Collapsed">
                         <StackPanel>
                             <TextBlock Text="{l:T settings.teamInvitationsReceived}" FontWeight="SemiBold"
@@ -557,7 +557,7 @@
 
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12" Margin="0,0,0,8">
                         <StackPanel x:Name="teamListPanel"/>
                     </Border>
@@ -585,7 +585,7 @@
                     <!-- 搜索添加区（默认隐藏，点右上角「添加好友」展开） -->
                     <Border x:Name="friendSearchSection" Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
                         <StackPanel>
                             <DockPanel>
@@ -603,7 +603,7 @@
                     <!-- 好友请求区 -->
                     <Border x:Name="friendRequestSection" Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
                         <StackPanel>
                             <TextBlock Text="{l:T common.friendRequest}" FontWeight="SemiBold"
@@ -615,7 +615,7 @@
                     <!-- 好友列表区 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="{l:T settings.myFriends}" FontWeight="SemiBold"
@@ -627,7 +627,7 @@
                     <!-- 允许被搜索添加好友 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12">
                         <DockPanel>
                             <CheckBox x:Name="allowFriendSearchSwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -646,7 +646,7 @@
                     <!-- 我的好友码 -->
                     <Border x:Name="friendCodeCard" Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                             Padding="12" Margin="0,12,0,0">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -857,7 +857,7 @@
                                Margin="0,0,0,12"/>
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="6" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}" 
                             Padding="6" Margin="0,0,0,24"
                             SizeChanged="InstalledAppsBorder_SizeChanged">
                         <WrapPanel x:Name="installedAppsPanel"/>
@@ -876,7 +876,7 @@
                     
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="6" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}" 
                             Padding="12" Margin="0,0,0,8">
                         <StackPanel x:Name="programListPanel"/>
                     </Border>
@@ -976,7 +976,7 @@
                     <!-- 任务栏标题锁定 -->
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="8" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             Padding="16" Margin="0,0,0,12">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -1003,7 +1003,7 @@
                     <!-- MCP 服务器 -->
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="8" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             Padding="16" Margin="0,0,0,12">
                         <DockPanel>
                             <CheckBox x:Name="mcpServerSwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -1026,7 +1026,7 @@
                     <!-- HTTP 服务器 -->
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="8" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             Padding="16" Margin="0,0,0,12">
                         <DockPanel>
                             <CheckBox x:Name="httpServerSwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -1058,7 +1058,7 @@
                     <!-- 窗口使用时长统计 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Padding="16" Margin="0,0,0,12">
                         <DockPanel>
                             <CheckBox x:Name="usageStatsSwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -1081,7 +1081,7 @@
                     <!-- 开机自启动 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Padding="16" Margin="0,0,0,12">
                         <DockPanel>
                             <CheckBox x:Name="autoStartSwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -1124,7 +1124,7 @@
                         <!-- 数据卡片连接方式 -->
                         <Border Background="{DynamicResource BrushInputBG}" 
                                 BorderBrush="{DynamicResource BrushBorder}" 
-                                BorderThickness="1" CornerRadius="8" 
+                                BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                                 Padding="16" Margin="0,0,0,12">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
@@ -1183,7 +1183,7 @@
                     
                         <Border Background="{DynamicResource BrushInputBG}" 
                                 BorderBrush="{DynamicResource BrushBorder}" 
-                                BorderThickness="1" CornerRadius="6" 
+                                BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}" 
                                 Padding="12" Margin="0,0,0,8">
                             <StackPanel x:Name="templateListPanel"/>
                         </Border>
@@ -1238,7 +1238,7 @@
                     <!-- Ctrl + 数字 切换窗口 -->
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="8" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             Padding="16" Margin="0,0,0,12">
                         <DockPanel>
                             <CheckBox x:Name="windowSwitchHotkeySwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -1266,7 +1266,7 @@
                     <!-- 语音输入快捷键（启动识别 / 停止并粘贴到当前焦点） -->
                     <Border Background="{DynamicResource BrushInputBG}" 
                             BorderBrush="{DynamicResource BrushBorder}" 
-                            BorderThickness="1" CornerRadius="8" 
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             Padding="16" Margin="0,0,0,12">
                         <DockPanel>
                             <CheckBox x:Name="voiceInputHotkeySwitch" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -1388,7 +1388,7 @@
                                Margin="0,0,0,24"/>
 
                     <!-- 自动更新区域 -->
-                    <Border Background="{DynamicResource BrushBG}" CornerRadius="8" 
+                    <Border Background="{DynamicResource BrushBG}" CornerRadius="{DynamicResource CornerRadiusLarge}" 
                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                             Padding="16" Margin="0,0,0,16">
                         <StackPanel>
@@ -1487,7 +1487,7 @@
                     <!-- API 密钥 -->
                     <Border Background="{DynamicResource BrushInputBG}"
                             BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8"
+                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
                             Padding="16" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="{l:T settings.apiKey.title}"
@@ -1519,7 +1519,7 @@
                             <!-- 创建结果：完整密钥仅显示这一次 -->
                             <Border x:Name="apiKeyResultBox" Visibility="Collapsed"
                                     Background="{DynamicResource BrushBG}" BorderBrush="{DynamicResource BrushBorder}"
-                                    BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,10,0,0">
+                                    BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}" Padding="10" Margin="0,10,0,0">
                                 <StackPanel>
                                     <TextBlock Text="{l:T settings.apiKey.createdShowOnce}"
                                                Foreground="{DynamicResource BrushAccent}" FontSize="11" FontWeight="SemiBold"/>
