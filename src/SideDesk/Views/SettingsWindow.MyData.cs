@@ -1254,7 +1254,7 @@ namespace SideDesk
                 _ = Task.Run(async () =>
                 {
                     try { await render(); }
-                    catch { Dispatcher.InvokeAsync(() => { body.Children.Clear(); body.Children.Add(DetailTip(Framework.Lang.T("settings.statsFailedRetry"))); }); }
+                    catch { await Dispatcher.InvokeAsync(() => { body.Children.Clear(); body.Children.Add(DetailTip(Framework.Lang.T("settings.statsFailedRetry"))); }); }
                 });
             }
 
@@ -1301,7 +1301,7 @@ namespace SideDesk
             }
             catch
             {
-                Dispatcher.InvokeAsync(() =>
+                await Dispatcher.InvokeAsync(() =>
                 {
                     body.Children.Clear();
                     body.Children.Add(DetailTip(Framework.Lang.T("settings.readScreenTimeFailed")));
@@ -1320,7 +1320,7 @@ namespace SideDesk
                                      .ToList()))
                 .ToList();
 
-            Dispatcher.InvokeAsync(() =>
+            await Dispatcher.InvokeAsync(() =>
             {
                 body.Children.Clear();
                 if (grouped.Count == 0)
