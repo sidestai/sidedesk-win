@@ -1,0 +1,98 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# The release step creates releases; scope everything else to read-only.
+permissions:
+  contents: write
+
+# Every branch triggers a build, and there is exactly one self-hosted runner
+# taking ~11 min per build -- so without cancellation a couple of quick pushes
+# would queue for a long time. Cancel any superseded non-tag run. Tag builds
+# are never cancelled: those are the ones that publish a release.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+env:
+  PROJECT: SideDesk.csproj
+  CONFIGURATION: Release
+  # Framework-dependent by default: end users need the .NET 10 Desktop Runtime
+  # installed. Set to 'true' to bundle the runtime -- a much larger archive and
+  # a slower build, but it then runs on a clean Windows box with nothing on it.
+  SELF_CONTAINED: 'false'
+
+jobs:
+  build:
+    # Matches the custom label on the self-hosted runner.
+    runs-on: sidedesk-win
+
+    # A clean build is measured at ~10m43s on this runner. Leave generous
+    # headroom so a slow-but-healthy build is never mistaken for a hang.
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Surfaces the exact toolchain in the log. The runner already carries
+      # SDK 10.0.401, so no setup-dotnet step -- that would add a network
+      # dependency for no benefit on a pinned machine.
+      - name: Report toolchain
+        shell: pwsh
+        run: |
+          dotnet --version
+          dotnet --list-sdks
+          git --version
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          $params = @($env:PROJECT)
+          if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
+          dotnet restore @params
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $params = @($env:PROJECT, '-c', $env:CONFIGURATION, '-o', 'publish', '--no-restore')
+          if ($env:SELF_CONTAINED -eq 'true') {
+            $params += @('-r', 'win-x64', '--self-contained', 'true')
+          }
+          Write-Host "dotnet publish $($params -join ' ')"
+          dotnet publish @params
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+                 else { $env:GITHUB_SHA.Substring(0, 7) }
+          $name = "SideDesk-$tag-win-x64"
+          Write-Host "packaging $name.zip"
+          Compress-Archive -Path publish\* -DestinationPath "$name.zip" -Force
+          "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      # Tag pushes only. fail_on_unmatched_files guards against publishing an
+      # empty release if the archive name ever drifts from what Package wrote.
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ env.ARCHIVE_NAME }}.zip
+          generate_release_notes: true
+          fail_on_unmatched_files: true
