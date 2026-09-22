@@ -37,7 +37,8 @@ namespace SideDesk.Services
         /// <summary>监听地址</summary>
         public const string Host = "127.0.0.1";
         /// <summary>监听端口</summary>
-        public const int Port = 19191;
+        /// <summary>监听端口：RuntimeConfig 读取（环境变量 SIDESK_WS_PORT > runtime-config.json ws.port > 默认 19191，issue #39）</summary>
+        public static readonly int Port = Framework.RuntimeConfig.GetInt("ws.port", Framework.RuntimeConfig.WebSocketPortDefault);
 
         private string Prefix => $"http://{Host}:{Port}/";
 

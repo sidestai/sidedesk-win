@@ -1742,5 +1742,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ 소프트웨어 사용 통계 기능이 켜져 있지 않습니다",
   "window.webMode": "웹 모드",
   "window.webModeLoginRequired": "웹 모드 창은 먼저 로그인해야 합니다",
-  "window.windowLabel": "창: {0}"
+  "window.windowLabel": "창: {0}",
+  "onboarding.step2.title": "사이드바 사용법",
+  "onboarding.step2.body": "사이드바 가장자리에 마우스를 올리면 펼쳐지고, 우클릭으로 메뉴를 열 수 있어요",
+  "onboarding.step3.title": "뭔가 추가해 보세요",
+  "onboarding.step3.body": "우클릭으로 패널을 추가하세요: 웹페이지, 메모, 할 일, 대시보드. 플러그인 마켓에서 확장 설치도 가능해요",
+  "onboarding.step4.title": "나만의 스타일로",
+  "onboarding.step4.body": "설정에서 라이트/다크와 10가지 테마를 바꿀 수 있고, 사이드바 폭도 언제든 조절할 수 있어요"
 }

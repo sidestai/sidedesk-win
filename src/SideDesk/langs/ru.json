@@ -1742,5 +1742,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Вы не включили статистику использования программ",
   "window.webMode": "Веб-режим",
   "window.webModeLoginRequired": "Окна в веб-режиме требуют предварительного входа",
-  "window.windowLabel": "Окно: {0}"
+  "window.windowLabel": "Окно: {0}",
+  "onboarding.step2.title": "Как пользоваться панелью",
+  "onboarding.step2.body": "Наведите на край панели, чтобы развернуть её; правый клик открывает меню",
+  "onboarding.step3.title": "Добавьте что-нибудь",
+  "onboarding.step3.body": "Правый клик — добавить модули: сайты, заметки, задачи, дашборды или расширения из маркета",
+  "onboarding.step4.title": "Настройте под себя",
+  "onboarding.step4.body": "Светлая/тёмная тема и 10 цветовых схем в настройках; ширина меняется в любой момент"
 }

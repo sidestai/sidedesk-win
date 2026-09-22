@@ -1742,5 +1742,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ ソフトウェア使用統計機能が有効になっていません",
   "window.webMode": "ウェブモード",
   "window.webModeLoginRequired": "ウェブモードのウィンドウは先にログインが必要です",
-  "window.windowLabel": "ウィンドウ: {0}"
+  "window.windowLabel": "ウィンドウ: {0}",
+  "onboarding.step2.title": "サイドバーの使い方",
+  "onboarding.step2.body": "サイドバーにカーソルを合わせると展開します。右クリックでメニューを開けます",
+  "onboarding.step3.title": "何か追加しましょう",
+  "onboarding.step3.body": "右クリックでパネルを追加：Webページ、付箋、ToDo、ダッシュボード。プラグインマーケットからの拡張インストールも可能です",
+  "onboarding.step4.title": "自分らしくカスタマイズ",
+  "onboarding.step4.body": "設定でライト/ダークと10種類のテーマを切り替えられます。サイドバーの幅も自由に調整できます"
 }

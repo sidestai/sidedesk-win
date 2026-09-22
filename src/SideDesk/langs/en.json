@@ -1742,5 +1742,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Software usage statistics is not enabled",
   "window.webMode": "Web mode",
   "window.webModeLoginRequired": "Web-mode windows require login first",
-  "window.windowLabel": "Window: {0}"
+  "window.windowLabel": "Window: {0}",
+  "onboarding.step2.title": "How the sidebar works",
+  "onboarding.step2.body": "Hover the sidebar edge to expand it; right-click to open the menu",
+  "onboarding.step3.title": "Add something",
+  "onboarding.step3.body": "Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market",
+  "onboarding.step4.title": "Make it yours",
+  "onboarding.step4.body": "Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime"
 }

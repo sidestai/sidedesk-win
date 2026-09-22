@@ -1742,5 +1742,11 @@
   "window.usageStatisticsDisabledWarning": "⚠️ Você não ativou as estatísticas de uso de software",
   "window.webMode": "Modo web",
   "window.webModeLoginRequired": "Janelas em modo web exigem login primeiro",
-  "window.windowLabel": "Janela: {0}"
+  "window.windowLabel": "Janela: {0}",
+  "onboarding.step2.title": "Como usar a barra",
+  "onboarding.step2.body": "Passe o mouse na borda para expandi-la; clique com o botão direito abre o menu",
+  "onboarding.step3.title": "Adicione algo",
+  "onboarding.step3.body": "Clique direito para adicionar: páginas, notas, tarefas, painéis de dados — ou extensões da loja",
+  "onboarding.step4.title": "Deixe com a sua cara",
+  "onboarding.step4.body": "Tema claro/escuro e 10 esquemas de cor nas configurações; largura ajustável a qualquer momento"
 }

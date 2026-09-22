@@ -224,18 +224,6 @@
       "docRef": ""
     },
     {
-      "name": "Layout",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
-      "name": "LeftHoverEnabled",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
       "name": "LeftHoverEnabled",
       "file": "src/SideDesk/Settings.cs",
       "summary": "",
@@ -243,18 +231,6 @@
     },
     {
       "name": "LeftHoverWidth",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
-      "name": "LeftHoverWidth",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
-      "name": "LeftPanelWidth",
       "file": "src/SideDesk/Settings.cs",
       "summary": "",
       "docRef": ""
@@ -270,12 +246,6 @@
       "file": "src/SideDesk/Settings.cs",
       "summary": "运行时日志级别（app.log 文件写入门槛：Debug/Info/Warn/Error，默认 Info——Debug 级仅调试器可见不落盘）。环境变量 SIDESK_LOG_LEVEL 优先于此设置",
       "docRef": "docs/observability.md"
-    },
-    {
-      "name": "Monitors",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
     },
     {
       "name": "Monitors",
@@ -302,25 +272,7 @@
       "docRef": ""
     },
     {
-      "name": "RightHoverEnabled",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
       "name": "RightHoverWidth",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
-      "name": "RightHoverWidth",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
-      "name": "RightPanelWidth",
       "file": "src/SideDesk/Settings.cs",
       "summary": "",
       "docRef": ""
@@ -1063,6 +1015,12 @@
       "file": "src/SideDesk/Services/UiWarmup.cs",
       "summary": "场景预热（分级懒加载 Tier 1）：资源分三级——Tier 0 启动必须 / Tier 1 进场景即预热 / Tier 2 真用到才加载；本类承载 Tier 1，登记与触发分离、幂等、Background 优先级、失败只记日志。反例：语音模型 240MB 与 mermaid 8.4MB 永不预热",
       "docRef": ""
+    },
+    {
+      "name": "OnboardingService",
+      "file": "src/SideDesk/Services/OnboardingService.cs",
+      "summary": "首次使用引导多步通知编排：欢迎页/侧栏玩法/装点什么/调成你的样子（issue #40）",
+      "docRef": "docs/workflow.md"
     }
   ],
   "logCategories": [
