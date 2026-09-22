@@ -21,11 +21,19 @@ public sealed class VoiceOrbButton : IDisposable
 {
     private const double OrbSize = 56;
 
+    /// <summary>左指尾（弹层在按钮右侧时用，尖头朝左指向按钮）</summary>
+    private static readonly PointCollection LeftPointingTail = new() { new(7, 0), new(0, 5), new(7, 10) };
+    /// <summary>右指尾（弹层被自动翻到按钮左侧时用）</summary>
+    private static readonly PointCollection RightPointingTail = new() { new(0, 0), new(7, 5), new(0, 10) };
+
     private readonly Border _orb;
     private readonly TextBlock _centerLabel;
     private readonly Canvas _waveCanvas;
     private readonly Rectangle[] _bars = new Rectangle[5];
     private readonly Popup _bubble;
+    private readonly Grid _bubbleHost;
+    private readonly Border _bubbleCard;
+    private readonly Polygon _bubbleTail;
     private readonly TextBlock _bubbleText;
     private readonly DispatcherTimer _animTimer = new() { Interval = TimeSpan.FromMilliseconds(60) };
     private readonly Random _rand = new();
@@ -113,30 +121,34 @@ public sealed class VoiceOrbButton : IDisposable
         };
         _bubbleText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
 
-        var bubbleCard = new Border
+        _bubbleCard = new Border
         {
             Padding = new Thickness(10, 6, 10, 6),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
             Child = _bubbleText,
         };
-        bubbleCard.SetResourceReference(Border.BackgroundProperty, "BrushDialogBG");
-        bubbleCard.SetResourceReference(Border.BorderBrushProperty, "BrushBorder");
+        _bubbleCard.SetResourceReference(Border.BackgroundProperty, "BrushDialogBG");
+        _bubbleCard.SetResourceReference(Border.BorderBrushProperty, "BrushBorder");
 
-        var tail = new Polygon
+        // 尾巴默认左指（弹层在按钮右侧，尖头朝按钮）——尾形在 TailPoints(左指/右指) 里，弹层实际落在
+        // 按钮哪一侧由 Opened 时实测决定（贴屏幕右缘的侧栏会触发 WPF 自动翻边，尾巴要跟着翻）
+        _bubbleTail = new Polygon
         {
-            Points = new PointCollection { new(0, 0), new(7, 5), new(0, 10) },
+            Points = LeftPointingTail,
             VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(-1, 0, 0, 0), // 与卡片边框重叠 1px，避免接缝处露出底色
         };
-        tail.SetResourceReference(Shape.FillProperty, "BrushDialogBG");
+        _bubbleTail.SetResourceReference(Shape.FillProperty, "BrushDialogBG");
 
         var bubbleHost = new Grid();
         bubbleHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bubbleHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(bubbleCard, 0);
-        Grid.SetColumn(tail, 1);
-        bubbleHost.Children.Add(bubbleCard);
-        bubbleHost.Children.Add(tail);
+        bubbleHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(_bubbleCard, 1);
+        bubbleHost.Children.Add(_bubbleCard);
+        bubbleHost.Children.Add(_bubbleTail);
+        _bubbleHost = bubbleHost;
 
         _bubble = new Popup
         {
@@ -148,6 +160,7 @@ public sealed class VoiceOrbButton : IDisposable
             VerticalOffset = 14, // 气泡卡片垂直居中于圆形按钮
             Child = bubbleHost,
         };
+        _bubble.Opened += (_, _) => UpdateTailSide();
 
         _animTimer.Tick += (_, _) => AnimateBars();
     }
@@ -188,6 +201,28 @@ public sealed class VoiceOrbButton : IDisposable
 
     /// <summary>关闭气泡。</summary>
     public void HideBubble() => _bubble.IsOpen = false;
+
+    /// <summary>
+    /// 按弹层实际落点摆尾巴（#83 用户反馈：尾巴跑到气泡右侧，背对按钮）：
+    /// PlacementMode.Right 在贴屏幕右缘时会自动翻到左侧，尾巴必须跟着翻，否则永远指着远离按钮的方向。
+    /// 判定用屏幕坐标实测——比推断 WPF 的翻边规则可靠。
+    /// </summary>
+    private void UpdateTailSide()
+    {
+        try
+        {
+            var orbRight = _orb.PointToScreen(new Point(_orb.ActualWidth, 0)).X;
+            var popupLeft = _bubbleHost.PointToScreen(new Point(0, 0)).X;
+            var popupOnRight = popupLeft >= orbRight - 1; // 弹层在按钮右侧 → 尾巴在左
+            Grid.SetColumn(_bubbleTail, popupOnRight ? 0 : 2); // 三列布局 [尾][卡片][尾]：卡片恒在第 1 列
+            _bubbleTail.Points = popupOnRight ? LeftPointingTail : RightPointingTail;
+            _bubbleTail.Margin = popupOnRight ? new Thickness(-1, 0, 0, 0) : new Thickness(0, 0, -1, 0);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Debug("Voice", $"气泡尾巴方位判定失败（保持默认左指）: {ex.Message}");
+        }
+    }
 
     private void HideBubbleAfter(int ms) =>
         _ = System.Threading.Tasks.Task.Delay(ms).ContinueWith(
