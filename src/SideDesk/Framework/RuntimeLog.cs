@@ -35,10 +35,14 @@ namespace SideDesk.Framework
         private const int CrashKeepCount = 5;
 
         private static readonly object _lock = new();
-        private static readonly string _dir = Path.Combine(
+
+        /// <summary>测试缝隙：覆盖日志目录（集成测试隔离 LocalAppData 用；null=真实路径）</summary>
+        internal static string? DirOverride;
+
+        private static string _dir => DirOverride ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "Logs");
-        private static readonly string _filePath = Path.Combine(_dir, "app.log");
-        private static readonly string _crashPath = Path.Combine(_dir, "crash.log");
+        private static string _filePath => Path.Combine(_dir, "app.log");
+        private static string _crashPath => Path.Combine(_dir, "crash.log");
 
         /// <summary>app.log 完整路径</summary>
         public static string FilePath => _filePath;

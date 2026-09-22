@@ -11,7 +11,7 @@ namespace SideDesk
     /// <summary>
     /// AppBar 窗口基类，实现窗口停靠到屏幕边缘并保留屏幕空间
     /// </summary>
-    public class AppBarWindow : Window
+    public partial class AppBarWindow : Window
     {
         #region Configuration
 
@@ -49,6 +49,10 @@ namespace SideDesk
         private bool _isHoverExpanded = false;
         private bool _allowZOrderChange = false; // 自身主动发起 Z 序变更（全屏让位）时置 true，PreventMoveHook 据此放行
         private bool _fullscreenYielded = false; // 当前是否因全屏应用而让位（沉底）中——退出通知据此决定是否恢复
+        private IntPtr _yieldTriggerHwnd = IntPtr.Zero; // 触发本次让位的前台窗口——看门狗据此判断让位条件是否仍成立
+        private int _yieldInvalidTicks = 0; // 让位条件连续失效计数（过滤加载/切换的瞬时闪断，达阈值才恢复）
+        private const int YieldRecoverTicks = 6; // 250ms × 6 = 1.5s：Win+D 最小化游戏后侧栏恢复置顶的等待上限
+        private DispatcherTimer? _topmostWatchdog; // 常驻置顶看门狗：周期自检 topmost 位，兜底无消息的摘除路径（#52）
 
         #endregion
 
@@ -86,8 +90,24 @@ namespace SideDesk
             // 添加消息 Hook
             _hwndSource.AddHook(AppBarWndProc);
 
+            // 启动自查（fixes #35）：游戏先全屏、SideDesk 后注册时 ABN_FULLSCREENAPP 早已广播且不会补发——
+            // 主动扫描本屏是否已有全屏窗口，有则直接让位（不依赖前台：启动期前台归属可能已被自身启动流程抢占）
+            var fsWin = DetectFullscreenWindowOnMonitor(hwnd);
+            if (fsWin != IntPtr.Zero)
+            {
+                Framework.RuntimeLog.Info("AppBar", $"fullscreen window already on this monitor at startup (hwnd={fsWin}), yielding");
+                YieldToFullscreenBottom(hwnd, fsWin);   // 触发窗 = 扫到的全屏窗（非前台窗）
+            }
+
             // 锁定位置防止拖动
             LockPosition();
+
+            // 注册前窗口期（Loaded 前后）守卫尚未挂上，若已被 Win+D 等摘除置顶，此处一并自愈
+            EnsureTopmost(hwnd);
+
+            // 启动常驻置顶看门狗：Win+D 摘除 topmost 不伴随任何窗口消息（实测 #52），
+            // 事件触发点（WINDOWPOSCHANGED/ABN_POSCHANGED）可能永远等不到，周期自检兜底
+            StartTopmostWatchdog();
         }
 
         /// <summary>
@@ -96,6 +116,9 @@ namespace SideDesk
         public void UnregisterAppBar()
         {
             if (!IsAppBarRegistered) return;
+
+            _topmostWatchdog?.Stop();
+            _topmostWatchdog = null;
 
             Framework.RuntimeLog.Debug($"[AppBar] UnregisterAppBar called");
             LogEvent("AppBarUnregister");
@@ -338,11 +361,107 @@ namespace SideDesk
             {
                 var fg = NativeMethods.GetForegroundWindow();
                 if (fg == IntPtr.Zero || fg == myHwnd) return false; // 自己不可能是全屏触发者
+                // 显示桌面/任务视图的 shell 全屏宿主（explorer 进程，如「任务切换」窗）不算全屏应用：
+                // 第二次 Win+D 恢复窗口时伴随 ABN_FULLSCREENAPP(entering)（实测 #52），误判会让侧栏沉底数秒
+                NativeMethods.GetWindowThreadProcessId(fg, out uint fgPid);
+                if (fgPid != 0)
+                {
+                    try
+                    {
+                        var fgProc = System.Diagnostics.Process.GetProcessById((int)fgPid).ProcessName;
+                        if (fgProc.Equals("explorer", StringComparison.OrdinalIgnoreCase)) return false;
+                    }
+                    catch { /* 进程已退出等：继续按显示器比较判断 */ }
+                }
                 var fgMon = NativeMethods.MonitorFromWindow(fg, NativeMethods.MONITOR_DEFAULTTONEAREST);
                 var myMon = NativeMethods.MonitorFromWindow(myHwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
                 return fgMon != IntPtr.Zero && fgMon == myMon;
             }
             catch { return false; }   // 判断失败视为不同屏（保守：不让位，保持侧栏可见）
+        }
+
+        /// <summary>
+        /// 屏幕扫描版全屏检测：本屏是否存在覆盖 ≥95% 显示器区域的可见窗口（游戏/全屏视频）。
+        /// 与前台版的差异：不依赖前台归属——启动自查时前台可能已被自身启动流程抢占（issue #35）。
+        /// 排除自身进程窗口与系统壳层（桌面/任务栏）。
+        /// </summary>
+        private IntPtr DetectFullscreenWindowOnMonitor(IntPtr myHwnd)
+        {
+            var myMon = NativeMethods.MonitorFromWindow(myHwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
+            if (myMon == IntPtr.Zero) return IntPtr.Zero;
+            var mi = new MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
+            if (!NativeMethods.GetMonitorInfo(myMon, ref mi)) return IntPtr.Zero;
+
+            IntPtr found = IntPtr.Zero;
+            NativeMethods.EnumWindows((h, _) =>
+            {
+                if (h == myHwnd || !NativeMethods.IsWindowVisible(h)) return true;
+                NativeMethods.GetWindowThreadProcessId(h, out uint pid);
+                if (pid == (uint)Environment.ProcessId) return true; // 自身其他 bar 不算游戏（托管 API，免 P/Invoke）
+
+                // 系统级"假全屏"层排除：壳层（桌面/任务栏）恒覆盖全屏；
+                // IME 宿主（TextInputHost/CoreWindow）与显卡覆盖层（NVIDIA Overlay 等）
+                // rect 同样四边顶满但非可交互窗口——实测本机常驻（issue #35 取证），不排除会让侧栏永远不起。
+                int ex = NativeMethods.GetWindowLong(h, -20 /* GWL_EXSTYLE */);
+                if ((ex & 0x08000000) != 0) return true;  // WS_EX_NOACTIVATE：IME/覆盖层特征
+                if ((ex & 0x00000020) != 0) return true;  // WS_EX_TRANSPARENT：点击穿透层
+                var sb = new System.Text.StringBuilder(64);
+                NativeMethods.GetClassName(h, sb, 64);
+                var cls = sb.ToString();
+                if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd"
+                    or "Windows.UI.Core.CoreWindow"          // IME 宿主 TextInputHost 等
+                    or "CEF-OSC-WIDGET"                      // NVIDIA Overlay
+                    or "Xaml_WindowedPopupClass") return true;
+
+                NativeMethods.GetWindowRect(h, out var r);
+                // 真全屏 = 覆盖整个 monitor（含任务栏区域）；普通最大化窗口只覆盖 work area
+                // （Bottom 停在任务栏上沿，差 ~48px），按面积比 ≥95% 会误判最大化窗口为全屏。
+                // 用 8px 容差比对四边：横纵都顶满 monitor 边界才算全屏。
+                const int Tolerance = 8;
+                if (r.Left <= mi.rcMonitor.Left + Tolerance && r.Right >= mi.rcMonitor.Right - Tolerance &&
+                    r.Top <= mi.rcMonitor.Top + Tolerance && r.Bottom >= mi.rcMonitor.Bottom - Tolerance)
+                {
+                    found = h;
+                    return false; // 找到即停
+                }
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        /// <summary>置底让位（含 PreventMoveHook 放行包裹；幂等可重复调用）</summary>
+        private void YieldToFullscreenBottom(IntPtr hwnd, IntPtr trigger)
+        {
+            // 记录触发本次让位的窗口，供看门狗判活（#52）。**必须由调用方给出**：
+            // 启动自查是按屏幕扫描判定让位的，此时全屏窗未必是前台窗——若在此盲取
+            // GetForegroundWindow()，看门狗会把「触发窗不是全屏」判为条件失效而撤销让位
+            // （实测：侧栏让位 3 秒后又盖回游戏上，#35 的修复被看门狗抵消）。
+            _yieldTriggerHwnd = trigger;
+            _allowZOrderChange = true;
+            try
+            {
+                NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_BOTTOM, 0, 0, 0, 0,
+                    SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
+                _fullscreenYielded = true;
+            }
+            finally { _allowZOrderChange = false; }
+        }
+
+        /// <summary>全屏退出后恢复常驻置顶（与 MainWindow.xaml Topmost=True 一致）</summary>
+        private void RestoreTopmostAfterFullscreen(IntPtr hwnd)
+        {
+            _allowZOrderChange = true;
+            try
+            {
+                NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_TOPMOST, 0, 0, 0, 0,
+                    SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
+            }
+            finally { _allowZOrderChange = false; }
+            _fullscreenYielded = false;
+            _yieldTriggerHwnd = IntPtr.Zero;   // 让位结束：清触发窗，看门狗不再据此判活（#52）
+            _yieldInvalidTicks = 0;
+            Framework.RuntimeLog.Debug("[AppBar] 全屏让位结束（退出通知或看门狗自检），恢复常驻置顶");
+            LogEvent("FullscreenYieldRestored");
         }
 
         private APPBARDATA CreateAppBarData(IntPtr hwnd)
@@ -362,6 +481,30 @@ namespace SideDesk
                 return IntPtr.Zero;
             }
 
+            // 常驻置顶守卫（#52）：Win+D 显示桌面会把非任务栏窗口从置顶层摘除——异步且不伴随任何
+            // 窗口消息（WM_WINDOWPOSCHANGING 拦截不到，实测见 #52），之后被任意普通窗口盖住"消失"。
+            // 策略：能拦的拦（Z 序摘除方向），拦不了的靠 EnsureTopmost 自愈（多触发点 + 看门狗兜底）。
+            // 自身全屏让位/恢复置顶经 _allowZOrderChange 放行，不进此守卫。
+            if (!_allowZOrderChange)
+            {
+                if (msg == WindowMessage.WM_WINDOWPOSCHANGING)
+                {
+                    // 拦截"摘除置顶"方向的 Z 序变更（HWND_NOTOPMOST / HWND_BOTTOM），追加 SWP_NOZORDER 保住置顶；
+                    // 置顶带内重排（HWND_TOP 等）不受影响
+                    var pos = Marshal.PtrToStructure<WINDOWPOS>(lParam);
+                    if (IsTopmostRemoval(pos))
+                    {
+                        pos.flags |= SetWindowPosFlags.SWP_NOZORDER;
+                        Marshal.StructureToPtr(pos, lParam, true);
+                    }
+                }
+                else if (msg == WindowMessage.WM_WINDOWPOSCHANGED)
+                {
+                    // 自愈触发点之一：topmost 若经其他路径丢失（守卫挂上前被摘除等），借位置变化时机恢复
+                    EnsureTopmost(hwnd);
+                }
+            }
+
             if (msg == _callbackMessageId)
             {
                 int notify = wParam.ToInt32();
@@ -369,40 +512,27 @@ namespace SideDesk
                 {
                     case AppBarNotify.ABN_POSCHANGED:
                         // 不自动重新定位，避免无限循环
-                        // 原 SidebarDiagnostics 项目也禁用了此处理
+                        // 原 SidebarDiagnostics 项目也禁用了此处理；
+                        // 但 Win+D 显示桌面会伴随此通知（实测约 100ms 后到达），顺带自检 topmost 位
+                        EnsureTopmost(hwnd);
                         break;
 
                     case AppBarNotify.ABN_FULLSCREENAPP:
                         // 全屏让位（ABN_FULLSCREENAPP 是全局通知，不区分显示器）：
                         // 只对"与自身同屏"的全屏应用让位——副屏放全屏视频不应把主屏侧栏压底；
-                        // 且只在自己让过位后才恢复置顶，避免虚假恢复干扰 Z 序、错过退出通知时侧栏永久沉底
+                        // 且只在自己让过位后才恢复置顶，避免虚假恢复干扰 Z 序。
+                        // 决策收敛到 AppBarFullscreenPolicy（与启动自查共用，两路行为一致，fixes #35）；
+                        // 退出通知可能不来（如 Win+D 最小化游戏时实测缺席）→ 看门狗让位自检兜底恢复（#52）
                         bool fullscreenEntering = lParam.ToInt64() != 0;
-                        if (fullscreenEntering)
+                        switch (AppBarFullscreenPolicy.Decide(fullscreenEntering, IsFullscreenAppOnMyMonitor(hwnd), _fullscreenYielded))
                         {
-                            if (IsFullscreenAppOnMyMonitor(hwnd))
-                            {
-                                _allowZOrderChange = true;
-                                try
-                                {
-                                    // 全屏进入，置底
-                                    NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_BOTTOM, 0, 0, 0, 0,
-                                        SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
-                                    _fullscreenYielded = true;
-                                }
-                                finally { _allowZOrderChange = false; }
-                            }
-                        }
-                        else if (_fullscreenYielded)
-                        {
-                            _allowZOrderChange = true;
-                            try
-                            {
-                                // 全屏退出，恢复常驻置顶（与 MainWindow.xaml Topmost=True 保持一致）
-                                NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_TOPMOST, 0, 0, 0, 0,
-                                    SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
-                            }
-                            finally { _allowZOrderChange = false; }
-                            _fullscreenYielded = false;
+                            case AppBarFullscreenAction.Yield:
+                                // 通知路径由前台全屏窗触发，触发窗取前台窗（#52 判活依据）
+                                YieldToFullscreenBottom(hwnd, NativeMethods.GetForegroundWindow());
+                                break;
+                            case AppBarFullscreenAction.Restore:
+                                RestoreTopmostAfterFullscreen(hwnd);
+                                break;
                         }
                         break;
                 }
@@ -444,6 +574,7 @@ namespace SideDesk
             }
             return IntPtr.Zero;
         }
+
 
         /// <summary>返回目标显示器的句柄+信息（句柄用于查该屏 DPI，保证 DPI 与坐标同源）。</summary>
         private (IntPtr handle, MONITORINFO info) GetTargetMonitorEx()

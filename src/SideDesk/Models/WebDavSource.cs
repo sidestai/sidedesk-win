@@ -46,7 +46,8 @@ namespace SideDesk.Models
     {
         private const string DbKey = "webdav_sources";
         private static readonly string _filePath;
-        private static List<WebDavSource> _sources;
+        // 由静态构造函数中的 Load() 填充；此处给空列表兜底
+        private static List<WebDavSource> _sources = new List<WebDavSource>();
         private static readonly object _lock = new object();
 
         static WebDavSourceManager()

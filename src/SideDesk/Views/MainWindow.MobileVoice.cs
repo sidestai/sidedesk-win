@@ -82,7 +82,7 @@ namespace SideDesk
         /// <summary>手机松手：停止识别，把累计文字粘贴到当前焦点位置（仅 owner 窗口处理；识别收尾略有延迟，与热键路径同为同步取文本方式）</summary>
         private void MobileVoice_OnSessionStop()
         {
-            Dispatcher.BeginInvoke(new Action(() =>
+            Dispatcher.BeginInvoke(new Action(async () =>
             {
                 try
                 {
@@ -91,7 +91,7 @@ namespace SideDesk
                     if (!svc.IsUiClaimedBy(this)) return;
 
                     var panel = VoiceHotkeyPanel;
-                    string text = panel?.StopVoiceFromRemote() ?? "";
+                    string text = panel != null ? await panel.StopVoiceFromRemoteAsync() : "";
                     svc.ReleaseUiClaim(this);
                     if (string.IsNullOrWhiteSpace(text)) return;
 
@@ -114,7 +114,7 @@ namespace SideDesk
         /// </summary>
         private void MobileVoice_OnSessionAborted()
         {
-            Dispatcher.BeginInvoke(new Action(() =>
+            Dispatcher.BeginInvoke(new Action(async () =>
             {
                 try
                 {
@@ -123,7 +123,7 @@ namespace SideDesk
                     if (!svc.IsUiClaimedBy(this)) return;
 
                     var panel = VoiceHotkeyPanel;
-                    string text = panel?.StopVoiceFromRemote() ?? "";
+                    string text = panel != null ? await panel.StopVoiceFromRemoteAsync() : "";
                     svc.ReleaseUiClaim(this);
                     if (string.IsNullOrWhiteSpace(text)) return;
 

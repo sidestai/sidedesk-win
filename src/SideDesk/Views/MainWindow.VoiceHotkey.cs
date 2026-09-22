@@ -48,16 +48,23 @@ namespace SideDesk
             try
             {
                 // 同键切换：本次按键已由停止事件结束录音，跳过紧随的启动事件实现「再按一次停止」
-                if ((DateTime.UtcNow - _lastVoiceStopAt).TotalMilliseconds < 500) return;
+                if ((DateTime.UtcNow - _lastVoiceStopAt).TotalMilliseconds < 500)
+                {
+                    Framework.RuntimeLog.Info("[VoiceHotkey] start 被压制（500ms 停后窗口）"); // #82 取证
+                    return;
+                }
 
                 var panel = VoiceHotkeyPanel;
-                if (panel == null) return;
+                if (panel == null) { Framework.RuntimeLog.Info("[VoiceHotkey] start 早退：无语音面板"); return; }
                 // 已有主窗口在录音则不重复启动
-                if (panel.IsVoiceRecording) return;
+                if (panel.IsVoiceRecording) { Framework.RuntimeLog.Info("[VoiceHotkey] start 早退：已在录音"); return; }
                 foreach (Window w in Application.Current.Windows)
                 {
                     if (w is MainWindow other && other != this && other.VoiceHotkeyPanel?.IsVoiceRecording == true)
+                    {
+                        Framework.RuntimeLog.Info("[VoiceHotkey] start 早退：其他窗口录音中"); // #82 取证
                         return;
+                    }
                 }
 
                 if (!panel.StartVoiceFromHotkey()) return;
@@ -85,26 +92,31 @@ namespace SideDesk
             catch { }
         }
 
-        /// <summary>停止热键：结束识别，把累计文字粘贴到当前焦点位置</summary>
-        private void VoiceHotkey_OnStop()
+        /// <summary>停止热键：结束识别（等待引擎尾段冲刷），把累计文字粘贴到当前焦点位置</summary>
+        private async void VoiceHotkey_OnStop()
         {
             try
             {
                 var panel = VoiceHotkeyPanel;
-                if (panel == null) return;
+                if (panel == null) { Framework.RuntimeLog.Info("[VoiceHotkey] stop 早退：无语音面板"); return; }
                 // 未在录音：停止事件无事可做（同键切换时由后续启动事件开始录音）
-                if (!panel.IsVoiceRecording) return;
+                if (!panel.IsVoiceRecording) { Framework.RuntimeLog.Info("[VoiceHotkey] stop 早退：未在录音（状态与UI可能脱节，#82 取证）"); return; }
 
-                string text = panel.StopVoiceFromHotkey();
-                // 本次按键已完成停止：同键切换时压制各窗口紧随的启动事件，实现「再按一次停止」
+                // 停止已受理即打点：同键切换时压制各窗口紧随的启动事件，实现「再按一次停止」
+                // （须在 await 前打点——冲刷期间到来的启动事件也属"本次按键"）
                 _lastVoiceStopAt = DateTime.UtcNow;
+                string text = await panel.StopVoiceFromHotkeyAsync();
+                // ASR 观测（#82）：识别文本必须留痕——此前空文本静默 return，语音链路断在应用侧无从取证
+                Framework.RuntimeLog.Info($"[VoiceHotkey] ASR 结果: " + (string.IsNullOrWhiteSpace(text) ? "(空)" : $"[{text.Length}字] {text}"));
                 if (string.IsNullOrWhiteSpace(text)) return;
 
                 // 浮动窗保留最终文本，方便继续查看或点「问AI」
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
                     ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
 
-                PasteTextToForeground(text);
+                // Agent 网关桥（#65/#80）：auto 模式下全量文本先经边车三分类
+                // （PASTE/CHAT/AGENT），paste/失败回退粘贴；prefix 模式维持前缀门。
+                RouteOrPaste(text, PasteTextToForeground);
             }
             catch (Exception ex)
             {
@@ -112,22 +124,54 @@ namespace SideDesk
             }
         }
 
-        /// <summary>按钮按住说话结束（松开）：累计文本显示到 AI推荐 浮动窗，并复制到剪贴板</summary>
+        /// <summary>
+        /// 按钮按住说话结束（松开）：累计文本显示到 AI推荐 浮动窗，并复制到剪贴板。
+        /// 任务前缀文本同热键路径一样路由下发（#65/#69）——按钮是语音主入口，接线不可缺。
+        /// </summary>
         private void VoiceButton_OnCompleted(string text)
         {
             try
             {
+                // ASR 观测（#82）：按钮路径同样留痕（空文本不再静默）
+                Framework.RuntimeLog.Info($"[VoiceButton] ASR 结果: " + (string.IsNullOrWhiteSpace(text) ? "(空)" : $"[{text.Length}字] {text}"));
                 if (string.IsNullOrWhiteSpace(text)) return;
 
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
                     ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
 
-                try { Clipboard.SetText(text); } catch { }
+                RouteOrPaste(text, t => { try { Clipboard.SetText(t); } catch { } });
             }
             catch (Exception ex)
             {
                 Framework.RuntimeLog.Debug($"[VoiceButton] finish error: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// 语音文本统一出口（#80）：routeMode=auto → 全量先 dispatch 三分类，
+        /// 结果为 paste 或失败（null）时回退本地动作（粘贴/复制）；routeMode=prefix → 维持「任务」前缀门。
+        /// 回退动作经 Dispatcher 回 UI 线程（剪贴板与 SendInput 均要求）。
+        /// </summary>
+        private static void RouteOrPaste(string text, Action<string> fallback)
+        {
+            var auto = Framework.Tuning.String("router", "routeMode", "auto") == "auto";
+            if (!auto)
+            {
+                if (Services.AgentGateway.AgentGatewayClient.LooksLikeTask(text))
+                {
+                    _ = Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
+                    return;
+                }
+                fallback(text);
+                return;
+            }
+            _ = Task.Run(async () =>
+            {
+                var mode = await Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
+                Framework.RuntimeLog.Info($"[VoiceHotkey] 路由结果: mode={mode ?? "null(失败)"}"); // #82 取证链
+                if (mode != "chat" && mode != "agent")
+                    System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => fallback(text));
+            });
         }
 
         /// <summary>把文本粘贴到当前前台窗口的焦点位置（记录前台窗口 → 剪贴板 → 模拟 Ctrl+V → 恢复原剪贴板文本）</summary>

@@ -2,15 +2,26 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041</TargetFramework>
+    <!-- RID 与主工程一致（ProjectReference 传递 RID，assets 需含 win-x64 目标——issue #44）；
+         输出路径不带 RID 后缀，保持既有路径（TestKit 探测/插件加载依赖） -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <RootNamespace>SideDesk.TestKit</RootNamespace>
+    <!-- CA2255：TempEnv.PurgeStaleRoots 用 [ModuleInitializer] 在模块加载时清理超过 24 小时的
+         临时残留目录。分析器的顾虑是「库里的模块初始化器会在每次加载时运行」—— 对测试基建而言
+         这正是想要的行为（每次测试进程启动先回收上一轮残留），故按项目声明豁免，
+         而不在每个调用点散 #pragma。 -->
+    <NoWarn>$(NoWarn);CA2255</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.*" />
+    <!-- pin 并随 TFM 对齐到 10.0.12（#98）：原 9.* 会与主工程的 10.0.12 共存，
+         同一进程里出现两套 Microsoft.Data.Sqlite 是不必要的风险 -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
   </ItemGroup>
 
 </Project>

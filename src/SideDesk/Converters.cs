@@ -8,9 +8,10 @@ namespace SideDesk
 {
     public class IntToStringConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
-            string _format = (string)parameter;
+            // 参数来自 XAML ConverterParameter（未设置时为 null）；显式转换语义与原来一致（非字符串仍抛 InvalidCastException）
+            string? _format = (string?)parameter;
 
             if (string.IsNullOrEmpty(_format))
             {
@@ -22,7 +23,7 @@ namespace SideDesk
             }
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             int _return = 0;
 
@@ -34,14 +35,14 @@ namespace SideDesk
 
     public class PercentConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             double _value = (double)value;
 
             return string.Format("{0:0}%", _value);
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return null!;
         }
@@ -49,12 +50,12 @@ namespace SideDesk
 
     public class BoolInverseConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return !(bool)value;
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return !(bool)value;
         }
@@ -62,14 +63,14 @@ namespace SideDesk
 
     public class MetricLabelConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             string _value = (string)value;
 
             return string.Format("{0}:", _value);
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return null!;
         }
@@ -77,14 +78,14 @@ namespace SideDesk
 
     public class FontToSpaceConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             int _value = (int)value;
 
             return new Thickness(0, 0, _value * 0.4d, 0);
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return null!;
         }
@@ -92,14 +93,14 @@ namespace SideDesk
 
     public class BoolToFontWeightConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             if (value is bool b && b)
                 return FontWeights.Bold;
             return FontWeights.Normal;
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return value is FontWeight fw && fw == FontWeights.Bold;
         }
@@ -107,14 +108,14 @@ namespace SideDesk
 
     public class IntToCornerRadiusConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             if (value is int i)
                 return new CornerRadius(i);
             return new CornerRadius(0);
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return null!;
         }
@@ -122,7 +123,7 @@ namespace SideDesk
 
     public class IntToThicknessConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             if (value is int i)
             {
@@ -138,7 +139,7 @@ namespace SideDesk
             return new Thickness(0);
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return null!;
         }
@@ -146,7 +147,7 @@ namespace SideDesk
 
     public class StringToSolidColorBrushConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             try
             {
@@ -160,7 +161,7 @@ namespace SideDesk
             return Brushes.Transparent;
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
         {
             return null!;
         }

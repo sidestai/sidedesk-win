@@ -223,7 +223,7 @@ public partial class AddShortcutDialog : Window
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[AddShortcut] create profile dir failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("AddShortcut", $"create profile dir failed: {ex.Message}");
             ThemedMessageBox.Show(this, Framework.Lang.T("common.operationFailed"), Framework.Lang.T("common.notice"));
             return null;
         }
@@ -473,6 +473,7 @@ public partial class AddShortcutDialog : Window
                     Icon = string.IsNullOrEmpty(iconBox.Text.Trim()) ? null : iconBox.Text.Trim(),
                     Url = url,
                     IsAppMode = appModeCheck.IsChecked ?? false,
+                    UseBuiltinBrowser = useBuiltinCheck.IsChecked ?? false,
                     BrowserId = browserId,
                     ProfileId = profileId,
                     BackgroundColor = _selectedColor
@@ -513,6 +514,8 @@ public class ShortcutResult
     public string? Icon { get; set; }
     public string Url { get; set; } = "";
     public bool IsAppMode { get; set; } = false;
+    /// <summary>是否用内置 WebView2 弹窗打开（页内悬浮分享按钮，#57）</summary>
+    public bool UseBuiltinBrowser { get; set; } = false;
     public string? BrowserId { get; set; }
     public string? ProfileId { get; set; }
     public string BackgroundColor { get; set; } = "#3498DB";

@@ -9,7 +9,7 @@ namespace SideDesk.Tests
     public class RuntimeConfigTests : IDisposable
     {
         private readonly string _dir = Path.Combine(Path.GetTempPath(), "sidedesk-rc-test-" + Guid.NewGuid().ToString("N"));
-        private readonly string _origEnv;
+        private readonly string? _origEnv;
 
         public RuntimeConfigTests()
         {
@@ -46,7 +46,7 @@ namespace SideDesk.Tests
         [InlineData("8080", null, 19191, 8080)]   // 文件 > 默认
         [InlineData("8080", "9090", 19191, 9090)] // 环境 > 文件 > 默认
         [InlineData(null, "9090", 19191, 9090)]   // 环境 > 默认
-        public void 整数三层优先级(string fileVal, string envVal, int defaultValue, int expected)
+        public void 整数三层优先级(string? fileVal, string? envVal, int defaultValue, int expected)
         {
             WriteConfig(fileVal != null ? $"{{\"ws.port\": {fileVal}}}" : "{}");
             if (envVal != null) Environment.SetEnvironmentVariable("SIDESK_WS_PORT", envVal);
@@ -83,7 +83,7 @@ namespace SideDesk.Tests
         [InlineData("true", true)]
         [InlineData("false", false)]
         [InlineData(null, true)] // 环境变量缺失回落文件/默认
-        public void 布尔环境变量解析(string envVal, bool expected)
+        public void 布尔环境变量解析(string? envVal, bool expected)
         {
             WriteConfig("{\"flag\": true}");
             if (envVal != null) Environment.SetEnvironmentVariable("SIDESK_FLAG", envVal);
