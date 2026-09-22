@@ -12,7 +12,7 @@ namespace SideDesk.Controls;
 
 /// <summary>
 /// 语音面板模型选择器（#71）：按住说话按钮上方的一行"当前模型"，点击向上弹出选择器——
-/// 三段式：微屏提供的 API（内置预设，已配 Key 的）/ 分割线 / 已添加自定义模型列表 / 底部"添加自定义模型"。
+/// 两段式（#119 用户反馈整改）：已配置模型扁平列出（内置+自定义合并、当前选中必在内）/ 分割线 / "添加自定义模型"。
 /// 选中即持久化（AIConfigManager.SelectModel），chat 路径按选中模型下发。
 /// 主题（#80 用户反馈修复）：Popup 内容**不在视觉树上**——前景继承断链（文字落系统默认黑，
 /// 深色主题下看不清）且静态取色不随主题切换。故所有颜色一律 SetResourceReference（动态资源引用），
@@ -41,7 +41,6 @@ public static class VoiceModelPicker
             Padding = new Thickness(2, 3, 2, 3),
             Cursor = Cursors.Hand,
             Child = text,
-            ToolTip = Framework.Lang.T("voice.model.providedApi"),
         };
         row.MouseLeftButtonUp += (_, _) => TogglePopup(row, text, onChanged);
         return row;
@@ -88,33 +87,24 @@ public static class VoiceModelPicker
         _popup.IsOpen = true;
     }
 
-    /// <summary>构建三段式面板（纯构建，便于单测断言段结构）。</summary>
+    /// <summary>构建两段式面板（#119）：已配置模型扁平列出 / 分割线 / 添加自定义模型。</summary>
     internal static StackPanel BuildPanel(TextBlock label, Action? onChanged, Action close)
     {
         var panel = new StackPanel { Orientation = Orientation.Vertical, MinWidth = 220 };
 
-        // ① 微屏提供的 API（内置；已配 Key 的可直接选）
-        panel.Children.Add(SectionHeader("voice.model.providedApi"));
-        var builtins = AIConfigManager.GetBuiltinModels().Where(m => AIConfigManager.IsProviderConfigured(m.Id)).ToList();
-        if (builtins.Count == 0)
-            panel.Children.Add(HintText("voice.model.noBuiltin"));
-        foreach (var m in builtins)
-            panel.Children.Add(ModelRow(m, label, onChanged, close, deletable: false));
+        // ① 已配置的模型（内置+自定义扁平合并；自定义可删）——顶部行显示的当前选中必在内
+        var configured = ConfiguredListForPicker();
+        if (configured.Count == 0)
+            panel.Children.Add(HintText("voice.model.none"));
+        foreach (var m in configured)
+            panel.Children.Add(ModelRow(m, label, onChanged, close, deletable: m.Region == "custom"));
 
         // ② 分割线
         var sep = new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6) };
         sep.SetResourceReference(Border.BackgroundProperty, "BrushBorder");
         panel.Children.Add(sep);
 
-        // ③ 已添加自定义模型
-        panel.Children.Add(SectionHeader("voice.model.customList"));
-        var customs = AIConfigManager.GetCustomModels();
-        if (customs.Count == 0)
-            panel.Children.Add(HintText("voice.model.noCustom"));
-        foreach (var m in customs)
-            panel.Children.Add(ModelRow(m, label, onChanged, close, deletable: true));
-
-        // ④ 底部：添加自定义模型
+        // ③ 分割线下唯一入口：添加自定义模型
         var add = new Button
         {
             Content = Framework.Lang.T("voice.model.addCustom"),
@@ -137,6 +127,20 @@ public static class VoiceModelPicker
         };
         panel.Children.Add(add);
         return panel;
+    }
+
+    /// <summary>
+    /// 选择器展示列表（#119）：复用 GetConfiguredModels()（已配 Key、按预设顺序、语言过滤），
+    /// 再兜底把**当前选中**补进去——顶部行显示的就是它，若其 Key 恰好缺失被过滤掉，
+    /// 列表里反而找不到当前模型，看起来像"丢了"。
+    /// </summary>
+    internal static List<AIModelInfo> ConfiguredListForPicker()
+    {
+        var list = AIConfigManager.GetConfiguredModels();
+        var sel = AIConfigManager.GetSelectedModel();
+        if (sel != null && list.All(m => m.Id != sel.Id))
+            list.Insert(0, sel);
+        return list;
     }
 
     private static FrameworkElement ModelRow(AIModelInfo model, TextBlock label, Action? onChanged, Action close, bool deletable)
@@ -194,20 +198,6 @@ public static class VoiceModelPicker
             close();
         };
         return row;
-    }
-
-    private static TextBlock SectionHeader(string key)
-    {
-        var t = new TextBlock
-        {
-            Text = Framework.Lang.T(key),
-            FontSize = 10,
-            FontWeight = FontWeights.SemiBold,
-            Opacity = 0.75,
-            Margin = new Thickness(6, 2, 6, 2),
-        };
-        t.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
-        return t;
     }
 
     private static TextBlock HintText(string key)
