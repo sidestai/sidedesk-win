@@ -1,23 +1,27 @@
 name: Build
 
+# Build + package on the self-hosted Windows runner.
+#
+# Releases are deliberately NOT handled here. The repo already has
+# release.yml, which owns everything under a v* tag (three-environment
+# staging/production pipeline, signing, CDN upload). Handling tags here too
+# would make both workflows create a Release for the same tag.
 on:
   push:
     branches: ['**']
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
-# The release step creates releases; scope everything else to read-only.
 permissions:
-  contents: write
+  contents: read
 
 # Every branch triggers a build, and there is exactly one self-hosted runner
-# taking ~11 min per build -- so without cancellation a couple of quick pushes
-# would queue for a long time. Cancel any superseded non-tag run. Tag builds
-# are never cancelled: those are the ones that publish a release.
+# taking ~11 min per build, so a couple of quick pushes would queue for a long
+# time. Always cancel a superseded run -- with no tag builds here, there is
+# nothing that must be allowed to finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+  cancel-in-progress: true
 
 env:
   PROJECT: SideDesk.csproj
@@ -72,9 +76,8 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
-                 else { $env:GITHUB_SHA.Substring(0, 7) }
-          $name = "SideDesk-$tag-win-x64"
+          $label = "$env:GITHUB_SHA".Substring(0, 7)
+          $name = "SideDesk-$label-win-x64"
           Write-Host "packaging $name.zip"
           Compress-Archive -Path publish\* -DestinationPath "$name.zip" -Force
           "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
@@ -86,13 +89,3 @@ jobs:
           path: ${{ env.ARCHIVE_NAME }}.zip
           if-no-files-found: error
           retention-days: 30
-
-      # Tag pushes only. fail_on_unmatched_files guards against publishing an
-      # empty release if the archive name ever drifts from what Package wrote.
-      - name: Create release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
-        with:
-          files: ${{ env.ARCHIVE_NAME }}.zip
-          generate_release_notes: true
-          fail_on_unmatched_files: true
