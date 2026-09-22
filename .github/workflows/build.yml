@@ -112,10 +112,15 @@ jobs:
           Write-Host "  -> $((Get-Item "$name.zip").Length / 1MB -as [int]) MB"
           "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
 
+      # 产物只对主干上传（#103）：实测 17 个 artifact 累计 838MB，而私有仓 GitHub Free
+      # 的 artifact 存储额度是 500MB —— 已超。PR/特性分支跑构建只为验证「可发布性」，
+      # 不必留 35MB 产物；主干留包即可满足「每个合并点有可下载安装包」的诉求。
       - name: Upload artifact
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARCHIVE_NAME }}
           path: ${{ env.ARCHIVE_NAME }}.zip
           if-no-files-found: error
-          retention-days: 30
+          # 30 → 14 天（#103）：主干留两周足够回溯，配合「只对主干上传」把占用压回配额内
+          retention-days: 14
