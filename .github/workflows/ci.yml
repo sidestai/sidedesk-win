@@ -24,7 +24,7 @@ jobs:
   build-test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # windows-latest 镜像已预装 .NET 10 SDK，而 global.json 锁的是 10.0.100-rc.2
       # （rollForward:latestFeature + allowPrerelease）——同 major.minor 内向前滚动即可命中自带 SDK。
@@ -98,7 +98,7 @@ jobs:
   gates:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # 五道门禁合并为一个 pwsh 步骤。原先每道是「shell: powershell 里再起一个 powershell -File」，
       # 一道两个进程，冷启动实测 1.17s/次 —— 5 道白扔约 11s；同宿主内 & 串行则零额外启动。
@@ -134,7 +134,7 @@ jobs:
           Write-Host '五道门禁全部通过'
 
       - name: 安装 Node（TS 边车检查用；边车靠 node 原生 type-stripping 直跑 .ts）
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           # npm 走缓存：gateway/package-lock.json 未变时免去 npm ci 的下载
