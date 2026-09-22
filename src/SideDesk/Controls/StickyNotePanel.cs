@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -80,55 +81,7 @@ namespace SideDesk.Controls
 
             if (!reuseWindow)
             {
-                _dialog = new Window
-                {
-                    Title = Framework.Lang.T("common.stickyNotes"),
-                    Width = 420,
-                    Height = height,
-                    Left = left,  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
-                    Top = top,
-                    WindowStartupLocation = WindowStartupLocation.Manual,
-                    ResizeMode = ResizeMode.NoResize,  // 改为不可调整大小
-                    WindowStyle = WindowStyle.None,     // 移除标题栏
-                    AllowsTransparency = true,          // 允许透明
-                    Background = Brushes.Transparent,   // 透明背景
-                    Owner = owner,
-                    ShowInTaskbar = false               // 不显示在任务栏
-                };
-                _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
-                _dialog.SetBinding(Window.BackgroundProperty,
-                    new System.Windows.Data.Binding("Background") { Source = owner });
-
-                _dialog.Closing += (s, e) => SaveIfChanged();
-                // 真关闭（应用退出）时才释放；Hide 路径保留宿主以复用
-                _dialog.Closed += (s, e) => DisposePreview();
-
-                _dialog.KeyDown += (s, e) =>
-                {
-                    if (e.Key == Key.Escape)
-                    {
-                        // ESC 两段语义（#87）：预览态 → 编辑态 → 关闭（关闭=Hide，宿主留着复用）
-                        if (_previewVisible) SwitchToEdit();
-                        else SaveAndClose();
-                        e.Handled = true;
-                    }
-                    else if (e.Key == Key.S &&
-                        (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-                    {
-                        ExplicitSave();
-                        e.Handled = true;
-                    }
-                    else if (e.Key == Key.Enter &&
-                        (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-                    {
-                        // Ctrl+Enter：保存 + 回预览（与 Ctrl+S 的"保存但留在原地"互补）
-                        ExplicitSave();
-                        ShowPreview();
-                        e.Handled = true;
-                    }
-                };
-
-                BuildUI();
+                EnsureWindow(owner, left, top, height);
             }
             else
             {
@@ -163,6 +116,101 @@ namespace SideDesk.Controls
 
             if (willPreview) ShowPreview();
             else SwitchToEdit();   // 复用窗口时可能停在上一轮的预览态：走 SwitchToEdit 才能把宿主收起并接管焦点
+        }
+
+        /// <summary>建窗口 + 订阅事件 + 建 UI（正式打开与预热共用；复用路径不会走到这里）</summary>
+        private void EnsureWindow(Window owner, double left, double top, double height)
+        {
+            _dialog = new Window
+            {
+                Title = Framework.Lang.T("common.stickyNotes"),
+                Width = 420,
+                Height = height,
+                Left = left,  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
+                Top = top,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                ResizeMode = ResizeMode.NoResize,  // 改为不可调整大小
+                WindowStyle = WindowStyle.None,     // 移除标题栏
+                AllowsTransparency = true,          // 允许透明
+                Background = Brushes.Transparent,   // 透明背景
+                Owner = owner,
+                ShowInTaskbar = false,              // 不显示在任务栏
+                ShowActivated = false               // 不抢焦点（预热时尤其重要）
+            };
+            _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
+            _dialog.SetBinding(Window.BackgroundProperty,
+                new System.Windows.Data.Binding("Background") { Source = owner });
+
+            _dialog.Closing += (s, e) => SaveIfChanged();
+            // 真关闭（应用退出）时才释放；Hide 路径保留宿主以复用
+            _dialog.Closed += (s, e) => DisposePreview();
+
+            _dialog.KeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Escape)
+                {
+                    // ESC 两段语义（#87）：预览态 → 编辑态 → 关闭（关闭=Hide，宿主留着复用）
+                    if (_previewVisible) SwitchToEdit();
+                    else SaveAndClose();
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.S &&
+                    (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    ExplicitSave();
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Enter &&
+                    (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    // Ctrl+Enter：保存 + 回预览（与 Ctrl+S 的"保存但留在原地"互补）
+                    ExplicitSave();
+                    ShowPreview();
+                    e.Handled = true;
+                }
+            };
+
+            BuildUI();
+        }
+
+        /// <summary>
+        /// 场景预热（Tier 1，见 <see cref="Services.UiWarmup"/>）：把预览宿主的初始化成本
+        /// （实测 629-1046ms，主要是拉浏览器渲染进程）提前到"用户刚看到便签列表"的时刻。
+        ///
+        /// 做法：在**离屏位置**造一次窗口并初始化宿主，完成后隐藏并回中性态；正式打开便签时
+        /// 走复用路径，直接是热的。离屏是必须的——合成宿主需要真实布局与可见窗口才能初始化。
+        ///
+        /// 幂等：已建过窗口（开过便签或已预热）直接返回。失败不抛：预热失败只是回到"首次使用时再付成本"。
+        /// </summary>
+        public async Task WarmupAsync(Window owner)
+        {
+            if (_dialog != null || owner == null) return;   // 已有窗口 → 本身就是热的
+            try
+            {
+                // 临时便签只用于把 UI 建起来（不入库：内容为空且 SaveIfChanged 会因内容未变而早退）
+                _currentNote = new StickyNote { Content = "" };
+                _originalContent = "";
+                _owner = owner;
+                _isNewNote = false;
+                _onSaved = null;
+                _onCommitNew = null;
+                _disposed = false;
+                _previewFailed = false;
+
+                EnsureWindow(owner, -32000, -32000, 600);    // 深离屏：不闪烁、不抢焦点
+                _dialog.Show();
+                var ok = await _previewHost!.EnsureReadyAsync();
+                Framework.RuntimeLog.Debug("StickyMarkdown", ok ? "便签预览预热完成" : "便签预览预热失败（首次打开时将重付成本）");
+            }
+            finally
+            {
+                // 回中性态（隐藏前先复位，避免缓存到"有保存按钮/有内容"的位图——见 SaveAndClose 注释）
+                _currentNote = null;
+                _previewVisible = false;
+                _previewHost?.Clear();
+                if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
+                try { _dialog?.Hide(); } catch { }
+            }
         }
 
         private void BuildUI()

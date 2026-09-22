@@ -1674,6 +1674,17 @@ namespace SideDesk.Controls
             // 渲染便签（空列表时点击提示可直接添加）
             RefreshPanelStickyNotes(notePanel, item, AddNote);
 
+            // 场景预热（Tier 1，见 Services/UiWarmup）：便签列表已经摆在用户眼前 → 大概率马上点开一条，
+            // 用空闲优先级把预览宿主的初始化（实测 629-1046ms，主要是拉浏览器渲染进程）先做掉。
+            // 登记动作也在这里：只有真的用到便签功能才预热，没这个卡片的用户不付代价
+            Services.UiWarmup.RegisterScene("notes.preview", () =>
+            {
+                if (_stickyNotePanelDialog == null)
+                    _stickyNotePanelDialog = new StickyNotePanel();
+                return _mainWindow != null ? _stickyNotePanelDialog.WarmupAsync(_mainWindow) : Task.CompletedTask;
+            });
+            Services.UiWarmup.TriggerScene("notes.preview", Dispatcher);
+
             // 添加便签逻辑（用于 WrapWidget 的 onAddClick 回调）
             void AddNote()
             {

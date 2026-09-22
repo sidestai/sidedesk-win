@@ -1063,6 +1063,12 @@
       "file": "src/SideDesk/Services/Voice/VoiceSegmenter.cs",
       "summary": "能量阈值语音分段器（纯逻辑）：16k/16bit/mono PCM→整段语音，供 Whisper 段级批量转写",
       "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "UiWarmup",
+      "file": "src/SideDesk/Services/UiWarmup.cs",
+      "summary": "场景预热（分级懒加载 Tier 1）：资源分三级——Tier 0 启动必须 / Tier 1 进场景即预热 / Tier 2 真用到才加载；本类承载 Tier 1，登记与触发分离、幂等、Background 优先级、失败只记日志。反例：语音模型 240MB 与 mermaid 8.4MB 永不预热",
+      "docRef": ""
     }
   ],
   "logCategories": [
@@ -1103,6 +1109,7 @@
     "WebViewModePanel",
     "startup",
     "update",
+    "Warmup",
     "Voice",
     "Whisper"
   ],
