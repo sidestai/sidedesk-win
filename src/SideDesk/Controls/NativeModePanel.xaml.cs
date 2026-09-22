@@ -463,12 +463,11 @@ namespace SideDesk.Controls
             if (widget is FrameworkElement wfe && wfe.Uid != "wrapHandled")
                 widget = WrapResizable(wfe, panel);
 
-            // 标记面板 Id（供右键位置插入计算）；编辑模式下额外挂载拖拽调序手柄
+            // 标记面板 Id（供右键位置插入计算）；长按拖拽常挂（#93：排序不再要求编辑模式）
             if (widget is FrameworkElement fe)
             {
                 fe.Tag = panel.Id;
-                if (_isEditMode)
-                    AttachPanelDragHandlers(fe, panel);
+                AttachPanelDragHandlers(fe, panel);
             }
             return widget;
         }
@@ -496,7 +495,7 @@ namespace SideDesk.Controls
         /// <summary>编辑模式下置顶区为空时临时展开并附占位提示，作为拖放目标；拖拽结束后由发起方调用 SyncPinnedAreaVisibility 还原</summary>
         private void BeginPinnedDropTarget()
         {
-            if (!_isEditMode || AnyPinnedPanels()) return;
+            if (AnyPinnedPanels()) return; // #93 拖拽置顶不再要求编辑模式
             if (_pinnedPlaceholder == null)
             {
                 _pinnedPlaceholder = new Emoji.Wpf.TextBlock
@@ -7883,67 +7882,12 @@ namespace SideDesk.Controls
         #region 顶层面板拖拽排序（编辑模式）
 
         /// <summary>为编辑模式下的顶层面板挂载拖拽排序手柄（整卡片拖拽）</summary>
-        private void AttachPanelDragHandlers(FrameworkElement fe, PanelItem item)
-        {
-            fe.Tag = item.Id;
-            Point start = default;
-            bool ready = false;
-            fe.PreviewMouseLeftButtonDown += (s, e) =>
-            {
-                // 仅当鼠标按在「标题栏」上时才准备拖拽调序，避免拖动滚动条/内容误触发移动
-                if (!IsWithinPanelDragHandle(e.OriginalSource, fe)) { ready = false; return; }
-                start = e.GetPosition(fe);
-                ready = true;
-            };
-            fe.PreviewMouseMove += (s, e) =>
-            {
-                if (!ready || e.LeftButton != MouseButtonState.Pressed) return;
-                // 若正在拖拽调整卡片高度，则不触发面板调序
-                if (_resizingModule) { ready = false; return; }
-                Point pos = e.GetPosition(fe);
-                if (Math.Abs(pos.X - start.X) > SystemParameters.MinimumHorizontalDragDistance ||
-                    Math.Abs(pos.Y - start.Y) > SystemParameters.MinimumVerticalDragDistance)
-                {
-                    ready = false;
-                    var data = new DataObject("PanelItemId", item.Id);
-                    // 置顶区为空时临时展开为拖放目标（保留拖拽置顶能力），拖拽结束后还原
-                    BeginPinnedDropTarget();
-                    try { DragDrop.DoDragDrop(fe, data, DragDropEffects.Move); }
-                    finally
-                    {
-                        HidePanelDragIndicator();
-                        HidePinnedDragIndicator();
-                        SyncPinnedAreaVisibility(AnyPinnedPanels());
-                    }
-                }
-            };
-            fe.PreviewMouseLeftButtonUp += (s, e) => { ready = false; };
-        }
-
-        /// <summary>标题栏拖拽手柄标记：仅带此 Tag 的元素（含其子元素）可发起面板调序拖拽</summary>
-        private const string PanelDragHandleTag = "panelDragHandle";
-
         /// <summary>自定义卡片标题栏标记：带此 Uid 的标题栏在可调高包装时保持固定（不参与滚动）</summary>
         private const string PanelHeaderUid = "panelHeader";
 
-        /// <summary>判断鼠标事件源是否位于某个「标题栏拖拽手柄」内（向上遍历至 stopAt 为止）</summary>
-        private bool IsWithinPanelDragHandle(object? source, FrameworkElement stopAt)
-        {
-            DependencyObject? d = source as DependencyObject;
-            while (d != null)
-            {
-                if (d is FrameworkElement f && (f.Tag as string) == PanelDragHandleTag) return true;
-                if (ReferenceEquals(d, stopAt)) return false;
-                d = (d is Visual || d is System.Windows.Media.Media3D.Visual3D)
-                    ? VisualTreeHelper.GetParent(d)
-                    : LogicalTreeHelper.GetParent(d);
-            }
-            return false;
-        }
-
         private void DynamicContent_DragOver(object sender, DragEventArgs e)
         {
-            if (!_isEditMode || !e.Data.GetDataPresent("PanelItemId")) { HidePanelDragIndicator(); return; }
+            if (!e.Data.GetDataPresent("PanelItemId")) { HidePanelDragIndicator(); return; } // #93 长按拖拽不要求编辑模式
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
             var (_, y) = GetPanelDrop(e);
@@ -7955,7 +7899,7 @@ namespace SideDesk.Controls
         private void DynamicContent_Drop(object sender, DragEventArgs e)
         {
             HidePanelDragIndicator();
-            if (!_isEditMode || !e.Data.GetDataPresent("PanelItemId")) return;
+            if (!e.Data.GetDataPresent("PanelItemId")) return; // #93 同上
             string draggedId = (string)e.Data.GetData("PanelItemId");
             MovePanelToIndex(draggedId, GetPanelDropIndex(e));
             e.Handled = true;
@@ -7965,7 +7909,7 @@ namespace SideDesk.Controls
 
         private void PinnedContent_DragOver(object sender, DragEventArgs e)
         {
-            if (!_isEditMode || !e.Data.GetDataPresent("PanelItemId")) { HidePinnedDragIndicator(); return; }
+            if (!e.Data.GetDataPresent("PanelItemId")) { HidePinnedDragIndicator(); return; } // #93 同上
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
             var (_, y) = GetPinnedDrop(e);
@@ -7977,7 +7921,7 @@ namespace SideDesk.Controls
         private void PinnedContent_Drop(object sender, DragEventArgs e)
         {
             HidePinnedDragIndicator();
-            if (!_isEditMode || !e.Data.GetDataPresent("PanelItemId")) return;
+            if (!e.Data.GetDataPresent("PanelItemId")) return; // #93 同上
             string draggedId = (string)e.Data.GetData("PanelItemId");
             MovePanelToPinnedIndex(draggedId, GetPinnedDrop(e).index);
             e.Handled = true;
