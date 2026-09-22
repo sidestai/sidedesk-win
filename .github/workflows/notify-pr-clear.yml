@@ -33,16 +33,18 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # 验收人标识：企业微信机器人只有拿到**通讯录里的**手机号或 userid 才能真 @ 到人，
-  # 光在正文里写 @华华 只是普通文字。换人改这里。
+  # 验收人标识：企业微信机器人只有拿到**通讯录里的**手机号或 userid 才能真 @ 到人。
+  # 换人改这里。
   #
-  # ⚠️ #115 实测：'[redacted-phone]' 未能 @ 成功（消息里 @华华 是纯文本，没人被提醒）——
-  # 企业微信对匹配不上的手机号**不报错**，照样返回 errcode 0，所以只能靠群里实际观察。
-  # 手机号必须是企业通讯录里登记的那个；拿不到就改用 MENTION_USERID。
+  # ⚠️ 两个实测过的坑（#115 / #117）：
+  # 1. 企业微信对匹配不上的手机号**不报错**——照样返回 errcode 0，只是谁都不提醒，
+  #    只能靠群里实际观察（渲染出「@名字(备注)」才算真 @ 上）。
+  # 2. 机器人的 @ 是**追加**机制（mentioned 列表）或 <@userid> 内联语法——
+  #    正文里再手写一遍 @名字 就会 @ 两次。所以正文绝不手写 @。
   MENTION_MOBILE: '[redacted-phone]'
-  # 备选：企业微信 userid（通讯录里的账号，不是昵称）。填了就一并带上。
+  # 备选：企业微信 userid（通讯录里的账号，不是昵称）。配置后改用 <@userid> 内联 @，
+  # 位置与需求格式一致（「…PR已清零，@某人请验收」），且不再带 mentioned 列表。
   MENTION_USERID: ''
-  MENTION_NAME: '华华'
   BRANCH: 'dev'
 
 jobs:
@@ -140,7 +142,15 @@ jobs:
             exit 1
           fi
           repo_name="${GITHUB_REPOSITORY#*/}"
-          content="${repo_name}仓库${BRANCH}分支PR已清零，@${MENTION_NAME}请验收。二进制下载地址：${{ steps.artifact.outputs.url }}"
+          # 正文不手写 @（机器人 @ 是追加/内联机制，手写会 @ 两次——#117）：
+          # - 配了 userid → <@userid> 内联 @，位置在「请验收」前，与需求格式一致；
+          #   此时不再带 mentioned 列表（否则又是两次）
+          # - 只配了手机号 → 正文不带 @，mention 由 mentioned_mobile_list 追加在消息末尾
+          if [ -n "$MENTION_USERID" ]; then
+            content="${repo_name}仓库${BRANCH}分支PR已清零，<@${MENTION_USERID}>请验收。二进制下载地址：${{ steps.artifact.outputs.url }}"
+          else
+            content="${repo_name}仓库${BRANCH}分支PR已清零，请验收。二进制下载地址：${{ steps.artifact.outputs.url }}"
+          fi
 
           DRY="${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}"
           echo "----- 消息内容 -----"
@@ -151,14 +161,12 @@ jobs:
             exit 0
           fi
 
-          # @ 的两种写法都给上（哪个配了就带哪个）：企业微信**不校验**手机号/账号是否
-          # 真在通讯录里——匹配不上时照样返回 errcode 0，只是不提醒任何人。所以配错不会报错，
-          # 只会「静默不 @」，必须靠群里实际观察确认（#115 就是这么发现的）。
+          # 企业微信不校验手机号是否真在通讯录里——匹配不上照样 errcode 0、谁都不提醒
+          #（静默失败），必须靠群里实际观察确认（#115 实测）。
           payload=$(jq -n --arg c "$content" --arg mob "$MENTION_MOBILE" --arg uid "$MENTION_USERID" \
             '{msgtype:"text", text: (
                {content:$c}
-               + (if $mob != "" then {mentioned_mobile_list: ($mob | split(","))} else {} end)
-               + (if $uid != "" then {mentioned_list: ($uid | split(","))} else {} end)
+               + (if $uid == "" and $mob != "" then {mentioned_mobile_list: ($mob | split(","))} else {} end)
             )}')
           resp=$(curl -sS -X POST "$WECOM_WEBHOOK" -H 'Content-Type: application/json' -d "$payload")
           echo "企业微信返回：$resp"
