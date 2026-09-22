@@ -5,13 +5,14 @@
   "description": "SideDesk Agent 网关边车（#65）：ACP/MCP/CLI 三通道调用 + 任务路由，宿主经 HTTP+SSE 通信",
   "type": "module",
   "scripts": {
-    "check": "tsc -p tsconfig.json",
+    "check": "tsgo -p tsconfig.json",
     "build": "npm run check",
     "start": "node src/server.ts",
     "test": "node --test"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@typescript/native-preview": "^7.0.0-dev.20260707.2",
     "typescript": "^7.0.2"
   }
 }
