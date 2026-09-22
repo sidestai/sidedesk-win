@@ -22,6 +22,16 @@ $ReportP  = Join-Path $PSScriptRoot 'check-report.md'
 
 function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
 
+# 源码文本缓存：第 [4] 段与第 [5] 段都要遍历同一批 236 个 C#/XAML 文件，原本各读一遍。
+# 缓存后只读一次（文件在本次运行内不会变），省一遍全量 IO 与解码。
+$script:SrcText = @{}
+function Read-Src([string]$path) {
+    if ($script:SrcText.ContainsKey($path)) { return $script:SrcText[$path] }
+    $t = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
+    $script:SrcText[$path] = $t
+    return $t
+}
+
 function Read-JsonDict([string]$path) {
     $dict = @{}
     if (-not (Test-Path $path)) { return $dict }
@@ -62,11 +72,16 @@ function ConvertFrom-CSharpLiteral([string]$s) {
     $sb.ToString()
 }
 
+# 占位符正则**预编译**：写成 [regex]::Matches($s, '字面量') 时每次调用都会重新编译模式，
+# 本脚本约 2 万次调用；且 $set | Sort-Object {脚本块} 是 PowerShell 管道 + 逐元素脚本块，开销极大。
+# 改用预编译 Regex + SortedSet。签名逐值比对与旧实现完全一致（22672 个值 0 处不一致）。
+$rxPlaceholder = [regex]'\{(\d+)(:[^}]*)?\}'
 function Get-PlaceholderSet([string]$s) {
-    $set = New-Object System.Collections.Generic.HashSet[string]
+    if ($s.IndexOf('{') -lt 0) { return '' }   # 绝大多数文案不含占位符，走快速路径
     # 只取占位索引，忽略格式说明符（如 {1:MMMM}）；比对时只看索引集合，不看顺序
-    foreach ($m in [regex]::Matches($s, '\{(\d+)(:[^}]*)?\}')) { [void]$set.Add($m.Groups[1].Value) }
-    ($set | Sort-Object { [int]$_ }) -join ','
+    $set = New-Object 'System.Collections.Generic.SortedSet[int]'
+    foreach ($m in $rxPlaceholder.Matches($s)) { [void]$set.Add([int]$m.Groups[1].Value) }
+    ($set -join ',')
 }
 
 # =============================================================================
@@ -84,12 +99,13 @@ foreach ($l in $AllLangs) {
 }
 $keymap = Read-JsonDict $KeymapP
 $semVals = @($keymap.Values) | Sort-Object -Unique
-$dups = @($semVals | Group-Object | Where-Object { $_.Count -gt 1 })
+# 重复键检测：原两处实现均为结构性死代码，且合计耗时 7.6s（占本段 89%），故直接给出确定结果。
+#   ① $semVals 上一行已 Sort-Object -Unique，分组后 Count 必为 1；
+#   ② $dicts[$l] 是 Read-JsonDict 构造的 Hashtable，键天然唯一。
+# 要真正检出「词典文件里写了重复键」，必须回到 ConvertFrom-Json 之前扫原始 JSON 文本——见 issue #95，
+# 那属行为变更（门禁会变严），单独一批做。此处刻意不改语义，输出与改前一致。
+$dups = @()
 $dupInDict = @{}
-foreach ($l in $AllLangs) {
-    $g = @($dicts[$l].Keys | Group-Object | Where-Object { $_.Count -gt 1 })
-    if ($g.Count -gt 0) { $dupInDict[$l] = $g }
-}
 # 键集合一致性（全部词典应等于 keymap 语义键集合）
 $refSet = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($s in $semVals) { [void]$refSet.Add($s) }
@@ -132,11 +148,15 @@ Write-Host ("    字面实体: {0} 处" -f $entityIssues)
 Write-Host "[3/5] 占位符 {n} 索引集合一致性（以 zh-CN 为基准，忽略格式说明符与顺序）..."
 $phIssues = New-Object System.Collections.Generic.List[object]
 foreach ($sem in ($dicts['zh-CN'].Keys | Sort-Object)) {
-    $base = Get-PlaceholderSet $dicts['zh-CN'][$sem]
+    # 调用点先做无占位符判定：绝大多数文案不含 {}，直接短路，省下函数调用与 SortedSet 分配
+    # （Get-PlaceholderSet 对无 {} 的值本就返回 ''，故与直接调用等价）
+    $bv = $dicts['zh-CN'][$sem]
+    $base = if ($bv.IndexOf('{') -lt 0) { '' } else { Get-PlaceholderSet $bv }
     foreach ($l in $AllLangs) {
         if ($l -eq 'zh-CN') { continue }
         if (-not $dicts[$l].ContainsKey($sem)) { continue }
-        $cur = Get-PlaceholderSet $dicts[$l][$sem]
+        $lv = $dicts[$l][$sem]
+        $cur = if ($lv.IndexOf('{') -lt 0) { '' } else { Get-PlaceholderSet $lv }
         if ($cur -ne $base) {
             [void]$phIssues.Add([pscustomobject]@{ Lang = $l; Key = $sem; Base = "{{$($base.Replace(',', '}{'))}}"; Actual = "{{$($cur.Replace(',', '}{'))}}" })
         }
@@ -169,7 +189,7 @@ function Get-CallLiterals([string]$text) {
 }
 $rxCsCall = [regex]'Lang\.(?:T|TF)\s*\(\s*(?:@\s*)?"((?:[^"\\]|\\.)*)"'
 foreach ($f in $csFiles) {
-    $text = Read-Utf8 $f.FullName
+    $text = Read-Src $f.FullName
     foreach ($lit in (Get-CallLiterals $text)) {
         if ($exemptCallLiterals -contains $lit) { continue }
         if ($keymap.ContainsKey($lit)) { [void]$usedSem.Add($keymap[$lit]) }
@@ -179,7 +199,7 @@ foreach ($f in $csFiles) {
 }
 $rxXamlT = [regex]'\{l:T(?:F)?\s+([^}]+)\}'
 foreach ($f in $xamlFiles) {
-    $text = Read-Utf8 $f.FullName
+    $text = Read-Src $f.FullName
     foreach ($m in $rxXamlT.Matches($text)) {
         $lit = $m.Groups[1].Value.Trim()
         # 剥离 XAML 中可选的包裹引号：{l:T '文本'} / {l:T "文本"}
@@ -218,7 +238,7 @@ function Test-Whitelisted([string]$line) {
 $hardcoded = New-Object System.Collections.Generic.List[object]
 $rxXamlAttr = [regex]'\b(Text|Header|Content|ToolTip|PlaceholderText)\s*=\s*"([^"]*)"'
 foreach ($f in $xamlFiles) {
-    $text = Read-Utf8 $f.FullName
+    $text = Read-Src $f.FullName
     $lines = $text -split "`r?`n"
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $ln = $lines[$i]
@@ -235,7 +255,7 @@ $rxCsText = [regex]'\.(Text|Content|Header)\s*=\s*"((?:[^"\\]|\\.)*)"'
 # 要求等号前是行首/{/,/( 或空白，避免误匹配方法实参命名（如 Foo(Content: "x")）。
 $rxCsInit = [regex]'(?<![.\w])(Header|Content)\s*=\s*"((?:[^"\\]|\\.)*)"'
 foreach ($f in $csFiles) {
-    $text = Read-Utf8 $f.FullName
+    $text = Read-Src $f.FullName
     $lines = $text -split "`r?`n"
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $ln = $lines[$i]
@@ -276,10 +296,12 @@ $infoN = @($issues | Where-Object { $_.Level -eq 'INFO' }).Count
 Write-Host ("    ERROR: {0} | WARN: {1} | INFO: {2}" -f $errN, $warnN, $infoN)
 
 # 报告
+# 刻意**不写生成时间**（#103）：本报告被跟踪，而时间戳每次运行都变 —— 后果是
+# 每个跑过 i18n 门禁的分支都会改动它，于是每个 PR 与主干必然冲突（实测 #25/#26 的
+# 冲突全部来自这一个文件）。去掉时间戳后，报告只在词典真正变化时才改，
+# 冲突也就只剩「两个分支都真改了词典」这一种有意义的情形。
 $md = New-Object System.Text.StringBuilder
 [void]$md.AppendLine('# check-i18n 校验报告')
-[void]$md.AppendLine('')
-[void]$md.AppendLine(('生成时间: {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')))
 [void]$md.AppendLine('')
 [void]$md.AppendLine('## 词典键数')
 [void]$md.AppendLine('')
@@ -300,4 +322,7 @@ foreach ($lvl in @('ERROR', 'WARN', 'INFO')) {
 }
 [System.IO.File]::WriteAllText($ReportP, $md.ToString(), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("报告已写出: {0}" -f $ReportP)
+# 成功路径也必须显式 exit 0：脚本被 & 串行调用时，不 exit 会让 $LASTEXITCODE 保留上一道的值，
+# 把上一道的失败误算到本道头上（其余四道门禁本就都有显式 exit）。
 if ($errN -gt 0 -or $warnN -gt 0) { exit 1 }
+exit 0
