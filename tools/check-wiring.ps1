@@ -81,6 +81,37 @@ foreach ($u in $uncovered) {
 }
 
 # ---------------------------------------------------------------------------
+Write-Host '[1b/3] csproj Include 模式必须真匹配到文件（防"模式在、文件没了"的静默失效）...'
+# 曾经的盲区：`..\..\gateway\src\**\*.ts` 这类指向仓库内路径的模式被收集却永不校验，
+# 删掉目录或写错路径时 CI 依旧全绿，直到运行时才发现"边车/资源不见了"。
+# 两套候选集：csproj 里的模式以**项目目录**为基准；`..\..\` 开头的以**仓库根**为基准
+$projPrefix = 'src/SideDesk/'
+$projFiles = @(Get-ChildItem -Path $SrcDir -Recurse -File |
+    Where-Object { $_.FullName -notmatch '\\(\.git|node_modules|bin|obj)\\' } |
+    ForEach-Object { (Rel $_.FullName).Substring($projPrefix.Length) })
+$rootFiles = @(Get-ChildItem -Path $Root -Recurse -File |
+    Where-Object { $_.FullName -notmatch '\\(\.git|node_modules|bin|obj)\\' } |
+    ForEach-Object { Rel $_.FullName })
+function Test-PatternMatches([string]$pattern, [string[]]$files) {
+    $rx = ConvertTo-Regex $pattern
+    foreach ($f in $files) { if ($f -match $rx) { return $true } }
+    return $false
+}
+$deadPatterns = 0
+foreach ($p in $patterns) {
+    if ($p -match '\$\(') { continue }                       # 含 MSBuild 属性，跳过
+    $norm = $p -replace '\\', '/'
+    if ($norm.StartsWith('../')) {
+        # ../.. 出仓外再到仓库根：剥掉前导的 ../ 段
+        $norm = ($norm -replace '^(\.\./)+', '')
+        if (Test-PatternMatches $norm $rootFiles) { continue }
+    } elseif (Test-PatternMatches $norm $projFiles) { continue }
+    $deadPatterns++
+    $errors.Add("csproj Include 模式匹配不到任何文件（路径写错或目录已被删）：$p")
+}
+Write-Host ("    死模式 {0} 个（共 {1} 条）" -f $deadPatterns, $patterns.Count)
+
+# ---------------------------------------------------------------------------
 Write-Host '[2/3] 二进制资产的行尾保护（WARN）...'
 $binaryExt = @('.woff2', '.woff', '.ttf', '.otf', '.ttc', '.png', '.jpg', '.ico', '.dll', '.onnx', '.bin')
 $needAttr = @()

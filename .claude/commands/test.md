@@ -1,4 +1,4 @@
----
+﻿---
 description: 跑单测 + CI 同款四道门禁
 ---
 
@@ -12,6 +12,7 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1
 ```
 
 全绿 = 与 `.github/workflows/ci.yml` 等价的本地门禁。流程说明见 docs/workflow.md。
