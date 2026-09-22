@@ -357,9 +357,12 @@ namespace SideDesk.Controls
             {
                 Content = Framework.Lang.T("common.save"),
                 Margin = new Thickness(0, 0, 8, 0),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
+                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle"),
+                // 出生即收起：只有真正进编辑态才显示（用户反馈"不点编辑不该有保存按钮"）。
+                // 默认 Visible 会让它在任何时序缝隙里先冒出来一下
+                Visibility = Visibility.Collapsed
             };
-            _saveButton = saveBtn;   // 渲染态下隐藏：不在编辑态时"保存"没有意义（用户反馈 #87）
+            _saveButton = saveBtn;   // 渲染态下隐藏：不在编辑态时"保存"没有意义
             saveBtn.Click += (s, e) =>
             {
                 ExplicitSave();
@@ -570,6 +573,12 @@ namespace SideDesk.Controls
         private void SaveAndClose()
         {
             SaveIfChanged();
+            // 收起前先回到"中性视觉态"（无保存按钮、无上一轮渲染内容）：Windows 会缓存被隐藏窗口的
+            // 位图，下次显示时先亮一帧旧位图——编辑态关闭时那张位图里有保存按钮，于是
+            // "打开便签看到保存按钮一闪再消失"（用户反馈 #87）。缓存成中性态就没有这一帧
+            if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
+            _previewHost?.Clear();   // 同上：避免下一轮开窗先闪出上一条便签的渲染内容
+            _previewVisible = false;
             try { _dialog?.Hide(); } catch { }
             _currentNote = null;
         }
