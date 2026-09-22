@@ -27,6 +27,7 @@ namespace SideDesk.Controls
         private Button _modeButton = null;                // 标题栏「预览/编辑」切换（保证随时能切回去）
         private bool _previewVisible = false;             // 当前是否预览态
         private bool _previewFailed = false;              // 预览初始化失败过 → 不再尝试、隐藏切换按钮
+        private bool _previewPreparing = false;           // 首次预览初始化进行中（防重复起，也防切换按钮被连点）
         private bool _disposed = false;                   // 本窗口已关闭（异步回调据此早退；新窗口在 Show 里复位）
 
         [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -347,6 +348,10 @@ namespace SideDesk.Controls
             Grid.SetRow(footerPanel, 1);
             contentPanel.Children.Add(footerPanel);
 
+            // 切换按钮从第一帧就在（初始是编辑态语义）——预览首次初始化要建浏览器进程，
+            // 按钮若等初始化成功才现身，用户会觉得"打开后卡了一下才有反应"
+            UpdateModeButton();
+
             mainGrid.Children.Add(contentPanel);
             _dialog.Content = outerBorder;
         }
@@ -357,26 +362,40 @@ namespace SideDesk.Controls
         /// </summary>
         private async void ShowPreview()
         {
-            if (_previewHost == null || _previewFailed || _disposed) return;
+            if (_previewHost == null || _previewFailed || _disposed || _previewPreparing) return;
 
             // 预览前先落库：列表/统计立刻反映最新内容，也避免切来切去丢改动
             SaveIfChanged();
+            // 按钮立刻出现（此刻仍是编辑态语义），别等 WebView2 初始化完才让它现身——
+            // 首帧要建浏览器进程，按钮迟到会被读成"卡顿"
+            UpdateModeButton();
 
             // **先等预览就绪再切换视图**（踩坑教训：先藏编辑框再初始化，一旦初始化吊住，
             // 用户就停在一片空白且无法输入的死状态里）。就绪前保持编辑器可见可编辑。
-            var ok = await _previewHost.EnsureReadyAsync();
-            if (_disposed) return;
-            if (!ok)
+            _previewPreparing = true;
+            try
             {
-                SwitchToEdit();   // OnPreviewFailed 已记日志，这里只复位视图
-                return;
-            }
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var ok = await _previewHost.EnsureReadyAsync();
+                if (_disposed) return;
+                if (!ok)
+                {
+                    SwitchToEdit();   // OnPreviewFailed 已记日志，这里只复位视图
+                    return;
+                }
+                // 首次打开的成本（建控件/建浏览器进程/导航/页面就绪）——留痕便于判断"卡顿"来自哪一段
+                Framework.RuntimeLog.Debug("StickyMarkdown", $"预览就绪耗时 {sw.ElapsedMilliseconds}ms");
 
-            _previewVisible = true;
-            _contentBox.Visibility = Visibility.Collapsed;
-            _previewHost.MakeInteractive();   // 初始化期间是"透明占位"，这时才真正显示
-            _previewHost.Render(Services.MarkdownService.ToHtml(_contentBox.Text));
-            UpdateModeButton();
+                _previewVisible = true;
+                _contentBox.Visibility = Visibility.Collapsed;
+                _previewHost.MakeInteractive();   // 初始化期间是"透明占位"，这时才真正显示
+                _previewHost.Render(Services.MarkdownService.ToHtml(_contentBox.Text));
+                UpdateModeButton();
+            }
+            finally
+            {
+                _previewPreparing = false;
+            }
         }
 
         /// <summary>切回源码编辑态。内容唯一真源始终是编辑框，这里不做任何回写。</summary>
