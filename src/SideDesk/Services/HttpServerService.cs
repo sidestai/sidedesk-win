@@ -225,8 +225,8 @@ namespace SideDesk.Services
                 {
                     ["selectedModelId"] = cfg.SelectedModelId ?? "deepseek",
                     ["customModelId"] = cfg.CustomModelId ?? "",
-                    ["hasApiKey"] = !string.IsNullOrEmpty(AIConfigManager.GetApiKeyFor(cfg.SelectedModelId)),
-                    ["apiKeyMasked"] = MaskKey(AIConfigManager.GetApiKeyFor(cfg.SelectedModelId)),
+                    ["hasApiKey"] = !string.IsNullOrEmpty(AIConfigManager.GetApiKeyFor(cfg.SelectedModelId ?? string.Empty)),   // 未选中服务商按空串查询，与旧版 null 行为一致
+                    ["apiKeyMasked"] = MaskKey(AIConfigManager.GetApiKeyFor(cfg.SelectedModelId ?? string.Empty)),
                     ["models"] = models
                 }.ToString());
                 return;

@@ -9,16 +9,19 @@ namespace SideDesk.Models
     public class QuickItem
     {
         public string Id { get; set; }
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
         /// <summary>Emoji 图标字符（如 、📁）</summary>
         public string? Icon { get; set; }
         /// <summary>"url" / "program"</summary>
         public string Type { get; set; } = "url";
         /// <summary>网址或程序路径</summary>
-        public string Target { get; set; }
+        public string Target { get; set; } = string.Empty;
         /// <summary>URL 类型：是否 App 模式打开</summary>
         public bool UseAppMode { get; set; } = true;
-        public string BackgroundColor { get; set; }
+
+        /// <summary>URL 类型：是否用内置 WebView2 弹窗打开（页内悬浮复制/分享按钮，#57）；默认外部浏览器</summary>
+        public bool UseBuiltinBrowser { get; set; } = false;
+        public string? BackgroundColor { get; set; }   // #RRGGBB；null/空 = 透明
         public DateTime CreatedAt { get; set; }
 
         /// <summary>是否窗口置顶</summary>
@@ -29,33 +32,33 @@ namespace SideDesk.Models
 
         /// <summary>是否保存为「长期窗口」：启动时根据匹配规则查找现有窗口并接管</summary>
         public bool IsLongTermWindow { get; set; } = false;
-        /// <summary>长期窗口匹配：标题文本</summary>
-        public string MatchTitle { get; set; }
+        /// <summary>长期窗口匹配：标题文本（未设置为 null）</summary>
+        public string? MatchTitle { get; set; }
         /// <summary>长期窗口匹配：标题模式 exact / contains</summary>
         public string MatchTitleMode { get; set; } = "contains";
-        /// <summary>长期窗口匹配：窗口类名</summary>
-        public string MatchClass { get; set; }
-        /// <summary>长期窗口匹配：exe 文件名（不含路径）</summary>
-        public string MatchExe { get; set; }
+        /// <summary>长期窗口匹配：窗口类名（未设置为 null）</summary>
+        public string? MatchClass { get; set; }
+        /// <summary>长期窗口匹配：exe 文件名（不含路径）（未设置为 null）</summary>
+        public string? MatchExe { get; set; }
 
-        /// <summary>项来源标记："window" = 通过「添加窗口」接管创建（未勾选长期窗口时，退出会被清理）</summary>
-        public string Source { get; set; }
+        /// <summary>项来源标记："window" = 通过「添加窗口」接管创建（未勾选长期窗口时，退出会被清理）；非接管项为 null</summary>
+        public string? Source { get; set; }
 
         /// <summary>URL 类型打开时使用的浏览器 exe 配置 ID（空=使用系统默认 msedge）</summary>
-        public string BrowserExeId { get; set; }
+        public string? BrowserExeId { get; set; }
         /// <summary>URL 类型打开时使用的 user-data-dir 配置 ID（空=不指定）</summary>
-        public string BrowserProfileId { get; set; }
+        public string? BrowserProfileId { get; set; }
 
-        /// <summary>程序启动时的命令行参数</summary>
-        public string LaunchArgs { get; set; }
+        /// <summary>程序启动时的命令行参数（无参数为 null）</summary>
+        public string? LaunchArgs { get; set; }
 
         /// <summary>URL 类型打开时使用的 ProgramRegistry 浏览器 ID（空=默认）</summary>
-        public string BrowserId { get; set; }
+        public string? BrowserId { get; set; }
         /// <summary>URL 类型打开时使用的 ProgramRegistry Profile ID（空=不指定）</summary>
-        public string ProfileId { get; set; }
+        public string? ProfileId { get; set; }
 
-        /// <summary>高级项（Type="advanced"）动作配置 JSON（AdvancedItemConfig 序列化）</summary>
-        public string AdvancedConfigJson { get; set; }
+        /// <summary>高级项（Type="advanced"）动作配置 JSON（AdvancedItemConfig 序列化）；非高级项为 null</summary>
+        public string? AdvancedConfigJson { get; set; }
 
         /// <summary>组内排序序号（越小越靠前）：随行 content 持久化与云同步，拖拽调序后重排</summary>
         public int SortIndex { get; set; }
@@ -119,18 +122,18 @@ namespace SideDesk.Models
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
         /// <summary>显示名，如 "Chrome", "Edge"</summary>
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
         /// <summary>浏览器 exe 完整路径</summary>
-        public string ExePath { get; set; }
+        public string ExePath { get; set; } = string.Empty;
     }
 
     public class BrowserProfileEntry
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
         /// <summary>显示名，如 "工作", "个人"</summary>
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
         /// <summary>user-data 目录完整路径</summary>
-        public string UserDataDir { get; set; }
+        public string UserDataDir { get; set; } = string.Empty;
     }
 
     public class BrowserProfileData
@@ -142,7 +145,7 @@ namespace SideDesk.Models
     public static class BrowserProfileManager
     {
         private static readonly string _filePath;
-        private static BrowserProfileData _data;
+        private static BrowserProfileData _data = new BrowserProfileData();   // 由静态构造函数中的 Load() 填充
         private static readonly object _lock = new object();
 
         static BrowserProfileManager()
@@ -164,13 +167,13 @@ namespace SideDesk.Models
             lock (_lock) return _data.Profiles.ToList();
         }
 
-        public static BrowserExeEntry GetExeById(string id)
+        public static BrowserExeEntry? GetExeById(string? id)   // id 为空或未找到返回 null
         {
             if (string.IsNullOrEmpty(id)) return null;
             lock (_lock) return _data.Exes.FirstOrDefault(e => e.Id == id);
         }
 
-        public static BrowserProfileEntry GetProfileById(string id)
+        public static BrowserProfileEntry? GetProfileById(string? id)   // id 为空或未找到返回 null
         {
             if (string.IsNullOrEmpty(id)) return null;
             lock (_lock) return _data.Profiles.FirstOrDefault(p => p.Id == id);
@@ -412,7 +415,7 @@ namespace SideDesk.Models
             public string Name { get; set; } = "";
             public string Url { get; set; } = "";
             public bool UseAppMode { get; set; } = true;
-            public string BackgroundColor { get; set; }
+            public string BackgroundColor { get; set; } = "";
             public DateTime CreatedAt { get; set; }
         }
 
@@ -421,7 +424,7 @@ namespace SideDesk.Models
             public string Id { get; set; } = "";
             public string Name { get; set; } = "";
             public string Url { get; set; } = "";
-            public string BackgroundColor { get; set; }
+            public string BackgroundColor { get; set; } = "";
             public DateTime CreatedAt { get; set; }
         }
 
@@ -431,7 +434,7 @@ namespace SideDesk.Models
             public string Name { get; set; } = "";
             public string Command { get; set; } = "";
             public string Arguments { get; set; } = "";
-            public string BackgroundColor { get; set; }
+            public string BackgroundColor { get; set; } = "";
             public DateTime CreatedAt { get; set; }
         }
 

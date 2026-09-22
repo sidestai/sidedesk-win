@@ -59,3 +59,19 @@ vpk pack --packId com.desktxp.sidedesk --packDir src\SideDesk\bin\Release\net10.
 ```
 
 > 注意：WinRT 投影文件（Microsoft.Windows.SDK.NET.dll / WinRT.Runtime.dll）**必须保留**在输出中——WebView2.Wpf 真实依赖它们，删除会导致 CDP 场景崩溃（历史教训见 csproj 内注释）。
+
+### Whisper 语音模型预置（issue #44，随包分发）
+
+安装包携带 whisper-tiny（约 132MB，本地离线语音识别，见 `docs/decisions/0006-whisper-asr.md`）：
+
+- **release.yml 自动**：打包前用 `tools/whisper-downloader` 把模型下载进 `packDir/models/`（SDK 从 Microsoft Foundry 目录拉取，首个 CI 运行约 25s）
+- **本地手工打包**：先执行
+  ```powershell
+  dotnet run --project tools/whisper-downloader -- src\SideDeskin\Release
+et10.0-windows10.0.19041\models
+  ```
+  再照常 `vpk pack`（模型目录无 .xml/.pdb，现有 --exclude 不误伤）
+- **开发机跑 Debug**：同样命令把目标目录换成 `src\SideDeskin\Debug
+et10.0-windows10.0.19041\models` 即可
+  （运行时 `ModelCacheDir` 固定指向 `{exe目录}/models`；无模型时自动回落系统 SAPI，功能不中断）
+- 模型文件**不入 git**；Velopack delta 对未变化的模型文件不重传（更新包不重复 132MB）

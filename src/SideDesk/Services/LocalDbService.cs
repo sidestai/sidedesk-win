@@ -23,11 +23,11 @@ namespace SideDesk.Services;
 /// </summary>
 public static class LocalDbService
 {
-    private static string Dir => Path.Combine(
+    internal static string? DirOverride;   // 测试缝隙：目录覆盖（集成测试隔离 LocalAppData；null=真实路径，见 ADR-0003）
+    private static string Dir => DirOverride ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk");
 
     public static string DbPath => Path.Combine(Dir, "sidedesk.db");
-
     public static bool DbExists => File.Exists(DbPath);
 
     /// <summary>生成数据库一致性快照（VACUUM INTO，自动合并 WAL 数据）供备份/导出打包 zip。

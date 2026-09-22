@@ -114,6 +114,48 @@ foreach ($f in $mdFiles) {
 Write-Host ("    校验路径引用 {0} 条" -f $docPathCount)
 
 # ---------------------------------------------------------------------------
+Write-Host "[6/7] 插件引用红线：ProjectReference 必须 Private=false + ExcludeAssets=runtime ..."
+$pluginCsprojs = @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter '*.csproj' |
+    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+$pluginRefCount = 0
+foreach ($f in $pluginCsprojs) {
+    $txt = Read-Utf8 $f.FullName
+    foreach ($m in [regex]::Matches($txt, '<ProjectReference Include="([^"]+)"[^>]*>(.*?)</ProjectReference>', [System.Text.RegularExpressions.RegexOptions]::Singleline)) {
+        $pluginRefCount++
+        $refBody = $m.Groups[2].Value
+        if ($refBody -notmatch '<Private>false</Private>') {
+            $errors.Add("[插件红线] $($f.Name) 引用 $($m.Groups[1].Value) 缺少 <Private>false</Private>")
+        }
+        if ($refBody -notmatch '<ExcludeAssets>runtime</ExcludeAssets>') {
+            $errors.Add("[插件红线] $($f.Name) 引用 $($m.Groups[1].Value) 缺少 <ExcludeAssets>runtime</ExcludeAssets>")
+        }
+    }
+}
+Write-Host ("    检查 {0} 个插件工程 {1} 处引用" -f $pluginCsprojs.Count, $pluginRefCount)
+
+# ---------------------------------------------------------------------------
+Write-Host "[7/7] 裸 Debug.WriteLine 红线：Release 下被剔除的日志禁止作为唯一日志 ..."
+$bareDbgCount = 0
+$scanFiles = @($allCs)
+foreach ($f in $scanFiles) {
+    # RuntimeLog.cs 自身双写 Debug.WriteLine 是设计行为，跳过
+    if ($f.Name -eq 'RuntimeLog.cs') { continue }
+    $txt = Read-Utf8 $f.FullName
+    # 排除注释行（// 开头）
+    foreach ($line in ($txt -split "`n")) {
+        $t = $line.TrimStart()
+        if ($t.StartsWith('//')) { continue }
+        if ($t -match 'Debug\.WriteLine\(') {
+            $bareDbgCount++
+            $relPath = $f.FullName.Substring($Root.Length + 1)
+            $errors.Add("[裸日志] $relPath 有 Debug.WriteLine——必须改用 Framework.RuntimeLog")
+        }
+    }
+}
+if ($bareDbgCount -eq 0) { Write-Host "    全库零裸 Debug.WriteLine" }
+else { Write-Host "    发现 $bareDbgCount 处裸 Debug.WriteLine" }
+
+# ---------------------------------------------------------------------------
 Write-Host ''
 Write-Host '=== 问题摘要 ==='
 Write-Host ("    ERROR: {0}" -f $errors.Count)
