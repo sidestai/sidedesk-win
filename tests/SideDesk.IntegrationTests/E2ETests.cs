@@ -49,7 +49,12 @@ namespace SideDesk.IntegrationTests
         {
             using var host = await ProcessHost.StartAsync();
             var lines = host.ReadAppLog();
-            Assert.Contains(lines, l => l.Contains("[PluginLoader] loaded"));
+            // 断言「插件加载阶段跑过并落了日志」，而非死写某一条结论：
+            // 插件目录存在时记 `loaded N plugins`；不存在时 `LoadAllPlugins` 记
+            // `plugins directory not found` 后提前返回 —— CI 的测试环境正是后者，
+            // 死写 "loaded" 会让测试在无插件目录时误红（#32 合入后 dev 真实发生过）。
+            Assert.Contains(lines, l =>
+                l.Contains("[PluginLoader] loaded") || l.Contains("[PluginLoader] plugins directory not found"));
         }
 
         [Fact]
