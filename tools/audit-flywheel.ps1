@@ -67,6 +67,71 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         $findings.Add("GitHub Environments staging/production 未创建——release.yml 审批门仍为注释态")
         $suggestions.Add("管理员在 settings → Environments 创建 staging 和 production")
     }
+
+    # B6: open PR 存在失败/未完成 check（CI 红灯无消费——2026-09-21 复盘：#53/#55 红 9 小时无感知，
+    #     门禁全部正常工作，断的是"红灯 → 人的注意力"这段信号链）
+    $openPRs = @(gh pr list -R $Repo --state open --json number --jq '.[].number' 2>$null)
+    foreach ($n in $openPRs) {
+        $checksOut = gh pr checks $n --repo $Repo 2>&1
+        if ($LASTEXITCODE -ne 0 -and "$checksOut" -notmatch 'no checks') {
+            $findings.Add("PR #$n 存在失败/未完成的 CI check——红灯须当天消费（修复/重跑/明确记录原因），红链上不叠新 PR")
+            $suggestions.Add("查看 PR #$n 的 checks 并处理（gh pr checks $n）")
+        }
+    }
+    # B7: stale PR（开放但超 14 天无更新——审查队列积压信号）
+    $stalePrs = @(gh pr list -R $Repo --state open --json number,updatedAt -q '.[] | select((now - (.updatedAt | fromdateiso8601)) > 1209600) | .number' 2>$null)
+    if ($stalePrs.Count -gt 0) {
+        $findings.Add("$($stalePrs.Count) 个 PR 开放超 14 天未更新（#$($stalePrs -join ', #')）——审查队列积压，考虑批量处理")
+    }
+
+    # B8: 分支生命周期（已合并未删 / 无开放 PR 挂靠的孤儿）
+    $mergedHeads = @{}
+    foreach ($pr in @(gh pr list -R $Repo --state merged --json headRefName -q '.[].headRefName' 2>$null | Select-Object -First 30)) {
+        $mergedHeads[$pr] = $true
+    }
+    $openHeads = @{}
+    foreach ($pr in @(gh pr list -R $Repo --state open --json headRefName -q '.[].headRefName' 2>$null)) {
+        $openHeads[$pr] = $true
+    }
+    $staleBranches = @(); $orphanBranches = @()
+    foreach ($br in @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })) {
+        if ($br -in @('main', 'dev')) { continue }
+        if ($mergedHeads.ContainsKey($br)) { $staleBranches += $br; continue }
+        if (-not $openHeads.ContainsKey($br)) { $orphanBranches += $br }
+    }
+    if ($staleBranches.Count -gt 0) {
+        $findings.Add("$($staleBranches.Count) 个已合并未删分支（$($staleBranches -join ', ')）——零风险清理；owner 开 Automatically delete head branches 一劳永逸")
+    }
+    if ($orphanBranches.Count -gt 0) {
+        $findings.Add("$($orphanBranches.Count) 个无 PR 挂靠的孤儿分支（$($orphanBranches -join ', ')）——要么补 PR 要么删除")
+    }
+
+    # B9: 语言规范——issue/PR 标题必须中文（conventions.md 语言规范；#38 英文标题教训）
+    $badTitles = @()
+    foreach ($t in @(gh issue list -R $Repo --state all --limit 20 --json number,title -q '.[] | "#\(.number) \(.title)"' 2>$null)) {
+        if ($t -notmatch '[一-鿿]') { $badTitles += $t }
+    }
+    # PR 排除 bot 作者（Dependabot 自动 PR 标题英文且不可控，不在规范范围）
+    foreach ($t in @(gh pr list -R $Repo --state all --limit 20 --json number,title,author -q '.[] | select(.author.__typename != "Bot" or .author.login != "dependabot[bot]") | "PR#\(.number) \(.title)"' 2>$null)) {
+        if ($t -notmatch '[一-鿿]') { $badTitles += $t }
+    }
+    if ($badTitles.Count -gt 0) {
+        $findings.Add("$($badTitles.Count) 个 issue/PR 标题无中文（$($badTitles -join '；')）——仓库协作内容必须中文（conventions.md 语言规范）")
+    }
+
+    # B10: 飞轮断链——open issue 超 7 天且无任何 PR 正文引用（僵尸候选）
+    $referenced = @{}
+    foreach ($prBody in @(gh pr list -R $Repo --state all --json body -q '.[].body' 2>$null)) {
+        foreach ($m in [regex]::Matches(($prBody -join ' '), '#(\d+)')) { $referenced[[int]$m.Groups[1].Value] = $true }
+    }
+    $zombieIssues = @()
+    foreach ($iss in @(gh issue list -R $Repo --state open --json number,createdAt -q '.[] | select((now - (.createdAt | fromdateiso8601)) > 604800) | .number' 2>$null)) {
+        if (-not $referenced.ContainsKey([int]$iss)) { $zombieIssues += $iss }
+    }
+    if ($zombieIssues.Count -gt 0) {
+        $findings.Add("$($zombieIssues.Count) 个 open issue 超 7 天无任何 PR 引用（#$($zombieIssues -join ', #')）——deferred 的打标签声明，其余该排期")
+    }
+
 } else {
     Write-Host "    gh CLI 不可用，跳过 GitHub 内容检查"
 }
@@ -91,6 +156,36 @@ foreach ($r in $rules) {
 $gitignore = Read-Utf8 (Join-Path $Root '.gitignore')
 if ($gitignore -notmatch 'MY-NOTES') {
     $findings.Add("MY-NOTES.md 未在 .gitignore 中——个人笔记可能被误提交")
+}
+
+# C3: 测试命令一致性——AGENTS.md 与 /test 技能的 dotnet test 过滤参数须一致
+#     （漂移曾真实发生：/test 曾漏 Category!=Integration，集成测试未经声明跑上真实桌面）
+$agentsLine = (Read-Utf8 (Join-Path $Root 'AGENTS.md')) -split "`n" |
+    Where-Object { $_ -match 'dotnet test' } | Select-Object -First 1
+$skillLine = (Read-Utf8 (Join-Path $Root '.claude\commands\test.md')) -split "`n" |
+    Where-Object { $_ -match 'dotnet test SideDesk' } | Select-Object -First 1
+if (-not $agentsLine -or -not $skillLine) {
+    $findings.Add("AGENTS.md 或 /test 技能缺 dotnet test 命令——测试入口文档不完整")
+} elseif (($agentsLine -match 'Category!=Integration') -ne ($skillLine -match 'Category!=Integration')) {
+    $findings.Add("dotnet test 过滤参数漂移：AGENTS.md 与 /test 技能对 Category!=Integration 的处理不一致")
+    $suggestions.Add("对齐两处命令（集成测试是否默认排除必须唯一定义）")
+}
+
+# ---------------------------------------------------------------------------
+Write-Host "=== [D] E2E 冒烟（仅 CI 环境） ==="
+# 显式跑集成套件防腐烂：Category=Integration 被有意排除出默认门禁（95162f6，防 GUI 污染桌面），
+# 但"显式跑"若无任何周期执行点必然腐烂（ProcessHost.Process 恒 null 泄漏长期未发现即例证）。
+# 仅在 CI 跑（GITHUB_ACTIONS）：本地执行会拉起真实 GUI 进程污染桌面。#32（test-mode）合入后由常规 CI 接管。
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    & dotnet test (Join-Path $Root 'SideDesk.slnx') -c Debug --filter "Category=Integration" --nologo 2>&1 | Select-Object -Last 3 | Write-Host
+    if ($LASTEXITCODE -ne 0) {
+        $findings.Add("E2E 集成套件（Category=Integration）失败——长期无执行点的套件会腐烂，失败项须修或在用例内显式跳过环境依赖")
+        $suggestions.Add("本地复现：dotnet test SideDesk.slnx -c Debug --filter Category=Integration（注意会拉起真实 SideDesk 进程）")
+    } else {
+        Write-Host "    E2E 冒烟通过"
+    }
+} else {
+    Write-Host "    非 CI 环境跳过（避免在本地桌面拉起真实 GUI 进程）"
 }
 
 # ---------------------------------------------------------------------------

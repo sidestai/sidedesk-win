@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // NativeModePanel.xaml.cs — 原生模式面板（~11.5k 行巨文件）
 // 已拆 partial：CheckIn(签到) / Countdown(倒计时) / Pomodoro(番茄钟) / ScreenTime(屏幕时长)
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
@@ -35,11 +35,6 @@ namespace SideDesk.Controls
     /// </summary>
     public partial class NativeModePanel : UserControl
     {
-        private MainWindow? _mainWindow;
-
-        // 当前窗口配置
-        private WindowConfig? _currentWindowConfig;
-        private WindowConfigManager? _configManager;
 
         /// <summary>
         /// 抑制“bar 变更广播”标记：tab 切换/主题切换/全局刷新等仅展示场景重渲染时置真，
@@ -75,7 +70,6 @@ namespace SideDesk.Controls
         private double _originalWidth = 0;
         private const double EXPAND_WIDTH = 100;
 
-
         // 系统指标卡片 UI 引用（CPU / 内存 / 网络，随系统信息卡片渲染创建）
         private Button? _cpuValueButton;
         private Button? _memoryValueButton;
@@ -83,9 +77,6 @@ namespace SideDesk.Controls
 
         // 初始化标志
         private bool _isInitialized = false;
-
-        // 编辑模式（持久化到 AppSettings）
-        private bool _isEditMode = false;
 
         // 顶层面板拖拽排序指示器（编辑模式下上下拖动卡片/分组调换位置）
         // 指示器为 XAML 中的常驻叠加层 panelDropIndicator，不再动态插入/移除子元素，避免布局抖动
@@ -157,8 +148,6 @@ namespace SideDesk.Controls
             _currentWindowConfig = config;
             _configManager = manager;
             _isEditMode = false;  // 每次启动/加载都强制非编辑模式，编辑状态不持久化
-
-
 
             // 确保全局服务已启动（只启动一次）
             InitializeGlobalServices();
@@ -286,8 +275,6 @@ namespace SideDesk.Controls
                 _mouseHookService?.Stop();
             }
         }
-
-
 
         #region 动态面板渲染
 
@@ -476,12 +463,11 @@ namespace SideDesk.Controls
             if (widget is FrameworkElement wfe && wfe.Uid != "wrapHandled")
                 widget = WrapResizable(wfe, panel);
 
-            // 标记面板 Id（供右键位置插入计算）；编辑模式下额外挂载拖拽调序手柄
+            // 标记面板 Id（供右键位置插入计算）；长按拖拽常挂（#93：排序不再要求编辑模式）
             if (widget is FrameworkElement fe)
             {
                 fe.Tag = panel.Id;
-                if (_isEditMode)
-                    AttachPanelDragHandlers(fe, panel);
+                AttachPanelDragHandlers(fe, panel);
             }
             return widget;
         }
@@ -509,7 +495,7 @@ namespace SideDesk.Controls
         /// <summary>编辑模式下置顶区为空时临时展开并附占位提示，作为拖放目标；拖拽结束后由发起方调用 SyncPinnedAreaVisibility 还原</summary>
         private void BeginPinnedDropTarget()
         {
-            if (!_isEditMode || AnyPinnedPanels()) return;
+            if (AnyPinnedPanels()) return; // #93 拖拽置顶不再要求编辑模式
             if (_pinnedPlaceholder == null)
             {
                 _pinnedPlaceholder = new Emoji.Wpf.TextBlock
@@ -600,7 +586,7 @@ namespace SideDesk.Controls
         /// <summary>
         /// 通用面板包裹器：基于 ModuleControl 基础组件，提供统一的标题、菜单、外框、拖拽能力
         /// </summary>
-        private UIElement WrapWidget(string defaultTitle, UIElement content, PanelItem item, Action? onAddClick = null, ContextMenu? actionMenu = null, string addMenuHeader = null, bool fillContent = false)
+        private UIElement WrapWidget(string defaultTitle, UIElement content, PanelItem item, Action? onAddClick = null, ContextMenu? actionMenu = null, string? addMenuHeader = null, bool fillContent = false)
         {
             addMenuHeader ??= Framework.Lang.T("common.add");
             var module = CreateModuleControl(defaultTitle, item, fillMode: fillContent);
@@ -1552,7 +1538,7 @@ namespace SideDesk.Controls
         }
 
         /// <summary>主题风格确认弹框，返回 true 表示用户点击了“确定”</summary>
-        private bool ShowConfirmDialog(string title, string message, string okText = null, string cancelText = null)
+        private bool ShowConfirmDialog(string title, string message, string? okText = null, string? cancelText = null)
         {
             okText ??= Framework.Lang.T("common.ok");
             cancelText ??= Framework.Lang.T("common.cancel");
@@ -1673,6 +1659,17 @@ namespace SideDesk.Controls
 
             // 渲染便签（空列表时点击提示可直接添加）
             RefreshPanelStickyNotes(notePanel, item, AddNote);
+
+            // 场景预热（Tier 1，见 Services/UiWarmup）：便签列表已经摆在用户眼前 → 大概率马上点开一条，
+            // 用空闲优先级把预览宿主的初始化（实测 629-1046ms，主要是拉浏览器渲染进程）先做掉。
+            // 登记动作也在这里：只有真的用到便签功能才预热，没这个卡片的用户不付代价
+            Services.UiWarmup.RegisterScene("notes.preview", () =>
+            {
+                if (_stickyNotePanelDialog == null)
+                    _stickyNotePanelDialog = new StickyNotePanel();
+                return _mainWindow != null ? _stickyNotePanelDialog.WarmupAsync(_mainWindow) : Task.CompletedTask;
+            });
+            Services.UiWarmup.TriggerScene("notes.preview", Dispatcher);
 
             // 添加便签逻辑（用于 WrapWidget 的 onAddClick 回调）
             void AddNote()
@@ -2186,8 +2183,10 @@ namespace SideDesk.Controls
             var src = Services.DataPollingService.Instance.FindItemByVarKey(c.VarKey);
             var missing = src == null || string.IsNullOrEmpty(src.Value) || src.Value == "--";
             if (string.Equals(c.Op, "MISSING", StringComparison.OrdinalIgnoreCase)) return missing;
-            if (missing) return false;
-            var val = src.Value.Trim();
+            // 与上面的 missing 等价（MISSING 分支已在前面返回）：值缺失/为空/占位符 "--" 时不满足
+            string rawValue = src?.Value ?? "";
+            if (rawValue.Length == 0 || rawValue == "--") return false;
+            var val = rawValue.Trim();
             var expect = (c.Value ?? "").Trim();
             if (string.Equals(c.Op, "GT", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(c.Op, "LT", StringComparison.OrdinalIgnoreCase))
@@ -4651,7 +4650,7 @@ namespace SideDesk.Controls
             string title = string.IsNullOrEmpty(item.Title) ? Framework.Lang.T("common.fileArea") : item.Title;
             string label = StripLeadingEmoji(title);
             if (label.Length == 0) label = Framework.Lang.T("common.fileArea");
-            label = $"{label}（{item.FileItems.Count}）";
+            label = $"{label}（{item.FileItems?.Count ?? 0}）";
 
             // 竖排：上方大图标 + 下方 label（桌面快捷方式风格）
             var triggerContent = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Center };
@@ -4690,7 +4689,8 @@ namespace SideDesk.Controls
             };
 
             var popupStack = new StackPanel { Orientation = Orientation.Vertical };
-            if (item.FileItems.Count == 0)
+            var fileItems = item.FileItems;   // 未初始化（null）等同于没有文件项
+            if (fileItems is not { Count: > 0 })
             {
                 // 空状态提示：点击直接打开添加文件对话框（并关闭弹窗）
                 popupStack.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noFilesClickTo"),
@@ -4699,7 +4699,7 @@ namespace SideDesk.Controls
             }
             else
             {
-                foreach (var fileItem in item.FileItems.OrderByDescending(f => f.AddedAt))
+                foreach (var fileItem in fileItems.OrderByDescending(f => f.AddedAt))
                     popupStack.Children.Add(BuildFileAreaPopupItem(fileItem, item, itemPopup));
             }
 
@@ -5422,9 +5422,9 @@ namespace SideDesk.Controls
         }
 
         /// <summary>轻量级分组名称输入对话框，返回分组名；取消返回 null</summary>
-        private string ShowGroupNameDialog()
+        private string? ShowGroupNameDialog()
         {
-            string resultName = null;
+            string? resultName = null;
             var dialog = new Window
             {
                 Title = Framework.Lang.T("nativePanel.newShortcut"),
@@ -7749,7 +7749,7 @@ namespace SideDesk.Controls
             return row;
         }
 
-        private void OpenPanelStickyNoteEditor(StickyNote note, StackPanel container, PanelItem item, Action<StickyNote> onCommitNew = null)
+        private void OpenPanelStickyNoteEditor(StickyNote note, StackPanel container, PanelItem item, Action<StickyNote>? onCommitNew = null)
         {
             if (_stickyNotePanelDialog == null)
                 _stickyNotePanelDialog = new StickyNotePanel();
@@ -7885,67 +7885,12 @@ namespace SideDesk.Controls
         #region 顶层面板拖拽排序（编辑模式）
 
         /// <summary>为编辑模式下的顶层面板挂载拖拽排序手柄（整卡片拖拽）</summary>
-        private void AttachPanelDragHandlers(FrameworkElement fe, PanelItem item)
-        {
-            fe.Tag = item.Id;
-            Point start = default;
-            bool ready = false;
-            fe.PreviewMouseLeftButtonDown += (s, e) =>
-            {
-                // 仅当鼠标按在「标题栏」上时才准备拖拽调序，避免拖动滚动条/内容误触发移动
-                if (!IsWithinPanelDragHandle(e.OriginalSource, fe)) { ready = false; return; }
-                start = e.GetPosition(fe);
-                ready = true;
-            };
-            fe.PreviewMouseMove += (s, e) =>
-            {
-                if (!ready || e.LeftButton != MouseButtonState.Pressed) return;
-                // 若正在拖拽调整卡片高度，则不触发面板调序
-                if (_resizingModule) { ready = false; return; }
-                Point pos = e.GetPosition(fe);
-                if (Math.Abs(pos.X - start.X) > SystemParameters.MinimumHorizontalDragDistance ||
-                    Math.Abs(pos.Y - start.Y) > SystemParameters.MinimumVerticalDragDistance)
-                {
-                    ready = false;
-                    var data = new DataObject("PanelItemId", item.Id);
-                    // 置顶区为空时临时展开为拖放目标（保留拖拽置顶能力），拖拽结束后还原
-                    BeginPinnedDropTarget();
-                    try { DragDrop.DoDragDrop(fe, data, DragDropEffects.Move); }
-                    finally
-                    {
-                        HidePanelDragIndicator();
-                        HidePinnedDragIndicator();
-                        SyncPinnedAreaVisibility(AnyPinnedPanels());
-                    }
-                }
-            };
-            fe.PreviewMouseLeftButtonUp += (s, e) => { ready = false; };
-        }
-
-        /// <summary>标题栏拖拽手柄标记：仅带此 Tag 的元素（含其子元素）可发起面板调序拖拽</summary>
-        private const string PanelDragHandleTag = "panelDragHandle";
-
         /// <summary>自定义卡片标题栏标记：带此 Uid 的标题栏在可调高包装时保持固定（不参与滚动）</summary>
         private const string PanelHeaderUid = "panelHeader";
 
-        /// <summary>判断鼠标事件源是否位于某个「标题栏拖拽手柄」内（向上遍历至 stopAt 为止）</summary>
-        private bool IsWithinPanelDragHandle(object? source, FrameworkElement stopAt)
-        {
-            DependencyObject? d = source as DependencyObject;
-            while (d != null)
-            {
-                if (d is FrameworkElement f && (f.Tag as string) == PanelDragHandleTag) return true;
-                if (ReferenceEquals(d, stopAt)) return false;
-                d = (d is Visual || d is System.Windows.Media.Media3D.Visual3D)
-                    ? VisualTreeHelper.GetParent(d)
-                    : LogicalTreeHelper.GetParent(d);
-            }
-            return false;
-        }
-
         private void DynamicContent_DragOver(object sender, DragEventArgs e)
         {
-            if (!_isEditMode || !e.Data.GetDataPresent("PanelItemId")) { HidePanelDragIndicator(); return; }
+            if (!e.Data.GetDataPresent("PanelItemId")) { HidePanelDragIndicator(); return; } // #93 长按拖拽不要求编辑模式
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
             var (_, y) = GetPanelDrop(e);
@@ -7957,7 +7902,7 @@ namespace SideDesk.Controls
         private void DynamicContent_Drop(object sender, DragEventArgs e)
         {
             HidePanelDragIndicator();
-            if (!_isEditMode || !e.Data.GetDataPresent("PanelItemId")) return;
+            if (!e.Data.GetDataPresent("PanelItemId")) return; // #93 同上
             string draggedId = (string)e.Data.GetData("PanelItemId");
             MovePanelToIndex(draggedId, GetPanelDropIndex(e));
             e.Handled = true;
@@ -7967,7 +7912,7 @@ namespace SideDesk.Controls
 
         private void PinnedContent_DragOver(object sender, DragEventArgs e)
         {
-            if (!_isEditMode || !e.Data.GetDataPresent("PanelItemId")) { HidePinnedDragIndicator(); return; }
+            if (!e.Data.GetDataPresent("PanelItemId")) { HidePinnedDragIndicator(); return; } // #93 同上
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
             var (_, y) = GetPinnedDrop(e);
@@ -7979,7 +7924,7 @@ namespace SideDesk.Controls
         private void PinnedContent_Drop(object sender, DragEventArgs e)
         {
             HidePinnedDragIndicator();
-            if (!_isEditMode || !e.Data.GetDataPresent("PanelItemId")) return;
+            if (!e.Data.GetDataPresent("PanelItemId")) return; // #93 同上
             string draggedId = (string)e.Data.GetData("PanelItemId");
             MovePanelToPinnedIndex(draggedId, GetPinnedDrop(e).index);
             e.Handled = true;
@@ -8292,7 +8237,7 @@ namespace SideDesk.Controls
                     {
                         var rowPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
 
-                        ImageSource iconSrc = null;
+                        ImageSource? iconSrc = null;
                         if (!string.IsNullOrEmpty(r.ExecutableDir) && !string.IsNullOrEmpty(r.ProcessName))
                         {
                             try
@@ -8468,7 +8413,8 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        private static ImageSource GetExeIconSource(string exePath)
+        /// <summary>从 exe 路径提取图标；路径无效或提取失败返回 null。</summary>
+        private static ImageSource? GetExeIconSource(string exePath)
         {
             if (string.IsNullOrEmpty(exePath)) return null;
             try
@@ -8549,8 +8495,6 @@ namespace SideDesk.Controls
             AppSettings.Instance.Save();
             RenderPanels();
         }
-
-
 
         private void ToggleEditMode_Click(object sender, RoutedEventArgs e)
         {
@@ -10380,7 +10324,7 @@ namespace SideDesk.Controls
         }
 
         private StackPanel? _voiceInputContainer;
-        private System.Speech.Recognition.SpeechRecognitionEngine? _speechEngine;
+        private Services.Voice.IVoiceRecognizer? _recognizer; // 引擎抽象（issue #44）：Whisper 优先、SAPI 兜底，由工厂选定
         private bool _isVoiceRecording = false;
         // 语音会话（热键或按钮长按触发）：累计识别文本；热键结束粘贴到焦点位置，按钮结束显示到浮动窗并复制剪贴板；
         // 按钮/状态控件引用供热键路径同步状态（工具栏未启用语音工具时容器仍会被创建）
@@ -10390,13 +10334,10 @@ namespace SideDesk.Controls
         // 暂时隐藏手机扫码入口，需要时改回 true
         private const bool ShowPhoneScanEntry = false;
 
-        private Button? _voiceBtnRef;
         private TextBlock? _voiceStatusRef;
-        private Border? _voiceBtnBorderRef;
-        private TextBlock? _voiceHoldTextRef;   // 按钮第一行“按住录音”文本（聆听状态指示复用）
+        private VoiceOrbButton? _voiceOrbRef;   // 圆形语音按钮（#84，状态视觉与气泡的唯一入口）
         private Border? _voiceScanRowRef;       // “手机扫码”行（悬停打开二维码浮层）
         private bool _voiceSessionByRemote = false; // 手机扫码远程会话标志（与热键/按钮路径互斥，避免误停）
-        private bool _pendingRestoreMic = false;    // 远程会话结束后恢复麦克风输入（本地按住录音仍可用）
         private Popup? _voiceQrPopup;
         private Image? _voiceQrImageRef;
         private TextBlock? _voiceQrStatusRef;
@@ -10422,22 +10363,17 @@ namespace SideDesk.Controls
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
 
-            // 语音输入按钮（加高：纵向展示三种语音转文字方式）
-            // ① 按住录音（仅此行为按住说话热区，保留原 PreviewMouse 逻辑）
-            var holdRow = new Border
+            // ① 圆形语音按钮（#84）：微屏 Logo 背景 + 中央"点我说话"，点击切换录音（不再按住）
+            //    录音态隐藏 Logo 与文字，显示随音量震动的声波柱；状态从右侧气泡弹出
+            var orb = new VoiceOrbButton();
+            orb.Tooltip = Framework.Lang.TF("nativePanel.voiceHotkeyLine", VoiceStartHotkeyDisplay);
+            var orbRow = new StackPanel
             {
-                Background = Brushes.Transparent,
-                Padding = new Thickness(12, 4, 12, 2),
-                Cursor = Cursors.Hand
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 6, 0, 2)
             };
-            var holdText = new TextBlock
-            {
-                Text = Framework.Lang.T("nativePanel.voiceHoldToTalk"),
-                FontWeight = FontWeights.Bold,
-                FontSize = 12,
-                TextAlignment = TextAlignment.Center
-            };
-            holdRow.Child = holdText;
+            orbRow.Children.Add(orb.Element);
 
             // ② 快捷键提示（显示设置里的预置启动热键；修改见 设置-快捷键）
             var hotkeyText = new TextBlock
@@ -10446,11 +10382,16 @@ namespace SideDesk.Controls
                 FontSize = FS(10),
                 Opacity = 0.75,
                 TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(12, 0, 12, 0)
+                Margin = new Thickness(6, 0, 6, 0)
             };
+            // 前景显式挂动态资源（#83 用户反馈：该行没跟随 UI 配色）——
+            // 原先它落在 BrushAccent 蓝底按钮上靠继承取白字，按钮改圆钮后宿主换成了面板底色，
+            // 继承链落到默认前景（深色主题下黑字压深底）。动态引用同时兼顾主题实时切换。
+            hotkeyText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
 
             // ③ 手机扫码（悬停浮动显示二维码，经后端 WS 中继远程语音）——由 ShowPhoneScanEntry 控制显隐，隐藏时不构建该行及悬停订阅（二维码浮层为懒构建，不会触发）
             Border? scanRow = null;
+#pragma warning disable CS0162 // 有意保留的手机扫码入口代码：开关 ShowPhoneScanEntry 恒为 false（需要时改回 true），此分支当前不可达
             if (ShowPhoneScanEntry)
             {
                 scanRow = new Border
@@ -10466,56 +10407,38 @@ namespace SideDesk.Controls
                     Opacity = 0.85,
                     TextAlignment = TextAlignment.Center
                 };
+                scanText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain"); // 同热键行：面板底色上要走主题正文色
                 scanRow.Child = scanText;
             }
+#pragma warning restore CS0162
 
-            // 状态文本（放入按钮内部，不再作为按钮右侧的独立元素）
+            // 状态文本（圆钮下方的常驻状态行）
             var statusText = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("common.ready"),
                 FontSize = FS(10),
                 Opacity = 0.85,
                 TextAlignment = TextAlignment.Center,
-                Foreground = (Brush)FindResource("BrushAccentText"),
                 Name = "VoiceInputStatus"
             };
+            // 同样挂动态资源：状态行现在落在面板底色上，BrushAccentText（白）在浅色主题下会看不见
+            statusText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
+            // 空闲不留"就绪"行（#83 用户反馈）：文本回到就绪占位即收起，其余状态（聆听/识别/错误/远程）显示。
+            // 所有状态写入统一走 SetVoiceStatus（Emoji.Wpf.TextBlock 没有 TextChanged 事件可挂）
+            statusText.Visibility = Visibility.Collapsed;
 
-            var voiceRows = new StackPanel { Orientation = Orientation.Vertical };
-            voiceRows.Children.Add(holdRow);
-            voiceRows.Children.Add(hotkeyText);
-            voiceRows.Children.Add(statusText);
-            if (scanRow != null) voiceRows.Children.Add(scanRow);
+            // 模型选择器（#71）：圆钮上方一行"当前模型"，点击上拉三段式选择器
+            // （微屏提供的 API / 分割线 / 已添加自定义模型 / 底部添加）
+            var modelRow = VoiceModelPicker.CreateRow();
+            container.Children.Add(modelRow);
+            container.Children.Add(orbRow);
+            container.Children.Add(hotkeyText);
+            container.Children.Add(statusText);
+            if (scanRow != null) container.Children.Add(scanRow);
 
-            var voiceBtn = new Button
-            {
-                Content = voiceRows,
-                Padding = new Thickness(0, 3, 0, 3),
-                Foreground = (Brush)FindResource("BrushAccentText"),
-                BorderThickness = new Thickness(0),
-                Background = Brushes.Transparent,
-                Cursor = Cursors.Hand,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Name = "VoiceInputButton"
-            };
-
-            var voiceBtnBorder = new Border
-            {
-                Background = (Brush)FindResource("BrushAccent"),
-                CornerRadius = Services.ThemeTokens.Radius(4),
-                MinHeight = ShowPhoneScanEntry ? 82 : 62,
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Child = voiceBtn
-            };
-
-            container.Children.Add(voiceBtnBorder);
-
-            // 保存控件引用：供全局热键路径同步按钮状态（工具栏未启用语音工具时容器仍会被创建）
-            _voiceBtnRef = voiceBtnBorder.Child as Button;
+            // 保存控件引用：供全局热键/远程路径同步按钮状态（工具栏未启用语音工具时容器仍会被创建）
+            _voiceOrbRef = orb;
             _voiceStatusRef = statusText;
-            _voiceBtnBorderRef = voiceBtnBorder;
-            _voiceHoldTextRef = holdText;
             _voiceScanRowRef = scanRow;
 
             // 手机扫码行：悬停打开二维码浮层（鼠标移出后延迟关闭）——仅在入口可见时订阅，隐藏时浮层不会创建与打开
@@ -10526,8 +10449,8 @@ namespace SideDesk.Controls
                 scanRow.MouseLeave += (s, e) => CloseVoiceQrPopupIfOutside();
             }
 
-            // 初始化语音识别（按住说话热区仅第一行，避免悬停扫码行误触发录音）
-            InitializeSpeechRecognition(voiceBtn, statusText, voiceBtnBorder, holdRow, holdText);
+            // 初始化语音识别（切换录音的点击热区只在圆钮上，扫码行悬停不会误触发录音）
+            InitializeSpeechRecognition(statusText, orb);
 
             return container;
         }
@@ -10542,117 +10465,142 @@ namespace SideDesk.Controls
             }
         }
 
-        private void InitializeSpeechRecognition(Button voiceBtn, TextBlock statusText, Border voiceBtnBorder, Border holdRow, TextBlock holdText)
+        private void InitializeSpeechRecognition(TextBlock statusText, VoiceOrbButton orb)
         {
             try
             {
-                _speechEngine = new System.Speech.Recognition.SpeechRecognitionEngine(
-                    new System.Globalization.CultureInfo("zh-CN"));
+                // 引擎由工厂选定（auto=SenseVoice 随包优先 → Whisper → SAPI 兜底，issue #44/#83）；SAPI 特有物
+                //（语法/输入设备/麦克风恢复/RecognizeCompleted）已下沉到 SapiVoiceRecognizer
+                _recognizer = Services.Voice.VoiceEngineFactory.Create();
 
-                // 创建语法：识别所有语音
-                var dictationGrammar = new System.Speech.Recognition.DictationGrammar();
-                _speechEngine.LoadGrammar(dictationGrammar);
-
-                // 语音识别完成事件：会话模式（热键/按钮长按）逐句累计并实时推送显示；否则保留旧的单句行为
-                _speechEngine.SpeechRecognized += (s, e) =>
+                // 增量识别事件：会话模式（热键/按钮/远程）逐句累计并实时推送显示；否则保留单句行为
+                _recognizer.SentenceRecognized += recognizedText =>
                 {
                     Dispatcher.Invoke(() =>
                     {
-                        var recognizedText = e.Result.Text;
                         if (_voiceSession)
                         {
                             _voiceSessionText += recognizedText;
-                            statusText.Text = Framework.Lang.TF("nativePanel.recognized", _voiceSessionText);
+                            var shown = Framework.Lang.TF("nativePanel.recognized", _voiceSessionText);
+                            // 会话期间状态只走气泡一处（#83 用户反馈：底部状态行与气泡重复显示同一件事）
+                            orb.ShowBubble(shown);
                             VoiceTextChanged?.Invoke(_voiceSessionText);
                         }
                         else
                         {
-                            statusText.Text = Framework.Lang.TF("nativePanel.recognized", recognizedText);
+                            SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.recognized", recognizedText));
                             HandleVoiceInput(recognizedText);
                         }
                     });
                 };
 
-                // 识别结束事件：复位按钮状态（三行布局保持不变，仅复位第一行文案与配色）
-                _speechEngine.RecognizeCompleted += (s, e) =>
+                // 收尾完成：退出录音态（圆钮复位为 Logo + "点我说话"，气泡延时收拢）
+                _recognizer.Completed += () =>
                 {
                     Dispatcher.Invoke(() =>
                     {
-                        holdText.Text = Framework.Lang.T("nativePanel.voiceHoldToTalk");
-                        voiceBtn.Background = Brushes.Transparent;
-                        voiceBtnBorder.Background = (Brush)FindResource("BrushAccent");
-                        statusText.Text = Framework.Lang.T("common.ready");
+                        orb.SetRecording(false);
+                        SetVoiceStatus(statusText, Framework.Lang.T("common.ready"));
                         _isVoiceRecording = false;
                         _voiceSession = false;
                         _voiceSessionByRemote = false; // 一并复位远程会话标志，避免残留影响下一轮会话的路径判定
-                        // 远程会话结束后恢复麦克风输入，确保本地按住录音之后仍可用
-                        if (_pendingRestoreMic)
-                        {
-                            _pendingRestoreMic = false;
-                            try { _speechEngine?.SetInputToDefaultAudioDevice(); }
-                            catch (Exception exMic)
-                            {
-                                statusText.Text = Framework.Lang.TF("nativePanel.voiceInitializationFailed", exMic.Message);
-                            }
-                        }
                     });
                 };
 
-                // 设置音频输入
-                _speechEngine.SetInputToDefaultAudioDevice();
+                // 声波动画供源：引擎逐帧能量（音频线程回调，OnLevel 只写一个 int 位模式，不切线程）
+                _recognizer.InputLevel += orb.OnLevel;
 
-                // 按住说话：按下开始录音，松开停止（捕获鼠标后在按钮外松开也会停止）
-                // 热区仅“按住录音”行：手机扫码行悬停有独立事件，不会误触发按下录音；
-                // Preview 阶段 Handled 防止 Button 自身的点击行为介入（捕获/释放鼠标由本行完成）
-                holdRow.PreviewMouseLeftButtonDown += (s, e) =>
+                if (!_recognizer.IsAvailable)
+                    SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.voiceInitializationFailed", "no available engine"));
+
+                // 点击切换录音：点击开始，再点一次停止（不再按住；Ctrl+B 走同一套启停路径）
+                orb.ToggleRequested += async on =>
                 {
-                    StartVoiceFromButton();
-                    holdRow.CaptureMouse();
-                    e.Handled = true;
-                };
-                holdRow.PreviewMouseLeftButtonUp += (s, e) =>
-                {
-                    if (holdRow.IsMouseCaptured) holdRow.ReleaseMouseCapture();
-                    string text = StopVoiceFromButton();
+                    if (on)
+                    {
+                        StartVoiceFromButton();
+                        return;
+                    }
+                    string text = await StopVoiceFromButtonAsync(); // 等待尾段冲刷完成（最后一句不丢）
                     if (!string.IsNullOrWhiteSpace(text))
                         VoiceButtonSessionCompleted?.Invoke(text);
-                    e.Handled = true;
                 };
             }
             catch (Exception ex)
             {
-                statusText.Text = Framework.Lang.TF("nativePanel.voiceInitializationFailed", ex.Message);
+                SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.voiceInitializationFailed", ex.Message));
             }
         }
 
-        private void StartVoiceRecognition(Button voiceBtn, TextBlock statusText, Border voiceBtnBorder)
+        /// <summary>
+        /// 语音状态行写入的唯一入口：文本为"就绪"占位时整行收起（#83 用户反馈：不需要就绪行），
+        /// 其余状态（聆听/识别结果/初始化失败/远程）显示。所有状态写入路径都必须走这里，
+        /// 否则会出现"该显示时没显示/该收起时留一行空文案"的不一致。
+        /// </summary>
+        private static void SetVoiceStatus(TextBlock status, string text)
+        {
+            status.Text = text;
+            status.Visibility = text == Framework.Lang.T("common.ready") ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void StartVoiceRecognition(TextBlock statusText, VoiceOrbButton? orb)
         {
             try
             {
                 _isVoiceRecording = true;
-                // 按钮为三行纵向布局：聆听状态只改第一行文案，不替换整个 Content（否则会破坏布局）
-                if (_voiceHoldTextRef != null) _voiceHoldTextRef.Text = Framework.Lang.T("nativePanel.listeningEmoji");
-                voiceBtnBorder.Background = Brushes.Red;
-                statusText.Text = Framework.Lang.T("nativePanel.listening");
-                _speechEngine?.RecognizeAsync(System.Speech.Recognition.RecognizeMode.Multiple);
+                // Logo/文字隐藏 → 声波柱随音量震动（热键与远程路径同样走这里）；
+                // "正在聆听"只出现在圆钮气泡这一处（#83 用户反馈：底部状态行重复，已去掉）
+                orb?.SetRecording(true);
+                // 开麦延后到本帧绘制之后再执行（#83 用户反馈"点了按钮字慢半拍才出来"）：
+                // 下面这些都会阻塞 UI 线程——WaveInEvent.StartRecording 要打开音频设备，
+                // 浮动窗刷新要建窗/布局；同步执行会把"正在聆听"的可见时刻推到它们之后。
+                // 视觉属性先改，帧末即绘；慢活排在渲染之后，两处状态因此同时上屏。
+                DeferAfterPaint(() =>
+                {
+                    try
+                    {
+                        // 极快双击（点开→点停排在同一帧）会让停止先于开麦执行：此时不要再开麦，
+                        // 否则麦克风会在"已停止"状态下打开且无人收尾
+                        if (!_isVoiceRecording) return;
+                        var sw = System.Diagnostics.Stopwatch.StartNew();
+                        _recognizer?.StartMic();
+                        // 开麦耗时留痕（#83）：用户可见的"状态上屏延迟"就来自这里与浮动窗刷新
+                        Framework.RuntimeLog.Debug("Voice", $"开麦耗时 {sw.ElapsedMilliseconds}ms（延后到绘制之后执行）");
+                    }
+                    catch (Exception ex)
+                    {
+                        SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.failedToStart", ex.Message));
+                        _isVoiceRecording = false;
+                        orb?.SetRecording(false);
+                    }
+                });
             }
             catch (Exception ex)
             {
-                statusText.Text = Framework.Lang.TF("nativePanel.failedToStart", ex.Message);
+                SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.failedToStart", ex.Message));
                 _isVoiceRecording = false;
+                orb?.SetRecording(false);
             }
         }
 
-        private void StopVoiceRecognition(Button voiceBtn, TextBlock statusText, Border voiceBtnBorder)
+        /// <summary>
+        /// 把动作排到本帧绘制之后执行（Background 优先级低于 Render）：用于"先把状态显示出来，
+        /// 再做会阻塞 UI 线程的慢活"的场景。异常不得逃逸——后台优先级回调里抛出会打崩进程。
+        /// </summary>
+        private void DeferAfterPaint(Action action) =>
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, action);
+
+        /// <summary>停止并等待引擎收尾（SenseVoice/Whisper 冲刷尾段需等待转写；SAPI 即时返回，UI 复位由 Completed 驱动）</summary>
+        private async Task StopVoiceRecognitionAsync(TextBlock statusText)
         {
             try
             {
-                _speechEngine?.RecognizeAsyncStop();
+                if (_recognizer != null) await _recognizer.StopAsync();
                 _isVoiceRecording = false;
             }
             catch (Exception ex)
             {
-                statusText.Text = Framework.Lang.TF("nativePanel.failedToStop", ex.Message);
+                SetVoiceStatus(statusText, Framework.Lang.TF("nativePanel.failedToStop", ex.Message));
             }
         }
 
@@ -10669,13 +10617,15 @@ namespace SideDesk.Controls
             {
                 if (_isVoiceRecording) return true;
                 if (_voiceInputContainer == null) _voiceInputContainer = CreateVoiceInputContainer();
-                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null || _speechEngine == null) return false;
+                if (_voiceOrbRef == null || _voiceStatusRef == null
+                    || _recognizer == null || !_recognizer.IsAvailable) return false;
 
                 _voiceSession = true;
                 _voiceSessionByHotkey = true;
                 _voiceSessionText = "";
-                VoiceTextChanged?.Invoke(""); // 通知浮动窗先展示“正在聆听”占位
-                StartVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+                StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
+                // 浮动窗占位延后（建窗/布局是 UI 线程慢活，排前面会拖住圆钮上屏，见 DeferAfterPaint）
+                DeferAfterPaint(() => VoiceTextChanged?.Invoke(""));
                 return _isVoiceRecording;
             }
             catch (Exception ex)
@@ -10689,30 +10639,32 @@ namespace SideDesk.Controls
         /// <summary>
         /// 全局热键停止语音识别：返回本轮会话累计文本（仅热键启动的会话；按钮状态由 RecognizeCompleted 复位）。
         /// </summary>
-        public string StopVoiceFromHotkey()
+        public async Task<string> StopVoiceFromHotkeyAsync()
         {
             if (!_voiceSession || !_voiceSessionByHotkey) return "";
+            if (_voiceStatusRef != null)
+                await StopVoiceRecognitionAsync(_voiceStatusRef);
             _voiceSession = false;
-            if (_voiceBtnRef != null && _voiceStatusRef != null && _voiceBtnBorderRef != null)
-                StopVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
             string text = _voiceSessionText;
             _voiceSessionText = "";
             return text;
         }
 
-        /// <summary>按钮按住说话：按下开始录音（累计会话）</summary>
+        /// <summary>圆钮点击说话：第一次点击开始录音（累计会话）</summary>
         private void StartVoiceFromButton()
         {
             try
             {
                 if (_isVoiceRecording) return;
-                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null || _speechEngine == null) return;
+                if (_voiceOrbRef == null || _voiceStatusRef == null
+                    || _recognizer == null || !_recognizer.IsAvailable) return;
 
                 _voiceSession = true;
                 _voiceSessionByHotkey = false;
                 _voiceSessionText = "";
-                VoiceTextChanged?.Invoke(""); // 浮动窗先展示“正在聆听”占位
-                StartVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+                StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
+                // 浮动窗占位延后（同上：先让圆钮/气泡上屏）
+                DeferAfterPaint(() => VoiceTextChanged?.Invoke(""));
             }
             catch (Exception ex)
             {
@@ -10721,13 +10673,13 @@ namespace SideDesk.Controls
             }
         }
 
-        /// <summary>按钮按住说话：松开停止录音，返回本轮累计文本（远程会话进行中时忽略，避免误停远程识别）</summary>
-        private string StopVoiceFromButton()
+        /// <summary>圆钮再点一次停止录音，返回本轮累计文本（远程会话进行中时忽略，避免误停远程识别）</summary>
+        private async Task<string> StopVoiceFromButtonAsync()
         {
             if (!_voiceSession || _voiceSessionByHotkey || _voiceSessionByRemote) return "";
+            if (_voiceStatusRef != null)
+                await StopVoiceRecognitionAsync(_voiceStatusRef);
             _voiceSession = false;
-            if (_voiceBtnRef != null && _voiceStatusRef != null && _voiceBtnBorderRef != null)
-                StopVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
             string text = _voiceSessionText;
             _voiceSessionText = "";
             return text;
@@ -10745,24 +10697,19 @@ namespace SideDesk.Controls
             {
                 if (_isVoiceRecording || _voiceSession) return false;
                 if (_voiceInputContainer == null) _voiceInputContainer = CreateVoiceInputContainer();
-                if (_voiceBtnRef == null || _voiceStatusRef == null || _voiceBtnBorderRef == null || _speechEngine == null) return false;
+                if (_voiceOrbRef == null || _voiceStatusRef == null
+                    || _recognizer == null || !_recognizer.IsAvailable) return false;
 
                 _voiceSession = true;
                 _voiceSessionByHotkey = false;
                 _voiceSessionByRemote = true;
                 _voiceSessionText = "";
-                VoiceTextChanged?.Invoke(""); // 浮动窗先展示“正在聆听”占位（复用现有订阅链路）
-                // 切到远程流喂入时即置位麦克风恢复兜底：无论会话以何种路径结束（正常停止/异常中止/
-                // 缓冲流被 Complete 后引擎读到流尾），RecognizeCompleted 都会触发并恢复麦克风，
-                // 保证本地按住录音/热键在远程会话结束后始终可用
-                _pendingRestoreMic = true;
-                // 音频格式为冻结协议：16kHz/16bit/单声道裸 PCM（经阻塞缓冲流喂入）
-                _speechEngine.SetInputToAudioStream(audioStream,
-                    new System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,
-                        System.Speech.AudioFormat.AudioBitsPerSample.Sixteen,
-                        System.Speech.AudioFormat.AudioChannel.Mono));
-                StartVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
-                if (_voiceStatusRef != null) _voiceStatusRef.Text = Framework.Lang.T("nativePanel.voiceRemoteListening");
+                // 音频格式为冻结协议：16kHz/16bit/单声道裸 PCM（经阻塞缓冲流喂入）；
+                // 麦克风恢复（SAPI 特有）已下沉到 SapiVoiceRecognizer 收尾自动处理
+                _recognizer.StartStream(audioStream);
+                StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
+                if (_voiceStatusRef != null) SetVoiceStatus(_voiceStatusRef, Framework.Lang.T("nativePanel.voiceRemoteListening"));
+                DeferAfterPaint(() => VoiceTextChanged?.Invoke("")); // 浮动窗占位延后（同上）
                 return _isVoiceRecording;
             }
             catch (Exception ex)
@@ -10779,14 +10726,13 @@ namespace SideDesk.Controls
         /// 结束后在 RecognizeCompleted 中恢复麦克风输入，确保本地按住录音之后仍可用；
         /// 异常中止（手机断连/超时）同样走此路径，是否粘贴由编排层定夺。
         /// </summary>
-        public string StopVoiceFromRemote()
+        public async Task<string> StopVoiceFromRemoteAsync()
         {
             if (!_voiceSession || !_voiceSessionByRemote) return "";
-            _voiceSession = false;
             _voiceSessionByRemote = false;
-            _pendingRestoreMic = true; // RecognizeCompleted 时恢复 SetInputToDefaultAudioDevice
-            if (_voiceBtnRef != null && _voiceStatusRef != null && _voiceBtnBorderRef != null)
-                StopVoiceRecognition(_voiceBtnRef, _voiceStatusRef, _voiceBtnBorderRef);
+            if (_voiceStatusRef != null)
+                await StopVoiceRecognitionAsync(_voiceStatusRef);
+            _voiceSession = false;
             string text = _voiceSessionText;
             _voiceSessionText = "";
             return text;
@@ -10834,7 +10780,7 @@ namespace SideDesk.Controls
             _voiceQrPopup = new Popup
             {
                 Child = popupBorder,
-                PlacementTarget = _voiceBtnBorderRef ?? scanRow,
+                PlacementTarget = _voiceOrbRef?.Element ?? scanRow,
                 Placement = PlacementMode.Top,
                 // StaysOpen=true：手动按悬停区域关闭（StaysOpen=false 会捕获鼠标，干扰工具栏悬停态）
                 StaysOpen = true,
@@ -10856,7 +10802,7 @@ namespace SideDesk.Controls
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (_voiceQrStatusRef != null) _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voicePhoneConnected");
-                if (_voiceStatusRef != null && !_isVoiceRecording) _voiceStatusRef.Text = Framework.Lang.T("nativePanel.voicePhoneConnected");
+                if (_voiceStatusRef != null && !_isVoiceRecording) SetVoiceStatus(_voiceStatusRef, Framework.Lang.T("nativePanel.voicePhoneConnected"));
             }));
         }
 

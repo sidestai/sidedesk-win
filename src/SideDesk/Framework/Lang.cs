@@ -158,8 +158,12 @@ namespace SideDesk.Framework
             catch { /* 缺键日志写入失败不阻断退出 */ }
         }
 
-        /// <summary>翻译并格式化（占位符 {0}{1}...）</summary>
-        public static string TF(string key, params object[] args)
+        /// <summary>
+        /// 翻译并格式化（占位符 {0}{1}...）。
+        /// args 声明为 object?[]（与 string.Format 一致）：调用点常直接传入可空的进程名/标题等，
+        /// 由 string.Format 按空字符串渲染。
+        /// </summary>
+        public static string TF(string key, params object?[] args)
         {
             try { return string.Format(T(key), args); }
             catch { return T(key); }

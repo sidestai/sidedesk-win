@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -60,7 +60,7 @@ namespace SideDesk.Controls
                 mi.Click += (s, e) =>
                 {
                     item.ScreenTimeStyle = capturedKey;
-                    _configManager?.Save();
+                    CardCtx.ConfigManager?.Save();
                     RenderPanels();
                 };
                 styleMenu.Items.Add(mi);

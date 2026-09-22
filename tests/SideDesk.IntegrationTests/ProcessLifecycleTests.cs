@@ -6,14 +6,11 @@ using Xunit;
 namespace SideDesk.IntegrationTests
 {
     /// <summary>
-    /// 进程生命周期集成测试——需要启动真实 SideDesk.exe。
+    /// 进程生命周期集成测试——以 --test-mode 启动真实 SideDesk.exe（ADR-0004）：
+    /// 零窗口/托盘/键盘钩子，数据隔离到 %TEMP%\SideDesk-test，--test-timeout 兜底自退出。
+    /// 服务层（HTTP 19195 / WebSocket 19191 / 日志 / 插件加载）正常运行。
     ///
-    /// ⚠️ 当前侵入性说明：
-    /// SideDesk 是 GUI 应用，启动时会打开 AppBar 窗口、装键盘钩子。
-    /// 此类测试目前标记为 Category=Integration，默认 dotnet test 跳过。
-    ///
-    /// 运行方式：dotnet test --filter Category=Integration
-    /// CI 方式：待 main 加入 --test-mode 后纳入常规 CI（跳过窗口/钩子，仅启动服务层）
+    /// 运行方式：dotnet test --filter Category=Integration（默认 dotnet test 跳过）
     ///
     /// 前置条件：SideDesk.exe 已构建（Debug 或 Release 均可，自动探测）
     /// </summary>
@@ -43,7 +40,15 @@ namespace SideDesk.IntegrationTests
         {
             var lines = _host!.ReadAppLog();
             Assert.Contains(lines, l => l.Contains("SideDesk starting"));
-            Assert.Contains(lines, l => l.Contains("mode="));
+            Assert.Contains(lines, l => l.Contains("mode=test")); // test-mode 生效标志
+        }
+
+        [Fact]
+        public void test_mode_跳过更新检查()
+        {
+            var lines = _host!.ReadAppLog();
+            // Velopack 更新流程被守卫：日志中不得出现静默更新检查的痕迹
+            Assert.DoesNotContain(lines, l => l.Contains("Silent update"));
         }
 
         [Fact]

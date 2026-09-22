@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // MainWindow.xaml.cs — 侧栏主壳：AppBar 吸附 / 模块布局 / 拖拽（~108KB 巨文件）
 // 已拆 partial：FloatingContext(悬浮上下文) / MobileVoice(移动端语音) / VoiceHotkey(语音热键)
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
@@ -69,45 +69,13 @@ namespace SideDesk
             // Ctrl+1~9 快速切换窗口标签
             PreviewKeyDown += MainWindow_PreviewKeyDown;
 
-            // 启动引导通知（富通知）：点击在独立 WebView2 窗口打开网页；
-            // 免打扰标记只控制气泡不再弹：已点击/已阅过时仍以已读静默条目保留在通知中心，直到用户清空
+            // 首次使用引导（issue #40 多步通知序列）：欢迎(帮助页)→停靠玩法→添加模块→个性化；
+            // 逻辑收敛在 Services.OnboardingService，逐键免打扰，已阅步骤静默保留在通知中心
             var app = (App)Application.Current;
-            const string welcomeNoticeKey = "welcome_open_webview";
             if (!_welcomeNoticeEnqueued)
             {
                 _welcomeNoticeEnqueued = true;
-                // 分区域准备「欢迎使用」引导页：中文版走 bigjing 主域名，英文版使用独立品牌域名 sidedesktop.com
-#if API_REGION_EN
-                const string welcomeHelpUrl = "https://sidedesktop.com/help";
-                const string welcomeHelpTitle = "Hello, I am SideDesktop";
-#else
-                const string welcomeHelpUrl = "https://sidedesk.bigjing.com/help";
-                const string welcomeHelpTitle = "欢迎使用微屏";
-#endif
-                var welcomePayload = new NotificationPayload
-                {
-                    Title = welcomeHelpTitle,
-                    Body = Framework.Lang.T("nativePanel.browseTheWebIn"),
-                    NoticeKey = welcomeNoticeKey,
-                    ClickMain = new NotificationAction
-                    {
-                        Type = "open_webview",
-                        Payload = new Dictionary<string, object>
-                        {
-                            ["url"] = welcomeHelpUrl,
-                            ["title"] = welcomeHelpTitle
-                        }
-                    }
-                };
-                if (!app.AppSettings.ShouldShowNotice(welcomeNoticeKey))
-                {
-                    // 已点击/已阅过：不弹气泡，以已读条目入中心；发送时间用首次确认时间保持列表日期真实
-                    welcomePayload.DisplayMode = NotificationDisplayMode.Silent;
-                    welcomePayload.IsRead = true;
-                    if (app.AppSettings.DismissedNotices.TryGetValue(welcomeNoticeKey, out var ackTime))
-                        welcomePayload.Timestamp = ackTime;
-                }
-                Services.NotificationService.Instance.Enqueue(welcomePayload);
+                Services.OnboardingService.EnqueueAll(app);
             }
         }
 
@@ -383,7 +351,7 @@ namespace SideDesk
         }
 
         /// <summary>通用主题化确认对话框（返回是否点击了确定）。</summary>
-        internal bool ShowConfirmDialog(string title, string message, string okText = null, string cancelText = null)
+        internal bool ShowConfirmDialog(string title, string message, string? okText = null, string? cancelText = null)
         {
             okText ??= Framework.Lang.T("common.ok");
             cancelText ??= Framework.Lang.T("common.cancel");
@@ -888,7 +856,7 @@ namespace SideDesk
             {
                 Text = Framework.Lang.T("settings.enterTheShareShort"),
                 FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSub"),
+                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 6)
             });
             var inputRow = new Grid();
@@ -937,13 +905,13 @@ namespace SideDesk
                 Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextMain"),
                 Margin = new Thickness(0, 0, 0, 4) };
             var previewType   = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSub"),
+                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 2) };
             var previewMode   = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSub"),
+                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 2) };
             var previewCount  = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSub") };
+                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec") };
             previewStack.Children.Add(previewTitle);
             previewStack.Children.Add(previewType);
             previewStack.Children.Add(previewMode);

@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // App.xaml.cs — 启动装配 / 主题切换 / 全局热键 / 托盘 / 多语言初始化（~157KB 巨文件）
 // 导航地图：docs/file-map.md ｜ 约定：新增功能拆 partial（App.<功能域>.cs），勿回填本文件
 // ============================================================================
@@ -134,11 +134,32 @@ namespace SideDesk
 
             base.OnStartup(e);
 
+            // 测试模式（--test-mode）：数据目录隔离到 %TEMP%\SideDesk-test + 跳过 GUI/钩子/自启/更新等副作用（ADR-0004）。
+            // 必须在 Settings.Load / 日志初始化 / 任何服务拿路径之前完成 DirOverride 布置。
+            bool testWithBars = false;
+            if (e.Args.Contains("--test-mode", StringComparer.OrdinalIgnoreCase))
+            {
+                Framework.RuntimeMode.IsTestMode = true;
+                testWithBars = e.Args.Contains("--test-with-bars", StringComparer.OrdinalIgnoreCase); // 窗口级 E2E：恢复 AppBar 注册/Z 序（fixes #35），其余守卫保持
+                string testDir = Path.Combine(Path.GetTempPath(), "SideDesk-test");
+                try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性
+                Services.LocalDbService.DirOverride = testDir;
+                Settings.DirOverride = testDir;
+                SideDesk.Windows.ProgramCategoryManager.DirOverride = testDir; // 全限定：避免与 Application.Windows 属性撞名
+                Framework.RuntimeLog.DirOverride = Path.Combine(testDir, "Logs");
+                Framework.RuntimeConfig.DirOverride = testDir; // 同上：否则模板会写进测试所运行的真实 bin 目录（副作用泄漏）
+            }
+
+            // 运行时配置层：exe 旁无 runtime-config.json 时写默认模板（自文档化；已存在不覆盖）——issue #39
+            // 必须在 DirOverride 布置之后（test-mode 下模板写入隔离目录，不污染产品目录）
+            Framework.RuntimeConfig.WriteTemplateIfMissing();
+
             // 启动耗时度量：从 OnStartup 入口到首个侧栏窗口 ApplyLayout 完成
             var bootWatch = System.Diagnostics.Stopwatch.StartNew();
 
-            // 清理残留 AppBar：杀掉其他 SideDesk 进程
-            CleanupStaleAppBar();
+            // 清理残留 AppBar：杀掉其他 SideDesk 进程（test-mode 跳过——可能误杀真实实例）
+            if (!Framework.RuntimeMode.IsTestMode)
+                CleanupStaleAppBar();
 
             // 加载上次保存的设置
             AppSettings = Settings.Load();
@@ -155,29 +176,35 @@ namespace SideDesk
             Framework.RuntimeLog.Info("startup", $"SideDesk starting: v{typeof(App).Assembly.GetName().Version} apiRegion={apiRegion} mode={Framework.RuntimeMode.Name}");
 
             // 渲染管线回退：必须在任何窗口创建前设置（支持 --software-rendering 启动参数、设置项、虚拟/远程主显示自动检测）
-            ApplyRenderingModeFallback(e.Args);
+            if (!Framework.RuntimeMode.IsTestMode)
+                ApplyRenderingModeFallback(e.Args);
 
-            // 开机自启：按设置同步注册表 Run 项（每次启动同步，可自动修正 exe 路径变化）
-            Services.AutoStartService.Apply(Framework.AppSettings.Instance.RunAtStartup);
+            // 开机自启：按设置同步注册表 Run 项（每次启动同步，可自动修正 exe 路径变化；test-mode 跳过——不动真实注册表）
+            if (!Framework.RuntimeMode.IsTestMode)
+                Services.AutoStartService.Apply(Framework.AppSettings.Instance.RunAtStartup);
 
             // 多语言：按已保存的语言偏好初始化（auto/zh-CN/en）
             Framework.Lang.Init(AppSettings.Language ?? Framework.Lang.Auto);
 
-            // 旧日志文件迁移到统一的 Logs 目录（需在各类日志器写入前执行）
-            MigrateLogsToLogsFolder();
+            // 旧日志文件迁移到统一的 Logs 目录（需在各类日志器写入前执行；test-mode 跳过——不做破坏性文件操作）
+            if (!Framework.RuntimeMode.IsTestMode)
+                MigrateLogsToLogsFolder();
 
             // 每次启动清空上一次运行留下的调试日志（日志已改为固定名、不再按天分文件）
             // 例外：windowlog_*.txt 是「使用时长/屏幕时长」功能的历史数据，保留不清
-            ClearDebugLogsOnStartup();
+            if (!Framework.RuntimeMode.IsTestMode)
+                ClearDebugLogsOnStartup();
 
             // 窗口使用时长原始日志 windowlog_*.txt 仅保留最近 7 天，清理更早的（数据已聚合入库，与开关状态无关）
-            Services.ScreenTimeHourlyService.PruneOldWindowLogs();
+            if (!Framework.RuntimeMode.IsTestMode)
+                Services.ScreenTimeHourlyService.PruneOldWindowLogs();
 
             // 网络请求日志开关（默认开启；日志写入 %LocalAppData%\SideDesk\Logs\http.log）；开发模式强制开启
             Services.HttpLog.Enabled = Framework.RuntimeMode.IsDev || AppSettings.HttpLogEnabled;
 
-            // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动
-            _ = Task.Run(() => { var _ = Services.DeviceIdService.DeviceId; });
+            // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动（test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+                _ = Task.Run(() => { var _ = Services.DeviceIdService.DeviceId; });
 
             // 加载窗口配置
             WindowConfigs = WindowConfigManager.Load();
@@ -190,8 +217,9 @@ namespace SideDesk
 
             // 初始化变量集服务（多变量聚合生成本地新变量，依赖中央数据源的运行中变量）
             Services.VariableSetService.Instance.Init(WindowConfigs);
-            // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过
-            _ = Services.VariableSetService.Instance.PullRemoteAsync();
+            // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过（test-mode 跳过——不发网络请求）
+            if (!Framework.RuntimeMode.IsTestMode)
+                _ = Services.VariableSetService.Instance.PullRemoteAsync();
 
             // 加载程序注册表
             ProgramRegistry = ProgramRegistryManager.Load();
@@ -229,29 +257,37 @@ namespace SideDesk
             if (AppSettings.Monitors.Count == 0)
                 AppSettings.GetMonitor(0).Layout = LayoutMode.Left;
 
-            // 初始化虚拟桌面服务
-            try
+            // 初始化虚拟桌面服务（test-mode 跳过——COM 交互仅在有真实桌面会话时有意义）
+            if (!Framework.RuntimeMode.IsTestMode)
             {
-                VirtualDesktop = new Services.VirtualDesktopService();
-                if (VirtualDesktop.IsAvailable)
-                    VirtualDesktop.DesktopSwitched += OnVirtualDesktopSwitched;
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[VirtualDesktop] init error: {ex.Message}");
+                try
+                {
+                    VirtualDesktop = new Services.VirtualDesktopService();
+                    if (VirtualDesktop.IsAvailable)
+                        VirtualDesktop.DesktopSwitched += OnVirtualDesktopSwitched;
+                }
+                catch (Exception ex)
+                {
+                    Framework.RuntimeLog.Debug($"[VirtualDesktop] init error: {ex.Message}");
+                }
             }
 
-            ApplyLayout(save: false);
+            // 创建侧栏窗口（test-mode 跳过——E2E 只验证服务/持久化/日志，零视觉侵入；
+            // --test-with-bars：窗口级 E2E 需要真实 AppBar 注册与 Z 序让位链路，fixes #35）
+            if (!Framework.RuntimeMode.IsTestMode || testWithBars)
+                ApplyLayout(save: false);
 
-            // 启动耗时落点：首个侧栏窗口已显示
+            // 启动耗时落点：首个侧栏窗口已显示（test-mode 下为服务就绪）
             bootWatch.Stop();
-            Framework.RuntimeLog.Info("startup", $"boot done in {bootWatch.ElapsedMilliseconds}ms (first bar shown)");
+            Framework.RuntimeLog.Info("startup", $"boot done in {bootWatch.ElapsedMilliseconds}ms (first bar shown{(Framework.RuntimeMode.IsTestMode ? ", test-mode" : "")})");
 
-            // 监听系统显示设置变化（分辨率/缩放/显示器增删），防抖后重新布局 AppBar
-            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            // 监听系统显示设置变化（分辨率/缩放/显示器增删），防抖后重新布局 AppBar（test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
-            // 初始化系统托盘图标
-            InitNotifyIcon();
+            // 初始化系统托盘图标（test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+                InitNotifyIcon();
 
             // 启动本地 WebSocket 服务端 (127.0.0.1:19191)，无条件启动：
             // 除浏览器插件外，插件市场 / 插件编辑器也依赖此桥与宿主通信
@@ -292,10 +328,10 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[Notification] notification service subscription error: {ex.Message}");
             }
 
-            // 启动 MCP Server (127.0.0.1:19192)，仅在开启时
+            // 启动 MCP Server (127.0.0.1:19192)，仅在开启时（test-mode 跳过——E2E 不覆盖 MCP）
             try
             {
-                if (AppSettings.EnableMcpServer)
+                if (AppSettings.EnableMcpServer && !Framework.RuntimeMode.IsTestMode)
                     Services.McpServerService.Instance.Start();
             }
             catch (Exception ex)
@@ -303,9 +339,12 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[McpServer] start error: {ex.Message}");
             }
 
-            // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具）
-            try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); }
-            catch { }
+            // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具；test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+            {
+                try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); }
+                catch { }
+            }
 
             // 启动内置 HTTP Server (127.0.0.1:HttpServerPort)，默认开启
             try
@@ -318,20 +357,21 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[HttpServer] start error: {ex.Message}");
             }
 
-            // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装）
+            // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装；test-mode 跳过——不装键盘钩子）
             try
             {
-                GlobalHotkeyService.RefreshState();
+                if (!Framework.RuntimeMode.IsTestMode)
+                    GlobalHotkeyService.RefreshState();
             }
             catch (Exception ex)
             {
                 Framework.RuntimeLog.Debug($"[GlobalHotkey] start error: {ex.Message}");
             }
 
-            // 启动窗口使用时长采集（仅在开启“使用时长分析”时）
+            // 启动窗口使用时长采集（仅在开启“使用时长分析”时；test-mode 跳过——不监控真实窗口）
             try
             {
-                if (SideDesk.Framework.AppSettings.Instance.ShowUsageStats)
+                if (SideDesk.Framework.AppSettings.Instance.ShowUsageStats && !Framework.RuntimeMode.IsTestMode)
                     Services.WindowUsageService.Instance.Start();
             }
             catch (Exception ex)
@@ -340,10 +380,10 @@ namespace SideDesk
             }
 
             // 已配置标题锁定规则、但总开关还是旧默认值关闭、且用户从未主动关过 → 自动开启，
-            // 避免"规则保存了却永远不执行"的陷阱（尊重主动关闭：TitleLockUserOptOut）
+            // 避免"规则保存了却永远不执行"的陷阱（尊重主动关闭：TitleLockUserOptOut；test-mode 跳过）
             try
             {
-                if (!AppSettings.EnableTitleLock && !AppSettings.TitleLockUserOptOut
+                if (!AppSettings.EnableTitleLock && !AppSettings.TitleLockUserOptOut && !Framework.RuntimeMode.IsTestMode
                     && SideDesk.Windows.TitleLockRuleManager.GetAll()?.Count > 0)
                 {
                     AppSettings.EnableTitleLock = true;
@@ -356,10 +396,10 @@ namespace SideDesk
                 Framework.RuntimeLog.Warn("TitleLock", $"auto-enable check error: {ex.Message}");
             }
 
-            // 启动时恢复上次保存的标题锁定规则（仅在功能开启时）
+            // 启动时恢复上次保存的标题锁定规则（仅在功能开启时；test-mode 跳过——不碰外部窗口）
             try
             {
-                if (AppSettings.EnableTitleLock)
+                if (AppSettings.EnableTitleLock && !Framework.RuntimeMode.IsTestMode)
                 {
                     int restored = TaskbarOverlayManager.RestoreLocksFromRules();
                     Framework.RuntimeLog.Debug($"[TitleLock] restored lock rules on startup, matched {restored} windows");
@@ -370,10 +410,10 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[TitleLock] failed to restore lock rules on startup: {ex.Message}");
             }
 
-            // 启动云同步（仅在已登录且已开启时；未开启时不做任何行级/结构同步）
+            // 启动云同步（仅在已登录且已开启时；未开启时不做任何行级/结构同步；test-mode 跳过——不发网络请求）
             try
             {
-                if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
+                if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken) && !Framework.RuntimeMode.IsTestMode)
                     Services.CloudSyncService.Instance.Start();
             }
             catch (Exception ex)
@@ -381,24 +421,43 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[CloudSync] start error: {ex.Message}");
             }
 
-            // 启动时验证 Token 有效性（延迟 2 秒，避免阻塞启动流程）
-            _ = ValidateTokenOnStartupAsync();
+            // 启动时验证 Token 有效性（延迟 2 秒，避免阻塞启动流程；test-mode 跳过）
+            if (!Framework.RuntimeMode.IsTestMode)
+                _ = ValidateTokenOnStartupAsync();
 
             // 启动 5 秒后静默检查并后台下载更新（尊重设置里的「自动更新」开关）。
             // 注意：静默流程只检查 + 下载，绝不自动应用/重启（2026-06-09 曾因自动重启禁用，
             // 现恢复为“下载完成后通知条提示，由用户在设置→关于里手动重启更新”）。
-            Services.VelopackUpdateService.Instance.UpdateReadyChanged += OnUpdateReadyNotify;
-            _ = Task.Delay(5000).ContinueWith(async _ =>
+            // test-mode 跳过——E2E 断言点之一（scenario: test-mode 下跳过更新检查）。
+            if (!Framework.RuntimeMode.IsTestMode)
             {
-                try
+                Services.VelopackUpdateService.Instance.UpdateReadyChanged += OnUpdateReadyNotify;
+                _ = Task.Delay(5000).ContinueWith(async _ =>
                 {
-                    await Services.VelopackUpdateService.Instance.StartSilentUpdateCheckAndDownloadAsync();
-                }
-                catch (Exception ex)
+                    try
+                    {
+                        await Services.VelopackUpdateService.Instance.StartSilentUpdateCheckAndDownloadAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        Framework.RuntimeLog.Debug($"Silent update check error: {ex.Message}");
+                    }
+                }, TaskScheduler.Default);
+            }
+
+            // test-mode 退出机制：--test-timeout <秒>（默认 60）后干净 Shutdown（OnExit 正常走），供 E2E 验证生命周期
+            if (Framework.RuntimeMode.IsTestMode)
+            {
+                int timeoutSec = 60;
+                var timeoutArg = e.Args.SkipWhile(a => !string.Equals(a, "--test-timeout", StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault();
+                if (int.TryParse(timeoutArg, out var parsed) && parsed > 0) timeoutSec = parsed;
+                Framework.RuntimeLog.Info("startup", $"test-mode: auto shutdown in {timeoutSec}s (override with --test-timeout <seconds>)");
+                _ = Task.Delay(TimeSpan.FromSeconds(timeoutSec)).ContinueWith(_ =>
                 {
-                    Framework.RuntimeLog.Debug($"Silent update check error: {ex.Message}");
-                }
-            }, TaskScheduler.Default);
+                    try { Dispatcher.BeginInvoke(() => Shutdown()); }
+                    catch (Exception ex) { Framework.RuntimeLog.Debug($"[TestMode] shutdown error: {ex.Message}"); }
+                }, TaskScheduler.Default);
+            }
         }
 
         /// <summary>静默下载完成后触发：在主窗口通知条提示新版本就绪，点击打开设置→关于页手动应用重启</summary>
@@ -973,36 +1032,12 @@ namespace SideDesk
             }
         }
 
-        /// <summary>释放所有打开窗口中的 WebView2 控件（必须在退出前调用，否则 WebView2 运行时会阻止进程结束）</summary>
-        private void DisposeAllWebView2()
-        {
-            try
-            {
-                foreach (Window w in Windows)
-                    DisposeWebView2InVisualTree(w);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[App] WebView2 dispose error: {ex.Message}");
-            }
-        }
-
-        private void DisposeWebView2InVisualTree(System.Windows.DependencyObject parent)
-        {
-            int count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
-            for (int i = 0; i < count; i++)
-            {
-                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
-                if (child is Microsoft.Web.WebView2.Wpf.WebView2 wv2)
-                {
-                    try { wv2.Dispose(); } catch { }
-                }
-                DisposeWebView2InVisualTree(child);
-            }
-        }
-
         protected override void OnExit(ExitEventArgs e)
         {
+            // 边车显式回收（ADR-0013）：node 子进程不随宿主退出，漏杀即残留；
+            // kill-on-close 作业是崩溃路径兜底，这里是正常退出的确定路径
+            try { Services.AgentGateway.AgentGatewayClient.Shutdown(); } catch { }
+
             // 兜底：确保所有 AppBar 窗口注销（正常路径 CloseAll 已处理，此处防御非正常退出路径）
             try
             {
@@ -1091,597 +1126,6 @@ namespace SideDesk
             base.OnSessionEnding(e);
         }
 
-        /// <summary>
-        /// 收到浏览器扩展通过 WebSocket 回传的消息。
-        /// fetchResult 类型通过回调更新数据看板 UI，register 类型更新客户端元数据，其他类型弹窗提示。
-        /// </summary>
-        private void OnWebSocketMessageReceived(Guid clientId, string message)
-        {
-            Framework.RuntimeLog.Debug($"[App] ★★★ WS message received [{clientId}]: {message}");
-            Dispatcher.Invoke(() =>
-            {
-                try
-                {
-                    var obj = Newtonsoft.Json.Linq.JObject.Parse(message);
-                    var msgType = (string?)obj["type"];
-
-                    if (msgType == "fetchResult")
-                    {
-                        var success = (bool?)obj["success"] ?? false;
-                        var label = (string?)obj["label"] ?? "";
-                        var value = (string?)obj["value"] ?? "";
-                        var url = (string?)obj["url"] ?? "";
-                        var requestId = (string?)obj["requestId"] ?? "";
-                        var error = (string?)obj["error"] ?? "";
-
-                        Framework.RuntimeLog.Debug($"[App] fetchResult: success={success}, label={label}, value={value}, requestId={requestId}");
-
-                        // 回调给注册的 UI 组件（更新数据看板值）
-                        if (!string.IsNullOrEmpty(requestId) && _fetchCallbacks.TryRemove(requestId, out var cb))
-                        {
-                            try { cb(success, value, error); } catch (Exception ex) { Framework.RuntimeLog.Debug($"[App] fetchCallback error: {ex.Message}"); }
-                        }
-                        else
-                        {
-                            Framework.RuntimeLog.Debug($"[App] no callback found for requestId: {requestId}");
-                        }
-
-                        return; // fetchResult 不弹窗，由回调更新UI
-                    }
-
-                    if (msgType == "register")
-                    {
-                        var uniqId = (string?)obj["uniqid"] ?? "";
-                        var title = (string?)obj["title"] ?? "";
-                        var url = (string?)obj["url"] ?? "";
-                        int? tabId = obj["tabId"] != null ? (int?)obj["tabId"] : null;
-                        Services.WebSocketServerService.Instance.UpdateClientInfo(clientId, uniqId, title, url, tabId);
-                        Framework.RuntimeLog.Debug($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
-                        return; // register 不弹窗
-                    }
-
-                    // ========== 插件编辑器桥接消息 ==========
-                    if (msgType == "pluginBuild")
-                    {
-                        HandlePluginBuild(clientId, obj);
-                        return;
-                    }
-                    if (msgType == "pluginList")
-                    {
-                        HandlePluginList(clientId);
-                        return;
-                    }
-                    if (msgType == "pluginLoad")
-                    {
-                        HandlePluginLoad(clientId, obj);
-                        return;
-                    }
-                    if (msgType == "pluginUnload")
-                    {
-                        HandlePluginUnload(clientId, obj);
-                        return;
-                    }
-                    if (msgType == "pluginTest")
-                    {
-                        HandlePluginTest(obj);
-                        return;
-                    }
-                    if (msgType == "pluginSave")
-                    {
-                        HandlePluginSave(clientId, obj);
-                        return;
-                    }
-                    if (msgType == "pluginDevList")
-                    {
-                        HandlePluginDevList(clientId);
-                        return;
-                    }
-                    if (msgType == "pluginDevLoad")
-                    {
-                        HandlePluginDevLoad(clientId, obj);
-                        return;
-                    }
-                }
-                catch (Exception ex) { Framework.RuntimeLog.Debug($"[App] WS message parse error: {ex.Message}"); }
-
-                // 非 fetchResult/register 消息弹窗提示
-                MessageBox.Show(message, Framework.Lang.T("nativePanel.extensionMessageReceived"), MessageBoxButton.OK, MessageBoxImage.Information);
-            });
-        }
-
-        /// <summary>
-        /// 收到后端 WebSocket 推送的消息（好友请求、系统通知等）
-        /// </summary>
-        private void OnBackendWsMessage(string message)
-        {
-            Framework.RuntimeLog.Debug($"[App] backend WS message: {message}");
-            try
-            {
-                var obj = Newtonsoft.Json.Linq.JObject.Parse(message);
-                var evt = (string?)obj["event"];
-                var data = obj["data"] as Newtonsoft.Json.Linq.JObject;
-
-                if (evt == "friend_request" && data != null)
-                {
-                    var fromName = (string?)data["fromName"] ?? Framework.Lang.T("nativePanel.unknownUser");
-                    var requestId = (string?)data["requestId"] ?? "";
-                    // 同步写一条进通知中心（参与服务端已读状态与红点，气泡只是瞬时提示）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("friend_request", data);
-
-                    Dispatcher.Invoke(() =>
-                    {
-                        // 逐窗口隔离：某个停靠栏面板构建通知 UI 失败时不影响其它面板与设置页刷新
-                        bool anyShown = false;
-                        foreach (var mw in _windows)
-                        {
-                            if (!mw.IsLoaded) continue;
-                            try
-                            {
-                                mw.ShowFriendRequestNotification(fromName, requestId);
-                                anyShown = true;
-                            }
-                            catch (Exception ex)
-                            {
-                                Framework.RuntimeLog.Debug($"[BackendWS] failed to show friend request notification on main window: {ex}");
-                                // 降级为简单气泡通知（不走富通知卡的模板/ToolTip 构建路径）
-                                try { mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.friendRequestEmoji", fromName)); anyShown = true; } catch { }
-                            }
-                        }
-                        // 设置窗口打开时同步刷新好友请求列表（避免只弹主窗口通知、设置页看不到的问题）
-                        foreach (Window w in Windows)
-                        {
-                            try
-                            {
-                                if (w is SettingsWindow sw && sw.IsLoaded)
-                                    sw.OnFriendRequestReceived();
-                            }
-                            catch (Exception ex)
-                            {
-                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend requests on settings window: {ex}");
-                            }
-                        }
-                        Framework.RuntimeLog.Debug($"[BackendWS] friend_request notification handled, anyShown={anyShown}");
-                    });
-                }
-                else if (evt == "friend_request_result" && data != null)
-                {
-                    // 好友请求审批结果（发起方收到）：通过/拒绝气泡；通过后好友关系变化需刷新好友列表
-                    bool accepted = data["accepted"]?.ToObject<bool>() == true;
-                    var friendName = (string?)data["friendName"] ?? Framework.Lang.T("nativePanel.unknownUser");
-                    // 同步写进通知中心（未读亮红点，点过即已读并回传服务端）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("friend_request_result", data);
-                    Dispatcher.Invoke(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (!mw.IsLoaded) continue;
-                            try
-                            {
-                                mw.ShowBubbleNotification(accepted
-                                    ? Framework.Lang.TF("nativePanel.friendRequestApproved", friendName)
-                                    : Framework.Lang.TF("nativePanel.friendRequestDeclined", friendName));
-                            }
-                            catch { }
-                        }
-                        // 设置窗口打开时刷新好友页（通过后新好友入列表；拒绝后请求列表移除该条）
-                        foreach (Window w in Windows)
-                        {
-                            try
-                            {
-                                if (w is SettingsWindow sw && sw.IsLoaded)
-                                    sw.OnFriendStatusChanged();
-                            }
-                            catch (Exception ex)
-                            {
-                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friends on settings window: {ex}");
-                            }
-                        }
-                    });
-                }
-                else if (evt == "friend_online" && data != null)
-                {
-                    var userId = (string?)data["userId"] ?? "";
-                    var userName = (string?)data["userName"] ?? Framework.Lang.T("common.friends");
-                    Dispatcher.Invoke(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (!mw.IsLoaded) continue;
-                            // 更新好友模块在线状态（按 encrypt2 密文匹配缓存项）
-                            if (!string.IsNullOrEmpty(userId))
-                                mw.UpdateFriendOnlineStatus(userId, true);
-                            mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.isOnline", userName));
-                        }
-                        // 设置窗口打开时同步刷新好友页的在线状态点
-                        foreach (Window w in Windows)
-                        {
-                            try
-                            {
-                                if (w is SettingsWindow sw && sw.IsLoaded)
-                                    sw.OnFriendStatusChanged();
-                            }
-                            catch (Exception ex)
-                            {
-                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
-                            }
-                        }
-                    });
-                }
-                else if (evt == "friend_offline" && data != null)
-                {
-                    var userId = (string?)data["userId"] ?? "";
-                    var userName = (string?)data["userName"] ?? Framework.Lang.T("common.friends");
-                    Dispatcher.Invoke(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (!mw.IsLoaded) continue;
-                            if (!string.IsNullOrEmpty(userId))
-                                mw.UpdateFriendOnlineStatus(userId, false);
-                            mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.wentOffline", userName));
-                        }
-                        foreach (Window w in Windows)
-                        {
-                            try
-                            {
-                                if (w is SettingsWindow sw && sw.IsLoaded)
-                                    sw.OnFriendStatusChanged();
-                            }
-                            catch (Exception ex)
-                            {
-                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
-                            }
-                        }
-                    });
-                }
-                else if (evt == "friend_profile_updated" && data != null)
-                {
-                    // 好友修改了资料/头像：更新本地好友缓存中的昵称与头像并刷新好友组件
-                    var userId = (string?)data["userId"] ?? "";
-                    var nickName = (string?)data["nickName"];
-                    var avatar = (string?)data["avatar"];
-                    if (!string.IsNullOrEmpty(userId))
-                    {
-                        Dispatcher.Invoke(() =>
-                        {
-                            foreach (var mw in _windows)
-                            {
-                                if (mw.IsLoaded)
-                                    mw.UpdateFriendProfile(userId, nickName, avatar);
-                            }
-                        });
-                    }
-                }
-                else if (evt == "notification" && data != null)
-                {
-                    // 富通知推送：解析载荷并入队（NotificationService 负责限流/分组/显示）
-                    var payload = Models.NotificationPayload.FromJson(data);
-                    Services.NotificationService.Instance.Enqueue(payload);
-                }
-                else if (evt == "notification_progress" && data != null)
-                {
-                    // 进度更新快捷事件: { group_id, progress, body? }
-                    var groupId = (string?)data["group_id"] ?? "";
-                    var progress = (int?)data["progress"];
-                    var body = (string?)data["body"];
-                    Services.NotificationService.Instance.UpdateProgress(groupId, progress, body);
-                }
-                else if (evt == "team_row_updated" && data != null)
-                {
-                    // 团队模块行数据更新通知：拉取受影响模块的最新行并刷新 UI
-                    var itemServerId = (string?)data["itemServerId"];
-                    bool forceFull = data["forceFull"]?.ToObject<bool>() == true;
-                    if (!string.IsNullOrEmpty(itemServerId))
-                        _ = HandleTeamRowUpdatedAsync(itemServerId!, forceFull);
-                }
-                else if (evt == "share_cancelled" && data != null)
-                {
-                    // 属主取消分享：移除本地导入的组件（item 级）或导入的窗口（bar 级）
-                    HandleShareCancelled(data);
-                }
-                else if (evt == "structure_changed")
-                {
-                    // 窗口/模块结构变更（同账号其他设备的新建/删除等操作）：拉取对账补齐本地；
-                    // pushLocal=false 只拉不推，避免多设备间循环触发
-                    _ = Services.CloudSyncService.Instance.ReconcileAsync(pushLocal: false);
-                }
-                else if (evt == "share_item_meta_updated" && data != null)
-                {
-                    // reference 分享：源模块元数据变更（title/itemData/type/groupId）
-                    var itemServerId = (string?)data["itemServerId"];
-                    if (!string.IsNullOrEmpty(itemServerId))
-                        _ = HandleShareItemMetaUpdatedAsync(itemServerId!);
-                }
-                else if (evt == "share_source_bar_updated" && data != null)
-                {
-                    // bar 级 reference 分享：源窗口结构变更（模块增删/窗口消失）
-                    var sourceBarId = (string?)data["sourceBarId"];
-                    var action = (string?)data["action"] ?? "items_changed";
-                    if (!string.IsNullOrEmpty(sourceBarId))
-                        _ = HandleShareSourceBarUpdatedAsync(sourceBarId!, action);
-                }
-                else if (evt == "team_join_request" && data != null)
-                {
-                    // 团队加入申请（管理员收到）：写入通知中心（未读红点 + 卡片上直接同意/拒绝，点击主体跳设置团队页）
-                    Services.TeamNotificationService.Instance.EnqueueJoinRequest(data);
-                    Dispatcher.Invoke(() => NotifySettingsTeamChanged(membershipChanged: false));
-                }
-                else if (evt == "team_application_result" && data != null)
-                {
-                    // 加入申请审批结果（申请人收到）：通过/拒绝气泡；通过时成员关系变化需刷新团队切换下拉
-                    bool accepted = data["accepted"]?.ToObject<bool>() == true;
-                    var teamName = (string?)data["teamName"] ?? "";
-                    // 同步写进通知中心（未读亮红点，点过即已读并回传服务端）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("team_application_result", data);
-                    Dispatcher.Invoke(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (!mw.IsLoaded) continue;
-                            try
-                            {
-                                mw.ShowBubbleNotification(accepted
-                                    ? Framework.Lang.TF("nativePanel.teamJoinApproved", teamName)
-                                    : Framework.Lang.TF("nativePanel.teamJoinDeclined", teamName));
-                            }
-                            catch { }
-                        }
-                        NotifySettingsTeamChanged(membershipChanged: accepted);
-                    });
-                }
-                else if (evt == "team_invite" && data != null)
-                {
-                    // 团队邀请（被邀请人收到）：同样进通知中心，卡片上可直接接受/拒绝
-                    Services.TeamNotificationService.Instance.EnqueueInvitation(data);
-                    Dispatcher.Invoke(() => NotifySettingsTeamChanged(membershipChanged: false));
-                }
-                else if (evt == "team_member_joined" && data != null)
-                {
-                    // 成员入团通知（管理员/邀请人收到）
-                    var memberName = (string?)data["memberName"] ?? Framework.Lang.T("team.newMember");
-                    var teamName = (string?)data["teamName"] ?? "";
-                    // 同步写进通知中心（参与已读状态与红点）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("team_member_joined", data);
-                    Dispatcher.Invoke(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (!mw.IsLoaded) continue;
-                            try { mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.joinedTeam", memberName, teamName)); } catch { }
-                        }
-                        NotifySettingsTeamChanged(membershipChanged: false);
-                    });
-                }
-                else if (evt == "bar_meta_updated" && data != null)
-                {
-                    // Web 端修改微屏元数据（当前为改名）：按 ServerId 回写本地窗口名、落盘并刷新顶部标签栏
-                    var barServerId = (string?)data["barServerId"];
-                    var title = (string?)data["title"];
-                    if (!string.IsNullOrEmpty(barServerId) && !string.IsNullOrEmpty(title))
-                    {
-                        Dispatcher.Invoke(() =>
-                        {
-                            WindowConfig? target = null;
-                            foreach (var w in WindowConfigs.Windows)
-                                if (w.ServerId == barServerId) { target = w; break; }
-                            if (target == null || target.Name == title) return;
-                            target.Name = title!;
-                            WindowConfigs.Save();
-                            RefreshAllWindowTabs();
-                        });
-                    }
-                }
-                else if (evt == "team_membership_revoked" && data != null)
-                {
-                    // 被移出团队/退出团队/团队解散：即时清除该团队全部本地数据（窗口/卡片/云盘源/变量集/数据项）
-                    var corpId = (string?)data["corpId"];
-                    if (!string.IsNullOrEmpty(corpId))
-                        Dispatcher.Invoke(() => PurgeTeamDataLocal(corpId!));
-                }
-                else if (evt == "team_item_removed" && data != null)
-                {
-                    // 团队卡片被作者删除或改归属其他团队：成员端即时从 bar 移除该卡片
-                    var itemServerId = (string?)data["itemServerId"];
-                    if (!string.IsNullOrEmpty(itemServerId))
-                        Dispatcher.Invoke(() => RemoveTeamItemLocal(itemServerId!));
-                }
-                else if (evt == "team_bar_removed" && data != null)
-                {
-                    // 团队窗口被删除：成员端即时移除本地对应团队窗口
-                    var teamBarServerId = (string?)data["barServerId"];
-                    if (!string.IsNullOrEmpty(teamBarServerId))
-                        Dispatcher.Invoke(() => RemoveTeamWindowLocal(teamBarServerId!));
-                }
-                else if (data != null && (evt == "team_membership_notice" || evt == "team_item_notice" || evt == "share_revoked_notice"))
-                {
-                    // 团队/分享类用户通知：成员操作告知 + 「内容被移除」告知
-                    HandleTeamNotice(evt!, data);
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[App] backend WS message parse error: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// 团队/分享类用户通知，写入通知中心（未读红点、可回溯、点过即已读并回传服务端）+ 弹一次气泡。
-        /// 同一入口承载两类语义，措辞差异由 BuildTeamNoticeText 按事件与 reason 区分：
-        /// - 成员操作（新增/改名/内容修改/移动/恢复/加入团队/行数据变更）：只客观陈述「谁做了什么」；
-        /// - 内容被移除（被移出团队/团队解散、卡片·微屏被作者删除或改归属、引用分享被取消）：本地数据已由配套指令
-        ///   （team_membership_revoked / team_item_removed / team_bar_removed / share_cancelled）即时清除，文案说明「为什么没了」。
-        /// 实时气泡与通知中心条目共用同一份文案，保证重启后从列表同步回来的文字一致。
-        /// </summary>
-        private void HandleTeamNotice(string evt, Newtonsoft.Json.Linq.JObject data)
-        {
-            try
-            {
-                var text = Services.NotificationSyncService.BuildTeamNoticeText(evt, data);
-                if (string.IsNullOrEmpty(text)) return;
-                Services.NotificationSyncService.Instance.EnqueueLiveSilent(evt, data);
-                Dispatcher.Invoke(() =>
-                {
-                    foreach (var mw in _windows)
-                    {
-                        if (!mw.IsLoaded) continue;
-                        try { mw.ShowBubbleNotification(text!); } catch { }
-                    }
-                });
-                Framework.RuntimeLog.Debug($"[App] team notice shown: {evt} :: {text}");
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[App] failed to handle team notice {evt}: {ex.Message}");
-            }
-        }
-
-        /// <summary>后端 WS 连接建立：拉取服务端通知列表同步已读状态（服务端为权威源，重启后红点自动恢复；接口不可用时降级为只补团队待办）；
-        /// 并对账一次团队身份，补上离线期间错过的 team_membership_revoked 推送</summary>
-        private void OnBackendWsConnected()
-        {
-            _ = Services.NotificationSyncService.Instance.SyncAsync();
-            _ = ReconcileTeamMembershipAsync();
-        }
-
-        /// <summary>
-        /// 团队身份兜底对账：成员被移出时客户端可能离线/正在重启，错过 team_membership_revoked 推送后
-        /// 本地团队数据会永久残留（拉取对账只补缺、不删多余），因此每次 WS 连接建立（含重连）按服务端
-        /// 团队列表清理本机已无身份的团队数据。仅在列表成功取回时执行 —— 接口失败/未登录返回 null，
-        /// 此时宁可保留数据也绝不误删。
-        /// </summary>
-        private async System.Threading.Tasks.Task ReconcileTeamMembershipAsync()
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(AppSettings.AccountToken)) return;
-                var teams = await Services.TeamService.Instance.ListTeamsAsync().ConfigureAwait(false);
-                if (teams == null) return;
-                var joined = new System.Collections.Generic.HashSet<string>(
-                    teams.Where(t => !string.IsNullOrEmpty(t.Id)).Select(t => t.Id), StringComparer.Ordinal);
-
-                // 本机带团队归属的全部 corpId：团队窗口 / 团队卡片 / 后台数据项 / 变量集 / 云盘源 / 当前选中团队
-                var local = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
-                await Dispatcher.InvokeAsync(() =>
-                {
-                    foreach (var w in WindowConfigs.Windows)
-                    {
-                        if (w.OwnerType == "team" && !string.IsNullOrEmpty(w.CorpId)) local.Add(w.CorpId!);
-                        foreach (var p in w.Panels) CollectPanelTeamIds(p, local);
-                    }
-                    foreach (var d in WindowConfigs.BackgroundDashboardItems)
-                        if (!string.IsNullOrEmpty(d.TeamId)) local.Add(d.TeamId!);
-                    foreach (var v in WindowConfigs.VariableSets)
-                        if (!string.IsNullOrEmpty(v.TeamId)) local.Add(v.TeamId!);
-                    foreach (var s in S3SourceManager.GetAll())
-                        if (!string.IsNullOrEmpty(s.CorpId)) local.Add(s.CorpId!);
-                    foreach (var s in WebDavSourceManager.GetAll())
-                        if (!string.IsNullOrEmpty(s.CorpId)) local.Add(s.CorpId!);
-                    if (!string.IsNullOrEmpty(AppSettings.SelectedCorpId)) local.Add(AppSettings.SelectedCorpId!);
-                });
-
-                foreach (var corpId in local.Where(id => !joined.Contains(id)).ToList())
-                {
-                    Framework.RuntimeLog.Debug($"[App] team membership lost (offline reconcile), purging corp={corpId}");
-                    await Dispatcher.InvokeAsync(() => PurgeTeamDataLocal(corpId));
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[App] team membership reconcile failed: {ex.Message}");
-            }
-        }
-
-        /// <summary>递归收集面板树中归属团队的 corpId（团队卡片可能嵌在个人窗口的分组里）</summary>
-        private static void CollectPanelTeamIds(Models.PanelItem p, System.Collections.Generic.HashSet<string> sink)
-        {
-            if (p.OwnerType == "team" && !string.IsNullOrEmpty(p.TeamId)) sink.Add(p.TeamId!);
-            if (p.ChildPanels == null) return;
-            foreach (var c in p.ChildPanels) CollectPanelTeamIds(c, sink);
-        }
-
-        /// <summary>团队相关事件发生时刷新设置窗口（若打开）的团队页</summary>
-        internal void NotifySettingsTeamChanged(bool membershipChanged)
-        {
-            foreach (Window w in Windows)
-            {
-                try
-                {
-                    if (w is SettingsWindow sw && sw.IsLoaded)
-                        sw.OnTeamEventReceived(membershipChanged);
-                }
-                catch (Exception ex)
-                {
-                    Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh team page on settings window: {ex}");
-                }
-            }
-        }
-
-        /// <summary>
-        /// 向指定 WebSocket 客户端发送关闭标签页命令
-        /// </summary>
-        public async void CloseWsClientTab(Guid clientId)
-        {
-            var payload = Newtonsoft.Json.JsonConvert.SerializeObject(new { type = "closeTab" });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, payload);
-        }
-
-        /// <summary>
-        /// 处理团队行更新通知：拉取受影响模块的最新行数据并刷新 UI。
-        /// forceFull=true（如分享取消）：全量拉取并整体替换本地行，让不可见的行从本地消失。
-        /// </summary>
-        private async System.Threading.Tasks.Task HandleTeamRowUpdatedAsync(string itemServerId, bool forceFull = false)
-        {
-            try
-            {
-                var settings = AppSettings;
-                if (string.IsNullOrEmpty(settings.AccountToken)) return;
-
-                // 找到本地引用该 serverId 的模块
-                Models.PanelItem? target = null;
-                foreach (var win in WindowConfigs.Windows)
-                {
-                    target = FindPanelByServerId(win.Panels, itemServerId);
-                    if (target != null) break;
-                }
-                if (target == null) return;
-
-                // 强制全量：走 CloudSyncService 的全量拉取（整体替换本地行）后刷新 UI
-                if (forceFull)
-                {
-                    bool changed = await Services.CloudSyncService.Instance.PullItemFullAsync(target);
-                    Framework.RuntimeLog.Debug($"[App] forced full refresh {(changed ? "changed" : "no change")}: {target.Type}");
-                    await Dispatcher.InvokeAsync(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (mw.IsLoaded)
-                                mw.RefreshNativePanels();
-                        }
-                    });
-                    return;
-                }
-
-                // 合并语义全量拉取：只增改、通过墓碑删除，不会整体删除未返回的本地行；
-                // 绑定同一 ServerId 的其他视图由 CloudSyncService 内部镜像同步
-                bool mergeChanged = await Services.CloudSyncService.Instance.PullItemMergeFullAsync(target);
-                Framework.RuntimeLog.Debug($"[App] team row update applied: {target.Type}, {(mergeChanged ? "changed" : "no change")}");
-                if (mergeChanged)
-                {
-                    await Dispatcher.InvokeAsync(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (mw.IsLoaded)
-                                mw.RefreshNativePanels();
-                        }
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[App] failed to handle team row update: {ex.Message}");
-            }
-        }
 
         /// <summary>刷新所有已加载主窗口的面板渲染（数据同步后调用）</summary>
         public void RefreshAllMainWindows()
@@ -1744,7 +1188,7 @@ namespace SideDesk
 
                 if (action == "bar_removed")
                 {
-                    Dispatcher.BeginInvoke(new Action(() =>
+                    _ = Dispatcher.BeginInvoke(new Action(() =>   // 有意 fire-and-forget：WS 回调不必等 UI 删窗口，时序不变
                     {
                         var win = WindowConfigs.Windows.FirstOrDefault(w => w.SourceBarId == sourceBarId);
                         if (win == null) return;

@@ -72,9 +72,6 @@ namespace SideDesk.Controls
         // 内容区（Content 属性存储在此）
         private UIElement? _moduleContent;
 
-        /// <summary>卡片高度拖拽进行中标志</summary>
-        private bool _resizingModule;
-
         public ModuleControl(PanelItem item, string defaultTitle, bool isEditMode, WindowConfigManager? configManager, bool groupMode = false, bool fillMode = false)
         {
             Item = item;
@@ -444,14 +441,12 @@ namespace SideDesk.Controls
                     Item.PanelHeight = null;
                     ConfigManager?.Save();
                     dragging = false;
-                    _resizingModule = false;
                     grip.ReleaseMouseCapture();
                     e.Handled = true;
                     return;
                 }
                 dragging = true;
                 moved = false;
-                _resizingModule = true;
                 startY = e.GetPosition(this).Y;
                 var hostEl = HostElement;
                 startHeight = (double.IsNaN(hostEl.Height) || hostEl.Height <= 0)
@@ -475,7 +470,6 @@ namespace SideDesk.Controls
             {
                 if (!dragging) return;
                 dragging = false;
-                _resizingModule = false;
                 grip.ReleaseMouseCapture();
                 if (moved)
                 {
@@ -485,7 +479,7 @@ namespace SideDesk.Controls
                 e.Handled = true;
             };
 
-            grip.LostMouseCapture += (s, e) => { _resizingModule = false; };
+            grip.LostMouseCapture += (s, e) => { };
 
             return grip;
         }

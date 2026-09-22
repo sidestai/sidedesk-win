@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -145,7 +145,7 @@ namespace SideDesk.Controls
                 p.StartTime = null;
                 p.Mode = mode;
                 p.RemainingSeconds = p.GetModeTotalSeconds();
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
 
                 modeBtn.Content = GetPomodoroModeLabel(mode) + " ▾";
                 timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
@@ -153,7 +153,7 @@ namespace SideDesk.Controls
             };
 
             // ===== 浮动下拉框：番茄钟 / 短休息 / 长休息 + 重置 =====
-            var modeMenu = new ContextMenu();
+            var modeMenu = new ContextMenu { Style = (Style)FindResource("DarkContextMenuStyle") }; // 显式主题样式：手动 IsOpen 的菜单没有逻辑父，吃不到隐式样式（修 Windows 原生观感）
             foreach (var mode in new[] { "Work", "ShortBreak", "LongBreak" })
             {
                 // 模式标签经 GetPomodoroModeLabel 走多语言（common.pomodoro/shortBreak/longBreak）
@@ -169,7 +169,7 @@ namespace SideDesk.Controls
                 p.IsRunning = false;
                 p.StartTime = null;
                 p.RemainingSeconds = p.GetModeTotalSeconds();
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
 
                 startBtn.Content = Framework.Lang.T("common.start");
                 timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
@@ -198,7 +198,7 @@ namespace SideDesk.Controls
                         p.RemainingSeconds = p.GetModeTotalSeconds();
                     p.IsRunning = true;
                     p.StartTime = DateTime.Now;
-                    _configManager?.Save();
+                    CardCtx.ConfigManager?.Save();
 
                     StartPomodoroTick(p, timeDisplay, startBtn, statusText);
                     startBtn.Content = Framework.Lang.T("common.pause");
@@ -210,7 +210,7 @@ namespace SideDesk.Controls
                         p.RemainingSeconds = Math.Max(0, p.RemainingSeconds - (DateTime.Now - p.StartTime.Value).TotalSeconds);
                     p.IsRunning = false;
                     p.StartTime = null;
-                    _configManager?.Save();
+                    CardCtx.ConfigManager?.Save();
 
                     startBtn.Content = Framework.Lang.T("common.start");
                     timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
@@ -223,7 +223,6 @@ namespace SideDesk.Controls
                 StartPomodoroTick(p, timeDisplay, startBtn, statusText);
             }
 
-            // ===== 基于 ModuleControl 基础组件包装 =====
             var module = CreateModuleControl(Framework.Lang.T("nativePanel.pomodoro"), item);
             var settingsMi = new MenuItem { Header = Framework.Lang.T("nativePanel.pomodoroSettings") };
             settingsMi.Click += (s, e) => ShowPomodoroSettingsDialog(item);
@@ -274,7 +273,7 @@ namespace SideDesk.Controls
 
                 // 每日活跃记录：固定向内置类型「番茄」当日数值 +1（作用域跟随当前窗口，后端不存在时自动建行）
                 {
-                    string? corpId = _currentWindowConfig?.OwnerType == "team" ? _currentWindowConfig?.CorpId : null;
+                    string? corpId = CardCtx.CurrentConfig?.OwnerType == "team" ? CardCtx.CurrentConfig?.CorpId : null;
                     _ = Services.DailyActivityService.Instance.AddAsync(corpId, Services.DailyActivityTypes.Pomodoro, DateTime.Now, 1);
                 }
             }
@@ -290,7 +289,7 @@ namespace SideDesk.Controls
             p.StartTime = null;
             p.Mode = nextMode;
             p.RemainingSeconds = p.GetModeTotalSeconds();
-            _configManager?.Save();
+            CardCtx.ConfigManager?.Save();
 
             // 提醒
             if (p.RemindFlash)
@@ -403,7 +402,7 @@ namespace SideDesk.Controls
                     p.RemainingSeconds = p.GetModeTotalSeconds();
                 }
 
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
                 RenderPanels();
                 dialog.DialogResult = true;
             };
@@ -504,7 +503,8 @@ namespace SideDesk.Controls
         /// <summary>格式化番茄钟时间：MM:SS（分钟可超过 59，如 60:00）</summary>
         private static string FormatPomodoroTime(TimeSpan ts)
         {
-            return $"{(int)ts.TotalMinutes:D2}:{ts.Seconds:D2}";
+            var c = TimeSpan.FromSeconds(Math.Ceiling(ts.TotalSeconds)); // 天花板防跳秒（同 FormatCountdown）
+            return $"{(int)c.TotalMinutes:D2}:{c.Seconds:D2}";
         }
 
         /// <summary>状态行文字：今日完成数 + 当前阶段提示</summary>
