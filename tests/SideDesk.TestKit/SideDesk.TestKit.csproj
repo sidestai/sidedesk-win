@@ -14,7 +14,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.*" />
+    <!-- pin 并随 TFM 对齐到 10.0.12（#98）：原 9.* 会与主工程的 10.0.12 共存，
+         同一进程里出现两套 Microsoft.Data.Sqlite 是不必要的风险 -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
   </ItemGroup>
 
 </Project>
