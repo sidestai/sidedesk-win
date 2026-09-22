@@ -1,4 +1,4 @@
-# AGENTS.md — SideDesk（元桌微屏）
+﻿# AGENTS.md — SideDesk（元桌微屏）
 
 Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘 + 双模式插件系统（native DLL + HTML/WebView2）。
 技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。测试见 `tests/` 三层结构。
@@ -20,6 +20,10 @@ dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"  # 单测（
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册表门禁（新对象未登记即失败）
+powershell -ExecutionPolicy Bypass -File tools/check-style.ps1          # UI 视觉门禁（主题键对称 + 资源键存在性）
+powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1         # 接线门禁（随包资源进包 + WebView2 宿主释放登记）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # UI 解耦门禁（巨类冻结 + 计数只减不增，基线 tools/ui-baseline.json）
+powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1   # 测试后回收残留进程（MSBuild 节点/构建产物实例；TestKit 进程已由作业内核兜底）
 ```
 
 ## 红线（违反即返工）
@@ -55,7 +59,9 @@ powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册
 | 改构建/打包/发布 | `docs/build.md` |
 | 改 UI 文案、新增多语言键 | `docs/i18n.md` |
 | 写插件或改插件宿主 | `docs/plugins.md`、`docs/html-plugin-spec.md`（HTML 插件规范全文） |
+| 改便签 Markdown 渲染 / 随包前端库 | `docs/markdown-preview.md`（含 mermaid/KaTeX/Prism 的取用与契约） |
 | 代码风格/命名/提交规范 | `docs/conventions.md` |
+| 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |
 | 找功能入口、巨文件导航 | `docs/file-map.md` |
 | 理解整体分层与数据流 | `docs/architecture.md` |
 | 历史决策 | `docs/decisions/`（ADR） |

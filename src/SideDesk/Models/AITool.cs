@@ -8,9 +8,10 @@ namespace SideDesk.Models
     public class AITool
     {
         public string Id { get; set; }
-        public string Name { get; set; }
-        public string Url { get; set; }
-        public string Icon { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
+        /// <summary>Emoji 图标字符（可选，未设置时为 null）</summary>
+        public string? Icon { get; set; }
         public string BackgroundColor { get; set; }
         public DateTime CreatedAt { get; set; }
 
@@ -28,7 +29,8 @@ namespace SideDesk.Models
     public static class AIToolManager
     {
         private static readonly string _filePath;
-        private static List<AITool> _tools;
+        // 由静态构造函数中的 Load() 填充；此处给空列表兜底
+        private static List<AITool> _tools = new List<AITool>();
         private static readonly object _lock = new object();
 
         static AIToolManager()
