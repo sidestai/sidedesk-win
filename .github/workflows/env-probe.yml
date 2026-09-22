@@ -24,7 +24,9 @@ jobs:
             Write-Host ("{0} = [{1}]" -f $n, $v)
           }
           Write-Host "===== git 自己的判定 ====="
-          & git config --get http.proxy
+          $p = & git config --get http.proxy 2>$null
+          Write-Host ("git http.proxy = [{0}]" -f $p)
           Write-Host "---- 直连实测 ----"
           try { $r = Invoke-WebRequest -Uri 'https://github.com/' -Method Head -TimeoutSec 20 -UseBasicParsing; Write-Host ("直连 github: {0}" -f $r.StatusCode) }
           catch { Write-Host ("直连 github 失败: {0}" -f $_.Exception.Message) }
+          $global:LASTEXITCODE = 0

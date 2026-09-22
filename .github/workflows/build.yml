@@ -32,6 +32,15 @@ concurrency:
 env:
   PROJECT: src/SideDesk/SideDesk.csproj  # 修正：项目在 src/SideDesk/ 下，原相对仓库根的路径 MSB1009（管理员 f3ded66 引入，dev 上本身即红）
   CONFIGURATION: Release
+  # 自托管 runner 的网络出口（#115）：本机直连 github.com 会被重置，只有经本机代理才稳。
+  # **必须在 job 级 env 给**——实测 job 进程不继承 runner listener 的环境变量
+  # （探测输出：六个代理变量全为空），所以写进 start-runner.bat 是没用的；
+  # 而 job 级 env 连 actions/checkout 也吃得到。
+  # 值放仓库变量 RUNNER_HTTPS_PROXY：本机地址是**机器属性**，不写死进仓库——
+  # 未配置时为空，对走 GitHub 托管 runner 的场景零影响。
+  HTTPS_PROXY: ${{ vars.RUNNER_HTTPS_PROXY }}
+  HTTP_PROXY: ${{ vars.RUNNER_HTTPS_PROXY }}
+  NO_PROXY: localhost,127.0.0.1,::1
   # Framework-dependent by default: end users need the .NET 10 Desktop Runtime
   # installed. Set to 'true' to bundle the runtime -- a much larger archive and
   # a slower build, but it then runs on a clean Windows box with nothing on it.
