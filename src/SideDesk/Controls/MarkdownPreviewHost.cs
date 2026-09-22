@@ -74,62 +74,87 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
     {
         if (_disposed) return false;
         if (_ready) return true;
+        if (_initStarted) return false;   // 上一次已在初始化中/已失败，不重复起
+        _initStarted = true;
         try
         {
-            if (!_initStarted)
+            if (!Directory.Exists(ViewDir)) throw new DirectoryNotFoundException(ViewDir + " 不存在（随包资源缺失）");
+
+            // 控件必须在 UI 线程创建（WPF 控件线程亲和），所以这里不 Task.Run，只给 await 环节加超时
+            _view = new WebView2CompositionControl
             {
-                _initStarted = true;
-                if (!Directory.Exists(ViewDir)) throw new DirectoryNotFoundException(ViewDir + " 不存在（随包资源缺失）");
+                // 不要自造 ControlTemplate！SDK 自带默认模板（编译进程序集的 BAML，含 PART_image 合成面）。
+                // 自造模板会覆盖它 → 拿不到 PART_image → EnsureCoreWebView2Async 永不返回，
+                // 表现为"便签打开一片空白且无法编辑"（2026-09-22 实机踩坑）。
+                DefaultBackgroundColor = ToDrawingColor(Background),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+            };
+            Child = _view;
+            _view.PreviewMouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) DoubleClicked?.Invoke(); };
 
-                _view = new WebView2CompositionControl
-                {
-                    // 视觉宿主没有默认模板：不给模板则什么都不画（踩坑点）
-                    Template = BuildTemplate(),
-                    DefaultBackgroundColor = ToDrawingColor(Background),
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    VerticalAlignment = VerticalAlignment.Stretch,
-                };
-                Child = _view;
-                _view.PreviewMouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) DoubleClicked?.Invoke(); };
+            // 初始化前必须让模板实现出来（PART_image 合成面就位）——Collapsed 的元素不参与布局，
+            // 合成面不存在时初始化会一直等下去（实机表现为 15s 超时）。
+            // 这里用"可见但全透明 + 不参与命中测试"代替 Collapsed：既走布局，又不遮挡下面的编辑框。
+            Visibility = Visibility.Visible;
+            Opacity = 0;
+            IsHitTestVisible = false;
+            UpdateLayout();
 
-                await _view.EnsureCoreWebView2Async(await Services.WebView2Shared.GetAsync());
-                if (_disposed) return false;
+            // ① 环境与控件初始化：历史上这里吊死过（模板缺合成面），必须带超时
+            var initTask = _view.EnsureCoreWebView2Async(await Services.WebView2Shared.GetAsync());
+            if (await Task.WhenAny(initTask, Task.Delay(15000)) != initTask)
+                throw new TimeoutException("WebView2 初始化超时（15s）");
+            await initTask;
+            if (_disposed) return false;
 
-                var core = _view.CoreWebView2;
-                core.Settings.AreDevToolsEnabled = false;
-                core.Settings.IsStatusBarEnabled = false;
-                core.Settings.AreDefaultContextMenusEnabled = false;
-                core.Settings.IsZoomControlEnabled = false;
+            var core = _view.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsZoomControlEnabled = false;
 
-                core.SetVirtualHostNameToFolderMapping(VirtualHost, ViewDir, CoreWebView2HostResourceAccessKind.Allow);
-                core.AddWebResourceRequestedFilter($"https://{VirtualHost}/*", CoreWebView2WebResourceContext.Document);
-                core.WebResourceRequested += OnWebResourceRequested;
-                core.WebMessageReceived += OnWebMessageReceived;
-                core.NavigationStarting += OnNavigationStarting;
-                core.NewWindowRequested += (_, e) => e.Handled = true;  // 页面不弹新窗
+            core.SetVirtualHostNameToFolderMapping(VirtualHost, ViewDir, CoreWebView2HostResourceAccessKind.Allow);
+            core.AddWebResourceRequestedFilter($"https://{VirtualHost}/*", CoreWebView2WebResourceContext.Document);
+            core.WebResourceRequested += OnWebResourceRequested;
+            core.WebMessageReceived += OnWebMessageReceived;
+            core.NavigationStarting += OnNavigationStarting;
+            core.NewWindowRequested += (_, e) => e.Handled = true;  // 页面不弹新窗
 
-                core.Navigate($"https://{VirtualHost}/index.html");
+            core.Navigate($"https://{VirtualHost}/index.html");
 
-                // 等页面就绪（渲染页脚本首行就回报 ready）。超时按失败处理：
-                // 导航"成功"但页面脚本没跑起来（资源缺失/CSP 拦了脚本）时不能干等成一片空白
-                var ready = await Task.WhenAny(_readyTcs.Task, Task.Delay(8000)) == _readyTcs.Task;
-                if (_disposed) return false;
-                if (!ready)
-                {
-                    Framework.RuntimeLog.Warn("StickyMarkdown", "渲染页就绪超时（脚本未执行或资源缺失），降级为纯编辑器");
-                    Failed?.Invoke("ready timeout");
-                    return false;
-                }
-                Framework.RuntimeLog.Debug("StickyMarkdown", "预览页就绪");
-            }
+            // ② 等页面就绪（渲染页脚本首行即回报 ready）。导航"成功"但脚本没跑起来
+            //（资源缺失/CSP 拦脚本）时不能干等成一片空白
+            if (await Task.WhenAny(_readyTcs.Task, Task.Delay(8000)) != _readyTcs.Task)
+                throw new TimeoutException("渲染页就绪超时（脚本未执行或资源缺失）");
+            if (_disposed) return false;
+
+            Framework.RuntimeLog.Debug("StickyMarkdown", "预览页就绪");
+            return true;
         }
         catch (Exception ex)
         {
             Framework.RuntimeLog.Warn("StickyMarkdown", $"预览初始化失败，降级为纯编辑器: {ex.Message}");
+            ResetVisualState();   // 别把"透明又占位"的中间态留下
             Failed?.Invoke(ex.Message);
             return false;
         }
-        return true;
+    }
+
+    /// <summary>初始化用的中间视觉态复位（失败路径）。成功后由调用方 MakeInteractive 接管。</summary>
+    private void ResetVisualState()
+    {
+        Visibility = Visibility.Collapsed;
+        Opacity = 1;
+        IsHitTestVisible = true;
+    }
+
+    /// <summary>渲染就绪后转成正式可见可交互（调用方在切换视图时调用）。</summary>
+    public void MakeInteractive()
+    {
+        Opacity = 1;
+        IsHitTestVisible = true;
+        Visibility = Visibility.Visible;
     }
 
     /// <summary>推内容渲染（页面未就绪时暂存，ready 后补推）。</summary>
@@ -218,7 +243,16 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
         return fallback;
     }
 
-    private static string Hex(Color c) => $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
+    /// <summary>
+    /// WPF 颜色 → CSS 颜色。**顺序不同**：WPF 是 #AARRGGBB，CSS 是 #RRGGBB（带透明度才是 #RRGGBBAA）。
+    /// 直接照搬 WPF 的 8 位串会让浏览器把 alpha 当红色读（#FF1E1E1E → 红 255/绿 30/蓝 30/透明 12%，
+    /// 实机表现为"预览底色变成暗红"）。内部可见以便单测钉住这个契约。
+    /// </summary>
+    internal static string CssHex(Color c) => c.A == 255
+        ? $"#{c.R:X2}{c.G:X2}{c.B:X2}"
+        : $"#{c.R:X2}{c.G:X2}{c.B:X2}{c.A:X2}";
+
+    private static string Hex(Color c) => CssHex(c);
 
     /// <summary>按比例把 fg 混进 bg（派生底色用；不引主题服务里的私有实现）</summary>
     private static Color Mix(Color bg, Color fg, double amount) => Color.FromArgb(
@@ -317,19 +351,6 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
     {
         try { _view?.CoreWebView2?.PostWebMessageAsJson(payload.ToString(Formatting.None)); }
         catch (Exception ex) { Framework.RuntimeLog.Debug("StickyMarkdown", $"postMessage 失败: {ex.Message}"); }
-    }
-
-    /// <summary>
-    /// 视觉宿主（WebView2CompositionControl）没有内置 ControlTemplate，不给模板则整块不绘制。
-    /// 模板只需要一个占位 Border：内容由 Composition 视觉层叠加上去。
-    /// </summary>
-    private static ControlTemplate BuildTemplate()
-    {
-        var template = new ControlTemplate(typeof(WebView2CompositionControl));
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
-        template.VisualTree = border;
-        return template;
     }
 
     public void Dispose()

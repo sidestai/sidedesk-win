@@ -362,17 +362,19 @@ namespace SideDesk.Controls
             // 预览前先落库：列表/统计立刻反映最新内容，也避免切来切去丢改动
             SaveIfChanged();
 
-            _previewVisible = true;
-            _contentBox.Visibility = Visibility.Collapsed;
-            _previewHost.Visibility = Visibility.Visible;
-
+            // **先等预览就绪再切换视图**（踩坑教训：先藏编辑框再初始化，一旦初始化吊住，
+            // 用户就停在一片空白且无法输入的死状态里）。就绪前保持编辑器可见可编辑。
             var ok = await _previewHost.EnsureReadyAsync();
             if (_disposed) return;
             if (!ok)
             {
-                SwitchToEdit();   // OnPreviewFailed 已提示，这里只复位视图
+                SwitchToEdit();   // OnPreviewFailed 已记日志，这里只复位视图
                 return;
             }
+
+            _previewVisible = true;
+            _contentBox.Visibility = Visibility.Collapsed;
+            _previewHost.MakeInteractive();   // 初始化期间是"透明占位"，这时才真正显示
             _previewHost.Render(Services.MarkdownService.ToHtml(_contentBox.Text));
             UpdateModeButton();
         }
