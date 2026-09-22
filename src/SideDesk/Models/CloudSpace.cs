@@ -31,7 +31,8 @@ namespace SideDesk.Models
     {
         private const string DbKey = "cloud_spaces";
         private static readonly string _filePath;
-        private static List<CloudSpace> _spaces;
+        // 由静态构造函数中的 Load() 填充；此处给空列表兜底
+        private static List<CloudSpace> _spaces = new List<CloudSpace>();
         private static readonly object _lock = new object();
 
         static CloudSpaceManager()
