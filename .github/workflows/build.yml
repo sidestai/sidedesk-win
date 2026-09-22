@@ -47,16 +47,14 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      # clean: false 走增量编译（#94 续）。本 runner 单机独占、工作区持久，但 checkout 默认
-      # clean: true 会执行 git clean -ffdx，把 gitignore 掉的 obj/ 一并铲掉 —— 于是每次都冷编译。
-      # 同机实测：冷 Release 编译 ~273s（即现在每次 Publish 的量级），增量仅 ~29s。
-      # 安全性论证：被本提交删除的源码文件在旧提交里是 tracked，git checkout --force 会正确删除，
-      # 源码树不会脏；真正会陈旧的是**产物目录** publish/（dotnet publish -o 不清理输出目录，
-      # 上一轮的旧 DLL 会混进包），故 Publish 步先显式清空它 —— 这两条必须成对出现。
+      # 注：曾试过 clean: false 走增量编译，**实测无效，已撤回**（#94）。
+      # 理由：本 runner 的工作区并不跨 run 持久 —— 每次作业跑完后 obj/ bin/ 连同源码树都不在了
+      # （事后查工作区仅剩 .git 内部文件 19 个，无任何源文件与 obj）。实测三次 Publish：
+      # 273s(clean:true) / 272s(clean:false 首跑) / 291s(clean:false 次跑)，全冷、无增量收益。
+      # 该变更还带产物陈旧的正确性风险（dotnet publish -o 不清理输出目录），故不留。
+      # 工作区为何不持久尚未定论 —— 它同时也是每次 Checkout 都要重新拉取的根因，另行追踪。
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          clean: false
 
       # Surfaces the exact toolchain in the log. The runner already carries
       # SDK 10.0.401, so no setup-dotnet step -- that would add a network
