@@ -38,7 +38,7 @@ namespace SideDesk.TestKit
         /// 启动 SideDesk 进程并等待就绪（内置 HTTP server 可达）。
         /// exePath 为 null 时自动探测常见构建输出路径。
         /// </summary>
-        public static async Task<ProcessHost> StartAsync(string? exePath = null, int timeoutMs = 30000, int testTimeoutSec = 120)
+        public static async Task<ProcessHost> StartAsync(string? exePath = null, int timeoutMs = 30000, int testTimeoutSec = 120, bool withBars = false)
         {
             exePath ??= AutoDetect();
             if (!File.Exists(exePath))
@@ -54,7 +54,7 @@ namespace SideDesk.TestKit
             var psi = new ProcessStartInfo
             {
                 FileName = exePath,
-                Arguments = $"--test-mode --test-timeout {testTimeoutSec}",
+                Arguments = $"--test-mode --test-timeout {testTimeoutSec}{(withBars ? " --test-with-bars" : "")}",
                 WorkingDirectory = Path.GetDirectoryName(exePath)!,
                 UseShellExecute = false,
             };

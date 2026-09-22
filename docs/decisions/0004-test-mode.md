@@ -45,6 +45,14 @@ E2E 断言点。
 - **--test-timeout 而非 HTTP /shutdown**：零新增攻击面/端点语义，进程级兜底最简单；
   HTTP 触发退出待有真实需求再加。
 
+## 修订（2026-09-20，issue #35）
+
+新增子开关 `--test-with-bars`：窗口级 E2E 需要真实 AppBar 注册与 Z 序让位链路——
+恢复 ApplyLayout，其余守卫（钩子/托盘/网络/更新）保持。配套 TestKit 基建：
+`WindowProbe`（EnumWindows Z 序/topmost 断言 + 失败即取证 Dump）、
+`FakeGameWindow`（borderless 全屏 topmost 模拟游戏，CI 无需真实游戏）、
+`tools/diag-zorder.ps1`（真实环境取证）。
+
 ## 后果
 
 - 正面：集成测试从"侵入式（开窗口+钩子）"变为零视觉侵入；5 个进程生命周期测试全绿可进 CI。
