@@ -45,17 +45,22 @@ namespace SideDesk.IntegrationTests
         }
 
         [Fact]
-        public void E2E_插件加载完成_日志有PluginLoader行()
+        public async Task E2E_插件加载完成_日志有PluginLoader行()
         {
-            using var host = ProcessHost.StartAsync().GetAwaiter().GetResult();
+            using var host = await ProcessHost.StartAsync();
             var lines = host.ReadAppLog();
-            Assert.Contains(lines, l => l.Contains("[PluginLoader]")); // 链路在跑即证明(单行 plugin loaded / 汇总行皆可)
+            // 断言「插件加载阶段跑过并落了日志」，而非死写某一条结论：
+            // 插件目录存在时记 `loaded N plugins`；不存在时 `LoadAllPlugins` 记
+            // `plugins directory not found` 后提前返回 —— CI 的测试环境正是后者，
+            // 死写 "loaded" 会让测试在无插件目录时误红（#32 合入后 dev 真实发生过）。
+            Assert.Contains(lines, l =>
+                l.Contains("[PluginLoader] loaded") || l.Contains("[PluginLoader] plugins directory not found"));
         }
 
         [Fact]
-        public void E2E_数据隔离_日志目录在临时测试目录()
+        public async Task E2E_数据隔离_日志目录在临时测试目录()
         {
-            using var host = ProcessHost.StartAsync().GetAwaiter().GetResult();
+            using var host = await ProcessHost.StartAsync();
             // 日志读出来本身已证明路径正确；再显式断言目录归属
             Assert.StartsWith(ProcessHost.TestModeDir, host.LogsDir, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(host.ReadAppLog(), l => l.Contains("mode=test"));

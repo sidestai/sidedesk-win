@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -71,7 +71,7 @@ namespace SideDesk.Controls
                 cd.StartTime = null;
                 cd.RemainingSeconds = cd.TotalSeconds;
                 cd.IsFinished = false;
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
                 RenderPanels();
             };
             cardMenu.Items.Add(resetMi);
@@ -81,7 +81,7 @@ namespace SideDesk.Controls
             cardMenu.Items.Add(new Separator());
             cardMenu.Items.Add(BuildSettingsMenuItem(panelItem, Framework.Lang.T("nativePanel.countdown")));
             var cardHideMi = new MenuItem { Header = Framework.Lang.T("common.hideModuleFrame"), IsCheckable = true, IsChecked = panelItem.HideFrame };
-            cardHideMi.Click += (s, e) => { panelItem.HideFrame = cardHideMi.IsChecked; _configManager?.Save(); RenderPanels(); };
+            cardHideMi.Click += (s, e) => { panelItem.HideFrame = cardHideMi.IsChecked; CardCtx.ConfigManager?.Save(); RenderPanels(); };
             cardMenu.Items.Add(cardHideMi);
             cardMenu.Items.Add(BuildPinMenuItem(panelItem));
             var cardDelModuleMi = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteModule") };
@@ -162,7 +162,7 @@ namespace SideDesk.Controls
                     if (cd.RemainingSeconds <= 0) cd.RemainingSeconds = cd.TotalSeconds;
                     cd.IsRunning = true;
                     cd.StartTime = DateTime.Now;
-                    _configManager?.Save();
+                    CardCtx.ConfigManager?.Save();
                     StartCountdownTick(cd, timeDisplay, panelItem, toggleBtn, card);
                     toggleBtn.Content = BuildPauseIcon();
                     toggleBtn.Background = Brushes.DarkOrange;
@@ -176,7 +176,7 @@ namespace SideDesk.Controls
                         cd.RemainingSeconds = Math.Max(0, cd.RemainingSeconds - (DateTime.Now - cd.StartTime.Value).TotalSeconds);
                     cd.IsRunning = false;
                     cd.StartTime = null;
-                    _configManager?.Save();
+                    CardCtx.ConfigManager?.Save();
                     toggleBtn.Content = BuildPlayIcon();
                     toggleBtn.Background = new SolidColorBrush(Color.FromRgb(46, 160, 67));
                     toggleBtn.ToolTip = Framework.Lang.T("common.start");
@@ -196,7 +196,7 @@ namespace SideDesk.Controls
                 Foreground = (Brush)FindResource("BrushTextMuted"),
                 BorderThickness = new Thickness(0),
                 Cursor = Cursors.Hand,
-                Visibility = _isEditMode ? Visibility.Visible : Visibility.Collapsed
+                Visibility = CardCtx.IsEditMode ? Visibility.Visible : Visibility.Collapsed
             };
             DockPanel.SetDock(editBtn, Dock.Right);
             editBtn.Click += (s, e) => ShowCountdownEditDialog(cd, panelItem);
@@ -247,7 +247,7 @@ namespace SideDesk.Controls
                     cd.StartTime = null;
                     cd.RemainingSeconds = 0;
                     cd.IsFinished = true;
-                    _configManager?.Save();
+                    CardCtx.ConfigManager?.Save();
 
                     timeDisplay.Text = "00:00:00";
                     timeDisplay.Foreground = Brushes.OrangeRed;
@@ -288,7 +288,7 @@ namespace SideDesk.Controls
         /// <summary>闪烁主窗口（透明度交替闪烁 6 次）</summary>
         private void FlashMainWindow()
         {
-            var win = _mainWindow ?? Window.GetWindow(this);
+            var win = CardCtx.MainWindow ?? Window.GetWindow(this);
             if (win == null) return;
 
             int count = 0;
@@ -309,7 +309,7 @@ namespace SideDesk.Controls
         /// <summary>弹出倒计时到期提示窗口</summary>
         private void ShowCountdownPopup(CountdownItem cd)
         {
-            var owner = _mainWindow ?? Window.GetWindow(this);
+            var owner = CardCtx.MainWindow ?? Window.GetWindow(this);
             var popup = new Window
             {
                 Title = Framework.Lang.T("nativePanel.countdownEnded"),
@@ -444,7 +444,7 @@ namespace SideDesk.Controls
                 };
                 panelItem.CountdownItems ??= new List<CountdownItem>();
                 panelItem.CountdownItems.Add(cd);
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
                 RenderPanels();
                 dialog.DialogResult = true;
             };
@@ -542,7 +542,7 @@ namespace SideDesk.Controls
                 cd.RemindFlash = flashChk.IsChecked ?? true;
                 cd.RemindPopup = popupChk.IsChecked ?? true;
                 cd.RemindAction = actionCombo.SelectedIndex switch { 1 => "Hibernate", 2 => "Shutdown", _ => "None" };
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
                 RenderPanels();
                 dialog.DialogResult = true;
             };
@@ -562,17 +562,17 @@ namespace SideDesk.Controls
         {
             if (panelItem.CountdownItems == null) return;
             if (!panelItem.CountdownItems.Remove(cd)) return;
-            _configManager?.Save();
+            CardCtx.ConfigManager?.Save();
 
             if (panelItem.CountdownItems.Count == 0)
             {
                 var result = MessageBox.Show(
                     Framework.Lang.T("nativePanel.deleteEmptyCountdownModuleConfirm"),
                     Framework.Lang.T("common.confirm"), MessageBoxButton.YesNo, MessageBoxImage.Question);
-                if (result == MessageBoxResult.Yes && _currentWindowConfig != null)
+                if (result == MessageBoxResult.Yes && CardCtx.CurrentConfig != null)
                 {
-                    _currentWindowConfig.Panels.Remove(panelItem);
-                    _configManager?.Save();
+                    CardCtx.CurrentConfig.Panels.Remove(panelItem);
+                    CardCtx.ConfigManager?.Save();
                 }
             }
             RenderPanels();
@@ -581,8 +581,8 @@ namespace SideDesk.Controls
         /// <summary>格式化倒计时显示：始终 HH:MM:SS</summary>
         private static string FormatCountdown(TimeSpan ts)
         {
-            int totalHours = (int)ts.TotalHours;
-            return $"{totalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}";
+            var c = TimeSpan.FromSeconds(Math.Ceiling(ts.TotalSeconds)); // 天花板取整（修 15:00 跳 14:58）：剩余带小数，截断会跳秒
+            return $"{(int)c.TotalHours:D2}:{c.Minutes:D2}:{c.Seconds:D2}";
         }
 
         /// <summary>摘要行：总时长 + 提醒方式</summary>

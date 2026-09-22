@@ -641,6 +641,7 @@ namespace SideDesk
     internal static class WindowMessage
     {
         public const int WM_WINDOWPOSCHANGING = 0x0046;
+        public const int WM_WINDOWPOSCHANGED = 0x0047;   // 置顶自愈触发点（#52）
         public const int WM_ACTIVATE = 0x0006;
         public const int WM_CLIPBOARDUPDATE = 0x031D;
         public const int WM_SYSCOMMAND = 0x0112;

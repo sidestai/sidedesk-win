@@ -24,6 +24,11 @@
 	<Deterministic>False</Deterministic>
 	<!-- 项目已使用 JSON 做 i18n，排除 NuGet 包卫星资源 DLL（Roslyn 等包的本地化消息） -->
 	<SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- RID 固定 win-x64：Foundry Local 原生运行时包（foundry_local.dll）只在 RID 特定资产里，restore 需要它（issue #44） -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- 输出路径不带 RID 后缀（保持 bin/<Cfg>/net10.0-windows10.0.19041/）：
+         五处硬编码该路径的打包/发布/命令脚本与插件输出路径（SystemCleaner.csproj OutputPath）零改动 -->
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
 
   <!-- API 域名区域开关：构建时传 -p:ApiRegion=zh 或 -p:ApiRegion=en 选择后端域名；不传默认 zh（见 Constants.cs） -->
@@ -63,21 +68,32 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="ChromeProtocol.Domains" Version="2.1.1" />
+    <!-- 版本一律 pin 死（#98）：通配符（4.*/9.*/1.*…）会让 restore 结果随时间漂移——
+         编译耗时与构建结果都不可复现，且出问题无从归因。下面 pin 到的都是**当前已解析的版本**，
+         行为与改造前一致；升大版本（Roslyn 4→5、NAudio 2→3、gong 3→4 等）属另一件事，不混进来。 -->
+    <PackageReference Include="ChromeProtocol.Domains" Version="2.1.1.1367902" />  <!-- 原写 2.1.1：该版本源上并不存在，NuGet 做了近似匹配（NU1603） -->
     <PackageReference Include="ChromeProtocol.Runtime" Version="2.1.1" />
     <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.*" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.*" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.*" />
+    <PackageReference Include="Markdig" Version="1.4.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />   <!-- 原 4.* -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />          <!-- 原 9.*：随 TFM 对齐到 .NET 10 -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />     <!-- 原 1.* -->
     <PackageReference Include="MinimalMcp" Version="0.1.0-alpha" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.*" />
-    <PackageReference Include="QRCoder" Version="1.6.*" />
-    <PackageReference Include="gong-wpf-dragdrop" Version="3.*" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />                 <!-- 原 13.* -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />                          <!-- 原 1.6.* -->
+    <!-- 本地 Whisper 语音识别引擎（issue #44）：托管壳 + 进程内原生运行时（win-x64 12MB） -->
+    <PackageReference Include="Microsoft.AI.Foundry.Local" Version="2.0.1" />
+    <!-- SenseVoice 本地识别（#83 五家横评主力）：sherpa-onnx .NET 绑定 + win-x64 原生运行时 -->
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="1.13.8" />
+    <!-- 麦克风原始 PCM 采集（Whisper 需自行采集喂流；SAPI 走内置采集不需要） -->
+    <PackageReference Include="NAudio" Version="2.4.0" />                           <!-- 原 2.* -->
+    <PackageReference Include="gong-wpf-dragdrop" Version="3.2.1" />                <!-- 原 3.* -->
     <PackageReference Include="Slions.VirtualDesktop" Version="6.9.2" />
-    <PackageReference Include="System.Drawing.Common" Version="9.*" />
-    <PackageReference Include="System.Management" Version="9.*" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.*" />
-    <PackageReference Include="System.Speech" Version="9.*" />
+    <!-- System.Drawing.Common 与 System.Security.Cryptography.ProtectedData 已移除（#98）：
+         二者均为 net10.0-windows 下由框架提供的包，显式引用多余（NU1510 包剪裁判定） -->
+    <PackageReference Include="System.Management" Version="10.0.12" />              <!-- 原 9.* -->
+    <PackageReference Include="System.Speech" Version="10.0.12" />                  <!-- 原 9.* -->
     <PackageReference Include="Velopack" Version="1.2.0" />
   </ItemGroup>
 
@@ -85,7 +101,26 @@
     <Content Include="resources\themes\*.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
+    <Content Include="resources\sqlite-vec\vec0.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 数据层（#78）：提示词与调参改文件即生效，无需编译/重启 -->
+    <Content Include="resources\tuning.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="resources\prompts\*.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Agent 网关边车源码（node ≥22.6 原生跑 .ts，零 npm 运行时依赖；#65） -->
+    <Content Include="..\..\gateway\src\**\*.ts">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>gateway\src\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Content>
     <Content Include="langs\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 便签 Markdown 渲染页与随包前端库（#87）：katex/prism/mermaid 全离线，不走 CDN -->
+    <Content Include="resources\mdview\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

@@ -8,8 +8,8 @@ namespace SideDesk.Models
     public class Bookmark
     {
         public string Id { get; set; }
-        public string Name { get; set; }
-        public string Url { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
         public bool UseAppMode { get; set; }
         public string BackgroundColor { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -28,7 +28,8 @@ namespace SideDesk.Models
     public static class BookmarkManager
     {
         private static readonly string _filePath;
-        private static List<Bookmark> _bookmarks;
+        // 由静态构造函数中的 Load() 填充；此处给空列表兜底
+        private static List<Bookmark> _bookmarks = new List<Bookmark>();
         private static readonly object _lock = new object();
 
         static BookmarkManager()

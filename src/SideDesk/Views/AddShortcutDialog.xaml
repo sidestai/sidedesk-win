@@ -54,7 +54,14 @@
                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                     <CheckBox x:Name="appModeCheck" Style="{StaticResource RaycastSwitchStyle}" IsChecked="True"/>
                     <TextBlock Text="{l:T shortcut.appModeNoAddress}" FontSize="{DynamicResource FontSizeNormal}"
-                               Foreground="{DynamicResource BrushTextSec}" 
+                               Foreground="{DynamicResource BrushTextSec}"
+                               VerticalAlignment="Center" Margin="10,0,0,0"/>
+                </StackPanel>
+                <!-- 内置浏览器打开（#57）：WebView2 弹窗 + 页内悬浮分享按钮 -->
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <CheckBox x:Name="useBuiltinCheck" Style="{StaticResource RaycastSwitchStyle}" IsChecked="False"/>
+                    <TextBlock Text="{l:T webpopup.openBuiltin}" FontSize="{DynamicResource FontSizeNormal}"
+                               Foreground="{DynamicResource BrushTextSec}"
                                VerticalAlignment="Center" Margin="10,0,0,0"/>
                 </StackPanel>
                 <!-- 浏览器选择 -->

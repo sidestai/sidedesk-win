@@ -8,9 +8,9 @@ namespace SideDesk.Models
     public class ProgramShortcut
     {
         public string Id { get; set; }
-        public string Name { get; set; }
-        public string Command { get; set; }
-        public string Arguments { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Command { get; set; } = string.Empty;
+        public string Arguments { get; set; } = string.Empty;
         public string BackgroundColor { get; set; }
         public DateTime CreatedAt { get; set; }
 
@@ -25,7 +25,8 @@ namespace SideDesk.Models
     public static class ProgramShortcutManager
     {
         private static readonly string _filePath;
-        private static List<ProgramShortcut> _shortcuts;
+        // 由静态构造函数中的 Load() 填充；此处给空列表兜底
+        private static List<ProgramShortcut> _shortcuts = new List<ProgramShortcut>();
         private static readonly object _lock = new object();
 
         static ProgramShortcutManager()
