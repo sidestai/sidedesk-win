@@ -23,7 +23,10 @@ namespace SideDesk.Services;
 /// </summary>
 public static class LocalDbService
 {
-    private static string Dir => Path.Combine(
+    /// <summary>测试缝隙：覆盖数据目录（集成测试隔离 LocalAppData 用；null=真实路径）</summary>
+    internal static string? DirOverride;
+
+    private static string Dir => DirOverride ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk");
 
     public static string DbPath => Path.Combine(Dir, "sidedesk.db");

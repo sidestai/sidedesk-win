@@ -20,7 +20,12 @@ namespace SideDesk.Windows
     /// </summary>
     public static class ProgramCategoryManager
     {
-        private static readonly string DataFilePath;
+        /// <summary>测试缝隙：覆盖数据目录（集成测试隔离 LocalAppData 用；null=真实路径）</summary>
+        internal static string? DirOverride;
+
+        private static string DataFilePath => DirOverride == null
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "program_categories.json")
+            : Path.Combine(DirOverride, "program_categories.json");
         private static readonly object _lock = new object();
         private static List<ProgramCategory> _rules = new List<ProgramCategory>();
         private static bool _loaded = false;
@@ -53,11 +58,7 @@ namespace SideDesk.Windows
             };
         }
 
-        static ProgramCategoryManager()
-        {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            DataFilePath = Path.Combine(appData, "SideDesk", "program_categories.json");
-        }
+        // 数据文件路径为表达式属性（支持测试缝隙 DirOverride），无需静态构造
 
         private static void EnsureLoaded()
         {
