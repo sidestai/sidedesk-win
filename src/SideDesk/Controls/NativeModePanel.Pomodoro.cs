@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -145,7 +145,7 @@ namespace SideDesk.Controls
                 p.StartTime = null;
                 p.Mode = mode;
                 p.RemainingSeconds = p.GetModeTotalSeconds();
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
 
                 modeBtn.Content = GetPomodoroModeLabel(mode) + " ▾";
                 timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
@@ -169,7 +169,7 @@ namespace SideDesk.Controls
                 p.IsRunning = false;
                 p.StartTime = null;
                 p.RemainingSeconds = p.GetModeTotalSeconds();
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
 
                 startBtn.Content = Framework.Lang.T("common.start");
                 timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
@@ -198,7 +198,7 @@ namespace SideDesk.Controls
                         p.RemainingSeconds = p.GetModeTotalSeconds();
                     p.IsRunning = true;
                     p.StartTime = DateTime.Now;
-                    _configManager?.Save();
+                    CardCtx.ConfigManager?.Save();
 
                     StartPomodoroTick(p, timeDisplay, startBtn, statusText);
                     startBtn.Content = Framework.Lang.T("common.pause");
@@ -210,7 +210,7 @@ namespace SideDesk.Controls
                         p.RemainingSeconds = Math.Max(0, p.RemainingSeconds - (DateTime.Now - p.StartTime.Value).TotalSeconds);
                     p.IsRunning = false;
                     p.StartTime = null;
-                    _configManager?.Save();
+                    CardCtx.ConfigManager?.Save();
 
                     startBtn.Content = Framework.Lang.T("common.start");
                     timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
@@ -274,7 +274,7 @@ namespace SideDesk.Controls
 
                 // 每日活跃记录：固定向内置类型「番茄」当日数值 +1（作用域跟随当前窗口，后端不存在时自动建行）
                 {
-                    string? corpId = _currentWindowConfig?.OwnerType == "team" ? _currentWindowConfig?.CorpId : null;
+                    string? corpId = CardCtx.CurrentConfig?.OwnerType == "team" ? CardCtx.CurrentConfig?.CorpId : null;
                     _ = Services.DailyActivityService.Instance.AddAsync(corpId, Services.DailyActivityTypes.Pomodoro, DateTime.Now, 1);
                 }
             }
@@ -290,7 +290,7 @@ namespace SideDesk.Controls
             p.StartTime = null;
             p.Mode = nextMode;
             p.RemainingSeconds = p.GetModeTotalSeconds();
-            _configManager?.Save();
+            CardCtx.ConfigManager?.Save();
 
             // 提醒
             if (p.RemindFlash)
@@ -403,7 +403,7 @@ namespace SideDesk.Controls
                     p.RemainingSeconds = p.GetModeTotalSeconds();
                 }
 
-                _configManager?.Save();
+                CardCtx.ConfigManager?.Save();
                 RenderPanels();
                 dialog.DialogResult = true;
             };

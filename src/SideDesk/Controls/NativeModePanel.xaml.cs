@@ -35,11 +35,6 @@ namespace SideDesk.Controls
     /// </summary>
     public partial class NativeModePanel : UserControl
     {
-        private MainWindow? _mainWindow;
-
-        // 当前窗口配置
-        private WindowConfig? _currentWindowConfig;
-        private WindowConfigManager? _configManager;
 
         /// <summary>
         /// 抑制“bar 变更广播”标记：tab 切换/主题切换/全局刷新等仅展示场景重渲染时置真，
@@ -75,7 +70,6 @@ namespace SideDesk.Controls
         private double _originalWidth = 0;
         private const double EXPAND_WIDTH = 100;
 
-
         // 系统指标卡片 UI 引用（CPU / 内存 / 网络，随系统信息卡片渲染创建）
         private Button? _cpuValueButton;
         private Button? _memoryValueButton;
@@ -83,9 +77,6 @@ namespace SideDesk.Controls
 
         // 初始化标志
         private bool _isInitialized = false;
-
-        // 编辑模式（持久化到 AppSettings）
-        private bool _isEditMode = false;
 
         // 顶层面板拖拽排序指示器（编辑模式下上下拖动卡片/分组调换位置）
         // 指示器为 XAML 中的常驻叠加层 panelDropIndicator，不再动态插入/移除子元素，避免布局抖动
@@ -157,8 +148,6 @@ namespace SideDesk.Controls
             _currentWindowConfig = config;
             _configManager = manager;
             _isEditMode = false;  // 每次启动/加载都强制非编辑模式，编辑状态不持久化
-
-
 
             // 确保全局服务已启动（只启动一次）
             InitializeGlobalServices();
@@ -286,8 +275,6 @@ namespace SideDesk.Controls
                 _mouseHookService?.Stop();
             }
         }
-
-
 
         #region 动态面板渲染
 
@@ -8560,8 +8547,6 @@ namespace SideDesk.Controls
             AppSettings.Instance.Save();
             RenderPanels();
         }
-
-
 
         private void ToggleEditMode_Click(object sender, RoutedEventArgs e)
         {

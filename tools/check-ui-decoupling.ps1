@@ -11,6 +11,7 @@
 #   [3] UI 层计数只减不增：Views/ + Controls/ 下的
 #       `.Instance` 静态单例调用 / 裸 `MessageBox.Show(`（前不能是字母，否则 ThemedMessageBox 被误计）/ 裸 `new *Dialog(`
 #   [4] 裸 Window 子类只减不增：全库 `class X : Window`（ADR-0011 要求走 ThemedWindow）
+#   [5] 卡片分片不得直取宿主私有状态（批 3：只准经 PanelCardContext）
 #
 # 基线：tools/ui-baseline.json，**由本脚本 -UpdateBaseline 生成**（不手抄——手抄必腐）。
 # 更新基线是有意识的动作，会出现在 diff 里供 review，这正是想要的那点摩擦。
@@ -129,7 +130,29 @@ foreach ($name in @('uiInstance', 'uiMessageBox', 'uiBareDialog', 'bareWindowSub
     }
 }
 
-Write-Host '[4/4] 汇总...'
+Write-Host '[5/5] 卡片分片不得直取宿主私有状态...'
+# 批 3（ADR-0011 Stage 4e 前置）：四张卡片分片只准经 PanelCardContext 取共享状态，
+# 直取宿主私有字段 = 伪拆分复发（分片寄生宿主状态，永远变不成自治单元）
+$cardPartials = @(
+    'NativeModePanel.CheckIn.cs', 'NativeModePanel.Countdown.cs',
+    'NativeModePanel.Pomodoro.cs', 'NativeModePanel.ScreenTime.cs'
+)
+$hostStateNames = '_configManager', '_currentWindowConfig', '_mainWindow', '_isEditMode'
+$leaks = 0
+foreach ($name in $cardPartials) {
+    $fp = Join-Path $SrcDir ("Controls\" + $name)
+    if (-not (Test-Path $fp)) { continue }
+    $t = Read-Utf8 $fp
+    foreach ($s in $hostStateNames) {
+        if ($t -match [regex]::Escape($s)) {
+            $leaks++
+            $errors.Add("卡片分片直取宿主私有状态：$name 引用了 $s——应改走 CardCtx（PanelCardContext）")
+        }
+    }
+}
+Write-Host ("    分片 {0} 个；直取泄漏 {1}" -f $cardPartials.Count, $leaks)
+
+Write-Host '[汇总]...'
 if ($improved.Count -gt 0) {
     Write-Host ("    已完成下降（记得 -UpdateBaseline 固化）：{0} 项" -f $improved.Count)
     foreach ($i in ($improved | Select-Object -First 5)) { Write-Host ("      ↓ " + $i) }
