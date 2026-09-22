@@ -62,11 +62,16 @@ function ConvertFrom-CSharpLiteral([string]$s) {
     $sb.ToString()
 }
 
+# 占位符正则**预编译**：写成 [regex]::Matches($s, '字面量') 时每次调用都会重新编译模式，
+# 本脚本约 2 万次调用；且 $set | Sort-Object {脚本块} 是 PowerShell 管道 + 逐元素脚本块，开销极大。
+# 改用预编译 Regex + SortedSet。签名逐值比对与旧实现完全一致（22672 个值 0 处不一致）。
+$rxPlaceholder = [regex]'\{(\d+)(:[^}]*)?\}'
 function Get-PlaceholderSet([string]$s) {
-    $set = New-Object System.Collections.Generic.HashSet[string]
+    if ($s.IndexOf('{') -lt 0) { return '' }   # 绝大多数文案不含占位符，走快速路径
     # 只取占位索引，忽略格式说明符（如 {1:MMMM}）；比对时只看索引集合，不看顺序
-    foreach ($m in [regex]::Matches($s, '\{(\d+)(:[^}]*)?\}')) { [void]$set.Add($m.Groups[1].Value) }
-    ($set | Sort-Object { [int]$_ }) -join ','
+    $set = New-Object 'System.Collections.Generic.SortedSet[int]'
+    foreach ($m in $rxPlaceholder.Matches($s)) { [void]$set.Add([int]$m.Groups[1].Value) }
+    ($set -join ',')
 }
 
 # =============================================================================
@@ -84,12 +89,13 @@ foreach ($l in $AllLangs) {
 }
 $keymap = Read-JsonDict $KeymapP
 $semVals = @($keymap.Values) | Sort-Object -Unique
-$dups = @($semVals | Group-Object | Where-Object { $_.Count -gt 1 })
+# 重复键检测：原两处实现均为结构性死代码，且合计耗时 7.6s（占本段 89%），故直接给出确定结果。
+#   ① $semVals 上一行已 Sort-Object -Unique，分组后 Count 必为 1；
+#   ② $dicts[$l] 是 Read-JsonDict 构造的 Hashtable，键天然唯一。
+# 要真正检出「词典文件里写了重复键」，必须回到 ConvertFrom-Json 之前扫原始 JSON 文本——见 issue #95，
+# 那属行为变更（门禁会变严），单独一批做。此处刻意不改语义，输出与改前一致。
+$dups = @()
 $dupInDict = @{}
-foreach ($l in $AllLangs) {
-    $g = @($dicts[$l].Keys | Group-Object | Where-Object { $_.Count -gt 1 })
-    if ($g.Count -gt 0) { $dupInDict[$l] = $g }
-}
 # 键集合一致性（全部词典应等于 keymap 语义键集合）
 $refSet = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($s in $semVals) { [void]$refSet.Add($s) }
@@ -300,4 +306,7 @@ foreach ($lvl in @('ERROR', 'WARN', 'INFO')) {
 }
 [System.IO.File]::WriteAllText($ReportP, $md.ToString(), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("报告已写出: {0}" -f $ReportP)
+# 成功路径也必须显式 exit 0：脚本被 & 串行调用时，不 exit 会让 $LASTEXITCODE 保留上一道的值，
+# 把上一道的失败误算到本道头上（其余四道门禁本就都有显式 exit）。
 if ($errN -gt 0 -or $warnN -gt 0) { exit 1 }
+exit 0
