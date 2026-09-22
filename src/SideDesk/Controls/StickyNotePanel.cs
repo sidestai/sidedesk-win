@@ -25,6 +25,7 @@ namespace SideDesk.Controls
         // Markdown 预览（#87）：与编辑框同格叠放，默认显示预览、双击正文切回编辑
         private MarkdownPreviewHost _previewHost = null;
         private Button _modeButton = null;                // 标题栏「预览/编辑」切换（保证随时能切回去）
+        private Button _saveButton = null;                // 渲染态下隐藏（不在编辑态时"保存"无意义）
         private bool _previewVisible = false;             // 当前是否预览态
         private bool _previewFailed = false;              // 预览初始化失败过 → 不再尝试、隐藏切换按钮
         private bool _previewPreparing = false;           // 首次预览初始化进行中（防重复起，也防切换按钮被连点）
@@ -120,12 +121,22 @@ namespace SideDesk.Controls
 
             BuildUI();
 
-            _dialog.Show();
-
             // 打开时的初始态（#87 用户定稿）：有内容 → 直接渲染；新便签/空便签 → 编辑态。
             // 新便签必须落在编辑态：切到预览会让 SaveIfChanged 把 _isNewNote 复位并丢掉 _onCommitNew，
             // 这条新便签就再也入不了库（空内容也没什么可渲染的）
-            if (!_isNewNote && !string.IsNullOrWhiteSpace(note.Content)) ShowPreview();
+            var willPreview = !_isNewNote && !string.IsNullOrWhiteSpace(note.Content);
+            if (willPreview && _contentBox != null)
+            {
+                // **首帧就不要露源码**（用户反馈"打开便签内容会闪烁"）：原先先画编辑框、预览就绪后再换成
+                // 渲染视图，视觉上就是"源码 → 渲染"的跳变。这里让编辑框从一开始就隐藏，
+                // 内容区先是"透明占位 + 面板底色"，渲染完再一次性显形；失败路径才回落到编辑框
+                _contentBox.Visibility = Visibility.Collapsed;
+                _saveButton.Visibility = Visibility.Collapsed;
+            }
+
+            _dialog.Show();
+
+            if (willPreview) ShowPreview();
             else _contentBox?.Focus();
         }
 
@@ -323,6 +334,7 @@ namespace SideDesk.Controls
                 Margin = new Thickness(0, 0, 8, 0),
                 Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
             };
+            _saveButton = saveBtn;   // 渲染态下隐藏：不在编辑态时"保存"没有意义（用户反馈 #87）
             saveBtn.Click += (s, e) =>
             {
                 ExplicitSave();
@@ -388,8 +400,12 @@ namespace SideDesk.Controls
 
                 _previewVisible = true;
                 _contentBox.Visibility = Visibility.Collapsed;
-                _previewHost.MakeInteractive();   // 初始化期间是"透明占位"，这时才真正显示
                 _previewHost.Render(Services.MarkdownService.ToHtml(_contentBox.Text));
+                // 等内容真画上去再显形：否则先露出"空的底色面板"再跳出内容，又是一次闪烁
+                var painted = await _previewHost.WaitFirstRenderAsync(2000);
+                if (_disposed) return;
+                if (!painted) Framework.RuntimeLog.Debug("StickyMarkdown", "首帧渲染回报超时，直接显形");
+                _previewHost.MakeInteractive();
                 UpdateModeButton();
             }
             finally
@@ -416,6 +432,8 @@ namespace SideDesk.Controls
         /// <summary>切换按钮的文案与可用性：显示的是"点下去会变成什么"。</summary>
         private void UpdateModeButton()
         {
+            // 渲染态没有"保存"可点（不在编辑态，改的是编辑框文本）——随状态一起显隐
+            if (_saveButton != null) _saveButton.Visibility = _previewVisible ? Visibility.Collapsed : Visibility.Visible;
             if (_modeButton == null) return;
             if (_previewFailed) { _modeButton.Visibility = Visibility.Collapsed; return; }
             _modeButton.Visibility = Visibility.Visible;

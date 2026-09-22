@@ -46,6 +46,9 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
     /// <summary>页面首次回报 ready 的信号（含超时兜底：导航成功但页面脚本没跑起来时不能干等）</summary>
     private readonly TaskCompletionSource<bool> _readyTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>页面首次画完一次内容的信号（调用方据此决定何时把预览显形，避免"空面板 → 内容跳出"的二次闪烁）</summary>
+    private readonly TaskCompletionSource<bool> _firstRenderTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>渲染完成回报（页内统计：ms/katex/prism/mermaid 各渲染了几个）</summary>
     public event Action<int, int, int, int>? Rendered;
 
@@ -156,6 +159,13 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
         IsHitTestVisible = true;
         Visibility = Visibility.Visible;
     }
+
+    /// <summary>
+    /// 等页面把当前内容画完（首次 rendered 回报）。调用方据此把预览显形——
+    /// 早显形会先露出一个空的底色面板、内容再跳出来，观感就是"闪烁"。
+    /// </summary>
+    public async Task<bool> WaitFirstRenderAsync(int budgetMs)
+        => await Task.WhenAny(_firstRenderTcs.Task, Task.Delay(budgetMs)) == _firstRenderTcs.Task;
 
     /// <summary>推内容渲染（页面未就绪时暂存，ready 后补推）。</summary>
     public void Render(string html)
@@ -327,6 +337,7 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
                     var prism = msg.Value<int?>("prism") ?? 0;
                     var mermaid = msg.Value<int?>("mermaid") ?? 0;
                     Framework.RuntimeLog.Debug("StickyMarkdown", $"渲染完成 {ms}ms（公式 {katex} / 代码 {prism} / 流程图 {mermaid}）");
+                    _firstRenderTcs.TrySetResult(true);
                     Rendered?.Invoke(ms, katex, prism, mermaid);
                     break;
                 case "dblclick":
