@@ -22,6 +22,16 @@ $ReportP  = Join-Path $PSScriptRoot 'check-report.md'
 
 function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
 
+# 源码文本缓存：第 [4] 段与第 [5] 段都要遍历同一批 236 个 C#/XAML 文件，原本各读一遍。
+# 缓存后只读一次（文件在本次运行内不会变），省一遍全量 IO 与解码。
+$script:SrcText = @{}
+function Read-Src([string]$path) {
+    if ($script:SrcText.ContainsKey($path)) { return $script:SrcText[$path] }
+    $t = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
+    $script:SrcText[$path] = $t
+    return $t
+}
+
 function Read-JsonDict([string]$path) {
     $dict = @{}
     if (-not (Test-Path $path)) { return $dict }
@@ -138,11 +148,15 @@ Write-Host ("    字面实体: {0} 处" -f $entityIssues)
 Write-Host "[3/5] 占位符 {n} 索引集合一致性（以 zh-CN 为基准，忽略格式说明符与顺序）..."
 $phIssues = New-Object System.Collections.Generic.List[object]
 foreach ($sem in ($dicts['zh-CN'].Keys | Sort-Object)) {
-    $base = Get-PlaceholderSet $dicts['zh-CN'][$sem]
+    # 调用点先做无占位符判定：绝大多数文案不含 {}，直接短路，省下函数调用与 SortedSet 分配
+    # （Get-PlaceholderSet 对无 {} 的值本就返回 ''，故与直接调用等价）
+    $bv = $dicts['zh-CN'][$sem]
+    $base = if ($bv.IndexOf('{') -lt 0) { '' } else { Get-PlaceholderSet $bv }
     foreach ($l in $AllLangs) {
         if ($l -eq 'zh-CN') { continue }
         if (-not $dicts[$l].ContainsKey($sem)) { continue }
-        $cur = Get-PlaceholderSet $dicts[$l][$sem]
+        $lv = $dicts[$l][$sem]
+        $cur = if ($lv.IndexOf('{') -lt 0) { '' } else { Get-PlaceholderSet $lv }
         if ($cur -ne $base) {
             [void]$phIssues.Add([pscustomobject]@{ Lang = $l; Key = $sem; Base = "{{$($base.Replace(',', '}{'))}}"; Actual = "{{$($cur.Replace(',', '}{'))}}" })
         }
@@ -175,7 +189,7 @@ function Get-CallLiterals([string]$text) {
 }
 $rxCsCall = [regex]'Lang\.(?:T|TF)\s*\(\s*(?:@\s*)?"((?:[^"\\]|\\.)*)"'
 foreach ($f in $csFiles) {
-    $text = Read-Utf8 $f.FullName
+    $text = Read-Src $f.FullName
     foreach ($lit in (Get-CallLiterals $text)) {
         if ($exemptCallLiterals -contains $lit) { continue }
         if ($keymap.ContainsKey($lit)) { [void]$usedSem.Add($keymap[$lit]) }
@@ -185,7 +199,7 @@ foreach ($f in $csFiles) {
 }
 $rxXamlT = [regex]'\{l:T(?:F)?\s+([^}]+)\}'
 foreach ($f in $xamlFiles) {
-    $text = Read-Utf8 $f.FullName
+    $text = Read-Src $f.FullName
     foreach ($m in $rxXamlT.Matches($text)) {
         $lit = $m.Groups[1].Value.Trim()
         # 剥离 XAML 中可选的包裹引号：{l:T '文本'} / {l:T "文本"}
@@ -224,7 +238,7 @@ function Test-Whitelisted([string]$line) {
 $hardcoded = New-Object System.Collections.Generic.List[object]
 $rxXamlAttr = [regex]'\b(Text|Header|Content|ToolTip|PlaceholderText)\s*=\s*"([^"]*)"'
 foreach ($f in $xamlFiles) {
-    $text = Read-Utf8 $f.FullName
+    $text = Read-Src $f.FullName
     $lines = $text -split "`r?`n"
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $ln = $lines[$i]
@@ -241,7 +255,7 @@ $rxCsText = [regex]'\.(Text|Content|Header)\s*=\s*"((?:[^"\\]|\\.)*)"'
 # 要求等号前是行首/{/,/( 或空白，避免误匹配方法实参命名（如 Foo(Content: "x")）。
 $rxCsInit = [regex]'(?<![.\w])(Header|Content)\s*=\s*"((?:[^"\\]|\\.)*)"'
 foreach ($f in $csFiles) {
-    $text = Read-Utf8 $f.FullName
+    $text = Read-Src $f.FullName
     $lines = $text -split "`r?`n"
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $ln = $lines[$i]
