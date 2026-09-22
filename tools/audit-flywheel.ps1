@@ -78,6 +78,60 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
             $suggestions.Add("查看 PR #$n 的 checks 并处理（gh pr checks $n）")
         }
     }
+    # B7: stale PR（开放但超 14 天无更新——审查队列积压信号）
+    $stalePrs = @(gh pr list -R $Repo --state open --json number,updatedAt -q '.[] | select((now - (.updatedAt | fromdateiso8601)) > 1209600) | .number' 2>$null)
+    if ($stalePrs.Count -gt 0) {
+        $findings.Add("$($stalePrs.Count) 个 PR 开放超 14 天未更新（#$($stalePrs -join ', #')）——审查队列积压，考虑批量处理")
+    }
+
+    # B8: 分支生命周期（已合并未删 / 无开放 PR 挂靠的孤儿）
+    $mergedHeads = @{}
+    foreach ($pr in @(gh pr list -R $Repo --state merged --json headRefName -q '.[].headRefName' 2>$null | Select-Object -First 30)) {
+        $mergedHeads[$pr] = $true
+    }
+    $openHeads = @{}
+    foreach ($pr in @(gh pr list -R $Repo --state open --json headRefName -q '.[].headRefName' 2>$null)) {
+        $openHeads[$pr] = $true
+    }
+    $staleBranches = @(); $orphanBranches = @()
+    foreach ($br in @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })) {
+        if ($br -in @('main', 'dev')) { continue }
+        if ($mergedHeads.ContainsKey($br)) { $staleBranches += $br; continue }
+        if (-not $openHeads.ContainsKey($br)) { $orphanBranches += $br }
+    }
+    if ($staleBranches.Count -gt 0) {
+        $findings.Add("$($staleBranches.Count) 个已合并未删分支（$($staleBranches -join ', ')）——零风险清理；owner 开 Automatically delete head branches 一劳永逸")
+    }
+    if ($orphanBranches.Count -gt 0) {
+        $findings.Add("$($orphanBranches.Count) 个无 PR 挂靠的孤儿分支（$($orphanBranches -join ', ')）——要么补 PR 要么删除")
+    }
+
+    # B9: 语言规范——issue/PR 标题必须中文（conventions.md 语言规范；#38 英文标题教训）
+    $badTitles = @()
+    foreach ($t in @(gh issue list -R $Repo --state all --limit 20 --json number,title -q '.[] | "#\(.number) \(.title)"' 2>$null)) {
+        if ($t -notmatch '[一-鿿]') { $badTitles += $t }
+    }
+    # PR 排除 bot 作者（Dependabot 自动 PR 标题英文且不可控，不在规范范围）
+    foreach ($t in @(gh pr list -R $Repo --state all --limit 20 --json number,title,author -q '.[] | select(.author.__typename != "Bot" or .author.login != "dependabot[bot]") | "PR#\(.number) \(.title)"' 2>$null)) {
+        if ($t -notmatch '[一-鿿]') { $badTitles += $t }
+    }
+    if ($badTitles.Count -gt 0) {
+        $findings.Add("$($badTitles.Count) 个 issue/PR 标题无中文（$($badTitles -join '；')）——仓库协作内容必须中文（conventions.md 语言规范）")
+    }
+
+    # B10: 飞轮断链——open issue 超 7 天且无任何 PR 正文引用（僵尸候选）
+    $referenced = @{}
+    foreach ($prBody in @(gh pr list -R $Repo --state all --json body -q '.[].body' 2>$null)) {
+        foreach ($m in [regex]::Matches(($prBody -join ' '), '#(\d+)')) { $referenced[[int]$m.Groups[1].Value] = $true }
+    }
+    $zombieIssues = @()
+    foreach ($iss in @(gh issue list -R $Repo --state open --json number,createdAt -q '.[] | select((now - (.createdAt | fromdateiso8601)) > 604800) | .number' 2>$null)) {
+        if (-not $referenced.ContainsKey([int]$iss)) { $zombieIssues += $iss }
+    }
+    if ($zombieIssues.Count -gt 0) {
+        $findings.Add("$($zombieIssues.Count) 个 open issue 超 7 天无任何 PR 引用（#$($zombieIssues -join ', #')）——deferred 的打标签声明，其余该排期")
+    }
+
 } else {
     Write-Host "    gh CLI 不可用，跳过 GitHub 内容检查"
 }
