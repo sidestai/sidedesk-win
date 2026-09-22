@@ -11,6 +11,9 @@ namespace SideDesk.Services.Voice;
 public sealed class VoiceSegmenter
 {
     // ---- 参数（16kHz/16bit/mono：1 帧 = 30ms = 960 字节 = 480 样本）----
+    /// <summary>帧能量（RMS / 32768 → [0,1]）：供按钮声波动画等 UI 消费（#84）</summary>
+    public event Action<double>? FrameEnergy;
+
     /// <summary>帧长（毫秒）</summary>
     public const int FrameMs = 30;
     /// <summary>每帧字节数（16000 * 2 * 30 / 1000）</summary>
@@ -91,6 +94,7 @@ public sealed class VoiceSegmenter
     private void ProcessFrame(byte[] frame)
     {
         double rms = ComputeRms(frame);
+        try { FrameEnergy?.Invoke(rms / 32768.0); } catch { } // UI 消费异常不阻断分段（#84）
         double threshold = Math.Max(_noiseFloor * 3.0, AbsoluteFloor);
 
         if (rms > threshold)

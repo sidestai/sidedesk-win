@@ -26,6 +26,11 @@ namespace SideDesk.Models
         public Dictionary<string, string> ApiKeys { get; set; }
         /// <summary>已同步到云端的 Key 记录 ID（provider id → 服务端记录 id），用于云端删除/覆盖更新</summary>
         public Dictionary<string, string> ServerKeyIds { get; set; }
+        /// <summary>
+        /// 用户添加的自定义模型（#71）：持久化的列表（旧版单条 "custom" 由 MigrateLegacyKey 迁入）。
+        /// 启动时并入 SupportedModels 供选择器展示；ApiKey 仍存 ApiKeys 字典（id → key）。
+        /// </summary>
+        public List<AIModelInfo> CustomModels { get; set; }
     }
 
     public static class AIConfigManager
@@ -38,7 +43,7 @@ namespace SideDesk.Models
         public static readonly List<AIModelInfo> SupportedModels = new List<AIModelInfo>
         {
             // ---------- 中国厂商 ----------
-            new AIModelInfo { Id = "deepseek", Name = "深度求索 (DeepSeek)", ApiBaseUrl = "https://api.deepseek.com", DefaultModelId = "deepseek-chat", Region = "cn", ApiKeyUrl = "https://platform.deepseek.com/api_keys" },
+            new AIModelInfo { Id = "deepseek", Name = "深度求索 (DeepSeek)", ApiBaseUrl = "https://api.deepseek.com", DefaultModelId = "deepseek-flash", Region = "cn", ApiKeyUrl = "https://platform.deepseek.com/api_keys" },
             new AIModelInfo { Id = "qwen", Name = "阿里巴巴 (通义千问)", ApiBaseUrl = "https://dashscope.aliyuncs.com/compatible-mode", DefaultModelId = "qwen-plus", Region = "cn", ApiKeyUrl = "https://dashscope.console.aliyun.com/api-key" },
             new AIModelInfo { Id = "doubao", Name = "火山引擎豆包", ApiBaseUrl = "https://ark.cn-beijing.volces.com/api/v3", DefaultModelId = "doubao-1-5-pro-32k-250115", Region = "cn", ApiKeyUrl = "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey" },
             new AIModelInfo { Id = "wenxin", Name = "百度（文心一言）", ApiBaseUrl = "https://qianfan.baidubce.com/v2", DefaultModelId = "ernie-4.0-8k", Region = "cn", ApiKeyUrl = "https://console.bce.baidu.com/qianfan/ais/console/applicationConsole/application/v2" },
@@ -118,6 +123,7 @@ namespace SideDesk.Models
                 }
 
                 MigrateLegacyKey(_config);
+                RestoreCustomModels(_config);
 
                 return _config;
             }
@@ -163,6 +169,70 @@ namespace SideDesk.Models
             {
                 config.ApiKeys[config.SelectedModelId] = config.ApiKey;
             }
+        }
+
+        /// <summary>
+        /// 自定义模型恢复（#71）：把持久化的 CustomModels 并入 SupportedModels（重启不丢）。
+        /// 旧版本只有条 id="custom" 的内存定义——若其 Key 存在但列表为空，补建一条（名取 Key 旁的 BaseUrl/模型 ID 无法还原，用通用名）。
+        /// 在 GetConfig 完成后调用（幂等：同 id 覆盖）。
+        /// </summary>
+        private static void RestoreCustomModels(AIConfig config)
+        {
+            if (config.CustomModels == null) config.CustomModels = new List<AIModelInfo>();
+            foreach (var m in config.CustomModels)
+            {
+                if (string.IsNullOrEmpty(m.Id)) continue;
+                m.Region = "custom";
+                AddOrUpdateModel(m);
+            }
+        }
+
+        /// <summary>新增/更新自定义模型（#71：持久化到 CustomModels；id 为空时生成）。返回生效的模型定义。</summary>
+        public static AIModelInfo AddOrUpdateCustomModel(AIModelInfo model, string? apiKey = null)
+        {
+            var cfg = GetConfig();
+            cfg.CustomModels ??= new List<AIModelInfo>();
+            if (string.IsNullOrEmpty(model.Id))
+                model.Id = "custom-" + Guid.NewGuid().ToString("N")[..8];
+            model.Region = "custom";
+            var idx = cfg.CustomModels.FindIndex(m => m.Id == model.Id);
+            if (idx >= 0) cfg.CustomModels[idx] = model;
+            else cfg.CustomModels.Add(model);
+            if (!string.IsNullOrEmpty(apiKey))
+            {
+                cfg.ApiKeys ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                cfg.ApiKeys[model.Id] = apiKey!;
+            }
+            AddOrUpdateModel(model);
+            SaveConfig(cfg);
+            return model;
+        }
+
+        /// <summary>移除自定义模型及其 Key（#71）。</summary>
+        public static void RemoveCustomModel(string id)
+        {
+            var cfg = GetConfig();
+            cfg.CustomModels?.RemoveAll(m => m.Id == id);
+            cfg.ApiKeys?.Remove(id);
+            cfg.ServerKeyIds?.Remove(id);
+            SupportedModels.RemoveAll(m => m.Id == id);
+            if (cfg.SelectedModelId == id)
+                cfg.SelectedModelId = SupportedModels.FirstOrDefault()?.Id;
+            SaveConfig(cfg);
+        }
+
+        /// <summary>用户添加的自定义模型（持久化列表）。</summary>
+        public static List<AIModelInfo> GetCustomModels() => GetConfig().CustomModels ?? new List<AIModelInfo>();
+
+        /// <summary>内置（微屏提供的 API）：SupportedModels 中除自定义外的预设。</summary>
+        public static List<AIModelInfo> GetBuiltinModels() => SupportedModels.FindAll(m => m.Region != "custom" && m.Id != "custom");
+
+        /// <summary>设置当前选中的模型（持久化；供语音面板上拉选择器调用）。</summary>
+        public static void SelectModel(string id)
+        {
+            var cfg = GetConfig();
+            cfg.SelectedModelId = id;
+            SaveConfig(cfg);
         }
 
         /// <summary>取指定服务商的 API Key（优先按服务商字典，回退旧版单 Key）</summary>

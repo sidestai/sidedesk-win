@@ -1,4 +1,4 @@
-name: Build
+﻿name: Build
 
 # Build + package on the self-hosted Windows runner.
 #
@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PROJECT: SideDesk.csproj
+  PROJECT: src/SideDesk/SideDesk.csproj  # 修正：项目在 src/SideDesk/ 下，原相对仓库根的路径 MSB1009（管理员 f3ded66 引入，dev 上本身即红）
   CONFIGURATION: Release
   # Framework-dependent by default: end users need the .NET 10 Desktop Runtime
   # installed. Set to 'true' to bundle the runtime -- a much larger archive and

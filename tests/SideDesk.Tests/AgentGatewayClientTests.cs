@@ -1,0 +1,90 @@
+using SideDesk.Services.AgentGateway;
+using Xunit;
+
+namespace SideDesk.Tests;
+
+/// <summary>
+/// AgentGatewayClient 单测（#65）：本地前缀检查语义（与边车 TASK_PREFIXES 对齐）。
+/// 下发/SSE 走真机冒烟（边车 + 真实 claude），不在单测拉起子进程。
+/// </summary>
+public class AgentGatewayClientTests
+{
+    [Theory]
+    [InlineData("任务 修复登录bug", true)]
+    [InlineData("任务：写个脚本", true)]
+    [InlineData("任务:分析日志", true)]
+    [InlineData("  任务 缩进", true)]
+    [InlineData("TASK 修bug", false)]   // 前缀是中文"任务"，英文 TASK 不命中
+    [InlineData("今天天气不错", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void 任务前缀检查_与边车语义一致(string? text, bool expected)
+    {
+        Assert.Equal(expected, AgentGatewayClient.LooksLikeTask(text));
+    }
+
+    [Theory]
+    [InlineData("[deepseek] 修bug", "deepseek", "修bug")]
+    [InlineData("[GLM] 分析", "glm", "分析")]
+    [InlineData("无令牌任务", null, "无令牌任务")]
+    [InlineData("[bad provider] x", null, "[bad provider] x")] // 含空格的非法令牌不剥离
+    public void Provider令牌解析(string task, string? expectedProvider, string expectedTask)
+    {
+        var (provider, remaining) = AgentGatewayClient.ExtractProviderToken(task);
+        Assert.Equal(expectedProvider, provider);
+        Assert.Equal(expectedTask, remaining);
+    }
+
+    [Fact]
+    public void DeepSeek注入映射_三套通路齐全()
+    {
+        var env = AgentGatewayClient.BuildProviderEnv("deepseek", "sk-x");
+        Assert.Equal("sk-x", env["DEEPSEEK_API_KEY"]);
+        Assert.Equal("https://api.deepseek.com/anthropic", env["ANTHROPIC_BASE_URL"]);
+        Assert.Equal("sk-x", env["ANTHROPIC_AUTH_TOKEN"]);
+        Assert.Equal("deepseek-flash", env["ANTHROPIC_MODEL"]);
+        Assert.Equal("https://api.deepseek.com/v1", env["OPENAI_BASE_URL"]);
+        Assert.Equal("sk-x", env["OPENAI_API_KEY"]);
+    }
+
+    [Fact]
+    public void 注入映射_标准家与未知回退()
+    {
+        Assert.Equal("sk-o", AgentGatewayClient.BuildProviderEnv("openai", "sk-o")["OPENAI_API_KEY"]);
+        Assert.Equal("sk-a", AgentGatewayClient.BuildProviderEnv("anthropic", "sk-a")["ANTHROPIC_API_KEY"]);
+        Assert.Equal("sk-g", AgentGatewayClient.BuildProviderEnv("qwen", "sk-g")["DASHSCOPE_API_KEY"]);
+        Assert.Equal("sk-u", AgentGatewayClient.BuildProviderEnv("newvendor", "sk-u")["NEWVENDOR_API_KEY"]);
+    }
+
+    [Fact]
+    public void 下发载荷_无令牌_不注入env但带chat凭据()
+    {
+        // 无 [provider] 令牌：env 必须为空（否则会把 claude CLI 默认重定向到第三方端点），
+        // chat 凭据按默认 provider（deepseek）生成——聊天路径需要
+        var (task, env, chat) = AgentGatewayClient.BuildDispatchPayload("记忆存储用了什么方案");
+        Assert.Equal("记忆存储用了什么方案", task);
+        Assert.Null(env);
+        // 本机已配置 deepseek key（用户本地），故 chat 非空；未配置环境此断言退化为 null 也成立
+        if (chat != null)
+        {
+            Assert.Equal("deepseek", chat["provider"]);
+            Assert.True(((string)chat["apiKey"]!).StartsWith("sk-"));
+        }
+    }
+
+    [Fact]
+    public void 下发载荷_带令牌_env与chat同provider()
+    {
+        var (task, env, chat) = AgentGatewayClient.BuildDispatchPayload("[deepseek] 修复bug");
+        // 令牌剥离是纯函数，无条件断言
+        Assert.Equal("修复bug", task);
+        // env/chat 依赖本机密钥库（CI 无 key 时为空，注入映射断言退化跳过——与上一用例同款处理；
+        // 映射本身由 BuildProviderEnv 的独立用例覆盖，不依赖 key）
+        if (env != null)
+        {
+            Assert.Equal("https://api.deepseek.com/anthropic", env["ANTHROPIC_BASE_URL"]);
+            Assert.NotNull(chat);
+            Assert.Equal("deepseek", chat!["provider"]);
+        }
+    }
+}

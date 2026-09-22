@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // App.xaml.cs — 启动装配 / 主题切换 / 全局热键 / 托盘 / 多语言初始化（~157KB 巨文件）
 // 导航地图：docs/file-map.md ｜ 约定：新增功能拆 partial（App.<功能域>.cs），勿回填本文件
 // ============================================================================
@@ -963,36 +963,12 @@ namespace SideDesk
             }
         }
 
-        /// <summary>释放所有打开窗口中的 WebView2 控件（必须在退出前调用，否则 WebView2 运行时会阻止进程结束）</summary>
-        private void DisposeAllWebView2()
-        {
-            try
-            {
-                foreach (Window w in Windows)
-                    DisposeWebView2InVisualTree(w);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[App] WebView2 dispose error: {ex.Message}");
-            }
-        }
-
-        private void DisposeWebView2InVisualTree(System.Windows.DependencyObject parent)
-        {
-            int count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
-            for (int i = 0; i < count; i++)
-            {
-                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
-                if (child is Microsoft.Web.WebView2.Wpf.WebView2 wv2)
-                {
-                    try { wv2.Dispose(); } catch { }
-                }
-                DisposeWebView2InVisualTree(child);
-            }
-        }
-
         protected override void OnExit(ExitEventArgs e)
         {
+            // 边车显式回收（ADR-0013）：node 子进程不随宿主退出，漏杀即残留；
+            // kill-on-close 作业是崩溃路径兜底，这里是正常退出的确定路径
+            try { Services.AgentGateway.AgentGatewayClient.Shutdown(); } catch { }
+
             // 兜底：确保所有 AppBar 窗口注销（正常路径 CloseAll 已处理，此处防御非正常退出路径）
             try
             {

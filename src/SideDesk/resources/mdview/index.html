@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>mdview</title>
+  <!--
+    便签 Markdown 渲染页（#87）。约定：
+    - 零内联脚本/样式 → 宿主 CSP 可收紧到 script-src 'self'（不含 'unsafe-inline'），
+      正文里透传的内联 <script> / onerror= 因此都不可执行（安全契约见 MarkdownPreviewHost）
+    - 三个库全部按需加载（见 app.js）：没有公式/代码/流程图就不下载对应库，
+      8.4MB 的 mermaid 只在文档真含 ```mermaid 时才加载
+    - 颜色一律走 CSS 变量（--sd-*），由宿主按当前主题下发，含自定义 JSON 主题
+  -->
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- mermaid bundle 的配置契约：它读这个 span 的 data-* （不暴露全局，只能这样配） -->
+  <span id="markdown-mermaid" hidden
+        data-light-mode-theme="default" data-dark-mode-theme="dark"
+        data-max-text-size="50000"></span>
+  <article id="content"></article>
+  <script src="app.js"></script>
+</body>
+</html>

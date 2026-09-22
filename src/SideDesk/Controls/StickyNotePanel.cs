@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -22,6 +23,16 @@ namespace SideDesk.Controls
         private Action<StickyNote> _onCommitNew = null;  // 新便签提交回调：非 null 表示这是一条尚未入库的新便签
         private bool _isNewNote = false;                  // 是否为尚未提交入库的新便签
 
+        // Markdown 预览（#87）：与编辑框同格叠放，默认显示预览、双击正文切回编辑
+        private MarkdownPreviewHost _previewHost = null;
+        private Button _modeButton = null;                // 标题栏「预览/编辑」切换（保证随时能切回去）
+        private Button _saveButton = null;                // 渲染态下隐藏（不在编辑态时"保存"无意义）
+        private Emoji.Wpf.TextBlock _timeText = null;     // 标题栏时间（复用窗口时按便签更新）
+        private bool _previewVisible = false;             // 当前是否预览态
+        private bool _previewFailed = false;              // 预览初始化失败过 → 不再尝试、隐藏切换按钮
+        private bool _previewPreparing = false;           // 首次预览初始化进行中（防重复起，也防切换按钮被连点）
+        private bool _disposed = false;                   // 本窗口已关闭（异步回调据此早退；新窗口在 Show 里复位）
+
         [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface ITaskbarList
         {
@@ -41,24 +52,75 @@ namespace SideDesk.Controls
         public void Show(Window owner, double left, double top, double width, double height,
             StickyNote note, Action onSaved = null, Action<StickyNote> onCommitNew = null)
         {
-            // 如果已打开且是同一条便签，仅激活
-            if (IsOpen && _currentNote?.Id == note.Id)
+            // 同一条便签且已经显示 → 只激活
+            if (_dialog != null && _dialog.IsVisible && _currentNote?.Id == note.Id)
             {
                 _dialog.Activate();
                 return;
             }
 
-            // 如果打开的是不同便签，先保存旧的再关闭（仍使用旧便签的提交状态）
-            if (IsOpen)
-                SaveAndClose();
+            // **窗口与预览宿主复用**（2026-09-22 性能整改）：关便签只是 Hide，窗口与其中的 WebView2 留着，
+            // 于是"建控件 + 拉浏览器渲染进程 + 导航 + 页面就绪"这一串（实测 ~1s）整个应用只付一次，
+            // 之后每次打开接近瞬时。原来每次打开都重建窗口 → 每次都重付这 1 秒
+            var reuseWindow = _dialog != null;
+
+            if (reuseWindow)
+            {
+                SaveIfChanged();      // 上一条的改动先落库（含"空的新便签丢弃"语义）
+                _previewHost?.Clear(); // 清掉上一条的渲染内容，避免切换瞬间露出旧内容
+            }
 
             _onSaved = onSaved;
             _onCommitNew = onCommitNew;
             _isNewNote = onCommitNew != null;
+            _disposed = false;
+            _previewFailed = false;
             _owner = owner;
             _currentNote = note;
             _originalContent = note.Content;
 
+            if (!reuseWindow)
+            {
+                EnsureWindow(owner, left, top, height);
+            }
+            else
+            {
+                // 复用：只换内容与几何（布局/控件树不动，预览宿主保持热态）
+                _dialog.Owner = owner;                 // 调用方可能不同（侧栏 ↔ 设置窗「我的数据」）
+                _dialog.Left = left;
+                _dialog.Top = top;
+                _dialog.Height = height;
+                if (_timeText != null) _timeText.Text = note.CreatedAt.ToString("MM-dd HH:mm");
+                if (_contentBox != null && _contentBox.Text != note.Content) _contentBox.Text = note.Content;
+                _contentBox?.ScrollToHome();
+            }
+
+            // 打开时的初始态（#87 用户定稿）：有内容 → 直接渲染；新便签/空便签 → 编辑态。
+            // 新便签必须落在编辑态：切到预览会让 SaveIfChanged 把 _isNewNote 复位并丢掉 _onCommitNew，
+            // 这条新便签就再也入不了库（空内容也没什么可渲染的）
+            var willPreview = !_isNewNote && !string.IsNullOrWhiteSpace(note.Content);
+            if (willPreview)
+            {
+                // **首帧就不要露源码**（用户反馈"打开便签内容会闪烁"）：编辑框从一开始就隐藏，
+                // 内容区先是面板底色，渲染完再一次性显形；失败路径才回落到编辑框
+                if (_contentBox != null) _contentBox.Visibility = Visibility.Collapsed;
+                if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
+            }
+            else if (_contentBox != null)
+            {
+                _contentBox.Visibility = Visibility.Visible;
+            }
+
+            _dialog.Show();
+            if (reuseWindow) _dialog.Activate();
+
+            if (willPreview) ShowPreview();
+            else SwitchToEdit();   // 复用窗口时可能停在上一轮的预览态：走 SwitchToEdit 才能把宿主收起并接管焦点
+        }
+
+        /// <summary>建窗口 + 订阅事件 + 建 UI（正式打开与预热共用；复用路径不会走到这里）</summary>
+        private void EnsureWindow(Window owner, double left, double top, double height)
+        {
             _dialog = new Window
             {
                 Title = Framework.Lang.T("common.stickyNotes"),
@@ -72,19 +134,25 @@ namespace SideDesk.Controls
                 AllowsTransparency = true,          // 允许透明
                 Background = Brushes.Transparent,   // 透明背景
                 Owner = owner,
-                ShowInTaskbar = false               // 不显示在任务栏
+                ShowInTaskbar = false,              // 不显示在任务栏
+                ShowActivated = false               // 不抢焦点（预热时尤其重要）
             };
             _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
             _dialog.SetBinding(Window.BackgroundProperty,
                 new System.Windows.Data.Binding("Background") { Source = owner });
 
             _dialog.Closing += (s, e) => SaveIfChanged();
+            // 真关闭（应用退出）时才释放；Hide 路径保留宿主以复用
+            _dialog.Closed += (s, e) => DisposePreview();
 
             _dialog.KeyDown += (s, e) =>
             {
                 if (e.Key == Key.Escape)
                 {
-                    SaveAndClose();
+                    // ESC 两段语义（#87）：预览态 → 编辑态 → 关闭（关闭=Hide，宿主留着复用）
+                    if (_previewVisible) SwitchToEdit();
+                    else SaveAndClose();
+                    e.Handled = true;
                 }
                 else if (e.Key == Key.S &&
                     (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
@@ -92,12 +160,57 @@ namespace SideDesk.Controls
                     ExplicitSave();
                     e.Handled = true;
                 }
+                else if (e.Key == Key.Enter &&
+                    (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    // Ctrl+Enter：保存 + 回预览（与 Ctrl+S 的"保存但留在原地"互补）
+                    ExplicitSave();
+                    ShowPreview();
+                    e.Handled = true;
+                }
             };
 
             BuildUI();
+        }
 
-            _dialog.Show();
-            _contentBox?.Focus();
+        /// <summary>
+        /// 场景预热（Tier 1，见 <see cref="Services.UiWarmup"/>）：把预览宿主的初始化成本
+        /// （实测 629-1046ms，主要是拉浏览器渲染进程）提前到"用户刚看到便签列表"的时刻。
+        ///
+        /// 做法：在**离屏位置**造一次窗口并初始化宿主，完成后隐藏并回中性态；正式打开便签时
+        /// 走复用路径，直接是热的。离屏是必须的——合成宿主需要真实布局与可见窗口才能初始化。
+        ///
+        /// 幂等：已建过窗口（开过便签或已预热）直接返回。失败不抛：预热失败只是回到"首次使用时再付成本"。
+        /// </summary>
+        public async Task WarmupAsync(Window owner)
+        {
+            if (_dialog != null || owner == null) return;   // 已有窗口 → 本身就是热的
+            try
+            {
+                // 临时便签只用于把 UI 建起来（不入库：内容为空且 SaveIfChanged 会因内容未变而早退）
+                _currentNote = new StickyNote { Content = "" };
+                _originalContent = "";
+                _owner = owner;
+                _isNewNote = false;
+                _onSaved = null;
+                _onCommitNew = null;
+                _disposed = false;
+                _previewFailed = false;
+
+                EnsureWindow(owner, -32000, -32000, 600);    // 深离屏：不闪烁、不抢焦点
+                _dialog.Show();
+                var ok = await _previewHost!.EnsureReadyAsync();
+                Framework.RuntimeLog.Debug("StickyMarkdown", ok ? "便签预览预热完成" : "便签预览预热失败（首次打开时将重付成本）");
+            }
+            finally
+            {
+                // 回中性态（隐藏前先复位，避免缓存到"有保存按钮/有内容"的位图——见 SaveAndClose 注释）
+                _currentNote = null;
+                _previewVisible = false;
+                _previewHost?.Clear();
+                if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
+                try { _dialog?.Hide(); } catch { }
+            }
         }
 
         private void BuildUI()
@@ -131,8 +244,8 @@ namespace SideDesk.Controls
             titleBar.Margin = new Thickness(0);
             Grid.SetRow(titleBar, 0);
 
-            // 先添加时间信息（左侧）
-            var timeText = new Emoji.Wpf.TextBlock
+            // 先添加时间信息（左侧）——提为字段：复用窗口换便签时要更新它
+            _timeText = new Emoji.Wpf.TextBlock
             {
                 Text = _currentNote.CreatedAt.ToString("MM-dd HH:mm"),
                 FontSize = Framework.AppSettings.Instance.FS(11),
@@ -140,8 +253,8 @@ namespace SideDesk.Controls
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(10, 0, 0, 0)
             };
-            DockPanel.SetDock(timeText, Dock.Left);
-            titleBar.Children.Add(timeText);
+            DockPanel.SetDock(_timeText, Dock.Left);
+            titleBar.Children.Add(_timeText);
 
             // 标题文本（中间，自动填充）
             var titleLabel = new Emoji.Wpf.TextBlock
@@ -200,6 +313,27 @@ namespace SideDesk.Controls
             DockPanel.SetDock(closeButton, Dock.Right); // ✅ 关键：停靠到右侧
             titleBar.Children.Add(closeButton);
 
+            // 「编辑源码 / 渲染预览」切换（#87）：唯一一条纯鼠标可达的回预览路径（另两条是 Ctrl+Enter、ESC）
+            _modeButton = new Button
+            {
+                Content = Framework.Lang.T("sticky.switchToEdit"),
+                Height = 24,
+                Padding = new Thickness(10, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 4, 0),
+                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
+                Cursor = Cursors.Hand,
+                Visibility = Visibility.Collapsed,   // 编辑态的初始值由 ShowPreview/SwitchToEdit 决定
+                ToolTip = Framework.Lang.T("sticky.switchToEdit")
+            };
+            _modeButton.Click += (s, e) =>
+            {
+                if (_previewVisible) SwitchToEdit();
+                else ShowPreview();
+            };
+            DockPanel.SetDock(_modeButton, Dock.Right);
+            titleBar.Children.Add(_modeButton);
+
             // 使标题栏可拖动窗口
             titleBar.MouseLeftButtonDown += (s, e) => 
             {
@@ -243,7 +377,21 @@ namespace SideDesk.Controls
                     _onSaved?.Invoke();
                 }
             };
-            contentPanel.Children.Add(_contentBox);
+            // 预览宿主（#87）：与编辑框同格叠放，靠 Visibility 互斥切换——
+            // 布局/外边距/窗口尺寸全不动，且 _contentBox.Text 仍是内容唯一真源（保存路径零改动）
+            _previewHost = new MarkdownPreviewHost
+            {
+                Background = (Brush)Application.Current.FindResource("BrushInputBG"), // 与面板同底，避免首帧白闪
+            };
+            _previewHost.DoubleClicked += SwitchToEdit;                       // 页内双击
+            _previewHost.LinkClicked += OpenExternalLink;
+            _previewHost.Failed += OnPreviewFailed;
+
+            var contentStack = new Grid();
+            contentStack.Children.Add(_contentBox);
+            contentStack.Children.Add(_previewHost);
+            Grid.SetRow(contentStack, 0);
+            contentPanel.Children.Add(contentStack);
 
             // 底部按钮栏
             var footerPanel = new DockPanel
@@ -257,8 +405,12 @@ namespace SideDesk.Controls
             {
                 Content = Framework.Lang.T("common.save"),
                 Margin = new Thickness(0, 0, 8, 0),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
+                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle"),
+                // 出生即收起：只有真正进编辑态才显示（用户反馈"不点编辑不该有保存按钮"）。
+                // 默认 Visible 会让它在任何时序缝隙里先冒出来一下
+                Visibility = Visibility.Collapsed
             };
+            _saveButton = saveBtn;   // 渲染态下隐藏：不在编辑态时"保存"没有意义
             saveBtn.Click += (s, e) =>
             {
                 ExplicitSave();
@@ -284,8 +436,123 @@ namespace SideDesk.Controls
             Grid.SetRow(footerPanel, 1);
             contentPanel.Children.Add(footerPanel);
 
+            // 切换按钮从第一帧就在（初始是编辑态语义）——预览首次初始化要建浏览器进程，
+            // 按钮若等初始化成功才现身，用户会觉得"打开后卡了一下才有反应"
+            UpdateModeButton();
+
             mainGrid.Children.Add(contentPanel);
             _dialog.Content = outerBorder;
+        }
+
+        /// <summary>
+        /// 进入预览态：把编辑框的当前文本转 HTML 交渲染页画出来（#87）。
+        /// 失败（WebView2 运行时缺失等）自动退回编辑态，不打断用户。
+        /// </summary>
+        private async void ShowPreview()
+        {
+            if (_previewHost == null || _previewFailed || _disposed || _previewPreparing) return;
+
+            // 预览前先落库：列表/统计立刻反映最新内容，也避免切来切去丢改动
+            SaveIfChanged();
+            // 按钮立刻出现（此刻仍是编辑态语义），别等 WebView2 初始化完才让它现身——
+            // 首帧要建浏览器进程，按钮迟到会被读成"卡顿"
+            UpdateModeButton();
+
+            // **先等预览就绪再切换视图**（踩坑教训：先藏编辑框再初始化，一旦初始化吊住，
+            // 用户就停在一片空白且无法输入的死状态里）。就绪前保持编辑器可见可编辑。
+            _previewPreparing = true;
+            try
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var ok = await _previewHost.EnsureReadyAsync();
+                if (_disposed) return;
+                if (!ok)
+                {
+                    SwitchToEdit();   // OnPreviewFailed 已记日志，这里只复位视图
+                    return;
+                }
+                // 首次打开的成本（建控件/建浏览器进程/导航/页面就绪）——留痕便于判断"卡顿"来自哪一段
+                Framework.RuntimeLog.Debug("StickyMarkdown", $"预览就绪耗时 {sw.ElapsedMilliseconds}ms");
+
+                _previewVisible = true;
+                _contentBox.Visibility = Visibility.Collapsed;
+                _previewHost.Render(Services.MarkdownService.ToHtml(_contentBox.Text));
+                // 等内容真画上去再显形：否则先露出"空的底色面板"再跳出内容，又是一次闪烁
+                var painted = await _previewHost.WaitFirstRenderAsync(2000);
+                if (_disposed) return;
+                if (!painted) Framework.RuntimeLog.Debug("StickyMarkdown", "首帧渲染回报超时，直接显形");
+                _previewHost.MakeInteractive();
+                UpdateModeButton();
+            }
+            finally
+            {
+                _previewPreparing = false;
+            }
+        }
+
+        /// <summary>切回源码编辑态。内容唯一真源始终是编辑框，这里不做任何回写。</summary>
+        private void SwitchToEdit()
+        {
+            if (_disposed) return;
+            _previewVisible = false;
+            _previewHost?.Clear();                                   // 释放页内渲染对象（图/SVG 不小）
+            if (_previewHost != null) _previewHost.Visibility = Visibility.Collapsed;
+            if (_contentBox != null)
+            {
+                _contentBox.Visibility = Visibility.Visible;
+                _contentBox.Focus();
+            }
+            UpdateModeButton();
+        }
+
+        /// <summary>切换按钮的文案与可用性：显示的是"点下去会变成什么"。</summary>
+        private void UpdateModeButton()
+        {
+            // 渲染态没有"保存"可点（不在编辑态，改的是编辑框文本）——随状态一起显隐
+            if (_saveButton != null) _saveButton.Visibility = _previewVisible ? Visibility.Collapsed : Visibility.Visible;
+            if (_modeButton == null) return;
+            if (_previewFailed) { _modeButton.Visibility = Visibility.Collapsed; return; }
+            _modeButton.Visibility = Visibility.Visible;
+            var key = _previewVisible ? "sticky.switchToEdit" : "sticky.switchToPreview";
+            _modeButton.Content = Framework.Lang.T(key);
+            _modeButton.ToolTip = Framework.Lang.T(key);
+        }
+
+        /// <summary>预览不可用（WebView2 初始化失败）：留在编辑态，按钮隐掉，行为等同改造前。</summary>
+        private void OnPreviewFailed(string message)
+        {
+            _previewFailed = true;
+            _previewVisible = false;
+            if (_previewHost != null) _previewHost.Visibility = Visibility.Collapsed;
+            if (_contentBox != null)
+            {
+                _contentBox.Visibility = Visibility.Visible;
+                _contentBox.Focus();
+            }
+            UpdateModeButton();
+        }
+
+        /// <summary>预览页里的外链：交系统默认浏览器打开（页面自身不导航）</summary>
+        private static void OpenExternalLink(string url)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(url)) return;
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[StickyNote] 打开外链失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>释放预览宿主（窗口关闭时调用；App 退出兜底只见可视树里的实例，窗口一关就够不着了）</summary>
+        private void DisposePreview()
+        {
+            _disposed = true;
+            var host = _previewHost;
+            _previewHost = null;
+            try { host?.Dispose(); } catch { }
         }
 
         private void SaveIfChanged()
@@ -346,14 +613,21 @@ namespace SideDesk.Controls
             handler?.Invoke(_currentNote);
         }
 
+        /// <summary>
+        /// 关闭便签视图。**只 Hide 不 Close**（2026-09-22 性能整改）：窗口连同其中的 WebView2 留着重用，
+        /// 下次打开便签不必重建浏览器进程（实测省掉约 1 秒）。真释放走应用退出时的
+        /// <c>App.DisposeAllWebView2</c>（隐藏窗口仍在 Application.Windows 里，兜得住）。
+        /// </summary>
         private void SaveAndClose()
         {
             SaveIfChanged();
-            if (IsOpen)
-            {
-                try { _dialog.Close(); } catch { }
-            }
-            _dialog = null;
+            // 收起前先回到"中性视觉态"（无保存按钮、无上一轮渲染内容）：Windows 会缓存被隐藏窗口的
+            // 位图，下次显示时先亮一帧旧位图——编辑态关闭时那张位图里有保存按钮，于是
+            // "打开便签看到保存按钮一闪再消失"（用户反馈 #87）。缓存成中性态就没有这一帧
+            if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
+            _previewHost?.Clear();   // 同上：避免下一轮开窗先闪出上一条便签的渲染内容
+            _previewVisible = false;
+            try { _dialog?.Hide(); } catch { }
             _currentNote = null;
         }
 

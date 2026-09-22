@@ -74,6 +74,31 @@ jobs:
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1
 
+      - name: UI 视觉门禁（主题键对称 + 资源键存在性；WARN 只报告不阻断）
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools/check-style.ps1
+
+      - name: 接线门禁（随包资源进包 + WebView2 宿主释放登记）
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1
+
+      - name: UI 解耦门禁（巨类冻结 + 计数只减不增；基线见 tools/ui-baseline.json）
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1
+
+      - name: 安装 Node（TS 边车检查用；边车靠 node 原生 type-stripping 直跑 .ts）
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: TS 边车类型检查 + 单测 + 契约漂移（此前 CI 对 2091 行 TS 与 874 行测试零覆盖）
+        working-directory: gateway
+        run: |
+          npm ci
+          npm run check
+          npm test
+          node tools/gen-contract.ts --check
+
       - name: PR 联动审计（GitHub 内容纳入 CI：正文关键字 + Framework 须 ADR）
         if: github.event_name == 'pull_request'
         env:

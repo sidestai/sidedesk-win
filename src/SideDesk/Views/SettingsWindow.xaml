@@ -1,4 +1,4 @@
-<Window x:Class="SideDesk.SettingsWindow"
+﻿<Window x:Class="SideDesk.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:SideDesk.Framework"
@@ -1311,6 +1311,7 @@
                                     <ComboBox x:Name="voiceEngineCombo" Width="170" Margin="8,0,0,0"
                                               SelectionChanged="VoiceEngineCombo_SelectionChanged">
                                         <ComboBoxItem Content="{l:T settings.voiceEngineAuto}" Tag="auto"/>
+                                        <ComboBoxItem Content="{l:T settings.voiceEngineSenseVoice}" Tag="sensevoice"/>
                                         <ComboBoxItem Content="{l:T settings.voiceEngineWhisper}" Tag="whisper"/>
                                         <ComboBoxItem Content="{l:T settings.voiceEngineSapi}" Tag="sapi"/>
                                     </ComboBox>
@@ -1540,6 +1541,27 @@
                             <TextBlock x:Name="apiKeyEmptyText" Text="{l:T settings.apiKey.noKeysHint}"
                                        Foreground="{DynamicResource BrushTextMuted}"
                                        FontSize="{DynamicResource FontSizeSmall}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- AI 环境体检（#61） -->
+                    <Border Background="{DynamicResource BrushInputBG}"
+                            BorderBrush="{DynamicResource BrushBorder}"
+                            BorderThickness="1" CornerRadius="8"
+                            Padding="16" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="{l:T aienv.title}"
+                                       Foreground="{DynamicResource BrushTextMain}"
+                                       FontSize="{DynamicResource FontSizeNormal}"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Text="{l:T settings.envScan.hint}"
+                                       Foreground="{DynamicResource BrushTextMuted}"
+                                       FontSize="{DynamicResource FontSizeSmall}"
+                                       Margin="0,2,0,0" TextWrapping="Wrap"/>
+                            <Button Content="{l:T settings.envScan.open}" Click="EnvScanOpen_Click"
+                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
+                                    Margin="0,10,0,0" Cursor="Hand"
+                                    HorizontalAlignment="Left"/>
                         </StackPanel>
                     </Border>
 

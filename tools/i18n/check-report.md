@@ -1,29 +1,29 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-20 22:28:25
+生成时间: 2026-09-22 13:42:10
 
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1689 |
-| en | 1689 |
-| de | 1689 |
-| es | 1689 |
-| fr | 1689 |
-| it | 1689 |
-| ja | 1689 |
-| ko | 1689 |
-| pl | 1689 |
-| pt-BR | 1689 |
-| ru | 1689 |
-| tr | 1689 |
-| zh-TW | 1689 |
-| keymap 语义键(唯一) | 1689 |
+| zh-CN | 1744 |
+| en | 1744 |
+| de | 1744 |
+| es | 1744 |
+| fr | 1744 |
+| it | 1744 |
+| ja | 1744 |
+| ko | 1744 |
+| pl | 1744 |
+| pt-BR | 1744 |
+| ru | 1744 |
+| tr | 1744 |
+| zh-TW | 1744 |
+| keymap 语义键(唯一) | 1744 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 81）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 99）
 
-### INFO（81）
+### INFO（99）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -32,6 +32,11 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTeam
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTime
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTodo
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionRuntime
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
@@ -71,6 +76,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToOpenA
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToStart
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataTemplatesLegacy
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.myDataDashboardLegacy
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetBreath
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetMedicine
@@ -78,6 +84,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledBarNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenWithModulesConfirm
@@ -99,9 +106,20 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingDisabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingEnabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.voiceHotkeyDuplicate
+- [检查4] 词典键未被静态引用（可能动态拼接）: sticky.switchToPreview
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.customList
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noBuiltin
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noCustom
+- [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.schemeOpened
+- [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.summonHint
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.dingtalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.feishu
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.qq
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.wechat
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.wecom
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.browserLaunchFailed
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.removed
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.teleportMovedNotice
