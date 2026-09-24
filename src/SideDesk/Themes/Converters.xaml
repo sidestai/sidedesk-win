@@ -1,0 +1,16 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:SideDesk">
+    <!-- 值转换器（#127 聚合）：自 App.xaml 迁入。
+         必须在 Styles.xaml / Controls.xaml **之前**合并——那些样式用 {StaticResource XxxConverter}
+         引用它们，而 StaticResource 只能看见「本字典 + 更早合并的字典」；
+         留在 App.xaml 的合并块之后，迁移后的样式会在加载期直接解析失败。 -->
+            <local:MetricLabelConverter x:Key="MetricLabelConverter" />
+            <local:FontToSpaceConverter x:Key="FontToSpaceConverter" />
+            <local:BoolInverseConverter x:Key="BoolInverseConverter" />
+            <local:PercentConverter x:Key="PercentConverter" />
+            <local:BoolToFontWeightConverter x:Key="BoolToFontWeightConverter" />
+            <local:IntToCornerRadiusConverter x:Key="IntToCornerRadiusConverter" />
+            <local:IntToThicknessConverter x:Key="IntToThicknessConverter" />
+            <local:StringToSolidColorBrushConverter x:Key="StringToSolidColorBrushConverter" />
+</ResourceDictionary>
