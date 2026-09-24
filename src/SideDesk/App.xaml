@@ -12,17 +12,11 @@
                 <ResourceDictionary Source="Themes/DarkTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- 全局字体（issue #46）：窗口与弹出菜单（独立视觉树、不继承 Window）各挂隐式样式，
-                 字体随 JSON 主题 v2 切换；显式 Style 的窗口不受影响 -->
-            <Style TargetType="Window">
-                <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
-            </Style>
-            <Style TargetType="ContextMenu">
-                <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
-            </Style>
-            <Style TargetType="ToolTip">
-                <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
-            </Style>
+            <!-- 骨架/皮肤分界（#125）：这里**不放任何隐式样式**。
+                 Application.Resources 的直接项优先级高于 MergedDictionaries，骨架层每多一条
+                 同类型隐式样式，就会整条遮蔽皮肤层（Themes/*.xaml）的同名样式——
+                 ContextMenu 曾因此被 Styles.xaml 之外的残留遮蔽，右键菜单退化成 Windows 原生观感。
+                 窗口/ToolTip 字体样式已归位到 Themes/Typography.xaml。 -->
 
             <!-- ===== Converters ===== -->
             <local:MetricLabelConverter x:Key="MetricLabelConverter" />
