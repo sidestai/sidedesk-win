@@ -839,12 +839,17 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource BrushAccent}" />
+                            <!-- Storyboard 必须可冻结：Style.Seal 会强制 Freeze 内部时间线树，
+                                 而 DynamicResource 会让 Freezable 持有动态资源表达式导致不可冻结
+                                 （抛 InvalidOperationException「无法冻结此 Storyboard 时间线树」），
+                                 故时长用字面量而非 {DynamicResource UiAnimDuration}；
+                                 ReduceMotion 语义由代码侧 Motion.Fade 主通道保留。 -->
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Thumb" 
                                                        Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                       To="16" Duration="{DynamicResource UiAnimDuration}" />
+                                                       To="16" Duration="0:0:0.2" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
@@ -853,7 +858,7 @@
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Thumb" 
                                                        Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                       To="0" Duration="{DynamicResource UiAnimDuration}" />
+                                                       To="0" Duration="0:0:0.2" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>

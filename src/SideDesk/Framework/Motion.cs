@@ -6,7 +6,8 @@ namespace SideDesk.Framework;
 /// 动效助手（issue #48，L1）：统一尊重系统「减少动效」偏好——
 /// Codex 有 prefers-reduced-motion ×72 处适配，本仓对应物是 SystemParameters.ClientAreaAnimation。
 /// 使用时长助手构造动画（偏好开启时返回 0，动画瞬时完成且不闪烁）；
-/// XAML 侧 Storyboard 时长走资源键 UiAnimDuration（SystemPreferences 应用偏好时同步覆盖）。
+/// 资源键 UiAnimDuration 仅供代码侧/插件读取，XAML Storyboard 不得用 DynamicResource 消费它
+/// （Style.Seal 强制 Freeze 时间线树，DynamicResource 使 Freezable 不可冻结而抛异常）。
 /// </summary>
 public static class Motion
 {
