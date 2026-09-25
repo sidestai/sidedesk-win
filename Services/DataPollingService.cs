@@ -699,6 +699,7 @@ public class DataPollingService : IDisposable
             // 4. Attach + Evaluate（后台 app 窗口可能被浏览器重新显示，取数前先再隐藏一次）
             ReassertHiddenAppWindows(item.TargetUrl);
             var value = await EvaluateOnTargetAsync(conn.Client, targetId, item.SelectorType, item.Selector);
+            if (value != "--") value = Models.DataDashboardItem.ApplyValueExtract(value, item.ExtractRegex, item.ExtractFormat);
             UpdateItemValue(item, value);
             Debug.WriteLine($"[DataPolling] ✓ \"{item.Label}\" = \"{value}\"");
         }
@@ -732,6 +733,7 @@ public class DataPollingService : IDisposable
             }
 
             var value = ExtractApiValue(body, item.ResponseExtract);
+            if (value != "--") value = Models.DataDashboardItem.ApplyValueExtract(value, item.ExtractRegex, item.ExtractFormat);
             UpdateItemValue(item, value);
             Debug.WriteLine($"[DataPolling] ✓ API \"{item.Label}\" = \"{value}\"");
         }
