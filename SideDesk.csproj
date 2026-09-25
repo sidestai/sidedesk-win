@@ -63,6 +63,19 @@
     <EmbeddedResource Remove="_PACK\**" />
     <None Remove="_PACK\**" />
     <Page Remove="_PACK\**" />
+    <!-- 排除历史遗留的 src\SideDesk 孤儿目录：该目录已无 csproj，但其 obj 下 stale 的 *.g.cs/*.g.i.cs
+         不在本项目 obj/bin 的默认排除范围内，会被 SDK 默认 glob(**/*.cs) 误当作源文件编译；这些 stale 文件内的
+         #line 指令用的是旧目录结构的 ..\..\..\..\ 相对路径，csc 从当前项目根解析不到 → 触发上千条 CS1504「无法打开源文件」。 -->
+    <Compile Remove="src\**" />
+    <EmbeddedResource Remove="src\**" />
+    <None Remove="src\**" />
+    <Page Remove="src\**" />
+    <!-- 排除 tests\ 下的独立测试项目（SideDesk.Tests / SideDesk.TestKit）：同理，其 obj 内 stale 的
+         AssemblyInfo.cs / AssemblyAttributes.cs 会被默认 glob 误包含，与主项目的程序集特性重复 → CS0579「特性重复」。 -->
+    <Compile Remove="tests\**" />
+    <EmbeddedResource Remove="tests\**" />
+    <None Remove="tests\**" />
+    <Page Remove="tests\**" />
   </ItemGroup>
 
   <ItemGroup>
