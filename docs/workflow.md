@@ -15,12 +15,54 @@
 │ ⑥ 提交信息带 fixes #N → push → PR                              │
 │                    ↓                                           │
 │ ⑦ CI 门禁（ci.yml）：单测 76+ / Release / 国际版构建 / i18n 零容忍 │
-│                    ↓                                           │
+│                    ↓ CI 跑完且全绿（不是 pending、不是红灯）   │
 │ ⑧ 仓库主人 review ──打回返工──→ 回到 ③ 原分支继续提交 → 再 push   │
-│                    ↓ 合并                                       │
+│                    ↓ 合并（前置：CI 已跑完且全绿）             │
 │ ⑨ 合并 = 仓库主人最终确认 → issue 自动关闭 → 下一个 issue          │
 └────────────────────────────────────────────────────────────────┘
 ```
+
+## 合并前置条件：CI 必须**跑完**再合并（2026-09-24 定规）
+
+⑨ 合并不是"review 通过了就合"，它有**硬前置**：
+
+1. **CI 已跑完**——`gh pr checks <N>` 里不能有任何 `pending` / `queued` / `in progress`。
+   合并那一刻还在跑的 check，等于没跑：它跑出来的红灯落在主干上，而主干是要被下游
+   依赖的地板。
+2. **结论全绿**——`success` / `skipped` / `neutral` 可接受；`failure` / `cancelled`
+   （非被顶替的）/ `timed_out` / `action_required` 一律先消费（修复 / 重跑 /
+   在 PR 正文里写明为什么放行），再合并。
+3. **有 CI 记录**——一条 check 都没有就合并 = 绕过门禁，同样违规。
+
+**怎么做**（本地一条命令就够）：
+
+```powershell
+gh pr checks <N> --watch     # 等它跑完（--watch 会阻塞到全部结束）
+gh pr merge <N> --squash     # 再合并（单 issue 小 PR）
+```
+
+**为什么定这条**：2026-09-24 审计实测——近 7 天合并的 PR 里，**6 个带红灯合并、
+8 个在 CI 未跑完时就合并、7 个一条 CI 记录都没有**（`audit-flywheel.ps1` B11 逐条
+列出）。门禁本身没坏，坏的是"门禁结果与合并动作之间的顺序"：CI 在 PR 上跑，
+而合并没等它。
+
+**硬门禁（owner 待办，比纪律更可靠）**：仓库 Settings → Branches → 给 `main` 与
+`dev` 加保护规则，勾选 **Require status checks to pass before merging**，把
+`build` / `build-test` / `gates` 设为必需。规则写在文档里靠自觉，分支保护是
+GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delete head branches」
+一样，是 owner 一劳永逸的一次操作）。
+
+⚠️ **开分支保护前要先补一件事**：ci.yml 对纯文档 PR（`**.md` / `docs/**`）是
+`paths-ignore` 跳过的，一旦"必需检查"生效，这类 PR 会因为**没有任何 check**
+而永远卡在 "Expected — Waiting for status to be reported"（各环规范表 CI 行
+早已记下这条）。两种解法，二选一：
+
+- 给必需检查配 **paths-filter + 一个常绿的空任务**（文档 PR 也能凑齐必需项）；
+- 或者把 `gates` 这类**只在 src/tests 变更时才跑**的作业从必需列表里去掉，
+  只留一个对所有 PR 都必然运行的检查。
+
+**审计**：B11 按 `mergedAt` 与每个 check 的 `startedAt/completedAt` 对时间线反查
+（同名 check 只算最后一次，避免 `cancel-in-progress` 顶掉的旧 run 造成假阳性）。
 
 ## 修复方法论：修机制，不补症状
 
@@ -47,6 +89,7 @@
 | 文档引用已移走文件 | 手动改路径 | check-registry 第 5 项 docPaths 门禁 |
 | PR 正文过时（创建后新增 14 提交未反映） | 手动补一次正文 | workflow 规则"push 后更新 PR 正文" + 模板提醒 + PR 小而短命约束 |
 | PR 拆分指引只在对话中说了没落档 | 对话里的正确做法无法传递给下次会话 | workflow.md 新增 PR 拆分指引节（本行自指——落这条的机制也是修机制） |
+| 合并没等 CI 跑完（近 7 天：6 带红灯 / 8 未跑完 / 7 无记录） | 口头强调"绿灯再合" | 飞轮图把 CI 完成写成合并的前置箭头 + 「合并前置条件」节 + audit B11 按 mergedAt 反查 + owner 上分支保护 |
 
 ## 能力 ↔ 文档 映射（入口反查表）
 
@@ -170,6 +213,7 @@
 ## 合并 = 仓库主人的最终确认（核心语义）
 
 - **合并前一切皆提案态**：分支上的代码、测试、文档都只是"提议"，不存在"已完成"——issue 保持 open，修复提交的 `fixes #N` 也只在合并进 main 时才触发关闭
+- **合并的前置是 CI 已跑完且全绿**（见「合并前置条件」节）：review 通过 ≠ 可以合并；checks 还在跑就合，等于把没验过的东西钉进地板
 - **打回返工是常态，不是异常**：仓库主人有权对任何 PR 要求返工；返工 = 在**原分支**继续提交后重新 push，不换分支不换 issue
 - 协作者（不负责合并的一方）的自我定位：交付的是"待验收提案"，收到返工意见是正常工作流的一环
 
@@ -185,7 +229,7 @@
 | 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 十一道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / 注册表双向孤儿检测 / UI 视觉（check-style）/ 接线（check-wiring）/ UI 解耦（check-ui-decoupling）/ **皮肤耦合（check-theme-coupling，骨架↔皮肤只减不增）** / TS 边车（tsc + node --test）/ **PR 联动审计**（GitHub 内容：正文关键字 + Framework 须 ADR）。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——门禁不消费 markdown；Release/国际版构建仅在 src/tests 有变更时执行（脚本/配置-only 变更跳过，省 ~2min）。NuGet 包缓存启用。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
-| 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交） | — |
+| 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
 | 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
