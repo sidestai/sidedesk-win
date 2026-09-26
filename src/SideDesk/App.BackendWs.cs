@@ -106,11 +106,28 @@ public partial class App : Application
                         HandlePluginDevLoad(clientId, obj);
                         return;
                     }
+
+                    // ========== Chrome 扩展数据看板桥接 ==========
+                    if (msgType == "getBrowsers")
+                    {
+                        HandleGetBrowsers(clientId);
+                        return;
+                    }
+                    if (msgType == "addDashboardItem")
+                    {
+                        HandleAddDashboardItem(clientId, obj);
+                        return;
+                    }
+                    if (msgType == "getTeams")
+                    {
+                        HandleGetTeams(clientId);
+                        return;
+                    }
                 }
                 catch (Exception ex) { Framework.RuntimeLog.Debug($"[App] WS message parse error: {ex.Message}"); }
 
-                // 非 fetchResult/register 消息弹窗提示
-                MessageBox.Show(message, Framework.Lang.T("nativePanel.extensionMessageReceived"), MessageBoxButton.OK, MessageBoxImage.Information);
+                // 非 fetchResult/register 消息仅记录日志，不弹窗
+                Framework.RuntimeLog.Debug($"[App] Unhandled WS message from {clientId}: {message}");
             });
         }
 
@@ -606,5 +623,326 @@ public partial class App : Application
             {
                 Framework.RuntimeLog.Debug($"[App] failed to handle team row update: {ex.Message}");
             }
+        }
+
+        // ========== Chrome 扩展数据看板桥接（自 main 分支移植；ADR-0011 约定：新增后端 WS 处理落本文件） ==========
+
+        /// <summary>处理获取浏览器列表请求：返回已注册的浏览器及其 Profile</summary>
+        private async void HandleGetBrowsers(Guid clientId)
+        {
+            try
+            {
+                var browsers = ProgramRegistry.Browsers.Select(b => new
+                {
+                    id = b.Id,
+                    name = b.Name,
+                    exePath = b.ExePath,
+                    profiles = b.Profiles.Select(p => new
+                    {
+                        id = p.Id,
+                        name = p.Name,
+                        directory = p.Directory
+                    }).ToList()
+                }).ToList();
+
+                var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    type = "browsersList",
+                    browsers
+                });
+                await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[App] HandleGetBrowsers error: {ex.Message}");
+                var errResponse = Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    type = "browsersList",
+                    browsers = new List<object>()
+                });
+                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResponse);
+            }
+        }
+
+        /// <summary>处理获取团队列表请求：返回当前账号的团队（供扩展「所属团队/个人」下拉）</summary>
+        private async void HandleGetTeams(Guid clientId)
+        {
+            try
+            {
+                var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                var list = (teams ?? new List<Team>())
+                    .Select(t => new { id = t.Id, name = t.Name })
+                    .Cast<object>()
+                    .ToList();
+                var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    type = "teamsList",
+                    teams = list
+                });
+                await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[App] HandleGetTeams error: {ex.Message}");
+                var errResponse = Newtonsoft.Json.JsonConvert.SerializeObject(new
+                {
+                    type = "teamsList",
+                    teams = new List<object>()
+                });
+                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResponse);
+            }
+        }
+
+        /// <summary>
+        /// 处理添加数据看板请求。
+        /// v2 载荷（selectors 数组 + 看板级字段）：每个选择器建一个后台轮询数据项（变量名=VarKey），
+        /// 另按看板标题/显示格式建一张展示卡片（引用首个变量），落入数据看板面板（无则新建）；
+        /// 旧载荷（单选择器、无 selectors）：保持旧行为，仅建一个后台轮询项。
+        /// </summary>
+        private async void HandleAddDashboardItem(Guid clientId, Newtonsoft.Json.Linq.JObject obj)
+        {
+            try
+            {
+                var browserId = (string?)obj["browserId"];
+                var profileId = (string?)obj["profileId"];
+                var legacyLabel = (string?)obj["label"];
+
+                // ---- 解析选择器列表：v2 多选；缺失时回退旧版单选择器字段 ----
+                var isV2 = obj["selectors"] is Newtonsoft.Json.Linq.JArray;
+                var selectors = new List<(string VarKey, string TargetUrl, string Selector, string SelectorType, int Refresh, string ExtractRegex, string ExtractFormat)>();
+                if (isV2)
+                {
+                    foreach (var t in (Newtonsoft.Json.Linq.JArray)obj["selectors"]!)
+                    {
+                        selectors.Add((
+                            ((string?)t["varKey"] ?? "").Trim(),
+                            ((string?)t["targetUrl"] ?? "").Trim(),
+                            ((string?)t["selector"] ?? "").Trim(),
+                            ((string?)t["selectorType"] ?? "css").Trim(),
+                            (int?)t["refreshInterval"] ?? 60,
+                            ((string?)t["extractRegex"] ?? "").Trim(),
+                            ((string?)t["extractFormat"] ?? "").Trim()));
+                    }
+                }
+                else
+                {
+                    selectors.Add((
+                        "",
+                        ((string?)obj["targetUrl"] ?? "").Trim(),
+                        ((string?)obj["selector"] ?? "").Trim(),
+                        ((string?)obj["selectorType"] ?? "css").Trim(),
+                        (int?)obj["refreshInterval"] ?? 60,
+                        "",
+                        ""));
+                }
+
+                if (isV2 && selectors.Count == 0)
+                {
+                    await SendAddDashboardResult(clientId, false, null, null, "at least one selector is required");
+                    return;
+                }
+                if (selectors.Any(s => string.IsNullOrEmpty(s.TargetUrl)))
+                {
+                    await SendAddDashboardResult(clientId, false, null, null, "targetUrl is required");
+                    return;
+                }
+
+                var teamId = (string?)obj["teamId"];
+                if (string.IsNullOrEmpty(teamId)) teamId = null;
+                var teamName = (string?)obj["teamName"];
+                if (string.IsNullOrEmpty(teamName)) teamName = null;
+
+                var varKeys = new List<string>();
+                string? displayId = null;
+                string? legacyItemId = null;
+
+                if (isV2)
+                {
+                    var title = ((string?)obj["title"] ?? "").Trim();
+                    if (string.IsNullOrEmpty(title))
+                    {
+                        await SendAddDashboardResult(clientId, false, null, null, "title is required");
+                        return;
+                    }
+                    if (selectors.Any(s => string.IsNullOrEmpty(s.VarKey) || string.IsNullOrEmpty(s.Selector)))
+                    {
+                        await SendAddDashboardResult(clientId, false, null, null, "varKey and selector are required for each selector entry");
+                        return;
+                    }
+                    // 变量名唯一性：批内不重复 + 本地同作用域（全部面板 + 后台数据项）不重复
+                    var dups = selectors
+                        .GroupBy(s => s.VarKey, StringComparer.OrdinalIgnoreCase)
+                        .Where(g => g.Count() > 1)
+                        .Select(g => g.Key)
+                        .Concat(selectors.Where(s => IsVarKeyTakenLocally(s.VarKey, teamId)).Select(s => s.VarKey))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    if (dups.Count > 0)
+                    {
+                        await SendAddDashboardResult(clientId, false, null, null, $"variable name already exists: {string.Join(", ", dups)}");
+                        return;
+                    }
+                    // 后端权威校验（请求失败时 CheckAsync 返回 true，不阻断）
+                    foreach (var s in selectors)
+                    {
+                        bool available;
+                        try { available = await Services.DataVariableService.Instance.CheckAsync(s.VarKey, teamId); }
+                        catch { available = true; }
+                        if (!available)
+                        {
+                            await SendAddDashboardResult(clientId, false, null, null, $"variable name already exists: {s.VarKey}");
+                            return;
+                        }
+                    }
+                }
+
+                // ---- 后台轮询数据项：每个选择器一个（v2 带变量名） ----
+                foreach (var s in selectors)
+                {
+                    var item = new Models.DataDashboardItem
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        Label = isV2 ? s.VarKey : (legacyLabel ?? ""),
+                        VarKey = isV2 ? s.VarKey : null,
+                        Selector = s.Selector,
+                        SelectorType = s.SelectorType,
+                        TargetUrl = s.TargetUrl,
+                        BrowserId = browserId,
+                        ProfileId = profileId,
+                        TeamId = teamId,
+                        TeamName = teamName,
+                        RefreshIntervalSeconds = s.Refresh >= 5 ? s.Refresh : 60,
+                        ExtractRegex = string.IsNullOrEmpty(s.ExtractRegex) ? null : s.ExtractRegex,
+                        ExtractFormat = string.IsNullOrEmpty(s.ExtractFormat) ? null : s.ExtractFormat
+                    };
+                    WindowConfigs.BackgroundDashboardItems.Add(item);
+                    if (isV2) varKeys.Add(s.VarKey);
+                    else legacyItemId = item.Id;
+                }
+
+                // ---- v2：展示卡片（看板标题 + 显示格式，引用首个变量），落入数据看板面板 ----
+                if (isV2)
+                {
+                    var style = obj["style"] as Newtonsoft.Json.Linq.JObject;
+                    var display = new Models.DataDashboardItem
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        Label = ((string?)obj["title"] ?? "").Trim(),
+                        RefVarKey = selectors[0].VarKey,
+                        TargetUrl = selectors[0].TargetUrl, // 快照源网址（供点击卡片打开）
+                        BrowserId = browserId,
+                        ProfileId = profileId,
+                        TeamId = teamId,
+                        TeamName = teamName,
+                    };
+                    if (style != null)
+                    {
+                        display.LabelColor = (string?)style["labelColor"] ?? "";
+                        display.LabelFontSize = (double?)style["labelFontSize"] ?? 0;
+                        display.LabelBold = (bool?)style["labelBold"] ?? false;
+                        display.ValueColor = (string?)style["valueColor"] ?? "";
+                        display.ValueFontSize = (double?)style["valueFontSize"] ?? 0;
+                        display.ValueBold = (bool?)style["valueBold"] ?? false;
+                        display.HorizontalAlignment = (string?)style["horizontalAlignment"] ?? "";
+                        display.ValueFormat = (string?)style["valueFormat"];
+                    }
+                    displayId = display.Id;
+
+                    // 复用已有数据看板面板；无则在首个微屏新建，保证看板在微屏上可见
+                    var dashPanel = FindDashboardPanel();
+                    if (dashPanel == null && WindowConfigs.Windows.Count > 0)
+                    {
+                        dashPanel = new Models.PanelItem
+                        {
+                            Type = Models.PanelType.DataDashboard,
+                            Title = Framework.Lang.T("common.dataDashboard"),
+                            DashboardItems = new List<Models.DataDashboardItem>()
+                        };
+                        WindowConfigs.Windows[0].Panels.Add(dashPanel);
+                    }
+                    if (dashPanel != null)
+                    {
+                        dashPanel.DashboardItems ??= new List<Models.DataDashboardItem>();
+                        dashPanel.DashboardItems.Add(display);
+                    }
+                    else
+                    {
+                        // 兜底：无任何微屏窗口时落后台数据项
+                        WindowConfigs.BackgroundDashboardItems.Add(display);
+                    }
+                }
+
+                WindowConfigs.Save();
+                Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                // 面板重建须在 UI 线程执行
+                Dispatcher.BeginInvoke(new Action(() => RefreshAllNativePanels()));
+
+                await SendAddDashboardResult(clientId, true, displayId ?? legacyItemId, varKeys, null);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[App] HandleAddDashboardItem error: {ex.Message}");
+                await SendAddDashboardResult(clientId, false, null, null, ex.Message);
+            }
+        }
+
+        /// <summary>发送 addDashboardResult 响应</summary>
+        private static async Task SendAddDashboardResult(Guid clientId, bool success, string? id, List<string>? varKeys, string? error)
+        {
+            var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                type = "addDashboardResult",
+                success,
+                id,
+                varKeys,
+                error
+            });
+            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+        }
+
+        /// <summary>查找首个数据看板面板（含分组子面板），用于落扩展提交的展示卡片</summary>
+        private Models.PanelItem? FindDashboardPanel()
+        {
+            Models.PanelItem? Visit(Models.PanelItem p)
+            {
+                if (p.Type == Models.PanelType.DataDashboard) return p;
+                if (p.ChildPanels != null)
+                    foreach (var c in p.ChildPanels)
+                    {
+                        var r = Visit(c);
+                        if (r != null) return r;
+                    }
+                return null;
+            }
+            foreach (var w in WindowConfigs.Windows)
+                foreach (var p in w.Panels)
+                {
+                    var r = Visit(p);
+                    if (r != null) return r;
+                }
+            return null;
+        }
+
+        /// <summary>变量名是否已被本地同作用域（个人/团队）占用：遍历全部面板 + 后台数据项，语义与数据项设置对话框一致</summary>
+        private bool IsVarKeyTakenLocally(string varKey, string? teamId)
+        {
+            bool Same(Models.DataDashboardItem di)
+            {
+                if (string.IsNullOrEmpty(di.VarKey)) return false;
+                if (!string.Equals(di.VarKey, varKey, StringComparison.OrdinalIgnoreCase)) return false;
+                bool diPersonal = string.IsNullOrEmpty(di.TeamId);
+                bool targetPersonal = string.IsNullOrEmpty(teamId);
+                return (diPersonal && targetPersonal) || (!diPersonal && !targetPersonal && di.TeamId == teamId);
+            }
+            bool PanelHas(Models.PanelItem p)
+            {
+                if (p.DashboardItems != null && p.DashboardItems.Any(Same)) return true;
+                if (p.ChildPanels != null && p.ChildPanels.Any(PanelHas)) return true;
+                return false;
+            }
+            foreach (var w in WindowConfigs.Windows)
+                foreach (var p in w.Panels)
+                    if (PanelHas(p)) return true;
+            return WindowConfigs.BackgroundDashboardItems.Any(Same);
         }
 }
