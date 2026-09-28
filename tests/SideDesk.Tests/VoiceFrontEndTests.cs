@@ -135,5 +135,82 @@ namespace SideDesk.Tests
 
             Assert.Equal(0, segments);
         }
+
+        // ---------- 不变量五：泵线程句柄必须在构造期就可用 ----------
+
+        /// <summary>
+        /// **回归守卫**：<see cref="VoiceFrontEnd.StopCapturing"/> 必须**等流泵把它手里那一块喂完**
+        /// 再冲刷分段器。
+        /// <para>
+        /// 曾经坏过：泵线程在 <c>StreamAudioSource.Start</c> 里才创建、句柄也在那里才赋值，
+        /// 而调用方在 <c>Start</c> **之前**就读了它 ⇒ 永远是 null ⇒ <c>Join</c> 整段被跳过。
+        /// 后果正是注释里警告过的"丢尾部音频"：松手时泵正卡在 <c>Read</c> 上的那一块，
+        /// 会晚于 <c>Flush</c> 到达分段器。当时没有测试守这一条（既有那两条都靠
+        /// <c>Sleep(200)</c> 让泵先跑完，恰好掩盖了这个缺陷）。
+        /// </para>
+        /// <para>
+        /// 构造：第一块立刻给出，第二块**卡在闸门上**。Join 生效 ⇒ <c>StopCapturing</c>
+        /// 一直不返回，直到放行；句柄再丢 ⇒ 它立刻返回。
+        /// </para>
+        /// </summary>
+        [Fact]
+        public async System.Threading.Tasks.Task 停止采集_必须等流泵把在途块喂完()
+        {
+            var fe = new VoiceFrontEnd("Test");
+            var stream = new GatedStream();
+
+            fe.StartStream(stream);
+            Assert.True(stream.WaitSecondReadEntered(3000), "前置条件：泵应当已进入第二次 Read");
+
+            var stop = System.Threading.Tasks.Task.Run(() => fe.StopCapturing());
+
+            var first = await System.Threading.Tasks.Task
+                .WhenAny(stop, System.Threading.Tasks.Task.Delay(400));
+            Assert.True(first != stop,
+                "StopCapturing 在泵还卡在 Read 时就返回了 —— 泵线程句柄没被跟踪，Join 被跳过（尾部音频会丢）");
+
+            stream.ReleaseGate();
+            await stop;   // 放行后应当正常完成；内部抛异常则测试失败
+
+            fe.Dispose();
+        }
+
+        /// <summary>第一次 Read 立刻给一块 100ms 音频，第二次 Read 卡住直到放行</summary>
+        private sealed class GatedStream : Stream
+        {
+            private readonly ManualResetEventSlim _entered = new(false);
+            private readonly ManualResetEventSlim _gate = new(false);
+            private int _reads;
+
+            public bool WaitSecondReadEntered(int ms) => _entered.Wait(ms);
+            public void ReleaseGate() => _gate.Set();
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (Interlocked.Increment(ref _reads) == 1)
+                {
+                    var t = Tone(6000);
+                    for (int i = 0; i < count; i++) buffer[offset + i] = t[i % t.Length];
+                    return count;
+                }
+                _entered.Set();
+                _gate.Wait(10000);
+                return 0;
+            }
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        }
     }
 }

@@ -1083,6 +1083,12 @@
       "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
     },
     {
+      "name": "PcmFormatConverter",
+      "file": "src/SideDesk/Services/Voice/PcmFormatConverter.cs",
+      "summary": "音频格式转换器（ADR-0016 的 L1）：把任意外部格式归一到规范格式（VoiceFormat.Canonical，16kHz/单声道/PCM16 小端）。本仓库此前**零重采样代码**——16k/16bit/mono 是**假设**不是转换，靠 WaveInEvent.WaveFormat 声明；这在 WinMM 下侥幸成立（直接向设备请求该格式），但换 WASAPI（端点给 48k/2ch/float32）或接在线 ASR（格式由服务定）时立刻撞墙。两条硬性质：**恒等必须逐字节相同**（输入已是规范格式时只做副本，不做解码-编码往返，否则「格式收口」变成行为变化）；**不支持的组合必须抛 NotSupportedException**（不猜、不「尽力而为」——那会表现为识别出乱码文本，比直接失败难查得多）。重采样用 NAudio 的 WdlResamplingSampleProvider（WDL 多相滤波），随现有 NAudio 2.4.0 传递引用进来，零新增依赖。降混是**等权平均**而非取一路（反相双声道归零，测试用这一点区分两种实现）。f32 只做转换边界的中间态，规范格式坚持 int16：六组护栏测试全建立在 int16 量级假设上，且音频回调线程零分配是硬要求。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
+    },
+    {
       "name": "SpeechNoiseSuppressor",
       "file": "src/SideDesk/Services/Voice/SpeechNoiseSuppressor.cs",
       "summary": "谱减降噪（ADR-0015）：逐频带维纳式增益，最保守的一环——削过头会让人声失真并产生音乐噪声，反而拉高 CER，所以默认衰减封顶 -12dB 且只放大不放大任何东西（增益恒 ≤1）。**透明性是有测试保证的硬要求**：噪声底为 0（未学到）或全带高信噪比时增益恒为 1，此时逐样本精确还原输入——干净环境下必须完全不存在。逐带信噪比做时域平滑（snrSmooth）以抑制音乐噪声，同时因信噪比本身很大而不牺牲语音起音。噪声估计只在非语音帧上更新，判决取自 SpeechVad 的上一帧结果（降噪在 VAD 上游，一帧闭环）。参数见 tuning.json 的 voice.ns。",

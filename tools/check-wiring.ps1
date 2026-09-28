@@ -12,6 +12,10 @@
 #   [3] WebView2 宿主必须登记释放：实例化 WebView2 / WebView2CompositionControl 的文件
 #       必须自己 Dispose，且该类型必须出现在 App.DisposeWebView2InVisualTree 的识别名单里
 #       （本轮：Composition 控件是新类型，漏登记 = 退出时进程被吊住退不掉）
+#   [4] 音频格式不许再写字面量：src/SideDesk/Services/Voice/** 下的 WaveFormat /
+#       SpeechAudioFormatInfo 构造，采样率实参必须是 VoiceFormat.* 而不是裸数字；
+#       裸采样率数字除豁免清单外一律 ERROR（ADR-0016）
+#       （本轮：规范格式此前只写在注释里，散落成十余处裸字面量——注释挡不住复制粘贴）
 #
 # 退出码：ERROR>0 → 1（WARN 只报告）
 # 用法：powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1
@@ -31,7 +35,7 @@ $errors = New-Object System.Collections.Generic.List[string]
 $warns = New-Object System.Collections.Generic.List[string]
 
 # ---------------------------------------------------------------------------
-Write-Host '[1/3] 随包资源是否都在 csproj 里声明 ...'
+Write-Host '[1/4] 随包资源是否都在 csproj 里声明 ...'
 $csprojText = Read-Utf8 $Csproj
 # 收集 Content/Resource 的 Include 模式（丢弃 Link/条件等其余属性）
 $patterns = @()
@@ -112,7 +116,7 @@ foreach ($p in $patterns) {
 Write-Host ("    死模式 {0} 个（共 {1} 条）" -f $deadPatterns, $patterns.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host '[2/3] 二进制资产的行尾保护（WARN）...'
+Write-Host '[2/4] 二进制资产的行尾保护（WARN）...'
 $binaryExt = @('.woff2', '.woff', '.ttf', '.otf', '.ttc', '.png', '.jpg', '.ico', '.dll', '.onnx', '.bin')
 $needAttr = @()
 if (Test-Path $resDir) {
@@ -139,7 +143,7 @@ foreach ($n in $needAttr) {
 }
 
 # ---------------------------------------------------------------------------
-Write-Host '[3/3] WebView2 宿主的释放登记 ...'
+Write-Host '[3/4] WebView2 宿主的释放登记 ...'
 $wvTypes = @('WebView2', 'WebView2CompositionControl')
 $csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
 # App 是 partial 组（红线 8：巨类拆分）——释放名单可能落在任一分片，全组都要认
@@ -164,6 +168,80 @@ foreach ($type in $instantiated.Keys) {
     }
 }
 Write-Host ("    实例化的 WebView2 家族类型：{0}" -f (($instantiated.Keys | Sort-Object) -join ', '))
+
+# ---------------------------------------------------------------------------
+Write-Host '[4/4] 音频格式字面量（ADR-0016）...'
+$voiceDir = Join-Path $SrcDir 'Services\Voice'
+
+function LineOf([string]$text, [int]$index) {
+    $n = 1
+    for ($i = 0; $i -lt $index -and $i -lt $text.Length; $i++) { if ($text[$i] -eq "`n") { $n++ } }
+    return $n
+}
+
+# 豁免清单：每条必须写明理由，且必须**真的命中**——未命中的豁免报 WARN 要求删除，
+# 这样清单不会随代码漂移而烂成一堆死条目。
+# 三个守卫文件是 Phase 1 的「零行变更」冻结对象（ADR-0016 验收 3）：改它们会毁掉
+# 「行为逐字节不变」的机器证明，所以那几处字面量是**已记账的债**，列在这里而不是偷偷留着。
+$formatAllow = @(
+    @{ File = 'src/SideDesk/Services/Voice/AudioFormatInfo.cs';   Line = 'SampleRate = 16000';   Reason = '规范格式的定义点本身' },
+    @{ File = 'src/SideDesk/Services/Voice/VoiceSegmenter.cs';    Line = '16000 \* 2';          Reason = '冻结守卫文件（ADR-0016 验收 3，债）' },
+    @{ File = 'src/SideDesk/Services/Voice/SpectralBands.cs';     Line = '16000\.0 / FftSize';  Reason = '冻结守卫文件（ADR-0016 验收 3，债）' },
+    @{ File = 'src/SideDesk/Services/Voice/MicGainNormalizer.cs'; Line = 'SampleRate = 16000';  Reason = '冻结守卫文件（ADR-0016 验收 3，债）' }
+)
+
+$voiceCs = @(Get-ChildItem -Path $voiceDir -Recurse -Include '*.cs' -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+
+# 规则 A：采样率实参必须是 VoiceFormat.*（或变量），不许是裸数字
+$rateCtors = 'new\s+WaveFormat\s*\(|new\s+SpeechAudioFormatInfo\s*\(|CreateIeeeFloatWaveFormat\s*\('
+$ctorHits = 0
+
+# 规则 B：裸采样率数字，豁免清单之外一律 ERROR
+$rateLiteral = '\b(16000|22050|44100|48000)\b'
+$litHits = 0
+$allowUsed = New-Object 'System.Collections.Generic.HashSet[int]'
+
+foreach ($f in $voiceCs) {
+    $rel = Rel $f.FullName
+    $text = Read-Utf8 $f.FullName
+    # 注释里写采样率是在解释格式契约（AudioFormatInfo 的摘要就举了 new WaveFormat(16000,…) 当反例），
+    # 不是硬编码。把注释**等长**替换成空格再扫：索引不变，LineOf 仍然准。
+    $code = [regex]::Replace($text, '//[^\r\n]*', { param($m) ' ' * $m.Value.Length })
+
+    foreach ($m in [regex]::Matches($code, $rateCtors)) {
+        $ctorHits++
+        $rest = $code.Substring($m.Index + $m.Length)
+        $arg = ($rest -split '[,\)]')[0].Trim()
+        if ($arg -match '^\d') {
+            $errors.Add("音频构造用裸采样率（应用 VoiceFormat.*）：${rel}:$((LineOf $code $m.Index)) -> $arg")
+        }
+    }
+
+    $lines = $code -split "`r?`n"
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -notmatch $rateLiteral) { continue }
+        $litHits++
+        $ok = $false
+        for ($a = 0; $a -lt $formatAllow.Count; $a++) {
+            if ($rel -ne $formatAllow[$a].File) { continue }
+            if ($lines[$i] -notmatch $formatAllow[$a].Line) { continue }
+            $ok = $true
+            [void]$allowUsed.Add($a)
+        }
+        if (-not $ok) {
+            $errors.Add("音频采样率裸字面量（应用 VoiceFormat.*）：${rel}:$($i + 1) -> $($lines[$i].Trim())")
+        }
+    }
+}
+
+Write-Host ("    扫 {0} 个文件：构造 {1} 处、采样率数字 {2} 处；豁免 {3}/{4} 条生效" -f `
+    $voiceCs.Count, $ctorHits, $litHits, $allowUsed.Count, $formatAllow.Count)
+for ($a = 0; $a -lt $formatAllow.Count; $a++) {
+    if (-not $allowUsed.Contains($a)) {
+        $warns.Add("音频格式豁免已失效，请删除该条：$($formatAllow[$a].File) / $($formatAllow[$a].Line)")
+    }
+}
 
 # ---------------------------------------------------------------------------
 Write-Host ''

@@ -203,7 +203,9 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
 
     internal static byte[] BuildWav(byte[] pcm)
     {
-        const int sampleRate = 16000, channels = 1, bits = 16;
+        const int sampleRate = VoiceFormat.SampleRate,
+                  channels = VoiceFormat.Channels,
+                  bits = VoiceFormat.BytesPerSample * 8;
         int dataLen = pcm.Length;
         var wav = new byte[44 + dataLen];
         void W(int off, string s) { for (int i = 0; i < s.Length; i++) wav[off + i] = (byte)s[i]; }

@@ -192,7 +192,7 @@ public sealed class SenseVoiceRecognizer : IVoiceRecognizer
                 samples[i] = BitConverter.ToInt16(pcm, i * 2) / 32768f;
 
             var stream = rec.CreateStream();
-            stream.AcceptWaveform(16000, samples);
+            stream.AcceptWaveform(VoiceFormat.SampleRate, samples);
             rec.Decode(stream);
             var text = stream.Result?.Text?.Trim() ?? "";
             if (text.Length > 0)

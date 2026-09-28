@@ -75,7 +75,7 @@ public sealed class SapiVoiceRecognizer : IVoiceRecognizer
         _pendingRestoreMic = true; // 远程流喂入后必须切回默认麦克风（收尾时执行）
         // 冻结协议：16kHz/16bit/单声道裸 PCM
         _engine.SetInputToAudioStream(pcm,
-            new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+            new SpeechAudioFormatInfo(VoiceFormat.SampleRate, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
         _engine.RecognizeAsync(RecognizeMode.Multiple);
     }
 

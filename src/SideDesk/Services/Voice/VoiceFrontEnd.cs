@@ -78,8 +78,7 @@ public sealed class VoiceFrontEnd : IDisposable
         {
             var src = new MicAudioSource();
             _capture = VoiceSessionRecorder.TryStart(VoiceFormat.SampleRate, VoiceFormat.Channels, VoiceFormat.BytesPerSample * 8);
-            _source = src;
-            src.Start(OnBlock);
+            AttachSource(src);
         }
         catch (Exception ex)
         {
@@ -89,12 +88,40 @@ public sealed class VoiceFrontEnd : IDisposable
         }
     }
 
-    /// <summary>开始识别外部 PCM 流。调用方承诺它是规范格式。</summary>
-    public void StartStream(Stream pcm)
+    /// <summary>
+    /// 开始识别外部 PCM 流。
+    /// <para>
+    /// <paramref name="from"/> 是**调用方对自己送来那份音频的声明**：
+    /// 传了就按它转换到规范格式（<see cref="PcmFormatConverter.ToCanonical"/>），
+    /// 不传则按规范格式处理（零成本直通，与迁移前行为一致）。
+    /// </para>
+    /// <para>
+    /// ⚠️ **已知缺口**：不传时"假设送来的是 16k"这件事**无法校验** ——
+    /// <c>IVoiceRecognizer.StartStream(Stream)</c> 的签名里没有格式参数，
+    /// 而那个接口在 ADR-0016 里被刻意冻结。所以手机中继哪天真送来 48k 而调用方不声明，
+    /// 仍然会静默识别成乱码。**要堵这个缺口必须扩接口**，那是接在线档时的事。
+    /// </para>
+    /// </summary>
+    public void StartStream(Stream pcm, AudioFormatInfo? from = null)
     {
-        var src = new StreamAudioSource(pcm, _logTag, _pumpName);
+        var src = new StreamAudioSource(pcm, _logTag, _pumpName, from);
+        _streamPump = src.Pump;   // 泵线程在构造期已建好，这里不可能为 null
+        AttachSource(src);
+    }
+
+    /// <summary>
+    /// 挂上一个采集源。**格式契约的类型级落点**（ADR-0016 分层图里 L0 那一行）：
+    /// 源必须产出规范格式，否则管线后面每一环都错标了 —— 降噪的频带划分、
+    /// 分段器的帧长、模型的输入采样率。两个内置源都硬编码 Canonical，
+    /// 这条断言实际是给未来的 <c>WasapiAudioSource</c> / <c>OpusAudioSource</c> 立的规矩
+    /// （WASAPI 端点给 48k/2ch/float32，转换必须发生在源内部）。
+    /// </summary>
+    private void AttachSource(IAudioSource src)
+    {
+        if (!src.Format.IsCanonical)
+            throw new NotSupportedException(
+                $"音频源 {src.GetType().Name} 产出非规范格式 {src.Format}；ADR-0016 要求 {VoiceFormat.Canonical}");
         _source = src;
-        _streamPump = src.Pump;
         src.Start(OnBlock);
     }
 
@@ -196,54 +223,74 @@ internal sealed class MicAudioSource : IAudioSource
 }
 
 /// <summary>
-/// 外部 PCM 流采集源：后台线程按 100ms 块泵出。
+/// 外部 PCM 流采集源：后台线程按 100ms 块泵出，**产出一律是规范格式**。
 /// <para>
-/// **不做格式校验之外的重采样** —— 调用方承诺送来的是规范格式。
-/// 校验由 <see cref="VoiceFrontEnd"/> 侧的契约保证（本轮先落类型，Phase 2 加运行期校验）。
+/// 调用方可以声明自己送来的是什么格式（<paramref name="from"/>）：非规范时逐块转换
+/// （<see cref="PcmFormatConverter"/>）；不声明则按规范格式直通 —— 零拷贝、与迁移前行为一致。
+/// </para>
+/// <para>
+/// **泵线程在构造期就建好**，因此 <see cref="Pump"/> 从实例存在起即非 null，
+/// 调用方不必依赖"先 Start 再读 Pump"这种隐式顺序 —— 依赖过，并因此丢过尾部音频
+/// （见 ADR-0016 不变量 5）。
 /// </para>
 /// </summary>
 internal sealed class StreamAudioSource : IAudioSource
 {
     private readonly Stream _pcm;
     private readonly string _logTag;
-    private readonly string _pumpName;
+    private readonly AudioFormatInfo? _from;
     private volatile bool _pumping;
+    private AudioBlockHandler? _onBlock;
 
-    public StreamAudioSource(Stream pcm, string logTag, string pumpName)
+    public StreamAudioSource(Stream pcm, string logTag, string pumpName, AudioFormatInfo? from = null)
     {
         _pcm = pcm;
         _logTag = logTag;
-        _pumpName = pumpName;
+        _from = from;
+        Pump = new Thread(PumpLoop) { IsBackground = true, Name = pumpName };
     }
 
     public AudioFormatInfo Format => VoiceFormat.Canonical;
 
     /// <summary>泵线程句柄（<see cref="VoiceFrontEnd.StopCapturing"/> 要先等它排空）</summary>
-    public Thread? Pump { get; private set; }
+    public Thread Pump { get; }
 
     public void Start(AudioBlockHandler onBlock)
     {
+        _onBlock = onBlock ?? throw new ArgumentNullException(nameof(onBlock));
         _pumping = true;
-        var t = new Thread(() =>
+        Pump.Start();
+    }
+
+    private void PumpLoop()
+    {
+        var onBlock = _onBlock!;
+        // 输入块按声明格式的 100ms 计；不声明时就是规范格式的 100ms（3200 字节）
+        var fmt = _from ?? VoiceFormat.Canonical;
+        var buf = new byte[fmt.FrameBytes(100)];
+        bool needConvert = !fmt.IsCanonical;
+        try
         {
-            var buf = new byte[VoiceFormat.Canonical.FrameBytes(100)];   // 100ms
-            try
+            while (_pumping)
             {
-                while (_pumping)
+                int n = _pcm.Read(buf, 0, buf.Length);
+                if (n <= 0) break;
+                if (needConvert)
                 {
-                    int n = _pcm.Read(buf, 0, buf.Length);
-                    if (n <= 0) break;
+                    // 转换在泵线程上、不在音频回调线程上 —— 分配是安全的
+                    var converted = PcmFormatConverter.ToCanonical(buf, 0, n, fmt);
+                    if (converted.Length > 0) onBlock(converted, 0, converted.Length);
+                }
+                else
+                {
                     onBlock(buf, 0, n);
                 }
             }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug(_logTag, $"远程流泵结束: {ex.Message}");
-            }
-        })
-        { IsBackground = true, Name = _pumpName };
-        Pump = t;
-        t.Start();
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Debug(_logTag, $"远程流泵结束: {ex.Message}");
+        }
     }
 
     public void Stop() => _pumping = false;

@@ -69,6 +69,13 @@ L2  识别引擎    IVoiceRecognizer（public）    SenseVoice / Whisper / SAPI�
    `SegmentReady`，而调用方（异常/切引擎）并没有等着收文本。
 4. **`VoiceFormat` 定义留在原地，引用集中**：`FrameMs` / `FrameBytes` 仍定义在
    `VoiceSegmenter`（它承载六组护栏测试，改动会破坏"零变更"证明），`VoiceFormat` 只做引用。
+5. **泵线程句柄必须在构造期就可用**：`StreamAudioSource.Pump` 由**构造函数**创建线程后赋值，
+   不在 `Start()` 里赋值。**这条是踩出来的**：Phase 1 的提交里它写在 `Start()` 内，
+   而调用方在 `Start()` 之前就读了 `Pump` ⇒ 永远是 `null` ⇒ `StopCapturing` 里的 `Join`
+   整段被跳过，丢尾部音频的可能重新出现。当时既有的两条前端测试都靠 `Sleep(200)`
+   让泵先跑完，**恰好掩盖了它** —— 这就是"护栏文件零行变更"证明不了的东西：
+   它证明的是**被搬动的那部分**没变，证明不了**新写的接线**是对的。
+   → 由 `VoiceFrontEndTests.停止采集_必须等流泵把在途块喂完` 守着（已验证：退回旧写法即变红）。
 
 ### 5. 刻意**不**统一的：`SapiVoiceRecognizer`
 
@@ -78,6 +85,36 @@ L2  识别引擎    IVoiceRecognizer（public）    SenseVoice / Whisper / SAPI�
 **不强行统它是决定，不是遗漏**：SAPI 档因此永久不享受 VAD / 增益 / 留档。
 它是"零下载兜底档"，`auto` 档下用户遇到它需要**同时**满足"模型缺失"与"新装 Win11 缺语音组件"。
 **不做**"给 SAPI 加一条 PCM tap"这种工程。
+
+### 6. 格式契约（Phase 2）
+
+**规范格式 = 16kHz / 单声道 / PCM16 小端**，唯一引用点是 `VoiceFormat`。
+
+四层防绕过，**从廉价到贵**：
+
+1. **类型级**：所有格式边界都收 `AudioFormatInfo`；`AttachSource` 在挂载时断言
+   `Format.IsCanonical`，不满足即抛 —— 这条让分层图里 L0 那行"契约"成为真的（Phase 1 时它只是注释）。
+2. **单一常量源**：新代码一律 `VoiceFormat.*`，不写字面量。
+3. **门禁**（`check-wiring.ps1` `[4/4]`）：`Services/Voice/**` 下 `new WaveFormat(` /
+   `new SpeechAudioFormatInfo(` / `CreateIeeeFloatWaveFormat(` 的**首实参若是裸数字即 ERROR**；
+   裸采样率数字（`16000`/`22050`/`44100`/`48000`）除豁免清单外一律 ERROR。
+   注释先等长替换成空格再扫 —— `AudioFormatInfo` 的摘要本身就举了 `new WaveFormat(16000,…)` 当反例。
+   **豁免清单里四条全部是"冻结守卫文件"的债**（那份零行变更证明还欠着），
+   且未命中的豁免会报 WARN 要求删除，清单不会随代码漂移烂掉。
+   → 已做过阳性对照：注入违规即 3 条 ERROR，file:line 精确。
+4. **转换器**：`PcmFormatConverter.ToCanonical` 是唯一的跨格式入口。
+
+**关于"拒绝"与"转换"的一处偏离**：计划原文写的是"非规范格式 → 拒绝 + 告警"。
+**实现改成转换**，因为拒绝在 `IVoiceRecognizer.StartStream(Stream)` 冻结的前提下
+**没有可拒绝的依据** —— 签名里没有格式参数，调用方不声明时根本无从判断送来的是什么。
+于是改成：调用方**可以**声明（`VoiceFrontEnd.StartStream(pcm, from)`），
+声明了且非规范就转换，不声明就按规范直通（零成本，与迁移前逐字节一致）。
+**代价是一个已知缺口**：不声明而实际送 48k，仍然会静默识别成乱码。
+**要堵它必须扩接口**，那是接在线档时的事。**不支持的位深仍然抛** —— "不猜"这条没有让步。
+
+**债务登记**：`MicGainNormalizer.SampleRate = 16000` 与 `SpectralBands` 的 `16000.0`
+是货真价实的重复常量，本轮**没改**——改它们会毁掉 Phase 1 那份"守卫文件零行变更"证明。
+它们现在被门禁的豁免清单**显式列着**，比静默留着强；等那份证明不再需要时一并收口。
 
 ## 后果
 
@@ -92,7 +129,8 @@ L2  识别引擎    IVoiceRecognizer（public）    SenseVoice / Whisper / SAPI�
    六组护栏测试的量级假设（`BandNoise.NoiseCeiling=4e9`、`SpeechVad.thresholdDb`）都建立在
    int16 上；且音频回调线程**零分配是硬要求**（`SpectralBands` 类注释明写），
    100ms 块转 f32 每秒产生 64KB 垃圾。**f32 只做转换边界的中间态。**
-3. 残留的硬编码字面量由 Phase 2 的转换器与门禁收口；本轮只落了类型与接口。
+3. **硬编码字面量已由 Phase 2 的 `VoiceFormat` + `PcmFormatConverter` + 门禁 `[4/4]` 收口**，
+   残留四处（三个冻结守卫文件里的重复常量）在门禁豁免清单里记账。
 
 ## 未决 / 延后
 
