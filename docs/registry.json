@@ -1071,6 +1071,18 @@
       "docRef": "docs/decisions/0015-voice-frontend.md"
     },
     {
+      "name": "VoiceFrontEnd",
+      "file": "src/SideDesk/Services/Voice/VoiceFrontEnd.cs",
+      "summary": "语音前端管线（ADR-0016）：采集 + 留档 + 降噪 + 增益 + 分段的**唯一**实现。本类之前，SenseVoice 与 Whisper 两个识别器各自手抄了同一套接线（WaveInEvent 初始化块、回调三连处理、流泵、StopMic、失败路径），Reset 序列抄了 4 遍且顺序不一致，且四份拷贝里只有一份带会话留档——于是 SIDESK_VOICE_CAPTURE_DIR 在 Whisper 档下静默失效。链序逐字对齐原实现：先留档**原始**音频（语料要麦克风原样）→ 降噪（用上一帧 VAD 判决，一帧闭环）→ 增益 → 分段。两个不变量：Reset() 是整库唯一的 VoiceSegmenter.Reset() 调用点且显式再调一次 VAD Reset（冗余但有意，见 ADR-0016 不变量 1）；StopCapturing() 的顺序不可换（停源 → 等泵排空 → 冲刷，否则丢尾部音频）。Dispose 不冲刷——释放路径触发 SegmentReady 是行为变化。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
+    },
+    {
+      "name": "VoiceFormat",
+      "file": "src/SideDesk/Services/Voice/AudioFormatInfo.cs",
+      "summary": "规范音频格式的唯一引用点（ADR-0016）：16kHz / 单声道 / PCM16 小端。本类之前这条冻结协议只写在 IVoiceRecognizer.StartStream 的注释里，实际散落成十余处裸字面量（new WaveFormat(16000,16,1)、SpeechAudioFormatInfo(16000,…)、BitConverter.ToInt16 + /32768f、16000*2*FrameMs/1000）——注释挡不住复制粘贴，新代码一律引用本类。FrameMs/FrameBytes **刻意沿用 VoiceSegmenter 里的定义**而不搬过来：分段器承载六组护栏测试，Phase 1 的验收之一是它零行变更，反向定义会破坏那条证明。同文件的 AudioFormatInfo（record struct）是格式的运行期描述，用在所有格式边界上；**不要登记它**——check-registry 的服务正则只收 class，登记 record struct 会触发孤儿检测。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
+    },
+    {
       "name": "SpeechNoiseSuppressor",
       "file": "src/SideDesk/Services/Voice/SpeechNoiseSuppressor.cs",
       "summary": "谱减降噪（ADR-0015）：逐频带维纳式增益，最保守的一环——削过头会让人声失真并产生音乐噪声，反而拉高 CER，所以默认衰减封顶 -12dB 且只放大不放大任何东西（增益恒 ≤1）。**透明性是有测试保证的硬要求**：噪声底为 0（未学到）或全带高信噪比时增益恒为 1，此时逐样本精确还原输入——干净环境下必须完全不存在。逐带信噪比做时域平滑（snrSmooth）以抑制音乐噪声，同时因信噪比本身很大而不牺牲语音起音。噪声估计只在非语音帧上更新，判决取自 SpeechVad 的上一帧结果（降噪在 VAD 上游，一帧闭环）。参数见 tuning.json 的 voice.ns。",

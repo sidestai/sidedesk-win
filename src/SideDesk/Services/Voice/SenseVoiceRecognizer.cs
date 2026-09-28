@@ -1,14 +1,13 @@
 using System.Diagnostics;
 using System.IO;
-using NAudio.Wave;
 using SherpaOnnx;
 
 namespace SideDesk.Services.Voice;
 
 /// <summary>
 /// SenseVoice 引擎实现（五家横评冠军：240MB int8 / 0.2s 每句 / ITN+标点原生 / 中英粤日韩）：
-/// - 架构与 Whisper 实现同构（NAudio 采集 16k/16bit/mono → VoiceSegmenter 能量分段 → 段级离线转写），
-///   SenseVoice 同为非流式模型——段级批量是与 SAPI 既有 UX 对齐的唯一正确姿势
+/// - 架构与 Whisper 实现同构（<see cref="VoiceFrontEnd"/> 采集与前端 → <see cref="VoiceSegmenter"/>
+///   分段 → 段级离线转写），SenseVoice 同为非流式模型——段级批量是与 SAPI 既有 UX 对齐的唯一正确姿势
 /// - 推理走 sherpa-onnx 官方 .NET 绑定（org.k2fsa.sherpa.onnx + win-x64 原生包），离线零网络
 /// - 模型目录 {BaseDirectory}/models/sensevoice/（model.int8.onnx + tokens.txt）；
 ///   SIDESK_SENSEVOICE_MODEL_DIR 环境变量覆盖（开发/测试缝隙，与 Whisper 的 ADR-0003 模式一致）
@@ -40,20 +39,12 @@ public sealed class SenseVoiceRecognizer : IVoiceRecognizer
     public event Action? Completed;
     public event Action<double>? InputLevel;
 
-    private readonly VoiceSegmenter _segmenter;
-
-
-    private WaveInEvent? _waveIn;
-    private Thread? _pump;
-    private volatile bool _pumping;
-    /// <summary>会话录音（仅 SIDESK_VOICE_CAPTURE_DIR 设置时非 null）：为真人语音语料库留档</summary>
-    private VoiceSessionRecorder? _capture;
-    /// <summary>麦克风增益归一化：产品控制不了用户麦克风电平，过轻的输入会同时坑分段器与模型</summary>
-    private readonly MicGainNormalizer _gain = new();
-    /// <summary>语音活动检测（ADR-0015）：取代分段器写死的宽带能量阈值</summary>
-    private readonly SpeechVad _vad = new();
-    /// <summary>谱减降噪（ADR-0015）：最保守的一环，只做有限衰减</summary>
-    private readonly SpeechNoiseSuppressor _ns = new();
+    /// <summary>
+    /// 前端管线（ADR-0016）：采集 + 留档 + 降噪 + 增益 + 分段（含 VAD）。
+    /// 本类此前自己搭这一整套接线，与 <see cref="WhisperVoiceRecognizer"/> 逐字重复 ——
+    /// 四份拷贝里只有一份带会话留档，于是切到 Whisper 档留档会静默消失。
+    /// </summary>
+    private readonly VoiceFrontEnd _frontEnd;
 
     // ---- 流式管线（ADR-0014）：调度器串行化解码，窗口管音频，状态机管文本 ----
     private readonly VoiceDecodeScheduler _scheduler = new();
@@ -67,14 +58,16 @@ public sealed class SenseVoiceRecognizer : IVoiceRecognizer
 
     public SenseVoiceRecognizer()
     {
-        _segmenter = new VoiceSegmenter(_vad);   // VAD 未收敛时自动回落能量判据（ADR-0015）
-        _segmenter.SegmentReady += EnqueueTranscription;
-        _segmenter.FrameEnergy += v => InputLevel?.Invoke(v); // 声波动画供源（#84）
+        // VAD 未收敛时自动回落能量判据（ADR-0015）；前端持有一条共享管线（ADR-0016）
+        _frontEnd = new VoiceFrontEnd("SenseVoice", new SpeechVad());
+        var seg = _frontEnd.Segmenter;
+        seg.SegmentReady += EnqueueTranscription;
+        seg.FrameEnergy += v => InputLevel?.Invoke(v); // 声波动画供源（#84）
 
         // 流式接线：事件都在分段器的 _lock 内、音频线程上触发——处理器只做入队/追加，禁止解码
-        _segmenter.SpeechStarted += () => _window.OnSpeechStart();
-        _segmenter.SpeechFrame += f => _window.Feed(f, f.Length);
-        _segmenter.ProvisionalSegmentReady += OnProvisionalBoundary;
+        seg.SpeechStarted += () => _window.OnSpeechStart();
+        seg.SpeechFrame += f => _window.Feed(f, f.Length);
+        seg.ProvisionalSegmentReady += OnProvisionalBoundary;
         _window.DecodeRequested += (pcm, rev) => _scheduler.EnqueuePartial(
             ct => Task.Run(() =>
             {
@@ -101,86 +94,31 @@ public sealed class SenseVoiceRecognizer : IVoiceRecognizer
 
     public void StartMic()
     {
-        _segmenter.Reset();
-        _stabilizer.Reset();
-        _window.Reset();
-        _scheduler.CancelPartials();
-        _gain.Reset();          // 重新起算电平估计：麦克风可能换了/音量可能被调过
-        _ns.Reset();            // 降噪增益回到透明（噪声底保留）
-        // VAD 的复位在 _segmenter.Reset() 里一并进行
-        try
-        {
-            _waveIn = new WaveInEvent
-            {
-                WaveFormat = new WaveFormat(16000, 16, 1),
-                BufferMilliseconds = 100,
-                NumberOfBuffers = 4,
-            };
-            _waveIn.DataAvailable += (_, e) =>
-            {
-                // 顺序有讲究：① 先留档**原始**音频（语料要的是麦克风原样，微信那侧也是这个信号）；
-                // ② 再归一化；③ 最后喂分段器。反过来会把放大后的音频写进语料，之后无法还原真实电平。
-                _capture?.Append(e.Buffer, 0, e.BytesRecorded);
-                // ② 降噪用**上一帧**的 VAD 判决更新噪声估计——降噪在 VAD 上游，这是标准的一帧闭环
-                _ns.Process(e.Buffer, 0, e.BytesRecorded, _vad.IsSpeechLastFrame);
-                _gain.Process(e.Buffer, 0, e.BytesRecorded);
-                _segmenter.Feed(e.Buffer, 0, e.BytesRecorded);
-            };
-            _capture = VoiceSessionRecorder.TryStart(16000, 1, 16);
-            _waveIn.StartRecording();
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Warn("SenseVoice", $"麦克风启动失败: {ex.Message}");
-            StopMic();
-            throw new InvalidOperationException("麦克风启动失败：" + ex.Message, ex);
-        }
+        ResetStreamingState();
+        _frontEnd.Reset();      // 电平/降噪/VAD/分段器的**唯一**复位点（ADR-0016）
+        _frontEnd.StartMic();   // 失败时前端已释放设备并抛 InvalidOperationException
     }
 
     public void StartStream(Stream pcm)
     {
-        _segmenter.Reset();
+        ResetStreamingState();
+        _frontEnd.Reset();      // 远程流的电平与本地麦克风可能差很多，不能沿用上一轮
+        _frontEnd.StartStream(pcm);
+    }
+
+    /// <summary>本引擎自己的流式状态（前端不管这三个）</summary>
+    private void ResetStreamingState()
+    {
         _stabilizer.Reset();
         _window.Reset();
         _scheduler.CancelPartials();
-        _gain.Reset();          // 远程流的电平与本地麦克风可能差很多，不能沿用上一轮
-        _ns.Reset();            // 降噪增益回到透明（噪声底与电平一样保留）
-        _pumping = true;
-        _pump = new Thread(() =>
-        {
-            var buf = new byte[3200];
-            try
-            {
-                while (_pumping)
-                {
-                    int n = pcm.Read(buf, 0, buf.Length);
-                    if (n <= 0) break;
-                    _ns.Process(buf, 0, n, _vad.IsSpeechLastFrame);
-                    _gain.Process(buf, 0, n);
-                    _segmenter.Feed(buf, 0, n);
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug("SenseVoice", $"远程流泵结束: {ex.Message}");
-            }
-        })
-        { IsBackground = true, Name = "SenseVoiceStreamPump" };
-        _pump.Start();
     }
 
     public async Task StopAsync()
     {
-        StopMic();
-        var pump = _pump;
-        // 顺序不可换：先等泵自然排空（流 Complete 后 Read 返回 0 自行退出），
-        // 立刻置 _pumping=false 会切断它、丢掉尾部音频（手机路径实测复现过）
-        if (pump != null && pump.IsAlive)
-        {
-            try { pump.Join(3000); } catch { }
-        }
-        _pumping = false;
-        try { _segmenter.Flush(); } catch (Exception ex) { Framework.RuntimeLog.Debug("SenseVoice", $"冲刷失败: {ex.Message}"); }
+        // 停源 → 等流泵自然排空 → 冲刷分段器。**顺序不可换**（理由见 VoiceFrontEnd.StopCapturing：
+        // 立刻切断会丢掉尾部音频，手机路径实测复现过）。
+        _frontEnd.StopCapturing();
 
         // 等解码链排空（尾段/窗口都算完），再做最后一次定稿
         // 实测每句 0.2-0.3s：15s 宽限绰绰有余（对比 Whisper 的 20s）
@@ -191,37 +129,17 @@ public sealed class SenseVoiceRecognizer : IVoiceRecognizer
         var final = _stabilizer.Seal();
         try { TranscriptChanged?.Invoke(final); } catch (Exception ex) { Framework.RuntimeLog.Warn("SenseVoice", $"快照回调异常: {ex.Message}"); }
 
-        // 会话录音收尾：把最终识别文本与音频一并落盘。放在这里而不是 StopMic，
+        // 会话录音收尾：把最终识别文本与音频一并落盘。放在这里而不是停止采集时，
         // 是因为文本要到 Seal 之后才定稿——同源留档才能直接拿去做 CER。
-        var capture = _capture;
-        _capture = null;
-        if (capture != null)
-        {
-            capture.Finish(final.Text);
-            capture.Dispose();
-        }
+        _frontEnd.FinishCapture(final.Text);
 
         Completed?.Invoke();
     }
 
-    private void StopMic()
-    {
-        var w = _waveIn;
-        _waveIn = null;
-        if (w == null) return;
-        try { w.StopRecording(); } catch { }
-        try { w.Dispose(); } catch { }
-    }
-
     public void Dispose()
     {
-        StopMic();
-        _pumping = false;
+        _frontEnd.Dispose();
         _scheduler.Dispose();
-        // 未走 StopAsync 就释放（异常/切引擎）时，仍把已录到的音频收成可读文件
-        var capture = _capture;
-        _capture = null;
-        capture?.Dispose();
         try { _recognizer?.Dispose(); } catch { }
         _recognizer = null;
     }
