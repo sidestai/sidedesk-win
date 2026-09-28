@@ -45,11 +45,16 @@ env:
 
 jobs:
   build:
-    # Matches the custom label on the self-hosted runner.
-    runs-on: sidedesk-win
+    # 临时改用 GitHub 托管（2026-09-28）。自托管池里有多个节点都挂着 `sidedesk-win`，
+    # GitHub 随机挑；这次挑中的 DKY-YUWFJRRCBXG 出口已失效（其 mihomo 127.0.0.1:10800
+    # 拒连、直连也挂死），"出口自选"那步直接红 —— 与提交内容无关，却把整个 dev 主干卡住。
+    # 本机 WangYi-8700K 的出口是好的，但要固定到它需要一个唯一标签，而加标签要仓库 admin。
+    # 坏节点恢复（或标签到位）后，把下面一行改回 `sidedesk-win` 即可。
+    runs-on: windows-latest
 
-    # A clean build is measured at ~10m43s on this runner. Leave generous
-    # headroom so a slow-but-healthy build is never mistaken for a hang.
+    # A clean build is measured at ~10m43s on the self-hosted runner (GitHub-hosted
+    # is slower). Leave generous headroom so a slow-but-healthy build is never
+    # mistaken for a hang.
     timeout-minutes: 60
 
     steps:
