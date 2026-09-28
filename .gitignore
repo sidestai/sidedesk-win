@@ -23,3 +23,7 @@ MY-NOTES.md
 gateway/node_modules/
 gateway/dist/
 *_wpftmp.csproj
+
+# 语音 A/B 语料（体积大且可由 tools/voice-ab/make-corpus.ps1 复现，不入库）
+tools/voice-ab/corpus/*.wav
+tools/voice-ab/captures/
