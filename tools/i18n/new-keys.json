@@ -289,5 +289,11 @@
   "默认浏览器（{0}）": { "key": "common.defaultBrowserNamed", "en": "Default browser ({0})" },
   "多开Profile": { "key": "settings.addMultiProfile", "en": "Multi-Instance Profile" },
   "进入个人后台": { "key": "settings.enterUserConsole", "en": "Open Personal Console" },
-  "还有{0}个快捷窗口没有关闭，您确定要关闭这些窗口吗？": { "key": "exit.closeQuickWindowsConfirm", "en": "{0} quick window(s) are still open. Are you sure you want to close them?" }
+  "还有{0}个快捷窗口没有关闭，您确定要关闭这些窗口吗？": { "key": "exit.closeQuickWindowsConfirm", "en": "{0} quick window(s) are still open. Are you sure you want to close them?" },
+  "整理文字": { "key": "voice.polishText", "en": "Tidy up text" },
+  "出字位置": { "key": "settings.voiceOutputMode", "en": "Text output" },
+  "松手后粘贴（默认）": { "key": "settings.voiceOutputPaste", "en": "Paste on release (default)" },
+  "边说边打字（微信式）": { "key": "settings.voiceOutputInject", "en": "Type as you speak (WeChat style)" },
+  "回改上限（退格数）": { "key": "settings.voiceInjectMaxRetract", "en": "Max retract (backspaces)" },
+  "松手后粘贴：识别文字实时显示在浮动窗，松开热键才粘贴到焦点位置。边说边打字：文字边说边直接打进当前输入框（微信式），说话中途改口会自动回退重打；目标应用无法接收按键时（如以管理员权限运行）自动降级为松手后粘贴。": { "key": "settings.voiceOutputHint", "en": "Paste on release: recognized text shows live in the floating panel and is pasted to the focused field only when you release the hotkey. Type as you speak: text is typed straight into the focused input as you talk (WeChat style); if you change your mind mid-sentence it retracts and retypes. Falls back to paste-on-release if the target app rejects synthetic keystrokes (e.g. it runs elevated)." }
 }
