@@ -353,6 +353,18 @@
       "name": "VoiceEngine",
       "file": "src/SideDesk/Settings.cs",
       "summary": "语音识别引擎选择（issue #44）：auto=模型随包就位优先本地 Whisper，否则回落系统 SAPI；whisper/sapi 强制指定"
+    },
+    {
+      "name": "VoiceInjectMaxRetract",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "inject 档单次回改允许的最大退格数（ADR-0014）：说话中途改口会让已注入文本需要回退重打，超出此数即降级为松手粘贴，避免一次退格删掉用户自己的内容",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceOutputMode",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "语音出字位置（ADR-0014）：paste=只在浮动窗实时显示、松手后粘贴（默认）；inject=边说边注入当前焦点应用的输入框（微信式，模拟按键）。默认取 paste——注入会往任意前台应用打字，风险不对等，需用户显式开启",
+      "docRef": ""
     }
   ],
   "services": [
@@ -1009,6 +1021,78 @@
       "file": "src/SideDesk/Services/Voice/VoiceSegmenter.cs",
       "summary": "能量阈值语音分段器（纯逻辑）：16k/16bit/mono PCM→整段语音，供 Whisper 段级批量转写",
       "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "VoiceDecodeScheduler",
+      "file": "src/SideDesk/Services/Voice/VoiceDecodeScheduler.cs",
+      "summary": "语音解码调度器（ADR-0014）：把定稿解码与中间结果解码排到同一条串行链上——sherpa-onnx 共享识别器不支持并发 Decode，并发只会互相饿死。定稿永不丢弃、严格保序；中间结果同一时刻至多保留最新一个（价值随时间衰减）；新定稿到达时作废在途中间结果。",
+      "docRef": ""
+    },
+    {
+      "name": "VoicePartialWindow",
+      "file": "src/SideDesk/Services/Voice/VoicePartialWindow.cs",
+      "summary": "语音滑动窗口（ADR-0014）：按固定节拍把「当前段自上次临时边界以来的音频」交给上层重解码，是实现「边说边出字」的音频侧记账。只做追加与计数、不解码不看文本；窗口随分段器的临时边界清空；解码耗时超过节拍 1.5 倍时自动降频（上限 4 倍）。",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceStabilizer",
+      "file": "src/SideDesk/Services/Voice/VoiceStabilizer.cs",
+      "summary": "语音文本水位线状态机（ADR-0014）：把「临时块 / 整段权威 / 窗口部分结果」三路归并成单调演进的 VoiceTranscript 快照。段内临时块做尾-首去重叠后追加；段结束时用整段权威结果整体替换（抹平切分误差）；窗口部分结果整体替换未定稿尾部并丢弃陈旧 revision。CommittedLength 之前的文本不再变动，供注入与落库安全消费。",
+      "docRef": ""
+    },
+    {
+      "name": "TextEditPlanner",
+      "file": "src/SideDesk/Services/Voice/TextEditPlan.cs",
+      "summary": "文本编辑计划器（ADR-0014）：给定「已注入文本」与「目标文本」，算出最小回退重打方案（最长公共前缀 + 尾部整体重打，不做编辑距离）——退格数因此可预测、可封顶。退格切点避开 UTF-16 代理对，防止删掉半个字符。返回 TooLarge 供调用方降级为松手粘贴。",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceInjectionSession",
+      "file": "src/SideDesk/Services/Voice/VoiceInjectionSession.cs",
+      "summary": "模式 a 注入会话（ADR-0014）：把流式快照边说边打进目标应用输入框，像微信那样。只用一个「已注入文本」字符串账本，按 TextEditPlanner 算退格与重打，因此不需要知道目标应用里光标的绝对位置。三种结局：正常完成／降级（单向，改为松手粘贴剩余部分）／挂起（目标不在前台或有输入法组合态时不动账本、下帧再试）。任务前缀必须在第一次落字之前判掉。同文件内的 VoiceTargetWindow 为窗口守卫（internal）。",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceSessionRecorder",
+      "file": "src/SideDesk/Services/Voice/VoiceSessionRecorder.cs",
+      "summary": "会话录音（开发/评测用，ADR-0014）：把麦克风 PCM 落成规范头 WAV，并与最终识别文本同源留档，供真人语音语料库与 CER 对比使用。**默认完全不启用**——只有环境变量 SIDESK_VOICE_CAPTURE_DIR 指向目录时才录音，正式运行零影响（不占磁盘、不额外 IO、不会悄悄留存用户语音）。写入发生在音频回调线程上，故 Append 只做一次缓冲写、不逐次 Flush；录音失败只停录音，绝不影响识别主流程。",
+      "docRef": "docs/voice-ab-wechat.md"
+    },
+    {
+      "name": "MicGainNormalizer",
+      "file": "src/SideDesk/Services/Voice/MicGainNormalizer.cs",
+      "summary": "麦克风增益归一化（ADR-0014）：把过轻的输入抬到识别器与分段器都舒服的电平。产品控制不了用户麦克风电平，过轻的输入后果是双重的——分段器的固定绝对阈值(250)落在语音电平内部导致段边界切在词中间，且模型本身精度明显下降（实测同一段音频 +14dB 让 CER 从 18.5% 降到 6.2%）。三条硬约束：增益必须慢变（否则抹平能量对比、分段失效）、只放大不衰减（下限 1.0，电平正常的麦克风原样通过）、只在像语音的块上更新电平估计（否则底噪被一起放大）。施加增益后硬限幅，宁可削顶也不回绕。参数见 tuning.json 的 voice.gain。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "SpeechVad",
+      "file": "src/SideDesk/Services/Voice/SpeechVad.cs",
+      "summary": "语音活动检测（ADR-0015）：逐带噪声底 + 频谱信噪比判决，取代 VoiceSegmenter 写死的宽带能量阈值（AbsoluteFloor=250 在低电平麦克风上会落在语音电平内部，导致段边界切在词中间）。相对旧判据的真实改进是**逐带**——有色噪声（交流哼声、风扇低频）只抬高它所在频带的底，不会把语音一起淹掉。判据是'能量显著高于背景'而非'像不像人声'，因此稳态纯音会被正确判成背景。收敛是安全阀：只统计'判为非语音'的帧数，一开场就连续说话时永不收敛，分段器因此回落能量判据、行为与加 VAD 之前一致。挂起 4 帧避免词间停顿被切碎。参数见 tuning.json 的 voice.vad。",
+      "docRef": "docs/decisions/0015-voice-frontend.md"
+    },
+    {
+      "name": "SpeechNoiseSuppressor",
+      "file": "src/SideDesk/Services/Voice/SpeechNoiseSuppressor.cs",
+      "summary": "谱减降噪（ADR-0015）：逐频带维纳式增益，最保守的一环——削过头会让人声失真并产生音乐噪声，反而拉高 CER，所以默认衰减封顶 -12dB 且只放大不放大任何东西（增益恒 ≤1）。**透明性是有测试保证的硬要求**：噪声底为 0（未学到）或全带高信噪比时增益恒为 1，此时逐样本精确还原输入——干净环境下必须完全不存在。逐带信噪比做时域平滑（snrSmooth）以抑制音乐噪声，同时因信噪比本身很大而不牺牲语音起音。噪声估计只在非语音帧上更新，判决取自 SpeechVad 的上一帧结果（降噪在 VAD 上游，一帧闭环）。参数见 tuning.json 的 voice.ns。",
+      "docRef": "docs/decisions/0015-voice-frontend.md"
+    },
+    {
+      "name": "SpeechTextPolisher",
+      "file": "src/SideDesk/Services/Voice/SpeechTextPolisher.cs",
+      "summary": "整理文字的规则层（ADR-0014，对标微信 PC「整理文字」）：纯函数去口头语与结巴重复、规整标点，永不联网，是 LLM 不可用时的兜底。三层词表职责分离——句首单字语气词逐个剥（只收「不可能是词首」的字，故不含「额」）、多字水词仅在整分句即它或连续重复时删（故不误伤「那个项目」）、叠字词按白名单折叠（故不误伤「谢谢」「刚刚」）。整句被剥空时回落原文，绝不返回空串。同文件内 SpeechPolishOptions 持词表并提供 FromTuning()（tuning.json 的 voice.polish 段，缺失或空数组都回落内置默认）。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "VoicePolishLlmClient",
+      "file": "src/SideDesk/Services/Voice/VoicePolishLlmClient.cs",
+      "summary": "整理文字的 LLM 增强层（ADR-0014）：把规则层结果交给已选中的对话模型按 resources/prompts/voice-polish.md 润色。复用 AIConfigManager 的模型与密钥，不新增配置入口。任何失败（未配置密钥/网络错/超时/返回不合法）一律返回 null，调用方回落规则层——整理文字不能因为 AI 不可用而不可用。结果做长度、提示词回声、列表化三道守卫，挡住「模型复述提示词」与「模型顺手改写」这两种最伤用户的坏输出。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "SpeechPolishOptions",
+      "file": "src/SideDesk/Services/Voice/SpeechTextPolisher.cs",
+      "summary": "整理文字的词表与开关（ADR-0014）：Interjections（句首单字语气词）/ FillerPhrases（多字水词，仅在整分句即它或连续重复时删）/ RepeatCollapseWords（叠字折叠白名单）三层职责分离，另有标点规整开关。词表可由 tuning.json 的 voice.polish 段覆盖。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
     },
     {
       "name": "UiWarmup",

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace SideDesk
 {
-    internal static class NativeMethods
+    internal static partial class NativeMethods
     {
         // Shell AppBar
         [DllImport("shell32.dll", CallingConvention = CallingConvention.StdCall)]

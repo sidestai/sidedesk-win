@@ -15,6 +15,13 @@ public interface IVoiceRecognizer : IDisposable
     /// <summary>引擎可用性（SAPI：语音组件是否就绪；Whisper：模型随包预检已在工厂完成，实例即可用）</summary>
     bool IsAvailable { get; }
 
+    /// <summary>
+    /// 是否具备流式中间结果能力（ADR-0014）：false 的引擎只走 <see cref="SentenceRecognized"/>，
+    /// 永不触发 <see cref="TranscriptChanged"/>。SAPI 档即如此——与它"<c>InputLevel</c> 无力供给则不触发"
+    /// 是同一条既有契约。编排层据此决定是按快照刷新还是按句追加。
+    /// </summary>
+    bool SupportsPartialResults { get; }
+
     /// <summary>开始识别本地麦克风</summary>
     void StartMic();
 
@@ -29,6 +36,14 @@ public interface IVoiceRecognizer : IDisposable
 
     /// <summary>增量识别出的文本（一句/一段一次；会话模式下由编排层累计）</summary>
     event Action<string>? SentenceRecognized;
+
+    /// <summary>
+    /// 流式会话快照（ADR-0014）：<c>Text</c> 为本次会话累计全文，<c>CommittedLength</c> 之前的字符
+    /// 不再被修订。仅 <see cref="SupportsPartialResults"/> 为 true 的引擎触发；供不了则不触发。
+    /// 与 <see cref="SentenceRecognized"/> 并存而非取代：后者是"整段权威"通道（SAPI 档唯一通道），
+    /// 前者是"未定稿尾部可回改"通道。
+    /// </summary>
+    event Action<VoiceTranscript>? TranscriptChanged;
 
     /// <summary>收尾完成（引擎级复位信号）：编排层据此复位 UI 与状态标志</summary>
     event Action? Completed;

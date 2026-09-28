@@ -1316,6 +1316,28 @@
                                         <ComboBoxItem Content="{l:T settings.voiceEngineSapi}" Tag="sapi"/>
                                     </ComboBox>
                                 </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Text="{l:T settings.voiceOutputMode}" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource BrushTextMain}"/>
+                                    <ComboBox x:Name="voiceOutputModeCombo" Width="170" Margin="8,0,0,0"
+                                              SelectionChanged="VoiceOutputModeCombo_SelectionChanged">
+                                        <ComboBoxItem Content="{l:T settings.voiceOutputPaste}" Tag="paste"/>
+                                        <ComboBoxItem Content="{l:T settings.voiceOutputInject}" Tag="inject"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Text="{l:T settings.voiceInjectMaxRetract}" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource BrushTextMain}"/>
+                                    <TextBox x:Name="voiceInjectMaxRetractBox" Width="60" Margin="8,0,0,0"
+                                             MaxLength="3"
+                                             PreviewTextInput="VoiceInjectMaxRetractBox_PreviewTextInput"
+                                             LostFocus="VoiceInjectMaxRetractBox_LostFocus"/>
+                                </StackPanel>
+                                <TextBlock Text="{l:T settings.voiceOutputHint}"
+                                           Foreground="{DynamicResource BrushTextMuted}"
+                                           FontSize="{DynamicResource FontSizeSmall}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,8,0,0"/>
                                 <TextBlock Text="{l:T settings.voiceHotkeyInterceptNote}"
                                            Foreground="{DynamicResource BrushTextMuted}"
                                            FontSize="{DynamicResource FontSizeSmall}"

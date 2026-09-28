@@ -30,11 +30,32 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
     /// <summary>工厂已用 IsModelPresent 预检模型与原生运行时；实例创建成功即视为可用（运行期初始化失败会留日志）</summary>
     public bool IsAvailable => true;
 
+    /// <summary>
+    /// 暂不支持流式中间结果（ADR-0014）：Whisper 每段转写都要落一个临时 WAV（见 <c>BuildWav</c>），
+    /// 中间结果重解码会以 2.5 次/秒的节奏反复落盘删盘，IO 代价与收益不成比例；
+    /// 而 <c>auto</c> 档的首选是 SenseVoice（五家横评冠军，体积 1/5、速度快 12 倍），
+    /// 流式体验由它承担。Whisper 档保持既有的段级批量语义。
+    /// </summary>
+    public bool SupportsPartialResults => false;
+
     public event Action<string>? SentenceRecognized;
     public event Action? Completed;
     public event Action<double>? InputLevel;
 
-    private readonly VoiceSegmenter _segmenter = new();
+    /// <summary>接口契约成员：Whisper 档不产快照（编排层走 SentenceRecognized 追加路径），故永不触发。
+    /// 将来若要给它接流式，复用 SenseVoice 那套 Scheduler/Stabilizer/PartialWindow 即可（同构）。</summary>
+#pragma warning disable CS0067 // 接口契约要求声明，但 Whisper 档位没有快照来源
+    public event Action<VoiceTranscript>? TranscriptChanged;
+#pragma warning restore CS0067
+
+    private readonly VoiceSegmenter _segmenter;
+    /// <summary>麦克风增益归一化（ADR-0014）：与 SenseVoice 同一套实现，两条引擎路径行为一致</summary>
+    private readonly MicGainNormalizer _gain = new();
+    /// <summary>语音活动检测（ADR-0015）：与 SenseVoice 同一套实现</summary>
+    private readonly SpeechVad _vad = new();
+    /// <summary>谱减降噪（ADR-0015）：与 SenseVoice 同一套实现</summary>
+    private readonly SpeechNoiseSuppressor _ns = new();
+
     private WaveInEvent? _waveIn;
     private Thread? _pump;
     private volatile bool _pumping;
@@ -44,6 +65,7 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
 
     public WhisperVoiceRecognizer()
     {
+        _segmenter = new VoiceSegmenter(_vad);   // VAD 未收敛时自动回落能量判据（ADR-0015）
         _segmenter.SegmentReady += EnqueueTranscription;
         _segmenter.FrameEnergy += v => InputLevel?.Invoke(v); // 声波动画供源（#84）
     }
@@ -68,6 +90,8 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
     public void StartMic()
     {
         _segmenter.Reset();
+        _gain.Reset();          // 重新起算电平估计：麦克风可能换了/音量可能被调过
+        _ns.Reset();            // 降噪增益回到透明（噪声底保留）；VAD 复位在 _segmenter.Reset() 里
         try
         {
             _waveIn = new WaveInEvent
@@ -76,7 +100,12 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
                 BufferMilliseconds = 100,
                 NumberOfBuffers = 4,
             };
-            _waveIn.DataAvailable += (_, e) => _segmenter.Feed(e.Buffer, 0, e.BytesRecorded);
+            _waveIn.DataAvailable += (_, e) =>
+            {
+                _ns.Process(e.Buffer, 0, e.BytesRecorded, _vad.IsSpeechLastFrame);   // 降噪（用上一帧 VAD 判决）
+                _gain.Process(e.Buffer, 0, e.BytesRecorded);                          // 再归一化
+                _segmenter.Feed(e.Buffer, 0, e.BytesRecorded);                        // 最后分段
+            };
             _waveIn.StartRecording();
         }
         catch (Exception ex)
@@ -90,6 +119,8 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
     public void StartStream(Stream pcm)
     {
         _segmenter.Reset();
+        _gain.Reset();          // 远程流的电平与本地麦克风可能差很多，不能沿用上一轮
+        _ns.Reset();
         _pumping = true;
         _pump = new Thread(() =>
         {
@@ -100,6 +131,8 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
                 {
                     int n = pcm.Read(buf, 0, buf.Length); // 阻塞读；流 Complete 后返回 0 = 流尾
                     if (n <= 0) break;
+                    _ns.Process(buf, 0, n, _vad.IsSpeechLastFrame);
+                    _gain.Process(buf, 0, n);
                     _segmenter.Feed(buf, 0, n);
                 }
             }

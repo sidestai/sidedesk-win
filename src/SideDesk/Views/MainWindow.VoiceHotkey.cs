@@ -24,6 +24,7 @@ namespace SideDesk
             {
                 panel.VoiceTextChanged += VoiceHotkey_OnTextChanged;
                 panel.VoiceButtonSessionCompleted += VoiceButton_OnCompleted;
+                panel.VoiceTranscriptChanged += VoiceInject_OnTranscript;   // 模式 a 注入（ADR-0014）
             }
 
             Closed += (_, _) =>
@@ -35,6 +36,7 @@ namespace SideDesk
                 {
                     p.VoiceTextChanged -= VoiceHotkey_OnTextChanged;
                     p.VoiceButtonSessionCompleted -= VoiceButton_OnCompleted;
+                    p.VoiceTranscriptChanged -= VoiceInject_OnTranscript;
                 }
             };
         }
@@ -67,7 +69,14 @@ namespace SideDesk
                     }
                 }
 
-                if (!panel.StartVoiceFromHotkey()) return;
+                // 模式 a（ADR-0014）：抓目标窗口必须早于任何 SideDesk 窗口显示——
+                // StartVoiceFromHotkey 会延后弹浮动窗/气泡，那之后前台窗口就不是用户的应用了
+                BeginVoiceInjectionIfNeeded();
+                if (!panel.StartVoiceFromHotkey())
+                {
+                    CancelVoiceInjection();
+                    return;
+                }
 
                 // 识别内容展示在 AI推荐 浮动窗（浮动窗总开关关闭时跳过展示，不影响识别与粘贴）
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
@@ -108,15 +117,23 @@ namespace SideDesk
                 string text = await panel.StopVoiceFromHotkeyAsync();
                 // ASR 观测（#82）：识别文本必须留痕——此前空文本静默 return，语音链路断在应用侧无从取证
                 Framework.RuntimeLog.Info($"[VoiceHotkey] ASR 结果: " + (string.IsNullOrWhiteSpace(text) ? "(空)" : $"[{text.Length}字] {text}"));
+
+                // 模式 a 收尾（ADR-0014）：把「还需粘贴什么」算出来。null = 无需粘贴。
+                // 必须在空文本早退之前调用——否则注入会话不会被清理，遗留目标窗口句柄。
+                string? toPaste = EndVoiceInjection(text);
+
                 if (string.IsNullOrWhiteSpace(text)) return;
 
                 // 浮动窗保留最终文本，方便继续查看或点「问AI」
                 if (Framework.AppSettings.Instance.FloatingContextEnabled)
                     ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
 
+                // 模式 a 已把文本边说边打进目标应用（或只剩空字符串）→ 不再粘贴，避免重复
+                if (string.IsNullOrWhiteSpace(toPaste)) return;
+
                 // Agent 网关桥（#65/#80）：auto 模式下全量文本先经边车三分类
                 // （PASTE/CHAT/AGENT），paste/失败回退粘贴；prefix 模式维持前缀门。
-                RouteOrPaste(text, PasteTextToForeground);
+                RouteOrPaste(toPaste, PasteTextToForeground);
             }
             catch (Exception ex)
             {

@@ -8,10 +8,10 @@
 
 | 文件 | 内容 |
 |---|---|---|
-| `src/SideDesk/Views/SettingsWindow.xaml.cs` | 设置主窗体（全库最大）；已拆 `.ApiKey` `.HtmlPlugins` `.LlmKeys` `.MyData` partial |
+| `src/SideDesk/Views/SettingsWindow.xaml.cs` | 设置主窗体（全库最大）；已拆 `.ApiKey` `.HtmlPlugins` `.LlmKeys` `.MyData` `.Voice` partial |
 | `src/SideDesk/App.xaml.cs` | 启动装配、主题切换、全局热键、托盘、多语言初始化（巨文件） |
-| `src/SideDesk/Views/MainWindow.xaml.cs` | 侧栏主壳；已拆 `.FloatingContext` `.MobileVoice` `.VoiceHotkey` partial |
-| `src/SideDesk/Controls/NativeModePanel.xaml.cs` | 原生模式面板（另有 CheckIn/Countdown/Pomodoro/ScreenTime partial） |
+| `src/SideDesk/Views/MainWindow.xaml.cs` | 侧栏主壳；已拆 `.FloatingContext` `.MobileVoice` `.VoiceHotkey` `.VoiceInject` `.VoicePolish` partial |
+| `src/SideDesk/Controls/NativeModePanel.xaml.cs` | 原生模式面板（另有 CheckIn/Countdown/Pomodoro/ScreenTime/Voice/VoiceStream partial） |
 
 ## 功能入口速查
 
@@ -25,7 +25,7 @@
 | AI 对话 | `AIChatDialog.cs`、`Services/` 下 AI 相关服务 |
 | 云盘（S3/WebDAV/百度） | `Models/S3Source.cs`、`Models/WebDavSource.cs`、`BaiduPanWindow.*`、`CloudDrivePickerWindow.*` |
 | 数据看板模板 | `Models/DataDashboard.cs` + `data-templates/builtin-templates.json` |
-| 语音/热键 | `MainWindow.*Voice*.cs` partial |
+| 语音/热键 | 引擎与流式管线 `Services/Voice/`（ADR-0014）；接线 `MainWindow.*Voice*.cs` partial |
 | Win32 互操作 | `NativeMethods.cs`、`AppBarWindow.cs` |
 | 命令/转换器 | `Commands.cs`、`Converters.cs` |
 | ApiRegion 后端域名 | `Constants.cs`（开关定义在 csproj `Choose` 块） |

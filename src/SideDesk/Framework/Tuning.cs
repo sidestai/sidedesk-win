@@ -110,6 +110,21 @@ public static class Tuning
     /// <summary>取整数（缺失/非法回退默认）。</summary>
     public static int Int(string section, string key, int fallback) => (int)Number(section, key, fallback);
 
+    /// <summary>
+    /// 取布尔（缺失/非法回退默认）。**只接受 JSON 真布尔**——写成字符串 "true"/数字 1 都按缺失处理。
+    /// 这么定是为了让"配错了"和"没配"表现一致（都回退默认），而不是让错值悄悄变成 true。
+    /// </summary>
+    public static bool Bool(string section, string key, bool fallback)
+    {
+        if (Root().TryGetValue(section, out var s) && s is Newtonsoft.Json.Linq.JObject obj)
+        {
+            var token = obj[key];
+            if (token != null && (token.Type == Newtonsoft.Json.Linq.JTokenType.Boolean))
+                return token.ToObject<bool>();
+        }
+        return fallback;
+    }
+
     /// <summary>取字符串（缺失/非法回退默认）。</summary>
     public static string String(string section, string key, string fallback)
     {

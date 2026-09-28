@@ -135,6 +135,7 @@ namespace SideDesk
             var engineTag = (_app.AppSettings.VoiceEngine ?? "auto").Trim().ToLowerInvariant();
             voiceEngineCombo.SelectedIndex = engineTag switch { "sensevoice" => 1, "whisper" => 2, "sapi" => 3, _ => 0 };
             UpdateVoiceHotkeyUIEnabled();
+            LoadVoiceOutputSettings();   // 语音出字位置（ADR-0014；实现在 SettingsWindow.Voice.cs）
             mcpServerSwitch.IsChecked = _app.AppSettings.EnableMcpServer;
             var aiMode = _app.AppSettings.AIChatMode ?? "web";
             foreach (var item in aiChatModeCombo.Items)
@@ -4119,96 +4120,6 @@ namespace SideDesk
 
             // 实时按各热键开关刷新全局键盘钩子启停（任一功能开启即安装）
             Services.GlobalHotkeyService.RefreshState();
-        }
-
-        // ═══════════ 语音输入快捷键 ═══════════
-
-        /// <summary>识别引擎下拉：写设置（下次侧栏窗口重建/应用重启后由工厂生效——issue #44）</summary>
-        private void VoiceEngineCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (voiceEngineCombo?.SelectedItem is not System.Windows.Controls.ComboBoxItem item) return;
-            var tag = item.Tag as string ?? "auto";
-            if (_app.AppSettings.VoiceEngine == tag) return;
-            _app.AppSettings.VoiceEngine = tag;
-            _app.AppSettings.Save();
-        }
-
-        private void VoiceInputHotkeySwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            _app.AppSettings.EnableVoiceInputHotkey = voiceInputHotkeySwitch.IsChecked == true;
-            _app.AppSettings.Save();
-
-            Services.GlobalHotkeyService.RefreshState();
-            UpdateVoiceHotkeyUIEnabled();
-        }
-
-        private void UpdateVoiceHotkeyUIEnabled()
-        {
-            bool enabled = voiceInputHotkeySwitch.IsChecked == true;
-            voiceStartHotkeyBox.IsEnabled = enabled;
-            voiceStopHotkeyBox.IsEnabled = enabled;
-        }
-
-        /// <summary>热键录制框获焦：提示按下新组合键</summary>
-        private void VoiceHotkeyBox_GotFocus(object sender, RoutedEventArgs e)
-        {
-            if (sender is TextBox box) box.Text = Framework.Lang.T("settings.hotkeyRecording");
-        }
-
-        /// <summary>未录入新组合键就失焦：恢复原值</summary>
-        private void VoiceHotkeyBox_LostFocus(object sender, RoutedEventArgs e)
-        {
-            if (sender is not TextBox box) return;
-            box.Text = box == voiceStartHotkeyBox
-                ? (_app.AppSettings.VoiceStartHotkey ?? "Ctrl+B")
-                : (_app.AppSettings.VoiceStopHotkey ?? "Ctrl+B");
-        }
-
-        /// <summary>录制组合键：按下非修饰键时与当前修饰键组合作为新热键（必须含 Ctrl/Alt，避免误录普通字母）</summary>
-        private void VoiceHotkeyBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-        {
-            if (sender is not TextBox box) return;
-            e.Handled = true;
-
-            var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
-            // 单独按下修饰键时继续等待主键；Esc 取消录制；其他非字母数字功能键忽略（继续等待）
-            if (key is System.Windows.Input.Key.LeftCtrl or System.Windows.Input.Key.RightCtrl
-                    or System.Windows.Input.Key.LeftAlt or System.Windows.Input.Key.RightAlt
-                    or System.Windows.Input.Key.LeftShift or System.Windows.Input.Key.RightShift)
-                return;
-            if (key == System.Windows.Input.Key.Escape)
-            {
-                box.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.Next));
-                return;
-            }
-
-            var modifiers = System.Windows.Input.Keyboard.Modifiers;
-            if (modifiers == System.Windows.Input.ModifierKeys.None)
-            {
-                box.Text = Framework.Lang.T("settings.hotkeyModifierRequired");
-                return;
-            }
-
-            var sb = new System.Text.StringBuilder();
-            if (modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control)) sb.Append("Ctrl+");
-            if (modifiers.HasFlag(System.Windows.Input.ModifierKeys.Alt)) sb.Append("Alt+");
-            if (modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift)) sb.Append("Shift+");
-            sb.Append(key.ToString());
-            string combo = sb.ToString();
-
-            if (box == voiceStartHotkeyBox)
-            {
-                _app.AppSettings.VoiceStartHotkey = combo;
-                voiceStartHotkeyBox.Text = combo;
-            }
-            else
-            {
-                _app.AppSettings.VoiceStopHotkey = combo;
-                voiceStopHotkeyBox.Text = combo;
-            }
-            _app.AppSettings.Save();
-            box.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.Next));
         }
 
         private void McpServerSwitch_Changed(object sender, RoutedEventArgs e)

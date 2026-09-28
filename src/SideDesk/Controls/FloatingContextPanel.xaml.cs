@@ -23,6 +23,9 @@ namespace SideDesk.Controls
         /// <summary>点击“问AI”按钮时触发（携带当前内容文本）</summary>
         public event Action<string>? AskAiRequested;
 
+        /// <summary>点击“整理文字”按钮时触发（携带当前内容文本）。仅语音来源的内容显示该按钮</summary>
+        public event Action<string>? PolishRequested;
+
         /// <summary>当前显示的内容文本</summary>
         public string CurrentContent => contentText.Text ?? "";
 
@@ -46,6 +49,30 @@ namespace SideDesk.Controls
         /// <summary>隐藏面板</summary>
         public void HidePanel() => Visibility = Visibility.Collapsed;
 
+        /// <summary>
+        /// 显示/隐藏「整理文字」按钮（ADR-0014）。仅语音来源的内容显示它——
+        /// 对剪贴板/输入框的内容去水词没有意义，按钮不该出现在那里。
+        /// </summary>
+        public void SetPolishAvailable(bool available)
+        {
+            polishBtn.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+            if (!available) SetPolishBusy(false);
+        }
+
+        /// <summary>整理进行中：按钮置灰防重复点击（不往内容区写"整理中"，避免提示混进用户文本）。</summary>
+        public void SetPolishBusy(bool busy)
+        {
+            polishBtn.IsEnabled = !busy;
+            polishBtn.Opacity = busy ? 0.6 : 1.0;
+        }
+
+        /// <summary>就地替换内容（整理完成后回填，不改变面板来源与显隐状态）。</summary>
+        public void SetContent(string content)
+        {
+            contentText.Text = content ?? "";
+            contentScroll.ScrollToTop();
+        }
+
         /// <summary>切换完整/精简（2 行）模式；精简模式下隐藏 action 按钮组</summary>
         public void SetCompact(bool compact)
         {
@@ -65,5 +92,7 @@ namespace SideDesk.Controls
         }
 
         private void AskAiBtn_Click(object sender, RoutedEventArgs e) => AskAiRequested?.Invoke(CurrentContent);
+
+        private void PolishBtn_Click(object sender, RoutedEventArgs e) => PolishRequested?.Invoke(CurrentContent);
     }
 }
