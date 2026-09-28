@@ -60,8 +60,39 @@
 >
 > **对本文的影响**：第二节「技术可行性」仍然有效（NAudio 设不了类别、要自己 P/Invoke、格式要转）；
 > 但**第三节那个"值得做"的判断作废** —— 连设都设不进去，收益无从谈起。
-> 完整证据、以及它对微信意味着什么（微信自己那次调用同样静默失败），
-> 见 `docs/wechat-voice-pipeline.md` 第七节。
+> 完整证据、以及它对微信意味着什么 —— ~~（微信自己那次调用同样静默失败）~~
+> **⚠️ 这句已作废**：见文首「重大更正」，运行期直接测量微信进程，那个调用**成功了**
+> （成功分支 +1、失败分支 +0）。它是本文最初那版推测的一部分，留痕不删，但不要采信。
+> 完整证据见 `docs/wechat-voice-pipeline.md` 第七节。
+
+> ### v4 补记（2026-09-28，Phase 1/2 落地后）
+>
+> 本文写于 Phase 1/2 之前。三处已随本轮工作变化，逐条更正：
+>
+> **1. 第二节表格第 3 行作废：不需要升 TFM。** 实测（读 `project.assets.json` 与包目录）：
+> `WasapiCapture` 在 **`NAudio.Wasapi` 2.4.0** —— 是个**独立包**，不是 `NAudio.Core`；
+> 资产是 `lib/netstandard2.0/NAudio.Wasapi.dll`，而 `NAudio.Wasapi.dll`
+> **已经在构建输出里**（`src/SideDesk/bin/Debug/net10.0-windows10.0.19041/`）。
+> 它随 `NAudio` 元包传递引用进来 ⇒ **今天就能用，零新增依赖，不抬最低 OS 版本**。
+> （同一个包目录下还有个 `net9.0-windows10.0.26100` 资产，那才是"升 TFM 才拿得到"的那份；
+> netstandard2.0 那份一直都在。原文把两者当成了同一个。）
+> 顺带记：`WdlResamplingSampleProvider` 确实在 `NAudio.Core.dll`（netstandard2.0），
+> 所以第二节第 2 条要的重采样器也是现成的。
+>
+> **2. 第二节第 2 条（格式转换）基本做完了。** Phase 2 落了 `VoiceFormat`
+> （规范格式的唯一引用点）+ `PcmFormatConverter`（`ToCanonical` / `FloatToInt16` /
+> `DownmixToMono` / `Resample`，重采样走 `WdlResamplingSampleProvider`）。
+> 48k/2ch/float32 → 16k/mono/int16 这条链**已有实现与 9 条测试**，不用再写。
+> 当初列为"必须解决的问题"的东西，现在是**资产**。
+>
+> **3. 第二节第 1 条第 1 行的工作量下降。** `IAudioSource` 这个缝已经开好（ADR-0016），
+> 所以"自写最小 WASAPI 采集"不再是接线改造，而是**新增一个 `IAudioSource` 实现**：
+> 源内部把端点格式转成规范格式（转换器已就位），管线下游一字不动。
+>
+> **结论不变**：WASAPI **仍然不做**，但理由只剩原来那两条 ——
+> **收益未验证**（需非 PowerShell 宿主重跑四类别对照）+ **动机已反转**
+> （微信自选 `Other + RAW`，是在回避系统 APO）。
+> "太难 / 要升 TFM / 格式要自己转"这三条**都不再是理由**。
 
 ## 一、已确证的事实（本次实测）
 
@@ -72,7 +103,7 @@
 | 能否用 NAudio 设类别 | ❌ **`AudioClient.SetClientProperties` 不是公开 API**（`AudioClientProperties`/`AudioStreamCategory` 是公开的，但设不进去） | 反射 + 编译验证 |
 | Windows 有哪些类别 | `Other / Communications / Speech / **VoiceTyping** / FarFieldSpeech / UniformSpeech / GameChat / Media …` | 反射枚举 |
 | 本机端点是否有增强 | 两个采集端点都注册了效果包 `VocaEffectPack`；`Disable_SysFx = 0`（**未被禁用**） | 注册表 |
-| **微信用的是哪个类别** | 反编译到指令级：`eCategory` 常数实测 = **3 = `AudioCategory_Communications`**；**但同一函数还设 `Options = 1 = AUDCLNT_STREAMOPTIONS_RAW`（绕过 APO）** | 反编译 + 直接读 `.rdata` 常数 |
+| **微信用的是哪个类别** | ❌ **本行的原始读数已被推翻**：~~`eCategory` = 3 = `AudioCategory_Communications`~~ —— 那是只读了**第一实参的类型标签**（`a1 = 1001` 是哨兵值，不是类别）。**运行期直读第二实参**得到的真值是 **`eCategory = Other` + `Options = AUDCLNT_STREAMOPTIONS_RAW`**，即**显式要裸采集、绕过系统 APO**。见文首「追加」段 | 反编译 + 运行期直读实参（哨兵 1001） |
 
 **`VoiceTyping`** 这个类别值得一提：Windows 里字面就有"语音输入"专用的类别，
 比 `Communications`（为通话设计）更对症。该试哪个需要实测。
@@ -88,7 +119,7 @@
 |---|---|---|
 | **自写最小 WASAPI 采集**（P/Invoke `IMMDeviceEnumerator`/`IAudioClient`/`IAudioClient2`/`IAudioCaptureClient`） | ~300–400 行 | **推荐**：完全可控，且 WASAPI 自 Vista 就有，**不改动最低 OS 版本** |
 | 反射塞 NAudio 的私有字段 | ~20 行 | 不可接受：依赖未公开实现，NAudio 升级即碎 |
-| 升 TFM 到 `net10.0-windows10.0.26100` 换 NAudio 的 WASAPI 资产 | 小 | ❌ **会把最低系统要求抬到 Windows 11 24H2+**，代价远超收益 |
+| ~~升 TFM 到 `net10.0-windows10.0.26100` 换 NAudio 的 WASAPI 资产~~ | ~~小~~ | ❌ **作废（2026-09-28 实测更正）** —— 见下方 v4 补记第 1 条：**根本不需要升 TFM** |
 
 ### 2. 格式转换（48k/2ch/float32 → 16k/mono/int16）
 
