@@ -111,18 +111,50 @@ namespace SideDesk.IntegrationTests
                     $"第 {i} 个快照 revision 未递增：{snapshots[i - 1].Revision} → {snapshots[i].Revision}");
         }
 
-        /// <summary>水位线只前进不后退——它之前的文本已被判定为不可修订，后退会让注入路径回改已定稿内容。</summary>
+        /// <summary>
+        /// 水位线契约（ADR-0014，2026-09-28 重新表述）。
+        ///
+        /// <para><b>这条以前断言的是错的东西</b>：它要求 <c>CommittedLength</c> 单调不减，
+        /// 而实现里段末的整段权威替换（<c>SealSegment</c> 覆盖本段临时块累积）本来就会让它回退 ——
+        /// 实测 21 → 18。当时它没红，只是因为管线不产文本、循环零次恒真（见下方那条音频丢失缺陷）。
+        /// </para>
+        ///
+        /// <para>正确的契约是**两条线**：<c>SealedLength</c>（只含已封段，单调不减，逐字不变）
+        /// 与 <c>CommittedLength</c>（可注入，当前段内可有界回退）。
+        /// 三个不变式一起断言，才是"回改有界"的完整表达。</para>
+        /// </summary>
         [Fact]
-        public async Task 快照_水位线单调不减()
+        public async Task 快照_两条水位线的契约()
         {
             if (!ModelAvailable) return;
 
-            var (snapshots, _) = await RunSessionAsync("今天天气不错，帮我把这句话转成文字。");
-            for (int i = 1; i < snapshots.Count; i++)
+            var (snapshots, _) = await RunSessionAsync(
+                "今天天气不错，我们下午三点开个会，讨论一下下个季度的计划，顺便把上次遗留的问题过一遍，你看方便吗。");
+            Assert.True(snapshots.Count >= 2, $"快照太少（{snapshots.Count}），下面的不变式会退化成空转");
+
+            for (int i = 0; i < snapshots.Count; i++)
             {
-                Assert.True(snapshots[i].CommittedLength >= snapshots[i - 1].CommittedLength,
-                    $"第 {i} 个快照水位线后退：{snapshots[i - 1].CommittedLength} → {snapshots[i].CommittedLength}");
-                Assert.InRange(snapshots[i].CommittedLength, 0, snapshots[i].Text.Length);
+                var s = snapshots[i];
+
+                // ① 夹逼：不可变前缀 ≤ 可注入前缀 ≤ 全文
+                Assert.InRange(s.SealedLength, 0, s.CommittedLength);
+                Assert.InRange(s.CommittedLength, 0, s.Text.Length);
+
+                if (i == 0) continue;
+                var prev = snapshots[i - 1];
+
+                // ② 不可变前缀单调不减 —— 这是唯一"永不后退"的那条线
+                Assert.True(s.SealedLength >= prev.SealedLength,
+                    $"第 {i} 个快照的不可变前缀后退：{prev.SealedLength} → {s.SealedLength}");
+
+                // ③ 已封段的文本逐字保留：新全文必须以旧的不可变前缀开头
+                string prevSealed = prev.Sealed;
+                Assert.True(s.Text.StartsWith(prevSealed, StringComparison.Ordinal),
+                    $"第 {i} 个快照改动了已封段文本：旧的不可变前缀「{prevSealed}」不再是新全文「{s.Text}」的前缀");
+
+                // ④ 回退有界：可注入前缀永不退到不可变前缀以下
+                Assert.True(s.CommittedLength >= s.SealedLength,
+                    $"第 {i} 个快照的可注入前缀退到了不可变前缀以下：{s.CommittedLength} < {s.SealedLength}");
             }
         }
 

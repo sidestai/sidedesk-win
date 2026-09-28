@@ -48,13 +48,42 @@ CPU 与内存拖垮。**
 | 整段 `SealSegment` | 既有 600ms 句尾（`SegmentReady`） | **最权威**，整体替换本段 |
 | 窗口 `ApplyPartial` | 400ms 节拍重解码（`DecodeRequested`） | **未定稿**，整体替换尾部 |
 
-归并结果是一条单调演进的快照 `VoiceTranscript(Text, CommittedLength, Revision)`
-（`src/SideDesk/Services/Voice/VoiceTranscript.cs`）：`CommittedLength` 之前的字符**不再被修订**，
-可安全注入或落库。对照腾讯云实时 ASR 的 `sentence_id`/`sentence_type`：本方案把"确定/不确定"
-表达成**一条水位线**而不是逐句状态位——因为本地引擎是按块重解码，定稿粒度是"块"不是"句"。
+归并结果是一条快照 `VoiceTranscript(Text, CommittedLength, Revision, SealedLength)`
+（`src/SideDesk/Services/Voice/VoiceTranscript.cs`）。对照腾讯云实时 ASR 的
+`sentence_id`/`sentence_type`：本方案把"确定/不确定"表达成**水位线**而不是逐句状态位——
+因为本地引擎是按块重解码，定稿粒度是"块"不是"句"。
 
 **为什么整段权威要"替换"而不是"追加"**：段内临时块按能量谷切，边界可能落在词中间；段末引擎给的是
 整段权威转写，与临时块切分不一致，只能整体替换，否则会出现重复或错位半句。
+
+#### 2.1 两条水位线（2026-09-28 重新表述）
+
+**原表述是错的，这里更正。** 本节此前写的是"`CommittedLength` 之前的字符**不再被修订**"，
+但实现里 `SealSegment` 会用整段权威结果**整体替换**本段累积 —— 权威文本比临时块**短**时，
+这个数会**回退**（整段会话实测出现过 `21 → 18`）。文档与实现从第一天起就对不上，
+而唯一一处消费方 `VoiceSessionBuffer` 是靠 `Math.Clamp` 把它夹回去的 —— 补丁一直在，
+契约却没人改。
+
+事实是**两个不同的语义被塞进了一个数字**，所以拆成两个：
+
+| 字段 | 语义 | 单调？ | 谁用 |
+|---|---|---|---|
+| `SealedLength` | **不可变**前缀：只含**已封段**的文本（`_sessionText`，纯追加） | **单调不减**，逐字不变 | 落库、对外发布、一切"要求永不变动"的消费方 |
+| `CommittedLength` | **已定稿、可注入**前缀：把**当前段的临时块**也算进来 | 当前段内**可有界回退** | 边说边注入（"边说边出字"能成立的前提） |
+
+三条不变式（`VoiceStabilizerTests` 与 `SenseVoiceStreamingE2ETests` 都钉着）：
+
+1. `0 <= SealedLength <= CommittedLength <= Text.Length`（夹逼）
+2. `SealedLength` 单调不减
+3. `CommittedLength` **永不退到 `SealedLength` 以下** ← 这才是"回改有界"的准确表述
+
+也就是说：**陈述过一次就不再改的部分（已封段）有硬保证，可能被段末替换的部分（当前段）没有。**
+把两者混为一谈，无论是断言"单调"还是断言"可回退"，都是错的。
+
+**注意 `VoiceInjectionSession` 并不读这两条水位线**（它只吃 `Text`，靠自己的账本 +
+`TextEditPlanner` 算退格与重打）。所以水位线回退**不会**让注入层回改已落字 ——
+它本来就会按 `Text` 的变化算出该退多少。水位线是**给 UI 与落库**用的。
+`VoiceAbHarnessTests.CountRewrites` 把回退计入"回改"指标（其注释已声明段末替换也算在内）。
 
 **三条不可违背的原则**：
 

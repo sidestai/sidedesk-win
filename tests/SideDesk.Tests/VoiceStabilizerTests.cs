@@ -119,8 +119,13 @@ namespace SideDesk.Tests
             Assert.True(t.Revision > before, $"Seal 未推进 revision：{before} → {t.Revision}（终态帧会被消费端丢弃）");
         }
 
+        /// <summary>
+        /// 段末权威文本**不更短**时可注入前缀不回退。注意这条**只是半个契约** ——
+        /// 它覆盖的是"权威结果不比临时块短"的场合，所以从来没能发现另一条路径上的回退
+        /// （见下面那条）。留着它是因为这是最常见的路径。
+        /// </summary>
         [Fact]
-        public void 水位线_单调不减()
+        public void 水位线_段末不更短时_可注入前缀不回退()
         {
             var s = new VoiceStabilizer();
             s.CommitChunk("甲");
@@ -131,6 +136,60 @@ namespace SideDesk.Tests
             Assert.True(s.Current.CommittedLength >= c1);
             s.SealSegment("甲丙");
             Assert.True(s.Current.CommittedLength >= c1);
+        }
+
+        // ---------- 两条水位线的契约（ADR-0014，2026-09-28 重新表述）----------
+        //
+        // 早先只有一条 CommittedLength，文档却按"不再被修订"描述它 —— 实现与契约对不上。
+        // 现在拆成两条：SealedLength（只含已封段，单调不减、逐字不变）与
+        // CommittedLength（可注入，当前段内可有界回退）。下面三条钉住它们的关系。
+
+        /// <summary>
+        /// **段末权威比临时块累积更短**时可注入前缀会回退 —— 这是实测真的会发生的事
+        /// （整段会话里出现过 21 → 18），不是构造出来的极端。
+        /// 回退**有界**：它退不到不可变前缀以下。
+        /// </summary>
+        [Fact]
+        public void 段末权威更短_可注入前缀回退_但退不到不可变前缀以下()
+        {
+            var s = new VoiceStabilizer();
+            s.CommitChunk("今天天气");
+            var before = s.Current;
+            Assert.Equal(4, before.CommittedLength);
+            Assert.Equal(0, before.SealedLength);
+
+            // 段末给的是整段权威结果，比临时块累积短
+            s.SealSegment("今天");
+            var after = s.Current;
+
+            Assert.True(after.CommittedLength < before.CommittedLength,
+                "本用例要的就是回退没发生——场景没构造出来，断言就白写了");
+            Assert.Equal(2, after.CommittedLength);
+            Assert.Equal(2, after.SealedLength);
+
+            // 夹逼不变式：不可变 ≤ 可注入 ≤ 全文
+            Assert.InRange(after.SealedLength, 0, after.CommittedLength);
+            Assert.InRange(after.CommittedLength, 0, after.Text.Length);
+        }
+
+        /// <summary>不可变前缀单调不减，且**已封段的文本在后续快照里逐字保留**。</summary>
+        [Fact]
+        public void 已封段文本_后续快照逐字保留()
+        {
+            var s = new VoiceStabilizer();
+            s.CommitChunk("甲");
+            s.SealSegment("甲");                       // 第一段封定
+            string sealed1 = s.Current.Sealed;
+            Assert.Equal("甲", sealed1);
+
+            s.CommitChunk("乙丙丁");                    // 第二段的临时块
+            s.SealSegment("乙");                       // 权威更短 → 可注入前缀回退
+            var now = s.Current;
+
+            Assert.True(now.SealedLength >= sealed1.Length,
+                $"不可变前缀后退：{sealed1.Length} → {now.SealedLength}");
+            Assert.True(now.Text.StartsWith(sealed1, StringComparison.Ordinal),
+                $"已封段文本被改动：旧的不可变前缀「{sealed1}」不再是新全文「{now.Text}」的前缀");
         }
 
         [Fact]
@@ -155,6 +214,7 @@ namespace SideDesk.Tests
             s.Reset();
             Assert.Equal("", s.Current.Text);
             Assert.Equal(0, s.Current.CommittedLength);
+            Assert.Equal(0, s.Current.SealedLength);
             Assert.Equal(0, s.Current.Revision);
         }
     }

@@ -18,8 +18,11 @@ namespace SideDesk.Controls
         /// <summary>当前累计全文</summary>
         public string Text { get; private set; } = "";
 
-        /// <summary>稳定前缀长度（[0, Text.Length]）：此前的字符不会再被修订</summary>
+        /// <summary>已定稿前缀长度（<c>[SealedLength, Text.Length]</c>）：可安全注入，**但当前段内仍可能被段末替换回退**</summary>
         public int CommittedLength { get; private set; }
+
+        /// <summary>**不可变**前缀长度（<c>[0, CommittedLength]</c>）：只含已封段文本，单调不减</summary>
+        public int SealedLength { get; private set; }
 
         /// <summary>单调递增版本号，用于丢弃乱序快照</summary>
         public int Revision { get; private set; }
@@ -36,18 +39,22 @@ namespace SideDesk.Controls
             if (t.Revision < Revision) return false;
             Text = t.Text ?? "";
             CommittedLength = Math.Clamp(t.CommittedLength, 0, Text.Length);
+            // SealedLength 是 CommittedLength 的下界（见 VoiceTranscript 的契约），
+            // 夹在 [0, CommittedLength] 里保住 "Sealed <= Committed <= Text" 这条不变式
+            SealedLength = Math.Clamp(t.SealedLength, 0, CommittedLength);
             Revision = t.Revision;
             return true;
         }
 
         /// <summary>
-        /// 整句追加（SAPI 等非流式引擎的唯一通道）：整句即稳定，水位线随之推到末尾。
+        /// 整句追加（SAPI 等非流式引擎的唯一通道）：整句即稳定，两条水位线随之推到末尾。
         /// </summary>
         public bool AppendSentence(string sentence)
         {
             if (string.IsNullOrEmpty(sentence)) return false;
             Text += sentence;
             CommittedLength = Text.Length;
+            SealedLength = Text.Length;
             Revision++;
             return true;
         }
@@ -65,10 +72,11 @@ namespace SideDesk.Controls
         {
             Text = "";
             CommittedLength = 0;
+            SealedLength = 0;
             Revision = 0;
         }
 
         /// <summary>当前快照（供注入路径与整理文字读）</summary>
-        public VoiceTranscript Snapshot() => new(Text, CommittedLength, Revision);
+        public VoiceTranscript Snapshot() => new(Text, CommittedLength, Revision, SealedLength);
     }
 }

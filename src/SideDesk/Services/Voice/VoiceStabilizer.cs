@@ -10,8 +10,12 @@ namespace SideDesk.Services.Voice;
 /// <item><c>_segmentChunks</c>：本段的临时块（由 <see cref="CommitChunk"/> 逐块去重叠累积）</item>
 /// <item><c>_window</c>：本段最后一次临时边界之后的未定稿尾部（由 <see cref="ApplyPartial"/> 整体替换）</item>
 /// </list>
-/// <para><c>Text = _sessionText + _segmentChunks + _window</c>；
-/// <c>CommittedLength = (_sessionText + _segmentChunks).Length</c>。</para>
+/// <para><c>Text = _sessionText + _segmentChunks + _window</c>。</para>
+///
+/// <para><b>两条水位线</b>：<c>SealedLength = _sessionText.Length</c>（**真正不可变**的部分，
+/// 只增不减）；<c>CommittedLength = (_sessionText + _segmentChunks).Length</c>（**已定稿可注入**，
+/// 但 <see cref="SealSegment"/> 会在段末用整段权威结果整体替换本段累积 —— 文本变短时这个数
+/// 会**回退**，实测出现过 21 → 18）。契约与有界性写在 <see cref="VoiceTranscript"/> 上。</para>
 ///
 /// <para><b>为什么整段权威要"替换"而不是"追加"</b>：段内临时块是按能量谷切的，边界可能落在词中间；
 /// 段结束时引擎给的是**整段**的权威转写，它与临时块的切分不一致，只能整体替换本段的累积，
@@ -42,7 +46,7 @@ public sealed class VoiceStabilizer
 
     /// <summary>当前快照（UI 与注入的唯一读口）</summary>
     public VoiceTranscript Current => new(_sessionText + _segmentChunks + _window,
-        (_sessionText + _segmentChunks).Length, _revision);
+        (_sessionText + _segmentChunks).Length, _revision, _sessionText.Length);
 
     /// <summary>
     /// 临时边界块到达：与已累积文本做「尾-首去重叠」后追加，水位线前移。

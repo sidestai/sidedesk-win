@@ -297,14 +297,19 @@ L2 识别     IVoiceRecognizer（public）
   水位线 ↔ interim/final 映射表、"首个 final 即权威"策略、缺一条失败通道、明确不做清单）。
   接 provider 前必须先拍板的两件事：**修订策略**（§7.4）与**失败通道**（§7.5）。
 - **中文 ITN（WeTextProcessing）**：**当前不发布**，见 §8。构建配方与测量数据留在 `tools/wetext/`。
-- **水位线会后退（新发现，未修）**：`VoiceStabilizer.SealSegment` 做的是
-  `_sessionText += 段权威文本; _segmentChunks = ""`，而 `CommittedLength = (session + chunks).Length`
-  —— 段末权威文本比它替换掉的临时块**短**时，水位线会**缩回去**。实测出现 `21 → 18`。
-  这与 `VoiceTranscript.CommittedLength` 自己的契约（"之前的字符不再被修订"）矛盾，
-  而 `VoiceInjectionSession` 的账本正建立在那条契约上。
-  **两处只能改一处**：要么水位线改成单调（但段末替换会让 `CommittedLength > Text.Length`，
-  语义坏掉），要么承认"临时块可被段末替换"、把水位线收缩到 `_sessionText`（但那会让
-  "边说边出字"退化成段级）。**这是 ADR-0014 的语义决定，不是实现瑕疵，需单独定夺。**
-  它此前**一直被掩盖**：`SenseVoiceStreamingE2ETests` 那条断言在"管线不产文本"时
-  循环零次、恒真 —— 是 §下方那条音频丢失缺陷修掉之后才暴露出来的。
+- **水位线会后退 —— 已定案：不是缺陷，是**两条水位线被塞进了一个数字**。**
+  `VoiceStabilizer.SealSegment` 用段权威文本整体替换临时块，而
+  `CommittedLength = (session + chunks).Length` 把临时块算作已提交，段末文本更短时它会
+  回退（实测 `21 → 18`）。**当初的判断是"两处只能改一处"，错了** —— 查清消费方之后发现
+  事实是**两个语义共用一个字段**：`SealedLength`（只含已封段，单调不减、逐字不变）与
+  `CommittedLength`（含当前段临时块，当前段内可有界回退）。
+  现在拆成两个字段，不变式是 `0 <= SealedLength <= CommittedLength <= Text.Length`
+  且 `SealedLength` 单调不减、`CommittedLength` 永不退到 `SealedLength` 以下。
+  完整表述见 **ADR-0014 §2.1**。
+  **两处连带更正**：① `VoiceInjectionSession` **并不读水位线**（只吃 `Text` + 自己的账本），
+  所以回退不会让它回改已落字 —— 这一点当时的判断也是错的；② 真正的问题从来不是实现，
+  是 `VoiceTranscript` / `IVoiceRecognizer` / `VoiceSessionBuffer` 三处**文档都写着"不再被修订"**，
+  而 `VoiceSessionBuffer` 里那句 `Math.Clamp` 就是给这个矛盾打的补丁。文档已改，补丁保留（仍是对的）。
+  这条缺陷此前**一直被掩盖**：`SenseVoiceStreamingE2ETests` 那条旧断言在"管线不产文本"时
+  循环零次、恒真 —— 是上面那条音频丢失缺陷修掉之后才暴露出来的。
 - 两处需要实测才能定：重采样对 CER 的影响、带噪素材上降噪三档 A/B。
