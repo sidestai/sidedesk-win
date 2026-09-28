@@ -19,6 +19,19 @@ public interface IUiDataSource
 
     /// <summary>数据变化。<b>可能在后台线程触发</b> —— 订阅方负责切回 UI 线程。</summary>
     event Action? Changed;
+
+    /// <summary>
+    /// 取一个**集合**（<c>Repeat</c> 的 <c>repeat.source</c>）。每一项是它自己的数据源，
+    /// 子节点在 <c>{as.field}</c> 里按字段名向它取值。
+    ///
+    /// <para><b>有默认实现</b>：不支持集合的数据源（如系统指标）一个字都不用改。
+    /// 集合类数据源覆盖它即可。</para>
+    /// </summary>
+    bool TryGetItems(string path, out IReadOnlyList<IUiDataSource> items)
+    {
+        items = Array.Empty<IUiDataSource>();
+        return false;
+    }
 }
 
 /// <summary>

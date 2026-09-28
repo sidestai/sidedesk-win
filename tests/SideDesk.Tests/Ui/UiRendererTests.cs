@@ -59,9 +59,13 @@ namespace SideDesk.Tests.Ui
         private static UiDocument Doc(UiNode root, string title = "@common.add") =>
             new() { Id = "test", Title = title, Root = root, Source = "test" };
 
+        /// <summary>跨所有项共享的取值计数器（证明"重求值动作不积压"用它，见下）</summary>
+        private sealed class Counter { public int N; }
+
         private sealed class FakeSource : IUiDataSource
         {
             public readonly Dictionary<string, object?> Values = new(StringComparer.Ordinal);
+            public readonly Dictionary<string, IReadOnlyList<IUiDataSource>> Items = new(StringComparer.Ordinal);
             public readonly List<string> Asked = new();
             public event Action? Changed;
             public bool TryGet(string path, out object? value)
@@ -71,7 +75,33 @@ namespace SideDesk.Tests.Ui
                 value = null;
                 return false;
             }
+            public bool TryGetItems(string path, out IReadOnlyList<IUiDataSource> items)
+                => Items.TryGetValue(path, out items!) || SetEmpty(out items);
+
+            private static bool SetEmpty(out IReadOnlyList<IUiDataSource> items)
+            {
+                items = Array.Empty<IUiDataSource>();
+                return false;
+            }
             public void Raise() => Changed?.Invoke();
+        }
+
+        /// <summary>集合里的一项：按字段名取值</summary>
+        /// <summary>
+        /// 集合里的一项。<paramref name="shared"/> 是**跨所有项共享**的计数器 —— 必须是共享的：
+        /// 过期的重求值动作指向的是**旧项**，只量当前那一项的计数根本看不见它们（第一版就是这么错的）。
+        /// </summary>
+        private sealed class ItemSource : IUiDataSource
+        {
+            private readonly Dictionary<string, object?> _v;
+            private readonly Counter _shared;
+            public ItemSource(Dictionary<string, object?> v, Counter shared) { _v = v; _shared = shared; }
+            public event Action? Changed { add { } remove { } }
+            public bool TryGet(string path, out object? value)
+            {
+                _shared.N++;
+                return _v.TryGetValue(path, out value);
+            }
         }
 
         // ---------- 每个已注册节点都必须真的建得出来 ----------
@@ -87,6 +117,7 @@ namespace SideDesk.Tests.Ui
                 ["Text"] = typeof(TextBlock),
                 ["Icon"] = typeof(Emoji.Wpf.TextBlock),
                 ["Meter"] = typeof(ProgressBar),
+                ["Repeat"] = typeof(StackPanel),
                 ["MetricCard"] = typeof(Button),
                 ["Button"] = typeof(Button),
                 ["Toggle"] = typeof(CheckBox)
@@ -201,6 +232,112 @@ namespace SideDesk.Tests.Ui
                 var local = tb.ReadLocalValue(TextBlock.FontSizeProperty);
                 Assert.NotSame(DependencyProperty.UnsetValue, local);
                 Assert.IsNotType<double>(local);
+            });
+        }
+
+        // ---------- Repeat（P2 加：集合展开）----------
+
+        private static UiNode DayTemplate() => Node("Text",
+            props: new() { ["text"] = "{day.label}", ["color"] = "{day.level}" });
+
+        [Fact]
+        public void Repeat_按集合展开_子节点逐项取值()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Items["days"] = new List<IUiDataSource>
+                {
+                    new ItemSource(new() { ["label"] = "周一 1h", ["level"] = "text.muted" }, new Counter()),
+                    new ItemSource(new() { ["label"] = "今天 3h", ["level"] = "accent" }, new Counter()),
+                };
+                var node = Node("Repeat",
+                    props: new() { ["spacing"] = "4" },
+                    children: new List<UiNode> { DayTemplate() });
+                node = node with { RepeatSource = "days", RepeatAs = "day" };
+
+                var panel = Assert.IsType<StackPanel>(UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                Assert.Equal(2, panel.Children.Count);
+                Assert.Equal("周一 1h", ((TextBlock)panel.Children[0]).Text);
+                Assert.Equal("今天 3h", ((TextBlock)panel.Children[1]).Text);
+            });
+        }
+
+        [Fact]
+        public void Repeat_集合变化后重建_且重求值动作不积压()
+        {
+            // **怎么证明"不积压"**：用一个**跨所有项共享**的计数器数取值次数。
+            // 若旧子树的重求值动作没被清掉，它们会继续跑（指向已丢弃的元素），
+            // 症状是"一次 Raise 引发的**总**取值次数随重建次数线性增长"。
+            //
+            // 这一条我写错过两版，都靠阳性对照（临时去掉剪枝）才发现是空的：
+            // 第一版只数"当前那一项"的取值 —— 而过期动作指向的是**旧项**，根本量不到；
+            // 第二版连"真的重建了"都没断言。现在断言的是**总数不随重建次数增长**。
+            Sta(() =>
+            {
+                var counter = new Counter();
+                var src = new FakeSource();
+                src.Items["days"] = Days(counter, 1);
+
+                var node = (Node("Repeat", children: new List<UiNode> { DayTemplate() }))
+                    with { RepeatSource = "days", RepeatAs = "day" };
+                var panel = Assert.IsType<StackPanel>(UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                Assert.Single(panel.Children);
+
+                int? delta1 = null;
+                for (var round = 0; round < 3; round++)
+                {
+                    src.Items["days"] = Days(counter, 2);
+                    var before = counter.N;
+                    src.Raise();
+                    var delta = counter.N - before;
+
+                    Assert.Equal(2, panel.Children.Count);       // 真的重建了
+                    Assert.True(delta > 0, "一次 Raise 没引发任何取值");
+                    delta1 ??= delta;
+                    Assert.Equal(delta1.Value, delta);           // **不随重建次数增长**
+                }
+            });
+        }
+
+        private static List<IUiDataSource> Days(Counter c, int n)
+        {
+            var list = new List<IUiDataSource>();
+            for (var i = 0; i < n; i++)
+                list.Add(new ItemSource(new() { ["label"] = $"d{i}", ["level"] = "accent" }, c));
+            return list;
+        }
+
+        [Fact]
+        public void Repeat_集合取不到_渲染成空且不抛()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();   // 没登记任何集合
+                var node = (Node("Repeat", children: new List<UiNode> { DayTemplate() }))
+                    with { RepeatSource = "missing", RepeatAs = "day" };
+                var panel = Assert.IsType<StackPanel>(UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                Assert.Empty(panel.Children);
+            });
+        }
+
+        [Fact]
+        public void Repeat_模板有多个子节点时_每项包一层()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Items["rows"] = new List<IUiDataSource>
+                { new ItemSource(new() { ["label"] = "a" }, new Counter()) };
+                var node = (Node("Repeat", children: new List<UiNode>
+                {
+                    Node("Text", props: new() { ["text"] = "{row.label}" }),
+                    Node("Text", props: new() { ["text"] = "★" }),
+                })) with { RepeatSource = "rows", RepeatAs = "row" };
+
+                var panel = Assert.IsType<StackPanel>(UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                var item = Assert.IsType<StackPanel>(panel.Children[0]);   // 每项一个元素
+                Assert.Equal(2, item.Children.Count);
             });
         }
 

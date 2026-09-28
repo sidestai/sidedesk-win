@@ -47,7 +47,7 @@ public static class UiRenderer
 
     public static readonly IReadOnlySet<string> RenderableTypes =
         new HashSet<string>(StringComparer.Ordinal)
-        { "Stack", "Grid", "Section", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle" };
+        { "Stack", "Grid", "Section", "Repeat", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle" };
 
     // 日志分类 ui.yaml 须登记在 docs/registry.json 的 logCategories。
     // 分类名**必须写成调用点的字面量**（不能用 const 中转）：check-registry 的分类检测
@@ -86,11 +86,17 @@ public static class UiRenderer
         }, doc);
     }
 
+    /// <summary>
+    /// 重跑全部重求值动作。
+    ///
+    /// <para><b>按下标而不是 foreach</b>：<c>Repeat</c> 的重建会**改动**这个列表（清掉自己那段的旧动作、
+    /// 重渲染后再追加）。foreach 会在枚举中改动集合时抛异常。</para>
+    /// </summary>
     private static void Rerun(Ctx ctx)
     {
-        foreach (var r in ctx.Rebinders)
+        for (var i = 0; i < ctx.Rebinders.Count; i++)
         {
-            try { r(); }
+            try { ctx.Rebinders[i](); }
             catch (Exception ex) { Log($"绑定求值失败：{ex.Message}"); }
         }
     }
@@ -99,15 +105,60 @@ public static class UiRenderer
 
     private sealed class Ctx
     {
-        public Ctx(UiRegistries reg, IUiDataSource? data, IUiActionHost? actions)
-        { Reg = reg; Data = data; Actions = actions; }
+        private readonly List<Action> _rebinders;
+        private readonly List<(string Name, IUiDataSource Source)> _scopes;
+
+        public Ctx(UiRegistries reg, IUiDataSource? data, IUiActionHost? actions,
+                   List<Action>? rebinders = null,
+                   List<(string Name, IUiDataSource Source)>? scopes = null)
+        {
+            Reg = reg;
+            Data = data;
+            Actions = actions;
+            _rebinders = rebinders ?? new List<Action>();
+            _scopes = scopes ?? new List<(string, IUiDataSource)>();
+        }
 
         public UiRegistries Reg { get; }
         public IUiDataSource? Data { get; }
         public IUiActionHost? Actions { get; }
 
         /// <summary>数据变化时重跑的动作（每个绑定一处）</summary>
-        public List<Action> Rebinders { get; } = new();
+        public List<Action> Rebinders => _rebinders;
+
+        /// <summary>当前作用域栈（内层在末尾）</summary>
+        public IReadOnlyList<(string Name, IUiDataSource Source)> Scopes => _scopes;
+
+        /// <summary>
+        /// 进入一层作用域（<c>Repeat</c> 的每一项）。**共享同一份重求值登记表** ——
+        /// 否则子节点里登记的绑定不会随数据变化被重跑。
+        /// </summary>
+        public Ctx WithScope(string name, IUiDataSource source)
+        {
+            var scopes = new List<(string, IUiDataSource)>(_scopes) { (name, source) };
+            return new Ctx(Reg, Data, Actions, _rebinders, scopes);
+        }
+
+        /// <summary>
+        /// 解析绑定路径：<c>as.field</c> 从**内层**作用域找 <c>as</c>（内层遮蔽外层）；
+        /// 不匹配任何作用域则问卡片级数据源。
+        /// </summary>
+        public bool Resolve(string path, out object? value)
+        {
+            for (var i = _scopes.Count - 1; i >= 0; i--)
+            {
+                var (name, src) = _scopes[i];
+                if (path.Length > name.Length + 1
+                    && path.StartsWith(name, StringComparison.Ordinal)
+                    && path[name.Length] == '.')
+                {
+                    return src.TryGet(path[(name.Length + 1)..], out value);
+                }
+            }
+            if (Data != null) return Data.TryGet(path, out value);
+            value = null;
+            return false;
+        }
     }
 
     // ---------- 节点分派 ----------
@@ -120,6 +171,7 @@ public static class UiRenderer
             "Stack" => RenderStack(node, ctx, source, here),
             "Grid" => RenderGrid(node, ctx, source, here),
             "Section" => RenderSection(node, ctx, source, here),
+            "Repeat" => RenderRepeat(node, ctx, source, here),
             "Text" => RenderText(node, ctx, source, here),
             "Icon" => RenderIcon(node, ctx),
             "Meter" => RenderMeter(node, ctx, here),
@@ -214,6 +266,97 @@ public static class UiRenderer
             bar.Maximum = max <= 0 ? 100 : max;
         });
         return bar;
+    }
+
+    /// <summary>
+    /// 集合展开：<c>repeat.source</c> 取集合、<c>repeat.as</c> 给子作用域命名，
+    /// 子节点**每项渲染一次**，在 <c>{as.field}</c> 里按字段名向该项取值。
+    ///
+    /// <para><b>三项设计取舍</b>：</para>
+    /// <list type="number">
+    /// <item><b>子项的字段由数据源给，不由 YAML 算</b>（ADR-0017 §1：计算归后端）。
+    /// 所以每日活跃的"活跃度色块该用哪个语义名"是数据源算好返回的，YAML 只写
+    /// <c>color: "{day.level}"</c>。</item>
+    /// <item><b>它渲染成一个容器</b>（<c>StackPanel</c>）而不是把子项直接塞进父容器 ——
+    /// 后者要把 <c>RenderNode</c> 的返回类型从"一个元素"改成"一串元素"，改动面大。
+    /// 代价是 <c>Repeat</c> 放进 <c>Grid</c> 时只占一格；等真有卡片这么用再泛化。</item>
+    /// <item><b>集合变化要重建整段子树</b>（不是重求值）：项数可能变。重建时**先清掉自己那段的
+    /// 旧重求值动作**，否则每变一次就多积一批指向已丢弃元素的闭包。</item>
+    /// </list>
+    /// </summary>
+    private static UIElement RenderRepeat(UiNode node, Ctx ctx, string source, string here)
+    {
+        var panel = new StackPanel
+        {
+            Orientation = Prop(node, "orientation") == "horizontal"
+                ? Orientation.Horizontal : Orientation.Vertical
+        };
+        var spacing = Num(Prop(node, "spacing"), 0);
+        var asName = node.RepeatAs ?? "";
+        var srcPath = node.RepeatSource ?? "";
+
+        // 自己之后的这段重求值动作属于本子树（重建时整段替换）
+        var mark = 0;
+        var subtree = 0;
+
+        void Rebuild()
+        {
+            if (subtree > 0) ctx.Rebinders.RemoveRange(mark, subtree);
+            subtree = 0;
+            panel.Children.Clear();
+
+            if (asName.Length == 0 || srcPath.Length == 0)
+            {
+                Log($"{here} 的 repeat 缺 source/as —— 校验器本该拦下");
+                return;
+            }
+            if (node.Children.Count == 0)
+            {
+                Log($"{here} 是容器却没有子节点（模板缺失）");
+                return;
+            }
+            if (ctx.Data == null || !ctx.Data.TryGetItems(srcPath, out var items))
+            {
+                Log($"{here} 的 repeat.source '{srcPath}' 取不到集合（数据源未提供）");
+                return;
+            }
+
+            var before = ctx.Rebinders.Count;
+            for (var i = 0; i < items.Count; i++)
+            {
+                var itemCtx = ctx.WithScope(asName, items[i]);
+                var parts = new List<UIElement>();
+                for (var k = 0; k < node.Children.Count; k++)
+                {
+                    var el = RenderNode(node.Children[k], itemCtx, source, $"{here}[{i}].children[{k}]");
+                    if (el != null) parts.Add(el);
+                }
+                if (parts.Count == 0) continue;
+
+                // 一个模板里有多个子节点时，包一层让"每一项 = 一个元素"，
+                // 间距才作用在项与项之间而不是项内部
+                UIElement item = parts.Count == 1 ? parts[0] : Wrap(parts, spacing);
+                if (spacing > 0 && i < items.Count - 1) ApplyGap(item, spacing, last: false, horizontal: false);
+                panel.Children.Add(item);
+            }
+            subtree = ctx.Rebinders.Count - before;
+        }
+
+        ctx.Rebinders.Add(Rebuild);      // 集合变了要重建；按下标迭代，所以插在自己后面是安全的
+        mark = ctx.Rebinders.Count;
+        Rebuild();
+        return panel;
+    }
+
+    private static UIElement Wrap(List<UIElement> parts, double spacing)
+    {
+        var box = new StackPanel();
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (spacing > 0 && i < parts.Count - 1) ApplyGap(parts[i], spacing, last: false, horizontal: false);
+            box.Children.Add(parts[i]);
+        }
+        return box;
     }
 
     private static UIElement RenderText(UiNode node, Ctx ctx, string source, string here)
@@ -336,7 +479,7 @@ public static class UiRenderer
             var path = raw[1..^1];
             void Eval()
             {
-                if (ctx.Data != null && ctx.Data.TryGet(path, out var v)) apply(v?.ToString() ?? "");
+                if (ctx.Resolve(path, out var v)) apply(v?.ToString() ?? "");
                 else { apply(""); Log($"{here}.{prop} 绑定路径 '{raw}' 取不到（数据源未提供）"); }
             }
             ctx.Rebinders.Add(Eval);
@@ -357,7 +500,7 @@ public static class UiRenderer
         if (!node.Bind.TryGetValue(name, out var path) || path.Length == 0) return;
         void Eval()
         {
-            if (ctx.Data != null && ctx.Data.TryGet(path, out var v)) apply(v?.ToString() ?? "");
+            if (ctx.Resolve(path, out var v)) apply(v?.ToString() ?? "");
             else { Log($"{here}.{name} 绑定路径 '{{{path}}}' 取不到（数据源未提供）"); }
         }
         ctx.Rebinders.Add(Eval);
@@ -427,7 +570,7 @@ public static class UiRenderer
             var path = raw[1..^1];
             void Eval()
             {
-                if (ctx.Data != null && ctx.Data.TryGet(path, out var v)) Apply(v?.ToString() ?? "");
+                if (ctx.Resolve(path, out var v)) Apply(v?.ToString() ?? "");
                 else Log($"{el.GetType().Name}.{prop} 的 {kind} 绑定 '{raw}' 取不到（数据源未提供）");
             }
             ctx.Rebinders.Add(Eval);

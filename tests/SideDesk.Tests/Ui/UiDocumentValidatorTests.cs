@@ -107,12 +107,11 @@ body:
         }
 
         [Fact]
-        public void Repeat此刻不可用_报未知节点()
+        public void Repeat缺repeat_报错()
         {
-            // Repeat 在 P0 曾被注册，但 P1 实现渲染器时发现它需要**集合绑定 + 子作用域**
-            // （repeat.source / repeat.as），而 P1 的两张试点卡都不需要它 —— 于是移回
-            // reserved.planned，等 P2 的首批列表型卡片（待办、剪贴板）一起做，那时才有真实用例可验。
-            // 这条测试钉住的是 ADR-0017 §6 的原则：**注册表说支持、实现还没有**是不允许的。
+            // Repeat 在 P1 实现渲染器时被移回 planned（它要集合绑定 + 子作用域，P1 两张卡都不需要），
+            // P2 补上实现后又移回已实现集合。这条钉的是注册表 requires 的**义务检查**：
+            // 声明了 Repeat 却不说从哪展开，必须报错而不是渲染成空。
             var errs = Validate("""
 schema: sideui/v1
 title: "@common.x"
@@ -123,7 +122,7 @@ body:
       props:
         text: "{item.label}"
 """);
-            Assert.Contains(errs, e => e.Contains("未知节点类型 'Repeat'"));
+            Assert.Contains(errs, e => e.Contains("必须声明 repeat"));
         }
 
         [Fact]

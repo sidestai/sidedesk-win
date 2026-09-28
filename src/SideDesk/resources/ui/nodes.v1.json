@@ -40,6 +40,17 @@
       "bindable": {},
       "events": []
     },
+    "Repeat": {
+      "summary": "按数据源展开子节点。repeat.source 是数据源里的集合路径，repeat.as 是子作用域名（子节点用 {as.field} 引用该字段）。**字段值由数据源算好**（如活跃度该用哪个颜色语义名），YAML 不做运算",
+      "children": true,
+      "props": {
+        "spacing": "number",
+        "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] }
+      },
+      "bindable": {},
+      "events": [],
+      "requires": { "repeat": ["source", "as"] }
+    },
     "Text": {
       "summary": "文本",
       "children": false,
@@ -107,10 +118,9 @@
   "reserved": {
     "_readme": "以下节点**尚未实现**（写在这里是为了让评审看到边界）。此刻用作 type 会被门禁拒绝 —— 这是有意的：避免『注册表说支持、实现还没有』。上线一个节点 = 同时改本表与 UiRenderer。",
     "planned": [
-      "Repeat", "List", "Badge", "CalendarGrid", "Carousel", "FileDrop", "WebView", "PluginHost"
+      "List", "Badge", "CalendarGrid", "Carousel", "FileDrop", "WebView", "PluginHost"
     ],
     "plannedWhy": {
-      "Repeat": "需要**集合绑定 + 子作用域**（repeat.source / repeat.as）—— 与 P2 的首批列表型卡片（待办、剪贴板）一起做，那时才有真实用例可验",
       "其余": "随各自的卡片期次加入"
     }
   }

@@ -34,7 +34,9 @@ public sealed record UiNode(
     IReadOnlyDictionary<string, string> Bind,
     IReadOnlyDictionary<string, string> Events,
     IReadOnlyList<UiNode> Children,
-    string? If);
+    string? If,
+    string? RepeatSource = null,
+    string? RepeatAs = null);
 
 public static class UiDocumentLoader
 {
@@ -94,6 +96,15 @@ public static class UiDocumentLoader
         var binds = Scalars(m, "bind");
         var events = Scalars(m, "events");
 
+        // repeat: { source, as } —— 集合展开。两个字段的**义务**由校验器按注册表的 requires 判，
+        // 这里只取值（缺了就是 null，校验器会拒）。
+        string? repSource = null, repAs = null;
+        if (m.TryGetValue("repeat", out var repRaw) && repRaw is IDictionary<object, object?> rep)
+        {
+            repSource = rep.TryGetValue("source", out var s) ? s?.ToString() : null;
+            repAs = rep.TryGetValue("as", out var a) ? a?.ToString() : null;
+        }
+
         // bind 的值形如 "{a.b}" —— 去掉花括号，越界/空值留给校验器报（这里静默丢弃即可）
         var bindPaths = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (k, v) in binds)
@@ -113,7 +124,7 @@ public static class UiDocumentLoader
             }
         }
 
-        return new UiNode(type, props, bindPaths, events, children, Str(m, "if"));
+        return new UiNode(type, props, bindPaths, events, children, Str(m, "if"), repSource, repAs);
     }
 
     /// <summary>取一个子映射的标量键值对（如 props / bind / events）</summary>
