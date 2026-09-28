@@ -75,3 +75,29 @@ et10.0-windows10.0.19041\models
 et10.0-windows10.0.19041\models` 即可
   （运行时 `ModelCacheDir` 固定指向 `{exe目录}/models`；无模型时自动回落系统 SAPI，功能不中断）
 - 模型文件**不入 git**；Velopack delta 对未变化的模型文件不重传（更新包不重复 132MB）
+
+### SenseVoice 语音模型预置（**首选引擎**，ADR-0014，随包分发）
+
+> ⚠️ 这一步不是可选项。`VoiceEngineFactory` 的 auto 档**先选 SenseVoice**，缺模型才静默回落 Whisper；
+> 而 Whisper 档的 `SupportsPartialResults => false`——**不回落到它，整条流式链路（边说边出字、
+> 中途改口回改、整理文字）就是死的**。装出来的包看着能识别，实际退回了"说完才蹦一句"的老行为。
+
+安装包携带 SenseVoice-Small int8（`model.int8.onnx` 约 228MB + `tokens.txt`，见
+`docs/decisions/0014-voice-streaming-typing.md`）：
+
+- **release.yml 自动**：打包前用 `tools/sensevoice-downloader` 下载进 `packDir/models/sensevoice/`
+- **本地手工打包**：
+  ```powershell
+  dotnet run --project tools/sensevoice-downloader -- src\SideDesk\bin\Release\net10.0-windows10.0.19041\models\sensevoice
+  ```
+  再照常 `vpk pack`
+- **开发机跑 Debug**：同样命令，目标目录换成
+  `src\SideDesk\bin\Debug\net10.0-windows10.0.19041\models\sensevoice`
+  （运行期目录由 `SenseVoiceRecognizer.ModelDir` 决定：默认 `{exe目录}/models/sensevoice`，
+  可用环境变量 `SIDESK_SENSEVOICE_MODEL_DIR` 覆盖——开发/测试缝隙，与 Whisper 的 ADR-0003 模式一致）
+- **源与解压**：上游同时提供 HuggingFace 单文件与 GitHub release 打包件。**实测目标网络
+  （中国大陆）HuggingFace 与 hf-mirror 均不可达，只有 GitHub release 通**，所以下载器走 tar.bz2；
+  解压用系统自带 bsdtar（Windows 10+ 与 GitHub Actions 的 windows-latest 都带），**零 NuGet 依赖**。
+  整包与模型文件都做 SHA-256 校验（模型哈希与上游 HF 单文件一致，互为佐证）
+- **幂等**：目标目录已存在且模型哈希匹配时直接跳过，重跑不重下
+- 模型文件**不入 git**；Velopack delta 对未变化的模型文件不重传
