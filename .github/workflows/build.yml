@@ -64,7 +64,13 @@ jobs:
       #   代理胜出 → 写 HTTPS_PROXY（checkout 与所有出网步骤走代理）
       #   直连胜出 → 写空的 HTTP_PROXY/HTTPS_PROXY（显式清空，不继承任何残留）
       # 都不通 → 快速失败，报错信息直指本机网络，不烧 10 分钟构建才知道。
+      #
+      # **只在自托管上跑**（2026-09-28）：它探的是私有仓库的 git ls-remote，需要凭据，而本步骤
+      # 跑在 actions/checkout **之前** —— 自托管机上凭据是预先配好的，GitHub 托管机上没有，于是
+      # 直连会以 "could not read Username" 假失败（是认证问题，不是网络），把健康的托管机误判成断网。
+      # 托管机本身出网正常、也不需要挑出口，跳过即可。
       - name: 出口自选（直连 vs 代理赛马）
+        if: runner.environment == 'self-hosted'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
