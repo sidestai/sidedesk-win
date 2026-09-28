@@ -19,30 +19,6 @@ using SideDesk.Models;
 namespace SideDesk.Services;
 
 /// <summary>
-/// 数据看板连接状态
-/// </summary>
-public enum ConnectionState
-{
-    Disconnected,
-    Connecting,
-    Connected,
-    Error
-}
-
-/// <summary>
-/// 浏览器 CDP 连接（按 browserId+profileId 分组）
-/// </summary>
-public class BrowserConnection
-{
-    public string Key { get; set; } = "";                // "{browserId}_{profileId}" 或 "default"
-    public DefaultProtocolClient? Client { get; set; }
-    public Process? LaunchedProcess { get; set; }        // 自启动的隐藏浏览器进程（null=连接的用户浏览器）
-    public int Port { get; set; }
-    public ConnectionState State { get; set; } = ConnectionState.Disconnected;
-    public bool IsSelfLaunched => LaunchedProcess != null;
-}
-
-/// <summary>
 /// 数据轮询服务 - 中央数据源，统一管理所有数据看板项的定时抓取。
 /// 面板卡片只负责展示，不发起请求。
 /// </summary>
