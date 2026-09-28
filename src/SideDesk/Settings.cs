@@ -104,6 +104,19 @@ namespace SideDesk
         /// <summary>语音识别引擎（issue #44）：auto=模型随包就位优先本地 Whisper，否则回落系统 SAPI；whisper/sapi 为强制指定</summary>
         public string VoiceEngine { get; set; } = "auto";
 
+        /// <summary>
+        /// 语音出字位置（ADR-0014）："paste"=只在浮动窗实时显示、松手后粘贴（默认）；
+        /// "inject"=边说边注入当前焦点应用的输入框（微信式，模拟按键）。
+        /// 默认取 paste：注入会往任意前台应用打字，风险不对等，需用户显式开启。
+        /// </summary>
+        public string VoiceOutputMode { get; set; } = "paste";
+
+        /// <summary>
+        /// inject 档单次回改允许的最大退格数（ADR-0014）：说话中途改口会让已注入的文本需要回退重打，
+        /// 超出此数即降级为松手粘贴——避免一次退格删掉用户自己的内容。
+        /// </summary>
+        public int VoiceInjectMaxRetract { get; set; } = 12;
+
         /// <summary>是否开启 MCP Server（HTTP/SSE，端口 19192）</summary>
         public bool EnableMcpServer { get; set; } = false;
 

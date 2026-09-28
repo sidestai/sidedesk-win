@@ -44,6 +44,7 @@ namespace SideDesk
 
             floatingContext.CloseRequested += FloatingContext_CloseRequested;
             floatingContext.AskAiRequested += FloatingContext_AskAiRequested;
+            floatingContext.PolishRequested += FloatingContext_PolishRequested;   // 整理文字（ADR-0014）
             floatingContext.MouseLeftButtonDown += FloatingContext_MouseDown;
             floatingContext.MouseMove += FloatingContext_MouseMove;
             floatingContext.MouseLeftButtonUp += FloatingContext_MouseUp;
@@ -256,6 +257,8 @@ namespace SideDesk
 
             bool wasHidden = floatingContext.Visibility != Visibility.Visible;
             floatingContext.Show(title, content);
+            // 整理文字只对语音内容有意义（ADR-0014）：来源切换时同步按钮显隐
+            floatingContext.SetPolishAvailable(source == FloatingContextSource.Voice);
 
             if (wasHidden)
             {

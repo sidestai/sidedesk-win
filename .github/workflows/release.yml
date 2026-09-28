@@ -53,6 +53,19 @@ jobs:
           dotnet run --project tools/whisper-downloader -c Release -- "$packDir/models"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: 预置 SenseVoice 模型（首选引擎，ADR-0014）
+        shell: pwsh
+        run: |
+          # ASCII inline (PS5.1 no-BOM encoding pitfall)
+          # SenseVoice is the factory's FIRST choice (see VoiceEngineFactory). Without this step the
+          # shipped installer silently falls back to Whisper, which has SupportsPartialResults=false --
+          # i.e. the whole streaming / edit-as-you-talk feature would be dead on arrival.
+          # Sources: HuggingFace is unreachable from the target network (mainland China); the GitHub
+          # release tarball is. Extraction uses the bundled bsdtar (no NuGet dependency).
+          $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
+          dotnet run --project tools/sensevoice-downloader -c Release -- "$packDir/models/sensevoice"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: 安装 vpk（Velopack 打包器）
         run: dotnet tool install -g vpk
 

@@ -1,13 +1,12 @@
 using System.Diagnostics;
 using System.IO;
 using Microsoft.AI.Foundry.Local;
-using NAudio.Wave;
 
 namespace SideDesk.Services.Voice;
 
 /// <summary>
 /// Whisper 引擎实现（issue #44，Foundry Local 本地离线识别，whisper-tiny 随安装包分发）：
-/// - 本地麦克风：NAudio WaveInEvent 采集 16kHz/16bit/mono → 能量分段器 → 段级批量转写
+/// - 本地麦克风：<see cref="VoiceFrontEnd"/> 采集 16kHz/16bit/mono → 能量分段器 → 段级批量转写
 /// - 外部流：后台泵读取冻结协议 PCM（手机扫码中继）→ 同一分段/转写链路
 /// - 段级转写而非实时流：Foundry Local 2.0.1 的 LiveAudioTranscriptionSession 实测不可用
 ///   （半成品，官方标注 real-time 为 planned），TranscribeAudioAsync 为已验证稳定路径；
@@ -30,22 +29,43 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
     /// <summary>工厂已用 IsModelPresent 预检模型与原生运行时；实例创建成功即视为可用（运行期初始化失败会留日志）</summary>
     public bool IsAvailable => true;
 
+    /// <summary>
+    /// 暂不支持流式中间结果（ADR-0014）：Whisper 每段转写都要落一个临时 WAV（见 <c>BuildWav</c>），
+    /// 中间结果重解码会以 2.5 次/秒的节奏反复落盘删盘，IO 代价与收益不成比例；
+    /// 而 <c>auto</c> 档的首选是 SenseVoice（五家横评冠军，体积 1/5、速度快 12 倍），
+    /// 流式体验由它承担。Whisper 档保持既有的段级批量语义。
+    /// </summary>
+    public bool SupportsPartialResults => false;
+
     public event Action<string>? SentenceRecognized;
     public event Action? Completed;
     public event Action<double>? InputLevel;
 
-    private readonly VoiceSegmenter _segmenter = new();
-    private WaveInEvent? _waveIn;
-    private Thread? _pump;
-    private volatile bool _pumping;
+    /// <summary>接口契约成员：Whisper 档不产快照（编排层走 SentenceRecognized 追加路径），故永不触发。
+    /// 将来若要给它接流式，复用 SenseVoice 那套 Scheduler/Stabilizer/PartialWindow 即可（同构）。</summary>
+#pragma warning disable CS0067 // 接口契约要求声明，但 Whisper 档位没有快照来源
+    public event Action<VoiceTranscript>? TranscriptChanged;
+#pragma warning restore CS0067
+
+    /// <summary>
+    /// 前端管线（ADR-0016）：采集 + 留档 + 降噪 + 增益 + 分段（含 VAD），与 SenseVoice 共用同一条。
+    /// 迁移前本类自己搭这套接线，且**没有会话留档** —— 于是 SIDESK_VOICE_CAPTURE_DIR
+    /// 在 Whisper 档下静默失效。并入管线后该能力自动恢复。
+    /// </summary>
+    private readonly VoiceFrontEnd _frontEnd;
 
     private readonly object _chainLock = new();
     private Task _chain = Task.CompletedTask;
+    /// <summary>本会话累计文本：只用于会话留档的 .txt（Whisper 没有"整段权威"的统一出口，逐句追加）</summary>
+    private readonly System.Text.StringBuilder _sessionText = new();
 
     public WhisperVoiceRecognizer()
     {
-        _segmenter.SegmentReady += EnqueueTranscription;
-        _segmenter.FrameEnergy += v => InputLevel?.Invoke(v); // 声波动画供源（#84）
+        // VAD 未收敛时自动回落能量判据（ADR-0015）；前端持有一条共享管线（ADR-0016）
+        _frontEnd = new VoiceFrontEnd("Whisper", new SpeechVad());
+        var seg = _frontEnd.Segmenter;
+        seg.SegmentReady += EnqueueTranscription;
+        seg.FrameEnergy += v => InputLevel?.Invoke(v); // 声波动画供源（#84）
     }
 
     // ---------- 可用性（工厂静态预检：廉价、无副作用） ----------
@@ -67,79 +87,37 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
 
     public void StartMic()
     {
-        _segmenter.Reset();
-        try
-        {
-            _waveIn = new WaveInEvent
-            {
-                WaveFormat = new WaveFormat(16000, 16, 1),
-                BufferMilliseconds = 100,
-                NumberOfBuffers = 4,
-            };
-            _waveIn.DataAvailable += (_, e) => _segmenter.Feed(e.Buffer, 0, e.BytesRecorded);
-            _waveIn.StartRecording();
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Warn("Whisper", $"麦克风启动失败: {ex.Message}");
-            StopMic();
-            throw new InvalidOperationException("麦克风启动失败：" + ex.Message, ex);
-        }
+        _sessionText.Clear();
+        _frontEnd.Reset();      // 电平/降噪/VAD/分段器的**唯一**复位点（ADR-0016）
+        _frontEnd.StartMic();   // 失败时前端已释放设备并抛 InvalidOperationException
     }
 
     public void StartStream(Stream pcm)
     {
-        _segmenter.Reset();
-        _pumping = true;
-        _pump = new Thread(() =>
-        {
-            var buf = new byte[3200];
-            try
-            {
-                while (_pumping)
-                {
-                    int n = pcm.Read(buf, 0, buf.Length); // 阻塞读；流 Complete 后返回 0 = 流尾
-                    if (n <= 0) break;
-                    _segmenter.Feed(buf, 0, n);
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug("Whisper", $"远程流泵结束: {ex.Message}");
-            }
-        })
-        { IsBackground = true, Name = "WhisperStreamPump" };
-        _pump.Start();
+        _sessionText.Clear();
+        _frontEnd.Reset();      // 远程流的电平与本地麦克风可能差很多，不能沿用上一轮
+        _frontEnd.StartStream(pcm);
     }
 
     /// <summary>停止采集 → 冲刷尾段（最后一句不丢）→ 等待全部转写完成 → Completed</summary>
     public async Task StopAsync()
     {
-        StopMic();
-        // 远程流泵：先等自然排空（流 Complete 后 Read 返回 0 自行退出）——
-        // 立刻置 _pumping=false 会在泵读完剩余音频前切断它，丢掉尾部音频（手机路径实测复现）
-        var pump = _pump;
-        if (pump != null && pump.IsAlive)
-        {
-            try { pump.Join(3000); } catch { }
-        }
-        _pumping = false; // 兜底：流未 Complete 等异常路径强制结束
-        try { _segmenter.Flush(); } catch (Exception ex) { Framework.RuntimeLog.Debug("Whisper", $"冲刷失败: {ex.Message}"); }
+        // 停源 → 等流泵自然排空 → 冲刷分段器。**顺序不可换**（理由见 VoiceFrontEnd.StopCapturing：
+        // 立刻切断会在泵读完剩余音频前结束它，丢掉尾部音频，手机路径实测复现过）。
+        _frontEnd.StopCapturing();
 
         Task chain;
         lock (_chainLock) chain = _chain;
         try { await Task.WhenAny(chain, Task.Delay(20000)).ConfigureAwait(false); } // 尾段转写宽限 20s
         catch { /* 单段失败已在转写内记录，不阻断收尾 */ }
-        Completed?.Invoke();
-    }
 
-    private void StopMic()
-    {
-        var w = _waveIn;
-        _waveIn = null;
-        if (w == null) return;
-        try { w.StopRecording(); } catch { }
-        try { w.Dispose(); } catch { }
+        // 会话录音收尾（SIDESK_VOICE_CAPTURE_DIR 设置时才有）——迁移前 Whisper 档没有留档，
+        // 这是本次并管线的直接收益。文本在锁内取，避免与迟到的尾段追加竞争。
+        string archived;
+        lock (_chainLock) archived = _sessionText.ToString();
+        _frontEnd.FinishCapture(archived);
+
+        Completed?.Invoke();
     }
 
     // ---------- 段级转写（串行链保序：多段并发会乱序且争 CPU） ----------
@@ -166,7 +144,7 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
             var result = await client.TranscribeAudioAsync(wavPath, null).ConfigureAwait(false);
             var text = (result?.Text ?? "").Trim();
             Framework.RuntimeLog.Debug("Whisper", $"段转写 {pcm.Length / 32}ms 音频耗时 {sw.ElapsedMilliseconds}ms → {(text.Length > 0 ? text : "<空>")}");
-            if (text.Length > 0) SentenceRecognized?.Invoke(text);
+            if (text.Length > 0) { _sessionText.Append(text); SentenceRecognized?.Invoke(text); }
         }
         catch (Exception ex)
         {
@@ -225,7 +203,9 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
 
     internal static byte[] BuildWav(byte[] pcm)
     {
-        const int sampleRate = 16000, channels = 1, bits = 16;
+        const int sampleRate = VoiceFormat.SampleRate,
+                  channels = VoiceFormat.Channels,
+                  bits = VoiceFormat.BytesPerSample * 8;
         int dataLen = pcm.Length;
         var wav = new byte[44 + dataLen];
         void W(int off, string s) { for (int i = 0; i < s.Length; i++) wav[off + i] = (byte)s[i]; }
@@ -242,9 +222,8 @@ public sealed class WhisperVoiceRecognizer : IVoiceRecognizer
 
     public void Dispose()
     {
-        _pumping = false;
-        StopMic();
-        _segmenter.SegmentReady -= EnqueueTranscription;
+        _frontEnd.Dispose();                                          // 停源 + 释放留档（不冲刷，见 VoiceFrontEnd）
+        _frontEnd.Segmenter.SegmentReady -= EnqueueTranscription;     // 与构造对称退订
         // 静态 manager/model/client 为进程级共享（多窗口），不在单实例 Dispose 释放
     }
 }

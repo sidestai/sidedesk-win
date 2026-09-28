@@ -112,7 +112,8 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 | `Themes/*.xaml` 令牌（字体/圆角）与 `ThemeManager` v2 样式层 | `docs/decisions/0007-theme-v2-style.md` |
 | 环境适应层（`Framework/SystemPreferences`、`Motion`、字号合并管线、尺寸档位） | `docs/decisions/0008-adaptive-environment.md` |
 | `Services/Voice/*`（语音识别：Whisper 引擎/引擎工厂/分段器/SAPI 兜底） | `docs/decisions/0006-whisper-asr.md` |
-| 语音模型预置与打包链（tools/whisper-downloader、release.yml 模型步骤） | `docs/build.md` 打包节 + ADR-0006 |
+| `Services/Voice/*` 流式管线（水位线/滑动窗口/解码调度/注入/整理文字） | `docs/decisions/0014-voice-streaming-typing.md` + `docs/voice-wechat-gap.md` |
+| 语音模型预置与打包链（tools/whisper-downloader、tools/sensevoice-downloader、release.yml 模型步骤） | `docs/build.md` 打包节 + ADR-0006 / ADR-0014 |
 | `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
 | 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |

@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1750 |
-| en | 1750 |
-| de | 1750 |
-| es | 1750 |
-| fr | 1750 |
-| it | 1750 |
-| ja | 1750 |
-| ko | 1750 |
-| pl | 1750 |
-| pt-BR | 1750 |
-| ru | 1750 |
-| tr | 1750 |
-| zh-TW | 1750 |
-| keymap 语义键(唯一) | 1750 |
+| zh-CN | 1756 |
+| en | 1756 |
+| de | 1756 |
+| es | 1756 |
+| fr | 1756 |
+| it | 1756 |
+| ja | 1756 |
+| ko | 1756 |
+| pl | 1756 |
+| pt-BR | 1756 |
+| ru | 1756 |
+| tr | 1756 |
+| zh-TW | 1756 |
+| keymap 语义键(唯一) | 1756 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 99）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 100）
 
-### INFO（99）
+### INFO（100）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -111,6 +111,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.customList
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noBuiltin
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noCustom
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.providedApi
 - [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.schemeOpened
 - [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.summonHint
 - [检查4] 词典键未被静态引用（可能动态拼接）: webshare.dingtalk

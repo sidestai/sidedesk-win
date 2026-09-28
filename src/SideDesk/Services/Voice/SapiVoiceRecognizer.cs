@@ -21,8 +21,16 @@ public sealed class SapiVoiceRecognizer : IVoiceRecognizer
     /// <summary>构造成功且可用（新装 Win11 缺语音组件时为 false，工厂据此回落）</summary>
     public bool IsAvailable => _engine != null;
 
+    /// <summary>接口契约成员：SAPI 逐句给出终态结果，没有"未定稿"概念，故不支持流式中间结果（ADR-0014）</summary>
+    public bool SupportsPartialResults => false;
+
     public event Action<string>? SentenceRecognized;
     public event Action? Completed;
+
+    /// <summary>接口契约成员：SAPI 不产快照（编排层走 SentenceRecognized 追加路径），故永不触发</summary>
+#pragma warning disable CS0067 // 接口契约要求声明，但 SAPI 档位没有快照来源
+    public event Action<VoiceTranscript>? TranscriptChanged;
+#pragma warning restore CS0067
 
     /// <summary>接口契约成员：SAPI 不暴露逐帧能量，永不触发（按钮声波动画在 SAPI 兜底档保持待机脉动，见 #84）</summary>
 #pragma warning disable CS0067 // 接口契约要求声明，但 SAPI 档位没有能量回调源
@@ -67,7 +75,7 @@ public sealed class SapiVoiceRecognizer : IVoiceRecognizer
         _pendingRestoreMic = true; // 远程流喂入后必须切回默认麦克风（收尾时执行）
         // 冻结协议：16kHz/16bit/单声道裸 PCM
         _engine.SetInputToAudioStream(pcm,
-            new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+            new SpeechAudioFormatInfo(VoiceFormat.SampleRate, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
         _engine.RecognizeAsync(RecognizeMode.Multiple);
     }
 

@@ -39,6 +39,16 @@
                         Padding="10,3" Cursor="Hand"
                         Background="{DynamicResource BrushAccent}"
                         Foreground="White" BorderThickness="0"/>
+                <!-- 整理文字（ADR-0014）：仅语音来源的内容显示——对剪贴板/输入框内容做去水词没有意义 -->
+                <Button x:Name="polishBtn" Click="PolishBtn_Click"
+                        Content="{l:T voice.polishText}"
+                        FontSize="{DynamicResource FontSizeTiny}"
+                        Padding="10,3" Cursor="Hand" Margin="6,0,0,0"
+                        Visibility="Collapsed"
+                        Background="{DynamicResource BrushSecondaryBtnBG}"
+                        Foreground="{DynamicResource BrushSecondaryBtnText}"
+                        BorderBrush="{DynamicResource BrushSecondaryBtnBorder}"
+                        BorderThickness="1"/>
             </StackPanel>
             <!-- 内容区：完整模式滚动展示（隐藏滚动条，仅滚轮滚动），精简模式由代码后置限制为 2 行高度 -->
             <ScrollViewer x:Name="contentScroll" Margin="0,4,0,0"
