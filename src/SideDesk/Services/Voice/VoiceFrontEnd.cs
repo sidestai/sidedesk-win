@@ -128,8 +128,20 @@ public sealed class VoiceFrontEnd : IDisposable
     /// <summary>
     /// 停止采集并冲刷在途语音段。
     /// <para>
-    /// **顺序不可换**：先停源，再等流泵自然排空（流 Complete 后 Read 返回 0 自行退出），
-    /// 立刻切断会丢掉尾部音频（手机路径实测复现过）；最后才冲刷分段器。
+    /// **顺序不可换**：先**等流泵把流读到自然结束**（有限流 Read 返回 0 自行退出），
+    /// 再 <see cref="IAudioSource.Stop"/> 兜底切断，最后才冲刷分段器。
+    /// </para>
+    /// <para>
+    /// ⚠️ **这里曾经是反的，症状比"丢尾部"严重得多**：先 <c>Stop()</c> 会把 <c>_pumping</c>
+    /// 置 false，而泵线程若**还没跑到 <c>while (_pumping)</c> 那一行**，就等于从未读过任何数据 ——
+    /// <c>StartStream(有限流)</c> 之后立刻 <c>StopCapturing()</c> 会让**整段音频凭空消失**。
+    /// 现场离症状很远：集成测试里表现为"12 秒音频、会话墙钟 0.00 秒"。
+    /// 由 <c>VoiceFrontEndTests.立刻停止_泵仍须把流读完</c> 守着（该测试**不 Sleep**，
+    /// 而既有那条靠 <c>Sleep(200)</c> 恰好掩盖了这个窗口）。
+    /// </para>
+    /// <para>
+    /// <c>Join(3000)</c> 是有界的：实时中继那种不会自然结束的流最多等 3 秒，
+    /// 随后仍由 <c>Stop()</c> 强制切断。麦克风路径不走这里（<c>_streamPump</c> 为 null，立即停设备）。
     /// </para>
     /// </summary>
     /// <param name="flush">
@@ -142,12 +154,14 @@ public sealed class VoiceFrontEnd : IDisposable
         var src = _source;
         _source = null;
         var pump = Interlocked.Exchange(ref _streamPump, null);
-        src?.Stop();
 
+        // ① 先让泵把流读完（自然结束）—— 顺序反了会丢掉**全部**在途音频，见上方告示
         if (pump != null && pump.IsAlive)
         {
             try { pump.Join(3000); } catch { }
         }
+        // ② 兜底切断：流不结束（实时中继）或 3 秒内没退出的场合
+        src?.Stop();
 
         if (!flush) return;
         try { Segmenter.Flush(); }

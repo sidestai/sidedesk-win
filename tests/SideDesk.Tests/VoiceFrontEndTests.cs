@@ -136,6 +136,42 @@ namespace SideDesk.Tests
             Assert.Equal(0, segments);
         }
 
+        // ---------- 不变量六：Start 之后立刻 Stop 不得丢光音频 ----------
+
+        /// <summary>
+        /// **回归守卫**：<c>StartStream(有限流)</c> 之后**立刻** <c>StopCapturing()</c>，
+        /// 泵必须仍把流读完 —— 不能因为"还没开始读就被通知停"而一个字节都不读。
+        /// <para>
+        /// 坏过的样子：<c>StopCapturing</c> 先调 <c>src.Stop()</c>（把 <c>_pumping</c> 置 false）
+        /// 再 Join。泵线程若尚未跑到 <c>while (_pumping)</c> 那一行，就等于**从未读过任何数据**，
+        /// 整段音频凭空消失 —— 比"丢尾部"严重得多。
+        /// 症状离现场很远：集成测试里表现为"12 秒音频、会话墙钟 0.00 秒"。
+        /// </para>
+        /// <para>
+        /// 上面那条 <c>停止采集_冲刷在途段</c> 靠 <c>Sleep(200)</c> 让泵先跑起来，
+        /// **恰好掩盖了它** —— 那 200ms 就是这里去掉的东西。
+        /// </para>
+        /// </summary>
+        [Fact]
+        public void 立刻停止_泵仍须把流读完()
+        {
+            var fe = new VoiceFrontEnd("Test");
+            int segments = 0;
+            fe.Segmenter.SegmentReady += _ => Interlocked.Increment(ref segments);
+
+            var ms = new MemoryStream();
+            for (int f = 0; f < 12; f++) { var t = Tone(6000, f); ms.Write(t, 0, t.Length); }
+            for (int f = 0; f < 3; f++) { var z = new byte[FrameBytes]; ms.Write(z, 0, z.Length); }
+            ms.Position = 0;
+
+            fe.StartStream(ms);
+            fe.StopCapturing();          // ← 不 Sleep：这条测的就是"来不及读"的那个窗口
+
+            Assert.True(segments >= 1,
+                $"立刻停止后一段都没产出（{segments}）——泵在开始读之前就被切断了，整段音频丢失");
+            fe.Dispose();
+        }
+
         // ---------- 不变量五：泵线程句柄必须在构造期就可用 ----------
 
         /// <summary>
