@@ -375,18 +375,8 @@ public static class UiRenderer
     /// </summary>
     private static void ApplyBrush(UiNode node, string prop, Ctx ctx, FrameworkElement el,
                                    DependencyProperty target, string? fallback)
-    {
-        var semantic = Prop(node, prop);
-        if (semantic.Length == 0) semantic = fallback ?? "";
-        // 未声明且**没有**默认值（fallback=null）⇒ 不设局部值，交给控件的隐式样式。
-        // 这是有意留的口子：Button/Toggle 在 Controls.xaml 里有隐式样式，而那个样式
-        // **本身就挂了主题资源**（绑定 AppSettings，会跟随换肤）—— 给它们设局部值反而会
-        // 盖掉样式。判据是"这个控件有没有主题隐式样式"，不是"有没有写 color"。
-        if (semantic.Length == 0) return;
-        var key = ctx.Reg.ResourceKey("brush", semantic);
-        if (key == null) { Log($"{el.GetType().Name}.{prop} 的颜色语义名 '{semantic}' 不在 tokens.v1.json"); return; }
-        el.SetResourceReference(target, key);
-    }
+        => ApplyTokenSlot(node, prop, ctx, el, "brush", fallback, key =>
+            el.SetResourceReference(target, key));
 
     /// <summary>
     /// 字号槽位。**必须传 DP**：<c>TextBlock.FontSizeProperty</c> 与 <c>Control.FontSizeProperty</c>
@@ -394,13 +384,64 @@ public static class UiRenderer
     /// </summary>
     private static void ApplyFontSize(UiNode node, string prop, Ctx ctx, FrameworkElement el,
                                       DependencyProperty fontProperty)
+        => ApplyTokenSlot(node, prop, ctx, el, "font", null, key =>
+            el.SetResourceReference(fontProperty, key));
+
+    /// <summary>
+    /// token 槽位（颜色/字号/圆角）的**统一取值路径**。支持两种来源：
+    /// <list type="bullet">
+    /// <item>字面语义名（<c>color: accent</c>）—— 直接查表。</item>
+    /// <item><b>绑定</b>（<c>color: "{day.level}"</c>）—— <b>语义名由数据给</b>。
+    /// 这是 P2 才加上的：每日活跃的行色、日历的格子深浅、看板的条目色都是"数据算出来的"，
+    /// 而**计算归数据源**（ADR-0017 §1：YAML 不做运算），所以数据源返回语义名、渲染器查表。
+    /// 校验器早就允许这样（<c>CheckToken</c> 对绑定直接放行），缺的只是渲染器这一侧。</item>
+    /// </list>
+    ///
+    /// <para>绑定时**登记重求值**：数据变了，颜色/字号要跟着变（否则就是"首帧对、之后不更新"）。</para>
+    /// </summary>
+    private static void ApplyTokenSlot(UiNode node, string prop, Ctx ctx, FrameworkElement el,
+                                       string kind, string? fallback, Action<string> applyKey)
     {
-        var semantic = Prop(node, prop);
-        if (semantic.Length == 0) return;
-        var key = ctx.Reg.ResourceKey("font", semantic);
-        if (key == null) { Log($"{el.GetType().Name}.{prop} 的字号语义名 '{semantic}' 不在 tokens.v1.json"); return; }
-        el.SetResourceReference(fontProperty, key);
+        var raw = Prop(node, prop);
+        if (raw.Length == 0) raw = fallback ?? "";
+        // 未声明且**没有**默认值（fallback=null）⇒ 不设局部值，交给控件的隐式样式。
+        // 这是有意留的口子：Button/Toggle 在 Controls.xaml 里有隐式样式，而那个样式
+        // **本身就挂了主题资源**（绑定 AppSettings，会跟随换肤）—— 给它们设局部值反而会
+        // 盖掉样式。判据是"这个控件有没有主题隐式样式"，不是"有没有写 color"。
+        if (raw.Length == 0) return;
+
+        void Apply(string semantic)
+        {
+            if (semantic.Length == 0) return;
+            var key = ctx.Reg.ResourceKey(kind, semantic);
+            if (key == null)
+            {
+                Log($"{el.GetType().Name}.{prop} 的 {kind} 语义名 '{semantic}' 不在 tokens.v1.json");
+                return;
+            }
+            applyKey(key);
+        }
+
+        if (raw.Length >= 2 && raw[0] == '{' && raw[^1] == '}')
+        {
+            var path = raw[1..^1];
+            void Eval()
+            {
+                if (ctx.Data != null && ctx.Data.TryGet(path, out var v)) Apply(v?.ToString() ?? "");
+                else Log($"{el.GetType().Name}.{prop} 的 {kind} 绑定 '{raw}' 取不到（数据源未提供）");
+            }
+            ctx.Rebinders.Add(Eval);
+            Eval();
+            return;
+        }
+
+        Apply(raw);
     }
+
+    /// <summary>
+    /// 字号槽位。**必须传 DP**：<c>TextBlock.FontSizeProperty</c> 与 <c>Control.FontSizeProperty</c>
+    /// 是两个不同的依赖属性，按 <c>Control</c> 收参会让 TextBlock 系编译不过。
+    /// </summary>
 
     private static double Num(string s, double fallback) =>
         double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : fallback;

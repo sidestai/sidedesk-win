@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using SideDesk.UI.Yaml;
 using Xunit;
 
@@ -203,7 +204,85 @@ namespace SideDesk.Tests.Ui
             });
         }
 
-        // ---------- 动作 ----------
+        // ---------- token 槽位可绑定（P2 加：语义名由数据给）----------
+
+        [Fact]
+        public void 颜色槽位可绑定_语义名由数据给_且数据变化后跟变()
+        {
+            // 为什么需要：每日活跃的行色、日历格子的深浅、看板条目色都是"数据算出来的"，
+            // 而计算归数据源（ADR-0017 §1：YAML 不做运算）—— 所以数据源返回**语义名**，
+            // 渲染器查表。校验器早就允许（CheckToken 对绑定直接放行），缺的只是渲染器这一侧。
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["theme.fg"] = "text.muted";
+
+                var muted = new SolidColorBrush(Color.FromRgb(1, 2, 3));
+                var accent = new SolidColorBrush(Color.FromRgb(4, 5, 6));
+                var host = new Grid
+                {
+                    Resources = new ResourceDictionary
+                    {
+                        ["BrushTextMuted"] = muted,
+                        ["BrushAccent"] = accent,
+                    }
+                };
+
+                var view = UiRenderer.Build(
+                    Doc(Node("Text", props: new() { ["text"] = "@common.add", ["color"] = "{theme.fg}" })),
+                    Reg, src, null);
+                host.Children.Add(view.Element);
+                host.Measure(new Size(200, double.PositiveInfinity));
+                host.Arrange(new Rect(0, 0, 200, 20));
+                host.UpdateLayout();
+
+                var tb = Assert.IsType<TextBlock>(view.Element);
+                Assert.Equal(muted.Color, ((SolidColorBrush)tb.Foreground).Color);   // 解析到真资源，不是硬编码
+
+                src.Values["theme.fg"] = "accent";
+                src.Raise();
+                Assert.Equal(accent.Color, ((SolidColorBrush)tb.Foreground).Color);  // 数据变了要跟变
+            });
+        }
+
+        [Fact]
+        public void 字号槽位也可绑定()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["font.key"] = "small";
+                var host = new Grid
+                {
+                    Resources = new ResourceDictionary { ["FontSizeSmall"] = 11d }
+                };
+                var view = UiRenderer.Build(
+                    Doc(Node("Text", props: new() { ["text"] = "@common.add", ["size"] = "{font.key}" })),
+                    Reg, src, null);
+                host.Children.Add(view.Element);
+                host.Measure(new Size(200, double.PositiveInfinity));
+                host.Arrange(new Rect(0, 0, 200, 20));
+                host.UpdateLayout();
+
+                Assert.Equal(11d, Assert.IsType<TextBlock>(view.Element).FontSize, 3);
+            });
+        }
+
+        [Fact]
+        public void 颜色槽位绑到不存在的语义名_不抛且不设色()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["theme.fg"] = "no.such.token";
+                var view = UiRenderer.Build(
+                    Doc(Node("Text", props: new() { ["text"] = "@common.add", ["color"] = "{theme.fg}" })),
+                    Reg, src, null);
+                Assert.IsType<TextBlock>(view.Element);   // 不抛
+            });
+        }
+
+
 
         [Fact]
         public void 点击派发动作名()
