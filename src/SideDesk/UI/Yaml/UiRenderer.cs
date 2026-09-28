@@ -30,6 +30,21 @@ public static class UiRenderer
     /// 已实现的节点类型。**必须与 <c>nodes.v1.json</c> 的 <c>nodes</c> 集合逐字相等** ——
     /// 权威道的漂移锁会断言这一点。新增节点 = 同时改这里与注册表（ADR-0017 §5）。
     /// </summary>
+    /// <summary>
+    /// 文本类槽位省略颜色时的默认语义名。**别删也别改成字面量** ——
+    /// 它必须仍在 tokens.v1.json 里，才满足 ADR-0017 §4 的"单一取色出口"
+    /// 与 ADR-0012 的 P6（"元素前景色必须挂主题资源"）。
+    /// </summary>
+    private const string DefaultTextColor = "text.main";
+
+    /// <summary>
+    /// **强调类**槽位省略时的默认语义名。<c>Meter</c> 的 <c>color</c> 是进度条填充、
+    /// <c>MetricCard</c> 的 <c>color</c> 是卡片底色 —— 二者省略时该得到的是强调色，
+    /// 不是正文色（迁移前的 <c>CreateMetricCard</c> 底色就是 <c>BrushAccent</c>，
+    /// 逐像素比对也要求这个默认值与它一致）。所以默认值**按槽位语义分两类**，不是全局一个。
+    /// </summary>
+    private const string DefaultAccentColor = "accent";
+
     public static readonly IReadOnlySet<string> RenderableTypes =
         new HashSet<string>(StringComparer.Ordinal)
         { "Stack", "Grid", "Section", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle" };
@@ -163,7 +178,7 @@ public static class UiRenderer
         var panel = new StackPanel();
         var header = new Emoji.Wpf.TextBlock();
         BindText(node, "label", ctx, here, v => header.Text = v);
-        ApplyBrush(node, "labelColor", ctx, header, TextBlock.ForegroundProperty);
+        ApplyBrush(node, "labelColor", ctx, header, TextBlock.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "labelSize", ctx, header, TextBlock.FontSizeProperty);
         header.Margin = new Thickness(4, 2, 4, 2);
         panel.Children.Add(header);
@@ -176,7 +191,7 @@ public static class UiRenderer
     private static UIElement RenderIcon(UiNode node, Ctx ctx)
     {
         var tb = new Emoji.Wpf.TextBlock { Text = Prop(node, "glyph") };
-        ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty);
+        ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "size", ctx, tb, TextBlock.FontSizeProperty);
         return tb;
     }
@@ -191,7 +206,7 @@ public static class UiRenderer
             Minimum = 0,
             Maximum = 100
         };
-        ApplyBrush(node, "color", ctx, bar, Control.ForegroundProperty);
+        ApplyBrush(node, "color", ctx, bar, Control.ForegroundProperty, DefaultAccentColor);
         BindProp(node, "value", ctx, here, v => bar.Value = Num(v, 0));
         BindProp(node, "max", ctx, here, v =>
         {
@@ -205,7 +220,7 @@ public static class UiRenderer
     {
         var tb = new TextBlock();
         BindText(node, "text", ctx, here, v => tb.Text = v);
-        ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty);
+        ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "size", ctx, tb, TextBlock.FontSizeProperty);
         if (Prop(node, "wrap") == "true") tb.TextWrapping = TextWrapping.Wrap;
         return tb;
@@ -222,7 +237,7 @@ public static class UiRenderer
             Margin = new Thickness(0, 3, 0, 3)
         };
         BindText(node, "label", ctx, here, v => btn.Content = v);
-        ApplyBrush(node, "color", ctx, btn, Control.ForegroundProperty);
+        ApplyBrush(node, "color", ctx, btn, Control.ForegroundProperty, null);
         ApplyFontSize(node, "size", ctx, btn, Control.FontSizeProperty);
         if (Prop(node, "enabled") is { Length: > 0 } en) btn.IsEnabled = en == "true";
 
@@ -278,8 +293,8 @@ public static class UiRenderer
         };
         BindText(node, "text", ctx, here, v => btn.Content = v);
         BindText(node, "tip", ctx, here, v => btn.ToolTip = v);
-        ApplyBrush(node, "color", ctx, btn, Control.BackgroundProperty);
-        ApplyBrush(node, "fg", ctx, btn, Control.ForegroundProperty);
+        ApplyBrush(node, "color", ctx, btn, Control.BackgroundProperty, DefaultAccentColor);
+        ApplyBrush(node, "fg", ctx, btn, Control.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "size", ctx, btn, Control.FontSizeProperty);
         return btn;
     }
@@ -349,11 +364,24 @@ public static class UiRenderer
         Eval();
     }
 
-    /// <summary>颜色槽位：语义名 → 资源键 → <c>SetResourceReference</c>（动态引用，随换肤生效）</summary>
+    /// <summary>
+    /// 颜色槽位：语义名 → 资源键 → <c>SetResourceReference</c>（动态引用，随换肤生效）。
+    ///
+    /// <para><b>声明省略时用 <paramref name="fallback"/>，绝不落到"继承"</b>：
+    /// 靠继承就是 ADR-0012 的 P6 坑（"宿主底色一变即破相"）。而 P6 的既有门禁
+    /// （<c>check-style</c> 的 <c>new TextBlock\s*[\{{\r]</c> 正则）**看不见渲染器造的控件** ——
+    /// 它只匹配对象初始化器写法，而这里是工厂方法 <c>new TextBlock()</c>。
+    /// 所以这条覆盖必须放在渲染器里：**省略 = 取主题默认值，永不是"没设"**。</para>
+    /// </summary>
     private static void ApplyBrush(UiNode node, string prop, Ctx ctx, FrameworkElement el,
-                                   DependencyProperty target)
+                                   DependencyProperty target, string? fallback)
     {
         var semantic = Prop(node, prop);
+        if (semantic.Length == 0) semantic = fallback ?? "";
+        // 未声明且**没有**默认值（fallback=null）⇒ 不设局部值，交给控件的隐式样式。
+        // 这是有意留的口子：Button/Toggle 在 Controls.xaml 里有隐式样式，而那个样式
+        // **本身就挂了主题资源**（绑定 AppSettings，会跟随换肤）—— 给它们设局部值反而会
+        // 盖掉样式。判据是"这个控件有没有主题隐式样式"，不是"有没有写 color"。
         if (semantic.Length == 0) return;
         var key = ctx.Reg.ResourceKey("brush", semantic);
         if (key == null) { Log($"{el.GetType().Name}.{prop} 的颜色语义名 '{semantic}' 不在 tokens.v1.json"); return; }
