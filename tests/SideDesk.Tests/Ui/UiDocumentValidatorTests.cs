@@ -107,8 +107,12 @@ body:
         }
 
         [Fact]
-        public void Repeat缺repeat_报错()
+        public void Repeat此刻不可用_报未知节点()
         {
+            // Repeat 在 P0 曾被注册，但 P1 实现渲染器时发现它需要**集合绑定 + 子作用域**
+            // （repeat.source / repeat.as），而 P1 的两张试点卡都不需要它 —— 于是移回
+            // reserved.planned，等 P2 的首批列表型卡片（待办、剪贴板）一起做，那时才有真实用例可验。
+            // 这条测试钉住的是 ADR-0017 §6 的原则：**注册表说支持、实现还没有**是不允许的。
             var errs = Validate("""
 schema: sideui/v1
 title: "@common.x"
@@ -119,7 +123,18 @@ body:
       props:
         text: "{item.label}"
 """);
-            Assert.Contains(errs, e => e.Contains("必须声明 repeat"));
+            Assert.Contains(errs, e => e.Contains("未知节点类型 'Repeat'"));
+        }
+
+        [Fact]
+        public void 注册表_节点集合必须与渲染器实现逐字相等()
+        {
+            // ADR-0017 §6 点名的"节点注册表与代码工厂的漂移锁"。
+            // 两个方向都会坏：注册了没实现的（YAML 通过校验但渲染时抛）与实现了没注册的
+            // （渲染器支持，但没有任何 YAML 能用它 —— 死代码）。
+            var registered = Reg.Nodes.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            var rendered = UiRenderer.RenderableTypes.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            Assert.Equal(registered, rendered);
         }
 
         [Fact]

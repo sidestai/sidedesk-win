@@ -638,6 +638,7 @@
   "nativePanel.browseForExe": "exe を参照して選択...",
   "nativePanel.browseTheWebIn": "独立ウィンドウでウェブを閲覧",
   "nativePanel.calendar": "📅 カレンダー",
+  "nativePanel.cardDeclFailed": "カード {0} の宣言を利用できません",
   "nativePanel.carouselNoFolderHint": "フォルダ未設定または画像なし\nタイトルバーの ▾ → 設定 をクリック",
   "nativePanel.center": "中央",
   "nativePanel.changeColumnCount": "列数を変更",

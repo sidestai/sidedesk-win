@@ -23,6 +23,8 @@ using System.Runtime.InteropServices;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Services.Plugins;
+using SideDesk.UI.Yaml;
+using SideDesk.UI.Yaml.Cards;
 using SideDesk.Windows;
 using SideDesk.Framework;
 
@@ -70,10 +72,8 @@ namespace SideDesk.Controls
         private double _originalWidth = 0;
         private const double EXPAND_WIDTH = 100;
 
-        // 系统指标卡片 UI 引用（CPU / 内存 / 网络，随系统信息卡片渲染创建）
-        private Button? _cpuValueButton;
-        private Button? _memoryValueButton;
-        private Button? _netValueButton;
+        // 系统指标卡片的 UI 引用已移除：CPU/内存/网络三块现在由 YAML 声明 + UiRenderer 渲染，
+        // 刷新经 IUiDataSource（SystemMetricsSource）而不是面板持有的控件引用（ADR-0017，P1）
 
         // 初始化标志
         private bool _isInitialized = false;
@@ -183,8 +183,8 @@ namespace SideDesk.Controls
             _mouseHookService = new MouseHookService();
             _mouseHookService.MouseDistanceChanged += OnMouseDistanceChanged;
 
-            // 系统指标（CPU/内存/网络）采样为进程级单例，常驻后台采样；面板订阅刷新（Unloaded 退订防泄漏）
-            SystemMetricsService.Instance.MetricsChanged += OnSystemMetricsChanged;
+            // 系统指标（CPU/内存/网络）采样为进程级单例，常驻后台采样。
+            // 订阅不在面板这里 —— 归卡片的数据源（SystemMetricsSource）所有，按需创建、随面板释放。
 
             // 启用拖放
             AllowDrop = true;
@@ -227,8 +227,9 @@ namespace SideDesk.Controls
             mobileVoice.SessionStopRequested -= VoiceQrPopup_OnSessionStop;
             mobileVoice.SessionAborted -= VoiceQrPopup_OnSessionAborted;
 
-            // 退订系统指标事件（单例常驻，不退订会泄漏面板）
-            SystemMetricsService.Instance.MetricsChanged -= OnSystemMetricsChanged;
+            // 释放系统指标数据源（它订阅着常驻单例，不释放会泄漏面板）
+            _sysMetricsSource?.Dispose();
+            _sysMetricsSource = null;
 
             StopServices();
         }
@@ -558,8 +559,8 @@ namespace SideDesk.Controls
                 PanelType.QuickGroup => BuildQuickGroupWidget(item),
                 PanelType.StickyNotes => BuildStickyNotesWidget(item),
                 PanelType.Clipboard => BuildClipboardWidget(item),
-                PanelType.SystemMonitor => BuildSystemMonitorWidget(item),
-                PanelType.UsageStats => BuildUsageStatsWidget(item),
+                PanelType.SystemMonitor => BuildYamlCard("system-monitor", item, "nativePanel.systemInfo"),
+                PanelType.UsageStats => BuildYamlCard("usage-stats", item, "nativePanel.usageStatistics"),
                 PanelType.AIChat => BuildAIChatWidget(item),
                 PanelType.FileArea => BuildFileAreaWidget(item),
                 PanelType.ClipboardHistory => BuildClipboardHistoryWidget(item),
@@ -1974,41 +1975,61 @@ namespace SideDesk.Controls
             }
         }
 
-        private UIElement BuildSystemMonitorWidget(PanelItem item)
+        // ---------------- 声明式卡片（ADR-0017，P1 试点：系统监控 + 使用统计）----------------
+        //
+        // 这里是"命令式构建"与"YAML 声明"的分界：渲染器只负责内容区，外框（标题/菜单/拖拽/缩放）
+        // 仍由 WrapWidget + ModuleControl 提供 —— 迁移只换内容构造，不换外壳。
+        // 声明缺失/不合法/渲染异常时**回退**到旧的 Build*（并记日志点名），保证卡片不会消失。
+
+        /// <summary>系统指标数据源。生命周期的归宿与既有的订阅一致：面板 Unloaded 时释放。</summary>
+        private SystemMetricsSource? _sysMetricsSource;
+
+        /// <summary>
+        /// 用 YAML 声明构建一张卡片；失败则渲染**降级卡片**（写明原因）。
+        ///
+        /// <para><b>为什么不保留旧的命令式实现做回退</b>：<c>check-ui-decoupling</c> 对基线内
+        /// ≥500 行的文件要求"只减不增"，保留旧实现会让行数不降反升 —— 这道门禁把"两套并存"
+        /// 从一种可选做法变成了明确禁止的事。所以回退走 <c>git revert</c>，而不是留死代码。
+        /// 代价是失败时卡片不能退回旧外观，故必须有**看得见的降级态**（不是静默消失）。</para>
+        ///
+        /// <para>这与 ADR-0018 §6 的降级基调一致：**绝不显示伪造的空值**，要显示原因。</para>
+        /// </summary>
+        private UIElement BuildYamlCard(string cardId, PanelItem item, string fallbackTitleKey)
         {
-            // 只展示系统指标：键盘敲击与鼠标移动计数不进卡片（底部状态栏已有常驻展示，
-            // 卡片里再放一份属于重复信息且挤占 CPU/内存/网络的纵向空间）；钩子服务仍照常运行供状态栏取数
-            var container = new StackPanel();
-            CreateCpuPanel(container);
-            CreateMemoryPanel(container);
-            CreateNetworkPanel(container);
-            return WrapWidget(Framework.Lang.T("nativePanel.systemInfo"), container, item);
+            IUiDataSource? data = cardId switch
+            {
+                "system-monitor" => _sysMetricsSource ??= new SystemMetricsSource(),
+                _ => null
+            };
+
+            var actions = new DelegateUiActionHost(InvokeCardAction);
+            var view = UiCardHost.Build(cardId, data, actions, out var reason);
+            if (view != null)
+                return WrapWidget(UiCardHost.ResolveTitle(view.Document, data), view.Element, item);
+
+            // 降级：原因写给用户看（不是空白卡片），完整原因进日志
+            Framework.RuntimeLog.Warn("ui.yaml", $"卡片 {cardId} 降级（声明不可用）：{reason}");
+            var tip = new TextBlock
+            {
+                Text = Framework.Lang.TF("nativePanel.cardDeclFailed", cardId),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(6),
+                ToolTip = reason
+            };
+            tip.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
+            tip.SetResourceReference(TextBlock.FontSizeProperty, "FontSizeSmall");
+            return WrapWidget(Framework.Lang.T(fallbackTitleKey), tip, item);
         }
 
-        private UIElement BuildUsageStatsWidget(PanelItem item)
+        /// <summary>YAML 里 <c>events.click</c> 的动作名 → 本面板的既有处理器。未知动作名返回 false（渲染器会记日志）。</summary>
+        private bool InvokeCardAction(string action)
         {
-            var container = new StackPanel();
-            var btn = new Button
+            switch (action)
             {
-                Content = Framework.Lang.T("nativePanel.viewUsageStatistics"),
-                Height = 28,
-                Margin = new Thickness(0, 3, 0, 3),
-                Cursor = Cursors.Hand
-            };
-            btn.Click += (s, e) => UsageStatsButton_Click(s, e);
-            container.Children.Add(btn);
-
-            var taskbarBtn = new Button
-            {
-                Content = Framework.Lang.T("nativePanel.taskbarMarker"),
-                Height = 28,
-                Margin = new Thickness(0, 3, 0, 3),
-                Cursor = Cursors.Hand
-            };
-            taskbarBtn.Click += (s, e) => TaskbarOverlayButton_Click(s, e);
-            container.Children.Add(taskbarBtn);
-
-            return WrapWidget(Framework.Lang.T("nativePanel.usageStatistics"), container, item);
+                case "usage-stats.open": UsageStatsButton_Click(this, new RoutedEventArgs()); return true;
+                case "usage-stats.taskbar": TaskbarOverlayButton_Click(this, new RoutedEventArgs()); return true;
+                default: return false;
+            }
         }
 
         private UIElement BuildAIChatWidget(PanelItem item)
@@ -7559,76 +7580,6 @@ namespace SideDesk.Controls
             {
                 mouseDistText.Text = $"🖱 {MouseHookService.FormatDistance(distance)}";
                 mouseDistText.ToolTip = FormatMouseDistanceTooltip(distance);
-            });
-        }
-
-        /// <summary>通用系统指标数字块：图标自带语义、撑满整行、Accent 底色。</summary>
-        private Button CreateMetricCard(string content, string toolTip)
-        {
-            return new Button
-            {
-                Content = content,
-                ToolTip = toolTip,
-                Height = 28,
-                Margin = new Thickness(4, 2, 4, 2), Padding = new Thickness(2),
-                Background = (Brush)FindResource("BrushAccent"),
-                Foreground = (Brush)FindResource("BrushTextMain"), BorderThickness = new Thickness(0),
-                FontSize = 12, FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Center
-            };
-        }
-
-        private static string FormatMemGB(ulong bytes) => $"{bytes / 1073741824.0:0.0} GB";
-
-        /// <summary>字节/秒 速率格式化：不足 1KB 显示 0K，KB 级取整，MB 级一位小数。</summary>
-        private static string FormatNetRate(double bytesPerSec)
-        {
-            if (bytesPerSec < 1024) return "0K";
-            if (bytesPerSec < 1048576) return $"{bytesPerSec / 1024:0}K";
-            return $"{bytesPerSec / 1048576:0.0}M";
-        }
-
-        // CPU / 内存 / 网络三块的可见文本与 ToolTip 生成（仅用图标+数字+单位，无翻译词）
-        private static string CpuText(SystemMetrics? m) => m == null || m.CpuPercent < 0 ? "🖥 --" : $"🖥 {m.CpuPercent:0}%";
-        private static string CpuTip(SystemMetrics? m) => m == null || m.CpuPercent < 0 ? "CPU --" : $"CPU {m.CpuPercent:0}%";
-        private static string MemText(SystemMetrics? m) => m == null || m.MemoryTotalBytes == 0 ? "🧠 --" : $"🧠 {m.MemoryPercent}%";
-        private static string MemTip(SystemMetrics? m) => m == null || m.MemoryTotalBytes == 0 ? "RAM --"
-            : $"{FormatMemGB(m.MemoryUsedBytes)} / {FormatMemGB(m.MemoryTotalBytes)} ({m.MemoryPercent}%)";
-        private static string NetText(SystemMetrics? m) => m == null ? "🌐 --" : $"🌐 {FormatNetRate(m.NetDownBytesPerSec + m.NetUpBytesPerSec)}/s";
-        private static string NetTip(SystemMetrics? m) => m == null ? "NET --"
-            : $"↓ {FormatNetRate(m.NetDownBytesPerSec)}/s  ↑ {FormatNetRate(m.NetUpBytesPerSec)}/s";
-
-        private void CreateCpuPanel(StackPanel container)
-        {
-            var m = SystemMetricsService.Instance.Last;
-            _cpuValueButton = CreateMetricCard(CpuText(m), CpuTip(m));
-            container.Children.Add(_cpuValueButton);
-        }
-
-        private void CreateMemoryPanel(StackPanel container)
-        {
-            var m = SystemMetricsService.Instance.Last;
-            _memoryValueButton = CreateMetricCard(MemText(m), MemTip(m));
-            container.Children.Add(_memoryValueButton);
-        }
-
-        private void CreateNetworkPanel(StackPanel container)
-        {
-            var m = SystemMetricsService.Instance.Last;
-            _netValueButton = CreateMetricCard(NetText(m), NetTip(m));
-            container.Children.Add(_netValueButton);
-        }
-
-        /// <summary>系统指标更新回调（后台线程触发）：切回 UI 线程刷新 CPU/内存/网络三块；无对应卡片（引用为空）时跳过。</summary>
-        private void OnSystemMetricsChanged(SystemMetrics m)
-        {
-            if (_cpuValueButton == null && _memoryValueButton == null && _netValueButton == null) return;
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (_cpuValueButton != null) { _cpuValueButton.Content = CpuText(m); _cpuValueButton.ToolTip = CpuTip(m); }
-                if (_memoryValueButton != null) { _memoryValueButton.Content = MemText(m); _memoryValueButton.ToolTip = MemTip(m); }
-                if (_netValueButton != null) { _netValueButton.Content = NetText(m); _netValueButton.ToolTip = NetTip(m); }
             });
         }
 

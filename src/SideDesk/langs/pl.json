@@ -638,6 +638,7 @@
   "nativePanel.browseForExe": "Przeglądaj exe...",
   "nativePanel.browseTheWebIn": "Przeglądaj internet w osobnym oknie",
   "nativePanel.calendar": "📅 Kalendarz",
+  "nativePanel.cardDeclFailed": "Karta {0}: deklaracja niedostępna",
   "nativePanel.carouselNoFolderHint": "Nie ustawiono folderu lub brak obrazów\nKliknij ▾ na pasku tytułu → Ustawienia",
   "nativePanel.center": "Środek",
   "nativePanel.changeColumnCount": "Zmień liczbę kolumn",

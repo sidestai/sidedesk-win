@@ -638,6 +638,7 @@
   "nativePanel.browseForExe": "Выбрать exe...",
   "nativePanel.browseTheWebIn": "Просмотр веб-страниц в отдельном окне",
   "nativePanel.calendar": "📅 Календарь",
+  "nativePanel.cardDeclFailed": "Карточка {0}: объявление недоступно",
   "nativePanel.carouselNoFolderHint": "Папка не задана или нет изображений\nНажмите ▾ на панели заголовка → Настройки",
   "nativePanel.center": "По центру",
   "nativePanel.changeColumnCount": "Изменить число столбцов",

@@ -638,6 +638,7 @@
   "nativePanel.browseForExe": "Browse for exe...",
   "nativePanel.browseTheWebIn": "Browse the web in a standalone window",
   "nativePanel.calendar": "📅 Calendar",
+  "nativePanel.cardDeclFailed": "Card {0}: declaration unavailable",
   "nativePanel.carouselNoFolderHint": "No folder set or no images\nClick ▾ in the title bar → Settings",
   "nativePanel.center": "Center",
   "nativePanel.changeColumnCount": "Change column count",

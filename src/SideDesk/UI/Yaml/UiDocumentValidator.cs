@@ -308,6 +308,11 @@ public static class UiDocumentValidator
             case "any":
                 break;
 
+            // glyph 是**唯一允许字面量**的文本槽位（图标不翻译，ADR-0017 §3）。
+            // 有意不做任何检查 —— 加了检查就等于给图标槽位塞进 i18n 约束，与 ADR 相悖。
+            case "glyph":
+                break;
+
             default:
                 errs.Add($"{source}: {where}.{name} 的 kind '{spec.Kind}' 不在 propKinds 里（注册表有问题）");
                 break;

@@ -638,6 +638,7 @@
   "nativePanel.browseForExe": "Exe'ye göz at...",
   "nativePanel.browseTheWebIn": "Bağımsız bir pencerede web'de gezinin",
   "nativePanel.calendar": "📅 Takvim",
+  "nativePanel.cardDeclFailed": "Kart {0}: bildirim kullanılamıyor",
   "nativePanel.carouselNoFolderHint": "Klasör ayarlanmadı veya resim yok\nBaşlık çubuğundaki ▾ → Ayarlar'a tıklayın",
   "nativePanel.center": "Orta",
   "nativePanel.changeColumnCount": "Sütun sayısını değiştir",

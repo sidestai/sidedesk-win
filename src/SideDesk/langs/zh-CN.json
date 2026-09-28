@@ -638,6 +638,7 @@
   "nativePanel.browseForExe": "浏览选择 exe...",
   "nativePanel.browseTheWebIn": "在独立窗口中浏览网页",
   "nativePanel.calendar": "📅 日历",
+  "nativePanel.cardDeclFailed": "卡片 {0} 的声明不可用",
   "nativePanel.carouselNoFolderHint": "未设置目录或无图片\n点标题栏 ▾ → 设置",
   "nativePanel.center": "居中",
   "nativePanel.changeColumnCount": "修改列数",

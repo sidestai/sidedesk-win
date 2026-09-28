@@ -638,6 +638,7 @@
   "nativePanel.browseForExe": "Exe auswählen...",
   "nativePanel.browseTheWebIn": "Web in einem eigenständigen Fenster durchsuchen",
   "nativePanel.calendar": "📅 Kalender",
+  "nativePanel.cardDeclFailed": "Karte {0}: Deklaration nicht verfügbar",
   "nativePanel.carouselNoFolderHint": "Kein Ordner festgelegt oder keine Bilder\nKlicken Sie auf ▾ in der Titelleiste → Einstellungen",
   "nativePanel.center": "Zentriert",
   "nativePanel.changeColumnCount": "Spaltenanzahl ändern",

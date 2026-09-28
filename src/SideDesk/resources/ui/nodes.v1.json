@@ -1,10 +1,12 @@
 {
   "_readme": "UI 节点注册表（ADR-0017）。YAML 里的 type 必须在此；props / bind / events 的键必须在该 type 声明的集合内；根对象的未知键一律 ERROR（不宽容解析 —— 宽容会让拼错静默生效）。v1 **不开放插件自定义节点**：那等于在渲染路径上跑插件代码，与能力最小化冲突；插件的扩展点是宿主节点 PluginHost。",
+  "_rule": "本表的 nodes 集合 **必须与 UiRenderer.RenderableTypes 逐字相等** —— 权威道的漂移锁会断言。注册一个没有渲染实现的节点，就是 ADR-0017 §6 说的『注册表说支持、实现还没有』，planed 列表存在的意义正是避免它。",
   "schema": "ui/nodes/v1",
 
   "propKinds": {
-    "_readme": "属性值的类型契约，由 check-ui-yaml.ps1 与渲染器共同遵守。textToken 只接受 @key 或 {path}；colorToken/sizeToken/radiusToken 只接受 tokens.v1.json 里的语义名；number/bool 是自由字面量（门禁不管间距与尺寸，只管主题耦合的四类）。",
+    "_readme": "属性值的类型契约，由 check-ui-yaml.ps1 与渲染器共同遵守。textToken 只接受 @key 或 {path}；glyph 是**唯一允许字面量**的文本槽位（图标不翻译，ADR-0017 §3）；colorToken/sizeToken/radiusToken 只接受 tokens.v1.json 里的语义名；number/bool 是自由字面量（门禁不管间距与尺寸，只管主题耦合的四类）。",
     "textToken": "只接受 '@domain.key'（走 Lang.T）或 '{path}'（数据绑定）",
+    "glyph": "字面量文本，不翻译、不绑定（图标槽位专用）",
     "colorToken": "tokens.v1.json 的 brush 语义名",
     "sizeToken": "tokens.v1.json 的 font 语义名",
     "radiusToken": "tokens.v1.json 的 radius 语义名",
@@ -25,26 +27,18 @@
       "events": []
     },
     "Grid": {
-      "summary": "网格布局容器（列数可变）",
+      "summary": "等宽网格容器（列数固定）",
       "children": true,
       "props": { "columns": "number", "gap": "number" },
-      "bindable": { "columns": "number" },
+      "bindable": {},
       "events": []
     },
     "Section": {
-      "summary": "带小标题的分组（如 CPU / 内存 / 网络 三块）",
+      "summary": "带小标题的分组（如 CPU / 内存 / 网络 三块）。标题的颜色与字号由声明给出 —— 渲染器不替声明决定外观，否则同一份 YAML 在不同卡片上会长得不一样",
       "children": true,
-      "props": { "label": "textToken" },
+      "props": { "label": "textToken", "labelColor": "colorToken", "labelSize": "sizeToken" },
       "bindable": {},
       "events": []
-    },
-    "Repeat": {
-      "summary": "按数据源展开子节点；repeat.source 是 UiViewModel 里的集合名，repeat.as 是子作用域里的项名",
-      "children": true,
-      "props": {},
-      "bindable": {},
-      "events": [],
-      "requires": { "repeat": ["source", "as"] }
     },
     "Text": {
       "summary": "文本",
@@ -59,10 +53,10 @@
       "events": []
     },
     "Icon": {
-      "summary": "图标（emoji 或字形）。icon 是唯一豁免 i18n 的文本槽位 —— 它不翻译",
+      "summary": "图标（emoji 或字形）。glyph 是唯一豁免 i18n 的文本槽位 —— 它不翻译",
       "children": false,
       "props": {
-        "glyph": "textToken",
+        "glyph": "glyph",
         "size": "sizeToken",
         "color": "colorToken"
       },
@@ -70,10 +64,23 @@
       "events": []
     },
     "Meter": {
-      "summary": "数值条（CPU/内存占用这类）。value/max 来自绑定，不是字面量",
+      "summary": "数值条（CPU/内存占用这类）。value/max 是绑定，不是字面量",
       "children": false,
       "props": { "color": "colorToken", "height": "number" },
       "bindable": { "value": "number", "max": "number" },
+      "events": []
+    },
+    "MetricCard": {
+      "summary": "指标卡（一行图标+数字+单位，悬停显示明细）。系统监控那张卡的三块就是它",
+      "children": false,
+      "props": {
+        "text": "textToken",
+        "tip": "textToken",
+        "color": "colorToken",
+        "fg": "colorToken",
+        "size": "sizeToken"
+      },
+      "bindable": {},
       "events": []
     },
     "Button": {
@@ -81,28 +88,30 @@
       "children": false,
       "props": {
         "label": "textToken",
-        "icon": "textToken",
-        "size": "sizeToken",
         "color": "colorToken",
-        "enabled": "bool",
-        "variant": { "kind": "choice", "values": ["standard", "primary", "ghost"] }
+        "size": "sizeToken",
+        "enabled": "bool"
       },
-      "bindable": { "enabled": "bool", "variant": "choice", "label": "textToken" },
+      "bindable": {},
       "events": ["click"]
     },
     "Toggle": {
       "summary": "开关",
       "children": false,
       "props": { "label": "textToken", "size": "sizeToken" },
-      "bindable": { "checked": "bool" },
+      "bindable": {},
       "events": ["change"]
     }
   },
 
   "reserved": {
-    "_readme": "以下节点在后续期次加入注册表（列在这里是为了让评审看到边界，但它们**尚未实现**，此刻用作 type 会被门禁拒绝）。",
+    "_readme": "以下节点**尚未实现**（写在这里是为了让评审看到边界）。此刻用作 type 会被门禁拒绝 —— 这是有意的：避免『注册表说支持、实现还没有』。上线一个节点 = 同时改本表与 UiRenderer。",
     "planned": [
-      "List", "Badge", "CalendarGrid", "Carousel", "FileDrop", "WebView", "PluginHost"
-    ]
+      "Repeat", "List", "Badge", "CalendarGrid", "Carousel", "FileDrop", "WebView", "PluginHost"
+    ],
+    "plannedWhy": {
+      "Repeat": "需要**集合绑定 + 子作用域**（repeat.source / repeat.as）—— 与 P2 的首批列表型卡片（待办、剪贴板）一起做，那时才有真实用例可验",
+      "其余": "随各自的卡片期次加入"
+    }
   }
 }

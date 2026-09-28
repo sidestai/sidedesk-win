@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using SideDesk.UI.Yaml;
+using Xunit;
+
+namespace SideDesk.Tests.Ui
+{
+    /// <summary>
+    /// 渲染器的行为测试（ADR-0017 §6 的权威道下半）。
+    ///
+    /// <para><b>为什么整个测试体跑在自建 STA 线程上</b>：两个理由，都踩过 ——
+    /// ① WPF 元素有**线程亲和性**，在 A 线程建、B 线程读会抛
+    /// "调用线程无法访问此对象"（第一版就是这样红的）；
+    /// ② 渲染器的数据变化回调经 <c>Dispatcher.BeginInvoke</c> 切回 UI 线程，而测试里没有消息循环，
+    /// 于是"数据变了会不会重绘"根本验不到。把建、改、断言放在同一个 STA 线程上，两个问题一起消失 ——
+    /// 这也正是真实应用里 UI 线程的样子。</para>
+    ///
+    /// <para><b>这些测试替掉了什么</b>：计划写明"迁移期间 UI 无自动化回归"，外观与行为**必须人工核对**。
+    /// 这里能机器验的是：节点真的建得出来、绑定真的通、数据变化真的会重绘、
+    /// token 真的走动态资源引用而不是硬编码画刷。**外观对不对，这里验不了**，不要误读。</para>
+    /// </summary>
+    public class UiRendererTests
+    {
+        private static readonly UiRegistries Reg = UiCardHost.Registries;
+
+        /// <summary>在自建 STA 线程上跑完整个测试体（建元素 + 断言都在同一线程）</summary>
+        private static void Sta(Action body)
+        {
+            Exception? error = null;
+            var t = new Thread(() =>
+            {
+                try { body(); }
+                catch (Exception e) { error = e; }
+            });
+            t.SetApartmentState(ApartmentState.STA);
+            t.IsBackground = true;
+            t.Start();
+            Assert.True(t.Join(TimeSpan.FromSeconds(60)), "STA 线程未在 60s 内结束");
+            if (error != null) throw error;
+        }
+
+        private static UiNode Node(string type,
+            Dictionary<string, string>? props = null,
+            Dictionary<string, string>? bind = null,
+            Dictionary<string, string>? events = null,
+            List<UiNode>? children = null) =>
+            new(type,
+                props ?? new Dictionary<string, string>(StringComparer.Ordinal),
+                bind ?? new Dictionary<string, string>(StringComparer.Ordinal),
+                events ?? new Dictionary<string, string>(StringComparer.Ordinal),
+                children ?? new List<UiNode>(),
+                null);
+
+        private static UiDocument Doc(UiNode root, string title = "@common.add") =>
+            new() { Id = "test", Title = title, Root = root, Source = "test" };
+
+        private sealed class FakeSource : IUiDataSource
+        {
+            public readonly Dictionary<string, object?> Values = new(StringComparer.Ordinal);
+            public readonly List<string> Asked = new();
+            public event Action? Changed;
+            public bool TryGet(string path, out object? value)
+            {
+                Asked.Add(path);
+                if (Values.TryGetValue(path, out value)) return true;
+                value = null;
+                return false;
+            }
+            public void Raise() => Changed?.Invoke();
+        }
+
+        // ---------- 每个已注册节点都必须真的建得出来 ----------
+
+        [Fact]
+        public void 每个已注册节点都能渲染_且产出预期控件类型()
+        {
+            var expected = new Dictionary<string, Type>(StringComparer.Ordinal)
+            {
+                ["Stack"] = typeof(StackPanel),
+                ["Grid"] = typeof(System.Windows.Controls.Primitives.UniformGrid),
+                ["Section"] = typeof(StackPanel),
+                ["Text"] = typeof(TextBlock),
+                ["Icon"] = typeof(Emoji.Wpf.TextBlock),
+                ["Meter"] = typeof(ProgressBar),
+                ["MetricCard"] = typeof(Button),
+                ["Button"] = typeof(Button),
+                ["Toggle"] = typeof(CheckBox)
+            };
+            // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
+            Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),
+                         Reg.Nodes.Keys.OrderBy(x => x, StringComparer.Ordinal));
+
+            Sta(() =>
+            {
+                foreach (var (type, want) in expected)
+                {
+                    var node = type switch
+                    {
+                        "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
+                        "Icon" => Node(type, props: new() { ["glyph"] = "A" }),
+                        _ => Node(type)
+                    };
+                    var view = UiRenderer.Build(Doc(node), Reg, null, null);
+                    Assert.IsType(want, view.Element);
+                }
+            });
+        }
+
+        [Fact]
+        public void 未知节点类型_抛出并点名_绝不静默跳过()
+        {
+            Sta(() =>
+            {
+                var ex = Assert.ThrowsAny<Exception>(() => UiRenderer.Build(Doc(Node("Wizard")), Reg, null, null));
+                Assert.Contains("Wizard", ex.Message);
+            });
+        }
+
+        // ---------- 绑定 ----------
+
+        [Fact]
+        public void 绑定首帧取值_且数据变化后重绘()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["m.cpu"] = "CPU 41%";
+                var view = UiRenderer.Build(
+                    Doc(Node("MetricCard", props: new() { ["text"] = "{m.cpu}" })), Reg, src, null);
+                var btn = Assert.IsType<Button>(view.Element);
+                Assert.Equal("CPU 41%", btn.Content);
+
+                // 数据变了 → 重绘。这是迁移最容易漏的一环：首帧对了、之后不再更新
+                src.Values["m.cpu"] = "CPU 92%";
+                src.Raise();                       // 同一 STA 线程 ⇒ 同步重绘（真实应用里也是 UI 线程）
+                Assert.Equal("CPU 92%", btn.Content);
+            });
+        }
+
+        [Fact]
+        public void 取不到绑定路径_渲染成空且不抛()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                var view = UiRenderer.Build(
+                    Doc(Node("Text", props: new() { ["text"] = "{missing.path}" })), Reg, src, null);
+                Assert.Equal("", Assert.IsType<TextBlock>(view.Element).Text);
+            });
+        }
+
+        [Fact]
+        public void bind槽位_Meter的value与max()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["m.pct"] = "73";
+                src.Values["m.max"] = "100";
+                var node = Node("Meter", props: new() { ["height"] = "8" },
+                    bind: new() { ["value"] = "m.pct", ["max"] = "m.max" });
+                var bar = Assert.IsType<ProgressBar>(UiRenderer.Build(Doc(node), Reg, src, null).Element);
+
+                Assert.Equal(73d, bar.Value, 3);
+                Assert.Equal(100d, bar.Maximum, 3);
+                Assert.Equal(8d, bar.Height, 3);
+            });
+        }
+
+        // ---------- 主题 token 不是硬编码值 ----------
+
+        [Fact]
+        public void 颜色走动态资源引用_而非硬编码画刷()
+        {
+            // ADR-0017 §4 的可执行版本：代码里不出现 "BrushTextMuted" 字面量，
+            // 值来自 tokens.v1.json，落地形式是资源**引用**（随换肤生效）。
+            Sta(() =>
+            {
+                var node = Node("Text", props: new() { ["text"] = "@common.add", ["color"] = "text.muted" });
+                var tb = Assert.IsType<TextBlock>(UiRenderer.Build(Doc(node), Reg, null, null).Element);
+
+                var local = tb.ReadLocalValue(TextBlock.ForegroundProperty);
+                Assert.NotSame(DependencyProperty.UnsetValue, local);
+                Assert.IsNotType<System.Windows.Media.SolidColorBrush>(local);
+            });
+        }
+
+        [Fact]
+        public void 字号走动态资源引用_而非硬编码数值()
+        {
+            Sta(() =>
+            {
+                var node = Node("Text", props: new() { ["text"] = "@common.add", ["size"] = "small" });
+                var tb = Assert.IsType<TextBlock>(UiRenderer.Build(Doc(node), Reg, null, null).Element);
+
+                var local = tb.ReadLocalValue(TextBlock.FontSizeProperty);
+                Assert.NotSame(DependencyProperty.UnsetValue, local);
+                Assert.IsNotType<double>(local);
+            });
+        }
+
+        // ---------- 动作 ----------
+
+        [Fact]
+        public void 点击派发动作名()
+        {
+            Sta(() =>
+            {
+                var invoked = new List<string>();
+                var host = new DelegateUiActionHost(a => { invoked.Add(a); return true; });
+                var node = Node("Button", props: new() { ["label"] = "@common.add" },
+                    events: new() { ["click"] = "usage-stats.open" });
+                var btn = Assert.IsType<Button>(UiRenderer.Build(Doc(node), Reg, null, host).Element);
+
+                btn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.Equal(new[] { "usage-stats.open" }, invoked);
+            });
+        }
+
+        // ---------- 两张试点卡的真实声明 ----------
+
+        [Theory]
+        [InlineData("system-monitor")]
+        [InlineData("usage-stats")]
+        public void 试点卡的真实声明_能通过校验并渲染(string cardId)
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                foreach (var p in SideDesk.UI.Yaml.Cards.SystemMetricsSource.Paths) src.Values[p] = "x";
+                var view = UiCardHost.Build(cardId, src, new DelegateUiActionHost(_ => true), out _);
+                Assert.NotNull(view);
+                Assert.NotNull(view!.Element);
+            });
+        }
+
+        [Fact]
+        public void 系统监控卡_三块指标卡_且标题取自声明()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["metrics.cpuText"] = "CPU";
+                var view = UiCardHost.Build("system-monitor", src, new DelegateUiActionHost(_ => true), out _)!;
+
+                var panel = Assert.IsType<StackPanel>(view.Element);
+                Assert.Equal(3, panel.Children.Count);
+                foreach (UIElement child in panel.Children) Assert.IsType<Button>(child);
+
+                // 标题槽位 @nativePanel.systemInfo → 走 Lang.T，不是把键原样显示
+                var title = UiCardHost.ResolveTitle(view.Document, src);
+                Assert.False(title.StartsWith("@"), $"标题没有被解析成文案，拿到的是 '{title}'");
+                Assert.NotEqual("", title);
+            });
+        }
+
+        [Fact]
+        public void 使用统计卡_两个按钮_动作名带模块前缀()
+        {
+            Sta(() =>
+            {
+                var view = UiCardHost.Build("usage-stats", null, new DelegateUiActionHost(_ => true), out _)!;
+                var panel = Assert.IsType<StackPanel>(view.Element);
+                Assert.Equal(2, panel.Children.Count);
+
+                var actions = UiDocumentLoader.Walk(view.Document.Root)
+                    .SelectMany(n => n.Events.Values).ToList();
+                Assert.Equal(2, actions.Count);
+                foreach (var a in actions) Assert.StartsWith("usage-stats.", a);
+            });
+        }
+
+        [Fact]
+        public void 声明缺失_返回null并给出原因()
+        {
+            Sta(() =>
+            {
+                var view = UiCardHost.Build("no-such-card", null, null, out var reason);
+                Assert.Null(view);
+                Assert.False(string.IsNullOrEmpty(reason));
+            });
+        }
+    }
+}

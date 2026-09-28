@@ -80,14 +80,29 @@ foreach ($node in $nodeTable.Values) {
         }
     }
 }
-# icon 是文本槽位的**唯一豁免**（它不翻译，是字形/emoji）
-$textProps.Remove('icon') | Out-Null
+# 图标槽位的豁免**由 kind 表达，不由属性名表达**：`glyph` 不是 textToken，所以它压根不会被加进
+# $textProps，无需在这里按名字特判。
+# 历史：这里原有一行 `$textProps.Remove('icon')`，但注册表里的图标槽位叫 `glyph`
+# （Button.icon 在 P1 从注册表移除了），那行于是变成**删不掉任何东西的死代码** ——
+# 名称型特例会随改名静默失效。这也是把它换成 kind 判定的原因。
 
 # 所有在注册表里出现过的属性名（用于"拼错检测"）
 $knownProps = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($node in $nodeTable.Values) {
     foreach ($pp in $node.props.PSObject.Properties)  { [void]$knownProps.Add($pp.Name) }
     foreach ($bp in $node.bindable.PSObject.Properties) { [void]$knownProps.Add($bp.Name) }
+}
+# 节点的**结构性键**与**事件名**也必须在白名单里，否则它们会被"拼错检测"误报成 WARN。
+# 结构性键是 YAML 的骨架（不是任何节点的 props）；事件名从注册表的 events 数组**推导**，
+# 而不是再手抄一份 —— 手抄的那份会随注册表改动静默过期。
+$knownKeys = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($k in $knownProps) { [void]$knownKeys.Add($k) }
+foreach ($k in @('schema','id','title','icon','category','card','backend','capabilities',
+                 'data','queries','body','actions','method','params','subscribe','kind',
+                 'module','name','version','summary',
+                 'type','props','bind','events','children','if','repeat')) { [void]$knownKeys.Add($k) }
+foreach ($node in $nodeTable.Values) {
+    foreach ($e in @($node.events)) { if ($e) { [void]$knownKeys.Add([string]$e) } }
 }
 foreach ($n in @('type','id','if','repeat','props','bind','events','children')) { [void]$knownProps.Add($n) }
 
@@ -156,7 +171,7 @@ function Test-YamlText([string]$rel, [string]$text, [System.Collections.Generic.
                 $errs.Add("$rel`:$no '$key' 的值 '$val' 不是 $which 语义名（见 tokens.v1.json）")
             }
         }
-        elseif (-not $knownProps.Contains($key) -and $key -notmatch '^(schema|id|title|icon|category|card|backend|capabilities|data|queries|body|actions|method|params|subscribe|kind|module|name|version|summary)$') {
+        elseif (-not $knownKeys.Contains($key)) {
             $wrns.Add("$rel`:$no 属性名 '$key' 从未在任何节点声明里出现（拼错？）")
         }
     }
