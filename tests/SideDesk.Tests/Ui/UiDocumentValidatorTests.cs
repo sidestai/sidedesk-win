@@ -352,7 +352,7 @@ body:
         {
             var root = JObject.Parse(File.ReadAllText(
                 Path.Combine(AppContext.BaseDirectory, "resources", "ui", "tokens.v1.json")));
-            return new[] { "brush", "color", "font", "radius", "other" }
+            return new[] { "brush", "color", "font", "radius", "constant", "other" }
                 .SelectMany(sec => ((JObject)root[sec]!).Properties()
                     .Select(p => (sec, p.Name, (string?)p.Value ?? "")))
                 .ToList();
@@ -424,12 +424,47 @@ body:
         {
             // 只存在于 XAML 默认值、没有任何代码覆盖它的键，换主题/换档位/开"减弱动态效果"时**不会变** ——
             // 那是最难发现的一类主题 bug：深色下看着对，切浅色才露。这里把它变成红灯。
+            //
+            // **constant 段例外**：那一段的语义就是"随包常量，刻意不随主题变"，
+            // 要求它有运行期写入点等于要求它跟随主题 —— 与它的定义相反。
+            // 它的正确性由下面那条**专门的**锁来管（必须放在与主题无关的样式表里）。
             var (_, runtime) = KeySources();
-            var stuck = TokenEntries().Where(e => !runtime.Contains(e.Key)).ToList();
+            var stuck = TokenEntries().Where(e => e.Section != "constant" && !runtime.Contains(e.Key)).ToList();
 
             Assert.True(stuck.Count == 0,
                 "以下 token 的资源键没有运行期写入点，不会跟随换肤/档位/无障碍设置变化：\n" +
                 string.Join("\n", stuck.Select(o => $"  {o.Section}.{o.Name} → {o.Key}")));
+        }
+
+        [Fact]
+        public void constant段的键_必须放在与主题无关的样式表里()
+        {
+            // constant 是"刻意不随主题变"的随包常量（如活跃度色阶）。放进 DarkTheme.xaml 的话，
+            // 浅色主题下就没人定义它 —— 那是一个只在切主题时才露的 bug。
+            // 所以它必须落在**与主题无关**的样式表（Styles.xaml / Controls.xaml）里。
+            var entries = TokenEntries().Where(e => e.Section == "constant").ToList();
+            Assert.NotEmpty(entries);   // 空的话这条会变成永远绿
+
+            foreach (var sheet in new[] { "Styles.xaml", "Controls.xaml" })
+            {
+                var xaml = File.ReadAllText(Path.Combine(RepoRoot(), "src", "SideDesk", "Themes", sheet));
+                var defined = Regex.Matches(xaml, "x:Key=\"([A-Za-z0-9_]+)\"")
+                                   .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+                entries.RemoveAll(e => defined.Contains(e.Key));
+            }
+            Assert.True(entries.Count == 0,
+                "以下常量没有出现在与主题无关的样式表里（Styles.xaml / Controls.xaml）：\n" +
+                string.Join("\n", entries.Select(o => $"  {o.Section}.{o.Name} → {o.Key}")));
+        }
+
+        [Fact]
+        public void constant段的语义名_必须被颜色槽位接受()
+        {
+            // 渲染器与校验器两侧都得认它（IsToken 与 ResourceKey 的回落规则必须一致），
+            // 否则会出现"校验过了但渲染时查不到键"。
+            Assert.True(Reg.IsToken("brush", "activity.level2"));
+            Assert.False(Reg.IsToken("font", "activity.level2"));   // 常量是颜色，不该出现在字号槽位
+            Assert.Equal("BrushActivityLevel2", Reg.ResourceKey("brush", "activity.level2"));
         }
 
         [Fact]

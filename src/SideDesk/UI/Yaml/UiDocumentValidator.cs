@@ -323,7 +323,7 @@ public static class UiDocumentValidator
                                    string where, string name, string kind, string value, bool isBinding)
     {
         if (isBinding) return;
-        if (!reg.TokensOf(kind).Contains(value, StringComparer.Ordinal))
+        if (!reg.IsToken(kind, value))
             errs.Add($"{source}: {where}.{name} 的值 '{value}' 不是 {kind} 语义名（见 tokens.v1.json）");
     }
 

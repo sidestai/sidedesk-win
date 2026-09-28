@@ -58,6 +58,10 @@ $brushTokens  = @($tokenReg.brush.PSObject.Properties.Name)
 $colorTokens  = @($tokenReg.color.PSObject.Properties.Name)
 $fontTokens   = @($tokenReg.font.PSObject.Properties.Name)
 $radiusTokens = @($tokenReg.radius.PSObject.Properties.Name)
+# 随包常量（tokens.v1.json 的 constant 段）：颜色类的**主题无关**常量（如活跃度色阶）。
+# 只对 brush 槽位生效 —— 与渲染器 UiRegistries.ResourceKey 的回落规则必须一致，
+# 否则会出现"一条道放过、另一条道拒"或"校验过了但渲染时查不到键"。
+$constTokens  = @($tokenReg.constant.PSObject.Properties.Name)
 
 # 节点名 → 声明（props / bindable / events）
 $nodeTable = @{}
@@ -167,7 +171,7 @@ function Test-YamlText([string]$rel, [string]$text, [System.Collections.Generic.
                 'font'   { $fontTokens }
                 'radius' { $radiusTokens }
             }
-            if ($val -notmatch $RxBinding -and ($table -notcontains $val)) {
+            if ($val -notmatch $RxBinding -and ($table -notcontains $val) -and -not ($which -eq 'brush' -and $constTokens -contains $val)) {
                 $errs.Add("$rel`:$no '$key' 的值 '$val' 不是 $which 语义名（见 tokens.v1.json）")
             }
         }

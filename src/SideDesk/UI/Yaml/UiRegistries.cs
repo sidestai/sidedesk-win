@@ -36,9 +36,25 @@ public sealed class UiRegistries
     /// 语义名 → 主题资源键（如 <c>brush</c> + <c>text.muted</c> → <c>BrushTextMuted</c>）。
     /// <b>渲染器取色只走这里</b> —— 于是代码里连一个 <c>"BrushTextMuted"</c> 字面量都不出现，
     /// 满足 <c>check-theme-coupling</c> 的「新文件耦合额度为 0」（ADR-0017 §4）。
+    ///
+    /// <para><c>brush</c> 段查不到时会回落到 <c>constant</c> 段（随包常量，见 tokens.v1.json）。
+    /// 回落只给颜色槽位 —— 常量是颜色，不该出现在字号/圆角槽位里。</para>
     /// </summary>
-    public string? ResourceKey(string kind, string name) =>
-        _tokenKeys.TryGetValue(kind, out var map) && map.TryGetValue(name, out var key) ? key : null;
+    public string? ResourceKey(string kind, string name) => ResourceKeyCore(kind, name);
+
+    private string? ResourceKeyCore(string kind, string name)
+    {
+        if (_tokenKeys.TryGetValue(kind, out var map) && map.TryGetValue(name, out var key)) return key;
+        if (kind == "brush" && _tokenKeys.TryGetValue("constant", out var c) && c.TryGetValue(name, out var ck))
+            return ck;
+        return null;
+    }
+
+    /// <summary>
+    /// 语义名是否合法（校验器用）。颜色槽位额外接受 <c>constant</c> 段的名字 ——
+    /// 这与渲染器的回落规则**必须一致**，否则会出现"校验过了但渲染时查不到键"。
+    /// </summary>
+    public bool IsToken(string kind, string name) => ResourceKeyCore(kind, name) != null;
 
     /// <summary>注册表里出现过的全部属性名（props ∪ bindable）—— 用于"拼错的属性名"检测</summary>
     public IReadOnlyCollection<string> AllPropNames { get; }
@@ -112,7 +128,7 @@ public sealed class UiRegistries
         var root = JObject.Parse(json);
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         keys = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var section in new[] { "brush", "color", "font", "radius", "other" })
+        foreach (var section in new[] { "brush", "color", "font", "radius", "constant", "other" })
         {
             if (root[section] is not JObject obj) continue;
             result[section] = obj.Properties().Select(x => x.Name).ToHashSet(StringComparer.Ordinal);

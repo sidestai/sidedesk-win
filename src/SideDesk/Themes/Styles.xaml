@@ -5,6 +5,14 @@
 
     <!-- ===== 圆角令牌（issue #46）：JSON 主题 v2 可整体缩放（ApplyTheme 覆盖四键）。
          默认值 = 历史字面量主力值（4/6/8/10）——v1 主题与无主题时外观零变化 -->
+    <!-- 每日活跃热力图的色阶（P2 迁移时从 NativeModePanel.GetActivityLevelBrush 的硬编码 RGB
+         提升而来）。**刻意不随主题变** —— 所以放在这个与主题无关的样式表里，而不是 Dark/LightTheme：
+         深色浅色下同一份绿色梯度是设计意图。level 0 用的是主题的 BrushBorder（那一档**要**跟随主题）。 -->
+    <SolidColorBrush x:Key="BrushActivityLevel1" Color="#0E4429" />
+    <SolidColorBrush x:Key="BrushActivityLevel2" Color="#006D32" />
+    <SolidColorBrush x:Key="BrushActivityLevel3" Color="#26A641" />
+    <SolidColorBrush x:Key="BrushActivityLevel4" Color="#39D353" />
+
     <CornerRadius x:Key="CornerRadiusSmall">4</CornerRadius>
     <CornerRadius x:Key="CornerRadiusMedium">6</CornerRadius>
     <CornerRadius x:Key="CornerRadiusLarge">8</CornerRadius>
