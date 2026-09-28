@@ -1,0 +1,108 @@
+{
+  "_readme": "UI 节点注册表（ADR-0017）。YAML 里的 type 必须在此；props / bind / events 的键必须在该 type 声明的集合内；根对象的未知键一律 ERROR（不宽容解析 —— 宽容会让拼错静默生效）。v1 **不开放插件自定义节点**：那等于在渲染路径上跑插件代码，与能力最小化冲突；插件的扩展点是宿主节点 PluginHost。",
+  "schema": "ui/nodes/v1",
+
+  "propKinds": {
+    "_readme": "属性值的类型契约，由 check-ui-yaml.ps1 与渲染器共同遵守。textToken 只接受 @key 或 {path}；colorToken/sizeToken/radiusToken 只接受 tokens.v1.json 里的语义名；number/bool 是自由字面量（门禁不管间距与尺寸，只管主题耦合的四类）。",
+    "textToken": "只接受 '@domain.key'（走 Lang.T）或 '{path}'（数据绑定）",
+    "colorToken": "tokens.v1.json 的 brush 语义名",
+    "sizeToken": "tokens.v1.json 的 font 语义名",
+    "radiusToken": "tokens.v1.json 的 radius 语义名",
+    "number": "数值字面量",
+    "bool": "布尔字面量",
+    "choice": "白名单内的枚举字符串（见字段的 values）"
+  },
+
+  "nodes": {
+    "Stack": {
+      "summary": "线性布局容器",
+      "children": true,
+      "props": {
+        "spacing": "number",
+        "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] }
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Grid": {
+      "summary": "网格布局容器（列数可变）",
+      "children": true,
+      "props": { "columns": "number", "gap": "number" },
+      "bindable": { "columns": "number" },
+      "events": []
+    },
+    "Section": {
+      "summary": "带小标题的分组（如 CPU / 内存 / 网络 三块）",
+      "children": true,
+      "props": { "label": "textToken" },
+      "bindable": {},
+      "events": []
+    },
+    "Repeat": {
+      "summary": "按数据源展开子节点；repeat.source 是 UiViewModel 里的集合名，repeat.as 是子作用域里的项名",
+      "children": true,
+      "props": {},
+      "bindable": {},
+      "events": [],
+      "requires": { "repeat": ["source", "as"] }
+    },
+    "Text": {
+      "summary": "文本",
+      "children": false,
+      "props": {
+        "text": "textToken",
+        "color": "colorToken",
+        "size": "sizeToken",
+        "wrap": "bool"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Icon": {
+      "summary": "图标（emoji 或字形）。icon 是唯一豁免 i18n 的文本槽位 —— 它不翻译",
+      "children": false,
+      "props": {
+        "glyph": "textToken",
+        "size": "sizeToken",
+        "color": "colorToken"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Meter": {
+      "summary": "数值条（CPU/内存占用这类）。value/max 来自绑定，不是字面量",
+      "children": false,
+      "props": { "color": "colorToken", "height": "number" },
+      "bindable": { "value": "number", "max": "number" },
+      "events": []
+    },
+    "Button": {
+      "summary": "动作入口。click 只声明动作名，逻辑在 Sidecar/inproc 后端",
+      "children": false,
+      "props": {
+        "label": "textToken",
+        "icon": "textToken",
+        "size": "sizeToken",
+        "color": "colorToken",
+        "enabled": "bool",
+        "variant": { "kind": "choice", "values": ["standard", "primary", "ghost"] }
+      },
+      "bindable": { "enabled": "bool", "variant": "choice", "label": "textToken" },
+      "events": ["click"]
+    },
+    "Toggle": {
+      "summary": "开关",
+      "children": false,
+      "props": { "label": "textToken", "size": "sizeToken" },
+      "bindable": { "checked": "bool" },
+      "events": ["change"]
+    }
+  },
+
+  "reserved": {
+    "_readme": "以下节点在后续期次加入注册表（列在这里是为了让评审看到边界，但它们**尚未实现**，此刻用作 type 会被门禁拒绝）。",
+    "planned": [
+      "List", "Badge", "CalendarGrid", "Carousel", "FileDrop", "WebView", "PluginHost"
+    ]
+  }
+}

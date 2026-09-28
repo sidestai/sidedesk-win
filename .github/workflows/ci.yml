@@ -116,7 +116,8 @@ jobs:
             'tools/check-style.ps1',
             'tools/check-wiring.ps1',
             'tools/check-ui-decoupling.ps1',
-            'tools/check-theme-coupling.ps1'
+            'tools/check-theme-coupling.ps1',
+            'tools/check-ui-yaml.ps1'
           )
           $failed = @()
           foreach ($g in $gates) {

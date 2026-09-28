@@ -123,6 +123,11 @@
     <Content Include="resources\mdview\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- 声明式 UI 的注册表（#136，ADR-0017）：YAML 的节点白名单与语义 token 表。
+         两者是门禁与渲染器的**同一份**判据源，必须随包 —— 运行时也要按它校验插件提交的 YAML。 -->
+    <Content Include="resources\ui\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

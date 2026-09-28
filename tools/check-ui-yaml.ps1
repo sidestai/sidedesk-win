@@ -1,0 +1,262 @@
+﻿# =============================================================================
+# check-ui-yaml.ps1 — YAML 声明界面的门禁（快道）
+#
+# 为什么需要它（ADR-0017 / 0021）：**仓库此前没有任何门禁读 YAML** ——
+# check-i18n 只遍历 *.cs / *.xaml，check-registry 是 *.cs + *.md，
+# 解耦/接线/主题只扫 *.cs，check-style 扫 *.cs + *.xaml。
+# 所以界面一旦搬进 YAML，就会**静默绕过 13 语言词典与主题约束，且没有红灯**。
+# 这条门禁就是那个洞的补丁，必须**先于任何生产 YAML 落地**。
+#
+# 三条规则：
+#   G1 i18n   —— YAML 内不得出现 CJK（含注释，不留后门）；文本槽位必须是
+#                '@domain.key' 或 '{path}'。icon 槽位豁免（它不翻译）。
+#   G2 主题   —— 不得出现 hex / rgb() 字面量；token 槽位的值必须存在于 tokens.v1.json。
+#                （顺带补上 check-theme-coupling 的 hardcodedColor 正则不匹配 hex 的缺口）
+#   G3 节点   —— type 必须在 nodes.v1.json；不在注册表里出现过的属性名报 WARN（防拼错静默生效）
+#
+# ⚠️ **快道的能力边界（诚实声明）**：这里是**词法扫描，不是 YAML 解析**。
+#    - 能做到：后缀扫描、CJK/hex 正则、按属性名的 token 解析、type 白名单。
+#    - **做不到**：「某属性是否属于该节点」「根对象是否有未知键」—— 那需要真实解析。
+#      计划明确「不要用 PowerShell 写 YAML 解析器」，所以那部分归**权威道**
+#      （单元测试，用 YamlDotNet + 真实渲染器类型）。
+#      本脚本**不谎称**自己覆盖了那些。
+#
+# 阳性对照：powershell -File tools/check-ui-yaml.ps1 -SelfTest
+#   （用内嵌夹具跑三条规则，每条都必须变红 —— 见本文件末尾）
+#
+# 退出码：ERROR>0 → 1（WARN 只报告）
+# =============================================================================
+param([switch]$SelfTest)
+
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+$Root     = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$UiRes    = Join-Path $Root 'src\SideDesk\resources\ui'
+$Tokens   = Join-Path $UiRes 'tokens.v1.json'
+$Nodes    = Join-Path $UiRes 'nodes.v1.json'
+
+function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
+function Rel([string]$full) { $full.Substring($Root.Length + 1).Replace('\', '/') }
+
+# 正则（与原脚本一贯做法一致：集中在此，便于评审）
+$RxCjk    = '[一-鿿　-〿＀-￯]'
+$RxHex    = '#[0-9a-fA-F]{3,8}\b'
+$RxRgb    = '\brgba?\s*\('
+$RxKeyRef = '^@[A-Za-z0-9_.]+$'      # 走 Lang.T 的键
+$RxBinding= '^\{[^}]+\}$'            # 数据绑定路径
+$RxYamlMap= '^\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*:\s*(.*)$'
+
+# ---------- 载入注册表 ----------
+if (-not (Test-Path $Tokens)) { Write-Host "tokens.v1.json 不存在：$Tokens" -ForegroundColor Red; exit 1 }
+if (-not (Test-Path $Nodes))  { Write-Host "nodes.v1.json 不存在：$Nodes"  -ForegroundColor Red; exit 1 }
+
+$tokenReg = (Read-Utf8 $Tokens) | ConvertFrom-Json
+$nodeReg  = (Read-Utf8 $Nodes)  | ConvertFrom-Json
+
+$brushTokens  = @($tokenReg.brush.PSObject.Properties.Name)
+$colorTokens  = @($tokenReg.color.PSObject.Properties.Name)
+$fontTokens   = @($tokenReg.font.PSObject.Properties.Name)
+$radiusTokens = @($tokenReg.radius.PSObject.Properties.Name)
+
+# 节点名 → 声明（props / bindable / events）
+$nodeTable = @{}
+foreach ($p in $nodeReg.nodes.PSObject.Properties) { $nodeTable[$p.Name] = $p.Value }
+
+# 两类「属性名 → 期望的类型」，跨所有节点取并集：
+#   文本槽位（值必须是 @key 或 {path}）
+#   主题槽位（值必须是对应 tokens 表里的语义名）
+$textProps  = @{}
+$themeProps = @{}   # 属性名 → 'brush' | 'color' | 'font' | 'radius'
+foreach ($node in $nodeTable.Values) {
+    foreach ($pp in $node.props.PSObject.Properties) {
+        $val = $pp.Value
+        $kind = if ($val -is [string]) { $val } else { $val.kind }
+        switch ($kind) {
+            'textToken'   { $textProps[$pp.Name]  = $true }
+            'colorToken'  { $themeProps[$pp.Name] = 'brush' }
+            'sizeToken'   { $themeProps[$pp.Name] = 'font' }
+            'radiusToken' { $themeProps[$pp.Name] = 'radius' }
+        }
+    }
+}
+# icon 是文本槽位的**唯一豁免**（它不翻译，是字形/emoji）
+$textProps.Remove('icon') | Out-Null
+
+# 所有在注册表里出现过的属性名（用于"拼错检测"）
+$knownProps = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($node in $nodeTable.Values) {
+    foreach ($pp in $node.props.PSObject.Properties)  { [void]$knownProps.Add($pp.Name) }
+    foreach ($bp in $node.bindable.PSObject.Properties) { [void]$knownProps.Add($bp.Name) }
+}
+foreach ($n in @('type','id','if','repeat','props','bind','events','children')) { [void]$knownProps.Add($n) }
+
+# ---------- 扫描面 ----------
+$patterns = @(
+    (Join-Path $Root 'src\SideDesk\resources\ui'),
+    (Join-Path $Root 'plugins')
+)
+$yamlFiles = @()
+foreach ($p in $patterns) {
+    if (Test-Path $p) {
+        $yamlFiles += @(Get-ChildItem -Path $p -Recurse -Include '*.yaml', '*.yml' -File |
+            Where-Object { $_.FullName -notmatch '\\(bin|obj|node_modules)\\' })
+    }
+}
+
+$errors = New-Object System.Collections.Generic.List[string]
+$warns  = New-Object System.Collections.Generic.List[string]
+
+function Test-YamlText([string]$rel, [string]$text, [System.Collections.Generic.List[string]]$errs,
+                       [System.Collections.Generic.List[string]]$wrns) {
+    $lines = $text -split "`r?`n"
+    $inComment = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        $no = $i + 1
+
+        # ---- G1: CJK 一律 ERROR（含注释：注释里的中文说明会随文件被翻译/被忽略，不留后门）----
+        if ($line -match $RxCjk) {
+            $errs.Add("$rel`:$no YAML 里出现中日韩字符（文案必须走 '@key'） -> $($line.Trim())")
+        }
+        # ---- G2: 颜色字面量 ----
+        if ($line -match $RxHex) { $errs.Add("$rel`:$no 出现 hex 颜色字面量（改用 tokens.v1.json 的语义名） -> $($line.Trim())") }
+        if ($line -match $RxRgb) { $errs.Add("$rel`:$no 出现 rgb()/rgba() 字面量（改用 tokens.v1.json 的语义名） -> $($line.Trim())") }
+
+        # ---- G3 + 槽位校验（按属性名词法判定）----
+        $m = [regex]::Match($line, $RxYamlMap)
+        if (-not $m.Success) { continue }
+        $key = $m.Groups[1].Value
+        $val = $m.Groups[2].Value.Trim()
+        if ($val -eq '' -or $val -eq '|' -or $val -eq '>') { continue }
+        $val = $val.Trim("'").Trim('"')
+
+        if ($key -eq 'type') {
+            if (-not $nodeTable.ContainsKey($val)) {
+                $errs.Add("$rel`:$no 未知节点类型 '$val'（不在 nodes.v1.json；注意 planned 里的尚未实现）")
+            }
+            continue
+        }
+        if ($key -eq 'schema') { continue }
+
+        if ($textProps.ContainsKey($key)) {
+            if ($val -notmatch $RxKeyRef -and $val -notmatch $RxBinding) {
+                $errs.Add("$rel`:$no 文本槽位 '$key' 必须是 '@key' 或 '{path}' -> $val")
+            }
+        }
+        elseif ($themeProps.ContainsKey($key)) {
+            $which = $themeProps[$key]
+            $table = switch ($which) {
+                'brush'  { $brushTokens }
+                'color'  { $colorTokens }
+                'font'   { $fontTokens }
+                'radius' { $radiusTokens }
+            }
+            if ($val -notmatch $RxBinding -and ($table -notcontains $val)) {
+                $errs.Add("$rel`:$no '$key' 的值 '$val' 不是 $which 语义名（见 tokens.v1.json）")
+            }
+        }
+        elseif (-not $knownProps.Contains($key) -and $key -notmatch '^(schema|id|title|icon|category|card|backend|capabilities|data|queries|body|actions|method|params|subscribe|kind|module|name|version|summary)$') {
+            $wrns.Add("$rel`:$no 属性名 '$key' 从未在任何节点声明里出现（拼错？）")
+        }
+    }
+}
+
+# ---------- SelfTest：内嵌夹具，三条规则各须变红 ----------
+if ($SelfTest) {
+    Write-Host '=== 阳性对照（三条规则各必须变红）===' -ForegroundColor Cyan
+
+    # 夹具用**单引号 here-string**：不插值、不转义，可以原样放 YAML 片段。
+    # （双引号字符串里 '@key' 的 @ 会被 PS 当成 splat 运算符 —— 踩过。）
+    $fCjk = @'
+body:
+  type: Text
+  props:
+    text: 打卡
+'@
+    $fNotKey = @'
+body:
+  type: Text
+  props:
+    text: "plain-ascii"
+'@
+    $fHex = @'
+body:
+  type: Meter
+  props:
+    color: "#FF0000"
+'@
+    $fSize = @'
+body:
+  type: Text
+  props:
+    size: 14
+'@
+    $fType = @'
+body:
+  type: Wizard
+'@
+    $fOk = @'
+schema: sideui/v1
+title: "@common.checkIn"
+body:
+  type: Stack
+  props:
+    spacing: 6
+  children:
+    - type: Text
+      props:
+        text: "@nativePanel.cpu"
+        color: text.muted
+        size: small
+    - type: Meter
+      bind:
+        value: "{stats.cpu}"
+      props:
+        color: accent
+'@
+
+    $fixtures = @(
+        @{ name = 'G1 CJK 文案';        body = $fCjk },
+        @{ name = 'G1 文本槽位非 key';  body = $fNotKey },
+        @{ name = 'G2 hex 颜色';        body = $fHex },
+        @{ name = 'G2 非 token 字号';   body = $fSize },
+        @{ name = 'G3 未知节点';        body = $fType }
+    )
+    $bad = 0
+    foreach ($f in $fixtures) {
+        $e = New-Object System.Collections.Generic.List[string]
+        $w = New-Object System.Collections.Generic.List[string]
+        Test-YamlText 'fixture.yaml' $f.body $e $w
+        if ($e.Count -gt 0) {
+            Write-Host ("  [红] {0} -> {1}" -f $f.name, $e[0]) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 夹具没被抓到！" -f $f.name) -ForegroundColor Red
+            $bad++
+        }
+    }
+    # 反向对照：一份合法 YAML 必须全绿（防"一律报红"的假门禁）
+    $e = New-Object System.Collections.Generic.List[string]
+    $w = New-Object System.Collections.Generic.List[string]
+    Test-YamlText 'fixture-ok.yaml' $fOk $e $w
+    if ($e.Count -eq 0) { Write-Host '  [绿] 合法样例无误报' -ForegroundColor Green }
+    else { Write-Host ("  [误报] 合法样例被判红：{0}" -f $e[0]) -ForegroundColor Red; $bad++ }
+
+    if ($bad -gt 0) { Write-Host "阳性对照失败：$bad 项" -ForegroundColor Red; exit 1 }
+    Write-Host '阳性对照通过（所有夹具如期变红，合法样例无误报）' -ForegroundColor Green
+    exit 0
+}
+
+# ---------- 主流程 ----------
+Write-Host ("[1/1] 扫描 YAML 声明（{0} 个文件）..." -f $yamlFiles.Count)
+foreach ($f in $yamlFiles) { Test-YamlText (Rel $f.FullName) (Read-Utf8 $f.FullName) $errors $warns }
+
+Write-Host ''
+Write-Host '=== 问题摘要 ==='
+Write-Host ("    ERROR: {0} | WARN: {1}" -f $errors.Count, $warns.Count)
+foreach ($e in $errors) { Write-Host ("    - " + $e) -ForegroundColor Red }
+foreach ($w in ($warns | Select-Object -First 10)) { Write-Host ("    - " + $w) -ForegroundColor Yellow }
+if ($warns.Count -gt 10) { Write-Host ("    … 其余 {0} 处同类" -f ($warns.Count - 10)) }
+
+if ($errors.Count -gt 0) { exit 1 }
+exit 0
