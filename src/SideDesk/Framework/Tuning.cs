@@ -1,8 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace SideDesk.Framework;
 
@@ -11,13 +10,22 @@ namespace SideDesk.Framework;
 /// **无需编译、无需重启**。与边车（gateway/src/config/resources.ts）共用同一份数据文件——
 /// 边车经 SD_RESOURCES_DIR 指向同一目录，两侧参数永远一致。
 /// 仅承载参数与文案；逻辑仍留在代码里（见 issue #78 的边界说明）。
+///
+/// <para><b>section 与 key 都按点号路径解析</b>，拼接后从根查找，因此
+/// <c>("voice.ns", "enabled")</c> 与 <c>("voice", "ns.enabled")</c> 取到的是同一个值。
+/// 调用点两种写法都有，本类都支持。</para>
+///
+/// <para><b>但 JSON 必须是嵌套的</b>：取值走 <see cref="JToken.SelectToken(string, bool)"/>，
+/// 所以 <c>"voice": { "ns": { "enabled": false } }</c> 能找到，
+/// 而把 <c>"voice.ns"</c> 写成**顶层平铺的键**则找不到（点号在路径里是分隔符，不是名字的一部分）。
+/// 这与本文件里 voice.* 的既有形状一致，不必改动数据。</para>
 /// </summary>
 public static class Tuning
 {
     static Tuning() => StartWatching(); // 首次触达即开始热加载监视（幂等）
 
     private static readonly object _gate = new();
-    private static Dictionary<string, object?>? _cache;
+    private static JObject? _root;
     private static FileSystemWatcher? _watcher;
     private static string? _dir;
 
@@ -58,7 +66,7 @@ public static class Tuning
                 };
                 FileSystemEventHandler onChanged = (_, _) =>
                 {
-                    lock (_gate) { _cache = null; }
+                    lock (_gate) { _root = null; }
                     RuntimeLog.Info("[Tuning] tuning.json changed, reloaded");
                 };
                 _watcher.Changed += onChanged;
@@ -72,38 +80,49 @@ public static class Tuning
         }
     }
 
-    /// <summary>读取调参（缓存；watcher 失效或尚未启动时按文件 mtime 兜底判断）。</summary>
-    private static Dictionary<string, object?> Root()
+    /// <summary>整份 tuning.json 的解析结果（缓存）。缺失/损坏/非对象 → 空对象，于是全部回退默认。</summary>
+    private static JObject Root()
     {
         lock (_gate)
         {
-            if (_cache != null) return _cache;
+            if (_root != null) return _root;
             try
             {
-                _cache = File.Exists(FilePath)
-                    ? JsonConvert.DeserializeObject<Dictionary<string, object?>>(File.ReadAllText(FilePath)) ?? new()
-                    : new Dictionary<string, object?>();
+                _root = File.Exists(FilePath) ? JObject.Parse(File.ReadAllText(FilePath)) : new JObject();
             }
             catch (Exception ex)
             {
                 RuntimeLog.Info("[Tuning] parse failed (fallback to defaults): " + ex.Message);
-                _cache = new Dictionary<string, object?>();
+                _root = new JObject();
             }
-            return _cache;
+            return _root;
         }
+    }
+
+    /// <summary>
+    /// 把 <paramref name="section"/> + <paramref name="key"/> 解析成一个取值。
+    /// 两者都按点号路径处理（拼接后从根找），所以两种调用约定都能命中同一处配置。
+    /// <para>
+    /// **这里以前是坏过的**：老实现是 <c>Root()[section][key]</c>，只认"顶层平铺的 section +
+    /// 直接子键"，于是 <c>("voice.ns", "enabled")</c> 与 <c>("voice", "ns.enabled")</c> **都取不到** ——
+    /// <c>voice</c> 段嵌套深了一层，两种写法各差一步。当时 27 处 <c>voice.*</c> 读的全是代码
+    /// fallback，tuning.json 里的 voice 段是死配置（而那一版的值与 fallback 恰好逐一相同，
+    /// 所以没人看出来）。现在两种写法都真能读到。
+    /// </para>
+    /// </summary>
+    private static JToken? Resolve(string section, string key)
+    {
+        var path = string.IsNullOrEmpty(section) ? key : section + "." + key;
+        try { return Root().SelectToken(path, errorWhenNoMatch: false); }
+        catch { return null; }   // 路径语法非法（键名里带 [ ] 等）按"取不到"处理，不把异常抛给调用方
     }
 
     /// <summary>取数字（缺失/非法回退默认）。</summary>
     public static double Number(string section, string key, double fallback)
     {
-        if (Root().TryGetValue(section, out var s) && s is Newtonsoft.Json.Linq.JObject obj)
-        {
-            var token = obj[key];
-            if (token != null &&
-                (token.Type == Newtonsoft.Json.Linq.JTokenType.Float ||
-                 token.Type == Newtonsoft.Json.Linq.JTokenType.Integer))
-                return token.ToObject<double>();
-        }
+        var t = Resolve(section, key);
+        if (t != null && (t.Type == JTokenType.Float || t.Type == JTokenType.Integer))
+            return t.ToObject<double>();
         return fallback;
     }
 
@@ -116,24 +135,16 @@ public static class Tuning
     /// </summary>
     public static bool Bool(string section, string key, bool fallback)
     {
-        if (Root().TryGetValue(section, out var s) && s is Newtonsoft.Json.Linq.JObject obj)
-        {
-            var token = obj[key];
-            if (token != null && (token.Type == Newtonsoft.Json.Linq.JTokenType.Boolean))
-                return token.ToObject<bool>();
-        }
+        var t = Resolve(section, key);
+        if (t != null && t.Type == JTokenType.Boolean) return t.ToObject<bool>();
         return fallback;
     }
 
     /// <summary>取字符串（缺失/非法回退默认）。</summary>
     public static string String(string section, string key, string fallback)
     {
-        if (Root().TryGetValue(section, out var s) && s is Newtonsoft.Json.Linq.JObject obj)
-        {
-            var token = obj[key];
-            if (token != null && token.Type == Newtonsoft.Json.Linq.JTokenType.String)
-                return token.ToObject<string>() ?? fallback;
-        }
+        var t = Resolve(section, key);
+        if (t != null && t.Type == JTokenType.String) return t.ToObject<string>() ?? fallback;
         return fallback;
     }
 
@@ -143,14 +154,10 @@ public static class Tuning
     /// </summary>
     public static string[] Strings(string section, string key, string[] fallback)
     {
-        if (Root().TryGetValue(section, out var s) && s is Newtonsoft.Json.Linq.JObject obj)
+        if (Resolve(section, key) is JArray arr && arr.All(t => t.Type == JTokenType.String))
         {
-            if (obj[key] is Newtonsoft.Json.Linq.JArray arr
-                && arr.All(t => t.Type == Newtonsoft.Json.Linq.JTokenType.String))
-            {
-                var values = arr.Select(t => (string?)t).Where(v => !string.IsNullOrEmpty(v)).Cast<string>().ToArray();
-                if (values.Length > 0) return values;
-            }
+            var values = arr.Select(t => (string?)t).Where(v => !string.IsNullOrEmpty(v)).Cast<string>().ToArray();
+            if (values.Length > 0) return values;
         }
         return fallback;
     }
@@ -176,7 +183,7 @@ public static class Tuning
     {
         lock (_gate)
         {
-            _cache = null;
+            _root = null;
             _watcher?.Dispose();
             _watcher = null;
             _dir = dir;

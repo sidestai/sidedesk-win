@@ -8,6 +8,11 @@ namespace SideDesk.Tests
     /// <summary>
     /// 谱减降噪（ADR-0015）。最要紧的一条是**透明性**：噪声底还没学到、或该频带信噪比很高时，
     /// 它必须原样放行——降噪是整条前端里最容易"帮倒忙"的一环，不能让它对不需要降噪的音频动手。
+    /// <para>
+    /// **本组用例一律显式传 <c>enabledOverride: true</c>**：产品默认已改为关（ADR-0015 §处置），
+    /// 而这里测的是**这个实现本身**。不显式开启的话，"透明性"那几条会因为**根本没启动**而通过，
+    /// 看着还绿，实际什么都没测——把默认值当隐含前提，是把测试变成摆设的经典方式。
+    /// </para>
     /// </summary>
     public class SpeechNoiseSuppressorTests
     {
@@ -45,7 +50,7 @@ namespace SideDesk.Tests
         /// <summary>让降噪先学一段噪声底</summary>
         private static SpeechNoiseSuppressor Learned(int amp = 300, int frames = 60)
         {
-            var ns = new SpeechNoiseSuppressor();
+            var ns = new SpeechNoiseSuppressor(enabledOverride: true);
             for (int f = 0; f < frames; f++)
             {
                 var n = Noise(amp, (uint)(1000 + f));
@@ -59,7 +64,7 @@ namespace SideDesk.Tests
         [Fact]
         public void 未见过噪声_原样放行()
         {
-            var ns = new SpeechNoiseSuppressor();
+            var ns = new SpeechNoiseSuppressor(enabledOverride: true);
             var pcm = Tone(8000);
             var before = (byte[])pcm.Clone();
 
@@ -73,7 +78,7 @@ namespace SideDesk.Tests
         [Fact]
         public void 未见过噪声_增益全为一()
         {
-            var ns = new SpeechNoiseSuppressor();
+            var ns = new SpeechNoiseSuppressor(enabledOverride: true);
             var pcm = Tone(8000);
             ns.Process(pcm, 0, pcm.Length, wasSpeech: true);
             Assert.All(ns.LastGains.ToArray(), g => Assert.Equal(1.0, g, 6));
@@ -192,9 +197,21 @@ namespace SideDesk.Tests
         [Fact]
         public void 空帧与短帧_不崩()
         {
-            var ns = new SpeechNoiseSuppressor();
+            var ns = new SpeechNoiseSuppressor(enabledOverride: true);
             ns.Process(Array.Empty<byte>(), 0, 0, wasSpeech: false);
             ns.Process(new byte[2], 0, 2, wasSpeech: false);
+        }
+
+        /// <summary>
+        /// 显式开关**优先于 tuning**，两个方向都要成立。
+        /// 这条是上面那一整组用例的地基：如果 override 只是被忽略、或者方向反了，
+        /// 它们会退化成"因为没启用而通过"。
+        /// </summary>
+        [Fact]
+        public void 显式开关_优先于tuning()
+        {
+            Assert.True(new SpeechNoiseSuppressor(enabledOverride: true).Enabled);
+            Assert.False(new SpeechNoiseSuppressor(enabledOverride: false).Enabled);
         }
     }
 }

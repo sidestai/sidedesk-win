@@ -21,7 +21,12 @@ public class TuningTests : IDisposable
         {
           "classify": { "timeoutMs": 1500, "confidenceThreshold": 0.75 },
           "gateway": { "port": 19999 },
-          "router": { "actionPattern": "修复|实现", "taskPrefixes": ["任务 ", "任务:", "任务："] }
+          "router": { "actionPattern": "修复|实现", "taskPrefixes": ["任务 ", "任务:", "任务："] },
+          "voice": {
+            "ns": { "enabled": false, "maxAttenuationDb": 9.0 },
+            "stream": { "decodeIntervalMs": 400 },
+            "polish": { "interjections": ["呃", "嗯"] }
+          }
         }
         """);
         File.WriteAllText(Path.Combine(_dir, "prompts", "classify.md"), "第一版提示词");
@@ -66,6 +71,52 @@ public class TuningTests : IDisposable
     {
         Assert.Equal("第一版提示词", Tuning.Prompt("classify", "兜底"));
         Assert.Equal("兜底", Tuning.Prompt("not-exist", "兜底"));
+    }
+
+    // ---------- 嵌套 section（点号路径）----------
+
+    /// <summary>
+    /// **回归守卫**：`voice.*` 这一族调用点此前**一律读不到**，全部退回代码 fallback。
+    /// <para>
+    /// 老实现是 `Root()[section][key]` —— 只认"顶层平铺的 section + 直接子键"。
+    /// 而 `voice` 段嵌套深了一层，于是**两种调用约定各差一步**：
+    /// <c>("voice.ns", "enabled")</c> 找不到顶层键 `voice.ns`，
+    /// <c>("voice", "ns.enabled")</c> 又不会把 `ns.enabled` 当路径拆开。
+    /// 结果 27 处 voice.* 读的全是代码 fallback，tuning.json 里的 voice 段是死配置。
+    /// 当时那版值与 fallback 逐一相同，所以没有任何测试或症状暴露它。
+    /// </para>
+    /// <para>
+    /// 这条测试同时钉住**两种写法都能取到同一个值** —— 调用点两种都有，
+    /// 只支持一种的话，总有一半仍然是死配置。
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void 嵌套section_两种调用约定都取得到()
+    {
+        // (section 带点, key 平铺) —— SpeechNoiseSuppressor / SpeechVad / MicGainNormalizer 的写法
+        Assert.False(Tuning.Bool("voice.ns", "enabled", true));
+        Assert.Equal(9.0, Tuning.Number("voice.ns", "maxAttenuationDb", 12.0), 3);
+
+        // (section 平铺, key 带点) —— VoicePartialWindow / SpeechPolishOptions 的写法
+        Assert.False(Tuning.Bool("voice", "ns.enabled", true));
+        Assert.Equal(9.0, Tuning.Number("voice", "ns.maxAttenuationDb", 12.0), 3);
+        Assert.Equal(400, Tuning.Int("voice", "stream.decodeIntervalMs", 9999));
+
+        // 数组也走同一条路径
+        Assert.Equal(new[] { "呃", "嗯" }, Tuning.Strings("voice.polish", "interjections", new[] { "<fallback>" }));
+    }
+
+    /// <summary>
+    /// 嵌套**取不到**时仍然回退默认（且不抛）：路径穿过一个标量、或键根本不存在。
+    /// 这条与原"缺失或类型不符_回退默认值"是同一族，只是补上嵌套的走法。
+    /// </summary>
+    [Fact]
+    public void 嵌套取不到_回退而不是抛()
+    {
+        Assert.Equal(19701, Tuning.Int("voice.ns", "noSuchKey", 19701));
+        Assert.Equal(19701, Tuning.Int("voice", "ns.no.such.path", 19701));
+        Assert.Equal(19701, Tuning.Int("voice.ns.enabled", "deeper", 19701));  // 路径穿过布尔
+        Assert.Equal(19701, Tuning.Int("no.such.section", "x", 19701));
     }
 
     [Fact]
