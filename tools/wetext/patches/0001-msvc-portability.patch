@@ -1,0 +1,22 @@
+--- b/runtime/CMakeLists.txt	2026-09-28 16:59:52.032331194 +0800
++++ a/runtime/CMakeLists.txt	2026-09-28 17:10:16.548985200 +0800
+@@ -32,7 +32,18 @@
+ include(gflags)
+ include_directories(${PROJECT_SOURCE_DIR})
+ 
+-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
++if(MSVC)
++  # MSVC has no -Wextra: CMake forwards it verbatim and cl rejects it as
++  # /Wextra (D8021). Upstream's Windows instructions predate this line.
++  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W3")
++  # windows.h defines min/max as macros, which breaks OpenFST's
++  # std::numeric_limits<...>::max() in randgen.h (C2760/C3878).
++  # MSVC's math.h hides M_LN2/M_PI etc. unless _USE_MATH_DEFINES is set
++  # before its first include (OpenFST's signed-log-weight.h needs M_LN2).
++  add_compile_options(/DNOMINMAX /D_USE_MATH_DEFINES)
++else()
++  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
++endif()
+ 
+ add_subdirectory(utils)
+ add_subdirectory(processor)
