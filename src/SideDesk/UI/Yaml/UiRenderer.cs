@@ -47,7 +47,7 @@ public static class UiRenderer
 
     public static readonly IReadOnlySet<string> RenderableTypes =
         new HashSet<string>(StringComparer.Ordinal)
-        { "Stack", "Grid", "Section", "Repeat", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle" };
+        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle" };
 
     // 日志分类 ui.yaml 须登记在 docs/registry.json 的 logCategories。
     // 分类名**必须写成调用点的字面量**（不能用 const 中转）：check-registry 的分类检测
@@ -171,6 +171,7 @@ public static class UiRenderer
             "Stack" => RenderStack(node, ctx, source, here),
             "Grid" => RenderGrid(node, ctx, source, here),
             "Section" => RenderSection(node, ctx, source, here),
+            "Box" => RenderBox(node, ctx, source, here),
             "Repeat" => RenderRepeat(node, ctx, source, here),
             "Text" => RenderText(node, ctx, source, here),
             "Icon" => RenderIcon(node, ctx),
@@ -204,24 +205,123 @@ public static class UiRenderer
                      horizontal: panel.Orientation == Orientation.Horizontal);
             panel.Children.Add(kids[i]);
         }
+        ApplyCommon(panel, node);
         return panel;
     }
 
-    /// <summary>等宽网格（列数固定）。</summary>
+    /// <summary>
+    /// 网格。两形态：<c>columns: 7</c> 是等宽列数（<c>UniformGrid</c>）；
+    /// <c>columns: "52,auto,*"</c> 是混合列宽（真 <c>Grid</c> + <c>ColumnDefinitions</c>）。
+    /// 后者是为每日活跃的"日期标签 / 色条 / 时长"这种一行三段布局加的。
+    /// </summary>
     private static UIElement RenderGrid(UiNode node, Ctx ctx, string source, string here)
     {
-        var columns = (int)Num(Prop(node, "columns"), 1);
-        var grid = new UniformGrid { Columns = columns < 1 ? 1 : columns };
+        var spec = Prop(node, "columns");
         var gap = Num(Prop(node, "gap"), 0);
         var kids = RenderChildren(node, ctx, source, here);
+
+        // 单数字 ⇒ 等宽
+        if (spec.Length == 0 || IsPlainNumber(spec))
+        {
+            var cols = (int)Num(spec, 1);
+            var ug = new UniformGrid { Columns = cols < 1 ? 1 : cols };
+            for (var i = 0; i < kids.Count; i++)
+            {
+                ApplyGap(kids[i], gap, last: (i + 1) % ug.Columns == 0 || i == kids.Count - 1, horizontal: true);
+                ug.Children.Add(kids[i]);
+            }
+            ApplyCommon(ug, node);
+            return ug;
+        }
+
+        // 混合列宽
+        var parts = spec.Split(',');
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var p in parts)
+        {
+            var t = p.Trim();
+            var w = t == "auto" ? GridLength.Auto
+                  : t == "*" ? new GridLength(1, GridUnitType.Star)
+                  : new GridLength(Num(t, 0));
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+        }
         for (var i = 0; i < kids.Count; i++)
         {
-            ApplyGap(kids[i], gap, last: (i + 1) % grid.Columns == 0 || i == kids.Count - 1,
+            Grid.SetColumn(kids[i], i % grid.ColumnDefinitions.Count);
+            ApplyGap(kids[i], gap, last: (i + 1) % grid.ColumnDefinitions.Count == 0 || i == kids.Count - 1,
                      horizontal: true);
             grid.Children.Add(kids[i]);
         }
+        ApplyCommon(grid, node);
         return grid;
     }
+
+    /// <summary>
+    /// 带外观的容器：底色/圆角/边框/尺寸/对齐/不透明度/提示。
+    /// 多个子节点时包一层 StackPanel（<c>Border.Child</c> 只收一个）。
+    /// </summary>
+    private static UIElement RenderBox(UiNode node, Ctx ctx, string source, string here)
+    {
+        var box = new Border();
+        if (Prop(node, "width") is { Length: > 0 } w) box.Width = Num(w, double.NaN);
+        if (Prop(node, "height") is { Length: > 0 } h) box.Height = Num(h, double.NaN);
+        ApplyRadius(node, "radius", ctx, box);
+        ApplyBrush(node, "color", ctx, box, Border.BackgroundProperty, null);
+        ApplyBrush(node, "border", ctx, box, Border.BorderBrushProperty, null);
+        if (Prop(node, "borderWidth") is { Length: > 0 } bw)
+            box.BorderThickness = new Thickness(Num(bw, 0));
+
+        // tip 是文本槽位，可绑定
+        BindText(node, "tip", ctx, here, v => box.ToolTip = v);
+
+        var kids = RenderChildren(node, ctx, source, here);
+        if (kids.Count == 1) box.Child = kids[0];
+        else if (kids.Count > 1) box.Child = Wrap(kids, 0);
+
+        ApplyCommon(box, node);
+        return box;
+    }
+
+    /// <summary>圆角槽位：语义名 → 资源键 → <c>SetResourceReference</c></summary>
+    private static void ApplyRadius(UiNode node, string prop, Ctx ctx, FrameworkElement el)
+        => ApplyTokenSlot(node, prop, ctx, el, "radius", null, key =>
+            el.SetResourceReference(Border.CornerRadiusProperty, key));
+
+    /// <summary>
+    /// 通用版面属性：边距、水平/垂直对齐、不透明度。**各节点共用** ——
+    /// 否则同一份 YAML 里换个容器，这几个属性就静默失效了。
+    /// </summary>
+    private static void ApplyCommon(FrameworkElement el, UiNode node)
+    {
+        if (Prop(node, "margin") is { Length: > 0 } m) el.Margin = ParseThickness(m);
+        switch (Prop(node, "align"))
+        {
+            case "left": el.HorizontalAlignment = HorizontalAlignment.Left; break;
+            case "center": el.HorizontalAlignment = HorizontalAlignment.Center; break;
+            case "right": el.HorizontalAlignment = HorizontalAlignment.Right; break;
+            case "stretch": el.HorizontalAlignment = HorizontalAlignment.Stretch; break;
+        }
+        switch (Prop(node, "alignV"))
+        {
+            case "top": el.VerticalAlignment = VerticalAlignment.Top; break;
+            case "center": el.VerticalAlignment = VerticalAlignment.Center; break;
+            case "bottom": el.VerticalAlignment = VerticalAlignment.Bottom; break;
+            case "stretch": el.VerticalAlignment = VerticalAlignment.Stretch; break;
+        }
+        if (Prop(node, "opacity") is { Length: > 0 } op) el.Opacity = Num(op, 1);
+    }
+
+    /// <summary>"左,上,右,下" 或单个数字（四边相同）</summary>
+    private static Thickness ParseThickness(string v)
+    {
+        var parts = v.Split(',');
+        if (parts.Length == 1) { var n = Num(parts[0], 0); return new Thickness(n); }
+        if (parts.Length != 4) { Log($"边距 '{v}' 不是数字或四段，按 0 处理"); return new Thickness(0); }
+        return new Thickness(Num(parts[0], 0), Num(parts[1], 0), Num(parts[2], 0), Num(parts[3], 0));
+    }
+
+    private static bool IsPlainNumber(string v) =>
+        double.TryParse(v.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _);
 
     /// <summary>带小标题的分组。标题的颜色与字号**由声明给出**（labelColor / labelSize）——
     /// 渲染器不替声明决定外观，否则同一份 YAML 在不同卡片上会长得不一样。</summary>
@@ -366,6 +466,13 @@ public static class UiRenderer
         ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "size", ctx, tb, TextBlock.FontSizeProperty);
         if (Prop(node, "wrap") == "true") tb.TextWrapping = TextWrapping.Wrap;
+        switch (Prop(node, "weight"))
+        {
+            case "semibold": tb.FontWeight = FontWeights.SemiBold; break;
+            case "bold": tb.FontWeight = FontWeights.Bold; break;
+            case "normal": tb.FontWeight = FontWeights.Normal; break;
+        }
+        ApplyCommon(tb, node);
         return tb;
     }
 

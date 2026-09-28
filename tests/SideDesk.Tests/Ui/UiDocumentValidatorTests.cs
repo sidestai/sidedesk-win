@@ -297,6 +297,76 @@ body:
                 $"扫描 {scanned.Count} 份 YAML + fixture，以下文案键在词典里不存在：{string.Join(", ", missing)}");
         }
 
+        // ---------- 版面词汇的取值契约（P2 加）----------
+
+        // ⚠️ 这几条**必须挂在确实声明了该属性的节点上**（Valid 里的 Text 有 margin/align）。
+        // 第一版挂在 Meter 上 —— 它的 props 只有 color/height，于是报的是"不支持属性"，
+        // 而那两条"合法取值通过"更糟：断言只查"不含边距"四字，压根没走到边距校验，**在空转**。
+        [Theory]
+        [InlineData("0,0,0,8")]
+        [InlineData("2")]
+        [InlineData("{stats.margin}")]
+        public void 边距_合法取值通过(string margin)
+        {
+            var errs = Validate(Valid.Replace("            size: small", $"            size: small\n            margin: \"{margin}\""));
+            Assert.DoesNotContain(errs, e => e.Contains("边距") || e.Contains("不支持属性"));
+        }
+
+        [Theory]
+        [InlineData("0,0,0")]
+        [InlineData("a,b,c,d")]
+        public void 边距_非法取值报错(string margin)
+        {
+            var errs = Validate(Valid.Replace("            size: small", $"            size: small\n            margin: \"{margin}\""));
+            Assert.Contains(errs, e => e.Contains("边距"));
+        }
+
+        private static string GridYaml(string spec) => """
+schema: sideui/v1
+title: "@common.add"
+body:
+  type: Grid
+  props:
+    columns: "SPEC"
+  children:
+    - type: Text
+      props:
+        text: "@common.add"
+""".Replace("SPEC", spec);
+
+        [Theory]
+        [InlineData("7")]
+        [InlineData("52,auto,*")]
+        public void 列宽_合法取值通过(string spec)
+            => Assert.DoesNotContain(Validate(GridYaml(spec)), e => e.Contains("列宽"));
+
+        [Theory]
+        [InlineData("52,foo,*")]
+        [InlineData("52,,*")]
+        public void 列宽_非法取值报错(string spec)
+            => Assert.Contains(Validate(GridYaml(spec)), e => e.Contains("列宽"));
+
+        [Fact]
+        public void 对齐_非法取值报错()
+        {
+            var errs = Validate(Valid.Replace("            size: small", "            size: small\n            align: middle"));
+            Assert.Contains(errs, e => e.Contains("水平对齐"));
+        }
+
+        [Fact]
+        public void Box是容器_缺children报错()
+        {
+            var errs = Validate("""
+schema: sideui/v1
+title: "@common.add"
+body:
+  type: Box
+  props:
+    width: 64
+""");
+            Assert.Contains(errs, e => e.Contains("容器节点") && e.Contains("缺少 children"));
+        }
+
         // ================= 漂移锁 =================
 
         // ---------- 锁一：注册表内部自洽 ----------

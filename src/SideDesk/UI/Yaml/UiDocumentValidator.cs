@@ -313,11 +313,62 @@ public static class UiDocumentValidator
             case "glyph":
                 break;
 
+            // 对齐：绑定或白名单之一（与 choice 同形，但取值表在注册表外，所以单列一个 kind）
+            case "align":
+                if (!isBinding && value is not ("left" or "center" or "right" or "stretch"))
+                    errs.Add($"{source}: {where}.{name} 的水平对齐 '{value}' 不在 [left/center/right/stretch]");
+                break;
+
+            case "alignV":
+                if (!isBinding && value is not ("top" or "center" or "bottom" or "stretch"))
+                    errs.Add($"{source}: {where}.{name} 的垂直对齐 '{value}' 不在 [top/center/bottom/stretch]");
+                break;
+
+            // 边距：单个数字（四边相同）或 "左,上,右,下"
+            case "thickness":
+                if (!isBinding && !IsThickness(value))
+                    errs.Add($"{source}: {where}.{name} 的边距 '{value}' 不是数字或 '左,上,右,下'");
+                break;
+
+            // 列宽：单个数字（等宽列数）或 "52,auto,*"
+            case "columnSpec":
+                if (!isBinding && !IsColumnSpec(value))
+                    errs.Add($"{source}: {where}.{name} 的列宽 '{value}' 不是数字或 '数字|auto|*' 的逗号列表");
+                break;
+
             default:
                 errs.Add($"{source}: {where}.{name} 的 kind '{spec.Kind}' 不在 propKinds 里（注册表有问题）");
                 break;
         }
     }
+
+    /// <summary>单个数字或恰好四段的数字列表</summary>
+    private static bool IsThickness(string v)
+    {
+        var parts = v.Split(',');
+        if (parts.Length == 1) return IsNum(parts[0]);
+        if (parts.Length != 4) return false;
+        foreach (var p in parts) if (!IsNum(p)) return false;
+        return true;
+    }
+
+    /// <summary>单个数字，或每段是 数字/auto/* 的逗号列表</summary>
+    private static bool IsColumnSpec(string v)
+    {
+        var parts = v.Split(',');
+        if (parts.Length == 1 && IsNum(parts[0])) return true;
+        if (parts.Length < 2) return false;
+        foreach (var p in parts)
+        {
+            var t = p.Trim();
+            if (t != "auto" && t != "*" && !IsNum(t)) return false;
+        }
+        return true;
+    }
+
+    private static bool IsNum(string s) =>
+        double.TryParse(s.Trim(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out _);
 
     private static void CheckToken(List<string> errs, UiRegistries reg, string source,
                                    string where, string name, string kind, string value, bool isBinding)

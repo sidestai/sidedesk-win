@@ -8,6 +8,10 @@
     <!-- 每日活跃热力图的色阶（P2 迁移时从 NativeModePanel.GetActivityLevelBrush 的硬编码 RGB
          提升而来）。**刻意不随主题变** —— 所以放在这个与主题无关的样式表里，而不是 Dark/LightTheme：
          深色浅色下同一份绿色梯度是设计意图。level 0 用的是主题的 BrushBorder（那一档**要**跟随主题）。 -->
+    <!-- 深色底上的正文（活跃度格子等）。旧实现用的是 Brushes.White，也是硬编码色；
+         这里提升为常量 —— 格子底色是常量，所以它上面的字也必须是常量。 -->
+    <SolidColorBrush x:Key="BrushTextOnDark" Color="#FFFFFF" />
+
     <SolidColorBrush x:Key="BrushActivityLevel1" Color="#0E4429" />
     <SolidColorBrush x:Key="BrushActivityLevel2" Color="#006D32" />
     <SolidColorBrush x:Key="BrushActivityLevel3" Color="#26A641" />

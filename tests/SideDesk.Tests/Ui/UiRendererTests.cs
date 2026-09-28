@@ -118,6 +118,7 @@ namespace SideDesk.Tests.Ui
                 ["Icon"] = typeof(Emoji.Wpf.TextBlock),
                 ["Meter"] = typeof(ProgressBar),
                 ["Repeat"] = typeof(StackPanel),
+                ["Box"] = typeof(System.Windows.Controls.Border),
                 ["MetricCard"] = typeof(Button),
                 ["Button"] = typeof(Button),
                 ["Toggle"] = typeof(CheckBox)
@@ -232,6 +233,117 @@ namespace SideDesk.Tests.Ui
                 var local = tb.ReadLocalValue(TextBlock.FontSizeProperty);
                 Assert.NotSame(DependencyProperty.UnsetValue, local);
                 Assert.IsNotType<double>(local);
+            });
+        }
+
+        // ---------- Box 与版面词汇（P2 加）----------
+
+        [Fact]
+        public void Box_带外观的容器_单子节点直接成Child()
+        {
+            Sta(() =>
+            {
+                var host = new Grid
+                {
+                    Resources = new ResourceDictionary
+                    {
+                        ["CornerRadiusSmall"] = new CornerRadius(4),
+                        ["BrushAccent"] = new SolidColorBrush(Color.FromRgb(1, 2, 3)),
+                    }
+                };
+                var node = Node("Box",
+                    props: new()
+                    {
+                        ["width"] = "64", ["height"] = "64", ["radius"] = "small",
+                        ["color"] = "accent", ["borderWidth"] = "1.5",
+                        ["align"] = "center", ["opacity"] = "0.4", ["margin"] = "0,0,0,8",
+                    },
+                    children: new List<UiNode> { Node("Text", props: new() { ["text"] = "@common.add" }) });
+                var box = Assert.IsType<System.Windows.Controls.Border>(
+                    UiRenderer.Build(Doc(node), Reg, null, null).Element);
+
+                Assert.Equal(64d, box.Width, 3);
+                Assert.Equal(64d, box.Height, 3);
+                Assert.Equal(0.4d, box.Opacity, 3);
+                Assert.Equal(new Thickness(0, 0, 0, 8), box.Margin);
+                Assert.Equal(HorizontalAlignment.Center, box.HorizontalAlignment);
+                Assert.Equal(1.5d, box.BorderThickness.Left, 3);
+                Assert.IsType<TextBlock>(box.Child);      // 单子节点直接成 Child
+
+                // 圆角/底色走资源引用（不是硬编码）
+                Assert.NotSame(DependencyProperty.UnsetValue,
+                               box.ReadLocalValue(System.Windows.Controls.Border.CornerRadiusProperty));
+                Assert.IsNotType<SolidColorBrush>(
+                               box.ReadLocalValue(System.Windows.Controls.Border.BackgroundProperty));
+            });
+        }
+
+        [Fact]
+        public void Box_多子节点时包一层()
+        {
+            Sta(() =>
+            {
+                var node = Node("Box", children: new List<UiNode>
+                {
+                    Node("Text", props: new() { ["text"] = "@common.add" }),
+                    Node("Text", props: new() { ["text"] = "@common.add" }),
+                });
+                var box = Assert.IsType<System.Windows.Controls.Border>(
+                    UiRenderer.Build(Doc(node), Reg, null, null).Element);
+                Assert.IsType<StackPanel>(box.Child);
+            });
+        }
+
+        [Fact]
+        public void Grid_混合列宽_按段建ColumnDefinitions()
+        {
+            Sta(() =>
+            {
+                var node = Node("Grid",
+                    props: new() { ["columns"] = "52,auto,*" },
+                    children: new List<UiNode>
+                    {
+                        Node("Text", props: new() { ["text"] = "@common.add" }),
+                        Node("Text", props: new() { ["text"] = "@common.add" }),
+                        Node("Text", props: new() { ["text"] = "@common.add" }),
+                    });
+                var grid = Assert.IsType<Grid>(UiRenderer.Build(Doc(node), Reg, null, null).Element);
+
+                Assert.Equal(3, grid.ColumnDefinitions.Count);
+                Assert.Equal(52d, grid.ColumnDefinitions[0].Width.Value, 3);
+                Assert.Equal(GridUnitType.Auto, grid.ColumnDefinitions[1].Width.GridUnitType);
+                Assert.Equal(GridUnitType.Star, grid.ColumnDefinitions[2].Width.GridUnitType);
+                Assert.Equal(3, grid.Children.Count);
+                Assert.Equal(2, Grid.GetColumn((UIElement)grid.Children[2]));
+            });
+        }
+
+        [Fact]
+        public void Grid_单个数字仍走等宽()
+        {
+            Sta(() =>
+            {
+                var node = Node("Grid", props: new() { ["columns"] = "7" });
+                Assert.IsType<System.Windows.Controls.Primitives.UniformGrid>(
+                    UiRenderer.Build(Doc(node), Reg, null, null).Element);
+            });
+        }
+
+        [Fact]
+        public void Text_粗细与对齐与边距()
+        {
+            Sta(() =>
+            {
+                var node = Node("Text", props: new()
+                {
+                    ["text"] = "@common.add", ["weight"] = "semibold",
+                    ["align"] = "center", ["alignV"] = "center", ["margin"] = "0,0,0,8",
+                });
+                var tb = Assert.IsType<TextBlock>(UiRenderer.Build(Doc(node), Reg, null, null).Element);
+                Assert.Equal(FontWeights.SemiBold, tb.FontWeight);
+                Assert.Equal(HorizontalAlignment.Center, tb.HorizontalAlignment);
+                Assert.Equal(VerticalAlignment.Center, tb.VerticalAlignment);
+                Assert.Equal(new Thickness(0, 0, 0, 8), tb.Margin);
             });
         }
 
