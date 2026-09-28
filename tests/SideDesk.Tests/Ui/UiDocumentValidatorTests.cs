@@ -41,7 +41,7 @@ body:
   children:
     - type: Section
       props:
-        label: "@nativePanel.cpu"
+        label: "@nativePanel.usageStatistics"
       children:
         - type: Meter
           bind:
@@ -187,8 +187,100 @@ body:
         {
             var keys = UiDocumentValidator.CollectTextKeys(Valid);
             Assert.Contains("nativePanel.systemInfo", keys);
-            Assert.Contains("nativePanel.cpu", keys);
+            Assert.Contains("nativePanel.usageStatistics", keys);
             Assert.DoesNotContain("stats.cpu", keys);      // 绑定不是键
+        }
+
+        // ---------- 漂移锁三：文案键 → 13 部词典 ----------
+        //
+        // 这是 P0 之前**唯一没有任何门禁看得见**的洞：快道的 G1 只查 `@key` 的**形态**，
+        // 而 `@nativePanel.cpu`（词典里并不存在这个键）形态完全合法 —— 一路绿到运行期，
+        // 用户看到的是原始键名或空白。**本文件最初的 fixture 用的就是这个不存在的键**，
+        // 恰好证明了这条检查有牙齿。
+
+        /// <summary>
+        /// 语义键全集的判据源：<c>tools/i18n/keymap.json</c> 的**值**去重。
+        ///
+        /// <para><b>为什么比一次就等于"存在于全部 13 部词典"</b>：<c>check-i18n.ps1</c> 的
+        /// <c>[1/5]</c> 断言每部词典的键集合**等于** refSet（= keymap 的值去重），多一个或少一个都
+        /// ERROR。所以 13 部词典之间是**同一个集合**，这里只需比一次。
+        /// <b>该前提若被改动（比如词典被允许各有差异），本测试要同步改</b>，否则会静默失去覆盖。</para>
+        ///
+        /// <para>注意键的形态：YAML 直接写 <c>@语义键</c>，**不经过 <c>keymap</c> 的"中文原文 → 键"
+        /// 映射**（那是 .cs/.xaml 调用点的路径）。所以这里比的是 <b>Values</b>，不是 Keys。</para>
+        /// </summary>
+        private static readonly Lazy<HashSet<string>> DictKeys = new(() =>
+        {
+            var km = JObject.Parse(File.ReadAllText(
+                Path.Combine(RepoRoot(), "tools", "i18n", "keymap.json")));
+            return km.Properties().Select(p => (string?)p.Value ?? "").ToHashSet(StringComparer.Ordinal);
+        });
+
+        private static IReadOnlyList<string> MissingDictKeys(string yaml) =>
+            UiDocumentValidator.CollectTextKeys(yaml).Where(k => !DictKeys.Value.Contains(k)).ToList();
+
+        [Fact]
+        public void 文案键_收集结果必须精确匹配()
+        {
+            // 先钉住收集器本身。否则下面的"⊆ 词典"会在收集器**静默返回空集**时永远为真 ——
+            // 本项目踩过这个坑（Tuning 读不到嵌套 section，27 处调用全死，门禁无感）。
+            Assert.Equal(
+                new[] { "nativePanel.systemInfo", "nativePanel.usageStatistics" },
+                UiDocumentValidator.CollectTextKeys(Valid).ToArray());
+        }
+
+        [Fact]
+        public void 文案键_必须存在于词典()
+        {
+            var missing = MissingDictKeys(Valid);
+            Assert.True(missing.Count == 0,
+                "这些文案键在词典里不存在（快道只看形态，看不见这个）：" + string.Join(", ", missing));
+        }
+
+        [Fact]
+        public void 文案键_拼错必须被抓到()
+        {
+            // 阳性对照：把 systemInfo 误拼成 systmInfo，形态完全合法
+            var missing = MissingDictKeys(Valid.Replace("@nativePanel.systemInfo", "@nativePanel.systmInfo"));
+            Assert.Equal(new[] { "nativePanel.systmInfo" }, missing.ToArray());
+        }
+
+        [Fact]
+        public void 文案键_仓库里每份YAML声明都必须过词典()
+        {
+            // 扫描面**刻意与快道对齐**（已核对 tools/check-ui-yaml.ps1:94-105）：
+            //   ① 同一组根目录 src/SideDesk/resources/ui 与 plugins
+            //   ② 同样吃 *.yaml **与 *.yml** —— 只扫 .yaml 会让 card.yml 从权威道漏过去，
+            //      而快道仍会查它，两条道对同一份文件给出"一个查一个不查"的分裂结论
+            //   ③ 同样排除 bin / obj / node_modules
+            // **今天的覆盖是诚实的有限覆盖**：P0 仓库里 0 份生产 YAML（只有 fixture），
+            // 所以此刻真正被验的是下面并入的 fixture；P1 第一张卡落盘时本测试自动开始覆盖真卡片 ——
+            // 这正是把它写在这里而不是"等 P1 再写"的理由。
+            var scanned = new List<string>();
+            var keys = new SortedSet<string>(StringComparer.Ordinal);
+            string[] skip = { $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
+                              $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                              $"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}" };
+
+            foreach (var dir in new[] { "src/SideDesk/resources/ui", "plugins" })
+            {
+                var full = Path.Combine(RepoRoot(), dir.Replace('/', Path.DirectorySeparatorChar));
+                if (!Directory.Exists(full)) continue;
+                foreach (var f in Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories))
+                {
+                    var ext = Path.GetExtension(f);
+                    if (ext != ".yaml" && ext != ".yml") continue;
+                    if (skip.Any(s => f.Contains(s))) continue;
+                    scanned.Add(f.Substring(RepoRoot().Length + 1));
+                    keys.UnionWith(UiDocumentValidator.CollectTextKeys(File.ReadAllText(f)));
+                }
+            }
+
+            keys.UnionWith(UiDocumentValidator.CollectTextKeys(Valid));   // fixture 并入，保证今天不为空转
+
+            var missing = keys.Where(k => !DictKeys.Value.Contains(k)).ToList();
+            Assert.True(missing.Count == 0,
+                $"扫描 {scanned.Count} 份 YAML + fixture，以下文案键在词典里不存在：{string.Join(", ", missing)}");
         }
 
         // ================= 漂移锁 =================
