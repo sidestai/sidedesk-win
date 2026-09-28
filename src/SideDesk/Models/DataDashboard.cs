@@ -28,6 +28,29 @@ public class DataDashboardItem
     public string? ApiBody { get; set; }             // POST 请求内容
     public string? ResponseExtract { get; set; }     // response 提取：JSON 路径（如 data.count）；留空=整个响应
 
+    // 正则后过滤（与插件侧语义一致）：原始值取回后先做正则提取，再按格式串组合
+    public string? ExtractRegex { get; set; }        // 正则提取规则：取首个匹配；空=不过滤
+    public string? ExtractFormat { get; set; }       // 格式串：{0} 整匹配，{1}..{n} 捕获组；空等同 {0}；未匹配=空串
+
+    /// <summary>
+    /// 对原始值应用正则后过滤（与插件侧语义一致）：无正则/正则非法返回原文；未匹配返回空串
+    /// </summary>
+    public static string ApplyValueExtract(string raw, string? regex, string? format)
+    {
+        if (string.IsNullOrEmpty(regex)) return raw;
+        System.Text.RegularExpressions.Match m;
+        try { m = System.Text.RegularExpressions.Regex.Match(raw ?? string.Empty, regex); }
+        catch { return raw; }
+        if (!m.Success) return string.Empty;
+        var fmt = string.IsNullOrEmpty(format) ? "{0}" : format!;
+        return System.Text.RegularExpressions.Regex.Replace(fmt, @"\{(\d+)\}", mm =>
+        {
+            var i = int.Parse(mm.Groups[1].Value);
+            var g = i < m.Groups.Count ? m.Groups[i] : null;
+            return g == null || !g.Success ? string.Empty : g.Value;
+        });
+    }
+
     // 团队归属与变量
     public string? TeamId { get; set; }              // 所属团队ID（null/空=个人）
     public string? TeamName { get; set; }            // 团队名称快照（显示用）

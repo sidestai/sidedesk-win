@@ -1,0 +1,63 @@
+name: Sync public branch to sidedesk-win
+
+on:
+  push:
+    branches:
+      - public
+  workflow_dispatch:
+
+concurrency:
+  group: sync-to-sidedesk-win
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout public branch from Repo A
+        uses: actions/checkout@v4
+        with:
+          ref: public
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Add target repo as remote
+        env:
+          PAT: ${{ secrets.PAT }}
+        run: |
+          git remote add repo-b "https://x-access-token:${PAT}@github.com/desktxp/sidedesk-win.git"
+
+      - name: Push public branch to target repo main
+        env:
+          PAT: ${{ secrets.PAT }}
+        run: |
+          if git ls-remote --exit-code repo-b main > /dev/null 2>&1; then
+            git fetch repo-b main
+            if git diff --quiet HEAD repo-b/main; then
+              echo "No changes to sync. Skipping push."
+              exit 0
+            fi
+            echo "Changes detected, pushing..."
+          else
+            echo "Remote main does not exist yet, creating it..."
+          fi
+
+          git push repo-b HEAD:main --force
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "### Sync Result" >> $GITHUB_STEP_SUMMARY
+          echo "- Trigger: push to public" >> $GITHUB_STEP_SUMMARY
+          echo "- Source: Repo A / public" >> $GITHUB_STEP_SUMMARY
+          echo "- Target: desktxp/sidedesk-win / main" >> $GITHUB_STEP_SUMMARY
+          echo "- Time: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY

@@ -436,9 +436,15 @@
     },
     {
       "name": "BrowserConnection",
-      "file": "src/SideDesk/Services/DataPollingService.cs",
+      "file": "src/SideDesk/Services/BrowserConnection.cs",
       "summary": "浏览器 CDP 连接（按 browserId+profileId 分组）",
       "docRef": ""
+    },
+    {
+      "name": "BrowserExtensionService",
+      "file": "src/SideDesk/Services/BrowserExtensionService.cs",
+      "summary": "浏览器扩展（chrome-extension-selector，MV3）的部署与注册：比对远端 zip 的 sha256，不一致才重新下载并解压到 LocalAppData 下的 BrowserExtension 目录；再经注册表 External Extension 机制注册到默认浏览器与已登记的 Chromium 浏览器。公开面：CheckAndUpdateAsync / InstallAsync / RegisterForBrowser / RegisterForDefaultBrowser / IsInstalled / GetInstalledVersion。",
+      "docRef": "docs/SideDesk-产品与开发者文档.md"
     },
     {
       "name": "CdpBrowserService",
@@ -1130,6 +1136,7 @@
     "AgentGateway",
     "AppBar",
     "BackendWS",
+    "BrowserExtension",
     "CDP",
     "ClipboardService",
     "CloudSync",
