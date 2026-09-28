@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 声明式卡片的**外观验收工具**（ADR-0017 / 计划 P1 的"外观人工逐项核对"）。
+       刻意**不进 SideDesk.slnx**：CI 构建的是解决方案，因此这个工具不参与 CI
+       —— 它做的事（真渲染 + 逐像素比对）需要真 WPF 宿主进程，不适合塞进测试进程。
+
+       为什么不放进 SideDesk.Tests：它会建一个 System.Windows.Application，而
+       LocalDbService.CurrentScope() 里是 ((SideDesk.App)Application.Current) 的**硬转型**，
+       Application.Current 又是进程级、清不掉的 —— 一旦落在测试宿主里，
+       DataLayerTests 会从全绿变全红（实测过，串行也救不了）。
+
+       用法（Windows）：
+         dotnet run -p tools/ui-render-harness -c Debug
+       产物：<输出目录>\render\*.png，并对每张卡与"迁移前的命令式实现"逐像素比对，
+       有差异即以非 0 退出码结束。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <AssemblyName>UiRenderHarness</AssemblyName>
+    <RootNamespace>SideDesk.UiRenderHarness</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SideDesk\SideDesk.csproj" />
+  </ItemGroup>
+
+</Project>
