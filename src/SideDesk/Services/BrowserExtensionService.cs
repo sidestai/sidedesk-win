@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -87,12 +86,12 @@ public sealed class BrowserExtensionService
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[BrowserExtension] HEAD check failed, will download: {ex.Message}");
+                Framework.RuntimeLog.Warn("BrowserExtension", $"HEAD check failed, will download: {ex.Message}");
             }
 
             if (needDownload)
             {
-                Debug.WriteLine("[BrowserExtension] downloading extension zip...");
+                Framework.RuntimeLog.Debug("BrowserExtension", "downloading extension zip...");
                 var tempZip = ZipPath + ".tmp";
                 try
                 {
@@ -104,7 +103,7 @@ public sealed class BrowserExtensionService
                     {
                         // hash 未变，无需重新解压
                         File.Delete(tempZip);
-                        Debug.WriteLine("[BrowserExtension] hash unchanged, skip extraction");
+                        Framework.RuntimeLog.Debug("BrowserExtension", "hash unchanged, skip extraction");
                     }
                     else
                     {
@@ -114,7 +113,7 @@ public sealed class BrowserExtensionService
                         ExtractExtension();
                         meta.Sha256 = newHash;
                         meta.Size = new FileInfo(ZipPath).Length;
-                        Debug.WriteLine($"[BrowserExtension] extension updated, sha256={newHash[..12]}...");
+                        Framework.RuntimeLog.Debug("BrowserExtension", $"extension updated, sha256={newHash[..12]}...");
                     }
 
                     // 更新 ETag（重新 HEAD 或从下载响应获取；简化处理：下载后标记）
@@ -131,7 +130,7 @@ public sealed class BrowserExtensionService
             {
                 meta.LastCheckUtc = DateTime.UtcNow;
                 SaveMeta(meta);
-                Debug.WriteLine("[BrowserExtension] up-to-date, no action needed");
+                Framework.RuntimeLog.Debug("BrowserExtension", "up-to-date, no action needed");
             }
 
             // 无论是否更新，都确保扩展已注册到所有浏览器（注册表可能被用户/浏览器清理）
@@ -140,7 +139,7 @@ public sealed class BrowserExtensionService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[BrowserExtension] check/update failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("BrowserExtension", $"check/update failed: {ex.Message}");
         }
         finally
         {
@@ -160,11 +159,11 @@ public sealed class BrowserExtensionService
             var vendorKey = GetRegistryVendorPath(browser.ExePath);
             if (vendorKey == null) return;
             WriteExtensionRegistry(vendorKey);
-            Debug.WriteLine($"[BrowserExtension] registered for browser: {browser.Name} ({vendorKey})");
+            Framework.RuntimeLog.Debug("BrowserExtension", $"registered for browser: {browser.Name} ({vendorKey})");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[BrowserExtension] register for {browser.Name} failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("BrowserExtension", $"register for {browser.Name} failed: {ex.Message}");
         }
     }
 
@@ -181,11 +180,11 @@ public sealed class BrowserExtensionService
             var vendorKey = GetRegistryVendorPath(defaultExe);
             if (vendorKey == null) return;
             WriteExtensionRegistry(vendorKey);
-            Debug.WriteLine($"[BrowserExtension] registered for default browser: {defaultExe}");
+            Framework.RuntimeLog.Debug("BrowserExtension", $"registered for default browser: {defaultExe}");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[BrowserExtension] register for default browser failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("BrowserExtension", $"register for default browser failed: {ex.Message}");
         }
     }
 
@@ -204,7 +203,7 @@ public sealed class BrowserExtensionService
             // 如果本地 zip 不存在或扩展目录不存在，强制下载
             if (!File.Exists(ZipPath) || !Directory.Exists(ExtensionDir))
             {
-                Debug.WriteLine("[BrowserExtension] first install, downloading...");
+                Framework.RuntimeLog.Debug("BrowserExtension", "first install, downloading...");
                 var bytes = await _http.GetByteArrayAsync(ExtensionZipUrl);
                 await File.WriteAllBytesAsync(ZipPath, bytes);
                 ExtractExtension();
@@ -220,7 +219,7 @@ public sealed class BrowserExtensionService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[BrowserExtension] install failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("BrowserExtension", $"install failed: {ex.Message}");
         }
         finally
         {
@@ -278,7 +277,7 @@ public sealed class BrowserExtensionService
                 File.Copy(file, dest, true);
             }
 
-            Debug.WriteLine($"[BrowserExtension] extracted to {ExtensionDir}");
+            Framework.RuntimeLog.Debug("BrowserExtension", $"extracted to {ExtensionDir}");
         }
         finally
         {
@@ -304,7 +303,7 @@ public sealed class BrowserExtensionService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[BrowserExtension] register default browser failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("BrowserExtension", $"register default browser failed: {ex.Message}");
         }
 
         // 2. ProgramRegistry 中登记的浏览器
@@ -321,7 +320,7 @@ public sealed class BrowserExtensionService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[BrowserExtension] register listed browsers failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("BrowserExtension", $"register listed browsers failed: {ex.Message}");
         }
     }
 
@@ -369,7 +368,7 @@ public sealed class BrowserExtensionService
 
         // 同时写入 external_crx 为空确保不冲突（部分浏览器版本检查此值）
         // 不写 external_version，让浏览器从 manifest 读取
-        Debug.WriteLine($"[BrowserExtension] registry written: HKCU\\{regPath}");
+        Framework.RuntimeLog.Debug("BrowserExtension", $"registry written: HKCU\\{regPath}");
     }
 
     /// <summary>
@@ -472,7 +471,7 @@ public sealed class BrowserExtensionService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[BrowserExtension] save meta failed: {ex.Message}");
+            Framework.RuntimeLog.Warn("BrowserExtension", $"save meta failed: {ex.Message}");
         }
     }
 }
