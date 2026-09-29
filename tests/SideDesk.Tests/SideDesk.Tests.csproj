@@ -34,5 +34,7 @@
 
   <ItemGroup>
     <None Include="fixtures\*.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- FakeModule.ps1：模块 Sidecar 契约测试（G6）的假模块，随测试进输出目录 -->
+    <None Include="fixtures\*.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

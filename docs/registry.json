@@ -723,6 +723,24 @@
       "docRef": ""
     },
     {
+      "name": "ModuleReply",
+      "file": "src/SideDesk/Services/Modules/ModuleSidecarHost.cs",
+      "summary": "模块调用的一次回复：业务失败（IsError，码段语义见 ADR-0018 §6）与成功 result 严格分流，没有\"看起来像成功\"的第三种形态。",
+      "docRef": ""
+    },
+    {
+      "name": "ModuleSidecarException",
+      "file": "src/SideDesk/Services/Modules/ModuleSidecarException.cs",
+      "summary": "模块 Sidecar 的边界失败异常（ADR-0018 §6）：Kind 六类 + Recoverable 轴二 + StderrTail 崩溃取证；空结果与无结果永不混同。",
+      "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
+    },
+    {
+      "name": "ModuleSidecarHost",
+      "file": "src/SideDesk/Services/Modules/ModuleSidecarHost.cs",
+      "summary": "模块 Sidecar 宿主（ADR-0018 第一批）：长驻子进程 + stdio NDJSON/JSON-RPC 2.0；模块先发 initialize 握手，pending 表保证每个 invoke 恰好一个终态，进程死亡时全部 pending 以 Exited 完成（硬规则 1/2/3 的落实处）。",
+      "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
+    },
+    {
       "name": "ModuleRowChanges",
       "file": "src/SideDesk/Services/RowChangeTracker.cs",
       "summary": "某模块下的全部待推送变更",
@@ -1153,6 +1171,7 @@
     "McpServer",
     "MemoryStore",
     "MobileVoice",
+    "Modules",
     "NativeModePanel",
     "OAuth",
     "PluginLoader",
