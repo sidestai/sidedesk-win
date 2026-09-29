@@ -6521,7 +6521,8 @@ namespace SideDesk.Controls
             var weekNames = Framework.Lang.T("common.weekNamesCsv").Split(',');
             var subText = new TextBlock
             {
-                Text = Framework.Lang.TF("nativePanel.sym1613", today.Year, today.Month, weekNames[(int)today.DayOfWeek]),
+                // i18n 契约（2026-09-29 修）：{0:MMMM yyyy} 期望 DateTime，旧代码传 int 月份
+                Text = Framework.Lang.TF("nativePanel.sym1613", new DateTime(today.Year, today.Month, 1), weekNames[(int)today.DayOfWeek]),
                 FontSize = 11,
                 Foreground = (Brush)FindResource("BrushTextSec"),
                 HorizontalAlignment = HorizontalAlignment.Center,

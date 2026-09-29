@@ -85,8 +85,10 @@ public sealed class DailyActivitySource : IUiDataSource
     }
 
     private object? MonthValue(string path)
+        // i18n 契约（2026-09-29 修）：词典的 {0:MMMM yyyy} 期望 **DateTime**；
+        // 旧代码传 int 月份，.NET 对 int 不认 MMMM 就原样打印（九种语言的月标题曾显示 "MMMM 2026"）
         => path == "d.title"
-            ? Lang.TF("nativePanel.sym69ad", _today.Year, _today.Month)
+            ? Lang.TF("nativePanel.sym69ad", new DateTime(_today.Year, _today.Month, 1))
             : null;
 
     public bool TryGetItems(string path, out IReadOnlyList<IUiDataSource> items)

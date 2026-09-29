@@ -617,6 +617,26 @@ namespace SideDesk.Tests.Ui
         }
 
         [Fact]
+        public void 月度标题_i18n日期契约_不得再出现字面MMMM()
+        {
+            // 回归（2026-09-29 修）：sym69ad/sym1613 的词典值曾写 {1:MMMM}（期望 DateTime），
+            // 调用点却传 int 月份 —— .NET 对 int 不认 MMMM 就**原样打印**，九种语言的
+            // 月标题显示过 "MMMM 2026"。契约已统一为"传当月 1 号的 DateTime"。
+            // 本测试钉住：格式化结果不得再含字面 "MMMM"（一旦有人把调用点改回 int 就会红）。
+            Sta(() =>
+            {
+                var out69 = SideDesk.Framework.Lang.TF("nativePanel.sym69ad", new DateTime(2026, 9, 1));
+                Assert.DoesNotContain("MMMM", out69);
+                Assert.Contains("2026", out69);
+
+                var out16 = SideDesk.Framework.Lang.TF("nativePanel.sym1613", new DateTime(2026, 9, 1), "周二");
+                Assert.DoesNotContain("MMMM", out16);
+                Assert.Contains("2026", out16);
+                Assert.Contains("周二", out16);
+            });
+        }
+
+        [Fact]
         public void 声明缺失_返回null并给出原因()
         {
             Sta(() =>
