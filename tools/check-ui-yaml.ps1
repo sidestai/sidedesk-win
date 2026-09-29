@@ -78,10 +78,7 @@ $styleTable = @{}
 foreach ($p in $presetReg.styles.PSObject.Properties) { $styleTable[$p.Name] = $true }
 $presetTable = @{}
 foreach ($p in $presetReg.presets.PSObject.Properties) { $presetTable[$p.Name] = $p.Value }
-# 预设的参数名也是声明词表的一部分 —— 不并入会被"拼错检测"误报 WARN
-foreach ($p in $presetReg.presets.PSObject.Properties) {
-    if ($p.Value.params) { foreach ($q in $p.Value.params.PSObject.Properties) { [void]$knownKeys.Add($q.Name) } }
-}
+# （预设参数名并入 knownKeys 的循环在 knownKeys 构建之后 —— 别上移，#145 踩过顺序坑）
 
 # 两类「属性名 → 期望的类型」，跨所有节点取并集：
 #   文本槽位（值必须是 @key 或 {path}）
@@ -134,6 +131,11 @@ foreach ($node in $nodeTable.Values) {
     foreach ($g in $rq.Value.PSObject.Properties) {
         foreach ($sub in @($g.Value)) { if ($sub) { [void]$knownKeys.Add([string]$sub) } }
     }
+}
+# 预设的参数名也是声明词表的一部分 —— 不并入会被"拼错检测"误报 WARN
+# （必须放 knownKeys 构建之后；放前面就是对 null 调 Add —— #145 的 gates 红过一次）
+foreach ($p in $presetReg.presets.PSObject.Properties) {
+    if ($p.Value.params) { foreach ($q in $p.Value.params.PSObject.Properties) { [void]$knownKeys.Add($q.Name) } }
 }
 foreach ($n in @('type','id','if','repeat','props','bind','events','children')) { [void]$knownProps.Add($n) }
 
