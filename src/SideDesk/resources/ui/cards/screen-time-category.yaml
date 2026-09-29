@@ -1,0 +1,56 @@
+schema: sideui/v1
+id: screen-time-category
+title: "@screenTime.screenTime"
+category: data
+# NOTE: no CJK anywhere in YAML, comments included (gate G1). Data: st.*.
+body:
+  type: Stack
+  children:
+    - type: Repeat
+      if: "{st.hasRows}"
+      props:
+        spacing: 2
+      repeat:
+        source: st.cats
+        as: cat
+      children:
+        - type: Stack
+          props:
+            margin: "0,4,0,2"
+          children:
+            - type: Grid
+              props:
+                columns: "auto,*,auto"
+              children:
+                - type: Box
+                  props:
+                    width: 10
+                    height: 10
+                    radius: small
+                    color: "{cat.color}"
+                    alignV: center
+                    margin: "0,0,6,0"
+                - type: Text
+                  props:
+                    text: "{cat.name}"
+                    color: text.main
+                    size: smallPlus
+                    alignV: center
+                - type: Text
+                  props:
+                    text: "{cat.duration}"
+                    color: text.secondary
+                    size: small
+                    alignV: center
+            - type: RatioBar
+              props:
+                value: "{cat.ratio}"
+                color: "{cat.color}"
+    - type: Text
+      if: "{st.empty}"
+      props:
+        text: "@screenTime.noDataEnableUsage"
+        color: text.muted
+        size: smallPlus
+        wrap: true
+        margin: "0,8,0,8"

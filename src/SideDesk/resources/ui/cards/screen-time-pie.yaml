@@ -1,0 +1,53 @@
+schema: sideui/v1
+id: screen-time-pie
+title: "@screenTime.screenTime"
+category: data
+# NOTE: no CJK anywhere in YAML, comments included (gate G1). Data: st.*.
+# The pie is the PieChart host node (arc geometry, size-change redraw);
+# the legend is a plain declarative Repeat -- chip color via binding with the
+# user-data fallback (category colors are constant semantics).
+body:
+  type: Stack
+  children:
+    - type: PieChart
+      if: "{st.hasRows}"
+      props:
+        slices: "{st.slices}"
+        height: 130
+    - type: Repeat
+      if: "{st.hasRows}"
+      props:
+        spacing: 2
+        margin: "0,6,0,0"
+      repeat:
+        source: st.legend
+        as: leg
+      children:
+        - type: Stack
+          props:
+            margin: "0,2,0,2"
+          children:
+            - type: Stack
+              children:
+                - type: Box
+                  props:
+                    width: 10
+                    height: 10
+                    radius: small
+                    color: "{leg.color}"
+                    alignV: center
+                    margin: "0,0,6,0"
+                - type: Text
+                  props:
+                    text: "{leg.text}"
+                    color: text.main
+                    size: small
+                    alignV: center
+    - type: Text
+      if: "{st.empty}"
+      props:
+        text: "@screenTime.noDataEnableUsage"
+        color: text.muted
+        size: smallPlus
+        wrap: true
+        margin: "0,8,0,8"

@@ -11,6 +11,18 @@
     <!-- 深色底上的正文（活跃度格子等）。旧实现用的是 Brushes.White，也是硬编码色；
          这里提升为常量 —— 格子底色是常量，所以它上面的字也必须是常量。 -->
     <SolidColorBrush x:Key="BrushTextOnDark" Color="#FFFFFF" />
+    <!-- 数据可视化的随包常量色（P2 屏幕时长卡迁移时从 NativeModePanel.ScreenTimeCategoryColors
+         与列表行的硬编码 RGB 提升而来）。与 WindowUsagePanel 的同名表保持一致是既有约定 ——
+         那边的副本属存量重复，未在本轮扩大。 -->
+    <SolidColorBrush x:Key="BrushVizDuration" Color="#64C8FF" />
+    <SolidColorBrush x:Key="BrushVizAppBar" Color="#64B4FF" />
+    <SolidColorBrush x:Key="BrushCatEducation" Color="#64B4FF" />
+    <SolidColorBrush x:Key="BrushCatStudy" Color="#78DCA0" />
+    <SolidColorBrush x:Key="BrushCatWork" Color="#FFB450" />
+    <SolidColorBrush x:Key="BrushCatFun" Color="#FF6478" />
+    <SolidColorBrush x:Key="BrushCatLife" Color="#B48CFF" />
+    <SolidColorBrush x:Key="BrushCatSocial" Color="#FF8CC8" />
+    <SolidColorBrush x:Key="BrushCatUncategorized" Color="#828282" />
     <!-- 透明底：可点击卡片的命中背景（不可见但接收鼠标）。旧实现是 Brushes.Transparent 字面量 -->
     <SolidColorBrush x:Key="BrushTransparent" Color="Transparent" />
 

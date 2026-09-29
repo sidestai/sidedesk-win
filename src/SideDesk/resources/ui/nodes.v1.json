@@ -34,6 +34,41 @@
       "bindable": {},
       "events": []
     },
+    "Carousel": {
+      "summary": "轮播图（宿主自绘节点）：显示/翻页/自动播放定时器/空态自包含；目录枚举归数据源（car.files 类型直通 List<string>），点击与菜单由宿主 Wire",
+      "children": false,
+      "props": {
+        "files": "any",
+        "stretch": { "kind": "choice", "values": ["Uniform", "UniformToFill", "Fill"] },
+        "height": "number",
+        "random": "bool",
+        "intervalSeconds": "number",
+        "autoPlay": "bool"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "RatioBar": {
+      "summary": "比例条（track+fill）：value 经绑定 0-100，color 经绑定（语义名或用户色回落）。列表/分类视图的用量条。track 底色走主题 bg.input，圆角走 small",
+      "children": false,
+      "props": {
+        "value": "number",
+        "color": "colorToken",
+        "height": "number"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "PieChart": {
+      "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
+      "children": false,
+      "props": {
+        "slices": "any",
+        "height": "number"
+      },
+      "bindable": {},
+      "events": []
+    },
     "Stack": {
       "summary": "线性布局容器",
       "children": true,
@@ -41,6 +76,7 @@
         "spacing": "number",
         "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] },
         "align": "align",
+        "alignV": "alignV",
         "margin": "thickness"
       },
       "bindable": {},
@@ -108,6 +144,7 @@
         "color": "colorToken",
         "size": "sizeToken",
         "wrap": "bool",
+        "trim": "bool",
         "weight": { "kind": "choice", "values": ["normal", "semibold", "bold"] },
         "align": "align",
         "alignV": "alignV",
@@ -173,7 +210,7 @@
   "reserved": {
     "_readme": "以下节点**尚未实现**（写在这里是为了让评审看到边界）。此刻用作 type 会被门禁拒绝 —— 这是有意的：避免『注册表说支持、实现还没有』。上线一个节点 = 同时改本表与 UiRenderer。",
     "planned": [
-      "List", "Badge", "CalendarGrid", "Carousel", "FileDrop", "WebView", "PluginHost"
+      "List", "Badge", "CalendarGrid", "FileDrop", "WebView", "PluginHost"
     ],
     "plannedWhy": {
       "其余": "随各自的卡片期次加入"

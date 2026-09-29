@@ -56,6 +56,10 @@ internal static class Program
         ("daily-activity-month", "DarkTheme.xaml"),
         ("daily-activity-month", "LightTheme.xaml"),
         ("signal-light", "DarkTheme.xaml"),
+        ("image-carousel", "DarkTheme.xaml"),
+        ("screen-time-list", "DarkTheme.xaml"),
+        ("screen-time-pie", "DarkTheme.xaml"),
+        ("screen-time-category", "DarkTheme.xaml"),
     };
 
     [STAThread]
@@ -69,6 +73,19 @@ internal static class Program
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var outDir = Path.Combine(AppContext.BaseDirectory, "render");
         Directory.CreateDirectory(outDir);
+
+        // 屏幕时长三视图：真采集数据只有运行中的 app 才有 → 注入固定行，出图可核对
+        SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppsOverride = () => new[]
+        {
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppRow("devenv", TimeSpan.FromHours(2.4)),
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppRow("chrome", TimeSpan.FromMinutes(95)),
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppRow("weixin", TimeSpan.FromMinutes(22)),
+        };
+        SideDesk.UI.Yaml.Cards.ScreenTimeSource.RecentOverride = () => new[]
+        {
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.RecentRow(DateTime.Now.AddMinutes(-4), TimeSpan.FromMinutes(7), "chrome", "新闻", "https://news.example.com"),
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.RecentRow(DateTime.Now.AddMinutes(-31), TimeSpan.FromMinutes(12), "devenv", "", ""),
+        };
 
         Console.WriteLine($"卡片声明目录: {UiCardHost.CardsDir}");
         Console.WriteLine($"产物目录    : {outDir}");
@@ -116,6 +133,7 @@ internal static class Program
 
         Console.WriteLine();
         Console.WriteLine("--- 只渲染、无比对基准的卡片（旧实现读实时数据，比不了）---");
+        Console.WriteLine("[diag] AppsOverride().Count=" + SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppsOverride().Count);
         foreach (var (card, themeFile) in RenderOnly)
         {
             var theme = ThemeResources(themeFile);
@@ -211,6 +229,29 @@ internal static class Program
         return (bmp.PixelWidth, bmp.PixelHeight, px);
     }
 
+    /// <summary>轮播测试面板：临时目录里生成两张 PNG（不依赖任何真实图片目录）</summary>
+    private static SideDesk.Models.PanelItem CarouselPanel()
+    {
+        var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+            "uirender-carousel-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(dir);
+        foreach (var (name, color) in new[] { ("a.png", Color.FromRgb(180, 60, 60)), ("b.png", Color.FromRgb(60, 120, 200)) })
+        {
+            var wb = new System.Windows.Media.Imaging.WriteableBitmap(120, 80, 96, 96, PixelFormats.Pbgra32, null);
+            wb.Lock();
+            var px = new byte[120 * 80 * 4];
+            for (var i = 0; i < px.Length; i += 4)
+            { px[i] = color.B; px[i + 1] = color.G; px[i + 2] = color.R; px[i + 3] = 255; }
+            wb.WritePixels(new System.Windows.Int32Rect(0, 0, 120, 80), px, 120 * 4, 0);
+            wb.Unlock();
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(wb));
+            using var fs = System.IO.File.Create(System.IO.Path.Combine(dir, name));
+            enc.Save(fs);
+        }
+        return new SideDesk.Models.PanelItem { CarouselFolder = dir, CarouselHeight = 120 };
+    }
+
     private static UIElement Built(string card)
     {
         // 每日活跃三张卡需要它们自己的数据源（视图分支在这里由 cardId 反推）。
@@ -222,6 +263,10 @@ internal static class Program
             "daily-activity-today" => new DailyActivitySource(null, "screen", "Today"),
             "daily-activity-week" => new DailyActivitySource(null, "screen", "Week"),
             "daily-activity-month" => new DailyActivitySource(null, "screen", "Month"),
+            "image-carousel" => new CarouselSource(CarouselPanel(), autoPlayEnabled: false),
+            "screen-time-list" => new ScreenTimeSource("List", compact: false),
+            "screen-time-pie" => new ScreenTimeSource("Pie", compact: false),
+            "screen-time-category" => new ScreenTimeSource("Category", compact: false),
             "signal-light" => new SignalLightSource(new SideDesk.Models.PanelItem
             {
                 SignalLights = new List<SideDesk.Models.SignalLightItem>
