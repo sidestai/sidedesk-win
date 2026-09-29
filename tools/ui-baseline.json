@@ -10,7 +10,7 @@
                       "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  673,
                       "src/SideDesk/Controls/NativeModePanel.Countdown.cs":  624,
                       "src/SideDesk/Controls/NativeModePanel.Pomodoro.cs":  524,
-                      "src/SideDesk/Controls/NativeModePanel.xaml.cs":  10634,
+                      "src/SideDesk/Controls/NativeModePanel.xaml.cs":  10594,
                       "src/SideDesk/Controls/StickyNotePanel.cs":  668,
                       "src/SideDesk/Controls/WindowUsagePanel.cs":  898,
                       "src/SideDesk/Framework/AppSettings.cs":  764,
@@ -44,7 +44,7 @@
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  271,
+                       "uiInstance":  270,
                        "uiMessageBox":  140,
                        "uiBareDialog":  17,
                        "bareWindowSubclass":  35

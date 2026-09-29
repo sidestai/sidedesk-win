@@ -1168,16 +1168,7 @@ namespace SideDesk.Controls
                 {
                     var customItem = ShowAddDashboardItemDialog();
                     if (customItem != null)
-                    {
-                        InsertChildPanel(capturedGroup2, new PanelItem
-                        {
-                            Type = PanelType.DataDashboard,
-                            DashboardItems = new List<DataDashboardItem> { customItem }
-                        }, pendingGroupInsertIdx);
-                        _configManager?.Save();
-                        if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                        RenderPanels();
-                    }
+                        AddDashboardItemToGroup(capturedGroup2, customItem, pendingGroupInsertIdx);
                 });
             addSubMenu.Items.Add(groupDataBlockSub);
             groupContextMenu.Items.Add(addSubMenu);
@@ -5627,18 +5618,7 @@ namespace SideDesk.Controls
             PopulateDataBlockMenu(menu, tpl => AddDataBlockPanel(tpl), () =>
             {
                 var customItem = ShowAddDashboardItemDialog();
-                if (customItem != null)
-                {
-                    if (_currentWindowConfig == null || _configManager == null) return;
-                    var newPanel = new PanelItem
-                    {
-                        Type = PanelType.DataDashboard,
-                        Title = Framework.Lang.T("common.dataDashboard"),
-                        DashboardItems = new List<DataDashboardItem> { customItem }
-                    };
-                    AddTopLevelPanel(newPanel);
-                    Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                }
+                if (customItem != null) AddDashboardItemToCurrentWindow(customItem);
             });
         }
 
@@ -5701,17 +5681,10 @@ namespace SideDesk.Controls
             Value = "--"
         };
 
-        /// <summary>根据模版新建一个包含单个数据项的数据看板卡片</summary>
+        /// <summary>把数据项落进当前窗口的数据看板（复用已有容器；无则新建）—— 数据块模板路径</summary>
         private void AddDataBlockPanel(Models.DataTemplate tpl)
         {
-            if (_currentWindowConfig == null || _configManager == null) return;
-            var newPanel = new PanelItem
-            {
-                Type = PanelType.DataDashboard,
-                Title = Framework.Lang.T("common.dataDashboard"),
-                DashboardItems = new List<DataDashboardItem> { BuildDashboardItemFromTemplate(tpl) }
-            };
-            AddTopLevelPanel(newPanel);
+            AddDashboardItemToCurrentWindow(BuildDashboardItemFromTemplate(tpl));
         }
 
         /// <summary>从数据模板市场添加配置好的数据卡片（由 DataTemplateMarketBridge 本地桥在 UI 线程调用）</summary>
@@ -5728,26 +5701,13 @@ namespace SideDesk.Controls
             if (_currentWindowConfig == null || _configManager == null) return;
             var item = ShowAddDashboardItemDialog(null, marketTpl);
             if (item == null) return;
-            var newPanel = new PanelItem
-            {
-                Type = PanelType.DataDashboard,
-                Title = Framework.Lang.T("common.dataDashboard"),
-                DashboardItems = new List<DataDashboardItem> { item }
-            };
-            AddTopLevelPanel(newPanel);
-            Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+            AddDashboardItemToCurrentWindow(item);
         }
 
-        /// <summary>根据模版向分组内添加一个数据看板卡片</summary>
+        /// <summary>把模板数据项落进分组内已有的数据看板（无则新建一张）—— 分组不再一条数据一张卡</summary>
         private void AddDataBlockToGroup(PanelItem groupItem, Models.DataTemplate tpl, int insertIndex = -1)
         {
-            InsertChildPanel(groupItem, new PanelItem
-            {
-                Type = PanelType.DataDashboard,
-                DashboardItems = new List<DataDashboardItem> { BuildDashboardItemFromTemplate(tpl) }
-            }, insertIndex);
-            _configManager?.Save();
-            RenderPanels();
+            AddDashboardItemToGroup(groupItem, BuildDashboardItemFromTemplate(tpl), insertIndex);
         }
 
         private void AddTimerPanel_Click(object sender, RoutedEventArgs e)
