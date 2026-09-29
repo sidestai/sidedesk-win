@@ -1,7 +1,9 @@
 name: PR 清零通知
 
 # dev 分支的 PR 全部清零时，往企业微信群机器人推一条验收通知（@验收人 + 该次合并的
-# Build 产物下载地址），把「盯 PR 列表」这件事去掉。
+# Build 产物下载地址 + 本轮合并简要），把「盯 PR 列表」这件事去掉。
+# 「本轮合并简要」= 自上一次真实通知以来并入 dev 的 PR（#号 + 标题）——验收人不用再翻
+# PR 列表就知道验收的是什么（#140）。
 #
 # 为什么是 pull_request closed 而不是 push/workflow_run：
 #   push 到 dev 也会触发（比如直接推主干），那种情况下发「请验收」是噪声；
@@ -135,6 +137,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          TRIGGER_PR_NUM: ${{ github.event.pull_request.number }}
+          TRIGGER_PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
           if [ -z "${WECOM_WEBHOOK:-}" ]; then
@@ -142,15 +146,48 @@ jobs:
             exit 1
           fi
           repo_name="${GITHUB_REPOSITORY#*/}"
+
+          # ---- 本轮合并简要（#140）----
+          # 「本轮」= 自上一次**真实**通知以来并入 dev 的 PR。上次通知时刻取自本 workflow
+          # 最近一次成功的 pull_request 事件运行——workflow_dispatch 的空跑/dry-run 不计入，
+          # 否则空跑会把边界推晚、漏掉其间合并的 PR（验收标准 2）。
+          # 注意：gh 的 --jq 是内嵌 gojq，**不支持 --arg**，值直接内插
+          #（GITHUB_RUN_ID 恒为数字；since 是 GitHub 自己签发的 ISO 时间戳，无引号风险）。
+          since=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow notify-pr-clear.yml \
+                    --event pull_request --status success --limit 5 \
+                    --json databaseId,createdAt \
+                    --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID)][0].createdAt // empty")
+          briefs=""
+          total=0
+          if [ -n "$since" ]; then
+            echo "上次真实通知：$since"
+            merged_json=$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$BRANCH" --state merged \
+                            --limit 30 --json number,title,mergedAt \
+                            --jq "[.[] | select(.mergedAt > \"$since\")] | sort_by(.mergedAt)")
+            total=$(echo "$merged_json" | jq 'length')
+            # 每条标题截 40 字符；最多列 10 条（企业微信 text 上限 2048 字节，防截断）
+            briefs=$(echo "$merged_json" | jq -r '.[:10][] | "- #\(.number) \(.title[0:40] + (if (.title | length) > 40 then "…" else "" end))"')
+          fi
+          if [ -z "$briefs" ] && [ -n "$TRIGGER_PR_NUM" ]; then
+            # 首跑无历史 / 时钟边界恰好夹空：至少把触发的这条列上（验收标准 3）
+            briefs="- #$TRIGGER_PR_NUM $TRIGGER_PR_TITLE"
+            total=1
+          fi
+          if [ "$total" -gt 10 ]; then
+            briefs="${briefs}"$'\n'"- …本轮共 $total 条，其余略"
+          fi
+
           # 正文不手写 @（机器人 @ 是追加/内联机制，手写会 @ 两次——#117）：
           # - 配了 userid → <@userid> 内联 @，位置在「请验收」前，与需求格式一致；
           #   此时不再带 mentioned 列表（否则又是两次）
           # - 只配了手机号 → 正文不带 @，mention 由 mentioned_mobile_list 追加在消息末尾
+          head_text="${repo_name}仓库${BRANCH}分支PR已清零，请验收。"
           if [ -n "$MENTION_USERID" ]; then
-            content="${repo_name}仓库${BRANCH}分支PR已清零，<@${MENTION_USERID}>请验收。二进制下载地址：${{ steps.artifact.outputs.url }}"
-          else
-            content="${repo_name}仓库${BRANCH}分支PR已清零，请验收。二进制下载地址：${{ steps.artifact.outputs.url }}"
+            head_text="${repo_name}仓库${BRANCH}分支PR已清零，<@${MENTION_USERID}>请验收。"
           fi
+          content="${head_text}"$'\n'"本轮合并："$'\n'"${briefs}"$'\n'"二进制下载地址：${{ steps.artifact.outputs.url }}"
+          # 企业微信 text 正文上限 2048 字节；按字符截到 680（CJK 最坏 3 字节/字符）
+          content=$(printf %s "$content" | jq -Rr 'if length > 680 then .[0:680] + "…（超长截断）" else . end')
 
           DRY="${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}"
           echo "----- 消息内容 -----"
