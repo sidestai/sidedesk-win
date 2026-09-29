@@ -34,6 +34,20 @@
       "bindable": {},
       "events": []
     },
+    "Carousel": {
+      "summary": "轮播图（宿主自绘节点）：显示/翻页/自动播放定时器/空态自包含；目录枚举归数据源（car.files 类型直通 List<string>），点击与菜单由宿主 Wire",
+      "children": false,
+      "props": {
+        "files": "any",
+        "stretch": { "kind": "choice", "values": ["Uniform", "UniformToFill", "Fill"] },
+        "height": "number",
+        "random": "bool",
+        "intervalSeconds": "number",
+        "autoPlay": "bool"
+      },
+      "bindable": {},
+      "events": []
+    },
     "Stack": {
       "summary": "线性布局容器",
       "children": true,
@@ -173,7 +187,7 @@
   "reserved": {
     "_readme": "以下节点**尚未实现**（写在这里是为了让评审看到边界）。此刻用作 type 会被门禁拒绝 —— 这是有意的：避免『注册表说支持、实现还没有』。上线一个节点 = 同时改本表与 UiRenderer。",
     "planned": [
-      "List", "Badge", "CalendarGrid", "Carousel", "FileDrop", "WebView", "PluginHost"
+      "List", "Badge", "CalendarGrid", "FileDrop", "WebView", "PluginHost"
     ],
     "plannedWhy": {
       "其余": "随各自的卡片期次加入"

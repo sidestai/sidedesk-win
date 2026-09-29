@@ -56,6 +56,7 @@ internal static class Program
         ("daily-activity-month", "DarkTheme.xaml"),
         ("daily-activity-month", "LightTheme.xaml"),
         ("signal-light", "DarkTheme.xaml"),
+        ("image-carousel", "DarkTheme.xaml"),
     };
 
     [STAThread]
@@ -211,6 +212,29 @@ internal static class Program
         return (bmp.PixelWidth, bmp.PixelHeight, px);
     }
 
+    /// <summary>轮播测试面板：临时目录里生成两张 PNG（不依赖任何真实图片目录）</summary>
+    private static SideDesk.Models.PanelItem CarouselPanel()
+    {
+        var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+            "uirender-carousel-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(dir);
+        foreach (var (name, color) in new[] { ("a.png", Color.FromRgb(180, 60, 60)), ("b.png", Color.FromRgb(60, 120, 200)) })
+        {
+            var wb = new System.Windows.Media.Imaging.WriteableBitmap(120, 80, 96, 96, PixelFormats.Pbgra32, null);
+            wb.Lock();
+            var px = new byte[120 * 80 * 4];
+            for (var i = 0; i < px.Length; i += 4)
+            { px[i] = color.B; px[i + 1] = color.G; px[i + 2] = color.R; px[i + 3] = 255; }
+            wb.WritePixels(new System.Windows.Int32Rect(0, 0, 120, 80), px, 120 * 4, 0);
+            wb.Unlock();
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(wb));
+            using var fs = System.IO.File.Create(System.IO.Path.Combine(dir, name));
+            enc.Save(fs);
+        }
+        return new SideDesk.Models.PanelItem { CarouselFolder = dir, CarouselHeight = 120 };
+    }
+
     private static UIElement Built(string card)
     {
         // 每日活跃三张卡需要它们自己的数据源（视图分支在这里由 cardId 反推）。
@@ -222,6 +246,7 @@ internal static class Program
             "daily-activity-today" => new DailyActivitySource(null, "screen", "Today"),
             "daily-activity-week" => new DailyActivitySource(null, "screen", "Week"),
             "daily-activity-month" => new DailyActivitySource(null, "screen", "Month"),
+            "image-carousel" => new CarouselSource(CarouselPanel(), autoPlayEnabled: false),
             "signal-light" => new SignalLightSource(new SideDesk.Models.PanelItem
             {
                 SignalLights = new List<SideDesk.Models.SignalLightItem>

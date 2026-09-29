@@ -2920,155 +2920,41 @@ namespace SideDesk.Controls
         // ==================== 图片轮播卡片 ====================
 
         /// <summary>加载指定目录下的图片文件路径列表</summary>
-        private List<string> LoadCarouselImages(PanelItem item)
-        {
-            var result = new List<string>();
-            if (string.IsNullOrWhiteSpace(item.CarouselFolder) || !System.IO.Directory.Exists(item.CarouselFolder))
-                return result;
-            var exts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp" };
-            try
-            {
-                var opt = item.CarouselIncludeSubfolders
-                    ? System.IO.SearchOption.AllDirectories
-                    : System.IO.SearchOption.TopDirectoryOnly;
-                foreach (var f in System.IO.Directory.EnumerateFiles(item.CarouselFolder, "*.*", opt))
-                {
-                    if (exts.Contains(System.IO.Path.GetExtension(f)))
-                        result.Add(f);
-                }
-                result.Sort(StringComparer.OrdinalIgnoreCase);
-            }
-            catch { }
-            return result;
-        }
-
         private UIElement BuildImageCarouselWidget(PanelItem item)
         {
-            var images = LoadCarouselImages(item);
-            int index = 0;
-            var rnd = new Random();
+            // ===== 视觉与播放：Carousel 宿主节点（自绘批次）=====
+            // 显示/翻页/自动播放定时器/空态在节点里，生命周期自包含（Unloaded 自停）。
+            // autoPlay 与"非编辑模式"的合并在这里做 —— 编辑模式是宿主的面板状态。
+            var source = new CarouselSource(item, item.CarouselAutoPlay && !_isEditMode);
+            var view = UiCardHost.Build("image-carousel", source, null, out var reason);
+            if (view == null)
+                return WrapWidget(Framework.Lang.T("nativePanel.imageCarousel"),
+                    DeclFailedTip("image-carousel", reason), item);
 
-            // 图片显示控件
-            var image = new Image
-            {
-                Stretch = item.CarouselStretch switch
-                {
-                    "UniformToFill" => Stretch.UniformToFill,
-                    "Fill" => Stretch.Fill,
-                    _ => Stretch.Uniform
-                },
-                Cursor = Cursors.Hand
-            };
+            var board = (CarouselNode)((FrameworkElement)view.Element).Tag;
 
-            // 序号标签
-            var infoLabel = new TextBlock
-            {
-                FontSize = FS(10),
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)),
-                Padding = new Thickness(4, 1, 4, 1),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 4, 4)
-            };
+            // 点击图片 → 下一张（宿主 Wire：交互与播放设置触发不进节点）
+            ((FrameworkElement)view.Element).Cursor = Cursors.Hand;
+            view.Element.MouseLeftButtonUp += (_, _) => board.Next();
 
-            // 空状态提示
-            var emptyHint = new TextBlock
-            {
-                Text = Framework.Lang.T("nativePanel.carouselNoFolderHint"),
-                TextAlignment = TextAlignment.Center,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            var displayGrid = new Grid { Height = item.CarouselHeight, ClipToBounds = true };
-            displayGrid.Children.Add(image);
-            displayGrid.Children.Add(infoLabel);
-            displayGrid.Children.Add(emptyHint);
-
-            void ShowImage()
-            {
-                if (images.Count == 0)
-                {
-                    image.Source = null;
-                    infoLabel.Visibility = Visibility.Collapsed;
-                    emptyHint.Visibility = Visibility.Visible;
-                    return;
-                }
-                emptyHint.Visibility = Visibility.Collapsed;
-                if (index < 0) index = images.Count - 1;
-                if (index >= images.Count) index = 0;
-                try
-                {
-                    var bmp = new BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.UriSource = new Uri(images[index]);
-                    // 限制解码宽度，避免全分辨率解码占用大量内存（4K图片全解码≈33MB，600px≈仅 0.8MB）
-                    bmp.DecodePixelWidth = 600;
-                    bmp.EndInit();
-                    bmp.Freeze();
-                    image.Source = bmp;
-                    infoLabel.Text = $"{index + 1}/{images.Count}";
-                    infoLabel.Visibility = Visibility.Visible;
-                }
-                catch { image.Source = null; }
-            }
-
-            void Next()
-            {
-                if (images.Count == 0) return;
-                if (item.CarouselRandom && images.Count > 1)
-                {
-                    int n; do { n = rnd.Next(images.Count); } while (n == index);
-                    index = n;
-                }
-                else index = (index + 1) % images.Count;
-                ShowImage();
-            }
-
-            void Prev()
-            {
-                if (images.Count == 0) return;
-                index = (index - 1 + images.Count) % images.Count;
-                ShowImage();
-            }
-
-            image.MouseLeftButtonUp += (s, e) => Next();
-            ShowImage();
-
-            // 自动播放定时器（非编辑模式、至少两张图）
-            if (item.CarouselAutoPlay && !_isEditMode && images.Count > 1)
-            {
-                var playTimer = new DispatcherTimer(DispatcherPriority.Normal)
-                {
-                    Interval = TimeSpan.FromSeconds(Math.Max(1, item.CarouselIntervalSeconds))
-                };
-                playTimer.Tick += (s, e) => Next();
-                playTimer.Start();
-                // 面板重新渲染/窗口关闭导致控件卸载时停止，避免定时器泄漏
-                displayGrid.Unloaded += (s, e) => playTimer.Stop();
-            }
-
-            // 基于 ModuleControl 基础组件包装
+            // 基于 ModuleControl 基础组件包装；菜单与旧实现逐项一致
             var module = CreateModuleControl(Framework.Lang.T("nativePanel.imageCarousel"), item);
             var carouselSettingsMi = new MenuItem { Header = Framework.Lang.T("nativePanel.setFolderPlayRules") };
-            carouselSettingsMi.Click += (s, e) => ShowCarouselSettingsDialog(item);
+            carouselSettingsMi.Click += (_, _) => ShowCarouselSettingsDialog(item);
             module.AddCustomMenuItem(carouselSettingsMi);
             var prevMi = new MenuItem { Header = Framework.Lang.T("nativePanel.previous") };
-            prevMi.Click += (s, e) => Prev();
+            prevMi.Click += (_, _) => board.Prev();
             module.AddCustomMenuItem(prevMi);
             var nextMi = new MenuItem { Header = Framework.Lang.T("nativePanel.nextPicture") };
-            nextMi.Click += (s, e) => Next();
+            nextMi.Click += (_, _) => board.Next();
             module.AddCustomMenuItem(nextMi);
             var playMi = new MenuItem { Header = item.CarouselAutoPlay ? Framework.Lang.T("nativePanel.pauseAutoplay") : Framework.Lang.T("nativePanel.startAutoplay") };
-            playMi.Click += (s, e) => { item.CarouselAutoPlay = !item.CarouselAutoPlay; _configManager?.Save(); RenderPanels(); };
+            playMi.Click += (_, _) => { item.CarouselAutoPlay = !item.CarouselAutoPlay; _configManager?.Save(); RenderPanels(); };
             module.AddCustomMenuItem(playMi);
-            module.SetContent(displayGrid);
+            module.SetContent(view.Element);
             return module;
         }
+
 
         /// <summary>图片轮播设置对话框：目录 + 播放规则</summary>
         private void ShowCarouselSettingsDialog(PanelItem item)

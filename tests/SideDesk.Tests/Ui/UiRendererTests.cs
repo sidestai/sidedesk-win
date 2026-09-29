@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using SideDesk.UI.Yaml;
+using SideDesk.UI.Yaml.Nodes;
 using Xunit;
 
 namespace SideDesk.Tests.Ui
@@ -130,6 +131,7 @@ namespace SideDesk.Tests.Ui
                 ["Repeat"] = typeof(StackPanel),
                 ["Box"] = typeof(System.Windows.Controls.Border),
                 ["SignalLightBoard"] = typeof(StackPanel),
+                ["Carousel"] = typeof(System.Windows.Controls.Grid),
                 ["MetricCard"] = typeof(Button),
                 ["Button"] = typeof(Button),
                 ["Toggle"] = typeof(CheckBox)
@@ -144,22 +146,25 @@ namespace SideDesk.Tests.Ui
                 {
                     // SignalLightBoard 的 items 是类型直通绑定（List<SignalLightItem> 原对象，
                     // 条件组是结构化对象），夹具经数据源给真列表
-                    List<SideDesk.Models.SignalLightItem>? slItems = null;
                     var src2 = new FakeSource();
                     if (type == "SignalLightBoard")
-                    {
-                        slItems = new List<SideDesk.Models.SignalLightItem>
+                        src2.Values["sl.lights"] = new List<SideDesk.Models.SignalLightItem>
                         { new() { Color = "#FF0000", Size = 20, IsOn = true } };
-                        src2.Values["sl.lights"] = slItems;
-                    }
+                    if (type == "Carousel")
+                        src2.Values["car.files"] = new List<string>();   // 空列表 → 空态提示
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
                         "Icon" => Node(type, props: new() { ["glyph"] = "A" }),
                         "SignalLightBoard" => Node(type, props: new() { ["items"] = "{sl.lights}" }),
+                        "Carousel" => Node(type, props: new()
+                        {
+                            ["files"] = "{car.files}", ["height"] = "100",
+                        }),
                         _ => Node(type)
                     };
-                    var view = UiRenderer.Build(Doc(node), Reg, type == "SignalLightBoard" ? src2 : null, null);
+                    var view = UiRenderer.Build(Doc(node), Reg,
+                        (type == "SignalLightBoard" || type == "Carousel") ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
             });
@@ -672,6 +677,36 @@ namespace SideDesk.Tests.Ui
             Assert.Contains("2026", out69);
             Assert.Contains("2026", out16);
             Assert.Contains("周二", out16);
+        }
+
+        [Fact]
+        public void 轮播节点_翻页与自动播放()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["car.files"] = new List<string> { "a.png", "b.png", "c.png" };
+                var node = Node("Carousel", props: new()
+                {
+                    ["files"] = "{car.files}", ["height"] = "100",
+                    ["intervalSeconds"] = "1", ["autoPlay"] = "true",
+                });
+                var grid = Assert.IsType<Grid>(
+                    UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                var board = (CarouselNode)grid.Tag;
+
+                // 空态隐藏、序号显示（首帧 a.png）
+                var empty = grid.Children.OfType<TextBlock>().First(t => t.Text == Framework.Lang.T("nativePanel.carouselNoFolderHint"));
+                Assert.Equal(Visibility.Collapsed, empty.Visibility);
+
+                board.Next();
+                board.Prev();
+                board.Prev();   // 0 -> 回绕到末尾
+                // 自动播放已启动且可停
+                Assert.True(board.IsPlaying);
+                board.StopAutoPlay();
+                Assert.False(board.IsPlaying);
+            });
         }
 
         [Fact]
