@@ -174,13 +174,25 @@ public static class VoiceModelPicker
         // Popup 不在视觉树 → 前景必须显式挂动态资源（继承断链，见类注释）
         var name = new TextBlock
         {
-            Text = (selected ? "✓ " : "　") + ModelDisplay.Display(model),
+            Text = (selected ? "✓ " : "　") + ModelDisplay.Short(model),
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
         name.SetResourceReference(TextBlock.ForegroundProperty, selected ? "BrushAccent" : "BrushTextMain");
-        grid.Children.Add(name);
+
+        // 品牌图标走矢量（红线：图标禁 emoji）；选中行图标随强调色（动态资源，同类纪律）
+        var rowPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var brandIcon = ModelDisplay.Icon(model, 12);
+        if (brandIcon != null)
+        {
+            brandIcon.Margin = new Thickness(0, 0, 4, 0);
+            if (selected)
+                brandIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "BrushAccent");
+            rowPanel.Children.Add(brandIcon);
+        }
+        rowPanel.Children.Add(name);
+        grid.Children.Add(rowPanel);
 
         var row = new Border
         {

@@ -688,12 +688,9 @@ namespace SideDesk
             return Framework.Lang.T("aiChat.noResponseContent");
         }
 
-        /// <summary>
-        /// 服务商展示名：仅展示层翻译（“自定义”→ 既有键 common.custom）；
-        /// AIModelInfo.Name 同时用于本地 HTTP 出口等数据场景，不改其数据值。
-        /// </summary>
-        private static string GetModelDisplayName(Models.AIModelInfo model)
-            => model.Id == "custom" ? Framework.Lang.T("common.custom") : model.Name;
+        /// <summary>展示内容走 ModelDisplay 别名基建（图标 SVG 禁 emoji）；构建在 ModelDisplay（本巨类冻结）。Name 仅数据场景不改。</summary>
+        private static object GetModelDisplayContent(Models.AIModelInfo model)
+            => Controls.ModelDisplay.CreateDisplayContent(model);
 
         /// <summary>重建服务商下拉：仅已配置的 + 网页版；返回是否选中网页版</summary>
         private bool RefreshModelCombo(string? preferTag)
@@ -705,7 +702,7 @@ namespace SideDesk
 
             _modelCombo.Items.Clear();
             foreach (var model in AIConfigManager.GetConfiguredModels())
-                _modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayName(model), Tag = model.Id });
+                _modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
             _modelCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("aiChat.webVersionEmoji"), Tag = WebModeTag });
 
             for (int i = 0; i < _modelCombo.Items.Count; i++)
@@ -812,7 +809,7 @@ namespace SideDesk
             var modelCombo = new ComboBox { Height = 30, Margin = new Thickness(0, 0, 0, 15), Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle") };
             foreach (var model in AIConfigManager.SupportedModels)
             {
-                modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayName(model), Tag = model.Id });
+                modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
             }
             for (int i = 0; i < modelCombo.Items.Count; i++)
             {
