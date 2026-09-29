@@ -17,10 +17,23 @@
     "textAlign": "文本在自身框内的对齐：left / center / right / justify（与 align 不是一回事）",
     "alignV": "垂直对齐：top / center / bottom / stretch",
     "thickness": "边距/内边距：单个数字（四边相同）或 \"左,上,右,下\"（如 \"0,0,0,8\"）",
+    "any": "任意值（宿主节点专用：类型直通的绑定，如 List<SignalLightItem>）",
     "columnSpec": "列宽：单个数字表示等宽列数（如 7），或 \"52,auto,*\" 这样的混合宽度（数字=固定像素，auto=自适应内容，*=按比例填满）"
   },
 
   "nodes": {
+    "SignalLightBoard": {
+      "summary": "信号灯看板的视觉与状态机（宿主自绘节点）：灯形/亮灭/闪烁/条件求值/双定时器自包含。**每灯的点击与右键菜单不在这里** —— 它们需要宿主对话框与配置保存，由宿主 Wire 到对应元素。items 经绑定拿 List<SignalLightItem> 原对象（条件组是结构化对象，压成标量会丢信息）",
+      "children": false,
+      "props": {
+        "items": "any",
+        "vertical": "bool",
+        "spacing": "number",
+        "align": "align"
+      },
+      "bindable": {},
+      "events": []
+    },
     "Stack": {
       "summary": "线性布局容器",
       "children": true,

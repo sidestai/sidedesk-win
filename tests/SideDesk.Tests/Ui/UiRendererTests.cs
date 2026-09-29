@@ -129,6 +129,7 @@ namespace SideDesk.Tests.Ui
                 ["Meter"] = typeof(ProgressBar),
                 ["Repeat"] = typeof(StackPanel),
                 ["Box"] = typeof(System.Windows.Controls.Border),
+                ["SignalLightBoard"] = typeof(StackPanel),
                 ["MetricCard"] = typeof(Button),
                 ["Button"] = typeof(Button),
                 ["Toggle"] = typeof(CheckBox)
@@ -141,13 +142,24 @@ namespace SideDesk.Tests.Ui
             {
                 foreach (var (type, want) in expected)
                 {
+                    // SignalLightBoard 的 items 是类型直通绑定（List<SignalLightItem> 原对象，
+                    // 条件组是结构化对象），夹具经数据源给真列表
+                    List<SideDesk.Models.SignalLightItem>? slItems = null;
+                    var src2 = new FakeSource();
+                    if (type == "SignalLightBoard")
+                    {
+                        slItems = new List<SideDesk.Models.SignalLightItem>
+                        { new() { Color = "#FF0000", Size = 20, IsOn = true } };
+                        src2.Values["sl.lights"] = slItems;
+                    }
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
                         "Icon" => Node(type, props: new() { ["glyph"] = "A" }),
+                        "SignalLightBoard" => Node(type, props: new() { ["items"] = "{sl.lights}" }),
                         _ => Node(type)
                     };
-                    var view = UiRenderer.Build(Doc(node), Reg, null, null);
+                    var view = UiRenderer.Build(Doc(node), Reg, type == "SignalLightBoard" ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
             });

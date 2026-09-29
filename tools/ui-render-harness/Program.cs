@@ -55,6 +55,7 @@ internal static class Program
         ("daily-activity-week", "DarkTheme.xaml"),
         ("daily-activity-month", "DarkTheme.xaml"),
         ("daily-activity-month", "LightTheme.xaml"),
+        ("signal-light", "DarkTheme.xaml"),
     };
 
     [STAThread]
@@ -221,6 +222,15 @@ internal static class Program
             "daily-activity-today" => new DailyActivitySource(null, "screen", "Today"),
             "daily-activity-week" => new DailyActivitySource(null, "screen", "Week"),
             "daily-activity-month" => new DailyActivitySource(null, "screen", "Month"),
+            "signal-light" => new SignalLightSource(new SideDesk.Models.PanelItem
+            {
+                SignalLights = new List<SideDesk.Models.SignalLightItem>
+                {
+                    new() { Color = "#FF4444", Size = 36, IsOn = true },
+                    new() { Color = "#FFAA00", Size = 36, IsOn = false },
+                    new() { Color = "#44CC44", Size = 36, IsOn = true, LightStyle = "Square" },
+                }
+            }),
             _ => null
         };
         var view = UiCardHost.Build(card, data, new DelegateUiActionHost(_ => true), out var reason);

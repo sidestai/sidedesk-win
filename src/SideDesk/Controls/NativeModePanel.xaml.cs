@@ -25,6 +25,7 @@ using SideDesk.Services;
 using SideDesk.Services.Plugins;
 using SideDesk.UI.Yaml;
 using SideDesk.UI.Yaml.Cards;
+using SideDesk.UI.Yaml.Nodes;
 using SideDesk.Windows;
 using SideDesk.Framework;
 
@@ -2098,153 +2099,10 @@ namespace SideDesk.Controls
 
         #region 信号灯面板
 
-        /// <summary>根据样式创建灯形状控件（lit 为考虑变量条件后的实际点亮状态）</summary>
-        private FrameworkElement CreateLightShape(SignalLightItem light, bool lit)
-        {
-            var size = light.Size;
-            var shape = light.LightStyle switch
-            {
-                "Square" => (System.Windows.Shapes.Shape)new System.Windows.Shapes.Rectangle
-                {
-                    Width = size, Height = size,
-                    RadiusX = size * 0.15, RadiusY = size * 0.15
-                },
-                "Pixel" => new System.Windows.Shapes.Rectangle
-                {
-                    Width = size, Height = size,
-                    RadiusX = 0, RadiusY = 0
-                },
-                _ => new System.Windows.Shapes.Ellipse
-                {
-                    Width = size, Height = size
-                }
-            };
-            ApplyLightVisual(shape, light, lit);
 
-            shape.Cursor = Cursors.Hand;
-            shape.MouseLeftButtonUp += (s, e) =>
-            {
-                light.IsOn = !light.IsOn;
-                _configManager?.Save();
-                // 重新渲染整个面板
-                if (shape.Parent is Panel parentPanel)
-                {
-                    // 通过重新调用 RenderPanels 来刷新
-                    RenderPanels();
-                }
-            };
 
-            var lightMenu = new ContextMenu();
-            // 右键单个灯：编辑灯信息 / 删除该灯
-            var detailMi = new MenuItem { Header = Framework.Lang.T("common.edit") };
-            detailMi.Click += (s, e) =>
-            {
-                ShowSignalLightDetailDialog(light);
-                _configManager?.Save();
-                RenderPanels();
-            };
-            lightMenu.Items.Add(detailMi);
-            var delLightMi = new MenuItem { Header = Framework.Lang.T("common.delete") };
-            delLightMi.Click += (s, e) =>
-            {
-                var owner = FindSignalLightOwner(light);
-                owner?.SignalLights?.Remove(light);
-                _configManager?.Save();
-                RenderPanels();
-            };
-            lightMenu.Items.Add(delLightMi);
-            lightMenu.Items.Add(new Separator());
-            var editMi = new MenuItem { Header = Framework.Lang.T("nativePanel.setSignalLight") };
-            editMi.Click += (s, e) =>
-            {
-                var owner = FindSignalLightOwner(light);
-                if (owner != null) ShowSignalLightEditDialog(owner);
-            };
-            lightMenu.Items.Add(editMi);
-            shape.ContextMenu = lightMenu;
 
-            return shape;
-        }
 
-        /// <summary>设置灯形状的点亮/熄灭视觉（填充色 + 发光）。
-        /// 熄灭态不再用统一深灰，而是把灯的原色去掉白色分量后等比压暗，保留色相与饱和度，
-        /// 使红/黄/绿在关闭时仍能一眼看出原本的颜色（只是明显更暗、无发光）。</summary>
-        private static void ApplyLightVisual(System.Windows.Shapes.Shape shape, SignalLightItem light, bool lit)
-        {
-            var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(light.Color);
-            if (lit)
-            {
-                shape.Fill = new SolidColorBrush(color);
-                shape.Effect = new System.Windows.Media.Effects.DropShadowEffect
-                {
-                    Color = color,
-                    BlurRadius = light.Size * 0.4,
-                    ShadowDepth = 0,
-                    Opacity = 0.7
-                };
-            }
-            else
-            {
-                // 去白分量（min 通道归零）得到纯色相，再压暗到最大通道≈130：明显暗于点亮态（读作“熄灭”），但原色可辨
-                int min = Math.Min(color.R, Math.Min(color.G, color.B));
-                int r = color.R - min, g = color.G - min, b = color.B - min;
-                int max = Math.Max(r, Math.Max(g, b));
-                var dim = max <= 0
-                    ? System.Windows.Media.Color.FromRgb((byte)(color.R * 0.4), (byte)(color.G * 0.4), (byte)(color.B * 0.4)) // 纯灰阶无色相：整体压暗，避免全黑丢层次
-                    : System.Windows.Media.Color.FromRgb((byte)(r * (130.0 / max)), (byte)(g * (130.0 / max)), (byte)(b * (130.0 / max)));
-                shape.Fill = new SolidColorBrush(dim);
-                shape.Effect = null;
-            }
-        }
-
-        /// <summary>判断单个信号灯条件是否满足：Op = 等于/大于/小于/不存在；EQ/GT/LT 在变量缺失时不满足</summary>
-        private static bool SignalCondMet(SignalLightCondition c)
-        {
-            if (string.IsNullOrEmpty(c.VarKey)) return false;
-            var src = Services.DataPollingService.Instance.FindItemByVarKey(c.VarKey);
-            var missing = src == null || string.IsNullOrEmpty(src.Value) || src.Value == "--";
-            if (string.Equals(c.Op, "MISSING", StringComparison.OrdinalIgnoreCase)) return missing;
-            // 与上面的 missing 等价（MISSING 分支已在前面返回）：值缺失/为空/占位符 "--" 时不满足
-            string rawValue = src?.Value ?? "";
-            if (rawValue.Length == 0 || rawValue == "--") return false;
-            var val = rawValue.Trim();
-            var expect = (c.Value ?? "").Trim();
-            if (string.Equals(c.Op, "GT", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(c.Op, "LT", StringComparison.OrdinalIgnoreCase))
-            {
-                // 数值比较优先（值文本中提取数字），非数值回退字符串序比较
-                var a = ExtractNumber(val);
-                var b = ExtractNumber(expect);
-                var cmp = a != null && b != null
-                    ? a.Value.CompareTo(b.Value)
-                    : string.CompareOrdinal(val, expect);
-                return string.Equals(c.Op, "GT", StringComparison.OrdinalIgnoreCase) ? cmp > 0 : cmp < 0;
-            }
-            return string.Equals(val, expect, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>从值文本提取数字（优先整串解析，否则取首个数字串），失败返回 null</summary>
-        private static double? ExtractNumber(string s)
-        {
-            s = s.Trim();
-            if (double.TryParse(s, out var d)) return d;
-            var m = System.Text.RegularExpressions.Regex.Match(s, @"-?\d+(\.\d+)?");
-            return m.Success && double.TryParse(m.Value, out var v) ? v : null;
-        }
-
-        /// <summary>条件组判定：OR 任一满足 / AND 全部满足（空组不满足）</summary>
-        private static bool SignalCondsMet(List<SignalLightCondition>? conds, string mode)
-        {
-            if (conds == null || conds.Count == 0) return false;
-            var and = string.Equals(mode, "AND", StringComparison.OrdinalIgnoreCase);
-            foreach (var c in conds)
-            {
-                var met = SignalCondMet(c);
-                if (and && !met) return false;
-                if (!and && met) return true;
-            }
-            return and;
-        }
 
         /// <summary>查找包含指定信号灯的 PanelItem（含子面板）</summary>
         private PanelItem? FindSignalLightOwner(SignalLightItem light)
@@ -2271,110 +2129,76 @@ namespace SideDesk.Controls
                 new() { Color = "#44CC44", Size = 36, Icon = "", IsOn = true }
             };
 
-            var container = new StackPanel();
-            var shapeRefs = new List<(SignalLightItem light, System.Windows.Shapes.Shape shape)>();
-            DispatcherTimer? blinkTimer = null;
+            // ===== 视觉与状态机：SignalLightBoard 宿主节点（自绘批次）=====
+            // 灯形/亮灭/闪烁/条件求值/双定时器/订阅全部在节点里，生命周期自包含。
+            var source = new SignalLightSource(item);
+            var view = UiCardHost.Build("signal-light", source, null, out var reason);
+            if (view == null)
+                return WrapWidget(Framework.Lang.T("nativePanel.signalLight"),
+                    DeclFailedTip("signal-light", reason), item,
+                    () => ShowSignalLightEditDialog(item), null, Framework.Lang.T("nativePanel.setSignalLight"));
 
-            // 闪烁相位：按各灯频率由系统时钟计算亮/灭半周期
-            bool BlinkPhaseOn(SignalLightItem light)
+            // ===== 每灯交互：宿主 Wire（需要对话框与配置保存，节点不碰）=====
+            // 位置对应是节点的契约：灯容器第 i 个孩子 = lights[i]（每盏一个 StackPanel，最后一个孩子是形状）。
+            var board = (SignalLightBoardNode)((FrameworkElement)view.Element).Tag;
+            var lightsPanel = board.LightsPanel;
+            var lights = item.SignalLights!;
+            for (int i = 0; i < lightsPanel.Children.Count && i < lights.Count; i++)
             {
-                var intervalMs = (long)(Math.Max(0.1, light.BlinkIntervalSeconds) * 1000);
-                return Environment.TickCount64 / intervalMs % 2 == 0;
+                if (lightsPanel.Children[i] is not StackPanel lightContainer) continue;
+                if (lightContainer.Children.Count == 0 ||
+                    lightContainer.Children[^1] is not System.Windows.Shapes.Shape shape) continue;
+                WireSignalLight(item, lights[i], shape, board);
             }
 
-            // 状态优先级：闪烁 > 关 > 开 > 手动 IsOn；变量值更新或闪烁计时触发时重算视觉
-            void RefreshVisuals()
+            return WrapWidget(Framework.Lang.T("nativePanel.signalLight"), view.Element, item,
+                () => ShowSignalLightEditDialog(item), null, Framework.Lang.T("nativePanel.setSignalLight"));
+        }
+
+        /// <summary>
+        /// 把一盏灯的点击与右键菜单接到节点渲染出的形状上（视觉在节点，行为在宿主）。
+        /// 点击切换改为**定向刷新**（node.Refresh，只重算视觉）—— 旧实现 RenderPanels 全量重建。
+        /// </summary>
+        private void WireSignalLight(PanelItem item, SignalLightItem light,
+            System.Windows.Shapes.Shape shape, SignalLightBoardNode board)
+        {
+            shape.Cursor = Cursors.Hand;
+            shape.MouseLeftButtonUp += (_, _) =>
             {
-                bool anyBlink = false;
-                foreach (var (light, shape) in shapeRefs)
-                {
-                    bool lit;
-                    if (SignalCondsMet(light.BlinkConditions, light.BlinkConditionMode)) { anyBlink = true; lit = BlinkPhaseOn(light); }
-                    else if (SignalCondsMet(light.OffConditions, light.OffConditionMode)) lit = false;
-                    else if (SignalCondsMet(light.OnConditions, light.OnConditionMode)) lit = true;
-                    else lit = light.IsOn;
-                    ApplyLightVisual(shape, light, lit);
-                }
-                if (anyBlink && blinkTimer == null)
-                {
-                    blinkTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-                    blinkTimer.Tick += (s, e) => RefreshVisuals();
-                    blinkTimer.Start();
-                }
-                else if (!anyBlink && blinkTimer != null)
-                {
-                    blinkTimer.Stop();
-                    blinkTimer = null;
-                }
-            }
-
-            void RenderLights()
-            {
-                container.Children.Clear();
-                shapeRefs.Clear();
-                var hAlign = item.SignalLightAlignment switch
-                {
-                    "Left" => HorizontalAlignment.Left,
-                    "Right" => HorizontalAlignment.Right,
-                    _ => HorizontalAlignment.Center
-                };
-                var lightsPanel = item.SignalLightVertical
-                    ? (Panel)new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = hAlign }
-                    : new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = hAlign };
-
-                foreach (var light in item.SignalLights)
-                {
-                    var lightContainer = new StackPanel
-                    {
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        Margin = new Thickness(item.SignalLightSpacing, 4, item.SignalLightSpacing, 4)
-                    };
-
-                    // 图标（灯上方）
-                    if (!string.IsNullOrEmpty(light.Icon))
-                    {
-                        var iconBlock = new Emoji.Wpf.TextBlock
-                        {
-                            Text = light.Icon,
-                            FontSize = light.Size * 0.5,
-                            HorizontalAlignment = HorizontalAlignment.Center,
-                            Margin = new Thickness(0, 0, 0, 2)
-                        };
-                        lightContainer.Children.Add(iconBlock);
-                    }
-
-                    var shape = CreateLightShape(light, light.IsOn);
-                    if (shape is System.Windows.Shapes.Shape s) shapeRefs.Add((light, s));
-                    lightContainer.Children.Add(shape);
-                    lightsPanel.Children.Add(lightContainer);
-                }
-
-                container.Children.Add(lightsPanel);
-                RefreshVisuals();
-            }
-
-            RenderLights();
-
-            // 变量值更新时重新评估灯状态；控件卸载时取消订阅、停表（RenderPanels 会重建 UI）
-            Action<string, string> dataHandler = (id, val) => Dispatcher.InvokeAsync(() => RefreshVisuals());
-            Services.DataPollingService.Instance.DataUpdated += dataHandler;
-
-            // 定时监控（每 1 秒）：重算三态条件，保证变量缺失/未被轮询等场景也能及时激活状态
-            var monitorTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            monitorTimer.Tick += (s, e) => RefreshVisuals();
-            monitorTimer.Start();
-
-            container.Unloaded += (s, e) =>
-            {
-                Services.DataPollingService.Instance.DataUpdated -= dataHandler;
-                monitorTimer.Stop();
-                blinkTimer?.Stop();
-                blinkTimer = null;
+                light.IsOn = !light.IsOn;
+                _configManager?.Save();
+                board.Refresh();
             };
 
-            // 每个信号灯卡片只有一组灯（单个 PanelItem 内记录多个灯），菜单项用“设置信号灯”更达意
-            return WrapWidget(Framework.Lang.T("nativePanel.signalLight"), container, item, () => ShowSignalLightEditDialog(item), null, Framework.Lang.T("nativePanel.setSignalLight"));
+            var lightMenu = new ContextMenu();
+            var detailMi = new MenuItem { Header = Framework.Lang.T("common.edit") };
+            detailMi.Click += (_, _) =>
+            {
+                ShowSignalLightDetailDialog(light);
+                _configManager?.Save();
+                board.Refresh();
+            };
+            lightMenu.Items.Add(detailMi);
+            var delLightMi = new MenuItem { Header = Framework.Lang.T("common.delete") };
+            delLightMi.Click += (_, _) =>
+            {
+                var owner = FindSignalLightOwner(light);
+                owner?.SignalLights?.Remove(light);
+                _configManager?.Save();
+                RenderPanels();
+            };
+            lightMenu.Items.Add(delLightMi);
+            lightMenu.Items.Add(new Separator());
+            var editMi = new MenuItem { Header = Framework.Lang.T("nativePanel.setSignalLight") };
+            editMi.Click += (_, _) =>
+            {
+                var owner = FindSignalLightOwner(light);
+                if (owner != null) ShowSignalLightEditDialog(owner);
+            };
+            lightMenu.Items.Add(editMi);
+            shape.ContextMenu = lightMenu;
         }
+
 
         private void ShowSignalLightEditDialog(PanelItem item)
         {
