@@ -25,8 +25,21 @@ public sealed class UiRegistries
     private readonly Dictionary<string, NodeSpec> _nodes;
     private readonly Dictionary<string, HashSet<string>> _tokens;
     private readonly Dictionary<string, Dictionary<string, string>> _tokenKeys;
+    private readonly Dictionary<string, string> _defaults;
+    private readonly Dictionary<string, IReadOnlyDictionary<string, string>> _styles;
 
     public IReadOnlyDictionary<string, NodeSpec> Nodes => _nodes;
+
+    /// <summary>
+    /// 属性默认值（ADR-0022 §1，presets.v1.json 的 defaults 段，键形如 <c>"Text.size"</c>）。
+    /// **渲染器取默认只走这里** —— C# 里不出现默认值字面量，G7 lint 与渲染器同判据。
+    /// 查不到 = 该槽位无默认（Button/Toggle 的隐式样式口子，UiValueSlots 的 null 语义保持）。
+    /// </summary>
+    public string? DefaultFor(string type, string prop) =>
+        _defaults.TryGetValue($"{type}.{prop}", out var v) ? v : null;
+
+    /// <summary>语义样式类（ADR-0022 §2，styles 段）：名字 → 属性展开表（如 hint → {color,size}）。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Styles => _styles;
 
     /// <summary>按 token 类别取语义名集合（<c>brush</c> / <c>color</c> / <c>font</c> / <c>radius</c>）</summary>
     public IReadOnlyCollection<string> TokensOf(string kind) =>
@@ -61,11 +74,15 @@ public sealed class UiRegistries
 
     private UiRegistries(Dictionary<string, NodeSpec> nodes,
                          Dictionary<string, HashSet<string>> tokens,
-                         Dictionary<string, Dictionary<string, string>> tokenKeys)
+                         Dictionary<string, Dictionary<string, string>> tokenKeys,
+                         Dictionary<string, string> defaults,
+                         Dictionary<string, IReadOnlyDictionary<string, string>> styles)
     {
         _nodes = nodes;
         _tokens = tokens;
         _tokenKeys = tokenKeys;
+        _defaults = defaults;
+        _styles = styles;
         AllPropNames = nodes.Values
             .SelectMany(n => n.Props.Keys.Concat(n.Bindable))
             .ToHashSet(StringComparer.Ordinal);
@@ -77,7 +94,31 @@ public sealed class UiRegistries
         var nodes = ParseNodes(File.ReadAllText(Path.Combine(uiResourceDir, "nodes.v1.json")));
         var tokens = ParseTokens(File.ReadAllText(Path.Combine(uiResourceDir, "tokens.v1.json")),
                                  out var tokenKeys);
-        return new UiRegistries(nodes, tokens, tokenKeys);
+        var (defaults, styles) = ParsePresets(File.ReadAllText(Path.Combine(uiResourceDir, "presets.v1.json")));
+        return new UiRegistries(nodes, tokens, tokenKeys, defaults, styles);
+    }
+
+    /// <summary>presets.v1.json 的 defaults/styles 段（ADR-0022）。presets（布局预设）段随 PR-B 接入。</summary>
+    private static (Dictionary<string, string> Defaults,
+                    Dictionary<string, IReadOnlyDictionary<string, string>> Styles) ParsePresets(string json)
+    {
+        var root = JObject.Parse(json);
+        var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (root["defaults"] is JObject d)
+            foreach (var p in d)
+                defaults[p.Key] = (string?)p.Value ?? "";
+
+        var styles = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        if (root["styles"] is JObject s)
+            foreach (var p in s)
+            {
+                var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (p.Value is JObject spec)
+                    foreach (var q in spec)
+                        map[q.Key] = (string?)q.Value ?? "";
+                styles[p.Key] = map;
+            }
+        return (defaults, styles);
     }
 
     // ---------- 解析 ----------

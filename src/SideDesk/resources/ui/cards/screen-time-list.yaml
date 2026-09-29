@@ -27,7 +27,6 @@ body:
                 - type: Text
                   props:
                     text: "{app.name}"
-                    color: text.main
                     size: smallPlus
                     trim: true
                     alignV: center
@@ -45,7 +44,6 @@ body:
       if: "{st.empty}"
       props:
         text: "@screenTime.noDataEnableUsage"
-        color: text.muted
-        size: smallPlus
         wrap: true
         margin: "0,8,0,8"
+        style: hint

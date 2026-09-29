@@ -17,19 +17,13 @@ body:
         text: "{metrics.cpuText}"
         tip: "{metrics.cpuTip}"
         color: accent
-        fg: text.main
-        size: smallPlus
     - type: MetricCard
       props:
         text: "{metrics.memText}"
         tip: "{metrics.memTip}"
         color: accent
-        fg: text.main
-        size: smallPlus
     - type: MetricCard
       props:
         text: "{metrics.netText}"
         tip: "{metrics.netTip}"
         color: accent
-        fg: text.main
-        size: smallPlus

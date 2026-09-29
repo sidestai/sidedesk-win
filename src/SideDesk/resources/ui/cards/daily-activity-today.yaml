@@ -19,10 +19,9 @@ body:
     - type: Text
       props:
         text: "{d.title}"
-        color: text.muted
-        size: smallPlus
         align: center
         margin: "0,0,0,8"
+        style: hint
     - type: Box
       props:
         width: 64
@@ -38,7 +37,6 @@ body:
           props:
             text: "{d.cellText}"
             color: "{d.cellFg}"
-            size: body
             weight: semibold
             align: center
             alignV: center

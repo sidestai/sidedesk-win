@@ -18,6 +18,28 @@ namespace SideDesk.UI.Yaml;
 public static partial class UiRenderer
 {
     /// <summary>
+    /// Text 的 color/size **回落值**（ADR-0022 §1/§2）：注册表默认（presets.v1.json 的 defaults 段）
+    /// + style 语义样式类展开。数据为源 —— 渲染器不出现默认值字面量；给了 style 再给显式
+    /// color/size 是校验期 ERROR，正常文档到不了"显式覆盖 style"的分支。
+    /// 拆在 partial：UiRenderer 巨类冻结（只减不增），本 partial 是宿主侧的免费生长点。
+    /// </summary>
+    private static string TextColorFallback(UiNode node, Ctx ctx)
+    {
+        var fb = ctx.Reg.DefaultFor("Text", "color") ?? DefaultTextColor;
+        if (Prop(node, "style") is { Length: > 0 } sn && ctx.Reg.Styles.TryGetValue(sn, out var m)
+            && m.TryGetValue("color", out var sc)) fb = sc;
+        return fb;
+    }
+
+    private static string? TextSizeFallback(UiNode node, Ctx ctx)
+    {
+        var fb = ctx.Reg.DefaultFor("Text", "size");
+        if (Prop(node, "style") is { Length: > 0 } sn && ctx.Reg.Styles.TryGetValue(sn, out var m)
+            && m.TryGetValue("size", out var ss)) fb = ss;
+        return fb;
+    }
+
+    /// <summary>
     /// 宿主自绘节点的**统一分派**（ADR-0017 §5）：Renderer 侧只剩一行入口，
     /// 新节点在这里长 —— 巨类基线对 UiRenderer 只减不增，宿主节点分派本就是独立演进线。
     /// </summary>

@@ -189,6 +189,19 @@ public static class UiDocumentValidator
                 }
         }
 
+        // style（ADR-0022 §2）：值必须在词表内（注册表 presets.v1.json 的 styles 段）；
+        // 与显式 color/size 同给 = ERROR —— 两套来源打架比冗余危险（不宽容解析同哲学）
+        if (type == "Text" && propsRaw is IDictionary<object, object?> tprops
+            && tprops.TryGetValue("style", out var styleVal))
+        {
+            var sv = styleVal?.ToString() ?? "";
+            if (!reg.Styles.ContainsKey(sv))
+                errs.Add($"{source}: {here} 的 style '{sv}' 不在词表内（hint/micro —— 新增需实测配对 ≥3 次，ADR-0022 §2）");
+            foreach (var conflict in new[] { "color", "size" })
+                if (tprops.TryGetValue(conflict, out var cv) && !string.IsNullOrEmpty(cv?.ToString()))
+                    errs.Add($"{source}: {here} 的 style 与显式 '{conflict}' 同给 —— 两套来源打架（ADR-0022 §2）");
+        }
+
         // bind：键必须是该节点声明为可绑定的
         if (node.TryGetValue("bind", out var bindRaw) && bindRaw != null)
         {
