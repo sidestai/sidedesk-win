@@ -27,8 +27,16 @@ public sealed class UiRegistries
     private readonly Dictionary<string, Dictionary<string, string>> _tokenKeys;
     private readonly Dictionary<string, string> _defaults;
     private readonly Dictionary<string, IReadOnlyDictionary<string, string>> _styles;
+    private readonly Dictionary<string, PresetSpec> _presets;
 
     public IReadOnlyDictionary<string, NodeSpec> Nodes => _nodes;
+
+    /// <summary>
+    /// 布局预设（ADR-0022 §3，presets 段）：参数声明 + 骨架树。**载入期校验骨架** ——
+    /// 骨架里的节点类型/属性/token 引用违约即在 Load 时抛（与"加载失败大声失败"同哲学），
+    /// 渲染期展开因此不必再防残废骨架。
+    /// </summary>
+    public IReadOnlyDictionary<string, PresetSpec> Presets => _presets;
 
     /// <summary>
     /// 属性默认值（ADR-0022 §1，presets.v1.json 的 defaults 段，键形如 <c>"Text.size"</c>）。
@@ -76,13 +84,15 @@ public sealed class UiRegistries
                          Dictionary<string, HashSet<string>> tokens,
                          Dictionary<string, Dictionary<string, string>> tokenKeys,
                          Dictionary<string, string> defaults,
-                         Dictionary<string, IReadOnlyDictionary<string, string>> styles)
+                         Dictionary<string, IReadOnlyDictionary<string, string>> styles,
+                         Dictionary<string, PresetSpec> presets)
     {
         _nodes = nodes;
         _tokens = tokens;
         _tokenKeys = tokenKeys;
         _defaults = defaults;
         _styles = styles;
+        _presets = presets;
         AllPropNames = nodes.Values
             .SelectMany(n => n.Props.Keys.Concat(n.Bindable))
             .ToHashSet(StringComparer.Ordinal);
@@ -94,13 +104,24 @@ public sealed class UiRegistries
         var nodes = ParseNodes(File.ReadAllText(Path.Combine(uiResourceDir, "nodes.v1.json")));
         var tokens = ParseTokens(File.ReadAllText(Path.Combine(uiResourceDir, "tokens.v1.json")),
                                  out var tokenKeys);
-        var (defaults, styles) = ParsePresets(File.ReadAllText(Path.Combine(uiResourceDir, "presets.v1.json")));
-        return new UiRegistries(nodes, tokens, tokenKeys, defaults, styles);
+        var (defaults, styles, presets) = ParsePresets(File.ReadAllText(Path.Combine(uiResourceDir, "presets.v1.json")), nodes, tokenKeys);
+        return new UiRegistries(nodes, tokens, tokenKeys, defaults, styles, presets);
     }
 
-    /// <summary>presets.v1.json 的 defaults/styles 段（ADR-0022）。presets（布局预设）段随 PR-B 接入。</summary>
+    /// <summary>预设：参数声明（名 → kind）+ 骨架树（展开产物）。</summary>
+    public sealed record PresetSpec(string Name,
+        IReadOnlyDictionary<string, PropSpec> Params, UiNode Skeleton);
+
+    /// <summary>
+    /// presets.v1.json 的 defaults / styles / presets 三段。骨架在载入期校验：
+    /// 节点类型 ∈ nodes 注册表、属性 ∈ 该节点声明、占位符 {p} 必须引用已声明参数、
+    /// token 槽位的非占位符值必须是合法语义名 —— 违约抛，不静默。
+    /// </summary>
     private static (Dictionary<string, string> Defaults,
-                    Dictionary<string, IReadOnlyDictionary<string, string>> Styles) ParsePresets(string json)
+                    Dictionary<string, IReadOnlyDictionary<string, string>> Styles,
+                    Dictionary<string, PresetSpec> Presets) ParsePresets(
+        string json, Dictionary<string, NodeSpec> nodes,
+        Dictionary<string, Dictionary<string, string>> tokenKeys)
     {
         var root = JObject.Parse(json);
         var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -118,7 +139,78 @@ public sealed class UiRegistries
                         map[q.Key] = (string?)q.Value ?? "";
                 styles[p.Key] = map;
             }
-        return (defaults, styles);
+
+        var presets = new Dictionary<string, PresetSpec>(StringComparer.Ordinal);
+        if (root["presets"] is JObject ps)
+            foreach (var p in ps)
+            {
+                var o = (JObject?)p.Value ?? throw new InvalidOperationException($"预设 {p.Key} 的定义必须是对象");
+                var paramSpecs = new Dictionary<string, PropSpec>(StringComparer.Ordinal);
+                if (o["params"] is JObject pm)
+                    foreach (var q in pm)
+                    {
+                        var kind = q.Value is JObject jo ? (string?)jo["kind"] ?? "" : (string?)q.Value ?? "";
+                        paramSpecs[q.Key] = new PropSpec(kind, Array.Empty<string>());
+                    }
+                var skeleton = JsonToNode((JObject)o["expand"]!, p.Key);
+                ValidateSkeleton(p.Key, paramSpecs, skeleton, nodes, tokenKeys);
+                presets[p.Key] = new PresetSpec(p.Key, paramSpecs, skeleton);
+            }
+        return (defaults, styles, presets);
+    }
+
+    /// <summary>预设骨架 JSON → UiNode（v1 骨架只含 type/props/children；if/repeat 不进骨架，ADR-0022 未决）。</summary>
+    private static UiNode JsonToNode(JObject o, string preset)
+    {
+        var props = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (o["props"] is JObject po)
+            foreach (var q in po)
+                props[q.Key] = (string?)q.Value ?? "";
+        var children = new List<UiNode>();
+        if (o["children"] is JArray ca)
+            foreach (var c in ca)
+                children.Add(JsonToNode((JObject)c!, preset));
+        return new UiNode((string?)o["type"] ?? "", props,
+            new Dictionary<string, string>(), new Dictionary<string, string>(), children, null);
+    }
+
+    private static void ValidateSkeleton(string preset, Dictionary<string, PropSpec> paramSpecs,
+        UiNode skeleton, Dictionary<string, NodeSpec> nodes,
+        Dictionary<string, Dictionary<string, string>> tokenKeys)
+    {
+        void Fail(string msg) => throw new InvalidOperationException($"预设 {preset} 骨架违约：{msg}");
+
+        void Walk(UiNode n)
+        {
+            if (!nodes.TryGetValue(n.Type, out var spec))
+                Fail($"节点类型 '{n.Type}' 不在 nodes.v1.json");
+            else
+                foreach (var kv in n.Props)
+                {
+                    if (!spec.Props.TryGetValue(kv.Key, out var ps))
+                        Fail($"节点 {n.Type} 不支持属性 '{kv.Key}'");
+                    // 整值占位符 {{p}}：任何槽位都必须引用已声明参数（text 槽位也一样，别漏）
+                    if (kv.Value.Length >= 2 && kv.Value[0] == '{' && kv.Value[^1] == '}')
+                    {
+                        if (!paramSpecs.ContainsKey(kv.Value[1..^1]))
+                            Fail($"占位符 {{{kv.Value[1..^1]}}} 引用未声明参数");
+                        continue;
+                    }
+                    // token 类槽位的非占位符值必须是合法语义名（brush 含 constant 回落，与 ResourceKey 同判据）
+                    if (ps.Kind == "colorToken" && !IsLegalToken(tokenKeys, "brush", kv.Value))
+                        Fail($"节点 {n.Type}.{kv.Key} 的 '{kv.Value}' 不是合法颜色语义名");
+                    if (ps.Kind == "sizeToken" && !IsLegalToken(tokenKeys, "font", kv.Value))
+                        Fail($"节点 {n.Type}.{kv.Key} 的 '{kv.Value}' 不是合法字号语义名");
+                }
+            foreach (var c in n.Children) Walk(c);
+        }
+        Walk(skeleton);
+    }
+
+    private static bool IsLegalToken(Dictionary<string, Dictionary<string, string>> tokenKeys, string kind, string name)
+    {
+        if (tokenKeys.TryGetValue(kind, out var m) && m.ContainsKey(name)) return true;
+        return kind == "brush" && tokenKeys.TryGetValue("constant", out var c) && c.ContainsKey(name);
     }
 
     // ---------- 解析 ----------

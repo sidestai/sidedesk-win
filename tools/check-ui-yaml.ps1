@@ -69,12 +69,16 @@ $nodeTable = @{}
 foreach ($p in $nodeReg.nodes.PSObject.Properties) { $nodeTable[$p.Name] = $p.Value }
 
 # 样式聚合注册表（ADR-0022）：默认值表（G7）与 style 词表 —— 与渲染器（UiRegistries）读同一份，
-# 同判据两道（ADR-0021 §2 的对齐规矩）
+# 同判据两道（ADR-0021 §2 的对齐规矩）。presets 段（布局预设）的骨架在此扫描：
+# 节点类型/属性/token/占位符 —— C# 侧 UiRegistries.Load 在载入期做**同判据**校验（违约即抛）。
 $presetReg = (Read-Utf8 $Presets) | ConvertFrom-Json
 $defaultsReg = @{}
 foreach ($p in $presetReg.defaults.PSObject.Properties) { $defaultsReg[$p.Name] = [string]$p.Value }
 $styleTable = @{}
 foreach ($p in $presetReg.styles.PSObject.Properties) { $styleTable[$p.Name] = $true }
+$presetTable = @{}
+foreach ($p in $presetReg.presets.PSObject.Properties) { $presetTable[$p.Name] = $p.Value }
+# （预设参数名并入 knownKeys 的循环在 knownKeys 构建之后 —— 别上移，#145 踩过顺序坑）
 
 # 两类「属性名 → 期望的类型」，跨所有节点取并集：
 #   文本槽位（值必须是 @key 或 {path}）
@@ -128,6 +132,11 @@ foreach ($node in $nodeTable.Values) {
         foreach ($sub in @($g.Value)) { if ($sub) { [void]$knownKeys.Add([string]$sub) } }
     }
 }
+# 预设的参数名也是声明词表的一部分 —— 不并入会被"拼错检测"误报 WARN
+# （必须放 knownKeys 构建之后；放前面就是对 null 调 Add —— #145 的 gates 红过一次）
+foreach ($p in $presetReg.presets.PSObject.Properties) {
+    if ($p.Value.params) { foreach ($q in $p.Value.params.PSObject.Properties) { [void]$knownKeys.Add($q.Name) } }
+}
 foreach ($n in @('type','id','if','repeat','props','bind','events','children')) { [void]$knownProps.Add($n) }
 
 # ---------- 扫描面 ----------
@@ -175,6 +184,13 @@ function Test-YamlText([string]$rel, [string]$text, [System.Collections.Generic.
             $curType = $val   # G7 需要就近的节点类型上下文（词法道近似：遇到下一个 type 前有效）
             if (-not $nodeTable.ContainsKey($val)) {
                 $errs.Add("$rel`:$no 未知节点类型 '$val'（不在 nodes.v1.json；注意 planned 里的尚未实现）")
+            }
+            continue
+        }
+        if ($key -eq 'preset') {
+            $curType = $null
+            if (-not $presetTable.ContainsKey($val)) {
+                $errs.Add("$rel`:$no 未知预设 '$val'（不在 presets.v1.json 的 presets 段）")
             }
             continue
         }
@@ -330,9 +346,61 @@ body:
     exit 0
 }
 
+# ---------- 预设骨架扫描（ADR-0022 §3） ----------
+# 与 C# 侧 UiRegistries.Load 的载入期校验同判据：节点类型 ∈ nodes 注册表、属性 ∈ 节点声明、
+# 整值占位符必须引用已声明参数、token 槽位非占位符值必须是合法语义名。
+function Test-PresetSkeletons {
+    foreach ($pp in $presetReg.presets.PSObject.Properties) {
+        $name = $pp.Name
+        $def = $pp.Value
+        $params = @{}
+        if ($def.params) {
+            foreach ($q in $def.params.PSObject.Properties) { $params[$q.Name] = $true }
+        }
+        Walk-PresetSkel $name $def.expand $params
+    }
+}
+
+function Walk-PresetSkel([string]$name, $node, $params) {
+    $t = [string]$node.type
+    if (-not $nodeTable.ContainsKey($t)) {
+        $errors.Add("presets.v1.json 预设 '$name' 骨架节点类型 '$t' 不在 nodes.v1.json")
+        return
+    }
+    $spec = $nodeTable[$t]
+    if ($node.props) {
+        foreach ($q in $node.props.PSObject.Properties) {
+            $v = [string]$q.Value
+            if (-not $spec.props.PSObject.Properties[$q.Name]) {
+                $errors.Add("presets.v1.json 预设 '$name' 骨架 $t 不支持属性 '$($q.Name)'")
+                continue
+            }
+            if ($v -match '^\{([A-Za-z0-9_.]+)\}$') {
+                if (-not $params.ContainsKey($Matches[1])) {
+                    $errors.Add("presets.v1.json 预设 '$name' 骨架占位符 '{{$($Matches[1])}}' 引用未声明参数")
+                }
+                continue
+            }
+            $pv = $spec.props.PSObject.Properties[$q.Name].Value
+            $kind = if ($pv -is [string]) { $pv } else { $pv.kind }
+            if ($kind -eq 'textToken' -and $v -notmatch $RxKeyRef -and $v -notmatch $RxBinding) {
+                $errors.Add("presets.v1.json 预设 '$name' 骨架 $t.$($q.Name) 文本槽位必须是 '@key' 或 '{path}' -> $v")
+            }
+            if ($kind -eq 'colorToken' -and $v -notmatch $RxBinding -and ($brushTokens -notcontains $v) -and ($constTokens -notcontains $v)) {
+                $errors.Add("presets.v1.json 预设 '$name' 骨架 $t.$($q.Name) 的 '$v' 不是颜色语义名")
+            }
+            if ($kind -eq 'sizeToken' -and $v -notmatch $RxBinding -and ($fontTokens -notcontains $v)) {
+                $errors.Add("presets.v1.json 预设 '$name' 骨架 $t.$($q.Name) 的 '$v' 不是字号语义名")
+            }
+        }
+    }
+    if ($node.children) { foreach ($c in $node.children) { Walk-PresetSkel $name $c $params } }
+}
+
 # ---------- 主流程 ----------
 Write-Host ("[1/1] 扫描 YAML 声明（{0} 个文件）..." -f $yamlFiles.Count)
 foreach ($f in $yamlFiles) { Test-YamlText (Rel $f.FullName) (Read-Utf8 $f.FullName) $errors $warns }
+Test-PresetSkeletons
 
 Write-Host ''
 Write-Host '=== 问题摘要 ==='

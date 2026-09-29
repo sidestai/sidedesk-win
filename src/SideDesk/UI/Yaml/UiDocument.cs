@@ -86,6 +86,17 @@ public static class UiDocumentLoader
         }
 
         var type = Str(m, "type") ?? "";
+        // preset 节点（ADR-0022 §3）：无 type，带 `preset: <名字>` + 参数 props。
+        // 内部类型名固定 "Preset"，预设名放 props["preset"] —— 校验器按 PresetSpec.Params 判，
+        // 渲染器展开成骨架树后走普通分派。参数义务（未知名/多键/children）归校验器。
+        if (type.Length == 0 && m.TryGetValue("preset", out var pv) && pv?.ToString() is { Length: > 0 } pname)
+        {
+            var pprops = Scalars(m, "props");
+            pprops["preset"] = pname;
+            return new UiNode("Preset", pprops,
+                new Dictionary<string, string>(), new Dictionary<string, string>(),
+                new List<UiNode>(), null);
+        }
         if (type.Length == 0)
         {
             errs.Add($"{source}: {path} 缺少 type");

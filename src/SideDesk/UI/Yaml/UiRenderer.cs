@@ -119,13 +119,14 @@ public static partial class UiRenderer
         var here = $"{path}({node.Type})";
         return node.Type switch
         {
+            // 预设节点（ADR-0022 §3）：展开骨架后按普通节点递归渲染（展开在 UiHostNodes partial）
+            "Preset" => RenderPreset(node, ctx, source, path),
             "Stack" => RenderStack(node, ctx, source, here),
             "Grid" => RenderGrid(node, ctx, source, here),
             "Section" => RenderSection(node, ctx, source, here),
             "Box" => RenderBox(node, ctx, source, here),
-            // 宿主自绘节点统一走 partial 分派（UiHostNodes.cs）—— 此后每加自绘节点 Renderer 免长
-            "SignalLightBoard" or "Carousel" or "RatioBar" or "PieChart" or "PomodoroTimer"
-                => RenderHostNode(node, ctx, here),
+            "SignalLightBoard" or "Carousel" or "RatioBar" or "PieChart" or "PomodoroTimer" or "Preset"
+                => RenderHostNode(node, ctx, source, path, here),
             "Repeat" => RenderRepeat(node, ctx, source, here),
             "Text" => RenderText(node, ctx, source, here),
             "Icon" => RenderIcon(node, ctx),
