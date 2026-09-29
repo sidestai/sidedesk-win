@@ -194,10 +194,10 @@ public static class UiRenderer
     {
         var panel = new StackPanel
         {
-            Orientation = Prop(node, "orientation") == "horizontal"
+            Orientation = StructuralProp(node, "orientation", here) == "horizontal"
                 ? Orientation.Horizontal : Orientation.Vertical
         };
-        var spacing = Num(Prop(node, "spacing"), 0);
+        var spacing = Num(StructuralProp(node, "spacing", here), 0);
         var kids = RenderChildren(node, ctx, source, here);
         for (var i = 0; i < kids.Count; i++)
         {
@@ -205,7 +205,7 @@ public static class UiRenderer
                      horizontal: panel.Orientation == Orientation.Horizontal);
             panel.Children.Add(kids[i]);
         }
-        ApplyCommon(panel, node);
+        ApplyCommon(panel, node, ctx, here);
         return panel;
     }
 
@@ -216,8 +216,8 @@ public static class UiRenderer
     /// </summary>
     private static UIElement RenderGrid(UiNode node, Ctx ctx, string source, string here)
     {
-        var spec = Prop(node, "columns");
-        var gap = Num(Prop(node, "gap"), 0);
+        var spec = StructuralProp(node, "columns", here);
+        var gap = Num(StructuralProp(node, "gap", here), 0);
         var kids = RenderChildren(node, ctx, source, here);
 
         // 单数字 ⇒ 等宽
@@ -230,7 +230,7 @@ public static class UiRenderer
                 ApplyGap(kids[i], gap, last: (i + 1) % ug.Columns == 0 || i == kids.Count - 1, horizontal: true);
                 ug.Children.Add(kids[i]);
             }
-            ApplyCommon(ug, node);
+            ApplyCommon(ug, node, ctx, here);
             return ug;
         }
 
@@ -252,7 +252,7 @@ public static class UiRenderer
                      horizontal: true);
             grid.Children.Add(kids[i]);
         }
-        ApplyCommon(grid, node);
+        ApplyCommon(grid, node, ctx, here);
         return grid;
     }
 
@@ -263,22 +263,21 @@ public static class UiRenderer
     private static UIElement RenderBox(UiNode node, Ctx ctx, string source, string here)
     {
         var box = new Border();
-        if (Prop(node, "width") is { Length: > 0 } w) box.Width = Num(w, double.NaN);
-        if (Prop(node, "height") is { Length: > 0 } h) box.Height = Num(h, double.NaN);
+        ApplyValueSlot(node, "width", ctx, here, v => box.Width = Num(v, double.NaN));
+        ApplyValueSlot(node, "height", ctx, here, v => box.Height = Num(v, double.NaN));
         ApplyRadius(node, "radius", ctx, box);
         ApplyBrush(node, "color", ctx, box, Border.BackgroundProperty, null);
         ApplyBrush(node, "border", ctx, box, Border.BorderBrushProperty, null);
-        if (Prop(node, "borderWidth") is { Length: > 0 } bw)
-            box.BorderThickness = new Thickness(Num(bw, 0));
+        ApplyValueSlot(node, "borderWidth", ctx, here, v => box.BorderThickness = new Thickness(Num(v, 0)));
 
         // tip 是文本槽位，可绑定
-        BindText(node, "tip", ctx, here, v => box.ToolTip = v);
+        ApplyValueSlot(node, "tip", ctx, here, v => box.ToolTip = v);
 
         var kids = RenderChildren(node, ctx, source, here);
         if (kids.Count == 1) box.Child = kids[0];
         else if (kids.Count > 1) box.Child = Wrap(kids, 0);
 
-        ApplyCommon(box, node);
+        ApplyCommon(box, node, ctx, here);
         return box;
     }
 
@@ -291,24 +290,32 @@ public static class UiRenderer
     /// 通用版面属性：边距、水平/垂直对齐、不透明度。**各节点共用** ——
     /// 否则同一份 YAML 里换个容器，这几个属性就静默失效了。
     /// </summary>
-    private static void ApplyCommon(FrameworkElement el, UiNode node)
+    private static void ApplyCommon(FrameworkElement el, UiNode node, Ctx ctx, string here)
     {
-        if (Prop(node, "margin") is { Length: > 0 } m) el.Margin = ParseThickness(m);
-        switch (Prop(node, "align"))
+        ApplyValueSlot(node, "margin", ctx, here, v => el.Margin = ParseThickness(v));
+        ApplyValueSlot(node, "align", ctx, here, v =>
         {
-            case "left": el.HorizontalAlignment = HorizontalAlignment.Left; break;
-            case "center": el.HorizontalAlignment = HorizontalAlignment.Center; break;
-            case "right": el.HorizontalAlignment = HorizontalAlignment.Right; break;
-            case "stretch": el.HorizontalAlignment = HorizontalAlignment.Stretch; break;
-        }
-        switch (Prop(node, "alignV"))
+            el.HorizontalAlignment = v switch
+            {
+                "left" => HorizontalAlignment.Left,
+                "center" => HorizontalAlignment.Center,
+                "right" => HorizontalAlignment.Right,
+                "stretch" => HorizontalAlignment.Stretch,
+                _ => el.HorizontalAlignment
+            };
+        });
+        ApplyValueSlot(node, "alignV", ctx, here, v =>
         {
-            case "top": el.VerticalAlignment = VerticalAlignment.Top; break;
-            case "center": el.VerticalAlignment = VerticalAlignment.Center; break;
-            case "bottom": el.VerticalAlignment = VerticalAlignment.Bottom; break;
-            case "stretch": el.VerticalAlignment = VerticalAlignment.Stretch; break;
-        }
-        if (Prop(node, "opacity") is { Length: > 0 } op) el.Opacity = Num(op, 1);
+            el.VerticalAlignment = v switch
+            {
+                "top" => VerticalAlignment.Top,
+                "center" => VerticalAlignment.Center,
+                "bottom" => VerticalAlignment.Bottom,
+                "stretch" => VerticalAlignment.Stretch,
+                _ => el.VerticalAlignment
+            };
+        });
+        ApplyValueSlot(node, "opacity", ctx, here, v => el.Opacity = Num(v, 1));
     }
 
     /// <summary>"左,上,右,下" 或单个数字（四边相同）</summary>
@@ -329,7 +336,7 @@ public static class UiRenderer
     {
         var panel = new StackPanel();
         var header = new Emoji.Wpf.TextBlock();
-        BindText(node, "label", ctx, here, v => header.Text = v);
+        ApplyValueSlot(node, "label", ctx, here, v => header.Text = v);
         ApplyBrush(node, "labelColor", ctx, header, TextBlock.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "labelSize", ctx, header, TextBlock.FontSizeProperty);
         header.Margin = new Thickness(4, 2, 4, 2);
@@ -352,12 +359,8 @@ public static class UiRenderer
     /// 它们永远是数据，不该被写成字面量。</summary>
     private static UIElement RenderMeter(UiNode node, Ctx ctx, string here)
     {
-        var bar = new ProgressBar
-        {
-            Height = Num(Prop(node, "height"), 6),
-            Minimum = 0,
-            Maximum = 100
-        };
+        var bar = new ProgressBar { Height = 6, Minimum = 0, Maximum = 100 };
+        ApplyValueSlot(node, "height", ctx, here, v => bar.Height = Num(v, 6));
         ApplyBrush(node, "color", ctx, bar, Control.ForegroundProperty, DefaultAccentColor);
         BindProp(node, "value", ctx, here, v => bar.Value = Num(v, 0));
         BindProp(node, "max", ctx, here, v =>
@@ -386,12 +389,29 @@ public static class UiRenderer
     /// </summary>
     private static UIElement RenderRepeat(UiNode node, Ctx ctx, string source, string here)
     {
-        var panel = new StackPanel
+        // columns 给了就按 N 列铺开（月度热力图、星期表头）；否则线性排列。
+        // **为什么不"让 Repeat 的多个子元素直接进父容器"**：那要把 RenderNode 的返回类型
+        // 从"一个元素"改成"一串元素"，并让父容器配合重建 —— 改动面大得多。
+        // 这一条是计划允许的"组件能力"（新增的是 Repeat 的排布方式，不是 YAML 的语言特性）。
+        var columnsSpec = StructuralProp(node, "columns", here);
+        // Repeat 的 columns 语义是"等宽列数"，与 Grid 共用 columnSpec kind 是为了满足
+        // "同名属性 kind 一致"那条漂移锁（快道的全局表要求它）；但**混合列宽**（"52,auto,*"）
+        // 对 Repeat 没有意义 —— UniformGrid 只有等宽。拿到就记日志并按线性排列处理，不静默。
+        if (columnsSpec.Length > 0 && !double.TryParse(columnsSpec.Trim(),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out _))
         {
-            Orientation = Prop(node, "orientation") == "horizontal"
-                ? Orientation.Horizontal : Orientation.Vertical
-        };
-        var spacing = Num(Prop(node, "spacing"), 0);
+            Log($"{here}.columns 的混合列宽 '{columnsSpec}' 对 Repeat 没有意义（它只会等宽铺开）—— 已按线性排列处理");
+            columnsSpec = "";
+        }
+        var columns = (int)Num(columnsSpec, 0);
+        Panel panel = columns > 0
+            ? new UniformGrid { Columns = columns }
+            : new StackPanel
+            {
+                Orientation = StructuralProp(node, "orientation", here) == "horizontal"
+                    ? Orientation.Horizontal : Orientation.Vertical
+            };
+        var spacing = Num(StructuralProp(node, "spacing", here), 0);
         var asName = node.RepeatAs ?? "";
         var srcPath = node.RepeatSource ?? "";
 
@@ -445,6 +465,7 @@ public static class UiRenderer
         ctx.Rebinders.Add(Rebuild);      // 集合变了要重建；按下标迭代，所以插在自己后面是安全的
         mark = ctx.Rebinders.Count;
         Rebuild();
+        ApplyCommon(panel, node, ctx, here);
         return panel;
     }
 
@@ -462,17 +483,33 @@ public static class UiRenderer
     private static UIElement RenderText(UiNode node, Ctx ctx, string source, string here)
     {
         var tb = new TextBlock();
-        BindText(node, "text", ctx, here, v => tb.Text = v);
+        ApplyValueSlot(node, "text", ctx, here, v => tb.Text = v);
         ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "size", ctx, tb, TextBlock.FontSizeProperty);
         if (Prop(node, "wrap") == "true") tb.TextWrapping = TextWrapping.Wrap;
-        switch (Prop(node, "weight"))
+        ApplyValueSlot(node, "weight", ctx, here, v =>
         {
-            case "semibold": tb.FontWeight = FontWeights.SemiBold; break;
-            case "bold": tb.FontWeight = FontWeights.Bold; break;
-            case "normal": tb.FontWeight = FontWeights.Normal; break;
-        }
-        ApplyCommon(tb, node);
+            tb.FontWeight = v switch
+            {
+                "semibold" => FontWeights.SemiBold,
+                "bold" => FontWeights.Bold,
+                "normal" => FontWeights.Normal,
+                _ => tb.FontWeight
+            };
+        });
+        // textAlign 是**文本在自身框内**的对齐，与 align（元素在容器里）不是一回事
+        ApplyValueSlot(node, "textAlign", ctx, here, v =>
+        {
+            tb.TextAlignment = v switch
+            {
+                "center" => TextAlignment.Center,
+                "right" => TextAlignment.Right,
+                "justify" => TextAlignment.Justify,
+                "left" => TextAlignment.Left,
+                _ => tb.TextAlignment
+            };
+        });
+        ApplyCommon(tb, node, ctx, here);
         return tb;
     }
 
@@ -486,7 +523,7 @@ public static class UiRenderer
             Height = 28,
             Margin = new Thickness(0, 3, 0, 3)
         };
-        BindText(node, "label", ctx, here, v => btn.Content = v);
+        ApplyValueSlot(node, "label", ctx, here, v => btn.Content = v);
         ApplyBrush(node, "color", ctx, btn, Control.ForegroundProperty, null);
         ApplyFontSize(node, "size", ctx, btn, Control.FontSizeProperty);
         if (Prop(node, "enabled") is { Length: > 0 } en) btn.IsEnabled = en == "true";
@@ -505,7 +542,7 @@ public static class UiRenderer
     private static UIElement RenderToggle(UiNode node, Ctx ctx, string source, string here)
     {
         var cb = new CheckBox { Cursor = System.Windows.Input.Cursors.Hand };
-        BindText(node, "label", ctx, here, v => cb.Content = v);
+        ApplyValueSlot(node, "label", ctx, here, v => cb.Content = v);
         ApplyFontSize(node, "size", ctx, cb, Control.FontSizeProperty);
         if (node.Events.TryGetValue("change", out var action))
         {
@@ -541,8 +578,8 @@ public static class UiRenderer
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center
         };
-        BindText(node, "text", ctx, here, v => btn.Content = v);
-        BindText(node, "tip", ctx, here, v => btn.ToolTip = v);
+        ApplyValueSlot(node, "text", ctx, here, v => btn.Content = v);
+        ApplyValueSlot(node, "tip", ctx, here, v => btn.ToolTip = v);
         ApplyBrush(node, "color", ctx, btn, Control.BackgroundProperty, DefaultAccentColor);
         ApplyBrush(node, "fg", ctx, btn, Control.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "size", ctx, btn, Control.FontSizeProperty);
@@ -575,10 +612,20 @@ public static class UiRenderer
         node.Props.TryGetValue(name, out var v) ? v : "";
 
     /// <summary>
-    /// 文本槽位的取值：<c>{path}</c> 走数据源（并登记重求值），<c>@key</c> 走 <c>Lang.T</c>。
-    /// 两者都不是时按字面量 —— 校验器已保证只有豁免槽位（如 glyph）能走到这里。
+    /// **值槽位的统一取值入口**：<c>{path}</c> 走数据源（并登记重求值），<c>@key</c> 走 <c>Lang.T</c>，
+    /// 否则按字面量。
+    ///
+    /// <para><b>所有"元素自身的值属性"都走这里</b>（文本、宽高、边框宽、不透明度、边距、对齐、粗细…）。
+    /// 为什么必须如此：校验器对**每一个** kind 都放行绑定（<c>number</c>/<c>bool</c>/<c>choice</c> 的
+    /// 判据都是 <c>if (!isBinding &amp;&amp; …)</c>），若渲染器只让 textToken/token 槽位解析绑定，
+    /// 那么 <c>weight: "{day.w}"</c> 这种声明就是**校验通过但静默不生效** —— 最难发现的一类问题。
+    /// 这是 P2 加 `weight`/`opacity` 之类的数据驱动属性时暴露出来的。</para>
+    ///
+    /// <para><b>例外：结构性属性</b>（<c>columns</c>/<c>spacing</c>/<c>orientation</c>）不在此列 ——
+    /// 它们决定容器的**构建方式**，一变就得整段重建（像 Repeat 那样）。它们只接受字面量，
+    /// 且拿到绑定时会**记日志**而不是静默忽略。</para>
     /// </summary>
-    private static void BindText(UiNode node, string prop, Ctx ctx, string here, Action<string> apply)
+    private static void ApplyValueSlot(UiNode node, string prop, Ctx ctx, string here, Action<string> apply)
     {
         var raw = Prop(node, prop);
         if (raw.Length >= 2 && raw[0] == '{' && raw[^1] == '}')
@@ -692,6 +739,22 @@ public static class UiRenderer
     /// 字号槽位。**必须传 DP**：<c>TextBlock.FontSizeProperty</c> 与 <c>Control.FontSizeProperty</c>
     /// 是两个不同的依赖属性，按 <c>Control</c> 收参会让 TextBlock 系编译不过。
     /// </summary>
+
+    /// <summary>
+    /// 读一个**结构性**属性（决定容器怎么建：列数、间距、方向）。这类属性**不接受绑定** ——
+    /// 一变就得整段重建（像 Repeat 那样），而目前没有卡片需要。**拿到绑定要记日志**：
+    /// 静默按默认值处理会表现为"YAML 里写了但没生效"，那是最难查的一类。
+    /// </summary>
+    private static string StructuralProp(UiNode node, string prop, string here)
+    {
+        var v = Prop(node, prop);
+        if (v.Length >= 2 && v[0] == '{' && v[^1] == '}')
+        {
+            Log($"{here}.{prop} 是结构性属性（决定容器怎么建），不支持绑定 '{v}' —— 已按默认值处理");
+            return "";
+        }
+        return v;
+    }
 
     private static double Num(string s, double fallback) =>
         double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : fallback;

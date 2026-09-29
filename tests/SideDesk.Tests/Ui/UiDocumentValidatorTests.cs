@@ -354,17 +354,22 @@ body:
         }
 
         [Fact]
-        public void Box是容器_缺children报错()
+        public void Box可以没有子元素_纯色块与占位格()
         {
+            // Box 是**子元素可选**的容器：月度热力图的格子和它的占位格都是"没有子元素的纯色块"。
+            // 所以它不该套用 Stack/Grid/Repeat 那种"容器必须有 children"的义务。
             var errs = Validate("""
 schema: sideui/v1
 title: "@common.add"
 body:
   type: Box
   props:
-    width: 64
+    width: 26
+    height: 26
+    radius: small
+    color: accent
 """);
-            Assert.Contains(errs, e => e.Contains("容器节点") && e.Contains("缺少 children"));
+            Assert.DoesNotContain(errs, e => e.Contains("缺少 children"));
         }
 
         // ================= 漂移锁 =================

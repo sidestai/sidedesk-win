@@ -117,7 +117,9 @@ public sealed class UiRegistries
             result[p.Key] = new NodeSpec(
                 p.Key, props, bindable, events,
                 Children: p.Value?["children"]?.Value<bool>() ?? false,
-                Required: required);
+                Required: required,
+                // 容器但**子元素可选**（如 Box 的纯色块/占位格）。默认 false = 容器必须有子元素。
+                ChildrenOptional: p.Value?["childrenOptional"]?.Value<bool>() ?? false);
         }
         return result;
     }
@@ -146,7 +148,8 @@ public sealed record NodeSpec(
     IReadOnlyCollection<string> Bindable,
     IReadOnlyCollection<string> Events,
     bool Children,
-    IReadOnlyCollection<string> Required);
+    IReadOnlyCollection<string> Required,
+    bool ChildrenOptional = false);
 
 /// <summary>一个属性的值契约。<paramref name="Kind"/> 取 <c>nodes.v1.json</c> 的 propKinds</summary>
 public sealed record PropSpec(string Kind, IReadOnlyCollection<string> Choices);

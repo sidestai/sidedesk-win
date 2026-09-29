@@ -2007,7 +2007,16 @@ namespace SideDesk.Controls
             if (view != null)
                 return WrapWidget(UiCardHost.ResolveTitle(view.Document, data), view.Element, item);
 
-            // 降级：原因写给用户看（不是空白卡片），完整原因进日志
+            return WrapWidget(Framework.Lang.T(fallbackTitleKey), DeclFailedTip(cardId, reason), item);
+        }
+
+        /// <summary>
+        /// 声明不可用时的降级内容：**把原因写给用户看**（不是空白卡片），完整原因进日志与 Tooltip。
+        /// 与 ADR-0018 §6 的降级基调一致：绝不显示伪造的空值。
+        /// 两处降级（<see cref="BuildYamlCard"/> 与每日活跃，后者自建 ModuleControl 不走 WrapWidget）共用它。
+        /// </summary>
+        private static TextBlock DeclFailedTip(string cardId, string? reason)
+        {
             Framework.RuntimeLog.Warn("ui.yaml", $"卡片 {cardId} 降级（声明不可用）：{reason}");
             var tip = new TextBlock
             {
@@ -2018,7 +2027,7 @@ namespace SideDesk.Controls
             };
             tip.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
             tip.SetResourceReference(TextBlock.FontSizeProperty, "FontSizeSmall");
-            return WrapWidget(Framework.Lang.T(fallbackTitleKey), tip, item);
+            return tip;
         }
 
         /// <summary>YAML 里 <c>events.click</c> 的动作名 → 本面板的既有处理器。未知动作名返回 false（渲染器会记日志）。</summary>
@@ -6352,25 +6361,6 @@ namespace SideDesk.Controls
         #region 每日活跃面板
 
         /// <summary>活跃分钟数 → 等级 0~4</summary>
-        private int GetActivityLevel(double minutes)
-        {
-            if (minutes <= 0) return 0;
-            if (minutes < 30) return 1;
-            if (minutes < 120) return 2;
-            if (minutes < 240) return 3;
-            return 4;
-        }
-
-        /// <summary>活跃等级 → 格子颜色（绿色渐变，0 级使用主题边框色以适配亮/暗主题）</summary>
-        private Brush GetActivityLevelBrush(int level) => level switch
-        {
-            1 => new SolidColorBrush(Color.FromRgb(0x0E, 0x44, 0x29)),
-            2 => new SolidColorBrush(Color.FromRgb(0x00, 0x6D, 0x32)),
-            3 => new SolidColorBrush(Color.FromRgb(0x26, 0xA6, 0x41)),
-            4 => new SolidColorBrush(Color.FromRgb(0x39, 0xD3, 0x53)),
-            _ => (Brush)FindResource("BrushBorder")
-        };
-
         /// <summary>视图模式定义：显示名 → 存储键</summary>
         private static readonly (string Label, string Key)[] DailyActivityViews =
         {
@@ -6378,20 +6368,6 @@ namespace SideDesk.Controls
             (Framework.Lang.T("common.today"), "Today"),
             (Framework.Lang.T("nativePanel.thisWeek"), "Week")
         };
-
-        /// <summary>每日活跃取数统一入口：screen=本地屏幕使用分钟，其他类型=服务端独立数据（缓存，未缓存返回 null）</summary>
-        private double? GetDailyActivityValue(string? corpId, string type, DateTime date)
-        {
-            if (type == "screen")
-                return SideDesk.Windows.WindowUsageStats.GetActiveMinutesForDate(date);
-            return Services.DailyActivityService.Instance.TryGetCachedValue(corpId, type, date);
-        }
-
-        /// <summary>每日活跃数值展示文字：screen=时长格式，其他类型=纯数字</summary>
-        private static string FormatDailyActivityValue(string type, double value)
-            => type == "screen"
-                ? SideDesk.Windows.WindowUsageStats.FormatDuration(TimeSpan.FromMinutes(value), showSeconds: false)
-                : value.ToString("0.##");
 
         /// <summary>当前窗口的每日活跃作用域（团队窗口=团队，否则个人）</summary>
         private string? GetDailyActivityCorpId()
@@ -6434,12 +6410,20 @@ namespace SideDesk.Controls
                 EnsureDailyActivityLoaded(corpId, type, start, end);
             }
 
-            UIElement content = view switch
+            // 内容是 YAML 声明（视图分支是字符串比较，YAML 表达不了 —— 所以是三份声明，按 view 选）。
+            // **菜单仍留在宿主**：WrapWidget 会**复制**菜单项，而数据类型菜单是异步填充的，
+            // 复制之后再加的项不会出现；所以这里沿用旧做法直接建 ModuleControl + AddCustomMenuItem，
+            // YAML 只管内容区（计划的"混合"形态）。
+            var cardId = view switch
             {
-                "Today" => BuildDailyActivityToday(corpId, type),
-                "Week" => BuildDailyActivityWeek(corpId, type),
-                _ => BuildDailyActivityMonth(corpId, type)
+                "Today" => "daily-activity-today",
+                "Week" => "daily-activity-week",
+                _ => "daily-activity-month"
             };
+            var activitySource = new DailyActivitySource(corpId, type, view);
+            var cardView = UiCardHost.Build(cardId, activitySource, null, out var cardReason);
+            UIElement content = cardView?.Element
+                ?? DeclFailedTip($"daily-activity/{view}", cardReason);
 
             // ===== 右上角下拉菜单：数据类型 + 视图切换 + 刷新 =====
             var module = CreateModuleControl(Framework.Lang.T("common.dailyActivity"), item);
@@ -6509,266 +6493,8 @@ namespace SideDesk.Controls
             return module;
         }
 
-        /// <summary>每日活跃 — 今日视图：只显示当天，大格子 + 活跃时长摘要</summary>
-        private UIElement BuildDailyActivityToday(string? corpId, string type)
-        {
-            var today = DateTime.Today;
-            double minutes = GetDailyActivityValue(corpId, type, today) ?? 0;
-            int level = GetActivityLevel(minutes);
-            var weekNames = Framework.Lang.T("common.weekNamesCsv").Split(',');
 
-            var root = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
 
-            // 日期标题
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.TF("nativePanel.sym8cc3", today, weekNames[(int)today.DayOfWeek]),
-                FontSize = 12,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 0, 0, 8),
-                HorizontalAlignment = HorizontalAlignment.Center
-            });
-
-            // 大格子：活跃度色块 + 时长文字
-            var cell = new Border
-            {
-                Width = 64,
-                Height = 64,
-                CornerRadius = Services.ThemeTokens.Radius(8),
-                Background = GetActivityLevelBrush(level),
-                BorderBrush = (Brush)FindResource("BrushAccent"),
-                BorderThickness = new Thickness(1.5),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                ToolTip = minutes > 0
-                    ? Framework.Lang.TF("nativePanel.active", today, FormatDailyActivityValue(type, minutes))
-                    : Framework.Lang.TF("nativePanel.noActivityRecords", today)
-            };
-            cell.Child = new TextBlock
-            {
-                Text = minutes > 0
-                    ? FormatDailyActivityValue(type, minutes)
-                    : "—",
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = level > 0 ? Brushes.White : (Brush)FindResource("BrushTextMuted"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            root.Children.Add(cell);
-
-            // 摘要文字
-            root.Children.Add(new TextBlock
-            {
-                Text = minutes > 0 ? Framework.Lang.TF("nativePanel.activeToday", FormatDailyActivityValue(type, minutes)) : Framework.Lang.T("nativePanel.noActivityRecordsToday"),
-                FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextSec"),
-                Margin = new Thickness(0, 8, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Center
-            });
-
-            return root;
-        }
-
-        /// <summary>每日活跃 — 本周视图：一行一天，显示以今天为中心前后共5天</summary>
-        private UIElement BuildDailyActivityWeek(string? corpId, string type)
-        {
-            var today = DateTime.Today;
-            var weekNames = Framework.Lang.T("common.weekNamesCsv").Split(',');
-            var accent = (Brush)FindResource("BrushAccent");
-
-            var root = new StackPanel();
-
-            // 标题：日期范围
-            var start = today.AddDays(-2);
-            var end = today.AddDays(2);
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.TF("nativePanel.sym8b43", start, end),
-                FontSize = 12,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 0, 0, 6),
-                HorizontalAlignment = HorizontalAlignment.Left
-            });
-
-            // 逐日行：日期标签 + 活跃度色条 + 时长
-            for (int offset = -2; offset <= 2; offset++)
-            {
-                var date = today.AddDays(offset);
-                bool isToday = date == today;
-                bool isFuture = date > today;
-                double minutes = isFuture ? 0 : (GetDailyActivityValue(corpId, type, date) ?? 0);
-                int level = isFuture ? 0 : GetActivityLevel(minutes);
-
-                var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                // 日期标签
-                var label = new TextBlock
-                {
-                    Text = isToday ? Framework.Lang.TF("nativePanel.dateToday", date) : $"{date:M/d} {weekNames[(int)date.DayOfWeek]}",
-                    FontSize = FS(10),
-                    Foreground = isToday ? accent : (Brush)FindResource("BrushTextMuted"),
-                    FontWeight = isToday ? FontWeights.SemiBold : FontWeights.Normal,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                Grid.SetColumn(label, 0);
-                row.Children.Add(label);
-
-                // 活跃度色块
-                var cell = new Border
-                {
-                    Width = 14,
-                    Height = 14,
-                    CornerRadius = Services.ThemeTokens.Radius(3),
-                    Background = GetActivityLevelBrush(level),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(4, 0, 6, 0),
-                    ToolTip = isFuture
-                        ? Framework.Lang.TF("nativePanel.sym8c7c", date)
-                        : minutes > 0
-                            ? Framework.Lang.TF("nativePanel.active", date, FormatDailyActivityValue(type, minutes))
-                            : Framework.Lang.TF("nativePanel.noActivityRecords", date)
-                };
-                if (isToday)
-                {
-                    cell.BorderBrush = accent;
-                    cell.BorderThickness = new Thickness(1.5);
-                }
-                if (isFuture) cell.Opacity = 0.4;
-                Grid.SetColumn(cell, 1);
-                row.Children.Add(cell);
-
-                // 时长文字
-                var duration = new TextBlock
-                {
-                    Text = isFuture ? "" : minutes > 0
-                        ? FormatDailyActivityValue(type, minutes)
-                        : Framework.Lang.T("window.noRecords"),
-                    FontSize = FS(10),
-                    Foreground = (Brush)FindResource("BrushTextSec"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Opacity = isFuture ? 0.4 : 1
-                };
-                Grid.SetColumn(duration, 2);
-                row.Children.Add(duration);
-
-                root.Children.Add(row);
-            }
-
-            return root;
-        }
-
-        /// <summary>每日活跃 — 本月视图：以热力图形式展示当月每天的活跃度（每行 7 个格子 = 一周，周一起）</summary>
-        private UIElement BuildDailyActivityMonth(string? corpId, string type)
-        {
-            const double CellMargin = 2;   // 格子四周间距
-            const double MaxCell = 26;      // 格子最大边长（面板过宽时避免格子过大）
-
-            var today = DateTime.Today;
-            var first = new DateTime(today.Year, today.Month, 1);
-            int daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
-            // 周一起的前导空格数（DayOfWeek: 周日=0..周六=6 → 周一=0）
-            int leading = ((int)first.DayOfWeek + 6) % 7;
-
-            var root = new StackPanel();
-
-            // 月份标题
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.TF("nativePanel.sym69ad", today.Year, today.Month),
-                FontSize = 12,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 0, 0, 6),
-                HorizontalAlignment = HorizontalAlignment.Left
-            });
-
-            // 星期表头（一~日）——与格子同为 7 列，随宽度自适应铺满
-            var weekHeader = new UniformGrid
-            {
-                Columns = 7,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Margin = new Thickness(0, 0, 0, 3)
-            };
-            foreach (var wd in Framework.Lang.T("common.weekHeaderCharsCsv").Split(','))
-            {
-                weekHeader.Children.Add(new TextBlock
-                {
-                    Text = wd,
-                    FontSize = FS(9),
-                    TextAlignment = TextAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Opacity = 0.7
-                });
-            }
-            root.Children.Add(weekHeader);
-
-            // 日历格子：7 列自适应铺满可用宽度（不管卡片多宽，每行始终 7 个）
-            var grid = new UniformGrid
-            {
-                Columns = 7,
-                HorizontalAlignment = HorizontalAlignment.Stretch
-            };
-            var accent = (Brush)FindResource("BrushAccent");
-            // 前导空格（占位）
-            for (int i = 0; i < leading; i++)
-                grid.Children.Add(new Border { Margin = new Thickness(CellMargin), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top });
-
-            for (int day = 1; day <= daysInMonth; day++)
-            {
-                var date = new DateTime(today.Year, today.Month, day);
-                bool isFuture = date > today;
-                var cell = new Border
-                {
-                    Margin = new Thickness(CellMargin),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    CornerRadius = Services.ThemeTokens.Radius(3)
-                };
-
-                if (isFuture)
-                {
-                    cell.Background = GetActivityLevelBrush(0);
-                    cell.Opacity = 0.4;
-                    cell.ToolTip = Framework.Lang.TF("nativePanel.sym8c7c", date);
-                }
-                else
-                {
-                    double minutes = GetDailyActivityValue(corpId, type, date) ?? 0;
-                    int level = GetActivityLevel(minutes);
-                    cell.Background = GetActivityLevelBrush(level);
-                    cell.ToolTip = minutes > 0
-                        ? Framework.Lang.TF("nativePanel.active", date, FormatDailyActivityValue(type, minutes))
-                        : Framework.Lang.TF("nativePanel.noActivityRecords", date);
-                }
-
-                // 今天：高亮描边
-                if (date == today)
-                {
-                    cell.BorderBrush = accent;
-                    cell.BorderThickness = new Thickness(1.5);
-                }
-
-                grid.Children.Add(cell);
-            }
-
-            // 动态计算：7 列平分可用宽度，格子保持正方形（受 MaxCell 限制）
-            grid.SizeChanged += (s, e) =>
-            {
-                double w = e.NewSize.Width;
-                if (w <= 0) return;
-                double inner = w / 7.0 - CellMargin * 2;
-                if (inner > MaxCell) inner = MaxCell;
-                if (inner < 2) inner = 2;
-                foreach (var child in grid.Children)
-                    if (child is Border b) { b.Width = inner; b.Height = inner; }
-            };
-            root.Children.Add(grid);
-
-            return root;
-        }
 
         // ==================== 日历卡片 ====================
 
@@ -6821,8 +6547,11 @@ namespace SideDesk.Controls
             for (int i = 6; i >= 0; i--)
             {
                 var day = DateTime.Today.AddDays(-i);
-                double? v = GetDailyActivityValue(dotCorpId, dotType, day);
-                if (v is > 0) AddActivityDot(dotsPanel, GetActivityLevelBrush(GetActivityLevel(v.Value)));
+                double? v = SideDesk.UI.Yaml.Cards.DailyActivitySource.MinutesFor(dotCorpId, dotType, day);
+                if (v is > 0)
+                    AddActivityDot(dotsPanel,
+                        SideDesk.UI.Yaml.Cards.DailyActivitySource.LevelBrush(
+                            SideDesk.UI.Yaml.Cards.DailyActivitySource.Level(v.Value)));
             }
 
             // ===== 悬停弹出完整月历 =====

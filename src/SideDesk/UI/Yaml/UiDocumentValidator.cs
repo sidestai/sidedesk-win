@@ -240,7 +240,7 @@ public static class UiDocumentValidator
 
         // children：容器必须给，叶子必须不给
         var hasChildren = node.TryGetValue("children", out var chRaw) && chRaw != null;
-        if (spec.Children && !hasChildren)
+        if (spec.Children && !spec.ChildrenOptional && !hasChildren)
             errs.Add($"{source}: {here} 是容器节点，缺少 children");
         if (!spec.Children && hasChildren)
             errs.Add($"{source}: {here} 是叶子节点，不接受 children");
@@ -322,6 +322,11 @@ public static class UiDocumentValidator
             case "alignV":
                 if (!isBinding && value is not ("top" or "center" or "bottom" or "stretch"))
                     errs.Add($"{source}: {where}.{name} 的垂直对齐 '{value}' 不在 [top/center/bottom/stretch]");
+                break;
+
+            case "textAlign":
+                if (!isBinding && value is not ("left" or "center" or "right" or "justify"))
+                    errs.Add($"{source}: {where}.{name} 的文本对齐 '{value}' 不在 [left/center/right/justify]");
                 break;
 
             // 边距：单个数字（四边相同）或 "左,上,右,下"

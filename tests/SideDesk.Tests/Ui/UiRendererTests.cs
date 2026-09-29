@@ -554,6 +554,20 @@ namespace SideDesk.Tests.Ui
         [Theory]
         [InlineData("system-monitor")]
         [InlineData("usage-stats")]
+        [InlineData("daily-activity-today")]
+        [InlineData("daily-activity-week")]
+        [InlineData("daily-activity-month")]
+        public void 每张已落盘的卡片声明_都能通过校验(string cardId)
+        {
+            // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，
+            // 归 Windows 侧的验收工具管（tools/ui-render-harness）。
+            var doc = UiCardHost.LoadCard(cardId, out var reason);
+            Assert.True(doc != null, $"卡片 {cardId} 的声明没通过校验：{reason}");
+        }
+
+        [Theory]
+        [InlineData("system-monitor")]
+        [InlineData("usage-stats")]
         public void 试点卡的真实声明_能通过校验并渲染(string cardId)
         {
             Sta(() =>

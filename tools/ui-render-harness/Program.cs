@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SideDesk.Framework;
 using SideDesk.UI.Yaml;
+using SideDesk.UI.Yaml.Cards;
 
 namespace SideDesk.UiRenderHarness;
 
@@ -40,6 +41,20 @@ internal static class Program
         ("system-monitor", "LightTheme.xaml"),
         ("usage-stats", "DarkTheme.xaml"),
         ("usage-stats", "LightTheme.xaml"),
+    };
+
+    /// <summary>
+    /// **只渲染、不做逐像素比对**的卡片。为什么它们没有基准：
+    /// 每日活跃的旧实现直接读**机器实时使用数据**（<c>WindowUsageStats</c>），
+    /// 没法给新旧两侧喂同一份假数据 —— 比不了。所以这几张只能"渲染成图 + 人工看 + 断言非空白"。
+    /// **这是一处真实的验收强度下降，不要误读成"也验过了"。**
+    /// </summary>
+    private static readonly (string Card, string Theme)[] RenderOnly =
+    {
+        ("daily-activity-today", "DarkTheme.xaml"),
+        ("daily-activity-week", "DarkTheme.xaml"),
+        ("daily-activity-month", "DarkTheme.xaml"),
+        ("daily-activity-month", "LightTheme.xaml"),
     };
 
     [STAThread]
@@ -96,6 +111,24 @@ internal static class Program
             if (diff > 0)
                 Console.WriteLine($"[差异] {card}/{themeFile}  {diff}/{oldBits.Px.Length} 字节不同" +
                                   $"（{diff * 100.0 / oldBits.Px.Length:0.00}%）—— 这是**外观变更**，不是重构");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("--- 只渲染、无比对基准的卡片（旧实现读实时数据，比不了）---");
+        foreach (var (card, themeFile) in RenderOnly)
+        {
+            var theme = ThemeResources(themeFile);
+            if (theme == null) { failed++; continue; }
+
+            var bits = Bits(card, theme, legacy: false);
+            var path = Path.Combine(outDir, $"{card}-{Stem(themeFile)}.png");
+            Save(bits, path);
+
+            var (opaque, colors) = Analyze(bits);
+            var blank = opaque <= 200 || colors.Count < 3;
+            if (blank) failed++;
+            Console.WriteLine($"{(blank ? "[空白!]" : "[已渲染]")} {card}/{themeFile}  " +
+                              $"{bits.Width}x{bits.Height}  不透明像素 {opaque}，{colors.Count} 种颜色");
         }
 
         Console.WriteLine();
@@ -179,8 +212,18 @@ internal static class Program
 
     private static UIElement Built(string card)
     {
-        var view = UiCardHost.Build(card, card == "system-monitor" ? Metrics() : null,
-            new DelegateUiActionHost(_ => true), out var reason);
+        // 每日活跃三张卡需要它们自己的数据源（视图分支在这里由 cardId 反推）。
+        // 用 **screen** 类型：那次读的是本机屏幕使用统计，所以出图内容随机器而变 ——
+        // 这也是它们"只渲染、不做逐像素比对"的原因。
+        IUiDataSource? data = card switch
+        {
+            "system-monitor" => Metrics(),
+            "daily-activity-today" => new DailyActivitySource(null, "screen", "Today"),
+            "daily-activity-week" => new DailyActivitySource(null, "screen", "Week"),
+            "daily-activity-month" => new DailyActivitySource(null, "screen", "Month"),
+            _ => null
+        };
+        var view = UiCardHost.Build(card, data, new DelegateUiActionHost(_ => true), out var reason);
         if (view == null) throw new InvalidOperationException($"卡片 {card} 构建失败：{reason}");
         return view.Element;
     }

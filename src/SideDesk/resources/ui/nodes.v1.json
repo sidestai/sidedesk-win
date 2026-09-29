@@ -13,7 +13,8 @@
     "number": "数值字面量",
     "bool": "布尔字面量",
     "choice": "白名单内的枚举字符串（见字段的 values）",
-    "align": "水平对齐：left / center / right / stretch",
+    "align": "元素在容器里的水平对齐：left / center / right / stretch",
+    "textAlign": "文本在自身框内的对齐：left / center / right / justify（与 align 不是一回事）",
     "alignV": "垂直对齐：top / center / bottom / stretch",
     "thickness": "边距/内边距：单个数字（四边相同）或 \"左,上,右,下\"（如 \"0,0,0,8\"）",
     "columnSpec": "列宽：单个数字表示等宽列数（如 7），或 \"52,auto,*\" 这样的混合宽度（数字=固定像素，auto=自适应内容，*=按比例填满）"
@@ -35,7 +36,13 @@
     "Grid": {
       "summary": "网格容器。columns 给数字即等宽列数，给 \"52,auto,*\" 即混合列宽",
       "children": true,
-      "props": { "columns": "columnSpec", "gap": "number" },
+      "props": {
+        "columns": "columnSpec",
+        "gap": "number",
+        "align": "align",
+        "alignV": "alignV",
+        "margin": "thickness"
+      },
       "bindable": {},
       "events": []
     },
@@ -47,19 +54,23 @@
       "events": []
     },
     "Repeat": {
-      "summary": "按数据源展开子节点。repeat.source 是数据源里的集合路径，repeat.as 是子作用域名（子节点用 {as.field} 引用该字段）。**字段值由数据源算好**（如活跃度该用哪个颜色语义名），YAML 不做运算",
+      "summary": "按数据源展开子节点。repeat.source 是数据源里的集合路径，repeat.as 是子作用域名（子节点用 {as.field} 引用该字段）。**字段值由数据源算好**（如活跃度该用哪个颜色语义名），YAML 不做运算。columns 给数字则按 N 列铺开（热力图/表头），否则纵向或横向线性排列",
       "children": true,
       "props": {
         "spacing": "number",
-        "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] }
+        "columns": "columnSpec",
+        "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] },
+        "align": "align",
+        "margin": "thickness"
       },
       "bindable": {},
       "events": [],
       "requires": { "repeat": ["source", "as"] }
     },
     "Box": {
-      "summary": "带外观的容器（底色/圆角/边框/尺寸/提示）。日历与活跃度的格子、各种卡片块都是它",
+      "summary": "带外观的容器（底色/圆角/边框/尺寸/提示）。日历与活跃度的格子、各种卡片块都是它。**子元素可选**（childrenOptional）—— 纯色块/占位格就是没有子元素的 Box",
       "children": true,
+      "childrenOptional": true,
       "props": {
         "width": "number",
         "height": "number",
@@ -87,6 +98,7 @@
         "weight": { "kind": "choice", "values": ["normal", "semibold", "bold"] },
         "align": "align",
         "alignV": "alignV",
+        "textAlign": "textAlign",
         "margin": "thickness",
         "opacity": "number"
       },

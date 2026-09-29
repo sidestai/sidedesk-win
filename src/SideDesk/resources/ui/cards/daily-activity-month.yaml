@@ -1,0 +1,69 @@
+schema: sideui/v1
+id: daily-activity-month
+title: "@common.dailyActivity"
+category: data
+# NOTE: no CJK anywhere in YAML, comments included (gate G1). Data: d.* from
+# UI/Yaml/Cards/DailyActivitySource.cs.
+#
+# Month heatmap. The data source pads the collection with blank cells so the
+# 1st of the month lands on its weekday (leading-blank arithmetic is computation,
+# so it lives there, not here).
+#
+# KNOWN DIFFERENCE from the pre-migration builder, deliberate:
+#   * The legacy chip size was computed at layout time (`w/7 - 4`, clamped to
+#     [2, 26]) via a SizeChanged handler. Here it is a fixed 26. Those are equal
+#     for card widths >= 210px (the sidebar's typical 240-260 is well above),
+#     and differ only for narrower cards, where the legacy shrank the chips.
+#     Expressing it declaratively would need a 12th node type; the ADR-0017
+#     plan's tripwire says node count > 12 is where to stop and reconsider.
+#   * The weekday header uses the smallest type-scale step (10) where the legacy
+#     used FS(9): 9 is off the type scale. A deliberate 1pt change rather than
+#     inventing an off-scale token.
+body:
+  type: Stack
+  children:
+    - type: Text
+      props:
+        text: "{d.title}"
+        color: text.muted
+        size: smallPlus
+        align: left
+        margin: "0,0,0,6"
+    - type: Repeat
+      props:
+        columns: 7
+        align: stretch
+        margin: "0,0,0,3"
+      repeat:
+        source: d.weekHeader
+        as: wd
+      children:
+        - type: Text
+          props:
+            text: "{wd.text}"
+            color: text.muted
+            size: tiny
+            textAlign: center
+            align: stretch
+            opacity: 0.7
+    - type: Repeat
+      props:
+        columns: 7
+        align: stretch
+      repeat:
+        source: d.cells
+        as: cell
+      children:
+        - type: Box
+          props:
+            width: 26
+            height: 26
+            radius: small
+            color: "{cell.color}"
+            border: "{cell.border}"
+            borderWidth: "{cell.borderWidth}"
+            opacity: "{cell.opacity}"
+            align: center
+            alignV: top
+            margin: "2"
+            tip: "{cell.tip}"

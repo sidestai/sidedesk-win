@@ -108,6 +108,17 @@ foreach ($k in @('schema','id','title','icon','category','card','backend','capab
 foreach ($node in $nodeTable.Values) {
     foreach ($e in @($node.events)) { if ($e) { [void]$knownKeys.Add([string]$e) } }
 }
+# requires 的**子键**（如 Repeat 的 repeat.source / repeat.as）也要在白名单里 ——
+# 从注册表推导，而不是再手抄一份（手抄的会随注册表改动静默过期）。
+# 第一版漏了这一步，三条新卡片一落盘就报 6 条假 WARN（'source'/'as' 拼错？）。
+foreach ($node in $nodeTable.Values) {
+    $rq = $node.PSObject.Properties['requires']
+    if (-not $rq) { continue }
+    # requires 形如 { repeat: ["source", "as"] } —— 先取它的**属性**，再取属性值的数组
+    foreach ($g in $rq.Value.PSObject.Properties) {
+        foreach ($sub in @($g.Value)) { if ($sub) { [void]$knownKeys.Add([string]$sub) } }
+    }
+}
 foreach ($n in @('type','id','if','repeat','props','bind','events','children')) { [void]$knownProps.Add($n) }
 
 # ---------- 扫描面 ----------
