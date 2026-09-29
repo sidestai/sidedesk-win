@@ -5369,38 +5369,10 @@ namespace SideDesk.Controls
 
         #region 添加卡片菜单事件
 
-        /// <summary>根据处理方法名调用对应的添加卡片处理函数（供 AddCardDialog 使用）</summary>
-        internal void InvokeAddCardHandler(string handlerName)
-        {
-            var args = new RoutedEventArgs();
-            switch (handlerName)
-            {
-                case "AddGroupPanel_Click": AddGroupPanel_Click(this, args); break;
-                case "AddQuickGroupPanel_Click": AddQuickGroupPanel_Click(this, args); break;
-                case "AddStickyNotesPanel_Click": AddStickyNotesPanel_Click(this, args); break;
-                case "AddTodoPanel_Click": AddTodoPanel_Click(this, args); break;
-                case "AddClipboardPanel_Click": AddClipboardPanel_Click(this, args); break;
-                case "AddSystemMonitorPanel_Click": AddSystemMonitorPanel_Click(this, args); break;
-                case "AddScreenTimePanel_Click": AddScreenTimePanel_Click(this, args); break;
-                case "AddFileAreaPanel_Click": AddFileAreaPanel_Click(this, args); break;
-                case "AddDataDashboard_Click": AddDataDashboard_Click(this, args); break;
-                case "AddTimerPanel_Click": AddTimerPanel_Click(this, args); break;
-                case "AddCountdownPanel_Click": AddCountdownPanel_Click(this, args); break;
-                case "AddPomodoroPanel_Click": AddPomodoroPanel_Click(this, args); break;
-                case "AddSignalLightPanel_Click": AddSignalLightPanel_Click(this, args); break;
-                case "AddCheckInPanel_Click": AddCheckInPanel_Click(this, args); break;
-                case "AddDailyActivityPanel_Click": AddDailyActivityPanel_Click(this, args); break;
-                case "AddCalendarPanel_Click": AddCalendarPanel_Click(this, args); break;
-                case "AddFriendPanel_Click": AddFriendPanel_Click(this, args); break;
-                case "AddWebBaiduPanel_Click": AddWebBaiduPanel_Click(this, args); break;
-                case "AddFromTeamLibrary_Click": AddFromTeamLibrary_Click(this, args); break;
-            }
-        }
-
         /// <summary>显示添加卡片对话框</summary>
         private void ShowAddCardDialog()
         {
-            var dialog = new AddCardDialog(handlerName => InvokeAddCardHandler(handlerName))
+            var dialog = new AddCardDialog(BuildCardCatalog())
             {
                 Owner = Window.GetWindow(this)
             };
