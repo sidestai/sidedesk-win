@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1756 |
-| en | 1756 |
-| de | 1756 |
-| es | 1756 |
-| fr | 1756 |
-| it | 1756 |
-| ja | 1756 |
-| ko | 1756 |
-| pl | 1756 |
-| pt-BR | 1756 |
-| ru | 1756 |
-| tr | 1756 |
-| zh-TW | 1756 |
-| keymap 语义键(唯一) | 1756 |
+| zh-CN | 1757 |
+| en | 1757 |
+| de | 1757 |
+| es | 1757 |
+| fr | 1757 |
+| it | 1757 |
+| ja | 1757 |
+| ko | 1757 |
+| pl | 1757 |
+| pt-BR | 1757 |
+| ru | 1757 |
+| tr | 1757 |
+| zh-TW | 1757 |
+| keymap 语义键(唯一) | 1757 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 100）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 103）
 
-### INFO（100）
+### INFO（103）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -74,8 +74,10 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToOpenA
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToStart
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataTemplatesLegacy
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.extensionMessageReceived
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.myDataDashboardLegacy
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.noDataItemsEdit
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetBreath
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetMedicine
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetWalk
@@ -86,6 +88,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenWithModulesConfirm
+- [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.noDataEnableUsage
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.noScreens
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.addCustomCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.addFriend
