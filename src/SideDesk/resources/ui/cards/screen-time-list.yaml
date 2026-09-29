@@ -20,22 +20,11 @@ body:
           props:
             margin: "0,4,0,2"
           children:
-            - type: Grid
+            - preset: listRow
               props:
-                columns: "*,auto"
-              children:
-                - type: Text
-                  props:
-                    text: "{app.name}"
-                    size: smallPlus
-                    trim: true
-                    alignV: center
-                - type: Text
-                  props:
-                    text: "{app.duration}"
-                    color: viz.duration
-                    size: small
-                    alignV: center
+                label: "{app.name}"
+                value: "{app.duration}"
+                valueColor: viz.duration
             - type: RatioBar
               props:
                 value: "{app.ratio}"

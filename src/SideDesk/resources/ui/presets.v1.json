@@ -17,5 +17,40 @@
       "size": "tiny"
     }
   },
-  "presets": {}
+  "presets": {
+    "listRow": {
+      "summary": "Label + value row (P3 style aggregation, ADR-0022 s3): Grid(*,auto) two-text row, both center-aligned. Params feed the skeleton via whole-value placeholders; an omitted optional param drops that prop (falls back to node defaults). Cross-card admission rule: must be reused by >= 2 real cards.",
+      "params": {
+        "label": "textToken",
+        "value": "textToken",
+        "valueColor": "colorToken"
+      },
+      "expand": {
+        "type": "Grid",
+        "props": {
+          "columns": "*,auto"
+        },
+        "children": [
+          {
+            "type": "Text",
+            "props": {
+              "text": "{label}",
+              "size": "smallPlus",
+              "trim": true,
+              "alignV": "center"
+            }
+          },
+          {
+            "type": "Text",
+            "props": {
+              "text": "{value}",
+              "color": "{valueColor}",
+              "size": "small",
+              "alignV": "center"
+            }
+          }
+        ]
+      }
+    }
+  }
 }

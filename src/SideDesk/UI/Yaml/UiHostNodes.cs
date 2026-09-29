@@ -9,14 +9,78 @@ namespace SideDesk.UI.Yaml;
 
 /// <summary>
 /// <see cref="UiRenderer"/> 的**宿主节点分派**（partial 拆分）：
-/// SignalLightBoard / Carousel / RatioBar / PieChart 四个自绘节点的取值与分派，
-/// 以及类型直通绑定入口 <c>ResolveTyped</c>。
+/// 宿主自绘节点的统一分派（RenderHostNode）、预设展开（RenderPreset，ADR-0022 §3）、
+/// Text 槽位回落（ADR-0022 §1/§2）、四个自绘节点的取值与分派，以及类型直通绑定入口 <c>ResolveTyped</c>。
 ///
 /// <para><b>为什么拆</b>：check-ui-decoupling 对进基线的文件要求只减不增；
 /// 每加一个自绘节点这里长一段 —— 宿主节点的分派本就是独立演进线。</para>
 /// </summary>
 public static partial class UiRenderer
 {
+    /// <summary>
+    /// 宿主自绘节点 + 预设的**统一分派**（ADR-0017 §5 / ADR-0022 §3）：Renderer 侧只剩一行入口，
+    /// 新节点在这里长 —— 巨类基线对 UiRenderer 只减不增，宿主节点的分派本就是独立演进线。
+    /// </summary>
+    private static UIElement? RenderHostNode(UiNode node, Ctx ctx, string source, string path, string here) => node.Type switch
+    {
+        "Preset" => RenderPreset(node, ctx, source, path),
+        "SignalLightBoard" => RenderSignalLightBoard(node, ctx, here),
+        "Carousel" => RenderCarousel(node, ctx, here),
+        "RatioBar" => RenderRatioBar(node, ctx, here),
+        "PieChart" => RenderPieChart(node, ctx, here),
+        "PomodoroTimer" => RenderPomodoroTimer(node, ctx, here),
+        _ => null,   // 不可达：入口 switch 已白名单这几个
+    };
+
+    /// <summary>
+    /// 预设展开与渲染（ADR-0022 §3）：参数 → 骨架占位符替换 → 递归 RenderNode。
+    /// 规则：整值占位符 <c>{"param"}</c> 有参数 = 替换、无参数 = **丢掉整个 prop**（可选参数
+    /// 语义，回落到节点默认值）；未知参数在展开时拒绝（校验器在先，这里是纵深防御）。
+    /// </summary>
+    private static UIElement? RenderPreset(UiNode node, Ctx ctx, string source, string path)
+    {
+        var name = Prop(node, "preset");
+        if (!ctx.Reg.Presets.TryGetValue(name, out var spec))
+            throw new InvalidOperationException($"{path}: 未知预设 '{name}'");
+        var expanded = ExpandPreset(spec, node, out var why);
+        if (expanded == null)
+            throw new InvalidOperationException($"{path}: 预设 '{name}' 展开失败 —— {why}");
+        return RenderNode(expanded, ctx, source, $"{path}▶{name}");
+    }
+
+    private static UiNode? ExpandPreset(UiRegistries.PresetSpec spec, UiNode node, out string? why)
+    {
+        var args = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var kv in node.Props)
+            if (kv.Key != "preset") args[kv.Key] = kv.Value;
+        foreach (var k in args.Keys)
+            if (!spec.Params.ContainsKey(k))
+            {
+                why = $"参数 '{k}' 不在预设声明里";
+                return null;
+            }
+        why = null;
+        return CloneWithArgs(spec.Skeleton, args, spec);
+    }
+
+    private static UiNode CloneWithArgs(UiNode n, Dictionary<string, string> args, UiRegistries.PresetSpec spec)
+    {
+        var props = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var kv in n.Props)
+        {
+            var v = kv.Value;
+            if (v.Length >= 2 && v[0] == '{' && v[^1] == '}')
+            {
+                var pname = v[1..^1];
+                if (args.TryGetValue(pname, out var av)) { props[kv.Key] = av; continue; }
+                if (spec.Params.ContainsKey(pname)) continue;   // 可选参数缺省 → 整个 prop 丢弃
+            }
+            props[kv.Key] = v;
+        }
+        var children = n.Children.Select(c => CloneWithArgs(c, args, spec)).ToList();
+        return n with { Props = props, Children = children };
+    }
+
     /// <summary>
     /// Text 的 color/size **回落值**（ADR-0022 §1/§2）：注册表默认（presets.v1.json 的 defaults 段）
     /// + style 语义样式类展开。数据为源 —— 渲染器不出现默认值字面量；给了 style 再给显式
@@ -38,20 +102,6 @@ public static partial class UiRenderer
             && m.TryGetValue("size", out var ss)) fb = ss;
         return fb;
     }
-
-    /// <summary>
-    /// 宿主自绘节点的**统一分派**（ADR-0017 §5）：Renderer 侧只剩一行入口，
-    /// 新节点在这里长 —— 巨类基线对 UiRenderer 只减不增，宿主节点分派本就是独立演进线。
-    /// </summary>
-    private static UIElement? RenderHostNode(UiNode node, Ctx ctx, string here) => node.Type switch
-    {
-        "SignalLightBoard" => RenderSignalLightBoard(node, ctx, here),
-        "Carousel" => RenderCarousel(node, ctx, here),
-        "RatioBar" => RenderRatioBar(node, ctx, here),
-        "PieChart" => RenderPieChart(node, ctx, here),
-        "PomodoroTimer" => RenderPomodoroTimer(node, ctx, here),
-        _ => null,   // 不可达：入口 switch 已白名单这五个
-    };
 
     /// 宿主自绘节点（自绘批次，ADR-0017 §5）：视觉与状态机全在
     /// <see cref="Nodes.SignalLightBoardNode"/>，这里只做取值与分派。
@@ -161,5 +211,4 @@ public static partial class UiRenderer
         ctx.Rebinders.Add(() => view.Update(snap));
         return view;
     }
-
 }

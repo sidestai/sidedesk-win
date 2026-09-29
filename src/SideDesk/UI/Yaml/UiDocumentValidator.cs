@@ -34,7 +34,7 @@ public static class UiDocumentValidator
 
     private static readonly HashSet<string> NodeKeys = new(StringComparer.Ordinal)
     {
-        "type", "id", "if", "repeat", "props", "bind", "events", "children"
+        "type", "id", "if", "repeat", "props", "bind", "events", "children", "preset"
     };
 
     // ---- 值契约 ----
@@ -145,6 +145,43 @@ public static class UiDocumentValidator
             var key = k?.ToString() ?? "";
             if (!NodeKeys.Contains(key))
                 errs.Add($"{source}: {path} 的未知键 '{key}'");
+        }
+
+        // preset 节点（ADR-0022 §3）：无 type；参数键 ⊆ 预设声明、值按声明 kind 校验；
+        // children 不允许（骨架归预设定义）。这里判完即 return —— 不走通用 type 校验。
+        if (node.TryGetValue("preset", out var presetVal))
+        {
+            var pname = presetVal?.ToString() ?? "";
+            var pHere = $"{path}(preset:{pname})";
+            if (!string.IsNullOrEmpty(Str(node, "type")))
+                errs.Add($"{source}: {pHere} 的 preset 与 type 同给 —— 预设节点没有 type");
+            foreach (var k in node.Keys)
+            {
+                var key = k?.ToString() ?? "";
+                if (key is not ("preset" or "props"))
+                    errs.Add($"{source}: {pHere} 的未知键 '{key}'（预设节点只允许 preset/props）");
+            }
+            if (!reg.Presets.TryGetValue(pname, out var pspec))
+            {
+                errs.Add($"{source}: {pHere} 的未知预设 '{pname}'");
+            }
+            else if (node.TryGetValue("props", out var ppRaw) && ppRaw != null)
+            {
+                if (ppRaw is not IDictionary<object, object?> pps)
+                    errs.Add($"{source}: {pHere} 的 props 必须是映射");
+                else
+                    foreach (var p in pps)
+                    {
+                        var name2 = p.Key?.ToString() ?? "";
+                        if (!pspec.Params.TryGetValue(name2, out var ps2))
+                        {
+                            errs.Add($"{source}: {pHere} 不支持参数 '{name2}'");
+                            continue;
+                        }
+                        CheckPropValue(errs, reg, source, pHere, name2, ps2, p.Value?.ToString() ?? "");
+                    }
+            }
+            return;
         }
 
         var type = Str(node, "type");
