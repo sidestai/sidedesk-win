@@ -69,7 +69,8 @@
     "cat.fun": "BrushCatFun",
     "cat.life": "BrushCatLife",
     "cat.social": "BrushCatSocial",
-    "cat.uncategorized": "BrushCatUncategorized"
+    "cat.uncategorized": "BrushCatUncategorized",
+    "brand.pomodoro": "BrushPomodoro"
   },
   "other": {
     "fontFamily": "FontFamilyMain",

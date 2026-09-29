@@ -47,7 +47,7 @@ public static partial class UiRenderer
 
     public static readonly IReadOnlySet<string> RenderableTypes =
         new HashSet<string>(StringComparer.Ordinal)
-        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle", "SignalLightBoard", "Carousel", "RatioBar", "PieChart" };
+        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle", "SignalLightBoard", "Carousel", "RatioBar", "PieChart", "PomodoroTimer" };
 
     // 日志分类 ui.yaml 须登记在 docs/registry.json 的 logCategories。
     // 分类名**必须写成调用点的字面量**（不能用 const 中转）：check-registry 的分类检测
@@ -123,10 +123,9 @@ public static partial class UiRenderer
             "Grid" => RenderGrid(node, ctx, source, here),
             "Section" => RenderSection(node, ctx, source, here),
             "Box" => RenderBox(node, ctx, source, here),
-            "SignalLightBoard" => RenderSignalLightBoard(node, ctx, here),
-            "Carousel" => RenderCarousel(node, ctx, here),
-            "RatioBar" => RenderRatioBar(node, ctx, here),
-            "PieChart" => RenderPieChart(node, ctx, here),
+            // 宿主自绘节点统一走 partial 分派（UiHostNodes.cs）—— 此后每加自绘节点 Renderer 免长
+            "SignalLightBoard" or "Carousel" or "RatioBar" or "PieChart" or "PomodoroTimer"
+                => RenderHostNode(node, ctx, here),
             "Repeat" => RenderRepeat(node, ctx, source, here),
             "Text" => RenderText(node, ctx, source, here),
             "Icon" => RenderIcon(node, ctx),

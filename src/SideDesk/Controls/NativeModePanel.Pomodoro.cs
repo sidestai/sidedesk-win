@@ -8,307 +8,18 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using SideDesk.Models;
+using SideDesk.Services.Modules;
+using SideDesk.UI.Yaml.Cards;
 
 namespace SideDesk.Controls
 {
     /// <summary>
-    /// 「番茄闹钟」卡片：番茄工作法计时器，支持 番茄钟/短休息/长休息 三阶段循环，
-    /// 可自定义各阶段时长、自动切换下一阶段、到时闪烁/弹窗提醒，并统计当日完成番茄数。
+    /// 「番茄闹钟」卡片（P3 Sidecar 批次后剩宿主侧的一半）：计时引擎已迁入
+    /// PomodoroSidecar 进程（contracts/pomodoro/v1），卡片构建/菜单/镜像在
+    /// NativeModePanel.PomodoroCard.cs；本文件只剩设置对话框与阶段结束弹窗提醒。
     /// </summary>
     public partial class NativeModePanel
     {
-        // 番茄闹钟主题色（番茄红）
-        private static readonly SolidColorBrush PomodoroRedBrush = new(Color.FromRgb(0xE8, 0x56, 0x4F));
-
-        private UIElement BuildPomodoroWidget(PanelItem item)
-        {
-            item.Pomodoro ??= new PomodoroSettings();
-            var p = item.Pomodoro;
-            p.EnsureTodayCount();
-
-            // ===== 红色卡片容器（自包含，不依赖卡片背景色）=====
-            var card = new Border
-            {
-                CornerRadius = Services.ThemeTokens.Radius(8),
-                Background = PomodoroRedBrush,
-                Padding = new Thickness(8, 8, 8, 10),
-                Margin = new Thickness(0, 0, 0, 2)
-            };
-
-            var root = new StackPanel();
-            card.Child = root;
-
-            // ===== 顶部模式选择按钮（点击弹出浮动下拉框）=====
-            var modeBtn = new Button
-            {
-                Content = GetPomodoroModeLabel(p.Mode) + " ▾",
-                Height = 26,
-                FontSize = FS(12),
-                FontWeight = FontWeights.Bold,
-                Background = Brushes.White,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Padding = new Thickness(12, 3, 12, 3),
-                Template = BuildPomodoroRectButtonTemplate(),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-            root.Children.Add(modeBtn);
-
-            // ===== 圆形计时器区域（宽度自适应：Viewbox 随容器等比缩放，最大 100px）=====
-            var timerContent = new Grid { Width = 100, Height = 100 };
-
-            var ring = new Ellipse
-            {
-                Stroke = Brushes.White,
-                StrokeThickness = 3,
-                Fill = Brushes.Transparent
-            };
-            timerContent.Children.Add(ring);
-
-            var timeDisplay = new TextBlock
-            {
-                Text = FormatPomodoroTime(p.GetRemaining()),
-                FontSize = FS(22),
-                FontWeight = FontWeights.Bold,
-                FontFamily = new FontFamily("Consolas"),
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            timerContent.Children.Add(timeDisplay);
-
-            var timerBox = new Viewbox
-            {
-                Stretch = Stretch.Uniform,
-                StretchDirection = StretchDirection.DownOnly,
-                MaxWidth = 100,
-                MaxHeight = 100,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 2, 0, 10),
-                Child = timerContent
-            };
-            root.Children.Add(timerBox);
-
-            // ===== 控制按钮行：开始/暂停 =====
-            var controlsRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            var startBtn = new Button
-            {
-                Content = p.IsRunning ? Framework.Lang.T("common.pause") : Framework.Lang.T("common.start"),
-                Height = 28,
-                FontSize = FS(13),
-                FontWeight = FontWeights.Bold,
-                Background = Brushes.White,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Padding = new Thickness(14, 4, 14, 4),
-                Template = BuildPomodoroRectButtonTemplate()
-            };
-
-            controlsRow.Children.Add(startBtn);
-            root.Children.Add(controlsRow);
-
-            // ===== 状态行：今日完成番茄数 =====
-            var statusText = new Emoji.Wpf.TextBlock
-            {
-                Text = BuildPomodoroStatus(p),
-                FontSize = FS(11),
-                Foreground = new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)),
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-            root.Children.Add(statusText);
-
-            // ===== 模式切换逻辑（下拉菜单项共用）=====
-            Action<string> switchMode = (mode) =>
-            {
-                if (p.Mode == mode) return;
-
-                // 计时中或有进度时需确认
-                bool hasProgress = p.IsRunning || p.GetRemaining().TotalSeconds < p.GetModeTotalSeconds();
-                if (hasProgress)
-                {
-                    var result = MessageBox.Show(
-                        Framework.Lang.T("nativePanel.switchModeResetConfirm"),
-                        Framework.Lang.T("common.confirm"), MessageBoxButton.YesNo, MessageBoxImage.Question);
-                    if (result != MessageBoxResult.Yes) return;
-                }
-
-                p.IsRunning = false;
-                p.StartTime = null;
-                p.Mode = mode;
-                p.RemainingSeconds = p.GetModeTotalSeconds();
-                CardCtx.ConfigManager?.Save();
-
-                modeBtn.Content = GetPomodoroModeLabel(mode) + " ▾";
-                timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
-                startBtn.Content = Framework.Lang.T("common.start");
-            };
-
-            // ===== 浮动下拉框：番茄钟 / 短休息 / 长休息 + 重置 =====
-            var modeMenu = new ContextMenu { Style = (Style)FindResource("DarkContextMenuStyle") }; // 显式主题样式：手动 IsOpen 的菜单没有逻辑父，吃不到隐式样式（修 Windows 原生观感）
-            foreach (var mode in new[] { "Work", "ShortBreak", "LongBreak" })
-            {
-                // 模式标签经 GetPomodoroModeLabel 走多语言（common.pomodoro/shortBreak/longBreak）
-                var mi = new MenuItem { Header = GetPomodoroModeLabel(mode) };
-                var capturedMode = mode;
-                mi.Click += (s, e) => switchMode(capturedMode);
-                modeMenu.Items.Add(mi);
-            }
-
-            // 重置：保持当前模式不变，仅将剩余时间重置为当前模式满时长
-            Action resetTimer = () =>
-            {
-                p.IsRunning = false;
-                p.StartTime = null;
-                p.RemainingSeconds = p.GetModeTotalSeconds();
-                CardCtx.ConfigManager?.Save();
-
-                startBtn.Content = Framework.Lang.T("common.start");
-                timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
-            };
-
-            modeMenu.Items.Add(new Separator());
-            var resetMi = new MenuItem { Header = Framework.Lang.T("common.reset") };
-            resetMi.Click += (s, e) => resetTimer();
-            modeMenu.Items.Add(resetMi);
-
-            // 点击按钮在下方弹出下拉框
-            modeBtn.Click += (s, e) =>
-            {
-                modeMenu.PlacementTarget = modeBtn;
-                modeMenu.Placement = PlacementMode.Bottom;
-                modeMenu.IsOpen = true;
-            };
-
-            // ===== 开始/暂停 =====
-            startBtn.Click += (s, e) =>
-            {
-                if (!p.IsRunning)
-                {
-                    // 启动 / 继续
-                    if (p.GetRemaining().TotalSeconds <= 0)
-                        p.RemainingSeconds = p.GetModeTotalSeconds();
-                    p.IsRunning = true;
-                    p.StartTime = DateTime.Now;
-                    CardCtx.ConfigManager?.Save();
-
-                    StartPomodoroTick(p, timeDisplay, startBtn, statusText);
-                    startBtn.Content = Framework.Lang.T("common.pause");
-                }
-                else
-                {
-                    // 暂停：结算剩余
-                    if (p.StartTime.HasValue)
-                        p.RemainingSeconds = Math.Max(0, p.RemainingSeconds - (DateTime.Now - p.StartTime.Value).TotalSeconds);
-                    p.IsRunning = false;
-                    p.StartTime = null;
-                    CardCtx.ConfigManager?.Save();
-
-                    startBtn.Content = Framework.Lang.T("common.start");
-                    timeDisplay.Text = FormatPomodoroTime(p.GetRemaining());
-                }
-            };
-
-            // 运行中：恢复计时器刷新
-            if (p.IsRunning)
-            {
-                StartPomodoroTick(p, timeDisplay, startBtn, statusText);
-            }
-
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.pomodoro"), item);
-            var settingsMi = new MenuItem { Header = Framework.Lang.T("nativePanel.pomodoroSettings") };
-            settingsMi.Click += (s, e) => ShowPomodoroSettingsDialog(item);
-            module.AddCustomMenuItem(settingsMi);
-            module.SetContent(card);
-            return module;
-        }
-
-        /// <summary>番茄闹钟每秒刷新</summary>
-        private void StartPomodoroTick(PomodoroSettings p, TextBlock timeDisplay, Button startBtn,
-            Emoji.Wpf.TextBlock statusText)
-        {
-            var dt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            dt.Tick += (s, e) =>
-            {
-                if (!p.IsRunning || p.StartTime == null)
-                {
-                    dt.Stop();
-                    return;
-                }
-
-                var remaining = p.GetRemaining();
-                timeDisplay.Text = FormatPomodoroTime(remaining);
-
-                if (remaining.TotalSeconds <= 0)
-                {
-                    // 本阶段结束
-                    dt.Stop();
-                    OnPomodoroPhaseComplete(p, timeDisplay, startBtn, statusText);
-                }
-            };
-            dt.Start();
-
-            // 控件卸载时停止，避免定时器泄漏
-            timeDisplay.Unloaded += (s, e) => dt.Stop();
-        }
-
-        /// <summary>阶段结束处理：统计、提醒、切换到下一阶段</summary>
-        private void OnPomodoroPhaseComplete(PomodoroSettings p, TextBlock timeDisplay, Button startBtn,
-            Emoji.Wpf.TextBlock statusText)
-        {
-            bool wasWork = p.Mode == "Work";
-
-            if (wasWork)
-            {
-                p.EnsureTodayCount();
-                p.CompletedCount++;
-
-                // 每日活跃记录：固定向内置类型「番茄」当日数值 +1（作用域跟随当前窗口，后端不存在时自动建行）
-                {
-                    string? corpId = CardCtx.CurrentConfig?.OwnerType == "team" ? CardCtx.CurrentConfig?.CorpId : null;
-                    _ = Services.DailyActivityService.Instance.AddAsync(corpId, Services.DailyActivityTypes.Pomodoro, DateTime.Now, 1);
-                }
-            }
-
-            // 决定下一阶段
-            string nextMode;
-            if (wasWork)
-                nextMode = (p.CompletedCount % Math.Max(1, p.LongBreakInterval) == 0) ? "LongBreak" : "ShortBreak";
-            else
-                nextMode = "Work";
-
-            p.IsRunning = false;
-            p.StartTime = null;
-            p.Mode = nextMode;
-            p.RemainingSeconds = p.GetModeTotalSeconds();
-            CardCtx.ConfigManager?.Save();
-
-            // 提醒
-            if (p.RemindFlash)
-                FlashMainWindow();
-            if (p.RemindPopup)
-                ShowPomodoroPopup(wasWork, p);
-
-            if (p.AutoStartNext)
-            {
-                // 自动开始下一阶段（重绘时自动恢复计时）
-                p.IsRunning = true;
-                p.StartTime = DateTime.Now;
-            }
-
-            // 刷新页签样式需要重绘整个卡片（页签引用不在此作用域）；
-            // 若 AutoStartNext，重绘时 BuildPomodoroWidget 会检测 IsRunning 自动恢复计时
-            RenderPanels();
-        }
-
         // ==================== 对话框 ====================
 
         /// <summary>番茄钟设置对话框：各阶段时长 + 行为选项</summary>
@@ -471,53 +182,48 @@ namespace SideDesk.Controls
             popup.Activate();
         }
 
-        // ==================== 工具方法 ====================
-
-        /// <summary>模式显示名称</summary>
-        private static string GetPomodoroModeLabel(string mode) => mode switch
+        /// <summary>
+        /// 模式切换/重置下拉（迁移自旧 BuildPomodoroWidget 的浮动菜单；有进度时的确认对话框
+        /// 保留在宿主 —— 模块侧 mode.set 无条件重置，问询是宿主职责）。
+        /// </summary>
+        private void OpenPomodoroModeMenu(PanelItem item, PomodoroModuleService svc, UIElement? anchor)
         {
-            "ShortBreak" => Framework.Lang.T("common.shortBreak"),
-            "LongBreak" => Framework.Lang.T("common.longBreak"),
-            _ => Framework.Lang.T("common.pomodoro")
-        };
+            var p = item.Pomodoro;
+            if (p == null) return;
 
-        /// <summary>矩形按钮模板：白色圆角背景（开始/暂停按钮），宽度随内容自适应（绑定 Padding）</summary>
-        private static ControlTemplate BuildPomodoroRectButtonTemplate()
-        {
-            var template = new ControlTemplate(typeof(Button));
-            var border = new FrameworkElementFactory(typeof(Border));
-            border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
-            border.SetValue(Border.CornerRadiusProperty, Services.ThemeTokens.Radius(5));
-            border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
-            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            presenter.SetValue(TextBlock.ForegroundProperty, new TemplateBindingExtension(Control.ForegroundProperty));
-            presenter.SetValue(TextBlock.FontSizeProperty, new TemplateBindingExtension(Control.FontSizeProperty));
-            presenter.SetValue(TextBlock.FontWeightProperty, new TemplateBindingExtension(Control.FontWeightProperty));
-            border.AppendChild(presenter);
-            template.VisualTree = border;
-            return template;
-        }
-
-        /// <summary>格式化番茄钟时间：MM:SS（分钟可超过 59，如 60:00）</summary>
-        private static string FormatPomodoroTime(TimeSpan ts)
-        {
-            var c = TimeSpan.FromSeconds(Math.Ceiling(ts.TotalSeconds)); // 天花板防跳秒（同 FormatCountdown）
-            return $"{(int)c.TotalMinutes:D2}:{c.Seconds:D2}";
-        }
-
-        /// <summary>状态行文字：今日完成数 + 当前阶段提示</summary>
-        private static string BuildPomodoroStatus(PomodoroSettings p)
-        {
-            var modeLabel = p.Mode switch
+            var menu = new ContextMenu { Style = (Style)FindResource("DarkContextMenuStyle") };   // 显式主题样式：手动 IsOpen 的菜单没有逻辑父，吃不到隐式样式（旧注释保留）
+            foreach (var mode in new[] { "Work", "ShortBreak", "LongBreak" })
             {
-                "ShortBreak" => Framework.Lang.T("nativePanel.onShortBreak"),
-                "LongBreak" => Framework.Lang.T("nativePanel.onLongBreak"),
-                _ => Framework.Lang.T("nativePanel.focusing")
+                var captured = mode;
+                var mi = new MenuItem { Header = PomodoroSource.ModeLabel(captured) };
+                mi.Click += (s, e) =>
+                {
+                    bool hasProgress = p.IsRunning || p.GetRemaining().TotalSeconds < p.GetModeTotalSeconds();
+                    if (hasProgress)
+                    {
+                        var result = MessageBox.Show(
+                            Framework.Lang.T("nativePanel.switchModeResetConfirm"),
+                            Framework.Lang.T("common.confirm"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+                        if (result != MessageBoxResult.Yes) return;
+                    }
+                    _ = svc.SetModeAsync(captured);
+                    CardCtx.ConfigManager?.Save();
+                };
+                menu.Items.Add(mi);
+            }
+
+            menu.Items.Add(new Separator());
+            var resetMi = new MenuItem { Header = Framework.Lang.T("common.reset") };
+            resetMi.Click += (s, e) =>
+            {
+                _ = svc.ResetAsync();
+                CardCtx.ConfigManager?.Save();
             };
-            string status = p.IsRunning ? $"🍅 × {p.CompletedCount}  |  {modeLabel}" : $"🍅 × {p.CompletedCount}";
-            return status;
+            menu.Items.Add(resetMi);
+
+            menu.PlacementTarget = anchor;
+            menu.Placement = PlacementMode.MousePoint;
+            menu.IsOpen = true;
         }
     }
 }

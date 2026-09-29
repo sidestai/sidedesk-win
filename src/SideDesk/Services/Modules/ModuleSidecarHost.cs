@@ -90,6 +90,12 @@ public sealed class ModuleSidecarHost : IDisposable
     /// <summary>进程退出（崩溃/正常）。宿主在此把所有 pending 以 Exited 完成（硬规则 2）。</summary>
     public event Action<int>? Exited;
 
+    /// <summary>
+    /// 模块上行事件（ADR-0018 §1：通知帧 <c>event(topic,payload)</c>，无 id）。
+    /// **后台线程触发**；payload 缺 topic 键时为 null。订阅者抛异常只记日志，不炸泵。
+    /// </summary>
+    public event Action<string, System.Text.Json.JsonElement?>? EventReceived;
+
     public ModuleSidecarHost(string exePath, string arguments, string? workingDir = null)
     {
         _startInfo = new ProcessStartInfo
@@ -332,10 +338,23 @@ public sealed class ModuleSidecarHost : IDisposable
 
     private void OnRequest(System.Text.Json.JsonElement root, string? method)
     {
-        // 无 id = 通知（事件）。第一批只记录；ApiBus 批次接 event(topic,payload)。
+        // 无 id = 通知（事件，ADR-0018 §1：event(topic,payload)）。ApiBus 批次在此扩能力。
         if (!(root.TryGetProperty("id", out var idEl) && idEl.ValueKind == System.Text.Json.JsonValueKind.String))
         {
-            SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 通知 {method}");
+            if (root.TryGetProperty("params", out var np) && np.ValueKind == System.Text.Json.JsonValueKind.Object
+                && np.TryGetProperty("topic", out var tp) && tp.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                var payload = np.TryGetProperty("payload", out var pp) ? pp.Clone() : (System.Text.Json.JsonElement?)null;
+                try { EventReceived?.Invoke(tp.GetString()!, payload); }
+                catch (Exception ex)
+                {
+                    SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 事件订阅者异常（不炸泵）：{ex.Message}");
+                }
+            }
+            else
+            {
+                SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 通知 {method}（无 topic，忽略）");
+            }
             return;
         }
 

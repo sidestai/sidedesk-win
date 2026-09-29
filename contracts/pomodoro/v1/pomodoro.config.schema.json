@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/pomodoro/v1/pomodoro.config.schema.json",
+  "title": "pomodoro 模块配置键（模块作用域内唯一，ADR-0019 §4 判据）",
+  "description": "配置的唯一入口是 config.set 方法（运行期）；这里登记键的语义与界限，供清单门禁与宿主校验同判据（ADR-0020 §2）。",
+  "type": "object",
+  "required": ["workMinutes", "shortBreakMinutes", "longBreakMinutes", "longBreakInterval", "autoStartNext", "completedCount", "completedDate"],
+  "properties": {
+    "workMinutes": { "type": "integer", "minimum": 1, "maximum": 180, "description": "番茄时长（分钟）" },
+    "shortBreakMinutes": { "type": "integer", "minimum": 1, "maximum": 60, "description": "短休息时长（分钟）" },
+    "longBreakMinutes": { "type": "integer", "minimum": 1, "maximum": 120, "description": "长休息时长（分钟）" },
+    "longBreakInterval": { "type": "integer", "minimum": 1, "maximum": 24, "description": "每完成 N 个番茄进入长休息" },
+    "autoStartNext": { "type": "boolean", "description": "阶段结束后自动开始下一阶段" },
+    "completedCount": { "type": "integer", "minimum": 0, "description": "当日已完成番茄数（宿主持久化，spawn 时重放）" },
+    "completedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "计数所属日期（跨天由模块清零）" }
+  },
+  "additionalProperties": false
+}

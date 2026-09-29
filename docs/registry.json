@@ -741,6 +741,18 @@
       "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
     },
     {
+      "name": "PomodoroModuleService",
+      "file": "src/SideDesk/Services/Modules/PomodoroModuleService.cs",
+      "summary": "番茄钟边车运行器（P3，ADR-0018 懒激活）：一卡一边车，拉起 PomodoroSidecar 并重放现场；模块事件镜像进 PomodoroSettings（CloudSync/AIToolService 零改动），阶段结束回调宿主做提醒/每日活跃。",
+      "docRef": "contracts/pomodoro/v1/README.md"
+    },
+    {
+      "name": "PomodoroSnapshot",
+      "file": "src/SideDesk/Services/Modules/PomodoroSnapshot.cs",
+      "summary": "番茄钟边车状态快照（contracts/pomodoro/v1 State 投影 + Ready/Failure 连接态）；可变对象，服务就地更新，UI 每 Changed 重读。",
+      "docRef": "contracts/pomodoro/v1/README.md"
+    },
+    {
       "name": "ModuleRowChanges",
       "file": "src/SideDesk/Services/RowChangeTracker.cs",
       "summary": "某模块下的全部待推送变更",

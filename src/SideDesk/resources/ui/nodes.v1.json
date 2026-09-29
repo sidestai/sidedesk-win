@@ -59,6 +59,15 @@
       "bindable": {},
       "events": []
     },
+    "PomodoroTimer": {
+      "summary": "Pomodoro dial (P3 sidecar batch, host-drawn node): ring + mm:ss remaining, re-reads the snapshot on each data Changed. Visual constants use text.onDark/brand.pomodoro; snapshot is a typed passthrough binding (PomodoroSnapshot object). Mode/reset menus and settings stay host-side (mixed form).",
+      "children": false,
+      "props": {
+        "snapshot": "any"
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,

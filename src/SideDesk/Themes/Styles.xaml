@@ -11,6 +11,9 @@
     <!-- 深色底上的正文（活跃度格子等）。旧实现用的是 Brushes.White，也是硬编码色；
          这里提升为常量 —— 格子底色是常量，所以它上面的字也必须是常量。 -->
     <SolidColorBrush x:Key="BrushTextOnDark" Color="#FFFFFF" />
+    <!-- 番茄钟品牌红（P3 Sidecar 迁移时从 NativeModePanel.Pomodoro 的 PomodoroRedBrush
+         字面量提升而来）：卡片底色是随包常量，不随主题（与 viz.* 同一节）。 -->
+    <SolidColorBrush x:Key="BrushPomodoro" Color="#E8564F" />
     <!-- 数据可视化的随包常量色（P2 屏幕时长卡迁移时从 NativeModePanel.ScreenTimeCategoryColors
          与列表行的硬编码 RGB 提升而来）。与 WindowUsagePanel 的同名表保持一致是既有约定 ——
          那边的副本属存量重复，未在本轮扩大。 -->
