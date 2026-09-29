@@ -24,7 +24,7 @@ namespace SideDesk.UI.Yaml;
 /// 也绝不静默（否则就是"看着有数据其实是空的"）。</item>
 /// </list>
 /// </summary>
-public static class UiRenderer
+public static partial class UiRenderer
 {
     /// <summary>
     /// 已实现的节点类型。**必须与 <c>nodes.v1.json</c> 的 <c>nodes</c> 集合逐字相等** ——
@@ -103,68 +103,19 @@ public static class UiRenderer
 
     // ---------- 渲染上下文 ----------
 
-    private sealed class Ctx
-    {
-        private readonly List<Action> _rebinders;
-        private readonly List<(string Name, IUiDataSource Source)> _scopes;
-
-        public Ctx(UiRegistries reg, IUiDataSource? data, IUiActionHost? actions,
-                   List<Action>? rebinders = null,
-                   List<(string Name, IUiDataSource Source)>? scopes = null)
-        {
-            Reg = reg;
-            Data = data;
-            Actions = actions;
-            _rebinders = rebinders ?? new List<Action>();
-            _scopes = scopes ?? new List<(string, IUiDataSource)>();
-        }
-
-        public UiRegistries Reg { get; }
-        public IUiDataSource? Data { get; }
-        public IUiActionHost? Actions { get; }
-
-        /// <summary>数据变化时重跑的动作（每个绑定一处）</summary>
-        public List<Action> Rebinders => _rebinders;
-
-        /// <summary>当前作用域栈（内层在末尾）</summary>
-        public IReadOnlyList<(string Name, IUiDataSource Source)> Scopes => _scopes;
-
-        /// <summary>
-        /// 进入一层作用域（<c>Repeat</c> 的每一项）。**共享同一份重求值登记表** ——
-        /// 否则子节点里登记的绑定不会随数据变化被重跑。
-        /// </summary>
-        public Ctx WithScope(string name, IUiDataSource source)
-        {
-            var scopes = new List<(string, IUiDataSource)>(_scopes) { (name, source) };
-            return new Ctx(Reg, Data, Actions, _rebinders, scopes);
-        }
-
-        /// <summary>
-        /// 解析绑定路径：<c>as.field</c> 从**内层**作用域找 <c>as</c>（内层遮蔽外层）；
-        /// 不匹配任何作用域则问卡片级数据源。
-        /// </summary>
-        public bool Resolve(string path, out object? value)
-        {
-            for (var i = _scopes.Count - 1; i >= 0; i--)
-            {
-                var (name, src) = _scopes[i];
-                if (path.Length > name.Length + 1
-                    && path.StartsWith(name, StringComparison.Ordinal)
-                    && path[name.Length] == '.')
-                {
-                    return src.TryGet(path[(name.Length + 1)..], out value);
-                }
-            }
-            if (Data != null) return Data.TryGet(path, out value);
-            value = null;
-            return false;
-        }
-    }
 
     // ---------- 节点分派 ----------
 
     private static UIElement? RenderNode(UiNode node, Ctx ctx, string source, string path)
     {
+        // if：布尔路径，**构建时求值一次**。不进重求值表 —— 条件切换意味着集合增删，
+        // 那类变化走宿主的全量重建（RenderPanels），不走值更新。
+        if (node.If is { Length: > 0 } ifPath)
+        {
+            if (!ctx.Resolve(ifPath, out var cond) || !string.Equals(cond?.ToString(), "true", StringComparison.Ordinal))
+                return null;
+        }
+
         var here = $"{path}({node.Type})";
         return node.Type switch
         {
@@ -393,24 +344,44 @@ public static class UiRenderer
         // **为什么不"让 Repeat 的多个子元素直接进父容器"**：那要把 RenderNode 的返回类型
         // 从"一个元素"改成"一串元素"，并让父容器配合重建 —— 改动面大得多。
         // 这一条是计划允许的"组件能力"（新增的是 Repeat 的排布方式，不是 YAML 的语言特性）。
-        var columnsSpec = StructuralProp(node, "columns", here);
-        // Repeat 的 columns 语义是"等宽列数"，与 Grid 共用 columnSpec kind 是为了满足
-        // "同名属性 kind 一致"那条漂移锁（快道的全局表要求它）；但**混合列宽**（"52,auto,*"）
-        // 对 Repeat 没有意义 —— UniformGrid 只有等宽。拿到就记日志并按线性排列处理，不静默。
-        if (columnsSpec.Length > 0 && !double.TryParse(columnsSpec.Trim(),
-                NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+        // columns 可以是**绑定**（数据看板的列数是用户设置 1-4，宿主经数据源给）。
+        // Repeat 本就随数据变化整段重建，所以列数在 Rebuild 里**重解析**是自然的 ——
+        // 这不违背"结构性属性不接受绑定"的立场：那条管的是 Grid/Stack（它们不重建）。
+        var columnsRaw = StructuralProp(node, "columns", here);
+        var columnsIsBinding = columnsRaw.Length >= 2 && columnsRaw[0] == '{' && columnsRaw[^1] == '}';
+        if (columnsIsBinding) columnsRaw = columnsRaw[1..^1];
+
+        Panel panel = new StackPanel();   // Rebuild 会按解析出的列数替换或直接用
+        void ApplyColumns(int columns)
         {
-            Log($"{here}.columns 的混合列宽 '{columnsSpec}' 对 Repeat 没有意义（它只会等宽铺开）—— 已按线性排列处理");
-            columnsSpec = "";
-        }
-        var columns = (int)Num(columnsSpec, 0);
-        Panel panel = columns > 0
-            ? new UniformGrid { Columns = columns }
-            : new StackPanel
+            if (columns > 0)
             {
-                Orientation = StructuralProp(node, "orientation", here) == "horizontal"
-                    ? Orientation.Horizontal : Orientation.Vertical
-            };
+                if (panel is UniformGrid g) { g.Columns = columns; return; }
+                var grid = new UniformGrid { Columns = columns };
+                foreach (UIElement c in panel.Children) grid.Children.Add(c);
+                panel = grid;
+            }
+            else if (panel is not StackPanel)
+            {
+                var sp = new StackPanel { Orientation = StructuralProp(node, "orientation", here) == "horizontal"
+                    ? Orientation.Horizontal : Orientation.Vertical };
+                foreach (UIElement c in panel.Children) sp.Children.Add(c);
+                panel = sp;
+            }
+        }
+
+        // 字面列数：现在就定形；绑定列数：每次 Rebuild 重解析（见上）
+        if (!columnsIsBinding)
+        {
+            var spec0 = columnsRaw;
+            // Repeat 的 columns 语义是"等宽列数"；混合列宽对它没有意义（UniformGrid 只有等宽），记日志不静默
+            if (spec0.Length > 0 && !double.TryParse(spec0.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            {
+                Log($"{here}.columns 的混合列宽 '{spec0}' 对 Repeat 没有意义（它只会等宽铺开）—— 已按线性排列处理");
+                spec0 = "";
+            }
+            ApplyColumns((int)Num(spec0, 0));
+        }
         var spacing = Num(StructuralProp(node, "spacing", here), 0);
         var asName = node.RepeatAs ?? "";
         var srcPath = node.RepeatSource ?? "";
@@ -423,6 +394,28 @@ public static class UiRenderer
         {
             if (subtree > 0) ctx.Rebinders.RemoveRange(mark, subtree);
             subtree = 0;
+
+            // 绑定列数：每次重建重解析（用户改列数 → 数据源换值 → Changed → 这里换容器）
+            if (columnsIsBinding)
+            {
+                int cols = 0;
+                if (ctx.Resolve(columnsRaw, out var cv))
+                {
+                    var csv = cv?.ToString() ?? "";
+                    if (csv.Length > 0 && !double.TryParse(csv.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                        Log($"{here}.columns 的混合列宽 '{csv}' 对 Repeat 没有意义 —— 已按线性排列处理");
+                    else cols = (int)Num(csv, 0);
+                }
+                if ((panel is UniformGrid g && g.Columns != cols) || (cols <= 0 && panel is not StackPanel))
+                {
+                    // 列数变了：换容器（把已有孩子搬过去；孩子随后立刻被重建覆盖）
+                    var old = panel;
+                    if (cols > 0) { panel = new UniformGrid { Columns = cols }; }
+                    else panel = new StackPanel { Orientation = StructuralProp(node, "orientation", here) == "horizontal"
+                        ? Orientation.Horizontal : Orientation.Vertical };
+                    foreach (UIElement c in old.Children) panel.Children.Add(c);
+                }
+            }
             panel.Children.Clear();
 
             if (asName.Length == 0 || srcPath.Length == 0)
@@ -625,139 +618,4 @@ public static class UiRenderer
     /// 它们决定容器的**构建方式**，一变就得整段重建（像 Repeat 那样）。它们只接受字面量，
     /// 且拿到绑定时会**记日志**而不是静默忽略。</para>
     /// </summary>
-    private static void ApplyValueSlot(UiNode node, string prop, Ctx ctx, string here, Action<string> apply)
-    {
-        var raw = Prop(node, prop);
-        if (raw.Length >= 2 && raw[0] == '{' && raw[^1] == '}')
-        {
-            var path = raw[1..^1];
-            void Eval()
-            {
-                if (ctx.Resolve(path, out var v)) apply(v?.ToString() ?? "");
-                else { apply(""); Log($"{here}.{prop} 绑定路径 '{raw}' 取不到（数据源未提供）"); }
-            }
-            ctx.Rebinders.Add(Eval);
-            Eval();
-            return;
-        }
-        if (raw.Length >= 1 && raw[0] == '@') { apply(Framework.Lang.T(raw[1..])); return; }
-        apply(raw);
-    }
-
-    /// <summary>
-    /// 读 <c>bind:</c> 里的路径（值在加载时已去掉花括号）。**与 <see cref="BindText"/> 的区别**：
-    /// <c>bind</c> 用于**没有字面量形态**的属性 —— 如 <c>Meter.value/max</c>，它们永远是数据，
-    /// 写成字面量没有意义（注册表的 bindable 也据此声明）。未声明即不绑，不报错。
-    /// </summary>
-    private static void BindProp(UiNode node, string name, Ctx ctx, string here, Action<string> apply)
-    {
-        if (!node.Bind.TryGetValue(name, out var path) || path.Length == 0) return;
-        void Eval()
-        {
-            if (ctx.Resolve(path, out var v)) apply(v?.ToString() ?? "");
-            else { Log($"{here}.{name} 绑定路径 '{{{path}}}' 取不到（数据源未提供）"); }
-        }
-        ctx.Rebinders.Add(Eval);
-        Eval();
-    }
-
-    /// <summary>
-    /// 颜色槽位：语义名 → 资源键 → <c>SetResourceReference</c>（动态引用，随换肤生效）。
-    ///
-    /// <para><b>声明省略时用 <paramref name="fallback"/>，绝不落到"继承"</b>：
-    /// 靠继承就是 ADR-0012 的 P6 坑（"宿主底色一变即破相"）。而 P6 的既有门禁
-    /// （<c>check-style</c> 的 <c>new TextBlock\s*[\{{\r]</c> 正则）**看不见渲染器造的控件** ——
-    /// 它只匹配对象初始化器写法，而这里是工厂方法 <c>new TextBlock()</c>。
-    /// 所以这条覆盖必须放在渲染器里：**省略 = 取主题默认值，永不是"没设"**。</para>
-    /// </summary>
-    private static void ApplyBrush(UiNode node, string prop, Ctx ctx, FrameworkElement el,
-                                   DependencyProperty target, string? fallback)
-        => ApplyTokenSlot(node, prop, ctx, el, "brush", fallback, key =>
-            el.SetResourceReference(target, key));
-
-    /// <summary>
-    /// 字号槽位。**必须传 DP**：<c>TextBlock.FontSizeProperty</c> 与 <c>Control.FontSizeProperty</c>
-    /// 是两个不同的依赖属性，按 <c>Control</c> 收参会让 TextBlock 系编译不过。
-    /// </summary>
-    private static void ApplyFontSize(UiNode node, string prop, Ctx ctx, FrameworkElement el,
-                                      DependencyProperty fontProperty)
-        => ApplyTokenSlot(node, prop, ctx, el, "font", null, key =>
-            el.SetResourceReference(fontProperty, key));
-
-    /// <summary>
-    /// token 槽位（颜色/字号/圆角）的**统一取值路径**。支持两种来源：
-    /// <list type="bullet">
-    /// <item>字面语义名（<c>color: accent</c>）—— 直接查表。</item>
-    /// <item><b>绑定</b>（<c>color: "{day.level}"</c>）—— <b>语义名由数据给</b>。
-    /// 这是 P2 才加上的：每日活跃的行色、日历的格子深浅、看板的条目色都是"数据算出来的"，
-    /// 而**计算归数据源**（ADR-0017 §1：YAML 不做运算），所以数据源返回语义名、渲染器查表。
-    /// 校验器早就允许这样（<c>CheckToken</c> 对绑定直接放行），缺的只是渲染器这一侧。</item>
-    /// </list>
-    ///
-    /// <para>绑定时**登记重求值**：数据变了，颜色/字号要跟着变（否则就是"首帧对、之后不更新"）。</para>
-    /// </summary>
-    private static void ApplyTokenSlot(UiNode node, string prop, Ctx ctx, FrameworkElement el,
-                                       string kind, string? fallback, Action<string> applyKey)
-    {
-        var raw = Prop(node, prop);
-        if (raw.Length == 0) raw = fallback ?? "";
-        // 未声明且**没有**默认值（fallback=null）⇒ 不设局部值，交给控件的隐式样式。
-        // 这是有意留的口子：Button/Toggle 在 Controls.xaml 里有隐式样式，而那个样式
-        // **本身就挂了主题资源**（绑定 AppSettings，会跟随换肤）—— 给它们设局部值反而会
-        // 盖掉样式。判据是"这个控件有没有主题隐式样式"，不是"有没有写 color"。
-        if (raw.Length == 0) return;
-
-        void Apply(string semantic)
-        {
-            if (semantic.Length == 0) return;
-            var key = ctx.Reg.ResourceKey(kind, semantic);
-            if (key == null)
-            {
-                Log($"{el.GetType().Name}.{prop} 的 {kind} 语义名 '{semantic}' 不在 tokens.v1.json");
-                return;
-            }
-            applyKey(key);
-        }
-
-        if (raw.Length >= 2 && raw[0] == '{' && raw[^1] == '}')
-        {
-            var path = raw[1..^1];
-            void Eval()
-            {
-                if (ctx.Resolve(path, out var v)) Apply(v?.ToString() ?? "");
-                else Log($"{el.GetType().Name}.{prop} 的 {kind} 绑定 '{raw}' 取不到（数据源未提供）");
-            }
-            ctx.Rebinders.Add(Eval);
-            Eval();
-            return;
-        }
-
-        Apply(raw);
-    }
-
-    /// <summary>
-    /// 字号槽位。**必须传 DP**：<c>TextBlock.FontSizeProperty</c> 与 <c>Control.FontSizeProperty</c>
-    /// 是两个不同的依赖属性，按 <c>Control</c> 收参会让 TextBlock 系编译不过。
-    /// </summary>
-
-    /// <summary>
-    /// 读一个**结构性**属性（决定容器怎么建：列数、间距、方向）。这类属性**不接受绑定** ——
-    /// 一变就得整段重建（像 Repeat 那样），而目前没有卡片需要。**拿到绑定要记日志**：
-    /// 静默按默认值处理会表现为"YAML 里写了但没生效"，那是最难查的一类。
-    /// </summary>
-    private static string StructuralProp(UiNode node, string prop, string here)
-    {
-        var v = Prop(node, prop);
-        if (v.Length >= 2 && v[0] == '{' && v[^1] == '}')
-        {
-            Log($"{here}.{prop} 是结构性属性（决定容器怎么建），不支持绑定 '{v}' —— 已按默认值处理");
-            return "";
-        }
-        return v;
-    }
-
-    private static double Num(string s, double fallback) =>
-        double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : fallback;
-
-    private static void Log(string message) => Framework.RuntimeLog.Debug("ui.yaml", message);
 }

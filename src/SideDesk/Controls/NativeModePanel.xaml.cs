@@ -8195,183 +8195,78 @@ namespace SideDesk.Controls
         {
             item.DashboardItems ??= new List<DataDashboardItem>();
 
-            // 数据项容器：根据 DashboardColumns 使用 UniformGrid 实现多列等宽布局
+            // ===== 视觉：YAML 声明（data-dashboard.yaml）=====
+            // 混合形态：声明只管每张数据项卡片的视觉（标签/值/用户样式经绑定直通）；
+            // 每项的右键菜单、点击开网址这些**需要 DataDashboardItem 对象身份**的行为留在宿主
+            // —— 声明里的动作名是静态的，表达不了"这一项的这一条"。数据更新订阅在数据源里
+            // （DataDashboardSource，经重求值实现与旧实现等价的定向更新）。
             int cols = Math.Clamp(item.DashboardColumns, 1, 4);
-            var contentPanel = new System.Windows.Controls.Primitives.UniformGrid { Columns = cols };
+            var source = new SideDesk.UI.Yaml.Cards.DataDashboardSource(item.DashboardItems, cols);
+            var view = UiCardHost.Build("data-dashboard", source, null, out var reason);
+            if (view == null)
+                return WrapWidget(Framework.Lang.T("nativePanel.dataDashboardAlt"),
+                    DeclFailedTip("data-dashboard", reason), item);
 
-            // 数据项列表
-            if (item.DashboardItems != null && item.DashboardItems.Count > 0)
+            // 订阅生命周期：RenderPanels 重建 UI 时旧视图的 Unloaded 触发 → 数据源退订
+            // DataUpdated。不退订 = 每次重渲染多一份回调（泄漏 + 重复刷新）。
+            ((FrameworkElement)view.Element).Unloaded += (_, _) => source.Dispose();
+
+            // ===== 行为：宿主把每项的菜单与点击接到渲染出的元素上 =====
+            // 位置对应是 Repeat 的契约：第 i 个孩子 = d.items 的第 i 项（模板只有一个 Box）。
+            if (view.Element is System.Windows.Controls.Panel grid && item.DashboardItems.Count > 0)
             {
-                foreach (var dashItem in item.DashboardItems)
+                for (int i = 0; i < grid.Children.Count && i < item.DashboardItems.Count; i++)
                 {
-                    var card = new StackPanel
-                    {
-                        Margin = new Thickness(4, 4, 4, 4),
-                        Cursor = Cursors.Hand,
-                        Background = Brushes.Transparent,
-                    };
-
-                    var labelBlock = new Emoji.Wpf.TextBlock
-                    {
-                        Text = dashItem.Label,
-                        FontSize = dashItem.LabelFontSize > 0 ? dashItem.LabelFontSize : 11,
-                        FontWeight = dashItem.LabelBold ? FontWeights.Bold : FontWeights.Normal,
-                        Foreground = ApplyDashColor(dashItem.LabelColor, "BrushTextSec")
-                    };
-                    card.Children.Add(labelBlock);
-
-                    var valueBlock = new Emoji.Wpf.TextBlock
-                    {
-                        Text = dashItem.Value ?? "--",
-                        FontSize = dashItem.ValueFontSize > 0 ? dashItem.ValueFontSize : 16,
-                        FontWeight = dashItem.ValueBold ? FontWeights.Bold : FontWeights.Normal,
-                        Foreground = ApplyDashColor(dashItem.ValueColor, "BrushTextMain"),
-                        Tag = dashItem.Id
-                    };
-                    card.Children.Add(valueBlock);
-
-                    // 应用水平对齐（标题/值各自对齐）与值格式
-                    ApplyDashboardItemStyle(dashItem, card, labelBlock, valueBlock);
-
-                    // 右键菜单：立即更新数据 + 删除数据项
-                    var capturedDash = dashItem;
-                    var dashItemMenu = new ContextMenu();
-
-                    var refreshItem = new MenuItem { Header = Framework.Lang.T("data.updateNow") };
-                    refreshItem.Click += async (s, e) =>
-                    {
-                        try
-                        {
-                            // 引用项刷新其指向的实际轮询数据项
-                            var target = string.IsNullOrEmpty(capturedDash.RefVarKey)
-                                ? capturedDash
-                                : Services.DataPollingService.Instance.FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
-                            await Services.DataPollingService.Instance.RefreshItemAsync(target);
-                        }
-                        catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataDashboard] manual refresh failed {capturedDash.Label}: {ex.Message}"); }
-                    };
-                    dashItemMenu.Items.Add(refreshItem);
-
-                    var editStyleItem = new MenuItem { Header = Framework.Lang.T("nativePanel.editStyle") };
-                    editStyleItem.Click += (s, e) =>
-                    {
-                        if (ShowDashboardItemStyleDialog(capturedDash))
-                        {
-                            // 定向更新当前数据项卡片的样式，避免 RenderPanels() 全量重建导致整个窗口重载
-                            ApplyDashboardItemStyle(capturedDash, card, labelBlock, valueBlock);
-                        }
-                    };
-                    dashItemMenu.Items.Add(editStyleItem);
-
-                    var editItem = new MenuItem { Header = Framework.Lang.T("nativePanel.editDataItem") };
-                    editItem.Click += (s, e) =>
-                    {
-                        string? oldRefVarKey = capturedDash.RefVarKey;
-                        var updated = ShowAddDashboardItemDialog(capturedDash);
-                        if (updated != null)
-                        {
-                            _configManager?.Save();
-                            if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                            // 引用目标变化（含旧式配置项转为引用）需重建 UI 重新订阅数据源更新；
-                            // 否则仅定向更新名称，避免 RenderPanels() 全量重建导致浏览器面板 reload、闪烁。
-                            if (!string.Equals(oldRefVarKey, updated.RefVarKey, StringComparison.Ordinal))
-                            {
-                                RenderPanels();
-                            }
-                            else
-                            {
-                                labelBlock.Text = updated.Label;
-                            }
-                        }
-                    };
-                    dashItemMenu.Items.Add(editItem);
-
-                    var dashItemDel = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteDataItem") };
-                    dashItemDel.Click += (s, e) =>
-                    {
-                        item.DashboardItems?.Remove(capturedDash);
-                        _configManager?.Save();
-                        if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                        RenderPanels();
-                    };
-                    dashItemMenu.Items.Add(dashItemDel);
-                    card.ContextMenu = dashItemMenu;
-
-                    // 点击卡片以 app 模式打开目标网址（干净独立窗口，不在主浏览器开标签页）
-                    card.MouseLeftButtonUp += (s, e) =>
-                    {
-                        Services.DataPollingService.Instance.OpenItemUrlInAppMode(capturedDash);
-                    };
-
-                    contentPanel.Children.Add(card);
-
-                    // 启动定时刷新
-                    StartDashboardItemRefresh(dashItem, valueBlock);
+                    var dashItem = item.DashboardItems[i];
+                    if (grid.Children[i] is not FrameworkElement cell) continue;
+                    WireDashboardItemBehaviors(item, dashItem, cell, source);
                 }
             }
-            else
-            {
-                contentPanel.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noDataItemsEdit"),
-                    FontSize = 12,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Margin = new Thickness(0, 4, 0, 4)
-                });
-            }
 
-            // 添加数据项回调
+            // ===== 外壳：SkipWrapper 直出内容，否则 ModuleControl + 卡片级菜单 =====
             void AddDashItem()
             {
                 var newItem = ShowAddDashboardItemDialog();
-                if (newItem != null)
-                {
-                    item.DashboardItems ??= new List<DataDashboardItem>();
-                    item.DashboardItems.Add(newItem);
-                    _configManager?.Save();
-                    if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                    RenderPanels();
-                }
+                if (newItem == null) return;
+                item.DashboardItems ??= new List<DataDashboardItem>();
+                item.DashboardItems.Add(newItem);
+                _configManager?.Save();
+                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                RenderPanels();
             }
 
-            // SkipWrapper：分组内直接返回内容
             if (item.SkipWrapper)
             {
-                if (_isEditMode)
+                if (!_isEditMode) return view.Element;
+                var addBtn = new Button
                 {
-                    var addBtn = new Button
-                    {
-                        Content = Framework.Lang.T("nativePanel.addDataItemButton"),
-                        Background = Brushes.Transparent,
-                        Foreground = (Brush)FindResource("BrushAccent"),
-                        BorderThickness = new Thickness(0),
-                        Cursor = Cursors.Hand,
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        Margin = new Thickness(0, 6, 0, 0)
-                    };
-                    addBtn.Click += (s, e) => AddDashItem();
-                    var sp = new StackPanel();
-                    sp.Children.Add(contentPanel);
-                    sp.Children.Add(addBtn);
-                    return sp;
-                }
-                return contentPanel;
+                    Content = Framework.Lang.T("nativePanel.addDataItemButton"),
+                    Background = Brushes.Transparent,
+                    Foreground = (Brush)FindResource("BrushAccent"),
+                    BorderThickness = new Thickness(0),
+                    Cursor = Cursors.Hand,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 6, 0, 0)
+                };
+                addBtn.Click += (_, _) => AddDashItem();
+                var sp = new StackPanel();
+                sp.Children.Add(view.Element);
+                sp.Children.Add(addBtn);
+                return sp;
             }
 
-            // 基于 ModuleControl 基础组件包装
             var module = CreateModuleControl(Framework.Lang.T("nativePanel.dataDashboardAlt"), item);
 
             var addMenuItem = new MenuItem { Header = Framework.Lang.T("nativePanel.addDataItem") };
-            addMenuItem.Click += (s, e) => AddDashItem();
+            addMenuItem.Click += (_, _) => AddDashItem();
             module.AddCustomMenuItem(addMenuItem);
 
-            // 布局子菜单：几列
             var layoutMenu = new MenuItem { Header = Framework.Lang.T("common.layout") };
             for (int n = 1; n <= 4; n++)
             {
                 var colItem = new MenuItem { Header = Framework.Lang.TF("nativePanel.columnCountValue", n), IsCheckable = true, IsChecked = cols == n };
                 int colCount = n;
-                colItem.Click += (s, e) =>
+                colItem.Click += (_, _) =>
                 {
                     item.DashboardColumns = colCount;
                     _configManager?.Save();
@@ -8381,54 +8276,77 @@ namespace SideDesk.Controls
             }
             module.AddCustomMenuItem(layoutMenu);
 
-            module.SetContent(contentPanel);
+            module.SetContent(view.Element);
             return module;
         }
 
-        /// <summary>根据自定义颜色字符串或回退到主题资源获取 Brush</summary>
-        private Brush ApplyDashColor(string? customColor, string fallbackResourceKey)
-        {
-            if (!string.IsNullOrEmpty(customColor))
-            {
-                try { return (SolidColorBrush)new BrushConverter().ConvertFrom(customColor)!; }
-                catch { }
-            }
-            return (Brush)FindResource(fallbackResourceKey);
-        }
-
         /// <summary>
-        /// 按格式渲染值文本：{0} 或「变量」代表本项的值；{变量名}（如 {qoder.count}）替换为对应变量的当前值；
-        /// 无任何占位符时格式作前缀；留空格式直接显示值。
+        /// 把一个数据项的右键菜单与点击行为接到渲染出的卡片元素上（视觉来自 YAML，行为在宿主）。
+        /// 菜单项逻辑与旧实现逐条一致：立即更新 / 编辑样式（定向刷新不重建树）/ 编辑 / 删除。
         /// </summary>
-        private static readonly System.Text.RegularExpressions.Regex _dashFmtPlaceholderRegex =
-            new(@"\{([^{}]+)\}", System.Text.RegularExpressions.RegexOptions.Compiled);
-
-        private static string FormatDashValue(string? rawValue, string? format)
+        private void WireDashboardItemBehaviors(PanelItem item, DataDashboardItem capturedDash,
+            FrameworkElement cell, SideDesk.UI.Yaml.Cards.DataDashboardSource source)
         {
-            var v = string.IsNullOrEmpty(rawValue) ? "--" : rawValue;
-            if (string.IsNullOrWhiteSpace(format)) return v;
-            var fmt = format!;
-            if (!fmt.Contains('{')) return fmt + v;
-            return _dashFmtPlaceholderRegex.Replace(fmt, m =>
+            cell.Cursor = Cursors.Hand;
+
+            var dashItemMenu = new ContextMenu();
+
+            var refreshItem = new MenuItem { Header = Framework.Lang.T("data.updateNow") };
+            refreshItem.Click += async (_, _) =>
             {
-                var key = m.Groups[1].Value.Trim();
-                if (key == "0" || key == "变量") return v;
-                var src = Services.DataPollingService.Instance.FindItemByVarKey(key);
-                return string.IsNullOrEmpty(src?.Value) ? "--" : src!.Value;
-            });
+                try
+                {
+                    var target = string.IsNullOrEmpty(capturedDash.RefVarKey)
+                        ? capturedDash
+                        : Services.DataPollingService.Instance.FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
+                    await Services.DataPollingService.Instance.RefreshItemAsync(target);
+                }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataDashboard] manual refresh failed {capturedDash.Label}: {ex.Message}"); }
+            };
+            dashItemMenu.Items.Add(refreshItem);
+
+            var editStyleItem = new MenuItem { Header = Framework.Lang.T("nativePanel.editStyle") };
+            editStyleItem.Click += (_, _) =>
+            {
+                // 对话框就地改数据对象；source.Refresh() 触发重求值 —— 只 set 属性不重建树，
+                // 等价旧实现的"定向更新"（避免 RenderPanels 全量重建 → 浏览器面板 reload、闪烁）
+                if (ShowDashboardItemStyleDialog(capturedDash)) source.Refresh();
+            };
+            dashItemMenu.Items.Add(editStyleItem);
+
+            var editItem = new MenuItem { Header = Framework.Lang.T("nativePanel.editDataItem") };
+            editItem.Click += (_, _) =>
+            {
+                string? oldRefVarKey = capturedDash.RefVarKey;
+                var updated = ShowAddDashboardItemDialog(capturedDash);
+                if (updated == null) return;
+                _configManager?.Save();
+                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                // 引用目标变化（含旧式配置项转为引用）需重建 UI 重新订阅数据源更新；
+                // 否则重求值即可（定向、不闪烁）
+                if (!string.Equals(oldRefVarKey, updated.RefVarKey, StringComparison.Ordinal))
+                    RenderPanels();
+                else
+                    source.Refresh();
+            };
+            dashItemMenu.Items.Add(editItem);
+
+            var dashItemDel = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteDataItem") };
+            dashItemDel.Click += (_, _) =>
+            {
+                item.DashboardItems?.Remove(capturedDash);
+                _configManager?.Save();
+                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                RenderPanels();
+            };
+            dashItemMenu.Items.Add(dashItemDel);
+            cell.ContextMenu = dashItemMenu;
+
+            // 点击卡片以 app 模式打开目标网址
+            cell.MouseLeftButtonUp += (_, _) =>
+                Services.DataPollingService.Instance.OpenItemUrlInAppMode(capturedDash);
         }
 
-        /// <summary>格式是否引用了其他变量（{变量名}，排除 {0}/变量 这类自身值占位符）；引用时需在任意数据更新时重算文本</summary>
-        private static bool FormatHasVarReference(string? format)
-        {
-            if (string.IsNullOrWhiteSpace(format) || !format.Contains('{')) return false;
-            foreach (System.Text.RegularExpressions.Match m in _dashFmtPlaceholderRegex.Matches(format))
-            {
-                var key = m.Groups[1].Value.Trim();
-                if (key != "0" && key != "变量") return true;
-            }
-            return false;
-        }
 
         /// <summary>数据项样式编辑弹窗</summary>
         private bool ShowDashboardItemStyleDialog(DataDashboardItem dashItem)
@@ -8712,86 +8630,6 @@ namespace SideDesk.Controls
 
             dialog.Content = root;
             return dialog.ShowDialog() == true;
-        }
-
-        /// <summary>
-        /// 将数据项的样式（颜色/字号/粗体/水平对齐）应用到对应卡片控件。
-        /// 供「编辑样式」对话框确认后定向刷新使用，避免 RenderPanels() 全量重建整个窗口。
-        /// </summary>
-        private void ApplyDashboardItemStyle(DataDashboardItem dashItem, StackPanel card, Emoji.Wpf.TextBlock labelBlock, Emoji.Wpf.TextBlock valueBlock)
-        {
-            labelBlock.FontSize = dashItem.LabelFontSize > 0 ? dashItem.LabelFontSize : 11;
-            labelBlock.FontWeight = dashItem.LabelBold ? FontWeights.Bold : FontWeights.Normal;
-            labelBlock.Foreground = ApplyDashColor(dashItem.LabelColor, "BrushTextSec");
-
-            valueBlock.FontSize = dashItem.ValueFontSize > 0 ? dashItem.ValueFontSize : 16;
-            valueBlock.FontWeight = dashItem.ValueBold ? FontWeights.Bold : FontWeights.Normal;
-            valueBlock.Foreground = ApplyDashColor(dashItem.ValueColor, "BrushTextMain");
-
-            // 水平对齐：卡片占满单元格，标题与值各自独立对齐（居中时文字真正居中）
-            var hAlign = dashItem.HorizontalAlignment;
-            var blockAlign = hAlign == "Center" ? HorizontalAlignment.Center
-                           : hAlign == "Right" ? HorizontalAlignment.Right
-                           : HorizontalAlignment.Left;
-            var textAlign = hAlign == "Center" ? TextAlignment.Center
-                          : hAlign == "Right" ? TextAlignment.Right
-                          : TextAlignment.Left;
-            card.HorizontalAlignment = HorizontalAlignment.Stretch;
-            labelBlock.HorizontalAlignment = blockAlign;
-            labelBlock.TextAlignment = textAlign;
-            valueBlock.HorizontalAlignment = blockAlign;
-            valueBlock.TextAlignment = textAlign;
-
-            // 值格式：按格式重新渲染当前值（引用项取被引用数据项的值）
-            var displayItem = dashItem;
-            if (!string.IsNullOrEmpty(dashItem.RefVarKey))
-            {
-                var source = Services.DataPollingService.Instance.FindItemByVarKey(dashItem.RefVarKey);
-                if (source != null) displayItem = source;
-            }
-            valueBlock.Text = FormatDashValue(displayItem.Value, dashItem.ValueFormat);
-        }
-
-        /// <summary>
-        /// 面板只负责展示：订阅中央轮询服务 DataPollingService 的数据更新事件，不再自行定时抓取。
-        /// 引用项（RefVarKey 非空）订阅其引用的实际轮询数据项的更新。
-        /// </summary>
-        private void StartDashboardItemRefresh(DataDashboardItem dashItem, Emoji.Wpf.TextBlock valueBlock)
-        {
-            // 引用项：解析被引用的运行中数据项作为实际展示数据源（找不到时展示自身持久化值/--）
-            var displayItem = dashItem;
-            if (!string.IsNullOrEmpty(dashItem.RefVarKey))
-            {
-                var source = Services.DataPollingService.Instance.FindItemByVarKey(dashItem.RefVarKey);
-                if (source != null) displayItem = source;
-            }
-
-            var valueFormat = dashItem.ValueFormat;
-            // 格式引用了其他变量（如 {qoder.count}）时，任意数据项更新都需重算文本（变量值可能后到/先更新）
-            var hasVarRef = FormatHasVarReference(valueFormat);
-
-            // 展示已持久化的值（按格式渲染）
-            valueBlock.Text = FormatDashValue(displayItem.Value, valueFormat);
-
-            var itemId = displayItem.Id;
-
-            // 订阅中央轮询服务的数据更新事件
-            Action<string, string> handler = (updatedId, value) =>
-            {
-                if (!hasVarRef && updatedId != itemId) return;
-                Dispatcher.Invoke(() =>
-                {
-                    // 事件触发前各数据项 Value 已更新，直接按当前值重算格式文本
-                    valueBlock.Text = FormatDashValue(displayItem.Value, valueFormat);
-                });
-            };
-            Services.DataPollingService.Instance.DataUpdated += handler;
-
-            // 控件卸载时取消订阅，避免重复订阅与内存泄漏（RenderPanels 会重建 UI）
-            valueBlock.Unloaded += (s, e) =>
-            {
-                Services.DataPollingService.Instance.DataUpdated -= handler;
-            };
         }
 
         #endregion

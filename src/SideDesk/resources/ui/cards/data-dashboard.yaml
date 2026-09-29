@@ -1,0 +1,60 @@
+schema: sideui/v1
+id: data-dashboard
+title: "@nativePanel.dataDashboardAlt"
+category: data
+# NOTE: no CJK anywhere in YAML, comments included (gate G1). Data: d.* from
+# UI/Yaml/Cards/DataDashboardSource.cs.
+#
+# HYBRID card (ADR-0017): this declaration covers the VISUAL only -- one item card
+# template repeated over d.items, plus the empty-state text. The per-item BEHAVIORS
+# stay host-side (NativeModePanel): the 4-entry ContextMenu (refresh / edit style /
+# edit / delete), click-to-open-URL, and the DataUpdated subscription (in the source).
+# Those need the DataDashboardItem object identity, which bindings cannot carry --
+# action names in the declaration are static, per-item identity is not declarable.
+#
+# Sizes arrive as RAW NUMBERS via bindings (user-configured in the style dialog):
+# the renderer's user-data fallback sets them directly, bypassing the token scale --
+# exactly like the legacy code (dashboard text was never in the FS() pipeline).
+# Colors fall back through BrushConverter for user-picked colors; the defaults are
+# semantic names (text.secondary / text.main) and stay theme-aware.
+body:
+  type: Stack
+  children:
+    - type: Repeat
+      if: "{d.hasItems}"
+      props:
+        columns: "{d.columns}"
+        align: stretch
+      repeat:
+        source: d.items
+        as: item
+      children:
+        - type: Box
+          props:
+            color: bg.transparent
+            margin: "4"
+            align: stretch
+          children:
+            - type: Text
+              props:
+                text: "{item.label}"
+                color: "{item.labelColor}"
+                size: "{item.labelSize}"
+                weight: "{item.labelBold}"
+                align: "{item.align}"
+                textAlign: "{item.align}"
+            - type: Text
+              props:
+                text: "{item.value}"
+                color: "{item.valueColor}"
+                size: "{item.valueSize}"
+                weight: "{item.valueBold}"
+                align: "{item.align}"
+                textAlign: "{item.align}"
+    - type: Text
+      if: "{d.noItems}"
+      props:
+        text: "@nativePanel.noDataItemsEdit"
+        color: text.muted
+        size: body
+        margin: "0,4,0,4"

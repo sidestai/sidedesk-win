@@ -11,6 +11,8 @@
     <!-- 深色底上的正文（活跃度格子等）。旧实现用的是 Brushes.White，也是硬编码色；
          这里提升为常量 —— 格子底色是常量，所以它上面的字也必须是常量。 -->
     <SolidColorBrush x:Key="BrushTextOnDark" Color="#FFFFFF" />
+    <!-- 透明底：可点击卡片的命中背景（不可见但接收鼠标）。旧实现是 Brushes.Transparent 字面量 -->
+    <SolidColorBrush x:Key="BrushTransparent" Color="Transparent" />
 
     <SolidColorBrush x:Key="BrushActivityLevel1" Color="#0E4429" />
     <SolidColorBrush x:Key="BrushActivityLevel2" Color="#006D32" />

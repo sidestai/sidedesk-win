@@ -59,7 +59,8 @@
     "activity.level2": "BrushActivityLevel2",
     "activity.level3": "BrushActivityLevel3",
     "activity.level4": "BrushActivityLevel4",
-    "text.onDark": "BrushTextOnDark"
+    "text.onDark": "BrushTextOnDark",
+    "bg.transparent": "BrushTransparent"
   },
   "other": {
     "fontFamily": "FontFamilyMain",

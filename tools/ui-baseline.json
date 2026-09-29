@@ -10,7 +10,7 @@
                       "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  673,
                       "src/SideDesk/Controls/NativeModePanel.Countdown.cs":  624,
                       "src/SideDesk/Controls/NativeModePanel.Pomodoro.cs":  524,
-                      "src/SideDesk/Controls/NativeModePanel.xaml.cs":  10823,
+                      "src/SideDesk/Controls/NativeModePanel.xaml.cs":  10634,
                       "src/SideDesk/Controls/StickyNotePanel.cs":  668,
                       "src/SideDesk/Controls/WindowUsagePanel.cs":  898,
                       "src/SideDesk/Framework/AppSettings.cs":  764,
@@ -31,7 +31,7 @@
                       "src/SideDesk/Services/QuickGroupUIService.cs":  1283,
                       "src/SideDesk/Services/QuickGroupUIService.PanelBuilding.cs":  536,
                       "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs":  786,
-                      "src/SideDesk/UI/Yaml/UiRenderer.cs":  764,
+                      "src/SideDesk/UI/Yaml/UiRenderer.cs":  622,
                       "src/SideDesk/Views/AddShortcutDialog.xaml.cs":  523,
                       "src/SideDesk/Views/AIChatDialog.cs":  947,
                       "src/SideDesk/Views/ExtensionEditorWindow.cs":  562,
@@ -44,7 +44,7 @@
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  276,
+                       "uiInstance":  271,
                        "uiMessageBox":  140,
                        "uiBareDialog":  17,
                        "bareWindowSubclass":  35
