@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -42,6 +43,15 @@ namespace SideDesk.Tests.Ui
             t.Start();
             Assert.True(t.Join(TimeSpan.FromSeconds(60)), "STA 线程未在 60s 内结束");
             if (error != null) throw error;
+        }
+
+        private static string RepoRoot()
+        {
+            var d = AppContext.BaseDirectory;
+            while (d != null && !File.Exists(Path.Combine(d, "SideDesk.slnx")))
+                d = Directory.GetParent(d)?.FullName;
+            Assert.NotNull(d);
+            return d!;
         }
 
         private static UiNode Node(string type,
@@ -616,24 +626,40 @@ namespace SideDesk.Tests.Ui
             });
         }
 
-        [Fact]
-        public void 月度标题_i18n日期契约_不得再出现字面MMMM()
+        [Theory]
+        [InlineData("en", "en-US")]
+        [InlineData("zh-CN", "zh-CN")]
+        public void 月度标题_i18n日期契约_不得再出现字面MMMM(string dict, string culture)
         {
             // 回归（2026-09-29 修）：sym69ad/sym1613 的词典值曾写 {1:MMMM}（期望 DateTime），
             // 调用点却传 int 月份 —— .NET 对 int 不认 MMMM 就**原样打印**，九种语言的
             // 月标题显示过 "MMMM 2026"。契约已统一为"传当月 1 号的 DateTime"。
-            // 本测试钉住：格式化结果不得再含字面 "MMMM"（一旦有人把调用点改回 int 就会红）。
-            Sta(() =>
-            {
-                var out69 = SideDesk.Framework.Lang.TF("nativePanel.sym69ad", new DateTime(2026, 9, 1));
-                Assert.DoesNotContain("MMMM", out69);
-                Assert.Contains("2026", out69);
+            //
+            // ⚠️ **不经过 Lang.T**（第一版为此在 CI 的 en-US runner 上红过）：
+            // Lang 未 Init 时按 CurrentUICulture.Name 拼词典文件名，"en-US" 找不到
+            // langs/en-US.json → 空词典 → T() 回退返回键名 → 断言建立在不存在的翻译上。
+            // 这是 runner 替我们抓到的环境依赖 —— 测试改为**纯数据驱动**：直接读仓库词典
+            // 文件 + string.Format，与运行环境无关。（这个发现也记录在此：任何"没 Init
+            // 就调 Lang.T"的路径，在文化名与词典文件名不一致的环境下都会静默拿到键名。）
+            var dir = RepoRoot();
+            var path = Path.Combine(dir, "src", "SideDesk", "langs", dict + ".json");
+            Assert.True(File.Exists(path), $"词典不存在：{path}");
+            var d = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
+            var v69 = (string?)d["nativePanel.sym69ad"];
+            var v16 = (string?)d["nativePanel.sym1613"];
+            Assert.False(string.IsNullOrEmpty(v69) || string.IsNullOrEmpty(v16));
 
-                var out16 = SideDesk.Framework.Lang.TF("nativePanel.sym1613", new DateTime(2026, 9, 1), "周二");
-                Assert.DoesNotContain("MMMM", out16);
-                Assert.Contains("2026", out16);
-                Assert.Contains("周二", out16);
-            });
+            var month = new DateTime(2026, 9, 1);
+            var cultureInfo = System.Globalization.CultureInfo.GetCultureInfo(culture);
+            var out69 = string.Format(cultureInfo, v69!, month);
+            var out16 = string.Format(cultureInfo, v16!, month, "周二");
+
+            // 契约本体：DateTime 进去，月名按文化出，绝无字面 MMMM
+            Assert.DoesNotContain("MMMM", out69);
+            Assert.DoesNotContain("MMMM", out16);
+            Assert.Contains("2026", out69);
+            Assert.Contains("2026", out16);
+            Assert.Contains("周二", out16);
         }
 
         [Fact]
