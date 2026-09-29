@@ -17,6 +17,20 @@ namespace SideDesk.UI.Yaml;
 /// </summary>
 public static partial class UiRenderer
 {
+    /// <summary>
+    /// 宿主自绘节点的**统一分派**（ADR-0017 §5）：Renderer 侧只剩一行入口，
+    /// 新节点在这里长 —— 巨类基线对 UiRenderer 只减不增，宿主节点分派本就是独立演进线。
+    /// </summary>
+    private static UIElement? RenderHostNode(UiNode node, Ctx ctx, string here) => node.Type switch
+    {
+        "SignalLightBoard" => RenderSignalLightBoard(node, ctx, here),
+        "Carousel" => RenderCarousel(node, ctx, here),
+        "RatioBar" => RenderRatioBar(node, ctx, here),
+        "PieChart" => RenderPieChart(node, ctx, here),
+        "PomodoroTimer" => RenderPomodoroTimer(node, ctx, here),
+        _ => null,   // 不可达：入口 switch 已白名单这五个
+    };
+
     /// 宿主自绘节点（自绘批次，ADR-0017 §5）：视觉与状态机全在
     /// <see cref="Nodes.SignalLightBoardNode"/>，这里只做取值与分派。
     /// items 是**类型直通**绑定 —— 条件组是结构化对象，压成标量字段会丢信息。
@@ -113,6 +127,17 @@ public static partial class UiRenderer
             ? (h[0] == '{' ? (ctx.Resolve(h[1..^1], out var hv) ? Num(hv?.ToString() ?? "130", 130) : Num(h, 130)) : Num(h, 130))
             : 130;
         return Nodes.PieChartNode.Create(slices, height);
+    }
+
+    /// <summary>番茄钟表盘（P3 Sidecar 批次）：snapshot 类型直通，每秒随 Changed 重读快照。</summary>
+    private static UIElement RenderPomodoroTimer(UiNode node, Ctx ctx, string here)
+    {
+        var snap = ResolveTyped<SideDesk.Services.Modules.PomodoroSnapshot>(node, "snapshot", ctx, here)
+            ?? throw new InvalidOperationException(
+                $"{here}.snapshot 必须是绑定到 PomodoroSnapshot 的路径（数据源未提供或类型不符）");
+        var view = Nodes.PomodoroTimerNode.Create(snap);
+        ctx.Rebinders.Add(() => view.Update(snap));
+        return view;
     }
 
 }

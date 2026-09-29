@@ -1,0 +1,187 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+
+namespace SideDesk.Services.Modules;
+
+/// <summary>
+/// 一个番茄钟卡片的边车运行器（ADR-0018 §5 **懒激活**：卡片首次渲染才 spawn）。
+/// 一卡一边车 —— N 个模块就是 N 个进程，进程隔离的单位是卡片。
+///
+/// <para><b>镜像回写</b>：模块事件落 <see cref="PomodoroSnapshot"/>，同时镜像进
+/// <see cref="SideDesk.Models.PomodoroSettings"/> —— CloudSync / AIToolService 等
+/// 既有读者零改动。计时业务全在模块侧（contracts/pomodoro/v1/）。</para>
+///
+/// <para><b>生命周期</b>：不做退避重启/熔断（ADR-0018 §5 生命周期属后续批次）。
+/// Exited → <see cref="PomodoroSnapshot.Failure"/> 降级态 + <see cref="RestartAsync"/> 手动重试。
+/// 模块无状态：重连 = 同样的 <c>config.set</c> + <c>timer.arm</c> 现场重放。</para>
+/// </summary>
+public sealed class PomodoroModuleService : IDisposable
+{
+    /// <summary>产物落位约定（PomodoroSidecar.csproj OutputPath 打进主 bin）。</summary>
+    public static string ExePath => Path.Combine(AppContext.BaseDirectory,
+        "modules", "PomodoroSidecar", "PomodoroSidecar.exe");
+
+    private readonly PomodoroSnapshot _snap = new();
+    private readonly SideDesk.Models.PomodoroSettings _p;
+    private ModuleSidecarHost? _host;
+    private int _started;
+
+    /// <summary>阶段结束（参数 = 结束的阶段名，如 "Work"）。**后台线程触发** —— 订阅方负责切 UI 线程。</summary>
+    public event Action<string>? PhaseEnded;
+
+    /// <summary>快照/镜像变化（每秒一次，运行中）。**后台线程触发**。</summary>
+    public event Action? MirrorChanged;
+
+    public PomodoroModuleService(SideDesk.Models.PomodoroSettings p) => _p = p;
+
+    /// <summary>快照（就地可变，读取方在 UI 线程上读 —— 与数据源 Changed 重求值同节拍）。</summary>
+    public PomodoroSnapshot Snapshot => _snap;
+
+    /// <summary>
+    /// 拉起边车并重放现场（幂等：已 Ready 时直接返回）。失败抛
+    /// <see cref="ModuleSidecarException"/>，降级原因同时进 <see cref="PomodoroSnapshot.Failure"/>。
+    /// </summary>
+    public async Task EnsureStartedAsync()
+    {
+        if (Interlocked.CompareExchange(ref _started, 1, 0) == 1 && _snap.Ready)
+            return;
+        try
+        {
+            _host?.Dispose();
+            if (!File.Exists(ExePath))
+                throw new ModuleSidecarException(SidecarFailureKind.SidecarSpawnFailed,
+                    $"模块产物缺失：{ExePath}", recoverable: true);
+
+            var host = new ModuleSidecarHost(ExePath, "", Path.GetDirectoryName(ExePath));
+            host.EventReceived += OnEvent;
+            host.Exited += _ => OnExited("模块进程退出");
+            await host.StartAsync().ConfigureAwait(false);
+            _host = host;
+
+            // ---- 现场重放（模块无状态，这是唯一的状态来源）----
+            await host.InvokeAsync("config.set", new
+            {
+                workMinutes = _p.WorkMinutes,
+                shortBreakMinutes = _p.ShortBreakMinutes,
+                longBreakMinutes = _p.LongBreakMinutes,
+                longBreakInterval = _p.LongBreakInterval,
+                autoStartNext = _p.AutoStartNext,
+                completedCount = _p.CompletedCount,
+                completedDate = _p.CompletedDate ?? DateTime.Now.ToString("yyyy-MM-dd"),
+            }).ConfigureAwait(false);
+            var remaining = _p.GetRemaining().TotalSeconds;
+            await host.InvokeAsync("timer.arm", new
+            {
+                mode = _p.Mode,
+                remainingSeconds = remaining < 0 ? 0 : remaining,
+                run = _p.IsRunning,
+            }).ConfigureAwait(false);
+
+            _snap.Failure = null;
+            _snap.Ready = true;
+            MirrorChanged?.Invoke();
+        }
+        catch (ModuleSidecarException ex)
+        {
+            _snap.Ready = false;
+            _snap.Failure = $"{ex.Kind}: {ex.Message}"
+                            + (string.IsNullOrEmpty(ex.StderrTail) ? "" : $"\n{ex.StderrTail}");
+            MirrorChanged?.Invoke();
+            throw;
+        }
+    }
+
+    /// <summary>降级后的手动重试出口（ADR-0018 §6：整卡降级态 + 重试）。</summary>
+    public Task RestartAsync() => EnsureStartedAsync();
+
+    // ---------- 动作（UI → 模块；模块回包不用等 —— state 事件会推回来） ----------
+
+    /// <summary>开始/暂停切换。</summary>
+    public Task ToggleAsync() => InvokeAsync(_snap.IsRunning ? "timer.pause" : "timer.start");
+
+    public Task StartTimerAsync() => InvokeAsync("timer.start");
+    public Task PauseTimerAsync() => InvokeAsync("timer.pause");
+    public Task ResetAsync() => InvokeAsync("timer.reset");
+    public Task SetModeAsync(string mode) => InvokeAsync("mode.set", new { mode });
+
+    /// <summary>设置对话框保存后推送新配置（运行中安全：模块按契约收敛剩余时间）。</summary>
+    public Task PushConfigAsync() => InvokeAsync("config.set", new
+    {
+        workMinutes = _p.WorkMinutes,
+        shortBreakMinutes = _p.ShortBreakMinutes,
+        longBreakMinutes = _p.LongBreakMinutes,
+        longBreakInterval = _p.LongBreakInterval,
+        autoStartNext = _p.AutoStartNext,
+        completedCount = _p.CompletedCount,
+        completedDate = _p.CompletedDate ?? DateTime.Now.ToString("yyyy-MM-dd"),
+    });
+
+    private async Task InvokeAsync(string method, object? @params = null)
+    {
+        var host = _host;
+        if (host == null || !_snap.Ready) return;   // 降级态下动作直接无效（UI 按钮已被禁用）
+        try { await host.InvokeAsync(method, @params).ConfigureAwait(false); }
+        catch (ModuleSidecarException) { /* 边界失败走 Exited/超时路径显形，这里不吞不抛 */ }
+    }
+
+    // ---------- 事件 → 镜像 ----------
+
+    private void OnEvent(string topic, System.Text.Json.JsonElement? payload)
+    {
+        if (topic != "state" || payload is not { } pl) return;
+        try
+        {
+            var mode = pl.GetProperty("mode").GetString() ?? _snap.Mode;
+            var running = pl.GetProperty("isRunning").GetBoolean();
+            var remaining = pl.GetProperty("remainingSeconds").GetDouble();
+            var total = pl.GetProperty("totalSeconds").GetDouble();
+            var completed = pl.GetProperty("completedCount").GetInt32();
+            var completedDate = pl.GetProperty("completedDate").GetString() ?? "";
+            var phaseEnded = pl.TryGetProperty("phaseEnded", out var pe) && pe.GetBoolean();
+            var endedMode = pl.TryGetProperty("endedMode", out var em) && em.ValueKind == System.Text.Json.JsonValueKind.String
+                ? em.GetString() : null;
+
+            lock (_snap)
+            {
+                _snap.Mode = mode;
+                _snap.IsRunning = running;
+                _snap.RemainingSeconds = remaining;
+                _snap.TotalSeconds = total;
+                _snap.CompletedCount = completed;
+                _snap.CompletedDate = completedDate;
+            }
+
+            // 镜像回写 PomodoroSettings：既有读者（CloudSync/AIToolService）语义不变。
+            // 运行中以"事件时刻"为 StartTime 基准 —— GetRemaining 的墙钟差值每秒被下一帧自校正。
+            _p.Mode = mode;
+            _p.IsRunning = running;
+            if (running) { _p.RemainingSeconds = remaining; _p.StartTime = DateTime.Now; }
+            else { _p.RemainingSeconds = remaining; _p.StartTime = null; }
+            _p.CompletedCount = completed;
+            _p.CompletedDate = completedDate;
+
+            MirrorChanged?.Invoke();
+            if (phaseEnded) PhaseEnded?.Invoke(endedMode ?? mode);
+        }
+        catch (Exception ex)
+        {
+            SideDesk.Framework.RuntimeLog.Debug("Modules", $"[pomodoro] state 事件处理失败：{ex.Message}");
+        }
+    }
+
+    private void OnExited(string reason)
+    {
+        _snap.Ready = false;
+        var tail = _host?.StderrTailLines();
+        _snap.Failure = reason + (tail is { Length: > 0 } ? $"\n{string.Join("\n", tail)}" : "");
+        MirrorChanged?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        _snap.Ready = false;
+        _host?.Dispose();
+        _host = null;
+    }
+}

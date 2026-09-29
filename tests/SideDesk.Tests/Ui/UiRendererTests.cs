@@ -136,7 +136,8 @@ namespace SideDesk.Tests.Ui
                 ["PieChart"] = typeof(System.Windows.Controls.Canvas),
                 ["MetricCard"] = typeof(Button),
                 ["Button"] = typeof(Button),
-                ["Toggle"] = typeof(CheckBox)
+                ["Toggle"] = typeof(CheckBox),
+                ["PomodoroTimer"] = typeof(SideDesk.UI.Yaml.Nodes.PomodoroTimerNode)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),
@@ -158,6 +159,8 @@ namespace SideDesk.Tests.Ui
                         src2.Values["st.slices"] = new List<PieSliceData>
                         { new(70, System.Windows.Media.Color.FromRgb(200, 60, 60)),
                           new(30, System.Windows.Media.Color.FromRgb(60, 120, 200)) };
+                    if (type == "PomodoroTimer")
+                        src2.Values["pm.snapshot"] = new SideDesk.Services.Modules.PomodoroSnapshot();
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
@@ -169,9 +172,10 @@ namespace SideDesk.Tests.Ui
                         }),
                         "RatioBar" => Node(type, props: new() { ["value"] = "42", ["color"] = "viz.appbar" }),
                         "PieChart" => Node(type, props: new() { ["slices"] = "{st.slices}", ["height"] = "100" }),
+                        "PomodoroTimer" => Node(type, props: new() { ["snapshot"] = "{pm.snapshot}" }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }

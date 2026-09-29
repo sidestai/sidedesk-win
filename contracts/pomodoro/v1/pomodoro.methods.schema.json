@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/pomodoro/v1/pomodoro.methods.schema.json",
+  "title": "pomodoro 模块方法（宿主 → 模块，JSON-RPC 2.0 请求）",
+  "description": "见 README.md 所有权划分。所有 result 都携带落点后的完整 State。",
+  "$defs": {
+    "mode": {
+      "type": "string",
+      "enum": ["Work", "ShortBreak", "LongBreak"]
+    },
+    "state": {
+      "type": "object",
+      "required": ["mode", "isRunning", "remainingSeconds", "totalSeconds", "completedCount", "completedDate"],
+      "properties": {
+        "mode": { "$ref": "#/$defs/mode" },
+        "isRunning": { "type": "boolean" },
+        "remainingSeconds": { "type": "number", "minimum": 0 },
+        "totalSeconds": { "type": "number", "minimum": 1 },
+        "completedCount": { "type": "integer", "minimum": 0 },
+        "completedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "phaseEnded": { "type": "boolean" },
+        "endedMode": { "$ref": "#/$defs/mode" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": ["config.set", "timer.arm", "timer.start", "timer.pause", "timer.reset", "mode.set", "test.noise"],
+  "properties": {
+    "config.set": {
+      "description": "spawn 后宿主第一时间下发（配置 + 计数现场重放）。运行中改配置也走这里（设置对话框保存后）。",
+      "params": {
+        "type": "object",
+        "required": ["workMinutes", "shortBreakMinutes", "longBreakMinutes", "longBreakInterval", "autoStartNext", "completedCount", "completedDate"],
+        "properties": {
+          "workMinutes": { "type": "integer", "minimum": 1, "maximum": 180 },
+          "shortBreakMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+          "longBreakMinutes": { "type": "integer", "minimum": 1, "maximum": 120 },
+          "longBreakInterval": { "type": "integer", "minimum": 1, "maximum": 24 },
+          "autoStartNext": { "type": "boolean" },
+          "completedCount": { "type": "integer", "minimum": 0 },
+          "completedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+        },
+        "additionalProperties": false
+      },
+      "result": { "$ref": "#/$defs/state" }
+    },
+    "timer.arm": {
+      "description": "无副作用布防：重放现场用（是否运行由 run 决定，含运行恢复）。",
+      "params": {
+        "type": "object",
+        "required": ["mode", "remainingSeconds", "run"],
+        "properties": {
+          "mode": { "$ref": "#/$defs/mode" },
+          "remainingSeconds": { "type": "number", "minimum": 0 },
+          "run": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "result": { "$ref": "#/$defs/state" }
+    },
+    "timer.start": {
+      "params": { "type": "null" },
+      "result": { "$ref": "#/$defs/state" }
+    },
+    "timer.pause": {
+      "description": "结算剩余（停止计时，剩余保持）。",
+      "params": { "type": "null" },
+      "result": { "$ref": "#/$defs/state" }
+    },
+    "timer.reset": {
+      "description": "保持当前模式，剩余重置为本模式满时长并停止。",
+      "params": { "type": "null" },
+      "result": { "$ref": "#/$defs/state" }
+    },
+    "mode.set": {
+      "description": "切换模式：停止并重置为新模式满时长。切换确认（有进度时问询）是宿主职责，模块不做。",
+      "params": {
+        "type": "object",
+        "required": ["mode"],
+        "properties": { "mode": { "$ref": "#/$defs/mode" } },
+        "additionalProperties": false
+      },
+      "result": { "$ref": "#/$defs/state" }
+    },
+    "test.noise": {
+      "description": "ADR-0018 §2 验收钉子：故意往 stdout 打一行非 JSON（协议独占资源的反向测试）。第三方分发版可剔除。",
+      "params": { "type": "null" },
+      "result": {
+        "type": "object",
+        "required": ["ok"],
+        "properties": { "ok": { "const": true } },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
