@@ -62,35 +62,49 @@ namespace SideDesk.TestKit
             var proc = Process.Start(psi)
                 ?? throw new InvalidOperationException("Failed to start SideDesk process");
 
-            // 挂 kill-on-close 作业（#54）：宿主异常退出时内核兜底回收本进程及其子进程（隐藏浏览器等）；
-            // 必须在进程启动后立即挂载——之后 spawn 的子进程才会自动继承作业
-            ProcessReaper.Attach(proc);
-
-            var host = new ProcessHost(exePath, appData)
+            // 孤儿进程缺口（2026-09-29 实测）：Start 之后、就绪返回之前的**任何**失败路径
+            // （典型：ProcessReaper.Attach 抛异常）都会让这个已经活着的 app 无人认领 ——
+            // test host 随后崩溃的话，--test-timeout 的自杀逻辑也依赖 app 自己存活，兜不住。
+            // 所以这一整段必须整体兜底：失败先回收再抛。
+            try
             {
-                // 此前漏赋值：Process 恒为 null → Dispose 的清理分支永不命中 → 每次集成测试
-                // 都泄漏一个真实 SideDesk.exe（AppBar 窗口+键盘钩子）在桌面上（#54）
-                Process = proc,
-            };
+                // 挂 kill-on-close 作业（#54）：宿主异常退出时内核兜底回收本进程及其子进程（隐藏浏览器等）；
+                // 必须在进程启动后立即挂载——之后 spawn 的子进程才会自动继承作业
+                ProcessReaper.Attach(proc);
 
-            // 等待内置 HTTP server 就绪（轮询 / 端口可达）
-            var sw = Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < timeoutMs)
-            {
-                if (proc.HasExited)
-                    throw new InvalidOperationException($"SideDesk exited prematurely (code {proc.ExitCode})");
-                try
+                var host = new ProcessHost(exePath, appData)
                 {
-                    var resp = await SharedHttp.GetAsync($"http://127.0.0.1:{HttpPort}/");
-                    if (resp.IsSuccessStatusCode || (int)resp.StatusCode >= 400)
-                        return host; // 任何 HTTP 响应都说明 server 在跑
-                }
-                catch { /* 还没起来 */ }
-                await Task.Delay(500);
-            }
+                    // 此前漏赋值：Process 恒为 null → Dispose 的清理分支永不命中 → 每次集成测试
+                    // 都泄漏一个真实 SideDesk.exe（AppBar 窗口+键盘钩子）在桌面上（#54）
+                    Process = proc,
+                };
 
-            host.Dispose();
-            throw new TimeoutException($"SideDesk HTTP server not ready within {timeoutMs}ms");
+                // 等待内置 HTTP server 就绪（轮询 / 端口可达）
+                var sw = Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < timeoutMs)
+                {
+                    if (proc.HasExited)
+                        throw new InvalidOperationException($"SideDesk exited prematurely (code {proc.ExitCode})");
+                    try
+                    {
+                        var resp = await SharedHttp.GetAsync($"http://127.0.0.1:{HttpPort}/");
+                        if (resp.IsSuccessStatusCode || (int)resp.StatusCode >= 400)
+                            return host; // 任何 HTTP 响应都说明 server 在跑
+                    }
+                    catch { /* 还没起来 */ }
+                    await Task.Delay(500);
+                }
+
+                host.Dispose();
+                throw new TimeoutException($"SideDesk HTTP server not ready within {timeoutMs}ms");
+            }
+            catch
+            {
+                // app 已启动但未交付：必须带走，否则就是孤儿（曾锁住构建输出数分钟）
+                try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+                proc.Dispose();
+                throw;
+            }
         }
 
         /// <summary>等待进程自然退出（--test-timeout 到点 Shutdown），返回退出码；超时抛 TimeoutException</summary>

@@ -1,11 +1,11 @@
 ﻿{
     "_readme":  "check-theme-coupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
-    "generatedAt":  "2026-09-24",
+    "generatedAt":  "2026-09-29",
     "totals":  {
-                   "findResourceLiteral":  1048,
-                   "hardcodedFontSize":  299,
+                   "findResourceLiteral":  1034,
+                   "hardcodedFontSize":  291,
                    "hardcodedRadius":  23,
-                   "hardcodedColor":  77
+                   "hardcodedColor":  73
                },
     "perFile":  {
                     "src/SideDesk/Views/AddShortcutDialog.xaml.cs|hardcodedFontSize":  2,
@@ -29,7 +29,7 @@
                     "src/SideDesk/Views/QuickGroupDialogs.Edit.cs|hardcodedRadius":  3,
                     "src/SideDesk/Views/TitleLockPickerWindow.xaml.cs|findResourceLiteral":  6,
                     "src/SideDesk/Views/SettingsWindow.HtmlPlugins.cs|hardcodedFontSize":  1,
-                    "src/SideDesk/Controls/VoiceModelPicker.cs|hardcodedFontSize":  4,
+                    "src/SideDesk/Controls/VoiceModelPicker.cs|hardcodedFontSize":  3,
                     "src/SideDesk/Controls/MarkdownPreviewHost.cs|hardcodedColor":  3,
                     "src/SideDesk/Views/SettingsWindow.ApiKey.cs|hardcodedFontSize":  3,
                     "src/SideDesk/Views/ThemedMessageBox.cs|hardcodedFontSize":  10,
@@ -44,10 +44,11 @@
                     "src/SideDesk/Controls/NativeModePanel.CheckIn.cs|hardcodedFontSize":  2,
                     "src/SideDesk/Views/WsClientsWindow.xaml.cs|findResourceLiteral":  9,
                     "src/SideDesk/Views/SettingsWindow.LlmKeys.cs|hardcodedFontSize":  8,
+                    "src/SideDesk/UI/Yaml/Nodes/SignalLightBoard.cs|hardcodedColor":  2,
                     "src/SideDesk/Controls/NativeModePanel.ScreenTime.cs|findResourceLiteral":  10,
                     "src/SideDesk/Views/QuickGroupDialogs.cs|findResourceLiteral":  44,
                     "src/SideDesk/Views/ExtensionEditorWindow.cs|hardcodedColor":  2,
-                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|hardcodedColor":  14,
+                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|hardcodedColor":  8,
                     "src/SideDesk/Views/SettingsWindow.xaml.cs|findResourceLiteral":  241,
                     "src/SideDesk/Controls/NativeModePanel.Countdown.cs|findResourceLiteral":  40,
                     "src/SideDesk/Views/AIChatDialog.cs|hardcodedFontSize":  6,
@@ -66,7 +67,8 @@
                     "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs|hardcodedRadius":  2,
                     "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs|findResourceLiteral":  42,
                     "src/SideDesk/Views/BaiduPanWindow.xaml.cs|hardcodedFontSize":  2,
-                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|hardcodedFontSize":  70,
+                    "src/SideDesk/UI/Yaml/Cards/DailyActivitySource.cs|findResourceLiteral":  1,
+                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|hardcodedFontSize":  63,
                     "src/SideDesk/Controls/StickyNotePanel.cs|findResourceLiteral":  11,
                     "src/SideDesk/Views/AddCardDialog.xaml.cs|findResourceLiteral":  3,
                     "src/SideDesk/Controls/NativeModePanel.Pomodoro.cs|hardcodedColor":  3,
@@ -100,7 +102,7 @@
                     "src/SideDesk/Views/ExtensionEditorWindow.cs|findResourceLiteral":  23,
                     "src/SideDesk/Windows/TeamLibraryWindow.xaml.cs|findResourceLiteral":  7,
                     "src/SideDesk/Views/SettingsWindow.xaml.cs|hardcodedColor":  10,
-                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|findResourceLiteral":  252,
+                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|findResourceLiteral":  237,
                     "src/SideDesk/Views/BaiduPanWindow.xaml.cs|findResourceLiteral":  7,
                     "src/SideDesk/Views/CloudDriveWindow.xaml.cs|hardcodedFontSize":  2
                 }

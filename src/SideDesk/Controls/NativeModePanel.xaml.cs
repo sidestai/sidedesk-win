@@ -23,6 +23,9 @@ using System.Runtime.InteropServices;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Services.Plugins;
+using SideDesk.UI.Yaml;
+using SideDesk.UI.Yaml.Cards;
+using SideDesk.UI.Yaml.Nodes;
 using SideDesk.Windows;
 using SideDesk.Framework;
 
@@ -70,10 +73,8 @@ namespace SideDesk.Controls
         private double _originalWidth = 0;
         private const double EXPAND_WIDTH = 100;
 
-        // 系统指标卡片 UI 引用（CPU / 内存 / 网络，随系统信息卡片渲染创建）
-        private Button? _cpuValueButton;
-        private Button? _memoryValueButton;
-        private Button? _netValueButton;
+        // 系统指标卡片的 UI 引用已移除：CPU/内存/网络三块现在由 YAML 声明 + UiRenderer 渲染，
+        // 刷新经 IUiDataSource（SystemMetricsSource）而不是面板持有的控件引用（ADR-0017，P1）
 
         // 初始化标志
         private bool _isInitialized = false;
@@ -183,8 +184,8 @@ namespace SideDesk.Controls
             _mouseHookService = new MouseHookService();
             _mouseHookService.MouseDistanceChanged += OnMouseDistanceChanged;
 
-            // 系统指标（CPU/内存/网络）采样为进程级单例，常驻后台采样；面板订阅刷新（Unloaded 退订防泄漏）
-            SystemMetricsService.Instance.MetricsChanged += OnSystemMetricsChanged;
+            // 系统指标（CPU/内存/网络）采样为进程级单例，常驻后台采样。
+            // 订阅不在面板这里 —— 归卡片的数据源（SystemMetricsSource）所有，按需创建、随面板释放。
 
             // 启用拖放
             AllowDrop = true;
@@ -227,8 +228,9 @@ namespace SideDesk.Controls
             mobileVoice.SessionStopRequested -= VoiceQrPopup_OnSessionStop;
             mobileVoice.SessionAborted -= VoiceQrPopup_OnSessionAborted;
 
-            // 退订系统指标事件（单例常驻，不退订会泄漏面板）
-            SystemMetricsService.Instance.MetricsChanged -= OnSystemMetricsChanged;
+            // 释放系统指标数据源（它订阅着常驻单例，不释放会泄漏面板）
+            _sysMetricsSource?.Dispose();
+            _sysMetricsSource = null;
 
             StopServices();
         }
@@ -558,8 +560,8 @@ namespace SideDesk.Controls
                 PanelType.QuickGroup => BuildQuickGroupWidget(item),
                 PanelType.StickyNotes => BuildStickyNotesWidget(item),
                 PanelType.Clipboard => BuildClipboardWidget(item),
-                PanelType.SystemMonitor => BuildSystemMonitorWidget(item),
-                PanelType.UsageStats => BuildUsageStatsWidget(item),
+                PanelType.SystemMonitor => BuildYamlCard("system-monitor", item, "nativePanel.systemInfo"),
+                PanelType.UsageStats => BuildYamlCard("usage-stats", item, "nativePanel.usageStatistics"),
                 PanelType.AIChat => BuildAIChatWidget(item),
                 PanelType.FileArea => BuildFileAreaWidget(item),
                 PanelType.ClipboardHistory => BuildClipboardHistoryWidget(item),
@@ -1167,16 +1169,7 @@ namespace SideDesk.Controls
                 {
                     var customItem = ShowAddDashboardItemDialog();
                     if (customItem != null)
-                    {
-                        InsertChildPanel(capturedGroup2, new PanelItem
-                        {
-                            Type = PanelType.DataDashboard,
-                            DashboardItems = new List<DataDashboardItem> { customItem }
-                        }, pendingGroupInsertIdx);
-                        _configManager?.Save();
-                        if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                        RenderPanels();
-                    }
+                        AddDashboardItemToGroup(capturedGroup2, customItem, pendingGroupInsertIdx);
                 });
             addSubMenu.Items.Add(groupDataBlockSub);
             groupContextMenu.Items.Add(addSubMenu);
@@ -1974,41 +1967,70 @@ namespace SideDesk.Controls
             }
         }
 
-        private UIElement BuildSystemMonitorWidget(PanelItem item)
+        // ---------------- 声明式卡片（ADR-0017，P1 试点：系统监控 + 使用统计）----------------
+        //
+        // 这里是"命令式构建"与"YAML 声明"的分界：渲染器只负责内容区，外框（标题/菜单/拖拽/缩放）
+        // 仍由 WrapWidget + ModuleControl 提供 —— 迁移只换内容构造，不换外壳。
+        // 声明缺失/不合法/渲染异常时**回退**到旧的 Build*（并记日志点名），保证卡片不会消失。
+
+        /// <summary>系统指标数据源。生命周期的归宿与既有的订阅一致：面板 Unloaded 时释放。</summary>
+        private SystemMetricsSource? _sysMetricsSource;
+
+        /// <summary>
+        /// 用 YAML 声明构建一张卡片；失败则渲染**降级卡片**（写明原因）。
+        ///
+        /// <para><b>为什么不保留旧的命令式实现做回退</b>：<c>check-ui-decoupling</c> 对基线内
+        /// ≥500 行的文件要求"只减不增"，保留旧实现会让行数不降反升 —— 这道门禁把"两套并存"
+        /// 从一种可选做法变成了明确禁止的事。所以回退走 <c>git revert</c>，而不是留死代码。
+        /// 代价是失败时卡片不能退回旧外观，故必须有**看得见的降级态**（不是静默消失）。</para>
+        ///
+        /// <para>这与 ADR-0018 §6 的降级基调一致：**绝不显示伪造的空值**，要显示原因。</para>
+        /// </summary>
+        private UIElement BuildYamlCard(string cardId, PanelItem item, string fallbackTitleKey)
         {
-            // 只展示系统指标：键盘敲击与鼠标移动计数不进卡片（底部状态栏已有常驻展示，
-            // 卡片里再放一份属于重复信息且挤占 CPU/内存/网络的纵向空间）；钩子服务仍照常运行供状态栏取数
-            var container = new StackPanel();
-            CreateCpuPanel(container);
-            CreateMemoryPanel(container);
-            CreateNetworkPanel(container);
-            return WrapWidget(Framework.Lang.T("nativePanel.systemInfo"), container, item);
+            IUiDataSource? data = cardId switch
+            {
+                "system-monitor" => _sysMetricsSource ??= new SystemMetricsSource(),
+                _ => null
+            };
+
+            var actions = new DelegateUiActionHost(InvokeCardAction);
+            var view = UiCardHost.Build(cardId, data, actions, out var reason);
+            if (view != null)
+                return WrapWidget(UiCardHost.ResolveTitle(view.Document, data), view.Element, item);
+
+            return WrapWidget(Framework.Lang.T(fallbackTitleKey), DeclFailedTip(cardId, reason), item);
         }
 
-        private UIElement BuildUsageStatsWidget(PanelItem item)
+        /// <summary>
+        /// 声明不可用时的降级内容：**把原因写给用户看**（不是空白卡片），完整原因进日志与 Tooltip。
+        /// 与 ADR-0018 §6 的降级基调一致：绝不显示伪造的空值。
+        /// 两处降级（<see cref="BuildYamlCard"/> 与每日活跃，后者自建 ModuleControl 不走 WrapWidget）共用它。
+        /// </summary>
+        private static TextBlock DeclFailedTip(string cardId, string? reason)
         {
-            var container = new StackPanel();
-            var btn = new Button
+            Framework.RuntimeLog.Warn("ui.yaml", $"卡片 {cardId} 降级（声明不可用）：{reason}");
+            var tip = new TextBlock
             {
-                Content = Framework.Lang.T("nativePanel.viewUsageStatistics"),
-                Height = 28,
-                Margin = new Thickness(0, 3, 0, 3),
-                Cursor = Cursors.Hand
+                Text = Framework.Lang.TF("nativePanel.cardDeclFailed", cardId),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(6),
+                ToolTip = reason
             };
-            btn.Click += (s, e) => UsageStatsButton_Click(s, e);
-            container.Children.Add(btn);
+            tip.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
+            tip.SetResourceReference(TextBlock.FontSizeProperty, "FontSizeSmall");
+            return tip;
+        }
 
-            var taskbarBtn = new Button
+        /// <summary>YAML 里 <c>events.click</c> 的动作名 → 本面板的既有处理器。未知动作名返回 false（渲染器会记日志）。</summary>
+        private bool InvokeCardAction(string action)
+        {
+            switch (action)
             {
-                Content = Framework.Lang.T("nativePanel.taskbarMarker"),
-                Height = 28,
-                Margin = new Thickness(0, 3, 0, 3),
-                Cursor = Cursors.Hand
-            };
-            taskbarBtn.Click += (s, e) => TaskbarOverlayButton_Click(s, e);
-            container.Children.Add(taskbarBtn);
-
-            return WrapWidget(Framework.Lang.T("nativePanel.usageStatistics"), container, item);
+                case "usage-stats.open": UsageStatsButton_Click(this, new RoutedEventArgs()); return true;
+                case "usage-stats.taskbar": TaskbarOverlayButton_Click(this, new RoutedEventArgs()); return true;
+                default: return false;
+            }
         }
 
         private UIElement BuildAIChatWidget(PanelItem item)
@@ -2077,153 +2099,10 @@ namespace SideDesk.Controls
 
         #region 信号灯面板
 
-        /// <summary>根据样式创建灯形状控件（lit 为考虑变量条件后的实际点亮状态）</summary>
-        private FrameworkElement CreateLightShape(SignalLightItem light, bool lit)
-        {
-            var size = light.Size;
-            var shape = light.LightStyle switch
-            {
-                "Square" => (System.Windows.Shapes.Shape)new System.Windows.Shapes.Rectangle
-                {
-                    Width = size, Height = size,
-                    RadiusX = size * 0.15, RadiusY = size * 0.15
-                },
-                "Pixel" => new System.Windows.Shapes.Rectangle
-                {
-                    Width = size, Height = size,
-                    RadiusX = 0, RadiusY = 0
-                },
-                _ => new System.Windows.Shapes.Ellipse
-                {
-                    Width = size, Height = size
-                }
-            };
-            ApplyLightVisual(shape, light, lit);
 
-            shape.Cursor = Cursors.Hand;
-            shape.MouseLeftButtonUp += (s, e) =>
-            {
-                light.IsOn = !light.IsOn;
-                _configManager?.Save();
-                // 重新渲染整个面板
-                if (shape.Parent is Panel parentPanel)
-                {
-                    // 通过重新调用 RenderPanels 来刷新
-                    RenderPanels();
-                }
-            };
 
-            var lightMenu = new ContextMenu();
-            // 右键单个灯：编辑灯信息 / 删除该灯
-            var detailMi = new MenuItem { Header = Framework.Lang.T("common.edit") };
-            detailMi.Click += (s, e) =>
-            {
-                ShowSignalLightDetailDialog(light);
-                _configManager?.Save();
-                RenderPanels();
-            };
-            lightMenu.Items.Add(detailMi);
-            var delLightMi = new MenuItem { Header = Framework.Lang.T("common.delete") };
-            delLightMi.Click += (s, e) =>
-            {
-                var owner = FindSignalLightOwner(light);
-                owner?.SignalLights?.Remove(light);
-                _configManager?.Save();
-                RenderPanels();
-            };
-            lightMenu.Items.Add(delLightMi);
-            lightMenu.Items.Add(new Separator());
-            var editMi = new MenuItem { Header = Framework.Lang.T("nativePanel.setSignalLight") };
-            editMi.Click += (s, e) =>
-            {
-                var owner = FindSignalLightOwner(light);
-                if (owner != null) ShowSignalLightEditDialog(owner);
-            };
-            lightMenu.Items.Add(editMi);
-            shape.ContextMenu = lightMenu;
 
-            return shape;
-        }
 
-        /// <summary>设置灯形状的点亮/熄灭视觉（填充色 + 发光）。
-        /// 熄灭态不再用统一深灰，而是把灯的原色去掉白色分量后等比压暗，保留色相与饱和度，
-        /// 使红/黄/绿在关闭时仍能一眼看出原本的颜色（只是明显更暗、无发光）。</summary>
-        private static void ApplyLightVisual(System.Windows.Shapes.Shape shape, SignalLightItem light, bool lit)
-        {
-            var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(light.Color);
-            if (lit)
-            {
-                shape.Fill = new SolidColorBrush(color);
-                shape.Effect = new System.Windows.Media.Effects.DropShadowEffect
-                {
-                    Color = color,
-                    BlurRadius = light.Size * 0.4,
-                    ShadowDepth = 0,
-                    Opacity = 0.7
-                };
-            }
-            else
-            {
-                // 去白分量（min 通道归零）得到纯色相，再压暗到最大通道≈130：明显暗于点亮态（读作“熄灭”），但原色可辨
-                int min = Math.Min(color.R, Math.Min(color.G, color.B));
-                int r = color.R - min, g = color.G - min, b = color.B - min;
-                int max = Math.Max(r, Math.Max(g, b));
-                var dim = max <= 0
-                    ? System.Windows.Media.Color.FromRgb((byte)(color.R * 0.4), (byte)(color.G * 0.4), (byte)(color.B * 0.4)) // 纯灰阶无色相：整体压暗，避免全黑丢层次
-                    : System.Windows.Media.Color.FromRgb((byte)(r * (130.0 / max)), (byte)(g * (130.0 / max)), (byte)(b * (130.0 / max)));
-                shape.Fill = new SolidColorBrush(dim);
-                shape.Effect = null;
-            }
-        }
-
-        /// <summary>判断单个信号灯条件是否满足：Op = 等于/大于/小于/不存在；EQ/GT/LT 在变量缺失时不满足</summary>
-        private static bool SignalCondMet(SignalLightCondition c)
-        {
-            if (string.IsNullOrEmpty(c.VarKey)) return false;
-            var src = Services.DataPollingService.Instance.FindItemByVarKey(c.VarKey);
-            var missing = src == null || string.IsNullOrEmpty(src.Value) || src.Value == "--";
-            if (string.Equals(c.Op, "MISSING", StringComparison.OrdinalIgnoreCase)) return missing;
-            // 与上面的 missing 等价（MISSING 分支已在前面返回）：值缺失/为空/占位符 "--" 时不满足
-            string rawValue = src?.Value ?? "";
-            if (rawValue.Length == 0 || rawValue == "--") return false;
-            var val = rawValue.Trim();
-            var expect = (c.Value ?? "").Trim();
-            if (string.Equals(c.Op, "GT", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(c.Op, "LT", StringComparison.OrdinalIgnoreCase))
-            {
-                // 数值比较优先（值文本中提取数字），非数值回退字符串序比较
-                var a = ExtractNumber(val);
-                var b = ExtractNumber(expect);
-                var cmp = a != null && b != null
-                    ? a.Value.CompareTo(b.Value)
-                    : string.CompareOrdinal(val, expect);
-                return string.Equals(c.Op, "GT", StringComparison.OrdinalIgnoreCase) ? cmp > 0 : cmp < 0;
-            }
-            return string.Equals(val, expect, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>从值文本提取数字（优先整串解析，否则取首个数字串），失败返回 null</summary>
-        private static double? ExtractNumber(string s)
-        {
-            s = s.Trim();
-            if (double.TryParse(s, out var d)) return d;
-            var m = System.Text.RegularExpressions.Regex.Match(s, @"-?\d+(\.\d+)?");
-            return m.Success && double.TryParse(m.Value, out var v) ? v : null;
-        }
-
-        /// <summary>条件组判定：OR 任一满足 / AND 全部满足（空组不满足）</summary>
-        private static bool SignalCondsMet(List<SignalLightCondition>? conds, string mode)
-        {
-            if (conds == null || conds.Count == 0) return false;
-            var and = string.Equals(mode, "AND", StringComparison.OrdinalIgnoreCase);
-            foreach (var c in conds)
-            {
-                var met = SignalCondMet(c);
-                if (and && !met) return false;
-                if (!and && met) return true;
-            }
-            return and;
-        }
 
         /// <summary>查找包含指定信号灯的 PanelItem（含子面板）</summary>
         private PanelItem? FindSignalLightOwner(SignalLightItem light)
@@ -2250,110 +2129,76 @@ namespace SideDesk.Controls
                 new() { Color = "#44CC44", Size = 36, Icon = "", IsOn = true }
             };
 
-            var container = new StackPanel();
-            var shapeRefs = new List<(SignalLightItem light, System.Windows.Shapes.Shape shape)>();
-            DispatcherTimer? blinkTimer = null;
+            // ===== 视觉与状态机：SignalLightBoard 宿主节点（自绘批次）=====
+            // 灯形/亮灭/闪烁/条件求值/双定时器/订阅全部在节点里，生命周期自包含。
+            var source = new SignalLightSource(item);
+            var view = UiCardHost.Build("signal-light", source, null, out var reason);
+            if (view == null)
+                return WrapWidget(Framework.Lang.T("nativePanel.signalLight"),
+                    DeclFailedTip("signal-light", reason), item,
+                    () => ShowSignalLightEditDialog(item), null, Framework.Lang.T("nativePanel.setSignalLight"));
 
-            // 闪烁相位：按各灯频率由系统时钟计算亮/灭半周期
-            bool BlinkPhaseOn(SignalLightItem light)
+            // ===== 每灯交互：宿主 Wire（需要对话框与配置保存，节点不碰）=====
+            // 位置对应是节点的契约：灯容器第 i 个孩子 = lights[i]（每盏一个 StackPanel，最后一个孩子是形状）。
+            var board = (SignalLightBoardNode)((FrameworkElement)view.Element).Tag;
+            var lightsPanel = board.LightsPanel;
+            var lights = item.SignalLights!;
+            for (int i = 0; i < lightsPanel.Children.Count && i < lights.Count; i++)
             {
-                var intervalMs = (long)(Math.Max(0.1, light.BlinkIntervalSeconds) * 1000);
-                return Environment.TickCount64 / intervalMs % 2 == 0;
+                if (lightsPanel.Children[i] is not StackPanel lightContainer) continue;
+                if (lightContainer.Children.Count == 0 ||
+                    lightContainer.Children[^1] is not System.Windows.Shapes.Shape shape) continue;
+                WireSignalLight(item, lights[i], shape, board);
             }
 
-            // 状态优先级：闪烁 > 关 > 开 > 手动 IsOn；变量值更新或闪烁计时触发时重算视觉
-            void RefreshVisuals()
+            return WrapWidget(Framework.Lang.T("nativePanel.signalLight"), view.Element, item,
+                () => ShowSignalLightEditDialog(item), null, Framework.Lang.T("nativePanel.setSignalLight"));
+        }
+
+        /// <summary>
+        /// 把一盏灯的点击与右键菜单接到节点渲染出的形状上（视觉在节点，行为在宿主）。
+        /// 点击切换改为**定向刷新**（node.Refresh，只重算视觉）—— 旧实现 RenderPanels 全量重建。
+        /// </summary>
+        private void WireSignalLight(PanelItem item, SignalLightItem light,
+            System.Windows.Shapes.Shape shape, SignalLightBoardNode board)
+        {
+            shape.Cursor = Cursors.Hand;
+            shape.MouseLeftButtonUp += (_, _) =>
             {
-                bool anyBlink = false;
-                foreach (var (light, shape) in shapeRefs)
-                {
-                    bool lit;
-                    if (SignalCondsMet(light.BlinkConditions, light.BlinkConditionMode)) { anyBlink = true; lit = BlinkPhaseOn(light); }
-                    else if (SignalCondsMet(light.OffConditions, light.OffConditionMode)) lit = false;
-                    else if (SignalCondsMet(light.OnConditions, light.OnConditionMode)) lit = true;
-                    else lit = light.IsOn;
-                    ApplyLightVisual(shape, light, lit);
-                }
-                if (anyBlink && blinkTimer == null)
-                {
-                    blinkTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-                    blinkTimer.Tick += (s, e) => RefreshVisuals();
-                    blinkTimer.Start();
-                }
-                else if (!anyBlink && blinkTimer != null)
-                {
-                    blinkTimer.Stop();
-                    blinkTimer = null;
-                }
-            }
-
-            void RenderLights()
-            {
-                container.Children.Clear();
-                shapeRefs.Clear();
-                var hAlign = item.SignalLightAlignment switch
-                {
-                    "Left" => HorizontalAlignment.Left,
-                    "Right" => HorizontalAlignment.Right,
-                    _ => HorizontalAlignment.Center
-                };
-                var lightsPanel = item.SignalLightVertical
-                    ? (Panel)new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = hAlign }
-                    : new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = hAlign };
-
-                foreach (var light in item.SignalLights)
-                {
-                    var lightContainer = new StackPanel
-                    {
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        Margin = new Thickness(item.SignalLightSpacing, 4, item.SignalLightSpacing, 4)
-                    };
-
-                    // 图标（灯上方）
-                    if (!string.IsNullOrEmpty(light.Icon))
-                    {
-                        var iconBlock = new Emoji.Wpf.TextBlock
-                        {
-                            Text = light.Icon,
-                            FontSize = light.Size * 0.5,
-                            HorizontalAlignment = HorizontalAlignment.Center,
-                            Margin = new Thickness(0, 0, 0, 2)
-                        };
-                        lightContainer.Children.Add(iconBlock);
-                    }
-
-                    var shape = CreateLightShape(light, light.IsOn);
-                    if (shape is System.Windows.Shapes.Shape s) shapeRefs.Add((light, s));
-                    lightContainer.Children.Add(shape);
-                    lightsPanel.Children.Add(lightContainer);
-                }
-
-                container.Children.Add(lightsPanel);
-                RefreshVisuals();
-            }
-
-            RenderLights();
-
-            // 变量值更新时重新评估灯状态；控件卸载时取消订阅、停表（RenderPanels 会重建 UI）
-            Action<string, string> dataHandler = (id, val) => Dispatcher.InvokeAsync(() => RefreshVisuals());
-            Services.DataPollingService.Instance.DataUpdated += dataHandler;
-
-            // 定时监控（每 1 秒）：重算三态条件，保证变量缺失/未被轮询等场景也能及时激活状态
-            var monitorTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            monitorTimer.Tick += (s, e) => RefreshVisuals();
-            monitorTimer.Start();
-
-            container.Unloaded += (s, e) =>
-            {
-                Services.DataPollingService.Instance.DataUpdated -= dataHandler;
-                monitorTimer.Stop();
-                blinkTimer?.Stop();
-                blinkTimer = null;
+                light.IsOn = !light.IsOn;
+                _configManager?.Save();
+                board.Refresh();
             };
 
-            // 每个信号灯卡片只有一组灯（单个 PanelItem 内记录多个灯），菜单项用“设置信号灯”更达意
-            return WrapWidget(Framework.Lang.T("nativePanel.signalLight"), container, item, () => ShowSignalLightEditDialog(item), null, Framework.Lang.T("nativePanel.setSignalLight"));
+            var lightMenu = new ContextMenu();
+            var detailMi = new MenuItem { Header = Framework.Lang.T("common.edit") };
+            detailMi.Click += (_, _) =>
+            {
+                ShowSignalLightDetailDialog(light);
+                _configManager?.Save();
+                board.Refresh();
+            };
+            lightMenu.Items.Add(detailMi);
+            var delLightMi = new MenuItem { Header = Framework.Lang.T("common.delete") };
+            delLightMi.Click += (_, _) =>
+            {
+                var owner = FindSignalLightOwner(light);
+                owner?.SignalLights?.Remove(light);
+                _configManager?.Save();
+                RenderPanels();
+            };
+            lightMenu.Items.Add(delLightMi);
+            lightMenu.Items.Add(new Separator());
+            var editMi = new MenuItem { Header = Framework.Lang.T("nativePanel.setSignalLight") };
+            editMi.Click += (_, _) =>
+            {
+                var owner = FindSignalLightOwner(light);
+                if (owner != null) ShowSignalLightEditDialog(owner);
+            };
+            lightMenu.Items.Add(editMi);
+            shape.ContextMenu = lightMenu;
         }
+
 
         private void ShowSignalLightEditDialog(PanelItem item)
         {
@@ -5339,38 +5184,10 @@ namespace SideDesk.Controls
 
         #region 添加卡片菜单事件
 
-        /// <summary>根据处理方法名调用对应的添加卡片处理函数（供 AddCardDialog 使用）</summary>
-        internal void InvokeAddCardHandler(string handlerName)
-        {
-            var args = new RoutedEventArgs();
-            switch (handlerName)
-            {
-                case "AddGroupPanel_Click": AddGroupPanel_Click(this, args); break;
-                case "AddQuickGroupPanel_Click": AddQuickGroupPanel_Click(this, args); break;
-                case "AddStickyNotesPanel_Click": AddStickyNotesPanel_Click(this, args); break;
-                case "AddTodoPanel_Click": AddTodoPanel_Click(this, args); break;
-                case "AddClipboardPanel_Click": AddClipboardPanel_Click(this, args); break;
-                case "AddSystemMonitorPanel_Click": AddSystemMonitorPanel_Click(this, args); break;
-                case "AddScreenTimePanel_Click": AddScreenTimePanel_Click(this, args); break;
-                case "AddFileAreaPanel_Click": AddFileAreaPanel_Click(this, args); break;
-                case "AddDataDashboard_Click": AddDataDashboard_Click(this, args); break;
-                case "AddTimerPanel_Click": AddTimerPanel_Click(this, args); break;
-                case "AddCountdownPanel_Click": AddCountdownPanel_Click(this, args); break;
-                case "AddPomodoroPanel_Click": AddPomodoroPanel_Click(this, args); break;
-                case "AddSignalLightPanel_Click": AddSignalLightPanel_Click(this, args); break;
-                case "AddCheckInPanel_Click": AddCheckInPanel_Click(this, args); break;
-                case "AddDailyActivityPanel_Click": AddDailyActivityPanel_Click(this, args); break;
-                case "AddCalendarPanel_Click": AddCalendarPanel_Click(this, args); break;
-                case "AddFriendPanel_Click": AddFriendPanel_Click(this, args); break;
-                case "AddWebBaiduPanel_Click": AddWebBaiduPanel_Click(this, args); break;
-                case "AddFromTeamLibrary_Click": AddFromTeamLibrary_Click(this, args); break;
-            }
-        }
-
         /// <summary>显示添加卡片对话框</summary>
         private void ShowAddCardDialog()
         {
-            var dialog = new AddCardDialog(handlerName => InvokeAddCardHandler(handlerName))
+            var dialog = new AddCardDialog(BuildCardCatalog())
             {
                 Owner = Window.GetWindow(this)
             };
@@ -5625,18 +5442,7 @@ namespace SideDesk.Controls
             PopulateDataBlockMenu(menu, tpl => AddDataBlockPanel(tpl), () =>
             {
                 var customItem = ShowAddDashboardItemDialog();
-                if (customItem != null)
-                {
-                    if (_currentWindowConfig == null || _configManager == null) return;
-                    var newPanel = new PanelItem
-                    {
-                        Type = PanelType.DataDashboard,
-                        Title = Framework.Lang.T("common.dataDashboard"),
-                        DashboardItems = new List<DataDashboardItem> { customItem }
-                    };
-                    AddTopLevelPanel(newPanel);
-                    Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                }
+                if (customItem != null) AddDashboardItemToCurrentWindow(customItem);
             });
         }
 
@@ -5699,17 +5505,10 @@ namespace SideDesk.Controls
             Value = "--"
         };
 
-        /// <summary>根据模版新建一个包含单个数据项的数据看板卡片</summary>
+        /// <summary>把数据项落进当前窗口的数据看板（复用已有容器；无则新建）—— 数据块模板路径</summary>
         private void AddDataBlockPanel(Models.DataTemplate tpl)
         {
-            if (_currentWindowConfig == null || _configManager == null) return;
-            var newPanel = new PanelItem
-            {
-                Type = PanelType.DataDashboard,
-                Title = Framework.Lang.T("common.dataDashboard"),
-                DashboardItems = new List<DataDashboardItem> { BuildDashboardItemFromTemplate(tpl) }
-            };
-            AddTopLevelPanel(newPanel);
+            AddDashboardItemToCurrentWindow(BuildDashboardItemFromTemplate(tpl));
         }
 
         /// <summary>从数据模板市场添加配置好的数据卡片（由 DataTemplateMarketBridge 本地桥在 UI 线程调用）</summary>
@@ -5726,26 +5525,13 @@ namespace SideDesk.Controls
             if (_currentWindowConfig == null || _configManager == null) return;
             var item = ShowAddDashboardItemDialog(null, marketTpl);
             if (item == null) return;
-            var newPanel = new PanelItem
-            {
-                Type = PanelType.DataDashboard,
-                Title = Framework.Lang.T("common.dataDashboard"),
-                DashboardItems = new List<DataDashboardItem> { item }
-            };
-            AddTopLevelPanel(newPanel);
-            Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+            AddDashboardItemToCurrentWindow(item);
         }
 
-        /// <summary>根据模版向分组内添加一个数据看板卡片</summary>
+        /// <summary>把模板数据项落进分组内已有的数据看板（无则新建一张）—— 分组不再一条数据一张卡</summary>
         private void AddDataBlockToGroup(PanelItem groupItem, Models.DataTemplate tpl, int insertIndex = -1)
         {
-            InsertChildPanel(groupItem, new PanelItem
-            {
-                Type = PanelType.DataDashboard,
-                DashboardItems = new List<DataDashboardItem> { BuildDashboardItemFromTemplate(tpl) }
-            }, insertIndex);
-            _configManager?.Save();
-            RenderPanels();
+            AddDashboardItemToGroup(groupItem, BuildDashboardItemFromTemplate(tpl), insertIndex);
         }
 
         private void AddTimerPanel_Click(object sender, RoutedEventArgs e)
@@ -6331,25 +6117,6 @@ namespace SideDesk.Controls
         #region 每日活跃面板
 
         /// <summary>活跃分钟数 → 等级 0~4</summary>
-        private int GetActivityLevel(double minutes)
-        {
-            if (minutes <= 0) return 0;
-            if (minutes < 30) return 1;
-            if (minutes < 120) return 2;
-            if (minutes < 240) return 3;
-            return 4;
-        }
-
-        /// <summary>活跃等级 → 格子颜色（绿色渐变，0 级使用主题边框色以适配亮/暗主题）</summary>
-        private Brush GetActivityLevelBrush(int level) => level switch
-        {
-            1 => new SolidColorBrush(Color.FromRgb(0x0E, 0x44, 0x29)),
-            2 => new SolidColorBrush(Color.FromRgb(0x00, 0x6D, 0x32)),
-            3 => new SolidColorBrush(Color.FromRgb(0x26, 0xA6, 0x41)),
-            4 => new SolidColorBrush(Color.FromRgb(0x39, 0xD3, 0x53)),
-            _ => (Brush)FindResource("BrushBorder")
-        };
-
         /// <summary>视图模式定义：显示名 → 存储键</summary>
         private static readonly (string Label, string Key)[] DailyActivityViews =
         {
@@ -6357,20 +6124,6 @@ namespace SideDesk.Controls
             (Framework.Lang.T("common.today"), "Today"),
             (Framework.Lang.T("nativePanel.thisWeek"), "Week")
         };
-
-        /// <summary>每日活跃取数统一入口：screen=本地屏幕使用分钟，其他类型=服务端独立数据（缓存，未缓存返回 null）</summary>
-        private double? GetDailyActivityValue(string? corpId, string type, DateTime date)
-        {
-            if (type == "screen")
-                return SideDesk.Windows.WindowUsageStats.GetActiveMinutesForDate(date);
-            return Services.DailyActivityService.Instance.TryGetCachedValue(corpId, type, date);
-        }
-
-        /// <summary>每日活跃数值展示文字：screen=时长格式，其他类型=纯数字</summary>
-        private static string FormatDailyActivityValue(string type, double value)
-            => type == "screen"
-                ? SideDesk.Windows.WindowUsageStats.FormatDuration(TimeSpan.FromMinutes(value), showSeconds: false)
-                : value.ToString("0.##");
 
         /// <summary>当前窗口的每日活跃作用域（团队窗口=团队，否则个人）</summary>
         private string? GetDailyActivityCorpId()
@@ -6413,12 +6166,20 @@ namespace SideDesk.Controls
                 EnsureDailyActivityLoaded(corpId, type, start, end);
             }
 
-            UIElement content = view switch
+            // 内容是 YAML 声明（视图分支是字符串比较，YAML 表达不了 —— 所以是三份声明，按 view 选）。
+            // **菜单仍留在宿主**：WrapWidget 会**复制**菜单项，而数据类型菜单是异步填充的，
+            // 复制之后再加的项不会出现；所以这里沿用旧做法直接建 ModuleControl + AddCustomMenuItem，
+            // YAML 只管内容区（计划的"混合"形态）。
+            var cardId = view switch
             {
-                "Today" => BuildDailyActivityToday(corpId, type),
-                "Week" => BuildDailyActivityWeek(corpId, type),
-                _ => BuildDailyActivityMonth(corpId, type)
+                "Today" => "daily-activity-today",
+                "Week" => "daily-activity-week",
+                _ => "daily-activity-month"
             };
+            var activitySource = new DailyActivitySource(corpId, type, view);
+            var cardView = UiCardHost.Build(cardId, activitySource, null, out var cardReason);
+            UIElement content = cardView?.Element
+                ?? DeclFailedTip($"daily-activity/{view}", cardReason);
 
             // ===== 右上角下拉菜单：数据类型 + 视图切换 + 刷新 =====
             var module = CreateModuleControl(Framework.Lang.T("common.dailyActivity"), item);
@@ -6488,266 +6249,8 @@ namespace SideDesk.Controls
             return module;
         }
 
-        /// <summary>每日活跃 — 今日视图：只显示当天，大格子 + 活跃时长摘要</summary>
-        private UIElement BuildDailyActivityToday(string? corpId, string type)
-        {
-            var today = DateTime.Today;
-            double minutes = GetDailyActivityValue(corpId, type, today) ?? 0;
-            int level = GetActivityLevel(minutes);
-            var weekNames = Framework.Lang.T("common.weekNamesCsv").Split(',');
 
-            var root = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
 
-            // 日期标题
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.TF("nativePanel.sym8cc3", today, weekNames[(int)today.DayOfWeek]),
-                FontSize = 12,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 0, 0, 8),
-                HorizontalAlignment = HorizontalAlignment.Center
-            });
-
-            // 大格子：活跃度色块 + 时长文字
-            var cell = new Border
-            {
-                Width = 64,
-                Height = 64,
-                CornerRadius = Services.ThemeTokens.Radius(8),
-                Background = GetActivityLevelBrush(level),
-                BorderBrush = (Brush)FindResource("BrushAccent"),
-                BorderThickness = new Thickness(1.5),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                ToolTip = minutes > 0
-                    ? Framework.Lang.TF("nativePanel.active", today, FormatDailyActivityValue(type, minutes))
-                    : Framework.Lang.TF("nativePanel.noActivityRecords", today)
-            };
-            cell.Child = new TextBlock
-            {
-                Text = minutes > 0
-                    ? FormatDailyActivityValue(type, minutes)
-                    : "—",
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = level > 0 ? Brushes.White : (Brush)FindResource("BrushTextMuted"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            root.Children.Add(cell);
-
-            // 摘要文字
-            root.Children.Add(new TextBlock
-            {
-                Text = minutes > 0 ? Framework.Lang.TF("nativePanel.activeToday", FormatDailyActivityValue(type, minutes)) : Framework.Lang.T("nativePanel.noActivityRecordsToday"),
-                FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextSec"),
-                Margin = new Thickness(0, 8, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Center
-            });
-
-            return root;
-        }
-
-        /// <summary>每日活跃 — 本周视图：一行一天，显示以今天为中心前后共5天</summary>
-        private UIElement BuildDailyActivityWeek(string? corpId, string type)
-        {
-            var today = DateTime.Today;
-            var weekNames = Framework.Lang.T("common.weekNamesCsv").Split(',');
-            var accent = (Brush)FindResource("BrushAccent");
-
-            var root = new StackPanel();
-
-            // 标题：日期范围
-            var start = today.AddDays(-2);
-            var end = today.AddDays(2);
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.TF("nativePanel.sym8b43", start, end),
-                FontSize = 12,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 0, 0, 6),
-                HorizontalAlignment = HorizontalAlignment.Left
-            });
-
-            // 逐日行：日期标签 + 活跃度色条 + 时长
-            for (int offset = -2; offset <= 2; offset++)
-            {
-                var date = today.AddDays(offset);
-                bool isToday = date == today;
-                bool isFuture = date > today;
-                double minutes = isFuture ? 0 : (GetDailyActivityValue(corpId, type, date) ?? 0);
-                int level = isFuture ? 0 : GetActivityLevel(minutes);
-
-                var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                // 日期标签
-                var label = new TextBlock
-                {
-                    Text = isToday ? Framework.Lang.TF("nativePanel.dateToday", date) : $"{date:M/d} {weekNames[(int)date.DayOfWeek]}",
-                    FontSize = FS(10),
-                    Foreground = isToday ? accent : (Brush)FindResource("BrushTextMuted"),
-                    FontWeight = isToday ? FontWeights.SemiBold : FontWeights.Normal,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                Grid.SetColumn(label, 0);
-                row.Children.Add(label);
-
-                // 活跃度色块
-                var cell = new Border
-                {
-                    Width = 14,
-                    Height = 14,
-                    CornerRadius = Services.ThemeTokens.Radius(3),
-                    Background = GetActivityLevelBrush(level),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(4, 0, 6, 0),
-                    ToolTip = isFuture
-                        ? Framework.Lang.TF("nativePanel.sym8c7c", date)
-                        : minutes > 0
-                            ? Framework.Lang.TF("nativePanel.active", date, FormatDailyActivityValue(type, minutes))
-                            : Framework.Lang.TF("nativePanel.noActivityRecords", date)
-                };
-                if (isToday)
-                {
-                    cell.BorderBrush = accent;
-                    cell.BorderThickness = new Thickness(1.5);
-                }
-                if (isFuture) cell.Opacity = 0.4;
-                Grid.SetColumn(cell, 1);
-                row.Children.Add(cell);
-
-                // 时长文字
-                var duration = new TextBlock
-                {
-                    Text = isFuture ? "" : minutes > 0
-                        ? FormatDailyActivityValue(type, minutes)
-                        : Framework.Lang.T("window.noRecords"),
-                    FontSize = FS(10),
-                    Foreground = (Brush)FindResource("BrushTextSec"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Opacity = isFuture ? 0.4 : 1
-                };
-                Grid.SetColumn(duration, 2);
-                row.Children.Add(duration);
-
-                root.Children.Add(row);
-            }
-
-            return root;
-        }
-
-        /// <summary>每日活跃 — 本月视图：以热力图形式展示当月每天的活跃度（每行 7 个格子 = 一周，周一起）</summary>
-        private UIElement BuildDailyActivityMonth(string? corpId, string type)
-        {
-            const double CellMargin = 2;   // 格子四周间距
-            const double MaxCell = 26;      // 格子最大边长（面板过宽时避免格子过大）
-
-            var today = DateTime.Today;
-            var first = new DateTime(today.Year, today.Month, 1);
-            int daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
-            // 周一起的前导空格数（DayOfWeek: 周日=0..周六=6 → 周一=0）
-            int leading = ((int)first.DayOfWeek + 6) % 7;
-
-            var root = new StackPanel();
-
-            // 月份标题
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.TF("nativePanel.sym69ad", today.Year, today.Month),
-                FontSize = 12,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 0, 0, 6),
-                HorizontalAlignment = HorizontalAlignment.Left
-            });
-
-            // 星期表头（一~日）——与格子同为 7 列，随宽度自适应铺满
-            var weekHeader = new UniformGrid
-            {
-                Columns = 7,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Margin = new Thickness(0, 0, 0, 3)
-            };
-            foreach (var wd in Framework.Lang.T("common.weekHeaderCharsCsv").Split(','))
-            {
-                weekHeader.Children.Add(new TextBlock
-                {
-                    Text = wd,
-                    FontSize = FS(9),
-                    TextAlignment = TextAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Opacity = 0.7
-                });
-            }
-            root.Children.Add(weekHeader);
-
-            // 日历格子：7 列自适应铺满可用宽度（不管卡片多宽，每行始终 7 个）
-            var grid = new UniformGrid
-            {
-                Columns = 7,
-                HorizontalAlignment = HorizontalAlignment.Stretch
-            };
-            var accent = (Brush)FindResource("BrushAccent");
-            // 前导空格（占位）
-            for (int i = 0; i < leading; i++)
-                grid.Children.Add(new Border { Margin = new Thickness(CellMargin), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top });
-
-            for (int day = 1; day <= daysInMonth; day++)
-            {
-                var date = new DateTime(today.Year, today.Month, day);
-                bool isFuture = date > today;
-                var cell = new Border
-                {
-                    Margin = new Thickness(CellMargin),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    CornerRadius = Services.ThemeTokens.Radius(3)
-                };
-
-                if (isFuture)
-                {
-                    cell.Background = GetActivityLevelBrush(0);
-                    cell.Opacity = 0.4;
-                    cell.ToolTip = Framework.Lang.TF("nativePanel.sym8c7c", date);
-                }
-                else
-                {
-                    double minutes = GetDailyActivityValue(corpId, type, date) ?? 0;
-                    int level = GetActivityLevel(minutes);
-                    cell.Background = GetActivityLevelBrush(level);
-                    cell.ToolTip = minutes > 0
-                        ? Framework.Lang.TF("nativePanel.active", date, FormatDailyActivityValue(type, minutes))
-                        : Framework.Lang.TF("nativePanel.noActivityRecords", date);
-                }
-
-                // 今天：高亮描边
-                if (date == today)
-                {
-                    cell.BorderBrush = accent;
-                    cell.BorderThickness = new Thickness(1.5);
-                }
-
-                grid.Children.Add(cell);
-            }
-
-            // 动态计算：7 列平分可用宽度，格子保持正方形（受 MaxCell 限制）
-            grid.SizeChanged += (s, e) =>
-            {
-                double w = e.NewSize.Width;
-                if (w <= 0) return;
-                double inner = w / 7.0 - CellMargin * 2;
-                if (inner > MaxCell) inner = MaxCell;
-                if (inner < 2) inner = 2;
-                foreach (var child in grid.Children)
-                    if (child is Border b) { b.Width = inner; b.Height = inner; }
-            };
-            root.Children.Add(grid);
-
-            return root;
-        }
 
         // ==================== 日历卡片 ====================
 
@@ -6774,7 +6277,8 @@ namespace SideDesk.Controls
             var weekNames = Framework.Lang.T("common.weekNamesCsv").Split(',');
             var subText = new TextBlock
             {
-                Text = Framework.Lang.TF("nativePanel.sym1613", today.Year, today.Month, weekNames[(int)today.DayOfWeek]),
+                // i18n 契约（2026-09-29 修）：{0:MMMM yyyy} 期望 DateTime，旧代码传 int 月份
+                Text = Framework.Lang.TF("nativePanel.sym1613", new DateTime(today.Year, today.Month, 1), weekNames[(int)today.DayOfWeek]),
                 FontSize = 11,
                 Foreground = (Brush)FindResource("BrushTextSec"),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -6800,8 +6304,11 @@ namespace SideDesk.Controls
             for (int i = 6; i >= 0; i--)
             {
                 var day = DateTime.Today.AddDays(-i);
-                double? v = GetDailyActivityValue(dotCorpId, dotType, day);
-                if (v is > 0) AddActivityDot(dotsPanel, GetActivityLevelBrush(GetActivityLevel(v.Value)));
+                double? v = SideDesk.UI.Yaml.Cards.DailyActivitySource.MinutesFor(dotCorpId, dotType, day);
+                if (v is > 0)
+                    AddActivityDot(dotsPanel,
+                        SideDesk.UI.Yaml.Cards.DailyActivitySource.LevelBrush(
+                            SideDesk.UI.Yaml.Cards.DailyActivitySource.Level(v.Value)));
             }
 
             // ===== 悬停弹出完整月历 =====
@@ -7559,76 +7066,6 @@ namespace SideDesk.Controls
             {
                 mouseDistText.Text = $"🖱 {MouseHookService.FormatDistance(distance)}";
                 mouseDistText.ToolTip = FormatMouseDistanceTooltip(distance);
-            });
-        }
-
-        /// <summary>通用系统指标数字块：图标自带语义、撑满整行、Accent 底色。</summary>
-        private Button CreateMetricCard(string content, string toolTip)
-        {
-            return new Button
-            {
-                Content = content,
-                ToolTip = toolTip,
-                Height = 28,
-                Margin = new Thickness(4, 2, 4, 2), Padding = new Thickness(2),
-                Background = (Brush)FindResource("BrushAccent"),
-                Foreground = (Brush)FindResource("BrushTextMain"), BorderThickness = new Thickness(0),
-                FontSize = 12, FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Center
-            };
-        }
-
-        private static string FormatMemGB(ulong bytes) => $"{bytes / 1073741824.0:0.0} GB";
-
-        /// <summary>字节/秒 速率格式化：不足 1KB 显示 0K，KB 级取整，MB 级一位小数。</summary>
-        private static string FormatNetRate(double bytesPerSec)
-        {
-            if (bytesPerSec < 1024) return "0K";
-            if (bytesPerSec < 1048576) return $"{bytesPerSec / 1024:0}K";
-            return $"{bytesPerSec / 1048576:0.0}M";
-        }
-
-        // CPU / 内存 / 网络三块的可见文本与 ToolTip 生成（仅用图标+数字+单位，无翻译词）
-        private static string CpuText(SystemMetrics? m) => m == null || m.CpuPercent < 0 ? "🖥 --" : $"🖥 {m.CpuPercent:0}%";
-        private static string CpuTip(SystemMetrics? m) => m == null || m.CpuPercent < 0 ? "CPU --" : $"CPU {m.CpuPercent:0}%";
-        private static string MemText(SystemMetrics? m) => m == null || m.MemoryTotalBytes == 0 ? "🧠 --" : $"🧠 {m.MemoryPercent}%";
-        private static string MemTip(SystemMetrics? m) => m == null || m.MemoryTotalBytes == 0 ? "RAM --"
-            : $"{FormatMemGB(m.MemoryUsedBytes)} / {FormatMemGB(m.MemoryTotalBytes)} ({m.MemoryPercent}%)";
-        private static string NetText(SystemMetrics? m) => m == null ? "🌐 --" : $"🌐 {FormatNetRate(m.NetDownBytesPerSec + m.NetUpBytesPerSec)}/s";
-        private static string NetTip(SystemMetrics? m) => m == null ? "NET --"
-            : $"↓ {FormatNetRate(m.NetDownBytesPerSec)}/s  ↑ {FormatNetRate(m.NetUpBytesPerSec)}/s";
-
-        private void CreateCpuPanel(StackPanel container)
-        {
-            var m = SystemMetricsService.Instance.Last;
-            _cpuValueButton = CreateMetricCard(CpuText(m), CpuTip(m));
-            container.Children.Add(_cpuValueButton);
-        }
-
-        private void CreateMemoryPanel(StackPanel container)
-        {
-            var m = SystemMetricsService.Instance.Last;
-            _memoryValueButton = CreateMetricCard(MemText(m), MemTip(m));
-            container.Children.Add(_memoryValueButton);
-        }
-
-        private void CreateNetworkPanel(StackPanel container)
-        {
-            var m = SystemMetricsService.Instance.Last;
-            _netValueButton = CreateMetricCard(NetText(m), NetTip(m));
-            container.Children.Add(_netValueButton);
-        }
-
-        /// <summary>系统指标更新回调（后台线程触发）：切回 UI 线程刷新 CPU/内存/网络三块；无对应卡片（引用为空）时跳过。</summary>
-        private void OnSystemMetricsChanged(SystemMetrics m)
-        {
-            if (_cpuValueButton == null && _memoryValueButton == null && _netValueButton == null) return;
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (_cpuValueButton != null) { _cpuValueButton.Content = CpuText(m); _cpuValueButton.ToolTip = CpuTip(m); }
-                if (_memoryValueButton != null) { _memoryValueButton.Content = MemText(m); _memoryValueButton.ToolTip = MemTip(m); }
-                if (_netValueButton != null) { _netValueButton.Content = NetText(m); _netValueButton.ToolTip = NetTip(m); }
             });
         }
 
@@ -8542,183 +7979,78 @@ namespace SideDesk.Controls
         {
             item.DashboardItems ??= new List<DataDashboardItem>();
 
-            // 数据项容器：根据 DashboardColumns 使用 UniformGrid 实现多列等宽布局
+            // ===== 视觉：YAML 声明（data-dashboard.yaml）=====
+            // 混合形态：声明只管每张数据项卡片的视觉（标签/值/用户样式经绑定直通）；
+            // 每项的右键菜单、点击开网址这些**需要 DataDashboardItem 对象身份**的行为留在宿主
+            // —— 声明里的动作名是静态的，表达不了"这一项的这一条"。数据更新订阅在数据源里
+            // （DataDashboardSource，经重求值实现与旧实现等价的定向更新）。
             int cols = Math.Clamp(item.DashboardColumns, 1, 4);
-            var contentPanel = new System.Windows.Controls.Primitives.UniformGrid { Columns = cols };
+            var source = new SideDesk.UI.Yaml.Cards.DataDashboardSource(item.DashboardItems, cols);
+            var view = UiCardHost.Build("data-dashboard", source, null, out var reason);
+            if (view == null)
+                return WrapWidget(Framework.Lang.T("nativePanel.dataDashboardAlt"),
+                    DeclFailedTip("data-dashboard", reason), item);
 
-            // 数据项列表
-            if (item.DashboardItems != null && item.DashboardItems.Count > 0)
+            // 订阅生命周期：RenderPanels 重建 UI 时旧视图的 Unloaded 触发 → 数据源退订
+            // DataUpdated。不退订 = 每次重渲染多一份回调（泄漏 + 重复刷新）。
+            ((FrameworkElement)view.Element).Unloaded += (_, _) => source.Dispose();
+
+            // ===== 行为：宿主把每项的菜单与点击接到渲染出的元素上 =====
+            // 位置对应是 Repeat 的契约：第 i 个孩子 = d.items 的第 i 项（模板只有一个 Box）。
+            if (view.Element is System.Windows.Controls.Panel grid && item.DashboardItems.Count > 0)
             {
-                foreach (var dashItem in item.DashboardItems)
+                for (int i = 0; i < grid.Children.Count && i < item.DashboardItems.Count; i++)
                 {
-                    var card = new StackPanel
-                    {
-                        Margin = new Thickness(4, 4, 4, 4),
-                        Cursor = Cursors.Hand,
-                        Background = Brushes.Transparent,
-                    };
-
-                    var labelBlock = new Emoji.Wpf.TextBlock
-                    {
-                        Text = dashItem.Label,
-                        FontSize = dashItem.LabelFontSize > 0 ? dashItem.LabelFontSize : 11,
-                        FontWeight = dashItem.LabelBold ? FontWeights.Bold : FontWeights.Normal,
-                        Foreground = ApplyDashColor(dashItem.LabelColor, "BrushTextSec")
-                    };
-                    card.Children.Add(labelBlock);
-
-                    var valueBlock = new Emoji.Wpf.TextBlock
-                    {
-                        Text = dashItem.Value ?? "--",
-                        FontSize = dashItem.ValueFontSize > 0 ? dashItem.ValueFontSize : 16,
-                        FontWeight = dashItem.ValueBold ? FontWeights.Bold : FontWeights.Normal,
-                        Foreground = ApplyDashColor(dashItem.ValueColor, "BrushTextMain"),
-                        Tag = dashItem.Id
-                    };
-                    card.Children.Add(valueBlock);
-
-                    // 应用水平对齐（标题/值各自对齐）与值格式
-                    ApplyDashboardItemStyle(dashItem, card, labelBlock, valueBlock);
-
-                    // 右键菜单：立即更新数据 + 删除数据项
-                    var capturedDash = dashItem;
-                    var dashItemMenu = new ContextMenu();
-
-                    var refreshItem = new MenuItem { Header = Framework.Lang.T("data.updateNow") };
-                    refreshItem.Click += async (s, e) =>
-                    {
-                        try
-                        {
-                            // 引用项刷新其指向的实际轮询数据项
-                            var target = string.IsNullOrEmpty(capturedDash.RefVarKey)
-                                ? capturedDash
-                                : Services.DataPollingService.Instance.FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
-                            await Services.DataPollingService.Instance.RefreshItemAsync(target);
-                        }
-                        catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataDashboard] manual refresh failed {capturedDash.Label}: {ex.Message}"); }
-                    };
-                    dashItemMenu.Items.Add(refreshItem);
-
-                    var editStyleItem = new MenuItem { Header = Framework.Lang.T("nativePanel.editStyle") };
-                    editStyleItem.Click += (s, e) =>
-                    {
-                        if (ShowDashboardItemStyleDialog(capturedDash))
-                        {
-                            // 定向更新当前数据项卡片的样式，避免 RenderPanels() 全量重建导致整个窗口重载
-                            ApplyDashboardItemStyle(capturedDash, card, labelBlock, valueBlock);
-                        }
-                    };
-                    dashItemMenu.Items.Add(editStyleItem);
-
-                    var editItem = new MenuItem { Header = Framework.Lang.T("nativePanel.editDataItem") };
-                    editItem.Click += (s, e) =>
-                    {
-                        string? oldRefVarKey = capturedDash.RefVarKey;
-                        var updated = ShowAddDashboardItemDialog(capturedDash);
-                        if (updated != null)
-                        {
-                            _configManager?.Save();
-                            if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                            // 引用目标变化（含旧式配置项转为引用）需重建 UI 重新订阅数据源更新；
-                            // 否则仅定向更新名称，避免 RenderPanels() 全量重建导致浏览器面板 reload、闪烁。
-                            if (!string.Equals(oldRefVarKey, updated.RefVarKey, StringComparison.Ordinal))
-                            {
-                                RenderPanels();
-                            }
-                            else
-                            {
-                                labelBlock.Text = updated.Label;
-                            }
-                        }
-                    };
-                    dashItemMenu.Items.Add(editItem);
-
-                    var dashItemDel = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteDataItem") };
-                    dashItemDel.Click += (s, e) =>
-                    {
-                        item.DashboardItems?.Remove(capturedDash);
-                        _configManager?.Save();
-                        if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                        RenderPanels();
-                    };
-                    dashItemMenu.Items.Add(dashItemDel);
-                    card.ContextMenu = dashItemMenu;
-
-                    // 点击卡片以 app 模式打开目标网址（干净独立窗口，不在主浏览器开标签页）
-                    card.MouseLeftButtonUp += (s, e) =>
-                    {
-                        Services.DataPollingService.Instance.OpenItemUrlInAppMode(capturedDash);
-                    };
-
-                    contentPanel.Children.Add(card);
-
-                    // 启动定时刷新
-                    StartDashboardItemRefresh(dashItem, valueBlock);
+                    var dashItem = item.DashboardItems[i];
+                    if (grid.Children[i] is not FrameworkElement cell) continue;
+                    WireDashboardItemBehaviors(item, dashItem, cell, source);
                 }
             }
-            else
-            {
-                contentPanel.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noDataItemsEdit"),
-                    FontSize = 12,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Margin = new Thickness(0, 4, 0, 4)
-                });
-            }
 
-            // 添加数据项回调
+            // ===== 外壳：SkipWrapper 直出内容，否则 ModuleControl + 卡片级菜单 =====
             void AddDashItem()
             {
                 var newItem = ShowAddDashboardItemDialog();
-                if (newItem != null)
-                {
-                    item.DashboardItems ??= new List<DataDashboardItem>();
-                    item.DashboardItems.Add(newItem);
-                    _configManager?.Save();
-                    if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                    RenderPanels();
-                }
+                if (newItem == null) return;
+                item.DashboardItems ??= new List<DataDashboardItem>();
+                item.DashboardItems.Add(newItem);
+                _configManager?.Save();
+                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                RenderPanels();
             }
 
-            // SkipWrapper：分组内直接返回内容
             if (item.SkipWrapper)
             {
-                if (_isEditMode)
+                if (!_isEditMode) return view.Element;
+                var addBtn = new Button
                 {
-                    var addBtn = new Button
-                    {
-                        Content = Framework.Lang.T("nativePanel.addDataItemButton"),
-                        Background = Brushes.Transparent,
-                        Foreground = (Brush)FindResource("BrushAccent"),
-                        BorderThickness = new Thickness(0),
-                        Cursor = Cursors.Hand,
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        Margin = new Thickness(0, 6, 0, 0)
-                    };
-                    addBtn.Click += (s, e) => AddDashItem();
-                    var sp = new StackPanel();
-                    sp.Children.Add(contentPanel);
-                    sp.Children.Add(addBtn);
-                    return sp;
-                }
-                return contentPanel;
+                    Content = Framework.Lang.T("nativePanel.addDataItemButton"),
+                    Background = Brushes.Transparent,
+                    Foreground = (Brush)FindResource("BrushAccent"),
+                    BorderThickness = new Thickness(0),
+                    Cursor = Cursors.Hand,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 6, 0, 0)
+                };
+                addBtn.Click += (_, _) => AddDashItem();
+                var sp = new StackPanel();
+                sp.Children.Add(view.Element);
+                sp.Children.Add(addBtn);
+                return sp;
             }
 
-            // 基于 ModuleControl 基础组件包装
             var module = CreateModuleControl(Framework.Lang.T("nativePanel.dataDashboardAlt"), item);
 
             var addMenuItem = new MenuItem { Header = Framework.Lang.T("nativePanel.addDataItem") };
-            addMenuItem.Click += (s, e) => AddDashItem();
+            addMenuItem.Click += (_, _) => AddDashItem();
             module.AddCustomMenuItem(addMenuItem);
 
-            // 布局子菜单：几列
             var layoutMenu = new MenuItem { Header = Framework.Lang.T("common.layout") };
             for (int n = 1; n <= 4; n++)
             {
                 var colItem = new MenuItem { Header = Framework.Lang.TF("nativePanel.columnCountValue", n), IsCheckable = true, IsChecked = cols == n };
                 int colCount = n;
-                colItem.Click += (s, e) =>
+                colItem.Click += (_, _) =>
                 {
                     item.DashboardColumns = colCount;
                     _configManager?.Save();
@@ -8728,54 +8060,77 @@ namespace SideDesk.Controls
             }
             module.AddCustomMenuItem(layoutMenu);
 
-            module.SetContent(contentPanel);
+            module.SetContent(view.Element);
             return module;
         }
 
-        /// <summary>根据自定义颜色字符串或回退到主题资源获取 Brush</summary>
-        private Brush ApplyDashColor(string? customColor, string fallbackResourceKey)
-        {
-            if (!string.IsNullOrEmpty(customColor))
-            {
-                try { return (SolidColorBrush)new BrushConverter().ConvertFrom(customColor)!; }
-                catch { }
-            }
-            return (Brush)FindResource(fallbackResourceKey);
-        }
-
         /// <summary>
-        /// 按格式渲染值文本：{0} 或「变量」代表本项的值；{变量名}（如 {qoder.count}）替换为对应变量的当前值；
-        /// 无任何占位符时格式作前缀；留空格式直接显示值。
+        /// 把一个数据项的右键菜单与点击行为接到渲染出的卡片元素上（视觉来自 YAML，行为在宿主）。
+        /// 菜单项逻辑与旧实现逐条一致：立即更新 / 编辑样式（定向刷新不重建树）/ 编辑 / 删除。
         /// </summary>
-        private static readonly System.Text.RegularExpressions.Regex _dashFmtPlaceholderRegex =
-            new(@"\{([^{}]+)\}", System.Text.RegularExpressions.RegexOptions.Compiled);
-
-        private static string FormatDashValue(string? rawValue, string? format)
+        private void WireDashboardItemBehaviors(PanelItem item, DataDashboardItem capturedDash,
+            FrameworkElement cell, SideDesk.UI.Yaml.Cards.DataDashboardSource source)
         {
-            var v = string.IsNullOrEmpty(rawValue) ? "--" : rawValue;
-            if (string.IsNullOrWhiteSpace(format)) return v;
-            var fmt = format!;
-            if (!fmt.Contains('{')) return fmt + v;
-            return _dashFmtPlaceholderRegex.Replace(fmt, m =>
+            cell.Cursor = Cursors.Hand;
+
+            var dashItemMenu = new ContextMenu();
+
+            var refreshItem = new MenuItem { Header = Framework.Lang.T("data.updateNow") };
+            refreshItem.Click += async (_, _) =>
             {
-                var key = m.Groups[1].Value.Trim();
-                if (key == "0" || key == "变量") return v;
-                var src = Services.DataPollingService.Instance.FindItemByVarKey(key);
-                return string.IsNullOrEmpty(src?.Value) ? "--" : src!.Value;
-            });
+                try
+                {
+                    var target = string.IsNullOrEmpty(capturedDash.RefVarKey)
+                        ? capturedDash
+                        : Services.DataPollingService.Instance.FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
+                    await Services.DataPollingService.Instance.RefreshItemAsync(target);
+                }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataDashboard] manual refresh failed {capturedDash.Label}: {ex.Message}"); }
+            };
+            dashItemMenu.Items.Add(refreshItem);
+
+            var editStyleItem = new MenuItem { Header = Framework.Lang.T("nativePanel.editStyle") };
+            editStyleItem.Click += (_, _) =>
+            {
+                // 对话框就地改数据对象；source.Refresh() 触发重求值 —— 只 set 属性不重建树，
+                // 等价旧实现的"定向更新"（避免 RenderPanels 全量重建 → 浏览器面板 reload、闪烁）
+                if (ShowDashboardItemStyleDialog(capturedDash)) source.Refresh();
+            };
+            dashItemMenu.Items.Add(editStyleItem);
+
+            var editItem = new MenuItem { Header = Framework.Lang.T("nativePanel.editDataItem") };
+            editItem.Click += (_, _) =>
+            {
+                string? oldRefVarKey = capturedDash.RefVarKey;
+                var updated = ShowAddDashboardItemDialog(capturedDash);
+                if (updated == null) return;
+                _configManager?.Save();
+                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                // 引用目标变化（含旧式配置项转为引用）需重建 UI 重新订阅数据源更新；
+                // 否则重求值即可（定向、不闪烁）
+                if (!string.Equals(oldRefVarKey, updated.RefVarKey, StringComparison.Ordinal))
+                    RenderPanels();
+                else
+                    source.Refresh();
+            };
+            dashItemMenu.Items.Add(editItem);
+
+            var dashItemDel = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteDataItem") };
+            dashItemDel.Click += (_, _) =>
+            {
+                item.DashboardItems?.Remove(capturedDash);
+                _configManager?.Save();
+                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                RenderPanels();
+            };
+            dashItemMenu.Items.Add(dashItemDel);
+            cell.ContextMenu = dashItemMenu;
+
+            // 点击卡片以 app 模式打开目标网址
+            cell.MouseLeftButtonUp += (_, _) =>
+                Services.DataPollingService.Instance.OpenItemUrlInAppMode(capturedDash);
         }
 
-        /// <summary>格式是否引用了其他变量（{变量名}，排除 {0}/变量 这类自身值占位符）；引用时需在任意数据更新时重算文本</summary>
-        private static bool FormatHasVarReference(string? format)
-        {
-            if (string.IsNullOrWhiteSpace(format) || !format.Contains('{')) return false;
-            foreach (System.Text.RegularExpressions.Match m in _dashFmtPlaceholderRegex.Matches(format))
-            {
-                var key = m.Groups[1].Value.Trim();
-                if (key != "0" && key != "变量") return true;
-            }
-            return false;
-        }
 
         /// <summary>数据项样式编辑弹窗</summary>
         private bool ShowDashboardItemStyleDialog(DataDashboardItem dashItem)
@@ -9059,86 +8414,6 @@ namespace SideDesk.Controls
 
             dialog.Content = root;
             return dialog.ShowDialog() == true;
-        }
-
-        /// <summary>
-        /// 将数据项的样式（颜色/字号/粗体/水平对齐）应用到对应卡片控件。
-        /// 供「编辑样式」对话框确认后定向刷新使用，避免 RenderPanels() 全量重建整个窗口。
-        /// </summary>
-        private void ApplyDashboardItemStyle(DataDashboardItem dashItem, StackPanel card, Emoji.Wpf.TextBlock labelBlock, Emoji.Wpf.TextBlock valueBlock)
-        {
-            labelBlock.FontSize = dashItem.LabelFontSize > 0 ? dashItem.LabelFontSize : 11;
-            labelBlock.FontWeight = dashItem.LabelBold ? FontWeights.Bold : FontWeights.Normal;
-            labelBlock.Foreground = ApplyDashColor(dashItem.LabelColor, "BrushTextSec");
-
-            valueBlock.FontSize = dashItem.ValueFontSize > 0 ? dashItem.ValueFontSize : 16;
-            valueBlock.FontWeight = dashItem.ValueBold ? FontWeights.Bold : FontWeights.Normal;
-            valueBlock.Foreground = ApplyDashColor(dashItem.ValueColor, "BrushTextMain");
-
-            // 水平对齐：卡片占满单元格，标题与值各自独立对齐（居中时文字真正居中）
-            var hAlign = dashItem.HorizontalAlignment;
-            var blockAlign = hAlign == "Center" ? HorizontalAlignment.Center
-                           : hAlign == "Right" ? HorizontalAlignment.Right
-                           : HorizontalAlignment.Left;
-            var textAlign = hAlign == "Center" ? TextAlignment.Center
-                          : hAlign == "Right" ? TextAlignment.Right
-                          : TextAlignment.Left;
-            card.HorizontalAlignment = HorizontalAlignment.Stretch;
-            labelBlock.HorizontalAlignment = blockAlign;
-            labelBlock.TextAlignment = textAlign;
-            valueBlock.HorizontalAlignment = blockAlign;
-            valueBlock.TextAlignment = textAlign;
-
-            // 值格式：按格式重新渲染当前值（引用项取被引用数据项的值）
-            var displayItem = dashItem;
-            if (!string.IsNullOrEmpty(dashItem.RefVarKey))
-            {
-                var source = Services.DataPollingService.Instance.FindItemByVarKey(dashItem.RefVarKey);
-                if (source != null) displayItem = source;
-            }
-            valueBlock.Text = FormatDashValue(displayItem.Value, dashItem.ValueFormat);
-        }
-
-        /// <summary>
-        /// 面板只负责展示：订阅中央轮询服务 DataPollingService 的数据更新事件，不再自行定时抓取。
-        /// 引用项（RefVarKey 非空）订阅其引用的实际轮询数据项的更新。
-        /// </summary>
-        private void StartDashboardItemRefresh(DataDashboardItem dashItem, Emoji.Wpf.TextBlock valueBlock)
-        {
-            // 引用项：解析被引用的运行中数据项作为实际展示数据源（找不到时展示自身持久化值/--）
-            var displayItem = dashItem;
-            if (!string.IsNullOrEmpty(dashItem.RefVarKey))
-            {
-                var source = Services.DataPollingService.Instance.FindItemByVarKey(dashItem.RefVarKey);
-                if (source != null) displayItem = source;
-            }
-
-            var valueFormat = dashItem.ValueFormat;
-            // 格式引用了其他变量（如 {qoder.count}）时，任意数据项更新都需重算文本（变量值可能后到/先更新）
-            var hasVarRef = FormatHasVarReference(valueFormat);
-
-            // 展示已持久化的值（按格式渲染）
-            valueBlock.Text = FormatDashValue(displayItem.Value, valueFormat);
-
-            var itemId = displayItem.Id;
-
-            // 订阅中央轮询服务的数据更新事件
-            Action<string, string> handler = (updatedId, value) =>
-            {
-                if (!hasVarRef && updatedId != itemId) return;
-                Dispatcher.Invoke(() =>
-                {
-                    // 事件触发前各数据项 Value 已更新，直接按当前值重算格式文本
-                    valueBlock.Text = FormatDashValue(displayItem.Value, valueFormat);
-                });
-            };
-            Services.DataPollingService.Instance.DataUpdated += handler;
-
-            // 控件卸载时取消订阅，避免重复订阅与内存泄漏（RenderPanels 会重建 UI）
-            valueBlock.Unloaded += (s, e) =>
-            {
-                Services.DataPollingService.Instance.DataUpdated -= handler;
-            };
         }
 
         #endregion

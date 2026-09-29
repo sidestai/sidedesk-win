@@ -456,6 +456,10 @@ namespace SideDesk
                 {
                     try { Dispatcher.BeginInvoke(() => Shutdown()); }
                     catch (Exception ex) { Framework.RuntimeLog.Debug($"[TestMode] shutdown error: {ex.Message}"); }
+                    // 硬退出兜底（孤儿进程缺口，2026-09-29）：Shutdown 依赖 OnExit 全链路走完，
+                    // 任何一环挂住 app 就退不出去 —— 而 test host 崩溃后没人会再回收它。
+                    // test-mode 数据目录是一次性临时目录，强退无持久化风险。
+                    _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => Environment.Exit(0));
                 }, TaskScheduler.Default);
             }
         }

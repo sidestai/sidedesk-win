@@ -1,0 +1,58 @@
+schema: sideui/v1
+id: daily-activity-week
+title: "@common.dailyActivity"
+category: data
+# NOTE: no CJK anywhere in YAML, comments included (gate G1). Data: d.* from
+# UI/Yaml/Cards/DailyActivitySource.cs; each row is one item of the d.days
+# collection, and per-day *decisions* (which colour token, whether today, whether
+# future) are computed by the data source -- YAML does no arithmetic (ADR-0017 s1).
+#
+# Row geometry mirrors the pre-migration builder: a 52 / auto / * grid, a 14x14
+# radius-small colour chip with 4,0,6,0 margins, 10pt muted label (semibold and
+# accent on today) and a 10pt secondary duration.
+body:
+  type: Stack
+  children:
+    - type: Text
+      props:
+        text: "{d.title}"
+        color: text.muted
+        size: smallPlus
+        align: left
+        margin: "0,0,0,6"
+    - type: Repeat
+      repeat:
+        source: d.days
+        as: day
+      children:
+        - type: Grid
+          props:
+            columns: "52,auto,*"
+            margin: "0,2,0,2"
+          children:
+            - type: Text
+              props:
+                text: "{day.label}"
+                color: "{day.labelColor}"
+                size: tiny
+                weight: "{day.labelWeight}"
+                alignV: center
+            - type: Box
+              props:
+                width: 14
+                height: 14
+                radius: small
+                color: "{day.cellColor}"
+                border: "{day.cellBorder}"
+                borderWidth: "{day.cellBorderWidth}"
+                opacity: "{day.cellOpacity}"
+                alignV: center
+                margin: "4,0,6,0"
+                tip: "{day.tip}"
+            - type: Text
+              props:
+                text: "{day.value}"
+                color: text.secondary
+                size: tiny
+                alignV: center
+                opacity: "{day.valueOpacity}"

@@ -59,8 +59,12 @@ Write-Host "[3/5] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
 $catsCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })
 $allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
-$rxBracket = [regex]'RuntimeLog\.(?:Debug|Info|Warn|Error)\("\[([A-Za-z0-9_]+)\]'
-$rxTwoArg  = [regex]'RuntimeLog\.(?:Debug|Info|Warn|Error)\("([A-Za-z0-9_]+)",'
+# 分类名的字符类**必须含点**：既有 44 个分类恰好都不带点，于是 `[A-Za-z0-9_]+` 这个隐含约束
+# 一直没暴露；一旦出现 `ui.yaml` 这类带命名空间的分类名，检测器就看不见它，
+# 反过来把注册表里那条判成"注册表有而代码未用（死分类清理）" —— 一个**假判决**。
+# 修的是检测器，不是判定：双向 ERROR 的规则一个字没动。
+$rxBracket = [regex]'RuntimeLog\.(?:Debug|Info|Warn|Error)\("\[([A-Za-z0-9_.]+)\]'
+$rxTwoArg  = [regex]'RuntimeLog\.(?:Debug|Info|Warn|Error)\("([A-Za-z0-9_.]+)",'
 foreach ($f in $allCs) {
     $t = Read-Utf8 $f.FullName
     foreach ($m in $rxBracket.Matches($t)) { [void]$catsCode.Add($m.Groups[1].Value) }

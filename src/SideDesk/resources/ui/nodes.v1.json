@@ -1,0 +1,182 @@
+{
+  "_readme": "UI 节点注册表（ADR-0017）。YAML 里的 type 必须在此；props / bind / events 的键必须在该 type 声明的集合内；根对象的未知键一律 ERROR（不宽容解析 —— 宽容会让拼错静默生效）。v1 **不开放插件自定义节点**：那等于在渲染路径上跑插件代码，与能力最小化冲突；插件的扩展点是宿主节点 PluginHost。",
+  "_rule": "本表的 nodes 集合 **必须与 UiRenderer.RenderableTypes 逐字相等** —— 权威道的漂移锁会断言。注册一个没有渲染实现的节点，就是 ADR-0017 §6 说的『注册表说支持、实现还没有』，planed 列表存在的意义正是避免它。",
+  "schema": "ui/nodes/v1",
+
+  "propKinds": {
+    "_readme": "属性值的类型契约，由 check-ui-yaml.ps1 与渲染器共同遵守。textToken 只接受 @key 或 {path}；glyph 是**唯一允许字面量**的文本槽位（图标不翻译，ADR-0017 §3）；colorToken/sizeToken/radiusToken 只接受 tokens.v1.json 里的语义名；number/bool 是自由字面量（门禁不管间距与尺寸，只管主题耦合的四类）。",
+    "textToken": "只接受 '@domain.key'（走 Lang.T）或 '{path}'（数据绑定）",
+    "glyph": "字面量文本，不翻译、不绑定（图标槽位专用）",
+    "colorToken": "tokens.v1.json 的 brush 语义名",
+    "sizeToken": "tokens.v1.json 的 font 语义名",
+    "radiusToken": "tokens.v1.json 的 radius 语义名",
+    "number": "数值字面量",
+    "bool": "布尔字面量",
+    "choice": "白名单内的枚举字符串（见字段的 values）",
+    "align": "元素在容器里的水平对齐：left / center / right / stretch",
+    "textAlign": "文本在自身框内的对齐：left / center / right / justify（与 align 不是一回事）",
+    "alignV": "垂直对齐：top / center / bottom / stretch",
+    "thickness": "边距/内边距：单个数字（四边相同）或 \"左,上,右,下\"（如 \"0,0,0,8\"）",
+    "any": "任意值（宿主节点专用：类型直通的绑定，如 List<SignalLightItem>）",
+    "columnSpec": "列宽：单个数字表示等宽列数（如 7），或 \"52,auto,*\" 这样的混合宽度（数字=固定像素，auto=自适应内容，*=按比例填满）"
+  },
+
+  "nodes": {
+    "SignalLightBoard": {
+      "summary": "信号灯看板的视觉与状态机（宿主自绘节点）：灯形/亮灭/闪烁/条件求值/双定时器自包含。**每灯的点击与右键菜单不在这里** —— 它们需要宿主对话框与配置保存，由宿主 Wire 到对应元素。items 经绑定拿 List<SignalLightItem> 原对象（条件组是结构化对象，压成标量会丢信息）",
+      "children": false,
+      "props": {
+        "items": "any",
+        "vertical": "bool",
+        "spacing": "number",
+        "align": "align"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Stack": {
+      "summary": "线性布局容器",
+      "children": true,
+      "props": {
+        "spacing": "number",
+        "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] },
+        "align": "align",
+        "margin": "thickness"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Grid": {
+      "summary": "网格容器。columns 给数字即等宽列数，给 \"52,auto,*\" 即混合列宽",
+      "children": true,
+      "props": {
+        "columns": "columnSpec",
+        "gap": "number",
+        "align": "align",
+        "alignV": "alignV",
+        "margin": "thickness"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Section": {
+      "summary": "带小标题的分组（如 CPU / 内存 / 网络 三块）。标题的颜色与字号由声明给出 —— 渲染器不替声明决定外观，否则同一份 YAML 在不同卡片上会长得不一样",
+      "children": true,
+      "props": { "label": "textToken", "labelColor": "colorToken", "labelSize": "sizeToken" },
+      "bindable": {},
+      "events": []
+    },
+    "Repeat": {
+      "summary": "按数据源展开子节点。repeat.source 是数据源里的集合路径，repeat.as 是子作用域名（子节点用 {as.field} 引用该字段）。**字段值由数据源算好**（如活跃度该用哪个颜色语义名），YAML 不做运算。columns 给数字则按 N 列铺开（热力图/表头），否则纵向或横向线性排列",
+      "children": true,
+      "props": {
+        "spacing": "number",
+        "columns": "columnSpec",
+        "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] },
+        "align": "align",
+        "margin": "thickness"
+      },
+      "bindable": {},
+      "events": [],
+      "requires": { "repeat": ["source", "as"] }
+    },
+    "Box": {
+      "summary": "带外观的容器（底色/圆角/边框/尺寸/提示）。日历与活跃度的格子、各种卡片块都是它。**子元素可选**（childrenOptional）—— 纯色块/占位格就是没有子元素的 Box",
+      "children": true,
+      "childrenOptional": true,
+      "props": {
+        "width": "number",
+        "height": "number",
+        "radius": "radiusToken",
+        "color": "colorToken",
+        "border": "colorToken",
+        "borderWidth": "number",
+        "align": "align",
+        "alignV": "alignV",
+        "margin": "thickness",
+        "opacity": "number",
+        "tip": "textToken"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Text": {
+      "summary": "文本",
+      "children": false,
+      "props": {
+        "text": "textToken",
+        "color": "colorToken",
+        "size": "sizeToken",
+        "wrap": "bool",
+        "weight": { "kind": "choice", "values": ["normal", "semibold", "bold"] },
+        "align": "align",
+        "alignV": "alignV",
+        "textAlign": "textAlign",
+        "margin": "thickness",
+        "opacity": "number"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Icon": {
+      "summary": "图标（emoji 或字形）。glyph 是唯一豁免 i18n 的文本槽位 —— 它不翻译",
+      "children": false,
+      "props": {
+        "glyph": "glyph",
+        "size": "sizeToken",
+        "color": "colorToken"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Meter": {
+      "summary": "数值条（CPU/内存占用这类）。value/max 是绑定，不是字面量",
+      "children": false,
+      "props": { "color": "colorToken", "height": "number" },
+      "bindable": { "value": "number", "max": "number" },
+      "events": []
+    },
+    "MetricCard": {
+      "summary": "指标卡（一行图标+数字+单位，悬停显示明细）。系统监控那张卡的三块就是它",
+      "children": false,
+      "props": {
+        "text": "textToken",
+        "tip": "textToken",
+        "color": "colorToken",
+        "fg": "colorToken",
+        "size": "sizeToken"
+      },
+      "bindable": {},
+      "events": []
+    },
+    "Button": {
+      "summary": "动作入口。click 只声明动作名，逻辑在 Sidecar/inproc 后端",
+      "children": false,
+      "props": {
+        "label": "textToken",
+        "color": "colorToken",
+        "size": "sizeToken",
+        "enabled": "bool"
+      },
+      "bindable": {},
+      "events": ["click"]
+    },
+    "Toggle": {
+      "summary": "开关",
+      "children": false,
+      "props": { "label": "textToken", "size": "sizeToken" },
+      "bindable": {},
+      "events": ["change"]
+    }
+  },
+
+  "reserved": {
+    "_readme": "以下节点**尚未实现**（写在这里是为了让评审看到边界）。此刻用作 type 会被门禁拒绝 —— 这是有意的：避免『注册表说支持、实现还没有』。上线一个节点 = 同时改本表与 UiRenderer。",
+    "planned": [
+      "List", "Badge", "CalendarGrid", "Carousel", "FileDrop", "WebView", "PluginHost"
+    ],
+    "plannedWhy": {
+      "其余": "随各自的卡片期次加入"
+    }
+  }
+}

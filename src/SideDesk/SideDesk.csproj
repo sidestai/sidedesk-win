@@ -95,6 +95,10 @@
     <PackageReference Include="System.Management" Version="10.0.12" />              <!-- 原 9.* -->
     <PackageReference Include="System.Speech" Version="10.0.12" />                  <!-- 原 9.* -->
     <PackageReference Include="Velopack" Version="1.2.0" />
+    <!-- 声明式 UI 的 YAML 解析（#136，ADR-0017）：仓库此前无任何 YAML 解析器。
+         只用在 resources/ui 的注册表与（P1 起的）卡片声明上；校验器在运行期也要用它，
+         所以是产品依赖而非仅测试依赖。 -->
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -121,6 +125,11 @@
     </Content>
     <!-- 便签 Markdown 渲染页与随包前端库（#87）：katex/prism/mermaid 全离线，不走 CDN -->
     <Content Include="resources\mdview\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 声明式 UI 的注册表（#136，ADR-0017）：YAML 的节点白名单与语义 token 表。
+         两者是门禁与渲染器的**同一份**判据源，必须随包 —— 运行时也要按它校验插件提交的 YAML。 -->
+    <Content Include="resources\ui\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

@@ -107,7 +107,7 @@ jobs:
       # 六道门禁合并为一个 pwsh 步骤（#127 新增皮肤耦合门禁）。原先每道是「shell: powershell 里再起一个 powershell -File」，
       # 一道两个进程，冷启动实测 1.17s/次 —— 5 道白扔约 11s；同宿主内 & 串行则零额外启动。
       # ::group:: 保留逐道日志分区；$LASTEXITCODE 每次显式归零，防止上一道的退出码串到下一道。
-      - name: 门禁六项（i18n / 注册表 / 视觉 / 接线 / 解耦 / 皮肤耦合）
+      - name: 门禁八项（i18n / 注册表 / 视觉 / 接线 / 解耦 / 皮肤耦合 / YAML 声明 / 模块清单）
         shell: pwsh
         run: |
           $gates = @(
@@ -116,7 +116,9 @@ jobs:
             'tools/check-style.ps1',
             'tools/check-wiring.ps1',
             'tools/check-ui-decoupling.ps1',
-            'tools/check-theme-coupling.ps1'
+            'tools/check-theme-coupling.ps1',
+            'tools/check-ui-yaml.ps1',
+            'tools/check-module-manifest.ps1'
           )
           $failed = @()
           foreach ($g in $gates) {
