@@ -150,6 +150,7 @@
       "children": false,
       "props": {
         "text": "textToken",
+        "style": { "kind": "choice", "values": ["hint", "micro"] },
         "color": "colorToken",
         "size": "sizeToken",
         "wrap": "bool",

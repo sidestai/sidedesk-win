@@ -132,8 +132,8 @@ public static partial class UiRenderer
     /// 是两个不同的依赖属性，按 <c>Control</c> 收参会让 TextBlock 系编译不过。
     /// </summary>
     private static void ApplyFontSize(UiNode node, string prop, Ctx ctx, FrameworkElement el,
-                                      DependencyProperty fontProperty)
-        => ApplyTokenSlot(node, prop, ctx, el, "font", null, key =>
+                                      DependencyProperty fontProperty, string? fallback = null)
+        => ApplyTokenSlot(node, prop, ctx, el, "font", fallback, key =>
             el.SetResourceReference(fontProperty, key), v => { },
             raw => el.SetValue(fontProperty, raw));
 

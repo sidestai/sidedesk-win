@@ -481,8 +481,8 @@ public static partial class UiRenderer
     {
         var tb = new TextBlock();
         ApplyValueSlot(node, "text", ctx, here, v => tb.Text = v);
-        ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty, DefaultTextColor);
-        ApplyFontSize(node, "size", ctx, tb, TextBlock.FontSizeProperty);
+        ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty, TextColorFallback(node, ctx));
+        ApplyFontSize(node, "size", ctx, tb, TextBlock.FontSizeProperty, TextSizeFallback(node, ctx));
         if (Prop(node, "wrap") == "true") tb.TextWrapping = TextWrapping.Wrap;
         if (Prop(node, "trim") == "true") tb.TextTrimming = TextTrimming.CharacterEllipsis;
         ApplyValueSlot(node, "weight", ctx, here, v =>
@@ -579,8 +579,8 @@ public static partial class UiRenderer
         ApplyValueSlot(node, "text", ctx, here, v => btn.Content = v);
         ApplyValueSlot(node, "tip", ctx, here, v => btn.ToolTip = v);
         ApplyBrush(node, "color", ctx, btn, Control.BackgroundProperty, DefaultAccentColor);
-        ApplyBrush(node, "fg", ctx, btn, Control.ForegroundProperty, DefaultTextColor);
-        ApplyFontSize(node, "size", ctx, btn, Control.FontSizeProperty);
+        ApplyBrush(node, "fg", ctx, btn, Control.ForegroundProperty, ctx.Reg.DefaultFor("MetricCard", "fg") ?? DefaultTextColor);
+        ApplyFontSize(node, "size", ctx, btn, Control.FontSizeProperty, ctx.Reg.DefaultFor("MetricCard", "size"));
         return btn;
     }
 

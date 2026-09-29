@@ -40,14 +40,12 @@ body:
                 - type: Text
                   props:
                     text: "{leg.text}"
-                    color: text.main
                     size: small
                     alignV: center
     - type: Text
       if: "{st.empty}"
       props:
         text: "@screenTime.noDataEnableUsage"
-        color: text.muted
-        size: smallPlus
         wrap: true
         margin: "0,8,0,8"
+        style: hint

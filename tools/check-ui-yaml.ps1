@@ -35,6 +35,7 @@ $Root     = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $UiRes    = Join-Path $Root 'src\SideDesk\resources\ui'
 $Tokens   = Join-Path $UiRes 'tokens.v1.json'
 $Nodes    = Join-Path $UiRes 'nodes.v1.json'
+$Presets  = Join-Path $UiRes 'presets.v1.json'
 
 function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
 function Rel([string]$full) { $full.Substring($Root.Length + 1).Replace('\', '/') }
@@ -66,6 +67,14 @@ $constTokens  = @($tokenReg.constant.PSObject.Properties.Name)
 # 节点名 → 声明（props / bindable / events）
 $nodeTable = @{}
 foreach ($p in $nodeReg.nodes.PSObject.Properties) { $nodeTable[$p.Name] = $p.Value }
+
+# 样式聚合注册表（ADR-0022）：默认值表（G7）与 style 词表 —— 与渲染器（UiRegistries）读同一份，
+# 同判据两道（ADR-0021 §2 的对齐规矩）
+$presetReg = (Read-Utf8 $Presets) | ConvertFrom-Json
+$defaultsReg = @{}
+foreach ($p in $presetReg.defaults.PSObject.Properties) { $defaultsReg[$p.Name] = [string]$p.Value }
+$styleTable = @{}
+foreach ($p in $presetReg.styles.PSObject.Properties) { $styleTable[$p.Name] = $true }
 
 # 两类「属性名 → 期望的类型」，跨所有节点取并集：
 #   文本槽位（值必须是 @key 或 {path}）
@@ -141,6 +150,7 @@ function Test-YamlText([string]$rel, [string]$text, [System.Collections.Generic.
                        [System.Collections.Generic.List[string]]$wrns) {
     $lines = $text -split "`r?`n"
     $inComment = $false
+    $curType = $null   # 词法道就近跟踪当前 type —— G7 的默认值表按 "类型.属性" 键查
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
         $no = $i + 1
@@ -162,6 +172,7 @@ function Test-YamlText([string]$rel, [string]$text, [System.Collections.Generic.
         $val = $val.Trim("'").Trim('"')
 
         if ($key -eq 'type') {
+            $curType = $val   # G7 需要就近的节点类型上下文（词法道近似：遇到下一个 type 前有效）
             if (-not $nodeTable.ContainsKey($val)) {
                 $errs.Add("$rel`:$no 未知节点类型 '$val'（不在 nodes.v1.json；注意 planned 里的尚未实现）")
             }
@@ -188,6 +199,20 @@ function Test-YamlText([string]$rel, [string]$text, [System.Collections.Generic.
         }
         elseif (-not $knownKeys.Contains($key)) {
             $wrns.Add("$rel`:$no 属性名 '$key' 从未在任何节点声明里出现（拼错？）")
+        }
+
+        # ---- G7（ADR-0022 §4）：复述默认 = WARN。默认值表在 presets.v1.json，与渲染器同源 ----
+        if ($null -ne $curType) {
+            $dk = "$curType.$key"
+            if ($defaultsReg.ContainsKey($dk) -and $defaultsReg[$dk] -eq $val) {
+                $wrns.Add("${rel}:${no} '${key}: ${val}' 与注册表默认相同（复述默认，G7/ADR-0022）")
+            }
+        }
+        # ---- style 词表（ADR-0022 §2）：值必须在 presets.v1.json 的 styles 段。
+        #      与 color/size 同给 = 冲突，**归权威道**（C# 校验器）—— 词法道跨行看不见兄弟属性，
+        #      按 ADR-0021 §2 的规矩在两侧注释里互相注明扫描面。 ----
+        if ($key -eq 'style' -and -not $styleTable.ContainsKey($val)) {
+            $errs.Add("$rel`:$no style '$val' 不在词表内（presets.v1.json styles 段，ADR-0022 §2）")
         }
     }
 }
@@ -226,6 +251,23 @@ body:
 body:
   type: Wizard
 '@
+    # G7（ADR-0022 §4）：复述默认 → WARN（不是 ERROR）
+    $fEcho = @'
+body:
+  type: Text
+  props:
+    text: "@nativePanel.cpu"
+    color: text.main
+    size: body
+'@
+    # style 词表（ADR-0022 §2）：不在 styles 段的名字 → ERROR
+    $fStyleBad = @'
+body:
+  type: Text
+  props:
+    text: "@nativePanel.cpu"
+    style: title
+'@
     $fOk = @'
 schema: sideui/v1
 title: "@common.checkIn"
@@ -251,7 +293,8 @@ body:
         @{ name = 'G1 文本槽位非 key';  body = $fNotKey },
         @{ name = 'G2 hex 颜色';        body = $fHex },
         @{ name = 'G2 非 token 字号';   body = $fSize },
-        @{ name = 'G3 未知节点';        body = $fType }
+        @{ name = 'G3 未知节点';        body = $fType },
+        @{ name = 'G2/ADR-0022 style 词表外'; body = $fStyleBad }
     )
     $bad = 0
     foreach ($f in $fixtures) {
@@ -264,6 +307,16 @@ body:
             Write-Host ("  [漏] {0} —— 夹具没被抓到！" -f $f.name) -ForegroundColor Red
             $bad++
         }
+    }
+    # WARN 期望夹具：G7 复述默认必须出 WARN（不进 ERROR 口径）
+    $e = New-Object System.Collections.Generic.List[string]
+    $w = New-Object System.Collections.Generic.List[string]
+    Test-YamlText 'fixture-echo.yaml' $fEcho $e $w
+    if ($e.Count -eq 0 -and $w.Count -gt 0) {
+        Write-Host ("  [黄] G7 复述默认 -> {0}" -f $w[0]) -ForegroundColor Green
+    } else {
+        Write-Host "  [漏] G7 复述默认 —— 没有出 WARN 或误报 ERROR！" -ForegroundColor Red
+        $bad++
     }
     # 反向对照：一份合法 YAML 必须全绿（防"一律报红"的假门禁）
     $e = New-Object System.Collections.Generic.List[string]

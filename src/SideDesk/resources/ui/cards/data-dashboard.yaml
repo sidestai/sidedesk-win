@@ -56,5 +56,4 @@ body:
       props:
         text: "@nativePanel.noDataItemsEdit"
         color: text.muted
-        size: body
         margin: "0,4,0,4"

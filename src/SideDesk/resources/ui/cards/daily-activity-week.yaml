@@ -16,10 +16,9 @@ body:
     - type: Text
       props:
         text: "{d.title}"
-        color: text.muted
-        size: smallPlus
         align: left
         margin: "0,0,0,6"
+        style: hint
     - type: Repeat
       repeat:
         source: d.days

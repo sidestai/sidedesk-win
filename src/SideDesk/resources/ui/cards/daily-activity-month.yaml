@@ -25,10 +25,9 @@ body:
     - type: Text
       props:
         text: "{d.title}"
-        color: text.muted
-        size: smallPlus
         align: left
         margin: "0,0,0,6"
+        style: hint
     - type: Repeat
       props:
         columns: 7
@@ -41,11 +40,10 @@ body:
         - type: Text
           props:
             text: "{wd.text}"
-            color: text.muted
-            size: tiny
             textAlign: center
             align: stretch
             opacity: 0.7
+            style: micro
     - type: Repeat
       props:
         columns: 7

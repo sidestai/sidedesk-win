@@ -22,9 +22,8 @@ body:
             - type: Text
               props:
                 text: "{rec.time}"
-                color: text.muted
-                size: tiny
                 alignV: center
+                style: micro
             - type: Stack
               props:
                 alignV: center
@@ -32,7 +31,6 @@ body:
                 - type: Text
                   props:
                     text: "{rec.name}"
-                    color: text.main
                     size: smallPlus
                     weight: semibold
                     trim: true
@@ -40,9 +38,8 @@ body:
                   if: "{rec.hasSub}"
                   props:
                     text: "{rec.sub}"
-                    color: text.muted
-                    size: tiny
                     trim: true
+                    style: micro
             - type: Text
               props:
                 text: "{rec.duration}"
@@ -55,7 +52,6 @@ body:
       if: "{st.empty}"
       props:
         text: "@screenTime.noDataEnableUsage"
-        color: text.muted
-        size: smallPlus
         wrap: true
         margin: "0,8,0,8"
+        style: hint
