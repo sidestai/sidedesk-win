@@ -57,6 +57,9 @@ internal static class Program
         ("daily-activity-month", "LightTheme.xaml"),
         ("signal-light", "DarkTheme.xaml"),
         ("image-carousel", "DarkTheme.xaml"),
+        ("screen-time-list", "DarkTheme.xaml"),
+        ("screen-time-pie", "DarkTheme.xaml"),
+        ("screen-time-category", "DarkTheme.xaml"),
     };
 
     [STAThread]
@@ -70,6 +73,19 @@ internal static class Program
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var outDir = Path.Combine(AppContext.BaseDirectory, "render");
         Directory.CreateDirectory(outDir);
+
+        // 屏幕时长三视图：真采集数据只有运行中的 app 才有 → 注入固定行，出图可核对
+        SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppsOverride = () => new[]
+        {
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppRow("devenv", TimeSpan.FromHours(2.4)),
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppRow("chrome", TimeSpan.FromMinutes(95)),
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppRow("weixin", TimeSpan.FromMinutes(22)),
+        };
+        SideDesk.UI.Yaml.Cards.ScreenTimeSource.RecentOverride = () => new[]
+        {
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.RecentRow(DateTime.Now.AddMinutes(-4), TimeSpan.FromMinutes(7), "chrome", "新闻", "https://news.example.com"),
+            new SideDesk.UI.Yaml.Cards.ScreenTimeSource.RecentRow(DateTime.Now.AddMinutes(-31), TimeSpan.FromMinutes(12), "devenv", "", ""),
+        };
 
         Console.WriteLine($"卡片声明目录: {UiCardHost.CardsDir}");
         Console.WriteLine($"产物目录    : {outDir}");
@@ -117,6 +133,7 @@ internal static class Program
 
         Console.WriteLine();
         Console.WriteLine("--- 只渲染、无比对基准的卡片（旧实现读实时数据，比不了）---");
+        Console.WriteLine("[diag] AppsOverride().Count=" + SideDesk.UI.Yaml.Cards.ScreenTimeSource.AppsOverride().Count);
         foreach (var (card, themeFile) in RenderOnly)
         {
             var theme = ThemeResources(themeFile);
@@ -247,6 +264,9 @@ internal static class Program
             "daily-activity-week" => new DailyActivitySource(null, "screen", "Week"),
             "daily-activity-month" => new DailyActivitySource(null, "screen", "Month"),
             "image-carousel" => new CarouselSource(CarouselPanel(), autoPlayEnabled: false),
+            "screen-time-list" => new ScreenTimeSource("List", compact: false),
+            "screen-time-pie" => new ScreenTimeSource("Pie", compact: false),
+            "screen-time-category" => new ScreenTimeSource("Category", compact: false),
             "signal-light" => new SignalLightSource(new SideDesk.Models.PanelItem
             {
                 SignalLights = new List<SideDesk.Models.SignalLightItem>

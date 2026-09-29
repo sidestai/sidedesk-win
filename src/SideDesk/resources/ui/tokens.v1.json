@@ -60,7 +60,16 @@
     "activity.level3": "BrushActivityLevel3",
     "activity.level4": "BrushActivityLevel4",
     "text.onDark": "BrushTextOnDark",
-    "bg.transparent": "BrushTransparent"
+    "bg.transparent": "BrushTransparent",
+    "viz.duration": "BrushVizDuration",
+    "viz.appbar": "BrushVizAppBar",
+    "cat.education": "BrushCatEducation",
+    "cat.study": "BrushCatStudy",
+    "cat.work": "BrushCatWork",
+    "cat.fun": "BrushCatFun",
+    "cat.life": "BrushCatLife",
+    "cat.social": "BrushCatSocial",
+    "cat.uncategorized": "BrushCatUncategorized"
   },
   "other": {
     "fontFamily": "FontFamilyMain",

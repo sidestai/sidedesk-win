@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace SideDesk.UI.Yaml;
+
+/// <summary>
+/// <see cref="UiRenderer"/> 的**宿主节点分派**（partial 拆分）：
+/// SignalLightBoard / Carousel / RatioBar / PieChart 四个自绘节点的取值与分派，
+/// 以及类型直通绑定入口 <c>ResolveTyped</c>。
+///
+/// <para><b>为什么拆</b>：check-ui-decoupling 对进基线的文件要求只减不增；
+/// 每加一个自绘节点这里长一段 —— 宿主节点的分派本就是独立演进线。</para>
+/// </summary>
+public static partial class UiRenderer
+{
+    /// 宿主自绘节点（自绘批次，ADR-0017 §5）：视觉与状态机全在
+    /// <see cref="Nodes.SignalLightBoardNode"/>，这里只做取值与分派。
+    /// items 是**类型直通**绑定 —— 条件组是结构化对象，压成标量字段会丢信息。
+    /// </summary>
+    private static UIElement RenderSignalLightBoard(UiNode node, Ctx ctx, string here)
+    {
+        var lights = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.SignalLightItem>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<SignalLightItem> 的路径（数据源未提供或类型不符）");
+
+        var vertical = false;
+        if (Prop(node, "vertical") is { Length: > 0 } vv)
+            vertical = vv[0] == '{' ? ctx.Resolve(vv[1..^1], out var bv) && string.Equals(bv?.ToString(), "true", StringComparison.Ordinal) : vv == "true";
+        var spacing = 8d;
+        if (Prop(node, "spacing") is { Length: > 0 } sp)
+            spacing = sp[0] == '{' ? (ctx.Resolve(sp[1..^1], out var nv) ? Num(nv?.ToString() ?? "", 8) : 8) : Num(sp, 8);
+        var align = Prop(node, "align") is { Length: > 0 } al ? al : "center";
+
+        return Nodes.SignalLightBoardNode.Create(lights, vertical, spacing, align);
+    }
+
+    /// <summary>轮播图宿主节点（自绘批次）：取值与分派，视觉与播放状态机在 CarouselNode。</summary>
+    private static UIElement RenderCarousel(UiNode node, Ctx ctx, string here)
+    {
+        var files = ResolveTyped<List<string>>(node, "files", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.files 必须是绑定到 List<string> 的路径");
+        string Prop2(string name, string fb) =>
+            Prop(node, name) is { Length: > 0 } v
+                ? (v[0] == '{' ? (ctx.Resolve(v[1..^1], out var rv) ? rv?.ToString() ?? fb : fb) : v)
+                : fb;
+        var stretch = Prop2("stretch", "Uniform");
+        var height = Num(Prop2("height", "160"), 160);
+        var random = Prop2("random", "false") == "true";
+        var interval = Num(Prop2("intervalSeconds", "5"), 5);
+        var autoPlay = Prop2("autoPlay", "false") == "true";
+        return Nodes.CarouselNode.Create(files, stretch, height, random, interval, autoPlay);
+    }
+
+    /// <summary>读一个**类型直通**绑定（宿主节点专用）：值不经字符串化，原对象交给节点。</summary>
+    private static T? ResolveTyped<T>(UiNode node, string prop, Ctx ctx, string here) where T : class
+    {
+        var raw = Prop(node, prop);
+        if (raw.Length < 2 || raw[0] != '{' || raw[^1] != '}') return null;
+        return ctx.Resolve(raw[1..^1], out var v) && v is T t ? t : null;
+    }
+
+    /// <summary>比例条：track 走主题（资源引用），fill 走绑定解析后的色（语义名或用户色）。</summary>
+    private static UIElement RenderRatioBar(UiNode node, Ctx ctx, string here)
+    {
+        double value = 0;
+        ApplyValueSlot(node, "value", ctx, here, v => value = Math.Clamp(Num(v, 0), 0, 100));
+        var height = 6d;
+        ApplyValueSlot(node, "height", ctx, here, v => height = Num(v, 6));
+
+        Brush fillBrush = System.Windows.Media.Brushes.Gray;   // 解析失败的兜底，与旧实现 (130,130,130) 同值（具名色）
+        var semantic = Prop(node, "color");
+        if (semantic.Length >= 2 && semantic[0] == '{' && semantic[^1] == '}')
+        {
+            var path = semantic[1..^1];
+            void Eval()
+            {
+                if (!ctx.Resolve(path, out var v)) return;
+                var s2 = v?.ToString() ?? "";
+                if (ctx.Reg.IsToken("brush", s2))
+                {
+                    var k = ctx.Reg.ResourceKey("brush", s2)!;
+                    if (System.Windows.Application.Current?.TryFindResource(k) is System.Windows.Media.Brush b2)
+                        fillBrush = b2;   // 无 Application（测试宿主）或键缺失时保持默认灰
+                }
+                else
+                {
+                    try { if (new System.Windows.Media.BrushConverter().ConvertFromString(s2) is Brush b) fillBrush = b; } catch { }
+                }
+            }
+            ctx.Rebinders.Add(Eval);
+            Eval();
+        }
+        else if (ctx.Reg.IsToken("brush", semantic)
+                 && System.Windows.Application.Current?.TryFindResource(ctx.Reg.ResourceKey("brush", semantic)! )
+                     is System.Windows.Media.Brush b3)
+        {
+            fillBrush = b3;
+        }
+
+        var trackKey = ctx.Reg.ResourceKey("brush", "bg.input") ?? "BrushInputBG";
+        return Nodes.RatioBarNode.Create(value, fillBrush, height, trackKey);
+    }
+
+    /// <summary>饼图宿主节点：slices 类型直通，角度与几何在节点里。</summary>
+    private static UIElement RenderPieChart(UiNode node, Ctx ctx, string here)
+    {
+        var slices = ResolveTyped<System.Collections.Generic.IReadOnlyList<Nodes.PieSliceData>>(node, "slices", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.slices 必须是绑定到 List<PieSliceData> 的路径");
+        var height = Prop(node, "height") is { Length: > 0 } h
+            ? (h[0] == '{' ? (ctx.Resolve(h[1..^1], out var hv) ? Num(hv?.ToString() ?? "130", 130) : Num(h, 130)) : Num(h, 130))
+            : 130;
+        return Nodes.PieChartNode.Create(slices, height);
+    }
+
+}

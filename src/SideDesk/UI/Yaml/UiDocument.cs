@@ -124,7 +124,13 @@ public static class UiDocumentLoader
             }
         }
 
-        return new UiNode(type, props, bindPaths, events, children, Str(m, "if"), repSource, repAs);
+        // if 与 bind 同款：路径存**剥掉花括号**的形态（渲染器 Resolve 直接用）。
+        // 首次真实使用（屏幕时长卡的空态分支）才暴露：P2 实现 if 时直接存了原始串，
+        // Resolve 收到 "{st.hasRows}" 永远查不到 —— 校验器验的是形态、模型存的是原串，
+        // 两头都对，只有中间这一层漏了。
+        var ifPath = Str(m, "if");
+        if (ifPath is { Length: >= 2 } brace && brace[0] == '{' && brace[^1] == '}') ifPath = brace[1..^1];
+        return new UiNode(type, props, bindPaths, events, children, ifPath, repSource, repAs);
     }
 
     /// <summary>取一个子映射的标量键值对（如 props / bind / events）</summary>

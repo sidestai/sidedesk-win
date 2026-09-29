@@ -47,7 +47,7 @@ public static partial class UiRenderer
 
     public static readonly IReadOnlySet<string> RenderableTypes =
         new HashSet<string>(StringComparer.Ordinal)
-        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle", "SignalLightBoard", "Carousel" };
+        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle", "SignalLightBoard", "Carousel", "RatioBar", "PieChart" };
 
     // 日志分类 ui.yaml 须登记在 docs/registry.json 的 logCategories。
     // 分类名**必须写成调用点的字面量**（不能用 const 中转）：check-registry 的分类检测
@@ -125,6 +125,8 @@ public static partial class UiRenderer
             "Box" => RenderBox(node, ctx, source, here),
             "SignalLightBoard" => RenderSignalLightBoard(node, ctx, here),
             "Carousel" => RenderCarousel(node, ctx, here),
+            "RatioBar" => RenderRatioBar(node, ctx, here),
+            "PieChart" => RenderPieChart(node, ctx, here),
             "Repeat" => RenderRepeat(node, ctx, source, here),
             "Text" => RenderText(node, ctx, source, here),
             "Icon" => RenderIcon(node, ctx),
@@ -465,51 +467,6 @@ public static partial class UiRenderer
     }
 
     /// <summary>
-    /// 宿主自绘节点（自绘批次，ADR-0017 §5）：视觉与状态机全在
-    /// <see cref="Nodes.SignalLightBoardNode"/>，这里只做取值与分派。
-    /// items 是**类型直通**绑定 —— 条件组是结构化对象，压成标量字段会丢信息。
-    /// </summary>
-    private static UIElement RenderSignalLightBoard(UiNode node, Ctx ctx, string here)
-    {
-        var lights = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.SignalLightItem>>(node, "items", ctx, here)
-            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<SignalLightItem> 的路径（数据源未提供或类型不符）");
-
-        var vertical = false;
-        if (Prop(node, "vertical") is { Length: > 0 } vv)
-            vertical = vv[0] == '{' ? ctx.Resolve(vv[1..^1], out var bv) && string.Equals(bv?.ToString(), "true", StringComparison.Ordinal) : vv == "true";
-        var spacing = 8d;
-        if (Prop(node, "spacing") is { Length: > 0 } sp)
-            spacing = sp[0] == '{' ? (ctx.Resolve(sp[1..^1], out var nv) ? Num(nv?.ToString() ?? "", 8) : 8) : Num(sp, 8);
-        var align = Prop(node, "align") is { Length: > 0 } al ? al : "center";
-
-        return Nodes.SignalLightBoardNode.Create(lights, vertical, spacing, align);
-    }
-
-    /// <summary>轮播图宿主节点（自绘批次）：取值与分派，视觉与播放状态机在 CarouselNode。</summary>
-    private static UIElement RenderCarousel(UiNode node, Ctx ctx, string here)
-    {
-        var files = ResolveTyped<List<string>>(node, "files", ctx, here)
-            ?? throw new InvalidOperationException($"{here}.files 必须是绑定到 List<string> 的路径");
-        string Prop2(string name, string fb) =>
-            Prop(node, name) is { Length: > 0 } v
-                ? (v[0] == '{' ? (ctx.Resolve(v[1..^1], out var rv) ? rv?.ToString() ?? fb : fb) : v)
-                : fb;
-        var stretch = Prop2("stretch", "Uniform");
-        var height = Num(Prop2("height", "160"), 160);
-        var random = Prop2("random", "false") == "true";
-        var interval = Num(Prop2("intervalSeconds", "5"), 5);
-        var autoPlay = Prop2("autoPlay", "false") == "true";
-        return Nodes.CarouselNode.Create(files, stretch, height, random, interval, autoPlay);
-    }
-
-    /// <summary>读一个**类型直通**绑定（宿主节点专用）：值不经字符串化，原对象交给节点。</summary>
-    private static T? ResolveTyped<T>(UiNode node, string prop, Ctx ctx, string here) where T : class
-    {
-        var raw = Prop(node, prop);
-        if (raw.Length < 2 || raw[0] != '{' || raw[^1] != '}') return null;
-        return ctx.Resolve(raw[1..^1], out var v) && v is T t ? t : null;
-    }
-
     private static UIElement Wrap(List<UIElement> parts, double spacing)
     {
         var box = new StackPanel();
@@ -528,6 +485,7 @@ public static partial class UiRenderer
         ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty, DefaultTextColor);
         ApplyFontSize(node, "size", ctx, tb, TextBlock.FontSizeProperty);
         if (Prop(node, "wrap") == "true") tb.TextWrapping = TextWrapping.Wrap;
+        if (Prop(node, "trim") == "true") tb.TextTrimming = TextTrimming.CharacterEllipsis;
         ApplyValueSlot(node, "weight", ctx, here, v =>
         {
             tb.FontWeight = v switch

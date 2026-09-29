@@ -31,7 +31,7 @@
                       "src/SideDesk/Services/QuickGroupUIService.cs":  1283,
                       "src/SideDesk/Services/QuickGroupUIService.PanelBuilding.cs":  536,
                       "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs":  786,
-                      "src/SideDesk/UI/Yaml/UiRenderer.cs":  670,
+                      "src/SideDesk/UI/Yaml/UiRenderer.cs":  628,
                       "src/SideDesk/Views/AddShortcutDialog.xaml.cs":  523,
                       "src/SideDesk/Views/AIChatDialog.cs":  947,
                       "src/SideDesk/Views/ExtensionEditorWindow.cs":  562,

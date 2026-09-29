@@ -132,6 +132,8 @@ namespace SideDesk.Tests.Ui
                 ["Box"] = typeof(System.Windows.Controls.Border),
                 ["SignalLightBoard"] = typeof(StackPanel),
                 ["Carousel"] = typeof(System.Windows.Controls.Grid),
+                ["RatioBar"] = typeof(System.Windows.Controls.Border),
+                ["PieChart"] = typeof(System.Windows.Controls.Canvas),
                 ["MetricCard"] = typeof(Button),
                 ["Button"] = typeof(Button),
                 ["Toggle"] = typeof(CheckBox)
@@ -152,6 +154,10 @@ namespace SideDesk.Tests.Ui
                         { new() { Color = "#FF0000", Size = 20, IsOn = true } };
                     if (type == "Carousel")
                         src2.Values["car.files"] = new List<string>();   // 空列表 → 空态提示
+                    if (type == "PieChart")
+                        src2.Values["st.slices"] = new List<PieSliceData>
+                        { new(70, System.Windows.Media.Color.FromRgb(200, 60, 60)),
+                          new(30, System.Windows.Media.Color.FromRgb(60, 120, 200)) };
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
@@ -161,10 +167,12 @@ namespace SideDesk.Tests.Ui
                         {
                             ["files"] = "{car.files}", ["height"] = "100",
                         }),
+                        "RatioBar" => Node(type, props: new() { ["value"] = "42", ["color"] = "viz.appbar" }),
+                        "PieChart" => Node(type, props: new() { ["slices"] = "{st.slices}", ["height"] = "100" }),
                         _ => Node(type)
                     };
-                    var view = UiRenderer.Build(Doc(node), Reg,
-                        (type == "SignalLightBoard" || type == "Carousel") ? src2 : null, null);
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart";
+                    var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
             });
@@ -584,6 +592,10 @@ namespace SideDesk.Tests.Ui
         [InlineData("daily-activity-today")]
         [InlineData("daily-activity-week")]
         [InlineData("daily-activity-month")]
+        [InlineData("screen-time-list")]
+        [InlineData("screen-time-pie")]
+        [InlineData("screen-time-category")]
+        [InlineData("screen-time-window")]
         public void 每张已落盘的卡片声明_都能通过校验(string cardId)
         {
             // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，
