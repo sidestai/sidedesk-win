@@ -78,6 +78,12 @@ function truncate(s: string | undefined, max = 80): string | undefined {
 /** Windows 下杀整进程树（.cmd 垫片会派生子进程）。 */
 export function killTree(pid: number | undefined): void {
   if (pid === undefined) return;
+  // 非 Windows（本机 WSL 跑 node --test 时）：taskkill 不存在且 spawn 失败会异步爆
+  // uncaughtException 污染测试进程，直接 SIGTERM（无需树杀——测试夹具都是单进程）
+  if (process.platform !== "win32") {
+    try { process.kill(pid, "SIGTERM"); } catch { /* 已退出 */ }
+    return;
+  }
   try {
     spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
   } catch {

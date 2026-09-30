@@ -6,6 +6,17 @@ export interface ChannelSpec {
   kind: "cli" | "acp" | "mcp";
   command: string;
   args: string;
+  /**
+   * session/request_permission 应答策略（#175）：缺省 reject。
+   * allow = 自动挑选 allow_once 选项（绝不选 allow_always——不替用户写持久授权）；
+   * 无匹配选项时一律回 cancelled，绝不让 agent 干等挂死整回合。
+   */
+  permission?: "allow" | "reject";
+  /**
+   * session/prompt 的 prompt 字段形态（#175）：缺省裸字符串（既有适配器实测可用）；
+   * true = 标准 ContentBlock[]（[{type:"text",text}]）——DSH 走 schemastery 严格校验，裸字符串会被拒。
+   */
+  promptBlocks?: boolean;
 }
 
 /** 编码工具接入定义：aliases 供语音/文本点名（中英别名）；cliExes 兼作"已安装"探测锚点。 */
@@ -15,6 +26,12 @@ export interface AgentDef {
   aliases: string[];
   cliExes: string[];
   channels: ChannelSpec[];
+  /**
+   * 可选：PATH 之外的候选目录（#175，支持 %VAR% 环境变量展开）。
+   * 解析顺序 = PATH 先、此处后。dsh 桌面版的安装器不保证把 dsh 加进 PATH，
+   * 已知安装目录兜底；路径清单与 C# 侧模块探测判据互为镜像，改动两处同步。
+   */
+  resolveDirs?: string[];
 }
 
 /**
@@ -87,6 +104,20 @@ export const AGENTS: AgentDef[] = [
     cliExes: ["workbuddy", "wbuddy"],
     channels: [{ kind: "cli", command: "workbuddy", args: "" }],
   },
+  {
+    // DeepSeek DSH 桌面版（#175）：官方 agent harness 的 ACP v1 服务器（nightly 通道，
+    // 协议演进中——升级 DSH 后先跑 test/acp.test.ts 再发版）。启动器是 Electron-as-node 的
+    // dsh.cmd，无需外部 node；免鉴权（共享 ~/.dsh 匿名凭据），prompt 走标准 ContentBlock[]。
+    // 别名不放裸 "dsh"：route() 是子串包含匹配，"dsh" 会命中英文 "handshake" 造成误路由。
+    id: "dsh",
+    displayName: "DeepSeek DSH",
+    aliases: ["deepseek", "深度求索"],
+    cliExes: ["dsh", "dsh.cmd"],
+    resolveDirs: ["%LOCALAPPDATA%\\Programs\\DeepSeek Harness\\resources\\runtime\\cli\\bin"],
+    // command 用 dsh.cmd：通道解析只探 ch.command 一个名字（cliExes 的其余名字仅用于 isInstalled），
+    // Windows 侧真实文件名带扩展名——写 dsh 会在 resolveDirs 里探 bin\dsh 落空退回裸 spawn（ENOENT 实测）
+    channels: [{ kind: "acp", command: "dsh.cmd", args: "--profile acp", permission: "allow", promptBlocks: true }],
+  },
 ];
 
 /** 在 PATH 目录中解析可执行文件（Windows ';' 分隔；.cmd 垫片按文件名直接探测）。 */
@@ -106,9 +137,35 @@ export function resolveOnPath(exes: string[]): string | null {
   return null;
 }
 
-/** agent 是否已安装：cliExes 任一命中 PATH。 */
+/** 展开 %VAR% 环境变量引用；未定义的变量保留原样（可测纯函数）。 */
+export function expandEnvVars(text: string): string {
+  return text.replace(/%([^%]+)%/g, (whole, name: string) => process.env[name] ?? whole);
+}
+
+/**
+ * 双路解析（#175）：先 PATH，再 agent.resolveDirs 候选目录（%VAR% 展开）。
+ * 既有 agent 无 resolveDirs 时与 resolveOnPath 完全等价。
+ */
+export function resolveExe(exes: string[], dirs?: string[]): string | null {
+  const onPath = resolveOnPath(exes);
+  if (onPath !== null) return onPath;
+  for (const raw of dirs ?? []) {
+    const dir = expandEnvVars(raw);
+    for (const exe of exes) {
+      const full = join(dir, exe);
+      try {
+        if (existsSync(full)) return full;
+      } catch {
+        /* 不可访问目录跳过 */
+      }
+    }
+  }
+  return null;
+}
+
+/** agent 是否已安装：cliExes 经双路解析任一命中。 */
 export function isInstalled(agent: AgentDef): boolean {
-  return resolveOnPath(agent.cliExes) !== null;
+  return resolveExe(agent.cliExes, agent.resolveDirs) !== null;
 }
 
 /** 已安装 agent 列表（表序）。 */
