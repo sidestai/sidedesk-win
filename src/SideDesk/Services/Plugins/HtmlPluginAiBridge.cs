@@ -126,6 +126,24 @@ internal static class HtmlPluginAiBridge
     }
 
     /// <summary>
+    /// 构造 aiInfo 响应体（纯函数，issue #188 供单测）：只暴露模型身份元数据——
+    /// providerId / providerName / modelId / region / hasKey，供插件做"形象随模型切换"。
+    /// 红线：绝不含 ApiBaseUrl 与任何密钥材料（base url 可能指向内网中转地址，同样不可下发）。
+    /// </summary>
+    internal static JObject BuildInfo(Models.AIModelInfo model, bool hasKey, string? customModelId)
+    {
+        var modelId = string.IsNullOrEmpty(customModelId) ? model.DefaultModelId : customModelId;
+        return new JObject
+        {
+            ["providerId"] = model.Id,
+            ["providerName"] = model.Name,
+            ["modelId"] = modelId ?? string.Empty,
+            ["region"] = model.Region,
+            ["hasKey"] = hasKey,
+        };
+    }
+
+    /// <summary>
     /// 执行 AI 调用。**永不抛异常**：任何失败（宿主未配置模型/密钥、网络错、HTTP 错、响应形状不符）
     /// 都以 (null, 错误说明) 返回，由桥转成结构化错误回给插件——AI 不可用不该击穿插件页面。
     /// </summary>
