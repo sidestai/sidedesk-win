@@ -103,6 +103,12 @@ public sealed class ModuleSidecarHost : IDisposable
     /// </summary>
     public Action<IReadOnlyList<string>, IReadOnlyList<string>>? CapabilityValidator { get; set; }
 
+    /// <summary>
+    /// 宿主能力 API Bus（ADR-0019 §2 调用时刻 / #162）：Ready 后模块上行 method 请求经此路由
+    /// （能力授权 + 宿主能力实现 + 审计）。null = 未接 Bus（-32601 显形）。
+    /// </summary>
+    public ModuleApiBus? ApiBus { get; set; }
+
     public ModuleSidecarHost(string exePath, string arguments, string? workingDir = null)
     {
         _startInfo = new ProcessStartInfo
@@ -382,16 +388,37 @@ public sealed class ModuleSidecarHost : IDisposable
             return;
         }
 
-        // Ready 后模块仍上行请求：第一批宿主不提供任何 method —— 按 JSON-RPC 回 method-not-found，
-        // 让模块侧立刻显形，而不是悬等（能力总线属 ADR-0018 §4 后续批次）。
+        // Ready 后模块仍上行请求：经 API Bus 路由（能力授权 + 宿主能力实现，ADR-0019 §2
+        // 调用时刻 / #162）。未挂 Bus（旧测试）→ 维持 -32601 让模块侧立刻显形。
         if (State == SidecarState.Ready)
         {
-            WriteFrameAsync(new
+            var reqId = idEl.GetString() ?? "";
+            if (ApiBus == null)
             {
-                jsonrpc = "2.0",
-                id = idEl.GetString() ?? "",
-                error = new { code = -32601, message = "宿主暂不提供 method 调用（能力总线属后续批次）" },
-            });
+                WriteFrameAsync(new
+                {
+                    jsonrpc = "2.0",
+                    id = reqId,
+                    error = new { code = -32601, message = "宿主暂不提供 method 调用（能力总线属后续批次）" },
+                });
+                return;
+            }
+
+            var args = root.TryGetProperty("params", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.Object
+                ? (System.Text.Json.JsonElement?)rp.Clone()
+                : System.Text.Json.JsonDocument.Parse("null").RootElement;
+            var result = ApiBus.Invoke(ModuleId, DeclaredCapabilities, method!, args);
+
+            // 线上形状按契约（小写）：result 直接是内容本体（ADR-0020——不要把 C# record 原样序列化）
+            if (result.Ok)
+                WriteFrameAsync(new { jsonrpc = "2.0", id = reqId, result = result.Result });
+            else
+                WriteFrameAsync(new
+                {
+                    jsonrpc = "2.0",
+                    id = reqId,
+                    error = new { code = result.ErrorCode, message = result.ErrorMessage },
+                });
             return;
         }
 

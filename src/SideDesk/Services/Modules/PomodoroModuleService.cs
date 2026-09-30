@@ -95,6 +95,7 @@ public sealed class PomodoroModuleService : IDisposable
             host.Exited += code => OnExited(
                 code == 0 && !_snap.IsRunning ? "空闲退出" : "模块进程退出", code);
             // 能力子集校验（ADR-0019 §2 握手时刻）：违约即 HandshakeRejected（确定性，不重试）
+            host.ApiBus = ModuleApiBus.Default;
             host.CapabilityValidator = (declared, provided) =>
             {
                 var errors = CapabilityRegistry.Validate("pomodoro", declared, provided);

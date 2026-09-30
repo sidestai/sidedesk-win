@@ -48,6 +48,18 @@ public static class CapabilityRegistry
         return result;
     }
 
+    /// <summary>声明的能力族是否覆盖具体方法（握手校验与 API Bus 调用期同判据）。</summary>
+    public static bool DeclaredCovers(IReadOnlyList<string> declared, string method)
+    {
+        foreach (var d in declared)
+        {
+            if (d == method) return true;
+            if (d.EndsWith(".*", StringComparison.Ordinal)
+                && method.StartsWith(d[..^1], StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
     /// <summary>声明的能力是否被注册表覆盖（精确相等，或被某能力族前缀覆盖）。</summary>
     public static bool IsCovered(string capability)
     {
