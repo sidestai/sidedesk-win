@@ -112,11 +112,13 @@
       "events": []
     },
     "Repeat": {
-      "summary": "按数据源展开子节点。repeat.source 是数据源里的集合路径，repeat.as 是子作用域名（子节点用 {as.field} 引用该字段）。**字段值由数据源算好**（如活跃度该用哪个颜色语义名），YAML 不做运算。columns 给数字则按 N 列铺开（热力图/表头），否则纵向或横向线性排列",
+      "summary": "按数据源展开子节点。repeat.source 是数据源里的集合路径，repeat.as 是子作用域名（子节点用 {as.field} 引用该字段）。**字段值由数据源算好**（如活跃度该用哪个颜色语义名），YAML 不做运算。columns 给数字则按 N 列铺开（热力图/表头），否则纵向或横向线性排列。squareCells 配合 columns 做方形铺排（月度热力图）：列距始终平分全宽，格子内容是 min(列距, cellCap) 的正方形（cellCap 含子项 margin，0=不限）",
       "children": true,
       "props": {
         "spacing": "number",
         "columns": "columnSpec",
+        "squareCells": "bool",
+        "cellCap": "number",
         "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] },
         "align": "align",
         "margin": "thickness"

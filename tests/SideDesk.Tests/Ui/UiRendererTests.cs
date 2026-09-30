@@ -414,6 +414,102 @@ namespace SideDesk.Tests.Ui
             });
         }
 
+        // ---------- Repeat 方形铺排（issue 165：月度热力图格子随卡宽收缩）----------
+
+        private static UiNode CellTemplate() => Node("Box",
+            props: new() { ["color"] = "{cell.color}", ["margin"] = "2" });
+
+        private static UiNode SquareCellsNode() => Node("Repeat", props: new()
+        {
+            ["columns"] = "3", ["squareCells"] = "true", ["cellCap"] = "30",
+        }, children: new List<UiNode> { CellTemplate() });
+
+        [Fact]
+        public void Repeat_方形铺排_内容边长取列距与上限的小者()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Items["cells"] = new List<IUiDataSource>
+                {
+                    new ItemSource(new() { ["color"] = "accent" }, new Counter()),
+                    new ItemSource(new() { ["color"] = "text.muted" }, new Counter()),
+                    new ItemSource(new() { ["color"] = "text.main" }, new Counter()),
+                };
+                var node = SquareCellsNode() with { RepeatSource = "cells", RepeatAs = "cell" };
+
+                var grid = Assert.IsType<SquareUniformGrid>(
+                    UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                Assert.Equal(3, grid.Columns);
+
+                // 宽 150：列距 50 > 上限 30 → 内容 30，Box 拉伸填到 30 − 2×2 = 26（旧 MaxCell 语义）
+                grid.Measure(new Size(150, double.PositiveInfinity));
+                Assert.Equal(30, grid.DesiredSize.Height);          // 行距 = 内容边长（封顶时不随列距变大）
+                grid.Arrange(new Rect(0, 0, 150, grid.DesiredSize.Height));
+                var border = Assert.IsType<System.Windows.Controls.Border>(grid.Children[0]);
+                Assert.Equal(26, border.ActualWidth);
+                Assert.Equal(26, border.ActualHeight);
+
+                // 宽 60：列距 20 < 上限 → 内容 20，Box = 16（窄卡随宽收缩，不再固定 26 重叠）
+                grid.Measure(new Size(60, double.PositiveInfinity));
+                grid.Arrange(new Rect(0, 0, 60, grid.DesiredSize.Height));
+                Assert.Equal(16, border.ActualWidth);
+                Assert.Equal(16, border.ActualHeight);
+            });
+        }
+
+        [Fact]
+        public void Repeat_方形铺排_缺columns退线性_未开启时仍是UniformGrid()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Items["cells"] = Array.Empty<IUiDataSource>();
+
+                var linear = SquareCellsNode();
+                linear = linear with
+                {
+                    RepeatSource = "cells", RepeatAs = "cell",
+                    Props = new Dictionary<string, string> { ["squareCells"] = "true" },
+                };
+                Assert.IsType<StackPanel>(UiRenderer.Build(Doc(linear), Reg, src, null).Element);
+
+                var stock = SquareCellsNode() with { RepeatSource = "cells", RepeatAs = "cell" };
+                stock = stock with
+                {
+                    Props = new Dictionary<string, string> { ["columns"] = "7" },
+                };
+                Assert.IsType<System.Windows.Controls.Primitives.UniformGrid>(
+                    UiRenderer.Build(Doc(stock), Reg, src, null).Element);
+            });
+        }
+
+        [Fact]
+        public void Repeat_绑定列数_首渲染即换装()
+        {
+            // 旧实现潜伏缺陷：首渲染时容器还是 StackPanel，换装条件永假 → 第一帧按线性渲染
+            // （数据看板首帧少列，要等一次数据变更才恢复）。
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["d.columns"] = "3";
+                src.Items["cells"] = new List<IUiDataSource>
+                {
+                    new ItemSource(new() { ["color"] = "accent" }, new Counter()),
+                    new ItemSource(new() { ["color"] = "text.muted" }, new Counter()),
+                    new ItemSource(new() { ["color"] = "text.main" }, new Counter()),
+                };
+                var node = Node("Repeat", props: new() { ["columns"] = "{d.columns}" },
+                    children: new List<UiNode> { CellTemplate() });
+                node = node with { RepeatSource = "cells", RepeatAs = "cell" };
+
+                var grid = Assert.IsType<System.Windows.Controls.Primitives.UniformGrid>(
+                    UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                Assert.Equal(3, grid.Columns);
+                Assert.Equal(3, grid.Children.Count);
+            });
+        }
+
         [Fact]
         public void Repeat_绑定列数_按数据源铺成等宽网格()
         {

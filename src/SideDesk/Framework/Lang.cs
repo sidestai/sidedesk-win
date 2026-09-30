@@ -207,7 +207,7 @@ namespace SideDesk.Framework
         // 已提供词典的语言代码（对应 langs/{代码}.json）
         private static readonly string[] Supported = { ZhCN, En, "zh-TW", "ja", "ko", "de", "es", "fr", "it", "pl", "ru", "pt-BR", "tr" };
 
-        /// <summary>已提供词典的语言代码只读视图（供插件等外部查询宿主支持的语言集合，见 PluginHostInfo.SupportedLanguages）</summary>
+        /// <summary>已提供词典的语言代码（外部校验用——test/lang 端点 400 判据，#150 尾巴）。</summary>
         public static IReadOnlyList<string> SupportedLanguages => Supported;
 
         private static string Resolve(string preference)

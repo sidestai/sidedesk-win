@@ -48,7 +48,7 @@ public class ModuleSidecarHostTests
         Assert.True(reply.Result!.Value.TryGetProperty("pong", out var pong) && pong.GetBoolean());
 
         // StartAsync 二次调用 = 协议破坏（确定性）
-        await Assert.ThrowsAsync<ModuleSidecarException>(() => host.StartAsync());
+        await Assert.ThrowsAsync<ModuleSidecarException>(() => host.StartAsync(handshakeTimeoutMs: 15000));
     }
 
     [Fact]

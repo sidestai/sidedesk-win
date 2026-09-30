@@ -39,12 +39,37 @@ switch ($Mode) {
 
 # ---- 握手：模块先发 initialize（ADR-0018 §3）----
 $params = @{ protocolVersion = 'sidecar/v1'; moduleId = 'fake-module' }
+if ($Mode -eq 'usebus') { $params.capabilities = @('log.*','test.*') }
 if ($Mode -eq 'badversion') { $params.protocolVersion = 'sidecar/v0' }
 if ($Mode -eq 'nomoduleid') { $params.Remove('moduleId') }
 Send-Frame @{ jsonrpc = '2.0'; id = 'init-1'; method = 'initialize'; params = $params }
 
 $respLine = [Console]::In.ReadLine()
 if ($null -eq $respLine) { exit 2 }        # 宿主拒绝后直接杀进程 —— 读到 EOF 是拒绝的常态
+
+function Read-ReplyWire {
+    $l = [Console]::In.ReadLine()
+    Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'wire'; payload = @{ line = $l } } }
+    return $l
+}
+
+# ---- API Bus E2E（#162）：usebus 模式主动调用宿主能力，结果经 event 转证 ----
+if ($Mode -eq 'usebus') {
+    Send-Frame @{ jsonrpc = '2.0'; id = 'bus-1'; method = 'log.write'; params = @{ level = 'info'; message = 'hello from fake' } }
+    $r1 = Read-ReplyWire | ConvertFrom-Json
+    $logOk = ($null -ne $r1.result) -and ($true -eq $r1.result.written)
+
+    # 未声明 store.* → 宿主必须拒（capability_not_declared, 2001）
+    Send-Frame @{ jsonrpc = '2.0'; id = 'bus-2'; method = 'store.get'; params = @{ key = 'k' } }
+    $r2line = Read-ReplyWire
+    $r2 = $r2line | ConvertFrom-Json
+    $storeRejected = ($null -ne $r2.error) -and (2001 -eq $r2.error.code)
+
+    Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'bus-proof'; payload = @{
+        step = 'log'; ok = $logOk; raw = $r1line } } }
+    Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'bus-proof'; payload = @{
+        step = 'store'; rejected = $storeRejected } } }
+}
 
 # ---- 握手后的调用循环 ----
 while ($true) {

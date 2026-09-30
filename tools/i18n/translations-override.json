@@ -462,7 +462,8 @@
     "window.detailWorkingDir": "Arbeitsverzeichnis: {0}",
     "window.matchModeDetail": "Übereinstimmung ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Browser-Remote-Debugging wurde automatisch erlaubt",
-    "window.usageStatisticsDisabledWarning": "⚠️ Sie haben die Software-Nutzungsstatistik nicht aktiviert"
+    "window.usageStatisticsDisabledWarning": "⚠️ Sie haben die Software-Nutzungsstatistik nicht aktiviert",
+    "nativePanel.cardDeclFailed": "Karte {0}: Deklaration nicht verfügbar"
   },
   "es": {
     "nativePanel.dashboardTplRefHint": "Este panel usa la plantilla «{0}» con {1} punto(s) de datos. Los puntos siguen la plantilla; edítelos en Ajustes → Plantillas de datos.",
@@ -927,7 +928,8 @@
     "window.detailWorkingDir": "Directorio de trabajo: {0}",
     "window.matchModeDetail": "Coincidencia ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Depuración remota del navegador permitida automáticamente",
-    "window.usageStatisticsDisabledWarning": "⚠️ No has activado las estadísticas de uso de software"
+    "window.usageStatisticsDisabledWarning": "⚠️ No has activado las estadísticas de uso de software",
+    "nativePanel.cardDeclFailed": "Tarjeta {0}: declaración no disponible"
   },
   "fr": {
     "nativePanel.dashboardTplRefHint": "Ce tableau de bord utilise le modèle « {0} » avec {1} point(s) de données. Les points suivent le modèle ; modifiez-les dans Paramètres → Modèles de données.",
@@ -1392,7 +1394,8 @@
     "window.detailWorkingDir": "Répertoire de travail : {0}",
     "window.matchModeDetail": "Correspondance ({0}) : {1}",
     "window.remoteDebuggingAllowed": "✅ Débogage à distance du navigateur autorisé automatiquement",
-    "window.usageStatisticsDisabledWarning": "⚠️ Vous n'avez pas activé les statistiques d'utilisation des logiciels"
+    "window.usageStatisticsDisabledWarning": "⚠️ Vous n'avez pas activé les statistiques d'utilisation des logiciels",
+    "nativePanel.cardDeclFailed": "Carte {0} : déclaration indisponible"
   },
   "it": {
     "nativePanel.dashboardTplRefHint": "Questa dashboard usa il modello \"{0}\" con {1} punti dati. I punti seguono il modello; modificali in Impostazioni → Modelli dati.",
@@ -1857,7 +1860,8 @@
     "window.detailWorkingDir": "Directory di lavoro: {0}",
     "window.matchModeDetail": "Corrispondenza ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Debug remoto del browser consentito automaticamente",
-    "window.usageStatisticsDisabledWarning": "⚠️ Non hai attivato le statistiche di utilizzo del software"
+    "window.usageStatisticsDisabledWarning": "⚠️ Non hai attivato le statistiche di utilizzo del software",
+    "nativePanel.cardDeclFailed": "Scheda {0}: dichiarazione non disponibile"
   },
   "ja": {
     "nativePanel.dashboardTplRefHint": "このダッシュボードはテンプレート「{0}」（データポイント {1} 個）を参照します。ポイントはテンプレートに従い、変更は 設定 → データテンプレート で行ってください。",
@@ -2322,7 +2326,8 @@
     "window.detailWorkingDir": "作業ディレクトリ：{0}",
     "window.matchModeDetail": "一致（{0}）：{1}",
     "window.remoteDebuggingAllowed": "✅ ブラウザのリモートデバッグを自動的に許可しました",
-    "window.usageStatisticsDisabledWarning": "⚠️ ソフトウェア使用統計機能が有効になっていません"
+    "window.usageStatisticsDisabledWarning": "⚠️ ソフトウェア使用統計機能が有効になっていません",
+    "nativePanel.cardDeclFailed": "カード {0} の宣言を利用できません"
   },
   "ko": {
     "nativePanel.dashboardTplRefHint": "이 대시보드는 템플릿 \"{0}\"(데이터 포인트 {1}개)을 참조합니다. 포인트는 템플릿을 따르며, 수정은 설정 → 데이터 템플릿에서 하세요.",
@@ -2787,7 +2792,8 @@
     "window.detailWorkingDir": "작업 디렉터리: {0}",
     "window.matchModeDetail": "일치 ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ 브라우저 원격 디버깅을 자동으로 허용했습니다",
-    "window.usageStatisticsDisabledWarning": "⚠️ 소프트웨어 사용 통계 기능이 켜져 있지 않습니다"
+    "window.usageStatisticsDisabledWarning": "⚠️ 소프트웨어 사용 통계 기능이 켜져 있지 않습니다",
+    "nativePanel.cardDeclFailed": "카드 {0}의 선언을 사용할 수 없습니다"
   },
   "pl": {
     "nativePanel.dashboardTplRefHint": "Ten pulpit używa szablonu „{0}” z {1} punktami danych. Punkty pochodzą z szablonu; edytuj w Ustawienia → Szablony danych.",
@@ -3252,7 +3258,8 @@
     "window.detailWorkingDir": "Katalog roboczy: {0}",
     "window.matchModeDetail": "Dopasowanie ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Automatycznie zezwolono na zdalne debugowanie przeglądarki",
-    "window.usageStatisticsDisabledWarning": "⚠️ Nie włączono statystyk użytkowania oprogramowania"
+    "window.usageStatisticsDisabledWarning": "⚠️ Nie włączono statystyk użytkowania oprogramowania",
+    "nativePanel.cardDeclFailed": "Karta {0}: deklaracja niedostępna"
   },
   "pt-BR": {
     "nativePanel.dashboardTplRefHint": "Este painel usa o modelo \"{0}\" com {1} ponto(s) de dados. Os pontos seguem o modelo; edite em Configurações → Modelos de dados.",
@@ -3717,7 +3724,8 @@
     "window.detailWorkingDir": "Diretório de trabalho: {0}",
     "window.matchModeDetail": "Correspondência ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Depuração remota do navegador permitida automaticamente",
-    "window.usageStatisticsDisabledWarning": "⚠️ Você não ativou as estatísticas de uso de software"
+    "window.usageStatisticsDisabledWarning": "⚠️ Você não ativou as estatísticas de uso de software",
+    "nativePanel.cardDeclFailed": "Cartão {0}: declaração indisponível"
   },
   "ru": {
     "nativePanel.dashboardTplRefHint": "Этот дашборд ссылается на шаблон «{0}» с {1} точками данных. Точки следуют шаблону; изменение — в Настройки → Шаблоны данных.",
@@ -4182,7 +4190,8 @@
     "window.detailWorkingDir": "Рабочий каталог: {0}",
     "window.matchModeDetail": "Совпадение ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Удалённая отладка браузера разрешена автоматически",
-    "window.usageStatisticsDisabledWarning": "⚠️ Вы не включили статистику использования программ"
+    "window.usageStatisticsDisabledWarning": "⚠️ Вы не включили статистику использования программ",
+    "nativePanel.cardDeclFailed": "Карточка {0}: объявление недоступно"
   },
   "tr": {
     "nativePanel.dashboardTplRefHint": "Bu pano, {1} veri noktalı \"{0}\" şablonunu kullanır. Noktalar şablonu takip eder; düzenlemek için Ayarlar → Veri Şablonları.",
@@ -4647,7 +4656,8 @@
     "window.detailWorkingDir": "Çalışma dizini: {0}",
     "window.matchModeDetail": "Eşleşme ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Tarayıcı uzaktan hata ayıklamasına otomatik olarak izin verildi",
-    "window.usageStatisticsDisabledWarning": "⚠️ Yazılım kullanım istatistikleri özelliğini açmadınız"
+    "window.usageStatisticsDisabledWarning": "⚠️ Yazılım kullanım istatistikleri özelliğini açmadınız",
+    "nativePanel.cardDeclFailed": "Kart {0}: bildirim kullanılamıyor"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -5104,6 +5114,7 @@
     "window.detailWorkingDir": "工作目錄：{0}",
     "window.matchModeDetail": "比對（{0}）：{1}",
     "window.remoteDebuggingAllowed": "✅ 已自動允許瀏覽器遠端偵錯",
-    "window.usageStatisticsDisabledWarning": "⚠️ 您沒有開啟軟體使用統計功能"
+    "window.usageStatisticsDisabledWarning": "⚠️ 您沒有開啟軟體使用統計功能",
+    "nativePanel.cardDeclFailed": "卡片 {0} 的宣告無法使用"
   }
 }

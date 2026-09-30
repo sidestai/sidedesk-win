@@ -18,7 +18,7 @@ namespace SideDesk.Services
     /// 监听 http://127.0.0.1:{port}/，提供基础状态查询与通知推送接口，供外部工具/脚本调用。
     /// 默认开启，端口可在「设置 → 工具」中修改（默认 19195）。
     /// </summary>
-    public sealed class HttpServerService
+    public sealed partial class HttpServerService
     {
         private static readonly Lazy<HttpServerService> _instance = new(() => new HttpServerService());
         public static HttpServerService Instance => _instance.Value;
@@ -146,35 +146,10 @@ namespace SideDesk.Services
                     return;
                 }
 
-                // POST /notify → 推送一条通知到 SideDesk 通知栏（走真实渲染链路）
+                // POST /notify → 通知栏推送（实现在 partial Handlers——主文件冻结）
                 if (method == "POST" && path == "/notify")
                 {
-                    string body;
-                    using (var reader = new StreamReader(req.InputStream, req.ContentEncoding ?? Encoding.UTF8))
-                        body = reader.ReadToEnd();
-
-                    string title = "SideDesk";
-                    string? text = null;
-                    try
-                    {
-                        var json = JObject.Parse(body);
-                        title = json.Value<string>("title") ?? title;
-                        text = json.Value<string>("body") ?? json.Value<string>("text");
-                    }
-                    catch { text = body; } // 非 JSON 时整体作为正文
-
-                    var payload = new NotificationPayload
-                    {
-                        Title = title,
-                        Body = text,
-                        Timeout = 5
-                    };
-
-                    // 通知渲染需在 UI 线程执行
-                    System.Windows.Application.Current?.Dispatcher.Invoke(
-                        () => NotificationService.Instance.Enqueue(payload));
-
-                    WriteJson(resp, 200, new JObject { ["ok"] = true }.ToString());
+                    HandleNotifyAsync(context);
                     return;
                 }
 
@@ -189,6 +164,13 @@ namespace SideDesk.Services
                 if (path.StartsWith("/ai-chat"))
                 {
                     await HandleAiChatAsync(context, method, path);
+                    return;
+                }
+
+                // ═══════════ 测试端点（test-mode 专用，#150 尾巴） ═══════════
+                if (path == "/test/lang")
+                {
+                    await HandleTestLangAsync(context, method);
                     return;
                 }
 

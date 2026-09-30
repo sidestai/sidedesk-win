@@ -9,13 +9,14 @@ category: data
 # 1st of the month lands on its weekday (leading-blank arithmetic is computation,
 # so it lives there, not here).
 #
-# KNOWN DIFFERENCE from the pre-migration builder, deliberate:
+# DIFFERENCE from the pre-migration builder, closed (issue 165):
 #   * The legacy chip size was computed at layout time (`w/7 - 4`, clamped to
-#     [2, 26]) via a SizeChanged handler. Here it is a fixed 26. Those are equal
-#     for card widths >= 210px (the sidebar's typical 240-260 is well above),
-#     and differ only for narrower cards, where the legacy shrank the chips.
-#     Expressing it declaratively would need a 12th node type; the ADR-0017
-#     plan's tripwire says node count > 12 is where to stop and reconsider.
+#     [2, 26]) via a SizeChanged handler. Repeat's squareCells restores that
+#     arithmetic inside the renderer: columns still split the full width evenly
+#     (the weekday header stays column-aligned), and each cell content is a
+#     square of min(column pitch, cellCap). cellCap: 30 = legacy cap 26 plus
+#     the 2x2 cell margin. (The legacy floor of 2 is not reproduced --
+#     unreachable at any real sidebar width.)
 #   * The weekday header uses the smallest type-scale step (10) where the legacy
 #     used FS(9): 9 is off the type scale. A deliberate 1pt change rather than
 #     inventing an off-scale token.
@@ -48,20 +49,18 @@ body:
       props:
         columns: 7
         align: stretch
+        squareCells: true
+        cellCap: 30
       repeat:
         source: d.cells
         as: cell
       children:
         - type: Box
           props:
-            width: 26
-            height: 26
             radius: small
             color: "{cell.color}"
             border: "{cell.border}"
             borderWidth: "{cell.borderWidth}"
             opacity: "{cell.opacity}"
-            align: center
-            alignV: top
             margin: "2"
             tip: "{cell.tip}"

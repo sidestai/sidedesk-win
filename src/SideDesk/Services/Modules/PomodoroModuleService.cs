@@ -76,13 +76,18 @@ public sealed class PomodoroModuleService : IDisposable
     /// 拉起边车并重放现场（幂等：已 Ready 时直接返回）。失败抛
     /// <see cref="ModuleSidecarException"/>，降级原因同时进 <see cref="PomodoroSnapshot.Failure"/>。
     /// </summary>
-    public async Task EnsureStartedAsync()
+    /// <param name="handshakeTimeoutMs">握手超时。15s：测试宿主经 PowerShell 冷启拉模块时
+    /// 实测可超 5s（CI 托管 runner 实证）；生产真 exe 亚秒，放宽只是少一次误判。</param>
+    public async Task EnsureStartedAsync(int handshakeTimeoutMs = 15000)
     {
         if (Interlocked.CompareExchange(ref _started, 1, 0) == 1 && _snap.Ready)
             return;
         try
         {
             _host?.Dispose();
+            // 授权种子（#163 v1：随包官方模块缺省授予其声明族——ADR-0019 §6 v1 trust 口径）
+            ModuleAuthorizationStore.EnsureSeeded(SideDesk.Contracts.PomodoroContract.ModuleId,
+                PomodoroContract.Capabilities);
             var exePath = ExePathProvider();
             if (!File.Exists(exePath))
                 throw new ModuleSidecarException(SidecarFailureKind.SidecarSpawnFailed,
@@ -93,6 +98,7 @@ public sealed class PomodoroModuleService : IDisposable
             host.Exited += code => OnExited(
                 code == 0 && !_snap.IsRunning ? "空闲退出" : "模块进程退出", code);
             // 能力子集校验（ADR-0019 §2 握手时刻）：违约即 HandshakeRejected（确定性，不重试）
+            host.ApiBus = ModuleApiBus.Default;
             host.CapabilityValidator = (declared, provided) =>
             {
                 var errors = CapabilityRegistry.Validate("pomodoro", declared, provided);
@@ -101,7 +107,7 @@ public sealed class PomodoroModuleService : IDisposable
                         string.Join("; ", errors),
                         recoverable: false, string.Join("\n", host.StderrTailLines()));
             };
-            await host.StartAsync().ConfigureAwait(false);
+            await host.StartAsync(handshakeTimeoutMs).ConfigureAwait(false);
             _host = host;
 
             // ---- 现场重放（模块无状态，这是唯一的状态来源）----
