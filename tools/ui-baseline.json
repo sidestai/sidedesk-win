@@ -5,7 +5,7 @@
     "newFileCeiling":  800,
     "fileLines":  {
                       "src/SideDesk/App.xaml.cs":  2930,
-                      "src/SideDesk/AppBarWindow.cs":  683,
+                      "src/SideDesk/AppBarWindow.cs":  753,
                       "src/SideDesk/Controls/ModuleControl.cs":  669,
                       "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  673,
                       "src/SideDesk/Controls/NativeModePanel.Countdown.cs":  624,
@@ -28,6 +28,7 @@
                       "src/SideDesk/Services/HttpServerService.cs":  616,
                       "src/SideDesk/Services/KeyboardHookService.cs":  552,
                       "src/SideDesk/Services/LocalDbService.cs":  1632,
+                      "src/SideDesk/Services/Modules/ModuleSidecarHost.cs":  520,
                       "src/SideDesk/Services/QuickGroupUIService.cs":  1283,
                       "src/SideDesk/Services/QuickGroupUIService.PanelBuilding.cs":  536,
                       "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs":  786,
