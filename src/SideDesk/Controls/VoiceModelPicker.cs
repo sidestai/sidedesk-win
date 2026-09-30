@@ -21,6 +21,8 @@ namespace SideDesk.Controls;
 public static class VoiceModelPicker
 {
     private static Popup? _popup;
+    // 当前模型行标签的弱引用：语言切换时刷新（静态事件 + 静态处理器 + 弱引用 = 不泄漏）
+    private static WeakReference? _currentLabel;
 
     /// <summary>构建"当前模型"行（插入语音按钮上方；onChanged 在切换后回调用于刷新）。</summary>
     public static FrameworkElement CreateRow(Action? onChanged = null)
@@ -32,6 +34,10 @@ public static class VoiceModelPicker
             Opacity = 0.9,
             TextAlignment = TextAlignment.Center,
         };
+        // 语言切换（#150）：C# 构建的行不随 {l:T} 刷新——静态弱引用处理器补齐
+        Framework.Lang.Changed -= RefreshCurrentLabel;
+        _currentLabel = new WeakReference(text);
+        Framework.Lang.Changed += RefreshCurrentLabel;
         // 面板底色上的普通文本，用主题正文色（原 BrushAccentText=白是给蓝底按钮配的，浅色主题下会看不见）
         text.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
         var row = new Border
@@ -56,6 +62,11 @@ public static class VoiceModelPicker
         return string.IsNullOrEmpty(name)
             ? Framework.Lang.T("voice.model.none")
             : name!;
+    }
+
+    private static void RefreshCurrentLabel()
+    {
+        if (_currentLabel?.Target is TextBlock tb) tb.Text = CurrentModelLabel();
     }
 
     private static void TogglePopup(FrameworkElement anchor, TextBlock label, Action? onChanged)
