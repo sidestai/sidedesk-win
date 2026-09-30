@@ -351,28 +351,23 @@ public static partial class UiRenderer
         // columns 可以是**绑定**（数据看板的列数是用户设置 1-4，宿主经数据源给）。
         // Repeat 本就随数据变化整段重建，所以列数在 Rebuild 里**重解析**是自然的 ——
         // 这不违背"结构性属性不接受绑定"的立场：那条管的是 Grid/Stack（它们不重建）。
-        var columnsRaw = StructuralProp(node, "columns", here);
+        // columns 可以是**绑定**（数据看板的列数是用户设置 1-4，宿主经数据源给）。
+        // 这里必须用 Prop 直取原文：StructuralProp 把一切 {绑定} 按默认值处理（结构性属性
+        // 的通用立场），而 Repeat 本就随数据变化整段重建、列数在 Rebuild 里重解析是安全的
+        // （这不违背那条立场）。旧实现错用 StructuralProp —— 绑定被当场剥掉，绑定列数
+        // 整条路径是死代码，数据看板一直按线性渲染（默认 1 列时恰好看不出来）。
+        var columnsRaw = Prop(node, "columns");
         var columnsIsBinding = columnsRaw.Length >= 2 && columnsRaw[0] == '{' && columnsRaw[^1] == '}';
         if (columnsIsBinding) columnsRaw = columnsRaw[1..^1];
 
-        Panel panel = new StackPanel();   // Rebuild 会按解析出的列数替换或直接用
-        void ApplyColumns(int columns)
-        {
-            if (columns > 0)
-            {
-                if (panel is UniformGrid g) { g.Columns = columns; return; }
-                var grid = new UniformGrid { Columns = columns };
-                foreach (UIElement c in panel.Children) grid.Children.Add(c);
-                panel = grid;
-            }
-            else if (panel is not StackPanel)
-            {
-                var sp = new StackPanel { Orientation = StructuralProp(node, "orientation", here) == "horizontal"
-                    ? Orientation.Horizontal : Orientation.Vertical };
-                foreach (UIElement c in panel.Children) sp.Children.Add(c);
-                panel = sp;
-            }
-        }
+        // 方形铺排（squareCells）：列距始终平分全宽，格子内容是 min(列距, cellCap) 的正方形
+        // —— 月度热力图旧实现 SizeChanged 里 clamp(w/7 − margin×2, …, MaxCell) 的落点，
+        // 运算归渲染器（ADR-0017 §1），YAML 仍零运算。cap 含子项 margin（0 = 不封顶）。
+        // 列容器选型/换装拆到 RepeatColumnHost —— 本文件在巨类基线上，只减不增。
+        var colHost = new RepeatColumnHost(
+            StructuralProp(node, "squareCells", here) == "true",
+            Num(StructuralProp(node, "cellCap", here), 0),
+            StructuralProp(node, "orientation", here), here, Log);
 
         // 字面列数：现在就定形；绑定列数：每次 Rebuild 重解析（见上）
         if (!columnsIsBinding)
@@ -384,7 +379,7 @@ public static partial class UiRenderer
                 Log($"{here}.columns 的混合列宽 '{spec0}' 对 Repeat 没有意义（它只会等宽铺开）—— 已按线性排列处理");
                 spec0 = "";
             }
-            ApplyColumns((int)Num(spec0, 0));
+            colHost.Apply((int)Num(spec0, 0));
         }
         var spacing = Num(StructuralProp(node, "spacing", here), 0);
         var asName = node.RepeatAs ?? "";
@@ -399,7 +394,9 @@ public static partial class UiRenderer
             if (subtree > 0) ctx.Rebinders.RemoveRange(mark, subtree);
             subtree = 0;
 
-            // 绑定列数：每次重建重解析（用户改列数 → 数据源换值 → Changed → 这里换容器）
+            // 绑定列数：每次重建重解析（用户改列数 → 数据源换值 → Changed → 这里换容器）。
+            // Apply 内部"容器已是目标类型只改列数"，首渲染（Current 尚是 StackPanel）也会正确换装
+            // —— 旧条件在首渲染时永不命中（潜伏缺陷：绑定列数第一帧按线性渲染）。
             if (columnsIsBinding)
             {
                 int cols = 0;
@@ -410,16 +407,9 @@ public static partial class UiRenderer
                         Log($"{here}.columns 的混合列宽 '{csv}' 对 Repeat 没有意义 —— 已按线性排列处理");
                     else cols = (int)Num(csv, 0);
                 }
-                if ((panel is UniformGrid g && g.Columns != cols) || (cols <= 0 && panel is not StackPanel))
-                {
-                    // 列数变了：换容器（把已有孩子搬过去；孩子随后立刻被重建覆盖）
-                    var old = panel;
-                    if (cols > 0) { panel = new UniformGrid { Columns = cols }; }
-                    else panel = new StackPanel { Orientation = StructuralProp(node, "orientation", here) == "horizontal"
-                        ? Orientation.Horizontal : Orientation.Vertical };
-                    foreach (UIElement c in old.Children) panel.Children.Add(c);
-                }
+                colHost.Apply(cols);
             }
+            var panel = colHost.Current;
             panel.Children.Clear();
 
             if (asName.Length == 0 || srcPath.Length == 0)
@@ -462,8 +452,8 @@ public static partial class UiRenderer
         ctx.Rebinders.Add(Rebuild);      // 集合变了要重建；按下标迭代，所以插在自己后面是安全的
         mark = ctx.Rebinders.Count;
         Rebuild();
-        ApplyCommon(panel, node, ctx, here);
-        return panel;
+        ApplyCommon(colHost.Current, node, ctx, here);
+        return colHost.Current;
     }
 
     /// <summary>
