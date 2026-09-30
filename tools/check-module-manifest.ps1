@@ -10,12 +10,12 @@
 #
 # ⚠️ **本脚本覆盖什么、不覆盖什么（诚实声明，不要跳过这段）**：
 #   覆盖：仓库内清单的 moduleId 唯一性与形态、i18n 域形态与保留域、能力提供方唯一、
-#         方法/事件命名空间前缀
-#   **未覆盖（P3）**：
-#     - `capabilities` ⊆ 宿主能力注册表的子集校验 —— 注册表本身尚未创建（ADR-0019 §1）
+#         方法/事件命名空间前缀、**capabilities/provides ⊆ 宿主能力注册表**
+#         （capabilities.v1.json——G5 的静态半，2026-09-30 激活）
+#   **未覆盖（始终如此）**：
 #     - **第三方模块的清单不进仓库，本脚本够不着它**。装进来的那份必须由宿主在安装/握手时
-#       用**同一份判据**再查一遍（ADR-0019 §5）。**跑绿这条门禁 ≠ 覆盖了全部。**
-#       G5 的判据表一旦补上注册表子集校验，本文件与宿主校验必须同步改。
+#       用**同一份判据**再查一遍（ADR-0019 §5）：Services/Modules/CapabilityRegistry.cs。
+#       **跑绿这条门禁 ≠ 覆盖了全部。** 注册表形状变更时，本文件与宿主校验必须同步改。
 #
 # 阳性对照：powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1 -SelfTest
 # 退出码：ERROR>0 → 1
@@ -40,6 +40,15 @@ $RxModuleId = '^[a-z][a-z0-9-]*$'
 # **不含连字符**。所以 kebab 的 moduleId（如 system-cleaner）**不能**直接当 i18n 域用；
 # 这正是"写 G5 时才发现"的一处冲突，解法是把两者拆成两个字段（见 ADR-0019 §4）。
 $RxI18nDomain = '^plugin\.[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$'
+
+# 宿主能力注册表（ADR-0019 §1 唯一判据源）——与运行时 CapabilityRegistry 同判据两实现
+$CapRegPath = Join-Path $Root 'src\SideDesk\resources\capabilities.v1.json'
+if (-not (Test-Path $CapRegPath)) { $CapRegPath = Join-Path $Root 'src\SideDesk\resources\capabilities.v1.json' }
+if (-not (Test-Path $CapRegPath)) { Write-Host "capabilities.v1.json 不存在：$CapRegPath" -ForegroundColor Red; exit 1 }
+$CapTable = @{}
+foreach ($p in ((Read-Utf8 $CapRegPath) | ConvertFrom-Json).capabilities.PSObject.Properties) {
+    $CapTable[$p.Name] = $p.Value
+}
 
 # ---------- 核心校验（真实清单与夹具共用同一实现） ----------
 function Test-Manifests {
@@ -91,6 +100,48 @@ function Test-Manifests {
         }
     }
 
+    # [5] capabilities / provides ⊆ 宿主能力注册表（ADR-0019 §1/§2；G5 的激活半——注册表已创建）
+    #     wildcard 条目（timer.*）是能力族：覆盖同前缀任何具体能力；provides 还要求注册表条目
+    #     的 provider == 本模块 id（host 拥有的只能消费；他人的不能抢）。与运行时
+    #     CapabilityRegistry.IsCovered 同判据——改形状必须两侧同步（ADR-0019 §5）。
+    function Test-CapCovered([string]$cap) {
+        if ($CapTable.ContainsKey($cap)) { return $true }
+        foreach ($k in $CapTable.Keys) {
+            if ($k.EndsWith('.*') -and $cap.StartsWith($k.Substring(0, $k.Length - 1))) { return $true }
+        }
+        return $false
+    }
+    foreach ($m in $Manifests) {
+        foreach ($c in @($m.Capabilities)) {
+            if ([string]::IsNullOrWhiteSpace($c)) { continue }
+            if (-not (Test-CapCovered $c)) {
+                [void]$Errs.Add("$($m.Rel): capability '$c' 不在宿主能力注册表内（模块不得自行发明能力，ADR-0019 §1）")
+            }
+        }
+        $id = [string]$m.Id
+        foreach ($c in @($m.Provides)) {
+            if ([string]::IsNullOrWhiteSpace($c)) { continue }
+            if (-not (Test-CapCovered $c)) {
+                [void]$Errs.Add("$($m.Rel): provides '$c' 不在宿主能力注册表内")
+                continue
+            }
+            $hit = $c
+            if (-not $CapTable.ContainsKey($c)) {
+                foreach ($k in $CapTable.Keys) {
+                    if ($k.EndsWith('.*') -and $c.StartsWith($k.Substring(0, $k.Length - 1))) { $hit = $k; break }
+                }
+            }
+            $provider = [string]$CapTable[$hit].provider
+            if ($provider -ne $id) {
+                if ($provider -eq 'host') {
+                    [void]$Errs.Add("$($m.Rel): provides '$c' 是宿主能力（只能消费，不能提供）")
+                } else {
+                    [void]$Errs.Add("$($m.Rel): provides '$c' 的提供方是 '$provider'，不是 '$id'（一个能力一个提供方）")
+                }
+            }
+        }
+    }
+
     # [4] 方法名 / 事件 topic 必须带该模块的命名空间前缀（API Bus 按名路由，撞名即串台）
     foreach ($m in $Manifests) {
         $id = [string]$m.Id
@@ -108,31 +159,35 @@ function Test-Manifests {
 if ($SelfTest) {
     Write-Host '=== 阳性对照（每条规则各必须变红）==='
 
-    function New-M { param($rel, $id, $domain, $provides, $methods, $events)
+    function New-M { param($rel, $id, $domain, $provides, $methods, $events, $capabilities)
         [pscustomobject]@{ Rel = $rel; Id = $id; I18nDomain = $domain
                            Provides = @($provides | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                            Methods  = @($methods  | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-                           Events   = @($events   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) }
+                           Events   = @($events   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                           Capabilities = @($capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) }
     }
 
-    # 合法样例：两个互不相干的模块
+    # 合法样例：两个互不相干的模块（a 消费宿主能力 log.write —— 消费合法；b 提供 pomodoro.state —— owner=pomodoro）
     $ok = @(
-        (New-M 'plugins/a/plugin.json' 'desk-clock' 'plugin.deskClock' @('log.write') @('desk-clock.toggle') @('desk-clock.changed')),
-        (New-M 'plugins/b/plugin.json' 'hello-world' $null @() @() @())
+        (New-M 'plugins/a/plugin.json' 'desk-clock' 'plugin.deskClock' @() @('desk-clock.toggle') @('desk-clock.changed') @('log.write')),
+        (New-M 'plugins/p/plugin.json' 'pomodoro' $null @('pomodoro.state') @() @() @('timer.*','config.*'))
     )
 
     $fixtures = @(
-        @{ name = 'moduleId 撞车';     m = @( (New-M 'plugins/a/plugin.json' 'x' $null @() @() @()),
-                                             (New-M 'plugins/b/plugin.json' 'x' $null @() @() @()) ) },
-        @{ name = 'moduleId 形态非法'; m = @( (New-M 'plugins/a/plugin.json' 'Desk_Clock' $null @() @() @()) ) },
-        @{ name = 'i18n 域未落保留域'; m = @( (New-M 'plugins/a/plugin.json' 'a' 'deskClock.x' @() @() @()) ) },
-        @{ name = 'i18n 域含连字符';   m = @( (New-M 'plugins/a/plugin.json' 'desk-clock' 'plugin.desk-clock' @() @() @()) ) },
-        @{ name = 'i18n 域撞车';       m = @( (New-M 'plugins/a/plugin.json' 'a' 'plugin.shared' @() @() @()),
-                                             (New-M 'plugins/b/plugin.json' 'b' 'plugin.shared' @() @() @()) ) },
-        @{ name = '能力两个提供方';    m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('log.write') @() @()),
-                                             (New-M 'plugins/b/plugin.json' 'b' $null @('log.write') @() @()) ) },
-        @{ name = '方法缺模块前缀';    m = @( (New-M 'plugins/a/plugin.json' 'desk-clock' $null @() @('toggle') @()) ) },
-        @{ name = '事件缺模块前缀';    m = @( (New-M 'plugins/a/plugin.json' 'desk-clock' $null @() @() @('changed') ) ) }
+        @{ name = 'moduleId 撞车';     m = @( (New-M 'plugins/a/plugin.json' 'x' $null @() @() @() @()),
+                                             (New-M 'plugins/b/plugin.json' 'x' $null @() @() @() @()) ) },
+        @{ name = 'moduleId 形态非法'; m = @( (New-M 'plugins/a/plugin.json' 'Desk_Clock' $null @() @() @() @()) ) },
+        @{ name = 'i18n 域未落保留域'; m = @( (New-M 'plugins/a/plugin.json' 'a' 'deskClock.x' @() @() @() @()) ) },
+        @{ name = 'i18n 域含连字符';   m = @( (New-M 'plugins/a/plugin.json' 'desk-clock' 'plugin.desk-clock' @() @() @() @()) ) },
+        @{ name = 'i18n 域撞车';       m = @( (New-M 'plugins/a/plugin.json' 'a' 'plugin.shared' @() @() @() @()),
+                                             (New-M 'plugins/b/plugin.json' 'b' 'plugin.shared' @() @() @() @()) ) },
+        @{ name = '能力两个提供方';    m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('log.write') @() @() @()),
+                                             (New-M 'plugins/b/plugin.json' 'b' $null @('log.write') @() @() @()) ) },
+        @{ name = '方法缺模块前缀';    m = @( (New-M 'plugins/a/plugin.json' 'desk-clock' $null @() @('toggle') @() @()) ) },
+        @{ name = '事件缺模块前缀';    m = @( (New-M 'plugins/a/plugin.json' 'desk-clock' $null @() @() @('changed') @()) ) },
+        @{ name = 'capability 不在注册表'; m = @( (New-M 'plugins/a/plugin.json' 'a' $null @() @() @() @('made.up')) ) },
+        @{ name = '提供宿主能力';      m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('timer.start') @() @() @('timer.*')) ) },
+        @{ name = '提供他人能力';      m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('pomodoro.state') @() @() @('pomodoro.state')) ) }
     )
 
     $bad = 0
@@ -170,15 +225,16 @@ foreach ($f in (Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter
         Provides   = @($j.provides | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         Methods    = @($j.methods  | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         Events     = @($j.events   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Capabilities = @($j.capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     }
 }
 
 Write-Host ("[1/1] 模块清单（{0} 份）..." -f $manifests.Count)
 Test-Manifests $manifests $errors
 
-# 未激活的判据必须**明说**，否则会被当成"这条门禁已覆盖"
-$withCaps = @($manifests | Where-Object { @($_.Provides).Count -gt 0 }).Count
-Write-Host ("    未激活：capabilities ⊆ 能力注册表（注册表 P3 创建）；提供了能力的清单 {0} 份" -f $withCaps)
+# [5] 已激活：capabilities / provides ⊆ 注册表（Test-Manifests 内），打印覆盖面供审计
+$withCaps = @($manifests | Where-Object { @($_.Capabilities).Count -gt 0 -or @($_.Provides).Count -gt 0 }).Count
+Write-Host ("    已激活：capabilities/provides ⊆ 能力注册表（{0} 条）；涉及清单 {1} 份" -f $CapTable.Count, $withCaps)
 Write-Host '    提醒：第三方模块的清单不进仓库，本脚本够不着 —— 由宿主在安装/握手时复检（ADR-0019 §5）'
 
 Write-Host ''
