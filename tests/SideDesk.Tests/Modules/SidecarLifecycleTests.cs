@@ -93,3 +93,59 @@ public class PomodoroModuleServiceCircuitTests : IDisposable
         finally { svc.Dispose(); }
     }
 }
+
+/// <summary>
+/// 折叠可见性生命周期（ADR-0018 §5）：真实 exe 全链路——隐藏撤退非运行态（干净态）、
+/// 可见瞬恢复、运行中不撤退（计时语义优先）。
+/// </summary>
+public class PomodoroModuleServiceVisibilityTests : IDisposable
+{
+    public PomodoroModuleServiceVisibilityTests()
+        => PomodoroModuleService.ExePathProvider = () => PomodoroModuleService.ExePath;
+
+    public void Dispose() => PomodoroModuleService.ExePathProvider = () => PomodoroModuleService.ExePath;
+
+    [Fact]
+    public async Task 可见性_隐藏撤退非运行态_可见瞬恢复()
+    {
+        var svc = new PomodoroModuleService(new PomodoroSettings());
+        try
+        {
+            await svc.EnsureStartedAsync();
+            Assert.True(svc.Snapshot.Ready);
+
+            svc.OnPanelVisibility(false);   // 隐藏 → 主动撤退
+            Assert.False(svc.Snapshot.Ready);
+            Assert.Null(svc.Snapshot.Failure);   // 干净态，不是降级
+            svc.OnPanelVisibility(false);   // 幂等
+            Assert.Null(svc.Snapshot.Failure);
+
+            svc.OnPanelVisibility(true);    // 可见 → 瞬恢复
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (!svc.Snapshot.Ready && DateTime.UtcNow < deadline)
+                await Task.Delay(200);
+            Assert.True(svc.Snapshot.Ready, "可见后未瞬恢复");
+            Assert.Null(svc.Snapshot.Failure);
+        }
+        finally { svc.Dispose(); }
+    }
+
+    [Fact]
+    public async Task 运行中隐藏_不撤退_计时语义优先()
+    {
+        var svc = new PomodoroModuleService(new PomodoroSettings());
+        try
+        {
+            await svc.EnsureStartedAsync();
+            await svc.StartTimerAsync();
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!svc.Snapshot.IsRunning && DateTime.UtcNow < deadline)
+                await Task.Delay(100);
+            Assert.True(svc.Snapshot.IsRunning);
+
+            svc.OnPanelVisibility(false);   // 运行中隐藏 → 不撤退
+            Assert.True(svc.Snapshot.Ready, "运行中的模块不应因面板隐藏被撤退");
+        }
+        finally { svc.Dispose(); }
+    }
+}

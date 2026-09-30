@@ -19,9 +19,10 @@ namespace SideDesk.Services.Modules;
 /// </summary>
 public sealed class PomodoroModuleService : IDisposable
 {
-    /// <summary>产物落位约定（PomodoroSidecar.csproj OutputPath 打进主 bin）。</summary>
-    public static string ExePath => Path.Combine(AppContext.BaseDirectory,
-        "modules", "PomodoroSidecar", "PomodoroSidecar.exe");
+    /// <summary>产物落位约定（PomodoroSidecar.csproj OutputPath 打进主 bin）。
+    /// 走 ResolveExePath 双路定位——测试宿主进程里 BaseDirectory 是 tests bin，
+    /// 直连会错位（可见性生命周期测试踩过）。</summary>
+    public static string ExePath => ResolveExePath();
 
     private readonly PomodoroSnapshot _snap = new();
     private readonly SideDesk.Models.PomodoroSettings _p;
@@ -34,7 +35,31 @@ public sealed class PomodoroModuleService : IDisposable
     private volatile bool _disposed;
 
     /// <summary>可测性接缝（ADR-0003 模式：必须是属性——ref 程序集剥字段）。默认真实产物路径。</summary>
-    internal static Func<string> ExePathProvider { get; set; } = () => ExePath;
+    internal static Func<string> ExePathProvider { get; set; } = ResolveExePath;
+
+    /// <summary>
+    /// 产物定位双路：生产 = 主 bin 直连（BaseDirectory 即 SideDesk.exe 所在）；
+    /// 测试宿主 = BaseDirectory 是 tests bin——回退到仓库根的 Debug/Release 产物
+    /// （定位逻辑与 TestKit.FindRepoRoot 同判据，主工程不引用 TestKit 故内联）。
+    /// </summary>
+    private static string ResolveExePath()
+    {
+        var direct = Path.Combine(AppContext.BaseDirectory,
+            "modules", "PomodoroSidecar", "PomodoroSidecar.exe");
+        if (File.Exists(direct)) return direct;
+
+        var dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "SideDesk.slnx")))
+            dir = Directory.GetParent(dir)?.FullName;
+        if (dir != null)
+            foreach (var cfg in new[] { "Debug", "Release" })
+            {
+                var candidate = Path.Combine(dir, "src", "SideDesk", "bin", cfg,
+                    "net10.0-windows10.0.19041", "modules", "PomodoroSidecar", "PomodoroSidecar.exe");
+                if (File.Exists(candidate)) return candidate;
+            }
+        return direct;   // 双路皆无 → 保持原报错信息（产物缺失指主 bin 路径）
+    }
 
     /// <summary>阶段结束（参数 = 结束的阶段名，如 "Work"）。**后台线程触发** —— 订阅方负责切 UI 线程。</summary>
     public event Action<string>? PhaseEnded;
@@ -126,6 +151,40 @@ public sealed class PomodoroModuleService : IDisposable
             MirrorChanged?.Invoke();
             throw;
         }
+    }
+
+    /// <summary>
+    /// 折叠可见性（ADR-0018 §5）：面板隐藏 → 非运行态边车**主动撤退**（Dispose 保留快照，
+    /// Failure 置空 = 干净态；不等空闲超时）；面板可见 → !Ready 且未熔断则瞬恢复重放。
+    /// 运行中不撤退（计时语义优先——进程回收由引擎空闲退出兜底，运行中永不空闲退出）。
+    /// </summary>
+    public void OnPanelVisibility(bool visible)
+    {
+        if (_disposed) return;
+        if (visible)
+        {
+            if (_started == 1 && !_snap.Ready && !_circuitOpen && _snap.Failure == null)
+                _ = Task.Run(async () =>
+                {
+                    try { await EnsureStartedAsync().ConfigureAwait(false); }
+                    catch { /* 仍失败：降级态已记录 */ }
+                });
+            return;
+        }
+        // 隐藏：非运行态且 Ready → 主动撤退
+        if (_snap.Ready && !_snap.IsRunning) ShutdownKeepSnapshot();
+    }
+
+    /// <summary>主动撤退：回收进程、保留快照与干净态（区别于异常退出的降级态）。幂等。</summary>
+    internal void ShutdownKeepSnapshot()
+    {
+        if (_host == null) return;
+        _host.Dispose();
+        _host = null;
+        _snap.Ready = false;
+        _snap.Failure = null;
+        MirrorChanged?.Invoke();
+        SideDesk.Framework.RuntimeLog.Debug("Modules", "[pomodoro] 面板不可见，边车主动撤退（快照保留）");
     }
 
     /// <summary>失败后的退避重试（ADR-0018 §5 Backoff）：延迟递增，_retryPending 防重复排队。</summary>
