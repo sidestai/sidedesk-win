@@ -29,6 +29,8 @@
          解决方案里 restore 了但没构建，SystemCleaner 同样从来不在）—— 引用进来让
          测试闭包必然产出 modules/PomodoroSidecar/（OutputPath 落主 bin） -->
     <ProjectReference Include="..\..\src\PomodoroSidecar\PomodoroSidecar.csproj" />
+    <!-- DshSidecar：同上（#176 CI 首跑实证 DshSidecarTests 五例全因 exe 缺失即死） -->
+    <ProjectReference Include="..\..\src\DshSidecar\DshSidecar.csproj" />
   </ItemGroup>
 
   <!-- 拷贝真实主题工件到测试输出：ThemeManager 集成测试验证 10 个内置主题全部可解析（测真文件而非复制品） -->
