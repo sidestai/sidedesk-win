@@ -87,4 +87,31 @@ public class AgentGatewayClientTests
             Assert.Equal("deepseek", chat!["provider"]);
         }
     }
+
+    /// <summary>终态记账分类（ADR-0018 缺口②/§7 收口）：cancelled=用户主动停止不触发回落；
+    /// null（流结束无终态）= 边界失败——「流关闭即成功」历史缺陷的回归钉。</summary>
+    [Theory]
+    [InlineData("done", true)]
+    [InlineData("cancelled", true)]
+    [InlineData("failed", false)]
+    public void 终态分类_三种终态各归其位(string kind, bool completed)
+    {
+        var (completed2, _) = AgentGatewayClient.ClassifyOutcome(new AgentGatewayClient.AgentEvent(kind, null, null, 0));
+        Assert.Equal(completed, completed2);
+    }
+
+    [Fact]
+    public void 流结束无终态_边界失败绝不成功()
+    {
+        var (completed, reason) = AgentGatewayClient.ClassifyOutcome(null);
+        Assert.False(completed);
+        Assert.Contains("终态", reason);
+    }
+
+    [Fact]
+    public void 未知终态_按失败处理()
+    {
+        var (completed, _) = AgentGatewayClient.ClassifyOutcome(new AgentGatewayClient.AgentEvent("mystery", null, null, 0));
+        Assert.False(completed);
+    }
 }

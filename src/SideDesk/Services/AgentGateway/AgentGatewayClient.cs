@@ -316,6 +316,7 @@ public static class AgentGatewayClient
             }
 
             // SSE 订阅：帧前缀与事件 kind 名单都来自 GatewayContract（TS 侧生成，ADR-0013）
+            AgentEvent? terminal = null;   // 终态记账（ADR-0018 缺口②/§7）
             using var sse = await Http.GetAsync($"/jobs/{jobId}", HttpCompletionOption.ResponseHeadersRead, ct);
             using var stream = await sse.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -341,6 +342,17 @@ public static class AgentGatewayClient
                 if (ev == null) continue;
                 onEvent?.Invoke(ev);
                 NotifyEvent(ev);
+                if (ev.Kind is "done" or "failed" or "cancelled") terminal = ev;
+            }
+
+            // 终态记账（ADR-0018 缺口②/§7 收口）：未达终态 = 边车半路死亡/流被掐 ——
+            // 边界失败（调用方回落粘贴），绝不当成功
+            var outcome = ClassifyOutcome(terminal);
+            if (!outcome.Completed)
+            {
+                Framework.RuntimeLog.Info($"[AgentGateway] dispatch 未达终态: {outcome.Reason}");
+                Notify(Framework.Lang.TF("agent.task.failed", outcome.Reason), null);
+                return null;
             }
             return mode;
         }
@@ -351,6 +363,22 @@ public static class AgentGatewayClient
             return null;
         }
     }
+
+    /// <summary>
+    /// 终态记账分类（ADR-0018 缺口②/§7 收口）：done = 达成；**cancelled = 用户主动停止，
+    /// 也算正常收束**（语音链路不触发回落粘贴——尊重用户意图）；failed = 失败；
+    /// **null（流结束没收到任何终态帧）= 边界失败** ——「流关闭即成功」是本类的历史缺陷
+    /// （边车半路死亡被当成任务成功），模块侧已在 ModuleSidecarHost 机制化免疫
+    /// （硬规则 2），这里补齐 gateway 侧同一课。
+    /// </summary>
+    internal static (bool Completed, string Reason) ClassifyOutcome(AgentEvent? terminal) => terminal switch
+    {
+        null => (false, "SSE 流结束未收到终态事件（done/failed/cancelled）"),
+        { Kind: "done" } => (true, "done"),
+        { Kind: "cancelled" } => (true, "cancelled"),
+        { Kind: "failed" } => (false, "failed"),
+        _ => (false, $"未知终态 {terminal!.Kind}"),
+    };
 
     /// <summary>事件 → 人话通知：routed/started 简报；thinking/tool 折叠为进度更新（GroupId 复用同一条）；done/failed/cancelled 终态。</summary>
     private static void NotifyEvent(AgentEvent ev)
