@@ -10,6 +10,9 @@ namespace SideDesk.Tests;
 /// DshModuleService 宿主运行器测试（#176）：exe/args 经接缝指向 PowerShell 假模块
 /// （fixtures/FakeDshModule.ps1，零额外构建产物）。握手/授权种子/能力违约/握手超时。
 /// </summary>
+/// <remarks>挂在 PomodoroServiceSeam 集合：本类翻转 ModuleSidecarHost/ModuleAuthorizationStore
+/// 的全局接缝（ExePathProvider/ArgsProvider/DirOverride），与同接缝的既有一并串行。</remarks>
+[Collection("PomodoroServiceSeam")]
 public class DshModuleServiceTests : IDisposable
 {
     private readonly string _authDir;

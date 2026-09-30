@@ -63,11 +63,13 @@ public sealed class DshSource : IUiDataSource
                 return true;
 
             case "ds.ready":
-                value = s.Ready;
+                // if 求值按字符串 "true"（Ordinal）判——必须给 BoolStr 形态（bool.ToString()
+                // 是 "True"，条件节点永不渲染；PomodoroSource 的 pm.ready/pm.failed 正踩此坑）
+                value = BoolStr(s.Ready);
                 return true;
 
             case "ds.failed":
-                value = s.Failure != null;
+                value = BoolStr(s.Failure != null);
                 return true;
 
             default:
@@ -75,4 +77,6 @@ public sealed class DshSource : IUiDataSource
                 return false;
         }
     }
+
+    private static string BoolStr(bool b) => b ? "true" : "false";
 }

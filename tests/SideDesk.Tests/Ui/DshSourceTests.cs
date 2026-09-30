@@ -31,11 +31,12 @@ public class DshSourceTests
     public void 快照直通与连接态()
     {
         var (svc, src) = Make();
-        Assert.False(src.TryGet("ds.ready", out var ready) && (bool)ready!);
-        Assert.True(src.TryGet("ds.failed", out var failed) && !(bool)failed!);
+        // if 求值按字符串 "true"（Ordinal）判——绑定词必须是 BoolStr 形态，不是 bool（"True" 恒不渲染）
+        Assert.True(src.TryGet("ds.ready", out var ready) && (string)ready! == "false");
+        Assert.True(src.TryGet("ds.failed", out var failed) && (string)failed! == "false");
 
         svc.Snapshot.Ready = true;
-        Assert.True((bool)src.TryGet("ds.ready", out ready) && (bool)ready!);
+        Assert.True(src.TryGet("ds.ready", out ready) && (string)ready! == "true");
 
         svc.Snapshot.State = "running";
         Assert.True(src.TryGet("ds.state", out var state) && "running".Equals(state));
@@ -52,7 +53,7 @@ public class DshSourceTests
 
         // 降级态：Failure 优先且带 ⚠ 前缀
         svc.Snapshot.Failure = "SidecarSpawnFailed: 模块产物缺失";
-        Assert.True((bool)src.TryGet("ds.failed", out failed) && (bool)failed!);
+        Assert.True(src.TryGet("ds.failed", out failed) && (string)failed! == "true");
         Assert.StartsWith("⚠ ", src.TryGet("ds.statusText", out var st3) ? (string)st3! : "");
     }
 
