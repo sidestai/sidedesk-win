@@ -633,3 +633,5 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | `SettingsWindow.HtmlPlugins.cs` | 设置页「插件设置」按钮（分部类） |
 | `Windows/PluginSettingsWindow.xaml(.cs)` | 设置窗口（装载 settings.html） |
 | `plugins/HelloWorldHtml/` | 本规范参照实现 |
+| `plugins/TavernAI/` | 酒馆 AI 游戏——`aiChat` 桥 + `permissions:["ai"]` 的参考实现（issue #187） |
+| `plugins/DeskPet/` | AI 桌宠——形象随选中模型自动换装；`aiInfo` 桥参考实现（issue #188） |
