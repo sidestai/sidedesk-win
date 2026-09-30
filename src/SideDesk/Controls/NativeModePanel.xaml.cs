@@ -121,14 +121,8 @@ namespace SideDesk.Controls
             // 鼠键记录器开关（每条侧边栏独立）：关闭时不装钩子、状态栏整条隐藏
             ApplyKeyMouseRecorderState();
 
-            // 订阅主题变更事件，重建所有面板（独立卡片 + 快捷分组）以应用新主题颜色
-            App.ThemeChanged += () =>
-            {
-                // 主题切换时所有面板各自重建，属仅展示重渲染，不广播给其他侧边栏
-                _suppressBarBroadcast = true;
-                try { RenderPanels(); }
-                finally { _suppressBarBroadcast = false; }
-            };
+            // 订阅主题/语言切换（实现在 partial NativeModePanel.Appearance.cs——本巨类冻结只减不增）
+            SubscribeAppearanceEvents();
         }
 
         /// <summary>
@@ -222,6 +216,9 @@ namespace SideDesk.Controls
 
         private void NativeModePanel_Unloaded(object sender, RoutedEventArgs e)
         {
+            // 退订语言/主题切换（实现在 partial；静态事件 + 实例处理器，不退订会泄漏面板）
+            UnsubscribeAppearanceEvents();
+
             // 退订远程语音浮层状态事件（EnsureVoiceQrPopup 中订阅；单例服务常驻，不退订会泄漏面板）
             var mobileVoice = MobileVoiceService.Instance;
             mobileVoice.SessionStarted -= VoiceQrPopup_OnSessionStarted;
