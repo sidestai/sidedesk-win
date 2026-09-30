@@ -430,7 +430,8 @@
     "window.detailWorkingDir": "Arbeitsverzeichnis: {0}",
     "window.matchModeDetail": "Übereinstimmung ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Browser-Remote-Debugging wurde automatisch erlaubt",
-    "window.usageStatisticsDisabledWarning": "⚠️ Sie haben die Software-Nutzungsstatistik nicht aktiviert"
+    "window.usageStatisticsDisabledWarning": "⚠️ Sie haben die Software-Nutzungsstatistik nicht aktiviert",
+    "nativePanel.cardDeclFailed": "Karte {0}: Deklaration nicht verfügbar"
   },
   "es": {
     "addCard.catBasic": "Tarjetas básicas",
@@ -863,7 +864,8 @@
     "window.detailWorkingDir": "Directorio de trabajo: {0}",
     "window.matchModeDetail": "Coincidencia ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Depuración remota del navegador permitida automáticamente",
-    "window.usageStatisticsDisabledWarning": "⚠️ No has activado las estadísticas de uso de software"
+    "window.usageStatisticsDisabledWarning": "⚠️ No has activado las estadísticas de uso de software",
+    "nativePanel.cardDeclFailed": "Tarjeta {0}: declaración no disponible"
   },
   "fr": {
     "addCard.catBasic": "Cartes de base",
@@ -1296,7 +1298,8 @@
     "window.detailWorkingDir": "Répertoire de travail : {0}",
     "window.matchModeDetail": "Correspondance ({0}) : {1}",
     "window.remoteDebuggingAllowed": "✅ Débogage à distance du navigateur autorisé automatiquement",
-    "window.usageStatisticsDisabledWarning": "⚠️ Vous n'avez pas activé les statistiques d'utilisation des logiciels"
+    "window.usageStatisticsDisabledWarning": "⚠️ Vous n'avez pas activé les statistiques d'utilisation des logiciels",
+    "nativePanel.cardDeclFailed": "Carte {0} : déclaration indisponible"
   },
   "it": {
     "addCard.catBasic": "Schede di base",
@@ -1729,7 +1732,8 @@
     "window.detailWorkingDir": "Directory di lavoro: {0}",
     "window.matchModeDetail": "Corrispondenza ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Debug remoto del browser consentito automaticamente",
-    "window.usageStatisticsDisabledWarning": "⚠️ Non hai attivato le statistiche di utilizzo del software"
+    "window.usageStatisticsDisabledWarning": "⚠️ Non hai attivato le statistiche di utilizzo del software",
+    "nativePanel.cardDeclFailed": "Scheda {0}: dichiarazione non disponibile"
   },
   "ja": {
     "addCard.catBasic": "基本カード",
@@ -2162,7 +2166,8 @@
     "window.detailWorkingDir": "作業ディレクトリ：{0}",
     "window.matchModeDetail": "一致（{0}）：{1}",
     "window.remoteDebuggingAllowed": "✅ ブラウザのリモートデバッグを自動的に許可しました",
-    "window.usageStatisticsDisabledWarning": "⚠️ ソフトウェア使用統計機能が有効になっていません"
+    "window.usageStatisticsDisabledWarning": "⚠️ ソフトウェア使用統計機能が有効になっていません",
+    "nativePanel.cardDeclFailed": "カード {0} の宣言を利用できません"
   },
   "ko": {
     "addCard.catBasic": "기본 카드",
@@ -2595,7 +2600,8 @@
     "window.detailWorkingDir": "작업 디렉터리: {0}",
     "window.matchModeDetail": "일치 ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ 브라우저 원격 디버깅을 자동으로 허용했습니다",
-    "window.usageStatisticsDisabledWarning": "⚠️ 소프트웨어 사용 통계 기능이 켜져 있지 않습니다"
+    "window.usageStatisticsDisabledWarning": "⚠️ 소프트웨어 사용 통계 기능이 켜져 있지 않습니다",
+    "nativePanel.cardDeclFailed": "카드 {0}의 선언을 사용할 수 없습니다"
   },
   "pl": {
     "addCard.catBasic": "Karty podstawowe",
@@ -3028,7 +3034,8 @@
     "window.detailWorkingDir": "Katalog roboczy: {0}",
     "window.matchModeDetail": "Dopasowanie ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Automatycznie zezwolono na zdalne debugowanie przeglądarki",
-    "window.usageStatisticsDisabledWarning": "⚠️ Nie włączono statystyk użytkowania oprogramowania"
+    "window.usageStatisticsDisabledWarning": "⚠️ Nie włączono statystyk użytkowania oprogramowania",
+    "nativePanel.cardDeclFailed": "Karta {0}: deklaracja niedostępna"
   },
   "pt-BR": {
     "addCard.catBasic": "Cartões básicos",
@@ -3461,7 +3468,8 @@
     "window.detailWorkingDir": "Diretório de trabalho: {0}",
     "window.matchModeDetail": "Correspondência ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Depuração remota do navegador permitida automaticamente",
-    "window.usageStatisticsDisabledWarning": "⚠️ Você não ativou as estatísticas de uso de software"
+    "window.usageStatisticsDisabledWarning": "⚠️ Você não ativou as estatísticas de uso de software",
+    "nativePanel.cardDeclFailed": "Cartão {0}: declaração indisponível"
   },
   "ru": {
     "addCard.catBasic": "Базовые карточки",
@@ -3894,7 +3902,8 @@
     "window.detailWorkingDir": "Рабочий каталог: {0}",
     "window.matchModeDetail": "Совпадение ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Удалённая отладка браузера разрешена автоматически",
-    "window.usageStatisticsDisabledWarning": "⚠️ Вы не включили статистику использования программ"
+    "window.usageStatisticsDisabledWarning": "⚠️ Вы не включили статистику использования программ",
+    "nativePanel.cardDeclFailed": "Карточка {0}: объявление недоступно"
   },
   "tr": {
     "addCard.catBasic": "Temel kartlar",
@@ -4327,7 +4336,8 @@
     "window.detailWorkingDir": "Çalışma dizini: {0}",
     "window.matchModeDetail": "Eşleşme ({0}): {1}",
     "window.remoteDebuggingAllowed": "✅ Tarayıcı uzaktan hata ayıklamasına otomatik olarak izin verildi",
-    "window.usageStatisticsDisabledWarning": "⚠️ Yazılım kullanım istatistikleri özelliğini açmadınız"
+    "window.usageStatisticsDisabledWarning": "⚠️ Yazılım kullanım istatistikleri özelliğini açmadınız",
+    "nativePanel.cardDeclFailed": "Kart {0}: bildirim kullanılamıyor"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -4760,6 +4770,7 @@
     "window.detailWorkingDir": "工作目錄：{0}",
     "window.matchModeDetail": "比對（{0}）：{1}",
     "window.remoteDebuggingAllowed": "✅ 已自動允許瀏覽器遠端偵錯",
-    "window.usageStatisticsDisabledWarning": "⚠️ 您沒有開啟軟體使用統計功能"
+    "window.usageStatisticsDisabledWarning": "⚠️ 您沒有開啟軟體使用統計功能",
+    "nativePanel.cardDeclFailed": "卡片 {0} 的宣告無法使用"
   }
 }

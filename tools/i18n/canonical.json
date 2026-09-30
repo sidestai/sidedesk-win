@@ -4,5 +4,7 @@
   "common.importWindow": "📥 导入窗口",
   "common.nameLabel": "名称：",
   "nativePanel.columnCountValue": "{0} 列",
+  "nativePanel.sym1613": "{0:yyyy年M月} {1}",
+  "nativePanel.sym69ad": "{0:yyyy年M月}",
   "window.processLabel": "进程: {0}"
 }

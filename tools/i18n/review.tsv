@@ -75,8 +75,8 @@
 {0}\n（点击查看详情）	{0}\n(Click for details)	nativePanel.clickForDetails	en.json,LangEn
 {0}（参数以 JSON 对象字符串传入）	{0} (arguments are passed as a JSON object string)	system.toolArgsJsonNote	en.json,LangEn
 {0}列	{0} columns	nativePanel.columnCountValue	en.json,LangEn
-{0}年{1}月	{1:MMMM} {0}	nativePanel.sym69ad	en.json,LangEn
-{0}年{1}月 {2}	{1:MMMM} {0} {2}	nativePanel.sym1613	en.json,LangEn
+{0}年{1}月	{0:MMMM yyyy}	nativePanel.sym69ad	en.json,LangEn
+{0}年{1}月 {2}	{0:MMMM yyyy} {1}	nativePanel.sym1613	en.json,LangEn
 「{0}」倒计时已结束	Countdown "{0}" has ended	nativePanel.countdownHasEnded	en.json,LangEn
 「{0}」请求添加你为好友	"{0}" wants to add you as a friend	nativePanel.friendRequestQuoted	en.json,LangEn
 ⏳ 倒计时	⏳ Countdown	nativePanel.countdown	en.json,LangEn
