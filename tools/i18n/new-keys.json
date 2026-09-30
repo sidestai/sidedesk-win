@@ -293,5 +293,8 @@
   "通过浏览器插件 + WebSocket 获取数据，无需额外配置，推荐大多数用户使用": { "key": "settings.dataConnectionModeExtHint", "en": "Fetches data via browser extension + WebSocket, no extra configuration needed, recommended for most users" },
   "直连已运行的浏览器，需要浏览器开启远程调试端口（适合开发者）": { "key": "settings.dataConnectionModeCdpHint", "en": "Connects directly to a running browser, requires remote debugging port (for developers)" },
   "看板显示内容格式": { "key": "data.displayFormatSection", "en": "Dashboard Display Content Format" },
-  "该数据源已添加（相同浏览器与 Profile），无需重复添加": { "key": "settings.dashboardSourceAlreadyAdded", "en": "This data source is already added with the same browser and profile, so it does not need to be added again." }
+  "该数据源已添加（相同浏览器与 Profile），无需重复添加": { "key": "settings.dashboardSourceAlreadyAdded", "en": "This data source is already added with the same browser and profile, so it does not need to be added again." },
+  "DeepSeek 助手": { "key": "nativePanel.dsh", "en": "DeepSeek Assistant" },
+  "运行中": { "key": "dsh.running", "en": "Running" },
+  "未安装 DeepSeek": { "key": "dsh.notInstalled", "en": "Not installed" }
 }

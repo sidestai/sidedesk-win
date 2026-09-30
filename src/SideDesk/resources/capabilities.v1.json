@@ -8,6 +8,7 @@
     "store.*": { "provider": "host", "summary": "键值存储族（保留，API Bus 未开）" },
     "http.*": { "provider": "host", "summary": "受限 HTTP 族（保留，API Bus 未开）" },
     "test.*": { "provider": "host", "summary": "测试探针族（ADR-0018 §2 stdout 纪律验收钉子）" },
-    "pomodoro.state": { "provider": "pomodoro", "summary": "番茄钟状态事件流（event topic state）" }
+    "pomodoro.state": { "provider": "pomodoro", "summary": "番茄钟状态事件流（event topic state）" },
+    "dsh.state": { "provider": "dsh", "summary": "DSH 桌面版状态事件流（event topic state，探测/启动聚焦落点后发）" }
   }
 }
