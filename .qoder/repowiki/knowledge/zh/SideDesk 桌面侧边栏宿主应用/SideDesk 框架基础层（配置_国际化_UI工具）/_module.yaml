@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: framework
+title: SideDesk 框架基础层（配置/国际化/UI工具）
+scope:
+    - Framework/
+source_files: []
+depends_on: []
+related_to: []

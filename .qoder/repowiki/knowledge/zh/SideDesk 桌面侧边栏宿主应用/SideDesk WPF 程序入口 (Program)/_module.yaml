@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: program_entry
+title: SideDesk WPF 程序入口 (Program)
+scope:
+    - Program.cs
+source_files: []
+depends_on: []
+related_to: []

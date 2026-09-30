@@ -27,9 +27,12 @@ namespace SideDesk
         {
             if (_voicePolishing) return;
             if (string.IsNullOrWhiteSpace(content)) return;
+            // 整理仅由浮窗内的「整理文字」按钮触发，此时浮窗必然已创建；仍做一道空守卫
+            var fc = _fcWindow;
+            if (fc == null) return;
 
             _voicePolishing = true;
-            floatingContext.SetPolishBusy(true);
+            fc.SetPolishBusy(true);
             try
             {
                 // 规则层：本地瞬时，先跑。它也是 LLM 不可用时的最终结果。
@@ -44,7 +47,7 @@ namespace SideDesk
 
                 // 面板内容在 await 期间可能已被剪贴板/输入框事件改写：只有内容没变才回填，
                 // 否则会把整理结果盖到一段不相干的文本上
-                if (!string.Equals(floatingContext.CurrentContent, content, StringComparison.Ordinal)) return;
+                if (!string.Equals(fc.CurrentContent, content, StringComparison.Ordinal)) return;
 
                 if (string.Equals(final, content, StringComparison.Ordinal))
                 {
@@ -52,13 +55,13 @@ namespace SideDesk
                     return;
                 }
 
-                floatingContext.SetContent(final);
+                fc.SetContent(final);
                 TrySetClipboard(final);
                 Framework.RuntimeLog.Info("Voice",
                     $"整理文字完成：{content.Length} 字 → {final.Length} 字（规则层删 {rules.RemovedCount} 字，LLM={(final == rules.Text ? "未启用" : "已润色")}）");
 
                 // 面板内容已变更，来源不再是"刚识别出的语音原文"——收起整理按钮避免二次整理
-                floatingContext.SetPolishAvailable(false);
+                fc.SetPolishAvailable(false);
             }
             catch (Exception ex)
             {
@@ -68,7 +71,7 @@ namespace SideDesk
             finally
             {
                 _voicePolishing = false;
-                floatingContext.SetPolishBusy(false);
+                fc.SetPolishBusy(false);
             }
         }
 

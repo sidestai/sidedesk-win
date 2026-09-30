@@ -19,6 +19,10 @@ public sealed class SystemMetricsSource : IUiDataSource, IDisposable
 {
     private bool _disposed;
 
+    // 网络卡显示模式：false=实时速率，true=今日累计总流量（点击切换，仅会话内内存态）。
+    // 状态归数据源而非宿主面板 —— 卡片视图在，状态在；视图重建不丢切换。
+    private bool _netShowTotal;
+
     public SystemMetricsSource()
     {
         SystemMetricsService.Instance.MetricsChanged += OnChanged;
@@ -28,6 +32,13 @@ public sealed class SystemMetricsSource : IUiDataSource, IDisposable
     public event Action? Changed;
 
     private void OnChanged(SystemMetrics _) => Changed?.Invoke();
+
+    /// <summary>网络卡点击（声明里的 <c>system-monitor.netToggle</c> 动作）：在 实时速率 / 今日累计总流量 间切换并立即重求值。</summary>
+    public void ToggleNetTotal()
+    {
+        _netShowTotal = !_netShowTotal;
+        Changed?.Invoke();
+    }
 
     public bool TryGet(string path, out object? value)
     {
@@ -58,12 +69,13 @@ public sealed class SystemMetricsSource : IUiDataSource, IDisposable
         ? "RAM --"
         : $"{FormatMemGB(m.MemoryUsedBytes)} / {FormatMemGB(m.MemoryTotalBytes)} ({m.MemoryPercent}%)";
 
-    private static string NetText(SystemMetrics? m) =>
-        m == null ? "🌐 --" : $"🌐 {FormatNetRate(m.NetDownBytesPerSec + m.NetUpBytesPerSec)}/s";
+    private string NetText(SystemMetrics? m) => m == null ? "🌐 --"
+        : _netShowTotal ? $"🌐 {FormatNetTotal(m.NetTotalDownBytes + m.NetTotalUpBytes)}"
+                        : $"🌐 {FormatNetRate(m.NetDownBytesPerSec + m.NetUpBytesPerSec)}/s";
 
-    private static string NetTip(SystemMetrics? m) => m == null
-        ? "NET --"
-        : $"↓ {FormatNetRate(m.NetDownBytesPerSec)}/s  ↑ {FormatNetRate(m.NetUpBytesPerSec)}/s";
+    private string NetTip(SystemMetrics? m) => m == null ? "NET --"
+        : _netShowTotal ? $"Σ ↓ {FormatNetTotal(m.NetTotalDownBytes)}  ↑ {FormatNetTotal(m.NetTotalUpBytes)}"
+                        : $"↓ {FormatNetRate(m.NetDownBytesPerSec)}/s  ↑ {FormatNetRate(m.NetUpBytesPerSec)}/s";
 
     private static string FormatMemGB(ulong bytes) => $"{bytes / 1073741824.0:0.0} GB";
 
@@ -73,6 +85,14 @@ public sealed class SystemMetricsSource : IUiDataSource, IDisposable
         if (bytesPerSec < 1024) return "0K";
         if (bytesPerSec < 1048576) return $"{bytesPerSec / 1024:0}K";
         return $"{bytesPerSec / 1048576:0.0}M";
+    }
+
+    /// <summary>总流量格式化：无 /s 后缀（与速率区分），K/M 取整、G 级一位小数。</summary>
+    private static string FormatNetTotal(double bytes)
+    {
+        if (bytes < 1048576) return $"{bytes / 1024:0}K";
+        if (bytes < 1073741824) return $"{bytes / 1048576:0.0}M";
+        return $"{bytes / 1073741824:0.0}G";
     }
 
     /// <summary>数据源可声明的全部路径（供测试断言"卡片引用的路径都有人提供"）。</summary>

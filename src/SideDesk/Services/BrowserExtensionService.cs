@@ -230,6 +230,42 @@ public sealed class BrowserExtensionService
     /// <summary>扩展是否已安装（本地目录存在且含 manifest.json）</summary>
     public bool IsInstalled => Directory.Exists(ExtensionDir) && File.Exists(Path.Combine(ExtensionDir, "manifest.json"));
 
+    /// <summary>
+    /// 卸载扩展：删除本地目录、zip 缓存、元数据，并清理所有浏览器注册表项。
+    /// 用于用户从插件模式切换到 CDP 模式时调用。
+    /// </summary>
+    public void Uninstall()
+    {
+        try
+        {
+            // 1. 删除扩展目录
+            if (Directory.Exists(ExtensionDir))
+            {
+                Directory.Delete(ExtensionDir, true);
+                Framework.RuntimeLog.Debug($"[BrowserExtension] removed extension dir: {ExtensionDir}");
+            }
+
+            // 2. 删除 zip 缓存和元数据
+            foreach (var f in new[] { ZipPath, MetaPath })
+            {
+                if (File.Exists(f))
+                {
+                    File.Delete(f);
+                    Framework.RuntimeLog.Debug($"[BrowserExtension] removed: {f}");
+                }
+            }
+
+            // 3. 清理所有浏览器注册表项
+            UnregisterFromAllBrowsers();
+
+            Framework.RuntimeLog.Debug("[BrowserExtension] uninstall complete");
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn($"[BrowserExtension] uninstall failed: {ex.Message}");
+        }
+    }
+
     /// <summary>获取已安装的扩展版本号（从 manifest.json 读取）</summary>
     public string? GetInstalledVersion()
     {
@@ -322,6 +358,45 @@ public sealed class BrowserExtensionService
         {
             Framework.RuntimeLog.Warn("BrowserExtension", $"register listed browsers failed: {ex.Message}");
         }
+    }
+
+    /// <summary>从所有浏览器注册表中移除扩展项</summary>
+    private void UnregisterFromAllBrowsers()
+    {
+        var extId = GetExtensionId();
+        var processed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void TryRemove(string? vendorKey)
+        {
+            if (vendorKey == null || !processed.Add(vendorKey)) return;
+            try
+            {
+                var regPath = $@"{vendorKey}\Extensions\{extId}";
+                Registry.CurrentUser.DeleteSubKeyTree(regPath, false);
+                Framework.RuntimeLog.Debug($"[BrowserExtension] registry removed: HKCU\\{regPath}");
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Warn($"[BrowserExtension] unregister {vendorKey} failed: {ex.Message}");
+            }
+        }
+
+        // 1. 默认浏览器
+        try
+        {
+            var defaultExe = DataPollingService.FindDefaultBrowserExe();
+            TryRemove(GetRegistryVendorPath(defaultExe ?? ""));
+        }
+        catch { }
+
+        // 2. ProgramRegistry 中登记的浏览器
+        try
+        {
+            var app = (App)System.Windows.Application.Current;
+            foreach (var browser in app.ProgramRegistry.Browsers)
+                TryRemove(GetRegistryVendorPath(browser.ExePath ?? ""));
+        }
+        catch { }
     }
 
     /// <summary>

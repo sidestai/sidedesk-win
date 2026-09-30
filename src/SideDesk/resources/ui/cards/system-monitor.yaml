@@ -27,3 +27,5 @@ body:
         text: "{metrics.netText}"
         tip: "{metrics.netTip}"
         color: accent
+      events:
+        click: system-monitor.netToggle

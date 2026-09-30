@@ -41,6 +41,30 @@ public class PluginLoaderService
             if (Directory.Exists(appData))
                 PluginsDirectory = appData;
         }
+
+        // 宿主配置（语言/主题）变更 → 广播给各已加载插件的 OnHostSettingsChanged
+        PluginHostInfo.Changed += NotifyHostSettingsChanged;
+    }
+
+    /// <summary>
+    /// 宿主配置变更广播：调度到 UI 线程后逐个调用插件 OnHostSettingsChanged（与加载/卸载同线程，避免并发枚举插件表）；
+    /// 单插件异常吞掉记日志，不阻断其余插件。
+    /// </summary>
+    private void NotifyHostSettingsChanged()
+    {
+        var app = System.Windows.Application.Current;
+        if (app == null) return;
+        app.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            foreach (var p in _plugins.ToList())
+            {
+                try { p.Instance.OnHostSettingsChanged(); }
+                catch (Exception ex)
+                {
+                    Framework.RuntimeLog.Debug($"[PluginLoader] OnHostSettingsChanged failed: {p.Config.Id}: {ex.Message}");
+                }
+            }
+        }));
     }
 
     /// <summary>

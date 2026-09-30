@@ -27,6 +27,7 @@ public class DataDashboardItem
     public string? ApiMethod { get; set; }           // GET / POST（null/空 = 浏览器+选择器模式）
     public string? ApiBody { get; set; }             // POST 请求内容
     public string? ResponseExtract { get; set; }     // response 提取：JSON 路径（如 data.count）；留空=整个响应
+    public string? ApiExtractType { get; set; }      // response 提取类型：json（JSON 路径，默认/空兼容老数据）/ regex（正则首匹配）
 
     // 正则后过滤（与插件侧语义一致）：原始值取回后先做正则提取，再按格式串组合
     public string? ExtractRegex { get; set; }        // 正则提取规则：取首个匹配；空=不过滤
@@ -55,6 +56,7 @@ public class DataDashboardItem
     public string? TeamId { get; set; }              // 所属团队ID（null/空=个人）
     public string? TeamName { get; set; }            // 团队名称快照（显示用）
     public string? VarKey { get; set; }              // 变量名（如 qcoder.count，团队/个人内唯一，供其他地方条件判断/显示引用）
+    public string? DashboardGroupId { get; set; }     // 所属数据看板分组ID：同批创建的多个数据点共享，自动开窗时同组共用一个 --new-window 窗口（多 URL = 多 tab）；null/空=独立项，各自开窗
 
     // 引用展示（非空=仅展示同变量名运行中数据项的值，自身不参与轮询）
     public string? RefVarKey { get; set; }           // 引用的变量名（指向实际轮询的数据项）
@@ -85,6 +87,20 @@ public class VariableSet
 }
 
 /// <summary>
+/// 模板数据点（一条选择器条目；模板支持多数据点位，语义与 Chrome 插件条目对齐）
+/// </summary>
+public class TemplateSelector
+{
+    public string VarKey { get; set; } = "";          // 变量名（可选，作用域内唯一，供格式/条件引用）
+    public string TargetUrl { get; set; } = "";       // 目标网址（空=复用模板级 TargetUrl）
+    public string Selector { get; set; } = "";        // XPath 或 CSS Selector 等
+    public string SelectorType { get; set; } = "";    // 选择器类型：xpath/css/regex/js
+    public int RefreshIntervalSeconds { get; set; } = 60;
+    public string? ExtractRegex { get; set; }         // 正则后过滤（与插件侧语义一致）；空=不过滤
+    public string? ExtractFormat { get; set; }        // 格式串：{0} 整匹配，{1}..{n} 捕获组；空等同 {0}
+}
+
+/// <summary>
 /// 数据模板定义（预定义或用户自建）
 /// </summary>
 public class DataTemplate
@@ -93,14 +109,55 @@ public class DataTemplate
     public string Name { get; set; } = "";           // 模板名称
     public string Description { get; set; } = "";    // 描述
     public string Category { get; set; } = "";       // 分类（如"社交媒体","开发者"）
-    public string TargetUrl { get; set; } = "";      // 目标网址（可含占位符如 {owner}）
-    public string Selector { get; set; } = "";       // XPath 或 CSS Selector
+    public string TargetUrl { get; set; } = "";      // 目标网址（可含占位符如 {owner}；数据点位级 URL 的兜底）
+    public string Selector { get; set; } = "";       // XPath 或 CSS Selector（旧版单点位字段，新版为首点位镜像）
     public string SelectorType { get; set; } = "";   // 选择器类型：xpath/css/regex/js（空=旧版自动识别）
     public int RefreshIntervalSeconds { get; set; } = 60;
     public string? DefaultBrowserId { get; set; }    // 可选默认浏览器
     public string? DefaultProfileId { get; set; }     // 可选默认Profile
     public string? TeamId { get; set; }              // 所属团队ID（null=个人）
-    public string? TeamName { get; set; }            // 团队名称快照（显示用）
+    public string? TeamName { get; set; }              // 团队名称快照（显示用）
+    public string? Source { get; set; }              // 来源标记："market"=从市场下载落地；空/null=本地自建（团队归属另看 TeamId）
+    public bool MarketPublished { get; set; }        // 是否已上传到公共市场（设置页按钮切换为「更新到市场」）
+    
+    // 看板显示内容格式（模板级样式，与数据项样式字段同名；空/0/false=默认，实例化时套用到每个数据项）
+    public string? ValueFormat { get; set; }          // 值格式：{0} 或 {变量名} 代表值；留空=直接显示值
+    public string LabelColor { get; set; } = "";      // 标题文字颜色（#RRGGBB，空=默认）
+    public double LabelFontSize { get; set; } = 0;    // 标题字号（0=默认）
+    public bool LabelBold { get; set; } = false;      // 标题粗体
+    public string ValueColor { get; set; } = "";      // 数据文字颜色（#RRGGBB，空=默认）
+    public double ValueFontSize { get; set; } = 0;    // 数据字号（0=默认）
+    public bool ValueBold { get; set; } = false;      // 数据粗体
+    public string HorizontalAlignment { get; set; } = ""; // 水平对齐：Left/Center/Right（空=默认 Left）
+
+    /// <summary>多数据点位（空=旧版单点位模板，回退 TargetUrl/Selector 等旧字段）</summary>
+    public List<TemplateSelector> Selectors { get; set; } = new();
+
+    /// <summary>是否市场下载来源：新数据带 Source 标记；旧数据回退认 market- 前缀 ID（市场桥落地时生成）</summary>
+    [JsonIgnore]
+    public bool IsMarketSourced =>
+        string.Equals(Source, "market", StringComparison.OrdinalIgnoreCase)
+        || (Id ?? "").StartsWith("market-", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>列表展示用方括号标签：市场下载统一显示「市场」（其 Category 是发布者市场分类如"开发者"，在本地列表易被误读为来源）；其余显示自建分类</summary>
+    [JsonIgnore]
+    public string DisplayTag => IsMarketSourced ? Framework.Lang.T("common.market") : Category;
+
+    /// <summary>生效数据点位：Selectors 优先；空时用旧版单点位字段兜底一条（兼容旧模板/内置/市场/团队模板）</summary>
+    [JsonIgnore]
+    public IReadOnlyList<TemplateSelector> EffectiveSelectors =>
+        Selectors != null && Selectors.Count > 0
+            ? Selectors
+            : new List<TemplateSelector>
+            {
+                new TemplateSelector
+                {
+                    TargetUrl = TargetUrl,
+                    Selector = Selector,
+                    SelectorType = SelectorType,
+                    RefreshIntervalSeconds = RefreshIntervalSeconds
+                }
+            };
 }
 
 /// <summary>

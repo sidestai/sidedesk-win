@@ -37,9 +37,10 @@ public partial class App : Application
                         var value = (string?)obj["value"] ?? "";
                         var url = (string?)obj["url"] ?? "";
                         var requestId = (string?)obj["requestId"] ?? "";
+                        var varKey = (string?)obj["varKey"] ?? "";
                         var error = (string?)obj["error"] ?? "";
 
-                        Framework.RuntimeLog.Debug($"[App] fetchResult: success={success}, label={label}, value={value}, requestId={requestId}");
+                        Framework.RuntimeLog.Debug($"[App] fetchResult: success={success}, label={label}, value={value}, requestId={requestId}, varKey={varKey}");
 
                         // 回调给注册的 UI 组件（更新数据看板值）
                         if (!string.IsNullOrEmpty(requestId) && _fetchCallbacks.TryRemove(requestId, out var cb))
@@ -48,7 +49,8 @@ public partial class App : Application
                         }
                         else
                         {
-                            Framework.RuntimeLog.Debug($"[App] no callback found for requestId: {requestId}");
+                            // 数据轮询服务：在途拉取应答（requestId 命中）或扩展主动推送（无 requestId，按 varKey 落值）
+                            DataPollingService.Instance.HandleExtensionFetchResult(requestId, varKey, success, value, error);
                         }
 
                         return; // fetchResult 不弹窗，由回调更新UI
@@ -62,6 +64,8 @@ public partial class App : Application
                         int? tabId = obj["tabId"] != null ? (int?)obj["tabId"] : null;
                         Services.WebSocketServerService.Instance.UpdateClientInfo(clientId, uniqId, title, url, tabId);
                         Framework.RuntimeLog.Debug($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
+                        // 新扩展连接：推一次数据任务清单（页面加载/刷新完成时扩展按清单取数推送）
+                        DataPollingService.Instance.OnExtensionRegistered(clientId);
                         return; // register 不弹窗
                     }
 

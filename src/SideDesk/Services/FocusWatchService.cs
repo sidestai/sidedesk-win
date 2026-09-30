@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Windows.Automation;
 using System.Windows.Threading;
 
@@ -21,80 +23,161 @@ namespace SideDesk.Services
     /// 原生控件（Edit/RichEdit/Scintilla 等）经 GetGUIThreadInfo 快速识别并跨进程读取文本；
     /// 浏览器 / Electron 等自绘界面回落 UIA（FocusedElement + ValuePattern/TextPattern）。
     /// 焦点或内容变化时触发 <see cref="FocusChanged"/>（焦点丢失时传 null）。
-    /// 必须在 UI 线程上 Start（UIA 需要 STA 线程）。
+    /// 轮询在后台线程执行（UIA/WM_GETTEXT 跨进程调用对微信等应用可能阻塞数秒，
+    /// 若在 UI 线程执行会导致整个界面卡顿）；检测带超时保护，连续超时的进程进入退避期；
+    /// 事件经 Dispatcher 回 UI 线程派发。必须在 UI 线程上 Start（用于捕获 Dispatcher）。
     /// </summary>
     public sealed class FocusWatchService
     {
         /// <summary>读取输入框文字的最大长度</summary>
         private const int MaxTextLength = 4000;
 
+        /// <summary>轮询间隔（后台线程，不阻塞 UI）</summary>
+        private const int PollIntervalMs = 500;
+
+        /// <summary>单次检测的超时上限（UIA 跨进程调用无内建超时，需外部兜底）</summary>
+        private const int DetectTimeoutMs = 1500;
+
+        /// <summary>同一进程连续超时达到此次数后进入退避期</summary>
+        private const int TimeoutThreshold = 3;
+
+        /// <summary>退避期时长：期间命中该进程的前台窗口直接跳过检测</summary>
+        private static readonly TimeSpan BackoffDuration = TimeSpan.FromSeconds(30);
+
         private static readonly Lazy<FocusWatchService> _instance = new(() => new FocusWatchService());
         public static FocusWatchService Instance => _instance.Value;
 
         private FocusWatchService() { }
 
-        private DispatcherTimer? _timer;
-        /// <summary>上次触发状态的签名（null = 无输入框上下文），用于去重避免轮询抖动</summary>
+        private Timer? _timer;
+        private Dispatcher? _dispatcher;
+        /// <summary>上次触发状态的签名（null = 无输入框上下文），用于去重避免轮询抖动（仅轮询线程访问）</summary>
         private string? _lastSignature;
+        /// <summary>跳过叠跑：上一轮检测未结束时放弃本轮（超时兜底任务可能仍在跑，但不会并发新检测）</summary>
+        private int _polling;
+        /// <summary>进程连续超时 / UIA 故障计数（仅轮询线程访问）</summary>
+        private readonly Dictionary<uint, int> _timeoutCounts = new();
+        /// <summary>进程退避截止时间（仅轮询线程访问）</summary>
+        private readonly Dictionary<uint, DateTime> _backoffUntil = new();
         private readonly uint _selfProcessId = (uint)Environment.ProcessId;
 
         /// <summary>监测是否运行中</summary>
         public bool IsRunning => _timer != null;
 
-        /// <summary>输入框焦点变化事件（焦点丢失时为 null）</summary>
+        /// <summary>输入框焦点变化事件（焦点丢失时为 null；经 Dispatcher 在 UI 线程派发）</summary>
         public event Action<FocusContext?>? FocusChanged;
 
-        /// <summary>启动监测（幂等，须在 UI 线程调用）</summary>
+        /// <summary>启动监测（幂等，须在 UI 线程调用以捕获 Dispatcher）</summary>
         public void Start()
         {
             if (_timer != null) return;
-            _timer = new DispatcherTimer(DispatcherPriority.Background)
-            {
-                Interval = TimeSpan.FromMilliseconds(500)
-            };
-            _timer.Tick += (_, _) => Poll();
-            _timer.Start();
+            _dispatcher = Dispatcher.CurrentDispatcher;
+            _timer = new Timer(_ => Poll(), null, PollIntervalMs, PollIntervalMs);
         }
 
         /// <summary>停止监测（幂等）</summary>
         public void Stop()
         {
-            if (_timer == null) return;
-            _timer.Stop();
-            _timer = null;
+            var timer = Interlocked.Exchange(ref _timer, null);
+            timer?.Dispose();
             _lastSignature = null;
+            _timeoutCounts.Clear();
+            _backoffUntil.Clear();
         }
 
-        /// <summary>单次轮询：检测前台输入框并按签名去重后触发事件</summary>
+        /// <summary>单次轮询（后台线程）：检测前台输入框并按签名去重后派发事件</summary>
         private void Poll()
         {
-            FocusContext? ctx = null;
-            string? signature = null;
-
+            // 跳过叠跑：上一轮未回来（可能正卡在 UIA 超时兜底里）则放弃本轮
+            if (Interlocked.Exchange(ref _polling, 1) == 1) return;
             try
             {
                 IntPtr fg = NativeMethods.GetForegroundWindow();
-                if (fg != IntPtr.Zero)
+                if (fg == IntPtr.Zero) return;
+
+                NativeMethods.GetWindowThreadProcessId(fg, out uint pid);
+                // 前台是 SideDesk 自身窗口时不产生上下文，避免自触发循环
+                if (pid == _selfProcessId) return;
+
+                // 退避期内命中已知 UIA 慢响应进程：直接跳过，不再发起跨进程调用
+                if (_backoffUntil.TryGetValue(pid, out DateTime until))
                 {
-                    NativeMethods.GetWindowThreadProcessId(fg, out uint pid);
-                    // 前台是 SideDesk 自身窗口时不产生上下文，避免自触发循环
-                    if (pid != _selfProcessId)
-                        ctx = DetectInputBox(fg, out signature);
+                    if (DateTime.UtcNow < until) return;
+                    _backoffUntil.Remove(pid);
+                    _timeoutCounts.Remove(pid);
+                }
+
+                FocusContext? ctx = null;
+                string? signature = null;
+                bool timedOut = false;
+                bool faulted = false;
+
+                try
+                {
+                    // 检测带超时保护：超时后放弃本轮结果，底层 COM 调用无法中止，由后台线程自然返回
+                    string? sig = null;
+                    FocusContext? detected = null;
+                    bool uiaFault = false;
+                    var detectTask = System.Threading.Tasks.Task.Run(() => DetectInputBox(fg, out sig, out detected, out uiaFault));
+                    if (!detectTask.Wait(DetectTimeoutMs))
+                        timedOut = true;
+                    signature = sig;
+                    ctx = detected;
+                    faulted = uiaFault;
+                }
+                catch { /* 检测失败静默降级 */ }
+
+                // 超时或 UIA 提供程序故障：本轮结果不派发，计入退避计数避免对故障进程高频重试
+                if (timedOut || faulted)
+                {
+                    int count = _timeoutCounts.GetValueOrDefault(pid) + 1;
+                    _timeoutCounts[pid] = count;
+                    Framework.RuntimeLog.Debug($"[FocusWatch] detect {(timedOut ? "timeout" : "uia-fault")} pid={pid}, consecutive={count}");
+                    if (count >= TimeoutThreshold)
+                    {
+                        _backoffUntil[pid] = DateTime.UtcNow + BackoffDuration;
+                        Framework.RuntimeLog.Info($"[FocusWatch] pid={pid} 连续 {count} 次检测超时/故障，退避 {BackoffDuration.TotalSeconds:0} 秒");
+                    }
+                    return;
+                }
+
+                _timeoutCounts.Remove(pid);
+
+                if (signature == _lastSignature) return;
+                _lastSignature = signature;
+
+                var ctxLocal = ctx;
+                var dispatcher = _dispatcher;
+                if (dispatcher == null)
+                {
+                    try { FocusChanged?.Invoke(ctxLocal); } catch { }
+                }
+                else
+                {
+                    // 事件订阅方（浮动窗显隐等）都要求在 UI 线程执行
+                    dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try { FocusChanged?.Invoke(ctxLocal); } catch { }
+                    }), DispatcherPriority.Background);
                 }
             }
-            catch { /* 检测失败静默降级 */ }
-
-            if (signature == _lastSignature) return;
-            _lastSignature = signature;
-
-            try { FocusChanged?.Invoke(ctx); }
-            catch { }
+            catch { /* 轮询异常静默降级 */ }
+            finally
+            {
+                Interlocked.Exchange(ref _polling, 0);
+            }
         }
 
-        /// <summary>检测前台窗口的焦点输入框；命中时返回上下文并输出签名，否则返回 null</summary>
-        private FocusContext? DetectInputBox(IntPtr fg, out string? signature)
+        /// <summary>检测前台窗口的焦点输入框；命中时输出上下文与签名，否则输出 null（后台线程执行，供 Task.Run 包装 out 参数）</summary>
+        private static void DetectInputBox(IntPtr fg, out string? signature, out FocusContext? ctx, out bool uiaFault)
+        {
+            ctx = DetectInputBoxCore(fg, out signature, out uiaFault);
+        }
+
+        private static FocusContext? DetectInputBoxCore(IntPtr fg, out string? signature, out bool uiaFault)
         {
             signature = null;
+            uiaFault = false;
 
             // 1. 原生控件快速路径
             try
@@ -141,7 +224,13 @@ namespace SideDesk.Services
                     }
                 }
             }
-            catch { /* UIA 元素随时可能失效（ElementNotAvailable），忽略 */ }
+            catch
+            {
+                // UIA 元素随时可能失效（ElementNotAvailable）；系统客户端提供程序（UIAutomationClientSideProviders）
+                // 在焦点元素消失时也会内部抛 NullReferenceException（提供程序自身竞态缺陷，属 first-chance 噪音），
+                // 此处标记故障交轮询层退避收敛，避免对故障进程每 500ms 高频重试
+                uiaFault = true;
+            }
 
             return null;
         }

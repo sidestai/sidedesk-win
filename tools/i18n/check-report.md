@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1757 |
-| en | 1757 |
-| de | 1757 |
-| es | 1757 |
-| fr | 1757 |
-| it | 1757 |
-| ja | 1757 |
-| ko | 1757 |
-| pl | 1757 |
-| pt-BR | 1757 |
-| ru | 1757 |
-| tr | 1757 |
-| zh-TW | 1757 |
-| keymap 语义键(唯一) | 1757 |
+| zh-CN | 1787 |
+| en | 1787 |
+| de | 1787 |
+| es | 1787 |
+| fr | 1787 |
+| it | 1787 |
+| ja | 1787 |
+| ko | 1787 |
+| pl | 1787 |
+| pt-BR | 1787 |
+| ru | 1787 |
+| tr | 1787 |
+| zh-TW | 1787 |
+| keymap 语义键(唯一) | 1787 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 103）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 111）
 
-### INFO（103）
+### INFO（111）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -36,10 +36,12 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionRuntime
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.description
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.properties
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.success
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.targetUrl
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.usageAnalysis
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariableOrWildcard
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariablesToAggregate
@@ -81,6 +83,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetBreath
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetMedicine
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetWalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.renderingModeNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledBarNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
@@ -94,18 +97,23 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.addFriend
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.autoFillNameAndPath
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.baiduPan
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.comingSoon
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.containerProfile
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteFailedDetail
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterTargetUrlFirst
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterUrl
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.extractFormatOptional
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.extractRegexOptional
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.iconEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.jsonFilter
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.llm.savedLocal
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.llm.syncFailed
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noAvailableBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noteOptional
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.pleaseFillInThe
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingDisabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingEnabled
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.templateName
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.voiceHotkeyDuplicate
 - [检查4] 词典键未被静态引用（可能动态拼接）: sticky.switchToPreview
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent

@@ -65,6 +65,8 @@ namespace SideDesk
             // 未读红点：通知中心数据变化（新增/已读/清空/移除）时刷新更多按钮与「通知中心」菜单项的未读标记
             Services.NotificationService.Instance.HistoryChanged += OnNotificationHistoryChanged;
             Closed += (s, e) => Services.NotificationService.Instance.HistoryChanged -= OnNotificationHistoryChanged;
+            // 气泡浮窗随属主关闭（避免主窗口关了浮窗还悬在屏幕上）
+            Closed += (s, e) => { try { _bubbleWindow?.Close(); } catch { /* 已关闭则忽略 */ } _bubbleWindow = null; };
 
             // Ctrl+1~9 快速切换窗口标签
             PreviewKeyDown += MainWindow_PreviewKeyDown;
@@ -168,7 +170,7 @@ namespace SideDesk
         public void ReloadHoverConfig()
         {
             var app = (App)Application.Current;
-            var cfg = app.AppSettings.GetCurrentMonitor(ScreenIndex, app.GetCurrentDesktopId());
+            var cfg = app.GetEffectiveMonitorConfig(ScreenIndex, app.GetCurrentDesktopId());
             // 按停靠侧读取对应的开关与展开宽度
             bool enabled = DockSide == DockEdge.Left
                 ? cfg.LeftHoverEnabled
@@ -272,7 +274,7 @@ namespace SideDesk
 
             // 仅双侧模式下显示“关闭面板”（非双侧时不能关闭唯一的 dock）
             var app = (App)Application.Current;
-            bool isBothSide = app.AppSettings.GetCurrentMonitor(ScreenIndex, app.GetCurrentDesktopId()).Layout == LayoutMode.Both;
+            bool isBothSide = app.GetEffectiveMonitorConfig(ScreenIndex, app.GetCurrentDesktopId()).Layout == LayoutMode.Both;
             var showClose = isBothSide ? Visibility.Visible : Visibility.Collapsed;
             closeWindowMenu.Visibility = showClose;
             closeWindowSeparator.Visibility = showClose;
@@ -449,7 +451,7 @@ namespace SideDesk
         private void CloseWindow_Click(object sender, RoutedEventArgs e)
         {
             var app = (App)Application.Current;
-            if (app.AppSettings.GetCurrentMonitor(ScreenIndex, app.GetCurrentDesktopId()).Layout != LayoutMode.Both) return;
+            if (app.GetEffectiveMonitorConfig(ScreenIndex, app.GetCurrentDesktopId()).Layout != LayoutMode.Both) return;
 
             // 关闭当前 dock 面板：切换为只保留另一侧（仅作用于本显示器）
             if (DockSide == DockEdge.Left)
@@ -2276,57 +2278,17 @@ namespace SideDesk
 
         #region 气泡提示
 
-        /// <summary>显示气泡浮动提示（底部圆角小卡片，自动淡出消失）</summary>
+        /// <summary>气泡浮窗（侧边栏外侧置顶小窗，懒创建复用）：宽度固定不被侧栏挤压，卡片带关闭小叉子</summary>
+        private BubbleWindow? _bubbleWindow;
+
+        /// <summary>显示气泡浮动提示（侧边栏外侧浮动卡片，自动淡出，关闭小叉子可提前 dismiss）</summary>
         /// <param name="text">提示文本（支持 emoji）</param>
         /// <param name="durationMs">显示时长（毫秒），默认 3000</param>
-        public void ShowBubbleNotification(string text, int durationMs = 3000)
+        /// <param name="wrap">是否允许换行：长文案（如渲染降级提示）需换行才能看全；默认单行超出省略</param>
+        public void ShowBubbleNotification(string text, int durationMs = 3000, bool wrap = false)
         {
-            var textBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = text,
-                FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center,
-                TextWrapping = TextWrapping.NoWrap,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-
-            var bubble = new Border
-            {
-                Background = (Brush)FindResource("BrushDialogBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(12, 7, 12, 7),
-                Margin = new Thickness(0, 0, 0, 4),
-                Child = textBlock,
-                Opacity = 0
-            };
-
-            // 阴影效果
-            bubble.Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                BlurRadius = 12,
-                ShadowDepth = 2,
-                Opacity = 0.25,
-                Color = Colors.Black
-            };
-
-            bubbleStack.Children.Add(bubble);
-
-            // 淡入
-            var fadeIn = new System.Windows.Media.Animation.DoubleAnimation(0, 1, Framework.Motion.Fade(200));
-            bubble.BeginAnimation(OpacityProperty, fadeIn);
-
-            // 定时淡出并移除
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(durationMs) };
-            timer.Tick += (s, e) =>
-            {
-                timer.Stop();
-                var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1, 0, Framework.Motion.Fade(400));
-                fadeOut.Completed += (_, _) => bubbleStack.Children.Remove(bubble);
-                bubble.BeginAnimation(OpacityProperty, fadeOut);
-            };
-            timer.Start();
+            _bubbleWindow ??= new BubbleWindow(this);
+            _bubbleWindow.ShowBubble(text, durationMs, wrap);
         }
 
         #endregion

@@ -1046,6 +1046,7 @@
                                     <TextBlock Text="{l:T settings.port}" Foreground="{DynamicResource BrushTextSec}" 
                                                FontSize="12" VerticalAlignment="Center"/>
                                     <TextBox x:Name="httpPortBox" Width="70" FontSize="12" Padding="4,3"
+                                             Style="{StaticResource GlobalTextBoxStyle}" Height="28"
                                              Text="19195" LostFocus="HttpPort_LostFocus" KeyDown="HttpPort_KeyDown"/>
                                     <TextBlock x:Name="httpServerStatusText" Text="" 
                                                Foreground="{DynamicResource BrushTextMuted}" 
@@ -1109,13 +1110,7 @@
                                FontWeight="Bold"
                                Foreground="{DynamicResource BrushTextMain}"
                                Margin="0,0,0,8"/>
-                    <!-- 页面内容暂时下线，只留占位提示；恢复方法：删掉下面的占位 TextBlock，并把 modulesPageBody 的 Visibility 改回 Visible -->
-                    <TextBlock Text="{l:T settings.comingSoon}"
-                               FontSize="{DynamicResource FontSizeNormal}"
-                               Foreground="{DynamicResource BrushTextMuted}"
-                               Margin="0,0,0,20"/>
-
-                    <StackPanel x:Name="modulesPageBody" Visibility="Collapsed">
+                    <StackPanel x:Name="modulesPageBody" Visibility="Visible">
                         <TextBlock Text="{l:T settings.moduleConfigHint}" 
                                    Foreground="{DynamicResource BrushTextMuted}" 
                                    FontSize="{DynamicResource FontSizeSmall}" 
@@ -1130,27 +1125,42 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                     <TextBlock Text="{l:T settings.webDataSourceMode}" 
                                                Foreground="{DynamicResource BrushTextMain}"
-                                               FontSize="{DynamicResource FontSizeNormal}"/>
-                                    <TextBlock Text=" ❓" FontSize="12" Cursor="Help" VerticalAlignment="Center"
-                                               ToolTip="{l:T settings.webFetchModeHint}"
-                                               Foreground="{DynamicResource BrushTextMuted}"/>
+                                               FontSize="{DynamicResource FontSizeNormal}"
+                                               VerticalAlignment="Center"/>
+                                    <Button x:Name="dataModeHelpBtn" Click="DataModeHelp_Click"
+                                            Style="{StaticResource GhostButtonStyle}" Padding="4,0"
+                                            ToolTip="{l:T settings.webFetchModeHint}"
+                                            VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <emoji:TextBlock Text="❓" FontSize="12" VerticalAlignment="Center"/>
+                                    </Button>
                                 </StackPanel>
                                 <RadioButton x:Name="rbModeExtension" Content="{l:T settings.browserExtensionMode}" GroupName="DataFetchMode"
                                              Foreground="{DynamicResource BrushTextMain}" FontSize="13"
                                              Margin="0,0,0,6" Checked="DataFetchMode_Changed"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Button x:Name="updateExtBtn" Content="{l:T settings.updateExtension}"
+                                            Click="UpdateExtension_Click"
+                                            Style="{StaticResource GhostButtonStyle}" Padding="10,5"
+                                            FontSize="12" Margin="0,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="extStatusText" FontSize="11"
+                                               Foreground="{DynamicResource BrushTextMuted}"
+                                               VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                     <RadioButton x:Name="rbModeCdp" Content="{l:T settings.cdpConnectionMode}" GroupName="DataFetchMode"
                                                  Foreground="{DynamicResource BrushTextMain}" FontSize="13"
                                                  VerticalAlignment="Center" Checked="DataFetchMode_Changed"/>
-                                    <Button Content="{l:T settings.testConnection}" Click="TestCdpConnection_Click"
+                                    <Button x:Name="cdpTestBtn" Content="{l:T settings.testConnection}" Click="TestCdpConnection_Click"
                                             Style="{StaticResource GhostButtonStyle}" Padding="8,3"
-                                            FontSize="11" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                            FontSize="11" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                                 </StackPanel>
                                 <!-- CDP 端口配置（仅 CDP 模式显示） -->
                                 <StackPanel x:Name="cdpPortSection" Orientation="Horizontal" Visibility="Collapsed" Margin="20,0,0,0">
                                     <TextBlock Text="{l:T settings.debugPort}" Foreground="{DynamicResource BrushTextSec}" 
                                                FontSize="12" VerticalAlignment="Center"/>
-                                    <TextBox x:Name="cdpPortBox" Width="70" FontSize="12" Padding="4,3"
+                                    <TextBox x:Name="cdpPortBox" Width="70" FontSize="12"
+                                             Style="{StaticResource GlobalTextBoxStyle}" Height="28"
+                                             VerticalAlignment="Center" Margin="6,0,0,0"
                                              Text="9222" LostFocus="CdpPort_LostFocus"/>
                                     <TextBlock Text="{l:T settings.remoteDebuggingPortNote}" 
                                                Foreground="{DynamicResource BrushTextMuted}" 
@@ -1160,7 +1170,9 @@
                                 <StackPanel x:Name="hiddenBrowserSection" Orientation="Horizontal" Visibility="Collapsed" Margin="20,8,0,0">
                                     <TextBlock Text="{l:T settings.hiddenBrowser}" Foreground="{DynamicResource BrushTextSec}" 
                                                FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <ComboBox x:Name="hiddenBrowserModeCombo" Width="90" FontSize="11"
+                                    <ComboBox x:Name="hiddenBrowserModeCombo" Width="110" FontSize="12"
+                                              Style="{StaticResource GlobalComboBoxStyle}" Height="28"
+                                              VerticalAlignment="Center"
                                               SelectionChanged="HiddenBrowserMode_Changed">
                                         <ComboBoxItem Content="{l:T settings.headlessMode}" Tag="headless"/>
                                         <ComboBoxItem Content="{l:T common.hiddenWindow}" Tag="hidden"/>
@@ -1169,17 +1181,24 @@
                             </StackPanel>
                         </Border>
                                         
-                        <!-- 数据模版 -->
-                        <StackPanel Margin="0,0,0,8">
-                            <TextBlock Text="{l:T data.myTemplates}"
-                                       FontSize="{DynamicResource FontSizeNormal}" 
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource BrushTextMain}"/>
-                            <TextBlock Text="{l:T data.myTemplatesHint}" 
-                                       Foreground="{DynamicResource BrushTextMuted}" 
-                                       FontSize="{DynamicResource FontSizeSmall}" 
-                                       Margin="0,4,0,0"/>
-                        </StackPanel>
+                        <!-- 数据模版：市场入口上移到标题行右侧（原底部行与新建/导入按钮拥挤重叠） -->
+                        <DockPanel Margin="0,0,0,8">
+                            <Button Content="{l:T market.dataTemplateMarket}" Click="OpenDataTemplateMarket_Click"
+                                    DockPanel.Dock="Right"
+                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
+                                    VerticalAlignment="Center"
+                                    ToolTip="{l:T market.openTemplateMarketHint}"/>
+                            <StackPanel>
+                                <TextBlock Text="{l:T data.myTemplates}"
+                                           FontSize="{DynamicResource FontSizeNormal}" 
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource BrushTextMain}"/>
+                                <TextBlock Text="{l:T data.myTemplatesHint}" 
+                                           Foreground="{DynamicResource BrushTextMuted}" 
+                                           FontSize="{DynamicResource FontSizeSmall}" 
+                                           Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
                     
                         <Border Background="{DynamicResource BrushInputBG}" 
                                 BorderBrush="{DynamicResource BrushBorder}" 
@@ -1187,18 +1206,12 @@
                                 Padding="12" Margin="0,0,0,8">
                             <StackPanel x:Name="templateListPanel"/>
                         </Border>
-                        <Grid Margin="0,0,0,0">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <Button Content="{l:T settings.newTemplate}" Click="AddTemplate_Click"
-                                        Style="{StaticResource GhostButtonStyle}" Padding="12,6"/>
-                                <Button Content="{l:T settings.importFromDashboard}" Click="ImportFromDashboard_Click"
-                                        Style="{StaticResource GhostButtonStyle}" Padding="12,6" Margin="10,0,0,0"/>
-                            </StackPanel>
-                            <Button Content="{l:T market.dataTemplateMarket}" Click="OpenDataTemplateMarket_Click"
-                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
-                                    HorizontalAlignment="Right"
-                                    ToolTip="{l:T market.openTemplateMarketHint}"/>
-                        </Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="{l:T settings.newTemplate}" Click="AddTemplate_Click"
+                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"/>
+                            <Button Content="{l:T settings.importFromDashboard}" Click="ImportFromDashboard_Click"
+                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6" Margin="10,0,0,0"/>
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
                 
@@ -1295,12 +1308,14 @@
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="{l:T settings.startVoice}" VerticalAlignment="Center"
                                                Foreground="{DynamicResource BrushTextMain}"/>
                                     <TextBox x:Name="voiceStartHotkeyBox" Grid.Row="0" Grid.Column="1" IsReadOnly="True" Margin="8,0,0,0"
+                                             Style="{StaticResource GlobalTextBoxStyle}"
                                              PreviewKeyDown="VoiceHotkeyBox_PreviewKeyDown"
                                              GotFocus="VoiceHotkeyBox_GotFocus" LostFocus="VoiceHotkeyBox_LostFocus"
                                              ToolTip="{l:T settings.hotkeyEditHint}"/>
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="{l:T settings.stopVoice}" VerticalAlignment="Center" Margin="0,8,0,0"
                                                Foreground="{DynamicResource BrushTextMain}"/>
                                     <TextBox x:Name="voiceStopHotkeyBox" Grid.Row="1" Grid.Column="1" IsReadOnly="True" Margin="8,8,0,0"
+                                             Style="{StaticResource GlobalTextBoxStyle}"
                                              PreviewKeyDown="VoiceHotkeyBox_PreviewKeyDown"
                                              GotFocus="VoiceHotkeyBox_GotFocus" LostFocus="VoiceHotkeyBox_LostFocus"
                                              ToolTip="{l:T settings.hotkeyEditHint}"/>
@@ -1309,6 +1324,7 @@
                                     <TextBlock Text="{l:T settings.voiceEngine}" VerticalAlignment="Center"
                                                Foreground="{DynamicResource BrushTextMain}"/>
                                     <ComboBox x:Name="voiceEngineCombo" Width="170" Margin="8,0,0,0"
+                                              Style="{StaticResource GlobalComboBoxStyle}"
                                               SelectionChanged="VoiceEngineCombo_SelectionChanged">
                                         <ComboBoxItem Content="{l:T settings.voiceEngineAuto}" Tag="auto"/>
                                         <ComboBoxItem Content="{l:T settings.voiceEngineSenseVoice}" Tag="sensevoice"/>

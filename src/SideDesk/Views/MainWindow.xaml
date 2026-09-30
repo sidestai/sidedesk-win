@@ -157,16 +157,9 @@
             <StackPanel x:Name="notificationStack"/>
         </Border>
 
-        <!-- 气泡提示（好友上/下线等轻量通知，底部浮动，自动淡出） -->
-        <StackPanel x:Name="bubbleStack" Grid.Row="1" Grid.Column="0"
-                    VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
-                    Panel.ZIndex="200" Margin="6,0,6,8"/>
+        <!-- 气泡提示已改为独立无边框置顶小窗（BubbleWindow，侧边栏外侧浮动），不再占用主窗口内布局层 -->
 
-        <!-- 浮动上下文窗口（全局：输入框焦点/剪贴板复制触发，内容区垂直拖拽，双击切换精简模式） -->
-        <Canvas x:Name="floatingContextLayer" Grid.Row="1" Grid.Column="0" Panel.ZIndex="150">
-            <controls:FloatingContextPanel x:Name="floatingContext" Visibility="Collapsed"
-                                           Width="{Binding ActualWidth, ElementName=floatingContextLayer}"/>
-        </Canvas>
+        <!-- AI推荐浮动窗已改为独立无边框顶层小窗（FloatingContextWindow），不再占用主窗口内 Canvas 层 -->
 
         <!-- 通知条（窗口最右侧约 5px 宽的竖条，展示各种颜色的通知提醒；占据独立布局列，显示时左侧内容区收缩；各通知段可悬停提示、点击处理） -->
         <Border x:Name="notificationStrip" Grid.Column="1" Grid.Row="1"

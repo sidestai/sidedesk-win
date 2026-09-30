@@ -4,11 +4,15 @@
              xmlns:l="clr-namespace:SideDesk.Framework"
              xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
              Focusable="False">
+    <!-- 外边距留给阴影渲染空间（宿主为透明无边框浮窗） -->
     <Border x:Name="rootBorder"
             Background="{DynamicResource BrushInputBG}"
             BorderBrush="{DynamicResource BrushAccent}"
             BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
-            Margin="1,4">
+            Margin="12">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.35" Color="Black"/>
+        </Border.Effect>
         <DockPanel Margin="8,6">
             <!-- 头部：标题（AI推荐） + 关闭按钮 -->
             <Grid DockPanel.Dock="Top">

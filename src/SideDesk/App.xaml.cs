@@ -834,6 +834,7 @@ namespace SideDesk
         public void SwitchLayout(LayoutMode mode)
         {
             var desktopId = GetCurrentDesktopId();
+            ClearTemporaryMonitorOverride(); // 用户显式选择布局：临时显示让位，避免重算时覆盖用户意图
             AppSettings.GetCurrentMonitor(0, desktopId).Layout = mode;
             ApplyLayout(save: true);
         }
@@ -844,6 +845,7 @@ namespace SideDesk
         public void SwitchLayoutForMonitor(int monitorIndex, LayoutMode mode)
         {
             var desktopId = GetCurrentDesktopId();
+            ClearTemporaryMonitorOverride(); // 同 SwitchLayout：用户显式操作优先于临时显示
             AppSettings.GetCurrentMonitor(monitorIndex, desktopId).Layout = mode;
             ApplyLayout(save: true);
         }
@@ -875,9 +877,12 @@ namespace SideDesk
             if (monitorCount <= 0) monitorCount = 1;
             _lastMonitorCount = monitorCount;
 
+            // 唯一侧边栏所在屏幕已断开时，临时借用其配置在主屏显示（不改设置）
+            UpdateOrphanBarOverride(monitorCount, desktopId);
+
             for (int i = 0; i < monitorCount; i++)
             {
-                var cfg = AppSettings.GetCurrentMonitor(i, desktopId);
+                var cfg = GetEffectiveMonitorConfig(i, desktopId);
                 switch (cfg.Layout)
                 {
                     case LayoutMode.Left:
@@ -904,6 +909,85 @@ namespace SideDesk
         /// </summary>
         private int _lastMonitorCount;
         private System.Windows.Threading.DispatcherTimer? _displayChangeDebounceTimer;
+
+        /// <summary>
+        /// 临时显示配置（仅内存，不持久化）：当前拓扑下没有任何屏幕配置了侧边栏，
+        /// 而已保存配置中恰好只有唯一一个侧边栏位于已断开的屏幕上时，
+        /// 借用其配置在主屏（下标 0）临时显示；接回原屏幕或用户显式改设置后自动失效。
+        /// </summary>
+        private MonitorDockSettings? _temporaryMonitorOverride;
+
+        /// <summary>
+        /// 用户已显式选择“不停靠”：在其后的一次显示器拓扑变化前不再自动临时显示，
+        /// 避免用户刚关掉临时侧边栏又被重算逻辑重新弹出。
+        /// </summary>
+        private bool _suppressOrphanBarOverride;
+
+        /// <summary>
+        /// 获取指定显示器当前生效的停靠配置：临时显示激活时主屏返回临时配置，其余读真实设置。
+        /// </summary>
+        public MonitorDockSettings GetEffectiveMonitorConfig(int monitorIndex, Guid? desktopId)
+        {
+            if (monitorIndex == 0 && _temporaryMonitorOverride != null)
+                return _temporaryMonitorOverride;
+            return AppSettings.GetCurrentMonitor(monitorIndex, desktopId);
+        }
+
+        /// <summary>
+        /// 清除临时显示配置（用户在设置/菜单中显式调整停靠时调用，用户操作优先）。
+        /// suppress=true 用于“用户显式选择不停靠”：后续重算不再自动临时显示，
+        /// 直到下一次显示器拓扑变化（插拔屏幕）才重新评估。
+        /// </summary>
+        public void ClearTemporaryMonitorOverride(bool suppress = false)
+        {
+            _temporaryMonitorOverride = null;
+            _suppressOrphanBarOverride = suppress;
+        }
+
+        /// <summary>
+        /// 重算临时显示：当前接入的屏幕上全都未配置侧边栏，且已保存配置中恰好只有
+        /// 唯一一个侧边栏位于已断开的屏幕上（整个系统只有 1 个屏有侧边栏）时，
+        /// 在主屏上临时显示该侧边栏（含宽度/浮动配置）。仅内存生效，不改已保存设置 ——
+        /// 用户接回原屏幕后（monitorCount 变化触发重建）自动恢复在原屏幕显示。
+        /// </summary>
+        private void UpdateOrphanBarOverride(int monitorCount, Guid desktopId)
+        {
+            _temporaryMonitorOverride = null;
+            if (_suppressOrphanBarOverride) return; // 用户已显式选择不停靠，不自动临时显示
+
+            var list = GetMonitorSettingsList(desktopId);
+            if (list == null || list.Count == 0) return;
+
+            // 当前拓扑内有任一屏幕已配置侧边栏 → 无需临时显示
+            for (int i = 0; i < monitorCount && i < list.Count; i++)
+                if (list[i].Layout != LayoutMode.None) return;
+
+            // 统计已断开屏幕（下标 ≥ monitorCount）上配置了侧边栏的条目：
+            // 仅在恰好唯一一个时临时借用（多个时无法判断用户想显示哪个，保持现状）
+            int orphanIndex = -1;
+            for (int i = monitorCount; i < list.Count; i++)
+            {
+                if (list[i].Layout == LayoutMode.None) continue;
+                if (orphanIndex >= 0) return;
+                orphanIndex = i;
+            }
+            if (orphanIndex < 0) return;
+
+            _temporaryMonitorOverride = list[orphanIndex].Clone();
+            Framework.RuntimeLog.Debug(
+                $"[App] 侧边栏所在屏幕(#{orphanIndex + 1})已断开，临时在主屏显示（不修改设置）");
+        }
+
+        /// <summary>
+        /// 只读获取当前作用域（虚拟桌面/全局）的显示器配置列表；
+        /// 不存在时返回 null，避免 GetMonitor 自动扩展列表污染设置。
+        /// </summary>
+        private List<MonitorDockSettings>? GetMonitorSettingsList(Guid desktopId)
+        {
+            if (!AppSettings.EnablePerVirtualDesktop || desktopId == Guid.Empty)
+                return AppSettings.Monitors;
+            return AppSettings.VirtualDesktops.Find(p => p.DesktopId == desktopId)?.Monitors;
+        }
 
         /// <summary>
         /// 系统显示设置变化回调（分辨率、缩放、显示器增删等）。
@@ -944,7 +1028,11 @@ namespace SideDesk
             Framework.RuntimeLog.Debug($"[App] display settings changed, monitors={monitorCount} (last={_lastMonitorCount})");
 
             if (monitorCount != _lastMonitorCount)
+            {
+                // 拓扑变化（插拔屏幕）：解除“用户显式不停靠”的抑制，重新评估临时显示
+                _suppressOrphanBarOverride = false;
                 ApplyLayout(save: false);
+            }
             else
                 ApplyPanelWidths();
         }
@@ -1681,9 +1769,9 @@ namespace SideDesk
                 .Select(p => new
                 {
                     id = p.Config.Id,
-                    name = p.Config.Name,
+                    name = p.Config.DisplayName,
                     version = p.Config.Version,
-                    description = p.Config.Description,
+                    description = p.Config.DisplayDescription,
                     author = p.Config.Author,
                     icon = p.Config.Icon,
                     enabled = p.Config.Enabled,
@@ -1958,8 +2046,8 @@ namespace SideDesk
         private MainWindow CreatePanel(DockEdge side, int monitorIndex, Guid desktopId)
         {
             var window = new MainWindow(side, monitorIndex);
-            // 按停靠边取该显示器各自的停靠宽度：左侧用 LeftPanelWidth，右侧用 RightPanelWidth
-            var cfg = AppSettings.GetCurrentMonitor(monitorIndex, desktopId);
+            // 按停靠边取该显示器各自的停靠宽度：左侧用 LeftPanelWidth，右侧用 RightPanelWidth（临时显示时取临时配置）
+            var cfg = GetEffectiveMonitorConfig(monitorIndex, desktopId);
             window.AppBarWidth = side == DockEdge.Left
                 ? cfg.LeftPanelWidth
                 : cfg.RightPanelWidth;
@@ -2162,7 +2250,7 @@ namespace SideDesk
             var desktopId = GetCurrentDesktopId();
             foreach (var w in _windows)
             {
-                var cfg = AppSettings.GetCurrentMonitor(w.ScreenIndex, desktopId);
+                var cfg = GetEffectiveMonitorConfig(w.ScreenIndex, desktopId);
                 w.AppBarWidth = w.DockSide == DockEdge.Left
                     ? cfg.LeftPanelWidth
                     : cfg.RightPanelWidth;
@@ -2303,6 +2391,20 @@ namespace SideDesk
         /// 供页面按宿主当前主题渲染，取值已考虑 System 模式与 JSON 自定义主题覆盖。
         /// </summary>
         public static string FrontendThemeParam => IsCurrentThemeLight() ? "light" : "dark";
+
+        /// <summary>
+        /// 传给前端内嵌页（登录 / 注册 / 市场 / AI对话 等 WebView2 页面）的语言标识，
+        /// 供页面按宿主当前界面语言渲染。前端仅支持 zh / en 两种，
+        /// 故中文（zh-CN / zh-TW）映射为 zh，其余语言（en / ja / ko / de ...）统一回落 en。
+        /// </summary>
+        public static string FrontendLangParam =>
+            Framework.Lang.Current.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "zh" : "en";
+
+        /// <summary>
+        /// 传给前端内嵌页（登录 / 注册 / 市场 / AI对话 等 WebView2 页面）的宿主版本号（如 1.5.2），
+        /// 供页面做版本展示 / 兼容判定。与插件宿主、设置页「关于」同源。
+        /// </summary>
+        public static string FrontendVersionParam => Services.Plugins.PluginHostInfo.HostVersion;
 
         /// <summary>JSON 自定义主题的明暗覆盖（null 表示未启用自定义主题）</summary>
         private static bool? _customThemeLight = null;
@@ -2683,19 +2785,56 @@ namespace SideDesk
             catch { }
         }
 
-        /// <summary>渲染异常提示弹窗（优先以已打开窗口为 owner）</summary>
+        /// <summary>渲染异常提示（侧栏底部浮动气泡：10 秒后自动淡出，不阻塞主界面，也不进通知中心）</summary>
         private void NotifyRenderingFallback(string message)
         {
             try
             {
-                Window? owner = null;
-                foreach (Window w in Windows) { owner = w; break; }
-                ThemedMessageBox.Show(owner, message, Framework.Lang.T("nativePanel.renderingModeNotice"));
+                ShowBubbleWhenWindowReady(message);
             }
             catch (Exception ex)
             {
-                Framework.RuntimeLog.Debug($"[Render] failed to show prompt dialog: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Render] failed to show prompt bubble: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// 等主窗口加载完成后再显示气泡：启动早期渲染诊断可能先于窗口创建完成，
+        /// 直接显示会因无渲染载体而丢失气泡。
+        /// </summary>
+        private void ShowBubbleWhenWindowReady(string message)
+        {
+            var ready = FirstLoadedMainWindow();
+            if (ready != null)
+            {
+                ready.ShowBubbleNotification(message, 10000, wrap: true);
+                return;
+            }
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            int elapsedMs = 0;
+            timer.Tick += (_, _) =>
+            {
+                elapsedMs += 500;
+                var mw = FirstLoadedMainWindow();
+                // 窗口就绪或等待超 30 秒（气泡无持久载体，超时放弃显示仅留日志）
+                if (mw != null || elapsedMs >= 30000)
+                {
+                    timer.Stop();
+                    if (mw != null) mw.ShowBubbleNotification(message, 10000, wrap: true);
+                    else Framework.RuntimeLog.Debug("[Render] no loaded main window in 30s, bubble skipped");
+                }
+            };
+            timer.Start();
+        }
+
+        /// <summary>首个已加载完成的主窗口（气泡的渲染载体）</summary>
+        private MainWindow? FirstLoadedMainWindow()
+        {
+            foreach (var mw in _windows)
+            {
+                if (mw.IsLoaded) return mw;
+            }
+            return null;
         }
         
         #endregion

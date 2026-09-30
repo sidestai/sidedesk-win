@@ -86,6 +86,12 @@
       "docRef": ""
     },
     {
+      "name": "DataConnectionModeChosen",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "用户是否已明确选择过数据卡片连接方式（对话框确认或设置页切换）；未选择时首次添加数据看板卡片会弹选择对话框",
+      "docRef": ""
+    },
+    {
       "name": "DesktopId",
       "file": "src/SideDesk/Settings.cs",
       "summary": "",
@@ -831,6 +837,12 @@
       "docRef": "docs/plugins.md"
     },
     {
+      "name": "PluginHostInfo",
+      "file": "src/SideDesk/Services/Plugins/PluginHostInfo.cs",
+      "summary": "插件宿主配置查询门面 供 DLL 插件静态查询当前语言/主题/宿主版本并订阅变更事件",
+      "docRef": "docs/plugins.md"
+    },
+    {
       "name": "PluginLoaderService",
       "file": "src/SideDesk/Services/Plugins/PluginLoaderService.cs",
       "summary": "插件加载与管理服务 扫描 plugins 目录，读取 plugin.json 配置，加载 DLL 并实例化插件",
@@ -1199,6 +1211,7 @@
     "NativeModePanel",
     "OAuth",
     "PluginLoader",
+    "Render",
     "SenseVoice",
     "Settings",
     "SidebarPanel",

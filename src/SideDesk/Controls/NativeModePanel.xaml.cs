@@ -74,7 +74,9 @@ namespace SideDesk.Controls
         private const double EXPAND_WIDTH = 100;
 
         // 系统指标卡片的 UI 引用已移除：CPU/内存/网络三块现在由 YAML 声明 + UiRenderer 渲染，
-        // 刷新经 IUiDataSource（SystemMetricsSource）而不是面板持有的控件引用（ADR-0017，P1）
+        // 刷新经 IUiDataSource（SystemMetricsSource）而不是面板持有的控件引用（ADR-0017，P1）。
+        // 网络卡的点击切换（实时速率 ↔ 今日累计总流量，会话内内存态）随之迁进 SystemMetricsSource，
+        // 由声明式 events.click（动作 system-monitor.netToggle）触发
 
         // 初始化标志
         private bool _isInitialized = false;
@@ -106,6 +108,9 @@ namespace SideDesk.Controls
 
         /// <summary>当前活跃的原生面板实例（供本地桥等外部入口落地新增卡片，如数据模板市场）</summary>
         public static NativeModePanel? Instance { get; private set; }
+
+        /// <summary>会话内是否已弹出过数据连接方式选择对话框（每个会话只弹一次）</summary>
+        private static bool _dashboardModePrompted;
 
         public NativeModePanel()
         {
@@ -1138,7 +1143,7 @@ namespace SideDesk.Controls
                 }
                 foreach (var p in plugins)
                 {
-                    var pmi = new MenuItem { Header = $"{p.Config.Icon} {p.Config.Name}" };
+                    var pmi = new MenuItem { Header = $"{p.Config.Icon} {p.Config.DisplayName}" };
                     var pid = p.Config.Id;
                     var capturedGroup = item;
                     pmi.Click += (s2, ev2) =>
@@ -1147,7 +1152,7 @@ namespace SideDesk.Controls
                         {
                             Type = PanelType.Plugin,
                             PluginId = pid,
-                            Title = $"{p.Config.Icon} {p.Config.Name}"
+                            Title = $"{p.Config.Icon} {p.Config.DisplayName}"
                         }, pendingGroupInsertIdx);
                         _configManager?.Save();
                         RenderPanels();
@@ -1166,7 +1171,7 @@ namespace SideDesk.Controls
                 {
                     var customItem = ShowAddDashboardItemDialog();
                     if (customItem != null)
-                        AddDashboardItemToGroup(capturedGroup2, customItem, pendingGroupInsertIdx);
+                        AddDashboardItemsToGroup(capturedGroup2, customItem, pendingGroupInsertIdx);
                 });
             addSubMenu.Items.Add(groupDataBlockSub);
             groupContextMenu.Items.Add(addSubMenu);
@@ -2026,6 +2031,11 @@ namespace SideDesk.Controls
             {
                 case "usage-stats.open": UsageStatsButton_Click(this, new RoutedEventArgs()); return true;
                 case "usage-stats.taskbar": TaskbarOverlayButton_Click(this, new RoutedEventArgs()); return true;
+                // 网络卡在 实时速率 / 今日累计总流量 间切换（状态在数据源里，切换后重求值即刷新）
+                case "system-monitor.netToggle":
+                    if (_sysMetricsSource == null) return false;
+                    _sysMetricsSource.ToggleNetTotal();
+                    return true;
                 default: return false;
             }
         }
@@ -2883,16 +2893,16 @@ namespace SideDesk.Controls
         private UIElement BuildTimerWidget(PanelItem item)
         {
             item.TimerItems ??= new List<TimerItem>();
-        
+
             var container = new StackPanel();
-        
+
             // 计时器列表
             foreach (var timer in item.TimerItems)
             {
                 var timerCard = CreateTimerCard(timer, item);
                 container.Children.Add(timerCard);
             }
-        
+
             // 添加计时器逻辑（空状态点击与标题栏菜单共用）
             void AddTimer()
             {
@@ -2904,7 +2914,7 @@ namespace SideDesk.Controls
             // 空列表提示：点击直接添加计时器
             if (item.TimerItems.Count == 0)
                 container.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noTimersClickTo"), AddTimer));
-        
+
             // 基于 ModuleControl 基础组件包装
             var module = CreateModuleControl(Framework.Lang.T("nativePanel.timer"), item);
             var addTimerMi = new MenuItem { Header = Framework.Lang.T("nativePanel.addTimer") };
@@ -3109,7 +3119,7 @@ namespace SideDesk.Controls
 
             // 标题行：名称 + 开始/停止圆钮 + 编辑按钮
             var headerPanel = new DockPanel();
-            
+
             var nameBlock = new Emoji.Wpf.TextBlock
             {
                 Text = timer.Name,
@@ -3289,7 +3299,7 @@ namespace SideDesk.Controls
             {
                 Interval = TimeSpan.FromSeconds(1)
             };
-            
+
             dispatcherTimer.Tick += (s, e) =>
             {
                 if (!timer.IsRunning || timer.StartTime == null)
@@ -3314,7 +3324,7 @@ namespace SideDesk.Controls
         {
             var today = DateTime.Now.ToString("yyyy-MM-dd");
             var secondsToAdd = (int)timer.ElapsedTime.TotalSeconds;
-            
+
             if (timer.DailyRecords.ContainsKey(today))
             {
                 timer.DailyRecords[today] += secondsToAdd;
@@ -3380,7 +3390,7 @@ namespace SideDesk.Controls
 
             // 按钮
             var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            
+
             var saveBtn = new Button
             {
                 Content = Framework.Lang.T("common.save"),
@@ -5187,8 +5197,8 @@ namespace SideDesk.Controls
             if (type == PanelType.Timer)
             {
                 // 计时器支持 0-n 个：新建卡片时默认带 1 个，避免空卡片
-                newPanelItem = new PanelItem 
-                { 
+                newPanelItem = new PanelItem
+                {
                     Type = PanelType.Timer,
                     TimerItems = new List<TimerItem> { new TimerItem() },  // 默认 1 个计时器
                     SkipWrapper = true  // ✅ 标记跳过外层容器
@@ -5286,7 +5296,7 @@ namespace SideDesk.Controls
 
             foreach (var p in plugins)
             {
-                var mi = new MenuItem { Header = $"{p.Config.Icon} {p.Config.Name}" };
+                var mi = new MenuItem { Header = $"{p.Config.Icon} {p.Config.DisplayName}" };
                 var pluginId = p.Config.Id;
                 mi.Click += (s, ev) => AddPluginPanel(pluginId);
                 menu.Items.Add(mi);
@@ -5302,7 +5312,7 @@ namespace SideDesk.Controls
             {
                 Type = PanelType.Plugin,
                 PluginId = pluginId,
-                Title = plugin != null ? $"{plugin.Config.Icon} {plugin.Config.Name}" : null
+                Title = plugin != null ? $"{plugin.Config.Icon} {plugin.Config.DisplayName}" : null
             };
             AddTopLevelPanel(newPanel);
         }
@@ -5325,7 +5335,7 @@ namespace SideDesk.Controls
             PopulateDataBlockMenu(menu, tpl => AddDataBlockPanel(tpl), () =>
             {
                 var customItem = ShowAddDashboardItemDialog();
-                if (customItem != null) AddDashboardItemToCurrentWindow(customItem);
+                if (customItem != null) AddDashboardItemsToCurrentWindow(customItem);
             });
         }
 
@@ -5349,7 +5359,7 @@ namespace SideDesk.Controls
             }
             foreach (var tpl in templates)
             {
-                var header = string.IsNullOrEmpty(tpl.Category) ? tpl.Name : $"{tpl.Name}  [{tpl.Category}]";
+                var header = string.IsNullOrEmpty(tpl.DisplayTag) ? tpl.Name : $"{tpl.Name}  [{tpl.DisplayTag}]";
                 var mi = new MenuItem { Header = header, ToolTip = tpl.Description };
                 var captured = tpl;
                 mi.Click += (s, ev) => onClick(captured);
@@ -5374,24 +5384,12 @@ namespace SideDesk.Controls
             menu.Items.Add(marketMi);
         }
 
-        /// <summary>基于数据模版创建一个数据看板项</summary>
-        private static DataDashboardItem BuildDashboardItemFromTemplate(Models.DataTemplate tpl) => new DataDashboardItem
-        {
-            Label = tpl.Name,
-            TemplateId = tpl.Id,
-            TargetUrl = tpl.TargetUrl,
-            Selector = tpl.Selector,
-            SelectorType = tpl.SelectorType,
-            RefreshIntervalSeconds = tpl.RefreshIntervalSeconds,
-            BrowserId = tpl.DefaultBrowserId,
-            ProfileId = tpl.DefaultProfileId,
-            Value = "--"
-        };
+        // BuildDashboardItemsFromTemplate 已迁至 NativeModePanel.Dashboard.cs（巨类只减不增）
 
         /// <summary>把数据项落进当前窗口的数据看板（复用已有容器；无则新建）—— 数据块模板路径</summary>
         private void AddDataBlockPanel(Models.DataTemplate tpl)
         {
-            AddDashboardItemToCurrentWindow(BuildDashboardItemFromTemplate(tpl));
+            AddDashboardItemsToCurrentWindow(BuildDashboardItemsFromTemplate(tpl));
         }
 
         /// <summary>从数据模板市场添加配置好的数据卡片（由 DataTemplateMarketBridge 本地桥在 UI 线程调用）</summary>
@@ -5402,20 +5400,71 @@ namespace SideDesk.Controls
             Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
         }
 
-        /// <summary>市场模板唤起原生数据项配置对话框（本地桥按 tid 拉取详情后在 UI 线程调用），确认后将数据项落地到侧边栏</summary>
+        /// <summary>市场模板唤起原生数据项配置对话框（本地桥按 tid 拉取详情后在 UI 线程调用），确认后将数据项落地到侧边栏，并存入本机模板库供设置页列出与管理</summary>
         public void ShowMarketTemplateDialog(Models.DataTemplate marketTpl)
         {
             if (_currentWindowConfig == null || _configManager == null) return;
             var item = ShowAddDashboardItemDialog(null, marketTpl);
             if (item == null) return;
-            AddDashboardItemToCurrentWindow(item);
+
+            // 市场模板落地 user-templates.json：设置页「我的数据模板」据此列出（来源标签=市场）并可删除管理；
+            // 同一市场模板重复添加按 Id（tid 密文）更新同一条目，不产生重复
+            try
+            {
+                marketTpl.Source = "market";
+                marketTpl.MarketPublished = false;
+                Models.DataTemplateManager.Load().SaveUserTemplate(marketTpl);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[DataTemplateMarket] failed to save market template locally: {ex.Message}");
+            }
+
+            AddDashboardItemsToCurrentWindow(item);
         }
 
         /// <summary>把模板数据项落进分组内已有的数据看板（无则新建一张）—— 分组不再一条数据一张卡</summary>
         private void AddDataBlockToGroup(PanelItem groupItem, Models.DataTemplate tpl, int insertIndex = -1)
         {
-            AddDashboardItemToGroup(groupItem, BuildDashboardItemFromTemplate(tpl), insertIndex);
+            AddDashboardItemsToGroup(groupItem, BuildDashboardItemsFromTemplate(tpl), insertIndex);
         }
+
+        /// <summary>添加数据看板卡片后弹出连接方式选择对话框（已选择过则不再弹；未选择时每会话至多弹一次）</summary>
+        private void PromptDataConnectionModeIfNeeded()
+        {
+            if (_dashboardModePrompted) return;
+            _dashboardModePrompted = true;
+
+            var app = (App)System.Windows.Application.Current;
+            if (HasChosenDataConnectionMode(app)) return;
+
+            var owner = System.Windows.Window.GetWindow(this);
+            var dlg = new DataConnectionModeDialog { Owner = owner };
+            if (dlg.ShowDialog() != true) return;
+
+            var mode = dlg.SelectedMode;
+            app.AppSettings.DataConnectionMode = mode;
+            app.AppSettings.DataConnectionModeChosen = true;
+            app.AppSettings.Save();
+
+            if (mode == "extension")
+            {
+                // 自动安装插件
+                _ = Services.BrowserExtensionService.Instance.CheckAndUpdateAsync();
+            }
+            else
+            {
+                // CDP 模式：如果已安装插件则卸载
+                if (Services.BrowserExtensionService.Instance.IsInstalled)
+                    Services.BrowserExtensionService.Instance.Uninstall();
+            }
+        }
+
+        /// <summary>判断连接方式是否已明确选择过：持久化标志，或存量证据（cdp 非默认值；插件已安装说明曾确认过插件模式）</summary>
+        private static bool HasChosenDataConnectionMode(App app) =>
+            app.AppSettings.DataConnectionModeChosen
+            || string.Equals(app.AppSettings.DataConnectionMode, "cdp", StringComparison.OrdinalIgnoreCase)
+            || Services.BrowserExtensionService.Instance.IsInstalled;
 
         private void AddTimerPanel_Click(object sender, RoutedEventArgs e)
         {
@@ -6411,7 +6460,7 @@ namespace SideDesk.Controls
             var ui = loader.CreatePluginUI(pluginId);
             if (ui == null)
             {
-                return WrapWidget($"{plugin.Config.Icon} {plugin.Config.Name}", new TextBlock
+                return WrapWidget($"{plugin.Config.Icon} {plugin.Config.DisplayName}", new TextBlock
                 {
                     Text = Framework.Lang.T("market.createPluginUiFailed"),
                     Foreground = (Brush)FindResource("BrushTextMuted"),
@@ -6421,7 +6470,7 @@ namespace SideDesk.Controls
             }
 
             var title = string.IsNullOrEmpty(item.Title)
-                ? $"{plugin.Config.Icon} {plugin.Config.Name}"
+                ? $"{plugin.Config.Icon} {plugin.Config.DisplayName}"
                 : item.Title;
 
             return WrapWidget(title, ui, item);
@@ -7895,11 +7944,20 @@ namespace SideDesk.Controls
             {
                 var newItem = ShowAddDashboardItemDialog();
                 if (newItem == null) return;
+                // 重复添加拦截：同一数据源（同模板/同网址+选择器，且同浏览器+Profile）已存在则拒绝；
+                // 浏览器或 Profile 不一致则身份不同、天然放行（允许不同会话并行取数）
+                var dup = newItem.FirstOrDefault(d => Services.DataPollingService.Instance.IsDuplicateSource(d));
+                if (dup != null)
+                {
+                    MessageBox.Show(Framework.Lang.T("settings.dashboardSourceAlreadyAdded"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
                 item.DashboardItems ??= new List<DataDashboardItem>();
-                item.DashboardItems.Add(newItem);
+                item.DashboardItems.AddRange(newItem);
                 _configManager?.Save();
                 if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
                 RenderPanels();
+                PromptDataConnectionModeIfNeeded();
             }
 
             if (item.SkipWrapper)
@@ -7985,13 +8043,26 @@ namespace SideDesk.Controls
             editItem.Click += (_, _) =>
             {
                 string? oldRefVarKey = capturedDash.RefVarKey;
-                var updated = ShowAddDashboardItemDialog(capturedDash);
-                if (updated == null) return;
+                var updatedGroup = ShowAddDashboardItemDialog(capturedDash);
+                if (updatedGroup == null || updatedGroup.Count == 0) return;
+                // 整组对账：移除被编辑项所在旧分组，原位插入新分组（多点位编辑后组结构可能变化）
+                var oldGroupId = capturedDash.DashboardGroupId;
+                int idx = item.DashboardItems?.IndexOf(capturedDash) ?? -1;
+                if (item.DashboardItems != null)
+                {
+                    item.DashboardItems.RemoveAll(d =>
+                        d.Id == capturedDash.Id
+                        || (!string.IsNullOrEmpty(oldGroupId) && d.DashboardGroupId == oldGroupId));
+                    if (idx < 0 || idx > item.DashboardItems.Count) idx = item.DashboardItems.Count;
+                    item.DashboardItems.InsertRange(idx, updatedGroup);
+                }
                 _configManager?.Save();
                 if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
-                // 引用目标变化（含旧式配置项转为引用）需重建 UI 重新订阅数据源更新；
-                // 否则重求值即可（定向、不闪烁）
-                if (!string.Equals(oldRefVarKey, updated.RefVarKey, StringComparison.Ordinal))
+                // 引用目标变化（含旧式配置项转为引用）或组结构变化（单项变多项/多项变单项）
+                // 需重建 UI 重新订阅数据源更新；否则重求值即可（定向、不闪烁）
+                bool refChanged = updatedGroup.Count != 1
+                    || !string.Equals(oldRefVarKey, updatedGroup[0].RefVarKey, StringComparison.Ordinal);
+                if (refChanged)
                     RenderPanels();
                 else
                     source.Refresh();
@@ -8303,7 +8374,7 @@ namespace SideDesk.Controls
 
         #region 数据项配置对话框
 
-        private DataDashboardItem? ShowAddDashboardItemDialog(DataDashboardItem? editItem = null, Models.DataTemplate? marketTpl = null)
+        private List<DataDashboardItem>? ShowAddDashboardItemDialog(DataDashboardItem? editItem = null, Models.DataTemplate? marketTpl = null)
         {
             var app = (App)Application.Current;
             // 本地模板（内置 + 用户自建）；市场模板独立在「数据模板市场」页签展示，不混入本地列表
@@ -8313,7 +8384,7 @@ namespace SideDesk.Controls
             var dialog = new Window
             {
                 Title = editItem != null ? Framework.Lang.T("nativePanel.editDataItem") : Framework.Lang.T("nativePanel.addDataItem"),
-                Width = 520,
+                Width = 800,
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = Window.GetWindow(this),
@@ -8329,18 +8400,29 @@ namespace SideDesk.Controls
             var primaryBtnStyle = (Style)FindResource("PrimaryButtonStyle");
             var standardBtnStyle = (Style)FindResource("StandardButtonStyle");
 
-            // ===== 根布局 =====
+            // ===== 根布局：左右分栏（左=名称/来源/公共，右=数据点位列表），与模板编辑器一致 =====
             var rootPanel = new StackPanel { Margin = new Thickness(20) };
+            var bodyGrid = new Grid();
+            bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+            bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var leftStack = new StackPanel();
+            var rightStack = new StackPanel();
+            Grid.SetColumn(leftStack, 0);
+            Grid.SetColumn(rightStack, 2);
+            bodyGrid.Children.Add(leftStack);
+            bodyGrid.Children.Add(rightStack);
+            rootPanel.Children.Add(bodyGrid);
 
-            // 名称框（各页签共用）：放在对话框最上方，供 ApplyTemplate 预填使用
+            // 名称框（各页签共用）：左栏顶部，供 ApplyTemplate 预填使用
             var nameBox = new TextBox { Style = textBoxStyle, Margin = new Thickness(0, 0, 0, 12) };
-            rootPanel.Children.Add(new Emoji.Wpf.TextBlock
+            leftStack.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("nativePanel.dataItemName"),
                 Foreground = labelBrush,
                 Margin = new Thickness(0, 0, 0, 4)
             });
-            rootPanel.Children.Add(nameBox);
+            leftStack.Children.Add(nameBox);
 
             // ===== 顶部页签：新建（无模板自定义） / 数据模板 / 数据模板市场 / 我的数据看板 =====
             var tabRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
@@ -8352,7 +8434,19 @@ namespace SideDesk.Controls
             tabRow.Children.Add(tabTpl);
             tabRow.Children.Add(tabMkt);
             tabRow.Children.Add(tabPick);
-            rootPanel.Children.Add(tabRow);
+            // 页签行横跨整窗宽度（放在分栏之上），避免左栏窄时第四个页签被裁切
+            rootPanel.Children.Insert(0, tabRow);
+
+            // 模板/市场页签只读提示：引用了哪个模板、共几个点位、去哪改（编辑模板来源看板时让用户看到已读取的设置）
+            var tplRefHint = new Emoji.Wpf.TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10),
+                Visibility = Visibility.Collapsed
+            };
+            tplRefHint.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "BrushTextSec");
+            tplRefHint.SetResourceReference(System.Windows.Controls.TextBlock.FontSizeProperty, "FontSizeSmall");
+            leftStack.Children.Add(tplRefHint);
 
             // ===== 页签：数据模板（模板驱动，URL/选择器/间隔由模板提供） =====
             var tplPanel = new StackPanel();
@@ -8365,7 +8459,7 @@ namespace SideDesk.Controls
             });
             var templateCombo = new ComboBox { Style = comboStyle, Margin = new Thickness(0, 0, 0, 12), IsEditable = false };
             foreach (var t in templates)
-                templateCombo.Items.Add(new ComboBoxItem { Content = new Emoji.Wpf.TextBlock { Text = string.IsNullOrEmpty(t.Category) ? t.Name : $"{t.Name}  [{t.Category}]" }, Tag = t.Id, ToolTip = t.Description });
+                templateCombo.Items.Add(new ComboBoxItem { Content = new Emoji.Wpf.TextBlock { Text = string.IsNullOrEmpty(t.DisplayTag) ? t.Name : $"{t.Name}  [{t.DisplayTag}]" }, Tag = t.Id, ToolTip = t.Description });
             if (templates.Count > 0)
             {
                 templateCombo.SelectedIndex = 0;
@@ -8401,7 +8495,7 @@ namespace SideDesk.Controls
             }
             tplPanel.Children.Add(tplPlaceholderPanel);
 
-            rootPanel.Children.Add(tplPanel);
+            leftStack.Children.Add(tplPanel);
 
             // ===== 页签：数据模板市场（市场注入模板独立展示，不与本地模板混排） =====
             var mktPanel = new StackPanel();
@@ -8447,7 +8541,7 @@ namespace SideDesk.Controls
                 mktPanel.Children.Add(openMarketBtn);
             }
 
-            rootPanel.Children.Add(mktPanel);
+            leftStack.Children.Add(mktPanel);
 
             // ===== 页签：新建（无模板，手动配置选择器或 API 请求） =====
             var newPanel = new StackPanel();
@@ -8465,12 +8559,13 @@ namespace SideDesk.Controls
             modeCombo.SelectedIndex = 0;
             customPanel.Children.Add(modeCombo);
 
-            customPanel.Children.Add(new Emoji.Wpf.TextBlock
+            var urlLabel = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("common.url"),
                 Foreground = labelBrush,
                 Margin = new Thickness(0, 0, 0, 4)
-            });
+            };
+            customPanel.Children.Add(urlLabel);
             var urlBox = new TextBox { Style = textBoxStyle, Margin = new Thickness(0, 0, 0, 12) };
             customPanel.Children.Add(urlBox);
 
@@ -8522,27 +8617,117 @@ namespace SideDesk.Controls
             var postBodyBox = new TextBox { Style = textBoxStyle, Margin = new Thickness(0, 0, 0, 12), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             customPanel.Children.Add(postBodyBox);
 
-            var extractLabel = new Emoji.Wpf.TextBlock
+            // 提取类型：JSON 路径 / 正则（API 模式）
+            var extractTypeLabel = new Emoji.Wpf.TextBlock
             {
-                Text = Framework.Lang.T("settings.responseExtractJsonPath"),
+                Text = Framework.Lang.T("nativePanel.apiExtractType"),
                 Foreground = labelBrush,
                 Margin = new Thickness(0, 0, 0, 4)
             };
-            customPanel.Children.Add(extractLabel);
-            var extractBox = new TextBox { Style = textBoxStyle, Margin = new Thickness(0, 0, 0, 12) };
-            customPanel.Children.Add(extractBox);
+            customPanel.Children.Add(extractTypeLabel);
+            var extractTypeCombo = new ComboBox { Style = comboStyle, Margin = new Thickness(0, 0, 0, 12), IsEditable = false };
+            extractTypeCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("nativePanel.apiExtractJson"), Tag = "json" });
+            extractTypeCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("settings.regularExpression"), Tag = "regex" });
+            extractTypeCombo.SelectedIndex = 0;
+            customPanel.Children.Add(extractTypeCombo);
 
-            customPanel.Children.Add(new Emoji.Wpf.TextBlock
+            // API 响应提取多数据点：每点 = 变量名 + 数据路径/正则（至少 1 个，可增删）
+            var apiPointsLabel = new Emoji.Wpf.TextBlock
+            {
+                Text = Framework.Lang.T("nativePanel.apiExtractPoints"),
+                Foreground = labelBrush,
+                Margin = new Thickness(0, 0, 0, 4)
+            };
+            customPanel.Children.Add(apiPointsLabel);
+            var apiEntriesPanel = new StackPanel();
+            var apiEntries = new List<(TextBox Var, TextBox Path, Button Remove, Grid Row)>();
+            void RefreshApiEntryState()
+            {
+                foreach (var en in apiEntries) en.Remove.IsEnabled = apiEntries.Count > 1;
+            }
+            void AddApiEntry(string? v, string? p)
+            {
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var varBox = new TextBox { Style = textBoxStyle, Text = v ?? "" };
+                Grid.SetColumn(varBox, 0);
+                var pathBox = new TextBox { Style = textBoxStyle, Text = p ?? "" };
+                Grid.SetColumn(pathBox, 2);
+                var rm = new Button { Content = Framework.Lang.T("common.delete"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(6, 0, 0, 0) };
+                rm.SetResourceReference(StyleProperty, "GhostButtonStyle");
+                Grid.SetColumn(rm, 3);
+                row.Children.Add(varBox);
+                row.Children.Add(pathBox);
+                row.Children.Add(rm);
+                var entry = (Var: varBox, Path: pathBox, Remove: rm, Row: row);
+                rm.Click += (s, e) =>
+                {
+                    if (apiEntries.Count <= 1) return;
+                    apiEntries.Remove(entry);
+                    apiEntriesPanel.Children.Remove(row);
+                    RefreshApiEntryState();
+                };
+                apiEntries.Add(entry);
+                apiEntriesPanel.Children.Add(row);
+                RefreshApiEntryState();
+            }
+            void ResetApiEntries()
+            {
+                apiEntries.Clear();
+                apiEntriesPanel.Children.Clear();
+            }
+            // 表头：变量名 | 数据路径/正则
+            var apiHead = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            apiHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            apiHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            apiHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
+            apiHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var apiHeadVar = new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("settings.variableNameHint"), Foreground = labelBrush, TextWrapping = TextWrapping.Wrap };
+            apiHeadVar.SetResourceReference(System.Windows.Controls.TextBlock.FontSizeProperty, "FontSizeSmall");
+            Grid.SetColumn(apiHeadVar, 0);
+            var apiHeadPath = new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("nativePanel.apiExtractPathHint"), Foreground = labelBrush, TextWrapping = TextWrapping.Wrap };
+            apiHeadPath.SetResourceReference(System.Windows.Controls.TextBlock.FontSizeProperty, "FontSizeSmall");
+            Grid.SetColumn(apiHeadPath, 2);
+            apiHead.Children.Add(apiHeadVar);
+            apiHead.Children.Add(apiHeadPath);
+            customPanel.Children.Add(apiHead);
+            AddApiEntry(null, null);
+            var apiPointsScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 200, Content = apiEntriesPanel, Margin = new Thickness(0, 0, 0, 6) };
+            customPanel.Children.Add(apiPointsScroll);
+            var addApiPointBtn = new Button { Content = Framework.Lang.T("data.addDataPoint"), Padding = new Thickness(12, 6, 12, 6), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
+            addApiPointBtn.SetResourceReference(StyleProperty, "StandardButtonStyle");
+            addApiPointBtn.Click += (s, e) => AddApiEntry(null, null);
+            customPanel.Children.Add(addApiPointBtn);
+
+            var intervalLabel = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("settings.refreshIntervalSeconds"),
                 Foreground = labelBrush,
                 Margin = new Thickness(0, 0, 0, 4)
-            });
+            };
+            customPanel.Children.Add(intervalLabel);
             var intervalBox = new TextBox { Style = textBoxStyle, Text = "60", Margin = new Thickness(0, 0, 0, 12) };
             customPanel.Children.Add(intervalBox);
 
             // ===== 公共区（新建/模板页签共用）：所属团队 / 变量名 / 浏览器 / Profile =====
             var commonPanel = new StackPanel();
+
+            // 数据点位多条目区（新建-选择器 / 模板 / 市场 可见；模板与市场只读）。提前声明供显隐联动引用
+            var pointsLabel = new Emoji.Wpf.TextBlock
+            {
+                Text = Framework.Lang.T("data.dataPoints"),
+                Foreground = labelBrush,
+                Margin = new Thickness(0, 0, 0, 4)
+            };
+            var pointsPanel = new DataPointEntriesPanel { Margin = new Thickness(0, 0, 0, 12), Width = 380 };
+            // 同作用域内已被占用的变量名（排除被编辑整组）：自动命名 varN 时避让，点确定时填充
+            var scopeUsedVarKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            pointsPanel.ReservedVarNames = scopeUsedVarKeys;
+            // 引用页签面板提前声明（供 SyncCustomVisibility 显隐联动在首次调用时引用）
+            var refPanel = new StackPanel();
 
             // 所属团队（个人 + 团队列表，异步加载；决定变量名唯一性作用域）
             commonPanel.Children.Add(new Emoji.Wpf.TextBlock
@@ -8582,12 +8767,13 @@ namespace SideDesk.Controls
                 catch { }
             });
 
-            commonPanel.Children.Add(new Emoji.Wpf.TextBlock
+            var varKeyLabel = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("settings.variableNameHint"),
                 Foreground = labelBrush,
                 Margin = new Thickness(0, 0, 0, 4)
-            });
+            };
+            commonPanel.Children.Add(varKeyLabel);
             var varKeyBox = new TextBox { Style = textBoxStyle, Margin = new Thickness(0, 0, 0, 12) };
             commonPanel.Children.Add(varKeyBox);
 
@@ -8646,24 +8832,13 @@ namespace SideDesk.Controls
                     if ((teamCombo.Items[i] as ComboBoxItem)?.Tag as string == tpl.TeamId)
                     { teamCombo.SelectedIndex = i; break; }
                 }
-                // 预填模板默认浏览器
-                for (int i = 0; i < browserCombo.Items.Count; i++)
-                {
-                    if (browserCombo.Items[i] is ComboBoxItem bci
-                        && (tpl.DefaultBrowserId == null ? bci.Tag == null : (bci.Tag as string) == tpl.DefaultBrowserId))
-                    { browserCombo.SelectedIndex = i; break; }
-                }
-                refreshProfiles();
-                if (!string.IsNullOrEmpty(tpl.DefaultProfileId))
-                {
-                    for (int i = 0; i < profileCombo.Items.Count; i++)
-                    {
-                        if (profileCombo.Items[i] is ComboBoxItem pci && (pci.Tag as string) == tpl.DefaultProfileId)
-                        { profileCombo.SelectedIndex = i; break; }
-                    }
-                }
+                // 浏览器/Profile 不由模板指定：创建模板时不可选，仅在“用模板建数据项”时由用户自行选择，故此处不预填
                 // 按模板目标网址重建占位符参数输入框
                 RebuildPlaceholderInputs(tpl, phPanel, phBoxes);
+                // 模板点位只读预填（模板来源看板点位不可改，见产品文档 §5.6 第 4 条）
+                pointsPanel.SetPoints(tpl.EffectiveSelectors);
+                // 只读提示：显示引用模板名与点位数，让用户确认已读取的设置
+                tplRefHint.Text = Framework.Lang.TF("nativePanel.dashboardTplRefHint", tpl.Name, tpl.EffectiveSelectors?.Count ?? 0);
             }
             void ApplyTemplate()
             {
@@ -8682,26 +8857,41 @@ namespace SideDesk.Controls
             modeCombo.SelectionChanged += (s, e) => SyncCustomVisibility();
             methodCombo.SelectionChanged += (s, e) => SyncCustomVisibility();
 
-            // 页签/获取方式切换时同步各输入区显隐（API 模式不需要浏览器/Profile）
+            // 页签/获取方式切换时同步各输入区显隐（SEL 多点用点位区；API 用单字段；模板/市场点位只读）
             void SyncCustomVisibility()
             {
-                bool isApi = newPanel.Visibility == Visibility.Visible
-                    && (modeCombo.SelectedItem as ComboBoxItem)?.Tag as string == "API";
+                bool isNew = newPanel.Visibility == Visibility.Visible;
+                bool isApi = isNew && (modeCombo.SelectedItem as ComboBoxItem)?.Tag as string == "API";
                 bool isPost = (methodCombo.SelectedItem as ComboBoxItem)?.Tag as string == "POST";
-                selTypeLabel.Visibility = selTypeCombo.Visibility = selectorLabel.Visibility = selectorBox.Visibility = isApi ? Visibility.Collapsed : Visibility.Visible;
+                bool isPick = refPanel.Visibility == Visibility.Visible;
+                // 选择器类型/内容始终进点位区（单字段区废弃）
+                selTypeLabel.Visibility = selTypeCombo.Visibility = selectorLabel.Visibility = selectorBox.Visibility = Visibility.Collapsed;
+                // 网址/间隔/变量名：仅 API 单字段模式或引用模式需要
+                urlLabel.Visibility = urlBox.Visibility = intervalLabel.Visibility = intervalBox.Visibility = isApi ? Visibility.Visible : Visibility.Collapsed;
+                varKeyLabel.Visibility = varKeyBox.Visibility = isPick ? Visibility.Visible : Visibility.Collapsed;
                 methodLabel.Visibility = methodCombo.Visibility = isApi ? Visibility.Visible : Visibility.Collapsed;
                 postBodyLabel.Visibility = postBodyBox.Visibility = isApi && isPost ? Visibility.Visible : Visibility.Collapsed;
-                extractLabel.Visibility = extractBox.Visibility = isApi ? Visibility.Visible : Visibility.Collapsed;
+                // API 提取类型 + 多提取点区仅 API 模式可见
+                extractTypeLabel.Visibility = extractTypeCombo.Visibility = apiPointsLabel.Visibility = apiPointsScroll.Visibility = addApiPointBtn.Visibility = isApi ? Visibility.Visible : Visibility.Collapsed;
                 browserLabel.Visibility = browserCombo.Visibility = isApi ? Visibility.Collapsed : Visibility.Visible;
                 profileLabel.Visibility = profileCombo.Visibility = isApi ? Visibility.Collapsed : Visibility.Visible;
+                // 点位区：仅自定义（新建-SEL）页签显示且可编辑；模板/市场不显示点位（仅显示选中模板），API/引用无点位
+                bool showPoints = isNew && !isApi;
+                pointsLabel.Visibility = pointsPanel.Visibility = showPoints ? Visibility.Visible : Visibility.Collapsed;
+                pointsPanel.ReadOnly = false;
+                // 模板/市场页签显示只读引用提示
+                bool tplOrMkt = tplPanel.Visibility == Visibility.Visible || mktPanel.Visibility == Visibility.Visible;
+                tplRefHint.Visibility = tplOrMkt ? Visibility.Visible : Visibility.Collapsed;
             }
             SyncCustomVisibility();
 
-            rootPanel.Children.Add(newPanel);
-            rootPanel.Children.Add(commonPanel);
+            leftStack.Children.Add(newPanel);
+            rightStack.Children.Add(pointsLabel);
+            rightStack.Children.Add(pointsPanel);
+            leftStack.Children.Add(commonPanel);
 
             // ===== 页签：我的数据看板（引用式，仅展示运行中数据） =====
-            var refPanel = new StackPanel();
+            // refPanel 已提前声明
 
             // 后台数据 = 当前运行中的数据卡片（轮询实例：面板项 + 后台项，按身份去重）+ 变量集，编辑时排除自身
             var bgSources = Services.DataPollingService.Instance.GetAllItems()
@@ -8737,7 +8927,7 @@ namespace SideDesk.Controls
             }
             refPanel.Children.Add(bgCombo);
 
-            rootPanel.Children.Add(refPanel);
+            leftStack.Children.Add(refPanel);
 
             // 页签切换：new=新建（自定义） / tpl=数据模板 / mkt=数据模板市场 / pick=我的数据看板
             void SwitchTab(string tab)
@@ -8835,24 +9025,53 @@ namespace SideDesk.Controls
                 }
                 else
                 {
-                    // 无模板自定义项：进入「新建」页签并恢复网址/选择器或 API 配置
+                    // 无模板自定义项：进入「新建」页签；SEL 恢复整组点位，API 恢复单字段配置
                     SwitchTab("new");
-                    urlBox.Text = editItem.TargetUrl ?? "";
                     bool isApi = !string.IsNullOrEmpty(editItem.ApiMethod);
                     modeCombo.SelectedIndex = isApi ? 1 : 0;
-                    selectorBox.Text = editItem.Selector ?? "";
-                    var editSelType = (editItem.SelectorType ?? "").ToLowerInvariant();
-                    for (int i = 0; i < selTypeCombo.Items.Count; i++)
-                    {
-                        if (selTypeCombo.Items[i] is ComboBoxItem stci && (stci.Tag as string) == editSelType)
-                        { selTypeCombo.SelectedIndex = i; break; }
-                    }
                     methodCombo.SelectedIndex = string.Equals(editItem.ApiMethod, "POST", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                     postBodyBox.Text = editItem.ApiBody ?? "";
-                    extractBox.Text = editItem.ResponseExtract ?? "";
+                    urlBox.Text = editItem.TargetUrl ?? "";
                     intervalBox.Text = editItem.RefreshIntervalSeconds > 0 ? editItem.RefreshIntervalSeconds.ToString() : "60";
                     varKeyBox.Text = editItem.VarKey ?? "";
+                    if (isApi)
+                    {
+                        // 提取类型回显（空/未知=json，兼容老数据）
+                        extractTypeCombo.SelectedIndex = string.Equals(editItem.ApiExtractType, "regex", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                        // 整组提取点回显：同组 API 项；无组则仅自身
+                        var apiGroup = string.IsNullOrEmpty(editItem.DashboardGroupId)
+                            ? new List<DataDashboardItem> { editItem }
+                            : Services.DataPollingService.Instance.GetAllItems()
+                                .Where(d => d.DashboardGroupId == editItem.DashboardGroupId && !string.IsNullOrEmpty(d.ApiMethod))
+                                .ToList();
+                        if (apiGroup.Count == 0) apiGroup = new List<DataDashboardItem> { editItem };
+                        ResetApiEntries();
+                        foreach (var d in apiGroup) AddApiEntry(d.VarKey, d.ResponseExtract);
+                    }
+                    if (!isApi)
+                    {
+                        // 整组编辑：载入同 DashboardGroupId 的全部点位（无分组则仅自身单点）
+                        var groupItems = string.IsNullOrEmpty(editItem.DashboardGroupId)
+                            ? new List<DataDashboardItem> { editItem }
+                            : Services.DataPollingService.Instance.GetAllItems()
+                                .Where(d => d.DashboardGroupId == editItem.DashboardGroupId
+                                    && string.IsNullOrEmpty(d.RefVarKey) && string.IsNullOrEmpty(d.ApiMethod))
+                                .ToList();
+                        if (groupItems.Count == 0) groupItems = new List<DataDashboardItem> { editItem };
+                        pointsPanel.SetPoints(groupItems.Select(d => new Models.TemplateSelector
+                        {
+                            VarKey = d.VarKey,
+                            TargetUrl = d.TargetUrl,
+                            Selector = d.Selector,
+                            SelectorType = d.SelectorType,
+                            RefreshIntervalSeconds = d.RefreshIntervalSeconds,
+                            ExtractRegex = d.ExtractRegex,
+                            ExtractFormat = d.ExtractFormat
+                        }).ToList());
+                    }
                 }
+                // 编辑模式：看板来源已定，锁定四个来源页签（新建/数据模板/市场/我的看板）不允许切换
+                tabNew.IsEnabled = tabTpl.IsEnabled = tabMkt.IsEnabled = tabPick.IsEnabled = false;
                 // 模板选择联动会用模板名/模板团队覆盖，恢复数据项自身名称与团队
                 if (!isRef)
                 {
@@ -8892,13 +9111,27 @@ namespace SideDesk.Controls
                     nameBox.Text = src.Label ?? "";
             };
 
-            // ===== 按钮区域 =====
-            var buttonPanel = new StackPanel
+            // ===== 按钮区域：左=帮助（打开在线帮助），右=取消/确定 =====
+            var buttonPanel = new DockPanel { Margin = new Thickness(0, 8, 0, 0), LastChildFill = false };
+            var helpBtn = new Button
             {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 8, 0, 0)
+                Content = Framework.Lang.T("common.help"),
+                Padding = new Thickness(12, 8, 12, 8)
             };
+            helpBtn.SetResourceReference(StyleProperty, "GhostButtonStyle"); // 样式键走 SetResourceReference（门禁：禁裸 FindResource 字面量）
+            helpBtn.Click += (s, e) =>
+            {
+                // 帮助文档按语言分流：中文站 / 国际站
+                string helpUrl = Framework.Lang.Current.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+                    ? "https://sidedesk.bigjing.com/help/card-databoard"
+                    : "https://sidedesktop.com/help/card-databoard";
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(helpUrl) { UseShellExecute = true }); } catch { }
+            };
+            DockPanel.SetDock(helpBtn, Dock.Left);
+            buttonPanel.Children.Add(helpBtn);
+            var rightBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            DockPanel.SetDock(rightBtns, Dock.Right);
+            buttonPanel.Children.Add(rightBtns);
 
             var cancelBtn = new Button
             {
@@ -8946,18 +9179,12 @@ namespace SideDesk.Controls
                     }
                     else
                     {
-                        // 无模板自定义：网址必填；选择器模式下选择器必填
-                        if (string.IsNullOrWhiteSpace(urlBox.Text))
+                        // 无模板自定义：API 模式校验顶层请求网址；SEL 模式的网址/选择器在下方点位循环逐点校验（顶层单字段区已废弃）
+                        bool isApi = (modeCombo.SelectedItem as ComboBoxItem)?.Tag as string == "API";
+                        if (isApi && string.IsNullOrWhiteSpace(urlBox.Text))
                         {
                             MessageBox.Show(Framework.Lang.T("settings.enterRequestUrl"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                             urlBox.Focus();
-                            return;
-                        }
-                        bool isApi = (modeCombo.SelectedItem as ComboBoxItem)?.Tag as string == "API";
-                        if (!isApi && string.IsNullOrWhiteSpace(selectorBox.Text))
-                        {
-                            MessageBox.Show(Framework.Lang.T("settings.pleaseEnterASelector"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                            selectorBox.Focus();
                             return;
                         }
                     }
@@ -8981,31 +9208,155 @@ namespace SideDesk.Controls
                             }
                         }
                     }
-                    string varKey = varKeyBox.Text.Trim();
-                    if (string.IsNullOrEmpty(varKey))
+                    var teamId = (teamCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+                    bool isNewApi = isNewMode && (modeCombo.SelectedItem as ComboBoxItem)?.Tag as string == "API";
+                    // 被编辑整组：本地校验排除组内项；组内原有变量名在后端已登记（就是自己同步上去的），不再重复送后端校验
+                    var excludeIds = new HashSet<string>(StringComparer.Ordinal);
+                    var originalGroupVarKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    if (editItem != null)
                     {
-                        MessageBox.Show(Framework.Lang.T("settings.pleaseEnterAVariable"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                        varKeyBox.Focus();
+                        excludeIds.Add(editItem.Id);
+                        if (!string.IsNullOrEmpty(editItem.VarKey)) originalGroupVarKeys.Add(editItem.VarKey);
+                        if (!string.IsNullOrEmpty(editItem.DashboardGroupId))
+                        {
+                            // 同一看板组可能在多个窗口/后台存在副本：按分组ID遍历配置全量排除（GetAllItems 按身份去重会漏副本）
+                            void AddGroup(PanelItem panel)
+                            {
+                                if (panel.DashboardItems != null)
+                                    foreach (var d in panel.DashboardItems)
+                                        if (d.DashboardGroupId == editItem!.DashboardGroupId)
+                                        {
+                                            excludeIds.Add(d.Id);
+                                            if (!string.IsNullOrEmpty(d.VarKey)) originalGroupVarKeys.Add(d.VarKey!);
+                                        }
+                                if (panel.ChildPanels != null)
+                                    foreach (var c in panel.ChildPanels) AddGroup(c);
+                            }
+                            var appDlg = (App)Application.Current;
+                            foreach (var win in appDlg.WindowConfigs.Windows)
+                                foreach (var panel in win.Panels)
+                                    AddGroup(panel);
+                            foreach (var d in appDlg.WindowConfigs.BackgroundDashboardItems)
+                                if (d.DashboardGroupId == editItem.DashboardGroupId)
+                                {
+                                    excludeIds.Add(d.Id);
+                                    if (!string.IsNullOrEmpty(d.VarKey)) originalGroupVarKeys.Add(d.VarKey!);
+                                }
+                        }
+                    }
+                    // 收集同作用域其他数据项/变量集已占用的变量名：自动占位名（varN）撞名时静默改名，
+                    // 避免用户从未手填过的子变量因自动命名重复而阻塞保存
+                    scopeUsedVarKeys.Clear();
+                    CollectVarKeysLocally(teamId, excludeIds, scopeUsedVarKeys);
+                    pointsPanel.RenameCollidingAutoVarKeys(scopeUsedVarKeys);
+                    if (isNewApi)
+                    {
+                        var takenApi = new HashSet<string>(scopeUsedVarKeys, StringComparer.OrdinalIgnoreCase);
+                        foreach (var en in apiEntries)
+                        {
+                            var t = en.Var.Text.Trim();
+                            if (t.Length > 0) takenApi.Add(t);
+                        }
+                        foreach (var en in apiEntries)
+                        {
+                            var t = en.Var.Text.Trim();
+                            if (!DataPointEntriesPanel.IsAutoVarName(t) || !scopeUsedVarKeys.Contains(t)) continue;
+                            var fresh = DataPointEntriesPanel.NextFreeVarName(takenApi);
+                            en.Var.Text = fresh;
+                            takenApi.Add(fresh);
+                        }
+                    }
+                    // 收集待校验变量名：点位模式逐点取 VarKey；API 模式取公共变量名框
+                    var varKeys = new List<string>();
+                    if (!isNewApi)
+                    {
+                        foreach (var pt in pointsPanel.GetPoints())
+                        {
+                            if (string.IsNullOrWhiteSpace(pt.Selector))
+                            {
+                                MessageBox.Show(Framework.Lang.T("settings.pleaseEnterASelector"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                                return;
+                            }
+                            if (isNewMode && string.IsNullOrWhiteSpace(pt.TargetUrl))
+                            {
+                                MessageBox.Show(Framework.Lang.T("settings.enterRequestUrl"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                                return;
+                            }
+                            if (string.IsNullOrEmpty(pt.VarKey))
+                            {
+                                MessageBox.Show(Framework.Lang.T("settings.pleaseEnterAVariable"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                                return;
+                            }
+                            varKeys.Add(pt.VarKey);
+                        }
+                    }
+                    else
+                    {
+                        // API 模式：逐提取点收集变量名（留空按序自动命名 var1/var2/…，避开同作用域已占用名）；路径留空=整个响应不校验
+                        var usedApiVk = new HashSet<string>(scopeUsedVarKeys, StringComparer.OrdinalIgnoreCase);
+                        foreach (var en in apiEntries)
+                        {
+                            var t = en.Var.Text.Trim();
+                            if (t.Length > 0) usedApiVk.Add(t);
+                        }
+                        int nextApiVk = 1;
+                        foreach (var en in apiEntries)
+                        {
+                            var vk = en.Var.Text.Trim();
+                            if (vk.Length == 0)
+                            {
+                                while (usedApiVk.Contains("var" + nextApiVk)) nextApiVk++;
+                                vk = "var" + nextApiVk;
+                                usedApiVk.Add(vk);
+                            }
+                            varKeys.Add(vk);
+                        }
+                    }
+                    // 组内变量名不可重复
+                    var dupInGroup = varKeys.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1)?.Key;
+                    if (dupInGroup != null)
+                    {
+                        MessageBox.Show(Framework.Lang.TF("settings.variableNameAlreadyExists", dupInGroup), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
-                    var teamId = (teamCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-                    // 变量名唯一性校验：本地（全部面板 + 后台数据项）+ 后端权威校验
-                    if (IsVarKeyDuplicateLocally(varKey, teamId, editItem?.Id))
+                    // 变量名唯一性校验：本地（排除被编辑整组）+ 后端权威校验
+                    var dupLocal = varKeys.FirstOrDefault(vk => IsVarKeyDuplicateLocally(vk, teamId, excludeIds));
+                    if (dupLocal != null)
                     {
-                        MessageBox.Show(Framework.Lang.TF("settings.variableNameAlreadyExists", varKey), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                        varKeyBox.Focus();
+                        MessageBox.Show(Framework.Lang.TF("settings.variableNameAlreadyExists", dupLocal), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                     confirmBtn.IsEnabled = false;
-                    bool available;
-                    try { available = await Services.DataVariableService.Instance.CheckAsync(varKey, teamId); }
-                    finally { confirmBtn.IsEnabled = true; }
-                    if (!available)
+                    try
                     {
-                        MessageBox.Show(Framework.Lang.TF("settings.variableNameAlreadyExists", varKey), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                        varKeyBox.Focus();
-                        return;
+                        // 后端撞名时可静默改名的候选集：已占用名 + 本组当前全部变量名
+                        var backendTaken = new HashSet<string>(scopeUsedVarKeys, StringComparer.OrdinalIgnoreCase);
+                        foreach (var k in varKeys) backendTaken.Add(k);
+                        foreach (var k in originalGroupVarKeys) backendTaken.Add(k);
+                        for (int i = 0; i < varKeys.Count; i++)
+                        {
+                            var vk = varKeys[i];
+                            // 被编辑组原有的变量名：服务端记录就是本组自己同步的，再问必然“撞自己”，跳过
+                            if (originalGroupVarKeys.Contains(vk)) continue;
+                            bool available = await Services.DataVariableService.Instance.CheckAsync(vk, teamId);
+                            int guard = 0;
+                            while (!available && DataPointEntriesPanel.IsAutoVarName(vk) && guard++ < 100)
+                            {
+                                // 自动占位名（varN）与远端撞名：静默换下一个空闲名并回写 UI/保存源，不阻塞用户
+                                vk = DataPointEntriesPanel.NextFreeVarName(backendTaken);
+                                backendTaken.Add(vk);
+                                varKeys[i] = vk;
+                                if (isNewApi) apiEntries[i].Var.Text = vk; else pointsPanel.SetVarKeyAt(i, vk);
+                                available = await Services.DataVariableService.Instance.CheckAsync(vk, teamId);
+                            }
+                            if (!available)
+                            {
+                                MessageBox.Show(Framework.Lang.TF("settings.variableNameAlreadyExists", vk), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                                return;
+                            }
+                        }
                     }
+                    finally { confirmBtn.IsEnabled = true; }
                 }
                 else
                 {
@@ -9027,8 +9378,8 @@ namespace SideDesk.Controls
                 dialog.Close();
             };
 
-            buttonPanel.Children.Add(cancelBtn);
-            buttonPanel.Children.Add(confirmBtn);
+            rightBtns.Children.Add(cancelBtn);
+            rightBtns.Children.Add(confirmBtn);
             rootPanel.Children.Add(buttonPanel);
 
             dialog.Content = rootPanel;
@@ -9036,15 +9387,39 @@ namespace SideDesk.Controls
             // 显示对话框
             if (dialog.ShowDialog() == true)
             {
-                var item = editItem ?? new DataDashboardItem();
-                item.Label = nameBox.Text.Trim();
+                var group = new List<DataDashboardItem>();
+                // 分组ID：编辑沿用被编辑项的分组；新建新开一组
+                string groupId = editItem != null && !string.IsNullOrEmpty(editItem.DashboardGroupId)
+                    ? editItem.DashboardGroupId!
+                    : Guid.NewGuid().ToString();
+                var teamId = (teamCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+                var teamName = teamCombo.SelectedIndex > 0 ? (teamCombo.SelectedItem as ComboBoxItem)?.Content as string : null;
+                var browserId = (browserCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+                var profileId = (profileCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+                // 编辑/覆盖时按 varKey 保留已抓到的现值（重建不丢值）；
+                // 若该点配了提取正则，对缓存值重放一次提取——正则新增/修改后立即见效，不必等下次取数
+                var oldValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (editItem != null)
+                    foreach (var d in Services.DataPollingService.Instance.GetAllItems())
+                        if ((d.Id == editItem.Id || d.DashboardGroupId == editItem.DashboardGroupId)
+                            && !string.IsNullOrEmpty(d.VarKey) && !string.IsNullOrEmpty(d.Value))
+                            oldValues[d.VarKey] = d.Value!;
+                string KeepValue(string? vk, string? regex = null, string? format = null)
+                {
+                    if (vk == null || !oldValues.TryGetValue(vk, out var ov) || ov == "--") return "--";
+                    if (string.IsNullOrEmpty(regex)) return ov;
+                    // 缓存值多为未提取的原文（已提取过的值重放通常稳定）；未匹配返回空时回退旧值，下次取数再纠正
+                    var nv = DataDashboardItem.ApplyValueExtract(ov, regex, format);
+                    return string.IsNullOrEmpty(nv) ? ov : nv;
+                }
 
                 if (refPanel.Visibility == Visibility.Visible)
                 {
                     // 引用式：仅展示同变量名运行中数据项的值，自身不参与轮询
+                    var item = editItem ?? new DataDashboardItem();
+                    item.Label = nameBox.Text.Trim();
                     var src = ((bgCombo.SelectedItem as ComboBoxItem)?.Tag as DataDashboardItem)!;
                     item.RefVarKey = src!.VarKey;
-                    // 快照源项采集配置（供点击卡片打开 URL 等使用）
                     item.TemplateId = src.TemplateId;
                     item.TargetUrl = src.TargetUrl;
                     item.Selector = src.Selector;
@@ -9052,75 +9427,128 @@ namespace SideDesk.Controls
                     item.RefreshIntervalSeconds = src.RefreshIntervalSeconds;
                     item.BrowserId = src.BrowserId;
                     item.ProfileId = src.ProfileId;
-                    // 引用项不定义自己的变量与团队归属
                     item.VarKey = null;
                     item.TeamId = null;
                     item.TeamName = null;
                     item.Value = string.IsNullOrEmpty(src.Value) ? "--" : src.Value;
+                    group.Add(item);
                 }
                 else if (tplPanel.Visibility == Visibility.Visible || mktPanel.Visibility == Visibility.Visible)
                 {
-                    // 数据模板/市场模板：配置取自模板
+                    // 模板/市场：点位只读来自模板，逐点落地为一组（共享分组ID + TemplateId 活链接）
                     bool isMkt = mktPanel.Visibility == Visibility.Visible;
                     var tpl = isMkt
                         ? mktTpl
                         : templates.FirstOrDefault(t => t.Id == ((templateCombo.SelectedItem as ComboBoxItem)?.Tag as string));
-                    item.TemplateId = tpl?.Id ?? "";
-                    // 占位符参数替换（如 {owner}/{repo} → 实际值）
-                    var tplUrl = tpl?.TargetUrl ?? "";
-                    foreach (var kv in (isMkt ? mktPlaceholderBoxes : tplPlaceholderBoxes))
-                        tplUrl = tplUrl.Replace("{" + kv.Key + "}", kv.Value.Text.Trim());
-                    item.TargetUrl = tplUrl;
-                    item.Selector = tpl?.Selector ?? "";
-                    item.SelectorType = tpl?.SelectorType ?? "";
-                    item.RefreshIntervalSeconds = tpl != null && tpl.RefreshIntervalSeconds > 0 ? tpl.RefreshIntervalSeconds : 60;
-                    item.BrowserId = (browserCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-                    item.ProfileId = (profileCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-                    // 模板项无 API 配置（编辑时从自定义改回模板需清除）
-                    item.ApiMethod = null;
-                    item.ApiBody = null;
-                    item.ResponseExtract = null;
-                    item.TeamId = (teamCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-                    item.TeamName = teamCombo.SelectedIndex > 0 ? (teamCombo.SelectedItem as ComboBoxItem)?.Content as string : null;
-                    item.VarKey = varKeyBox.Text.Trim();
-                    item.RefVarKey = null;
-                    if (string.IsNullOrEmpty(item.Value)) item.Value = "--";
-                }
-                else
-                {
-                    // 新建：选择器 或 API 请求手动配置
-                    bool isApi = (modeCombo.SelectedItem as ComboBoxItem)?.Tag as string == "API";
-                    item.TemplateId = "";
-                    item.TargetUrl = urlBox.Text.Trim();
-                    if (isApi)
+                    string Sub(string s)
                     {
+                        foreach (var kv in (isMkt ? mktPlaceholderBoxes : tplPlaceholderBoxes))
+                            s = s.Replace("{" + kv.Key + "}", kv.Value.Text.Trim());
+                        return s;
+                    }
+                    var tplPoints = pointsPanel.GetPoints();
+                    string tplName = nameBox.Text.Trim();
+                    for (int i = 0; i < tplPoints.Count; i++)
+                    {
+                        var pt = tplPoints[i];
+                        group.Add(new DataDashboardItem
+                        {
+                            DashboardGroupId = groupId,
+                            TemplateId = tpl?.Id ?? "",
+                            // 显示名=数据项名称（多点加序号）；变量名仅作技术标识不进标题
+                            Label = tplPoints.Count == 1 ? tplName : $"{tplName} · {i + 1}",
+                            VarKey = pt.VarKey,
+                            TargetUrl = Sub(string.IsNullOrEmpty(pt.TargetUrl) ? (tpl?.TargetUrl ?? "") : pt.TargetUrl),
+                            Selector = pt.Selector,
+                            SelectorType = pt.SelectorType,
+                            RefreshIntervalSeconds = pt.RefreshIntervalSeconds,
+                            ExtractRegex = pt.ExtractRegex,
+                            ExtractFormat = pt.ExtractFormat,
+                            BrowserId = browserId,
+                            ProfileId = profileId,
+                            TeamId = teamId,
+                            TeamName = teamName,
+                            Value = KeepValue(pt.VarKey, pt.ExtractRegex, pt.ExtractFormat)
+                        });
+                    }
+                }
+                else if ((modeCombo.SelectedItem as ComboBoxItem)?.Tag as string == "API")
+                {
+                    // 新建-API：多提取点一组（同请求配置，每点一个变量名 + 数据路径/正则）；留空自动命名避开同作用域已占用名
+                    string apiType = (extractTypeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "json";
+                    int apiSecs = int.TryParse(intervalBox.Text.Trim(), out var secs) && secs >= 5 ? secs : 60;
+                    var usedSaveVk = new HashSet<string>(scopeUsedVarKeys, StringComparer.OrdinalIgnoreCase);
+                    foreach (var en in apiEntries)
+                    {
+                        var t = en.Var.Text.Trim();
+                        if (t.Length > 0) usedSaveVk.Add(t);
+                    }
+                    int nextSaveVk = 1;
+                    string apiName = nameBox.Text.Trim();
+                    for (int i = 0; i < apiEntries.Count; i++)
+                    {
+                        var en = apiEntries[i];
+                        var vk = en.Var.Text.Trim();
+                        if (vk.Length == 0)
+                        {
+                            while (usedSaveVk.Contains("var" + nextSaveVk)) nextSaveVk++;
+                            vk = "var" + nextSaveVk;
+                            usedSaveVk.Add(vk);
+                        }
+                        // 编辑时首条沿用原项（保留 Id/现值），其余新建
+                        var item = editItem != null && i == 0 ? editItem : new DataDashboardItem();
+                        // 显示名=数据项名称（多提取点加序号）；变量名仅作技术标识不进标题
+                        item.Label = apiEntries.Count == 1 ? apiName : $"{apiName} · {i + 1}";
+                        item.DashboardGroupId = groupId;
+                        item.TemplateId = "";
+                        item.TargetUrl = urlBox.Text.Trim();
                         item.Selector = "";
                         item.SelectorType = "";
                         item.ApiMethod = (methodCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "GET";
                         item.ApiBody = postBodyBox.Text.Trim();
-                        item.ResponseExtract = extractBox.Text.Trim();
+                        item.ResponseExtract = en.Path.Text.Trim();
+                        item.ApiExtractType = apiType;
                         item.BrowserId = null;
                         item.ProfileId = null;
+                        item.RefreshIntervalSeconds = apiSecs;
+                        item.TeamId = teamId;
+                        item.TeamName = teamName;
+                        item.VarKey = vk;
+                        item.RefVarKey = null;
+                        item.Value = KeepValue(vk, item.ExtractRegex, item.ExtractFormat);
+                        group.Add(item);
                     }
-                    else
-                    {
-                        item.Selector = selectorBox.Text.Trim();
-                        item.SelectorType = (selTypeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
-                        item.ApiMethod = null;
-                        item.ApiBody = null;
-                        item.ResponseExtract = null;
-                        item.BrowserId = (browserCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-                        item.ProfileId = (profileCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-                    }
-                    item.RefreshIntervalSeconds = int.TryParse(intervalBox.Text.Trim(), out var secs) && secs >= 5 ? secs : 60;
-                    item.TeamId = (teamCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-                    item.TeamName = teamCombo.SelectedIndex > 0 ? (teamCombo.SelectedItem as ComboBoxItem)?.Content as string : null;
-                    item.VarKey = varKeyBox.Text.Trim();
-                    item.RefVarKey = null;
-                    if (string.IsNullOrEmpty(item.Value)) item.Value = "--";
                 }
-
-                return item;
+                else
+                {
+                    // 新建-SEL：多点一组（自定义，可自由增删改点位）
+                    var selPoints = pointsPanel.GetPoints();
+                    string selName = nameBox.Text.Trim();
+                    for (int i = 0; i < selPoints.Count; i++)
+                    {
+                        var pt = selPoints[i];
+                        group.Add(new DataDashboardItem
+                        {
+                            DashboardGroupId = groupId,
+                            TemplateId = "",
+                            // 显示名=数据项名称（多点加序号）；变量名仅作技术标识不进标题
+                            Label = selPoints.Count == 1 ? selName : $"{selName} · {i + 1}",
+                            VarKey = pt.VarKey,
+                            TargetUrl = pt.TargetUrl,
+                            Selector = pt.Selector,
+                            SelectorType = pt.SelectorType,
+                            RefreshIntervalSeconds = pt.RefreshIntervalSeconds,
+                            ExtractRegex = pt.ExtractRegex,
+                            ExtractFormat = pt.ExtractFormat,
+                            BrowserId = browserId,
+                            ProfileId = profileId,
+                            TeamId = teamId,
+                            TeamName = teamName,
+                            Value = KeepValue(pt.VarKey, pt.ExtractRegex, pt.ExtractFormat)
+                        });
+                    }
+                }
+                return group;
             }
 
             return null;
@@ -9131,10 +9559,16 @@ namespace SideDesk.Controls
         /// excludeItemId 用于编辑时排除数据项自身。
         /// </summary>
         private bool IsVarKeyDuplicateLocally(string varKey, string? teamId, string? excludeItemId)
+            => IsVarKeyDuplicateLocally(varKey, teamId, excludeItemId == null ? null : new HashSet<string>(StringComparer.Ordinal) { excludeItemId });
+
+        /// <summary>
+        /// 变量名本地唯一性校验（多排除 ID 版：整组编辑时排除组内全部成员）。
+        /// </summary>
+        private bool IsVarKeyDuplicateLocally(string varKey, string? teamId, ISet<string>? excludeIds)
         {
             bool SameScope(DataDashboardItem di)
             {
-                if (di.Id == excludeItemId) return false;
+                if (excludeIds != null && excludeIds.Contains(di.Id)) return false;
                 if (string.IsNullOrEmpty(di.VarKey)) return false;
                 if (!string.Equals(di.VarKey, varKey, StringComparison.OrdinalIgnoreCase)) return false;
                 bool diPersonal = string.IsNullOrEmpty(di.TeamId);
@@ -9155,6 +9589,38 @@ namespace SideDesk.Controls
                 foreach (var panel in win.Panels)
                     if (PanelHas(panel)) return true;
             return app.WindowConfigs.BackgroundDashboardItems.Any(SameScope);
+        }
+
+        /// <summary>
+        /// 收集同作用域（同为个人，或同一团队）内已被占用的变量名：跨所有窗口面板与后台数据项（排除 excludeIds），
+        /// 另含本地变量集（后端唯一性校验包含变量集表）。供自动命名避让与子变量（varN 占位名）撞名静默改名。
+        /// </summary>
+        private void CollectVarKeysLocally(string? teamId, ISet<string>? excludeIds, HashSet<string> result)
+        {
+            void Scan(DataDashboardItem di)
+            {
+                if (excludeIds != null && excludeIds.Contains(di.Id)) return;
+                if (string.IsNullOrEmpty(di.VarKey)) return;
+                bool diPersonal = string.IsNullOrEmpty(di.TeamId);
+                bool targetPersonal = string.IsNullOrEmpty(teamId);
+                if ((diPersonal && targetPersonal) || (!diPersonal && !targetPersonal && di.TeamId == teamId))
+                    result.Add(di.VarKey!);
+            }
+            void ScanPanel(PanelItem panel)
+            {
+                if (panel.DashboardItems != null)
+                    foreach (var di in panel.DashboardItems) Scan(di);
+                if (panel.ChildPanels != null)
+                    foreach (var child in panel.ChildPanels) ScanPanel(child);
+            }
+
+            var app = (App)Application.Current;
+            foreach (var win in app.WindowConfigs.Windows)
+                foreach (var panel in win.Panels)
+                    ScanPanel(panel);
+            foreach (var di in app.WindowConfigs.BackgroundDashboardItems) Scan(di);
+            foreach (var vs in Services.VariableSetService.Instance.GetItems())
+                if (!string.IsNullOrEmpty(vs.VarKey)) result.Add(vs.VarKey!);
         }
 
         #endregion
@@ -9313,8 +9779,8 @@ namespace SideDesk.Controls
                 if (!first)
                 {
                     // 添加分隔符
-                    toolsBarContent.Children.Add(new Separator 
-                    { 
+                    toolsBarContent.Children.Add(new Separator
+                    {
                         Height = 1,
                         Margin = new Thickness(0, 3, 0, 3),
                     });
@@ -9393,7 +9859,7 @@ namespace SideDesk.Controls
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Left
                 },
-                
+
                 "AIChat" => new Button
                 {
                     Content = new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("nativePanel.aiAssistant") },
@@ -9408,7 +9874,7 @@ namespace SideDesk.Controls
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Left
                 },
-                
+
                 "VoiceInput" => new Button
                 {
                     Content = new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("nativePanel.voiceInput") },
@@ -9423,10 +9889,10 @@ namespace SideDesk.Controls
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Left
                 },
-                
+
                 // 窗口瞬移不需要在底部显示按钮，它是直接使用的工具
                 // 窗口标题锁定器也不需要显示按钮，它是直接打开窗口的工具
-                
+
                 _ => null
             };
 
@@ -9471,7 +9937,7 @@ namespace SideDesk.Controls
                 {
                     _voiceInputContainer = CreateVoiceInputContainer();
                 }
-                
+
                 // 刷新工具栏，会自动包含语音输入
                 RefreshToolsBar();
             }
@@ -9752,7 +10218,7 @@ namespace SideDesk.Controls
             // 这里可以扩展：将语音识别结果发送到AI对话、剪贴板等
             // 示例：显示消息框
             // MessageBox.Show($"识别结果：{recognizedText}", "语音输入", MessageBoxButton.OK, MessageBoxImage.Information);
-            
+
             // 或者可以将文本复制到剪贴板
             try
             {
@@ -9789,7 +10255,7 @@ namespace SideDesk.Controls
                 };
 
                 var mainPanel = new DockPanel { Margin = new Thickness(20) };
-                
+
                 // 顶部说明
                 var headerText = new Emoji.Wpf.TextBlock
                 {
@@ -10100,7 +10566,7 @@ namespace SideDesk.Controls
             if (_teleportListBox != null)
             {
                 _teleportListBox.Items.Clear();
-                
+
                 foreach (var window in _teleportedWindows)
                 {
                     // DockPanel 布局：图标左、还原按钮右、标题填满剩余宽度并截断，
@@ -10283,10 +10749,10 @@ namespace SideDesk.Controls
 
                 // 将窗口带到前台
                 NativeMethods.SetForegroundWindow(hwnd);
-                
+
                 // 确保窗口显示
                 NativeMethods.ShowWindow(hwnd, NativeMethods.SW_SHOW);
-                
+
                 Framework.RuntimeLog.Debug($"window brought to foreground: {hwnd}");
             }
             catch (Exception ex)

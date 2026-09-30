@@ -95,8 +95,8 @@ public partial class MarketWindow : Window
             };
 
             // 拼接 token 参数，供前端页面直接读取（与插件编辑器同一模式）；
-            // theme 参数传递宿主当前主题（dark/light），使市场页面按一致的主题风格渲染
-            var url = $"{FrontendBaseUrl}{_marketPath}?token={Uri.EscapeDataString(token)}&theme={App.FrontendThemeParam}";
+            // theme 传递宿主当前主题（dark/light）、lang 传递宿主当前语言（zh/en），使市场页面按一致的风格与语言渲染
+            var url = $"{FrontendBaseUrl}{_marketPath}?token={Uri.EscapeDataString(token)}&theme={App.FrontendThemeParam}&lang={App.FrontendLangParam}&version={App.FrontendVersionParam}";
             core.Navigate(url);
         }
         catch (Exception ex)

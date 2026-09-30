@@ -1,0 +1,10 @@
+schema_version: 1
+module_path: themes
+title: Sidedesk WPF 主题与控件样式资源集
+scope:
+    - Themes/
+source_files: []
+depends_on: []
+related_to:
+    - path: app_ui
+    - path: services/theme_manager

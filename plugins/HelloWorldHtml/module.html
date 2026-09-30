@@ -107,7 +107,7 @@
     <div>
       <div class="counter-row">
         <div>
-          <div class="count-label">Punch Count</div>
+          <div class="count-label" id="countLabel">Punch Count</div>
           <div class="count" id="count">0</div>
         </div>
         <button class="punch" id="addBtn">+1</button>
@@ -123,30 +123,49 @@
 (function () {
   var countEl = document.getElementById('count');
   var greetingEl = document.getElementById('greeting');
+  var countLabelEl = document.getElementById('countLabel');
   var cfg = { count: 0, userName: '' };
   var saving = false;
 
   // 主题：初始取 URL 上的 ?theme=，之后跟随宿主 themeChanged 事件
   var theme = new URLSearchParams(location.search).get('theme') || 'dark';
   applyTheme(theme);
+  // 语言：初始取 URL 上的 ?lang=，之后跟随宿主 languageChanged 事件
+  var lang = new URLSearchParams(location.search).get('lang') || 'zh-CN';
   window.sideDesk.onEvent(function (data, event) {
     if (event === 'themeChanged' && data && data.theme) applyTheme(data.theme);
+    if (event === 'languageChanged' && data && data.lang) { lang = data.lang; applyLang(); }
   });
 
   function applyTheme(t) {
     document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
   }
 
+  // 插件自带小词典：前缀匹配回落（zh 命中 zh-CN/zh-TW，其余回落 en）
+  var I18N = {
+    zh: { hello: '你好，', friend: '朋友', end: '。', punch: '打卡次数' },
+    en: { hello: 'Hello, ', friend: 'friend', end: '', punch: 'Punch Count' }
+  };
+  function t() { return I18N[lang.toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en']; }
+
+  function applyLang() {
+    document.documentElement.setAttribute('lang', lang);
+    countLabelEl.textContent = t().punch;
+    render();
+  }
+
   function render() {
-    var name = (cfg.userName || '').trim() || '朋友';
+    var name = (cfg.userName || '').trim() || t().friend;
     greetingEl.innerHTML = '';
-    greetingEl.appendChild(document.createTextNode('你好，'));
+    greetingEl.appendChild(document.createTextNode(t().hello));
     var em = document.createElement('em');
     em.textContent = name;
     greetingEl.appendChild(em);
-    greetingEl.appendChild(document.createTextNode('。'));
+    greetingEl.appendChild(document.createTextNode(t().end));
     countEl.textContent = String(cfg.count | 0);
   }
+
+  applyLang();
 
   async function persist() {
     if (saving) return;

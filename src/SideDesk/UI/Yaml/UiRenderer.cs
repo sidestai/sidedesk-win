@@ -582,6 +582,16 @@ public static partial class UiRenderer
         ApplyBrush(node, "color", ctx, btn, Control.BackgroundProperty, DefaultAccentColor);
         ApplyBrush(node, "fg", ctx, btn, Control.ForegroundProperty, ctx.Reg.DefaultFor("MetricCard", "fg") ?? DefaultTextColor);
         ApplyFontSize(node, "size", ctx, btn, Control.FontSizeProperty, ctx.Reg.DefaultFor("MetricCard", "size"));
+
+        // click 可选：声明了才接（如系统监控的网络卡在 实时速率/今日总流量 间切换）；未声明保持纯展示
+        if (node.Events.TryGetValue("click", out var action))
+        {
+            btn.Click += (_, _) =>
+            {
+                if (ctx.Actions == null || !ctx.Actions.TryInvoke(action))
+                    Log($"{here} 的动作 '{action}' 未注册（宿主未提供或名字拼错）");
+            };
+        }
         return btn;
     }
 

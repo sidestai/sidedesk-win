@@ -20,9 +20,8 @@ namespace SideDesk
         private FloatingContextSource _fcSource = FloatingContextSource.None;
         private bool _fcInited;
         private bool _fcSourcesStarted;
-        private bool _fcDragging;
-        private double _fcDragStartY;
-        private double _fcDragStartTop;
+        /// <summary>本窗口的 AI推荐浮动窗实例（独立顶层小窗，懒创建）</summary>
+        private FloatingContextWindow? _fcWindow;
         /// <summary>当前显示内容的签名</summary>
         private string _fcCurrentSignature = "";
         /// <summary>输入框失焦后的延迟隐藏计时器（10 秒）</summary>
@@ -42,20 +41,24 @@ namespace SideDesk
             if (_fcInited) return;
             _fcInited = true;
 
-            floatingContext.CloseRequested += FloatingContext_CloseRequested;
-            floatingContext.AskAiRequested += FloatingContext_AskAiRequested;
-            floatingContext.PolishRequested += FloatingContext_PolishRequested;   // 整理文字（ADR-0014）
-            floatingContext.MouseLeftButtonDown += FloatingContext_MouseDown;
-            floatingContext.MouseMove += FloatingContext_MouseMove;
-            floatingContext.MouseLeftButtonUp += FloatingContext_MouseUp;
-            floatingContext.MouseDoubleClick += FloatingContext_DoubleClick;
-            floatingContextLayer.SizeChanged += (_, _) => ClampFloatingContextPosition();
             Closed += (_, _) => FloatingContext_OnWindowClosed();
-
-            floatingContext.SetCompact(Framework.AppSettings.Instance.FloatingContextCompact);
 
             if (Framework.AppSettings.Instance.FloatingContextEnabled)
                 StartFloatingContextSources();
+        }
+
+        /// <summary>懒创建本窗口的 AI推荐浮动窗（独立无边框顶层小窗，宽度固定不受侧边栏挤压）</summary>
+        private FloatingContextWindow EnsureFloatingContextWindow()
+        {
+            if (_fcWindow != null) return _fcWindow;
+            var w = new FloatingContextWindow(this);
+            w.CloseRequested += FloatingContext_CloseRequested;
+            w.AskAiRequested += FloatingContext_AskAiRequested;
+            w.UserInteracted += FloatingContext_UserInteracted;
+            w.OutsideClick += FloatingContext_OutsideClick;
+            w.PolishRequested += FloatingContext_PolishRequested;
+            _fcWindow = w;
+            return w;
         }
 
         /// <summary>设置页开关回调：启用/停用浮动上下文窗口</summary>
@@ -120,7 +123,7 @@ namespace SideDesk
 
             if (hidePanel)
             {
-                floatingContext.HidePanel();
+                _fcWindow?.HidePanel();
                 _fcSource = FloatingContextSource.None;
                 _fcCurrentSignature = "";
             }
@@ -131,6 +134,9 @@ namespace SideDesk
         private void FloatingContext_OnWindowClosed()
         {
             StopFcAutoHideTimer();
+            // 主窗口关闭：浮窗随属主关闭（此处双重保险），释放引用
+            try { _fcWindow?.Close(); } catch { /* 已关闭则忽略 */ }
+            _fcWindow = null;
             if (!_fcSourcesStarted) return;
             _fcSourcesStarted = false;
 
@@ -168,7 +174,7 @@ namespace SideDesk
                         StopFcAutoHideTimer();
                         if (_fcSource == FloatingContextSource.InputBox)
                         {
-                            floatingContext.HidePanel();
+                            _fcWindow?.HidePanel();
                             _fcSource = FloatingContextSource.None;
                             _fcCurrentSignature = "";
                         }
@@ -255,20 +261,11 @@ namespace SideDesk
             _fcUserInteracted = false; // 新内容到达：重置交互标记，后续失焦按正常策略处理
             StopFcAutoHideTimer();
 
-            bool wasHidden = floatingContext.Visibility != Visibility.Visible;
-            floatingContext.Show(title, content);
-            // 整理文字只对语音内容有意义（ADR-0014）：来源切换时同步按钮显隐
-            floatingContext.SetPolishAvailable(source == FloatingContextSource.Voice);
-
-            if (wasHidden)
-            {
-                // 布局完成后按持久化的相对位置恢复
-                Dispatcher.BeginInvoke(new Action(RestoreFloatingContextPosition));
-            }
-            else
-            {
-                ClampFloatingContextPosition();
-            }
+            // 浮窗自行完成显示与摆放（首次显示按持久化偏移恢复垂直位置）
+            var win = EnsureFloatingContextWindow();
+            win.ShowContent(title, content);
+            // 「整理文字」仅对语音来源内容开放（ADR-0014）：剪贴板/输入框内容去水词无意义
+            win.SetPolishAvailable(source == FloatingContextSource.Voice);
         }
 
         /// <summary>关闭按钮：仅隐藏面板，下次触发（复制/输入框获焦）时仍会重新出现</summary>
@@ -277,13 +274,13 @@ namespace SideDesk
             StopFcAutoHideTimer();
             _fcCurrentSignature = "";
             _fcSource = FloatingContextSource.None;
-            floatingContext.HidePanel();
+            _fcWindow?.HidePanel();
         }
 
         /// <summary>主窗口按下 ESC：若浮动框正在显示则隐藏（同关闭按钮）；返回是否消费了该按键</summary>
         public bool TryHideFloatingContextByEscape()
         {
-            if (floatingContext.Visibility != Visibility.Visible) return false;
+            if (_fcWindow == null || !_fcWindow.IsPanelVisible) return false;
             FloatingContext_CloseRequested();
             return true;
         }
@@ -294,7 +291,7 @@ namespace SideDesk
         /// <summary>宿主切换时隐藏本窗口浮动框（等同关闭按钮语义）</summary>
         private void HideFloatingContextIfVisible()
         {
-            if (floatingContext.Visibility != Visibility.Visible) return;
+            if (_fcWindow == null || !_fcWindow.IsPanelVisible) return;
             FloatingContext_CloseRequested();
         }
 
@@ -336,80 +333,13 @@ namespace SideDesk
             StopFcAutoHideTimer(); // 交互时若倒计时进行中，一并取消
         }
 
-        // ═══════════ 位置：恢复与钳制 ═══════════
-
-        /// <summary>按持久化的相对偏移恢复面板垂直位置</summary>
-        private void RestoreFloatingContextPosition()
+        /// <summary>浮窗显示期间用户在窗口外部点击了一次鼠标：隐藏浮窗并等待下一次触发（语音会话期间不打断实时转写展示）</summary>
+        private void FloatingContext_OutsideClick()
         {
-            if (floatingContext.Visibility != Visibility.Visible) return;
-            // 先强制布局，确保 ActualHeight 已测量，位置换算才准确
-            floatingContext.UpdateLayout();
-            double offset = Math.Clamp(Framework.AppSettings.Instance.FloatingContextOffset, 0, 1);
-            double maxTop = Math.Max(0, floatingContextLayer.ActualHeight - floatingContext.ActualHeight);
-            Canvas.SetTop(floatingContext, offset * maxTop);
+            if (_fcSource == FloatingContextSource.Voice) return;
+            FloatingContext_CloseRequested();
         }
 
-        /// <summary>将面板位置钳制到内容区内（布局变化时调用）</summary>
-        private void ClampFloatingContextPosition()
-        {
-            if (floatingContext.Visibility != Visibility.Visible) return;
-            double top = Canvas.GetTop(floatingContext);
-            if (double.IsNaN(top))
-            {
-                RestoreFloatingContextPosition();
-                return;
-            }
-            double maxTop = Math.Max(0, floatingContextLayer.ActualHeight - floatingContext.ActualHeight);
-            Canvas.SetTop(floatingContext, Math.Clamp(top, 0, maxTop));
-        }
-
-        // ═══════════ 交互：垂直拖拽 / 双击精简 ═══════════
-
-        private void FloatingContext_MouseDown(object sender, MouseButtonEventArgs e)
-        {
-            FloatingContext_UserInteracted();
-            if (e.ClickCount > 1) return; // 第二击交给双击处理
-            if (e.OriginalSource is Button) return; // 点击关闭按钮等交互控件时不启动拖拽
-            _fcDragging = true;
-            _fcDragStartY = e.GetPosition(floatingContextLayer).Y;
-            _fcDragStartTop = Canvas.GetTop(floatingContext);
-            if (double.IsNaN(_fcDragStartTop)) _fcDragStartTop = 0;
-            floatingContext.CaptureMouse();
-        }
-
-        private void FloatingContext_MouseMove(object sender, MouseEventArgs e)
-        {
-            if (!_fcDragging || e.LeftButton != MouseButtonState.Pressed) return;
-            double y = e.GetPosition(floatingContextLayer).Y;
-            double maxTop = Math.Max(0, floatingContextLayer.ActualHeight - floatingContext.ActualHeight);
-            Canvas.SetTop(floatingContext, Math.Clamp(_fcDragStartTop + (y - _fcDragStartY), 0, maxTop));
-        }
-
-        private void FloatingContext_MouseUp(object sender, MouseButtonEventArgs e)
-        {
-            if (!_fcDragging) return;
-            _fcDragging = false;
-            floatingContext.ReleaseMouseCapture();
-
-            // 持久化相对位置（0~1）
-            double maxTop = Math.Max(1, floatingContextLayer.ActualHeight - floatingContext.ActualHeight);
-            double offset = Math.Clamp(Canvas.GetTop(floatingContext) / maxTop, 0, 1);
-            Framework.AppSettings.Instance.FloatingContextOffset = offset;
-            Framework.AppSettings.Instance.Save();
-        }
-
-        private void FloatingContext_DoubleClick(object sender, MouseButtonEventArgs e)
-        {
-            FloatingContext_UserInteracted();
-            if (e.OriginalSource is Button) return; // 双击关闭按钮不切换模式
-            bool compact = !floatingContext.IsCompact;
-            floatingContext.SetCompact(compact);
-            Framework.AppSettings.Instance.FloatingContextCompact = compact;
-            Framework.AppSettings.Instance.Save();
-
-            // 高度变化后重新钳制位置
-            Dispatcher.BeginInvoke(new Action(ClampFloatingContextPosition));
-            e.Handled = true;
-        }
+        // 位置摆放与垂直拖拽/双击精简手势已迁入 FloatingContextWindow（独立顶层浮窗）
     }
 }

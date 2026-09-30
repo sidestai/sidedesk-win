@@ -19,6 +19,18 @@ namespace SideDesk
         public int RightPanelWidth { get; set; } = 105;
         public bool RightHoverEnabled { get; set; } = false;
         public int RightHoverWidth { get; set; } = 200;
+
+        /// <summary>深拷贝一份配置（供临时显示等场景使用，避免与持久化设置对象共享引用）</summary>
+        public MonitorDockSettings Clone() => new MonitorDockSettings
+        {
+            Layout = Layout,
+            LeftPanelWidth = LeftPanelWidth,
+            LeftHoverEnabled = LeftHoverEnabled,
+            LeftHoverWidth = LeftHoverWidth,
+            RightPanelWidth = RightPanelWidth,
+            RightHoverEnabled = RightHoverEnabled,
+            RightHoverWidth = RightHoverWidth
+        };
     }
 
     /// <summary>
@@ -131,6 +143,9 @@ namespace SideDesk
 
         /// <summary>数据卡片连接方式："extension" = 浏览器插件（启动 WS 19191），"cdp" = 直连 CDP（需浏览器开启 --remote-debugging-port）</summary>
         public string DataConnectionMode { get; set; } = "extension";
+
+        /// <summary>用户是否已明确选择过数据卡片连接方式（对话框确认或设置页切换）；未选择时首次添加数据看板卡片会弹选择对话框</summary>
+        public bool DataConnectionModeChosen { get; set; } = false;
 
         /// <summary>CDP 模式连接的浏览器调试端口（浏览器需以 --remote-debugging-port=此端口 启动）</summary>
         public int CdpDebugPort { get; set; } = 9222;

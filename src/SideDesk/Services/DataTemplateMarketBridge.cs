@@ -11,6 +11,7 @@ namespace SideDesk.Services;
 /// 数据模板市场本地桥：处理 desktxp://sidedesk/data-templates/* 自定义协议请求
 ///（由 MarketWindow 的 WebView2 拦截转发），无需 WebSocket。
 /// 协议：/data-templates/list 查询全部模板（内置 + 用户自建）；
+/// /data-templates/added 查询已添加的市场模板 ID（供市场页展示「已添加」标记）；
 /// /data-templates/open?tid=&lt;加密行ID&gt; 按模板 ID 唤起客户端原生数据项配置对话框；
 /// /data-templates/add?config=&lt;urlencoded JSON&gt; 将市场页配置好的模板落地为侧边栏数据卡片。
 /// </summary>
@@ -26,6 +27,9 @@ public static class DataTemplateMarketBridge
             {
                 case "/data-templates/list":
                     return (200, GetTemplates());
+
+                case "/data-templates/added":
+                    return (200, GetAddedMarketIds());
 
                 case "/data-templates/open":
                     return OpenTemplateDialog(uri.Query);
@@ -49,6 +53,22 @@ public static class DataTemplateMarketBridge
     {
         var templates = Models.DataTemplateManager.Load().Templates;
         return JsonConvert.SerializeObject(templates);
+    }
+
+    /// <summary>
+    /// 返回本机已添加的市场模板 ID 列表（Source=market；Id 为 tid 密文，
+    /// 旧版 /add 链路重复添加可能带 -时间戳 后缀，由市场页前缀匹配兼容）。
+    /// 市场页据此在卡片上展示「已添加」标记（对齐插件市场已安装检测）。
+    /// </summary>
+    private static string GetAddedMarketIds()
+    {
+        var ids = Models.DataTemplateManager.Load().Templates
+            .Where(t => t.IsMarketSourced
+                        && !string.IsNullOrEmpty(t.Id))
+            .Select(t => t.Id)
+            .Distinct()
+            .ToList();
+        return JsonConvert.SerializeObject(new { ok = true, ids });
     }
 
     /// <summary>
@@ -104,6 +124,9 @@ public static class DataTemplateMarketBridge
         var manager = Models.DataTemplateManager.Load();
         if (string.IsNullOrEmpty(tpl.Id))
             tpl.Id = "market-" + Guid.NewGuid().ToString("N")[..8];
+        // 来源标记：市场下载落地（设置页「我的数据模板」据此显示来源标签，且不允许再上传回市场）
+        tpl.Source = "market";
+        tpl.MarketPublished = false;
         // 同一市场模板可用不同参数反复添加；Id 冲突会覆盖旧实例，追加时间戳区分
         if (manager.Templates.Any(t => t.Id == tpl.Id))
             tpl.Id = $"{tpl.Id}-{DateTimeOffset.Now.ToUnixTimeMilliseconds()}";

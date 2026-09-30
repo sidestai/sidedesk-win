@@ -42,11 +42,13 @@ namespace SideDesk
             _app = (App)Application.Current;
             LoadCurrentSettings();
             _isLoading = false;
+            Instance = this;
 
             // 订阅云同步状态变化，实时更新账户页提示文本
             Services.CloudSyncService.Instance.StatusChanged += OnCloudSyncStatusChanged;
             Closed += (s, e) =>
             {
+                if (ReferenceEquals(Instance, this)) Instance = null;
                 try { Services.CloudSyncService.Instance.StatusChanged -= OnCloudSyncStatusChanged; } catch { }
             };
 
@@ -3210,6 +3212,9 @@ namespace SideDesk
                 var mcfg = ResolveMonitorConfig(monitorIndex);
                 if (newLayout != mcfg.Layout)
                 {
+                    // 用户显式调整停靠：清除临时显示配置；选“不停靠”时抑制后续自动临时显示，
+                    // 避免刚关掉临时侧边栏又被重算逻辑重新弹出
+                    _app.ClearTemporaryMonitorOverride(suppress: newLayout == LayoutMode.None);
                     mcfg.Layout = newLayout;
                     _app.AppSettings.Save();
                     _app.ApplyLayout(save: true);
@@ -3976,7 +3981,7 @@ namespace SideDesk
                 var info = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
                 info.Children.Add(new Emoji.Wpf.TextBlock
                 {
-                    Text = $"{cfg.Icon} {cfg.Name}",
+                    Text = $"{cfg.Icon} {cfg.DisplayName}",
                     FontSize = 14,
                     FontWeight = FontWeights.Bold,
                     Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMain")
@@ -3988,11 +3993,11 @@ namespace SideDesk
                     Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMuted"),
                     Margin = new Thickness(0, 4, 0, 0)
                 });
-                if (!string.IsNullOrEmpty(cfg.Description))
+                if (!string.IsNullOrEmpty(cfg.DisplayDescription))
                 {
                     info.Children.Add(new TextBlock
                     {
-                        Text = cfg.Description,
+                        Text = cfg.DisplayDescription,
                         FontSize = 11,
                         Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMuted"),
                         Margin = new Thickness(0, 2, 0, 0),
@@ -4351,6 +4356,21 @@ namespace SideDesk
         private Window? _dashboardListWindow;
         private StackPanel dashboardItemListPanel = new();
 
+        /// <summary>当前活跃的设置窗口实例（供 WS 加看板等外部数据变更触发列表刷新）</summary>
+        public static SettingsWindow? Instance { get; private set; }
+
+        /// <summary>外部数据变更（如 Chrome 扩展经 WS 添加看板）后刷新看板/模板列表，避免已打开窗口停留旧数据</summary>
+        public void RefreshDashboardViews()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(RefreshDashboardViews));
+                return;
+            }
+            RefreshDashboardItemList();
+            RefreshTemplateList();
+        }
+
         /// <summary>打开「我的数据看板」独立窗口（已打开则聚焦），列表/添加/隐藏浏览器配置都在该窗口内</summary>
         private void OpenDashboardList_Click(object sender, RoutedEventArgs e)
         {
@@ -4415,15 +4435,21 @@ namespace SideDesk
             win.Show();
         }
 
+        /// <summary>连接方式 RadioButton 初始化护栏：初始化赋值也会触发 Changed，不能视为用户明确选择</summary>
+        private bool _dataModeInitGuard;
+
         /// <summary>刷新数据看板页面（连接方式开关 + 模版列表）</summary>
         private void RefreshModulesPage()
         {
-            // 初始化连接方式 RadioButton 状态
+            // 初始化连接方式 RadioButton 状态（护栏内赋值不标记为已选择）
             var mode = _app.AppSettings.DataConnectionMode;
+            _dataModeInitGuard = true;
             rbModeExtension.IsChecked = mode == "extension";
             rbModeCdp.IsChecked = mode == "cdp";
+            _dataModeInitGuard = false;
             cdpPortSection.Visibility = mode == "cdp" ? Visibility.Visible : Visibility.Collapsed;
             hiddenBrowserSection.Visibility = mode == "cdp" ? Visibility.Visible : Visibility.Collapsed;
+            if (cdpTestBtn != null) cdpTestBtn.Visibility = mode == "cdp" ? Visibility.Visible : Visibility.Collapsed;
             cdpPortBox.Text = _app.AppSettings.CdpDebugPort.ToString();
 
             // 初始化隐藏浏览器模式下拉框
@@ -4432,6 +4458,7 @@ namespace SideDesk
 
             RefreshDashboardItemList();
             RefreshTemplateList();
+            RefreshExtensionStatus();
         }
 
         /// <summary>隐藏浏览器模式切换（卡片配置区下拉框触发）</summary>
@@ -4473,7 +4500,7 @@ namespace SideDesk
             var templateCombo = new ComboBox { Style = comboStyle, Margin = new Thickness(0, 0, 0, 12), IsEditable = false };
             templateCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("settings.noTemplate"), Tag = (string?)null });
             foreach (var t in templates)
-                templateCombo.Items.Add(new ComboBoxItem { Content = string.IsNullOrEmpty(t.Category) ? t.Name : $"{t.Name}  [{t.Category}]", Tag = t.Id, ToolTip = t.Description });
+                templateCombo.Items.Add(new ComboBoxItem { Content = string.IsNullOrEmpty(t.DisplayTag) ? t.Name : $"{t.Name}  [{t.DisplayTag}]", Tag = t.Id, ToolTip = t.Description });
             templateCombo.SelectedIndex = templates.Count > 0 ? 1 : 0;
             root.Children.Add(templateCombo);
 
@@ -4771,6 +4798,12 @@ namespace SideDesk
                     }
                     item.RefreshIntervalSeconds = int.TryParse(intervalBox.Text.Trim(), out var secs) && secs >= 5 ? secs : 60;
                 }
+                // 重复添加拦截：同一数据源（同模板/同网址+选择器/提取，且同浏览器+Profile）已存在则拒绝；浏览器或 Profile 不一致则放行
+                if (DataPollingService.Instance.IsDuplicateSource(item))
+                {
+                    MessageBox.Show(Framework.Lang.T("settings.dashboardSourceAlreadyAdded"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
                 _app.WindowConfigs.BackgroundDashboardItems.Add(item);
                 _app.WindowConfigs.Save();
 
@@ -4829,16 +4862,20 @@ namespace SideDesk
             var polling = Services.DataPollingService.Instance;
             var rawItems = new List<(string source, Models.DataDashboardItem item)>();
 
-            // 面板数据项
+            // 面板数据项（含分组子面板：扩展侧卡片可能落入组内看板面板）
             foreach (var win in _app.WindowConfigs.Windows)
             {
-                foreach (var panel in win.Panels)
+                void Visit(Models.PanelItem p, string path)
                 {
-                    if (panel.DashboardItems == null || panel.DashboardItems.Count == 0) continue;
-                    var panelTitle = panel.Title ?? panel.Type.ToString();
-                    foreach (var item in panel.DashboardItems)
-                        rawItems.Add(($"{win.Name} / {panelTitle}", item));
+                    var title = p.Title ?? p.Type.ToString();
+                    var cur = string.IsNullOrEmpty(path) ? title : $"{path} / {title}";
+                    if (p.DashboardItems != null)
+                        foreach (var item in p.DashboardItems)
+                            rawItems.Add(($"{win.Name} / {cur}", item));
+                    if (p.ChildPanels != null)
+                        foreach (var c in p.ChildPanels) Visit(c, cur);
                 }
+                foreach (var panel in win.Panels) Visit(panel, "");
             }
 
             // 后台数据项
@@ -4958,12 +4995,19 @@ namespace SideDesk
         private void DataFetchMode_Changed(object sender, RoutedEventArgs e)
         {
             if (rbModeExtension == null || rbModeCdp == null) return;
+            // 护栏外的切换即用户手动选择：记录已选择，后续添加数据看板不再弹选择对话框
+            if (!_dataModeInitGuard)
+            {
+                _app.AppSettings.DataConnectionModeChosen = true;
+                _app.AppSettings.Save();
+            }
             var mode = rbModeCdp.IsChecked == true ? "cdp" : "extension";
             _app.AppSettings.DataConnectionMode = mode;
             _app.AppSettings.Save();
 
             cdpPortSection.Visibility = mode == "cdp" ? Visibility.Visible : Visibility.Collapsed;
             hiddenBrowserSection.Visibility = mode == "cdp" ? Visibility.Visible : Visibility.Collapsed;
+            if (cdpTestBtn != null) cdpTestBtn.Visibility = mode == "cdp" ? Visibility.Visible : Visibility.Collapsed;
 
             // WS 服务始终保持运行：插件市场 / 插件编辑器依赖 19191 桥，
             // 切换 CDP 模式只是不再依赖浏览器扩展，不能停掉 WS
@@ -4973,6 +5017,89 @@ namespace SideDesk
                     Services.WebSocketServerService.Instance.Start();
             }
             catch { /* ignore */ }
+
+            // 切到插件模式：把数据任务清单推给已连接扩展（页面加载/刷新时扩展按清单取数推送）
+            if (mode == "extension")
+                Services.DataPollingService.Instance.PushTasksToExtensions();
+
+            // 模式切换时同步插件状态：切到 CDP 则卸载插件，切到插件模式则自动安装
+            var extSvc = Services.BrowserExtensionService.Instance;
+            if (mode == "cdp" && extSvc.IsInstalled)
+            {
+                extSvc.Uninstall();
+                RefreshExtensionStatus();
+            }
+            else if (mode == "extension" && !extSvc.IsInstalled)
+            {
+                _ = extSvc.CheckAndUpdateAsync();
+                RefreshExtensionStatus();
+            }
+        }
+
+        /// <summary>点击 ❓ 按钮：弹出连接方式选择对话框</summary>
+        private void DataModeHelp_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new DataConnectionModeDialog { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+
+            var mode = dlg.SelectedMode;
+            // 确认对话框本身即明确选择（模式不变时同步 RadioButton 不会触发 Changed）
+            _app.AppSettings.DataConnectionModeChosen = true;
+            _app.AppSettings.Save();
+            // 同步 RadioButton 状态（会触发 DataFetchMode_Changed 完成后续处理）
+            if (mode == "cdp") rbModeCdp.IsChecked = true;
+            else rbModeExtension.IsChecked = true;
+        }
+
+        /// <summary>刷新扩展安装状态显示</summary>
+        private void RefreshExtensionStatus()
+        {
+            if (extStatusText == null) return;
+            var svc = Services.BrowserExtensionService.Instance;
+            if (svc.IsInstalled)
+            {
+                var ver = svc.GetInstalledVersion() ?? "";
+                extStatusText.Text = string.IsNullOrEmpty(ver) ? "" : $"v{ver}";
+            }
+            else
+            {
+                extStatusText.Text = Framework.Lang.T("settings.extensionNotInstalled");
+            }
+        }
+
+        /// <summary>更新插件按钮：检查安装状态 → 下载解压 → 注册浏览器</summary>
+        private async void UpdateExtension_Click(object sender, RoutedEventArgs e)
+        {
+            if (updateExtBtn != null) updateExtBtn.IsEnabled = false;
+            if (extStatusText != null) extStatusText.Text = Framework.Lang.T("settings.extensionChecking");
+
+            try
+            {
+                var svc = Services.BrowserExtensionService.Instance;
+                var wasInstalled = svc.IsInstalled;
+                await svc.CheckAndUpdateAsync();
+
+                if (svc.IsInstalled)
+                {
+                    var ver = svc.GetInstalledVersion() ?? "";
+                    extStatusText.Text = wasInstalled
+                        ? Framework.Lang.TF("settings.extensionAlreadyLatest", ver)
+                        : Framework.Lang.TF("settings.extensionInstallSuccess", ver);
+                }
+                else
+                {
+                    extStatusText.Text = Framework.Lang.TF("settings.extensionUpdateFailed",
+                        Framework.Lang.T("settings.extensionNotInstalled"));
+                }
+            }
+            catch (Exception ex)
+            {
+                extStatusText.Text = Framework.Lang.TF("settings.extensionUpdateFailed", ex.Message);
+            }
+            finally
+            {
+                if (updateExtBtn != null) updateExtBtn.IsEnabled = true;
+            }
         }
 
         /// <summary>CDP 端口修改</summary>
@@ -5130,7 +5257,7 @@ namespace SideDesk
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 var info = new StackPanel();
-                // 名称 + 团队标签
+                // 名称 + 来源标签（自建/市场/团队）+ 团队名
                 var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
                 nameRow.Children.Add(new Emoji.Wpf.TextBlock
                 {
@@ -5139,6 +5266,19 @@ namespace SideDesk
                     FontSize = (double)FindResource("FontSizeNormal"),
                     FontWeight = FontWeights.SemiBold
                 });
+                // 来源标签：团队（TeamId 非空）＞ 市场下载 ＞ 自建
+                bool isTeam = !string.IsNullOrEmpty(tpl.TeamId);
+                bool isMarket = !isTeam && tpl.IsMarketSourced;
+                var srcTag = new TextBlock
+                {
+                    Text = isTeam ? Framework.Lang.T("common.team") : isMarket ? Framework.Lang.T("common.market") : Framework.Lang.T("data.tplSourceSelf"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(6, 0, 0, 0),
+                    Opacity = 0.9
+                };
+                srcTag.SetResourceReference(TextBlock.FontSizeProperty, "FontSizeTiny"); // 字号走皮肤令牌（门禁：禁硬编码）
+                srcTag.SetResourceReference(TextBlock.ForegroundProperty, isTeam || isMarket ? "BrushAccent" : "BrushTextMuted");
+                nameRow.Children.Add(srcTag);
                 if (!string.IsNullOrEmpty(tpl.TeamName))
                 {
                     nameRow.Children.Add(new TextBlock
@@ -5173,6 +5313,23 @@ namespace SideDesk
                 Grid.SetColumn(info, 0);
                 row.Children.Add(info);
 
+                // 右侧操作区：自建模板额外提供「上传到市场」（已上传过则显示「更新到市场」）；市场下载/团队模板不显示
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                if (!isTeam && !isMarket)
+                {
+                    var upBtn = new Button
+                    {
+                        Content = tpl.MarketPublished ? Framework.Lang.T("data.tplUpdateToMarket") : Framework.Lang.T("data.tplUploadToMarket"),
+                        Style = (Style)FindResource("GhostButtonStyle"),
+                        Padding = new Thickness(8, 2, 8, 2),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 6, 0)
+                    };
+                    upBtn.SetResourceReference(Control.FontSizeProperty, "FontSizeSmall"); // 字号走皮肤令牌（门禁：禁硬编码）
+                    var upTpl = tpl;
+                    upBtn.Click += (s, e) => { PublishTemplateToMarket(upTpl); };
+                    actions.Children.Add(upBtn);
+                }
                 var delBtn = new Button
                 {
                     Content = "✕",
@@ -5183,11 +5340,33 @@ namespace SideDesk
                 };
                 var tplId = tpl.Id;
                 delBtn.Click += (s, e) => { RemoveTemplate(tplId); };
-                Grid.SetColumn(delBtn, 1);
-                row.Children.Add(delBtn);
+                actions.Children.Add(delBtn);
+                Grid.SetColumn(actions, 1);
+                row.Children.Add(actions);
 
                 templateListPanel.Children.Add(row);
             }
+        }
+
+        /// <summary>将自建模板上传到公共市场（当前免费无审核）；成功后标记 MarketPublished 并落盘，按钮切换为「更新到市场」</summary>
+        private async void PublishTemplateToMarket(Models.DataTemplate tpl)
+        {
+            if (MessageBox.Show(Framework.Lang.T("data.tplUploadMarketConfirm"), Framework.Lang.T("common.confirm"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+                return;
+
+            var (ok, msg) = await Services.TeamService.Instance.PublishMarketTemplateAsync(tpl);
+            if (ok)
+            {
+                tpl.MarketPublished = true;
+                try { Models.DataTemplateManager.Load().SaveUserTemplate(tpl); }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[Market] failed to persist MarketPublished flag: {ex.Message}"); }
+                MessageBox.Show(Framework.Lang.T("data.tplUploadedToMarket"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show(Framework.Lang.TF("data.tplUploadMarketFailed", string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.networkError") : msg), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            RefreshTemplateList();
         }
 
         /// <summary>打开数据模板市场（web 市场窗口，与数据块菜单入口一致）</summary>
@@ -5196,142 +5375,7 @@ namespace SideDesk
             Windows.MarketWindow.Open("/data-template-market", Framework.Lang.T("market.dataTemplateMarket"));
         }
 
-        private async void AddTemplate_Click(object sender, RoutedEventArgs e)
-        {
-            // 预加载团队列表
-            List<Services.Team>? teams = null;
-            try { teams = await Services.TeamService.Instance.ListTeamsAsync(); } catch { }
-
-            var dialog = new Window
-            {
-                Title = Framework.Lang.T("settings.newDataTemplate"),
-                Width = 460,
-                SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                ResizeMode = ResizeMode.NoResize,
-                Owner = this,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain")
-            };
-            dialog.SourceInitialized += (s, ev) => App.UpdateWindowDwmTheme(dialog);
-
-            var panel = new StackPanel { Margin = new Thickness(20) };
-
-            panel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("settings.newDataTemplate"),
-                FontSize = (double)FindResource("FontSizeSubtitle"),
-                FontWeight = FontWeights.Bold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 0, 0, 16)
-            });
-
-            // 名称
-            panel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("settings.templateName"), Foreground = (Brush)FindResource("BrushTextSec"), FontSize = (double)FindResource("FontSizeSmall"), Margin = new Thickness(0, 0, 0, 4) });
-            var nameBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle"), Margin = new Thickness(0, 0, 0, 12) };
-            panel.Children.Add(nameBox);
-
-            // 描述
-            panel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.description"), Foreground = (Brush)FindResource("BrushTextSec"), FontSize = (double)FindResource("FontSizeSmall"), Margin = new Thickness(0, 0, 0, 4) });
-            var descBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle"), Margin = new Thickness(0, 0, 0, 12) };
-            panel.Children.Add(descBox);
-
-            // 分类
-            panel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.category"), Foreground = (Brush)FindResource("BrushTextSec"), FontSize = (double)FindResource("FontSizeSmall"), Margin = new Thickness(0, 0, 0, 4) });
-            var categoryBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle"), Margin = new Thickness(0, 0, 0, 12) };
-            panel.Children.Add(categoryBox);
-
-            // 所属团队
-            panel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.affiliatedTeam"), Foreground = (Brush)FindResource("BrushTextSec"), FontSize = (double)FindResource("FontSizeSmall"), Margin = new Thickness(0, 0, 0, 4) });
-            var teamCombo = new ComboBox { Style = (Style)FindResource("GlobalComboBoxStyle"), Margin = new Thickness(0, 0, 0, 12) };
-            teamCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("common.personal"), Tag = null });
-            if (teams != null)
-            {
-                foreach (var t in teams)
-                    teamCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
-            }
-            teamCombo.SelectedIndex = 0;
-            panel.Children.Add(teamCombo);
-
-            // 目标网址
-            panel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.targetUrl"), Foreground = (Brush)FindResource("BrushTextSec"), FontSize = (double)FindResource("FontSizeSmall"), Margin = new Thickness(0, 0, 0, 4) });
-            var urlBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle"), Margin = new Thickness(0, 0, 0, 12) };
-            panel.Children.Add(urlBox);
-
-            // 选择器类型
-            panel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("settings.selectorType"), Foreground = (Brush)FindResource("BrushTextSec"), FontSize = (double)FindResource("FontSizeSmall"), Margin = new Thickness(0, 0, 0, 4) });
-            var selectorTypeCombo = new ComboBox { Style = (Style)FindResource("GlobalComboBoxStyle"), Margin = new Thickness(0, 0, 0, 12), IsEditable = false };
-            selectorTypeCombo.Items.Add(new ComboBoxItem { Content = "XPath", Tag = "xpath" });
-            selectorTypeCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("settings.cssSelector"), Tag = "css" });
-            selectorTypeCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("settings.regularExpression"), Tag = "regex" });
-            selectorTypeCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("settings.jsScript"), Tag = "js" });
-            selectorTypeCombo.SelectedIndex = 0;
-            panel.Children.Add(selectorTypeCombo);
-
-            // 选择器内容
-            panel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("settings.selectorContent"), Foreground = (Brush)FindResource("BrushTextSec"), FontSize = (double)FindResource("FontSizeSmall"), Margin = new Thickness(0, 0, 0, 4) });
-            var selectorBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 12) };
-            panel.Children.Add(selectorBox);
-
-            // 刷新间隔
-            panel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("settings.refreshIntervalSeconds"), Foreground = (Brush)FindResource("BrushTextSec"), FontSize = (double)FindResource("FontSizeSmall"), Margin = new Thickness(0, 0, 0, 4) });
-            var intervalBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle"), Text = "60", Margin = new Thickness(0, 0, 0, 16) };
-            panel.Children.Add(intervalBox);
-
-            // 按钮
-            var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Style = (Style)FindResource("StandardButtonStyle"), Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 10, 0) };
-            cancelBtn.Click += (s, ev) => dialog.Close();
-            var okBtn = new Button { Content = Framework.Lang.T("common.save"), Style = (Style)FindResource("PrimaryButtonStyle"), Padding = new Thickness(16, 8, 16, 8) };
-            okBtn.Click += async (s, ev) =>
-            {
-                if (string.IsNullOrWhiteSpace(nameBox.Text) || string.IsNullOrWhiteSpace(urlBox.Text) || string.IsNullOrWhiteSpace(selectorBox.Text))
-                {
-                    MessageBox.Show(Framework.Lang.T("settings.pleaseFillInThe"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-                int interval = 60;
-                int.TryParse(intervalBox.Text, out interval);
-                if (interval < 10) interval = 10;
-
-                var template = new Models.DataTemplate
-                {
-                    Id = Guid.NewGuid().ToString(),
-                    Name = nameBox.Text.Trim(),
-                    Description = descBox.Text.Trim(),
-                    Category = categoryBox.Text.Trim(),
-                    TargetUrl = urlBox.Text.Trim(),
-                    Selector = selectorBox.Text.Trim(),
-                    SelectorType = (selectorTypeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "xpath",
-                    RefreshIntervalSeconds = interval,
-                    TeamId = (teamCombo.SelectedItem as ComboBoxItem)?.Tag as string,
-                    TeamName = teamCombo.SelectedIndex > 0 ? (teamCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() : null
-                };
-
-                var manager = DataTemplateManager.Load();
-                manager.SaveUserTemplate(template);
-
-                // 团队模板：同步发布到后端，其他成员可在数据模板市场「团队模板」分类看到；
-                // 本地已保存成功，发布失败仅提示不阻断
-                if (!string.IsNullOrEmpty(template.TeamId))
-                {
-                    okBtn.IsEnabled = false;
-                    var (ok, msg) = await Services.TeamService.Instance.SaveTeamTemplateAsync(template);
-                    okBtn.IsEnabled = true;
-                    if (!ok)
-                        MessageBox.Show(Framework.Lang.TF("data.templateSavedPublishFailed", string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.networkError") : msg), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-
-                dialog.Close();
-                RefreshTemplateList();
-            };
-            btnPanel.Children.Add(cancelBtn);
-            btnPanel.Children.Add(okBtn);
-            panel.Children.Add(btnPanel);
-
-            dialog.Content = panel;
-            dialog.ShowDialog();
-        }
+        // AddTemplate_Click 已迁至 SettingsWindow.DataTemplates.cs（多数据点位版）
 
         private async void RemoveTemplate(string templateId)
         {
@@ -6261,7 +6305,7 @@ namespace SideDesk
                 if (!string.IsNullOrEmpty(panel.PluginId))
                 {
                     var p = Services.Plugins.PluginLoaderService.Instance.GetPlugin(panel.PluginId);
-                    if (p != null) pluginName = p.Config.Name;
+                    if (p != null) pluginName = p.Config.DisplayName;
                 }
                 return string.IsNullOrEmpty(panel.Title) ? pluginName : panel.Title;
             }

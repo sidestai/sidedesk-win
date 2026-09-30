@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: models
+title: SideDesk 领域实体与持久化管理器
+scope:
+    - Models/
+source_files: []
+depends_on: []
+related_to: []

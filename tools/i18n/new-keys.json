@@ -2,10 +2,8 @@
   "在每日活跃中记录总计时长": { "key": "nativePanel.timerStoreToDailyActivity", "en": "Record total time in Daily Activity" },
   "程序异常": { "key": "crash.programException", "en": "Program Exception" },
   "未知作者": { "key": "settings.unknownAuthor", "en": "Unknown author" },
-
   "编辑模式": { "key": "nativePanel.editMode", "en": "Edit Mode" },
   "显示设置": { "key": "nativePanel.displaySettings", "en": "Display Settings" },
-
   "点击按钮即可模拟 WebSocket 推送对应通知，用于验证显示效果": { "key": "settings.notificationTestHint", "en": "Click a button to simulate a WebSocket-pushed notification and verify how it displays" },
   "查看详情": { "key": "common.viewDetails", "en": "View details" },
   "打开百度": { "key": "settings.openBaiduLabel", "en": "Open Baidu" },
@@ -30,14 +28,11 @@
   "；未登录，当前已生效": { "key": "settings.mcpLoggedOutStatusSuffix", "en": "; Not logged in - currently active" },
   "WebSocket CDP 连接成功（127.0.0.1:{0}），共 {1} 个页面标签页：": { "key": "settings.cdpConnectedTabSummary", "en": "WebSocket CDP connected (127.0.0.1:{0}), {1} page tab(s):" },
   "导入成功！窗口已添加到你的微屏列表。\n模式：{0}": { "key": "settings.importWindowAddedMessage", "en": "Import succeeded! The window has been added to your screen list.\nMode: {0}" },
-
   "复制（独立副本）": { "key": "share.copyIndependent", "en": "Copy (independent duplicate)" },
   "引用（实时数据）": { "key": "share.referenceRealtime", "en": "Reference (live data)" },
   "微屏「{0}」导入成功。\n模式：{1}": { "key": "share.screenImportSucceeded", "en": "Screen \"{0}\" imported successfully.\nMode: {1}" },
   "引用": { "key": "common.reference", "en": "Reference" },
-
   "来自「{0}」的添加好友请求": { "key": "nativePanel.friendRequestFromNamed", "en": "Friend request from \"{0}\"" },
-
   "剪贴板": { "key": "common.clipboard", "en": "Clipboard" },
   "数据变量": { "key": "common.dataVariables", "en": "Data Variables" },
   "每日屏幕时长": { "key": "common.dailyScreenTime", "en": "Daily Screen Time" },
@@ -46,7 +41,6 @@
   "未知": { "key": "common.unknown", "en": "Unknown" },
   "截止 {0}": { "key": "settings.dueAtTime", "en": "Due {0}" },
   "{0} · {1} 个{2} · {3} 个应用": { "key": "settings.screenTimeSummaryLine", "en": "{0} · {1} {2} · {3} apps" },
-
   "进程名：{0}": { "key": "window.detailProcessName", "en": "Process: {0}" },
   "可执行文件目录：{0}": { "key": "window.detailExeDir", "en": "Executable directory: {0}" },
   "锁定文字：{0}": { "key": "window.detailLockText", "en": "Lock text: {0}" },
@@ -68,10 +62,8 @@
   "父进程名：{0}": { "key": "window.detailParentName", "en": "Parent process: {0}" },
   "命令行参数：": { "key": "window.detailCommandLine", "en": "Command line:" },
   "匹配（{0}）：{1}": { "key": "window.matchModeDetail", "en": "Match ({0}): {1}" },
-
   "周日,周一,周二,周三,周四,周五,周六": { "key": "common.weekNamesCsv", "en": "Sun,Mon,Tue,Wed,Thu,Fri,Sat" },
   "一,二,三,四,五,六,日": { "key": "common.weekHeaderCharsCsv", "en": "M,T,W,T,F,S,S" },
-
   "💾 内存": { "key": "systemCleaner.memoryTitle", "en": "💾 Memory" },
   "总内存：": { "key": "systemCleaner.totalMemoryLabel", "en": "Total memory:" },
   "已使用：": { "key": "systemCleaner.usedMemoryLabel", "en": "Used:" },
@@ -82,32 +74,21 @@
   "正在清理...": { "key": "systemCleaner.cleaningInProgress", "en": "Cleaning..." },
   "✅ 已释放约 {0} MB 内存": { "key": "systemCleaner.freedMemoryAmount", "en": "✅ Freed about {0} MB of memory" },
   "ℹ 当前内存状态良好，无需额外释放": { "key": "systemCleaner.memoryStateGood", "en": "ℹ Memory is in good shape, no cleanup needed" },
-
   "换一句": { "key": "common.showAnother", "en": "Show another" },
-
   "请先点击【设置】配置 API Key": { "key": "aiChat.configureApiKeyFirst", "en": "Please click [Settings] to configure your API Key first" },
   "你: ": { "key": "aiChat.youPrefix", "en": "You: " },
-
   "输入回复内容...": { "key": "notification.typeReplyPlaceholder", "en": "Type a reply..." },
-
   "序号": { "key": "common.indexNumber", "en": "No." },
   "操作": { "key": "common.actions", "en": "Actions" },
-
   "✅ 授权成功": { "key": "cloudDrive.authorizationSucceededEmoji", "en": "✅ Authorization succeeded" },
   "您可以关闭此页面，返回元桌继续使用百度网盘。": { "key": "cloudDrive.authorizationSuccessHint", "en": "You can close this page and return to Metadesk to continue using Baidu Netdisk." },
   "❌ 授权失败": { "key": "cloudDrive.authorizationFailed", "en": "❌ Authorization failed" },
-
   "连接时间": { "key": "common.connectedAt", "en": "Connected at" },
-
   "{0} 副本": { "key": "common.copySuffix", "en": "{0} (Copy)" },
-
   "产品版本 v{0}": { "key": "settings.productVersionLabel", "en": "Product version v{0}" },
   "文件版本 {0}": { "key": "settings.fileVersionLabel", "en": "File version {0}" },
-
   "新版本 {0} 已下载完成，点击前往更新": { "key": "update.readyNotification", "en": "New version {0} is ready — click to update" },
-
   "当前为便携/开发版运行（未经 Velopack 安装），无法检查更新": { "key": "update.notInstalled", "en": "Running in portable/dev mode (not installed via Velopack); update check is unavailable" },
-
   "大模型": { "key": "settings.llm.models", "en": "LLM Models" },
   "登录且开启云同步时，API Key 会备份到云端": { "key": "settings.llm.pageHint", "en": "When logged in with cloud sync enabled, API keys are backed up to the cloud" },
   "未登录或未开启云同步，API Key 仅保存在本机": { "key": "settings.llm.localOnlyHint", "en": "Not logged in or cloud sync is off — API keys are stored locally only" },
@@ -131,7 +112,6 @@
   "已保存到本机": { "key": "settings.llm.savedLocal", "en": "Saved locally" },
   "确定删除该 Key 吗？云端记录（如有）也会一并删除。": { "key": "settings.llm.deleteConfirm", "en": "Delete this key? Its cloud record (if any) will also be removed." },
   "已删除，云端记录已同步删除": { "key": "settings.llm.deletedFromCloud", "en": "Deleted; the cloud record was also removed" },
-
   "直接恢复（最近备份）": { "key": "settings.restoreLastBackup", "en": "Restore last backup" },
   "选择备份文件恢复…": { "key": "settings.restoreFromFile", "en": "Restore from backup file…" },
   "备份文件 (*.zip;*.json)|*.zip;*.json|所有文件 (*.*)|*.*": { "key": "settings.backupFileFilter", "en": "Backup files (*.zip;*.json)|*.zip;*.json|All files (*.*)|*.*" },
@@ -295,5 +275,23 @@
   "松手后粘贴（默认）": { "key": "settings.voiceOutputPaste", "en": "Paste on release (default)" },
   "边说边打字（微信式）": { "key": "settings.voiceOutputInject", "en": "Type as you speak (WeChat style)" },
   "回改上限（退格数）": { "key": "settings.voiceInjectMaxRetract", "en": "Max retract (backspaces)" },
-  "松手后粘贴：识别文字实时显示在浮动窗，松开热键才粘贴到焦点位置。边说边打字：文字边说边直接打进当前输入框（微信式），说话中途改口会自动回退重打；目标应用无法接收按键时（如以管理员权限运行）自动降级为松手后粘贴。": { "key": "settings.voiceOutputHint", "en": "Paste on release: recognized text shows live in the floating panel and is pasted to the focused field only when you release the hotkey. Type as you speak: text is typed straight into the focused input as you talk (WeChat style); if you change your mind mid-sentence it retracts and retypes. Falls back to paste-on-release if the target app rejects synthetic keystrokes (e.g. it runs elevated)." }
+  "松手后粘贴：识别文字实时显示在浮动窗，松开热键才粘贴到焦点位置。边说边打字：文字边说边直接打进当前输入框（微信式），说话中途改口会自动回退重打；目标应用无法接收按键时（如以管理员权限运行）自动降级为松手后粘贴。": { "key": "settings.voiceOutputHint", "en": "Paste on release: recognized text shows live in the floating panel and is pasted to the focused field only when you release the hotkey. Type as you speak: text is typed straight into the focused input as you talk (WeChat style); if you change your mind mid-sentence it retracts and retypes. Falls back to paste-on-release if the target app rejects synthetic keystrokes (e.g. it runs elevated)." },
+  "数据点位": { "key": "data.dataPoints", "en": "Data Points" },
+  "数据点 {0}": { "key": "data.dataPointIndex", "en": "Data Point {0}" },
+  "＋ 添加数据点": { "key": "data.addDataPoint", "en": "+ Add Data Point" },
+  "目标网址（留空则使用模板级网址）": { "key": "data.pointUrlOptional", "en": "Target URL (leave empty to use the template-level URL)" },
+  "正则后过滤（可选）": { "key": "settings.extractRegexOptional", "en": "Regex post-filter (optional)" },
+  "格式串（可选，{0}=整匹配，{1}…=捕获组）": { "key": "settings.extractFormatOptional", "en": "Format string (optional; {0}=whole match, {1}…=capture groups)" },
+  "更新插件": { "key": "settings.updateExtension", "en": "Update Extension" },
+  "检查中…": { "key": "settings.extensionChecking", "en": "Checking…" },
+  "已是最新版本 {0}": { "key": "settings.extensionAlreadyLatest", "en": "Already latest version {0}" },
+  "安装成功，版本 {0}": { "key": "settings.extensionInstallSuccess", "en": "Installation successful, version {0}" },
+  "更新失败：{0}": { "key": "settings.extensionUpdateFailed", "en": "Update failed: {0}" },
+  "未安装": { "key": "settings.extensionNotInstalled", "en": "Not installed" },
+  "选择数据获取方式": { "key": "settings.dataConnectionModeTitle", "en": "Choose Data Fetch Method" },
+  "数据看板卡片需要通过以下方式从网页获取数据。请选择您偏好的连接方式：": { "key": "settings.dataConnectionModeIntro", "en": "Dashboard cards need to fetch data from web pages. Please choose your preferred connection method:" },
+  "通过浏览器插件 + WebSocket 获取数据，无需额外配置，推荐大多数用户使用": { "key": "settings.dataConnectionModeExtHint", "en": "Fetches data via browser extension + WebSocket, no extra configuration needed, recommended for most users" },
+  "直连已运行的浏览器，需要浏览器开启远程调试端口（适合开发者）": { "key": "settings.dataConnectionModeCdpHint", "en": "Connects directly to a running browser, requires remote debugging port (for developers)" },
+  "看板显示内容格式": { "key": "data.displayFormatSection", "en": "Dashboard Display Content Format" },
+  "该数据源已添加（相同浏览器与 Profile），无需重复添加": { "key": "settings.dashboardSourceAlreadyAdded", "en": "This data source is already added with the same browser and profile, so it does not need to be added again." }
 }

@@ -442,6 +442,35 @@ namespace SideDesk.Services
             }
         }
 
+        /// <summary>POST /api/sidebar/data-template/market/save — 上传/更新个人公开市场模板（按 userId + localId upsert）</summary>
+        public async Task<(bool Ok, string Msg)> PublishMarketTemplateAsync(Models.DataTemplate tpl)
+        {
+            try
+            {
+                var body = new JObject
+                {
+                    ["localId"] = tpl.Id,
+                    ["name"] = tpl.Name,
+                    ["description"] = tpl.Description ?? "",
+                    ["category"] = tpl.Category ?? "",
+                    ["targetUrl"] = tpl.TargetUrl,
+                    ["selector"] = tpl.Selector,
+                    ["selectorType"] = tpl.SelectorType ?? "",
+                    ["refreshInterval"] = tpl.RefreshIntervalSeconds
+                };
+                using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/sidebar/data-template/market/save");
+                req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
+                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
+                var (ok, msg, _) = await ParseResponseWithMsgAsync(resp).ConfigureAwait(false);
+                return (ok, msg);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[Market] failed to publish market template: {ex.Message}");
+                return (false, Framework.Lang.T("common.networkError"));
+            }
+        }
+
         /// <summary>GET /api/sidebar/data-template/market/detail?tid=X — 按加密行 ID 取市场模板详情（官方/团队通用）</summary>
         public async Task<Models.DataTemplate?> GetMarketTemplateAsync(string tid)
         {

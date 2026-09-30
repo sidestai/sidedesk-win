@@ -194,7 +194,7 @@
         "size": "sizeToken"
       },
       "bindable": {},
-      "events": []
+      "events": ["click"]
     },
     "Button": {
       "summary": "动作入口。click 只声明动作名，逻辑在 Sidecar/inproc 后端",

@@ -28,4 +28,10 @@ public interface ISideDeskPlugin
 
     /// <summary>插件被卸载时调用（释放资源）</summary>
     void OnUnloaded() { }
+
+    /// <summary>
+    /// 宿主配置（语言/主题）变更时由宿主调用（可选；宿主已调度到 UI 线程）。
+    /// 插件可据此重建 UI 或切换自带词典；当前语言/主题经 <see cref="PluginHostInfo"/> 查询。
+    /// </summary>
+    void OnHostSettingsChanged() { }
 }

@@ -1,8 +1,10 @@
 {
   "id": "system-cleaner",
   "name": "系统清理",
+  "nameI18n": { "en": "System Cleaner" },
   "version": "1.0.0",
   "description": "实时监控系统内存和 CPU 使用率，支持一键清理内存",
+  "descriptionI18n": { "en": "Monitors memory and CPU usage in real time, with one-click memory cleanup" },
   "author": "SideDesk",
   "entry": "SystemCleaner.dll",
   "pluginClass": "SystemCleaner.SystemCleanerPlugin",

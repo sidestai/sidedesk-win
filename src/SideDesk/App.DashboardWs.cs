@@ -28,6 +28,15 @@ public partial class App : Application
                 case "getBrowsers": HandleGetBrowsers(clientId); return true;
                 case "addDashboardItem": HandleAddDashboardItem(clientId, obj); return true;
                 case "getTeams": HandleGetTeams(clientId); return true;
+                case "getTasks":
+                    // 扩展（重）连接后主动索取数据任务清单
+                    DataPollingService.Instance.PushTasksToExtensions();
+                    return true;
+                case "showTabResult":
+                    // 点击数据项时请扩展把匹配标签页切到前台的应答
+                    DataPollingService.Instance.HandleExtensionShowTabResult(
+                        (string?)obj["requestId"] ?? "", (bool?)obj["success"] ?? false);
+                    return true;
                 default: return false;
             }
         }
@@ -162,6 +171,8 @@ public partial class App : Application
                 var varKeys = new List<string>();
                 string? displayId = null;
                 string? legacyItemId = null;
+                // v2 多选器看板：同批创建的全部数据点 + 展示卡共享一个分组ID（自动开窗时同组共用一个 --new-window 窗口，多 URL = 多 tab）
+                string? dashboardGroupId = isV2 ? Guid.NewGuid().ToString() : null;
 
                 if (isV2)
                 {
@@ -204,6 +215,24 @@ public partial class App : Application
                 }
 
                 // ---- 后台轮询数据项：每个选择器一个（v2 带变量名） ----
+                // 重复添加拦截：同一数据源（同网址+选择器，且同浏览器+Profile）已存在则拒绝；浏览器或 Profile 不一致则身份不同、允许。
+                // probe 只填参与身份的字段，与 GetItemIdentity 口径一致（协议层文本沿用英文先例）
+                foreach (var s in selectors)
+                {
+                    var probe = new Models.DataDashboardItem
+                    {
+                        TargetUrl = s.TargetUrl,
+                        Selector = s.Selector,
+                        SelectorType = s.SelectorType,
+                        BrowserId = browserId,
+                        ProfileId = profileId
+                    };
+                    if (Services.DataPollingService.Instance.IsDuplicateSource(probe))
+                    {
+                        await SendAddDashboardResult(clientId, false, null, null, $"same data source already added (same browser and profile): {s.TargetUrl}");
+                        return;
+                    }
+                }
                 foreach (var s in selectors)
                 {
                     var item = new Models.DataDashboardItem
@@ -220,7 +249,8 @@ public partial class App : Application
                         TeamName = teamName,
                         RefreshIntervalSeconds = s.Refresh >= 5 ? s.Refresh : 60,
                         ExtractRegex = string.IsNullOrEmpty(s.ExtractRegex) ? null : s.ExtractRegex,
-                        ExtractFormat = string.IsNullOrEmpty(s.ExtractFormat) ? null : s.ExtractFormat
+                        ExtractFormat = string.IsNullOrEmpty(s.ExtractFormat) ? null : s.ExtractFormat,
+                        DashboardGroupId = dashboardGroupId
                     };
                     WindowConfigs.BackgroundDashboardItems.Add(item);
                     if (isV2) varKeys.Add(s.VarKey);
@@ -241,6 +271,7 @@ public partial class App : Application
                         ProfileId = profileId,
                         TeamId = teamId,
                         TeamName = teamName,
+                        DashboardGroupId = dashboardGroupId,
                     };
                     if (style != null)
                     {
@@ -282,7 +313,12 @@ public partial class App : Application
                 WindowConfigs.Save();
                 Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
                 // 面板重建须在 UI 线程执行（不等它 —— 这里只投递，返回值无意义）
-                _ = Dispatcher.BeginInvoke(new Action(() => RefreshAllNativePanels()));
+                _ = Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    RefreshAllNativePanels();
+                    // 已打开的设置窗（我的数据看板列表/模板列表）同步刷新，否则停留旧列表
+                    SettingsWindow.Instance?.RefreshDashboardViews();
+                }));
 
                 await SendAddDashboardResult(clientId, true, displayId ?? legacyItemId, varKeys, null);
             }
