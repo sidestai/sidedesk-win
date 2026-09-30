@@ -96,6 +96,14 @@ jobs:
         if: steps.code.outputs.hasCode == 'true'
         run: dotnet test tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj -c Debug --nologo --filter "Category=Integration"
 
+      # 收尾清扫（飞轮的 E2E 收尾环）：失败/崩溃路径也要回收残留（testhost 被 kill 时
+      # Reaper 作业兜底，但脚本级双保险覆盖"作业生效前的历史残留"）。脚本永远 exit 0，
+      # 只杀本仓库路径下的实例——不碰用户安装实例（#54）。
+      - name: 收尾清扫（残留测试进程）
+        if: always()
+        shell: pwsh
+        run: tools/tests/cleanup-test-processes.ps1
+
   # 作业二：门禁与边车检查（#94）。与作业一**并行**跑，故不需要 .NET SDK，
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。

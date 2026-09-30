@@ -150,7 +150,9 @@ namespace SideDesk.TestKit
                 ?? throw new FileNotFoundException($"SideDesk.exe not found in any known path. Build first.");
         }
 
-        private static string FindRepoRoot()
+        /// <summary>仓库根定位。public：测试装配级清扫（IntegrationTests 的 ModuleInitializer）复用，
+        /// 不在第二处手抄同一上溯逻辑。</summary>
+        public static string FindRepoRoot()
         {
             var dir = AppContext.BaseDirectory;
             while (dir != null && !File.Exists(Path.Combine(dir, "SideDesk.slnx")))
