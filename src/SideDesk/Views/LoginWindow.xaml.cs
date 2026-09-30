@@ -102,8 +102,8 @@ namespace SideDesk
                 core.GetDevToolsProtocolEventReceiver("Network.loadingFinished")
                     .DevToolsProtocolEventReceived += OnLoadingFinished;
 
-                // 导航到登录页面（theme 传递宿主当前主题，使登录页按一致的主题风格渲染）
-                core.Navigate($"{LoginUrl}?theme={App.FrontendThemeParam}");
+                // 导航到登录页面（theme 传递宿主当前主题、lang 传递宿主当前语言，使登录/注册页按一致的风格与语言渲染）
+                core.Navigate($"{LoginUrl}?theme={App.FrontendThemeParam}&lang={App.FrontendLangParam}&version={App.FrontendVersionParam}");
             }
             catch (Exception ex)
             {

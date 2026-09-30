@@ -73,6 +73,11 @@ public class DataPollingService : IDisposable
     // 正在轮询中的数据项（防重叠：上一次抓取未完成时跳过本轮，避免重复建连/重复打开页面）
     private static readonly ConcurrentDictionary<string, byte> _pollingItems = new();
 
+    // 插件（extension）模式取数：在途拉取请求 requestId -> 等待扩展 fetchResult 应答的 TCS
+    private static readonly ConcurrentDictionary<string, TaskCompletionSource<(bool ok, string value, string error)>> _extensionFetchPending = new();
+    // 已推送过数据任务清单的扩展连接（同一连接重复 register——切标签页触发——不重推；断线重连是新 clientId 自然重推）
+    private static readonly ConcurrentDictionary<Guid, byte> _tasksPushedClients = new();
+
     // CDP 连接池: key = "{browserId}_{profileId}" 或 "default"
     private readonly Dictionary<string, BrowserConnection> _connections = new();
     private readonly SemaphoreSlim _connectLock = new(1, 1);
@@ -102,8 +107,14 @@ public class DataPollingService : IDisposable
     private static readonly object _appModeWindowsLock = new();
     // app 模式隐藏新窗口（Win32）：--app 常委托给已运行浏览器、启动进程立即退出，拿不到进程窗口句柄；
     // 改为每次启动各自快照白名单（互不干扰），启动后短轮询把新出现的同浏览器窗口 ShowWindow(SW_HIDE)。
-    // 记录被隐藏窗口（句柄 -> 网址）：点击对应数据项时按网址恢复显示
-    private static readonly Dictionary<IntPtr, string> _appModeHiddenHwnds = new();
+    // 记录被隐藏窗口（句柄 -> 窗口信息）：点击对应数据项时按网址/分组恢复显示。
+    // 一个窗口可承载同一看板分组的多个数据点（多 tab），故 Urls 为列表
+    private sealed class HiddenWindow
+    {
+        public string GroupKey = "";        // 看板分组键（有 DashboardGroupId 用之；否则 solo:<Id> 或 url:<首个URL>）
+        public List<string> Urls = new();   // 窗口内全部数据点 URL（多 tab）
+    }
+    private static readonly Dictionary<IntPtr, HiddenWindow> _appModeHiddenHwnds = new();
     // 经 CDP 窗口控制隐藏（最小化）的 app 窗口 target：委托给已运行浏览器的窗口无法用进程句柄隐藏，
     // 改用 CDP Browser.SetWindowBounds 最小化；点击数据项显示时先恢复窗口状态
     private static readonly ConcurrentDictionary<Target.TargetIDType, byte> _cdpHiddenTargets = new();
@@ -328,7 +339,18 @@ public class DataPollingService : IDisposable
     /// </summary>
     public static string GetItemIdentity(DataDashboardItem item)
     {
-        return $"tpl|{item.TemplateId}|{item.BrowserId ?? ""}|{item.ProfileId ?? ""}|{item.TargetUrl}|{item.SelectorType ?? ""}|{item.Selector}|{item.ApiMethod ?? ""}|{item.ResponseExtract ?? ""}".ToLowerInvariant();
+        return $"tpl|{item.TemplateId}|{item.BrowserId ?? ""}|{item.ProfileId ?? ""}|{item.TargetUrl}|{item.SelectorType ?? ""}|{item.Selector}|{item.ApiMethod ?? ""}|{item.ResponseExtract ?? ""}|{item.ApiExtractType ?? ""}".ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// 当前轮询名单中是否已存在同一数据源（同模板/同网址+选择器+提取，且同浏览器+Profile）。
+    /// 身份含 BrowserId/ProfileId：浏览器或 Profile 不一致则身份不同、天然不算重复（允许不同会话并行取数）。
+    /// 供添加入口做重复添加拦截；轮询层去重另由 SyncFromConfigs 兜底（漏加重复项也只跑一个定时器）。
+    /// </summary>
+    public bool IsDuplicateSource(DataDashboardItem probe)
+    {
+        var key = GetItemIdentity(probe);
+        return GetAllItems().Any(rep => GetItemIdentity(rep) == key);
     }
 
     /// <summary>
@@ -391,8 +413,13 @@ public class DataPollingService : IDisposable
             if (manual != null) UpdateItemValue(item, manual);
         }
 
+        // 数据项/看板删除：关闭已无对应数据项的隐藏窗口（看板分组按组存活判断；用户点击显示过的已移出记录，不受影响）
+        CloseOrphanedHiddenWindows();
+
         RebuildTimers();
         Framework.RuntimeLog.Debug($"[DataPolling] SyncFromConfigs: {totalBefore} data items in total, {_items.Count} polling instances after dedup");
+        // 任务清单可能变化：推给已连接扩展（插件模式下由扩展按清单在页面加载/刷新时取数推送）
+        PushTasksToExtensions();
     }
 
     /// <summary>获取当前所有数据项（只读副本引用）</summary>
@@ -618,7 +645,14 @@ public class DataPollingService : IDisposable
             return;
         }
 
+        // 插件模式：不走 CDP；向已连接扩展下发取数请求（扩展按 URL 匹配已打开的标签页执行选择器后经 WS 回传）。
+        // 扩展未连接/页面未打开时保留当前值——页面加载或刷新完成时扩展会按任务清单主动推送，属正常状态而非失败
         var appSettings = ((App)Application.Current).AppSettings;
+        if (string.Equals(appSettings?.DataConnectionMode, "extension", StringComparison.OrdinalIgnoreCase))
+        {
+            await PollViaExtensionAsync(item, appSettings, forceLaunch);
+            return;
+        }
         var key = GetConnectionKey(item);
 
         Framework.RuntimeLog.Debug($"[DataPolling] === polling \"{item.Label}\" === key={key}, url={item.TargetUrl}");
@@ -712,6 +746,259 @@ public class DataPollingService : IDisposable
         }
     }
 
+    // ==================== 插件（extension）模式：经 WS(19191) 由浏览器扩展代取 ====================
+
+    /// <summary>
+    /// 插件模式取数：向所有已连接扩展广播 fetch 请求，等待 fetchResult 应答（20 秒超时）。
+    /// 扩展侧：页面已打开 → 直接刷新该页（回 error=reloading，值在加载完成后经主动推送到达）；
+    /// 页面未打开 → 回 error=tab_not_open，由本方法拉起目标浏览器独立隐藏新窗口（--new-window + profile）。
+    /// 扩展未连接、失败或超时都保留当前值不清零——页面打开/刷新完成时扩展会按任务清单主动推送。
+    /// </summary>
+    private async Task PollViaExtensionAsync(DataDashboardItem item, Settings? appSettings, bool forceLaunch)
+    {
+        var ws = WebSocketServerService.Instance;
+        if (!ws.IsRunning || ws.ClientCount == 0)
+        {
+            Framework.RuntimeLog.Debug($"[DataPolling] ↷ \"{item.Label}\" extension fetch skipped: no extension connected");
+            return;
+        }
+        if (string.IsNullOrEmpty(item.TargetUrl) || string.IsNullOrEmpty(item.Selector))
+        {
+            Framework.RuntimeLog.Debug($"[DataPolling] ↷ \"{item.Label}\" extension fetch skipped: no url/selector");
+            return;
+        }
+
+        var requestId = Guid.NewGuid().ToString("N");
+        var tcs = new TaskCompletionSource<(bool, string, string)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _extensionFetchPending[requestId] = tcs;
+        try
+        {
+            var msg = Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                type = "fetch",
+                requestId,
+                varKey = item.VarKey ?? "",
+                label = item.Label ?? "",
+                url = item.TargetUrl,
+                selector = item.Selector,
+                selectorType = string.IsNullOrEmpty(item.SelectorType) ? "css" : item.SelectorType,
+            });
+            await ws.BroadcastAsync(msg);
+            Framework.RuntimeLog.Debug($"[DataPolling] === extension fetch \"{item.Label}\" === requestId={requestId}, url={item.TargetUrl}");
+
+            var done = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(20)));
+            if (done != tcs.Task)
+            {
+                Framework.RuntimeLog.Debug($"[DataPolling] ✗ extension fetch timeout \"{item.Label}\" (requestId={requestId})");
+                return;
+            }
+            var (ok, value, error) = await tcs.Task;
+            if (!ok)
+            {
+                if (error == "reloading")
+                {
+                    // 扩展正在刷新已打开的页面：值将在加载完成后经主动推送（无 requestId，按 varKey）到达
+                    Framework.RuntimeLog.Debug($"[DataPolling] ↷ \"{item.Label}\" page is being refreshed by extension; value will arrive via push");
+                }
+                else
+                {
+                    Framework.RuntimeLog.Debug($"[DataPolling] ↷ extension fetch failed \"{item.Label}\": {error}");
+                    // 目标页未打开：拉起目标浏览器独立隐藏新窗口（--new-window + profile），
+                    // 加载完成后扩展按任务清单主动推送值
+                    if (error == "tab_not_open")
+                        TryAutoOpenForExtension(item, appSettings, forceLaunch);
+                }
+                return;
+            }
+            ApplyExtensionValue(item, value);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Debug($"[DataPolling] ✗ extension fetch error \"{item.Label}\": {ex.Message}");
+        }
+        finally
+        {
+            _extensionFetchPending.TryRemove(requestId, out _);
+        }
+    }
+
+    /// <summary>
+    /// 插件模式目标页未打开时拉起浏览器：按「看板分组」开一个 --new-window 独立新窗口（带数据项配置的 profile user-data-dir，
+    /// 委托给已运行实例时扩展即在其中，页面加载完成后按任务清单推送值）；同组多个数据点一次开齐为该窗口的多 tab。
+    /// 新窗口经白名单快照 SW_HIDE 隐藏并记录句柄（点击数据项可恢复显示，程序退出/看板整组删除时统一关闭）。
+    /// 尝试次数预算与 CDP 路径一致：每分组最多 MaxAutoOpenAttempts 次，手动「立即刷新」重置。
+    /// </summary>
+    private void TryAutoOpenForExtension(DataDashboardItem item, Settings? appSettings, bool forceLaunch)
+    {
+        if (appSettings == null || string.IsNullOrEmpty(item.TargetUrl)) return;
+
+        // 看板分组：同组多数据点共用一个窗口（多 URL = 多 tab）；无分组则按项独立开窗
+        var groupKey = GetDashboardGroupKey(item);
+        var launchKey = $"extension|{groupKey}";
+        var attempts = _autoLaunchDone.TryGetValue(launchKey, out var tried) ? tried : (byte)0;
+        if (!forceLaunch && attempts >= MaxAutoOpenAttempts)
+        {
+            Framework.RuntimeLog.Debug($"[DataPolling] ↷ dashboard group {groupKey} auto-opened {MaxAutoOpenAttempts} times with no data (extension mode), no more auto-opens (right-click 'Refresh Data Now' to retry)");
+            return;
+        }
+        _autoLaunchDone[launchKey] = forceLaunch ? (byte)1 : (byte)(attempts + 1);
+
+        // 之前拉起的隐藏窗口还活着 → 不重复开窗，只把可能被浏览器重新显示的窗口压回隐藏
+        ReassertHiddenAppWindows(item.TargetUrl);
+        lock (_appModeHiddenHwnds)
+        {
+            if (_appModeHiddenHwnds.Values.Any(w => w.GroupKey == groupKey))
+            {
+                Framework.RuntimeLog.Debug($"[DataPolling] ↷ hidden window for dashboard group {groupKey} still alive, skip relaunch (extension mode)");
+                return;
+            }
+        }
+
+        if (!_launchingItems.TryAdd(launchKey, 0)) return; // 已有启动流程在执行
+        try
+        {
+            var (exePath, userDataDir, _) = ResolveBrowserConfig(item, appSettings);
+            if (string.IsNullOrEmpty(exePath))
+            {
+                Framework.RuntimeLog.Debug($"[DataPolling] ✗ extension auto-open skipped: browser exe not resolved for \"{item.Label}\"");
+                return;
+            }
+            // 收集本看板分组当前全部数据点 URL（去重保序，触发项置首），一次开齐为同一窗口的多 tab
+            var groupUrls = CollectGroupUrls(item, groupKey);
+            if (LaunchAppModeProcess(exePath, userDataDir, item.TargetUrl!, hideWindow: true, useNewWindow: true,
+                    newWindowUrls: groupUrls, groupKey: groupKey) != null)
+                Framework.RuntimeLog.Debug($"[DataPolling] ✓ extension mode: dashboard group launched in hidden new window ({groupUrls.Count} tab(s)): {string.Join(", ", groupUrls)}");
+        }
+        finally
+        {
+            _launchingItems.TryRemove(launchKey, out _);
+        }
+    }
+
+    /// <summary>数据项的看板分组键：有 DashboardGroupId 用之（同批多数据点共享）；否则按项独立（solo:Id）</summary>
+    private static string GetDashboardGroupKey(DataDashboardItem item)
+        => !string.IsNullOrEmpty(item.DashboardGroupId) ? item.DashboardGroupId! : ("solo:" + item.Id);
+
+    /// <summary>收集同一看板分组下当前全部数据点的目标 URL（去重保序；触发项置首，跳过 API 型项）</summary>
+    private List<string> CollectGroupUrls(DataDashboardItem item, string groupKey)
+    {
+        var urls = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? u)
+        {
+            if (string.IsNullOrEmpty(u) || !seen.Add(u!)) return;
+            urls.Add(u!);
+        }
+        Add(item.TargetUrl); // 触发项优先，保证第一个 tab 是它
+        foreach (var other in GetAllItems())
+        {
+            if (!string.IsNullOrEmpty(other.ApiMethod)) continue; // API 型不经浏览器
+            if (GetDashboardGroupKey(other) != groupKey) continue;
+            Add(other.TargetUrl);
+        }
+        return urls;
+    }
+
+    /// <summary>关闭已无对应数据项的隐藏窗口（数据项/看板删除时清理）：
+    /// 看板分组窗口按「组是否仍有存活项」判断（组内部分删除时保留窗口，仅整组删除才关）；
+    /// solo/CDP 窗口（GroupKey=url:..）按 URL 是否仍被引用判断。用户点击显示过的已移出记录，不受影响。</summary>
+    private void CloseOrphanedHiddenWindows()
+    {
+        var liveGroupKeys = new HashSet<string>(GetAllItems().Select(GetDashboardGroupKey), StringComparer.Ordinal);
+        var liveUrls = new HashSet<string>(
+            GetAllItems().Where(i => !string.IsNullOrEmpty(i.TargetUrl)).Select(i => i.TargetUrl!),
+            StringComparer.OrdinalIgnoreCase);
+
+        List<IntPtr> targets;
+        lock (_appModeHiddenHwnds)
+        {
+            targets = _appModeHiddenHwnds
+                .Where(kv => !liveGroupKeys.Contains(kv.Value.GroupKey) && !kv.Value.Urls.Any(u => liveUrls.Contains(u)))
+                .Select(kv => kv.Key).ToList();
+            foreach (var hwnd in targets) _appModeHiddenHwnds.Remove(hwnd);
+        }
+        foreach (var hwnd in targets)
+        {
+            try
+            {
+                if (NativeMethods.IsWindow(hwnd))
+                {
+                    NativeMethods.SendMessage(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                    Framework.RuntimeLog.Debug($"[DataPolling] 🧹 hidden data window closed (item/dashboard removed): hwnd=0x{hwnd.ToInt64():X}");
+                }
+            }
+            catch { }
+        }
+    }
+
+    /// <summary>应用扩展取回的值（提取规则与 CDP 路径一致），并同步全部重复实例</summary>
+    private void ApplyExtensionValue(DataDashboardItem item, string rawValue)
+    {
+        var value = string.IsNullOrWhiteSpace(rawValue) ? "--" : rawValue.Trim();
+        if (value != "--") value = Models.DataDashboardItem.ApplyValueExtract(value, item.ExtractRegex, item.ExtractFormat);
+        UpdateItemValue(item, value);
+        Framework.RuntimeLog.Debug($"[DataPolling] ✓ (extension) \"{item.Label}\" = \"{value}\"");
+    }
+
+    /// <summary>
+    /// 处理扩展经 WS 回传的 fetchResult（App.BackendWs 调用）：
+    /// requestId 命中在途拉取请求则完成之（由 PollViaExtensionAsync 应用值）；
+    /// 无 requestId 视为扩展主动推送（页面加载/刷新完成触发），按 varKey 定位数据项直接落值。
+    /// </summary>
+    public void HandleExtensionFetchResult(string? requestId, string? varKey, bool success, string? value, string? error)
+    {
+        if (!string.IsNullOrEmpty(requestId))
+        {
+            if (_extensionFetchPending.TryRemove(requestId, out var tcs))
+                tcs.TrySetResult((success, value ?? "", error ?? ""));
+            return; // 已消费/超时的拉取应答：不再按 varKey 重复落值
+        }
+        if (!success || string.IsNullOrEmpty(varKey)) return;
+        var item = FindItemByVarKey(varKey);
+        if (item == null)
+        {
+            Framework.RuntimeLog.Debug($"[DataPolling] extension push ignored: no item for varKey={varKey}");
+            return;
+        }
+        ApplyExtensionValue(item, value ?? "");
+    }
+
+    /// <summary>
+    /// 把当前需要扩展代取的数据任务清单推给所有已连接扩展（syncTasks）。
+    /// 扩展收到后：缓存清单；对已打开的匹配标签页立即补推一次；此后页面加载/刷新完成时按清单取数推送。
+    /// 调用时机：配置同步（SyncFromConfigs）、扩展首次 register、扩展主动 getTasks、切换到插件模式。
+    /// </summary>
+    public void PushTasksToExtensions()
+    {
+        try
+        {
+            var ws = WebSocketServerService.Instance;
+            if (!ws.IsRunning || ws.ClientCount == 0) return;
+            var tasks = GetAllItems()
+                .Where(i => string.IsNullOrEmpty(i.ApiMethod) && !string.IsNullOrEmpty(i.TargetUrl) && !string.IsNullOrEmpty(i.Selector))
+                .Select(i => new
+                {
+                    varKey = i.VarKey ?? "",
+                    label = i.Label ?? "",
+                    targetUrl = i.TargetUrl ?? "",
+                    selector = i.Selector ?? "",
+                    selectorType = string.IsNullOrEmpty(i.SelectorType) ? "css" : i.SelectorType,
+                    refreshIntervalSeconds = i.RefreshIntervalSeconds,
+                })
+                .ToList();
+            _ = ws.BroadcastAsync(Newtonsoft.Json.JsonConvert.SerializeObject(new { type = "syncTasks", tasks }));
+            Framework.RuntimeLog.Debug($"[DataPolling] syncTasks pushed to extensions: {tasks.Count} task(s)");
+        }
+        catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] syncTasks push failed: {ex.Message}"); }
+    }
+
+    /// <summary>扩展 register 到达（App.BackendWs 调用）：新连接推一次任务清单；同一连接的重复 register（切标签页触发）不重推</summary>
+    public void OnExtensionRegistered(Guid clientId)
+    {
+        if (!_tasksPushedClients.TryAdd(clientId, 0)) return;
+        PushTasksToExtensions();
+    }
+
     /// <summary>API 请求模式轮询：直接 HTTP GET/POST 取数，不经浏览器</summary>
     private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(20) };
 
@@ -732,7 +1019,7 @@ public class DataPollingService : IDisposable
                 body = await resp.Content.ReadAsStringAsync();
             }
 
-            var value = ExtractApiValue(body, item.ResponseExtract);
+            var value = ExtractApiValue(body, item.ResponseExtract, item.ApiExtractType);
             if (value != "--") value = Models.DataDashboardItem.ApplyValueExtract(value, item.ExtractRegex, item.ExtractFormat);
             UpdateItemValue(item, value);
             Framework.RuntimeLog.Debug($"[DataPolling] ✓ API \"{item.Label}\" = \"{value}\"");
@@ -744,11 +1031,27 @@ public class DataPollingService : IDisposable
         }
     }
 
-    /// <summary>从 API 响应中提取值：按 JSON 路径（如 data.list[0].count）取值；留空返回整个响应；非 JSON 时回退返回原文</summary>
-    private static string ExtractApiValue(string body, string? extract)
+    /// <summary>从 API 响应中提取值：extractType=regex 时按正则首匹配（有分组取首分组）；否则按 JSON 路径（如 data.list[0].count）取值；留空返回整个响应；非 JSON 时回退返回原文</summary>
+    private static string ExtractApiValue(string body, string? extract, string? extractType)
     {
         if (string.IsNullOrWhiteSpace(extract))
             return string.IsNullOrWhiteSpace(body) ? "--" : body.Trim();
+        // 正则提取：首个匹配；含捕获组时取首分组，否则取整段匹配
+        if (string.Equals(extractType, "regex", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(body, extract);
+                if (!m.Success) return "--";
+                var text = m.Groups.Count > 1 ? m.Groups[1].Value : m.Value;
+                return string.IsNullOrWhiteSpace(text) ? "--" : text;
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[DataPolling] regex extraction failed ({extract}): {ex.Message}");
+                return "--";
+            }
+        }
         try
         {
             var token = Newtonsoft.Json.Linq.JToken.Parse(body).SelectToken(extract);
@@ -1281,12 +1584,25 @@ public class DataPollingService : IDisposable
 
     /// <summary>启动 app 模式浏览器进程（干净独立窗口，无地址栏/标签栏）。启动成功返回进程，失败返回 null。
     /// hideWindow=true 时（数据卡片后台抓取）在窗口出现后用 ShowWindow(SW_HIDE) 隐藏，不占用屏幕。
-    /// hideFromTaskbar=true 时（点击数据项打开）在窗口出现后设为工具窗口样式，不在任务栏显示。</summary>
-    private static Process? LaunchAppModeProcess(string exePath, string userDataDir, string url, bool hideWindow = false, bool hideFromTaskbar = false)
+    /// hideFromTaskbar=true 时（点击数据项打开）在窗口出现后设为工具窗口样式，不在任务栏显示。
+    /// useNewWindow + newWindowUrls：一个 --new-window 窗口内开多个 URL 作为多 tab（同看板分组多数据点共用一窗）。</summary>
+    private static Process? LaunchAppModeProcess(string exePath, string userDataDir, string url, bool hideWindow = false, bool hideFromTaskbar = false, bool useNewWindow = false, IReadOnlyList<string>? newWindowUrls = null, string? groupKey = null)
     {
         try
         {
-            var args = $"--app=\"{url}\"";
+            // 窗口内实际承载的 URL 列表：--new-window 多 URL 时用传入组，否则单个 url
+            var winUrls = (useNewWindow && newWindowUrls != null && newWindowUrls.Count > 0)
+                ? newWindowUrls.ToList()
+                : new List<string> { url };
+            // --new-window：普通独立新窗口（插件模式用：页面在用户浏览器实例内加载，扩展内容脚本可注入并推送值；多 URL = 多 tab）；
+            // --app：无地址栏的干净应用窗口（CDP 模式用）
+            var args = useNewWindow
+                ? "--new-window " + string.Join(" ", winUrls.Select(u => $"\"{u}\""))
+                : $"--app=\"{url}\"";
+            // 后台抓取窗口：创建即落在屏幕外（-32000,-32000），消除“先可见再 SW_HIDE”的肉眼闪烁；
+            // 新建进程与委托给已运行浏览器的新窗口都会消费本次命令行；浏览器不认该开关时由监视器兜底
+            if (hideWindow)
+                args += " --window-position=-32000,-32000";
             if (!string.IsNullOrEmpty(userDataDir))
                 args += $" --user-data-dir=\"{userDataDir}\"";
 
@@ -1295,7 +1611,9 @@ public class DataPollingService : IDisposable
                 FileName = exePath,
                 Arguments = args,
                 UseShellExecute = false,
-                CreateNoWindow = true
+                CreateNoWindow = true,
+                // STARTF_USESHOWWINDOW + SW_HIDE：浏览器若尊重启动显示状态则首帧即隐藏（与 off-screen 双保险）
+                WindowStyle = hideWindow ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal
             };
             // 启动前快照该浏览器的已有窗口（每次启动各自持有，避免并发启动互相污染白名单）；
             // 启动后新出现的同浏览器窗口即为我们打开的 app 窗口（隐藏或去任务栏都靠它识别）
@@ -1313,7 +1631,7 @@ public class DataPollingService : IDisposable
                 {
                     // 双保险：进程自持 → 拿到窗口句柄直接隐藏；委托给已运行浏览器（进程退出）→ 枚举监视器兜底
                     _ = Task.Run(() => HideAppWindowWhenReadyAsync(proc));
-                    _ = Task.Run(() => HideNewBrowserWindowsWatcherAsync(browserName, url, whitelist!));
+                    _ = Task.Run(() => HideNewBrowserWindowsWatcherAsync(browserName, winUrls, groupKey ?? "", whitelist!));
                 }
                 else if (hideFromTaskbar)
                 {
@@ -1337,7 +1655,7 @@ public class DataPollingService : IDisposable
     {
         try
         {
-            for (int i = 0; i < 40; i++) // 最长约 8 秒
+            for (int i = 0; i < 60; i++) // 最长约 9 秒
             {
                 bool exited;
                 try { exited = proc.HasExited; } catch { exited = true; }
@@ -1349,7 +1667,7 @@ public class DataPollingService : IDisposable
                     Framework.RuntimeLog.Debug("[DataPolling] 🙈 app-mode window hidden (background window of data module; click the data item to show again)");
                     return;
                 }
-                await Task.Delay(200);
+                await Task.Delay(i < 20 ? 50 : 200); // 前 1 秒高频，压缩隐藏前的可见残留
             }
         }
         catch (Exception ex)
@@ -1390,11 +1708,11 @@ public class DataPollingService : IDisposable
     /// <summary>app 模式启动后的新窗口监视器：短时间内反复枚举，把白名单之外新出现的浏览器窗口
     /// 用 ShowWindow(SW_HIDE) 隐藏。不依赖启动进程句柄——窗口委托给已运行浏览器（进程已退出）也能藏住。
     /// 白名单为本次启动的启动前快照，不受其他并发启动影响。</summary>
-    private static async Task HideNewBrowserWindowsWatcherAsync(string browserName, string url, List<IntPtr> whitelist)
+    private static async Task HideNewBrowserWindowsWatcherAsync(string browserName, List<string> urls, string groupKey, List<IntPtr> whitelist)
     {
         try
         {
-            for (int i = 0; i < 100; i++) // 最长约 20 秒，覆盖页面加载/委托延迟
+            for (int i = 0; i < 120; i++) // 最长约 18 秒，覆盖页面加载/委托延迟
             {
                 NativeMethods.EnumWindows((hwnd, _) =>
                 {
@@ -1404,13 +1722,20 @@ public class DataPollingService : IDisposable
                         if (whitelist.Contains(hwnd)) return true;
                         if (!IsBrowserTopWindow(hwnd, browserName)) return true;
                         NativeMethods.ShowWindow(hwnd, NativeMethods.SW_HIDE);
-                        lock (_appModeHiddenHwnds) { _appModeHiddenHwnds[hwnd] = url; }
-                        Framework.RuntimeLog.Debug($"[DataPolling] 🙈 newly opened app-mode window hidden (hwnd=0x{hwnd.ToInt64():X}); click the data item to show again");
+                        lock (_appModeHiddenHwnds)
+                        {
+                            _appModeHiddenHwnds[hwnd] = new HiddenWindow
+                            {
+                                GroupKey = string.IsNullOrEmpty(groupKey) ? ("url:" + (urls.FirstOrDefault() ?? "")) : groupKey,
+                                Urls = new List<string>(urls)
+                            };
+                        }
+                        Framework.RuntimeLog.Debug($"[DataPolling] 🙈 newly opened app-mode window hidden (hwnd=0x{hwnd.ToInt64():X}, {urls.Count} tab(s)); click the data item to show again");
                     }
                     catch { }
                     return true;
                 }, IntPtr.Zero);
-                await Task.Delay(200);
+                await Task.Delay(i < 40 ? 50 : 200); // 前 2 秒高频：浏览器不认 off-screen 开关时尽快藏住，压缩闪烁
             }
         }
         catch (Exception ex)
@@ -1474,7 +1799,7 @@ public class DataPollingService : IDisposable
         List<IntPtr> targets;
         lock (_appModeHiddenHwnds)
         {
-            targets = _appModeHiddenHwnds.Where(kv => UrlMatches(kv.Value, url)).Select(kv => kv.Key).ToList();
+            targets = _appModeHiddenHwnds.Where(kv => kv.Value.Urls.Any(u => UrlMatches(u, url))).Select(kv => kv.Key).ToList();
         }
         foreach (var hwnd in targets)
         {
@@ -1498,7 +1823,7 @@ public class DataPollingService : IDisposable
         List<IntPtr> targets;
         lock (_appModeHiddenHwnds)
         {
-            targets = _appModeHiddenHwnds.Where(kv => UrlMatches(kv.Value, url)).Select(kv => kv.Key).ToList();
+            targets = _appModeHiddenHwnds.Where(kv => kv.Value.Urls.Any(u => UrlMatches(u, url))).Select(kv => kv.Key).ToList();
         }
         if (targets.Count == 0) return false;
         bool shown = false;
@@ -1511,6 +1836,7 @@ public class DataPollingService : IDisposable
                     lock (_appModeHiddenHwnds) { _appModeHiddenHwnds.Remove(hwnd); }
                     continue;
                 }
+                BringOnScreenIfOffScreen(hwnd); // 创建时在屏幕外的窗口，恢复显示前先移回可见区域
                 NativeMethods.ShowWindow(hwnd, NativeMethods.SW_SHOW);
                 NativeMethods.SetForegroundWindow(hwnd);
                 HideWindowFromTaskbar(hwnd); // 数据卡片窗口恢复显示后仍不进任务栏
@@ -1521,6 +1847,26 @@ public class DataPollingService : IDisposable
         }
         if (shown) Framework.RuntimeLog.Debug($"[DataPolling] ✓ hidden app-mode window shown: {url}");
         return shown;
+    }
+
+    /// <summary>恢复显示时把屏幕外窗口（-32000,-32000 创建的后台抓取窗口）移回主屏可见区居中；已在屏内的窗口不动。</summary>
+    private static void BringOnScreenIfOffScreen(IntPtr hwnd)
+    {
+        try
+        {
+            if (!NativeMethods.GetWindowRect(hwnd, out var rc)) return;
+            var wa = new RECT();
+            if (!NativeMethods.SystemParametersInfo(NativeMethods.SPI_GETWORKAREA, 0, ref wa, 0)) return;
+            // 完全落在可见区外才算屏幕外（含 -32000 创建位）
+            bool off = rc.Right <= wa.Left || rc.Left >= wa.Right || rc.Bottom <= wa.Top || rc.Top >= wa.Bottom;
+            if (!off) return;
+            int w = rc.Width is >= 200 and <= 4096 ? rc.Width : 1024;
+            int h = rc.Height is >= 150 and <= 4096 ? rc.Height : 768;
+            int x = wa.Left + Math.Max(0, (wa.Right - wa.Left - w) / 2);
+            int y = wa.Top + Math.Max(0, (wa.Bottom - wa.Top - h) / 2);
+            NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, x, y, w, h, 0);
+        }
+        catch { }
     }
 
     /// <summary>判断页面所在窗口是否为单标签窗口（app 模式窗口的特征）：
@@ -1630,27 +1976,78 @@ public class DataPollingService : IDisposable
         _ = OpenOrShowAppModeAsync(item!);
     }
 
-    /// <summary>先尝试显示已打开的 app 窗口；没有才启动新窗口，启动成功后记录 target 供下次复用</summary>
+    /// <summary>先尝试显示已打开的 app 窗口；没有才启动新窗口，启动成功后记录 target 供下次复用。
+    /// 插件模式：优先复用之前 --new-window 拉起的窗口（含隐藏窗口，上面第 1/2 步已覆盖）；
+    /// 其次请扩展把浏览器里已打开的匹配标签页切到前台（含用户自己开的页）；
+    /// 都没有才以 --new-window 新开可见窗口（与取数窗口同形态，便于直接查看页面出了什么问题）</summary>
     private async Task OpenOrShowAppModeAsync(DataDashboardItem item)
     {
         if (await TryShowOpenedAppWindowAsync(item)) return;
 
         var appSettings = ((App)Application.Current).AppSettings;
+        var isExtensionMode = string.Equals(appSettings?.DataConnectionMode, "extension", StringComparison.OrdinalIgnoreCase);
+
+        // 插件模式：请扩展把已打开的匹配标签页切到前台（可能是用户自己开的页，避免重复开窗）
+        if (isExtensionMode && await RequestExtensionShowTabAsync(item.TargetUrl)) return;
+
         var (exePath, userDataDir, _) = ResolveBrowserConfig(item, appSettings);
 
         // 未指定 Profile 时，自动检测浏览器默认 User Data 目录以复用登录态
         if (string.IsNullOrEmpty(userDataDir) && !string.IsNullOrEmpty(exePath))
             userDataDir = DetectDefaultUserDataDir(exePath);
 
-        // 优先用数据项配置的浏览器 + Profile 以 app 模式打开（复用登录态）；窗口不进任务栏
-        if (!string.IsNullOrEmpty(exePath) && LaunchAppModeProcess(exePath, userDataDir, item.TargetUrl, hideFromTaskbar: true) != null)
+        // 优先用数据项配置的浏览器 + Profile 打开（复用登录态）；窗口不进任务栏。
+        // 插件模式用 --new-window（与取数窗口同形态），其余用 --app
+        if (!string.IsNullOrEmpty(exePath) && LaunchAppModeProcess(exePath, userDataDir, item.TargetUrl, hideFromTaskbar: true, useNewWindow: isExtensionMode) != null)
         {
-            await RecordClickedAppTargetAsync(item);
+            // CDP target 记录仅对 CDP 模式有意义（插件模式下等不到 CDP 连接，白白耗时 8 秒）
+            if (!isExtensionMode) await RecordClickedAppTargetAsync(item);
             return;
         }
 
         // 回退：找不到浏览器或启动失败 → 系统默认方式打开
         try { Process.Start(new ProcessStartInfo(item.TargetUrl) { UseShellExecute = true }); } catch { }
+    }
+
+    /// <summary>待应答的 showTab 请求（requestId → 扩展是否成功把标签页切到前台）</summary>
+    private static readonly ConcurrentDictionary<string, TaskCompletionSource<bool>> _showTabPending = new();
+
+    /// <summary>插件模式：请扩展把匹配 URL 的已打开标签页切到前台（showTab/showTabResult，3 秒超时），
+    /// 成功返回 true。用于点击数据项时直接展示取数页面（含登录态/报错现场），方便排查数据问题</summary>
+    private static async Task<bool> RequestExtensionShowTabAsync(string url)
+    {
+        var ws = WebSocketServerService.Instance;
+        if (!ws.IsRunning || ws.ClientCount == 0 || string.IsNullOrEmpty(url)) return false;
+
+        var requestId = Guid.NewGuid().ToString("N");
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _showTabPending[requestId] = tcs;
+        try
+        {
+            await ws.BroadcastAsync(Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                type = "showTab",
+                requestId,
+                url
+            }));
+            var done = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(3)));
+            var ok = done == tcs.Task && await tcs.Task;
+            if (!ok) Framework.RuntimeLog.Debug($"[DataPolling] showTab no matching tab: {url}");
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Debug($"[DataPolling] showTab failed: {ex.Message}");
+            return false;
+        }
+        finally { _showTabPending.TryRemove(requestId, out _); }
+    }
+
+    /// <summary>处理扩展的 showTabResult 应答（App.BackendWs 调用）</summary>
+    public void HandleExtensionShowTabResult(string? requestId, bool success)
+    {
+        if (string.IsNullOrEmpty(requestId)) return;
+        if (_showTabPending.TryRemove(requestId, out var tcs)) tcs.TrySetResult(success);
     }
 
     /// <summary>查找已打开的 app 模式窗口并显示：优先用启动进程句柄直接激活（我们打开的窗口），
@@ -1929,6 +2326,24 @@ public class DataPollingService : IDisposable
         foreach (var p in _launchedProcesses)
         {
             try { if (!p.HasExited) p.Kill(); } catch { }
+        }
+
+        // 关闭本服务以隐藏方式打开的数据窗口（含插件模式 --new-window 拉起的；委托给已运行浏览器、
+        // 启动进程已退出的窗口只能按记录的句柄关，不能杀用户浏览器进程）
+        List<IntPtr> hiddenHwnds;
+        lock (_appModeHiddenHwnds)
+        {
+            hiddenHwnds = _appModeHiddenHwnds.Keys.ToList();
+            _appModeHiddenHwnds.Clear();
+        }
+        foreach (var hwnd in hiddenHwnds)
+        {
+            try
+            {
+                if (NativeMethods.IsWindow(hwnd))
+                    NativeMethods.SendMessage(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch { }
         }
 
         lock (_connections)

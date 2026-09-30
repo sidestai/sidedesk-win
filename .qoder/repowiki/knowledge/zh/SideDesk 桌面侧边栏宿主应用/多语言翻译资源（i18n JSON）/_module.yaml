@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: langs
+title: 多语言翻译资源（i18n JSON）
+scope:
+    - langs/
+source_files: []
+depends_on: []
+related_to: []

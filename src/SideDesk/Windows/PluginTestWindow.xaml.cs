@@ -36,7 +36,7 @@ public partial class PluginTestWindow : Window
             return;
         }
 
-        txtTitle.Text = $"🧪 {plugin.Config.Icon} {plugin.Config.Name} v{plugin.Config.Version}";
+        txtTitle.Text = $"🧪 {plugin.Config.Icon} {plugin.Config.DisplayName} v{plugin.Config.Version}";
 
         var ui = loader.CreatePluginUI(_pluginId);
         if (ui == null)

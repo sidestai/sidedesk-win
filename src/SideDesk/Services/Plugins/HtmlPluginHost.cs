@@ -49,6 +49,7 @@ public class HtmlPluginHost : UserControl, IDisposable
 
         Loaded += HtmlPluginHost_Loaded;
         App.ThemeChanged += OnAppThemeChanged;
+        Framework.Lang.Changed += OnAppLanguageChanged;
     }
 
     /// <summary>插件专属虚拟主机名（id 中非法字符替换为连字符，保证可作为主机名）</summary>
@@ -97,8 +98,8 @@ public class HtmlPluginHost : UserControl, IDisposable
 
             core.WebMessageReceived += Core_WebMessageReceived;
 
-            // 导航到模块/设置页（主题参数沿用 App.FrontendThemeParam 约定）
-            core.Navigate($"https://{_virtualHost}/{_htmlFile}?theme={App.FrontendThemeParam}");
+            // 导航到模块/设置页（主题参数沿用 App.FrontendThemeParam 约定；lang 为宿主当前界面语言）
+            core.Navigate($"https://{_virtualHost}/{_htmlFile}?theme={App.FrontendThemeParam}&lang={Uri.EscapeDataString(Framework.Lang.Current)}");
             _initialized = true;
         }
         catch (Exception ex)
@@ -328,7 +329,7 @@ public class HtmlPluginHost : UserControl, IDisposable
         catch (Exception ex) { Framework.RuntimeLog.Debug($"[HtmlPluginHost] post response failed: {ex.Message}"); }
     }
 
-    // ==================== 主题广播 ====================
+    // ==================== 主题/语言广播 ====================
 
     private void OnAppThemeChanged()
     {
@@ -349,6 +350,26 @@ public class HtmlPluginHost : UserControl, IDisposable
         else Dispatcher.BeginInvoke(broadcast);
     }
 
+    /// <summary>宿主语言切换 → 广播 languageChanged 事件（data.lang 为完整语言代码，如 zh-CN / en）</summary>
+    private void OnAppLanguageChanged()
+    {
+        if (_disposed) return;
+        Action broadcast = () =>
+        {
+            if (_disposed || !_initialized || _webView.CoreWebView2 == null) return;
+            var evt = new JObject
+            {
+                ["v"] = 1,
+                ["event"] = "languageChanged",
+                ["data"] = new JObject { ["lang"] = Framework.Lang.Current }
+            };
+            try { _webView.CoreWebView2.PostWebMessageAsJson(evt.ToString(Formatting.None)); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[HtmlPluginHost] broadcast language failed: {ex.Message}"); }
+        };
+        if (Dispatcher.CheckAccess()) broadcast();
+        else Dispatcher.BeginInvoke(broadcast);
+    }
+
     // ==================== 释放 ====================
 
     public void Dispose()
@@ -356,6 +377,7 @@ public class HtmlPluginHost : UserControl, IDisposable
         if (_disposed) return;
         _disposed = true;
         App.ThemeChanged -= OnAppThemeChanged;
+        Framework.Lang.Changed -= OnAppLanguageChanged;
         try
         {
             var core = _webView.CoreWebView2;

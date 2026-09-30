@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: window_utilities
+title: SideDesk Windows 窗口工具集
+scope:
+    - Windows/
+source_files: []
+depends_on: []
+related_to: []

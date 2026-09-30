@@ -1,0 +1,11 @@
+schema_version: 1
+module_path: window_utilities/team_library_window
+title: 团队组件库窗口
+scope:
+    - Windows/TeamLibraryWindow.xaml
+    - Windows/TeamLibraryWindow.xaml.cs
+source_files: []
+depends_on: []
+related_to:
+    - path: dialogs
+    - path: services/http_log

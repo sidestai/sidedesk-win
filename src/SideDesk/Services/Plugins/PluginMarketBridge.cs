@@ -213,7 +213,7 @@ public static class PluginMarketBridge
             await DispatcherInvoke(() => loaded = PluginLoaderService.Instance.LoadDevPlugin(targetDir));
 
             if (loaded != null)
-                Notify(true, Framework.Lang.TF("market.pluginInstalledSuccess", loaded.Config.Name), notifyTitle);
+                Notify(true, Framework.Lang.TF("market.pluginInstalledSuccess", loaded.Config.DisplayName), notifyTitle);
             else
                 Notify(false, Framework.Lang.T("market.pluginInstalledLoadFailedRetry"), notifyTitle);
 

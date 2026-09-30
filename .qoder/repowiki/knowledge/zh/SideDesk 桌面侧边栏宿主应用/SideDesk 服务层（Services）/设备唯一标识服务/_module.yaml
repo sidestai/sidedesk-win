@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: services/device_id_service
+title: 设备唯一标识服务
+scope:
+    - Services/DeviceIdService.cs
+source_files: []
+depends_on: []
+related_to: []

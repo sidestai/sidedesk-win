@@ -126,6 +126,10 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 { "v": 1, "event": "themeChanged", "data": { "theme": "dark" } }
 ```
 
+```json
+{ "v": 1, "event": "languageChanged", "data": { "lang": "en" } }
+```
+
 **错误码**
 
 | code | 含义 |
@@ -164,6 +168,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | 事件 | data | 触发时机 |
 |---|---|---|
 | `themeChanged` | `{ "theme": "dark" \| "light" }` | 宿主主题切换时（挂接全局 `App.ThemeChanged`），取值为 `App.FrontendThemeParam` |
+| `languageChanged` | `{ "lang": "zh-CN" \| "en" \| ... }` | 宿主界面语言切换时（挂接 `Lang.Changed`），取值为 `Lang.Current` 完整语言代码 |
 
 ### 6.4 安全红线
 
@@ -173,9 +178,9 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 
 ## 7. 主题与语言
 
-- **初始主题**：模块页 / 设置页导航地址附带 `?theme=dark|light`（沿用宿主 `App.FrontendThemeParam` 约定，与登录页、市场页等内嵌前端一致）。插件从 `location.search` 读取。
-- **运行中切换**：宿主切换主题时广播 `themeChanged` 事件，插件经 `onEvent` 订阅并即时适配（示例插件以 `data-theme` 属性切换 CSS 变量）。
-- **多语言**：本期宿主不向 html 插件提供词条服务。插件自行内嵌多语言（建议：按 `navigator.language` 自选文案，或经 `getConfig` 持久化用户语言偏好）。
+- **初始主题/语言**：模块页 / 设置页导航地址附带 `?theme=dark|light&lang=<语言代码>`（主题沿用宿主 `App.FrontendThemeParam` 约定；`lang` 为 `Lang.Current`，如 `zh-CN` / `en`）。插件从 `location.search` 读取。
+- **运行中切换**：宿主切换主题/语言时分别广播 `themeChanged` / `languageChanged` 事件，插件经 `onEvent` 订阅并即时适配（示例插件以 `data-theme` 属性切换 CSS 变量）。
+- **多语言**：宿主不提供词条服务，插件自行内嵌多语言词典，按 `?lang=` / `languageChanged` 选词（可用前缀匹配回落，如 `zh` 命中 `zh-CN`/`zh-TW`）；也可经 `getConfig` 持久化用户语言偏好。
 
 ## 8. 生命周期
 

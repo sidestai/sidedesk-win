@@ -86,6 +86,12 @@
       "docRef": ""
     },
     {
+      "name": "DataConnectionModeChosen",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "用户是否已明确选择过数据卡片连接方式（对话框确认或设置页切换）；未选择时首次添加数据看板卡片会弹选择对话框",
+      "docRef": ""
+    },
+    {
       "name": "DesktopId",
       "file": "src/SideDesk/Settings.cs",
       "summary": "",
@@ -426,6 +432,12 @@
       "name": "BrowserConnection",
       "file": "src/SideDesk/Services/DataPollingService.cs",
       "summary": "浏览器 CDP 连接（按 browserId+profileId 分组）",
+      "docRef": ""
+    },
+    {
+      "name": "BrowserExtensionService",
+      "file": "src/SideDesk/Services/BrowserExtensionService.cs",
+      "summary": "浏览器扩展管理服务：负责 SideDesk Chrome Extension 的下载、hash 校验、解压部署与浏览器注册表注册/卸载",
       "docRef": ""
     },
     {
@@ -771,6 +783,12 @@
       "docRef": "docs/plugins.md"
     },
     {
+      "name": "PluginHostInfo",
+      "file": "src/SideDesk/Services/Plugins/PluginHostInfo.cs",
+      "summary": "插件宿主配置查询门面 供 DLL 插件静态查询当前语言/主题/宿主版本并订阅变更事件",
+      "docRef": "docs/plugins.md"
+    },
+    {
       "name": "PluginLoaderService",
       "file": "src/SideDesk/Services/Plugins/PluginLoaderService.cs",
       "summary": "插件加载与管理服务 扫描 plugins 目录，读取 plugin.json 配置，加载 DLL 并实例化插件",
@@ -1028,6 +1046,7 @@
     "AgentGateway",
     "AppBar",
     "BackendWS",
+    "BrowserExtension",
     "CDP",
     "ClipboardService",
     "CloudSync",
@@ -1047,6 +1066,7 @@
     "NativeModePanel",
     "OAuth",
     "PluginLoader",
+    "Render",
     "SenseVoice",
     "Settings",
     "SidebarPanel",

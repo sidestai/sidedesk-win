@@ -37,9 +37,10 @@ public partial class App : Application
                         var value = (string?)obj["value"] ?? "";
                         var url = (string?)obj["url"] ?? "";
                         var requestId = (string?)obj["requestId"] ?? "";
+                        var varKey = (string?)obj["varKey"] ?? "";
                         var error = (string?)obj["error"] ?? "";
 
-                        Framework.RuntimeLog.Debug($"[App] fetchResult: success={success}, label={label}, value={value}, requestId={requestId}");
+                        Framework.RuntimeLog.Debug($"[App] fetchResult: success={success}, label={label}, value={value}, requestId={requestId}, varKey={varKey}");
 
                         // 回调给注册的 UI 组件（更新数据看板值）
                         if (!string.IsNullOrEmpty(requestId) && _fetchCallbacks.TryRemove(requestId, out var cb))
@@ -48,7 +49,8 @@ public partial class App : Application
                         }
                         else
                         {
-                            Framework.RuntimeLog.Debug($"[App] no callback found for requestId: {requestId}");
+                            // 数据轮询服务：在途拉取应答（requestId 命中）或扩展主动推送（无 requestId，按 varKey 落值）
+                            DataPollingService.Instance.HandleExtensionFetchResult(requestId, varKey, success, value, error);
                         }
 
                         return; // fetchResult 不弹窗，由回调更新UI
@@ -62,7 +64,18 @@ public partial class App : Application
                         int? tabId = obj["tabId"] != null ? (int?)obj["tabId"] : null;
                         Services.WebSocketServerService.Instance.UpdateClientInfo(clientId, uniqId, title, url, tabId);
                         Framework.RuntimeLog.Debug($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
+                        // 新扩展连接：推一次数据任务清单（页面加载/刷新完成时扩展按清单取数推送）
+                        DataPollingService.Instance.OnExtensionRegistered(clientId);
                         return; // register 不弹窗
+                    }
+
+                    if (msgType == "showTabResult")
+                    {
+                        // 点击数据项时请扩展把匹配标签页切到前台的应答
+                        var requestId = (string?)obj["requestId"] ?? "";
+                        var success = (bool?)obj["success"] ?? false;
+                        DataPollingService.Instance.HandleExtensionShowTabResult(requestId, success);
+                        return; // showTabResult 不弹窗
                     }
 
                     // ========== 插件编辑器桥接消息 ==========
@@ -121,6 +134,12 @@ public partial class App : Application
                     if (msgType == "getTeams")
                     {
                         HandleGetTeams(clientId);
+                        return;
+                    }
+                    if (msgType == "getTasks")
+                    {
+                        // 扩展（重）连接后主动索取数据任务清单
+                        DataPollingService.Instance.PushTasksToExtensions();
                         return;
                     }
                 }
@@ -755,6 +774,8 @@ public partial class App : Application
                 var varKeys = new List<string>();
                 string? displayId = null;
                 string? legacyItemId = null;
+                // v2 多选器看板：同批创建的全部数据点 + 展示卡共享一个分组ID（自动开窗时同组共用一个 --new-window 窗口，多 URL = 多 tab）
+                string? dashboardGroupId = isV2 ? Guid.NewGuid().ToString() : null;
 
                 if (isV2)
                 {
@@ -797,6 +818,24 @@ public partial class App : Application
                 }
 
                 // ---- 后台轮询数据项：每个选择器一个（v2 带变量名） ----
+                // 重复添加拦截：同一数据源（同网址+选择器，且同浏览器+Profile）已存在则拒绝；浏览器或 Profile 不一致则身份不同、允许。
+                // probe 只填参与身份的字段，与 GetItemIdentity 口径一致（协议层文本沿用英文先例）
+                foreach (var s in selectors)
+                {
+                    var probe = new Models.DataDashboardItem
+                    {
+                        TargetUrl = s.TargetUrl,
+                        Selector = s.Selector,
+                        SelectorType = s.SelectorType,
+                        BrowserId = browserId,
+                        ProfileId = profileId
+                    };
+                    if (Services.DataPollingService.Instance.IsDuplicateSource(probe))
+                    {
+                        await SendAddDashboardResult(clientId, false, null, null, $"same data source already added (same browser and profile): {s.TargetUrl}");
+                        return;
+                    }
+                }
                 foreach (var s in selectors)
                 {
                     var item = new Models.DataDashboardItem
@@ -813,7 +852,8 @@ public partial class App : Application
                         TeamName = teamName,
                         RefreshIntervalSeconds = s.Refresh >= 5 ? s.Refresh : 60,
                         ExtractRegex = string.IsNullOrEmpty(s.ExtractRegex) ? null : s.ExtractRegex,
-                        ExtractFormat = string.IsNullOrEmpty(s.ExtractFormat) ? null : s.ExtractFormat
+                        ExtractFormat = string.IsNullOrEmpty(s.ExtractFormat) ? null : s.ExtractFormat,
+                        DashboardGroupId = dashboardGroupId
                     };
                     WindowConfigs.BackgroundDashboardItems.Add(item);
                     if (isV2) varKeys.Add(s.VarKey);
@@ -834,6 +874,7 @@ public partial class App : Application
                         ProfileId = profileId,
                         TeamId = teamId,
                         TeamName = teamName,
+                        DashboardGroupId = dashboardGroupId,
                     };
                     if (style != null)
                     {
@@ -875,7 +916,12 @@ public partial class App : Application
                 WindowConfigs.Save();
                 Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
                 // 面板重建须在 UI 线程执行
-                Dispatcher.BeginInvoke(new Action(() => RefreshAllNativePanels()));
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    RefreshAllNativePanels();
+                    // 已打开的设置窗（我的数据看板列表/模板列表）同步刷新，否则停留旧列表
+                    SettingsWindow.Instance?.RefreshDashboardViews();
+                }));
 
                 await SendAddDashboardResult(clientId, true, displayId ?? legacyItemId, varKeys, null);
             }

@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: services/theme_manager
+title: JSON 自定义主题管理器
+scope:
+    - Services/ThemeManager.cs
+source_files: []
+depends_on: []
+related_to:
+    - path: themes

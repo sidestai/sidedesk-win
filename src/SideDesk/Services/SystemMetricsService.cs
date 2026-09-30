@@ -20,6 +20,10 @@ public class SystemMetrics
     public double NetDownBytesPerSec;
     /// <summary>全部已启用非回环网卡合计上行速率（字节/秒）。</summary>
     public double NetUpBytesPerSec;
+    /// <summary>今日累计下行字节（本地 00:00 起；进程当日启动晚于 00:00 时自启动时刻起算）。</summary>
+    public double NetTotalDownBytes;
+    /// <summary>今日累计上行字节（本地 00:00 起；进程当日启动晚于 00:00 时自启动时刻起算）。</summary>
+    public double NetTotalUpBytes;
 }
 
 /// <summary>
@@ -51,6 +55,10 @@ public sealed class SystemMetricsService : IDisposable
     private long _prevRecv, _prevSent;
     private DateTime _prevNetTime;
     private bool _hasNetPrev;
+
+    // 网络：今日累计流量（本地日期变更时清零重累）
+    private DateTime _netDayDate;
+    private double _netTotalDown, _netTotalUp;
 
     private const int IntervalMs = 2000;
 
@@ -114,10 +122,24 @@ public sealed class SystemMetricsService : IDisposable
                 double sec = (now - _prevNetTime).TotalSeconds;
                 if (sec > 0.05)
                 {
-                    m.NetDownBytesPerSec = Math.Max(0, recv - _prevRecv) / sec;
-                    m.NetUpBytesPerSec = Math.Max(0, sent - _prevSent) / sec;
+                    double dDown = Math.Max(0, recv - _prevRecv);
+                    double dUp = Math.Max(0, sent - _prevSent);
+                    m.NetDownBytesPerSec = dDown / sec;
+                    m.NetUpBytesPerSec = dUp / sec;
+                    // 今日累计：跨本地 00:00 清零重累（网卡原始计数自开机起算，无法回溯当日启动前流量）
+                    var today = DateTime.Now.Date;
+                    if (today != _netDayDate)
+                    {
+                        _netDayDate = today;
+                        _netTotalDown = 0;
+                        _netTotalUp = 0;
+                    }
+                    _netTotalDown += dDown;
+                    _netTotalUp += dUp;
                 }
             }
+            m.NetTotalDownBytes = _netTotalDown;
+            m.NetTotalUpBytes = _netTotalUp;
             _prevRecv = recv; _prevSent = sent; _prevNetTime = now; _hasNetPrev = true;
 
             Last = m;

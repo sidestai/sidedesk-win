@@ -289,5 +289,26 @@
   "默认浏览器（{0}）": { "key": "common.defaultBrowserNamed", "en": "Default browser ({0})" },
   "多开Profile": { "key": "settings.addMultiProfile", "en": "Multi-Instance Profile" },
   "进入个人后台": { "key": "settings.enterUserConsole", "en": "Open Personal Console" },
-  "还有{0}个快捷窗口没有关闭，您确定要关闭这些窗口吗？": { "key": "exit.closeQuickWindowsConfirm", "en": "{0} quick window(s) are still open. Are you sure you want to close them?" }
+  "还有{0}个快捷窗口没有关闭，您确定要关闭这些窗口吗？": { "key": "exit.closeQuickWindowsConfirm", "en": "{0} quick window(s) are still open. Are you sure you want to close them?" },
+
+  "数据点位": { "key": "data.dataPoints", "en": "Data Points" },
+  "数据点 {0}": { "key": "data.dataPointIndex", "en": "Data Point {0}" },
+  "＋ 添加数据点": { "key": "data.addDataPoint", "en": "+ Add Data Point" },
+  "目标网址（留空则使用模板级网址）": { "key": "data.pointUrlOptional", "en": "Target URL (leave empty to use the template-level URL)" },
+  "正则后过滤（可选）": { "key": "settings.extractRegexOptional", "en": "Regex post-filter (optional)" },
+  "格式串（可选，{0}=整匹配，{1}…=捕获组）": { "key": "settings.extractFormatOptional", "en": "Format string (optional; {0}=whole match, {1}…=capture groups)" },
+
+  "更新插件": { "key": "settings.updateExtension", "en": "Update Extension" },
+  "检查中…": { "key": "settings.extensionChecking", "en": "Checking…" },
+  "已是最新版本 {0}": { "key": "settings.extensionAlreadyLatest", "en": "Already latest version {0}" },
+  "安装成功，版本 {0}": { "key": "settings.extensionInstallSuccess", "en": "Installation successful, version {0}" },
+  "更新失败：{0}": { "key": "settings.extensionUpdateFailed", "en": "Update failed: {0}" },
+  "未安装": { "key": "settings.extensionNotInstalled", "en": "Not installed" },
+  "选择数据获取方式": { "key": "settings.dataConnectionModeTitle", "en": "Choose Data Fetch Method" },
+  "数据看板卡片需要通过以下方式从网页获取数据。请选择您偏好的连接方式：": { "key": "settings.dataConnectionModeIntro", "en": "Dashboard cards need to fetch data from web pages. Please choose your preferred connection method:" },
+  "通过浏览器插件 + WebSocket 获取数据，无需额外配置，推荐大多数用户使用": { "key": "settings.dataConnectionModeExtHint", "en": "Fetches data via browser extension + WebSocket, no extra configuration needed, recommended for most users" },
+  "直连已运行的浏览器，需要浏览器开启远程调试端口（适合开发者）": { "key": "settings.dataConnectionModeCdpHint", "en": "Connects directly to a running browser, requires remote debugging port (for developers)" },
+
+  "看板显示内容格式": { "key": "data.displayFormatSection", "en": "Dashboard Display Content Format" },
+  "该数据源已添加（相同浏览器与 Profile），无需重复添加": { "key": "settings.dashboardSourceAlreadyAdded", "en": "This data source is already added with the same browser and profile, so it does not need to be added again." }
 }

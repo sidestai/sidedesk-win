@@ -194,6 +194,8 @@ namespace SideDesk.Services
                     app.WindowConfigs.RepairDockMembership();
                     System.Windows.Application.Current?.Dispatcher?.Invoke(() => app.WindowConfigs.Save());
                     app.RefreshAllMainWindows();
+                    // 结构变更可能增删数据看板项：重新登记轮询（否则新项要等重启才进入轮询/任务清单）
+                    DataPollingService.Instance.SyncFromConfigs(app.WindowConfigs);
                     // 结构变更可能增删窗口，同步刷新所有窗口的顶部标签栏
                     app.RefreshAllWindowTabs();
                 }
@@ -1486,6 +1488,8 @@ namespace SideDesk.Services
                 var app = (SideDesk.App)System.Windows.Application.Current;
                 app.WindowConfigs.Save();
                 app.RefreshAllMainWindows();
+                // 行合并可能新增数据看板项（如分享/模板行落地）：重新登记轮询，免重启生效
+                DataPollingService.Instance.SyncFromConfigs(app.WindowConfigs);
             });
         }
 

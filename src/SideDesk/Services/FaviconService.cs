@@ -174,6 +174,17 @@ namespace SideDesk.Services
         /// <summary>CDP 兜底抓取接缝（单测注入假抓取器）；默认让真实浏览器取字节（issue #49）。</summary>
         internal static Func<string, Task<CdpFetchResult?>> CdpFetchOverride { get; set; } = url => CdpPageFetcher.TryFetchAsync(url);
 
+        /// <summary>当前是否允许 CDP 兜底（仅 CDP 模式启用）</summary>
+        private static bool IsCdpModeAllowed()
+        {
+            try
+            {
+                var mode = (Application.Current as App)?.AppSettings?.DataConnectionMode;
+                return string.Equals(mode, "cdp", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
         /// <summary>
         /// 解析页面声明的图标链接。直连抓页面；直连失败（空体/反爬页）或页面无图标声明时，
         /// 经 CDP 浏览器重抓同一页面再解析（部分站点对 .NET HttpClient 直连返回 202 空体）。
@@ -189,6 +200,7 @@ namespace SideDesk.Services
             Framework.RuntimeLog.Debug("Favicon", $"page {url} len={html?.Length ?? 0} parsed={(parsed ?? "<null>")}");
             if (parsed != null) return parsed;
 
+            if (!IsCdpModeAllowed()) return null;
             var viaCdp = await CdpFetchOverride(url);
             if (viaCdp == null) return null;
             var cdpHtml = DecodeText(viaCdp.Bytes);
@@ -209,8 +221,9 @@ namespace SideDesk.Services
                 if (GuessExt(favUrl, bytes) != null) return bytes;
                 Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct 内容非图片 → cdp 兜底");
             }
-            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct failed: {ex.Message} → cdp 兜底"); }
-
+            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct failed: {ex.Message}"); }
+            
+            if (!IsCdpModeAllowed()) return null;
             var viaCdp = await CdpFetchOverride(favUrl);
             return viaCdp?.Bytes;
         }
