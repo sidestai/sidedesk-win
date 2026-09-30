@@ -85,6 +85,9 @@ public sealed class PomodoroModuleService : IDisposable
         try
         {
             _host?.Dispose();
+            // 授权种子（#163 v1：随包官方模块缺省授予其声明族——ADR-0019 §6 v1 trust 口径）
+            ModuleAuthorizationStore.EnsureSeeded(SideDesk.Contracts.PomodoroContract.ModuleId,
+                PomodoroContract.Capabilities);
             var exePath = ExePathProvider();
             if (!File.Exists(exePath))
                 throw new ModuleSidecarException(SidecarFailureKind.SidecarSpawnFailed,

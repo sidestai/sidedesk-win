@@ -52,7 +52,16 @@ public sealed class ModuleApiBus
     /// </summary>
     public BusResult Invoke(string moduleId, IReadOnlyList<string> declaredCapabilities, string method, JsonElement? args)
     {
-        // 调用时刻授权：method 必须被该模块**握手声明**的能力族覆盖（CapabilityRegistry 同判据）
+        // 调用时刻授权（ADR-0019 §2 第三时刻，#163）：模块被拒/未种子 → 恒拒（fail-closed）
+        var grant = ModuleAuthorizationStore.Get(moduleId);
+        if (grant is not { Status: ModuleAuthorizationStore.ModuleGrant.Granted })
+        {
+            SideDesk.Framework.RuntimeLog.Info("Modules",
+                $"[api-bus] 审计 拒绝 {moduleId} {method}（capability_not_granted：模块授权 = {grant?.Status ?? "无记录"}）");
+            return BusResult.Fail(2002, $"capability_not_granted: {method}（模块未被授权）");
+        }
+
+        // 声明覆盖检查：method 必须被该模块**握手声明**的能力族覆盖（CapabilityRegistry 同判据）
         if (!CapabilityRegistry.DeclaredCovers(declaredCapabilities, method))
         {
             SideDesk.Framework.RuntimeLog.Info("Modules",
