@@ -65,7 +65,8 @@ public sealed class PomodoroModuleService : IDisposable
 
             var host = new ModuleSidecarHost(exePath, "", Path.GetDirectoryName(exePath));
             host.EventReceived += OnEvent;
-            host.Exited += _ => OnExited("模块进程退出");
+            host.Exited += code => OnExited(
+                code == 0 && !_snap.IsRunning ? "空闲退出" : "模块进程退出", code);
             // 能力子集校验（ADR-0019 §2 握手时刻）：违约即 HandshakeRejected（确定性，不重试）
             host.CapabilityValidator = (declared, provided) =>
             {
@@ -184,6 +185,13 @@ public sealed class PomodoroModuleService : IDisposable
 
     private async Task InvokeAsync(string method, object? @params = null)
     {
+        // 交互瞬恢复（ADR-0018 §5 空闲退出）：模块自撤退后首个动作先重放 spawn。
+        // 仍失败（产物缺失/熔断）→ 动作无效即返回——UI 已在降级态显示原因。
+        if (!_snap.Ready)
+        {
+            try { await EnsureStartedAsync().ConfigureAwait(false); }
+            catch { return; }
+        }
         var host = _host;
         if (host == null || !_snap.Ready) return;   // 降级态下动作直接无效（UI 按钮已被禁用）
         try { await host.InvokeAsync(method, @params).ConfigureAwait(false); }
@@ -235,9 +243,22 @@ public sealed class PomodoroModuleService : IDisposable
         }
     }
 
-    private void OnExited(string reason)
+    /// <summary>
+    /// 进程退出分类（ADR-0018 §5 空闲退出）：exit 0 且非运行态 = 模块**自撤退**（空闲退出）——
+    /// 干净退出：快照保留、Failure 置空、**不重试不降级**，下次交互经 EnsureStartedAsync 重放瞬恢复。
+    /// 其余 = 异常退出：降级态 + 退避自动重启。
+    /// </summary>
+    private void OnExited(string reason, int exitCode)
     {
+        var cleanIdle = exitCode == 0 && !_snap.IsRunning;
         _snap.Ready = false;
+        if (cleanIdle)
+        {
+            _snap.Failure = null;
+            SideDesk.Framework.RuntimeLog.Debug("Modules", "[pomodoro] 模块空闲自撤退（快照保留，交互时重放）");
+            MirrorChanged?.Invoke();
+            return;
+        }
         var tail = _host?.StderrTailLines();
         _snap.Failure = reason + (tail is { Length: > 0 } ? $"\n{string.Join("\n", tail)}" : "");
         _consecutiveFailures++;
