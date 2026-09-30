@@ -93,8 +93,30 @@ public sealed class ModuleSidecarHost : IDisposable
     /// <summary>
     /// 模块上行事件（ADR-0018 §1：通知帧 <c>event(topic,payload)</c>，无 id）。
     /// **后台线程触发**；payload 缺 topic 键时为 null。订阅者抛异常只记日志，不炸泵。
+    /// 事件是否触发受 <see cref="SubscribeTopic"/>/<see cref="UnsubscribeTopic"/> 控制。
     /// </summary>
     public event Action<string, System.Text.Json.JsonElement?>? EventReceived;
+
+    /// <summary>已订阅的 topic（空集 = 全量透传）。调用 <see cref="SubscribeTopic"/>/<see cref="UnsubscribeTopic"/> 变更。</summary>
+    private readonly HashSet<string> _subscribedTopics = new(StringComparer.Ordinal);
+
+    /// <summary>订阅一个 topic（仅已订阅的 topic 会触发 <see cref="EventReceived"/>；空集 = 全量）。</summary>
+    public void SubscribeTopic(string topic)
+    {
+        lock (_subscribedTopics) _subscribedTopics.Add(topic);
+    }
+
+    /// <summary>退订一个 topic。</summary>
+    public void UnsubscribeTopic(string topic)
+    {
+        lock (_subscribedTopics) _subscribedTopics.Remove(topic);
+    }
+
+    /// <summary>topic 是否已订阅（空集 = 全量透传）。</summary>
+    private bool IsTopicSubscribed(string topic)
+    {
+        lock (_subscribedTopics) return _subscribedTopics.Count == 0 || _subscribedTopics.Contains(topic);
+    }
 
     /// <summary>
     /// 能力子集校验钩子（ADR-0018 §3 / ADR-0019 §2）：握手末尾（转 Ready 前）调用，
@@ -361,7 +383,13 @@ public sealed class ModuleSidecarHost : IDisposable
                 && np.TryGetProperty("topic", out var tp) && tp.ValueKind == System.Text.Json.JsonValueKind.String)
             {
                 var payload = np.TryGetProperty("payload", out var pp) ? pp.Clone() : (System.Text.Json.JsonElement?)null;
-                try { EventReceived?.Invoke(tp.GetString()!, payload); }
+                var topic = tp.GetString()!;
+                if (!IsTopicSubscribed(topic))
+                {
+                    SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 事件 {topic} 未订阅（静默丢弃）");
+                    return;
+                }
+                try { EventReceived?.Invoke(topic, payload); }
                 catch (Exception ex)
                 {
                     SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 事件订阅者异常（不炸泵）：{ex.Message}");
