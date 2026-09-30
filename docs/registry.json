@@ -771,6 +771,12 @@
       "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
     },
     {
+      "name": "ModuleAuthorizationStore",
+      "file": "src/SideDesk/Services/Modules/ModuleAuthorizationStore.cs",
+      "summary": "模块授权存储（#163，ADR-0019 §2 安装时刻）：module-authorizations.json（LocalAppData，不进云同步）；模块级授予/拒绝 + 能力族快照；损坏 fail-closed。v1 官方随包模块缺省授予（trust 口径），安装 UI 另批。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
       "name": "ModuleRowChanges",
       "file": "src/SideDesk/Services/RowChangeTracker.cs",
       "summary": "某模块下的全部待推送变更",
