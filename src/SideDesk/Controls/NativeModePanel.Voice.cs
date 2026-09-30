@@ -207,6 +207,7 @@ namespace SideDesk.Controls
 
                 _voiceSession = true;
                 _voiceSessionByHotkey = true;
+                Framework.RuntimeLog.Info("[Voice] start source=hotkey (#151 取证)");
                 _sessionBuffer.Reset();
                 StartVoiceUiPump();
                 StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
@@ -247,6 +248,7 @@ namespace SideDesk.Controls
 
                 _voiceSession = true;
                 _voiceSessionByHotkey = false;
+                Framework.RuntimeLog.Info("[Voice] start source=button (#151 取证)");
                 _sessionBuffer.Reset();
                 StartVoiceUiPump();
                 StartVoiceRecognition(_voiceStatusRef, _voiceOrbRef);
@@ -290,6 +292,7 @@ namespace SideDesk.Controls
                 _voiceSession = true;
                 _voiceSessionByHotkey = false;
                 _voiceSessionByRemote = true;
+                Framework.RuntimeLog.Info("[Voice] start source=remote (#151 取证)");
                 _sessionBuffer.Reset();
                 StartVoiceUiPump();
                 // 音频格式为冻结协议：16kHz/16bit/单声道裸 PCM（经阻塞缓冲流喂入）；
