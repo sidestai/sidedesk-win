@@ -160,6 +160,7 @@ namespace SideDesk.Tests
             var asked = new List<string>();
             try
             {
+                FaviconService.CdpModeGateOverride = () => true;   // 无头测试无 App：CDP 模式闸注入
                 FaviconService.CdpFetchOverride = url =>
                 {
                     asked.Add(url);
@@ -175,7 +176,7 @@ namespace SideDesk.Tests
                 Assert.Equal(PngBytes, File.ReadAllBytes(path!));       // 落盘的是 CDP 取回的真图标
                 Assert.Contains("http://127.0.0.1:9/icon.png", asked);  // 页面声明的候选也走 CDP 取回
             }
-            finally { FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
         }
 
         [Fact]
@@ -189,6 +190,7 @@ namespace SideDesk.Tests
                 : ("text/html", Encoding.UTF8.GetBytes("<head><link rel=\"icon\" href=\"/icon.png\" sizes=\"180x180\"></head>")));
             try
             {
+                FaviconService.CdpModeGateOverride = () => true;   // 无头测试无 App：CDP 模式闸注入
                 FaviconService.CdpFetchOverride = url =>
                 {
                     asked.Add(url);
@@ -202,7 +204,7 @@ namespace SideDesk.Tests
                 Assert.Equal(PngBytes, File.ReadAllBytes(path!));
                 Assert.Contains(server.BaseUrl + "icon.png", asked);    // 直连内容被拒后确实走了 CDP
             }
-            finally { FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
         }
 
         [Fact]
@@ -218,7 +220,7 @@ namespace SideDesk.Tests
                 Assert.False(Directory.Exists(Path.Combine(_dir, "favicons")),
                     "兜底同样失败时不应落任何文件（保持空占位，等下次重抓）");
             }
-            finally { FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
         }
 
         [Fact]
@@ -234,7 +236,7 @@ namespace SideDesk.Tests
                 Assert.False(Directory.Exists(Path.Combine(_dir, "favicons")),
                     "非图片内容被 GuessExt 拒绝后不得落盘（否则又是坏图标占坑）");
             }
-            finally { FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
         }
     }
 }

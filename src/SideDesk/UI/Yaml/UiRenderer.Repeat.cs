@@ -47,11 +47,22 @@ public static partial class UiRenderer
         var columnsIsBinding = columnsRaw.Length >= 2 && columnsRaw[0] == '{' && columnsRaw[^1] == '}';
         if (columnsIsBinding) columnsRaw = columnsRaw[1..^1];
 
+        // 方形铺排（squareCells: true）：容器换 SquareUniformGrid——列距平分全宽、
+        // 内容区边长 = min(列距, cellCap)（几何约束见该类注释；旧月度热力图同款语义）
+        var squareCells = Prop(node, "squareCells") == "true";
+        var cellCap = Num(Prop(node, "cellCap"), 0);
+
         Panel panel = new StackPanel();   // Rebuild 会按解析出的列数替换或直接用
         void ApplyColumns(int columns)
         {
             if (columns > 0)
             {
+                if (squareCells)
+                {
+                    if (panel is SquareUniformGrid sg) { sg.Columns = columns; return; }
+                    panel = SwapPanel(panel, new SquareUniformGrid { Columns = columns, CellCap = cellCap });
+                    return;
+                }
                 if (panel is UniformGrid g) { g.Columns = columns; return; }
                 panel = SwapPanel(panel, new UniformGrid { Columns = columns });
             }
