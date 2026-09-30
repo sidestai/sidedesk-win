@@ -96,6 +96,13 @@ public sealed class ModuleSidecarHost : IDisposable
     /// </summary>
     public event Action<string, System.Text.Json.JsonElement?>? EventReceived;
 
+    /// <summary>
+    /// 能力子集校验钩子（ADR-0018 §3 / ADR-0019 §2）：握手末尾（转 Ready 前）调用，
+    /// 抛出的 <see cref="ModuleSidecarException"/> 走既有失败路径（回收进程、不留孤儿）。
+    /// 宿主不知道注册表——由调用方（如 PomodoroModuleService）接到 CapabilityRegistry。
+    /// </summary>
+    public Action<IReadOnlyList<string>, IReadOnlyList<string>>? CapabilityValidator { get; set; }
+
     public ModuleSidecarHost(string exePath, string arguments, string? workingDir = null)
     {
         _startInfo = new ProcessStartInfo
@@ -232,6 +239,9 @@ public sealed class ModuleSidecarHost : IDisposable
             _moduleId = init.ModuleId!;
             DeclaredCapabilities = init.Capabilities;
             ProvidedCapabilities = init.Provides;
+
+            // 能力子集校验（ADR-0019 §2 握手时刻）：未挂校验器 = 不校验（FakeModule 等测试夹具）
+            CapabilityValidator?.Invoke(DeclaredCapabilities, ProvidedCapabilities);
 
             WriteFrameAsync(new { jsonrpc = "2.0", id = init.Id, result = (object)new { protocolVersion = ProtocolVersion } });
         }

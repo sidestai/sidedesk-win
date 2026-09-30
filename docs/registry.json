@@ -753,6 +753,12 @@
       "docRef": "contracts/pomodoro/v1/README.md"
     },
     {
+      "name": "CapabilityRegistry",
+      "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
+      "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
       "name": "ModuleRowChanges",
       "file": "src/SideDesk/Services/RowChangeTracker.cs",
       "summary": "某模块下的全部待推送变更",

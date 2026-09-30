@@ -56,6 +56,15 @@ public sealed class PomodoroModuleService : IDisposable
             var host = new ModuleSidecarHost(ExePath, "", Path.GetDirectoryName(ExePath));
             host.EventReceived += OnEvent;
             host.Exited += _ => OnExited("模块进程退出");
+            // 能力子集校验（ADR-0019 §2 握手时刻）：违约即 HandshakeRejected（确定性，不重试）
+            host.CapabilityValidator = (declared, provided) =>
+            {
+                var errors = CapabilityRegistry.Validate("pomodoro", declared, provided);
+                if (errors.Count > 0)
+                    throw new ModuleSidecarException(SidecarFailureKind.HandshakeRejected,
+                        string.Join("; ", errors),
+                        recoverable: false, string.Join("\n", host.StderrTailLines()));
+            };
             await host.StartAsync().ConfigureAwait(false);
             _host = host;
 
