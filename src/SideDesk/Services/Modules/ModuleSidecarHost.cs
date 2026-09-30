@@ -93,8 +93,30 @@ public sealed class ModuleSidecarHost : IDisposable
     /// <summary>
     /// 模块上行事件（ADR-0018 §1：通知帧 <c>event(topic,payload)</c>，无 id）。
     /// **后台线程触发**；payload 缺 topic 键时为 null。订阅者抛异常只记日志，不炸泵。
+    /// 事件是否触发受 <see cref="SubscribeTopic"/>/<see cref="UnsubscribeTopic"/> 控制。
     /// </summary>
     public event Action<string, System.Text.Json.JsonElement?>? EventReceived;
+
+    /// <summary>已订阅的 topic（空集 = 全量透传）。调用 <see cref="SubscribeTopic"/>/<see cref="UnsubscribeTopic"/> 变更。</summary>
+    private readonly HashSet<string> _subscribedTopics = new(StringComparer.Ordinal);
+
+    /// <summary>订阅一个 topic（仅已订阅的 topic 会触发 <see cref="EventReceived"/>；空集 = 全量）。</summary>
+    public void SubscribeTopic(string topic)
+    {
+        lock (_subscribedTopics) _subscribedTopics.Add(topic);
+    }
+
+    /// <summary>退订一个 topic。</summary>
+    public void UnsubscribeTopic(string topic)
+    {
+        lock (_subscribedTopics) _subscribedTopics.Remove(topic);
+    }
+
+    /// <summary>topic 是否已订阅（空集 = 全量透传）。</summary>
+    private bool IsTopicSubscribed(string topic)
+    {
+        lock (_subscribedTopics) return _subscribedTopics.Count == 0 || _subscribedTopics.Contains(topic);
+    }
 
     /// <summary>
     /// 能力子集校验钩子（ADR-0018 §3 / ADR-0019 §2）：握手末尾（转 Ready 前）调用，
@@ -293,12 +315,12 @@ public sealed class ModuleSidecarHost : IDisposable
         try
         {
             while (await proc.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
-                OnFrame(line);
+                await OnFrameAsync(line).ConfigureAwait(false);
         }
         catch { /* 进程退出时读流会炸 —— 正常路径，Exited 事件兜 pending */ }
     }
 
-    private void OnFrame(string line)
+    private async Task OnFrameAsync(string line)
     {
         System.Text.Json.JsonDocument doc;
         try { doc = System.Text.Json.JsonDocument.Parse(line); }
@@ -315,7 +337,7 @@ public sealed class ModuleSidecarHost : IDisposable
         // 带 method = 模块上行的请求/通知（initialize 握手、未来的 event(topic,payload)）
         if (root.TryGetProperty("method", out var methodEl))
         {
-            OnRequest(root, methodEl.GetString());
+            await OnRequestAsync(root, methodEl.GetString()).ConfigureAwait(false);
             return;
         }
 
@@ -352,7 +374,7 @@ public sealed class ModuleSidecarHost : IDisposable
         SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 残缺帧（无 method 无 id）：{Truncate(line)}");
     }
 
-    private void OnRequest(System.Text.Json.JsonElement root, string? method)
+    private async Task OnRequestAsync(System.Text.Json.JsonElement root, string? method)
     {
         // 无 id = 通知（事件，ADR-0018 §1：event(topic,payload)）。ApiBus 批次在此扩能力。
         if (!(root.TryGetProperty("id", out var idEl) && idEl.ValueKind == System.Text.Json.JsonValueKind.String))
@@ -361,7 +383,13 @@ public sealed class ModuleSidecarHost : IDisposable
                 && np.TryGetProperty("topic", out var tp) && tp.ValueKind == System.Text.Json.JsonValueKind.String)
             {
                 var payload = np.TryGetProperty("payload", out var pp) ? pp.Clone() : (System.Text.Json.JsonElement?)null;
-                try { EventReceived?.Invoke(tp.GetString()!, payload); }
+                var topic = tp.GetString()!;
+                if (!IsTopicSubscribed(topic))
+                {
+                    SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 事件 {topic} 未订阅（静默丢弃）");
+                    return;
+                }
+                try { EventReceived?.Invoke(topic, payload); }
                 catch (Exception ex)
                 {
                     SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 事件订阅者异常（不炸泵）：{ex.Message}");
@@ -407,7 +435,7 @@ public sealed class ModuleSidecarHost : IDisposable
             var args = root.TryGetProperty("params", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.Object
                 ? (System.Text.Json.JsonElement?)rp.Clone()
                 : System.Text.Json.JsonDocument.Parse("null").RootElement;
-            var result = ApiBus.Invoke(ModuleId, DeclaredCapabilities, method!, args);
+            var result = await ApiBus.InvokeAsync(ModuleId, DeclaredCapabilities, method!, args).ConfigureAwait(false);
 
             // 线上形状按契约（小写）：result 直接是内容本体（ADR-0020——不要把 C# record 原样序列化）
             if (result.Ok)

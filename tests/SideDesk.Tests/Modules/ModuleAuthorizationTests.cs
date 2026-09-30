@@ -9,6 +9,7 @@ namespace SideDesk.Tests;
 /// 模块授权存储与 Bus 授权维度（ADR-0019 §2 第一/第三时刻，#163）：
 /// 授予/拒绝/损坏文件 fail-closed；denied 模块的调用一律 capability_not_granted。
 /// </summary>
+[Collection("PomodoroServiceSeam")]   // 触静态 DirOverride——与 Bus/E2E 测试串行，防接缝互踩
 public class ModuleAuthorizationTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "sd-auth-" + Guid.NewGuid().ToString("N"));
