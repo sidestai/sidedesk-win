@@ -25,8 +25,16 @@ public sealed class PomodoroModuleService : IDisposable
 
     private readonly PomodoroSnapshot _snap = new();
     private readonly SideDesk.Models.PomodoroSettings _p;
+    private readonly SidecarBackoffPolicy _backoff = new();
     private ModuleSidecarHost? _host;
     private int _started;
+    private int _consecutiveFailures;
+    private volatile bool _circuitOpen;
+    private int _retryPending;
+    private volatile bool _disposed;
+
+    /// <summary>可测性接缝（ADR-0003 模式：必须是属性——ref 程序集剥字段）。默认真实产物路径。</summary>
+    internal static Func<string> ExePathProvider { get; set; } = () => ExePath;
 
     /// <summary>阶段结束（参数 = 结束的阶段名，如 "Work"）。**后台线程触发** —— 订阅方负责切 UI 线程。</summary>
     public event Action<string>? PhaseEnded;
@@ -50,11 +58,12 @@ public sealed class PomodoroModuleService : IDisposable
         try
         {
             _host?.Dispose();
-            if (!File.Exists(ExePath))
+            var exePath = ExePathProvider();
+            if (!File.Exists(exePath))
                 throw new ModuleSidecarException(SidecarFailureKind.SidecarSpawnFailed,
-                    $"模块产物缺失：{ExePath}", recoverable: true);
+                    $"模块产物缺失：{exePath}", recoverable: true);
 
-            var host = new ModuleSidecarHost(ExePath, "", Path.GetDirectoryName(ExePath));
+            var host = new ModuleSidecarHost(exePath, "", Path.GetDirectoryName(exePath));
             host.EventReceived += OnEvent;
             host.Exited += _ => OnExited("模块进程退出");
             // 能力子集校验（ADR-0019 §2 握手时刻）：违约即 HandshakeRejected（确定性，不重试）
@@ -90,20 +99,66 @@ public sealed class PomodoroModuleService : IDisposable
 
             _snap.Failure = null;
             _snap.Ready = true;
+            // 成功即复位退避与熔断（ADR-0018 §5：成功后回到正常轮询节奏）
+            _consecutiveFailures = 0;
+            _circuitOpen = false;
             MirrorChanged?.Invoke();
         }
         catch (ModuleSidecarException ex)
         {
             _snap.Ready = false;
-            _snap.Failure = $"{ex.Kind}: {ex.Message}"
-                            + (string.IsNullOrEmpty(ex.StderrTail) ? "" : $"\n{ex.StderrTail}");
+            _consecutiveFailures++;
+            if (!ex.Recoverable || _backoff.ShouldTrip(_consecutiveFailures))
+            {
+                // 不可恢复（版本/协议违约）或连续失败达阈值 → 熔断：停止自动重试，
+                // 降级态交用户手动 RestartAsync（ADR-0018 §5 CircuitOpen）
+                _circuitOpen = true;
+                _snap.Failure = $"熔断：{_consecutiveFailures} 次启动失败，已停止自动重试（可手动重试）\n{ex.Kind}: {ex.Message}"
+                                + (string.IsNullOrEmpty(ex.StderrTail) ? "" : $"\n{ex.StderrTail}");
+            }
+            else
+            {
+                _snap.Failure = $"{ex.Kind}: {ex.Message}"
+                                + (string.IsNullOrEmpty(ex.StderrTail) ? "" : $"\n{ex.StderrTail}");
+                ScheduleRetry();
+            }
             MirrorChanged?.Invoke();
             throw;
         }
     }
 
-    /// <summary>降级后的手动重试出口（ADR-0018 §6：整卡降级态 + 重试）。</summary>
-    public Task RestartAsync() => EnsureStartedAsync();
+    /// <summary>失败后的退避重试（ADR-0018 §5 Backoff）：延迟递增，_retryPending 防重复排队。</summary>
+    private void ScheduleRetry()
+    {
+        if (_disposed || _circuitOpen) return;
+        if (Interlocked.CompareExchange(ref _retryPending, 1, 0) == 1) return;
+        var delay = _backoff.NextDelayMs(_consecutiveFailures);
+        SideDesk.Framework.RuntimeLog.Debug("Modules", $"[pomodoro] {_delayMs(delay)} 后自动重试（第 {_consecutiveFailures + 1} 次尝试）");
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(delay).ConfigureAwait(false);
+                if (_disposed || _circuitOpen) return;
+                await EnsureStartedAsync().ConfigureAwait(false);
+            }
+            catch { /* 失败已记录；下一轮退避在 EnsureStartedAsync 的 catch 里排 */ }
+            finally { Interlocked.Exchange(ref _retryPending, 0); }
+        });
+    }
+
+    private static string _delayMs(int ms) => ms >= 1000 ? $"{ms / 1000.0:0.#}s" : $"{ms}ms";
+
+    /// <summary>
+    /// 降级/熔断后的手动重试出口（ADR-0018 §6：整卡降级态 + 重试）。
+    /// 手动重试**先复位熔断与失败计数**——用户点了就是明确意图，给全新一轮机会。
+    /// </summary>
+    public async Task RestartAsync()
+    {
+        _circuitOpen = false;
+        _consecutiveFailures = 0;
+        await EnsureStartedAsync().ConfigureAwait(false);
+    }
 
     // ---------- 动作（UI → 模块；模块回包不用等 —— state 事件会推回来） ----------
 
@@ -185,11 +240,15 @@ public sealed class PomodoroModuleService : IDisposable
         _snap.Ready = false;
         var tail = _host?.StderrTailLines();
         _snap.Failure = reason + (tail is { Length: > 0 } ? $"\n{string.Join("\n", tail)}" : "");
+        _consecutiveFailures++;
         MirrorChanged?.Invoke();
+        // 运行中死亡 = Recoverable（ADR-0018 §6 轴二）→ 退避后自动重启；熔断态不自动
+        if (!_circuitOpen) ScheduleRetry();
     }
 
     public void Dispose()
     {
+        _disposed = true;
         _snap.Ready = false;
         _host?.Dispose();
         _host = null;
