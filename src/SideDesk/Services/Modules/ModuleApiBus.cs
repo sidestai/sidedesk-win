@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Text.Json;
 
@@ -28,7 +29,12 @@ public sealed class ModuleApiBus
     private static JsonElement ArgsOrEmpty(JsonElement? args)
         => args ?? JsonDocument.Parse("{}").RootElement;
 
-    public delegate BusResult Handler(string moduleId, JsonElement? args);
+    /// <summary>v2：异步 handler（http.fetch 等异步 I/O 能力）。与帧泵串行 await（ADR-0023 §4）。</summary>
+    public delegate Task<BusResult> Handler(string moduleId, JsonElement? args);
+
+    /// <summary>同步能力实现的注册捷径（log/store/test 等无 I/O 或纯内存操作）。</summary>
+    public void RegisterSync(string method, Func<string, JsonElement?, BusResult> handler)
+        => Register(method, (moduleId, args) => Task.FromResult(handler(moduleId, args)));
 
     /// <summary>进程级默认 Bus（宿主能力全集）。测试可另建实例隔离。</summary>
     public static ModuleApiBus Default { get; } = CreateDefault();
@@ -50,7 +56,7 @@ public sealed class ModuleApiBus
     /// 路由一次模块调用（ADR-0019 §2 调用时刻）：授权检查 → 派发 → 审计。
     /// 错误码：2001 = capability_not_declared（调用了未声明的能力族）；-32601 = 未知方法。
     /// </summary>
-    public BusResult Invoke(string moduleId, IReadOnlyList<string> declaredCapabilities, string method, JsonElement? args)
+    public async Task<BusResult> InvokeAsync(string moduleId, IReadOnlyList<string> declaredCapabilities, string method, JsonElement? args)
     {
         // 调用时刻授权（ADR-0019 §2 第三时刻，#163）：模块被拒/未种子 → 恒拒（fail-closed）
         var grant = ModuleAuthorizationStore.Get(moduleId);
@@ -76,7 +82,7 @@ public sealed class ModuleApiBus
             return BusResult.Fail(-32601, $"method not implemented: {method}");
         }
 
-        var result = handler(moduleId, args);
+        var result = await handler(moduleId, args).ConfigureAwait(false);
         // 审计（v1 = RuntimeLog 口径；DB 审计另批）
         SideDesk.Framework.RuntimeLog.Info("Modules",
             $"[api-bus] 审计 {moduleId} {method} → {(result.Ok ? "ok" : $"err {result.ErrorCode}")}");
@@ -88,7 +94,7 @@ public sealed class ModuleApiBus
     {
         var bus = new ModuleApiBus();
 
-        bus.Register("log.write", (moduleId, a0) =>
+        bus.RegisterSync("log.write", (moduleId, a0) =>
         {
             var args = ArgsOrEmpty(a0);
             var level = args.TryGetProperty("level", out var lv) && lv.ValueKind == JsonValueKind.String
@@ -104,18 +110,18 @@ public sealed class ModuleApiBus
             return BusResult.Success(new { written = true });
         });
 
-        bus.Register("test.echo", (moduleId, a0) => BusResult.Success(new { echo = ArgsOrEmpty(a0).Clone() }));
+        bus.RegisterSync("test.echo", (moduleId, a0) => BusResult.Success(new { echo = ArgsOrEmpty(a0).Clone() }));
 
         // store.*：v1 = 进程内每模块命名空间（宿主重启即失——持久化另批）
         var store = new Dictionary<string, string>(StringComparer.Ordinal);
-        bus.Register("store.set", (moduleId, a0) =>
+        bus.RegisterSync("store.set", (moduleId, a0) =>
         {
             var args = ArgsOrEmpty(a0);
             var key = $"{moduleId}/{args.GetProperty("key").GetString()}";
             store[key] = args.GetProperty("value").GetString() ?? "";
             return BusResult.Success(new { saved = true });
         });
-        bus.Register("store.get", (moduleId, a0) =>
+        bus.RegisterSync("store.get", (moduleId, a0) =>
         {
             var args = ArgsOrEmpty(a0);
             var key = $"{moduleId}/{args.GetProperty("key").GetString()}";
@@ -124,10 +130,148 @@ public sealed class ModuleApiBus
                 : BusResult.Success(new { value = (string?)null });
         });
 
-        // http.*：安全面大（出站代理/白名单），v1 显式未实现——调用方拿到明确错误而非悬等
-        bus.Register("http.fetch", (_, _) =>
-            BusResult.Fail(-32000, "http.* v1 未实现（安全设计另批，ADR-0019 §6）"));
+        // http.*（ADR-0023）：受限出站——SSRF 黑名单 + 硬上限 + 审计；授权闸在 InvokeAsync 前置
+        bus.Register("http.fetch", HttpFetchAsync);
 
         return bus;
+    }
+
+    // ==================== http.fetch（ADR-0023：受限出站） ====================
+
+    /// <summary>总超时（连接+读，ADR-0023 §2）。</summary>
+    private static readonly TimeSpan HttpTimeout = TimeSpan.FromSeconds(10);
+    private const int ResponseCapBytes = 2 * 1024 * 1024;   // 2 MiB
+    private const int RequestCapBytes = 64 * 1024;          // 64 KiB
+
+    /// <summary>共享客户端（禁自动重定向——3xx 原样返回，跳转由模块再发一次、经同一黑名单，ADR-0023 §3）。</summary>
+    private static readonly System.Net.Http.HttpClient SharedHttp = CreateHttpClient(null);
+
+    /// <summary>测试缝隙（ADR-0003 属性形态）：注入假 HttpMessageHandler（不打真网）。</summary>
+    internal static Func<System.Net.Http.HttpMessageHandler>? HttpHandlerOverride;
+
+    /// <summary>测试缝隙：注入假 DNS 解析（SSRF 卫兵不打真网）。</summary>
+    internal static Func<string, System.Net.IPAddress[]>? DnsResolverOverride;
+
+    private static System.Net.Http.HttpClient CreateHttpClient(System.Net.Http.HttpMessageHandler? handler)
+        => new(handler ?? new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false })
+        { Timeout = HttpTimeout };
+
+    private static async Task<BusResult> HttpFetchAsync(string moduleId, JsonElement? a0)
+    {
+        var args = ArgsOrEmpty(a0);
+        if (!args.TryGetProperty("url", out var uEl) || uEl.ValueKind != JsonValueKind.String)
+            return BusResult.Fail(2003, "http.denied: 缺少 url");
+        if (!Uri.TryCreate(uEl.GetString(), UriKind.Absolute, out var uri))
+            return BusResult.Fail(2003, "http.denied: 非法或非绝对 URL");
+
+        // SSRF 黑名单（ADR-0023 §1）：解析全部 IP，任一命中即拒
+        var blocked = GuardBlockedHost(uri);
+        if (blocked != null)
+        {
+            SideDesk.Framework.RuntimeLog.Info("Modules", $"[api-bus] http {moduleId} GET {uri.Host} → 拒（{blocked}）");
+            return BusResult.Fail(2003, $"http.denied: {blocked}（{uri.Host}）");
+        }
+
+        var method = "GET";
+        if (args.TryGetProperty("method", out var mEl) && mEl.ValueKind == JsonValueKind.String
+            && mEl.GetString() is { Length: > 0 } ms)
+        {
+            method = ms.ToUpperInvariant();
+            if (method is not ("GET" or "POST"))
+                return BusResult.Fail(2007, $"http.method: 仅支持 GET/POST（收到 {method}）");
+        }
+        string? body = args.TryGetProperty("body", out var bEl) && bEl.ValueKind == JsonValueKind.String
+            ? bEl.GetString() : null;
+        if (body != null && System.Text.Encoding.UTF8.GetByteCount(body) > RequestCapBytes)
+            return BusResult.Fail(2006, $"http.request_too_large: 请求体超 {RequestCapBytes} 字节");
+
+        try
+        {
+            var client = HttpHandlerOverride != null ? CreateHttpClient(HttpHandlerOverride()) : SharedHttp;
+            using var req = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(method), uri);
+            if (body != null)
+                req.Content = new System.Net.Http.StringContent(body, System.Text.Encoding.UTF8, "text/plain");
+
+            using var resp = await client.SendAsync(req, System.Net.Http.HttpCompletionOption.ResponseHeadersRead)
+                .ConfigureAwait(false);
+            var contentType = resp.Content.Headers.ContentType?.MediaType ?? "";
+            byte[] bytes;
+            using (var stream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                bytes = await ReadCappedAsync(stream, ResponseCapBytes).ConfigureAwait(false);
+
+            SideDesk.Framework.RuntimeLog.Info("Modules",
+                $"[api-bus] http {moduleId} {method} {uri} → {(int)resp.StatusCode} {bytes.Length}B");
+            // 线上形状按契约小写（ADR-0023 §6 / ADR-0020 教训）
+            return BusResult.Success(new { status = (int)resp.StatusCode, contentType, body = System.Text.Encoding.UTF8.GetString(bytes) });
+        }
+        catch (OperationCanceledException)
+        {
+            return BusResult.Fail(2004, $"http.timeout: {HttpTimeout.TotalSeconds:0}s 内未完成");
+        }
+        catch (HttpTooLargeException)
+        {
+            return BusResult.Fail(2005, $"http.too_large: 响应超 {ResponseCapBytes} 字节");
+        }
+        catch (Exception ex)
+        {
+            SideDesk.Framework.RuntimeLog.Info("Modules", $"[api-bus] http {moduleId} {method} {uri} → 传输错误 {ex.Message}");
+            return BusResult.Fail(2008, $"http.error: {ex.Message}");
+        }
+    }
+
+    /// <summary>读流并封顶：超过 cap 抛特定标记（调用方转 2005）。</summary>
+    private static async Task<byte[]> ReadCappedAsync(System.IO.Stream stream, int cap)
+    {
+        using var ms = new System.IO.MemoryStream();
+        var buf = new byte[16 * 1024];
+        while (true)
+        {
+            var n = await stream.ReadAsync(buf.AsMemory(0, buf.Length)).ConfigureAwait(false);
+            if (n <= 0) return ms.ToArray();
+            if (ms.Length + n > cap)
+                throw new HttpTooLargeException();
+            ms.Write(buf, 0, n);
+        }
+    }
+
+    private sealed class HttpTooLargeException : Exception { }
+
+    /// <summary>SSRF 卫兵：返回拒绝原因（null = 放行）。</summary>
+    private static string? GuardBlockedHost(Uri uri)
+    {
+        if (uri.Scheme is not ("http" or "https")) return $"scheme {uri.Scheme}";
+        // 字面 IP 直判（不经解析——真实 Dns.GetHostAddresses 对字面 IP 也是原样返回）
+        if (System.Net.IPAddress.TryParse(uri.Host, out var literal))
+            return IsDeniedIp(literal) ? $"地址 {literal} 在出站黑名单" : null;
+
+        System.Net.IPAddress[] addrs;
+        try
+        {
+            var resolve = DnsResolverOverride ?? System.Net.Dns.GetHostAddresses;
+            addrs = resolve(uri.Host);
+        }
+        catch { return "dns 解析失败"; }
+        foreach (var a in addrs)
+            if (IsDeniedIp(a)) return $"地址 {a} 在出站黑名单";
+        return null;
+    }
+
+    /// <summary>黑名单判定（ADR-0023 §1）：环回/私网/链路本地（含云元数据）/未指定。</summary>
+    private static bool IsDeniedIp(System.Net.IPAddress raw)
+    {
+        var a = raw.IsIPv4MappedToIPv6 ? raw.MapToIPv4() : raw;
+        if (System.Net.IPAddress.IsLoopback(a)) return true;
+        var b = a.GetAddressBytes();
+        if (a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+        {
+            return b[0] == 0                                            // 0.0.0.0/8
+                || b[0] == 10                                           // 10/8
+                || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)            // 172.16/12
+                || (b[0] == 192 && b[1] == 168)                         // 192.168/16
+                || (b[0] == 169 && b[1] == 254);                        // 链路本地（含 169.254.169.254 元数据）
+        }
+        return a.IsIPv6LinkLocal
+            || a.IsIPv6SiteLocal
+            || (b[0] & 0xFE) == 0xFC;                                   // fc00::/7 唯一本地
     }
 }

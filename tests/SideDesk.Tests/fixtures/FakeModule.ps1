@@ -39,7 +39,7 @@ switch ($Mode) {
 
 # ---- 握手：模块先发 initialize（ADR-0018 §3）----
 $params = @{ protocolVersion = 'sidecar/v1'; moduleId = 'fake-module' }
-if ($Mode -eq 'usebus') { $params.capabilities = @('log.*','test.*') }
+if ($Mode -eq 'usebus') { $params.capabilities = @('log.*','test.*','http.*') }
 if ($Mode -eq 'badversion') { $params.protocolVersion = 'sidecar/v0' }
 if ($Mode -eq 'nomoduleid') { $params.Remove('moduleId') }
 Send-Frame @{ jsonrpc = '2.0'; id = 'init-1'; method = 'initialize'; params = $params }
@@ -67,8 +67,16 @@ if ($Mode -eq 'usebus') {
 
     Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'bus-proof'; payload = @{
         step = 'log'; ok = $logOk; raw = $r1line } } }
+    # SSRF 卫兵（ADR-0023）：http.fetch 打环回 → 必须被 2003 拒
+    Send-Frame @{ jsonrpc = '2.0'; id = 'bus-3'; method = 'http.fetch'; params = @{ url = 'http://127.0.0.1:9/x' } }
+    $r3line = Read-ReplyWire
+    $r3 = $r3line | ConvertFrom-Json
+    $ssrfRejected = ($null -ne $r3.error) -and (2003 -eq $r3.error.code)
+
     Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'bus-proof'; payload = @{
         step = 'store'; rejected = $storeRejected } } }
+    Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'bus-proof'; payload = @{
+        step = 'ssrf'; rejected = $ssrfRejected } } }
 }
 
 # ---- 握手后的调用循环 ----

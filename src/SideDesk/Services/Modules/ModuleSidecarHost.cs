@@ -293,12 +293,12 @@ public sealed class ModuleSidecarHost : IDisposable
         try
         {
             while (await proc.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
-                OnFrame(line);
+                await OnFrameAsync(line).ConfigureAwait(false);
         }
         catch { /* 进程退出时读流会炸 —— 正常路径，Exited 事件兜 pending */ }
     }
 
-    private void OnFrame(string line)
+    private async Task OnFrameAsync(string line)
     {
         System.Text.Json.JsonDocument doc;
         try { doc = System.Text.Json.JsonDocument.Parse(line); }
@@ -315,7 +315,7 @@ public sealed class ModuleSidecarHost : IDisposable
         // 带 method = 模块上行的请求/通知（initialize 握手、未来的 event(topic,payload)）
         if (root.TryGetProperty("method", out var methodEl))
         {
-            OnRequest(root, methodEl.GetString());
+            await OnRequestAsync(root, methodEl.GetString()).ConfigureAwait(false);
             return;
         }
 
@@ -352,7 +352,7 @@ public sealed class ModuleSidecarHost : IDisposable
         SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 残缺帧（无 method 无 id）：{Truncate(line)}");
     }
 
-    private void OnRequest(System.Text.Json.JsonElement root, string? method)
+    private async Task OnRequestAsync(System.Text.Json.JsonElement root, string? method)
     {
         // 无 id = 通知（事件，ADR-0018 §1：event(topic,payload)）。ApiBus 批次在此扩能力。
         if (!(root.TryGetProperty("id", out var idEl) && idEl.ValueKind == System.Text.Json.JsonValueKind.String))
@@ -407,7 +407,7 @@ public sealed class ModuleSidecarHost : IDisposable
             var args = root.TryGetProperty("params", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.Object
                 ? (System.Text.Json.JsonElement?)rp.Clone()
                 : System.Text.Json.JsonDocument.Parse("null").RootElement;
-            var result = ApiBus.Invoke(ModuleId, DeclaredCapabilities, method!, args);
+            var result = await ApiBus.InvokeAsync(ModuleId, DeclaredCapabilities, method!, args).ConfigureAwait(false);
 
             // 线上形状按契约（小写）：result 直接是内容本体（ADR-0020——不要把 C# record 原样序列化）
             if (result.Ok)

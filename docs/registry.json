@@ -773,7 +773,7 @@
     {
       "name": "ModuleApiBus",
       "file": "src/SideDesk/Services/Modules/ModuleApiBus.cs",
-      "summary": "宿主能力 API Bus（#162，ADR-0019 §2 调用时刻）：模块上行 method 请求的路由——授权检查（声明能力族覆盖）→ 宿主能力实现（log/store/test；http v1 显式未实现）→ 审计。默认实例 ModuleApiBus.Default，ModuleSidecarHost.ApiBus 挂接。",
+      "summary": "宿主能力 API Bus（#162，ADR-0019 §2 调用时刻）：模块上行 method 请求的路由——授权检查（声明能力族覆盖）→ 宿主能力实现（log/store/test/http，http 族受 ADR-0023 约束）→ 审计。默认实例 ModuleApiBus.Default，ModuleSidecarHost.ApiBus 挂接。",
       "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
     },
     {
