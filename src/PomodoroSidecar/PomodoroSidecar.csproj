@@ -16,4 +16,9 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
+  <!-- 契约生成物（ADR-0020）：与宿主编译同一份常量文件——常量层面零漂移 -->
+  <ItemGroup>
+    <Compile Include="..\..\contracts\pomodoro\v1\gen\PomodoroContract.g.cs" Link="PomodoroContract.g.cs" />
+  </ItemGroup>
+
 </Project>

@@ -17,8 +17,8 @@ namespace PomodoroSidecar;
 /// </summary>
 internal static class Program
 {
-    public const string ProtocolVersion = "sidecar/v1";
-    public const string ModuleId = "pomodoro";
+    public const string ProtocolVersion = SideDesk.Contracts.PomodoroContract.ProtocolVersion;
+    public const string ModuleId = SideDesk.Contracts.PomodoroContract.ModuleId;
 
     private static int Main()
     {
@@ -44,8 +44,8 @@ internal static class Program
             {
                 protocolVersion = ProtocolVersion,
                 moduleId = ModuleId,
-                capabilities = new[] { "timer.*", "config.*" },
-                provides = new[] { "pomodoro.state" },
+                capabilities = SideDesk.Contracts.PomodoroContract.Capabilities,
+                provides = SideDesk.Contracts.PomodoroContract.Provides,
             },
         });
 
@@ -66,7 +66,7 @@ internal static class Program
         {
             jsonrpc = "2.0",
             method = "event",
-            @params = new { topic = "state", payload = state },
+            @params = new { topic = SideDesk.Contracts.PomodoroContract.EventTopics.State, payload = state },
         });
         using var engine = new PomodoroEngine(EmitState);
 
@@ -97,14 +97,14 @@ internal static class Program
                 {
                     result = method switch
                     {
-                        "config.set" => engine.ApplyConfig(root.GetProperty("params")),
-                        "timer.arm" => engine.Arm(root.GetProperty("params")),
-                        "timer.start" => engine.Start(),
-                        "timer.pause" => engine.Pause(),
-                        "timer.reset" => engine.Reset(),
-                        "mode.set" => engine.SetMode(root.GetProperty("params")),
+                        SideDesk.Contracts.PomodoroContract.Methods.ConfigSet => engine.ApplyConfig(root.GetProperty("params")),
+                        SideDesk.Contracts.PomodoroContract.Methods.TimerArm => engine.Arm(root.GetProperty("params")),
+                        SideDesk.Contracts.PomodoroContract.Methods.TimerStart => engine.Start(),
+                        SideDesk.Contracts.PomodoroContract.Methods.TimerPause => engine.Pause(),
+                        SideDesk.Contracts.PomodoroContract.Methods.TimerReset => engine.Reset(),
+                        SideDesk.Contracts.PomodoroContract.Methods.ModeSet => engine.SetMode(root.GetProperty("params")),
                         // ADR-0018 §2 验收钉子：故意污染 stdout，随后协议必须仍然可用
-                        "test.noise" => Noise(),
+                        SideDesk.Contracts.PomodoroContract.Methods.TestNoise => Noise(),
                         _ => null,
                     };
                 }

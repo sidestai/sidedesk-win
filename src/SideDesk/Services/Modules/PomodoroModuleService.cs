@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using SideDesk.Contracts;
 using System.Threading.Tasks;
 
 namespace SideDesk.Services.Modules;
@@ -69,7 +70,7 @@ public sealed class PomodoroModuleService : IDisposable
             _host = host;
 
             // ---- 现场重放（模块无状态，这是唯一的状态来源）----
-            await host.InvokeAsync("config.set", new
+            await host.InvokeAsync(PomodoroContract.Methods.ConfigSet, new
             {
                 workMinutes = _p.WorkMinutes,
                 shortBreakMinutes = _p.ShortBreakMinutes,
@@ -80,7 +81,7 @@ public sealed class PomodoroModuleService : IDisposable
                 completedDate = _p.CompletedDate ?? DateTime.Now.ToString("yyyy-MM-dd"),
             }).ConfigureAwait(false);
             var remaining = _p.GetRemaining().TotalSeconds;
-            await host.InvokeAsync("timer.arm", new
+            await host.InvokeAsync(PomodoroContract.Methods.TimerArm, new
             {
                 mode = _p.Mode,
                 remainingSeconds = remaining < 0 ? 0 : remaining,
@@ -107,15 +108,15 @@ public sealed class PomodoroModuleService : IDisposable
     // ---------- 动作（UI → 模块；模块回包不用等 —— state 事件会推回来） ----------
 
     /// <summary>开始/暂停切换。</summary>
-    public Task ToggleAsync() => InvokeAsync(_snap.IsRunning ? "timer.pause" : "timer.start");
+    public Task ToggleAsync() => InvokeAsync(_snap.IsRunning ? PomodoroContract.Methods.TimerPause : PomodoroContract.Methods.TimerStart);
 
-    public Task StartTimerAsync() => InvokeAsync("timer.start");
-    public Task PauseTimerAsync() => InvokeAsync("timer.pause");
-    public Task ResetAsync() => InvokeAsync("timer.reset");
-    public Task SetModeAsync(string mode) => InvokeAsync("mode.set", new { mode });
+    public Task StartTimerAsync() => InvokeAsync(PomodoroContract.Methods.TimerStart);
+    public Task PauseTimerAsync() => InvokeAsync(PomodoroContract.Methods.TimerPause);
+    public Task ResetAsync() => InvokeAsync(PomodoroContract.Methods.TimerReset);
+    public Task SetModeAsync(string mode) => InvokeAsync(PomodoroContract.Methods.ModeSet, new { mode });
 
     /// <summary>设置对话框保存后推送新配置（运行中安全：模块按契约收敛剩余时间）。</summary>
-    public Task PushConfigAsync() => InvokeAsync("config.set", new
+    public Task PushConfigAsync() => InvokeAsync(PomodoroContract.Methods.ConfigSet, new
     {
         workMinutes = _p.WorkMinutes,
         shortBreakMinutes = _p.ShortBreakMinutes,
@@ -138,7 +139,7 @@ public sealed class PomodoroModuleService : IDisposable
 
     private void OnEvent(string topic, System.Text.Json.JsonElement? payload)
     {
-        if (topic != "state" || payload is not { } pl) return;
+        if (topic != PomodoroContract.EventTopics.State || payload is not { } pl) return;
         try
         {
             var mode = pl.GetProperty("mode").GetString() ?? _snap.Mode;
