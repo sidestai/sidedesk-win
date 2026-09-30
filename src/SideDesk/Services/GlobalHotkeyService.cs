@@ -126,6 +126,10 @@ namespace SideDesk.Services
                         // 重复仍整体吞掉（前台应用吃不到按住期间的残余 Ctrl+B），仅首按触发（#82）
                         if (firstDown)
                         {
+                            // 取证插桩（#151）：误触发排查需要知道触发时的前台应用——
+                            // Ctrl+B 是浏览器/编辑器的加粗快捷键，这里按设计全局吞掉，用户感知即"没按语音键却聆听了"
+                            if (startHit)
+                                Framework.RuntimeLog.Info($"[GlobalHotkey] voice start hotkey fired, foreground={ForegroundExeName()}");
                             if (stopHit) FireOnUI(() => VoiceStopRequested?.Invoke());
                             if (startHit) FireOnUI(() => VoiceStartRequested?.Invoke());
                         }
@@ -159,6 +163,19 @@ namespace SideDesk.Services
         private static void FireOnUI(Action action)
         {
             Application.Current?.Dispatcher.BeginInvoke(action);
+        }
+
+        /// <summary>前台窗口的进程名（取证用；异常时返回 "?"——取证失败不影响热键本身）。</summary>
+        private static string ForegroundExeName()
+        {
+            try
+            {
+                var fg = NativeMethods.GetForegroundWindow();
+                if (fg == IntPtr.Zero) return "?";
+                _ = NativeMethods.GetWindowThreadProcessId(fg, out var pid);
+                return Process.GetProcessById((int)pid).ProcessName;
+            }
+            catch { return "?"; }
         }
 
         /// <summary>
