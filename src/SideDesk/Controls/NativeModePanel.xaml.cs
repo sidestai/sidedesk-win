@@ -122,7 +122,7 @@ namespace SideDesk.Controls
             ApplyKeyMouseRecorderState();
 
             // 订阅主题/语言切换（实现在 partial NativeModePanel.Appearance.cs——本巨类冻结只减不增）
-            SubscribeAppearanceEvents();
+            SubscribePanelEvents();
         }
 
         /// <summary>
@@ -217,7 +217,7 @@ namespace SideDesk.Controls
         private void NativeModePanel_Unloaded(object sender, RoutedEventArgs e)
         {
             // 退订语言/主题切换（实现在 partial；静态事件 + 实例处理器，不退订会泄漏面板）
-            UnsubscribeAppearanceEvents();
+            UnsubscribePanelEvents();
 
             // 退订远程语音浮层状态事件（EnsureVoiceQrPopup 中订阅；单例服务常驻，不退订会泄漏面板）
             var mobileVoice = MobileVoiceService.Instance;
