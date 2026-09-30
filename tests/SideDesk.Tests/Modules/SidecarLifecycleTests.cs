@@ -7,6 +7,7 @@ using Xunit;
 namespace SideDesk.Tests;
 
 /// <summary>边车重启退避策略（ADR-0018 §5 Backoff/CircuitOpen）——纯逻辑与熔断行为。</summary>
+[Collection("PomodoroServiceSeam")]
 public class SidecarBackoffPolicyTests
 {
     [Fact]
@@ -45,6 +46,7 @@ public class SidecarBackoffPolicyTests
 /// 手动 RestartAsync 复位熔断（用户意图 = 全新一轮）。进程产物经接缝注入为不存在路径，
 /// spawn 失败即时返回（无真实进程等待）。
 /// </summary>
+[Collection("PomodoroServiceSeam")]
 public class PomodoroModuleServiceCircuitTests : IDisposable
 {
     private static readonly string BadPath = Path.Combine(
@@ -98,6 +100,7 @@ public class PomodoroModuleServiceCircuitTests : IDisposable
 /// 折叠可见性生命周期（ADR-0018 §5）：真实 exe 全链路——隐藏撤退非运行态（干净态）、
 /// 可见瞬恢复、运行中不撤退（计时语义优先）。
 /// </summary>
+[Collection("PomodoroServiceSeam")]
 public class PomodoroModuleServiceVisibilityTests : IDisposable
 {
     public PomodoroModuleServiceVisibilityTests()
