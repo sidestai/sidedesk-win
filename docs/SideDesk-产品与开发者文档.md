@@ -306,6 +306,30 @@ AI 助手 ──(MCP 工具)─────────────────�
 
 > 变量与变量集**共用命名空间**：`/sidebar/data-variable/check` 会同时校验两张表，均无同名才算可用。
 
+### 5.6 数据模板（DataTemplate）引用与同步规范
+
+数据模板是数据看板点位的「可复用配置源」。模板与看板的关系遵循以下规范：
+
+1. **模板必须有服务器 ID（强制上传）**
+   - 数据模板创建后必须发布到服务端、获得服务器端 ID；他人使用时一律按服务器 ID 引用，本地仅存副本缓存。
+   - 团队模板经 `TeamService.SaveTeamTemplateAsync` 发布；市场模板由后端下发（Id 为 encrypt2 密文）。
+   - 目的：引用方拿到的始终是服务端权威版本，模板更新才能被所有引用方感知。
+2. **看板复制模板点位 JSON（运行时自足）**
+   - 用模板建看板时，客户端把模板的「数据点位设置 JSON」（`Selectors`：每点的 URL / 选择器 / 类型 / 变量名 / 间隔 / 提取）**复制**进看板数据项（逐点落地为 `DataDashboardItem`，同组共享 `DashboardGroupId`）。
+   - 轮询 / 取数时只读本地已复制的点位配置，**不需要再拉模板 JSON**；离线可用、运行时无模板依赖。
+3. **模板更新 → 强覆盖引用看板的点位**
+   - 模板在服务端被修改后，引用该模板（`TemplateId` 匹配）的看板，其点位设置 JSON 被新模板**强行覆盖**：按模板 `EffectiveSelectors` 重生成组内数据项。
+   - 覆盖只动「基础设置」（点位结构 / 选择器 / 间隔等以模板为准）；保留分组 ID、展示卡、浏览器 / Profile、团队归属，并按 varKey 保留已抓到的现值。
+   - 触发时机：模板保存 / 同步落地时尽快生效。
+4. **模板来源的看板点位不可改且不展示**
+   - 若看板数据项来源为模板（`TemplateId` 非空），新建/编辑对话框的模板与市场页签**不显示数据点位**、仅显示选中的模板；点位以模板为准，改模板请去模板编辑入口；要自由编辑需先「断开模板引用」转为自定义看板。
+   - 用户自建（无 `TemplateId`）的看板点位在对话框右栏可自由增删改（整组编辑）。
+5. **浏览器 / Profile 不属于模板**
+   - 模板创建 / 编辑不提供浏览器与 Profile 选择；二者仅在「用模板建数据项」时由用户选择，存于数据项（`browserId` / `profileId`）。
+   - 模板更新覆盖点位时不改动浏览器 / Profile。
+
+> **实现状态**：第 1、2、5 条已落地；第 4 条已落地（对话框左右分栏、右栏为点位列表；模板与市场页签不显示点位仅显示选中模板，自定义页签可增删改，编辑为整组对账）。第 3 条（模板更新强覆盖）与第 4 条的「断开引用转自定义」逃逸按钮待实现。
+
 ---
 
 ## 6. 开发者集成 API
@@ -382,6 +406,7 @@ curl -X POST http://127.0.0.1:19195/notify \
 
 - 实现：`Services/WebSocketServerService.cs`，默认 `127.0.0.1:19191`；本地调试 WS 回退直连 `127.0.0.1:19190`。
 - 用途：与 [§10](#10-chrome-扩展) 的浏览器扩展通信，配合数据看板抓取；亦可被 MCP 的 `broadcast_ws` / `list_ws_clients` 驱动。
+- 数据看板任务闭环（插件模式）：宿主在配置同步/扩展首次 register/收到 `getTasks`/切到插件模式时广播 `syncTasks`（选择器型数据项清单），并按刷新间隔广播 `fetch` 定时拉取；扩展在任意标签页加载/刷新完成时按 URL 匹配清单取数，经 `fetchResult` 回传（带 requestId=拉取应答；无 requestId=主动推送，宿主按 varKey 落值）。拉取时页面已打开则扩展直接刷新该页（回 `reloading`）；未打开则回 `tab_not_open`，宿主以 `--new-window` + profile 拉起目标浏览器独立新窗口并 SW_HIDE 隐藏（**同一数据看板 v2 多选器的多个数据点同 `DashboardGroupId`，共用一个窗口**：首个数据点未打开时 `--new-window url1 url2 …` 一次开齐本看板全部 URL 为多 tab，不同看板各自一窗；记录句柄按分组键+组内 URL，程序退出/看板整组删除时自动关闭，组内部分删除保留窗口；自动开窗按分组计预算每组最多 3 次）。点击数据项的窗口复用顺序：① 恢复之前 `--new-window` 拉起（含隐藏）的取数窗口 → ② 发 `showTab` 请扩展把浏览器里已打开的匹配标签页（含用户自己开的页）切到前台 → ③ 都没有才以 `--new-window` 新开可见窗口，便于直接查看取数页面现场排查问题。失败/超时保留现值不清零。消息契约全文见扩展仓 `docs/websocket-protocol.md`。
 
 ### 6.4 后端 REST API + API Key
 
@@ -677,7 +702,7 @@ vpk pack --packId com.desktxp.sidedesk `
 2. `powershell -ExecutionPolicy Bypass -File tools\i18n\gen-dicts.ps1`（幂等重建 `langs/`，新键非英以英文占位并登记待译清单）；
 3. 补译写入 `translations-override.json` 后重跑；
 4. **提交前**跑 `tools\i18n\check-i18n.ps1` 校验（键集一致、占位符一致、双向孤儿检查、硬编码中文扫描）。
-   - 亦可使用 `tools/i18n/add-keys.ps1 -Data <utf8-json>` 批量落地语义键。
+   - 亦可使用 `tools/i18n/add-new-keys.ps1 -Data <utf8-json>` 批量落地语义键。
 
 **回退链**：当前语言词典 → en（懒加载缓存）→ 键本身；中文旧键经 `_legacy.json` 归一化后同轨查询。缺键退出时写入 `%LocalAppData%\SideDesk\Logs\lang-missing.log`。
 

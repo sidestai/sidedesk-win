@@ -1,0 +1,76 @@
+﻿# AGENTS.md — SideDesk（元桌微屏）
+
+Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘 + 双模式插件系统（native DLL + HTML/WebView2）。
+技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。测试见 `tests/` 三层结构。
+
+## AI 会话启动检查（每次新会话必须执行）
+
+1. 读 `docs/registry.json`——获取全量对象索引（替代全库扫描）
+2. 读 `docs/workflow.md` 映射表——了解当前能力↔文档绑定
+3. 查 GitHub open issues——了解当前待办与 deferred 项
+4. **如发现缺口（文档过时/对象未注册/规则缺 CI 检查）→ 先建 issue，再开始干活**
+
+这一步确保每次会话从当前最新状态出发，不重复旧错、不遗漏已知缺口。
+
+## 常用命令（仓库根执行）
+
+```powershell
+dotnet build SideDesk.slnx -c Debug                    # 主工程 + SystemCleaner + 测试工程
+dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"  # 单测（集成测试需显式跑：--filter Category=Integration）
+dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
+powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册表门禁（新对象未登记即失败）
+powershell -ExecutionPolicy Bypass -File tools/check-style.ps1          # UI 视觉门禁（主题键对称 + 资源键存在性）
+powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1         # 接线门禁（随包资源进包 + WebView2 宿主释放登记）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # UI 解耦门禁（巨类冻结 + 计数只减不增，基线 tools/ui-baseline.json）
+powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1 # 皮肤耦合门禁（骨架↔皮肤魔法字符串/硬编码视觉值只减不增，基线 tools/theme-baseline.json）
+powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1   # 测试后回收残留进程（MSBuild 节点/构建产物实例；TestKit 进程已由作业内核兜底）
+```
+
+## 红线（违反即返工）
+
+1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
+2. 提交前必须过两道脚本门禁：`check-i18n.ps1`（ERROR/WARN 零容忍）与 `check-registry.ps1`（注册表双向一致）。
+3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
+4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
+5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
+6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制）；注册表只登记身份与指针，不登记体量等必腐状态。
+7. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。
+8. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
+9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。
+10. **图标一律 SVG（Path/Geometry），禁止 emoji 作图标**（2026-09-30 定）：品牌图标进 `Controls/BrandIcons.cs`（矢量 path，随主题填色）；存量 emoji 图标（番茄 🍅 状态行等）随触批迁移，不新增。
+
+## 目录速览
+
+```
+├── SideDesk.slnx              解决方案（主工程 + SystemCleaner）
+├── src/SideDesk/              主工程全部源码（csproj 在此；根仅入口+基建 ~14 文件）
+│   ├── Views/                 全部 UI 视图（60 文件：对话框/窗口/消息框/屏幕工具）
+│   ├── Framework/             基础设施：Lang(i18n核心) AppSettings
+│   ├── Services/              52+ 服务；Plugins/ 子目录为插件全链路
+│   ├── Models/ Controls/ Windows/ Themes/
+│   ├── langs/ resources/ data-templates/    运行时资源（CopyToOutput）
+├── plugins/                   4 个插件（SystemCleaner 进宿主 bin；DeskClock/HelloWorld 进 _PACK 市场样例；HelloWorldHtml 无 csproj）
+├── tools/i18n/                词典生成与校验脚本
+└── docs/                      领域文档（见下表）
+```
+
+## 文档地图（按需读取，不要全量加载）
+
+| 任务场景 | 先读 |
+|---|---|
+| 改构建/打包/发布 | `docs/build.md` |
+| 改 UI 文案、新增多语言键 | `docs/i18n.md` |
+| 写插件或改插件宿主 | `docs/plugins.md`、`docs/html-plugin-spec.md`（HTML 插件规范全文） |
+| 改便签 Markdown 渲染 / 随包前端库 | `docs/markdown-preview.md`（含 mermaid/KaTeX/Prism 的取用与契约） |
+| 代码风格/命名/提交规范 | `docs/conventions.md` |
+| 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |
+| 找功能入口、巨文件导航 | `docs/file-map.md` |
+| 理解整体分层与数据流 | `docs/architecture.md` |
+| 历史决策 | `docs/decisions/`（ADR） |
+| 开发飞轮/PR 流程 | `docs/workflow.md`（issue→分支→测试→CI→合并） |
+| 对象注册表 / 新对象如何被感知 | `docs/registry.md` + `docs/registry.json` |
+
+## 提交规范
+
+中文 conventional commits：`feat:` / `fix:` / `docs:` / `refactor:` / `chore:` + 中文描述。

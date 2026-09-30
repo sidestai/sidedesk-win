@@ -1,0 +1,1297 @@
+﻿{
+  "_readme": "代码对象注册表：AI 感知入口 + CI 一致性基线（tools/check-registry.ps1 双向孤儿检测）。格式与注册流程见 docs/registry.md。只登记身份与指针，不登记状态（体量/版本等必腐数据不入表）。",
+  "settings": [
+    {
+      "name": "AIChatMode",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "AI 对话模式：\"web\" = 网页版（默认，未登录也可打开），\"client\" = 本地化（完全本机运行保护隐私），\"auto\" = 已登录用网页版/未登录用本地化",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "AccountAvatar",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "账户头像（base64 编码的图片数据，空表示使用默认头像）",
+      "docRef": ""
+    },
+    {
+      "name": "AccountLoginTime",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "最近一次登录时间",
+      "docRef": ""
+    },
+    {
+      "name": "AccountName",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "账户显示名称",
+      "docRef": ""
+    },
+    {
+      "name": "AccountToken",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "登录后保存的账户 token（用于云同步鉴权；非空即视为已登录）",
+      "docRef": ""
+    },
+    {
+      "name": "AccountUserId",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "登录后保存的用户 ID（encrypt2 密文，来自 /auth/userinfo；用作本地数据按账号隔离的作用域）",
+      "docRef": ""
+    },
+    {
+      "name": "BackgroundOpacity",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "BaiduPanAccessToken",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "百度网盘 OAuth access_token",
+      "docRef": ""
+    },
+    {
+      "name": "BaiduPanRefreshToken",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "百度网盘 OAuth refresh_token（有效期10年，用于刷新 access_token）",
+      "docRef": ""
+    },
+    {
+      "name": "BaiduPanTokenExpiry",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "百度网盘 access_token 过期时间",
+      "docRef": ""
+    },
+    {
+      "name": "CdpDebugPort",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "CDP 模式连接的浏览器调试端口（浏览器需以 --remote-debugging-port=此端口 启动）",
+      "docRef": ""
+    },
+    {
+      "name": "CloudIdMap",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "云同步 localId -> serverId 映射表（本地 Id 不变，上传/同步时查此表）",
+      "docRef": ""
+    },
+    {
+      "name": "CloudSyncUserOptOut",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "用户是否主动关闭过云同步（true=主动关闭；登录后不再自动开启，尊重用户选择）",
+      "docRef": ""
+    },
+    {
+      "name": "DataConnectionMode",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "数据卡片连接方式：\"extension\" = 浏览器插件（启动 WS 19191），\"cdp\" = 直连 CDP（需浏览器开启 --remote-debugging-port）",
+      "docRef": ""
+    },
+    {
+      "name": "DataConnectionModeChosen",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "用户是否已明确选择过数据卡片连接方式（对话框确认或设置页切换）；未选择时首次添加数据看板卡片会弹选择对话框",
+      "docRef": ""
+    },
+    {
+      "name": "DesktopId",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "DesktopName",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "DisabledPlugins",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "用户手动禁用的插件 ID 集合（在设置-插件中关闭）",
+      "docRef": ""
+    },
+    {
+      "name": "DismissedNotices",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "已关闭/已点击的通知记录（key=通知唯一标识，value=记录时间；用于控制某类通知在周期内不再出现）",
+      "docRef": ""
+    },
+    {
+      "name": "EnableAutoLaunchHiddenBrowser",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否启用自动启动隐藏浏览器（找不到匹配 tab 时）",
+      "docRef": ""
+    },
+    {
+      "name": "EnableAutoUpdate",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": "docs/build.md"
+    },
+    {
+      "name": "EnableCloudSync",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否开启云同步（开启后定时把本地全部配置备份到服务器）",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "EnableHttpServer",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否开启内置 HTTP Server（默认开启，监听 127.0.0.1:HttpServerPort）",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "EnableMcpServer",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否开启 MCP Server（HTTP/SSE，端口 19192）",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "EnablePerVirtualDesktop",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否启用按虚拟桌面独立配置停靠布局",
+      "docRef": ""
+    },
+    {
+      "name": "EnableTitleLock",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "任务栏标题锁定总开关（启动自动恢复锁定 + 后台重扫自动捕捉重开的目标窗口）。 默认开启：配置了规则就应当执行，避免“规则保存了却永远不生效”的陷阱。",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "EnableVoiceInputHotkey",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否开启全局语音输入热键（默认开启：启动键开始语音识别，停止键结束并把识别文字粘贴到当前焦点位置）",
+      "docRef": ""
+    },
+    {
+      "name": "EnableWindowSwitchHotkey",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "ForceSoftwareRendering",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "强制软件渲染（禁用 WPF GPU 硬件加速）。显卡驱动与 DirectX 握手失败导致弹窗内容空白时可开启，重启应用后生效",
+      "docRef": "docs/build.md"
+    },
+    {
+      "name": "HasLoggedInBefore",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "用户是否曾经登录过（会员身份标记；一旦置 true 不再清除，用于掉线提示判断）",
+      "docRef": ""
+    },
+    {
+      "name": "HiddenBrowserMode",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "隐藏浏览器启动模式: \"headless\" = 无头模式, \"hidden\" = 隐藏窗口",
+      "docRef": ""
+    },
+    {
+      "name": "HttpLogEnabled",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否记录网络请求日志（request/response 写入 %LocalAppData%\\SideDesk\\Logs\\http.log，默认开启便于排查）",
+      "docRef": "docs/observability.md"
+    },
+    {
+      "name": "HttpServerPort",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "内置 HTTP Server 监听端口（默认 19195）",
+      "docRef": ""
+    },
+    {
+      "name": "KeyboardLogEnabled",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否写 keyboard.log 键盘事件日志（VK 键名，非输入内容；钩子本身按侧栏的鼠键记录器开关启用，此项是额外的隐私闸门，默认开）。UI 入口待诊断区迭代",
+      "docRef": "docs/observability.md"
+    },
+    {
+      "name": "Language",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "界面语言偏好：auto（跟随系统）/ zh-CN / en",
+      "docRef": "docs/i18n.md"
+    },
+    {
+      "name": "LastCloudSyncTime",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "最近一次云同步成功的时间",
+      "docRef": ""
+    },
+    {
+      "name": "LastSettingsSyncTime",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "最近一次设置同步成功的时间",
+      "docRef": ""
+    },
+    {
+      "name": "Layout",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "LeftHoverEnabled",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "LeftHoverWidth",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "LeftPanelWidth",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "LogLevel",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "运行时日志级别（app.log 文件写入门槛：Debug/Info/Warn/Error，默认 Info——Debug 级仅调试器可见不落盘）。环境变量 SIDESK_LOG_LEVEL 优先于此设置",
+      "docRef": "docs/observability.md"
+    },
+    {
+      "name": "Monitors",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "每个物理显示器的停靠配置（下标 = 主显示器优先排序后的显示器序号）",
+      "docRef": ""
+    },
+    {
+      "name": "PanelWidth",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "ReadNotificationIds",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "本地持久化的已读通知 ID 列表（插入序，代码内封顶 500）：重启后据此恢复已读状态，避免回传失败或本地通知的红点复现",
+      "docRef": ""
+    },
+    {
+      "name": "RightHoverEnabled",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "RightHoverWidth",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "RightPanelWidth",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "SelectedCorpId",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "当前选中的团队 ID（null 或空表示\"个人\"，传给后台的 corpid）",
+      "docRef": ""
+    },
+    {
+      "name": "SelectedCorpName",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "当前选中的团队名称（用于 UI 显示）",
+      "docRef": ""
+    },
+    {
+      "name": "ShowNotificationStrip",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否显示通知条（窗口最右侧约 5px 宽的竖条，展示各种颜色的通知提醒）",
+      "docRef": ""
+    },
+    {
+      "name": "SyncDerivedKey",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "DPAPI 加密后的派生密钥（base64，仅本机可解）",
+      "docRef": ""
+    },
+    {
+      "name": "SyncEncryptEnabled",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "是否启用加密同步（敏感设置项加密后再上传）",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "ThemeMode",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "ThemeName",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "TitleLockUserOptOut",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "用户是否主动关闭过标题锁定（true=主动关闭；启动时即使已配置规则也不再自动开启，尊重用户选择）",
+      "docRef": ""
+    },
+    {
+      "name": "VirtualDesktops",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "每个虚拟桌面的显示器停靠配置（仅在 EnablePerVirtualDesktop=true 时使用）",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceStartHotkey",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "启动语音识别的全局热键（格式如 \"Ctrl+B\"，可在 设置-快捷键 中修改）",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceStopHotkey",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "停止语音识别的全局热键（格式如 \"Ctrl+B\"，默认与启动键相同表示同一键切换开始/结束，可在 设置-快捷键 中修改）",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceEngine",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "语音识别引擎选择（issue #44）：auto=模型随包就位优先本地 Whisper，否则回落系统 SAPI；whisper/sapi 强制指定"
+    },
+    {
+      "name": "VoiceInjectMaxRetract",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "inject 档单次回改允许的最大退格数（ADR-0014）：说话中途改口会让已注入文本需要回退重打，超出此数即降级为松手粘贴，避免一次退格删掉用户自己的内容",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceOutputMode",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "语音出字位置（ADR-0014）：paste=只在浮动窗实时显示、松手后粘贴（默认）；inject=边说边注入当前焦点应用的输入框（微信式，模拟按键）。默认取 paste——注入会往任意前台应用打字，风险不对等，需用户显式开启",
+      "docRef": ""
+    }
+  ],
+  "services": [
+    {
+      "name": "AIToolService",
+      "file": "src/SideDesk/Services/AIToolService.cs",
+      "summary": "AI 工具服务：为 AI Chat 提供 Function Calling 工具定义和执行能力。 工具逻辑与 MCP Server 共享同一套底层操作。",
+      "docRef": ""
+    },
+    {
+      "name": "AdvancedActionService",
+      "file": "src/SideDesk/Services/AdvancedActionService.cs",
+      "summary": "高级项（扩展）动作执行引擎：解析 QuickItem.AdvancedConfigJson 后按 ActionType 分派执行。",
+      "docRef": ""
+    },
+    {
+      "name": "AgentGatewayClient",
+      "file": "src/SideDesk/Services/AgentGateway/AgentGatewayClient.cs",
+      "summary": "Agent 网关边车客户端（#65/#67）：拉起 gateway/（Node+TS≥7，node 原生跑 .ts，零 npm 运行时依赖）子进程，HTTP+SSE 通信；路由与 ACP/MCP/CLI 三通道的唯一事实源在边车（gateway/src/registry.ts）。本类管进程生命周期/探活/下发/SSE 事件接收与人话通知映射；语音桥 LooksLikeTask 前缀检查决定'路由下发 or 照常粘贴'；任务级 [provider] 令牌从本地密钥库（AIConfigManager）取 key 经 env 临时注入子进程（不落 agent 配置）。",
+      "docRef": ""
+    },
+    {
+      "name": "ApiKeyInfo",
+      "file": "src/SideDesk/Services/ApiKeyService.cs",
+      "summary": "API 密钥信息（列表展示用：不含完整 Key，后端只返回前缀）",
+      "docRef": ""
+    },
+    {
+      "name": "ApiKeyService",
+      "file": "src/SideDesk/Services/ApiKeyService.cs",
+      "summary": "API 密钥服务：对接后端密钥管理接口（创建/列表/删除），供设置窗开发者页使用。 鉴权与响应格式与团队/好友服务一致（登录 JWT + { code, msg, data }）。",
+      "docRef": ""
+    },
+    {
+      "name": "AutoStartService",
+      "file": "src/SideDesk/Services/AutoStartService.cs",
+      "summary": "开机自启动服务：通过 HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run 注册表项管理。 无需管理员权限、随用户登录启动；Velopack 更新后 exe 路径不变，注册值无需迁移。",
+      "docRef": ""
+    },
+    {
+      "name": "BackendWebSocketService",
+      "file": "src/SideDesk/Services/BackendWebSocketService.cs",
+      "summary": "后端 WebSocket 客户端服务：与后端建立长连接。 地址从 Constants.URLs.ServerBaseUrl 派生：生产 wss://api.sidedesk.bigjing.com/ws（网关 /ws 反代到后端 19190",
+      "docRef": ""
+    },
+    {
+      "name": "BaiduPanFile",
+      "file": "src/SideDesk/Services/BaiduPanService.cs",
+      "summary": "百度网盘文件/目录条目",
+      "docRef": ""
+    },
+    {
+      "name": "BaiduPanQuota",
+      "file": "src/SideDesk/Services/BaiduPanService.cs",
+      "summary": "百度网盘容量信息",
+      "docRef": ""
+    },
+    {
+      "name": "BaiduPanService",
+      "file": "src/SideDesk/Services/BaiduPanService.cs",
+      "summary": "百度网盘服务：封装 OAuth 2.0 授权 + 文件管理 API。 授权码模式：本地启动临时 HTTP 监听 → 浏览器授权 → 回调获取 code → 换取 token。",
+      "docRef": ""
+    },
+    {
+      "name": "BaiduTokenResponse",
+      "file": "src/SideDesk/Services/BaiduPanService.cs",
+      "summary": "OAuth Token 响应",
+      "docRef": ""
+    },
+    {
+      "name": "BrowserConnection",
+      "file": "src/SideDesk/Services/BrowserConnection.cs",
+      "summary": "浏览器 CDP 连接（按 browserId+profileId 分组）",
+      "docRef": ""
+    },
+    {
+      "name": "BrowserExtensionService",
+      "file": "src/SideDesk/Services/BrowserExtensionService.cs",
+      "summary": "浏览器扩展（chrome-extension-selector，MV3）的部署与注册：比对远端 zip 的 sha256，不一致才重新下载并解压到 LocalAppData 下的 BrowserExtension 目录；再经注册表 External Extension 机制注册到默认浏览器与已登记的 Chromium 浏览器。公开面：CheckAndUpdateAsync / InstallAsync / RegisterForBrowser / RegisterForDefaultBrowser / IsInstalled / GetInstalledVersion。",
+      "docRef": "docs/SideDesk-产品与开发者文档.md"
+    },
+    {
+      "name": "CdpBrowserService",
+      "file": "src/SideDesk/Services/CdpBrowserService.cs",
+      "summary": "CDP 浏览器服务 - 管理隐藏浏览器实例，通过 Chrome DevTools Protocol 获取网页元素值",
+      "docRef": ""
+    },
+    {
+      "name": "CdpConnectGuard",
+      "file": "src/SideDesk/Services/CdpConnectGuard.cs",
+      "summary": "CDP 连接全局守卫：对同一调试端口，若已有连接尝试正在进行（Edge \"是否允许远程调试\" 弹窗尚未确认）， 则后续请求复用该进行中的尝试，而不新建连接，避免重复弹窗堆叠。 连接尝试完成（成功或失败）后即从登记表移除，下次请求才会重新发起",
+      "docRef": ""
+    },
+    {
+      "name": "ClipboardEntry",
+      "file": "src/SideDesk/Services/ClipboardService.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "ClipboardService",
+      "file": "src/SideDesk/Services/ClipboardService.cs",
+      "summary": "剪贴板监控服务：监听系统剪贴板变化，维护历史记录。 优先通过主窗口 WndProc 接收 WM_CLIPBOARDUPDATE，确保消息可靠送达。",
+      "docRef": ""
+    },
+    {
+      "name": "CloudDriveFile",
+      "file": "src/SideDesk/Services/CloudDriveService.cs",
+      "summary": "云盘文件/目录条目",
+      "docRef": ""
+    },
+    {
+      "name": "CloudDriveService",
+      "file": "src/SideDesk/Services/CloudDriveService.cs",
+      "summary": "元桌云盘服务：封装云盘文件管理 API。 上传流程：获取 STS 临时凭证 → OSS V1 签名直传 → POST /cloud-drive/register 入库。",
+      "docRef": ""
+    },
+    {
+      "name": "CloudSyncService",
+      "file": "src/SideDesk/Services/CloudSyncService.cs",
+      "summary": "云同步服务（事件驱动模型）： - 启动时对账：推送本地未同步结构 → 拉取服务端全量结构补齐本地 → 拉取行级数据； - 运行中：本地编辑通过行级推送接口即时更新服务端，远端变更通过 WebSocket 通知后拉取； - 退出/手动同步时做",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "DailyActivityService",
+      "file": "src/SideDesk/Services/DailyActivityService.cs",
+      "summary": "每日活跃数据服务：对接后端独立数据表 sidedesk_daily_activity（基址见 Constants.URLs.ServerBaseUrl，与数据看板变量同一鉴权与响应格式）。 每行 = 作用域(userId/corpId) +",
+      "docRef": ""
+    },
+    {
+      "name": "DailyActivityTypes",
+      "file": "src/SideDesk/Services/DailyActivityService.cs",
+      "summary": "每日活跃内置固定类型：卡片类型菜单始终展示；各来源（番茄钟/屏幕时长/健身/键鼠活跃等） 固定写入对应类型，类型名即服务端表中的 type 值。",
+      "docRef": ""
+    },
+    {
+      "name": "DailyActivityValue",
+      "file": "src/SideDesk/Services/DailyActivityService.cs",
+      "summary": "每日活跃单日数值（后端 sidedesk_daily_activity 表的一行）",
+      "docRef": ""
+    },
+    {
+      "name": "DataPollingService",
+      "file": "src/SideDesk/Services/DataPollingService.cs",
+      "summary": "数据轮询服务 - 中央数据源，统一管理所有数据看板项的定时抓取。 面板卡片只负责展示，不发起请求。",
+      "docRef": ""
+    },
+    {
+      "name": "DataTemplateMarketBridge",
+      "file": "src/SideDesk/Services/DataTemplateMarketBridge.cs",
+      "summary": "数据模板市场本地桥：处理 desktxp://sidedesk/data-templates/* 自定义协议请求 （由 MarketWindow 的 WebView2 拦截转发），无需 WebSocket。 协议：/data-templat",
+      "docRef": ""
+    },
+    {
+      "name": "DataVariableInfo",
+      "file": "src/SideDesk/Services/DataVariableService.cs",
+      "summary": "数据看板变量（后端 sidedesk_data_variable 表的一行）",
+      "docRef": ""
+    },
+    {
+      "name": "DataVariableService",
+      "file": "src/SideDesk/Services/DataVariableService.cs",
+      "summary": "数据看板变量服务：对接后端变量接口（基址见 Constants.URLs.ServerBaseUrl，与团队服务同一鉴权与响应格式）。 变量作用域：corpId 有值=团队内唯一；为空=个人内唯一。 失败时返回 null/true 由 UI",
+      "docRef": ""
+    },
+    {
+      "name": "DeviceIdService",
+      "file": "src/SideDesk/Services/DeviceIdService.cs",
+      "summary": "设备唯一标识服务：基于 CPU ID + MAC 地址计算机器指纹。 值在进程内只计算一次并缓存（线程安全）；硬件信息读取失败时使用回退策略，保证始终返回非空 ID。",
+      "docRef": ""
+    },
+    {
+      "name": "DialogService",
+      "file": "src/SideDesk/Services/UI/DialogService.cs",
+      "summary": "对话框统一入口：集中解析 owner 窗口，收口散落的 new XxxDialog{Owner=...}.ShowDialog() 与裸 MessageBox.Show。消息类委托给已有 ThemedMessageBox（不重复实现渲染），窗口类负责 owner 解析与结果返回。",
+      "docRef": ""
+    },
+    {
+      "name": "DigitalEmployeeApiService",
+      "file": "src/SideDesk/Services/DigitalEmployeeApiService.cs",
+      "summary": "数字员工后端 API 服务：从后端获取用户已选择的数字员工信息与状态。 卡片展示的员工来自\"我的员工\"列表（sidedesk_user_digital_employee），多处展示数据唯一。",
+      "docRef": ""
+    },
+    {
+      "name": "DriveBackends",
+      "file": "src/SideDesk/Services/IDriveBackend.cs",
+      "summary": "存储后端解析器：按云空间配置查找外部存储后端（S3 / WebDAV）； 返回 null 表示非外部存储源（内置元桌云盘或无法解析）",
+      "docRef": ""
+    },
+    {
+      "name": "FaviconService",
+      "file": "src/SideDesk/Services/FaviconService.cs",
+      "summary": "网站 favicon 查询/下载/缓存服务，兼作本地文件图标（exe/图片）的加载工具。 下载的 favicon 持久化到本地，网址→本地图标路径建立索引，避免重复拉取远端图标。",
+      "docRef": ""
+    },
+    {
+      "name": "FocusContext",
+      "file": "src/SideDesk/Services/FocusWatchService.cs",
+      "summary": "外部窗口输入框焦点上下文",
+      "docRef": ""
+    },
+    {
+      "name": "FocusWatchService",
+      "file": "src/SideDesk/Services/FocusWatchService.cs",
+      "summary": "外部输入框焦点监测服务：定时检测前台窗口是否有获得焦点的输入框。 原生控件（Edit/RichEdit/Scintilla 等）经 GetGUIThreadInfo 快速识别并跨进程读取文本； 浏览器 / Electron 等自绘界面回落 ",
+      "docRef": ""
+    },
+    {
+      "name": "FriendRequest",
+      "file": "src/SideDesk/Services/FriendService.cs",
+      "summary": "好友请求",
+      "docRef": ""
+    },
+    {
+      "name": "FriendService",
+      "file": "src/SideDesk/Services/FriendService.cs",
+      "summary": "好友服务：对接后端好友接口（基址见 Constants.URLs.ServerBaseUrl，与团队服务同一鉴权与响应格式）。",
+      "docRef": ""
+    },
+    {
+      "name": "FriendUser",
+      "file": "src/SideDesk/Services/FriendService.cs",
+      "summary": "好友用户信息",
+      "docRef": ""
+    },
+    {
+      "name": "GlobalHotkeyService",
+      "file": "src/SideDesk/Services/GlobalHotkeyService.cs",
+      "summary": "全局快捷键服务：低级键盘钩子实现两类全局热键。 1) Ctrl+1~9 切换窗口标签（命中会吞掉按键，可能与浏览器等应用冲突，默认关闭）； 2) 语音输入热键（默认启动/停止均为 Ctrl+B，同一键切换开始/结束，组合键可在设置中修改）。",
+      "docRef": ""
+    },
+    {
+      "name": "HtmlPluginAdapter",
+      "file": "src/SideDesk/Services/Plugins/HtmlPluginAdapter.cs",
+      "summary": "HTML 组件模式插件的适配器：把 HtmlPluginHost 包装成 ISideDeskPlugin， 使安装/市场/挂载/启停/卸载全部复用现有 DLL 插件链路（零改动）。",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "HtmlPluginHost",
+      "file": "src/SideDesk/Services/Plugins/HtmlPluginHost.cs",
+      "summary": "HTML 组件模式插件的唯一 WebView2 沙箱封装（模块页与设置页共用）。 沙箱模型（对齐 Chrome extension 的受控运行环境）： - 每个插件一个专属虚拟主机：https://sd-plugin-&lt;id&gt;.",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "HttpLog",
+      "file": "src/SideDesk/Services/HttpLog.cs",
+      "summary": "网络请求日志：把发往后端的 request/response 全量写入本地日志文件，便于排查同步问题。 日志文件：%LocalAppData%\\SideDesk\\Logs\\http.log（超过大小上限自动滚动为 http.old.log）",
+      "docRef": "docs/observability.md"
+    },
+    {
+      "name": "HttpServerService",
+      "file": "src/SideDesk/Services/HttpServerService.cs",
+      "summary": "内置轻量 HTTP Server：基于 System.Net.HttpListener 实现，无需额外依赖。 监听 http://127.0.0.1:{port}/，提供基础状态查询与通知推送接口，供外部工具/脚本调用。 默认开启，端口可在",
+      "docRef": ""
+    },
+    {
+      "name": "InstalledApp",
+      "file": "src/SideDesk/Services/InstalledAppsService.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "InstalledAppsService",
+      "file": "src/SideDesk/Services/InstalledAppsService.cs",
+      "summary": "Windows 已安装应用枚举服务：读取注册表 Uninstall 键的 DisplayName/DisplayIcon 等， 过滤系统组件与补丁，并为每个应用解析一个可执行/图标路径。 结果缓存到 %LocalAppData%\\SideD",
+      "docRef": ""
+    },
+    {
+      "name": "ItemOwnerInfo",
+      "file": "src/SideDesk/Services/TeamService.cs",
+      "summary": "模块归属信息（批量查创建者/团队）",
+      "docRef": ""
+    },
+    {
+      "name": "JsonTheme",
+      "file": "src/SideDesk/Services/ThemeManager.cs",
+      "summary": "",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "JsonThemeColor",
+      "file": "src/SideDesk/Services/ThemeManager.cs",
+      "summary": "",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "JsonThemeFont",
+      "file": "src/SideDesk/Services/ThemeManager.cs",
+      "summary": "",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "JsonThemeLayout",
+      "file": "src/SideDesk/Services/ThemeManager.cs",
+      "summary": "",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "KeyboardHookService",
+      "file": "src/SideDesk/Services/KeyboardHookService.cs",
+      "summary": "低级键盘钩子服务：全局按键计数，支持持久化",
+      "docRef": ""
+    },
+    {
+      "name": "LoadedPlugin",
+      "file": "src/SideDesk/Services/Plugins/PluginConfig.cs",
+      "summary": "已加载的插件实例信息",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "LocalDbService",
+      "file": "src/SideDesk/Services/LocalDbService.cs",
+      "summary": "本地 SQLite 持久层：镜像服务端 bar / item / item_row + 独立数据表（sticky_note/todo_item/clipboard_item）的结构， 替代整文件 windows.json 的全量序列化写盘。",
+      "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "McpServerService",
+      "file": "src/SideDesk/Services/McpServerService.cs",
+      "summary": "MCP (Model Context Protocol) 服务端：通过 HTTP/SSE 传输暴露 SideDesk 核心功能， 供 AI 助手或外部工具调用。监听端口 19192。",
+      "docRef": ""
+    },
+    {
+      "name": "McpToolDef",
+      "file": "src/SideDesk/Services/McpToolRegistryService.cs",
+      "summary": "MCP 工具定义（来自服务端注册表或内置）",
+      "docRef": ""
+    },
+    {
+      "name": "McpToolRegistryService",
+      "file": "src/SideDesk/Services/McpToolRegistryService.cs",
+      "summary": "MCP 工具注册表服务（网页版工具配置的客户端侧）： 已登录时从服务端拉取用户工具清单，首次自动回传内置工具种子；清单变化时通知 MCP Server 重建。 未登录（隐私模式）时不使用服务端清单，MCP/AI 回退内置工具。",
+      "docRef": ""
+    },
+    {
+      "name": "MarkdownService",
+      "file": "src/SideDesk/Services/MarkdownService.cs",
+      "summary": "Markdown → HTML 纯函数（#87 便签渲染）：Markdig + GFM/数学扩展，mermaid 围栏转容器、公式转 KaTeX 占位；前端 resources/mdview 只负责画（KaTeX/Prism/mermaid 全随包离线）",
+      "docRef": ""
+    },
+    {
+      "name": "MemoryStoreService",
+      "file": "src/SideDesk/Services/MemoryStoreService.cs",
+      "summary": "记忆存储服务（#63 P1）：md+sqlite 双层（md 人类可读物料层 / memory.db 检索层，独立于 local.db）。管线：CleanContent 清洗 → ChunkMarkdown 分段（## 标题优先 + 段落聚合）→ Ingest 幂等入库（source+hash，可选双写 md）→ Recall 召回（SQL LIKE 候选 + C# 评分，中文友好；FTS5/向量留 P3）→ BuildContext 上下文装配。sqlite-vec（vec0.dll）随包分发，可用则建 float[512] 向量表（维度选型调研见 issue #63）。",
+      "docRef": ""
+    },
+    {
+      "name": "MetadeskDriveBackend",
+      "file": "src/SideDesk/Services/IDriveBackend.cs",
+      "summary": "元桌云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）",
+      "docRef": ""
+    },
+    {
+      "name": "MobileVoiceService",
+      "file": "src/SideDesk/Services/MobileVoiceService.cs",
+      "summary": "手机扫码远程语音输入服务（单例）： 悬停\"手机扫码\"时经 <see cref=\"ClaimNewCodeAsync\"/> 生成 12 位配对码并声明给后端（voice_pair_claim）， 手机扫码配对后经后端 WS 中继音频分片，本程",
+      "docRef": ""
+    },
+    {
+      "name": "ModuleReply",
+      "file": "src/SideDesk/Services/Modules/ModuleSidecarHost.cs",
+      "summary": "模块调用的一次回复：业务失败（IsError，码段语义见 ADR-0018 §6）与成功 result 严格分流，没有\"看起来像成功\"的第三种形态。",
+      "docRef": ""
+    },
+    {
+      "name": "ModuleSidecarException",
+      "file": "src/SideDesk/Services/Modules/ModuleSidecarException.cs",
+      "summary": "模块 Sidecar 的边界失败异常（ADR-0018 §6）：Kind 六类 + Recoverable 轴二 + StderrTail 崩溃取证；空结果与无结果永不混同。",
+      "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
+    },
+    {
+      "name": "ModuleSidecarHost",
+      "file": "src/SideDesk/Services/Modules/ModuleSidecarHost.cs",
+      "summary": "模块 Sidecar 宿主（ADR-0018 第一批）：长驻子进程 + stdio NDJSON/JSON-RPC 2.0；模块先发 initialize 握手，pending 表保证每个 invoke 恰好一个终态，进程死亡时全部 pending 以 Exited 完成（硬规则 1/2/3 的落实处）。",
+      "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
+    },
+    {
+      "name": "PomodoroModuleService",
+      "file": "src/SideDesk/Services/Modules/PomodoroModuleService.cs",
+      "summary": "番茄钟边车运行器（P3，ADR-0018 懒激活）：一卡一边车，拉起 PomodoroSidecar 并重放现场；模块事件镜像进 PomodoroSettings（CloudSync/AIToolService 零改动），阶段结束回调宿主做提醒/每日活跃。",
+      "docRef": "contracts/pomodoro/v1/README.md"
+    },
+    {
+      "name": "PomodoroSnapshot",
+      "file": "src/SideDesk/Services/Modules/PomodoroSnapshot.cs",
+      "summary": "番茄钟边车状态快照（contracts/pomodoro/v1 State 投影 + Ready/Failure 连接态）；可变对象，服务就地更新，UI 每 Changed 重读。",
+      "docRef": "contracts/pomodoro/v1/README.md"
+    },
+    {
+      "name": "CapabilityRegistry",
+      "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
+      "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
+      "name": "SidecarBackoffPolicy",
+      "file": "src/SideDesk/Services/Modules/SidecarBackoffPolicy.cs",
+      "summary": "边车重启退避策略（ADR-0018 §5）：指数退避延迟表 + 熔断阈值判定；纯逻辑无进程副作用，决策与执行分离（进程操作在 PomodoroModuleService）。",
+      "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
+    },
+    {
+      "name": "ModuleApiBus",
+      "file": "src/SideDesk/Services/Modules/ModuleApiBus.cs",
+      "summary": "宿主能力 API Bus（#162，ADR-0019 §2 调用时刻）：模块上行 method 请求的路由——授权检查（声明能力族覆盖）→ 宿主能力实现（log/store/test/http，http 族受 ADR-0023 约束）→ 审计。默认实例 ModuleApiBus.Default，ModuleSidecarHost.ApiBus 挂接。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
+      "name": "ModuleAuthorizationStore",
+      "file": "src/SideDesk/Services/Modules/ModuleAuthorizationStore.cs",
+      "summary": "模块授权存储（#163，ADR-0019 §2 安装时刻）：module-authorizations.json（LocalAppData，不进云同步）；模块级授予/拒绝 + 能力族快照；损坏 fail-closed。v1 官方随包模块缺省授予（trust 口径），安装 UI 另批。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
+      "name": "ModuleRowChanges",
+      "file": "src/SideDesk/Services/RowChangeTracker.cs",
+      "summary": "某模块下的全部待推送变更",
+      "docRef": ""
+    },
+    {
+      "name": "MouseHookService",
+      "file": "src/SideDesk/Services/KeyboardHookService.cs",
+      "summary": "低级鼠标钩子服务：全局鼠标移动距离计数，支持持久化",
+      "docRef": ""
+    },
+    {
+      "name": "NotificationActionService",
+      "file": "src/SideDesk/Services/NotificationActionService.cs",
+      "summary": "通知动作执行器：所有 Action 均异步执行（Task.Run），UI 线程只负责关闭窗口和动画。",
+      "docRef": ""
+    },
+    {
+      "name": "NotificationService",
+      "file": "src/SideDesk/Services/NotificationService.cs",
+      "summary": "通知服务（单例）：统一管理通知的入队、限流、分组合并、进度更新、稍后提醒和通知中心历史。 可从任意线程调用 Enqueue；UI 层通过事件订阅后在 Dispatcher 中渲染。",
+      "docRef": ""
+    },
+    {
+      "name": "NotificationSyncService",
+      "file": "src/SideDesk/Services/NotificationSyncService.cs",
+      "summary": "通知服务端状态同步服务（单例）：服务端 system_notification 表是已读/未读的权威源。 - WS 连接成功（含登录/断线重连）后拉 /api/notification/list：按服务端已读状态恢复通知中心历史与未读红点；",
+      "docRef": ""
+    },
+    {
+      "name": "OAuthLoginService",
+      "file": "src/SideDesk/Services/OAuthLoginService.cs",
+      "summary": "桌面客户端「系统浏览器登录」：OAuth2 授权码 + PKCE(S256) + Loopback 回环（RFC 8252）。 流程： 1) 生成 code_verifier / code_challenge(S256) / state； ",
+      "docRef": ""
+    },
+    {
+      "name": "PluginBuildError",
+      "file": "src/SideDesk/Services/Plugins/PluginBuildService.cs",
+      "summary": "",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginBuildRequest",
+      "file": "src/SideDesk/Services/Plugins/PluginBuildService.cs",
+      "summary": "插件编译请求",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginBuildResult",
+      "file": "src/SideDesk/Services/Plugins/PluginBuildService.cs",
+      "summary": "插件编译结果",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginBuildService",
+      "file": "src/SideDesk/Services/Plugins/PluginBuildService.cs",
+      "summary": "插件本地编译服务 使用 Roslyn 在运行时编译用户编写的 C# 插件代码为 DLL",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginConfig",
+      "file": "src/SideDesk/Services/Plugins/PluginConfig.cs",
+      "summary": "插件 JSON 配置文件模型（对应 plugin.json）",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginHostInfo",
+      "file": "src/SideDesk/Services/Plugins/PluginHostInfo.cs",
+      "summary": "插件宿主配置查询门面 供 DLL 插件静态查询当前语言/主题/宿主版本并订阅变更事件",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginLoaderService",
+      "file": "src/SideDesk/Services/Plugins/PluginLoaderService.cs",
+      "summary": "插件加载与管理服务 扫描 plugins 目录，读取 plugin.json 配置，加载 DLL 并实例化插件",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginMarketBridge",
+      "file": "src/SideDesk/Services/Plugins/PluginMarketBridge.cs",
+      "summary": "插件市场本地桥：处理 desktxp://sidedesk/* 自定义协议请求（由 MarketWindow 的 WebView2 拦截转发）， 无需 WebSocket。安装/拉源码为 fire-and-forget：立即返回，完成后由宿",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "QuickGroupUIService",
+      "file": "src/SideDesk/Services/QuickGroupUIService.cs",
+      "summary": "快捷项/分组 UI 管理服务 负责构建分组UI、项按钮、拖拽排序、打开/关闭窗口等",
+      "docRef": ""
+    },
+    {
+      "name": "RemoteDigitalEmployee",
+      "file": "src/SideDesk/Services/DigitalEmployeeApiService.cs",
+      "summary": "后端\"我的数字员工\"数据结构（选择记录 + 员工基础信息合并）",
+      "docRef": ""
+    },
+    {
+      "name": "RowChange",
+      "file": "src/SideDesk/Services/RowChangeTracker.cs",
+      "summary": "单行变更记录",
+      "docRef": ""
+    },
+    {
+      "name": "RowChangeTracker",
+      "file": "src/SideDesk/Services/RowChangeTracker.cs",
+      "summary": "行级变更追踪器：记录模块内列表数据的增/改/删操作，供云同步增量推送。",
+      "docRef": ""
+    },
+    {
+      "name": "S3DriveBackend",
+      "file": "src/SideDesk/Services/IDriveBackend.cs",
+      "summary": "S3 存储源后端：客户端直连用户自己的 S3 桶（无需元桌登录）",
+      "docRef": ""
+    },
+    {
+      "name": "S3StorageService",
+      "file": "src/SideDesk/Services/S3StorageService.cs",
+      "summary": "S3 存储服务：基于 AWS Signature V4 的 S3（及兼容协议）操作封装。 支持列目录（前缀 + 分隔符模拟文件夹）、上传、下载、删除、新建文件夹、容量统计与连接测试。",
+      "docRef": ""
+    },
+    {
+      "name": "ScreenTimeHourlyService",
+      "file": "src/SideDesk/Services/ScreenTimeHourlyService.cs",
+      "summary": "屏幕时长按「每小时 × 每应用」落库： 把 WindowLogger 产生的每日窗口日志聚合成 local_screen_time_hourly 记录 （date + hour + process + seconds），支撑小时 / 日 /",
+      "docRef": ""
+    },
+    {
+      "name": "StatRow",
+      "file": "src/SideDesk/Services/ScreenTimeHourlyService.cs",
+      "summary": "单条统计行：period 为时间桶标识（小时 \"08:00\" / 日期 / 月份 / 年份）",
+      "docRef": ""
+    },
+    {
+      "name": "StsTokenResult",
+      "file": "src/SideDesk/Services/CloudDriveService.cs",
+      "summary": "STS 临时凭证（用于 OSS 直传）",
+      "docRef": ""
+    },
+    {
+      "name": "SyncEncryption",
+      "file": "src/SideDesk/Services/SyncEncryption.cs",
+      "summary": "云同步加密工具：基于用户设置的同步加密密码派生 AES-256 密钥，使用 AES-GCM 加解密敏感设置项。 派生密钥通过 Windows DPAPI 保护后缓存到本地。",
+      "docRef": ""
+    },
+    {
+      "name": "SystemMetrics",
+      "file": "src/SideDesk/Services/SystemMetricsService.cs",
+      "summary": "系统实时指标快照：CPU 占用率、物理内存、网络上下行速率。",
+      "docRef": ""
+    },
+    {
+      "name": "SystemMetricsService",
+      "file": "src/SideDesk/Services/SystemMetricsService.cs",
+      "summary": "系统指标采样服务（进程级单例）：后台线程每 2 秒采集 CPU / 内存 / 网络速率并通过 <see cref=\"MetricsChanged\"/> 广播。 全部基于纯 Win32 P/Invoke（GetSystemTimes / Gl",
+      "docRef": ""
+    },
+    {
+      "name": "Team",
+      "file": "src/SideDesk/Services/TeamService.cs",
+      "summary": "团队",
+      "docRef": ""
+    },
+    {
+      "name": "TeamApplication",
+      "file": "src/SideDesk/Services/TeamService.cs",
+      "summary": "团队加入申请（管理员视角）",
+      "docRef": ""
+    },
+    {
+      "name": "TeamInvitation",
+      "file": "src/SideDesk/Services/TeamService.cs",
+      "summary": "团队邀请（被邀请人视角）",
+      "docRef": ""
+    },
+    {
+      "name": "TeamLibraryItem",
+      "file": "src/SideDesk/Services/TeamService.cs",
+      "summary": "团队组件库条目",
+      "docRef": ""
+    },
+    {
+      "name": "TeamMember",
+      "file": "src/SideDesk/Services/TeamService.cs",
+      "summary": "团队成员",
+      "docRef": ""
+    },
+    {
+      "name": "TeamNotificationService",
+      "file": "src/SideDesk/Services/TeamNotificationService.cs",
+      "summary": "团队加入申请 / 团队邀请的通知服务（单例）： 把服务端事件（WS 实时推送 + 登录后补拉待处理项）统一转成 <see cref=\"NotificationPayload\"/> 进入通知中心， 并挂上「同意 / 拒绝」按钮（team_ap",
+      "docRef": ""
+    },
+    {
+      "name": "TeamService",
+      "file": "src/SideDesk/Services/TeamService.cs",
+      "summary": "团队服务：对接后端团队接口（基址见 Constants.URLs.ServerBaseUrl，与云盘服务同一鉴权与响应格式）。 后端接口尚未实现，前端按约定契约开发，失败时返回 null 由 UI 优雅降级。",
+      "docRef": ""
+    },
+    {
+      "name": "TeamTemplateInfo",
+      "file": "src/SideDesk/Services/TeamService.cs",
+      "summary": "团队数据模板（后端 team/list 返回项）",
+      "docRef": ""
+    },
+    {
+      "name": "ThemeManager",
+      "file": "src/SideDesk/Services/ThemeManager.cs",
+      "summary": "JSON 自定义主题管理器。 扫描 resources/themes/*.json，把其中定义的颜色解析并覆盖到应用程序级资源字典， 从而在保留 XAML 主题底座（DarkTheme/LightTheme）的前提下实现\"一套 JSON =",
+      "docRef": "docs/decisions/0007-theme-v2-style.md"
+    },
+    {
+      "name": "VariableSetInfo",
+      "file": "src/SideDesk/Services/DataVariableService.cs",
+      "summary": "数据看板变量集（后端 sidedesk_variable_set 表的一行）",
+      "docRef": ""
+    },
+    {
+      "name": "VariableSetService",
+      "file": "src/SideDesk/Services/VariableSetService.cs",
+      "summary": "变量集服务：把多个运行中的变量（显式勾选 + 通配符匹配）按 求和/求平均/最大/最小/计数 聚合成一个新变量（如 qoder.count_all）。 每个变量集对应一个虚拟 DataDashboardItem（VarKey=变量集名），经",
+      "docRef": ""
+    },
+    {
+      "name": "VelopackUpdateService",
+      "file": "src/SideDesk/Services/VelopackUpdateService.cs",
+      "summary": "",
+      "docRef": "docs/build.md"
+    },
+    {
+      "name": "VirtualDesktopService",
+      "file": "src/SideDesk/Services/VirtualDesktopService.cs",
+      "summary": "Windows 虚拟桌面服务：检测当前桌面、枚举所有桌面、监听桌面切换。 基于 Slions.VirtualDesktop NuGet 包实现，不支持的系统优雅降级。",
+      "docRef": ""
+    },
+    {
+      "name": "WebDavDriveBackend",
+      "file": "src/SideDesk/Services/IDriveBackend.cs",
+      "summary": "WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需元桌登录）",
+      "docRef": ""
+    },
+    {
+      "name": "WebDavStorageService",
+      "file": "src/SideDesk/Services/WebDavStorageService.cs",
+      "summary": "WebDAV 存储服务：基于标准 WebDAV 协议（PROPFIND/PUT/GET/MKCOL/DELETE + Basic 认证）的直连封装。 目录层级为服务器真实目录；路径模型与 S3 后端一致：根 \"\"，文件夹以 / 结尾，文件为",
+      "docRef": ""
+    },
+    {
+      "name": "WebSocketServerService",
+      "file": "src/SideDesk/Services/WebSocketServerService.cs",
+      "summary": "",
+      "docRef": ""
+    },
+    {
+      "name": "EnvScanService",
+      "file": "src/SideDesk/Services/EnvScanService.cs",
+      "summary": "AI 环境体检服务（#61）：CLI 编码工具/运行时依赖探测（PATH 目录扫描纯函数 + 命中后并行 --version 限流取版；qoder/workbuddy/豆包/trae 另带 GUI 版安装探测：注册表卸载项关键词 + 已知安装路径）+ AI 相关硬件扫描（WMI CPU/GPU + GlobalMemoryStatusEx 内存 + nvidia-smi 精确显存）+ 纯文本报告生成器。UI 见 Views/EnvScanWindow（设置-开发者页入口）。",
+      "docRef": ""
+    },
+    {
+      "name": "WebShareService",
+      "file": "src/SideDesk/Services/WebShareService.cs",
+      "summary": "网页弹窗分享服务（#57）：分享渠道表（微信/企业微信/QQ/飞书/钉钉）+ 本机进程检测 + 分享动作规划（钉钉/飞书官方 scheme，其余剪贴板+唤起）+ 页内悬浮分享按钮的注入脚本生成。纯逻辑层，剪贴板/启动等副作用由 WebViewWindow 执行。",
+      "docRef": ""
+    },
+    {
+      "name": "WebView2Shared",
+      "file": "src/SideDesk/Services/WebView2Shared.cs",
+      "summary": "WebView2 共享环境：所有“默认” WebView2 控件统一使用 %LocalAppData%\\SideDesk\\WebView2.Shared 作为用户数据目录（缓存 / Cookie / localStorage / 网页登录态",
+      "docRef": ""
+    },
+    {
+      "name": "WindowUsageService",
+      "file": "src/SideDesk/Services/WindowUsageService.cs",
+      "summary": "窗口使用时长采集服务：按需启动 WindowLogger，后台每 5 秒轮询前台窗口并写入日志， 供 WindowUsageStats / WindowUsagePanel 统计与展示。仅在“使用时长分析”开启时运行。",
+      "docRef": ""
+    },
+    {
+      "name": "WsClientInfo",
+      "file": "src/SideDesk/Services/WebSocketServerService.cs",
+      "summary": "本地 WebSocket 服务端：程序启动时监听 127.0.0.1:19191， 供浏览器扩展 / 外部程序与 SideDesk 双向通信。 基于 HttpListener + System.Net.WebSockets 实现，无需额外依",
+      "docRef": ""
+    },
+    {
+      "name": "WhisperVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/WhisperVoiceRecognizer.cs",
+      "summary": "Whisper 本地离线识别引擎（Foundry Local，whisper-tiny 随包预置）：麦克风采集/远程流泵→能量分段→段级转写",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "SenseVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/SenseVoiceRecognizer.cs",
+      "summary": "SenseVoice-Small int8 本地识别引擎（sherpa-onnx，五家横评主力）：麦克风采集/远程流泵→能量分段→段级转写，ITN+标点原生",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "SapiVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/SapiVoiceRecognizer.cs",
+      "summary": "SAPI 兜底识别引擎（System.Speech，SAPI 5.3 遗留层）：零下载可用，新装缺语音组件时由工厂判定不可用",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "VoiceEngineFactory",
+      "file": "src/SideDesk/Services/Voice/VoiceEngineFactory.cs",
+      "summary": "语音引擎工厂：设置 auto/whisper/sapi + 模型预检决定实现（双引擎策略决策点）",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "VoiceSegmenter",
+      "file": "src/SideDesk/Services/Voice/VoiceSegmenter.cs",
+      "summary": "能量阈值语音分段器（纯逻辑）：16k/16bit/mono PCM→整段语音，供 Whisper 段级批量转写",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "VoiceDecodeScheduler",
+      "file": "src/SideDesk/Services/Voice/VoiceDecodeScheduler.cs",
+      "summary": "语音解码调度器（ADR-0014）：把定稿解码与中间结果解码排到同一条串行链上——sherpa-onnx 共享识别器不支持并发 Decode，并发只会互相饿死。定稿永不丢弃、严格保序；中间结果同一时刻至多保留最新一个（价值随时间衰减）；新定稿到达时作废在途中间结果。",
+      "docRef": ""
+    },
+    {
+      "name": "VoicePartialWindow",
+      "file": "src/SideDesk/Services/Voice/VoicePartialWindow.cs",
+      "summary": "语音滑动窗口（ADR-0014）：按固定节拍把「当前段自上次临时边界以来的音频」交给上层重解码，是实现「边说边出字」的音频侧记账。只做追加与计数、不解码不看文本；窗口随分段器的临时边界清空；解码耗时超过节拍 1.5 倍时自动降频（上限 4 倍）。",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceStabilizer",
+      "file": "src/SideDesk/Services/Voice/VoiceStabilizer.cs",
+      "summary": "语音文本水位线状态机（ADR-0014）：把「临时块 / 整段权威 / 窗口部分结果」三路归并成单调演进的 VoiceTranscript 快照。段内临时块做尾-首去重叠后追加；段结束时用整段权威结果整体替换（抹平切分误差）；窗口部分结果整体替换未定稿尾部并丢弃陈旧 revision。CommittedLength 之前的文本不再变动，供注入与落库安全消费。",
+      "docRef": ""
+    },
+    {
+      "name": "TextEditPlanner",
+      "file": "src/SideDesk/Services/Voice/TextEditPlan.cs",
+      "summary": "文本编辑计划器（ADR-0014）：给定「已注入文本」与「目标文本」，算出最小回退重打方案（最长公共前缀 + 尾部整体重打，不做编辑距离）——退格数因此可预测、可封顶。退格切点避开 UTF-16 代理对，防止删掉半个字符。返回 TooLarge 供调用方降级为松手粘贴。",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceInjectionSession",
+      "file": "src/SideDesk/Services/Voice/VoiceInjectionSession.cs",
+      "summary": "模式 a 注入会话（ADR-0014）：把流式快照边说边打进目标应用输入框，像微信那样。只用一个「已注入文本」字符串账本，按 TextEditPlanner 算退格与重打，因此不需要知道目标应用里光标的绝对位置。三种结局：正常完成／降级（单向，改为松手粘贴剩余部分）／挂起（目标不在前台或有输入法组合态时不动账本、下帧再试）。任务前缀必须在第一次落字之前判掉。同文件内的 VoiceTargetWindow 为窗口守卫（internal）。",
+      "docRef": ""
+    },
+    {
+      "name": "VoiceSessionRecorder",
+      "file": "src/SideDesk/Services/Voice/VoiceSessionRecorder.cs",
+      "summary": "会话录音（开发/评测用，ADR-0014）：把麦克风 PCM 落成规范头 WAV，并与最终识别文本同源留档，供真人语音语料库与 CER 对比使用。**默认完全不启用**——只有环境变量 SIDESK_VOICE_CAPTURE_DIR 指向目录时才录音，正式运行零影响（不占磁盘、不额外 IO、不会悄悄留存用户语音）。写入发生在音频回调线程上，故 Append 只做一次缓冲写、不逐次 Flush；录音失败只停录音，绝不影响识别主流程。",
+      "docRef": "docs/voice-ab-wechat.md"
+    },
+    {
+      "name": "MicGainNormalizer",
+      "file": "src/SideDesk/Services/Voice/MicGainNormalizer.cs",
+      "summary": "麦克风增益归一化（ADR-0014）：把过轻的输入抬到识别器与分段器都舒服的电平。产品控制不了用户麦克风电平，过轻的输入后果是双重的——分段器的固定绝对阈值(250)落在语音电平内部导致段边界切在词中间，且模型本身精度明显下降（实测同一段音频 +14dB 让 CER 从 18.5% 降到 6.2%）。三条硬约束：增益必须慢变（否则抹平能量对比、分段失效）、只放大不衰减（下限 1.0，电平正常的麦克风原样通过）、只在像语音的块上更新电平估计（否则底噪被一起放大）。施加增益后硬限幅，宁可削顶也不回绕。参数见 tuning.json 的 voice.gain。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "SpeechVad",
+      "file": "src/SideDesk/Services/Voice/SpeechVad.cs",
+      "summary": "语音活动检测（ADR-0015）：逐带噪声底 + 频谱信噪比判决，取代 VoiceSegmenter 写死的宽带能量阈值（AbsoluteFloor=250 在低电平麦克风上会落在语音电平内部，导致段边界切在词中间）。相对旧判据的真实改进是**逐带**——有色噪声（交流哼声、风扇低频）只抬高它所在频带的底，不会把语音一起淹掉。判据是'能量显著高于背景'而非'像不像人声'，因此稳态纯音会被正确判成背景。收敛是安全阀：只统计'判为非语音'的帧数，一开场就连续说话时永不收敛，分段器因此回落能量判据、行为与加 VAD 之前一致。挂起 4 帧避免词间停顿被切碎。参数见 tuning.json 的 voice.vad。",
+      "docRef": "docs/decisions/0015-voice-frontend.md"
+    },
+    {
+      "name": "VoiceFrontEnd",
+      "file": "src/SideDesk/Services/Voice/VoiceFrontEnd.cs",
+      "summary": "语音前端管线（ADR-0016）：采集 + 留档 + 降噪 + 增益 + 分段的**唯一**实现。本类之前，SenseVoice 与 Whisper 两个识别器各自手抄了同一套接线（WaveInEvent 初始化块、回调三连处理、流泵、StopMic、失败路径），Reset 序列抄了 4 遍且顺序不一致，且四份拷贝里只有一份带会话留档——于是 SIDESK_VOICE_CAPTURE_DIR 在 Whisper 档下静默失效。链序逐字对齐原实现：先留档**原始**音频（语料要麦克风原样）→ 降噪（用上一帧 VAD 判决，一帧闭环）→ 增益 → 分段。两个不变量：Reset() 是整库唯一的 VoiceSegmenter.Reset() 调用点且显式再调一次 VAD Reset（冗余但有意，见 ADR-0016 不变量 1）；StopCapturing() 的顺序不可换（停源 → 等泵排空 → 冲刷，否则丢尾部音频）。Dispose 不冲刷——释放路径触发 SegmentReady 是行为变化。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
+    },
+    {
+      "name": "VoiceFormat",
+      "file": "src/SideDesk/Services/Voice/AudioFormatInfo.cs",
+      "summary": "规范音频格式的唯一引用点（ADR-0016）：16kHz / 单声道 / PCM16 小端。本类之前这条冻结协议只写在 IVoiceRecognizer.StartStream 的注释里，实际散落成十余处裸字面量（new WaveFormat(16000,16,1)、SpeechAudioFormatInfo(16000,…)、BitConverter.ToInt16 + /32768f、16000*2*FrameMs/1000）——注释挡不住复制粘贴，新代码一律引用本类。FrameMs/FrameBytes **刻意沿用 VoiceSegmenter 里的定义**而不搬过来：分段器承载六组护栏测试，Phase 1 的验收之一是它零行变更，反向定义会破坏那条证明。同文件的 AudioFormatInfo（record struct）是格式的运行期描述，用在所有格式边界上；**不要登记它**——check-registry 的服务正则只收 class，登记 record struct 会触发孤儿检测。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
+    },
+    {
+      "name": "PcmFormatConverter",
+      "file": "src/SideDesk/Services/Voice/PcmFormatConverter.cs",
+      "summary": "音频格式转换器（ADR-0016 的 L1）：把任意外部格式归一到规范格式（VoiceFormat.Canonical，16kHz/单声道/PCM16 小端）。本仓库此前**零重采样代码**——16k/16bit/mono 是**假设**不是转换，靠 WaveInEvent.WaveFormat 声明；这在 WinMM 下侥幸成立（直接向设备请求该格式），但换 WASAPI（端点给 48k/2ch/float32）或接在线 ASR（格式由服务定）时立刻撞墙。两条硬性质：**恒等必须逐字节相同**（输入已是规范格式时只做副本，不做解码-编码往返，否则「格式收口」变成行为变化）；**不支持的组合必须抛 NotSupportedException**（不猜、不「尽力而为」——那会表现为识别出乱码文本，比直接失败难查得多）。重采样用 NAudio 的 WdlResamplingSampleProvider（WDL 多相滤波），随现有 NAudio 2.4.0 传递引用进来，零新增依赖。降混是**等权平均**而非取一路（反相双声道归零，测试用这一点区分两种实现）。f32 只做转换边界的中间态，规范格式坚持 int16：六组护栏测试全建立在 int16 量级假设上，且音频回调线程零分配是硬要求。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
+    },
+    {
+      "name": "SpeechNoiseSuppressor",
+      "file": "src/SideDesk/Services/Voice/SpeechNoiseSuppressor.cs",
+      "summary": "谱减降噪（ADR-0015）：逐频带维纳式增益，最保守的一环——削过头会让人声失真并产生音乐噪声，反而拉高 CER，所以默认衰减封顶 -12dB 且只放大不放大任何东西（增益恒 ≤1）。**透明性是有测试保证的硬要求**：噪声底为 0（未学到）或全带高信噪比时增益恒为 1，此时逐样本精确还原输入——干净环境下必须完全不存在。逐带信噪比做时域平滑（snrSmooth）以抑制音乐噪声，同时因信噪比本身很大而不牺牲语音起音。噪声估计只在非语音帧上更新，判决取自 SpeechVad 的上一帧结果（降噪在 VAD 上游，一帧闭环）。**产品默认关**（ADR-0015 §处置）：收益无证据（干净录音上 A/B 中性），且 SpectralBands 一次只处理 480 样本，生产块长下只有前 30ms 被降噪——'关'是能说清的状态，'意外只覆盖 30%'不是。构造参数 enabledOverride 可绕过 tuning（测试用它显式开启；不显式开启的话透明度用例会因为没启动而假绿）。参数见 tuning.json 的 voice.ns。",
+      "docRef": "docs/decisions/0015-voice-frontend.md"
+    },
+    {
+      "name": "SpeechTextPolisher",
+      "file": "src/SideDesk/Services/Voice/SpeechTextPolisher.cs",
+      "summary": "整理文字的规则层（ADR-0014，对标微信 PC「整理文字」）：纯函数去口头语与结巴重复、规整标点，永不联网，是 LLM 不可用时的兜底。三层词表职责分离——句首单字语气词逐个剥（只收「不可能是词首」的字，故不含「额」）、多字水词仅在整分句即它或连续重复时删（故不误伤「那个项目」）、叠字词按白名单折叠（故不误伤「谢谢」「刚刚」）。整句被剥空时回落原文，绝不返回空串。同文件内 SpeechPolishOptions 持词表并提供 FromTuning()（tuning.json 的 voice.polish 段，缺失或空数组都回落内置默认）。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "VoicePolishLlmClient",
+      "file": "src/SideDesk/Services/Voice/VoicePolishLlmClient.cs",
+      "summary": "整理文字的 LLM 增强层（ADR-0014）：把规则层结果交给已选中的对话模型按 resources/prompts/voice-polish.md 润色。复用 AIConfigManager 的模型与密钥，不新增配置入口。任何失败（未配置密钥/网络错/超时/返回不合法）一律返回 null，调用方回落规则层——整理文字不能因为 AI 不可用而不可用。结果做长度、提示词回声、列表化三道守卫，挡住「模型复述提示词」与「模型顺手改写」这两种最伤用户的坏输出。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "SpeechPolishOptions",
+      "file": "src/SideDesk/Services/Voice/SpeechTextPolisher.cs",
+      "summary": "整理文字的词表与开关（ADR-0014）：Interjections（句首单字语气词）/ FillerPhrases（多字水词，仅在整分句即它或连续重复时删）/ RepeatCollapseWords（叠字折叠白名单）三层职责分离，另有标点规整开关。词表可由 tuning.json 的 voice.polish 段覆盖。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "UiWarmup",
+      "file": "src/SideDesk/Services/UiWarmup.cs",
+      "summary": "场景预热（分级懒加载 Tier 1）：资源分三级——Tier 0 启动必须 / Tier 1 进场景即预热 / Tier 2 真用到才加载；本类承载 Tier 1，登记与触发分离、幂等、Background 优先级、失败只记日志。反例：语音模型 240MB 与 mermaid 8.4MB 永不预热",
+      "docRef": ""
+    },
+    {
+      "name": "OnboardingService",
+      "file": "src/SideDesk/Services/OnboardingService.cs",
+      "summary": "首次使用引导多步通知编排：欢迎页/侧栏玩法/装点什么/调成你的样子（issue #40）",
+      "docRef": "docs/workflow.md"
+    }
+  ],
+  "logCategories": [
+    "AddShortcut",
+    "AgentGateway",
+    "AppBar",
+    "BackendWS",
+    "BrowserExtension",
+    "CDP",
+    "ClipboardService",
+    "CloudSync",
+    "DataPolling",
+    "DataTemplateMarket",
+    "DeskClock",
+    "DialogService",
+    "EnvScan",
+    "Favicon",
+    "HttpServer",
+    "Lang",
+    "LocalDb",
+    "McpRegistry",
+    "McpServer",
+    "MemoryStore",
+    "MobileVoice",
+    "Modules",
+    "NativeModePanel",
+    "OAuth",
+    "PluginLoader",
+    "Render",
+    "SenseVoice",
+    "Settings",
+    "SidebarPanel",
+    "SystemCleaner",
+    "StickyMarkdown",
+    "Tuning",
+    "TitleLock",
+    "VelopackUpdate",
+    "VoiceHotkey",
+    "ViewModel",
+    "WebShare",
+    "WebSocketServer",
+    "WebViewModePanel",
+    "startup",
+    "update",
+    "Warmup",
+    "Voice",
+    "Whisper",
+    "Theme",
+    "A11y",
+    "ui.yaml"
+  ],
+  "resources": {
+    "domains": [
+      {
+        "name": "api.sidedesk.bigjing.com",
+        "purpose": "中文区后端 API（ApiRegion=zh，默认）",
+        "source": "src/SideDesk/Constants.cs"
+      },
+      {
+        "name": "api.sidedesk.desktxp.com",
+        "purpose": "国际区后端 API（ApiRegion=en）",
+        "source": "src/SideDesk/Constants.cs"
+      },
+      {
+        "name": "cdn.bigjing.com/updates/sidedesk-cn",
+        "purpose": "中文区 Velopack 更新源（生产 feed）",
+        "source": "src/SideDesk/Constants.cs"
+      },
+      {
+        "name": "sidedesk.bigjing.com / sidedesk.desktxp.com",
+        "purpose": "产品主页（分区域）",
+        "source": "src/SideDesk/Constants.cs"
+      },
+      {
+        "name": "support.qq.com/products/801966",
+        "purpose": "功能建议社区（设置-关于，仅中文显示）",
+        "source": "src/SideDesk/Views/SettingsWindow.xaml.cs"
+      }
+    ],
+    "secrets": [
+      {
+        "name": "VPK_SIGN_PARAMS",
+        "purpose": "生产发布签名参数（vpk --signParams）",
+        "status": "未配置（缺省时出未签名包并警告）"
+      }
+    ],
+    "environments": [
+      {
+        "name": "staging",
+        "purpose": "内测通道：tag v*-beta* → 不签名 prerelease",
+        "status": "GitHub Environments 待管理员创建（release.yml environment: 行为注释态）"
+      },
+      {
+        "name": "production",
+        "purpose": "生产通道：tag v* → 签名正式 Release",
+        "status": "Environments 待建；CDN 上传凭证未接入（产物手工发布到更新源）"
+      }
+    ]
+  }
+}

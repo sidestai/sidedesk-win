@@ -1,0 +1,7 @@
+{
+  "_readme": "握手常量源（ADR-0020 §1 中性数据）：生成器 tools/gen-module-contract.ps1 读本文件与四份 schema，产出两侧共同编译的 gen/PomodoroContract.g.cs。手改生成物是明确的错——CI 以 -Check 校验漂移。",
+  "protocolVersion": "sidecar/v1",
+  "moduleId": "pomodoro",
+  "capabilities": [ "timer.*", "config.*" ],
+  "provides": [ "pomodoro.state" ]
+}

@@ -2,6 +2,10 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041</TargetFramework>
+    <!-- RID 与主工程一致（ProjectReference 传递 RID，assets 需含 win-x64 目标——issue #44）；
+         输出路径不带 RID 后缀，保持既有路径（TestKit 探测/插件加载依赖） -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -9,14 +13,14 @@
     <RootNamespace>SystemCleaner</RootNamespace>
     <AssemblyName>SystemCleaner</AssemblyName>
     <!-- 输出到主项目的 plugins 目录 -->
-    <OutputPath>..\..\bin\$(Configuration)\net10.0-windows10.0.19041\plugins\SystemCleaner\</OutputPath>
+    <OutputPath>..\..\src\SideDesk\bin\$(Configuration)\net10.0-windows10.0.19041\plugins\SystemCleaner\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- 引用宿主项目以获取 ISideDeskPlugin 接口（仅编译时引用，不复制到输出） -->
-    <ProjectReference Include="..\..\SideDesk.csproj">
+    <ProjectReference Include="..\..\src\SideDesk\SideDesk.csproj">
       <Private>false</Private>
       <ExcludeAssets>runtime</ExcludeAssets>
     </ProjectReference>

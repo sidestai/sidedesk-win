@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+using SideDesk.Services;
+using Xunit;
+
+namespace SideDesk.Tests
+{
+    /// <summary>favicon 抓取/解码修复（issue #42）：HTML 伪装检测、大尺寸优先、多帧 ICO 选最大帧</summary>
+    public class FaviconServiceTests : IDisposable
+    {
+        private readonly string _dir = Path.Combine(Path.GetTempPath(), "sidedesk-favicon-test-" + Guid.NewGuid().ToString("N"));
+
+        public FaviconServiceTests() => Directory.CreateDirectory(_dir);
+        public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+        // ---------- GuessExt:魔数与伪装检测 ----------
+
+        [Theory]
+        [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, "https://x/a.ico", ".png")]   // PNG 魔数优先于 URL 后缀
+        [InlineData(new byte[] { 0xFF, 0xD8, 0xFF }, "https://x/a", ".jpg")]
+        [InlineData(new byte[] { (byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'9', (byte)'a' }, "https://x/a", ".gif")]
+        [InlineData(new byte[] { 0, 0, 1, 0, 4, 0 }, "https://x/favicon.ico", ".ico")]    // 真 ICO 魔数
+        public void 魔数识别(byte[] bytes, string url, string expected)
+            => Assert.Equal(expected, FaviconService.GuessExt(url, bytes));
+
+        [Theory]
+        [InlineData("<!DOCTYPE html><html>404</html>")]   // HTML 错误页（200 返回）——曾被存成 .ico
+        [InlineData("  \r\n<html>blocked</html>")]        // 带空白前缀的 HTML
+        public void HTML伪装内容_返回null(string html)
+            => Assert.Null(FaviconService.GuessExt("https://x/favicon.ico", Encoding.UTF8.GetBytes(html)));
+
+        [Fact]
+        public void 未知内容且URL非ico_返回null()
+            => Assert.Null(FaviconService.GuessExt("https://x/icon?id=1", new byte[] { 0x01, 0x02, 0x03 })); // 无图片后缀且魔数不识
+
+        [Fact]
+        public void 未知内容但URL是ico_交给解码器()
+            => Assert.Equal(".ico", FaviconService.GuessExt("https://x/favicon.ico", new byte[] { 0x01, 0x02, 0x03 }));
+
+        // ---------- ParseFaviconLink:尺寸优先 ----------
+
+        [Fact]
+        public void 多icon声明_取最大sizes()
+        {
+            var html = "<head>"
+                + "<link rel=\"icon\" href=\"/16.png\" sizes=\"16x16\">"
+                + "<link rel=\"icon\" href=\"/180.png\" sizes=\"180x180\">"
+                + "<link rel=\"icon\" href=\"/32.png\" sizes=\"32x32\">"
+                + "</head>";
+            Assert.Equal("https://x.com/180.png", FaviconService.ParseFaviconLink(html, "https://x.com/"));
+        }
+
+        [Fact]
+        public void apple_touch_icon_参与竞选_可胜过小icon()
+        {
+            var html = "<head>"
+                + "<link rel=\"icon\" href=\"/16.png\" sizes=\"16x16\">"
+                + "<link rel=\"apple-touch-icon\" href=\"/180.png\" sizes=\"180x180\">"
+                + "</head>";
+            Assert.Equal("https://x.com/180.png", FaviconService.ParseFaviconLink(html, "https://x.com/"));
+        }
+
+        [Fact]
+        public void 无sizes声明_仍是有效候选()
+        {
+            var html = "<head><link rel=\"icon\" href=\"/f.png\"></head>";
+            Assert.Equal("https://x.com/f.png", FaviconService.ParseFaviconLink(html, "https://x.com/"));
+        }
+
+        [Fact]
+        public void dataURI跳过_取下一个()
+        {
+            var html = "<head>"
+                + "<link rel=\"icon\" href=\"data:image/png;base64,xxxx\">"
+                + "<link rel=\"icon\" href=\"/real.png\" sizes=\"32x32\">"
+                + "</head>";
+            Assert.Equal("https://x.com/real.png", FaviconService.ParseFaviconLink(html, "https://x.com/"));
+        }
+
+        [Fact]
+        public void 相对href_解析为绝对()
+        {
+            var html = "<head><link rel=\"shortcut icon\" href=\"img/fav.ico\"></head>";
+            Assert.Equal("https://x.com/page/img/fav.ico", FaviconService.ParseFaviconLink(html, "https://x.com/page/")); // HTML 相对路径按当前页解析
+        }
+
+        // ---------- GetValidCachedOrPurge:坏缓存自愈(实机取证驱动) ----------
+
+        [Fact]
+        public void 坏缓存_不可解码_被清除且返回null()
+        {
+            FaviconService.DirOverride = _dir;
+            FaviconService.ResetCacheForTests();
+            try
+            {
+                // 伪造旧版遗留:HTML 内容存成 .ico(实机取证的原样形态)
+                var bad = Path.Combine(_dir, "favicons", "https___chat_deepseek_com.ico");
+                Directory.CreateDirectory(Path.GetDirectoryName(bad)!);
+                File.WriteAllText(bad, "<!DOCTYPE html><html>anti-bot page</html>");
+                File.WriteAllText(Path.Combine(_dir, "favicon-cache.json"),
+                    "{\"https://chat.deepseek.com\": " + System.Text.Json.JsonSerializer.Serialize(bad) + "}");
+                FaviconService.ResetCacheForTests();
+
+                var got = FaviconService.GetValidCachedOrPurge("https://chat.deepseek.com");
+                Assert.Null(got);                    // 不可解码 → null（调用方据此重抓）
+                Assert.False(File.Exists(bad));      // 坏文件已删（否则永久占坑,heal 被短路）
+            }
+            finally { FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public void 好缓存_直接返回路径()
+        {
+            FaviconService.DirOverride = _dir;
+            try
+            {
+                var ico = Path.Combine(AppContext.BaseDirectory, "fixtures", "multi-frame.ico");
+                Directory.CreateDirectory(Path.Combine(_dir, "favicons"));
+                var good = Path.Combine(_dir, "favicons", "ok.ico");
+                File.Copy(ico, good, true);
+                File.WriteAllText(Path.Combine(_dir, "favicon-cache.json"),
+                    "{\"https://ok.example\": " + System.Text.Json.JsonSerializer.Serialize(good) + "}");
+                FaviconService.ResetCacheForTests();
+
+                Assert.Equal(good, FaviconService.GetValidCachedOrPurge("https://ok.example"));
+            }
+            finally { FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        // ---------- 多帧 ICO 解码:选最大帧 ----------
+
+        [Fact]
+        public void 多帧ICO_LoadFileIcon取最大帧()
+        {
+            // fixture 由 python(zlib 真压缩)生成:16×16 + 32×32 双 PNG 帧——手工 C# 拼 PNG 的 CRC/deflate 易错,
+            // 二进制 fixture 比生成器可靠(与「测真工件而非复制品」同则)
+            var ico = Path.Combine(AppContext.BaseDirectory, "fixtures", "multi-frame.ico");
+            Assert.True(File.Exists(ico), "fixture 未拷贝到输出目录");
+            var src = FaviconService.LoadFileIcon(ico);
+            Assert.NotNull(src);
+            Assert.Equal(32, src!.PixelWidth); // 修复前 BitmapImage 取第 0 帧(16)
+        }
+
+        // ---------- CDP 兜底降级链(issue #49):直连失败/被拒 → 真实浏览器取字节 ----------
+
+        // 丢弃端口(RFC 863):连上去立即被拒,直连必失败且无等待——用它模拟"直连抓不到"的站点
+        private const string DeadUrl = "http://127.0.0.1:9/";
+        private static readonly byte[] PngBytes = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
+
+        private static CdpFetchResult Html(string s) => new(Encoding.UTF8.GetBytes(s));
+
+        [Fact]
+        public async Task 直连全失败_CDP兜底抓页面并解析图标入库()
+        {
+            FaviconService.DirOverride = _dir;
+            var origin = FaviconService.CdpFetchOverride;
+            var asked = new List<string>();
+            try
+            {
+                FaviconService.CdpModeGateOverride = () => true;   // 无头测试无 App：CDP 模式闸注入
+                FaviconService.CdpFetchOverride = url =>
+                {
+                    asked.Add(url);
+                    return Task.FromResult<CdpFetchResult?>(url.EndsWith("/icon.png")
+                        ? new CdpFetchResult(PngBytes)
+                        : Html("<head><link rel=\"apple-touch-icon\" href=\"/icon.png\" sizes=\"180x180\"></head>"));
+                };
+
+                var path = await FaviconService.FetchFaviconAsync(DeadUrl);
+
+                Assert.NotNull(path);
+                Assert.EndsWith(".png", path!);
+                Assert.Equal(PngBytes, File.ReadAllBytes(path!));       // 落盘的是 CDP 取回的真图标
+                Assert.Contains("http://127.0.0.1:9/icon.png", asked);  // 页面声明的候选也走 CDP 取回
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task 直连返回反爬HTML_判非图片_转CDP取真图标()
+        {
+            FaviconService.DirOverride = _dir;
+            var origin = FaviconService.CdpFetchOverride;
+            var asked = new List<string>();
+            using var server = new StubHttpServer(req => req.Path.StartsWith("/icon")
+                ? ("text/html", Encoding.UTF8.GetBytes("<html>anti-bot challenge</html>"))   // 图标 URL 直连拿到反爬页
+                : ("text/html", Encoding.UTF8.GetBytes("<head><link rel=\"icon\" href=\"/icon.png\" sizes=\"180x180\"></head>")));
+            try
+            {
+                FaviconService.CdpModeGateOverride = () => true;   // 无头测试无 App：CDP 模式闸注入
+                FaviconService.CdpFetchOverride = url =>
+                {
+                    asked.Add(url);
+                    return Task.FromResult<CdpFetchResult?>(new CdpFetchResult(PngBytes));
+                };
+
+                var path = await FaviconService.FetchFaviconAsync(server.BaseUrl);
+
+                Assert.NotNull(path);
+                Assert.EndsWith(".png", path!);
+                Assert.Equal(PngBytes, File.ReadAllBytes(path!));
+                Assert.Contains(server.BaseUrl + "icon.png", asked);    // 直连内容被拒后确实走了 CDP
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task CDP也无浏览器_保持空占位_不写坏缓存()
+        {
+            FaviconService.DirOverride = _dir;
+            var origin = FaviconService.CdpFetchOverride;
+            try
+            {
+                FaviconService.CdpFetchOverride = _ => Task.FromResult<CdpFetchResult?>(null);
+
+                Assert.Null(await FaviconService.FetchFaviconAsync(DeadUrl));
+                Assert.False(Directory.Exists(Path.Combine(_dir, "favicons")),
+                    "兜底同样失败时不应落任何文件（保持空占位，等下次重抓）");
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task CDP取回的也是反爬页_判非图片_不落缓存()
+        {
+            FaviconService.DirOverride = _dir;
+            var origin = FaviconService.CdpFetchOverride;
+            try
+            {
+                FaviconService.CdpFetchOverride = _ => Task.FromResult<CdpFetchResult?>(Html("<html>blocked</html>"));
+
+                Assert.Null(await FaviconService.FetchFaviconAsync(DeadUrl));
+                Assert.False(Directory.Exists(Path.Combine(_dir, "favicons")),
+                    "非图片内容被 GuessExt 拒绝后不得落盘（否则又是坏图标占坑）");
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+    }
+}

@@ -1,0 +1,23 @@
+<Application x:Class="SideDesk.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <!-- 骨架壳（#127）：这里**只做装配**——合并皮肤字典，不放任何样式/画刷/转换器。
+         判据：骨架由程序控制，样式由皮肤控制。
+         两条硬约束（都踩过坑）：
+         1. 同类型隐式样式切勿放回本文件——Application.Resources 的直接项优先级高于
+            MergedDictionaries，会整条遮蔽皮肤层同名样式（#125 右键菜单退化成原生观感）；
+         2. 合并顺序有依赖：Converters 必须最前（Controls/Styles 用 StaticResource 引用转换器，
+            StaticResource 只看得见本字典与更早合并的字典）。 -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Converters.xaml" />
+                <ResourceDictionary Source="Themes/Typography.xaml" />
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+                <ResourceDictionary Source="Themes/Styles.xaml" />
+                <ResourceDictionary Source="Themes/DarkTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

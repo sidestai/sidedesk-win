@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: ""
+title: SideDesk 桌面侧边栏宿主应用
+scope:
+    - README.md
+    - .gitignore
+    - SideDesk.csproj
+    - SideDesk.slnx
+    - AssemblyInfo.cs
+    - Constants.cs
+    - Converters.cs
+    - Utilities.cs
+    - Commands.cs
+    - NativeMethods.cs
+    - Settings.cs
+    - TaskbarOverlayManager.cs
+    - ScreenCaptureLogger.cs
+    - WeChatRegionRecognizer.cs
+    - fix_dialog_bg.ps1
+    - fix_dynamic_resources.ps1
+source_files: []
+depends_on: []
+related_to: []

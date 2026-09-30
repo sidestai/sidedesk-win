@@ -35,7 +35,7 @@ public partial class SystemCleanerControl : UserControl
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SystemCleaner] CPU counter init failed: {ex.Message}");
+            SideDesk.Framework.RuntimeLog.Debug($"[SystemCleaner] CPU counter init failed: {ex.Message}");
         }
 
         txtCpuCores.Text = Environment.ProcessorCount.ToString();
@@ -110,7 +110,7 @@ public partial class SystemCleanerControl : UserControl
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SystemCleaner] failed to refresh system info: {ex.Message}");
+            SideDesk.Framework.RuntimeLog.Debug($"[SystemCleaner] failed to refresh system info: {ex.Message}");
         }
     }
 
@@ -163,7 +163,7 @@ public partial class SystemCleanerControl : UserControl
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SystemCleaner] CPU read failed: {ex.Message}");
+            SideDesk.Framework.RuntimeLog.Debug($"[SystemCleaner] CPU read failed: {ex.Message}");
         }
     }
 
@@ -198,7 +198,7 @@ public partial class SystemCleanerControl : UserControl
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SystemCleaner] cleanup error: {ex.Message}");
+                SideDesk.Framework.RuntimeLog.Debug($"[SystemCleaner] cleanup error: {ex.Message}");
             }
         }).ContinueWith(_ =>
         {

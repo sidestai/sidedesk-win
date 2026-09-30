@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: ui_controls
+title: 侧边栏 UI 控件集（WebView2/原生模式与浮窗面板）
+scope:
+    - Controls/
+source_files: []
+depends_on: []
+related_to: []

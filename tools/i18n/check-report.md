@@ -1,51 +1,27 @@
 # check-i18n 校验报告
 
-生成时间: 2026-09-18 20:12:49
-
 ## 词典键数
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1681 |
-| en | 1681 |
-| de | 1681 |
-| es | 1681 |
-| fr | 1681 |
-| it | 1681 |
-| ja | 1681 |
-| ko | 1681 |
-| pl | 1681 |
-| pt-BR | 1681 |
-| ru | 1681 |
-| tr | 1681 |
-| zh-TW | 1681 |
-| keymap 语义键(唯一) | 1681 |
+| zh-CN | 1787 |
+| en | 1787 |
+| de | 1787 |
+| es | 1787 |
+| fr | 1787 |
+| it | 1787 |
+| ja | 1787 |
+| ko | 1787 |
+| pl | 1787 |
+| pt-BR | 1787 |
+| ru | 1787 |
+| tr | 1787 |
+| zh-TW | 1787 |
+| keymap 语义键(唯一) | 1787 |
 
-## 问题汇总（ERROR 14 / WARN 2 / INFO 81）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 111）
 
-### ERROR（14）
-
-- [检查4] 代码字面量无词典映射 [Controls\NativeModePanel.xaml.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [Services\CloudDriveService.cs] cloudDrive.uploadStsFailed
-- [检查4] 代码字面量无词典映射 [Services\S3StorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\S3StorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\S3StorageService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [Services\S3StorageService.cs] cloudDrive.uploadProbeFailed
-- [检查4] 代码字面量无词典映射 [Services\WebDavStorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\WebDavStorageService.cs] cloudDrive.uploadFailedReason
-- [检查4] 代码字面量无词典映射 [Services\WebDavStorageService.cs] cloudDrive.uploadNoWritePermission
-- [检查4] 代码字面量无词典映射 [Services\WebDavStorageService.cs] cloudDrive.uploadProbeFailed
-
-### WARN（2）
-
-- [检查5] [SettingsWindow.xaml:90] Content = 繁體中文
-- [检查5] [SettingsWindow.xaml:92] Content = 日本語
-
-### INFO（81）
+### INFO（111）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -54,11 +30,18 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTeam
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTime
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTodo
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionRuntime
+- [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.description
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.properties
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.success
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.targetUrl
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.usageAnalysis
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariableOrWildcard
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariablesToAggregate
@@ -93,37 +76,60 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToOpenA
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToStart
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataTemplatesLegacy
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.extensionMessageReceived
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.myDataDashboardLegacy
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.noDataItemsEdit
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetBreath
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetMedicine
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetWalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.renderingModeNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledBarNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenWithModulesConfirm
+- [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.noDataEnableUsage
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.noScreens
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.addCustomCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.addFriend
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.autoFillNameAndPath
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.baiduPan
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.comingSoon
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.containerProfile
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteFailedDetail
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterTargetUrlFirst
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterUrl
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.extractFormatOptional
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.extractRegexOptional
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.iconEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.jsonFilter
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.llm.savedLocal
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.llm.syncFailed
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noAvailableBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noteOptional
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.pleaseFillInThe
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingDisabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingEnabled
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.templateName
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.voiceHotkeyDuplicate
+- [检查4] 词典键未被静态引用（可能动态拼接）: sticky.switchToPreview
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.customList
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noBuiltin
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noCustom
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.providedApi
+- [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.schemeOpened
+- [检查4] 词典键未被静态引用（可能动态拼接）: webpopup.summonHint
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.dingtalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.feishu
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.qq
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.wechat
+- [检查4] 词典键未被静态引用（可能动态拼接）: webshare.wecom
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.browserLaunchFailed
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.removed
 - [检查4] 词典键未被静态引用（可能动态拼接）: window.teleportMovedNotice

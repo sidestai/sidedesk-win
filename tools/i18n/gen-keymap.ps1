@@ -14,8 +14,8 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $Root      = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$EnJson    = Join-Path $Root 'langs\en.json'
-$LangEnCs  = Join-Path $Root 'Framework\LangEn.cs'
+$EnJson    = Join-Path $Root 'src\SideDesk\langs\en.json'
+$LangEnCs  = Join-Path $Root 'src\SideDesk\Framework\LangEn.cs'
 $OutDir    = $PSScriptRoot
 $Overrides = Join-Path $OutDir 'keymap-overrides.json'
 
@@ -166,7 +166,7 @@ Write-Host "[2/6] 扫描调用点（*.cs / *.xaml）..."
 $srcFiles = @(Get-ChildItem $Root -Recurse -Include *.cs, *.xaml -File |
     Where-Object {
         $rel = $_.FullName.Substring($Root.Length + 1)
-        $rel -notmatch '^(obj|bin|_PACK|tools|langs|\.vs|node_modules)\\' -and
+        $rel -notmatch '^(obj|bin|_PACK|tools|langs|\.vs|node_modules|src\\SideDesk\\(obj|bin|langs))\\' -and
         $_.FullName -ne $LangEnCs
     })
 $fileTexts = @{}

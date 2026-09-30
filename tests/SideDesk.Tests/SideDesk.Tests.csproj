@@ -1,0 +1,44 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041</TargetFramework>
+    <!-- RID 与主工程一致（ProjectReference 传递 RID，assets 需含 win-x64 目标——issue #44）；
+         输出路径不带 RID 后缀，保持既有路径（TestKit 探测/插件加载依赖） -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>SideDesk.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 版本一律 pin 死（#98）：pin 到当前已解析版本，行为不变，只为去掉通配符带来的不可复现。
+         注意 xunit.runner.visualstudio 是 2.8.2（不是 2.* 的最新 4.0.0）——升级是另一件事。 -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />  <!-- 原 9.*：随 TFM 对齐到 .NET 10 -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SideDesk\SideDesk.csproj" />
+    <ProjectReference Include="..\SideDesk.TestKit\SideDesk.TestKit.csproj" />
+    <!-- PomodoroSidecar：进程契约测试拉真 exe。dotnet test 只构建测试闭包（CI 实证：
+         解决方案里 restore 了但没构建，SystemCleaner 同样从来不在）—— 引用进来让
+         测试闭包必然产出 modules/PomodoroSidecar/（OutputPath 落主 bin） -->
+    <ProjectReference Include="..\..\src\PomodoroSidecar\PomodoroSidecar.csproj" />
+  </ItemGroup>
+
+  <!-- 拷贝真实主题工件到测试输出：ThemeManager 集成测试验证 10 个内置主题全部可解析（测真文件而非复制品） -->
+  <ItemGroup>
+    <Content Include="..\..\src\SideDesk\resources\themes\*.json" CopyToOutputDirectory="PreserveNewest" Link="resources\themes\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="fixtures\*.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- FakeModule.ps1：模块 Sidecar 契约测试（G6）的假模块，随测试进输出目录 -->
+    <None Include="fixtures\*.ps1" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

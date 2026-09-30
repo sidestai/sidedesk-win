@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 第一个模块 Sidecar（ADR-0018）：番茄钟计时引擎，stdio NDJSON/JSON-RPC 2.0。
+         WinExe：不分配控制台窗口（宿主以 CreateNoWindow + 重定向 stdio 拉起）。
+         契约单一事实源在 contracts/pomodoro/v1/（ADR-0020），两侧手写，改协议先改契约。 -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PomodoroSidecar</RootNamespace>
+    <AssemblyName>PomodoroSidecar</AssemblyName>
+    <!-- 与 SystemCleaner 同款落位（ADR-0018 §后果 3：加一个 Sidecar 手工改的配置 ≤3 处）：
+         产物直接进主工程 bin，宿主按 modules/<moduleId>/ 约定定位，打包随 bin 整体带走 -->
+    <OutputPath>..\SideDesk\bin\$(Configuration)\net10.0-windows10.0.19041\modules\PomodoroSidecar\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <!-- 契约生成物（ADR-0020）：与宿主编译同一份常量文件——常量层面零漂移 -->
+  <ItemGroup>
+    <Compile Include="..\..\contracts\pomodoro\v1\gen\PomodoroContract.g.cs" Link="PomodoroContract.g.cs" />
+  </ItemGroup>
+
+</Project>

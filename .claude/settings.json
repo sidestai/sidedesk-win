@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet build *)",
+      "Bash(dotnet restore *)",
+      "Bash(dotnet run *)",
+      "Bash(dotnet msbuild *)",
+      "Bash(powershell -ExecutionPolicy Bypass -File tools/i18n/*)",
+      "Bash(powershell.exe -ExecutionPolicy Bypass -File tools/i18n/*)",
+      "Bash(git status)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git ls-files*)"
+    ]
+  }
+}

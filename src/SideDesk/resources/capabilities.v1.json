@@ -1,0 +1,34 @@
+{
+  "_readme": "宿主能力注册表（ADR-0019 §1 唯一判据源）：清单与握手的 capabilities / provides 都必须落在此表——模块不得自行发明能力。wildcard 条目（timer.*）是**能力族**，覆盖同前缀的任何具体能力；具体条目（pomodoro.state）属于唯一提供方（owner=provider）。provider=host 表示宿主提供（模块只能消费、不得提供）。静态半：check-module-manifest.ps1；运行时半：Services/Modules/CapabilityRegistry.cs——同判据两实现（ADR-0019 §5），改这里必须两侧同步。",
+  "schema": "capabilities/v1",
+  "capabilities": {
+    "timer.*": {
+      "provider": "host",
+      "summary": "计时器族（arm/start/pause/reset/state，首个消费方 pomodoro）"
+    },
+    "config.*": {
+      "provider": "host",
+      "summary": "模块配置读写族"
+    },
+    "log.*": {
+      "provider": "host",
+      "summary": "结构化日志族（保留，API Bus 未开）"
+    },
+    "store.*": {
+      "provider": "host",
+      "summary": "键值存储族（保留，API Bus 未开）"
+    },
+    "http.*": {
+      "provider": "host",
+      "summary": "受限 HTTP 族（ADR-0023：SSRF 黑名单 + 硬上限 + 审计；http.fetch 已实现）"
+    },
+    "test.*": {
+      "provider": "host",
+      "summary": "测试探针族（ADR-0018 §2 stdout 纪律验收钉子）"
+    },
+    "pomodoro.state": {
+      "provider": "pomodoro",
+      "summary": "番茄钟状态事件流（event topic state）"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: app_ui
+title: SideDesk WPF 侧边栏主界面与停靠窗口
+scope:
+    - App.xaml
+    - App.xaml.cs
+    - MainWindow.xaml
+    - MainWindow.xaml.cs
+    - AppBarWindow.cs
+    - AIChatDialog.cs
+    - DigitalEmployeeWindow.xaml
+    - DigitalEmployeeWindow.xaml.cs
+    - ExtensionWindow.xaml
+    - ExtensionWindow.xaml.cs
+    - LoginWindow.xaml
+    - LoginWindow.xaml.cs
+    - ScreenManagerWindow.xaml
+    - ScreenManagerWindow.xaml.cs
+    - SettingsWindow.xaml
+    - SettingsWindow.xaml.cs
+    - WsClientsWindow.xaml
+    - WsClientsWindow.xaml.cs
+source_files: []
+depends_on: []
+related_to:
+    - path: services
+    - path: services/row_change_tracker
+    - path: themes
+    - path: window_utilities/webview_window

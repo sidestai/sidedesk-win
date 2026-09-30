@@ -22,10 +22,10 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $Root     = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$LangsDir = Join-Path $Root 'langs'
+$LangsDir = Join-Path $Root 'src\SideDesk\langs'
 $KeymapP  = Join-Path $PSScriptRoot 'keymap.json'
 $CanonP   = Join-Path $PSScriptRoot 'canonical.json'
-$LangEnCs = Join-Path $Root 'Framework\LangEn.cs'
+$LangEnCs = Join-Path $Root 'src\SideDesk\Framework\LangEn.cs'
 $SrcDir   = Join-Path $PSScriptRoot 'sources'
 
 # 幂等保障：首次运行时快照原始（中文键）词典；重跑始终从快照读取，

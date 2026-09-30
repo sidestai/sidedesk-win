@@ -1,6 +1,29 @@
-.vs
-bin
-obj
-SideDesk.csproj.user
-.qoder
-_PACK
+# 构建产物
+.vs/
+bin/
+obj/
+_PACK/
+
+# IDE / 工具
+*.user
+.idea/
+.vscode/
+
+# Claude Code 本地配置（settings.json 与 commands/ 随仓库共享）
+.claude/settings.local.json
+.claude/todos/
+
+# 测试与临时文件
+TestResults/
+*.tmp
+*.binlog
+
+# 个人协作笔记（本地私有，不提交）
+MY-NOTES.md
+gateway/node_modules/
+gateway/dist/
+*_wpftmp.csproj
+
+# 语音 A/B 语料（体积大且可由 tools/voice-ab/make-corpus.ps1 复现，不入库）
+tools/voice-ab/corpus/*.wav
+tools/voice-ab/captures/

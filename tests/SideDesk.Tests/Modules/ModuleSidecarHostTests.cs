@@ -1,0 +1,136 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using SideDesk.Services.Modules;
+using Xunit;
+
+namespace SideDesk.Tests;
+
+/// <summary>
+/// 模块 Sidecar 宿主契约测试（ADR-0018 §6 三条硬规则 / ADR-0021 **G6 权威道**）。
+/// 假模块是 fixtures/FakeModule.ps1（PowerShell，零额外构建产物），每个 Mode 只违反/遵守
+/// 一条规则 —— 阳性对照（ok）与各失败形态一一对应。
+/// 子进程较慢（PowerShell 冷启动），超时一律放宽到 15s。
+/// </summary>
+public class ModuleSidecarHostTests
+{
+    private static string FakeModulePath =>
+        Path.Combine(AppContext.BaseDirectory, "fixtures", "FakeModule.ps1");
+
+    private static ModuleSidecarHost CreateHost(string mode) =>
+        new("powershell.exe",
+            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{FakeModulePath}\" -Mode {mode}");
+
+    [Fact]
+    public void 契约生成物与宿主协议常量_跨侧一致()
+    {
+        // 生成物（contracts 源）与泛型宿主的协议版本必须逐字相等——漂移在此显形。
+        // 方法名/错误码的字面量钉子由进程级用例承担（线级阳性）。
+        Assert.Equal("sidecar/v1", SideDesk.Contracts.PomodoroContract.ProtocolVersion);
+        Assert.Equal("pomodoro", SideDesk.Contracts.PomodoroContract.ModuleId);
+        Assert.Equal(ModuleSidecarHost.ProtocolVersion, SideDesk.Contracts.PomodoroContract.ProtocolVersion);
+        Assert.Equal("config.set", SideDesk.Contracts.PomodoroContract.Methods.ConfigSet);
+        Assert.Equal(1002, SideDesk.Contracts.PomodoroContract.Errors.InvalidConfig);
+    }
+
+    [Fact]
+    public async Task 阳性_握手成功进Ready_调用拿到result()
+    {
+        using var host = CreateHost("ok");
+        await host.StartAsync(handshakeTimeoutMs: 15000);
+
+        Assert.Equal(SidecarState.Ready, host.State);
+        Assert.Equal("fake-module", host.ModuleId);
+
+        var reply = await host.InvokeAsync("ping", new { n = 1 }, timeoutMs: 15000);
+        Assert.False(reply.IsError);
+        Assert.NotNull(reply.Result);
+        Assert.True(reply.Result!.Value.TryGetProperty("pong", out var pong) && pong.GetBoolean());
+
+        // StartAsync 二次调用 = 协议破坏（确定性）
+        await Assert.ThrowsAsync<ModuleSidecarException>(() => host.StartAsync(handshakeTimeoutMs: 15000));
+    }
+
+    [Fact]
+    public async Task 协议版本不符_握手被拒且不可恢复()
+    {
+        using var host = CreateHost("badversion");
+        var ex = await Assert.ThrowsAsync<ModuleSidecarException>(
+            () => host.StartAsync(handshakeTimeoutMs: 15000));
+        Assert.Equal(SidecarFailureKind.HandshakeRejected, ex.Kind);
+        Assert.False(ex.Recoverable);   // 版本不匹配重启一万次也是同一结果
+    }
+
+    [Fact]
+    public async Task 缺moduleId_握手被拒()
+    {
+        using var host = CreateHost("nomoduleid");
+        var ex = await Assert.ThrowsAsync<ModuleSidecarException>(
+            () => host.StartAsync(handshakeTimeoutMs: 15000));
+        Assert.Equal(SidecarFailureKind.HandshakeRejected, ex.Kind);
+        Assert.False(ex.Recoverable);
+    }
+
+    [Fact]
+    public async Task 模块活着但沉默_握手按超时显形()
+    {
+        using var host = CreateHost("silent");
+        var ex = await Assert.ThrowsAsync<ModuleSidecarException>(
+            () => host.StartAsync(handshakeTimeoutMs: 2500));
+        Assert.Equal(SidecarFailureKind.HandshakeTimeout, ex.Kind);
+        Assert.True(ex.Recoverable);   // 冷启动慢可能就好
+    }
+
+    /// <summary>G6 的核心断言（ADR-0021 表）：向故意半路死亡的假模块发请求 →
+    /// 收到边界失败（Exited），**绝不是空结果**。</summary>
+    [Fact]
+    public async Task G6_调用半路死亡的模块_收到Exited边界失败_绝不是空结果()
+    {
+        using var host = CreateHost("die-on-invoke");
+        await host.StartAsync(handshakeTimeoutMs: 15000);
+
+        var ex = await Assert.ThrowsAsync<ModuleSidecarException>(
+            () => host.InvokeAsync("work", null, timeoutMs: 15000));
+        Assert.Equal(SidecarFailureKind.Exited, ex.Kind);
+        Assert.True(ex.Recoverable);
+        Assert.Contains("about to die", ex.StderrTail);   // 崩溃取证：stderr 尾随随异常交给调用方
+    }
+
+    [Fact]
+    public async Task 业务失败与边界失败分流_模块error保真上抛()
+    {
+        using var host = CreateHost("bizerror");
+        await host.StartAsync(handshakeTimeoutMs: 15000);
+
+        // 业务失败是**返回值**不是异常（轴一右侧）—— data 三约定原样可达
+        var reply = await host.InvokeAsync("work", null, timeoutMs: 15000);
+        Assert.True(reply.IsError);
+        Assert.Equal(1500, reply.ErrorCode);
+        Assert.Equal("domain failure sample", reply.ErrorMessage);
+        Assert.NotNull(reply.ErrorData);
+        Assert.Equal("domain_error", reply.ErrorData!.Value.GetProperty("kind").GetString());
+        Assert.Equal("@fake/error", reply.ErrorData!.Value.GetProperty("userMessage").GetString());
+    }
+
+    [Fact]
+    public async Task stdout污染被检出但不中断协议()
+    {
+        using var host = CreateHost("garbage");
+        await host.StartAsync(handshakeTimeoutMs: 15000);   // 第一帧前有一行污染
+
+        var reply = await host.InvokeAsync("ping", null, timeoutMs: 15000);   // 调用途中再一行污染 + 正常应答
+        Assert.False(reply.IsError);
+        Assert.True(reply.Result!.Value.TryGetProperty("pong", out var pong) && pong.GetBoolean());
+    }
+
+    [Fact]
+    public async Task 握手期进程死亡按Exited显形且带stderr尾随()
+    {
+        using var host = CreateHost("stderr-exit");
+        var ex = await Assert.ThrowsAsync<ModuleSidecarException>(
+            () => host.StartAsync(handshakeTimeoutMs: 20000));
+        Assert.Equal(SidecarFailureKind.Exited, ex.Kind);   // 不是 HandshakeTimeout —— 死因要如实
+        Assert.True(ex.Recoverable);
+        Assert.Contains("diag-line-2", ex.StderrTail);
+    }
+}
