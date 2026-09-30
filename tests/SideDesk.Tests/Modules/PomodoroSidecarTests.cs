@@ -133,6 +133,40 @@ public class PomodoroSidecarTests
 
     // ---------- 用例 ----------
 
+    /// <summary>空闲退出（ADR-0018 §5 / 契约 config.set 的 idleExitSeconds）：
+    /// 非运行态超过阈值 → 模块自退出且 exit code 0（宿主按干净退出分类，快照保留）。</summary>
+    [Fact]
+    public async Task 空闲超时_模块自退出且干净()
+    {
+        var p = await StartHandshakenAsync();
+        // 手拼一帧（Config() 助手不带可选参数）：idleExitSeconds=1
+        p.SendRaw("""{"jsonrpc":"2.0","id":"r1","method":"config.set","params":{"workMinutes":1,"shortBreakMinutes":1,"longBreakMinutes":1,"longBreakInterval":4,"autoStartNext":false,"completedCount":0,"completedDate":"2026-09-30","idleExitSeconds":1}}""");
+        var reply = await p.ReadJsonAsync();
+        Assert.True(reply!.Value.TryGetProperty("result", out _));
+
+        // 不启动计时器 → 1s 空闲 → 自退出（宽限到 10s）
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!p.P.HasExited && DateTime.UtcNow < deadline)
+            await Task.Delay(200);
+        Assert.True(p.P.HasExited, "模块未在空闲阈值后自退出");
+        Assert.Equal(0, p.P.ExitCode);
+    }
+
+    [Fact]
+    public async Task 运行中_不触发空闲退出()
+    {
+        var p = await StartHandshakenAsync();
+        p.Send(new { jsonrpc = "2.0", id = "r1", method = "config.set", @params = Config() });
+        await p.ReadJsonAsync();
+        p.Send(new { jsonrpc = "2.0", id = "r2", method = "timer.arm",
+                    @params = new { mode = "Work", remainingSeconds = 60, run = true } });
+        await p.ReadJsonAsync();
+
+        // 运行中持续有 tick 流量，且运行态永不空闲退出——3.5s 后必须仍存活
+        await Task.Delay(3500);
+        Assert.False(p.P.HasExited, "运行中的模块不应触发空闲退出");
+    }
+
     [Fact]
     public async Task ConfigSet重放现场_返回完整State()
     {

@@ -86,6 +86,7 @@ internal static class Program
             }
             using (doc)
             {
+                engine.Touch();   // 任意 stdin 流量刷新空闲窗口（ADR-0018 §5 空闲退出）
                 var root = doc.RootElement;
                 var idEl = root.TryGetProperty("id", out var i) ? i : (JsonElement?)default;
                 var id = idEl?.ValueKind == JsonValueKind.String ? idEl.Value.GetString() ?? "" : "";

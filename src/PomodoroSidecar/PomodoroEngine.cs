@@ -38,12 +38,26 @@ internal sealed class PomodoroEngine : IDisposable
     private DateTimeOffset? _startedAt;
     private double _remainingAtStart;
 
+    // 空闲退出（ADR-0018 §5，契约 config.set 的可选 idleExitSeconds）：非运行态且
+    // 无任何 stdin 流量超过阈值 → 自退出（exit 0，宿主按干净退出分类，快照保留待重放）。
+    // 运行中永不空闲退出——计时语义不因空闲被打断。
+    private int _idleExitSeconds = 600;
+    private DateTimeOffset _lastActivity = DateTimeOffset.Now;
+
+    /// <summary>空闲退出回调（Program 接 Environment.Exit(0)）。</summary>
+    private readonly Action _onIdleExit;
+
     /// <param name="emitState">事件出口（实现负责写帧与线程安全）；构造后即可能被调用。</param>
-    public PomodoroEngine(Action<JsonElement> emitState)
+    /// <param name="onIdleExit">空闲退出回调；缺省直接 exit 0（宿主按干净退出分类）。</param>
+    public PomodoroEngine(Action<JsonElement> emitState, Action? onIdleExit = null)
     {
         _emitState = emitState;
+        _onIdleExit = onIdleExit ?? (() => Environment.Exit(0));
         _tickTimer = new Timer(_ => OnTick(), null, 1000, 1000);
     }
+
+    /// <summary>标记有 stdin 流量（每个请求帧调用）——空闲窗口由此起算。</summary>
+    public void Touch() { lock (_sync) _lastActivity = DateTimeOffset.Now; }
 
     public void Dispose() => _tickTimer.Dispose();
 
@@ -74,6 +88,14 @@ internal sealed class PomodoroEngine : IDisposable
         _completed = p.GetProperty("completedCount").GetInt32();
         if (_completed < 0) throw new SidecarDomainException(1002, "invalid_config", "@pomodoro.errorInvalidConfig");
         _completedDate = p.GetProperty("completedDate").GetString() ?? Today();
+        // 可选：空闲退出阈值（host 不发即保持当前值；缺省 600s）
+        if (p.TryGetProperty("idleExitSeconds", out var idle))
+        {
+            _idleExitSeconds = idle.GetInt32();
+            if (_idleExitSeconds < 1 || _idleExitSeconds > 86400)
+                throw new SidecarDomainException(1002, "invalid_config", "@pomodoro.errorInvalidConfig");
+        }
+        _lastActivity = DateTimeOffset.Now;
 
         if (!_isRunning)
         {
@@ -161,7 +183,13 @@ internal sealed class PomodoroEngine : IDisposable
     {
         lock (_sync)
         {
-            if (!_isRunning) return;
+            // 空闲退出（ADR-0018 §5）：非运行态且超过阈值 → 自退出；运行中永不（计时语义优先）
+            if (!_isRunning)
+            {
+                if ((DateTimeOffset.Now - _lastActivity).TotalSeconds > _idleExitSeconds) _onIdleExit();
+                return;
+            }
+            _lastActivity = DateTimeOffset.Now;
             var remaining = CalcRemaining();
             if (remaining > 0)
             {
