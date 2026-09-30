@@ -53,6 +53,9 @@ namespace SideDesk
         private int _yieldInvalidTicks = 0; // 让位条件连续失效计数（过滤加载/切换的瞬时闪断，达阈值才恢复）
         private const int YieldRecoverTicks = 6; // 250ms × 6 = 1.5s：Win+D 最小化游戏后侧栏恢复置顶的等待上限
         private DispatcherTimer? _topmostWatchdog; // 常驻置顶看门狗：周期自检 topmost 位，兜底无消息的摘除路径（#52）
+        private RECT? _lastSetPosRc; // 最近一次 SETPOS 注册的 band 矩形：重定位时矩形未变则跳过重复注册，切断 ABN_POSCHANGED 自激循环
+        private DispatcherTimer? _posChangedTimer; // ABN_POSCHANGED 防抖定时器：shell 工作区落定后延迟重定位一次
+        private DispatcherTimer? _settleTimer; // 注册落定自查：explorer 任务栏重建滞后于拓扑变化时 rcWork 短暂等于整屏，落定后补算一次
 
         #endregion
 
@@ -83,9 +86,14 @@ namespace SideDesk
             LogEvent($"AppBarRegistered - hwnd={hwnd}");
 
             IsAppBarRegistered = true;
+            _lastSetPosRc = null; // 新注册：band 尚未建立，首次 SETPOS 不可跳过
 
             // 设置位置
             PositionAppBar();
+
+            // 注册落定自查：插拔屏时 explorer 任务栏重建可能滞后于拓扑变化，注册瞬间 rcWork 短暂
+            // 等于整屏（实测接电视时 B=1440），侧栏按全高注册盖住任务栏；shell 落定后补算一次自愈
+            StartSettleWatch();
 
             // 添加消息 Hook
             _hwndSource.AddHook(AppBarWndProc);
@@ -119,6 +127,11 @@ namespace SideDesk
 
             _topmostWatchdog?.Stop();
             _topmostWatchdog = null;
+            _posChangedTimer?.Stop();
+            _posChangedTimer = null;
+            _settleTimer?.Stop();
+            _settleTimer = null;
+            _lastSetPosRc = null;
 
             Framework.RuntimeLog.Debug($"[AppBar] UnregisterAppBar called");
             LogEvent("AppBarUnregister");
@@ -196,12 +209,23 @@ namespace SideDesk
                 // 避免窗口停留在初始的居中大尺寸位置
                 RECT expectedRc = data.rc;
 
-                // 查询并设置位置
+                // 查询位置；SETPOS 按「矩形未变则跳过」注册：ABN_POSCHANGED 驱动的重定位若每次
+                // 都 SETPOS，会再回声一条通知形成自激循环（原项目为此直接禁用 POSCHANGED 重定位，
+                // 结果插拔屏撞上陈旧工作区时全高 band 永不自愈、盖住任务栏）；跳过重复注册后
+                // 循环收敛于「矩形一致 → 不注册 → 无通知」，窗口定位仍照常应用
                 NativeMethods.SHAppBarMessage(AppBarMessage.ABM_QUERYPOS, ref data);
                 Framework.RuntimeLog.Debug($"[AppBar] After QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
 
-                NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
-                Framework.RuntimeLog.Debug($"[AppBar] After SETPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
+                if (SameRect(_lastSetPosRc, data.rc))
+                {
+                    Framework.RuntimeLog.Debug("[AppBar] band unchanged, skip SETPOS");
+                }
+                else
+                {
+                    NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
+                    _lastSetPosRc = data.rc;
+                    Framework.RuntimeLog.Debug($"[AppBar] After SETPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
+                }
 
                 // 系统返回无效矩形时回退到期望矩形，确保窗口仍停靠到屏幕边缘
                 if (data.rc.Width <= 0 || data.rc.Height <= 0)
@@ -212,6 +236,7 @@ namespace SideDesk
                     // 回退矩形必须重新注册给系统，否则工作区不会为 AppBar 保留空间，
                     // 最大化窗口将占满整屏并覆盖侧边栏（副屏坐标异常时易触发）
                     NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
+                    _lastSetPosRc = data.rc;
                 }
 
                 Framework.RuntimeLog.Debug($"[AppBar] DPI: {dpiX}x{dpiY}, Scale: {scaleX}x{scaleY}");
@@ -511,10 +536,14 @@ namespace SideDesk
                 switch (notify)
                 {
                     case AppBarNotify.ABN_POSCHANGED:
-                        // 不自动重新定位，避免无限循环
-                        // 原 SidebarDiagnostics 项目也禁用了此处理；
-                        // 但 Win+D 显示桌面会伴随此通知（实测约 100ms 后到达），顺带自检 topmost 位
+                        // Win+D 显示桌面会伴随此通知（实测约 100ms 后到达），顺带自检 topmost 位
                         EnsureTopmost(hwnd);
+                        // shell 工作区变化（任务栏重建/移动、其他 appbar 增减）：防抖后重定位。
+                        // 原项目为避免自激循环直接禁用重定位，结果插拔屏撞上陈旧工作区（explorer
+                        // 任务栏重建滞后于拓扑变化，rcWork 短暂等于整屏）时全高 band 永不自愈、
+                        // 盖住任务栏（实测接电视）；现配合 SameRect 跳过重复 SETPOS 注册，循环收敛
+                        Framework.RuntimeLog.Debug("[AppBar] ABN_POSCHANGED received, scheduling reposition");
+                        SchedulePositionRefresh();
                         break;
 
                     case AppBarNotify.ABN_FULLSCREENAPP:
@@ -541,6 +570,47 @@ namespace SideDesk
 
             return IntPtr.Zero;
         }
+
+        /// <summary>ABN_POSCHANGED 防抖重定位：任务栏重建期间通知成串到达，300ms 防抖收敛后重算一次。</summary>
+        private void SchedulePositionRefresh()
+        {
+            if (_posChangedTimer == null)
+            {
+                _posChangedTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+                _posChangedTimer.Tick += (_, _) =>
+                {
+                    _posChangedTimer?.Stop();
+                    _posChangedTimer = null;
+                    PositionAppBar();
+                };
+            }
+            _posChangedTimer.Stop();
+            _posChangedTimer.Start();
+        }
+
+        /// <summary>
+        /// 注册落定自查（一次性 1.5s）：插拔屏时 explorer 任务栏重建可能滞后于拓扑变化，注册瞬间
+        /// rcWork 短暂等于整屏（实测接电视时 B=1440），侧栏按全高注册盖住任务栏；若 shell 落定
+        /// 过程未补发 ABN_POSCHANGED，此处兜底重算一次（矩形未变时跳过 SETPOS，常态零副作用）。
+        /// </summary>
+        private void StartSettleWatch()
+        {
+            _settleTimer?.Stop();
+            _settleTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            _settleTimer.Tick += (_, _) =>
+            {
+                _settleTimer?.Stop();
+                _settleTimer = null;
+                PositionAppBar();
+            };
+            _settleTimer.Start();
+        }
+
+        /// <summary>两矩形是否完全一致（纯函数便于单测）：重定位时据此跳过重复 SETPOS 注册，切断自激循环。</summary>
+        internal static bool SameRect(RECT? a, RECT b)
+            => a.HasValue
+               && a.Value.Left == b.Left && a.Value.Top == b.Top
+               && a.Value.Right == b.Right && a.Value.Bottom == b.Bottom;
 
         private void LockPosition()
         {
