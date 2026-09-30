@@ -55,9 +55,11 @@ namespace SideDesk.Services
         private string? _lastSignature;
         /// <summary>跳过叠跑：上一轮检测未结束时放弃本轮（超时兜底任务可能仍在跑，但不会并发新检测）</summary>
         private int _polling;
-        /// <summary>进程连续超时 / UIA 故障计数（仅轮询线程访问）</summary>
+        /// <summary>保护以下两个状态字典：Stop() 在 UI 线程清理时可能与在途 Poll()（线程池）并发读写</summary>
+        private readonly object _stateLock = new();
+        /// <summary>进程连续超时 / UIA 故障计数（访问须持 _stateLock）</summary>
         private readonly Dictionary<uint, int> _timeoutCounts = new();
-        /// <summary>进程退避截止时间（仅轮询线程访问）</summary>
+        /// <summary>进程退避截止时间（访问须持 _stateLock）</summary>
         private readonly Dictionary<uint, DateTime> _backoffUntil = new();
         private readonly uint _selfProcessId = (uint)Environment.ProcessId;
 
@@ -75,14 +77,18 @@ namespace SideDesk.Services
             _timer = new Timer(_ => Poll(), null, PollIntervalMs, PollIntervalMs);
         }
 
-        /// <summary>停止监测（幂等）</summary>
+        /// <summary>停止监测（幂等）。Dispose 不等待在途回调结束（回调可能仍在跑完本轮），
+        /// 故状态清理与 Poll 的状态读写共用 _stateLock 互斥，避免与非线程安全字典并发读写。</summary>
         public void Stop()
         {
             var timer = Interlocked.Exchange(ref _timer, null);
             timer?.Dispose();
             _lastSignature = null;
-            _timeoutCounts.Clear();
-            _backoffUntil.Clear();
+            lock (_stateLock)
+            {
+                _timeoutCounts.Clear();
+                _backoffUntil.Clear();
+            }
         }
 
         /// <summary>单次轮询（后台线程）：检测前台输入框并按签名去重后派发事件</summary>
@@ -100,11 +106,14 @@ namespace SideDesk.Services
                 if (pid == _selfProcessId) return;
 
                 // 退避期内命中已知 UIA 慢响应进程：直接跳过，不再发起跨进程调用
-                if (_backoffUntil.TryGetValue(pid, out DateTime until))
+                lock (_stateLock)
                 {
-                    if (DateTime.UtcNow < until) return;
-                    _backoffUntil.Remove(pid);
-                    _timeoutCounts.Remove(pid);
+                    if (_backoffUntil.TryGetValue(pid, out DateTime until))
+                    {
+                        if (DateTime.UtcNow < until) return;
+                        _backoffUntil.Remove(pid);
+                        _timeoutCounts.Remove(pid);
+                    }
                 }
 
                 FocusContext? ctx = null;
@@ -130,18 +139,21 @@ namespace SideDesk.Services
                 // 超时或 UIA 提供程序故障：本轮结果不派发，计入退避计数避免对故障进程高频重试
                 if (timedOut || faulted)
                 {
-                    int count = _timeoutCounts.GetValueOrDefault(pid) + 1;
-                    _timeoutCounts[pid] = count;
+                    int count;
+                    lock (_stateLock)
+                    {
+                        count = _timeoutCounts.GetValueOrDefault(pid) + 1;
+                        _timeoutCounts[pid] = count;
+                        if (count >= TimeoutThreshold)
+                            _backoffUntil[pid] = DateTime.UtcNow + BackoffDuration;
+                    }
                     Framework.RuntimeLog.Debug($"[FocusWatch] detect {(timedOut ? "timeout" : "uia-fault")} pid={pid}, consecutive={count}");
                     if (count >= TimeoutThreshold)
-                    {
-                        _backoffUntil[pid] = DateTime.UtcNow + BackoffDuration;
                         Framework.RuntimeLog.Info($"[FocusWatch] pid={pid} 连续 {count} 次检测超时/故障，退避 {BackoffDuration.TotalSeconds:0} 秒");
-                    }
                     return;
                 }
 
-                _timeoutCounts.Remove(pid);
+                lock (_stateLock) { _timeoutCounts.Remove(pid); }
 
                 if (signature == _lastSignature) return;
                 _lastSignature = signature;

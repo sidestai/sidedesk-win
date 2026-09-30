@@ -199,6 +199,10 @@ public static partial class UiRenderer
                     return;
                 }
                 var semantic = v?.ToString() ?? "";
+                // 空串 = 数据源有意"不设值"（如每日活跃非今天格子的无边框）。与字面量路径
+                // （Apply 遇空静默返回）对齐：跳过，不进用户值回落 —— BrushConverter 解析
+                // 空串会抛 FormatException，再刷一条"既不是语义名也不是用户值"的日志。
+                if (semantic.Length == 0) return;
                 if (ctx.Reg.IsToken(kind, semantic)) { Apply(semantic); return; }
                 // 不是语义名 → 按用户数据回落（见方法注释）；两头不行才记日志
                 if (TryApplyRaw(kind, semantic, applyRawText, applyRawValue)) return;

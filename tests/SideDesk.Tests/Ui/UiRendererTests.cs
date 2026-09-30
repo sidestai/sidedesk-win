@@ -415,6 +415,50 @@ namespace SideDesk.Tests.Ui
         }
 
         [Fact]
+        public void Repeat_绑定列数_按数据源铺成等宽网格()
+        {
+            // 回归：RenderRepeat 曾把 columns 经 StructuralProp 读取，绑定被吃掉（刷"结构性属性
+            // 不支持绑定"日志 + 永远单列 StackPanel），数据看板的"列数 1-4"设置静默失效。
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["d.columns"] = "2";
+                src.Items["items"] = new List<IUiDataSource>
+                {
+                    new ItemSource(new() { ["label"] = "甲" }, new Counter()),
+                    new ItemSource(new() { ["label"] = "乙" }, new Counter()),
+                };
+                var node = Node("Repeat", props: new() { ["columns"] = "{d.columns}" },
+                    children: new List<UiNode> { Node("Text", props: new() { ["text"] = "{it.label}" }) });
+                node = node with { RepeatSource = "items", RepeatAs = "it" };
+
+                var grid = Assert.IsType<System.Windows.Controls.Primitives.UniformGrid>(
+                    UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                Assert.Equal(2, grid.Columns);
+                Assert.Equal(2, grid.Children.Count);
+            });
+        }
+
+        [Fact]
+        public void Box_边框绑定空串_静默跳过不设值()
+        {
+            // 回归：数据源有意给的空值（每日活跃非今天格子无边框）曾掉进用户值回落，
+            // BrushConverter 解析空串抛 FormatException（首查异常噪音）+ 每格刷一条 DEBUG 日志。
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["cell.border"] = "";
+                var node = Node("Box", props: new() { ["border"] = "{cell.border}" },
+                    children: new List<UiNode> { Node("Text", props: new() { ["text"] = "@common.add" }) });
+
+                var box = Assert.IsType<System.Windows.Controls.Border>(
+                    UiRenderer.Build(Doc(node), Reg, src, null).Element);
+                Assert.Equal(DependencyProperty.UnsetValue,
+                             box.ReadLocalValue(System.Windows.Controls.Border.BorderBrushProperty));
+            });
+        }
+
+        [Fact]
         public void Repeat_集合变化后重建_且重求值动作不积压()
         {
             // **怎么证明"不积压"**：用一个**跨所有项共享**的计数器数取值次数。
