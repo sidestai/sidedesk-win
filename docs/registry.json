@@ -759,6 +759,12 @@
       "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
     },
     {
+      "name": "SidecarBackoffPolicy",
+      "file": "src/SideDesk/Services/Modules/SidecarBackoffPolicy.cs",
+      "summary": "边车重启退避策略（ADR-0018 §5）：指数退避延迟表 + 熔断阈值判定；纯逻辑无进程副作用，决策与执行分离（进程操作在 PomodoroModuleService）。",
+      "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
+    },
+    {
       "name": "ModuleRowChanges",
       "file": "src/SideDesk/Services/RowChangeTracker.cs",
       "summary": "某模块下的全部待推送变更",
