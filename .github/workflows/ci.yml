@@ -104,6 +104,13 @@ jobs:
         shell: pwsh
         run: tools/tests/cleanup-test-processes.ps1
 
+      # 契约漂移检查（ADR-0020 §3）：生成物与 contracts/ 源不一致即拒绝——
+      # 手改 gen/*.g.cs 会在这一步显形
+      - name: 契约漂移检查（gen vs contracts 源）
+        if: steps.code.outputs.hasCode == 'true'
+        shell: pwsh
+        run: tools/gen-module-contract.ps1 -Check
+
   # 作业二：门禁与边车检查（#94）。与作业一**并行**跑，故不需要 .NET SDK，
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。

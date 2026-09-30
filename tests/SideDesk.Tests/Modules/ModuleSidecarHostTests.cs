@@ -22,6 +22,18 @@ public class ModuleSidecarHostTests
             $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{FakeModulePath}\" -Mode {mode}");
 
     [Fact]
+    public void 契约生成物与宿主协议常量_跨侧一致()
+    {
+        // 生成物（contracts 源）与泛型宿主的协议版本必须逐字相等——漂移在此显形。
+        // 方法名/错误码的字面量钉子由进程级用例承担（线级阳性）。
+        Assert.Equal("sidecar/v1", SideDesk.Contracts.PomodoroContract.ProtocolVersion);
+        Assert.Equal("pomodoro", SideDesk.Contracts.PomodoroContract.ModuleId);
+        Assert.Equal(ModuleSidecarHost.ProtocolVersion, SideDesk.Contracts.PomodoroContract.ProtocolVersion);
+        Assert.Equal("config.set", SideDesk.Contracts.PomodoroContract.Methods.ConfigSet);
+        Assert.Equal(1002, SideDesk.Contracts.PomodoroContract.Errors.InvalidConfig);
+    }
+
+    [Fact]
     public async Task 阳性_握手成功进Ready_调用拿到result()
     {
         using var host = CreateHost("ok");

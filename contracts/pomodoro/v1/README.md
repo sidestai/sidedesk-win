@@ -1,8 +1,15 @@
 # pomodoro 模块契约 v1（ADR-0018 / ADR-0020）
 
 模块 Sidecar 的**单一事实源**：宿主（C#）与模块（本仓库内 `src/PomodoroSidecar/`）两侧实现都
-以此目录为判据。codegen（ADR-0020 §3 的 `--check` 漂移检查）落地前，两侧为**手写**——
-改协议先改这里，两侧同步改，PR 里说明。
+以此目录为判据。
+
+## codegen（ADR-0020 §3，已落地 2026-09-30）
+
+`protocol.json` + 四份 schema 是**源**；`tools/gen-module-contract.ps1` 生成
+`gen/PomodoroContract.g.cs`（**两侧 csproj 以 Compile Link 编译同一份文件**——
+常量层面零漂移）。再生成：`powershell -File tools/gen-module-contract.ps1`；
+CI 以 `-Check` 校验漂移（手改 gen/*.g.cs 会被拒绝）。行为层面的漂移由
+PomodoroSidecarTests 的线级字面量钉子承担。
 
 ## 所有权划分（本契约最重要的约定）
 
