@@ -13,6 +13,7 @@ namespace SideDesk.Tests;
 /// 调宿主 log.write（应成功）+ store.get（未声明 → 2001 拒），结果经 event 转证回宿主断言。
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection("PomodoroServiceSeam")]
 public class ModuleApiBusE2ETests
 {
     private static ModuleSidecarHost CreateHost()
