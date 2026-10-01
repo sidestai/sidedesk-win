@@ -246,6 +246,8 @@ public class HtmlPluginHost : UserControl, IDisposable
     getConfig: function () { return call('getConfig'); },
     setConfig: function (data) { return call('setConfig', data); },
     openUrl: function (url) { return call('openUrl', { url: url }); },
+    aiChat: function (params) { return call('aiChat', params); },
+    aiInfo: function () { return call('aiInfo'); },
     onEvent: function (cb) {
       eventHandlers.push(cb);
       return function () {
@@ -257,7 +259,7 @@ public class HtmlPluginHost : UserControl, IDisposable
 })();";
 
     /// <summary>
-    /// 消息信封分发：{v:1, id, method, params} → getConfig / setConfig / openUrl；
+    /// 消息信封分发：{v:1, id, method, params} → getConfig / setConfig / openUrl / aiChat / aiInfo；
     /// 未注册 method 一律结构化错误响应。桥绝不透传 AccountToken / 任何凭据。
     /// </summary>
     private void Core_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -301,6 +303,59 @@ public class HtmlPluginHost : UserControl, IDisposable
                     break;
                 }
 
+                case "aiChat":
+                {
+                    // 强制授权门禁：manifest 未声明 permissions:["ai"] 一律拒绝（默认拒绝原则）
+                    if (!HtmlPluginAiBridge.HasPermission(_config))
+                    {
+                        Respond(id, false, null, new JObject
+                        {
+                            ["code"] = "permissionDenied",
+                            ["message"] = "aiChat 需要 plugin.json 声明 permissions:[\"ai\"]",
+                        });
+                        break;
+                    }
+                    var parseError = HtmlPluginAiBridge.TryParseParams(parameters, out var request);
+                    if (parseError != null || request == null)
+                    {
+                        Respond(id, false, null, new JObject { ["code"] = "invalidParams", ["message"] = parseError ?? "参数不能为空" });
+                        break;
+                    }
+                    _ = DispatchAiChatAsync(id, request);
+                    break;
+                }
+
+                case "aiInfo":
+                {
+                    // 与 aiChat 同一权限族（issue #188）：模型身份元数据只对声明了 ai 权限的插件可见（默认拒绝）
+                    if (!HtmlPluginAiBridge.HasPermission(_config))
+                    {
+                        Respond(id, false, null, new JObject
+                        {
+                            ["code"] = "permissionDenied",
+                            ["message"] = "aiInfo 需要 plugin.json 声明 permissions:[\"ai\"]",
+                        });
+                        break;
+                    }
+                    try
+                    {
+                        var model = Models.AIConfigManager.GetSelectedModel();
+                        var aiCfg = Models.AIConfigManager.GetConfig();
+                        var hasKey = !string.IsNullOrWhiteSpace(Models.AIConfigManager.GetApiKeyFor(model.Id));
+                        Respond(id, true, HtmlPluginAiBridge.BuildInfo(model, hasKey, aiCfg.CustomModelId), null);
+                    }
+                    catch (Exception ex)
+                    {
+                        Framework.RuntimeLog.Warn("PluginLoader", $"[HtmlPluginHost] aiInfo 读取失败 ({_config.Id}): {ex.Message}");
+                        Respond(id, false, null, new JObject
+                        {
+                            ["code"] = "aiInfoFailed",
+                            ["message"] = "读取宿主 AI 配置失败：" + ex.Message,
+                        });
+                    }
+                    break;
+                }
+
                 default:
                     // 未注册 method：结构化拒绝
                     Respond(id, false, null, new JObject { ["code"] = "unknownMethod", ["message"] = $"未知方法: {method}" });
@@ -311,6 +366,27 @@ public class HtmlPluginHost : UserControl, IDisposable
         {
             Framework.RuntimeLog.Debug($"[HtmlPluginHost] web message error ({_config.Id}): {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// aiChat 异步执行（issue #187）：宿主代理 chat completions，回包后经 Dispatcher 回发
+    /// 响应信封；成功 data = { content }，失败按错误码区分（aiNotConfigured 引导配置 / aiChatFailed 其他）。
+    /// </summary>
+    private async Task DispatchAiChatAsync(JToken? id, HtmlPluginAiBridge.AiChatRequest request)
+    {
+        var (content, error) = await HtmlPluginAiBridge.ChatAsync(request).ConfigureAwait(true);
+        var isNotConfigured = error != null && error.Contains("未配置", StringComparison.Ordinal);
+        Action post = () => Respond(
+            id,
+            ok: error == null,
+            data: content == null ? null : new JObject { ["content"] = content },
+            error: error == null ? null : new JObject
+            {
+                ["code"] = isNotConfigured ? "aiNotConfigured" : "aiChatFailed",
+                ["message"] = error,
+            });
+        if (Dispatcher.CheckAccess()) post();
+        else _ = Dispatcher.BeginInvoke(post);
     }
 
     /// <summary>按信封回包：成功 {v:1,id,ok:true,data} / 失败 {v:1,id,ok:false,error:{code,message}}</summary>

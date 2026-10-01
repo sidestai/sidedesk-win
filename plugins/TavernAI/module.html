@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>酒馆 AI 游戏</title>
+<style>
+  /* 主题令牌：宿主经 ?theme= 与 themeChanged 事件下发，页面据此切换深浅色 */
+  :root, [data-theme="dark"] {
+    --bg: #14120e;
+    --panel: #1d1913;
+    --panel-2: #242019;
+    --ink: #ece3d0;
+    --muted: #9a917e;
+    --accent: #d9a441;
+    --accent-ink: #14120e;
+    --line: rgba(236, 227, 208, 0.14);
+    --user-bubble: #2c261c;
+    --danger: #c96a5a;
+    --ok: #7fae72;
+  }
+  [data-theme="light"] {
+    --bg: #f3ecdd;
+    --panel: #fbf6ea;
+    --panel-2: #f1e9d7;
+    --ink: #33302a;
+    --muted: #8a8271;
+    --accent: #a96f1c;
+    --accent-ink: #fbf6ea;
+    --line: rgba(51, 48, 42, 0.16);
+    --user-bubble: #e9dfc8;
+    --danger: #a4432f;
+    --ok: #4d7a3f;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Georgia, "Palatino Linotype", "Songti SC", "SimSun", serif;
+    font-size: 14px;
+    overflow: hidden;
+    transition: background .35s ease, color .35s ease;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+
+  .app { height: 100%; display: flex; flex-direction: column; }
+
+  /* ---------- 顶部横幅（AI 未配置引导） ---------- */
+  .banner {
+    display: none;
+    align-items: center; gap: 8px;
+    padding: 8px 14px;
+    background: rgba(217, 164, 65, .12);
+    border-bottom: 1px solid var(--line);
+    color: var(--accent);
+    font-size: 12px; line-height: 1.5;
+  }
+  .banner.show { display: block; }
+  .banner button {
+    background: none; border: none; color: var(--accent);
+    text-decoration: underline; font-size: 12px; padding: 0;
+  }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    flex: none;
+  }
+  .topbar .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .topbar .brand img { width: 20px; height: 20px; color: var(--accent); flex: none; }
+  .topbar .title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .sub { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .topbar .spacer { flex: 1; }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; flex: none;
+    background: none; border: 1px solid var(--line); border-radius: 8px;
+    color: var(--muted);
+    transition: color .2s ease, border-color .2s ease;
+  }
+  .icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .icon-btn svg { width: 15px; height: 15px; }
+
+  /* ---------- 选剧本视图 ---------- */
+  .picker {
+    flex: 1; overflow-y: auto;
+    padding: 26px 20px 20px;
+  }
+  .picker .kicker {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 10px; letter-spacing: .32em; text-transform: uppercase;
+    color: var(--muted); text-align: center;
+  }
+  .picker h1 { text-align: center; font-size: 22px; margin: 10px 0 4px; }
+  .picker .hint { text-align: center; font-size: 12px; color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
+  .picker .hint em { font-style: normal; color: var(--accent); }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; margin: 0 auto; }
+  .card {
+    text-align: left;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    color: var(--ink);
+    transition: border-color .2s ease, transform .15s ease, background .35s ease;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card .glyph { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+    border-radius: 10px; background: var(--panel-2); margin-bottom: 10px; }
+  .card .glyph svg { width: 22px; height: 22px; color: var(--accent); }
+  .card h3 { font-size: 15px; margin-bottom: 4px; }
+  .card p { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .card .resume {
+    margin-top: 10px; font-size: 11px; color: var(--accent);
+    font-family: Consolas, "Courier New", monospace; letter-spacing: .08em;
+  }
+  @media (max-width: 420px) { .cards { grid-template-columns: 1fr; } }
+
+  /* ---------- 游戏视图 ---------- */
+  .game { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .game.show { display: flex; }
+
+  .stream {
+    flex: 1; overflow-y: auto;
+    padding: 16px 16px 8px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .msg { max-width: 92%; }
+  .msg.narrator {
+    align-self: flex-start;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px 14px 14px 14px;
+    padding: 12px 14px;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.narrator strong { color: var(--accent); font-weight: 700; }
+  .msg.player {
+    align-self: flex-end;
+    background: var(--user-bubble);
+    border-radius: 14px 4px 14px 14px;
+    padding: 9px 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.system {
+    align-self: center;
+    max-width: 96%;
+    text-align: center;
+    font-size: 11px; color: var(--muted);
+    font-family: Consolas, "Courier New", monospace; letter-spacing: .06em;
+  }
+  .msg.system.error { color: var(--danger); }
+  .msg.typing { align-self: flex-start; color: var(--muted); font-size: 12px; padding: 4px 2px; }
+  .msg.typing .dots::after { content: "…"; animation: breath 1.2s ease-in-out infinite; }
+  @keyframes breath { 50% { opacity: .3; } }
+
+  /* ---------- 状态栏 ---------- */
+  .statebar {
+    flex: none;
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    overflow-x: auto;
+  }
+  .statebar .label {
+    flex: none;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .chip {
+    flex: none;
+    display: inline-flex; align-items: baseline; gap: 5px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 11px; line-height: 1.5;
+    max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chip b { color: var(--accent); font-weight: 700; }
+  .chip .empty { color: var(--muted); }
+
+  /* ---------- 快捷行动 + 输入区 ---------- */
+  .actions {
+    flex: none;
+    display: flex; gap: 6px;
+    padding: 8px 14px 0;
+    overflow-x: auto;
+  }
+  .actions button {
+    flex: none;
+    background: none;
+    border: 1px dashed var(--line);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 5px 12px;
+    transition: color .2s ease, border-color .2s ease;
+  }
+  .actions button:hover { color: var(--accent); border-color: var(--accent); border-style: solid; }
+
+  .composer {
+    flex: none;
+    display: flex; gap: 8px;
+    padding: 10px 14px 12px;
+  }
+  .composer textarea {
+    flex: 1; resize: none;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--ink);
+    font-family: inherit; font-size: 14px; line-height: 1.5;
+    padding: 10px 13px;
+    height: 44px;
+    outline: none;
+    transition: border-color .2s ease, background .35s ease;
+  }
+  .composer textarea:focus { border-color: var(--accent); }
+  .composer textarea:disabled { opacity: .55; }
+  .composer .send {
+    flex: none;
+    background: var(--accent); color: var(--accent-ink);
+    border: none; border-radius: 12px;
+    padding: 0 18px;
+    font-size: 14px;
+    box-shadow: 0 3px 0 rgba(0,0,0,.22);
+    transition: transform .12s ease, box-shadow .12s ease, opacity .2s ease;
+  }
+  .composer .send:hover { transform: translateY(-1px); }
+  .composer .send:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.22); }
+  .composer .send:disabled { opacity: .5; cursor: default; transform: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="banner" id="banner">
+    <span id="bannerText"></span>
+    <button id="bannerDismiss" data-i18n="bannerDismiss"></button>
+  </div>
+
+  <div class="topbar" id="topbar" style="display:none">
+    <div class="brand">
+      <img src="assets/icon.svg" alt="">
+      <span class="title" id="gameTitle"></span>
+      <span class="sub" id="gameSub"></span>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="homeBtn" title="">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+    </button>
+    <button class="icon-btn" id="restartBtn" title="">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+  </div>
+
+  <div class="picker" id="picker">
+    <div class="kicker">SideDesk · Tavern AI</div>
+    <h1 data-i18n="pickerTitle"></h1>
+    <p class="hint" data-i18n="pickerHint"></p>
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <div class="game" id="game">
+    <div class="stream" id="stream"></div>
+    <div class="statebar" id="statebar"></div>
+    <div class="actions" id="actions"></div>
+    <div class="composer">
+      <textarea id="input" rows="1"></textarea>
+      <button class="send" id="sendBtn"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ==================== 内嵌双语（规范 §7：html 插件自行内嵌多语言） ====================
+  var I18N = {
+    'zh-CN': {
+      pickerTitle: '酒馆 AI 游戏',
+      pickerHint: '选一个剧本入席。AI 由 SideDesk 设置里的对话模型驱动，<em>先在 设置 → 大模型 配好 API 密钥</em>。',
+      bannerNotConfigured: '还没有可用的 AI：请到 SideDesk 设置 → 大模型 配置 API 密钥后重试。',
+      bannerDismiss: '知道了',
+      resume: '继续上次 · ',
+      inputPlaceholder: '你要做什么？',
+      send: '启',
+      typing: '酒馆老板正在低语',
+      stateLabel: '世界',
+      stateEmpty: '尚未记录',
+      sysStarted: '—— 入席 ——',
+      sysRestarted: '—— 新的一局 ——',
+      restartTitle: '重新开局',
+      restartConfirm: '放弃当前进度、重新开局？',
+      homeTitle: '返回选单',
+      errNoStory: '这一局还没开始',
+      turn: '第 {0} 回合'
+    },
+    'en': {
+      pickerTitle: 'Tavern AI Game',
+      pickerHint: 'Pick a scenario and take a seat. The AI is powered by the chat model configured in SideDesk — <em>set an API key in Settings → AI Model first</em>.',
+      bannerNotConfigured: 'No AI available yet: configure an API key in SideDesk Settings → AI Model, then try again.',
+      bannerDismiss: 'Got it',
+      resume: 'Resume · ',
+      inputPlaceholder: 'What do you do?',
+      send: 'Go',
+      typing: 'The keeper is whispering',
+      stateLabel: 'World',
+      stateEmpty: 'Nothing yet',
+      sysStarted: '— seated —',
+      sysRestarted: '— a new tale —',
+      restartTitle: 'Restart',
+      restartConfirm: 'Abandon this run and start over?',
+      homeTitle: 'Back to menu',
+      errNoStory: 'No tale in progress',
+      turn: 'Turn {0}'
+    }
+  };
+
+  // ==================== 内置剧本 ====================
+  var SCENARIOS = [
+    {
+      id: 'misty-tavern',
+      title: { 'zh-CN': '迷雾酒馆', 'en': 'The Misty Tavern' },
+      tagline: { 'zh-CN': '诸界缝隙里的小酒馆，你是见习酒保——每位客人都来自另一个世界。', 'en': 'A tavern in the seam between worlds. You are the apprentice keeper.' },
+      glyph: 'M4 20h16M6 20V10m12 10V10M4 10h16v0a8 5 0 0 1-16 0zM9 10c0-4 2-6 6-6-1 2-1 4-1 6',
+      opening: {
+        'zh-CN': '雾从门槛外漫进来，又在灯下散开。你把最后一只杯子擦干，挂回架子上。\n\n老酒保临走前只留了一句话：「客人来了就倒酒，别问他们从哪扇门进来。」\n\n门铃响了。今晚的第一位客人推门而入。',
+        'en': 'Mist rolls in past the threshold and thins beneath the lamps. You hang the last polished mug back on its rack.\n\nThe old keeper left only one instruction: "Pour for whoever walks in. Never ask which door they came through."\n\nThe bell rings. Tonight\'s first guest steps inside.'
+      },
+      initialState: { gold: 12, reputation: 0, pantry: '麦酒×5 · 炖肉×2' },
+      actions: {
+        'zh-CN': ['擦拭杯子，打量这位客人', '偷听角落那一桌的低语', '翻看酒馆的旧账本', '今晚打烊，数一数小费'],
+        'en': ['Polish a mug, size up the guest', 'Eavesdrop on the corner table', 'Read the tavern\'s old ledger', 'Close up and count the tips']
+      },
+      premise: {
+        'zh-CN': '一座座落在诸界缝隙中的小酒馆，每晚迎来来自不同世界（奇幻、修仙、赛博、克苏鲁……）的客人。基调温暖而神秘，每位客人的故事都藏着一条可深挖的线索；酒馆本身也在慢慢显露出自己的秘密。',
+        'en': 'A small tavern in the seam between worlds; each night brings guests from different realms (fantasy, cultivation, cyberpunk, cosmic horror...). Warm and mysterious in tone; every guest hides a thread worth pulling, and the tavern itself slowly reveals its own secrets.'
+      },
+      stateHint: { 'zh-CN': '金币、声望、库存等', 'en': 'gold, reputation, pantry...' }
+    },
+    {
+      id: 'immortal-path',
+      title: { 'zh-CN': '修仙问途', 'en': 'Path of Immortals' },
+      tagline: { 'zh-CN': '灵溪宗外门弟子，资质平平，偏要问道。', 'en': 'An outer-sect disciple with modest talent — and stubborn resolve.' },
+      glyph: 'M24 4c2 6 6 8 6 14a10 10 0 0 1-20 0c0-6 4-8 6-14 1 3 3 4 4 6 1-2 3-3 4-6zM24 44V20',
+      opening: {
+        'zh-CN': '卯时三刻，晨钟撞碎山雾。\n\n你在灵溪宗外门的柴房里醒来，掌心还留着昨夜劈柴的茧。测灵碑前师兄们的哄笑犹在耳边——「炼气一层，三年了还是炼气一层。」\n\n今日放假。你攥紧口袋里仅有的三枚灵石，站在岔路口。',
+        'en': 'The morning bell shatters the mountain mist.\n\nYou wake in the woodshed of the outer sect, calluses from last night\'s axe still on your palms. The mockery at the spirit-testing stele rings fresh: "Qi Refining, first layer — three years and still the first layer."\n\nA rest day. You clutch your three spirit stones and stand at the crossroads.'
+      },
+      initialState: { '灵石': 3, '境界': '炼气一层', '寿元': 16, '声望': '无名小卒' },
+      actions: {
+        'zh-CN': ['去藏经阁抄录残篇', '入后山采药，探那一缕灵气', '找师兄讨教，被嘲笑也不恼', '打坐，尝试引气入体'],
+        'en': ['Copy fragments in the scripture pavilion', 'Gather herbs on the back mountain', 'Ask a senior for guidance, mockery be damned', 'Meditate and try to draw qi inward']
+      },
+      premise: {
+        'zh-CN': '经典东方修仙世界：灵溪宗、宗门大比、秘境与机缘。基调克制写实——资质平平的主角靠选择与坚持步步为营；每个机缘都有代价，每个敌人都有来历。',
+        'en': 'A classic Eastern cultivation world: the Lingxi Sect, sect tournaments, secret realms and fortuitous encounters. Grounded and restrained — an average-talent protagonist advances through choices and persistence; every opportunity has a price, every enemy a history.'
+      },
+      stateHint: { 'zh-CN': '灵石、境界、寿元、声望等', 'en': 'spirit stones, cultivation realm, lifespan...' }
+    },
+    {
+      id: 'neon-city',
+      title: { 'zh-CN': '赛博迷城', 'en': 'Neon Labyrinth' },
+      tagline: { 'zh-CN': '2079，新临海市。自由黑客「幽灵」，在债与义体之间游走。', 'en': 'Neo-Littoral, 2079. Freelance hacker "Ghost", adrift between debt and chrome.' },
+      glyph: 'M12 3l7 4v6c0 4-3 6-7 8-4-2-7-4-7-8V7l7-4zM12 9v6M9 12h6',
+      opening: {
+        'zh-CN': '雨把整座城市的霓虹泡成一滩晕开的油彩。你租的胶囊间里，义体接口在阴天隐隐作痛。\n\n终端亮起：还款日还剩 9 天，金额——你不想看第二遍。\n\n黑市委托板上，一条新委托在闪烁。而楼下，有人已经在等你了。',
+        'en': 'Rain dissolves the city\'s neon into a smear of wet oil paint. In your capsule rental, the chrome port aches with the weather.\n\nThe terminal glows: 9 days to the payment deadline. You don\'t read the amount twice.\n\nOn the black-market board, a new contract blinks. And downstairs, someone is already waiting for you.'
+      },
+      initialState: { '信用点': 240, '义体': '基础神经接口', '声望': 0, '热度': 1 },
+      actions: {
+        'zh-CN': ['接下黑市终端上的新委托', '去旧城区找信息贩子「蚂蚁」', '自检一遍义体状态', '深夜潜网，扫一遍新开放的子网'],
+        'en': ['Take the new contract from the black board', 'Find the info-broker "Ant" in the old district', 'Run diagnostics on your chrome', 'Dive the net; scan the freshly opened subnet']
+      },
+      premise: {
+        'zh-CN': '赛博朋克都市：巨企、黑市、义体与潜网。基调冷峻高速——黑客、谈判、追逐与背叛；热度值高的行为会引来企业安保，钱永远不够花，但人心比芯片更贵。',
+        'en': 'A cyberpunk sprawl: megacorps, black markets, chrome and the net. Cold and fast-paced — hacks, deals, chases and betrayals; reckless moves raise your heat and corporate security. Creds are never enough, but loyalty is worth more than silicon.'
+      },
+      stateHint: { 'zh-CN': '信用点、义体、声望、热度等', 'en': 'creds, chrome, rep, heat...' }
+    },
+    {
+      id: 'fog-city',
+      title: { 'zh-CN': '雾都疑云', 'en': 'Fogbound' },
+      tagline: { 'zh-CN': '1889，伦敦。煤气灯下，私家侦探接手了一桩无人愿谈的案子。', 'en': 'London, 1889. Under the gaslamps, a private detective takes the case no one will discuss.' },
+      glyph: 'M6 3h12l-2 6a4 4 0 0 1-8 0L6 3zM10 13v4a2 2 0 0 0 4 0v-4M8 21h8',
+      opening: {
+        'zh-CN': '雾浓得能听见煤气灯的嘶声。\n\n委托人今晨来的信还压在案卷上：没有署名，只有一枚当票和一行字——「布鲁姆斯伯里街 17 号的画家死了一周，警察说是自杀。他不肯相信，我也是。」\n\n壁炉的火苗晃了晃。你戴上帽子。',
+        'en': 'The fog is thick enough to hear the gaslamps hiss.\n\nThis morning\'s letter still weighs on the case file: unsigned, enclosing a pawn ticket and one line — "The painter at 17 Bloomsbury died a week ago. The police call it suicide. He refused to believe it. So do I."\n\nThe fire gutters. You put on your hat.'
+      },
+      initialState: { '镑': 7, '线索': 0, '声誉': '小有名气', '左轮': '5 发' },
+      actions: {
+        'zh-CN': ['重读案卷，圈出矛盾之处', '走访案发街区的酒馆', '问问线人：钟表匠知道什么？', '夜访案发现场'],
+        'en': ['Re-read the file; mark the contradictions', 'Visit the pub on the dead man\'s street', 'Ask your informant: what does the watchmaker know?', 'Return to the scene by night']
+      },
+      premise: {
+        'zh-CN': '维多利亚时代末期的伦敦推理剧：煤气灯、雾、阶级与秘密。基调阴郁克制——线索要靠走访与观察获得，推理必须自洽；证词会撒谎，但物证不会。',
+        'en': 'Late-Victorian London mystery: gaslamps, fog, class and secrets. Somber and restrained — clues come from legwork and observation; deductions must hold. Testimony lies, but physical evidence does not.'
+      },
+      stateHint: { 'zh-CN': '镑、线索、声誉等', 'en': 'pounds, clues, reputation...' }
+    }
+  ];
+
+  // ==================== 基础工具 ====================
+  function pick(obj) { // 从 { 'zh-CN': x, en: y } 里按当前语言取
+    if (obj == null) return '';
+    if (typeof obj === 'string') return obj;
+    return obj[lang] || obj['zh-CN'] || Object.values(obj)[0] || '';
+  }
+
+  function t(key) {
+    var pack = I18N[lang] || I18N['zh-CN'];
+    return (pack && pack[key]) || (I18N['zh-CN'][key] || key);
+  }
+
+  function fmt(text) { // "第 {0} 回合"
+    var args = arguments;
+    return text.replace(/\{(\d+)\}/g, function (m, i) { return args[+i + 1] != null ? args[+i + 1] : m; });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // 轻量富文本：先转义再只加粗/斜体（CSP 只许内联，不引外部渲染库）
+  function rich(s) {
+    return escapeHtml(s)
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+  }
+
+  // ==================== 配置（cfg 即插件私有存储的内存映像） ====================
+  var cfg = {
+    lang: null, // 界面语言覆盖：null=跟随宿主/navigator，'zh-CN' | 'en'
+    settings: { temperature: 0.8, contextTurns: 12, narrativeLang: 'auto' },
+    game: null  // { scenario, state, history:[{role,content}], updatedAt }
+  };
+  var lang = 'zh-CN';
+  var pending = false; // 一局只允许一个在途请求
+
+  // ==================== 初始化 ====================
+  applyTheme(new URLSearchParams(location.search).get('theme') || 'dark');
+  window.sideDesk.onEvent(function (data, event) {
+    if (event === 'themeChanged' && data && data.theme) applyTheme(data.theme);
+    if (event === 'languageChanged') { lang = resolveLang(cfg.lang); renderStatic(); renderAll(); }
+  });
+
+  function resolveLang(override) {
+    if (override) return override;
+    var host = navigator.language || 'zh-CN';
+    return /^en/i.test(host) ? 'en' : 'zh-CN';
+  }
+
+  window.sideDesk.getConfig().then(function (data) {
+    if (data) {
+      if (data.lang) cfg.lang = data.lang;
+      if (data.settings) Object.assign(cfg.settings, data.settings);
+      if (data.game) cfg.game = data.game;
+    }
+    lang = resolveLang(cfg.lang);
+    renderStatic();
+    renderAll();
+  }).catch(function () {
+    lang = resolveLang(null);
+    renderStatic();
+    renderAll();
+  });
+
+  // ==================== 静态文案 ====================
+  function renderStatic() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-i18n')); });
+    var input = document.getElementById('input');
+    input.placeholder = t('inputPlaceholder');
+    document.getElementById('sendBtn').textContent = t('send');
+    document.getElementById('restartBtn').title = t('restartTitle');
+    document.getElementById('homeBtn').title = t('homeTitle');
+  }
+
+  // ==================== 渲染 ====================
+  function renderAll() {
+    if (cfg.game) renderGame(); else renderPicker();
+  }
+
+  function renderPicker() {
+    document.getElementById('topbar').style.display = 'none';
+    document.getElementById('game').classList.remove('show');
+    var picker = document.getElementById('picker');
+    picker.style.display = 'block';
+
+    var cards = document.getElementById('cards');
+    cards.innerHTML = '';
+    SCENARIOS.forEach(function (sc) {
+      var has = cfg.game && cfg.game.scenario === sc.id;
+      var btn = document.createElement('button');
+      btn.className = 'card';
+      btn.innerHTML =
+        '<div class="glyph"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + sc.glyph + '"/></svg></div>' +
+        '<h3></h3><p></p>' + (has ? '<div class="resume"></div>' : '');
+      btn.querySelector('h3').textContent = pick(sc.title);
+      btn.querySelector('p').textContent = pick(sc.tagline);
+      if (has) btn.querySelector('.resume').textContent = t('resume') + fmt(t('turn'), Math.ceil(cfg.game.history.length / 2));
+      btn.addEventListener('click', function () { has ? resumeGame(sc) : startGame(sc); });
+      cards.appendChild(btn);
+    });
+  }
+
+  function renderGame() {
+    var sc = scenarioById(cfg.game.scenario);
+    if (!sc) { cfg.game = null; persist(); renderPicker(); return; }
+    document.getElementById('picker').style.display = 'none';
+    document.getElementById('topbar').style.display = 'flex';
+    document.getElementById('game').classList.add('show');
+    document.getElementById('gameTitle').textContent = pick(sc.title);
+    document.getElementById('gameSub').textContent = cfg.game.history.length
+      ? fmt(t('turn'), Math.ceil(cfg.game.history.length / 2)) : '';
+
+    var stream = document.getElementById('stream');
+    stream.innerHTML = '';
+    var sysShown = false;
+    cfg.game.history.forEach(function (m) {
+      if (m.role === 'user') {
+        addMsg('player', m.content);
+      } else if (m.role === 'assistant') {
+        if (!sysShown) { addMsg('system', t('sysStarted')); sysShown = true; }
+        addMsg('narrator', stripStateBlock(m.content));
+      }
+    });
+    stream.scrollTop = stream.scrollHeight;
+
+    renderStateBar(sc);
+    renderActions(sc);
+  }
+
+  function renderStateBar(sc) {
+    var bar = document.getElementById('statebar');
+    bar.innerHTML = '';
+    var label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = t('stateLabel');
+    bar.appendChild(label);
+
+    var state = (cfg.game && cfg.game.state) || {};
+    var keys = Object.keys(state);
+    if (!keys.length) {
+      var empty = document.createElement('span');
+      empty.className = 'chip';
+      empty.innerHTML = '<span class="empty"></span>';
+      empty.querySelector('.empty').textContent = t('stateEmpty');
+      bar.appendChild(empty);
+      return;
+    }
+    keys.forEach(function (k) {
+      var v = state[k];
+      var text = (v == null) ? '' : String(v);
+      if (text.length > 24) text = text.slice(0, 23) + '…';
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.title = k + ' · ' + text;
+      chip.innerHTML = '<b></b>';
+      chip.querySelector('b').textContent = k;
+      chip.appendChild(document.createTextNode(text ? ' ' + text : ''));
+      bar.appendChild(chip);
+    });
+  }
+
+  function renderActions(sc) {
+    var box = document.getElementById('actions');
+    box.innerHTML = '';
+    pick(sc.actions).forEach(function (a) {
+      var btn = document.createElement('button');
+      btn.textContent = a;
+      btn.addEventListener('click', function () { sendAction(a); });
+      box.appendChild(btn);
+    });
+  }
+
+  function addMsg(kind, text) {
+    var el = document.createElement('div');
+    el.className = 'msg ' + kind;
+    if (kind === 'narrator') el.innerHTML = rich(text);
+    else el.textContent = text;
+    var stream = document.getElementById('stream');
+    stream.appendChild(el);
+    stream.scrollTop = stream.scrollHeight;
+    return el;
+  }
+
+  // ==================== 游戏流程 ====================
+  function startGame(sc) {
+    cfg.game = {
+      scenario: sc.id,
+      state: JSON.parse(JSON.stringify(sc.initialState)),
+      history: [{ role: 'assistant', content: pick(sc.opening) + '\n\n' + stateBlock(sc.initialState) }],
+      updatedAt: Date.now()
+    };
+    persist();
+    renderGame();
+  }
+
+  function resumeGame(sc) { renderGame(); }
+
+  function restartGame() {
+    if (!cfg.game) return;
+    if (!confirm(t('restartConfirm'))) return;
+    var sc = scenarioById(cfg.game.scenario);
+    if (sc) startGame(sc);
+  }
+
+  function goHome() { renderPicker(); }
+
+  function sendAction(text) {
+    if (pending) return;
+    if (!cfg.game) { addMsg('system', t('errNoStory')).classList.add('error'); return; }
+    pushAndPlay({ role: 'user', content: text });
+  }
+
+  // ==================== AI 调用（经宿主桥代理，密钥不下发插件） ====================
+  function buildSystemPrompt(sc) {
+    var narrativeLang = cfg.settings.narrativeLang;
+    if (narrativeLang === 'auto') narrativeLang = lang;
+    var langRule = narrativeLang === 'en' ? 'Narrate in English.' : '用简体中文叙事。';
+    return [
+      '你是一款沉浸式文字角色扮演游戏的主持人（酒馆老板），正在运行剧本《' + pick(sc.title) + '》。',
+      '世界观与基调：' + pick(sc.premise),
+      '硬规则：',
+      '1. 用第二人称（"你"）向玩家叙事，每次 2~4 段，重视感官细节与氛围，禁止流水账。',
+      '2. 玩家的行动有真实的后果与风险；不要替玩家做决定，也不要一次推进过多剧情。',
+      '3. 世界必须自洽：人物、物品、时间一旦设定不得无故改变。',
+      '4. 每次回复的最末尾，单独输出一个代码块（不要漏掉）：',
+      '```state',
+      '（一个 JSON 对象，键为状态名，值为数字或短文本，反映当前世界状态，例如：' + JSON.stringify(sc.initialState) + '。状态名保持与之前一致，只有状态真正变化时才改值。）',
+      '```',
+      '5. 除正文与 state 代码块外，不要输出任何解释、选项列表或出戏内容。',
+      langRule
+    ].join('\n');
+  }
+
+  function buildRequestMessages() {
+    var sc = scenarioById(cfg.game.scenario);
+    var sys = buildSystemPrompt(sc) + '\n\n当前世界状态：' + JSON.stringify(cfg.game.state);
+    var keep = Math.max(2, cfg.settings.contextTurns | 0);
+    var history = cfg.game.history.slice(-keep);
+    // 以 user 开头的上下文更符合 chat 模型习惯（system 后直接 assistant 也可，这里兜底处理）
+    while (history.length && history[0].role !== 'user') history.shift();
+    return [{ role: 'system', content: sys }].concat(history);
+  }
+
+  function pushAndPlay(userMsg) {
+    var sc = scenarioById(cfg.game.scenario);
+    cfg.game.history.push(userMsg);
+    persist();
+    renderGame();
+
+    pending = true;
+    setInputEnabled(false);
+    var typing = addMsg('typing', '');
+    typing.innerHTML = '<span class="dots"></span>';
+    typing.insertBefore(document.createTextNode(t('typing')), typing.firstChild);
+
+    window.sideDesk.call('aiChat', {
+      messages: buildRequestMessages(),
+      temperature: clampNum(cfg.settings.temperature, 0, 2, 0.8),
+      maxTokens: 2048
+    }).then(function (res) {
+      var content = res && res.content ? String(res.content) : '';
+      if (!content) throw { code: 'aiChatFailed', message: 'AI 返回了空内容' };
+      // state 块解析失败不阻断叙事：保留旧状态（健壮性优先）
+      var st = parseStateBlock(content);
+      if (st) cfg.game.state = st;
+      cfg.game.history.push({ role: 'assistant', content: content });
+      trimHistory();
+      cfg.game.updatedAt = Date.now();
+      persist();
+      renderGame();
+    }).catch(function (err) {
+      // 失败回滚本条输入，保持上下文干净（半句提问悬在历史里会让模型困惑）
+      cfg.game.history.pop();
+      persist();
+      renderGame();
+      showAiError(err);
+    }).then(function () {
+      pending = false;
+      setInputEnabled(true);
+    });
+  }
+
+  function showAiError(err) {
+    var code = err && err.code;
+    var message = (err && err.message) || String(err || '');
+    if (code === 'aiNotConfigured' || /未配置/.test(message)) {
+      var banner = document.getElementById('banner');
+      document.getElementById('bannerText').textContent = t('bannerNotConfigured');
+      banner.classList.add('show');
+      return;
+    }
+    addMsg('system', '⚠ ' + message).classList.add('error');
+  }
+
+  // ==================== state 块协议 ====================
+  function stateBlock(state) {
+    return '```state\n' + JSON.stringify(state) + '\n```';
+  }
+
+  function stripStateBlock(text) {
+    return String(text).replace(/```(?:state|json)\s*[\s\S]*?```/g, '').trim();
+  }
+
+  function parseStateBlock(text) {
+    var matches = String(text).match(/```(?:state|json)\s*([\s\S]*?)```/g);
+    if (!matches || !matches.length) return null;
+    var raw = matches[matches.length - 1].replace(/```(?:state|json)?\s*/,'').replace(/```$/, '').trim();
+    try {
+      var obj = JSON.parse(raw);
+      return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : null;
+    } catch (e) { return null; }
+  }
+
+  function trimHistory() {
+    // 存储封顶：只保留最近 80 条（配置文件建议保持小体积，spec §6.1）
+    var MAX = 80;
+    if (cfg.game.history.length > MAX) cfg.game.history = cfg.game.history.slice(-MAX);
+  }
+
+  function scenarioById(id) {
+    for (var i = 0; i < SCENARIOS.length; i++) if (SCENARIOS[i].id === id) return SCENARIOS[i];
+    return null;
+  }
+
+  function clampNum(v, lo, hi, dft) {
+    var n = typeof v === 'number' ? v : parseFloat(v);
+    if (isNaN(n)) n = dft;
+    return Math.min(hi, Math.max(lo, n));
+  }
+
+  // ==================== 持久化（setConfig 整体覆盖：先合并再写回） ====================
+  var saving = false;
+  function persist() {
+    if (saving) return;
+    saving = true;
+    window.sideDesk.setConfig(cfg)
+      .catch(function () { /* 宿主返回结构化错误，不打断游戏 */ })
+      .then(function () { saving = false; });
+  }
+
+  // ==================== 输入区 ====================
+  function setInputEnabled(enabled) {
+    document.getElementById('input').disabled = !enabled;
+    document.getElementById('sendBtn').disabled = !enabled;
+  }
+
+  document.getElementById('sendBtn').addEventListener('click', function () {
+    var input = document.getElementById('input');
+    var text = input.value.trim();
+    if (!text || pending) return;
+    input.value = '';
+    sendAction(text);
+  });
+  document.getElementById('input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      document.getElementById('sendBtn').click();
+    }
+  });
+  document.getElementById('restartBtn').addEventListener('click', restartGame);
+  document.getElementById('homeBtn').addEventListener('click', goHome);
+  document.getElementById('bannerDismiss').addEventListener('click', function () {
+    document.getElementById('banner').classList.remove('show');
+  });
+})();
+</script>
+</body>
+</html>
