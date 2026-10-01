@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 │   ├── Services/              52+ 服务；Plugins/ 子目录为插件全链路
 │   ├── Models/ Controls/ Windows/ Themes/
 │   ├── langs/ resources/ data-templates/    运行时资源（CopyToOutput）
-├── plugins/                   4 个插件（SystemCleaner 进宿主 bin；DeskClock/HelloWorld 进 _PACK 市场样例；HelloWorldHtml 无 csproj）
+├── plugins/                   5 个插件（SystemCleaner 进宿主 bin；DeskClock/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
 ├── tools/i18n/                词典生成与校验脚本
 └── docs/                      领域文档（见下表）
 ```

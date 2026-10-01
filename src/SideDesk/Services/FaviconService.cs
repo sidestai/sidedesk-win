@@ -18,7 +18,7 @@ namespace SideDesk.Services
     /// 网站 favicon 查询/下载/缓存服务，兼作本地文件图标（exe/图片）的加载工具。
     /// 下载的 favicon 持久化到本地，网址→本地图标路径建立索引，避免重复拉取远端图标。
     /// </summary>
-    public static class FaviconService
+    public static partial class FaviconService
     {
         // 测试缝隙：置为临时目录可隔离真实 LocalAppData（否则单测会读写用户真实缓存索引）
         internal static string? DirOverride;
@@ -173,17 +173,6 @@ namespace SideDesk.Services
 
         /// <summary>CDP 兜底抓取接缝（单测注入假抓取器）；默认让真实浏览器取字节（issue #49）。</summary>
         internal static Func<string, Task<CdpFetchResult?>> CdpFetchOverride { get; set; } = url => CdpPageFetcher.TryFetchAsync(url);
-
-        /// <summary>当前是否允许 CDP 兜底（仅 CDP 模式启用）</summary>
-        private static bool IsCdpModeAllowed()
-        {
-            try
-            {
-                var mode = (Application.Current as App)?.AppSettings?.DataConnectionMode;
-                return string.Equals(mode, "cdp", StringComparison.OrdinalIgnoreCase);
-            }
-            catch { return false; }
-        }
 
         /// <summary>
         /// 解析页面声明的图标链接。直连抓页面；直连失败（空体/反爬页）或页面无图标声明时，
