@@ -95,7 +95,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
     $staleBranches = @(); $orphanBranches = @()
     foreach ($br in @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })) {
-        if ($br -in @('main', 'dev')) { continue }
+        if ($br -in @('main', 'dev', 'public')) { continue }  # public 为 repo-to-public.yml 的开源镜像源分支，不可删（见 docs/workflow.md 回收规则节）
         if ($mergedHeads.ContainsKey($br)) { $staleBranches += $br; continue }
         if (-not $openHeads.ContainsKey($br)) { $orphanBranches += $br }
     }
