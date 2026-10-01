@@ -46,8 +46,9 @@ DLL 插件经静态门面 `SideDesk.Services.Plugins.PluginHostInfo` 查询宿�
 
 - 规范全文：[html-plugin-spec.md](html-plugin-spec.md)（apiVersion 1）
 - 宿主：`HtmlPluginHost`（WebView2 + JS 桥）+ `HtmlPluginAdapter`
-- 示例：`plugins/HelloWorldHtml`（纯静态，无 csproj）
+- 示例：`plugins/HelloWorldHtml`（纯静态，无 csproj）、`plugins/TavernAI`（酒馆 AI 游戏，`aiChat` 桥参考实现）
 - `plugin.json` 的 `entry`/`xaml`/`moduleHtml` 均为插件目录内相对路径
+- 桥方法：`getConfig` / `setConfig` / `openUrl` / `aiChat`（AI 代理，需 manifest 声明 `permissions:["ai"]`；宿主用已配置的对话模型代发请求，密钥绝不下发插件，见规范 §6.3）
 
 ## 插件市场
 
@@ -61,3 +62,4 @@ DLL 插件经静态门面 `SideDesk.Services.Plugins.PluginHostInfo` 查询宿�
 | DeskClock | native | 时钟（市场样例） |
 | HelloWorld | native | 最小示例（市场样例） |
 | HelloWorldHtml | html | HTML 插件最小示例 |
+| TavernAI | html | 酒馆 AI 游戏：剧本角色扮演 + 世界状态追踪 + 自动存档（aiChat 桥参考实现） |

@@ -18,7 +18,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 
 1. **manifest 声明**：`plugin.json` ↔ `manifest.json`。安装、启用、版本、入口全部由 manifest 声明，宿主按声明加载。
 2. **受控运行环境**：插件页面不在任意 `file://` 或公网域运行，而是运行在宿主分配的专属虚拟主机 `https://sd-plugin-<id>.local/` 上，与本机其他插件、宿主自身页面相互隔离（独立 origin，独立存储）。
-3. **最小能力暴露**：插件只能通过 `window.sideDesk` 桥调用宿主白名单内的方法（当前为 `getConfig` / `setConfig` / `openUrl`）。未注册方法一律结构化拒绝。
+3. **最小能力暴露**：插件只能通过 `window.sideDesk` 桥调用宿主白名单内的方法（当前为 `getConfig` / `setConfig` / `openUrl` / `aiChat`）。未注册方法一律结构化拒绝；`aiChat` 额外要求 manifest 声明 `permissions:["ai"]`（默认拒绝）。
 4. **消息桥而非直接互访**：插件与宿主之间仅通过版本化的 JSON 消息信封通信（postMessage 进程内通道，类比 `chrome.runtime.sendMessage`），宿主内部状态（账号、凭据、其他插件数据）对插件完全不可见。
 5. **复用现有生命周期**：HTML 插件经 `HtmlPluginAdapter` 适配为 `ISideDeskPlugin`，安装 / 市场 / 挂载 / 启停 / 卸载全部复用现有 DLL 插件链路，不引入平行体系。
 
@@ -52,7 +52,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | `mode` | string | 否 | **新增**：`"native"`（默认）或 `"html"` |
 | `moduleHtml` | string | html 模式必需 | **新增**：模块页 HTML 文件（相对插件目录）。安装与加载时强制校验存在 |
 | `settingsHtml` | string | 否 | **新增**：设置页 HTML 文件。文件存在时设置页出现「插件设置」按钮 |
-| `permissions` | string[] | 否 | **新增（预留）**：声明式权限列表。当前版本不做强制网关，仅作声明与未来兼容 |
+| `permissions` | string[] | 否 | 声明式权限列表。**`aiChat` 已强制执行**：须含 `"ai"` 才能调用（issue #187）；其余值当前仅作声明，为未来能力预留 |
 | `apiVersion` | int | 否 | **新增**：依赖的宿主 API 版本，默认 `1`。大于宿主支持版本时拒绝加载 |
 
 原生模式字段（`entry` / `pluginClass` / `xaml`）html 模式不使用。
@@ -135,7 +135,10 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | code | 含义 |
 |---|---|
 | `unknownMethod` | 未注册的方法名（白名单之外一律拒绝） |
-| `invalidParams` | 参数缺失或类型不符（如 `setConfig` 传了非对象、`openUrl` 非 http/https） |
+| `invalidParams` | 参数缺失或类型不符（如 `setConfig` 传了非对象、`openUrl` 非 http/https、`aiChat` 的 messages 形状非法） |
+| `permissionDenied` | manifest 未声明该方法所需权限（当前仅 `aiChat` 需要 `permissions:["ai"]`） |
+| `aiNotConfigured` | `aiChat`：宿主未配置 AI 模型或 API 密钥（应引导用户到 设置 → 大模型） |
+| `aiChatFailed` | `aiChat`：宿主代发的上游请求失败（网络错 / HTTP 错 / 响应形状不符） |
 
 ### 注入 SDK：window.sideDesk
 
@@ -148,6 +151,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | `getConfig` | `() => Promise<object>` | 读取插件私有配置 |
 | `setConfig` | `(data: object) => Promise` | 覆盖式写入插件私有配置 |
 | `openUrl` | `(url: string) => Promise` | 用系统默认浏览器打开链接（仅 http/https） |
+| `aiChat` | `(params: object) => Promise<{content}>` | AI 代理对话补全（见 §6.3；需 `permissions:["ai"]`） |
 | `onEvent` | `(cb) => unsubscribe` | 订阅宿主事件；回调签名 `cb(data, eventName)` |
 
 ## 6. 宿主 API 参考
@@ -163,16 +167,26 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 
 `window.sideDesk.openUrl('https://example.com')`：宿主用系统默认浏览器打开。仅接受 `http://` / `https://`，其余协议以 `invalidParams` 拒绝。**不存在任何由宿主代登录 / 代请求的变体。**
 
-### 6.3 事件
+### 6.3 aiChat（AI 代理，issue #187）
+
+`window.sideDesk.aiChat({ messages, temperature?, maxTokens? })`：宿主用**已配置的对话模型**（设置 → 大模型，`AIConfigManager`，与 AI 对话同一服务商与密钥）代发 chat completions，成功回 `Promise<{ content: string }>`。
+
+- **为什么由宿主代理**：沙箱 CSP `connect-src 'self'` 阻断插件直连外部 API；且安全红线要求密钥绝不下发插件。插件只递交消息列表，宿主只回传正文。
+- **授权门禁**：manifest `permissions` 必须含 `"ai"`，否则 `permissionDenied`（默认拒绝原则的第一处强制执行）。
+- **参数**：`messages` 为 `{role, content}` 非空数组（≤64 条，单条 ≤32000 字符）；`temperature` 缺省 0.8（0~2）；`maxTokens` 缺省 2048（16~8192）。形状非法一律 `invalidParams`。
+- **失败语义**：宿主未配置模型/密钥 → `aiNotConfigured`（插件应展示引导文案而非报错弹窗）；其余失败 → `aiChatFailed`。宿主侧任何失败都不抛异常穿透，桥永远回结构化错误。
+- **请求形状**：OpenAI 兼容 `{ model, messages, temperature, max_tokens }`，与 AI 对话/语音整理文字同一条调用链（`HtmlPluginAiBridge`）。
+
+### 6.4 事件
 
 | 事件 | data | 触发时机 |
 |---|---|---|
 | `themeChanged` | `{ "theme": "dark" \| "light" }` | 宿主主题切换时（挂接全局 `App.ThemeChanged`），取值为 `App.FrontendThemeParam` |
 | `languageChanged` | `{ "lang": "zh-CN" \| "en" \| ... }` | 宿主界面语言切换时（挂接 `Lang.Changed`），取值为 `Lang.Current` 完整语言代码 |
 
-### 6.4 安全红线
+### 6.5 安全红线
 
-- **桥绝不透传 `AccountToken` 或任何凭据**。导航 URL、消息信封、注入脚本中均不含宿主登录态；插件页面所在虚拟主机域与宿主前端域不同源，也无法读取宿主 Cookie / 存储。
+- **桥绝不透传 `AccountToken` 或任何凭据**。导航 URL、消息信封、注入脚本中均不含宿主登录态；插件页面所在虚拟主机域与宿主前端域不同源，也无法读取宿主 Cookie / 存储。`aiChat` 亦不透传 API 密钥——密钥只存在于宿主进程内的请求头里。
 - 未注册消息类型 / 未知 `method` 一律返回结构化错误，不做任何副作用。
 - 方法白名单新增必须经宿主代码评审，默认拒绝。
 
@@ -601,9 +615,11 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 |---|---|
 | `Services/Plugins/PluginConfig.cs` | manifest 模型（新增 Mode / ModuleHtml / SettingsHtml / Permissions / ApiVersion） |
 | `Services/Plugins/HtmlPluginHost.cs` | 唯一 WebView2 沙箱封装 + 消息桥 + 插件私有存储（HtmlPluginDataStore） |
+| `Services/Plugins/HtmlPluginAiBridge.cs` | `aiChat` AI 代理桥（权限门禁 / 参数校验 / 请求构造 / 响应解析，issue #187） |
 | `Services/Plugins/HtmlPluginAdapter.cs` | ISideDeskPlugin 适配器 |
 | `Services/Plugins/PluginLoaderService.cs` | `LoadPluginFromDirectory` 前置 `mode == "html"` 分支 |
 | `Services/Plugins/PluginMarketBridge.cs` | 安装校验（moduleHtml）+ zip bomb 上限 |
 | `SettingsWindow.HtmlPlugins.cs` | 设置页「插件设置」按钮（分部类） |
 | `Windows/PluginSettingsWindow.xaml(.cs)` | 设置窗口（装载 settings.html） |
 | `plugins/HelloWorldHtml/` | 本规范参照实现 |
+| `plugins/TavernAI/` | 酒馆 AI 游戏——`aiChat` 桥 + `permissions:["ai"]` 的参考实现（issue #187） |
