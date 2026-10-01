@@ -49,6 +49,7 @@ DLL 插件经静态门面 `SideDesk.Services.Plugins.PluginHostInfo` 查询宿�
 - 示例：`plugins/HelloWorldHtml`（纯静态，无 csproj）、`plugins/TavernAI`（酒馆 AI 游戏，`aiChat` 桥参考实现）
 - `plugin.json` 的 `entry`/`xaml`/`moduleHtml` 均为插件目录内相对路径
 - 桥方法：`getConfig` / `setConfig` / `openUrl` / `aiChat`（AI 代理，宿主用已配置的对话模型代发请求，密钥绝不下发插件，见规范 §6.3）/ `aiInfo`（当前选中模型的身份元数据，供「形象随模型切换」类插件，见规范 §6.4）；`aiChat` / `aiInfo` 均需 manifest 声明 `permissions:["ai"]`（默认拒绝）
+- manifest 图标：`icon` 推荐写包内 `.svg` 相对路径，宿主菜单/列表矢量渲染随主题换色（issue #200）；存量 emoji 按文本渲染兼容，不新增（红线 #10）
 
 ## 插件市场
 

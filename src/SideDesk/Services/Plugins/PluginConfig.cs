@@ -47,9 +47,12 @@ public class PluginConfig
     [JsonProperty("xaml")]
     public string? Xaml { get; set; }
 
-    /// <summary>插件图标（emoji 或图片路径）</summary>
+    /// <summary>
+    /// 插件图标：推荐插件目录内 .svg 相对路径（宿主矢量渲染并随主题填色，issue #200）；
+    /// 存量插件允许 emoji（仅按文本渲染，不新增——红线 #10）。空值/文件缺失时宿主渲染内置矢量拼图，不显示路径文字。
+    /// </summary>
     [JsonProperty("icon")]
-    public string Icon { get; set; } = "🧩";
+    public string Icon { get; set; } = "";
 
     /// <summary>最低宿主版本要求</summary>
     [JsonProperty("minHostVersion")]
