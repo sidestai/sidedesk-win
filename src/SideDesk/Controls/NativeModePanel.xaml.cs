@@ -1145,7 +1145,7 @@ namespace SideDesk.Controls
                 }
                 foreach (var p in plugins)
                 {
-                    var pmi = new MenuItem { Header = $"{p.Config.Icon} {p.Config.DisplayName}" };
+                    var pmi = new MenuItem { Header = Services.Plugins.PluginIcons.Title(p.Config), Icon = Services.Plugins.PluginIcons.CreateMenuVisual(p.Config) };
                     var pid = p.Config.Id;
                     var capturedGroup = item;
                     pmi.Click += (s2, ev2) =>
@@ -1154,7 +1154,7 @@ namespace SideDesk.Controls
                         {
                             Type = PanelType.Plugin,
                             PluginId = pid,
-                            Title = $"{p.Config.Icon} {p.Config.DisplayName}"
+                            Title = Services.Plugins.PluginIcons.Title(p.Config)
                         }, pendingGroupInsertIdx);
                         _configManager?.Save();
                         RenderPanels();
@@ -5298,7 +5298,7 @@ namespace SideDesk.Controls
 
             foreach (var p in plugins)
             {
-                var mi = new MenuItem { Header = $"{p.Config.Icon} {p.Config.DisplayName}" };
+                var mi = new MenuItem { Header = Services.Plugins.PluginIcons.Title(p.Config), Icon = Services.Plugins.PluginIcons.CreateMenuVisual(p.Config) };
                 var pluginId = p.Config.Id;
                 mi.Click += (s, ev) => AddPluginPanel(pluginId);
                 menu.Items.Add(mi);
@@ -5314,7 +5314,7 @@ namespace SideDesk.Controls
             {
                 Type = PanelType.Plugin,
                 PluginId = pluginId,
-                Title = plugin != null ? $"{plugin.Config.Icon} {plugin.Config.DisplayName}" : null
+                Title = plugin != null ? Services.Plugins.PluginIcons.Title(plugin.Config) : null
             };
             AddTopLevelPanel(newPanel);
         }
@@ -6462,7 +6462,7 @@ namespace SideDesk.Controls
             var ui = loader.CreatePluginUI(pluginId);
             if (ui == null)
             {
-                return WrapWidget($"{plugin.Config.Icon} {plugin.Config.DisplayName}", new TextBlock
+                return WrapWidget(Services.Plugins.PluginIcons.Title(plugin.Config), new TextBlock
                 {
                     Text = Framework.Lang.T("market.createPluginUiFailed"),
                     Foreground = (Brush)FindResource("BrushTextMuted"),
@@ -6472,7 +6472,7 @@ namespace SideDesk.Controls
             }
 
             var title = string.IsNullOrEmpty(item.Title)
-                ? $"{plugin.Config.Icon} {plugin.Config.DisplayName}"
+                ? Services.Plugins.PluginIcons.Title(plugin.Config)
                 : item.Title;
 
             return WrapWidget(title, ui, item);

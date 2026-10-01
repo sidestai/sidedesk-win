@@ -46,7 +46,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | `version` | string | 是 | 插件版本 |
 | `description` | string | 否 | 描述 |
 | `author` | string | 否 | 作者 |
-| `icon` | string | 否 | emoji 或图片路径（默认 🧩） |
+| `icon` | string | 否 | **推荐插件目录内 `.svg` 相对路径**（如 `assets/icon.svg`）——宿主在菜单/列表按矢量渲染并随主题填色（issue #200）；存量插件允许 emoji（仅按文本渲染，**不再新增**，红线 #10）；空值或文件缺失时宿主渲染内置矢量拼图，绝不显示路径文字。位图路径（.png 等）本期不支持，一律回退缺省图形 |
 | `minHostVersion` | string | 否 | 最低宿主版本 |
 | `enabled` | bool | 否 | 默认 `true` |
 | `mode` | string | 否 | **新增**：`"native"`（默认）或 `"html"` |
