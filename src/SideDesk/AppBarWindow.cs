@@ -53,9 +53,6 @@ namespace SideDesk
         private int _yieldInvalidTicks = 0; // 让位条件连续失效计数（过滤加载/切换的瞬时闪断，达阈值才恢复）
         private const int YieldRecoverTicks = 6; // 250ms × 6 = 1.5s：Win+D 最小化游戏后侧栏恢复置顶的等待上限
         private DispatcherTimer? _topmostWatchdog; // 常驻置顶看门狗：周期自检 topmost 位，兜底无消息的摘除路径（#52）
-        private RECT? _lastSetPosRc; // 最近一次 SETPOS 注册的 band 矩形：重定位时矩形未变则跳过重复注册，切断 ABN_POSCHANGED 自激循环
-        private DispatcherTimer? _posChangedTimer; // ABN_POSCHANGED 防抖定时器：shell 工作区落定后延迟重定位一次
-        private DispatcherTimer? _settleTimer; // 注册落定自查：explorer 任务栏重建滞后于拓扑变化时 rcWork 短暂等于整屏，落定后补算一次
 
         #endregion
 
@@ -152,117 +149,6 @@ namespace SideDesk
 
             _registeredHwnd = IntPtr.Zero;
             IsAppBarRegistered = false;
-        }
-
-        /// <summary>
-        /// 重新计算并应用 AppBar 位置
-        /// </summary>
-        public void PositionAppBar()
-        {
-            if (!IsAppBarRegistered) return;
-            if (_isPositioning) return; // 防止重入
-
-            try
-            {
-                _isPositioning = true;
-
-                var hwnd = new WindowInteropHelper(this).Handle;
-                var (monitorHandle, monitor) = GetTargetMonitorEx();
-
-                // 使用 rcMonitor（完整显示器区域）计算左右边界
-                // 使用 rcWork 的上下边界（避开任务栏）
-                var monitorRect = monitor.rcMonitor;
-                var workArea = monitor.rcWork;
-
-                // 先取目标屏 DPI：AppBarWidth 为逻辑像素(DIP)恒定，注册给系统的物理宽度 = DIP * 该屏缩放，
-                // 保证高 DPI 屏上逻辑宽度不缩小（否则 150% 屏内容/字体被挤压）
-                GetMonitorDpi(monitorHandle, out double dpiX, out double dpiY);
-                double scaleX = dpiX / 96.0;
-                double scaleY = dpiY / 96.0;
-                int appBarWidthPhysical = (int)Math.Round(AppBarWidth * scaleX);
-
-                Framework.RuntimeLog.Debug($"[AppBar] Monitor: L={monitorRect.Left} T={monitorRect.Top} R={monitorRect.Right} B={monitorRect.Bottom}");
-                Framework.RuntimeLog.Debug($"[AppBar] WorkArea: L={workArea.Left} T={workArea.Top} R={workArea.Right} B={workArea.Bottom}");
-
-                // 计算 AppBar 占用区域（物理像素）
-                var data = CreateAppBarData(hwnd);
-                data.uEdge = DockSide == DockEdge.Left ? AppBarEdge.ABE_LEFT : AppBarEdge.ABE_RIGHT;
-
-                if (DockSide == DockEdge.Left)
-                {
-                    data.rc.Left = monitorRect.Left;
-                    data.rc.Top = workArea.Top;
-                    data.rc.Right = monitorRect.Left + appBarWidthPhysical;
-                    data.rc.Bottom = workArea.Bottom;
-                }
-                else
-                {
-                    data.rc.Left = monitorRect.Right - appBarWidthPhysical;
-                    data.rc.Top = workArea.Top;
-                    data.rc.Right = monitorRect.Right;
-                    data.rc.Bottom = workArea.Bottom;
-                }
-
-                Framework.RuntimeLog.Debug($"[AppBar] Before QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
-
-                // 保存期望矩形：当系统 AppBar 协调失败返回无效矩形时用于回退，
-                // 避免窗口停留在初始的居中大尺寸位置
-                RECT expectedRc = data.rc;
-
-                // 查询位置；SETPOS 按「矩形未变则跳过」注册：ABN_POSCHANGED 驱动的重定位若每次
-                // 都 SETPOS，会再回声一条通知形成自激循环（原项目为此直接禁用 POSCHANGED 重定位，
-                // 结果插拔屏撞上陈旧工作区时全高 band 永不自愈、盖住任务栏）；跳过重复注册后
-                // 循环收敛于「矩形一致 → 不注册 → 无通知」，窗口定位仍照常应用
-                NativeMethods.SHAppBarMessage(AppBarMessage.ABM_QUERYPOS, ref data);
-                Framework.RuntimeLog.Debug($"[AppBar] After QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
-
-                if (SameRect(_lastSetPosRc, data.rc))
-                {
-                    Framework.RuntimeLog.Debug("[AppBar] band unchanged, skip SETPOS");
-                }
-                else
-                {
-                    NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
-                    _lastSetPosRc = data.rc;
-                    Framework.RuntimeLog.Debug($"[AppBar] After SETPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
-                }
-
-                // 系统返回无效矩形时回退到期望矩形，确保窗口仍停靠到屏幕边缘
-                if (data.rc.Width <= 0 || data.rc.Height <= 0)
-                {
-                    Framework.RuntimeLog.Debug("[AppBar] SETPOS returned invalid rect, falling back to expected rect");
-                    LogEvent($"PositionAppBar fallback - expected L={expectedRc.Left} T={expectedRc.Top} R={expectedRc.Right} B={expectedRc.Bottom}");
-                    data.rc = expectedRc;
-                    // 回退矩形必须重新注册给系统，否则工作区不会为 AppBar 保留空间，
-                    // 最大化窗口将占满整屏并覆盖侧边栏（副屏坐标异常时易触发）
-                    NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
-                    _lastSetPosRc = data.rc;
-                }
-
-                Framework.RuntimeLog.Debug($"[AppBar] DPI: {dpiX}x{dpiY}, Scale: {scaleX}x{scaleY}");
-
-                // 移动窗口到 AppBar 位置（转换为 WPF 逻辑像素）
-                double newLeft = data.rc.Left / scaleX;
-                double newTop = data.rc.Top / scaleY;
-                double newWidth = data.rc.Width / scaleX;
-                double newHeight = data.rc.Height / scaleY;
-                Framework.RuntimeLog.Debug($"[AppBar] Window pos: Left={newLeft} Top={newTop} Width={newWidth} Height={newHeight}");
-
-                UnlockPosition();
-                this.Left = newLeft;
-                this.Top = newTop;
-                this.Width = newWidth;
-                this.Height = newHeight;
-                LockPosition();
-
-                // 位置重算后宽度已恢复为 AppBarWidth，同步重置悬停展开标记，
-                // 避免分辨率变化等场景下标记与真实宽度不一致导致后续收回失效
-                _isHoverExpanded = false;
-            }
-            finally
-            {
-                _isPositioning = false;
-            }
         }
 
         /// <summary>
@@ -570,47 +456,6 @@ namespace SideDesk
 
             return IntPtr.Zero;
         }
-
-        /// <summary>ABN_POSCHANGED 防抖重定位：任务栏重建期间通知成串到达，300ms 防抖收敛后重算一次。</summary>
-        private void SchedulePositionRefresh()
-        {
-            if (_posChangedTimer == null)
-            {
-                _posChangedTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-                _posChangedTimer.Tick += (_, _) =>
-                {
-                    _posChangedTimer?.Stop();
-                    _posChangedTimer = null;
-                    PositionAppBar();
-                };
-            }
-            _posChangedTimer.Stop();
-            _posChangedTimer.Start();
-        }
-
-        /// <summary>
-        /// 注册落定自查（一次性 1.5s）：插拔屏时 explorer 任务栏重建可能滞后于拓扑变化，注册瞬间
-        /// rcWork 短暂等于整屏（实测接电视时 B=1440），侧栏按全高注册盖住任务栏；若 shell 落定
-        /// 过程未补发 ABN_POSCHANGED，此处兜底重算一次（矩形未变时跳过 SETPOS，常态零副作用）。
-        /// </summary>
-        private void StartSettleWatch()
-        {
-            _settleTimer?.Stop();
-            _settleTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
-            _settleTimer.Tick += (_, _) =>
-            {
-                _settleTimer?.Stop();
-                _settleTimer = null;
-                PositionAppBar();
-            };
-            _settleTimer.Start();
-        }
-
-        /// <summary>两矩形是否完全一致（纯函数便于单测）：重定位时据此跳过重复 SETPOS 注册，切断自激循环。</summary>
-        internal static bool SameRect(RECT? a, RECT b)
-            => a.HasValue
-               && a.Value.Left == b.Left && a.Value.Top == b.Top
-               && a.Value.Right == b.Right && a.Value.Bottom == b.Bottom;
 
         private void LockPosition()
         {
