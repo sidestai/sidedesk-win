@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { AGENTS, findAgent, installedAgents } from "./registry.ts";
+import { AGENTS, findAgent, installedAgents, resolveExe } from "./registry.ts";
 import { looksLikeTask, route, stripPrefix, type RouteDecision } from "./router.ts";
 import { classifyTask } from "./router/classifier.ts";
 import { jevFromEnv } from "./router/jev.ts";
@@ -89,9 +89,10 @@ async function runJob(
       const onEvent = (ev: AgentEvent) => pushEvent(job, ev);
       // 送通道的是装配后的完整提示词（含记忆召回等段）；决策里的裸任务文本仅用于路由
       const prompt = assembled ?? decision.taskText;
+      // acp 通道先做双路解析（PATH + resolveDirs，#175）；cli/mcp 仍由适配器自解析
       const result =
         ch.kind === "acp"
-          ? await runAcp(ch.command, ch.args, prompt, onEvent, ac.signal, env)
+          ? await runAcp(ch, prompt, onEvent, ac.signal, env, resolveExe([ch.command], agent.resolveDirs))
           : ch.kind === "mcp"
             ? await runMcp(ch.command, ch.args, prompt, onEvent, ac.signal, env)
             : await runCli(ch, prompt, onEvent, ac.signal, env);

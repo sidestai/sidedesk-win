@@ -46,3 +46,23 @@ test("路由：点名了未安装的 agent → 回退 preferred", () => {
   const d = route("任务 用gemini查资料", ["claude"]);
   assert.equal(d!.agentId, "claude");
 });
+
+test("路由：deepseek/深度求索 点名已装 → dsh，首通道 acp（#175）", () => {
+  const d1 = route("任务 deepseek 帮我列出当前目录", ["claude", "dsh"]);
+  assert.equal(d1!.agentId, "dsh");
+  assert.equal(d1!.channelKind, "acp");
+  const d2 = route("任务 让深度求索总结一下", ["dsh"]);
+  assert.equal(d2!.agentId, "dsh");
+  assert.equal(d2!.taskText, "让深度求索总结一下");
+});
+
+test("路由：未装 dsh 时文本含 deepseek 不影响分类与回退（installedIds 门控）", () => {
+  const d = route("任务 deepseek 帮忙", ["claude"]);
+  assert.equal(d!.agentId, "claude");
+});
+
+test("路由：handshake 不误路由到 dsh（裸 dsh 别名禁收的回归钉）", () => {
+  // "handshake" 含子串 "dsh"——别名名单只收 deepseek/深度求索，故不得点名
+  const d = route("任务 演示一下 handshake 流程", ["claude", "dsh"]);
+  assert.equal(d!.agentId, "claude"); // 未点名 → preferred claude
+});
