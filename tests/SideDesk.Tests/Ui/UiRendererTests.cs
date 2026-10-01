@@ -799,6 +799,47 @@ namespace SideDesk.Tests.Ui
             });
         }
 
+        /// <summary>
+        /// 回归（issue #183）：番茄钟卡的两个条件按钮（<c>if: "{pm.failed}"</c> 重试钮 /
+        /// <c>if: "{pm.ready}"</c> 开始暂停钮）必须真的渲染。UiRenderer 对 if 的求值是构建时的
+        /// 字符串 "true"（Ordinal）比对——数据源若给裸 bool（ToString() = "True"）条件节点会被整棵
+        /// 丢弃，按钮永不可见（自 P3 起一直如此）。这里喂**真** PomodoroSource、走**真** pomodoro.yaml，
+        /// 钉住"按钮确实在"——这正是偏离源头字符串化约定时唯一会红的测试。
+        /// </summary>
+        [Fact]
+        public void 番茄钟卡_条件按钮随连接态出现()
+        {
+            Sta(() =>
+            {
+                var svc = new SideDesk.Services.Modules.PomodoroModuleService(
+                    new SideDesk.Models.PomodoroSettings());
+                var src = new SideDesk.UI.Yaml.Cards.PomodoroSource(svc);
+                var actions = new DelegateUiActionHost(_ => true);
+
+                // 结构：Box > Stack[ 模式菜单按钮, PomodoroTimer, (if pm.failed 重试钮), (if pm.ready 开始暂停钮), 状态行 ]
+                static StackPanel StackOf(UiCardView v) =>
+                    Assert.IsType<StackPanel>(Assert.IsType<Border>(v.Element).Child);
+
+                // ① 未就绪、无失败：只有模式菜单按钮（基线 3 = 按钮 + 计时器 + 状态行）
+                var a = UiCardHost.Build("pomodoro", src, actions, out var reason);
+                Assert.True(a != null, $"番茄钟卡构建失败：{reason}");
+                Assert.Equal(3, StackOf(a!).Children.Count);
+
+                // ② Ready：开始/暂停钮（if pm.ready）出现 —— 修复前这里恒为 3
+                svc.Snapshot.Ready = true;
+                var sb = StackOf(UiCardHost.Build("pomodoro", src, actions, out _)!);
+                Assert.Equal(4, sb.Children.Count);
+                Assert.IsType<Button>(sb.Children[2]);
+
+                // ③ 失败：重试钮（if pm.failed）出现且为禁用态
+                svc.Snapshot.Ready = false;
+                svc.Snapshot.Failure = "SidecarSpawnFailed: 模块产物缺失";
+                var sc = StackOf(UiCardHost.Build("pomodoro", src, actions, out _)!);
+                Assert.Equal(4, sc.Children.Count);
+                Assert.False(Assert.IsType<Button>(sc.Children[2]).IsEnabled);
+            });
+        }
+
         [Theory]
         [InlineData("en", "en-US")]
         [InlineData("zh-CN", "zh-CN")]
