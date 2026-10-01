@@ -6,11 +6,12 @@ using Xunit;
 namespace SideDesk.Tests
 {
     /// <summary>
-    /// HTML 插件 AI 代理桥（issue #187）。三组：
+    /// HTML 插件 AI 代理桥（issue #187 宿主桥 + issue #188 aiInfo）。四组：
     /// <list type="bullet">
     /// <item><b>权限门禁</b>——manifest 未声明 permissions:["ai"] 必须拒绝（默认拒绝原则）；</item>
     /// <item><b>参数校验</b>——合法形状放行并补缺省值，畸形形状一律报错（错误信息直接回给插件，必须可读）；</item>
-    /// <item><b>请求构造与响应解析</b>——OpenAI 兼容形状，state 缺失/畸形不抛异常。</item>
+    /// <item><b>请求构造与响应解析</b>——OpenAI 兼容形状，state 缺失/畸形不抛异常；</item>
+    /// <item><b>aiInfo 响应体（#188）</b>——只暴露模型身份元数据，绝不携带 base 地址与密钥材料。</item>
     /// </list>
     /// </summary>
     public class HtmlPluginAiBridgeTests
@@ -177,6 +178,60 @@ namespace SideDesk.Tests
             {
                 ["choices"] = new JArray()
             }.ToString()));
+        }
+
+        // ---------- aiInfo 响应体（issue #188：桌宠形象随模型切换） ----------
+
+        [Fact]
+        public void aiInfo_暴露模型身份与Key有无()
+        {
+            var model = new SideDesk.Models.AIModelInfo
+            {
+                Id = "glm",
+                Name = "智谱AI (GLM)",
+                ApiBaseUrl = "https://open.bigmodel.cn/api/paas/v4",
+                DefaultModelId = "glm-4",
+                Region = "cn",
+            };
+            var info = HtmlPluginAiBridge.BuildInfo(model, hasKey: true, customModelId: "");
+
+            Assert.Equal("glm", info.Value<string>("providerId"));
+            Assert.Equal("智谱AI (GLM)", info.Value<string>("providerName"));
+            Assert.Equal("glm-4", info.Value<string>("modelId"));   // 无自定义模型时回落预设
+            Assert.Equal("cn", info.Value<string>("region"));
+            Assert.True(info.Value<bool>("hasKey"));
+        }
+
+        [Fact]
+        public void aiInfo_自定义模型Id覆盖预设()
+        {
+            var model = new SideDesk.Models.AIModelInfo
+            {
+                Id = "custom-x", Name = "中转", DefaultModelId = "", Region = "custom",
+            };
+            var info = HtmlPluginAiBridge.BuildInfo(model, hasKey: false, customModelId: "my-relay-model");
+
+            Assert.Equal("my-relay-model", info.Value<string>("modelId"));
+            Assert.False(info.Value<bool>("hasKey"));
+        }
+
+        [Fact]
+        public void aiInfo_绝不携带Base地址与密钥材料()
+        {
+            var model = new SideDesk.Models.AIModelInfo
+            {
+                Id = "deepseek",
+                Name = "深度求索 (DeepSeek)",
+                ApiBaseUrl = "https://intranet.relay.example/v1",
+                DefaultModelId = "deepseek-flash",
+                Region = "cn",
+            };
+            var json = HtmlPluginAiBridge.BuildInfo(model, hasKey: true, customModelId: "").ToString();
+
+            Assert.False(json.Contains("ApiBaseUrl", System.StringComparison.Ordinal));
+            Assert.False(json.Contains("intranet.relay.example", System.StringComparison.Ordinal));
+            Assert.False(json.Contains("apiKey", System.StringComparison.OrdinalIgnoreCase));
+            Assert.False(json.Contains("Bearer", System.StringComparison.Ordinal));
         }
     }
 }
