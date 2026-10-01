@@ -22,15 +22,17 @@ public class PomodoroSourceTests
     public void 快照直通与连接态()
     {
         var (svc, src) = Make();
-        Assert.False(src.TryGet("pm.ready", out var ready) && (bool)ready!);
-        Assert.True(src.TryGet("pm.failed", out var failed) && !(bool)failed!);
+        // if 求值按字符串 "true"（Ordinal）判——条件绑定词必须是 BoolStr 字面形态，不能是裸 bool：
+        // "True" 恒不等于 "true"，条件节点会被整棵丢弃（issue #183，番茄钟卡两个条件按钮从未渲染）
+        Assert.True(src.TryGet("pm.ready", out var ready) && (string)ready! == "false");
+        Assert.True(src.TryGet("pm.failed", out var failed) && (string)failed! == "false");
         Assert.Same(svc.Snapshot, src.TryGet("pm.snapshot", out var snap) ? snap : null);
 
         svc.Snapshot.Ready = true;
-        Assert.True((bool)src.TryGet("pm.ready", out ready) && (bool)ready!);
+        Assert.True(src.TryGet("pm.ready", out ready) && (string)ready! == "true");
 
         svc.Snapshot.Failure = "SidecarSpawnFailed: 模块产物缺失";
-        Assert.True((bool)src.TryGet("pm.failed", out failed) && (bool)failed!);
+        Assert.True(src.TryGet("pm.failed", out failed) && (string)failed! == "true");
         Assert.StartsWith("⚠ ", src.TryGet("pm.statusText", out var st) ? (string)st! : "");
     }
 
