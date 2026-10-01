@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/dsh/v1/dsh.errors.schema.json",
+  "title": "dsh 模块领域错误码（JSON-RPC error.code，1000–1999 段，ADR-0018 §6）",
+  "description": "data 三约定：kind 机器可读、retryable 布尔、userMessage 是 @key（词典键，非中文原文）。",
+  "type": "object",
+  "required": ["1003"],
+  "properties": {
+    "1003": {
+      "description": "dsh.open 激活失败（深链启动/聚焦未成）。scan 失败不设错误码——回落 not_installed + detail。",
+      "kind": "activation_failed",
+      "retryable": true,
+      "userMessage": "@dsh.errorActivation"
+    }
+  },
+  "errorData": {
+    "type": "object",
+    "required": ["kind", "retryable", "userMessage"],
+    "properties": {
+      "kind": { "type": "string" },
+      "retryable": { "type": "boolean" },
+      "userMessage": { "type": "string", "pattern": "^@[A-Za-z0-9_.]+$" }
+    },
+    "additionalProperties": false
+  }
+}

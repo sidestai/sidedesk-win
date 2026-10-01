@@ -759,6 +759,18 @@
       "docRef": "contracts/pomodoro/v1/README.md"
     },
     {
+      "name": "DshModuleService",
+      "file": "src/SideDesk/Services/Modules/DshModuleService.cs",
+      "summary": "DSH 模块边车运行器（#176，ADR-0018 懒激活）：纳管 DeepSeek DSH 桌面版——dsh.scan 探测 / dsh.open 深链启动聚焦，状态事件投影进 DshSnapshot；业务（探测/激活）在 DshSidecar，卡片生命周期/重试在宿主。",
+      "docRef": "contracts/dsh/v1/README.md"
+    },
+    {
+      "name": "DshSnapshot",
+      "file": "src/SideDesk/Services/Modules/DshSnapshot.cs",
+      "summary": "DSH 模块状态快照（contracts/dsh/v1 dshState 投影：not_installed/stopped/running + Ready/Failure 连接态）；可变对象，服务就地更新，UI 每 Changed 重读。",
+      "docRef": "contracts/dsh/v1/README.md"
+    },
+    {
       "name": "CapabilityRegistry",
       "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
       "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",

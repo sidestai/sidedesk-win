@@ -581,6 +581,7 @@ namespace SideDesk.Controls
                 PanelType.ScreenTime => BuildScreenTimeWidget(item),
                 PanelType.Countdown => BuildCountdownWidget(item),
                 PanelType.Pomodoro => BuildPomodoroCard(item),
+                PanelType.Dsh => BuildDshCard(item),
                 PanelType.WebBaidu => BuildWebBaiduWidget(item),
                 PanelType.Group => BuildGroupWidget(item),
                 _ => null
@@ -1114,6 +1115,7 @@ namespace SideDesk.Controls
                 (Framework.Lang.T("common.timer"), PanelType.Timer),
                 (Framework.Lang.T("common.countdown"), PanelType.Countdown),
                 (Framework.Lang.T("common.pomodoroAlarm"), PanelType.Pomodoro),
+                (Framework.Lang.T("nativePanel.dsh"), PanelType.Dsh),
                 (Framework.Lang.T("common.signalLight"), PanelType.SignalLight),
                 (Framework.Lang.T("common.checkIn"), PanelType.CheckIn),
                 (Framework.Lang.T("common.imageCarousel"), PanelType.ImageCarousel),
@@ -9703,6 +9705,7 @@ namespace SideDesk.Controls
             menu.Items.Add(Make(Framework.Lang.T("common.timer"), AddTimerPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.countdown"), AddCountdownPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.pomodoroAlarm"), AddPomodoroPanel_Click));
+            menu.Items.Add(Make(Framework.Lang.T("nativePanel.dsh"), AddDshPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.signalLight"), AddSignalLightPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.checkIn"), AddCheckInPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.imageCarousel"), AddImageCarouselPanel_Click));

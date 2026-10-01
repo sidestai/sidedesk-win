@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/dsh/v1/dsh.events.schema.json",
+  "title": "dsh 模块事件（模块 → 宿主，通知帧，无 id）",
+  "description": "帧形状：{\"jsonrpc\":\"2.0\",\"method\":\"event\",\"params\":{\"topic\":…,\"payload\":…}}（ADR-0018 §1）。",
+  "type": "object",
+  "required": ["state"],
+  "properties": {
+    "state": {
+      "description": "每次状态跃迁立即一帧（scan/open 落点后必发；本模块无周期帧——DSH 状态无秒级语义）。",
+      "payload": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {
+          "state": { "enum": ["not_installed", "stopped", "running"] },
+          "detail": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

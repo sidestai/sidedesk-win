@@ -30,7 +30,8 @@ public enum PanelType
     Countdown,       // 倒计时器
     Pomodoro,        // 番茄闹钟
     WebBaidu,        // 百度搜索（内嵌网页组件）
-    CheckIn          // 打卡（多个打卡按钮，点击计数并写入每日活跃）
+    CheckIn,         // 打卡（多个打卡按钮，点击计数并写入每日活跃）
+    Dsh              // DeepSeek DSH 桌面版状态卡（#176：探测/启动聚焦，模块 Sidecar）
 }
 
 public class PanelItem

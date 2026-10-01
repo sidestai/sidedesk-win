@@ -29,6 +29,10 @@
     "pomodoro.state": {
       "provider": "pomodoro",
       "summary": "番茄钟状态事件流（event topic state）"
+    },
+    "dsh.state": {
+      "provider": "dsh",
+      "summary": "DSH 桌面版状态事件流（event topic state，探测/启动聚焦落点后发）"
     }
   }
 }
