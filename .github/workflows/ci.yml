@@ -178,3 +178,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         shell: pwsh
         run: ./tools/check-pr.ps1 ${{ github.event.number }}
+
+      - name: '闭环脚本自检（关闭关键字正则写坏会静默失效——"没有要关的 issue"与"匹配不到"外观相同）'
+        shell: pwsh
+        run: ./tools/close-issues-on-dev-merge.ps1 -SelfTest

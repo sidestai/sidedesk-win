@@ -192,6 +192,38 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         $findings.Add("$($noCI.Count) 个 PR 一条 CI 记录都没有就合并了（$($noCI -join '，')）——合并前必须有 CI 记录")
     }
 
+    # B12: 已合入 dev 但 issue 仍未关（#109 的机制兜底）
+    # 自动闭环（issue-close-on-dev-merge.yml）在合并那一刻就跑；这里做的是**事后对账**：
+    # workflow 被禁用、token 权限不足、脚本报错、历史人工漏关——四种都会表现为
+    # "dev 里已有 fixes #N，issue 还开着"。只认关闭关键字（不认「关联 #N」），与 check-pr.ps1 同界。
+    # 窗口取最近 30 个已合并 dev PR（不按天数：dev 合并密度低，7 天窗口可能为空）。
+    $devMergedRaw = gh pr list -R $Repo --base dev --state merged --limit 30 --json number,body,commits 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($devMergedRaw)) {
+        $findings.Add("B12 取已合并 dev PR 失败（gh pr list --base dev 无输出）——issue 闭环对账本次未生效")
+    } else {
+        $kw = '(?i)(?:fixes|closes|resolves)\s+#(\d+)'
+        $claimed = @{}
+        foreach ($pr in ($devMergedRaw | ConvertFrom-Json)) {
+            $t = "$($pr.body)"
+            foreach ($c in $pr.commits) { $t += "`n" + $c.messageHeadline }
+            foreach ($m in [regex]::Matches($t, $kw)) {
+                $n = [int]$m.Groups[1].Value
+                if (-not $claimed.ContainsKey($n)) { $claimed[$n] = "#$($pr.number)" }
+            }
+        }
+        $stillOpen = @()
+        foreach ($n in ($claimed.Keys | Sort-Object)) {
+            $st = (gh issue view $n -R $Repo --json state -q '.state' 2>$null | Out-String).Trim()
+            if ($st -eq 'OPEN') { $stillOpen += "#$n（$($claimed[$n]) 声明关闭）" }
+        }
+        if ($stillOpen.Count -gt 0) {
+            $findings.Add("$($stillOpen.Count) 个 issue 的工作已合入 dev 却仍开着：$($stillOpen -join '，')——自动闭环没生效或历史漏关")
+            $suggestions.Add("核对后补关；若自动闭环本应生效而未生效，先查 issue-close-on-dev-merge.yml 的运行历史与 issues:write 权限")
+        } else {
+            Write-Host "    B12: 已合并 dev PR 声明的 issue 均已关闭"
+        }
+    }
+
 } else {
     Write-Host "    gh CLI 不可用，跳过 GitHub 内容检查"
 }
@@ -205,6 +237,7 @@ $rules = @(
     @{ DocRule = 'commit fixes #N 同步 PR 正文'; CICheck = 'check-pr.ps1 [3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-pr.ps1')) },
     @{ DocRule = '新对象登记 registry'; CICheck = 'check-registry.ps1 [1-3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '文档路径引用有效'; CICheck = 'check-registry.ps1 [5]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
+    @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'issue-close-on-dev-merge.yml（自检在 ci.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\issue-close-on-dev-merge.yml')) },
     @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {
