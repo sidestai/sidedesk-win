@@ -2,8 +2,8 @@
     "_readme":  "check-theme-coupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
     "generatedAt":  "2026-10-02",
     "totals":  {
-                   "findResourceLiteral":  904,
-                   "hardcodedFontSize":  255,
+                   "findResourceLiteral":  871,
+                   "hardcodedFontSize":  249,
                    "hardcodedRadius":  22,
                    "hardcodedColor":  56
                },
@@ -19,7 +19,7 @@
                     "src/SideDesk/Views/AddCardDialog.xaml.cs|hardcodedFontSize":  3,
                     "src/SideDesk/Services/QuickGroupUIService.cs|hardcodedColor":  1,
                     "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs|hardcodedFontSize":  3,
-                    "src/SideDesk/Views/SettingsWindow.xaml.cs|hardcodedFontSize":  67,
+                    "src/SideDesk/Views/SettingsWindow.xaml.cs|hardcodedFontSize":  61,
                     "src/SideDesk/Views/MainWindow.xaml.cs|findResourceLiteral":  30,
                     "src/SideDesk/Services/NotificationActionService.cs|findResourceLiteral":  13,
                     "src/SideDesk/Controls/NativeModePanel.CheckIn.cs|findResourceLiteral":  22,
@@ -43,7 +43,7 @@
                     "src/SideDesk/Views/QuickGroupDialogs.cs|findResourceLiteral":  44,
                     "src/SideDesk/Views/ExtensionEditorWindow.cs|hardcodedColor":  2,
                     "src/SideDesk/Controls/NativeModePanel.xaml.cs|hardcodedColor":  8,
-                    "src/SideDesk/Views/SettingsWindow.xaml.cs|findResourceLiteral":  195,
+                    "src/SideDesk/Views/SettingsWindow.xaml.cs|findResourceLiteral":  162,
                     "src/SideDesk/Controls/NativeModePanel.Countdown.cs|findResourceLiteral":  40,
                     "src/SideDesk/Controls/StickyNotePanel.cs|hardcodedColor":  1,
                     "src/SideDesk/Views/QuickGroupDialogs.Edit.cs|findResourceLiteral":  30,
