@@ -16,4 +16,4 @@
 | [registry.md](registry.md) + [registry.json](registry.json) | 代码对象注册表：新对象登记流程与 AI 感知入口 | 新增 设置项/服务类/日志分类/环境资源 时 |
 | [file-map.md](file-map.md) | 巨型文件导航、功能入口速查 | 找代码位置 |
 | [decisions/](decisions/) | ADR 架构决策记录 | 想知道"为什么这么做" |
-| [元桌微屏-产品介绍.md](元桌微屏-产品介绍.md) | 产品定位与功能介绍（人读） | 了解产品全貌 |
+| [SideDesk-产品与开发者文档.md](SideDesk-产品与开发者文档.md) | 产品完整文档（原产品介绍已并入其附录 A，#17） | 了解产品全貌 |
