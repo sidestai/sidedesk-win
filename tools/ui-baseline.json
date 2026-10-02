@@ -35,6 +35,7 @@
                       "src/SideDesk/ViewModels/AccountSettingsViewModel.cs":  635,
                       "src/SideDesk/ViewModels/AppearanceSettingsViewModel.cs":  540,
                       "src/SideDesk/ViewModels/FriendsSettingsViewModel.cs":  599,
+                      "src/SideDesk/ViewModels/GeneralSettingsViewModel.cs":  551,
                       "src/SideDesk/ViewModels/LlmKeysSettingsViewModel.cs":  615,
                       "src/SideDesk/ViewModels/ModulesSettingsViewModel.cs":  556,
                       "src/SideDesk/ViewModels/ProgramManagerSettingsViewModel.cs":  537,
@@ -46,12 +47,12 @@
                       "src/SideDesk/Views/MainWindow.xaml.cs":  2035,
                       "src/SideDesk/Views/QuickGroupDialogs.cs":  581,
                       "src/SideDesk/Views/SettingsWindow.MyData.cs":  1258,
-                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  2757,
+                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  2283,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  189,
-                       "uiMessageBox":  93,
+                       "uiInstance":  184,
+                       "uiMessageBox":  90,
                        "uiBareDialog":  14,
                        "bareWindowSubclass":  37
                    }

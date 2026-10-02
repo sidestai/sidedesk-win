@@ -19,9 +19,9 @@
 | zh-TW | 1838 |
 | keymap 语义键(唯一) | 1838 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 108）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 109）
 
-### INFO（108）
+### INFO（109）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -105,6 +105,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterUrl
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.iconEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.jsonFilter
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.mcpToolNotDownloaded
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noAvailableBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noteOptional
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.pleaseFillInThe
