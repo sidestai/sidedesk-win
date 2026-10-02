@@ -557,7 +557,7 @@
     {
       "name": "DiagnosticsService",
       "file": "src/SideDesk/Services/DiagnosticsService.cs",
-      "summary": "诊断包导出服务：把日志 + 版本 + 环境 + 插件清单打成 zip，供用户报障时一键附上。纯只读（不改设置、不删日志），无网络出口；设置页入口与日志级别/键盘日志开关见 src/SideDesk/Views/SettingsWindow.Diagnostics.cs。",
+      "summary": "诊断包导出服务：把日志 + 版本 + 环境 + 插件清单打成 zip，供用户报障时一键附上。纯只读（不改设置、不删日志），无网络出口；设置页入口与日志级别/键盘日志开关见 src/SideDesk/Views/ToolsSettingsPage.xaml 与 ViewModels/ToolsSettingsViewModel.cs。",
       "docRef": "docs/observability.md"
     },
     {
