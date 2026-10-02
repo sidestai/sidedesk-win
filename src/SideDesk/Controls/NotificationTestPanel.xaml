@@ -1,0 +1,130 @@
+<UserControl x:Class="SideDesk.Controls.NotificationTestPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework">
+    <!--
+        通知系统测试面板（[UI-2] #72 Stage 4d）：整改前由 SettingsWindow 命令式构建
+        （约 200 行 new Button + 元组数组），现在按钮在此声明、载荷构造在 NotificationTestViewModel。
+        DataContext 由宿主页 DeveloperSettingsPage 注入。
+    -->
+    <UserControl.Resources>
+        <!-- 分区卡片：与设置页其它卡片同款（输入底 + 描边 + 大圆角） -->
+        <Style x:Key="DemoSectionCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="DemoSectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="DemoButton" TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="{l:T settings.notificationSystemTest}"
+                   FontSize="{DynamicResource FontSizeNormal}"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource BrushTextMain}"/>
+        <TextBlock Text="{l:T settings.notificationTestHint}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   Margin="0,4,0,12"/>
+
+        <!-- 显示模式 -->
+        <Border Style="{StaticResource DemoSectionCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DemoSectionTitle}" Text="{l:T common.displayMode}"/>
+                <WrapPanel>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.bannerNotification}"
+                            Command="{Binding SendCommand}" CommandParameter="banner"/>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.popupDialogAlert}"
+                            Command="{Binding SendCommand}" CommandParameter="alert"/>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.silentNotificationDemo}"
+                            Command="{Binding SendCommand}" CommandParameter="silent"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 时效与优先级 -->
+        <Border Style="{StaticResource DemoSectionCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DemoSectionTitle}" Text="{l:T settings.expiryPriority}"/>
+                <WrapPanel>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.persistentNotificationDemo}"
+                            Command="{Binding SendCommand}" CommandParameter="persistent"/>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.highPrioritySound}"
+                            Command="{Binding SendCommand}" CommandParameter="critical"/>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.lowPriority}"
+                            Command="{Binding SendCommand}" CommandParameter="low"/>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.testBurstSend}"
+                            Command="{Binding SendCommand}" CommandParameter="burst"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 外观 -->
+        <Border Style="{StaticResource DemoSectionCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DemoSectionTitle}" Text="{l:T common.appearance}"/>
+                <WrapPanel>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.customColor}"
+                            Command="{Binding SendCommand}" CommandParameter="custom_color"/>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.largeImageNotification}"
+                            Command="{Binding SendCommand}" CommandParameter="large_image"/>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.testProgressNotification}"
+                            Command="{Binding SendCommand}" CommandParameter="progress"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Action 按钮：按钮标签即协议里的动作类型（open_url / snooze …），故保持原文不翻译 -->
+        <Border Style="{StaticResource DemoSectionCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DemoSectionTitle}" Text="{l:T settings.actionButton}"/>
+                <WrapPanel>
+                    <Button Style="{StaticResource DemoButton}" Content="open_url"
+                            Command="{Binding SendCommand}" CommandParameter="act_open_url"/>
+                    <Button Style="{StaticResource DemoButton}" Content="open_webview"
+                            Command="{Binding SendCommand}" CommandParameter="act_open_webview"/>
+                    <Button Style="{StaticResource DemoButton}" Content="open_settings"
+                            Command="{Binding SendCommand}" CommandParameter="act_open_settings"/>
+                    <Button Style="{StaticResource DemoButton}" Content="open_file"
+                            Command="{Binding SendCommand}" CommandParameter="act_open_file"/>
+                    <Button Style="{StaticResource DemoButton}" Content="show_file_location"
+                            Command="{Binding SendCommand}" CommandParameter="act_show_file_location"/>
+                    <Button Style="{StaticResource DemoButton}" Content="show_messagebox"
+                            Command="{Binding SendCommand}" CommandParameter="act_show_messagebox"/>
+                    <Button Style="{StaticResource DemoButton}" Content="run_command"
+                            Command="{Binding SendCommand}" CommandParameter="act_run_command"/>
+                    <Button Style="{StaticResource DemoButton}" Content="input_reply"
+                            Command="{Binding SendCommand}" CommandParameter="act_input_reply"/>
+                    <Button Style="{StaticResource DemoButton}" Content="snooze"
+                            Command="{Binding SendCommand}" CommandParameter="act_snooze"/>
+                    <Button Style="{StaticResource DemoButton}" Content="dismiss"
+                            Command="{Binding SendCommand}" CommandParameter="act_dismiss"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 点击主体 -->
+        <Border Style="{StaticResource DemoSectionCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DemoSectionTitle}" Text="{l:T settings.clickBodyClickMain}"/>
+                <WrapPanel>
+                    <Button Style="{StaticResource DemoButton}" Content="{l:T settings.notificationClickWebHint}"
+                            Command="{Binding SendCommand}" CommandParameter="click_main"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

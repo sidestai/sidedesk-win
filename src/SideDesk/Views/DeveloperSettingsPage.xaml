@@ -1,0 +1,257 @@
+<UserControl x:Class="SideDesk.Views.DeveloperSettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework"
+             xmlns:controls="clr-namespace:SideDesk.Controls">
+    <!--
+        设置-开发者页（[UI-2] #72 Stage 4d）：整改前是 SettingsWindow.xaml 里的一段
+        StackPanel + SettingsWindow.ApiKey.cs / .EnvScan.cs 的命令式构建，现在整页在此声明，
+        状态与流程在 ViewModels/DeveloperSettingsViewModel.cs。宿主为设置窗口的 pageDeveloper。
+    -->
+    <UserControl.Resources>
+        <!-- 设置页通用卡片：输入底 + 描边 + 大圆角 -->
+        <Style x:Key="DevCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="DevCardTitle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="DevCardHint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- 密钥行：备注+前缀 / 归属·范围·有效期·最近使用 / 团队密文（点击复制），右侧删除 -->
+        <DataTemplate x:Key="ApiKeyRowTemplate">
+            <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,0,1" Padding="0,8">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="{l:T common.delete}"
+                            Style="{StaticResource GhostButtonStyle}" Padding="10,4" Cursor="Hand"
+                            VerticalAlignment="Center"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}"
+                                   FontWeight="Medium"/>
+                        <TextBlock Text="{Binding Subtitle}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Margin="0,2,0,0"/>
+                        <!-- 团队密文：外部程序调接口时传此值，点击复制（复制后原地换成「已复制」再复位） -->
+                        <Grid Cursor="Hand" ToolTip="{l:T settings.apiKey.copyCorpIdHint}">
+                            <Grid.Style>
+                                <Style TargetType="Grid">
+                                    <Setter Property="Margin" Value="0,2,0,0"/>
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasCorpCode}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
+                            <Grid.InputBindings>
+                                <MouseBinding MouseAction="LeftClick"
+                                              Command="{Binding DataContext.CopyCorpCodeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                              CommandParameter="{Binding}"/>
+                            </Grid.InputBindings>
+                            <TextBlock FontFamily="Consolas" FontSize="{DynamicResource FontSizeTiny}"
+                                       Foreground="{DynamicResource BrushTextMuted}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsCorpCodeCopied}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                                <Run Text="corpId: "/><Run Text="{Binding CorpCode, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBlock Text="{l:T settings.copiedCheck}"
+                                       FontSize="{DynamicResource FontSizeTiny}"
+                                       Foreground="{DynamicResource BrushTextMuted}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsCorpCodeCopied}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel Margin="0,0,0,20">
+        <TextBlock Text="{l:T common.developer}"
+                   FontSize="{DynamicResource FontSizeSubtitle}"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,0,0,8"/>
+        <TextBlock Text="{l:T settings.debugTestTools}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   Margin="0,0,0,20"/>
+
+        <!-- API 密钥 -->
+        <Border Style="{StaticResource DevCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DevCardTitle}" Text="{l:T settings.apiKey.title}"/>
+                <TextBlock Style="{StaticResource DevCardHint}" Text="{l:T settings.apiKey.introHint}"/>
+                <TextBlock Style="{StaticResource DevCardHint}" Text="{l:T settings.apiKey.localApiHint}"/>
+
+                <!-- 未登录：只给提示 -->
+                <TextBlock Text="{l:T settings.apiKey.loginRequired}"
+                           Foreground="{DynamicResource BrushTextMuted}"
+                           FontSize="{DynamicResource FontSizeSmall}"
+                           Margin="0,10,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLoggedIn}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!-- 新建密钥：点击后弹对话框输入备注名并选择归属 -->
+                <Button Content="{l:T settings.apiKey.addKeyPlus}"
+                        Command="{Binding CreateCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                            <Setter Property="Padding" Value="12,6"/>
+                            <Setter Property="Margin" Value="0,10,0,0"/>
+                            <Setter Property="HorizontalAlignment" Value="Left"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLoggedIn}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
+                <!-- 新建结果：完整密钥仅显示这一次（后端只存哈希） -->
+                <Border Background="{DynamicResource BrushBG}"
+                        BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource CornerRadiusMedium}"
+                        Padding="10" Margin="0,10,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasCreatedKey}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <TextBlock Text="{l:T settings.apiKey.createdShowOnce}"
+                                   Foreground="{DynamicResource BrushAccent}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   FontWeight="SemiBold"/>
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right" Command="{Binding CopyCreatedKeyCommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                                        <Setter Property="Content" Value="{l:T common.copy}"/>
+                                        <Setter Property="Padding" Value="10,4"/>
+                                        <Setter Property="Margin" Value="8,0,0,0"/>
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsCreatedKeyCopied}" Value="True">
+                                                <Setter Property="Content" Value="{l:T common.copied}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <TextBox Text="{Binding CreatedKey, Mode=OneWay}" IsReadOnly="True"
+                                     FontFamily="Consolas"
+                                     Style="{StaticResource GlobalTextBoxStyle}"
+                                     FontSize="{DynamicResource FontSizeSmallPlus}"
+                                     Padding="4,3"/>
+                        </DockPanel>
+                        <TextBlock Text="{l:T settings.apiKey.callExample}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   FontSize="{DynamicResource FontSizeTiny}"
+                                   Margin="0,6,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 密钥列表 -->
+                <ItemsControl ItemsSource="{Binding Keys}"
+                              ItemTemplate="{StaticResource ApiKeyRowTemplate}"
+                              Margin="0,12,0,0"/>
+                <TextBlock Text="{Binding EmptyText}"
+                           Foreground="{DynamicResource BrushTextMuted}"
+                           FontSize="{DynamicResource FontSizeSmall}"
+                           Margin="0,4,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasEmptyText}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- AI 环境体检（#61） -->
+        <Border Style="{StaticResource DevCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DevCardTitle}" Text="{l:T aienv.title}"/>
+                <TextBlock Style="{StaticResource DevCardHint}" Text="{l:T settings.envScan.hint}"/>
+                <Button Content="{l:T settings.envScan.open}"
+                        Style="{StaticResource GhostButtonStyle}" Padding="12,6"
+                        Margin="0,10,0,0" Cursor="Hand"
+                        HorizontalAlignment="Left"
+                        Command="{Binding OpenEnvScanCommand}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- 隐藏测试面板宿主：本页连按 10 次 F12 后显示 -->
+        <StackPanel x:Name="devTestHost">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsTestPanelVisible}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <controls:NotificationTestPanel DataContext="{Binding NotificationTest}"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

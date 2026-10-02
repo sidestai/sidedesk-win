@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:SideDesk.Framework"
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
+        xmlns:views="clr-namespace:SideDesk.Views"
         Title="{l:T common.settings}" Height="500" Width="700"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         PreviewKeyDown="SettingsWindow_PreviewKeyDown"
@@ -1585,102 +1586,8 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- 开发者页面 -->
-                <StackPanel x:Name="pageDeveloper" Visibility="Collapsed" Margin="0,0,0,20">
-                    <TextBlock Text="{l:T common.developer}"
-                               FontSize="{DynamicResource FontSizeSubtitle}"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource BrushTextMain}"
-                               Margin="0,0,0,8"/>
-                    <TextBlock Text="{l:T settings.debugTestTools}"
-                               Foreground="{DynamicResource BrushTextMuted}"
-                               FontSize="{DynamicResource FontSizeSmall}"
-                               Margin="0,0,0,20"/>
-
-                    <!-- API 密钥 -->
-                    <Border Background="{DynamicResource BrushInputBG}"
-                            BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
-                            Padding="16" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="{l:T settings.apiKey.title}"
-                                       Foreground="{DynamicResource BrushTextMain}"
-                                       FontSize="{DynamicResource FontSizeNormal}"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock Text="{l:T settings.apiKey.introHint}"
-                                       Foreground="{DynamicResource BrushTextMuted}"
-                                       FontSize="{DynamicResource FontSizeSmall}"
-                                       Margin="0,2,0,0" TextWrapping="Wrap"/>
-                            <TextBlock Text="{l:T settings.apiKey.localApiHint}"
-                                       Foreground="{DynamicResource BrushTextMuted}"
-                                       FontSize="{DynamicResource FontSizeSmall}"
-                                       Margin="0,2,0,0" TextWrapping="Wrap"/>
-
-                            <!-- 未登录提示 -->
-                            <TextBlock x:Name="apiKeyLoginHint" Text="{l:T settings.apiKey.loginRequired}"
-                                       Foreground="{DynamicResource BrushTextMuted}"
-                                       FontSize="{DynamicResource FontSizeSmall}"
-                                       Visibility="Collapsed" Margin="0,10,0,0"/>
-
-                            <!-- 创建：点击后弹对话框输入名称（备注用） -->
-                            <StackPanel x:Name="apiKeyCreateRow" Orientation="Horizontal" Margin="0,10,0,0">
-                                <Button x:Name="apiKeyCreateBtn" Content="{l:T settings.apiKey.addKeyPlus}" Click="ApiKeyCreate_Click"
-                                        Style="{StaticResource GhostButtonStyle}" Padding="12,6"
-                                        Cursor="Hand"/>
-                            </StackPanel>
-
-                            <!-- 创建结果：完整密钥仅显示这一次 -->
-                            <Border x:Name="apiKeyResultBox" Visibility="Collapsed"
-                                    Background="{DynamicResource BrushBG}" BorderBrush="{DynamicResource BrushBorder}"
-                                    BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}" Padding="10" Margin="0,10,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="{l:T settings.apiKey.createdShowOnce}"
-                                               Foreground="{DynamicResource BrushAccent}" FontSize="11" FontWeight="SemiBold"/>
-                                    <DockPanel Margin="0,6,0,0">
-                                        <Button x:Name="apiKeyCopyBtn" DockPanel.Dock="Right" Content="{l:T common.copy}"
-                                                Style="{StaticResource GhostButtonStyle}" Padding="10,4"
-                                                Margin="8,0,0,0" Click="ApiKeyCopy_Click" Cursor="Hand"/>
-                                        <TextBox x:Name="apiKeyResultText" IsReadOnly="True" FontFamily="Consolas"
-                                                 Style="{StaticResource GlobalTextBoxStyle}" FontSize="12" Padding="4,3"/>
-                                    </DockPanel>
-                                    <TextBlock Text="{l:T settings.apiKey.callExample}"
-                                               Foreground="{DynamicResource BrushTextMuted}" FontSize="10"
-                                               Margin="0,6,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 密钥列表（代码动态构建） -->
-                            <StackPanel x:Name="apiKeyListBox" Margin="0,12,0,0"/>
-                            <TextBlock x:Name="apiKeyEmptyText" Text="{l:T settings.apiKey.noKeysHint}"
-                                       Foreground="{DynamicResource BrushTextMuted}"
-                                       FontSize="{DynamicResource FontSizeSmall}" Margin="0,4,0,0"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- AI 环境体检（#61） -->
-                    <Border Background="{DynamicResource BrushInputBG}"
-                            BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="8"
-                            Padding="16" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="{l:T aienv.title}"
-                                       Foreground="{DynamicResource BrushTextMain}"
-                                       FontSize="{DynamicResource FontSizeNormal}"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock Text="{l:T settings.envScan.hint}"
-                                       Foreground="{DynamicResource BrushTextMuted}"
-                                       FontSize="{DynamicResource FontSizeSmall}"
-                                       Margin="0,2,0,0" TextWrapping="Wrap"/>
-                            <Button Content="{l:T settings.envScan.open}" Click="EnvScanOpen_Click"
-                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
-                                    Margin="0,10,0,0" Cursor="Hand"
-                                    HorizontalAlignment="Left"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 隐藏测试面板宿主：连按 10 次 F12 后填充并显示 -->
-                    <StackPanel x:Name="devTestHost" Visibility="Collapsed"/>
-                </StackPanel>
+                <!-- 开发者页面（[UI-2] #72 Stage 4d：内容已迁 Views/DeveloperSettingsPage.xaml + ViewModel） -->
+                <views:DeveloperSettingsPage x:Name="pageDeveloper" Visibility="Collapsed"/>
 
                 <!-- 大模型页面（内容由代码动态构建，见 SettingsWindow.LlmKeys.cs） -->
                 <StackPanel x:Name="pageLlmKeys" Visibility="Collapsed" Margin="0,0,0,20"/>
