@@ -2,9 +2,9 @@
     "_readme":  "check-theme-coupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
     "generatedAt":  "2026-10-03",
     "totals":  {
-                   "findResourceLiteral":  818,
-                   "hardcodedFontSize":  222,
-                   "hardcodedRadius":  22,
+                   "findResourceLiteral":  799,
+                   "hardcodedFontSize":  217,
+                   "hardcodedRadius":  21,
                    "hardcodedColor":  52
                },
     "perFile":  {
@@ -19,7 +19,7 @@
                     "src/SideDesk/Views/AddCardDialog.xaml.cs|hardcodedFontSize":  3,
                     "src/SideDesk/Services/QuickGroupUIService.cs|hardcodedColor":  1,
                     "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs|hardcodedFontSize":  3,
-                    "src/SideDesk/Views/SettingsWindow.xaml.cs|hardcodedFontSize":  34,
+                    "src/SideDesk/Views/SettingsWindow.xaml.cs|hardcodedFontSize":  29,
                     "src/SideDesk/Views/MainWindow.xaml.cs|findResourceLiteral":  30,
                     "src/SideDesk/Services/NotificationActionService.cs|findResourceLiteral":  13,
                     "src/SideDesk/Controls/NativeModePanel.CheckIn.cs|findResourceLiteral":  22,
@@ -43,7 +43,7 @@
                     "src/SideDesk/Views/QuickGroupDialogs.cs|findResourceLiteral":  44,
                     "src/SideDesk/Views/ExtensionEditorWindow.cs|hardcodedColor":  2,
                     "src/SideDesk/Controls/NativeModePanel.xaml.cs|hardcodedColor":  8,
-                    "src/SideDesk/Views/SettingsWindow.xaml.cs|findResourceLiteral":  109,
+                    "src/SideDesk/Views/SettingsWindow.xaml.cs|findResourceLiteral":  90,
                     "src/SideDesk/Controls/NativeModePanel.Countdown.cs|findResourceLiteral":  40,
                     "src/SideDesk/Controls/StickyNotePanel.cs|hardcodedColor":  1,
                     "src/SideDesk/Views/QuickGroupDialogs.Edit.cs|findResourceLiteral":  30,
@@ -87,7 +87,6 @@
                     "src/SideDesk/Controls/VoiceModelPicker.cs|findResourceLiteral":  2,
                     "src/SideDesk/Services/AdvancedActionService.cs|findResourceLiteral":  7,
                     "src/SideDesk/Views/QuickGroupDialogs.cs|hardcodedRadius":  3,
-                    "src/SideDesk/Views/SettingsWindow.xaml.cs|hardcodedRadius":  1,
                     "src/SideDesk/Views/ExtensionEditorWindow.cs|findResourceLiteral":  23,
                     "src/SideDesk/Windows/TeamLibraryWindow.xaml.cs|findResourceLiteral":  7,
                     "src/SideDesk/Views/SettingsWindow.xaml.cs|hardcodedColor":  6,
