@@ -1,6 +1,6 @@
 ﻿{
     "_readme":  "check-ui-decoupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
-    "generatedAt":  "2026-10-02",
+    "generatedAt":  "2026-10-03",
     "freezeThreshold":  500,
     "newFileCeiling":  800,
     "fileLines":  {
@@ -32,6 +32,7 @@
                       "src/SideDesk/Services/QuickGroupUIService.PanelBuilding.cs":  536,
                       "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs":  786,
                       "src/SideDesk/Services/TeamService.cs":  525,
+                      "src/SideDesk/ViewModels/FriendsSettingsViewModel.cs":  599,
                       "src/SideDesk/ViewModels/LlmKeysSettingsViewModel.cs":  615,
                       "src/SideDesk/ViewModels/ProgramManagerSettingsViewModel.cs":  537,
                       "src/SideDesk/Views/AddShortcutDialog.xaml.cs":  523,
@@ -42,11 +43,11 @@
                       "src/SideDesk/Views/QuickGroupDialogs.cs":  581,
                       "src/SideDesk/Views/SettingsWindow.DataTemplates.cs":  583,
                       "src/SideDesk/Views/SettingsWindow.MyData.cs":  1258,
-                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  5741,
+                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  5310,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  267,
+                       "uiInstance":  257,
                        "uiMessageBox":  127,
                        "uiBareDialog":  17,
                        "bareWindowSubclass":  37
