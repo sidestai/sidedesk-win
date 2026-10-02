@@ -153,7 +153,16 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         # 审计自身也要有注入验证：取不到数据必须**报出来**，不能静默跳过（曾两例静默失效）
         $findings.Add("B11 取已合并 PR 失败（gh pr list --state merged 无输出）——合并顺序审计本次未生效")
     } else {
-        try { $mergedPRs = @($mergedRaw | ConvertFrom-Json) } catch {
+        try {
+            $parsed = $mergedRaw | ConvertFrom-Json
+            # ConvertFrom-Json 对「JSON 数组」的管道展开行为在不同宿主/版本下不一致（实测同一语句：
+            # 交互进程平铺为 50 个 PR，-File 子进程包成 1 个嵌套数组）——强制解包到 PSCustomObject 层，
+            # 否则下面 foreach 里 $pr.mergedAt 是对数组成员枚举，[datetime] 转换全军覆没
+            while ($parsed -is [System.Array] -and @($parsed).Count -gt 0 -and @($parsed)[0] -isnot [System.Management.Automation.PSCustomObject]) {
+                $parsed = @($parsed)[0]
+            }
+            $mergedPRs = @($parsed)
+        } catch {
             $findings.Add("B11 解析已合并 PR 失败：$($_.Exception.Message)——合并顺序审计本次未生效")
         }
     }
@@ -162,6 +171,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     $since = (Get-Date).ToUniversalTime().AddDays(-7)
     $redMerged = @(); $halfBaked = @(); $noCI = @()
     foreach ($pr in $mergedPRs) {
+      try {
         $at = [datetime]$pr.mergedAt
         if ($at -lt $since) { continue }
         $pre = @($pr.statusCheckRollup | Where-Object { $_.startedAt -and ([datetime]$_.startedAt) -lt $at })
@@ -178,6 +188,11 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         if ($failed.Count -gt 0) {
             $redMerged += "#$($pr.number)（$(($failed | ForEach-Object { "$($_.name):$($_.conclusion)" }) -join '/')）"
         }
+      } catch {
+        # 单条脏数据（实测：合并落库瞬间 statusCheckRollup 处于竞态中间态，字段偶发被数组包装）
+        # 不许崩掉整段审计，但也不许静默——记入 findings 让下次重跑确认（与「取不到数据必须报出」同则）
+        $findings.Add("B11 PR #$($pr.number) check 数据异常（$($_.Exception.Message)）——疑似 gh 竞态脏数据，请重跑审计确认")
+      }
     }
     # 按类聚合而不是一个 PR 一条：一次审计掉出二十条同质 finding 会把报告淹掉，
     # 而它们要的动作是同一个（改合并习惯 + 上分支保护）。
