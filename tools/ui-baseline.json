@@ -33,6 +33,7 @@
                       "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs":  786,
                       "src/SideDesk/Services/TeamService.cs":  525,
                       "src/SideDesk/ViewModels/LlmKeysSettingsViewModel.cs":  615,
+                      "src/SideDesk/ViewModels/ProgramManagerSettingsViewModel.cs":  537,
                       "src/SideDesk/Views/AddShortcutDialog.xaml.cs":  523,
                       "src/SideDesk/Views/AIChatDialog.cs":  944,
                       "src/SideDesk/Views/ExtensionEditorWindow.cs":  562,
@@ -41,7 +42,7 @@
                       "src/SideDesk/Views/QuickGroupDialogs.cs":  581,
                       "src/SideDesk/Views/SettingsWindow.DataTemplates.cs":  583,
                       "src/SideDesk/Views/SettingsWindow.MyData.cs":  1258,
-                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  6205,
+                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  5741,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
