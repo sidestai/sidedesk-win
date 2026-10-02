@@ -2,7 +2,7 @@
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
-// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除；外观页（主题模式 / 配色主题 / 透明度 / 隐藏标题 / 通知条 / 卡片边框色 / 卡片字号）已迁 Views/AppearanceSettingsPage.xaml + ViewModels/AppearanceSettingsViewModel.cs（停靠配置与虚拟桌面那一族属通用页，未随本批迁出）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；「我的数据看板」独立窗口一族仍在本文件（myData 批迁出）；账户页（登录状态 / 个人资料 / 云同步 / 本地备份与导出）已迁 Views/AccountSettingsPage.xaml + ViewModels/AccountSettingsViewModel.cs（接口与真实实现见 ViewModels/AccountSeam.cs），进入个人后台按钮与云同步状态订阅随之迁入该页，Token 失效处理 InvalidateLocalToken 仍留在本文件（团队页共用）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；「我的数据看板」独立窗口一族仍在本文件（myData 批迁出）
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除；外观页（主题模式 / 配色主题 / 透明度 / 隐藏标题 / 通知条 / 卡片边框色 / 卡片字号）已迁 Views/AppearanceSettingsPage.xaml + ViewModels/AppearanceSettingsViewModel.cs（停靠配置与虚拟桌面那一族属通用页，未随本批迁出）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；「我的数据看板」独立窗口一族仍在本文件（myData 批迁出）；通用页（界面语言 / AI 对话模式 / MCP 工具配置 / 软件渲染 / 虚拟桌面 / 停靠配置 / AI 推荐提示窗）已迁 Views/GeneralSettingsPage.xaml + ViewModels/GeneralSettingsViewModel.cs（seam 与真实实现见 ViewModels/GeneralSeam.cs）；账户页（登录状态 / 个人资料 / 云同步 / 本地备份与导出）已迁 Views/AccountSettingsPage.xaml + ViewModels/AccountSettingsViewModel.cs（接口与真实实现见 ViewModels/AccountSeam.cs），进入个人后台按钮与云同步状态订阅随之迁入该页，Token 失效处理 InvalidateLocalToken 仍留在本文件（团队页共用）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；「我的数据看板」独立窗口一族仍在本文件（myData 批迁出）
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -27,15 +27,6 @@ namespace SideDesk
     {
         private readonly App _app;
         private bool _isLoading = true;
-        private Guid _selectedDesktopId = Guid.Empty;
-
-        /// <summary>根据当前编辑上下文获取指定显示器的停靠配置</summary>
-        private MonitorDockSettings ResolveMonitorConfig(int monitorIndex)
-        {
-            if (_app.AppSettings.EnablePerVirtualDesktop && _selectedDesktopId != Guid.Empty)
-                return _app.AppSettings.GetMonitorForDesktop(_selectedDesktopId, monitorIndex);
-            return _app.AppSettings.GetMonitor(monitorIndex);
-        }
 
         public SettingsWindow()
         {
@@ -56,41 +47,12 @@ namespace SideDesk
         private void LoadCurrentSettings()
         {
 
-            // 虚拟桌面开关
-            perVirtualDesktopSwitch.IsChecked = _app.AppSettings.EnablePerVirtualDesktop;
-            if (_app.AppSettings.EnablePerVirtualDesktop && _app.VirtualDesktop != null && _app.VirtualDesktop.IsAvailable)
-            {
-                _selectedDesktopId = _app.GetCurrentDesktopId();
-                RefreshDesktopSelector();
-            }
+            // 通用页（页面自行重读设置）
+            pageGeneral?.ViewModel?.OnPageShown();
 
-            // 软件渲染模式开关（禁用 GPU 加速，重启后生效）
-            softwareRenderSwitch.IsChecked = _app.AppSettings.ForceSoftwareRendering;
-
-            // 停靠配置：为每个显示器动态生成一张卡片
-            BuildDockConfigCards();
 
             windowSwitchHotkeySwitch.IsChecked = _app.AppSettings.EnableWindowSwitchHotkey;
             LoadVoiceSettings();   // 语音设置（引擎/热键/出字位置；ADR-0014；实现在 SettingsWindow.Voice.cs）
-            var aiMode = _app.AppSettings.AIChatMode ?? "web";
-            foreach (var item in aiChatModeCombo.Items)
-            {
-                if (item is ComboBoxItem ci && ci.Tag?.ToString() == aiMode)
-                {
-                    aiChatModeCombo.SelectedItem = ci;
-                    break;
-                }
-            }
-            if (aiChatModeCombo.SelectedIndex < 0)
-                aiChatModeCombo.SelectedIndex = 0;
-            string langPref = string.IsNullOrEmpty(_app.AppSettings.Language) ? "auto" : _app.AppSettings.Language;
-            foreach (ComboBoxItem item in languageCombo.Items)
-            {
-                if (item.Tag is string t && t == langPref) { languageCombo.SelectedItem = item; break; }
-            }
-            if (languageCombo.SelectedIndex < 0) languageCombo.SelectedIndex = 0;
-            RefreshMcpConfigStatus();
-            floatingContextSwitch.IsChecked = Framework.AppSettings.Instance.FloatingContextEnabled;
 
             // 账户 / 云同步（页面自行重读状态）
             pageAccount?.ViewModel?.OnPageShown();
@@ -126,7 +88,7 @@ namespace SideDesk
             // 显示选中页面
             switch (navList.SelectedIndex)
             {
-                case 0: pageGeneral.Visibility = Visibility.Visible; break;
+                case 0: pageGeneral.Visibility = Visibility.Visible; pageGeneral.ViewModel.OnPageShown(); break;
                 case 1: pageWindows.Visibility = Visibility.Visible; _ = RefreshWindowListAsync(); break;
                 case 2: pageAccount.Visibility = Visibility.Visible; pageAccount.ViewModel.OnPageShown(); break;
                 case 3: pageTeams.Visibility = Visibility.Visible; pageTeams.ViewModel.OnPageShown(); break;
@@ -524,338 +486,6 @@ namespace SideDesk
 
 
 
-        // ===== 虚拟桌面配置 =====
-
-        private void SoftwareRenderSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            bool on = softwareRenderSwitch.IsChecked == true;
-            _app.AppSettings.ForceSoftwareRendering = on;
-            _app.AppSettings.Save();
-            MessageBox.Show(
-                Framework.Lang.T(on ? "settings.softwareRenderingEnabled" : "settings.softwareRenderingDisabled"),
-                Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-
-        private void PerVirtualDesktopSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            bool on = perVirtualDesktopSwitch.IsChecked == true;
-
-            if (on && (_app.VirtualDesktop == null || !_app.VirtualDesktop.IsAvailable))
-            {
-                MessageBox.Show(Framework.Lang.T("settings.virtualDesktopUnsupported"), Framework.Lang.T("common.notice"),
-                    MessageBoxButton.OK, MessageBoxImage.Information);
-                _isLoading = true;
-                perVirtualDesktopSwitch.IsChecked = false;
-                _isLoading = false;
-                return;
-            }
-
-            _app.AppSettings.EnablePerVirtualDesktop = on;
-            _app.AppSettings.Save();
-
-            if (on)
-            {
-                _selectedDesktopId = _app.GetCurrentDesktopId();
-                RefreshDesktopSelector();
-            }
-            else
-            {
-                _selectedDesktopId = Guid.Empty;
-                desktopSelectorPanel.Visibility = Visibility.Collapsed;
-            }
-
-            BuildDockConfigCards();
-            _app.ApplyLayout(save: true);
-        }
-
-        private void RefreshDesktopSelector()
-        {
-            desktopSelectorCombo.Items.Clear();
-            if (_app.VirtualDesktop == null || !_app.VirtualDesktop.IsAvailable) return;
-
-            var desktopIds = _app.VirtualDesktop.GetAllDesktopIds();
-            for (int i = 0; i < desktopIds.Count; i++)
-            {
-                var id = desktopIds[i];
-                // 尝试从 profile 获取自定义名称，否则使用默认名称
-                var profile = _app.AppSettings.GetDesktopProfile(id, createIfMissing: false);
-                string name = !string.IsNullOrEmpty(profile.DesktopName) ? profile.DesktopName : Framework.Lang.TF("settings.desktopLabel", i + 1);
-                desktopSelectorCombo.Items.Add(name);
-            }
-
-            desktopSelectorPanel.Visibility = desktopIds.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-
-            // 选中当前桌面
-            if (_selectedDesktopId != Guid.Empty)
-            {
-                int idx = desktopIds.IndexOf(_selectedDesktopId);
-                if (idx >= 0) desktopSelectorCombo.SelectedIndex = idx;
-            }
-        }
-
-        private void DesktopSelector_Changed(object sender, SelectionChangedEventArgs e)
-        {
-            if (_isLoading) return;
-            if (_app.VirtualDesktop == null) return;
-
-            var desktopIds = _app.VirtualDesktop.GetAllDesktopIds();
-            int idx = desktopSelectorCombo.SelectedIndex;
-            if (idx >= 0 && idx < desktopIds.Count)
-            {
-                _selectedDesktopId = desktopIds[idx];
-                BuildDockConfigCards();
-            }
-        }
-
-        // ===== 停靠配置卡片动态构建（每显示器一张） =====
-        private void BuildDockConfigCards()
-        {
-            dockConfigContainer.Children.Clear();
-            var monitors = MonitorEnumerator.GetMonitorsPrimaryFirst();
-            if (monitors.Count == 0)
-                monitors.Add(new MonitorDisplayInfo { IsPrimary = true, PixelWidth = 0, PixelHeight = 0 });
-
-            bool showHeader = monitors.Count > 1;
-            for (int i = 0; i < monitors.Count; i++)
-            {
-                dockConfigContainer.Children.Add(BuildMonitorCard(i, monitors[i], showHeader));
-            }
-        }
-
-        private FrameworkElement BuildMonitorCard(int monitorIndex, MonitorDisplayInfo mon, bool showHeader)
-        {
-            var cfg = ResolveMonitorConfig(monitorIndex);
-            var outer = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
-
-            if (showHeader)
-            {
-                string primary = mon.IsPrimary ? Framework.Lang.T("window.mainSuffix") : "";
-                string res = mon.PixelWidth > 0 ? $" · {mon.PixelWidth}×{mon.PixelHeight}" : "";
-                outer.Children.Add(new TextBlock
-                {
-                    Text = Framework.Lang.TF("settings.monitorLabel", monitorIndex + 1, primary, res),
-                    Foreground = (Brush)FindResource("BrushTextMain"),
-                    FontSize = (double)FindResource("FontSizeNormal"),
-                    FontWeight = FontWeights.Bold,
-                    Margin = new Thickness(0, 0, 0, 10)
-                });
-            }
-
-            // 停靠位置下拉框
-            var dockCombo = new ComboBox
-            {
-                Width = 120,
-                Style = (Style)FindResource("GlobalComboBoxStyle")
-            };
-            dockCombo.Items.Add(Framework.Lang.T("settings.noDocking"));
-            dockCombo.Items.Add(Framework.Lang.T("common.left"));
-            dockCombo.Items.Add(Framework.Lang.T("common.right"));
-            dockCombo.Items.Add(Framework.Lang.T("common.twoSides"));
-            dockCombo.SelectedIndex = cfg.Layout switch
-            {
-                LayoutMode.Left => 1,
-                LayoutMode.Right => 2,
-                LayoutMode.Both => 3,
-                _ => 0
-            };
-            outer.Children.Add(BuildInfoRow(Framework.Lang.T("settings.dockPosition"), Framework.Lang.T("settings.dockSideHint"), dockCombo, new Thickness(0, 0, 0, 16)));
-
-            // 左右侧子区块
-            var leftBlock = BuildSideBlock(Framework.Lang.T("settings.leftPanel"), monitorIndex, DockEdge.Left);
-            var rightBlock = BuildSideBlock(Framework.Lang.T("settings.rightPanel"), monitorIndex, DockEdge.Right);
-            outer.Children.Add(leftBlock);
-            outer.Children.Add(rightBlock);
-
-            void UpdateVisibility()
-            {
-                var layout = ResolveMonitorConfig(monitorIndex).Layout;
-                leftBlock.Visibility = (layout == LayoutMode.Left || layout == LayoutMode.Both)
-                    ? Visibility.Visible : Visibility.Collapsed;
-                rightBlock.Visibility = (layout == LayoutMode.Right || layout == LayoutMode.Both)
-                    ? Visibility.Visible : Visibility.Collapsed;
-            }
-            UpdateVisibility();
-
-            dockCombo.SelectionChanged += (s, e) =>
-            {
-                if (_isLoading) return;
-                var newLayout = dockCombo.SelectedIndex switch
-                {
-                    1 => LayoutMode.Left,
-                    2 => LayoutMode.Right,
-                    3 => LayoutMode.Both,
-                    _ => LayoutMode.None
-                };
-                var mcfg = ResolveMonitorConfig(monitorIndex);
-                if (newLayout != mcfg.Layout)
-                {
-                    // 用户显式调整停靠：清除临时显示配置；选“不停靠”时抑制后续自动临时显示，
-                    // 避免刚关掉临时侧边栏又被重算逻辑重新弹出
-                    _app.ClearTemporaryMonitorOverride(suppress: newLayout == LayoutMode.None);
-                    mcfg.Layout = newLayout;
-                    _app.AppSettings.Save();
-                    _app.ApplyLayout(save: true);
-                    UpdateVisibility();
-                }
-            };
-
-            return outer;
-        }
-
-        private Border BuildSideBlock(string title, int monitorIndex, DockEdge side)
-        {
-            var cfg = ResolveMonitorConfig(monitorIndex);
-            var panel = new StackPanel();
-            panel.Children.Add(new TextBlock
-            {
-                Text = title,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                FontSize = (double)FindResource("FontSizeNormal"),
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, 0, 0, 12)
-            });
-
-            // 侧边栏宽度
-            var widthBox = new TextBox
-            {
-                Width = 70,
-                Style = (Style)FindResource("GlobalTextBoxStyle"),
-                TextAlignment = TextAlignment.Center,
-                Text = (side == DockEdge.Left ? cfg.LeftPanelWidth : cfg.RightPanelWidth).ToString()
-            };
-            void ApplyWidth()
-            {
-                if (_isLoading) return;
-                var c = ResolveMonitorConfig(monitorIndex);
-                int cur = side == DockEdge.Left ? c.LeftPanelWidth : c.RightPanelWidth;
-                if (!int.TryParse(widthBox.Text, out int w) || w < 5 || w > 500)
-                {
-                    widthBox.Text = cur.ToString();
-                    return;
-                }
-                if (w != cur)
-                {
-                    if (side == DockEdge.Left) c.LeftPanelWidth = w; else c.RightPanelWidth = w;
-                    _app.AppSettings.Save();
-                    _app.ApplyPanelWidths();
-                }
-            }
-            widthBox.LostFocus += (s, e) => ApplyWidth();
-            widthBox.KeyDown += (s, e) => { if (e.Key == Key.Enter) ApplyWidth(); };
-            panel.Children.Add(BuildInputRow(Framework.Lang.T("settings.sidebarWidth"), Framework.Lang.T("settings.sidebarDockWidthHint"), widthBox, "px", new Thickness(0, 0, 0, 12)));
-
-            // 开启浮动
-            var hoverCheck = new CheckBox
-            {
-                Style = (Style)FindResource("RaycastSwitchStyle"),
-                VerticalAlignment = VerticalAlignment.Center,
-                IsChecked = side == DockEdge.Left ? cfg.LeftHoverEnabled : cfg.RightHoverEnabled
-            };
-
-            // 浮动宽度
-            var hoverWidthBox = new TextBox
-            {
-                Width = 70,
-                Style = (Style)FindResource("GlobalTextBoxStyle"),
-                TextAlignment = TextAlignment.Center,
-                Text = (side == DockEdge.Left ? cfg.LeftHoverWidth : cfg.RightHoverWidth).ToString()
-            };
-            void ApplyHoverWidth()
-            {
-                if (_isLoading) return;
-                var c = ResolveMonitorConfig(monitorIndex);
-                int cur = side == DockEdge.Left ? c.LeftHoverWidth : c.RightHoverWidth;
-                if (!int.TryParse(hoverWidthBox.Text, out int w) || w < 100 || w > 500)
-                {
-                    hoverWidthBox.Text = cur.ToString();
-                    return;
-                }
-                if (w != cur)
-                {
-                    if (side == DockEdge.Left) c.LeftHoverWidth = w; else c.RightHoverWidth = w;
-                    _app.AppSettings.Save();
-                    _app.ReloadHoverSettings();
-                }
-            }
-            hoverWidthBox.LostFocus += (s, e) => ApplyHoverWidth();
-            hoverWidthBox.KeyDown += (s, e) => { if (e.Key == Key.Enter) ApplyHoverWidth(); };
-            var hoverWidthRow = BuildInputRow(Framework.Lang.T("settings.floatingWidth"), Framework.Lang.T("settings.hoverExpandWidthHint"), hoverWidthBox, "px", new Thickness(0));
-            hoverWidthRow.Visibility = hoverCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-
-            void HoverChanged()
-            {
-                if (_isLoading) return;
-                var c = ResolveMonitorConfig(monitorIndex);
-                bool en = hoverCheck.IsChecked == true;
-                if (side == DockEdge.Left) c.LeftHoverEnabled = en; else c.RightHoverEnabled = en;
-                _app.AppSettings.Save();
-                hoverWidthRow.Visibility = en ? Visibility.Visible : Visibility.Collapsed;
-                _app.ReloadHoverSettings();
-            }
-            hoverCheck.Checked += (s, e) => HoverChanged();
-            hoverCheck.Unchecked += (s, e) => HoverChanged();
-            panel.Children.Add(BuildInfoRow(Framework.Lang.T("settings.enableFloating"), Framework.Lang.T("settings.enableFloatingHint"), hoverCheck, new Thickness(0, 0, 0, 12)));
-            panel.Children.Add(hoverWidthRow);
-
-            return new Border
-            {
-                Background = (Brush)FindResource("BrushInputBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.ThemeTokens.Radius(6),
-                Padding = new Thickness(12),
-                Margin = new Thickness(0, 0, 0, 16),
-                Child = panel
-            };
-        }
-
-        // 构建“标题 + 右侧控件”行
-        private Grid BuildInfoRow(string title, string subtitle, FrameworkElement control, Thickness margin)
-        {
-            var grid = new Grid { Margin = margin };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            labels.Children.Add(new TextBlock
-            {
-                Text = title,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                FontSize = (double)FindResource("FontSizeNormal")
-            });
-            labels.Children.Add(new TextBlock
-            {
-                Text = subtitle,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = (double)FindResource("FontSizeSmall"),
-                Margin = new Thickness(0, 4, 0, 0)
-            });
-            Grid.SetColumn(labels, 0);
-            grid.Children.Add(labels);
-
-            control.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(control, 1);
-            grid.Children.Add(control);
-            return grid;
-        }
-
-        // 构建“标题 + 输入框 + 单位”行
-        private Grid BuildInputRow(string title, string subtitle, FrameworkElement input, string unit, Thickness margin)
-        {
-            var wrap = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            wrap.Children.Add(input);
-            wrap.Children.Add(new TextBlock
-            {
-                Text = unit,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(6, 0, 0, 0)
-            });
-            return BuildInfoRow(title, subtitle, wrap, margin);
-        }
-
 
 
 
@@ -876,6 +506,9 @@ namespace SideDesk
         /// <summary>页面级入口：团队页检测到 Token 失效时清除本地登录态（同上）</summary>
         public void InvalidateLocalTokenForPages(string message) => InvalidateLocalToken(message);
 
+        /// <summary>页面级入口：通用页切换语言后重建外观页的配色主题下拉（[UI-2] #72 Stage 4d 第十三批）</summary>
+        public void RefreshAppearanceThemesForPages() => pageAppearance.ViewModel.ReloadCustomThemes();
+
         #endregion
 
         #region 工具 - 任务栏标题锁定
@@ -893,113 +526,6 @@ namespace SideDesk
         }
 
 
-        /// <summary>AI 对话模式切换（auto/client/web）</summary>
-        private void AIChatModeCombo_Changed(object sender, SelectionChangedEventArgs e)
-        {
-            if (_isLoading) return;
-            if (aiChatModeCombo.SelectedItem is ComboBoxItem ci && ci.Tag is string tag)
-            {
-                _app.AppSettings.AIChatMode = tag;
-                _app.AppSettings.Save();
-            }
-        }
-
-        /// <summary>界面语言切换（auto/zh-CN/en）</summary>
-        private void LanguageCombo_Changed(object sender, SelectionChangedEventArgs e)
-        {
-            if (_isLoading) return;
-            if (languageCombo.SelectedItem is ComboBoxItem ci && ci.Tag is string tag)
-            {
-                if (_app.AppSettings.Language == tag) return;
-                _app.AppSettings.Language = tag;
-                _app.AppSettings.Save();
-                Framework.Lang.Apply(tag);
-                // 语言切换后重建配色主题下拉（中文时显示中文翻译）
-                pageAppearance.ViewModel.ReloadCustomThemes();
-            }
-        }
-
-        /// <summary>刷新 MCP 工具配置状态文本（下载情况 / 版本 / 当前来源）</summary>
-        private void RefreshMcpConfigStatus()
-        {
-            var reg = Services.McpToolRegistryService.Instance;
-            var fileTime = Services.McpToolRegistryService.GetLocalPresetFileTime();
-            if (fileTime.HasValue)
-            {
-                // 注册表尚未加载过时（刚启动）直接从文件读版本
-                int version = reg.PresetVersion;
-                string updatedAt = reg.PresetUpdatedAt;
-                if (version == 0)
-                {
-                    try
-                    {
-                        var root = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(
-                            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "mcp-tools-preset.json")));
-                        version = root.Value<int?>("version") ?? 0;
-                        updatedAt = root.Value<string>("updatedAt") ?? "";
-                    }
-                    catch { }
-                }
-
-                string status = Framework.Lang.TF("settings.downloadedVConfigUpdated", version, updatedAt, fileTime);
-                if (!string.IsNullOrEmpty(_app.AppSettings.AccountToken))
-                    status += Framework.Lang.T("settings.mcpLoggedInStatusSuffix");
-                else
-                    status += Framework.Lang.T("settings.mcpLoggedOutStatusSuffix");
-                mcpConfigStatusText.Text = status;
-            }
-            else
-            {
-                mcpConfigStatusText.Text = Framework.Lang.T("settings.mcpToolNotDownloadedHint");
-            }
-        }
-
-        /// <summary>从服务端下载 MCP 工具配置更新到本地</summary>
-        private async void DownloadMcpConfig_Click(object sender, RoutedEventArgs e)
-        {
-            downloadMcpConfigBtn.IsEnabled = false;
-            downloadMcpConfigBtn.Content = Framework.Lang.T("settings.downloading");
-            try
-            {
-                var (ok, msg) = await Services.McpToolRegistryService.Instance.DownloadPresetAsync();
-                MessageBox.Show(msg, Framework.Lang.T("system.mcpToolConfig"), MessageBoxButton.OK,
-                    ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
-                RefreshMcpConfigStatus();
-            }
-            finally
-            {
-                downloadMcpConfigBtn.IsEnabled = true;
-                downloadMcpConfigBtn.Content = Framework.Lang.T("settings.downloadUpdate");
-            }
-        }
-
-
-
-
-
-
-
-        private void FloatingContextSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            bool enabled = floatingContextSwitch.IsChecked == true;
-            Framework.AppSettings.Instance.FloatingContextEnabled = enabled;
-            Framework.AppSettings.Instance.Save();
-
-            try
-            {
-                // 通知所有主窗口即时生效（双侧布局下可能存在多个实例）
-                foreach (Window w in Application.Current.Windows)
-                {
-                    if (w is MainWindow mw)
-                        mw.ApplyFloatingContextEnabled(enabled);
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Settings] floating context window toggle error: {ex.Message}");
-            }
-        }
 
 
         #endregion
