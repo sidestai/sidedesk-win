@@ -1558,8 +1558,8 @@
                 <!-- 开发者页面（[UI-2] #72 Stage 4d：内容已迁 Views/DeveloperSettingsPage.xaml + ViewModel） -->
                 <views:DeveloperSettingsPage x:Name="pageDeveloper" Visibility="Collapsed"/>
 
-                <!-- 大模型页面（内容由代码动态构建，见 SettingsWindow.LlmKeys.cs） -->
-                <StackPanel x:Name="pageLlmKeys" Visibility="Collapsed" Margin="0,0,0,20"/>
+                <!-- 大模型页面（[UI-2] #72 Stage 4d：内容已迁 Views/LlmKeysSettingsPage.xaml + ViewModel） -->
+                <views:LlmKeysSettingsPage x:Name="pageLlmKeys" Visibility="Collapsed"/>
             </Grid>
         </ScrollViewer>
     </Grid>

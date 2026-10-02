@@ -1,0 +1,223 @@
+<UserControl x:Class="SideDesk.Views.LlmKeysSettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework">
+    <!--
+        设置-大模型页（[UI-2] #72 Stage 4d 第三批）：整改前是 SettingsWindow.xaml 里的 pageLlmKeys 空壳
+        加 SettingsWindow.LlmKeys.cs 的 626 行命令式实现（代码建控件 + 直连 AIConfigManager 静态状态 +
+        内联云端 token 接口，零测试覆盖）。现在整页在此声明，列表/表单/云同步流程在
+        ViewModels/LlmKeysSettingsViewModel.cs，宿主为设置窗口的 pageLlmKeys。
+        与整改前有意不同的两处：
+          * 标题的机器人图标与行内的云/对勾图标按红线 10「图标一律 SVG、不新增 emoji」去掉，改纯文案；
+          * 表单状态行不再用硬编码 IndianRed，错误态改用主题文字色（主题暂无错误色令牌，不为此新建令牌）。
+    -->
+    <UserControl.Resources>
+        <!-- 表单字段标签（整改前 BuildLlmFormLabel） -->
+        <Style x:Key="LlmFormLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSec}"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+
+        <!-- 已配置 Key 行：左侧厂商名 + 掩码/状态，右侧删除/使用/编辑（整改前 BuildLlmKeyRow） -->
+        <DataTemplate x:Key="LlmKeyRowTemplate">
+            <Border BorderBrush="{DynamicResource BrushBorder}"
+                    BorderThickness="0,0,0,1"
+                    Padding="0,8,0,8">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="{l:T common.delete}"
+                            Style="{StaticResource GhostButtonStyle}" Padding="10,4" Cursor="Hand"
+                            VerticalAlignment="Center"
+                            Command="{Binding DataContext.DeleteKeyCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}"/>
+                    <!-- 「使用」：当前正被 AI 对话使用时隐藏（整改前按选中模型置 Collapsed） -->
+                    <Button DockPanel.Dock="Right" Content="{l:T settings.llm.useIt}"
+                            Padding="10,4" Margin="0,0,6,0" VerticalAlignment="Center"
+                            Command="{Binding DataContext.UseKeyCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsInUse}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Content="{l:T common.edit}"
+                            Style="{StaticResource GhostButtonStyle}" Padding="10,4" Margin="0,0,6,0"
+                            Cursor="Hand" VerticalAlignment="Center"
+                            Command="{Binding DataContext.EditKeyCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}"
+                                   FontWeight="Medium"/>
+                        <TextBlock Text="{Binding SubText}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel Margin="0,0,0,20">
+        <!-- 标题与说明 -->
+        <TextBlock Text="{l:T settings.llm.models}"
+                   FontSize="{DynamicResource FontSizeLarge}"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource BrushTextMain}"/>
+        <TextBlock Text="{Binding SyncHint}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   TextWrapping="Wrap"
+                   Margin="0,6,0,0"/>
+
+        <!-- 已配置列表区 -->
+        <TextBlock Text="{l:T settings.llm.configured}"
+                   FontSize="{DynamicResource FontSizeNormal}"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,16,0,0"/>
+        <ItemsControl ItemsSource="{Binding Keys}" ItemTemplate="{StaticResource LlmKeyRowTemplate}"/>
+        <TextBlock Text="{l:T settings.llm.emptyHint}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   Margin="0,8,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasEmptyText}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <Button Content="{l:T settings.llm.addKey}" Command="{Binding AddKeyCommand}"
+                Style="{StaticResource PrimaryButtonStyle}"
+                Padding="14,6" Margin="0,12,0,0" HorizontalAlignment="Left" Cursor="Hand"/>
+
+        <!-- 添加/编辑表单卡片（默认隐藏；整改前为 Border + ThemeTokens.Radius(8)） -->
+        <Border Background="{DynamicResource BrushInputBG}"
+                BorderBrush="{DynamicResource BrushBorder}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource CornerRadiusLarge}"
+                Padding="14"
+                Margin="0,14,0,0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsFormVisible}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <TextBlock Text="{l:T settings.llm.provider}" Style="{StaticResource LlmFormLabel}"/>
+                <!-- 厂商下拉：分组标题行（中国/国际/自定义）置灰不可选（整改前用禁用 ComboBoxItem 占位） -->
+                <ComboBox Style="{StaticResource GlobalComboBoxStyle}"
+                          ItemsSource="{Binding ProviderOptions}"
+                          DisplayMemberPath="Display"
+                          SelectedItem="{Binding SelectedProvider, Mode=TwoWay}"
+                          Margin="0,0,0,10">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource GlobalComboBoxItemStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                    <Setter Property="IsEnabled" Value="False"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                </ComboBox>
+
+                <TextBlock Text="{l:T common.name}" Style="{StaticResource LlmFormLabel}"/>
+                <TextBox Style="{StaticResource GlobalTextBoxStyle}"
+                         Text="{Binding NameText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         Margin="0,0,0,10"/>
+
+                <TextBlock Text="{l:T settings.llm.apiKey}" Style="{StaticResource LlmFormLabel}"/>
+                <TextBox x:Name="ApiKeyBox"
+                         Style="{StaticResource GlobalTextBoxStyle}"
+                         FontFamily="Consolas"
+                         Text="{Binding ApiKeyText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         Margin="0,0,0,4"/>
+
+                <!-- 官方 Key 申请地址（可点击；整改前为 TextBlock + MouseLeftButtonUp 直接开进程） -->
+                <TextBlock Margin="0,0,0,10">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasKeyUrl}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                    <Hyperlink Command="{Binding OpenKeyUrlCommand}"
+                               Foreground="{DynamicResource BrushAccent}"
+                               FontSize="{DynamicResource FontSizeSmall}">
+                        <Run Text="{Binding KeyUrlText, Mode=OneWay}"/>
+                    </Hyperlink>
+                </TextBlock>
+
+                <TextBlock Text="{l:T settings.llm.baseUrl}" Style="{StaticResource LlmFormLabel}"/>
+                <TextBox Style="{StaticResource GlobalTextBoxStyle}"
+                         FontFamily="Consolas"
+                         FontSize="{DynamicResource FontSizeSmallPlus}"
+                         IsReadOnly="{Binding IsBaseUrlReadOnly, Mode=OneWay}"
+                         Text="{Binding BaseUrlText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         Margin="0,0,0,10"/>
+
+                <TextBlock Text="{l:T settings.llm.modelId}" Style="{StaticResource LlmFormLabel}"/>
+                <TextBox Style="{StaticResource GlobalTextBoxStyle}"
+                         FontFamily="Consolas"
+                         FontSize="{DynamicResource FontSizeSmallPlus}"
+                         Text="{Binding ModelIdText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         Margin="0,0,0,10"/>
+
+                <!-- 表单状态：校验失败与保存结果共用一行，数秒后自动隐藏 -->
+                <TextBlock Text="{Binding FormStatusText}"
+                           FontSize="{DynamicResource FontSizeSmall}"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,8">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Setter Property="Foreground" Value="{DynamicResource BrushAccent}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsFormStatusError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsFormStatusVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="{l:T common.save}" Command="{Binding SaveFormCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}" Padding="16,5" Cursor="Hand"/>
+                    <Button Content="{l:T common.cancel}" Command="{Binding CancelFormCommand}"
+                            Style="{StaticResource StandardButtonStyle}" Padding="16,5"
+                            Margin="8,0,0,0" Cursor="Hand"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

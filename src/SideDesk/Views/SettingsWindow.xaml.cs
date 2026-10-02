@@ -1,8 +1,8 @@
 ﻿// ============================================================================
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
-// 已拆 partial：LlmKeys / MyData
+// 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
-// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -207,7 +207,7 @@ namespace SideDesk
                 case 9: pageTools.Visibility = Visibility.Visible; break;
                 case 10: pageModules.Visibility = Visibility.Visible; RefreshModulesPage(); break;
                 case 11: pageMyData.Visibility = Visibility.Visible; RefreshMyDataPage(); break;
-                case 12: pageLlmKeys.Visibility = Visibility.Visible; RefreshLlmKeysPage(); break;
+                case 12: pageLlmKeys.Visibility = Visibility.Visible; pageLlmKeys.ViewModel.OnPageShown(); break;
                 case 13: pageShortcuts.Visibility = Visibility.Visible; break;
                 case 14: pageAbout.Visibility = Visibility.Visible; break;
                 case 15: pageDeveloper.Visibility = Visibility.Visible; pageDeveloper.ViewModel.OnPageShown(); break;
