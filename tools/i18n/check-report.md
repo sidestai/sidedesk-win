@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1828 |
-| en | 1828 |
-| de | 1828 |
-| es | 1828 |
-| fr | 1828 |
-| it | 1828 |
-| ja | 1828 |
-| ko | 1828 |
-| pl | 1828 |
-| pt-BR | 1828 |
-| ru | 1828 |
-| tr | 1828 |
-| zh-TW | 1828 |
-| keymap 语义键(唯一) | 1828 |
+| zh-CN | 1838 |
+| en | 1838 |
+| de | 1838 |
+| es | 1838 |
+| fr | 1838 |
+| it | 1838 |
+| ja | 1838 |
+| ko | 1838 |
+| pl | 1838 |
+| pt-BR | 1838 |
+| ru | 1838 |
+| tr | 1838 |
+| zh-TW | 1838 |
+| keymap 语义键(唯一) | 1838 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 110）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 113）
 
-### INFO（110）
+### INFO（113）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -35,6 +35,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionRuntime
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
+- [检查4] 词典键未被静态引用（可能动态拼接）: cloudDrive.addCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.description
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
@@ -101,6 +102,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.containerProfile
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteFailedDetail
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteFriend
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.editCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterTargetUrlFirst
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterUrl
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.extractFormatOptional
@@ -110,6 +112,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noAvailableBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noteOptional
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.pleaseFillInThe
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.s3Edit
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingDisabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingEnabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.templateName
