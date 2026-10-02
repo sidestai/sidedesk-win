@@ -32,7 +32,7 @@
 
 ## 巨型文件策略
 
-App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.cs（~110KB）已按功能拆出 partial（如 `SettingsWindow.ApiKey.cs`）。**在这些类上新增功能时，新建 partial 文件**而不是写回主文件；partial 命名：`<类>.<功能域>.cs`。
+App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.cs（~110KB）已按功能拆出 partial（如 `SettingsWindow.LlmKeys.cs`）；像设置页这种「整页」级改动，则新建 `Views/XxxSettingsPage.xaml` + `ViewModels/XxxSettingsViewModel.cs`（[UI-2] #72）。**在这些类上新增功能时，新建 partial 文件**而不是写回主文件；partial 命名：`<类>.<功能域>.cs`。
 
 ## 提交
 

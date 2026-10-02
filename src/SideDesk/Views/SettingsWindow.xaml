@@ -930,39 +930,8 @@
                     </StackPanel>
                 </StackPanel>
                 
-                <!-- 插件管理页面 -->
-                <StackPanel x:Name="pagePlugins" Visibility="Collapsed" Margin="0,0,0,20">
-                    <DockPanel Margin="0,0,0,8">
-                        <!-- 右上角：插件市场入口 -->
-                        <Button Click="OpenPluginMarket_Click" DockPanel.Dock="Right"
-                                Style="{StaticResource GhostButtonStyle}" Padding="12,6" VerticalAlignment="Center">
-                            <emoji:TextBlock Text="{l:T market.pluginMarketEmoji}"/>
-                        </Button>
-                        <TextBlock Text="{l:T common.plugins}" 
-                                   FontSize="{DynamicResource FontSizeSubtitle}" 
-                                   FontWeight="Bold"
-                                   Foreground="{DynamicResource BrushTextMain}"
-                                   VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <TextBlock Text="{l:T settings.pluginManageHint}" 
-                               Foreground="{DynamicResource BrushTextMuted}" 
-                               FontSize="{DynamicResource FontSizeSmall}" 
-                               Margin="0,0,0,16"/>
-                    
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Button Content="{l:T settings.refreshList}" Click="RefreshPluginList_Click"
-                                Style="{StaticResource GhostButtonStyle}" Padding="12,6"/>
-                        <Button Click="ImportPlugin_Click" Margin="8,0,0,0"
-                                Style="{StaticResource GhostButtonStyle}" Padding="12,6"
-                                ToolTip="{l:T settings.importLocalZipHint}">
-                            <emoji:TextBlock Text="{l:T settings.importPlugin}"/>
-                        </Button>
-                        <Button Content="{l:T settings.moduleAuthOpen}" Click="OpenModuleAuth_Click" Margin="8,0,0,0"
-                                Style="{StaticResource GhostButtonStyle}" Padding="12,6"/>
-                    </StackPanel>
-
-                    <StackPanel x:Name="pluginListPanel"/>
-                </StackPanel>
+                <!-- 插件管理页面（[UI-2] #72 Stage 4d 第二批：整页迁 Views/PluginsSettingsPage.xaml） -->
+                <views:PluginsSettingsPage x:Name="pagePlugins" Visibility="Collapsed"/>
                 
                 <!-- 工具页面 -->
                 <StackPanel x:Name="pageTools" Visibility="Collapsed" Margin="0,0,0,20">

@@ -8,7 +8,7 @@
 
 | 文件 | 内容 |
 |---|---|---|
-| `src/SideDesk/Views/SettingsWindow.xaml.cs` | 设置主窗体（全库最大）；已拆 `.ApiKey` `.HtmlPlugins` `.LlmKeys` `.MyData` `.Voice` partial |
+| `src/SideDesk/Views/SettingsWindow.xaml.cs` | 设置主窗体（全库最大）；已拆 `.LlmKeys` `.MyData` `.Voice` partial；开发者页/插件页已整页迁出（`Views/DeveloperSettingsPage.xaml`、`Views/PluginsSettingsPage.xaml`） |
 | `src/SideDesk/App.xaml.cs` | 启动装配、主题切换、全局热键、托盘、多语言初始化（巨文件） |
 | `src/SideDesk/Views/MainWindow.xaml.cs` | 侧栏主壳；已拆 `.FloatingContext` `.MobileVoice` `.VoiceHotkey` `.VoiceInject` `.VoicePolish` partial |
 | `src/SideDesk/Controls/NativeModePanel.xaml.cs` | 原生模式面板（另有 CheckIn/Countdown/Pomodoro/ScreenTime/Voice/VoiceStream partial） |

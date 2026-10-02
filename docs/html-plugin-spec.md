@@ -630,7 +630,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | `Services/Plugins/HtmlPluginAdapter.cs` | ISideDeskPlugin 适配器 |
 | `Services/Plugins/PluginLoaderService.cs` | `LoadPluginFromDirectory` 前置 `mode == "html"` 分支 |
 | `Services/Plugins/PluginMarketBridge.cs` | 安装校验（moduleHtml）+ zip bomb 上限 |
-| `SettingsWindow.HtmlPlugins.cs` | 设置页「插件设置」按钮（分部类） |
+| `Views/PluginsSettingsPage.xaml(.cs)` | 设置页插件列表；每行「插件设置」按钮打开设置窗口（[UI-2] #72 Stage 4d 第二批起整页迁出 `SettingsWindow`） |
 | `Windows/PluginSettingsWindow.xaml(.cs)` | 设置窗口（装载 settings.html） |
 | `plugins/HelloWorldHtml/` | 本规范参照实现 |
 | `plugins/TavernAI/` | 酒馆 AI 游戏——`aiChat` 桥 + `permissions:["ai"]` 的参考实现（issue #187） |

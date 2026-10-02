@@ -1,7 +1,8 @@
 ﻿// ============================================================================
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
-// 已拆 partial：HtmlPlugins / LlmKeys / MyData
+// 已拆 partial：LlmKeys / MyData
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -202,7 +203,7 @@ namespace SideDesk
                 case 5: pageCloudSpaces.Visibility = Visibility.Visible; RefreshCloudSpaceList(); break;
                 case 6: pageAppearance.Visibility = Visibility.Visible; break;
                 case 7: pageProgramManager.Visibility = Visibility.Visible; RefreshInstalledApps(); break;
-                case 8: pagePlugins.Visibility = Visibility.Visible; RefreshPluginList(); break;
+                case 8: pagePlugins.Visibility = Visibility.Visible; pagePlugins.ViewModel.OnPageShown(); break;
                 case 9: pageTools.Visibility = Visibility.Visible; break;
                 case 10: pageModules.Visibility = Visibility.Visible; RefreshModulesPage(); break;
                 case 11: pageMyData.Visibility = Visibility.Visible; RefreshMyDataPage(); break;
@@ -3663,210 +3664,11 @@ namespace SideDesk
             }
         }
 
-        #region 插件管理
+        #region 插件管理（转发）
 
-        /// <summary>右上角插件市场按钮：打开插件市场窗口（MarketWindow 自动拦截 desktxp:// 本地桥协议）</summary>
-        private void OpenPluginMarket_Click(object sender, RoutedEventArgs e)
-        {
-            MarketWindow.Open("/plugin-market", Framework.Lang.T("market.pluginMarketEmoji"));
-        }
-
-        /// <summary>刷新插件列表按钮</summary>
-        private void RefreshPluginList_Click(object sender, RoutedEventArgs e)
-        {
-            RefreshPluginList();
-        }
-
-        /// <summary>导入插件按钮：选择本地 zip 插件包导入安装（解压校验/部署/热加载由桥服务异步完成，结束后自动刷新列表并弹窗通知）</summary>
-        private void ImportPlugin_Click(object sender, RoutedEventArgs e)
-        {
-            var dlg = new OpenFileDialog
-            {
-                Filter = Framework.Lang.T("settings.pluginZipFilter"),
-                Title = Framework.Lang.T("settings.selectPluginPackage")
-            };
-            if (dlg.ShowDialog() == true)
-            {
-                Services.Plugins.PluginMarketBridge.InstallFromLocalZip(dlg.FileName);
-            }
-        }
-
-        /// <summary>刷新插件列表（扫描插件目录，展示所有插件及启用状态）</summary>
-        public void RefreshPluginList()
-        {
-            pluginListPanel.Children.Clear();
-
-            var configs = Services.Plugins.PluginLoaderService.Instance.ScanAllPluginConfigs();
-            var disabled = _app.AppSettings.DisabledPlugins;
-
-            if (configs.Count == 0)
-            {
-                pluginListPanel.Children.Add(new TextBlock
-                {
-                    Text = Framework.Lang.T("settings.pluginDirEmpty"),
-                    Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMuted"),
-                    Margin = new Thickness(0, 8, 0, 0)
-                });
-                return;
-            }
-
-            foreach (var cfg in configs)
-            {
-                var isEnabled = !disabled.Contains(cfg.Id);
-
-                var card = new Border
-                {
-                    Background = (System.Windows.Media.Brush)FindResource("BrushInputBG"),
-                    BorderBrush = (System.Windows.Media.Brush)FindResource("BrushBorder"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = Services.ThemeTokens.Radius(8),
-                    Padding = new Thickness(16, 12, 16, 12),
-                    Margin = new Thickness(0, 0, 0, 10)
-                };
-
-                var dock = new DockPanel();
-
-                // 右侧开关
-                var toggle = new CheckBox
-                {
-                    IsChecked = isEnabled,
-                    Style = (Style)FindResource("RaycastSwitchStyle"),
-                    Tag = cfg.Id,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                toggle.Checked += PluginToggle_Changed;
-                toggle.Unchecked += PluginToggle_Changed;
-                DockPanel.SetDock(toggle, Dock.Right);
-                dock.Children.Add(toggle);
-
-                // 右侧删除按钮
-                var delBtn = new Button
-                {
-                    Content = Framework.Lang.T("common.delete"),
-                    Style = (Style)FindResource("GhostButtonStyle"),
-                    Padding = new Thickness(8, 3, 8, 3),
-                    FontSize = 11,
-                    Margin = new Thickness(0, 0, 10, 0),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    ToolTip = Framework.Lang.T("settings.pluginUninstallHint")
-                };
-                var pluginCfg = cfg;
-                delBtn.Click += (s, e) => DeletePlugin(pluginCfg);
-                DockPanel.SetDock(delBtn, Dock.Right);
-                dock.Children.Add(delBtn);
-
-                // 右侧「设置」按钮（HTML 模式插件提供 settingsHtml 时，见分部类 SettingsWindow.HtmlPlugins.cs）
-                var settingsBtn = CreatePluginSettingsButton(cfg);
-                if (settingsBtn != null)
-                {
-                    DockPanel.SetDock(settingsBtn, Dock.Right);
-                    dock.Children.Add(settingsBtn);
-                }
-
-                // 左侧信息
-                var info = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
-                info.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = $"{cfg.Icon} {cfg.DisplayName}",
-                    FontSize = 14,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMain")
-                });
-                info.Children.Add(new TextBlock
-                {
-                    Text = $"v{cfg.Version}  |  {cfg.Id}  |  {(string.IsNullOrEmpty(cfg.Author) ? Framework.Lang.T("settings.unknownAuthor") : cfg.Author)}",
-                    FontSize = 11,
-                    Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMuted"),
-                    Margin = new Thickness(0, 4, 0, 0)
-                });
-                if (!string.IsNullOrEmpty(cfg.DisplayDescription))
-                {
-                    info.Children.Add(new TextBlock
-                    {
-                        Text = cfg.DisplayDescription,
-                        FontSize = 11,
-                        Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMuted"),
-                        Margin = new Thickness(0, 2, 0, 0),
-                        TextWrapping = TextWrapping.Wrap
-                    });
-                }
-                dock.Children.Add(info);
-
-                card.Child = dock;
-                pluginListPanel.Children.Add(card);
-            }
-        }
-
-        /// <summary>插件启用/禁用开关变化</summary>
-        private void PluginToggle_Changed(object sender, RoutedEventArgs e)
-        {
-            if (sender is not CheckBox toggle)
-                return;
-            var pluginId = toggle.Tag as string;
-            if (string.IsNullOrEmpty(pluginId)) return;
-
-            var disabled = _app.AppSettings.DisabledPlugins;
-            if (toggle.IsChecked == true)
-                disabled.Remove(pluginId);
-            else
-                disabled.Add(pluginId);
-
-            _app.AppSettings.Save();
-
-            // 重新加载插件（卸载旧的 + 加载新的）
-            Services.Plugins.PluginLoaderService.Instance.UnloadAll();
-            Services.Plugins.PluginLoaderService.Instance.LoadAllPlugins(disabled);
-
-            // 即时重新渲染所有主窗口的原生面板（禁用后立即显示「插件未加载」，启用后立即加载 UI）
-            foreach (Window window in Application.Current.Windows)
-            {
-                if (window is MainWindow mw)
-                    mw.RefreshNativePanels();
-            }
-        }
-
-        /// <summary>删除插件：卸载并删除插件文件夹</summary>
-        private void DeletePlugin(Services.Plugins.PluginConfig cfg)
-        {
-            var msg = Framework.Lang.TF("settings.deletePluginConfirm", cfg.Name);
-            var result = MessageBox.Show(msg, Framework.Lang.T("settings.deletePlugin"), MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-            if (result != MessageBoxResult.OK) return;
-
-            var loader = Services.Plugins.PluginLoaderService.Instance;
-
-            // 先卸载已加载的插件实例（释放 DLL 文件锁）
-            try { loader.UnloadPlugin(cfg.Id); } catch { }
-
-            // 从禁用列表中移除
-            var disabled = _app.AppSettings.DisabledPlugins;
-            if (disabled.Contains(cfg.Id))
-            {
-                disabled.Remove(cfg.Id);
-                _app.AppSettings.Save();
-            }
-
-            // 删除插件文件夹
-            if (!string.IsNullOrEmpty(cfg.SourceDirectory) && System.IO.Directory.Exists(cfg.SourceDirectory))
-            {
-                try
-                {
-                    System.IO.Directory.Delete(cfg.SourceDirectory, true);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(Framework.Lang.TF("settings.deletePluginFolderFailed", ex.Message), Framework.Lang.T("common.deletionFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
-                }
-            }
-
-            RefreshPluginList();
-
-            // 即时重新渲染所有主窗口的原生面板（插件已删除，立即回退为未加载状态）
-            foreach (Window window in Application.Current.Windows)
-            {
-                if (window is MainWindow mw)
-                    mw.RefreshNativePanels();
-            }
-        }
+        /// <summary>刷新插件页列表。整页已迁 Views/PluginsSettingsPage.xaml（[UI-2] #72 Stage 4d 第二批），
+        /// 保留此公开入口是因为插件市场安装完成后由 PluginMarketBridge 回调设置窗口。</summary>
+        public void RefreshPluginList() => pagePlugins.ViewModel.Load();
 
         #endregion
 
