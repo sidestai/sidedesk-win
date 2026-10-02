@@ -11,7 +11,7 @@
   "settingsHtml": "settings.html",
   "permissions": [ "ai" ],
   "apiVersion": 1,
-  "icon": "🐾",
+  "icon": "assets/icon.svg",
   "minHostVersion": "1.0.0",
   "enabled": true
 }
