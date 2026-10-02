@@ -1209,6 +1209,182 @@
       "docRef": "docs/workflow.md"
     }
   ],
+    "uiTypes": [
+      {
+        "name": "CardCategory",
+        "file": "src/SideDesk/UI/CardCatalog.cs",
+        "summary": "添加卡片目录的分类条目（数据形状）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CardEntry",
+        "file": "src/SideDesk/UI/CardCatalog.cs",
+        "summary": "添加卡片目录的一条卡片条目：图标/名称键/添加处理器（编译期检查的委托，替代旧的三处字符串对齐）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CarouselNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/CarouselNode.cs",
+        "summary": "轮播图宿主节点：图片显示（限宽解码防大图占内存）/序号标签/空态/顺序或随机翻页/自动播放状态机",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CarouselSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/CarouselSource.cs",
+        "summary": "轮播图卡片数据源：目录枚举（取数）与版面/播放配置标量",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DailyActivitySource",
+        "file": "src/SideDesk/UI/Yaml/Cards/DailyActivitySource.cs",
+        "summary": "每日活跃卡片数据源：取数/分档/格式化/文案归后端（ADR-0017 §1：YAML 只描述长什么样）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DataDashboardSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/DataDashboardSource.cs",
+        "summary": "数据看板卡片数据源：取数/值格式化/订阅 DataPollingService 更新（走统一重求值模型，避免全量重绘）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DelegateUiActionHost",
+        "file": "src/SideDesk/UI/Yaml/UiSeams.cs",
+        "summary": "UI 动作宿主接缝：委托实现，供测试注入而不起真窗口",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DshSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/DshSource.cs",
+        "summary": "DSH 卡片数据源（#176）：把 DshModuleService 快照投成绑定词表",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "FieldsSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/ScreenTimeSource.cs",
+        "summary": "一行数据的字段视图基类（按字段名取值的标量字典）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "NodeSpec",
+        "file": "src/SideDesk/UI/Yaml/UiRegistries.cs",
+        "summary": "节点规格：nodes.v1.json 的条目（类型名 + 属性白名单）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PieChartNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/RatioBarNode.cs",
+        "summary": "饼图宿主节点：Canvas 弧形几何自绘",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PieSliceData",
+        "file": "src/SideDesk/UI/Yaml/Nodes/RatioBarNode.cs",
+        "summary": "饼图切片数据（值 + 已解析画刷）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PomodoroSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/PomodoroSource.cs",
+        "summary": "番茄钟卡片数据源：把 PomodoroModuleService 快照投成绑定词表（文案全部复用既有词典键）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PomodoroTimerNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/PomodoroTimerNode.cs",
+        "summary": "番茄钟表盘宿主节点：环形表盘 + mm:ss 剩余时间",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PresetSpec",
+        "file": "src/SideDesk/UI/Yaml/UiRegistries.cs",
+        "summary": "布局预设规格：presets.v1.json 条目（参数表 + 展开骨架）",
+        "docRef": "docs/decisions/0022-declarative-ui-style-aggregation.md"
+      },
+      {
+        "name": "PropSpec",
+        "file": "src/SideDesk/UI/Yaml/UiRegistries.cs",
+        "summary": "属性规格：节点的单个可声明属性（类型/默认/枚举）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "RatioBarNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/RatioBarNode.cs",
+        "summary": "比例条宿主节点：track（主题资源）+ fill（渲染器解析好的画刷），填充比 = value/100",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "ScreenTimeSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/ScreenTimeSource.cs",
+        "summary": "屏幕时长卡片数据源（四视图共用，构造时给定 view）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "SignalLightBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/SignalLightBoard.cs",
+        "summary": "信号灯看板宿主节点：视觉与状态机（自绘批次首个）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "SignalLightSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/SignalLightSource.cs",
+        "summary": "信号灯卡片数据源：灯配置与版面设置（typed 直通 + 标量）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "SystemMetricsSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
+        "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiCardHost",
+        "file": "src/SideDesk/UI/Yaml/UiCardHost.cs",
+        "summary": "卡片运行期入口：定位→载入→校验→渲染；校验先于渲染且与 CI 门禁同一实现，失败不抛（坏卡退化成没有这张卡）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiCardView",
+        "file": "src/SideDesk/UI/Yaml/UiSeams.cs",
+        "summary": "一张渲染好的卡片视图；持有它 = 持有订阅，Dispose 退订",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiDocument",
+        "file": "src/SideDesk/UI/Yaml/UiDocument.cs",
+        "summary": "解析后的卡片声明（渲染器输入）；与校验器分工：校验答「合不合法」，加载答「变成可渲染树」",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiDocumentLoader",
+        "file": "src/SideDesk/UI/Yaml/UiDocument.cs",
+        "summary": "卡片声明加载器：YAML → 可渲染树（只关心结构）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiDocumentValidator",
+        "file": "src/SideDesk/UI/Yaml/UiDocumentValidator.cs",
+        "summary": "卡片声明结构级校验（ADR-0017 §6 权威道）：渲染前 fail-closed，一次报全部错误",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiNode",
+        "file": "src/SideDesk/UI/Yaml/UiDocument.cs",
+        "summary": "声明树节点（类型 + 属性 + 子节点）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiRegistries",
+        "file": "src/SideDesk/UI/Yaml/UiRegistries.cs",
+        "summary": "节点与令牌注册表的运行期视图：读 resources/ui/{nodes,tokens,presets}.v1.json",
+        "docRef": "docs/decisions/0022-declarative-ui-style-aggregation.md"
+      },
+      {
+        "name": "UiRenderer",
+        "file": "src/SideDesk/UI/Yaml/UiRenderer.cs",
+        "summary": "把卡片声明渲染成 WPF 元素（ADR-0017）。partial 分片：UiHostNodes 宿主节点分派 / UiValueSlots 值槽位 / UiRenderer.Repeat 集合展开",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      }
+    ],
   "logCategories": [
     "AddShortcut",
     "AgentGateway",
@@ -1258,6 +1434,123 @@
     "A11y",
     "ui.yaml"
   ],
+    "decisions": [
+      {
+        "name": "ADR-0001",
+        "file": "docs/decisions/0001-src-layout.md",
+        "summary": "src/ 布局与 AI Coding 脚手架"
+      },
+      {
+        "name": "ADR-0002",
+        "file": "docs/decisions/0002-runtime-log.md",
+        "summary": "自建 RuntimeLog 而非引入日志框架"
+      },
+      {
+        "name": "ADR-0003",
+        "file": "docs/decisions/0003-test-path-seams.md",
+        "summary": "路径注入缝隙（测试数据目录隔离）"
+      },
+      {
+        "name": "ADR-0004",
+        "file": "docs/decisions/0004-test-mode.md",
+        "summary": "--test-mode 启动参数（E2E 进程测试模式）"
+      },
+      {
+        "name": "ADR-0005",
+        "file": "docs/decisions/0005-runtime-config.md",
+        "summary": "运行时配置层(配置与代码解耦)"
+      },
+      {
+        "name": "ADR-0006",
+        "file": "docs/decisions/0006-whisper-asr.md",
+        "summary": "语音识别引擎——Whisper（Foundry Local）主力 + SAPI 兜底"
+      },
+      {
+        "name": "ADR-0007",
+        "file": "docs/decisions/0007-theme-v2-style.md",
+        "summary": "主题 v2——样式层激活（字体/圆角随主题切换）与 Codex 风格"
+      },
+      {
+        "name": "ADR-0008",
+        "file": "docs/decisions/0008-adaptive-environment.md",
+        "summary": "环境适应层——系统偏好（无障碍）× 尺寸档位"
+      },
+      {
+        "name": "ADR-0009",
+        "file": "docs/decisions/0009-favicon-cdp-fallback.md",
+        "summary": "favicon 抓取降级链：直连 → CDP 浏览器兜底"
+      },
+      {
+        "name": "ADR-0010",
+        "file": "docs/decisions/0010-wind-topmost-resident.md",
+        "summary": "Win+D 显示桌面常驻置顶——多层守卫而非单点拦截"
+      },
+      {
+        "name": "ADR-0011",
+        "file": "docs/decisions/0011-ui-componentization.md",
+        "summary": "UI 层组件化——补上缺失的应用架构层"
+      },
+      {
+        "name": "ADR-0012",
+        "file": "docs/decisions/0012-ui-wiring-primitives.md",
+        "summary": "接线基元与接线门禁——不让每个新 UI 功能重踩同一批坑"
+      },
+      {
+        "name": "ADR-0013",
+        "file": "docs/decisions/0013-gateway-contract-boundary.md",
+        "summary": "TS↔C# 边界——契约单一事实源与边车生命周期收口"
+      },
+      {
+        "name": "ADR-0014",
+        "file": "docs/decisions/0014-voice-streaming-typing.md",
+        "summary": "语音输入微信化——进程内滑动窗口流式与有界回改"
+      },
+      {
+        "name": "ADR-0015",
+        "file": "docs/decisions/0015-voice-frontend.md",
+        "summary": "语音前端——VAD 与谱减降噪（非 NN 那几环）"
+      },
+      {
+        "name": "ADR-0016",
+        "file": "docs/decisions/0016-voice-audio-source-seam.md",
+        "summary": "音频采集缝——IAudioSource 与 VoiceFrontEnd"
+      },
+      {
+        "name": "ADR-0017",
+        "file": "docs/decisions/0017-yaml-ui-declaration.md",
+        "summary": "声明式 UI 层——YAML 描述布局，Schema 描述交互"
+      },
+      {
+        "name": "ADR-0018",
+        "file": "docs/decisions/0018-module-sidecar-runtime.md",
+        "summary": "模块 Sidecar 运行时——NDJSON 上的 JSON-RPC 2.0、能力总线与失败分类"
+      },
+      {
+        "name": "ADR-0019",
+        "file": "docs/decisions/0019-capability-whitelist-and-naming.md",
+        "summary": "能力白名单、命名唯一性与分层隔离"
+      },
+      {
+        "name": "ADR-0020",
+        "file": "docs/decisions/0020-contract-single-source-of-truth.md",
+        "summary": "契约单一事实源——从 TS 侧泛化到模块边界"
+      },
+      {
+        "name": "ADR-0021",
+        "file": "docs/decisions/0021-gate-extensions.md",
+        "summary": "UI 门禁扩展（G1–G6）与门禁自身的纪律"
+      },
+      {
+        "name": "ADR-0022",
+        "file": "docs/decisions/0022-declarative-ui-style-aggregation.md",
+        "summary": "声明式 UI 的样式聚合与最小声明——默认值单源、语义样式类、布局预设"
+      },
+      {
+        "name": "ADR-0023",
+        "file": "docs/decisions/0023-http-capability-security.md",
+        "summary": "http.* 能力的安全面——受限出站族设计"
+      }
+    ],
   "resources": {
     "domains": [
       {
@@ -1304,6 +1597,40 @@
         "purpose": "生产通道：tag v* → 签名正式 Release",
         "status": "Environments 待建；CDN 上传凭证未接入（产物手工发布到更新源）"
       }
-    ]
+    ],
+      "assets": [
+        {
+          "name": "ui/nodes.v1.json",
+          "purpose": "声明式 UI 节点与属性白名单（ADR-0017 §2）",
+          "source": "src/SideDesk/resources/ui/nodes.v1.json"
+        },
+        {
+          "name": "ui/tokens.v1.json",
+          "purpose": "语义颜色/字号令牌表（渲染器解析与门禁共用）",
+          "source": "src/SideDesk/resources/ui/tokens.v1.json"
+        },
+        {
+          "name": "ui/presets.v1.json",
+          "purpose": "样式聚合唯一事实源：默认值 / 语义样式类 / 布局预设（ADR-0022）",
+          "source": "src/SideDesk/resources/ui/presets.v1.json"
+        },
+        {
+          "name": "capabilities.v1.json",
+          "purpose": "模块能力白名单（ADR-0019）",
+          "source": "src/SideDesk/resources/capabilities.v1.json"
+        }
+      ],
+      "contracts": [
+        {
+          "name": "pomodoro/v1",
+          "purpose": "番茄钟模块契约（单一事实源 + gen 漂移检查，ADR-0020）",
+          "source": "contracts/pomodoro/v1/protocol.json"
+        },
+        {
+          "name": "dsh/v1",
+          "purpose": "DSH 模块契约（单一事实源 + gen 漂移检查，ADR-0020）",
+          "source": "contracts/dsh/v1/protocol.json"
+        }
+      ]
   }
 }

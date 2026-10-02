@@ -311,11 +311,14 @@ open 时留言（写明 PR 与合并提交）并关闭。
 dotnet test SideDesk.slnx -c Debug
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
-powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过
-powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过
+powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过（ERROR/WARN 零容忍）
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（八段双向孤儿检测，2026-10-02 起含 UI 层与 ADR 索引）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 才算过（接线：随包资源进包 + WebView2 宿主释放登记）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 计数只减不增）
+powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1  # exit 0 才算过（皮肤耦合：骨架↔皮肤硬编码视觉值只减不增）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 才算过（YAML 声明：节点/令牌/预设白名单 + 样式聚合 lint G7）
+powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 才算过（模块清单：plugin.json 能力与图标声明一致性）
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # 可选：测试后回收残留进程（MSBuild 节点/构建产物实例）
 ```
 
