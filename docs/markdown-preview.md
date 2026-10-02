@@ -66,6 +66,16 @@ root.innerHTML = html            // ① Markdig 产物原样落地，一行字�
 
 CSP 由宿主经 `WebResourceRequested` 注入响应头（不信页面自带 meta，与 `HtmlPluginHost` 同策略）。
 
+### 便签图片（#216）：走同虚拟主机，不开 CSP 洞
+- 粘贴 / 拖入的图片落盘到 `%LocalAppData%\SideDesk\note-images\<noteId>\<hash>.png`，正文插入
+  `![](https://sd-mdview.local/note-images/<noteId>/<hash>.png)`；`MarkdownPreviewHost.OnWebResourceRequested`
+  对 `/note-images/*` 走独立物理根目录喂图。
+- 虚拟主机仍是 `sd-mdview.local`，CSP 的 `img-src 'self'` **已放行同主机图片**，无需放宽 `img-src`
+  （更不该加 `data:` 以外的外源）——这是"正文允许内联 HTML 但不开 XSS 洞"的关键：图片是同源静态文件，
+  正文里的 `<img onerror=>` 仍被 `script-src 'self'`（无 `'unsafe-inline'`）拦死。
+- 路径越界防护沿用渲染页同款：解析后的绝对路径必须落在 `note-images` 根目录内，否则 404。
+- 便签删除（`StickyNoteManager.Delete`）调用 `StickyNoteImageService.DeleteNoteImages` 回收该便签全部图片，避免孤儿文件。
+
 ## 宿主要点（踩过的坑，别重犯）
 
 - **必须用 `WebView2CompositionControl`（视觉宿主）**：便签窗是 `AllowsTransparency=true` 的分层窗口，

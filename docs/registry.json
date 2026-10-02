@@ -579,6 +579,12 @@
       "docRef": ""
     },
     {
+      "name": "StickyNoteImageService",
+      "file": "src/SideDesk/Services/StickyNoteImageService.cs",
+      "summary": "便签图片存取（#216）：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/note-images/<noteId>/<hash>.png，正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 MarkdownPreviewHost 经 WebResourceRequested 喂图；便签删除时回收孤儿图片。",
+      "docRef": "docs/markdown-preview.md"
+    },
+    {
       "name": "FocusContext",
       "file": "src/SideDesk/Services/FocusWatchService.cs",
       "summary": "外部窗口输入框焦点上下文",

@@ -1688,6 +1688,7 @@
   "sticky.deleteNoteConfirm": "Удалить заметку «{0}»? Это действие нельзя отменить.",
   "sticky.detailsTitle": "Заметка · Подробности",
   "sticky.empty": "(Пусто)",
+  "sticky.pasteImageFailed": "Не удалось вставить изображение. Попробуйте снова.",
   "sticky.searchClear": "Clear search",
   "sticky.searchNoMatch": "No matching notes",
   "sticky.searchPlaceholder": "Search notes…",

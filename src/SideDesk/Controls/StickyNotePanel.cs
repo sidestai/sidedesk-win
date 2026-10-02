@@ -6,13 +6,14 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using SideDesk.Models;
+using SideDesk.Services;
 
 namespace SideDesk.Controls
 {
     /// <summary>
     /// 便签编辑面板 - 右侧浮出式窗口
     /// </summary>
-    public class StickyNotePanel
+    public partial class StickyNotePanel
     {
         private Window? _dialog;   // 以下控件引用由 EnsureWindow/BuildUI 构建，窗口关闭（DisposePreview/Hide）时释放回 null
         private TextBox? _contentBox;
@@ -344,24 +345,8 @@ namespace SideDesk.Controls
             contentPanel.Margin = new Thickness(12);
             Grid.SetRow(contentPanel, 1);
 
-            // 编辑区（TextBox）
-            _contentBox = new TextBox
-            {
-                Text = _currentNote?.Content ?? "",
-                AcceptsReturn = true,
-                AcceptsTab = true,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Padding = new Thickness(12),
-                FontSize = Framework.AppSettings.Instance.FS(14),
-                BorderThickness = new Thickness(0),
-                Background = Brushes.Transparent,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                CaretBrush = (Brush)Application.Current.FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Stretch
-            };
-            // 三连击选中整行（对齐浏览器 textarea 的选段习惯）
-            Framework.TripleClickSelect.Enable(_contentBox);
+            // 编辑区（TextBox）：构建 + 图片粘贴/拖入接线见拆出的 partial StickyNotePanel.ImagePaste.cs
+            BuildEditorBox();
             // 新便签：首次输入内容时正式提交入库（不输入则不产生空便签）
             _contentBox.TextChanged += (s, e) =>
             {
@@ -582,6 +567,7 @@ namespace SideDesk.Controls
 
             _onSaved?.Invoke();
         }
+
 
         /// <summary>显式保存（保存按钮 / Ctrl+S）：新便签即使内容为空也提交入库（用户明确意图）</summary>
         private void ExplicitSave()

@@ -1688,6 +1688,7 @@
   "sticky.deleteNoteConfirm": "Usunąć notatkę „{0}”? Tej operacji nie można cofnąć.",
   "sticky.detailsTitle": "Notatka · Szczegóły",
   "sticky.empty": "(Pusto)",
+  "sticky.pasteImageFailed": "Failed to insert image. Please try again.",
   "sticky.searchClear": "Clear search",
   "sticky.searchNoMatch": "No matching notes",
   "sticky.searchPlaceholder": "Search notes…",

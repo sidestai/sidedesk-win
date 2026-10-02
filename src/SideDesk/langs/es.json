@@ -1688,6 +1688,7 @@
   "sticky.deleteNoteConfirm": "¿Eliminar la nota adhesiva «{0}»? Esta acción no se puede deshacer.",
   "sticky.detailsTitle": "Nota adhesiva · Detalles",
   "sticky.empty": "(Vacío)",
+  "sticky.pasteImageFailed": "Failed to insert image. Please try again.",
   "sticky.searchClear": "Clear search",
   "sticky.searchNoMatch": "No matching notes",
   "sticky.searchPlaceholder": "Search notes…",

@@ -1688,6 +1688,7 @@
   "sticky.deleteNoteConfirm": "确定删除便签「{0}」？此操作不可撤销。",
   "sticky.detailsTitle": "便签 · 详情",
   "sticky.empty": "(空)",
+  "sticky.pasteImageFailed": "图片插入失败，请重试",
   "sticky.searchClear": "清除搜索",
   "sticky.searchNoMatch": "没有匹配的便签",
   "sticky.searchPlaceholder": "搜索便签…",

@@ -1688,6 +1688,7 @@
   "sticky.deleteNoteConfirm": "Supprimer la note adhésive « {0} » ? Cette action est irréversible.",
   "sticky.detailsTitle": "Note · Détails",
   "sticky.empty": "(Vide)",
+  "sticky.pasteImageFailed": "Failed to insert image. Please try again.",
   "sticky.searchClear": "Clear search",
   "sticky.searchNoMatch": "No matching notes",
   "sticky.searchPlaceholder": "Search notes…",
