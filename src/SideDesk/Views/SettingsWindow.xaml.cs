@@ -2,7 +2,7 @@
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
-// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除；外观页（主题模式 / 配色主题 / 透明度 / 隐藏标题 / 通知条 / 卡片边框色 / 卡片字号）已迁 Views/AppearanceSettingsPage.xaml + ViewModels/AppearanceSettingsViewModel.cs（停靠配置与虚拟桌面那一族属通用页，未随本批迁出）
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除；外观页（主题模式 / 配色主题 / 透明度 / 隐藏标题 / 通知条 / 卡片边框色 / 卡片字号）已迁 Views/AppearanceSettingsPage.xaml + ViewModels/AppearanceSettingsViewModel.cs（停靠配置与虚拟桌面那一族属通用页，未随本批迁出）；账户页（登录状态 / 个人资料 / 云同步 / 本地备份与导出）已迁 Views/AccountSettingsPage.xaml + ViewModels/AccountSettingsViewModel.cs（接口与真实实现见 ViewModels/AccountSeam.cs），进入个人后台按钮与云同步状态订阅随之迁入该页，Token 失效处理 InvalidateLocalToken 仍留在本文件（团队页共用）
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -45,12 +45,9 @@ namespace SideDesk
             _isLoading = false;
             Instance = this;
 
-            // 订阅云同步状态变化，实时更新账户页提示文本
-            Services.CloudSyncService.Instance.StatusChanged += OnCloudSyncStatusChanged;
             Closed += (s, e) =>
             {
                 if (ReferenceEquals(Instance, this)) Instance = null;
-                try { Services.CloudSyncService.Instance.StatusChanged -= OnCloudSyncStatusChanged; } catch { }
             };
 
             SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(this, App.IsCurrentThemeLight());
@@ -95,8 +92,8 @@ namespace SideDesk
             RefreshMcpConfigStatus();
             floatingContextSwitch.IsChecked = Framework.AppSettings.Instance.FloatingContextEnabled;
 
-            // 账户 / 云同步
-            RefreshAccountUI();
+            // 账户 / 云同步（页面自行重读状态）
+            pageAccount?.ViewModel?.OnPageShown();
 
             // 团队切换下拉框
             RefreshCorpSelector();
@@ -131,7 +128,7 @@ namespace SideDesk
             {
                 case 0: pageGeneral.Visibility = Visibility.Visible; break;
                 case 1: pageWindows.Visibility = Visibility.Visible; _ = RefreshWindowListAsync(); break;
-                case 2: pageAccount.Visibility = Visibility.Visible; RefreshAccountUI(); break;
+                case 2: pageAccount.Visibility = Visibility.Visible; pageAccount.ViewModel.OnPageShown(); break;
                 case 3: pageTeams.Visibility = Visibility.Visible; pageTeams.ViewModel.OnPageShown(); break;
                 case 4: pageFriends.Visibility = Visibility.Visible; pageFriends.ViewModel.OnPageShown(); break;
                 case 5: pageCloudSpaces.Visibility = Visibility.Visible; pageCloudSpaces.ViewModel.OnPageShown(); break;
@@ -201,12 +198,12 @@ namespace SideDesk
         }
 
         /// <summary>外部状态变化（如离线标记切换）时刷新账户页 UI</summary>
-        public void RefreshAccountPage() => RefreshAccountUI();
+        public void RefreshAccountPage() => pageAccount?.ViewModel?.Refresh();
 
         /// <summary>账号作用域切换后刷新依赖窗口/账号数据的视图（账户页 + 当前可见的窗口管理页）</summary>
         public void RefreshAfterScopeSwitch()
         {
-            RefreshAccountUI();
+            pageAccount?.ViewModel?.Refresh();
             if (pageWindows.Visibility == Visibility.Visible) _ = RefreshWindowListAsync();
         }
 
@@ -250,275 +247,6 @@ namespace SideDesk
             pageDeveloper.ViewModel.OnF12Pressed();
         }
 
-        #region 账户 / 云同步
-
-        /// <summary>根据当前登录/同步状态刷新账户页 UI（离线时视为未登录）</summary>
-        private void RefreshAccountUI()
-        {
-            if (accountStatusText == null) return; // 尚未加载完成
-            var s = _app.AppSettings;
-            // 已登录 = 持有 Token + 不离线 + 本次会话经接口确认；未确认/离线都不宣称已登录
-            bool loggedIn = !string.IsNullOrEmpty(s.AccountToken) && !App.AccountOffline && App.AccountVerified;
-
-            if (loggedIn)
-            {
-                accountStatusText.Text = Framework.Lang.T("common.loggedIn") + (string.IsNullOrEmpty(s.AccountName) ? "" : "：" + s.AccountName);
-                accountSubText.Text = s.AccountLoginTime.HasValue
-                    ? Framework.Lang.TF("settings.loggedInTime", s.AccountLoginTime)
-                    : Framework.Lang.T("common.loggedIn");
-                accountActionBtn.Content = Framework.Lang.T("common.logOut");
-            }
-            else
-            {
-                accountStatusText.Text = Framework.Lang.T("common.notLoggedIn");
-                // 启动后接口校验尚未完成→校验中；离线→离线提示；Token 过期→过期提示；否则默认引导文本
-                if (!string.IsNullOrEmpty(s.AccountToken) && !App.AccountOffline)
-                    accountSubText.Text = Framework.Lang.T("settings.verifyingLoginStatus");
-                else if (App.AccountOffline)
-                    accountSubText.Text = Framework.Lang.T("settings.offlineServerUnreachable");
-                else if (!string.IsNullOrEmpty(App.AccountTokenExpiredMessage))
-                    accountSubText.Text = App.AccountTokenExpiredMessage;
-                else
-                    accountSubText.Text = Framework.Lang.T("settings.logInToEnable");
-                accountActionBtn.Content = Framework.Lang.T("common.logIn");
-            }
-
-            // 云同步开关：仅登录后可用
-            _isLoading = true;
-            cloudSyncSwitch.IsChecked = s.EnableCloudSync && loggedIn;
-            _isLoading = false;
-            cloudSyncSwitch.IsEnabled = loggedIn;
-            syncNowBtn.IsEnabled = loggedIn;
-            encryptSyncSwitch.IsChecked = s.SyncEncryptEnabled && loggedIn;
-            encryptSyncSwitch.IsEnabled = loggedIn && s.EnableCloudSync;
-            restoreSettingsBtn.IsEnabled = loggedIn;
-
-            // 个人资料详情：仅登录后显示
-            accountProfileSection.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
-
-            if (s.LastCloudSyncTime.HasValue)
-                cloudSyncStatusText.Text = Framework.Lang.TF("settings.lastSync", s.LastCloudSyncTime);
-            else
-                cloudSyncStatusText.Text = loggedIn ? Framework.Lang.T("common.notSyncedYet") : Framework.Lang.T("settings.logInToSync");
-
-            UpdateAccountProfileUI();
-            RefreshBackupUI();
-        }
-
-        /// <summary>刷新账户页"个人资料"区域（昵称 + 头像预览）</summary>
-        private void UpdateAccountProfileUI()
-        {
-            if (nicknameBox == null) return;
-            var s = _app.AppSettings;
-
-            _isLoading = true;
-            nicknameBox.Text = s.AccountName ?? "";
-            _isLoading = false;
-
-            // 展示态昵称：未设置时显示占位提示
-            nicknameDisplayText.Text = string.IsNullOrWhiteSpace(s.AccountName) ? Framework.Lang.T("common.notSet") : s.AccountName!;
-            nicknameDisplayText.Foreground = string.IsNullOrWhiteSpace(s.AccountName)
-                ? (System.Windows.Media.Brush)FindResource("BrushTextMuted")
-                : (System.Windows.Media.Brush)FindResource("BrushTextMain");
-
-            // 兜底头像文字：取昵称首字符
-            accountAvatarFallbackText.Text = string.IsNullOrWhiteSpace(s.AccountName)
-                ? "?"
-                : s.AccountName!.Trim().Substring(0, 1).ToUpper();
-
-            if (!string.IsNullOrWhiteSpace(s.AccountAvatar))
-            {
-                try
-                {
-                    var bytes = Convert.FromBase64String(s.AccountAvatar);
-                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.StreamSource = new System.IO.MemoryStream(bytes);
-                    bmp.EndInit();
-                    bmp.Freeze();
-                    accountAvatarImageBrush.ImageSource = bmp;
-                    accountAvatarImageHost.Visibility = Visibility.Visible;
-                    accountAvatarFallbackText.Visibility = Visibility.Collapsed;
-                    return;
-                }
-                catch { }
-            }
-            accountAvatarImageBrush.ImageSource = null;
-            accountAvatarImageHost.Visibility = Visibility.Collapsed;
-            accountAvatarFallbackText.Visibility = Visibility.Visible;
-        }
-
-        /// <summary>点击头像 → 触发选择头像</summary>
-        private void AccountAvatar_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-        {
-            ChooseAccountAvatar();
-        }
-
-        /// <summary>选择图片文件并压缩为 base64 存入配置</summary>
-        private void ChooseAccountAvatar()
-        {
-            var dlg = new OpenFileDialog
-            {
-                Title = Framework.Lang.T("settings.chooseAvatarImage"),
-                Filter = Framework.Lang.T("settings.avatarImageFilter")
-            };
-            if (dlg.ShowDialog(this) != true) return;
-            try
-            {
-                var s = _app.AppSettings;
-                s.AccountAvatar = ImageFileToAvatarBase64(dlg.FileName);
-                s.Save();
-                UpdateAccountProfileUI();
-                // 头像直传 OSS 缓存区并同步后端（后端随后 WS 通知全部好友）；失败不阻断本地保存
-                _ = SyncAvatarToBackendAsync(s.AccountAvatar);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(Framework.Lang.T("settings.failedToLoadAvatar") + ex.Message, Framework.Lang.T("common.avatar"), MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
-
-        /// <summary>悬停昵称：浮现输入框外观 + 编辑提示</summary>
-        private void NicknameDisplay_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            nicknameDisplayHost.Background = (System.Windows.Media.Brush)FindResource("BrushListViewItemMouseOver");
-            nicknameDisplayHost.BorderBrush = (System.Windows.Media.Brush)FindResource("BrushBorder");
-            nicknameEditHint.Visibility = Visibility.Visible;
-        }
-
-        /// <summary>离开昵称：恢复纯文本外观</summary>
-        private void NicknameDisplay_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            nicknameDisplayHost.Background = System.Windows.Media.Brushes.Transparent;
-            nicknameDisplayHost.BorderBrush = System.Windows.Media.Brushes.Transparent;
-            nicknameEditHint.Visibility = Visibility.Collapsed;
-        }
-
-        /// <summary>点击昵称 → 进入编辑态</summary>
-        private void NicknameDisplay_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-        {
-            EnterNicknameEdit();
-        }
-
-        /// <summary>进入昵称编辑态：显示输入框 + 保存/取消按钮</summary>
-        private void EnterNicknameEdit()
-        {
-            nicknameBox.Text = _app.AppSettings.AccountName ?? "";
-            nicknameDisplayHost.Visibility = Visibility.Collapsed;
-            nicknameEditHost.Visibility = Visibility.Visible;
-            nicknameBox.Focus();
-            nicknameBox.SelectAll();
-        }
-
-        /// <summary>退出编辑态，回到纯文本展示</summary>
-        private void ExitNicknameEdit()
-        {
-            nicknameEditHost.Visibility = Visibility.Collapsed;
-            nicknameDisplayHost.Visibility = Visibility.Visible;
-        }
-
-        /// <summary>编辑框按键：Enter 保存，Esc 取消</summary>
-        private void NicknameBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-        {
-            if (e.Key == System.Windows.Input.Key.Enter)
-            {
-                SaveNickname_Click(sender, e);
-                e.Handled = true;
-            }
-            else if (e.Key == System.Windows.Input.Key.Escape)
-            {
-                ExitNicknameEdit();
-                e.Handled = true;
-            }
-        }
-
-        /// <summary>取消编辑昵称</summary>
-        private void CancelNickname_Click(object sender, RoutedEventArgs e)
-        {
-            ExitNicknameEdit();
-        }
-
-        /// <summary>保存昵称</summary>
-        private void SaveNickname_Click(object sender, RoutedEventArgs e)
-        {
-            var s = _app.AppSettings;
-            var name = (nicknameBox.Text ?? "").Trim();
-            s.AccountName = string.IsNullOrEmpty(name) ? null : name;
-            s.Save();
-            ExitNicknameEdit();
-            RefreshAccountUI();
-            RefreshCorpSelector();
-            // 同步昵称到后端（后端随后 WS 通知全部好友）；失败不阻断本地保存
-            if (!string.IsNullOrEmpty(s.AccountToken) && s.AccountName != null)
-                _ = SyncProfileToBackendAsync(s.AccountName, null);
-        }
-
-        /// <summary>同步昵称/头像 URL 到后端（PUT /friend/profile，发后不管）</summary>
-        private async Task SyncProfileToBackendAsync(string? nickName, string? avatarUrl)
-        {
-            try
-            {
-                var (ok, msg) = await Services.FriendService.Instance.UpdateMyProfileAsync(nickName, avatarUrl);
-                if (!ok) Framework.RuntimeLog.Debug($"[Settings] profile sync to backend failed: {msg}");
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Settings] profile sync to backend error: {ex.Message}");
-            }
-        }
-
-        /// <summary>头像 base64 → OSS 缓存区直传 → URL 同步后端（发后不管）</summary>
-        private async Task SyncAvatarToBackendAsync(string? avatarBase64)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(_app.AppSettings.AccountToken)) return;
-                if (string.IsNullOrEmpty(avatarBase64)) return;
-                byte[] bytes = Convert.FromBase64String(avatarBase64);
-                string? url = await Services.FriendService.Instance.UploadAvatarToCacheAsync(bytes);
-                if (string.IsNullOrEmpty(url))
-                {
-                    Framework.RuntimeLog.Debug("[Settings] avatar OSS cache upload failed, skipping backend sync this time");
-                    return;
-                }
-                await SyncProfileToBackendAsync(null, url);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Settings] avatar sync to backend error: {ex.Message}");
-            }
-        }
-
-        /// <summary>把图片文件缩放为不超过 256px 的 JPEG 并转为 base64 字符串</summary>
-        private static string ImageFileToAvatarBase64(string path)
-        {
-            var src = new System.Windows.Media.Imaging.BitmapImage();
-            src.BeginInit();
-            src.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            src.UriSource = new Uri(path);
-            src.EndInit();
-            src.Freeze();
-
-            const double maxSize = 256.0;
-            double scale = Math.Min(maxSize / src.PixelWidth, maxSize / src.PixelHeight);
-            if (scale > 1.0) scale = 1.0;
-            double w = src.PixelWidth * scale;
-            double h = src.PixelHeight * scale;
-
-            var resized = new System.Windows.Media.Imaging.TransformedBitmap(
-                src,
-                new System.Windows.Media.ScaleTransform(w / src.PixelWidth, h / src.PixelHeight));
-
-            var encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder();
-            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(resized));
-            using (var ms = new System.IO.MemoryStream())
-            {
-                encoder.Save(ms);
-                return Convert.ToBase64String(ms.ToArray());
-            }
-        }
-
         /// <summary>检测到 Token 已失效时，清除本地登录状态并刷新相关 UI</summary>
         private void InvalidateLocalToken(string message)
         {
@@ -539,7 +267,7 @@ namespace SideDesk
             try { Services.BackendWebSocketService.Instance.Start(null); } catch { } // 降级为访客连接，保持可接收设备维度通知
             _ = Services.McpToolRegistryService.Instance.SyncAsync(); // Token 失效：注册表回退内置工具
 
-            RefreshAccountUI();
+            pageAccount?.ViewModel?.Refresh();
             RefreshCorpSelector();
 
             // 作用域已回退：进程内切换到未登录（本地）数据，无需重启打断用户
@@ -547,307 +275,6 @@ namespace SideDesk
                 _app.ReloadWindowConfigsForNewScope();
         }
 
-        /// <summary>刷新本地备份状态。</summary>
-        private void RefreshBackupUI()
-        {
-            if (backupStatusText == null) return;
-            var t = Services.CloudSyncService.GetLocalBackupTime();
-            if (t.HasValue)
-            {
-                backupStatusText.Text = Framework.Lang.TF("settings.latestBackup", t);
-                if (restoreLastBackupMenu != null) restoreLastBackupMenu.IsEnabled = true;
-            }
-            else
-            {
-                backupStatusText.Text = Framework.Lang.T("settings.noLocalBackupYet");
-                if (restoreLastBackupMenu != null) restoreLastBackupMenu.IsEnabled = false;
-            }
-            // 「恢复」按钮始终可用：即使没有本地备份，仍可从外部备份文件恢复
-            restoreBtn.IsEnabled = true;
-        }
-
-        /// <summary>创建本地备份（覆盖最后一个）</summary>
-        private void Backup_Click(object sender, RoutedEventArgs e)
-        {
-            if (Services.CloudSyncService.CreateLocalBackup())
-                MessageBox.Show(Framework.Lang.T("settings.localBackupCreated"), Framework.Lang.T("common.backup"), MessageBoxButton.OK, MessageBoxImage.Information);
-            else
-                MessageBox.Show(Framework.Lang.T("settings.backupFailedPleaseRetry"), Framework.Lang.T("common.backup"), MessageBoxButton.OK, MessageBoxImage.Warning);
-            RefreshBackupUI();
-        }
-
-        /// <summary>「恢复」下拉按钮：弹出恢复方式菜单（直接恢复最近备份 / 选择备份文件恢复）。</summary>
-        private void Restore_Click(object sender, RoutedEventArgs e)
-        {
-            var menu = restoreBtn.ContextMenu;
-            if (menu == null) return;
-            menu.PlacementTarget = restoreBtn;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
-
-        /// <summary>下拉项：直接从最近一次本地备份恢复。</summary>
-        private void RestoreLastBackup_Click(object sender, RoutedEventArgs e)
-        {
-            if (!Services.CloudSyncService.HasLocalBackup())
-            {
-                MessageBox.Show(Framework.Lang.T("settings.noLocalBackupsAvailable"), Framework.Lang.T("common.restore"), MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            var r = MessageBox.Show(Framework.Lang.T("settings.restoreBackupConfirm"),
-                Framework.Lang.T("settings.restoreBackup"), MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-            if (r != MessageBoxResult.OK) return;
-
-            ShowRestoreResult(Services.CloudSyncService.RestoreLocalBackup());
-        }
-
-        /// <summary>下拉项：选择一个备份文件（.zip 备份包或 .json 配置包）恢复。</summary>
-        private void RestoreFromFile_Click(object sender, RoutedEventArgs e)
-        {
-            var dlg = new OpenFileDialog
-            {
-                Title = Framework.Lang.T("settings.restoreBackup"),
-                Filter = Framework.Lang.T("settings.backupFileFilter")
-            };
-            // 默认定位到本地备份目录（若存在），方便直接选择最近备份包
-            try
-            {
-                string dir = Services.CloudSyncService.LocalBackupDir;
-                if (System.IO.Directory.Exists(dir)) dlg.InitialDirectory = dir;
-            }
-            catch { }
-            if (dlg.ShowDialog(this) != true) return;
-
-            var r = MessageBox.Show(Framework.Lang.T("settings.restoreFromFileConfirm"),
-                Framework.Lang.T("settings.restoreBackup"), MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-            if (r != MessageBoxResult.OK) return;
-
-            ShowRestoreResult(Services.CloudSyncService.RestoreFromBackupFile(dlg.FileName));
-        }
-
-        /// <summary>统一提示恢复结果（n>=0 为成功恢复的文件数，-1 为失败）。</summary>
-        private void ShowRestoreResult(int n)
-        {
-            if (n >= 0)
-                MessageBox.Show(Framework.Lang.TF("settings.restoreConfigFilesDone", n), Framework.Lang.T("common.restore"), MessageBoxButton.OK, MessageBoxImage.Information);
-            else
-                MessageBox.Show(Framework.Lang.T("settings.restoreFailedPleaseRetry"), Framework.Lang.T("common.restore"), MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-
-        /// <summary>导出全部配置与数据为压缩包（.zip：config-bundle.json + sidedesk.db）。导出的 zip 可用「恢复 → 选择备份文件恢复…」还原。</summary>
-        private void ExportConfig_Click(object sender, RoutedEventArgs e)
-        {
-            var dlg = new SaveFileDialog
-            {
-                Title = Framework.Lang.T("settings.exportConfiguration"),
-                Filter = Framework.Lang.T("settings.backupZipFilter"),
-                DefaultExt = "zip",
-                FileName = $"SideDesk-backup-{DateTime.Now:yyyyMMdd-HHmmss}.zip"
-            };
-            if (dlg.ShowDialog(this) != true) return;
-            try
-            {
-                Services.CloudSyncService.ExportBackupZip(dlg.FileName);
-                MessageBox.Show(Framework.Lang.T("settings.configurationExported"), Framework.Lang.T("common.export"), MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(Framework.Lang.T("settings.exportFailed") + ex.Message, Framework.Lang.T("common.export"), MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
-
-        /// <summary>登录 / 退出登录</summary>
-        private async void AccountAction_Click(object sender, RoutedEventArgs e)
-        {
-            var s = _app.AppSettings;
-            // 与 RefreshAccountUI 的显示逻辑保持一致：在线且持有 Token 且经接口确认才视为已登录（走登出）
-            bool loggedIn = !string.IsNullOrEmpty(s.AccountToken) && !App.AccountOffline && App.AccountVerified;
-            if (loggedIn)
-            {
-                var r = MessageBox.Show(Framework.Lang.T("settings.logoutConfirm"), Framework.Lang.T("common.logOut"),
-                    MessageBoxButton.OKCancel, MessageBoxImage.Question);
-                if (r != MessageBoxResult.OK) return;
-
-                // 作用域即将从 u:A 回退到未归属 local：记录是否已绑定账号（用于退出后切换窗口数据）
-                bool wasLoggedIn = !string.IsNullOrEmpty(s.AccountUserId);
-                s.AccountToken = null;
-                s.AccountUserId = null;
-                s.AccountName = null;
-                s.AccountLoginTime = null;
-                s.EnableCloudSync = false;
-                s.SelectedCorpId = null;
-                s.SelectedCorpName = null;
-                s.Save();
-                try { Services.CloudSyncService.Instance.Stop(); } catch { }
-                try { Services.BackendWebSocketService.Instance.Start(null); } catch { } // 登出后降级为访客连接，保持可接收设备维度通知
-                _ = Services.McpToolRegistryService.Instance.SyncAsync(); // 登出：注册表回退内置工具（隐私模式）
-                RefreshAccountUI();
-                RefreshCorpSelector();
-
-                // 作用域已回退：进程内切换到未登录（本地）数据，无需重启打断用户
-                if (wasLoggedIn)
-                    _app.ReloadWindowConfigsForNewScope();
-                return;
-            }
-
-            if (!string.IsNullOrEmpty(s.AccountToken))
-            {
-                // 离线或启动校验未完成但本地 Token 仍在：点击「登录」= 重新验证现有 Token，接口确认通过后自动回到已登录态
-                accountActionBtn.IsEnabled = false;
-                try
-                {
-                    await _app.ValidateAccountTokenAsync();
-                    if (App.AccountOffline && !string.IsNullOrEmpty(s.AccountToken))
-                        MessageBox.Show(Framework.Lang.T("settings.serverStillUnreachable"), Framework.Lang.T("common.logIn"),
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-                finally
-                {
-                    accountActionBtn.IsEnabled = true;
-                }
-                RefreshAccountUI();
-                RefreshCorpSelector();
-                return;
-            }
-
-            // 登录：统一入口（优先系统浏览器 OAuth2 授权码 + PKCE，失败/超时降级 WebView2 内嵌登录窗）
-            // 核心持久化由 App.StartLoginAsync 内部完成，成功后回调 ApplyLoginSuccess 刷新本页账户 UI 并拉取用户详情
-            await _app.StartLoginAsync(ApplyLoginSuccess);
-        }
-
-        /// <summary>登录成功后的处理：核心持久化交给 App（含默认开启云同步），本页仅刷新账户 UI（由登录成功事件触发）</summary>
-        private void ApplyLoginSuccess()
-        {
-            _app.ApplyLoginSuccessCore(); // 幂等：保存 token、默认开启云同步、启动长连接与同步对账
-            var s = _app.AppSettings;
-            if (string.IsNullOrEmpty(s.AccountToken)) return;
-
-            RefreshAccountUI();
-            RefreshCorpSelector();
-
-            // 拉取用户详情（昵称、头像）并刷新个人资料区
-            _ = _app.FetchAndSaveUserInfoAsync(s.AccountToken!).ContinueWith(t =>
-            {
-                Dispatcher.Invoke(() => UpdateAccountProfileUI());
-            }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
-        }
-
-        /// <summary>云同步开关切换</summary>
-        private void CloudSyncSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            var s = _app.AppSettings;
-            bool on = cloudSyncSwitch.IsChecked == true;
-
-            if (on && string.IsNullOrEmpty(s.AccountToken))
-            {
-                MessageBox.Show(Framework.Lang.T("settings.loginRequiredCloudSync"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Information);
-                _isLoading = true;
-                cloudSyncSwitch.IsChecked = false;
-                _isLoading = false;
-                return;
-            }
-
-            s.EnableCloudSync = on;
-            s.CloudSyncUserOptOut = !on; // 记录用户主动选择：关闭=主动退出（后续登录不再自动开启），开启=取消退出
-            s.Save();
-            try
-            {
-                if (on) Services.CloudSyncService.Instance.Start();
-                else Services.CloudSyncService.Instance.Stop();
-            }
-            catch { }
-            RefreshAccountUI();
-        }
-
-        /// <summary>立即同步一次</summary>
-        private async void SyncNow_Click(object sender, RoutedEventArgs e)
-        {
-            syncNowBtn.IsEnabled = false;
-            await Services.CloudSyncService.Instance.SyncNowAsync(silent: false);
-            syncNowBtn.IsEnabled = !string.IsNullOrEmpty(_app.AppSettings.AccountToken);
-            RefreshAccountUI();
-        }
-
-        /// <summary>加密同步开关切换</summary>
-        private void EncryptSyncSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            var s = _app.AppSettings;
-            bool on = encryptSyncSwitch.IsChecked == true;
-
-            if (on)
-            {
-                // 首次开启需要输入密码派生密钥
-                if (string.IsNullOrEmpty(s.SyncDerivedKey))
-                {
-                    if (string.IsNullOrEmpty(s.AccountUserId))
-                    {
-                        ThemedMessageBox.Show(this, Framework.Lang.T(Framework.Lang.T("settings.userIdUnavailable")), Framework.Lang.T("common.notice"));
-                        _isLoading = true;
-                        encryptSyncSwitch.IsChecked = false;
-                        _isLoading = false;
-                        return;
-                    }
-
-                    var dlg = new SyncPasswordDialog { Owner = this };
-                    if (dlg.ShowDialog() != true)
-                    {
-                        _isLoading = true;
-                        encryptSyncSwitch.IsChecked = false;
-                        _isLoading = false;
-                        return;
-                    }
-
-                    // 派生密钥并用 DPAPI 保护后存本地
-                    byte[] key = Services.SyncEncryption.DeriveKey(dlg.Password, s.AccountUserId!);
-                    s.SyncDerivedKey = Services.SyncEncryption.ProtectKeyForLocal(key);
-                }
-
-                s.SyncEncryptEnabled = true;
-            }
-            else
-            {
-                s.SyncEncryptEnabled = false;
-            }
-
-            s.Save();
-        }
-
-        /// <summary>从云端恢复设置</summary>
-        private async void RestoreSettings_Click(object sender, RoutedEventArgs e)
-        {
-            if (!ThemedMessageBox.Confirm(this, Framework.Lang.T("settings.pullSettingsConfirm"), Framework.Lang.T("settings.restoreSettings")))
-                return;
-
-            restoreSettingsBtn.IsEnabled = false;
-            int count = await Services.CloudSyncService.Instance.RestoreSettingsAsync();
-            restoreSettingsBtn.IsEnabled = true;
-
-            if (count > 0)
-                ThemedMessageBox.Show(this, Framework.Lang.TF("settings.restoredSettings", count), Framework.Lang.T("common.done"));
-            else if (count == 0)
-                ThemedMessageBox.Show(this, Framework.Lang.T(Framework.Lang.T("settings.noSyncedSettingsFound")), Framework.Lang.T("common.notice"));
-            else
-                ThemedMessageBox.Show(this, Framework.Lang.T(Framework.Lang.T("settings.restoreFailedPleaseCheck")), Framework.Lang.T("common.failed"));
-        }
-
-        /// <summary>云同步状态变化回调：更新提示文本</summary>
-        private void OnCloudSyncStatusChanged(Services.CloudSyncState state, string msg)
-        {
-            try
-            {
-                // 用 BeginInvoke 异步投递（非阻塞）：云同步后续在线程池线程回调，
-                // 若用 Invoke 会阻塞线程池线程等待 UI 线程，调试断点暂停 UI 线程时会卡死
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (cloudSyncStatusText != null) cloudSyncStatusText.Text = msg;
-                }));
-            }
-            catch { }
-        }
-
-        #endregion
 
         #region 云空间管理
 
@@ -1064,13 +491,6 @@ namespace SideDesk
             return palette[Math.Abs(hash) % palette.Length];
         }
 
-
-        /// <summary>进入个人后台：系统浏览器打开 web 控制台「我的」页（前端路由 system/user-center），
-        /// 免登交接与降级策略与团队管理入口一致。</summary>
-        private async void UserConsole_Click(object sender, RoutedEventArgs e)
-        {
-            await OAuthLoginService.OpenConsolePageAsync("/system/user-center");
-        }
 
 
 
