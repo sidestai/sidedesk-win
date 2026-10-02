@@ -19,9 +19,9 @@
 | zh-TW | 1838 |
 | keymap 语义键(唯一) | 1838 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 111）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 120）
 
-### INFO（111）
+### INFO（120）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -96,14 +96,19 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.addFriendEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.autoFillNameAndPath
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.baiduPan
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.cloudRegisteredVariableSets
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.comingSoon
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.containerProfile
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteCloudVariableSet
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteFailedDetail
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteFriend
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteVariableSet
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.disconnectCdpCloseBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.editCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.emptyWindowNoComponents
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterTargetUrlFirst
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterUrl
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.fetchFailedBackendUnreachable
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.iconEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.jsonFilter
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.mcpToolNotDownloaded
@@ -114,6 +119,10 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.s3Edit
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingDisabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingEnabled
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.statsFailedRetry
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.syncingCloudVariableList
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.variableSets
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.variablesRegisteredByOther
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.voiceHotkeyDuplicate
 - [检查4] 词典键未被静态引用（可能动态拼接）: sticky.switchToPreview
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
