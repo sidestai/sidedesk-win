@@ -2,8 +2,8 @@
     "_readme":  "check-theme-coupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
     "generatedAt":  "2026-10-02",
     "totals":  {
-                   "findResourceLiteral":  991,
-                   "hardcodedFontSize":  289,
+                   "findResourceLiteral":  987,
+                   "hardcodedFontSize":  287,
                    "hardcodedRadius":  22,
                    "hardcodedColor":  56
                },
@@ -38,7 +38,7 @@
                     "src/SideDesk/Views/ExtensionEditorWindow.cs|hardcodedFontSize":  1,
                     "src/SideDesk/Controls/ModuleControl.cs|hardcodedFontSize":  1,
                     "src/SideDesk/Controls/StickyNotePanel.cs|hardcodedRadius":  1,
-                    "src/SideDesk/Views/SettingsWindow.MyData.cs|hardcodedFontSize":  14,
+                    "src/SideDesk/Views/SettingsWindow.MyData.cs|hardcodedFontSize":  12,
                     "src/SideDesk/Controls/NativeModePanel.CheckIn.cs|hardcodedFontSize":  2,
                     "src/SideDesk/Views/WsClientsWindow.xaml.cs|findResourceLiteral":  9,
                     "src/SideDesk/Views/SettingsWindow.LlmKeys.cs|hardcodedFontSize":  8,
@@ -88,7 +88,7 @@
                     "src/SideDesk/Views/AIChatDialog.cs|hardcodedRadius":  1,
                     "src/SideDesk/Services/QuickGroupUIService.Interaction.cs|findResourceLiteral":  1,
                     "src/SideDesk/Services/ClipboardService.cs|hardcodedColor":  6,
-                    "src/SideDesk/Views/SettingsWindow.MyData.cs|findResourceLiteral":  44,
+                    "src/SideDesk/Views/SettingsWindow.MyData.cs|findResourceLiteral":  40,
                     "src/SideDesk/Services/NotificationActionService.cs|hardcodedFontSize":  4,
                     "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs|hardcodedColor":  1,
                     "src/SideDesk/Controls/VoiceModelPicker.cs|findResourceLiteral":  2,

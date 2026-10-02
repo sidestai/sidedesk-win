@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（52 条）
+## de（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -57,9 +57,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（52 条）
+## es（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -114,9 +117,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（52 条）
+## fr（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -171,9 +177,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（52 条）
+## it（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -228,9 +237,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（52 条）
+## ja（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -285,9 +297,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（52 条）
+## ko（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -342,9 +357,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（52 条）
+## pl（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -399,9 +417,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（52 条）
+## pt-BR（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -456,9 +477,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（52 条）
+## ru（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -513,9 +537,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（52 条）
+## tr（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -570,9 +597,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（52 条）
+## zh-TW（55 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -627,5 +657,8 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 

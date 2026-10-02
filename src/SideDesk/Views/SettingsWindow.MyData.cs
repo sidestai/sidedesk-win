@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -345,120 +345,8 @@ namespace SideDesk
             Margin = new Thickness(10, 8, 10, 8)
         };
 
-        // ----- 便签 -----
-
-        /// <summary>便签编辑浮窗（与侧边栏共用 StickyNotePanel，设置窗口内单例复用）</summary>
-        private StickyNotePanel? _myDataStickyEditor;
-
-        private async void ShowStickyDetail()
-        {
-            var win = CreateMyDataDetailWindow(Framework.Lang.T("sticky.detailsTitle"), out var content);
-            var listPanel = new StackPanel();
-            content.Children.Add(listPanel);
-            win.Show();
-
-            var notes = new List<(StickyNote Note, PanelItem Panel, string Location)>();
-            WalkPanels((w, p) =>
-            {
-                if (p.StickyNotes == null) return;
-                foreach (var n in p.StickyNotes) notes.Add((n, p, PanelLocation(w, p)));
-            });
-
-            var ctx = await LoadOwnershipAsync(notes.Select(x => x.Panel.ServerId));
-
-            void RenderList()
-            {
-                listPanel.Children.Clear();
-                if (notes.Count == 0)
-                {
-                    listPanel.Children.Add(DetailTip(Framework.Lang.T("settings.noStickyNotesAdd")));
-                    return;
-                }
-
-                foreach (var entry in notes.OrderByDescending(x => x.Note.UpdatedAt).ToList())
-                {
-                    var (note, panel, loc) = entry;
-
-                    var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
-                    texts.Children.Add(new Emoji.Wpf.TextBlock
-                    {
-                        Text = note.Preview,
-                        FontSize = 12,
-                        Foreground = (Brush)FindResource("BrushTextMain"),
-                        TextTrimming = TextTrimming.CharacterEllipsis
-                    });
-                    texts.Children.Add(new Emoji.Wpf.TextBlock
-                    {
-                        Text = Framework.Lang.TF("settings.itemUpdatedSummary", loc, OwnershipText(panel, ctx), note.UpdatedAt),
-                        FontSize = 11,
-                        Foreground = (Brush)FindResource("BrushTextMuted"),
-                        Margin = new Thickness(0, 2, 0, 0),
-                        TextTrimming = TextTrimming.CharacterEllipsis
-                    });
-
-                    var delBtn = new Button
-                    {
-                        Content = Framework.Lang.T("common.delete"),
-                        Style = (Style)FindResource("StandardButtonStyle"),
-                        Padding = new Thickness(8, 2, 8, 2),
-                        Margin = new Thickness(8, 0, 0, 0),
-                        Cursor = Cursors.Hand,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    delBtn.Click += (s, e) =>
-                    {
-                        if (MessageBox.Show(Framework.Lang.TF("sticky.deleteNoteConfirm", note.Preview), Framework.Lang.T("common.notice"),
-                            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-                        panel.StickyNotes?.RemoveAll(n => n.Id == note.Id);
-                        notes.Remove(entry);
-                        _app.WindowConfigs.Save();
-                        UpdateMyDataCards();
-                        RenderList();
-                    };
-
-                    var grid = new Grid { Cursor = Cursors.Hand };
-                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    Grid.SetColumn(texts, 0);
-                    Grid.SetColumn(delBtn, 1);
-                    grid.Children.Add(texts);
-                    grid.Children.Add(delBtn);
-
-                    // 点击行打开便签编辑浮窗（查看/编辑，保存后回写并刷新列表）
-                    grid.MouseLeftButtonUp += (s, e) =>
-                    {
-                        if (e.Handled) return;
-                        OpenMyDataStickyEditor(win, note, () =>
-                        {
-                            note.UpdatedAt = DateTime.Now;
-                            _app.WindowConfigs.Save();
-                            UpdateMyDataCards();
-                            RenderList();
-                        });
-                    };
-
-                    listPanel.Children.Add(new Border
-                    {
-                        Padding = new Thickness(10, 8, 10, 8),
-                        BorderThickness = new Thickness(0, 0, 0, 1),
-                        BorderBrush = (Brush)FindResource("BrushBorder"),
-                        ToolTip = note.Content.Length > 500 ? note.Content.Substring(0, 500) + "…" : note.Content,
-                        Child = grid
-                    });
-                }
-            }
-            RenderList();
-        }
-
-        /// <summary>从「我的数据-便签」打开便签编辑浮窗：紧贴详情窗口右侧弹出</summary>
-        private void OpenMyDataStickyEditor(Window ownerWin, StickyNote note, Action onSaved)
-        {
-            _myDataStickyEditor ??= new StickyNotePanel();
-            _myDataStickyEditor.Show(ownerWin,
-                ownerWin.Left + ownerWin.ActualWidth, ownerWin.Top, 420, ownerWin.ActualHeight,
-                note, onSaved);
-        }
-
+        // ----- 便签 -----（#155：实现整块搬到 SettingsWindow.MyData.Sticky.cs —— 搜索框会让本文件
+        // 变长，而它是 ≥500 行的冻结文件（check-ui-decoupling 只减不增），搬出去才装得下）
         // ----- 剪贴板 -----
 
         private async void ShowClipboardDetail()

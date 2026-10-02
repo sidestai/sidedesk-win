@@ -40,7 +40,7 @@
                       "src/SideDesk/Views/QuickGroupDialogs.cs":  581,
                       "src/SideDesk/Views/SettingsWindow.DataTemplates.cs":  583,
                       "src/SideDesk/Views/SettingsWindow.LlmKeys.cs":  627,
-                      "src/SideDesk/Views/SettingsWindow.MyData.cs":  1370,
+                      "src/SideDesk/Views/SettingsWindow.MyData.cs":  1258,
                       "src/SideDesk/Views/SettingsWindow.xaml.cs":  6793,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },

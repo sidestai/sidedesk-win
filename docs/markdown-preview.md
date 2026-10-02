@@ -25,6 +25,24 @@ StickyNote.Content（纯文本，DB 的 content TEXT 列不动）
 | `$…$` / `$$…$$` | `<span class="katex-src" data-tex="…">` / `<div class="katex-src katex-block" …>` | app.js → KaTeX |
 | GFM 表格 / 任务列表 / 自动链接 | Markdig 默认 | 页面 CSS |
 
+## 分区折叠（#155）
+
+长便签（清单、会议记录）要能把次要段落收起来只看重点。折叠**只做在 DOM 层**：
+
+```
+root.innerHTML = html            // ① Markdig 产物原样落地，一行字符串都不改
+  → setupSections(root)          // ② 遍历顶层子节点，按 h1~h6 打标记
+  → 点击标题 → applyFold(sec)     // ③ 切 class，显隐由 CSS 的 .sd-folded 管
+```
+
+- 标题 → `class="sd-sec-head" data-sd-sec="<序号>"`，并在最前面插一个 `.sd-sec-toggle` 箭头
+- 属于某节的节点 → `data-sd-sec-body="<序号> <父节序号>…"`（**空格分隔的多值**，子节内容随父节一起收起，
+  查询用 `[data-sd-sec-body~="N"]`）
+- 折叠态记在 `state.collapsed`（按节序号），**只活在页面里**——换便签（`clear`）即清空，符合"仅会话内记忆"
+
+**为什么不在 C# 侧改 HTML 字符串**：正文允许内联 HTML（见下方安全契约），用正则往里插 `<section>` 必踩雷；
+且 `MarkdownService` 的输出有单测钉着形状（本文档「输出契约」表），改它会连带破坏前端契约。
+
 ## 渲染页与随包资产
 
 `src/SideDesk/resources/mdview/`（随包，csproj 的 Content 声明）：
@@ -75,6 +93,7 @@ CSP 由宿主经 `WebResourceRequested` 注入响应头（不信页面自带 met
 | `Ctrl+S` | 保存，留在当前态 |
 | `Ctrl+Enter` | 保存 + 回预览 |
 | `ESC` | 预览态 → 编辑态 → 关闭（两段都先落库；编辑态一把关的习惯要多按一次） |
+| 点击标题（预览态） | 收起 / 展开该节（含子节），同级节互不影响（#155） |
 | 预览里的外链 | 交系统浏览器打开（页面自身不导航） |
 | WebView2 不可用 | 降级为纯编辑器，切换按钮隐藏 |
 

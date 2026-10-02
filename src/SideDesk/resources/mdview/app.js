@@ -13,7 +13,8 @@
   var state = {
     html: '',          // 最近一次下发的 HTML（主题变化时本地重跑，省一次往返）
     theme: null,
-    stats: {}
+    stats: {},
+    collapsed: {}      // #155 分区折叠：节序号 → true。只活在页面里（重开便签即重置，符合"仅会话内记忆"）
   };
 
   var loaders = {};    // 库名 → Promise（每类只加载一次）
@@ -163,6 +164,80 @@
     });
   }
 
+  // ---------- 分区折叠（#155：按标题层级收起一整节，互不影响） ----------
+
+  /** 标题层级：H1→1 … H6→6；非标题返回 0 */
+  function headingLevel(el) {
+    var m = /^H([1-6])$/i.exec(el.tagName || '');
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
+  /**
+   * 给渲染结果装折叠：**只在 DOM 层打标记**，不改 HTML 字符串——
+   * 这样既不会碰坏 Markdig 的输出契约（见 docs/markdown-preview.md「输出契约」），
+   * 也省掉一次字符串正则改写（正文里可以有任意 HTML，正则改结构必踩雷）。
+   *
+   * 规则：标题 A 收起的是它之后**直到下一个层级 ≤ A 的标题**之间的全部节点——
+   * 于是子标题随父节一起收起，而同级节互不影响（这正是"分区"的语义）。
+   */
+  function setupSections(root) {
+    var kids = root.children || [];
+    var stack = [];   // [{sec, level}] 当前打开的节链（层级严格递增）
+    var total = 0;
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      var lv = headingLevel(el);
+      if (lv > 0) {
+        while (stack.length && stack[stack.length - 1].level >= lv) stack.pop();
+        total++;
+        var sec = total;
+        markBody(el, stack);                 // 标题自己也属于父节的 body（父节收起时它跟着收）
+        stack.push({ sec: sec, level: lv });
+        el.classList.add('sd-sec-head');
+        el.setAttribute('data-sd-sec', String(sec));
+        var mark = document.createElement('span');
+        mark.className = 'sd-sec-toggle';
+        mark.textContent = '▾';
+        el.insertBefore(mark, el.firstChild);
+        bindToggle(el, sec);
+      } else {
+        markBody(el, stack);                 // 首个标题之前的前导内容不属于任何节（stack 空 → 不打标记）
+      }
+    }
+    // 统一刷新：主题切换会整页重渲染，沿用上次点过的折叠态（同一条便签内保持）
+    for (var s = 1; s <= total; s++) applyFold(root, s);
+  }
+
+  /** 把节点登记为 stack 里各个节的 body（一个节点可同属多节：子节的内容也随父节收起） */
+  function markBody(el, stack) {
+    if (!stack.length) return;
+    var ids = [];
+    for (var i = 0; i < stack.length; i++) ids.push(String(stack[i].sec));
+    var prev = el.getAttribute('data-sd-sec-body');
+    el.setAttribute('data-sd-sec-body', prev ? prev + ' ' + ids.join(' ') : ids.join(' '));
+  }
+
+  function bindToggle(head, sec) {
+    head.addEventListener('click', function (e) {
+      // 命中标题里的链接时不折叠（外链另有语义）
+      if (e.target && e.target.closest && e.target.closest('a[href]')) return;
+      state.collapsed[sec] = !state.collapsed[sec];
+      applyFold(document.getElementById('content'), sec);
+    });
+  }
+
+  /** 把某一节的折叠态落到 DOM：标题加类（箭头转向）+ body 显隐 */
+  function applyFold(root, sec) {
+    if (!root) return;
+    var collapsed = !!state.collapsed[sec];
+    var head = root.querySelector('.sd-sec-head[data-sd-sec="' + sec + '"]');
+    if (head) head.classList.toggle('sd-collapsed', collapsed);
+    var bodies = root.querySelectorAll('[data-sd-sec-body~="' + sec + '"]');
+    for (var i = 0; i < bodies.length; i++) {
+      bodies[i].classList.toggle('sd-folded', collapsed);
+    }
+  }
+
   // ---------- 主流程 ----------
 
   function render(payload) {
@@ -174,6 +249,7 @@
 
     var root = document.getElementById('content');
     root.innerHTML = state.html;   // ① 标题/正文/表格/任务列表立刻可见
+    setupSections(root);           // ①' 按标题层级装折叠标记（纯 DOM 层，不动 HTML 字符串）
 
     // ②③④ 按需串行：先便宜的后贵的（KaTeX ~280KB → Prism ~190KB → mermaid 8.4MB）
     return renderMath(root)
@@ -196,6 +272,7 @@
   function clearAll() {
     document.getElementById('content').innerHTML = '';
     state.html = '';
+    state.collapsed = {};   // 换便签：折叠态按节序号记，留着会错套到下一条便签上
   }
 
   function onHostMessage(e) {
