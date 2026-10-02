@@ -1,6 +1,6 @@
 # 0009. favicon 抓取降级链：直连 → CDP 浏览器兜底
 
-日期：2026-09-21 ｜ 关联 issue：#49（#42 的机制补完）
+日期：2026-09-21 ｜ 关联 issue：#49（#42 的机制补完）｜ 补充：#50（仅 SVG 图标站点，见文末「补充」节）
 
 ## 背景
 
@@ -64,7 +64,7 @@ CDP 事件流实测（`tests/SideDesk.Tests/CdpPageFetcherTests.cs` 的 Trace �
 
 - 反爬站点（AWS WAF / CloudFront / TLS 指纹类）的图标可在**用户的真实浏览器上下文**取回：用户浏览器已过闸（有 token cookie），隐藏浏览器亦可自解 JS 挑战。
 - 新增对「浏览器可用」的软依赖：无浏览器时行为与从前一致（空占位）。
-- **不支持仅声明 SVG 图标的站点**（WPF 无法直接渲染 SVG）——本 ADR 范围内的站点（如 deepseek）因同时声明了栅格 apple-touch-icon 而不受影响；仅 SVG 的站点留作后续 issue。
+- **SVG 候选走栅格化兜底**（issue #50 补完）：WPF 无法直接解码 SVG，此前对 `.svg` 候选**主动跳过**；现已改为「收集 → 栅格候选全灭后经 CDP 栅格化为 PNG」，详见文末「补充」节。
 - 每次兜底会用一次后台标签页导航（复用既有标签页、不新建窗口；无页面时才开后台页并在结束时关闭）。
 
 ## 备选方案与否决理由
@@ -75,3 +75,26 @@ CDP 事件流实测（`tests/SideDesk.Tests/CdpPageFetcherTests.cs` 的 Trace �
 | 引入 headless 自启动 | 与既有「CDP 自启动已禁用（2026-06-09）」决策冲突；且安装体积/启动成本高 |
 | 页面内 `fetch()` 取字节 | 目标站点无 CORS 头，跨域被浏览器拦（同源策略），且取不到二进制 |
 | 引入 SVG 渲染库（SharpVectors 等） | 体积与维护成本大于收益；仅在后续「仅 SVG 站点」需求成立时再评估 |
+
+## 补充（2026-10-02，issue #50）：仅 SVG 图标站点的栅格化兜底
+
+**问题**：站点只声明 SVG 图标（`<link rel="icon" href="/favicon.svg">`，无栅格候选）时，
+直连与 CDP 两条取字节的通道都只能拿到 SVG 本体，而 WPF 的 `BitmapImage`/`IconBitmapDecoder` 无法解码 SVG →
+`GuessExt` 之外还需在消费侧跳过 → 图标恒空。
+
+**决策**：沿用本 ADR 已选定的「借真实浏览器上下文」路线，把 CDP 从**取字节**扩展到**栅格化**——
+新增 `Services/CdpSvgRasterizer.cs`（internal static），在浏览器标签页内完成
+`fetch(location.href)` → `Blob` → `Image` → `canvas(64×64, contain 居中)` → `toDataURL('image/png')`，
+回传 base64 解码为 PNG 字节。**不引入 SVG 渲染库**（沿用上表否决理由）。
+
+- **同源是硬约束**：canvas 导出要求图源不污染画布。做法是**先把标签页导航到该图标 URL 本身**，
+  页内 `fetch(location.href)` 即同源；导航后轮询 `document.readyState === 'complete'` 再 evaluate，
+  避免 fetch 打在复用页的旧文档上。
+- **`GuessExt` 增加 SVG 识别**：`.svg` 后缀 + 内容含 `<svg` 标记才认（反爬页/错误页常顶着 `.svg` 后缀返回 HTML，
+  仅按后缀判定会把 HTML 当 SVG 送进栅格化）。
+- **消费侧改为收集而非丢弃**：`FetchFaviconAsync` 的候选循环把 `.svg` 候选收进 `svgCandidates`，
+  栅格候选全灭后统一走兜底；失败语义与栅格候选一致（返回 null，**不落缓存**，保持空占位按 TTL 重试）。
+- **接缝**：`FaviconService.CdpSvgRasterOverride`（可注入假栅格化器，同 `CdpFetchOverride` 思路）。
+
+**验收**：`tests/SideDesk.Tests/FaviconServiceTests.cs` 两个用例覆盖——桩服务仅声明 SVG 图标时
+整链落盘可解码 PNG；栅格化失败时保持空占位且不落盘。
