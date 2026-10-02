@@ -77,7 +77,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
-                                <Run Text="corpId: "/><Run Text="{Binding CorpCode}"/>
+                                <Run Text="corpId: "/><Run Text="{Binding CorpCode, Mode=OneWay}"/>
                             </TextBlock>
                             <TextBlock Text="{l:T settings.copiedCheck}"
                                        FontSize="{DynamicResource FontSizeTiny}"
