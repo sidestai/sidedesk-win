@@ -1,0 +1,88 @@
+<controls:ThemedWindow x:Class="SideDesk.Views.ShareImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:SideDesk.Framework"
+        xmlns:controls="clr-namespace:SideDesk.Controls"
+        Title="{l:T cloudDrive.importShare}"
+        Width="400" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False"
+        Foreground="{DynamicResource BrushTextMain}">
+
+    <!-- 自绘窗口边框：标题栏拖动与关闭按钮见 code-behind -->
+    <Border Background="{DynamicResource BrushDialogBG}" BorderBrush="{DynamicResource BrushBorder}"
+            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusXLarge}">
+        <StackPanel>
+            <!-- ===== 标题栏 ===== -->
+            <Grid Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <TextBlock Text="{l:T cloudDrive.importShare}" FontSize="{DynamicResource FontSizeNormal}"
+                           FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,12,0,12"
+                           Foreground="{DynamicResource BrushTextMain}" />
+                <Button Width="26" Height="26" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Margin="0,0,10,0" Style="{StaticResource GhostButtonStyle}" Cursor="Hand"
+                        ToolTip="{l:T common.close}" Click="CloseButton_Click">
+                    <!-- 矢量 ✕：不依赖字体字形渲染（红线 #10 图标一律 Path） -->
+                    <Path Data="M0,0 L8,8 M8,0 L0,8" Width="8" Height="8"
+                          Stroke="{DynamicResource BrushTextMain}" StrokeThickness="1.4"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                </Button>
+            </Grid>
+
+            <!-- ===== 步骤1：短码输入 ===== -->
+            <StackPanel Margin="16,0,16,0">
+                <TextBlock Text="{l:T settings.enterTheShareShort}" FontSize="{DynamicResource FontSizeSmallPlus}"
+                           Foreground="{DynamicResource BrushTextSec}" Margin="0,0,0,6" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <!-- 回车即查询（原实现 lookupBtn.IsDefault = true） -->
+                    <TextBox Grid.Column="0" Text="{Binding ShareCode, UpdateSourceTrigger=PropertyChanged}"
+                             FontSize="{DynamicResource FontSizeNormal}" Padding="8,6,8,6" BorderThickness="1"
+                             BorderBrush="{DynamicResource BrushBorder}" Background="{DynamicResource BrushInputBG}"
+                             Foreground="{DynamicResource BrushTextMain}" CaretBrush="{DynamicResource BrushTextMain}"
+                             VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="{Binding QueryButtonText}" Command="{Binding QueryCommand}"
+                            Width="64" Margin="8,0,0,0" Style="{StaticResource StandardButtonStyle}"
+                            Cursor="Hand" IsDefault="True" />
+                </Grid>
+            </StackPanel>
+
+            <!-- ===== 步骤2：预览信息（查询成功后才占位） ===== -->
+            <Border Margin="16,12,16,0" Padding="12" BorderThickness="1"
+                    BorderBrush="{DynamicResource BrushBorder}"
+                    CornerRadius="{DynamicResource CornerRadiusMedium}"
+                    Background="{DynamicResource BrushInputBG}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasPreview}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="{Binding PreviewTitle}" FontSize="{DynamicResource FontSizeNormalPlus}"
+                               FontWeight="SemiBold" TextWrapping="Wrap"
+                               Foreground="{DynamicResource BrushTextMain}" Margin="0,0,0,4" />
+                    <TextBlock Text="{Binding PreviewTypeText}" FontSize="{DynamicResource FontSizeSmallPlus}"
+                               TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSec}" Margin="0,0,0,2" />
+                    <TextBlock Text="{Binding PreviewModeText}" FontSize="{DynamicResource FontSizeSmallPlus}"
+                               TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSec}" />
+                </StackPanel>
+            </Border>
+
+            <!-- ===== 底部按钮：可用性由命令驱动（查询成功才放开导入） ===== -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,12,16,16">
+                <Button Content="{l:T common.cancel}" Width="72" Margin="0,0,10,0"
+                        Style="{StaticResource StandardButtonStyle}" Cursor="Hand" IsCancel="True" />
+                <Button Content="{Binding ImportButtonText}" Command="{Binding ImportCommand}"
+                        Width="88" Style="{StaticResource PrimaryButtonStyle}" Cursor="Hand" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</controls:ThemedWindow>
