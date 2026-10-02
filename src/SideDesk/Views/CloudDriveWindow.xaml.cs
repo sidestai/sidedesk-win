@@ -253,7 +253,7 @@ namespace SideDesk
             if (_uploading) return;
             if (!CanOperate)
             {
-                MessageBox.Show(Framework.Lang.T("cloudDrive.loginRequiredUpload"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Information);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.loginRequiredUpload"), Framework.Lang.T("common.notice"));
                 return;
             }
 
@@ -300,8 +300,7 @@ namespace SideDesk
             if (successCount < totalCount)
             {
                 uploadProgressText.Text = Framework.Lang.TF("cloudDrive.doneSummary", successCount, totalCount);
-                MessageBox.Show(Framework.Lang.TF("cloudDrive.uploadSummary", successCount, totalCount - successCount),
-                    Framework.Lang.T("cloudDrive.uploadResult"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.TF("cloudDrive.uploadSummary", successCount, totalCount - successCount), Framework.Lang.T("cloudDrive.uploadResult"));
             }
             else
             {
@@ -358,7 +357,7 @@ namespace SideDesk
             if (result != null)
                 await LoadFilesAsync(updateCapacity: true);
             else
-                MessageBox.Show(Framework.Lang.T("cloudDrive.createFolderFailedExists"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.createFolderFailedExists"), Framework.Lang.T("common.operationFailed"));
         }
 
         /// <summary>右键菜单 - 下载（元桌云盘打开直链；S3 源认证下载到本地）</summary>
@@ -409,7 +408,7 @@ namespace SideDesk
             else
             {
                 progressPanel.Visibility = Visibility.Collapsed;
-                MessageBox.Show(Framework.Lang.T("cloudDrive.downloadFailedPleaseTry"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.downloadFailedPleaseTry"), Framework.Lang.T("common.operationFailed"));
             }
         }
 
@@ -419,15 +418,14 @@ namespace SideDesk
             if (fileListView.SelectedItem is not CloudDriveFile file) return;
 
             string typeText = file.IsFolder ? Framework.Lang.T("cloudDrive.folderWithContents") : Framework.Lang.T("cloudDrive.fileItem");
-            if (MessageBox.Show(Framework.Lang.TF("cloudDrive.confirmDeleteItem", typeText, file.Name),
-                Framework.Lang.T("cloudDrive.confirmDeletion"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+            if (!ThemedMessageBox.Confirm(this, Framework.Lang.TF("cloudDrive.confirmDeleteItem", typeText, file.Name), Framework.Lang.T("cloudDrive.confirmDeletion")))
                 return;
 
             bool ok = await _backend.DeleteAsync(file);
             if (ok)
                 await LoadFilesAsync(updateCapacity: true);
             else
-                MessageBox.Show(Framework.Lang.T("cloudDrive.deletionFailedPleaseTry"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.deletionFailedPleaseTry"), Framework.Lang.T("common.operationFailed"));
         }
 
         #endregion

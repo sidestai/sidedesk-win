@@ -205,7 +205,7 @@ namespace SideDesk
             if (_uploading) return;
             if (!IsAuthorized)
             {
-                MessageBox.Show(Framework.Lang.T("cloudDrive.pleaseAuthorizeBaiduPan"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Information);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.pleaseAuthorizeBaiduPan"), Framework.Lang.T("common.notice"));
                 return;
             }
 
@@ -246,8 +246,7 @@ namespace SideDesk
             if (successCount < totalCount)
             {
                 uploadProgressText.Text = Framework.Lang.TF("cloudDrive.doneSummary", successCount, totalCount);
-                MessageBox.Show(Framework.Lang.TF("cloudDrive.uploadSummary", successCount, totalCount - successCount),
-                    Framework.Lang.T("cloudDrive.uploadResult"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.TF("cloudDrive.uploadSummary", successCount, totalCount - successCount), Framework.Lang.T("cloudDrive.uploadResult"));
             }
             else
             {
@@ -305,7 +304,7 @@ namespace SideDesk
             if (result != null)
                 await LoadFilesAsync(updateQuota: true);
             else
-                MessageBox.Show(Framework.Lang.T("cloudDrive.createFolderFailedExists"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.createFolderFailedExists"), Framework.Lang.T("common.operationFailed"));
         }
 
         /// <summary>右键菜单 - 下载</summary>
@@ -324,7 +323,7 @@ namespace SideDesk
             string? dlink = await BaiduPanService.Instance.GetDownloadLinkAsync(file.FsId);
             if (string.IsNullOrEmpty(dlink))
             {
-                MessageBox.Show(Framework.Lang.T("cloudDrive.downloadUrlUnavailable"), Framework.Lang.T("common.downloadFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.downloadUrlUnavailable"), Framework.Lang.T("common.downloadFailed"));
                 statusText.Text = "";
                 return;
             }
@@ -359,7 +358,7 @@ namespace SideDesk
             {
                 uploadProgressText.Text = Framework.Lang.T("common.downloadFailed");
                 statusText.Text = "";
-                MessageBox.Show(Framework.Lang.T("cloudDrive.downloadFailedPleaseTry"), Framework.Lang.T("common.downloadFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.downloadFailedPleaseTry"), Framework.Lang.T("common.downloadFailed"));
             }
 
             await Task.Delay(3000);
@@ -373,15 +372,14 @@ namespace SideDesk
             if (fileListView.SelectedItem is not BaiduPanFile file) return;
 
             string typeText = file.IsFolder ? Framework.Lang.T("cloudDrive.folderWithContents") : Framework.Lang.T("common.files");
-            if (MessageBox.Show(Framework.Lang.TF("common.deleteConfirmRecycleBin", typeText, file.Name),
-                Framework.Lang.T("cloudDrive.confirmDeletion"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+            if (!ThemedMessageBox.Confirm(this, Framework.Lang.TF("common.deleteConfirmRecycleBin", typeText, file.Name), Framework.Lang.T("cloudDrive.confirmDeletion")))
                 return;
 
             bool ok = await BaiduPanService.Instance.DeleteAsync(file.Path);
             if (ok)
                 await LoadFilesAsync(updateQuota: true);
             else
-                MessageBox.Show(Framework.Lang.T("cloudDrive.deletionFailedPleaseTry"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.deletionFailedPleaseTry"), Framework.Lang.T("common.operationFailed"));
         }
 
         #endregion

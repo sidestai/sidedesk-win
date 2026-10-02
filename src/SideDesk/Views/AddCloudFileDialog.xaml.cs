@@ -57,7 +57,7 @@ public partial class AddCloudFileDialog : Window
         var space = SelectedSpace;
         if (space == null)
         {
-            MessageBox.Show(Framework.Lang.T("cloudDrive.pleaseSelectDriveFirst"), Framework.Lang.T("cloudDrive.cannotSelect"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.pleaseSelectDriveFirst"), Framework.Lang.T("cloudDrive.cannotSelect"));
             return;
         }
 
@@ -84,7 +84,7 @@ public partial class AddCloudFileDialog : Window
 
         if (!space.IsBuiltin)
         {
-            MessageBox.Show(Framework.Lang.T("cloudDrive.browseOnlyBuiltIn"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Information);
+            ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.browseOnlyBuiltIn"), Framework.Lang.T("common.notice"));
             return;
         }
 
@@ -134,7 +134,7 @@ public partial class AddCloudFileDialog : Window
         var space = SelectedSpace;
         if (space == null)
         {
-            MessageBox.Show(Framework.Lang.T("cloudDrive.pleaseSelectDrive"), Framework.Lang.T("cloudDrive.cannotImport"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.pleaseSelectDrive"), Framework.Lang.T("cloudDrive.cannotImport"));
             return null;
         }
 
@@ -161,7 +161,7 @@ public partial class AddCloudFileDialog : Window
         string fileId = netFileIdBox.Text.Trim();
         if (string.IsNullOrEmpty(fileId))
         {
-            MessageBox.Show(Framework.Lang.T("cloudDrive.pleaseEnterACloud"), Framework.Lang.T("cloudDrive.cannotImport"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.pleaseEnterACloud"), Framework.Lang.T("cloudDrive.cannotImport"));
             return null;
         }
 
