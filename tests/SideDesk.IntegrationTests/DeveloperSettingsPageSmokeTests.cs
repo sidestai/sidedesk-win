@@ -11,10 +11,10 @@ using SideDesk.ViewModels;
 using SideDesk.Views;
 using Xunit;
 
-namespace SideDesk.Tests;
+namespace SideDesk.IntegrationTests;
 
 /// <summary>
-/// 开发者页与通知测试面板的加载冒烟（[UI-2] #72 Stage 4d）。
+/// 开发者页与通知测试面板的加载冒烟（[UI-2] #72 Stage 4d；集成工程，见下）。
 /// <para>
 /// ADR-0011 写明 UI 无自动化回归、**外观必须人工核对**；这里能机器验的是另一件：
 /// <b>XAML 真的加载得起来、绑定真的接得上</b>——同一属性写两遍（属性 + Style 元素）、
@@ -22,11 +22,18 @@ namespace SideDesk.Tests;
 /// 外观对不对，这里验不了，不要误读。
 /// </para>
 /// <para>
-/// 主题词典按 App.xaml 的顺序合并进测试进程（StaticResource 查找会走到 Application 资源），
-/// 故须与真实宿主一致；整个测试体跑在自建 STA 线程上（WPF 元素有线程亲和性，
-/// 见 <c>Ui/UiRendererTests</c> 的同款说明），断言前先 Measure/Arrange 让视觉树成形。
+/// 【为何住在集成工程】单元工程有硬前提「测试进程无 WPF Application」：<c>DataLayerTests</c> 的
+/// CurrentScope、<c>ThemeV2Tests</c> 的字面量回落分支都依赖它；而 <c>LocalDbService.CurrentScope()</c>
+/// 里 <c>(App)Application.Current</c> 是硬转换，进程里只要出现一个裸 Application，就会抛
+/// InvalidCastException 污染整个单元测试进程（2026-10-02 实证：DataLayerTests 五例连带红）。
+/// 本工程禁并行（IntegrationAssemblyInfo 的 DisableTestParallelization），故在此合并主题词典：
+/// StaticResource 查找会走到 Application 资源，不合并则页面加载即抛；且建的是真实 <c>SideDesk.App</c>，
+/// 同进程后续用例的 (App)Application.Current 转换仍然成立。
+/// 测试体跑在自建 STA 线程上（WPF 元素有线程亲和性，见 <c>Ui/UiRendererTests</c> 同款说明），
+/// 断言前先 Measure/Arrange 让视觉树成形。
 /// </para>
 /// </summary>
+[Trait("Category", "Integration")]
 public class DeveloperSettingsPageSmokeTests
 {
     /// <summary>在自建 STA 线程上跑完整个测试体（建元素 + 断言都在同一线程）</summary>
@@ -48,7 +55,7 @@ public class DeveloperSettingsPageSmokeTests
     /// <summary>按 App.xaml 的顺序合并主题词典（幂等：同进程内多个用例只合一次）</summary>
     private static void EnsureThemeResources()
     {
-        if (Application.Current is null) _ = new Application();
+        if (Application.Current is null) _ = new SideDesk.App();
         var merged = Application.Current!.Resources.MergedDictionaries;
         if (merged.Count > 0) return;
         foreach (var name in new[] { "Converters", "Typography", "Controls", "Styles", "DarkTheme" })
