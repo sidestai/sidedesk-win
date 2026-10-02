@@ -41,12 +41,12 @@
                       "src/SideDesk/Views/SettingsWindow.DataTemplates.cs":  583,
                       "src/SideDesk/Views/SettingsWindow.LlmKeys.cs":  627,
                       "src/SideDesk/Views/SettingsWindow.MyData.cs":  1258,
-                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  6585,
+                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  6387,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  279,
-                       "uiMessageBox":  131,
+                       "uiInstance":  275,
+                       "uiMessageBox":  129,
                        "uiBareDialog":  17,
                        "bareWindowSubclass":  37
                    }

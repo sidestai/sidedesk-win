@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using SideDesk.Framework;
+using SideDesk.Services;
+using SideDesk.Services.Plugins;
+
+namespace SideDesk.ViewModels;
+
+/// <summary>
+/// 插件页数据行（[UI-2] #72 Stage 4d 第二批）。
+/// <para>
+/// 整改前这张卡片由 <c>RefreshPluginList</c> 命令式拼装（Border/DockPanel/CheckBox 手搭，
+/// 附 4 处 <c>FindResource</c> 与字面字号、两个 lambda 闭包挂事件）；现在它是纯数据 +
+/// 一个启用态属性，外观由 <c>Views/PluginsSettingsPage.xaml</c> 的 DataTemplate 决定。
+/// </para>
+/// </summary>
+public sealed class PluginRowViewModel : ViewModelBase
+{
+    private bool _isEnabled;
+
+    public PluginRowViewModel(PluginConfig config, bool isEnabled, bool hasSettingsPage)
+    {
+        Config = config;
+        Id = config.Id;
+        // 存量插件允许 emoji 图标（红线 #10：不新增 emoji 图标，存量按数据渲染）；空图标只显示名称
+        IconLine = string.IsNullOrEmpty(config.Icon)
+            ? config.DisplayName
+            : config.Icon + " " + config.DisplayName;
+        Meta = "v" + config.Version + "  |  " + config.Id + "  |  "
+            + (string.IsNullOrEmpty(config.Author) ? Lang.T("settings.unknownAuthor") : config.Author);
+        Description = config.DisplayDescription;
+        HasSettingsPage = hasSettingsPage;
+        _isEnabled = isEnabled;
+    }
+
+    /// <summary>插件配置原件（删除、打开设置页时回传给宿主）</summary>
+    public PluginConfig Config { get; }
+
+    /// <summary>插件唯一标识（写禁用表用）</summary>
+    public string Id { get; }
+
+    /// <summary>主行：图标 + 显示名</summary>
+    public string IconLine { get; }
+
+    /// <summary>副行：版本 | 标识 | 作者</summary>
+    public string Meta { get; }
+
+    /// <summary>插件自述文案（可为空）</summary>
+    public string Description { get; }
+
+    /// <summary>是否有自述（决定自述行显示与否）</summary>
+    public bool HasDescription => !string.IsNullOrEmpty(Description);
+
+    /// <summary>是否提供 HTML 设置页（决定「设置」按钮显示与否）</summary>
+    public bool HasSettingsPage { get; }
+
+    /// <summary>
+    /// 启用状态：用户拨动开关时立刻写回禁用表并热重载插件（原 <c>PluginToggle_Changed</c> 的语义）。
+    /// 加载列表时由构造参数赋值，不触发回调——否则每次进页面都会重载一遍插件。
+    /// </summary>
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            if (!SetProperty(ref _isEnabled, value)) return;
+            EnabledChanged?.Invoke(this, value);
+        }
+    }
+
+    /// <summary>开关变化回调，由页面 ViewModel 注入（不直接碰服务，保持本类可单测）</summary>
+    internal Action<PluginRowViewModel, bool>? EnabledChanged { get; set; }
+}
+
+/// <summary>
+/// 插件域接缝（[UI-2] #72 Stage 4d 第二批）：页面 ViewModel 不直接摸
+/// <c>PluginLoaderService.Instance</c> / <c>AppSettings</c> / <c>PluginMarketBridge</c>，
+/// 单测替换成替身即可验证启停、删除、导入的分支；真实实现见 <see cref="PluginAdminSeam"/>。
+/// </summary>
+public interface IPluginAdminSeam
+{
+    /// <summary>扫描插件目录，列出全部插件配置</summary>
+    List<PluginConfig> ScanAll();
+
+    /// <summary>当前被禁用的插件 ID 集合</summary>
+    HashSet<string> DisabledIds();
+
+    /// <summary>改禁用表并热重载：卸载全部 + 按新禁用表重新加载</summary>
+    void SetEnabled(string id, bool enabled);
+
+    /// <summary>卸载单个插件实例（释放 DLL 文件锁）</summary>
+    void Unload(string id);
+
+    /// <summary>从禁用表移除（删除插件时顺带清理）</summary>
+    void ForgetDisabled(string id);
+
+    /// <summary>删除插件目录；失败时返回错误消息供提示</summary>
+    (bool Ok, string? Error) DeleteFolder(string directory);
+
+    /// <summary>导入本地 zip 插件包（解压校验/部署/热加载由桥服务异步完成）</summary>
+    void InstallFromZip(string path);
+
+    /// <summary>该插件是否提供有效的 HTML 设置页（决定卡片上的「设置」入口）</summary>
+    bool HasSettingsPage(PluginConfig config);
+}
+
+/// <summary>
+/// 插件域接缝的真实实现：<see cref="PluginLoaderService"/> + <c>AppSettings.DisabledPlugins</c>
+/// 的薄封装，行为与整改前的 <c>SettingsWindow</c> 分片完全一致。
+/// </summary>
+public sealed class PluginAdminSeam : IPluginAdminSeam
+{
+    private static Settings AppSettings => ((App)System.Windows.Application.Current).AppSettings;
+
+    public List<PluginConfig> ScanAll() => PluginLoaderService.Instance.ScanAllPluginConfigs();
+
+    public HashSet<string> DisabledIds() => AppSettings.DisabledPlugins;
+
+    public void SetEnabled(string id, bool enabled)
+    {
+        var disabled = AppSettings.DisabledPlugins;
+        if (enabled) disabled.Remove(id);
+        else disabled.Add(id);
+        AppSettings.Save();
+
+        PluginLoaderService.Instance.UnloadAll();
+        PluginLoaderService.Instance.LoadAllPlugins(disabled);
+    }
+
+    public void Unload(string id)
+    {
+        try { PluginLoaderService.Instance.UnloadPlugin(id); } catch { }
+    }
+
+    public void ForgetDisabled(string id)
+    {
+        if (!AppSettings.DisabledPlugins.Remove(id)) return;
+        AppSettings.Save();
+    }
+
+    public (bool Ok, string? Error) DeleteFolder(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            return (true, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    public void InstallFromZip(string path) => PluginMarketBridge.InstallFromLocalZip(path);
+
+    public bool HasSettingsPage(PluginConfig config)
+        => string.Equals(config.Mode, "html", StringComparison.OrdinalIgnoreCase)
+           && !string.IsNullOrEmpty(config.SettingsHtml)
+           && !string.IsNullOrEmpty(config.SourceDirectory)
+           && File.Exists(Path.Combine(config.SourceDirectory, config.SettingsHtml));
+}
+
+/// <summary>
+/// 设置-插件页 ViewModel（[UI-2] #72 Stage 4d 第二批）：插件列表 + 启停 + 删除 + 本地导入 +
+/// 插件市场/模块授权入口。
+/// <para>
+/// 整改前这一页由 <c>SettingsWindow.xaml</c> 的 <c>pagePlugins</c> 段 + 插件管理 region
+/// （~205 行命令式代码）实现，零测试覆盖；现在列表与流程在此，外观在
+/// <c>Views/PluginsSettingsPage.xaml</c>，需要 owner 窗口或宿主窗口的四件事
+/// （确认框、提示框、选文件、刷新主窗口面板）由 code-behind 注入。
+/// </para>
+/// </summary>
+public sealed class PluginSettingsViewModel : ViewModelBase
+{
+    private readonly IPluginAdminSeam _seam;
+    private string _emptyText = "";
+
+    public PluginSettingsViewModel(IPluginAdminSeam? seam = null)
+    {
+        _seam = seam ?? new PluginAdminSeam();
+
+        Plugins = new();
+        RefreshCommand = new RelayCommand(Load);
+        ImportCommand = new RelayCommand(Import);
+        OpenMarketCommand = new RelayCommand(() => OpenMarket?.Invoke());
+        OpenModuleAuthCommand = new RelayCommand(() => OpenModuleAuth?.Invoke());
+        DeleteCommand = new RelayCommand(
+            p => Delete(p as PluginRowViewModel),
+            p => p is PluginRowViewModel);
+        OpenPluginSettingsCommand = new RelayCommand(
+            p => { if (p is PluginRowViewModel row) OpenPluginSettings?.Invoke(row.Config); },
+            p => p is PluginRowViewModel { HasSettingsPage: true });
+    }
+
+    /// <summary>插件行列表</summary>
+    public System.Collections.ObjectModel.ObservableCollection<PluginRowViewModel> Plugins { get; }
+
+    /// <summary>「插件目录为空」提示文案</summary>
+    public string EmptyText
+    {
+        get => _emptyText;
+        private set
+        {
+            if (SetProperty(ref _emptyText, value)) OnPropertyChanged(nameof(HasEmptyText));
+        }
+    }
+
+    /// <summary>是否有空态提示</summary>
+    public bool HasEmptyText => !string.IsNullOrEmpty(EmptyText);
+
+    /// <summary>刷新列表</summary>
+    public RelayCommand RefreshCommand { get; }
+
+    /// <summary>导入本地 zip 插件包</summary>
+    public RelayCommand ImportCommand { get; }
+
+    /// <summary>打开插件市场</summary>
+    public RelayCommand OpenMarketCommand { get; }
+
+    /// <summary>打开模块授权窗口（#214 / ADR-0019）</summary>
+    public RelayCommand OpenModuleAuthCommand { get; }
+
+    /// <summary>删除某行插件（参数为 <see cref="PluginRowViewModel"/>）</summary>
+    public RelayCommand DeleteCommand { get; }
+
+    /// <summary>打开某行插件的 HTML 设置页（仅 <see cref="PluginRowViewModel.HasSettingsPage"/> 时可用）</summary>
+    public RelayCommand OpenPluginSettingsCommand { get; }
+
+    /// <summary>删除确认框；未注入时视为已确认</summary>
+    public Func<string, string, bool>? ConfirmDelete { get; set; }
+
+    /// <summary>提示框（注入 <c>(title, message)</c>）</summary>
+    public Action<string, string>? ShowMessage { get; set; }
+
+    /// <summary>选本地插件包；返回 null 表示用户取消</summary>
+    public Func<string?>? PickZipFile { get; set; }
+
+    /// <summary>打开插件市场（宿主窗口无 owner 要求，故为普通动作）</summary>
+    public Action? OpenMarket { get; set; }
+
+    /// <summary>打开模块授权窗口</summary>
+    public Action? OpenModuleAuth { get; set; }
+
+    /// <summary>打开插件设置窗口（参数为插件配置）</summary>
+    public Action<PluginConfig>? OpenPluginSettings { get; set; }
+
+    /// <summary>插件启停/删除后重渲染所有主窗口的原生面板</summary>
+    public Action? RefreshHostPanels { get; set; }
+
+    /// <summary>导航到本页时调用（读列表 + 建行）</summary>
+    public void OnPageShown() => Load();
+
+    /// <summary>读插件目录 + 禁用表，重建列表；无插件时给出空态提示</summary>
+    public void Load()
+    {
+        var configs = _seam.ScanAll();
+        var disabled = _seam.DisabledIds();
+
+        Plugins.Clear();
+        foreach (var cfg in configs)
+        {
+            var row = new PluginRowViewModel(cfg, !disabled.Contains(cfg.Id), _seam.HasSettingsPage(cfg));
+            row.EnabledChanged = OnRowEnabledChanged;
+            Plugins.Add(row);
+        }
+
+        EmptyText = Plugins.Count == 0 ? Lang.T("settings.pluginDirEmpty") : "";
+    }
+
+    /// <summary>导入本地 zip：先选文件，用户取消则什么都不做</summary>
+    public void Import()
+    {
+        var path = PickZipFile?.Invoke();
+        if (string.IsNullOrEmpty(path)) return;
+        _seam.InstallFromZip(path);
+    }
+
+    /// <summary>删除插件：确认 → 卸载实例 → 清禁用表 → 删目录失败即提示 → 重读列表</summary>
+    public void Delete(PluginRowViewModel? row)
+    {
+        if (row == null) return;
+
+        var message = Lang.TF("settings.deletePluginConfirm", row.Config.Name);
+        var title = Lang.T("settings.deletePlugin");
+        if (ConfirmDelete is { } confirm && !confirm(message, title)) return;
+
+        _seam.Unload(row.Id);
+        _seam.ForgetDisabled(row.Id);
+
+        var directory = row.Config.SourceDirectory;
+        if (!string.IsNullOrEmpty(directory))
+        {
+            var (ok, error) = _seam.DeleteFolder(directory);
+            if (!ok)
+            {
+                ShowMessage?.Invoke(
+                    Lang.T("common.deletionFailed"),
+                    Lang.TF("settings.deletePluginFolderFailed", error ?? ""));
+            }
+        }
+
+        Load();
+        RefreshHostPanels?.Invoke();
+    }
+
+    /// <summary>开关变化：写回禁用表并热重载插件，然后重渲染所有主窗口面板</summary>
+    private void OnRowEnabledChanged(PluginRowViewModel row, bool enabled)
+    {
+        _seam.SetEnabled(row.Id, enabled);
+        RefreshHostPanels?.Invoke();
+    }
+}
