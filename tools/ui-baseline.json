@@ -36,18 +36,18 @@
                       "src/SideDesk/Views/AIChatDialog.cs":  944,
                       "src/SideDesk/Views/ExtensionEditorWindow.cs":  562,
                       "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs":  861,
-                      "src/SideDesk/Views/MainWindow.xaml.cs":  2296,
+                      "src/SideDesk/Views/MainWindow.xaml.cs":  2035,
                       "src/SideDesk/Views/QuickGroupDialogs.cs":  581,
                       "src/SideDesk/Views/SettingsWindow.DataTemplates.cs":  583,
                       "src/SideDesk/Views/SettingsWindow.LlmKeys.cs":  627,
                       "src/SideDesk/Views/SettingsWindow.MyData.cs":  1258,
-                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  6793,
+                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  6585,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  285,
+                       "uiInstance":  279,
                        "uiMessageBox":  131,
                        "uiBareDialog":  17,
-                       "bareWindowSubclass":  38
+                       "bareWindowSubclass":  37
                    }
 }

@@ -1,6 +1,7 @@
 ﻿// ============================================================================
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
-// 已拆 partial：ApiKey / HtmlPlugins / LlmKeys / MyData
+// 已拆 partial：HtmlPlugins / LlmKeys / MyData
+// 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -208,7 +209,7 @@ namespace SideDesk
                 case 12: pageLlmKeys.Visibility = Visibility.Visible; RefreshLlmKeysPage(); break;
                 case 13: pageShortcuts.Visibility = Visibility.Visible; break;
                 case 14: pageAbout.Visibility = Visibility.Visible; break;
-                case 15: pageDeveloper.Visibility = Visibility.Visible; RefreshApiKeyPage(); break;
+                case 15: pageDeveloper.Visibility = Visibility.Visible; pageDeveloper.ViewModel.OnPageShown(); break;
             }
         }
 
@@ -307,221 +308,12 @@ namespace SideDesk
                 navList.SelectedIndex = index;
         }
 
-        #region 开发者测试面板
-
-        private int _f12Count;
-        private bool _devTestRevealed;
-
-        /// <summary>在开发者页面连按 10 次 F12 显示隐藏测试面板</summary>
+        /// <summary>F12 转发给开发者页：该页连按 10 次揭示隐藏测试面板（计数与可见性判断在页面 ViewModel 内）</summary>
         private void SettingsWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.F12) return;
-            if (pageDeveloper == null || pageDeveloper.Visibility != Visibility.Visible) return;
-            if (_devTestRevealed) return;
-
-            _f12Count++;
-            if (_f12Count >= 10)
-            {
-                _devTestRevealed = true;
-                RevealDevTestPanel();
-            }
+            if (e.Key != Key.F12 || pageDeveloper is null) return;
+            pageDeveloper.ViewModel.OnF12Pressed();
         }
-
-        private void RevealDevTestPanel()
-        {
-            BuildNotificationTestPanel();
-            devTestHost.Visibility = Visibility.Visible;
-        }
-
-        /// <summary>构建通知系统测试面板：每种通知类型一个发送按钮</summary>
-        private void BuildNotificationTestPanel()
-        {
-            devTestHost.Children.Clear();
-
-            devTestHost.Children.Add(MakeSectionHeader(Framework.Lang.T("settings.notificationSystemTest"), Framework.Lang.T("settings.notificationTestHint")));
-
-            // 显示模式
-            devTestHost.Children.Add(MakeTestSection(Framework.Lang.T("common.displayMode"), new (string, Action)[]
-            {
-                (Framework.Lang.T("settings.bannerNotification"), () => Send(n => { n.Title = Framework.Lang.T("settings.bannerNotification"); n.Body = Framework.Lang.T("settings.demoBannerText"); })),
-                (Framework.Lang.T("settings.popupDialogAlert"), () => Send(n => {
-                    n.Title = Framework.Lang.T("settings.importantReminder"); n.Body = Framework.Lang.T("settings.demoPopupText");
-                    n.DisplayMode = NotificationDisplayMode.Alert;
-                    n.Buttons = new List<NotificationAction> { Act("open_url", Framework.Lang.T("common.viewDetails"), ("url", "https://www.baidu.com")), Act("dismiss", Framework.Lang.T("common.close")) };
-                })),
-                (Framework.Lang.T("settings.silentNotificationDemo"), () => Send(n => {
-                    n.Title = Framework.Lang.T("settings.silentNotification"); n.Body = Framework.Lang.T("settings.silentNotificationHint");
-                    n.DisplayMode = NotificationDisplayMode.Silent;
-                })),
-            }));
-
-            // 时效与优先级
-            devTestHost.Children.Add(MakeTestSection(Framework.Lang.T("settings.expiryPriority"), new (string, Action)[]
-            {
-                (Framework.Lang.T("settings.persistentNotificationDemo"), () => Send(n => { n.Title = Framework.Lang.T("settings.persistentNotification"); n.Body = Framework.Lang.T("settings.persistentNotificationHint"); n.Timeout = 0; })),
-                (Framework.Lang.T("settings.highPrioritySound"), () => Send(n => { n.Title = Framework.Lang.T("settings.urgentNotification"); n.Body = Framework.Lang.T("settings.priorityCriticalPlaysA"); n.Priority = NotificationPriority.Critical; n.Sound = true; })),
-                (Framework.Lang.T("settings.lowPriority"), () => Send(n => { n.Title = Framework.Lang.T("settings.lowPriorityNotification"); n.Body = Framework.Lang.T("settings.lowPriorityHint"); n.Priority = NotificationPriority.Low; })),
-                (Framework.Lang.T("settings.testBurstSend"), SendBurst),
-            }));
-
-            // 外观
-            devTestHost.Children.Add(MakeTestSection(Framework.Lang.T("common.appearance"), new (string, Action)[]
-            {
-                (Framework.Lang.T("settings.customColor"), () => Send(n => { n.Title = Framework.Lang.T("settings.customColors"); n.Body = Framework.Lang.T("settings.colorCustomHint"); n.BackgroundColor = "#1a1a2e"; n.TextColor = "#e94560"; })),
-                (Framework.Lang.T("settings.largeImageNotification"), () => Send(n => { n.Title = Framework.Lang.T("settings.largeImageNotification"); n.Body = Framework.Lang.T("settings.showAnImageAt"); n.LargeImage = "https://picsum.photos/400/160"; })),
-                (Framework.Lang.T("settings.testProgressNotification"), SendProgress),
-            }));
-
-            // Action 按钮
-            devTestHost.Children.Add(MakeTestSection(Framework.Lang.T("settings.actionButton"), new (string, Action)[]
-            {
-                ("open_url", () => Send(n => { n.Title = Framework.Lang.T("notification.openWebPage"); n.Body = Framework.Lang.T("settings.demoOpenBaiduButton"); n.Buttons = new List<NotificationAction> { Act("open_url", Framework.Lang.T("settings.openBaiduLabel"), ("url", "https://www.baidu.com")) }; })),
-                ("open_webview", () => Send(n => { n.Title = Framework.Lang.T("settings.embeddedWebWindow"); n.Body = Framework.Lang.T("settings.notifyActionOpenBaidu"); n.Buttons = new List<NotificationAction> { Act("open_webview", Framework.Lang.T("settings.openWebWindowLabel"), ("url", "https://www.baidu.com"), ("title", Framework.Lang.T("common.web"))) }; })),
-                ("open_settings", () => Send(n => { n.Title = Framework.Lang.T("settings.openSettings"); n.Body = Framework.Lang.T("settings.notifyActionOpenAppearance"); n.Buttons = new List<NotificationAction> { Act("open_settings", Framework.Lang.T("settings.goToSettingsLabel"), ("tab", "appearance")) }; })),
-                ("open_file", () => Send(n => { n.Title = Framework.Lang.T("notification.openFile"); n.Body = Framework.Lang.T("settings.notifyActionOpenNotepad"); n.Buttons = new List<NotificationAction> { Act("open_file", Framework.Lang.T("settings.openNotepadLabel"), ("filePath", "notepad.exe")) }; })),
-                ("show_file_location", () => Send(n => { n.Title = Framework.Lang.T("settings.locateFile"); n.Body = Framework.Lang.T("settings.showInExplorer"); n.Buttons = new List<NotificationAction> { Act("show_file_location", Framework.Lang.T("common.locate"), ("filePath", AppDomain.CurrentDomain.BaseDirectory + "SideDesk.exe")) }; })),
-                ("show_messagebox", () => Send(n => { n.Title = Framework.Lang.T("common.messageBox"); n.Body = Framework.Lang.T("settings.notifyActionCustomButtons");
-                    var subBtns = new Newtonsoft.Json.Linq.JArray
-                    {
-                        new Newtonsoft.Json.Linq.JObject { ["label"] = Framework.Lang.T("common.alright"), ["type"] = "dismiss" },
-                        new Newtonsoft.Json.Linq.JObject { ["label"] = Framework.Lang.T("common.cancel"), ["type"] = "dismiss" }
-                    };
-                    n.Buttons = new List<NotificationAction> { Act("show_messagebox", Framework.Lang.T("settings.showMessageBoxLabel"), ("message", Framework.Lang.T("settings.notificationTriggeredMessageBox")), ("buttons", subBtns)) }; })),
-                ("run_command", () => Send(n => { n.Title = Framework.Lang.T("settings.runCommand"); n.Body = Framework.Lang.T("settings.runACommandIn"); n.Buttons = new List<NotificationAction> { Act("run_command", Framework.Lang.T("common.run"), ("command", "echo hello > %TEMP%\\notif_test.txt"), ("runInBackground", true)) }; })),
-                ("input_reply", () => Send(n => { n.Title = Framework.Lang.T("settings.quickReply"); n.Body = Framework.Lang.T("settings.notifyActionReply"); n.Buttons = new List<NotificationAction> { Act("input_reply", Framework.Lang.T("common.reply"), ("placeholder", Framework.Lang.T("settings.demoReplyPlaceholder")), ("replyActionId", "test_reply")) }; })),
-                ("snooze", () => Send(n => { n.Title = Framework.Lang.T("settings.remindLater"); n.Body = Framework.Lang.T("settings.notifyActionRemindLater"); n.Buttons = new List<NotificationAction> { Act("snooze", Framework.Lang.T("settings.remindInOneMinute"), ("snoozeInterval", 1)) }; })),
-                ("dismiss", () => Send(n => { n.Title = Framework.Lang.T("settings.closable"); n.Body = Framework.Lang.T("settings.notifyActionDismiss"); n.Buttons = new List<NotificationAction> { Act("dismiss", Framework.Lang.T("common.gotIt")) }; })),
-            }));
-
-            // 点击主体 (click_main)
-            devTestHost.Children.Add(MakeTestSection(Framework.Lang.T("settings.clickBodyClickMain"), new (string, Action)[]
-            {
-                (Framework.Lang.T("settings.notificationClickWebHint"), () => Send(n => { n.Title = Framework.Lang.T("settings.demoOpenBaidu"); n.Body = Framework.Lang.T("settings.notificationClickBodyHint"); n.ClickMain = Act("open_url", null, ("url", "https://www.baidu.com")); })),
-            }));
-        }
-
-        /// <summary>发送一条测试通知（默认 Banner 模式）</summary>
-        private static void Send(Action<NotificationPayload> configure)
-        {
-            var n = new NotificationPayload();
-            configure(n);
-            NotificationService.Instance.Enqueue(n);
-        }
-
-        /// <summary>构造一个通知动作</summary>
-        private static NotificationAction Act(string type, string? label, params (string key, object value)[] payload)
-        {
-            var action = new NotificationAction { Type = type, Label = label };
-            if (payload.Length > 0)
-            {
-                action.Payload = new Dictionary<string, object>();
-                foreach (var (k, v) in payload) action.Payload[k] = v;
-            }
-            return action;
-        }
-
-        /// <summary>连发 5 条通知，验证队列限流（最多同时 3 条）</summary>
-        private static void SendBurst()
-        {
-            for (int i = 1; i <= 5; i++)
-            {
-                var n = new NotificationPayload { Title = Framework.Lang.TF("settings.batchNotification", i), Body = Framework.Lang.TF("settings.itemVerifyingRateLimit", i) };
-                NotificationService.Instance.Enqueue(n);
-            }
-        }
-
-        /// <summary>发送一条进度通知并模拟进度推进</summary>
-        private void SendProgress()
-        {
-            var groupId = "test-progress-" + Guid.NewGuid().ToString("N").Substring(0, 6);
-            Send(n =>
-            {
-                n.Title = Framework.Lang.T("settings.downloadingFiles");
-                n.Body = "0%";
-                n.GroupId = groupId;
-                n.Progress = 0;
-                n.Timeout = 0;
-            });
-
-            int progress = 0;
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-            timer.Tick += (s, e) =>
-            {
-                progress += 10;
-                if (progress > 100)
-                {
-                    timer.Stop();
-                    return;
-                }
-                NotificationService.Instance.UpdateProgress(groupId, progress, progress >= 100 ? Framework.Lang.T("settings.downloadCompleteEmoji") : $"{progress}%");
-                if (progress >= 100) timer.Stop();
-            };
-            timer.Start();
-        }
-
-        /// <summary>测试面板分区标题</summary>
-        private StackPanel MakeSectionHeader(string title, string subtitle)
-        {
-            var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-            sp.Children.Add(new TextBlock
-            {
-                Text = title,
-                FontSize = (double)FindResource("FontSizeNormal"),
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain")
-            });
-            sp.Children.Add(new TextBlock
-            {
-                Text = subtitle,
-                FontSize = (double)FindResource("FontSizeSmall"),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 4, 0, 0)
-            });
-            return sp;
-        }
-
-        /// <summary>测试分区卡片：标题 + 按钮网格</summary>
-        private Border MakeTestSection(string title, (string label, Action action)[] buttons)
-        {
-            var wrap = new WrapPanel();
-            foreach (var (label, action) in buttons)
-            {
-                var btn = new Button
-                {
-                    Content = label,
-                    Style = (Style)FindResource("GhostButtonStyle"),
-                    Padding = new Thickness(12, 6, 12, 6),
-                    Margin = new Thickness(0, 0, 8, 8)
-                };
-                var act = action;
-                btn.Click += (s, e) => act();
-                wrap.Children.Add(btn);
-            }
-
-            var stack = new StackPanel();
-            stack.Children.Add(new TextBlock
-            {
-                Text = title,
-                FontSize = (double)FindResource("FontSizeNormal"),
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 0, 0, 10)
-            });
-            stack.Children.Add(wrap);
-
-            return new Border
-            {
-                Background = (Brush)FindResource("BrushInputBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.ThemeTokens.Radius(8),
-                Padding = new Thickness(16),
-                Margin = new Thickness(0, 0, 0, 12),
-                Child = stack
-            };
-        }
-
-        #endregion
 
         #region 账户 / 云同步
 
