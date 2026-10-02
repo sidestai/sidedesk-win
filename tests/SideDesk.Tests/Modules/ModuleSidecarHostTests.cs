@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using SideDesk.Services.Modules;
@@ -133,5 +134,48 @@ public class ModuleSidecarHostTests
         Assert.Equal(SidecarFailureKind.Exited, ex.Kind);   // 不是 HandshakeTimeout —— 死因要如实
         Assert.True(ex.Recoverable);
         Assert.Contains("diag-line-2", ex.StderrTail);
+    }
+
+    /// <summary>接管声明（ADR-0019 §3 / #214）：initialize 的 supersedes 必须原样透传到校验钩子，
+    /// 且宿主自己也要持有它（UI/审计要能读到「这个模块想接管什么」）。</summary>
+    [Fact]
+    public async Task 接管声明_握手透传到校验钩子与宿主属性()
+    {
+        using var host = CreateHost("supersede");
+        IReadOnlyList<string>? seenProvided = null, seenSupersedes = null;
+        host.CapabilityValidator = (_, provided, supersedes) =>
+        {
+            seenProvided = provided;
+            seenSupersedes = supersedes;
+        };
+
+        await host.StartAsync(handshakeTimeoutMs: 15000);
+
+        Assert.Equal(SidecarState.Ready, host.State);
+        Assert.Contains("pomodoro.state", seenProvided!);
+        Assert.Equal(new[] { "pomodoro.state" }, seenSupersedes!);
+        Assert.Equal(new[] { "pomodoro.state" }, host.DeclaredSupersedes);
+    }
+
+    /// <summary>未确认的接管必须在校验钩子处显形为 HandshakeRejected（不重试）——
+    /// 这是「接管需用户确认」的真正落点：不是 UI 提示，而是握手失败。</summary>
+    [Fact]
+    public async Task 接管未确认_握手按被拒显形()
+    {
+        using var host = CreateHost("supersede");
+        host.CapabilityValidator = (declared, provided, supersedes) =>
+        {
+            var errors = CapabilityRegistry.Validate("fake-module", declared, provided, supersedes,
+                (_, _) => false);   // 用户尚未确认
+            if (errors.Count > 0)
+                throw new ModuleSidecarException(SidecarFailureKind.HandshakeRejected,
+                    string.Join("; ", errors), recoverable: false, string.Join("\n", host.StderrTailLines()));
+        };
+
+        var ex = await Assert.ThrowsAsync<ModuleSidecarException>(
+            () => host.StartAsync(handshakeTimeoutMs: 15000));
+        Assert.Equal(SidecarFailureKind.HandshakeRejected, ex.Kind);
+        Assert.False(ex.Recoverable);
+        Assert.Contains("capability_supersede_pending", ex.Message);
     }
 }

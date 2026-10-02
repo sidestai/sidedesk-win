@@ -72,13 +72,40 @@ public static class CapabilityRegistry
     }
 
     /// <summary>
+    /// 查某能力的提供方（未登记 → null）。用于接管确认 UI 展示「原提供方是谁」
+    /// （ADR-0019 §3：#214 的确认交互必须让用户看到接管的是谁的能力）。
+    /// </summary>
+    public static string? ProviderOf(string capability)
+    {
+        if (_entries.Value.TryGetValue(capability, out var exact)) return exact.Provider;
+        foreach (var kv in _entries.Value)
+            if (kv.Key.EndsWith(".*", StringComparison.Ordinal)
+                && capability.StartsWith(kv.Key[..^1], StringComparison.Ordinal))
+                return kv.Value.Provider;
+        return null;
+    }
+
+    /// <summary>
     /// 握手期校验（ADR-0018 §3 / ADR-0019 §2）：declared ⊆ 注册表；provided ⊆ 注册表
     /// **且 provider == moduleId**。返回错误消息列表（空 = 通过）——调用方决定失败形态
     /// （ModuleSidecarHost 的握手路径转 HandshakeRejected）。
+    ///
+    /// <para><b>接管（ADR-0019 §3，#214）</b>：<paramref name="supersedes"/> 里列出的能力允许
+    /// provider 不是自己，但**必须有用户确认**——由 <paramref name="supersedeConsent"/> 回答
+    /// 「该模块对该能力是否已获接管确认」。未确认时报 <c>capability_supersede_pending</c>，
+    /// 与 <c>capability_not_declared</c> 区分开：前者是「声明了接管但没问用户」，后者是「根本没声明」。
+    /// 确认查询由调用方注入——注册表保持无状态，不反向依赖授权存储（ADR-0019 §5 同判据两实现）。</para>
     /// </summary>
-    public static IReadOnlyList<string> Validate(string moduleId, IReadOnlyList<string> declared, IReadOnlyList<string> provided)
+    public static IReadOnlyList<string> Validate(
+        string moduleId,
+        IReadOnlyList<string> declared,
+        IReadOnlyList<string> provided,
+        IReadOnlyList<string>? supersedes = null,
+        Func<string, string, bool>? supersedeConsent = null)
     {
         var errors = new List<string>();
+        var claims = new HashSet<string>(supersedes ?? Array.Empty<string>(), StringComparer.Ordinal);
+
         foreach (var c in declared)
             if (!IsCovered(c))
                 errors.Add($"capability_not_declared: '{c}' 不在宿主能力注册表内（模块不得自行发明能力，ADR-0019 §1）");
@@ -98,11 +125,31 @@ public static class CapabilityRegistry
                     if (key.EndsWith(".*", StringComparison.Ordinal) && c.StartsWith(key[..^1], StringComparison.Ordinal))
                     { hit = key; break; }
             var provider = hit != null ? _entries.Value[hit].Provider : "";
-            if (provider != moduleId)
-                errors.Add(provider == "host"
-                    ? $"capability_not_declared: provides '{c}' 是宿主能力（只能消费，不能提供）"
-                    : $"capability_not_declared: provides '{c}' 的提供方是 '{provider}'，不是 '{moduleId}'（一个能力一个提供方）");
+            if (provider == moduleId) continue;
+
+            if (provider == "host")
+            {
+                errors.Add($"capability_not_declared: provides '{c}' 是宿主能力（只能消费，不能提供）");
+                continue;
+            }
+            if (claims.Contains(c))
+            {
+                // 声明了接管：用户确认过才生效，否则「待确认」（不是「未声明」——UI 要能把这两种分开处理）
+                if (supersedeConsent != null && supersedeConsent(moduleId, c)) continue;
+                errors.Add($"capability_supersede_pending: provides '{c}' 的提供方是 '{provider}'，" +
+                           "本模块声明接管但用户尚未确认（ADR-0019 §3）");
+            }
+            else
+            {
+                errors.Add($"capability_not_declared: provides '{c}' 的提供方是 '{provider}'，不是 '{moduleId}'（一个能力一个提供方）");
+            }
         }
+
+        // 声明了接管却没在 provides 里提供该能力 = 无意义声明（用户会看到一条永远不生效的接管）
+        foreach (var c in claims)
+            if (!provided.Any(p => string.Equals(p, c, StringComparison.Ordinal)))
+                errors.Add($"capability_supersede_invalid: supersedes 声明了 '{c}' 但 provides 里没有它——接管需同时提供该能力");
+
         return errors;
     }
 }

@@ -1,11 +1,11 @@
 ﻿{
     "_readme":  "check-ui-decoupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
-    "generatedAt":  "2026-10-01",
+    "generatedAt":  "2026-10-02",
     "freezeThreshold":  500,
     "newFileCeiling":  800,
     "fileLines":  {
                       "src/SideDesk/App.xaml.cs":  2930,
-                      "src/SideDesk/AppBarWindow.cs":  598,
+                      "src/SideDesk/AppBarWindow.cs":  574,
                       "src/SideDesk/Controls/ModuleControl.cs":  669,
                       "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  673,
                       "src/SideDesk/Controls/NativeModePanel.Countdown.cs":  624,
@@ -24,12 +24,10 @@
                       "src/SideDesk/Services/CloudDriveService.cs":  562,
                       "src/SideDesk/Services/CloudSyncService.cs":  2959,
                       "src/SideDesk/Services/DataPollingService.cs":  2339,
-                      "src/SideDesk/Services/FaviconService.cs":  520,
+                      "src/SideDesk/Services/FaviconService.cs":  518,
                       "src/SideDesk/Services/HttpServerService.cs":  616,
                       "src/SideDesk/Services/KeyboardHookService.cs":  552,
                       "src/SideDesk/Services/LocalDbService.cs":  1632,
-                      "src/SideDesk/Services/Modules/ModuleSidecarHost.cs":  520,
-                      "src/SideDesk/Services/Plugins/HtmlPluginHost.cs":  525,
                       "src/SideDesk/Services/QuickGroupUIService.cs":  1283,
                       "src/SideDesk/Services/QuickGroupUIService.PanelBuilding.cs":  536,
                       "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs":  786,
@@ -43,7 +41,7 @@
                       "src/SideDesk/Views/SettingsWindow.DataTemplates.cs":  583,
                       "src/SideDesk/Views/SettingsWindow.LlmKeys.cs":  627,
                       "src/SideDesk/Views/SettingsWindow.MyData.cs":  1370,
-                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  6799,
+                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  6793,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {

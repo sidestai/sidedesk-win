@@ -956,6 +956,8 @@
                                 ToolTip="{l:T settings.importLocalZipHint}">
                             <emoji:TextBlock Text="{l:T settings.importPlugin}"/>
                         </Button>
+                        <Button Content="{l:T settings.moduleAuthOpen}" Click="OpenModuleAuth_Click" Margin="8,0,0,0"
+                                Style="{StaticResource GhostButtonStyle}" Padding="12,6"/>
                     </StackPanel>
 
                     <StackPanel x:Name="pluginListPanel"/>

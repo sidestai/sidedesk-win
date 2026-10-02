@@ -3,5 +3,6 @@
   "protocolVersion": "sidecar/v1",
   "moduleId": "pomodoro",
   "capabilities": [ "timer.*", "config.*" ],
-  "provides": [ "pomodoro.state" ]
+  "provides": [ "pomodoro.state" ],
+  "supersedes": [ ]
 }

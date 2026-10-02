@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,7 +43,7 @@ public enum SidecarState { NotStarted, Starting, Ready, Exited }
 /// <para><b>stderr 纪律</b>（ADR-0018 §1）：stderr 专供诊断；宿主保留末尾若干行，崩溃时经
 /// <see cref="ModuleSidecarException.StderrTail"/> 交给调用方/日志。</para>
 /// </summary>
-public sealed class ModuleSidecarHost : IDisposable
+public sealed partial class ModuleSidecarHost : IDisposable
 {
     /// <summary>协议版本闸（ADR-0018 §3）：不认识即拒绝，不静默降级。</summary>
     public const string ProtocolVersion = "sidecar/v1";
@@ -64,28 +63,11 @@ public sealed class ModuleSidecarHost : IDisposable
     private string _moduleId = "";
     private bool _disposed;
 
-    /// <summary>握手期等待模块第一帧 initialize 的信箱（ADR-0018 §3：模块必须先发它）。非 null 仅限握手窗口。</summary>
-    private volatile TaskCompletionSource<InitFrame>? _initAwaiter;
-
-    /// <summary>
-    /// 模块第一帧 initialize 的载荷（ADR-0018 §3：模块 id、协议版本、声明/提供的能力）。
-    /// Id 是该请求的 wire id，宿主的 result 回包要原样带回。
-    /// </summary>
-    private sealed record InitFrame(
-        string Id, string? ProtocolVersion, string? ModuleId,
-        IReadOnlyList<string> Capabilities, IReadOnlyList<string> Provides);
-
     /// <summary>当前状态（线程安全）。</summary>
     public SidecarState State => (SidecarState)Volatile.Read(ref _state);
 
     /// <summary>握手成功的模块 id（initialize 的 params.moduleId）。</summary>
     public string ModuleId => _moduleId;
-
-    /// <summary>模块在 initialize 里声明的能力（ADR-0019 的注册表校验属后续批次，此处先保真持有）。</summary>
-    public IReadOnlyList<string> DeclaredCapabilities { get; private set; } = Array.Empty<string>();
-
-    /// <summary>模块在 initialize 里声明提供的能力（provides）。</summary>
-    public IReadOnlyList<string> ProvidedCapabilities { get; private set; } = Array.Empty<string>();
 
     /// <summary>进程退出（崩溃/正常）。宿主在此把所有 pending 以 Exited 完成（硬规则 2）。</summary>
     public event Action<int>? Exited;
@@ -117,13 +99,6 @@ public sealed class ModuleSidecarHost : IDisposable
     {
         lock (_subscribedTopics) return _subscribedTopics.Count == 0 || _subscribedTopics.Contains(topic);
     }
-
-    /// <summary>
-    /// 能力子集校验钩子（ADR-0018 §3 / ADR-0019 §2）：握手末尾（转 Ready 前）调用，
-    /// 抛出的 <see cref="ModuleSidecarException"/> 走既有失败路径（回收进程、不留孤儿）。
-    /// 宿主不知道注册表——由调用方（如 PomodoroModuleService）接到 CapabilityRegistry。
-    /// </summary>
-    public Action<IReadOnlyList<string>, IReadOnlyList<string>>? CapabilityValidator { get; set; }
 
     /// <summary>
     /// 宿主能力 API Bus（ADR-0019 §2 调用时刻 / #162）：Ready 后模块上行 method 请求经此路由
@@ -267,9 +242,10 @@ public sealed class ModuleSidecarHost : IDisposable
             _moduleId = init.ModuleId!;
             DeclaredCapabilities = init.Capabilities;
             ProvidedCapabilities = init.Provides;
+            DeclaredSupersedes = init.Supersedes;
 
             // 能力子集校验（ADR-0019 §2 握手时刻）：未挂校验器 = 不校验（FakeModule 等测试夹具）
-            CapabilityValidator?.Invoke(DeclaredCapabilities, ProvidedCapabilities);
+            CapabilityValidator?.Invoke(DeclaredCapabilities, ProvidedCapabilities, DeclaredSupersedes);
 
             WriteFrameAsync(new { jsonrpc = "2.0", id = init.Id, result = (object)new { protocolVersion = ProtocolVersion } });
         }
@@ -277,35 +253,6 @@ public sealed class ModuleSidecarHost : IDisposable
         {
             _initAwaiter = null;
         }
-    }
-
-    /// <summary>从 initialize 请求帧提取载荷（在 OnRequest 线程上做，避免 JsonElement 出借用期问题）。</summary>
-    private static InitFrame ParseInitFrame(System.Text.Json.JsonElement root)
-    {
-        var id = root.TryGetProperty("id", out var i) && i.ValueKind == System.Text.Json.JsonValueKind.String
-            ? i.GetString() ?? "" : "";
-        var p = root.TryGetProperty("params", out var pp) ? pp : default;
-
-        string? pv = null, mid = null;
-        if (p.ValueKind == System.Text.Json.JsonValueKind.Object)
-        {
-            if (p.TryGetProperty("protocolVersion", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String)
-                pv = v.GetString();
-            if (p.TryGetProperty("moduleId", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.String)
-                mid = m.GetString();
-        }
-        return new InitFrame(id, pv, mid, ReadStringArray(p, "capabilities"), ReadStringArray(p, "provides"));
-    }
-
-    private static IReadOnlyList<string> ReadStringArray(System.Text.Json.JsonElement p, string name)
-    {
-        if (p.ValueKind != System.Text.Json.JsonValueKind.Object
-            || !p.TryGetProperty(name, out var arr) || arr.ValueKind != System.Text.Json.JsonValueKind.Array)
-            return Array.Empty<string>();
-        return arr.EnumerateArray()
-            .Where(e => e.ValueKind == System.Text.Json.JsonValueKind.String)
-            .Select(e => e.GetString()!)
-            .ToList();
     }
 
     // ---------- 帧泵 ----------

@@ -3,5 +3,6 @@
   "protocolVersion": "sidecar/v1",
   "moduleId": "dsh",
   "capabilities": [],
-  "provides": [ "dsh.state" ]
+  "provides": [ "dsh.state" ],
+  "supersedes": [ ]
 }

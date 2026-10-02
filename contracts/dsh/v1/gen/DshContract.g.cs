@@ -16,6 +16,12 @@ internal static class DshContract
     public static readonly string[] Capabilities = {  };
     /// <summary>模块提供的能力（握手 initialize.params.provides）。</summary>
     public static readonly string[] Provides = { "dsh.state" };
+    /// <summary>
+    /// 本模块显式接管的能力（握手 initialize.params.supersedes，ADR-0019 §3）：
+    /// 列表内的能力允许提供方不是自己——但**必须用户确认**（ModuleAuthorizationStore 的接管记录），
+    /// 未确认时握手按 capability_supersede_pending 拒绝。空 = 不接管任何他人能力。
+    /// </summary>
+    public static readonly string[] Supersedes = {  };
 
     /// <summary>方法名（dsh.methods.schema.json 的 properties 键）。</summary>
     public static class Methods

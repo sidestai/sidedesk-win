@@ -85,9 +85,11 @@ public sealed class DshModuleService : IDisposable
             host.Exited += _ => OnExited("模块进程退出");
             // 能力子集校验（ADR-0019 §2 握手时刻）：违约即 HandshakeRejected（确定性，不重试）
             host.ApiBus = ModuleApiBus.Default;
-            host.CapabilityValidator = (declared, provided) =>
+            host.CapabilityValidator = (declared, provided, supersedes) =>
             {
-                var errors = CapabilityRegistry.Validate("dsh", declared, provided);
+                var errors = CapabilityRegistry.Validate("dsh", declared, provided, supersedes,
+                    // 接管是否生效看用户确认记录（ADR-0019 §3）：注册表保持无状态，确认查询在此注入
+                    (moduleId, capability) => ModuleAuthorizationStore.GetSupersedeConsent(moduleId, capability) != null);
                 if (errors.Count > 0)
                     throw new ModuleSidecarException(SidecarFailureKind.HandshakeRejected,
                         string.Join("; ", errors),

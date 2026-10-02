@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（37 条）
+## de（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -31,6 +31,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -44,7 +59,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（37 条）
+## es（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -73,6 +88,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -86,7 +116,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（37 条）
+## fr（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -115,6 +145,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -128,7 +173,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（37 条）
+## it（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -157,6 +202,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -170,7 +230,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（37 条）
+## ja（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -199,6 +259,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -212,7 +287,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（37 条）
+## ko（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -241,6 +316,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -254,7 +344,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（37 条）
+## pl（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -283,6 +373,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -296,7 +401,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（37 条）
+## pt-BR（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -325,6 +430,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -338,7 +458,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（37 条）
+## ru（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -367,6 +487,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -380,7 +515,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（37 条）
+## tr（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -409,6 +544,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -422,7 +572,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（37 条）
+## zh-TW（52 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -451,6 +601,21 @@
 | `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
 | `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
 | `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
