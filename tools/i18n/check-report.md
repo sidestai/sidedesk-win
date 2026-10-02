@@ -19,9 +19,9 @@
 | zh-TW | 1838 |
 | keymap 语义键(唯一) | 1838 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 113）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 108）
 
-### INFO（113）
+### INFO（108）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -37,12 +37,10 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
 - [检查4] 词典键未被静态引用（可能动态拼接）: cloudDrive.addCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
-- [检查4] 词典键未被静态引用（可能动态拼接）: common.description
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.properties
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.success
-- [检查4] 词典键未被静态引用（可能动态拼接）: common.targetUrl
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.usageAnalysis
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariableOrWildcard
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariablesToAggregate
@@ -105,8 +103,6 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.editCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterTargetUrlFirst
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterUrl
-- [检查4] 词典键未被静态引用（可能动态拼接）: settings.extractFormatOptional
-- [检查4] 词典键未被静态引用（可能动态拼接）: settings.extractRegexOptional
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.iconEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.jsonFilter
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noAvailableBrowser
@@ -115,7 +111,6 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.s3Edit
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingDisabled
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.softwareRenderingEnabled
-- [检查4] 词典键未被静态引用（可能动态拼接）: settings.templateName
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.voiceHotkeyDuplicate
 - [检查4] 词典键未被静态引用（可能动态拼接）: sticky.switchToPreview
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent

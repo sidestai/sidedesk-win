@@ -36,6 +36,7 @@
                       "src/SideDesk/ViewModels/AppearanceSettingsViewModel.cs":  540,
                       "src/SideDesk/ViewModels/FriendsSettingsViewModel.cs":  599,
                       "src/SideDesk/ViewModels/LlmKeysSettingsViewModel.cs":  615,
+                      "src/SideDesk/ViewModels/ModulesSettingsViewModel.cs":  556,
                       "src/SideDesk/ViewModels/ProgramManagerSettingsViewModel.cs":  537,
                       "src/SideDesk/ViewModels/TeamsSettingsViewModel.cs":  602,
                       "src/SideDesk/Views/AddShortcutDialog.xaml.cs":  523,
@@ -44,14 +45,13 @@
                       "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs":  861,
                       "src/SideDesk/Views/MainWindow.xaml.cs":  2035,
                       "src/SideDesk/Views/QuickGroupDialogs.cs":  581,
-                      "src/SideDesk/Views/SettingsWindow.DataTemplates.cs":  583,
                       "src/SideDesk/Views/SettingsWindow.MyData.cs":  1258,
-                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  3274,
+                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  2757,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  203,
-                       "uiMessageBox":  102,
+                       "uiInstance":  189,
+                       "uiMessageBox":  93,
                        "uiBareDialog":  14,
                        "bareWindowSubclass":  37
                    }
