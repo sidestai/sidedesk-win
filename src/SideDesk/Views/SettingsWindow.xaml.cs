@@ -2,7 +2,7 @@
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
-// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -166,7 +166,6 @@ namespace SideDesk
             // 团队切换下拉框
             RefreshCorpSelector();
 
-            InitUpdateUI();
         }
 
         private void Nav_Changed(object sender, SelectionChangedEventArgs e)
@@ -209,7 +208,7 @@ namespace SideDesk
                 case 11: pageMyData.Visibility = Visibility.Visible; RefreshMyDataPage(); break;
                 case 12: pageLlmKeys.Visibility = Visibility.Visible; pageLlmKeys.ViewModel.OnPageShown(); break;
                 case 13: pageShortcuts.Visibility = Visibility.Visible; break;
-                case 14: pageAbout.Visibility = Visibility.Visible; break;
+                case 14: pageAbout.Visibility = Visibility.Visible; pageAbout.ViewModel.OnPageShown(); break;
                 case 15: pageDeveloper.Visibility = Visibility.Visible; pageDeveloper.ViewModel.OnPageShown(); break;
             }
         }
@@ -3755,8 +3754,6 @@ namespace SideDesk
                 _app.AppSettings.Language = tag;
                 _app.AppSettings.Save();
                 Framework.Lang.Apply(tag);
-                // 语言切换后同步支持链接显隐（仅中文语言显示）
-                ApplySupportLinksVisibility();
                 // 语言切换后重建配色主题下拉（中文时显示中文翻译）
                 RefreshCustomThemeCombo();
             }
@@ -5065,185 +5062,6 @@ namespace SideDesk
 
         #endregion
 
-        #region 自动更新
-
-        private UpdateInfo? _newVersionUpdateInfo;
-        private bool _isCheckingUpdate;
-        private bool _isDownloadingUpdate;
-        private bool _updateEventsSubscribed;
-
-        /// <summary>支持链接（联系客服 / 功能建议&微屏社区）仅中文语言（zh-CN / zh-TW）显示，其余语言隐藏</summary>
-        private void ApplySupportLinksVisibility()
-        {
-            supportLinksPanel.Visibility = Framework.Lang.Current.StartsWith("zh", System.StringComparison.OrdinalIgnoreCase)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        }
-
-        /// <summary>联系客服：弹出微信客服二维码对话框</summary>
-        private void ContactSupportLink_Click(object sender, MouseButtonEventArgs e)
-        {
-            new WechatQrDialog { Owner = this }.ShowDialog();
-        }
-
-        /// <summary>功能建议 & 微屏社区：默认浏览器打开外链</summary>
-        private void CommunityLink_Click(object sender, MouseButtonEventArgs e)
-        {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://support.qq.com/products/801966") { UseShellExecute = true }); }
-            catch { }
-        }
-
-        private void InitUpdateUI()
-        {
-            // 设置开关状态
-            autoUpdateSwitch.IsChecked = _app.AppSettings.EnableAutoUpdate;
-
-            // 支持链接（联系客服 / 功能建议&微屏社区）：仅中文语言显示
-            ApplySupportLinksVisibility();
-
-            // 显示当前版本：产品版本（SemVer 三段，截掉 SourceLink 的 +commit 后缀）+ 文件版本（四段构建戳）
-            try
-            {
-                var fvi = System.Diagnostics.FileVersionInfo.GetVersionInfo(Environment.ProcessPath ?? "");
-                var fileVersion = fvi.FileVersion ?? "";
-                var productVersion = (fvi.ProductVersion ?? "").Split('+')[0];
-                if (string.IsNullOrEmpty(productVersion)) productVersion = fileVersion;
-                versionText.Text = Framework.Lang.TF("settings.productVersionLabel", productVersion);
-                fileVersionText.Text = Framework.Lang.TF("settings.fileVersionLabel", fileVersion);
-            }
-            catch { }
-
-            // 产品图标：复用文件图标加载（带缓存）从运行中 exe 提取编译期内嵌图标；失败保持隐藏不影响布局
-            try
-            {
-                var iconSrc = Services.FaviconService.LoadFileIcon(Environment.ProcessPath);
-                if (iconSrc != null)
-                {
-                    aboutIconImage.Source = iconSrc;
-                    aboutIconImage.Visibility = Visibility.Visible;
-                }
-            }
-            catch { }
-
-            // 订阅更新事件
-            SubscribeUpdateEvents();
-
-            // 如果已有更新就绪，直接显示
-            if (VelopackUpdateService.Instance.IsUpdateReady)
-            {
-                applyUpdatePanel.Visibility = Visibility.Visible;
-                updateStatusText.Text = Framework.Lang.T("settings.updateReadyRestart");
-                checkUpdateBtn.IsEnabled = false;
-            }
-        }
-
-        private void SubscribeUpdateEvents()
-        {
-            if (_updateEventsSubscribed) return;
-            _updateEventsSubscribed = true;
-
-            VelopackUpdateService.Instance.UpdateStatusChanged += status =>
-            {
-                Dispatcher.Invoke(() => updateStatusText.Text = status);
-            };
-
-            VelopackUpdateService.Instance.DownloadProgressChanged += progress =>
-            {
-                Dispatcher.Invoke(() =>
-                {
-                    downloadProgressBar.Value = progress;
-                    progressPercentText.Text = $"{progress}%";
-                    if (progress >= 100)
-                    {
-                        downloadProgressPanel.Visibility = Visibility.Collapsed;
-                        applyUpdatePanel.Visibility = Visibility.Visible;
-                        _isDownloadingUpdate = false;
-                    }
-                });
-            };
-
-            VelopackUpdateService.Instance.UpdateReadyChanged += () =>
-            {
-                Dispatcher.Invoke(() =>
-                {
-                    applyUpdatePanel.Visibility = Visibility.Visible;
-                    checkUpdateBtn.IsEnabled = false;
-                });
-            };
-        }
-
-        private void AutoUpdateSwitch_Click(object sender, RoutedEventArgs e)
-        {
-            _app.AppSettings.EnableAutoUpdate = autoUpdateSwitch.IsChecked == true;
-            _app.AppSettings.Save();
-        }
-
-        private async void CheckForUpdates_Click(object sender, RoutedEventArgs e)
-        {
-            if (_isCheckingUpdate || _isDownloadingUpdate) return;
-
-            _isCheckingUpdate = true;
-            checkUpdateBtn.IsEnabled = false;
-            applyUpdatePanel.Visibility = Visibility.Collapsed;
-            downloadProgressPanel.Visibility = Visibility.Collapsed;
-
-            try
-            {
-                var updateInfo = await VelopackUpdateService.Instance.CheckForUpdatesAsync();
-                if (updateInfo != null)
-                {
-                    _newVersionUpdateInfo = updateInfo;
-                    // 自动开始下载
-                    _isDownloadingUpdate = true;
-                    downloadProgressPanel.Visibility = Visibility.Visible;
-                    downloadProgressBar.Value = 0;
-                    progressPercentText.Text = "0%";
-
-                    var success = await VelopackUpdateService.Instance.DownloadUpdatesAsync(updateInfo);
-                    if (!success)
-                    {
-                        downloadProgressPanel.Visibility = Visibility.Collapsed;
-                        checkUpdateBtn.IsEnabled = true;
-                    }
-                }
-                else
-                {
-                    checkUpdateBtn.IsEnabled = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                updateStatusText.Text = Framework.Lang.TF("settings.checkFailed", ex.Message);
-                checkUpdateBtn.IsEnabled = true;
-            }
-            finally
-            {
-                _isCheckingUpdate = false;
-                if (!_isDownloadingUpdate)
-                    checkUpdateBtn.IsEnabled = true;
-            }
-        }
-
-        private void ApplyUpdateAndRestart_Click(object sender, RoutedEventArgs e)
-        {
-            var updateInfo = VelopackUpdateService.Instance.ReadyUpdateInfo ?? _newVersionUpdateInfo;
-            if (updateInfo == null)
-            {
-                MessageBox.Show(Framework.Lang.T("settings.noUpdateInformationFound"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            try
-            {
-                VelopackUpdateService.Instance.ApplyAndRestart(updateInfo);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(Framework.Lang.TF("settings.applyUpdateRestartFailed", ex.Message), Framework.Lang.T("common.error"), MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        #endregion
 
         #region 微屏窗口管理
 
