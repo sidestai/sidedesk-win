@@ -19,9 +19,9 @@
 | zh-TW | 1828 |
 | keymap 语义键(唯一) | 1828 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 109）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 110）
 
-### INFO（109）
+### INFO（110）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -94,12 +94,13 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.noDataEnableUsage
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.noScreens
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.addCustomCloudSpace
-- [检查4] 词典键未被静态引用（可能动态拼接）: settings.addFriend
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.addFriendEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.autoFillNameAndPath
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.baiduPan
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.comingSoon
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.containerProfile
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteFailedDetail
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.deleteFriend
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterTargetUrlFirst
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.enterUrl
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.extractFormatOptional
