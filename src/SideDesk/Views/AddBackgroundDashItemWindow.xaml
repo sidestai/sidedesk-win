@@ -1,0 +1,188 @@
+<controls:ThemedWindow x:Class="SideDesk.Views.AddBackgroundDashItemWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:SideDesk.Framework"
+        xmlns:controls="clr-namespace:SideDesk.Controls"
+        Title="{Binding TitleText}" Width="420" SizeToContent="Height" MaxHeight="620"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource BrushDialogBG}" Foreground="{DynamicResource BrushTextMain}">
+    <!--
+        添加后台数据项窗口（[UI-2] #72 Stage 4d 第十六批）：整改前是 SettingsWindow.xaml.cs 的
+        AddBackgroundDashItem_Click（约 250 行命令式窗口：模板预填、显隐联动、变量名唯一性、
+        重复数据源拦截）。现在窗口壳在此声明，逻辑在 ViewModels/AddBackgroundDashItemViewModel.cs。
+    -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20">
+            <!-- 数据模板 -->
+            <TextBlock Text="{l:T common.dataTemplates}" Foreground="{DynamicResource BrushTextSec}"
+                       FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource GlobalComboBoxStyle}" Margin="0,0,0,12"
+                      ItemsSource="{Binding TemplateOptions}" DisplayMemberPath="Label"
+                      SelectedIndex="{Binding SelectedTemplateIndex, Mode=TwoWay}"/>
+
+            <!-- 无模板自定义配置区 -->
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CustomPanelVisible}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+
+                <TextBlock Text="{l:T settings.fetchMethod}" Foreground="{DynamicResource BrushTextSec}"
+                           FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                <ComboBox Style="{StaticResource GlobalComboBoxStyle}" Margin="0,0,0,12"
+                          ItemsSource="{Binding ModeOptions}" DisplayMemberPath="Label"
+                          SelectedIndex="{Binding SelectedModeIndex, Mode=TwoWay}"/>
+
+                <TextBlock Text="{l:T common.url}" Foreground="{DynamicResource BrushTextSec}"
+                           FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                <TextBox Style="{StaticResource GlobalTextBoxStyle}" Margin="0,0,0,12"
+                         Text="{Binding UrlText, Mode=TwoWay}"/>
+
+                <!-- 选择器相关（非 API 模式） -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectorVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{l:T settings.selectorType}" Foreground="{DynamicResource BrushTextSec}"
+                               FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                    <ComboBox Style="{StaticResource GlobalComboBoxStyle}" Margin="0,0,0,12"
+                              ItemsSource="{Binding SelectorTypeOptions}" DisplayMemberPath="Label"
+                              SelectedIndex="{Binding SelectedSelectorTypeIndex, Mode=TwoWay}"/>
+                    <TextBlock Text="{l:T settings.selectorContent}" Foreground="{DynamicResource BrushTextSec}"
+                               FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                    <TextBox Style="{StaticResource GlobalTextBoxStyle}" Margin="0,0,0,12"
+                             MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             Text="{Binding SelectorText, Mode=TwoWay}"/>
+                </StackPanel>
+
+                <!-- API：请求方法 -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ApiMethodVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{l:T settings.requestMethod}" Foreground="{DynamicResource BrushTextSec}"
+                               FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                    <ComboBox Style="{StaticResource GlobalComboBoxStyle}" Margin="0,0,0,12"
+                              ItemsSource="{Binding MethodOptions}" DisplayMemberPath="Label"
+                              SelectedIndex="{Binding SelectedMethodIndex, Mode=TwoWay}"/>
+                </StackPanel>
+
+                <!-- API + POST：正文 -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding PostBodyVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{l:T settings.postBody}" Foreground="{DynamicResource BrushTextSec}"
+                               FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                    <TextBox Style="{StaticResource GlobalTextBoxStyle}" Margin="0,0,0,12"
+                             MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             Text="{Binding PostBodyText, Mode=TwoWay}"/>
+                </StackPanel>
+
+                <!-- API：response 提取 -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ExtractVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{l:T settings.responseExtractJsonPath}" Foreground="{DynamicResource BrushTextSec}"
+                               FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                    <TextBox Style="{StaticResource GlobalTextBoxStyle}" Margin="0,0,0,12"
+                             Text="{Binding ExtractText, Mode=TwoWay}"/>
+                </StackPanel>
+
+                <TextBlock Text="{l:T settings.refreshIntervalSeconds}" Foreground="{DynamicResource BrushTextSec}"
+                           FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                <TextBox Style="{StaticResource GlobalTextBoxStyle}" Margin="0,0,0,12"
+                         Text="{Binding IntervalText, Mode=TwoWay}"/>
+            </StackPanel>
+
+            <!-- 所属团队（决定变量名唯一性作用域） -->
+            <TextBlock Text="{l:T common.affiliatedTeam}" Foreground="{DynamicResource BrushTextSec}"
+                       FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+            <ComboBox Style="{StaticResource GlobalComboBoxStyle}" Margin="0,0,0,12"
+                      ItemsSource="{Binding TeamOptions}" DisplayMemberPath="Label"
+                      SelectedIndex="{Binding SelectedTeamIndex, Mode=TwoWay}"/>
+
+            <!-- 名称 -->
+            <TextBlock Text="{l:T common.name}" Foreground="{DynamicResource BrushTextSec}"
+                       FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+            <TextBox Style="{StaticResource GlobalTextBoxStyle}" Margin="0,0,0,12"
+                     Text="{Binding NameText, Mode=TwoWay}"/>
+
+            <!-- 变量名 -->
+            <TextBlock Text="{l:T settings.variableNameHint}" Foreground="{DynamicResource BrushTextSec}"
+                       FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+            <TextBox Style="{StaticResource GlobalTextBoxStyle}" Margin="0,0,0,12"
+                     Text="{Binding VarKeyText, Mode=TwoWay}"/>
+
+            <!-- 浏览器与 Profile（API 模式不需要） -->
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding BrowserVisible}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{l:T common.browser}" Foreground="{DynamicResource BrushTextSec}"
+                           FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                <ComboBox Style="{StaticResource GlobalComboBoxStyle}" Margin="0,0,0,12"
+                          ItemsSource="{Binding BrowserOptions}" DisplayMemberPath="Label"
+                          SelectedIndex="{Binding SelectedBrowserIndex, Mode=TwoWay}"/>
+                <TextBlock Text="Profile" Foreground="{DynamicResource BrushTextSec}"
+                           FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,4"/>
+                <ComboBox Style="{StaticResource GlobalComboBoxStyle}" Margin="0,0,0,4"
+                          ItemsSource="{Binding ProfileOptions}" DisplayMemberPath="Label"
+                          SelectedIndex="{Binding SelectedProfileIndex, Mode=TwoWay}"/>
+            </StackPanel>
+
+            <!-- 确定 / 取消 -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="{l:T common.ok}" Command="{Binding OkCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}" Width="70" IsDefault="True"
+                        Margin="0,0,8,0"/>
+                <Button Content="{l:T common.cancel}" Command="{Binding CancelCommand}"
+                        Style="{StaticResource StandardButtonStyle}" Width="70" IsCancel="True"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</controls:ThemedWindow>

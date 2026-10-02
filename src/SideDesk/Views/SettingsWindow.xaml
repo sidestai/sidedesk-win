@@ -92,26 +92,7 @@
                 
                 <!-- 数据看板页面（[UI-2] #72 Stage 4d 第十二批：整页迁 Views/ModulesSettingsPage.xaml + ViewModel） -->
                 <views:ModulesSettingsPage x:Name="pageModules" Visibility="Collapsed"/>
-                <!-- 我的数据页面 -->
-                <StackPanel x:Name="pageMyData" Visibility="Collapsed" Margin="0,0,0,20">
-                    <TextBlock Text="{l:T common.myData}" 
-                               FontSize="{DynamicResource FontSizeSubtitle}" 
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource BrushTextMain}"
-                               Margin="0,0,0,8"/>
-                    <TextBlock Text="{l:T settings.myDataOverview}" 
-                               Foreground="{DynamicResource BrushTextMuted}" 
-                               FontSize="{DynamicResource FontSizeSmall}" 
-                               Margin="0,0,0,20"/>
-                    <UniformGrid x:Name="myDataCardsGrid" Columns="2"/>
-                    <!-- 数据卡片入口（原「模块」页的我的数据看板） -->
-                    <Button Click="OpenDashboardList_Click" Margin="6,12,6,0"
-                            Style="{StaticResource GhostButtonStyle}" Padding="10,6"
-                            HorizontalAlignment="Left"
-                            ToolTip="{l:T settings.dashboardWindowHint}">
-                        <emoji:TextBlock Text="{l:T settings.viewDashboards}"/>
-                    </Button>
-                </StackPanel>
+                <views:MyDataSettingsPage x:Name="pageMyData" Visibility="Collapsed"/>
 
                 <!-- 快捷键页面 -->
                 <views:ShortcutsSettingsPage x:Name="pageShortcuts" Visibility="Collapsed"/>
