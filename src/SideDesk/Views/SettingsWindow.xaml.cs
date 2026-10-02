@@ -2,7 +2,7 @@
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
-// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -119,10 +119,8 @@ namespace SideDesk
             // 停靠配置：为每个显示器动态生成一张卡片
             BuildDockConfigCards();
 
-            titleLockSwitch.IsChecked = _app.AppSettings.EnableTitleLock;
             windowSwitchHotkeySwitch.IsChecked = _app.AppSettings.EnableWindowSwitchHotkey;
             LoadVoiceSettings();   // 语音设置（引擎/热键/出字位置；ADR-0014；实现在 SettingsWindow.Voice.cs）
-            mcpServerSwitch.IsChecked = _app.AppSettings.EnableMcpServer;
             var aiMode = _app.AppSettings.AIChatMode ?? "web";
             foreach (var item in aiChatModeCombo.Items)
             {
@@ -141,13 +139,7 @@ namespace SideDesk
             }
             if (languageCombo.SelectedIndex < 0) languageCombo.SelectedIndex = 0;
             RefreshMcpConfigStatus();
-            httpServerSwitch.IsChecked = _app.AppSettings.EnableHttpServer;
-            httpPortBox.Text = _app.AppSettings.HttpServerPort.ToString();
-            UpdateHttpServerStatus();
-            usageStatsSwitch.IsChecked = Framework.AppSettings.Instance.ShowUsageStats;
             floatingContextSwitch.IsChecked = Framework.AppSettings.Instance.FloatingContextEnabled;
-            autoStartSwitch.IsChecked = Framework.AppSettings.Instance.RunAtStartup;
-            LoadDiagnosticsSettings();   // 诊断区（issue #5；实现在 SettingsWindow.Diagnostics.cs）
 
             // 账户 / 云同步
             RefreshAccountUI();
@@ -192,7 +184,7 @@ namespace SideDesk
                 case 6: pageAppearance.Visibility = Visibility.Visible; break;
                 case 7: pageProgramManager.Visibility = Visibility.Visible; pageProgramManager.ViewModel.OnPageShown(); break;
                 case 8: pagePlugins.Visibility = Visibility.Visible; pagePlugins.ViewModel.OnPageShown(); break;
-                case 9: pageTools.Visibility = Visibility.Visible; break;
+                case 9: pageTools.Visibility = Visibility.Visible; pageTools.ViewModel.OnPageShown(); break;
                 case 10: pageModules.Visibility = Visibility.Visible; RefreshModulesPage(); break;
                 case 11: pageMyData.Visibility = Visibility.Visible; RefreshMyDataPage(); break;
                 case 12: pageLlmKeys.Visibility = Visibility.Visible; pageLlmKeys.ViewModel.OnPageShown(); break;
@@ -1760,36 +1752,7 @@ namespace SideDesk
 
         #region 工具 - 任务栏标题锁定
 
-        private void TitleLockSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            _app.AppSettings.EnableTitleLock = titleLockSwitch.IsChecked == true;
-            _app.AppSettings.TitleLockUserOptOut = !_app.AppSettings.EnableTitleLock; // 记录用户主动选择：关闭=主动退出（启动时即使有规则也不再自动开启），开启=取消退出
-            _app.AppSettings.Save();
 
-            // 接通后台重扫定时器的启停：开启则启动重扫（自动捕捉重开的目标窗口），关闭则停止。
-            try
-            {
-                if (_app.AppSettings.EnableTitleLock)
-                {
-                    TaskbarOverlayManager.EnsureRescanStarted();
-                    // 重扫定时器首次触发要等一个间隔（默认 15 秒），开启时立即应用一轮，让开关当场生效
-                    TaskbarOverlayManager.ApplyRulesNow();
-                }
-                else
-                    TaskbarOverlayManager.StopRescan();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[TitleLock] failed to toggle enabled state: {ex.Message}");
-            }
-        }
-
-        private void TaskbarOverlayButton_Click(object sender, RoutedEventArgs e)
-        {
-            var picker = new TitleLockPickerWindow { Owner = this };
-            picker.ShowDialog();
-        }
 
         private void WindowSwitchHotkeySwitch_Changed(object sender, RoutedEventArgs e)
         {
@@ -1801,24 +1764,6 @@ namespace SideDesk
             Services.GlobalHotkeyService.RefreshState();
         }
 
-        private void McpServerSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            _app.AppSettings.EnableMcpServer = mcpServerSwitch.IsChecked == true;
-            _app.AppSettings.Save();
-
-            try
-            {
-                if (_app.AppSettings.EnableMcpServer)
-                    Services.McpServerService.Instance.Start();
-                else
-                    Services.McpServerService.Instance.Stop();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Settings] MCP Server toggle error: {ex.Message}");
-            }
-        }
 
         /// <summary>AI 对话模式切换（auto/client/web）</summary>
         private void AIChatModeCombo_Changed(object sender, SelectionChangedEventArgs e)
@@ -1900,94 +1845,11 @@ namespace SideDesk
             }
         }
 
-        private void HttpServerSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            _app.AppSettings.EnableHttpServer = httpServerSwitch.IsChecked == true;
-            _app.AppSettings.Save();
 
-            try
-            {
-                if (_app.AppSettings.EnableHttpServer)
-                    Services.HttpServerService.Instance.Start(_app.AppSettings.HttpServerPort);
-                else
-                    Services.HttpServerService.Instance.Stop();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Settings] HTTP Server toggle error: {ex.Message}");
-            }
-            UpdateHttpServerStatus();
-        }
 
-        private void HttpPort_LostFocus(object sender, RoutedEventArgs e)
-        {
-            ApplyHttpServerPort();
-        }
 
-        private void HttpPort_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-                ApplyHttpServerPort();
-        }
 
-        /// <summary>校验并应用 HTTP 端口，变化时重启服务</summary>
-        private void ApplyHttpServerPort()
-        {
-            if (_isLoading) return;
-            if (int.TryParse(httpPortBox.Text.Trim(), out int port) && port > 0 && port <= 65535)
-            {
-                if (_app.AppSettings.HttpServerPort != port)
-                {
-                    _app.AppSettings.HttpServerPort = port;
-                    _app.AppSettings.Save();
-                    try
-                    {
-                        if (_app.AppSettings.EnableHttpServer)
-                            Services.HttpServerService.Instance.Start(port); // 端口变化时先停后启
-                    }
-                    catch (Exception ex)
-                    {
-                        Framework.RuntimeLog.Debug($"[Settings] HTTP Server port change error: {ex.Message}");
-                    }
-                }
-            }
-            else
-            {
-                httpPortBox.Text = _app.AppSettings.HttpServerPort.ToString();
-            }
-            UpdateHttpServerStatus();
-        }
 
-        /// <summary>更新 HTTP Server 运行状态显示</summary>
-        private void UpdateHttpServerStatus()
-        {
-            if (httpServerStatusText == null) return;
-            var svc = Services.HttpServerService.Instance;
-            if (_app.AppSettings.EnableHttpServer && svc.IsRunning)
-                httpServerStatusText.Text = Framework.Lang.TF("settings.httpServerRunning", svc.CurrentPort);
-            else if (_app.AppSettings.EnableHttpServer)
-                httpServerStatusText.Text = Framework.Lang.T("settings.httpServerNotRunning");
-            else
-                httpServerStatusText.Text = Framework.Lang.T("common.stopped");
-        }
-
-        private void UsageStatsSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            bool enabled = usageStatsSwitch.IsChecked == true;
-            Framework.AppSettings.Instance.ShowUsageStats = enabled;
-            Framework.AppSettings.Instance.Save();
-
-            try
-            {
-                Services.WindowUsageService.Instance.ApplyEnabled(enabled);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Settings] window usage collection toggle error: {ex.Message}");
-            }
-        }
 
         private void FloatingContextSwitch_Changed(object sender, RoutedEventArgs e)
         {
@@ -2011,14 +1873,6 @@ namespace SideDesk
             }
         }
 
-        private void AutoStartSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            bool enabled = autoStartSwitch.IsChecked == true;
-            Framework.AppSettings.Instance.RunAtStartup = enabled;
-            Framework.AppSettings.Instance.Save();
-            Services.AutoStartService.Apply(enabled);
-        }
 
         #endregion
 

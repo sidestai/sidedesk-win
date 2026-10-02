@@ -1,0 +1,194 @@
+<UserControl x:Class="SideDesk.Views.ToolsSettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework">
+    <!--
+        设置-工具页（[UI-2] #72 Stage 4d 第九批）：整改前是 SettingsWindow.xaml 的 pageTools 段
+        加 SettingsWindow.xaml.cs「工具 - 任务栏标题锁定」region 里属于本页的成员
+        （该 region 还混着通用页 / 快捷键页 / 左侧面板的处理器，那些留在设置窗口）
+        与 SettingsWindow.Diagnostics.cs 分片（本批迁完后该分片文件整体删除）。
+        现在整页在此声明，状态与流程在 ViewModels/ToolsSettingsViewModel.cs，宿主为设置窗口的 pageTools。
+        开关一律用 TwoWay 绑定（不再挂 Checked/Unchecked 处理器）；日志级别沿用英文级别名
+        （与 app.log 里的 [LEVEL] 标记一一对应，是排查时的锚点，故不走词典）。
+    -->
+    <UserControl.Resources>
+        <!-- 开关卡片：输入底 + 描边 + 大圆角 -->
+        <Style x:Key="ToolCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <!-- 卡片标题 / 说明 -->
+        <Style x:Key="ToolTitle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="ToolHint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Margin="0,0,0,20">
+        <TextBlock Text="{l:T common.tools}"
+                   FontSize="{DynamicResource FontSizeSubtitle}"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,0,0,8"/>
+        <TextBlock Text="{l:T settings.builtInUtilities}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   Margin="0,0,0,20"/>
+
+        <!-- 任务栏标题锁定 -->
+        <Border Style="{StaticResource ToolCard}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{l:T settings.setUpNow}" Command="{Binding OpenTitleLockPickerCommand}"
+                            Style="{StaticResource GhostButtonStyle}" Padding="10,6" Margin="0,0,12,0" Cursor="Hand"/>
+                    <CheckBox Style="{StaticResource RaycastSwitchStyle}"
+                              IsChecked="{Binding TitleLockEnabled, Mode=TwoWay}"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:T common.taskbarTitleLock}" Style="{StaticResource ToolTitle}"/>
+                    <TextBlock Text="{l:T settings.titleLockHint}" Style="{StaticResource ToolHint}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- MCP 服务器 -->
+        <Border Style="{StaticResource ToolCard}">
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
+                          Style="{StaticResource RaycastSwitchStyle}"
+                          IsChecked="{Binding McpServerEnabled, Mode=TwoWay}"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:T settings.mcpServer}" Style="{StaticResource ToolTitle}"/>
+                    <TextBlock Text="{l:T settings.mcpEndpointHint}" Style="{StaticResource ToolHint}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- HTTP 服务器 -->
+        <Border Style="{StaticResource ToolCard}">
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
+                          Style="{StaticResource RaycastSwitchStyle}"
+                          IsChecked="{Binding HttpServerEnabled, Mode=TwoWay}"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:T settings.httpServer}" Style="{StaticResource ToolTitle}"/>
+                    <TextBlock Text="{l:T settings.httpServerHint}" Style="{StaticResource ToolHint}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="{l:T settings.port}"
+                                   Foreground="{DynamicResource BrushTextSec}"
+                                   FontSize="{DynamicResource FontSizeSmallPlus}"
+                                   VerticalAlignment="Center"/>
+                        <!-- 失焦或回车提交（校验与重启在 ViewModel，非法值回退） -->
+                        <TextBox x:Name="HttpPortBox" Width="70" Height="28" Padding="4,3"
+                                 Style="{StaticResource GlobalTextBoxStyle}"
+                                 FontSize="{DynamicResource FontSizeSmallPlus}"
+                                 Text="{Binding HttpPortText, Mode=TwoWay}"
+                                 LostFocus="HttpPortBox_LostFocus">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding ApplyHttpPortCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <TextBlock Text="{Binding HttpStatusText}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 窗口使用时长统计 -->
+        <Border Style="{StaticResource ToolCard}">
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
+                          Style="{StaticResource RaycastSwitchStyle}"
+                          IsChecked="{Binding UsageStatsEnabled, Mode=TwoWay}"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:T settings.windowUsageStatistics}" Style="{StaticResource ToolTitle}"/>
+                    <TextBlock Text="{l:T settings.usageTrackingHint}" Style="{StaticResource ToolHint}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 开机自启动 -->
+        <Border Style="{StaticResource ToolCard}">
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
+                          Style="{StaticResource RaycastSwitchStyle}"
+                          IsChecked="{Binding AutoStartEnabled, Mode=TwoWay}"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:T settings.runAtStartup}" Style="{StaticResource ToolTitle}"/>
+                    <TextBlock Text="{l:T settings.automaticallyRunSidedeskAfter}" Style="{StaticResource ToolHint}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 诊断（issue #5）：日志出口——报障时一键导出，免手翻 %LocalAppData%\SideDesk\Logs -->
+        <TextBlock Text="{l:T settings.diagnostics}"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   FontSize="{DynamicResource FontSizeNormal}"
+                   FontWeight="SemiBold"
+                   Margin="0,10,0,4"/>
+        <TextBlock Text="{l:T settings.diagnosticsHint}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   Margin="0,0,0,10"/>
+
+        <Border Style="{StaticResource ToolCard}">
+            <StackPanel>
+                <!-- 日志级别（选项用英文级别名：与 app.log 里的 [LEVEL] 标记一一对应） -->
+                <DockPanel>
+                    <ComboBox DockPanel.Dock="Right" Width="120" VerticalAlignment="Center"
+                              Style="{StaticResource GlobalComboBoxStyle}"
+                              SelectedValuePath="Tag"
+                              SelectedValue="{Binding LogLevel, Mode=TwoWay}">
+                        <ComboBoxItem Content="Debug" Tag="Debug"/>
+                        <ComboBoxItem Content="Info" Tag="Info"/>
+                        <ComboBoxItem Content="Warn" Tag="Warn"/>
+                        <ComboBoxItem Content="Error" Tag="Error"/>
+                    </ComboBox>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{l:T settings.diagnosticsLogLevel}" Style="{StaticResource ToolTitle}"/>
+                        <TextBlock Text="{l:T settings.diagnosticsLogLevelHint}" Style="{StaticResource ToolHint}"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- 键盘事件日志（隐私闸门：只记 VK 键名，不记输入内容） -->
+                <DockPanel Margin="0,14,0,0">
+                    <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
+                              Style="{StaticResource RaycastSwitchStyle}"
+                              IsChecked="{Binding KeyboardLogEnabled, Mode=TwoWay}"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{l:T settings.diagnosticsKeyboardLog}" Style="{StaticResource ToolTitle}"/>
+                        <TextBlock Text="{l:T settings.diagnosticsKeyboardLogHint}" Style="{StaticResource ToolHint}"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- 日志出口 -->
+                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                    <Button Content="{l:T settings.diagnosticsOpenLog}" Command="{Binding OpenLogFolderCommand}"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Padding="10,6" Margin="0,0,10,0" Cursor="Hand"/>
+                    <Button Content="{l:T settings.diagnosticsExport}" Command="{Binding ExportDiagnosticsCommand}"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Padding="10,6" Cursor="Hand"/>
+                    <TextBlock Text="{Binding DiagnosticsStatusText}"
+                               Foreground="{DynamicResource BrushTextMuted}"
+                               FontSize="{DynamicResource FontSizeSmall}"
+                               VerticalAlignment="Center" Margin="10,0,0,0"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
