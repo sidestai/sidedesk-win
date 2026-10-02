@@ -1,0 +1,446 @@
+{
+  "Windows": [
+    {
+      "Id": "sd-id",
+      "ServerId": "sd-serverid",
+      "Name": "冻结夹具窗口",
+      "BGColor": "sd-bgcolor",
+      "Type": 0,
+      "Url": "sd-url",
+      "CreatedAt": "2026-05-06T07:08:09",
+      "Panels": [
+        {
+          "Id": "sd-id",
+          "ServerId": "sd-serverid",
+          "Type": 10,
+          "GroupId": "sd-groupid",
+          "Title": "sd-title",
+          "ClipboardItems": [
+            {
+              "Id": "sd-id",
+              "Content": "sd-content",
+              "ContentType": "sd-contenttype",
+              "SavedAt": "2026-05-06T07:08:09"
+            }
+          ],
+          "FileItems": [
+            {
+              "Id": "sd-id",
+              "Path": "sd-path",
+              "Name": "sd-name",
+              "Alias": "sd-alias",
+              "IsFolder": true,
+              "AddedAt": "2026-05-06T07:08:09",
+              "IsCloudFile": true,
+              "CloudSpaceId": "sd-cloudspaceid",
+              "CloudSpaceName": "sd-cloudspacename",
+              "CloudSpaceIcon": "sd-cloudspaceicon",
+              "CloudFileId": "sd-cloudfileid",
+              "CloudUrl": "sd-cloudurl"
+            }
+          ],
+          "DashboardItems": [
+            {
+              "Id": "sd-id",
+              "Label": "sd-label",
+              "Value": "sd-value",
+              "TemplateId": "sd-templateid",
+              "BrowserId": "sd-browserid",
+              "ProfileId": "sd-profileid",
+              "TargetUrl": "sd-targeturl",
+              "Selector": "sd-selector",
+              "SelectorType": "sd-selectortype",
+              "RefreshIntervalSeconds": 7,
+              "ApiMethod": "sd-apimethod",
+              "ApiBody": "sd-apibody",
+              "ResponseExtract": "sd-responseextract",
+              "ApiExtractType": "sd-apiextracttype",
+              "ExtractRegex": "sd-extractregex",
+              "ExtractFormat": "sd-extractformat",
+              "TeamId": "sd-teamid",
+              "TeamName": "sd-teamname",
+              "VarKey": "sd-varkey",
+              "DashboardGroupId": "sd-dashboardgroupid",
+              "RefVarKey": "sd-refvarkey",
+              "LabelColor": "sd-labelcolor",
+              "LabelFontSize": 1.25,
+              "LabelBold": true,
+              "ValueColor": "sd-valuecolor",
+              "ValueFontSize": 1.25,
+              "ValueBold": true,
+              "HorizontalAlignment": "sd-horizontalalignment",
+              "ValueFormat": "sd-valueformat"
+            }
+          ],
+          "TimerItems": [
+            {
+              "Id": "sd-id",
+              "Name": "sd-name",
+              "TimeoutSeconds": 7,
+              "IsRunning": true,
+              "StartTime": "2026-05-06T07:08:09",
+              "ElapsedTime": "00:01:30",
+              "StoreToDailyActivity": true,
+              "DailyRecords": {
+                "k": 7
+              }
+            }
+          ],
+          "CountdownItems": [
+            {
+              "Id": "sd-id",
+              "Name": "sd-name",
+              "TotalSeconds": 7,
+              "RemainingSeconds": 1.25,
+              "IsRunning": true,
+              "StartTime": "2026-05-06T07:08:09",
+              "IsFinished": true,
+              "RemindFlash": true,
+              "RemindPopup": true,
+              "RemindAction": "sd-remindaction"
+            }
+          ],
+          "ChildPanels": [
+            {
+              "Id": "sd-id",
+              "ServerId": "sd-serverid",
+              "Type": 1
+            }
+          ],
+          "IsExpanded": true,
+          "GroupBGColor": "sd-groupbgcolor",
+          "BGColor": "sd-bgcolor",
+          "StickyNotes": [
+            {
+              "Id": "sd-id",
+              "Content": "sd-content",
+              "CreatedAt": "2026-05-06T07:08:09",
+              "UpdatedAt": "2026-05-06T07:08:09"
+            }
+          ],
+          "TodoItems": [
+            {
+              "Id": "sd-id",
+              "Text": "sd-text",
+              "Description": "sd-description",
+              "IsDone": true,
+              "CreatedAt": "2026-05-06T07:08:09",
+              "DueTime": "2026-05-06T07:08:09",
+              "RemindBeforeMinutes": 7,
+              "Reminded": true
+            }
+          ],
+          "SkipWrapper": true,
+          "HideFrame": true,
+          "IsPinned": true,
+          "DashboardColumns": 7,
+          "SignalLights": [
+            {
+              "Id": "sd-id",
+              "Color": "sd-color",
+              "Size": 1.25,
+              "Icon": "sd-icon",
+              "IsOn": true,
+              "LightStyle": "sd-lightstyle",
+              "OnConditions": [
+                {
+                  "VarKey": "sd-varkey",
+                  "Op": "sd-op",
+                  "Value": "sd-value"
+                }
+              ],
+              "OffConditions": [
+                {
+                  "VarKey": "sd-varkey",
+                  "Op": "sd-op",
+                  "Value": "sd-value"
+                }
+              ],
+              "BlinkConditions": [
+                {
+                  "VarKey": "sd-varkey",
+                  "Op": "sd-op",
+                  "Value": "sd-value"
+                }
+              ],
+              "OnConditionMode": "sd-onconditionmode",
+              "OffConditionMode": "sd-offconditionmode",
+              "BlinkConditionMode": "sd-blinkconditionmode",
+              "BlinkIntervalSeconds": 1.25
+            }
+          ],
+          "SignalLightVertical": true,
+          "SignalLightSpacing": 1.25,
+          "SignalLightAlignment": "sd-signallightalignment",
+          "FileAreaLayout": "sd-filearealayout",
+          "FileAreaColumns": 7,
+          "PanelHeight": 1.25,
+          "DigitalEmployeeIds": [
+            "sd-digitalemployeeids"
+          ],
+          "DigitalEmployeeColumns": 7,
+          "FriendName": "sd-friendname",
+          "FriendAvatarPath": "sd-friendavatarpath",
+          "FriendEmoji": "sd-friendemoji",
+          "FriendStatusText": "sd-friendstatustext",
+          "FriendOnlineStatus": "sd-friendonlinestatus",
+          "FriendDisplayMode": "sd-frienddisplaymode",
+          "FriendUserIds": [
+            "sd-frienduserids"
+          ],
+          "CarouselFolder": "sd-carouselfolder",
+          "CarouselIntervalSeconds": 7,
+          "CarouselRandom": true,
+          "CarouselIncludeSubfolders": true,
+          "CarouselStretch": "sd-carouselstretch",
+          "CarouselHeight": 1.25,
+          "CarouselAutoPlay": true,
+          "PluginId": "sd-pluginid",
+          "QuickItems": [
+            {
+              "Id": "sd-id",
+              "Name": "sd-name",
+              "Icon": "sd-icon",
+              "Type": "sd-type",
+              "Target": "sd-target",
+              "UseAppMode": true,
+              "UseBuiltinBrowser": true,
+              "BackgroundColor": "sd-backgroundcolor",
+              "CreatedAt": "2026-05-06T07:08:09",
+              "AlwaysOnTop": true,
+              "ShowInTaskbar": true,
+              "IsLongTermWindow": true,
+              "MatchTitle": "sd-matchtitle",
+              "MatchTitleMode": "sd-matchtitlemode",
+              "MatchClass": "sd-matchclass",
+              "MatchExe": "sd-matchexe",
+              "Source": "sd-source",
+              "BrowserExeId": "sd-browserexeid",
+              "BrowserProfileId": "sd-browserprofileid",
+              "LaunchArgs": "sd-launchargs",
+              "BrowserId": "sd-browserid",
+              "ProfileId": "sd-profileid",
+              "AdvancedConfigJson": "sd-advancedconfigjson",
+              "SortIndex": 7
+            }
+          ],
+          "QuickGroupName": "sd-quickgroupname",
+          "QuickColumns": 7,
+          "QuickDisplayMode": "sd-quickdisplaymode",
+          "QuickHideFrame": true,
+          "QuickOrder": 7,
+          "ScreenTimeStyle": "sd-screentimestyle",
+          "DailyActivityView": "sd-dailyactivityview",
+          "DailyActivityType": "sd-dailyactivitytype",
+          "Pomodoro": {
+            "Id": "sd-id",
+            "WorkMinutes": 7,
+            "ShortBreakMinutes": 7,
+            "LongBreakMinutes": 7,
+            "LongBreakInterval": 7,
+            "AutoStartNext": true,
+            "RemindFlash": true,
+            "RemindPopup": true,
+            "Mode": "sd-mode",
+            "RemainingSeconds": 1.25,
+            "IsRunning": true,
+            "StartTime": "2026-05-06T07:08:09",
+            "CompletedCount": 7,
+            "CompletedDate": "sd-completeddate"
+          },
+          "CheckInItems": [
+            {
+              "Id": "sd-id",
+              "Text": "sd-text",
+              "Icon": "sd-icon",
+              "Color": "sd-color",
+              "Count": 7,
+              "CountDate": "sd-countdate",
+              "SortIndex": 7
+            }
+          ],
+          "CheckInColumns": 7,
+          "CheckInStyle": "sd-checkinstyle",
+          "OwnerType": "sd-ownertype",
+          "TeamId": "sd-teamid",
+          "TeamName": "sd-teamname",
+          "ShareId": "sd-shareid",
+          "ShareCode": "sd-sharecode",
+          "ShareMode": "sd-sharemode",
+          "AllowEdit": true,
+          "AllowDelete": true,
+          "AllowReShare": true
+        },
+        {
+          "Id": "sd-panel-quickgroup",
+          "Type": 0
+        },
+        {
+          "Id": "sd-panel-stickynotes",
+          "Type": 1
+        },
+        {
+          "Id": "sd-panel-clipboard",
+          "Type": 2
+        },
+        {
+          "Id": "sd-panel-systemmonitor",
+          "Type": 3
+        },
+        {
+          "Id": "sd-panel-usagestats",
+          "Type": 4
+        },
+        {
+          "Id": "sd-panel-aichat",
+          "Type": 5
+        },
+        {
+          "Id": "sd-panel-filearea",
+          "Type": 6
+        },
+        {
+          "Id": "sd-panel-clipboardhistory",
+          "Type": 7
+        },
+        {
+          "Id": "sd-panel-datadashboard",
+          "Type": 8
+        },
+        {
+          "Id": "sd-panel-timer",
+          "Type": 9
+        },
+        {
+          "Id": "sd-panel-todolist",
+          "Type": 11
+        },
+        {
+          "Id": "sd-panel-signallight",
+          "Type": 12
+        },
+        {
+          "Id": "sd-panel-digitalemployee",
+          "Type": 13
+        },
+        {
+          "Id": "sd-panel-friend",
+          "Type": 14
+        },
+        {
+          "Id": "sd-panel-imagecarousel",
+          "Type": 15
+        },
+        {
+          "Id": "sd-panel-dailyactivity",
+          "Type": 16
+        },
+        {
+          "Id": "sd-panel-calendar",
+          "Type": 17
+        },
+        {
+          "Id": "sd-panel-plugin",
+          "Type": 18
+        },
+        {
+          "Id": "sd-panel-screentime",
+          "Type": 19
+        },
+        {
+          "Id": "sd-panel-countdown",
+          "Type": 20
+        },
+        {
+          "Id": "sd-panel-pomodoro",
+          "Type": 21
+        },
+        {
+          "Id": "sd-panel-webbaidu",
+          "Type": 22
+        },
+        {
+          "Id": "sd-panel-checkin",
+          "Type": 23
+        },
+        {
+          "Id": "sd-panel-dsh",
+          "Type": 24
+        }
+      ],
+      "IsEditMode": true,
+      "IsAppMode": true,
+      "EnabledTools": [
+        "sd-enabledtools"
+      ],
+      "KeyMouseRecorderEnabled": true,
+      "ShowInTabs": true,
+      "OwnerType": "sd-ownertype",
+      "CorpId": "sd-corpid",
+      "ShareMode": "sd-sharemode",
+      "SourceBarId": "sd-sourcebarid",
+      "ShareId": "sd-shareid",
+      "ShareCode": "sd-sharecode",
+      "AllowEdit": true,
+      "AllowDelete": true,
+      "AllowReShare": true
+    }
+  ],
+  "LeftDock": {
+    "WindowIds": [
+      "sd-windowids"
+    ],
+    "ActiveIndex": 7
+  },
+  "RightDock": {
+    "WindowIds": [
+      "sd-windowids"
+    ],
+    "ActiveIndex": 7
+  },
+  "BackgroundDashboardItems": [
+    {
+      "Id": "sd-id",
+      "Label": "sd-label",
+      "Value": "sd-value",
+      "TemplateId": "sd-templateid",
+      "BrowserId": "sd-browserid",
+      "ProfileId": "sd-profileid",
+      "TargetUrl": "sd-targeturl",
+      "Selector": "sd-selector",
+      "SelectorType": "sd-selectortype",
+      "RefreshIntervalSeconds": 7,
+      "ApiMethod": "sd-apimethod",
+      "ApiBody": "sd-apibody",
+      "ResponseExtract": "sd-responseextract",
+      "ApiExtractType": "sd-apiextracttype",
+      "ExtractRegex": "sd-extractregex",
+      "ExtractFormat": "sd-extractformat",
+      "TeamId": "sd-teamid",
+      "TeamName": "sd-teamname",
+      "VarKey": "sd-varkey",
+      "DashboardGroupId": "sd-dashboardgroupid",
+      "RefVarKey": "sd-refvarkey",
+      "LabelColor": "sd-labelcolor",
+      "LabelFontSize": 1.25,
+      "LabelBold": true,
+      "ValueColor": "sd-valuecolor",
+      "ValueFontSize": 1.25,
+      "ValueBold": true,
+      "HorizontalAlignment": "sd-horizontalalignment",
+      "ValueFormat": "sd-valueformat"
+    }
+  ],
+  "VariableSets": [
+    {
+      "VarKey": "sd-varkey",
+      "Op": "sd-op",
+      "SourceKeys": [
+        "sd-sourcekeys"
+      ],
+      "Pattern": "sd-pattern",
+      "TeamId": "sd-teamid",
+      "TeamName": "sd-teamname"
+    }
+  ]
+}

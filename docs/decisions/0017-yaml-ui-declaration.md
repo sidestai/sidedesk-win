@@ -119,3 +119,13 @@ ADR-0012 §1 承诺过一个"`ThemeTokens` 单一取色出口"，**至今未做*
 ImageCarousel 需要的是**同一种机制**（自绘宿主节点：C# 实现渲染、声明只给 props）。
 一批做掉（一个渲染器扩展会话），比逐卡挤压便宜且安全 —— 那批的验收物沿用
 tools/ui-render-harness（自绘节点出图后可与旧实现逐像素比对）。
+
+### 3. 闸门 3（windows.json 冻结夹具）已落地（2026-10-02，#136）
+
+issue #136 列了三条机器可验的闸门，前两条早已就位（巨类绊线走 `check-ui-decoupling` 的"只减不增"基线，比原定的"连续两期不降"更严；门禁阳性对照走 `check-ui-yaml.ps1 -SelfTest` 与权威道单测）。**第三条此前是空的**，本条把它补上：
+
+- 夹具：`tests/SideDesk.Tests/fixtures/windows-frozen.json` —— 覆盖 `WindowConfigManager` 往下 15 个受检类型的**全部可读写字段**，以及 `PanelType` 的 25 个取值各一张面板。
+- 断言（`WindowsFrozenFixtureTests`）：① 受检类型每个字段都在夹具里出现；② 反序列化→再序列化**逐路径比对，不丢字段也不改值**；③ 面板类型齐全。
+- **为什么是冻结而不是按模型生成**：生成出来的夹具永远 100% 覆盖，等于没有守卫。冻结之后，给 `PanelItem` 加字段而夹具没补 → ① 立即变红并点名字段。
+
+阳性对照已做：删掉夹具里的 `PanelHeight` → ① 如期报「PanelItem 有字段未进冻结夹具：PanelHeight」。
