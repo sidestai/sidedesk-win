@@ -47,12 +47,12 @@
                       "src/SideDesk/Views/MainWindow.xaml.cs":  2035,
                       "src/SideDesk/Views/QuickGroupDialogs.cs":  581,
                       "src/SideDesk/Views/SettingsWindow.MyData.cs":  1258,
-                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  2269,
+                      "src/SideDesk/Views/SettingsWindow.xaml.cs":  1163,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  184,
-                       "uiMessageBox":  90,
+                       "uiInstance":  180,
+                       "uiMessageBox":  80,
                        "uiBareDialog":  14,
                        "bareWindowSubclass":  37
                    }
