@@ -14,6 +14,7 @@ namespace SideDesk.Tests;
 /// 每个用例一个进程：阳性握手 + 各方法语义 + 阶段推进 + stdout 纪律验收钉子
 /// （ADR-0018 §2：故意 Console.WriteLine 也不污染协议）。
 /// </summary>
+[Collection("PomodoroServiceSeam")]   // 进程级用例（真模块 exe），与 Sidecar 家族串行（#195 同因）
 public class PomodoroSidecarTests
 {
     private static string ExePath()

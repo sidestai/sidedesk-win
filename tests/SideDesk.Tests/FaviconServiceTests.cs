@@ -9,6 +9,7 @@ using Xunit;
 namespace SideDesk.Tests
 {
     /// <summary>favicon 抓取/解码修复（issue #42）：HTML 伪装检测、大尺寸优先、多帧 ICO 选最大帧</summary>
+    [Collection("PomodoroServiceSeam")]   // 用例内改写 FaviconService.DirOverride/缓存静态，与 CdpPageFetcherTests 串行防互踩（#123 同族）
     public class FaviconServiceTests : IDisposable
     {
         private readonly string _dir = Path.Combine(Path.GetTempPath(), "sidedesk-favicon-test-" + Guid.NewGuid().ToString("N"));

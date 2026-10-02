@@ -14,6 +14,7 @@ namespace SideDesk.Tests
     /// LocalDbService SQLite / Settings JSON / ProgramCategoryManager JSON / ThemeManager 真实主题工件。
     /// CurrentScope 在测试进程（无 WPF Application）恒为 "local"。
     /// </summary>
+    [Collection("PomodoroServiceSeam")]   // 构造/析构读写进程级静态 LocalDbService/Settings.DirOverride，必须与 PathSeamTests 等接缝类串行（#123 根因）
     public class DataLayerTests : IDisposable
     {
         private readonly TempEnv _env = TempEnv.Create();

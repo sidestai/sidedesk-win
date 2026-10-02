@@ -7,6 +7,7 @@ using Xunit;
 namespace SideDesk.Tests
 {
     /// <summary>路径注入缝隙（ADR-0003）：DirOverride 优先 + RuntimeMode.DetectCore 纯函数优先级穷举</summary>
+    [Collection("PomodoroServiceSeam")]   // 用例内改写并复位 LocalDbService/Settings/RuntimeLog.DirOverride，必须与 DataLayerTests 等接缝类串行（#123 根因）
     public class PathSeamTests : IDisposable
     {
         private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "sidedesk-test-" + Guid.NewGuid().ToString("N"));

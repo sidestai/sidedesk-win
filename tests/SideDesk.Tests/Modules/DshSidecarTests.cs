@@ -14,6 +14,7 @@ namespace SideDesk.Tests;
 /// 每个用例一个进程：阳性握手 + scan/open 三态（DSH_SIDECAR_INJECT 注入，CI 无真 DSH）
 /// + 事件帧形状 + 未知方法 -32601。
 /// </summary>
+[Collection("PomodoroServiceSeam")]   // 进程级用例（真模块 exe），与 Sidecar 家族串行（#195 同因）
 public class DshSidecarTests
 {
     private static string ExePath()

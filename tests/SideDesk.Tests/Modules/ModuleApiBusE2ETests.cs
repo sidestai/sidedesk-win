@@ -47,36 +47,56 @@ public class ModuleApiBusE2ETests : IDisposable
     [Fact]
     public async Task Bus调用_授权通过_未声明被拒_SSRF被拒_经事件转证()
     {
-        using var host = CreateHost();
-        var proofs = new ConcurrentQueue<(string Step, string Raw, bool Flag)>();
-        var wire = new ConcurrentQueue<string>();
-        host.EventReceived += (topic, payload) =>
+        // #193：托管 runner 上偶发「wire 全空 + 转证枯竭」——fixture 卡在首个宿主应答读，
+        // 疑似进程级启动抖动（PowerShell 冷启动 + 杀软扫描把宿主应答泵挤过预算线）。
+        // 按验收口径「加重试窗」：仅当转证**数量枯竭**（<3 条，时序枯竭而非语义错误）时，
+        // 换全新 host 重跑一轮；flag 判定错误仍立即失败，不掩盖真实缺陷。
+        var starveDiag = new List<string>();
+
+        for (int attempt = 1; attempt <= 2; attempt++)
         {
-            if (topic == "wire")
+            using var host = CreateHost();
+            var proofs = new ConcurrentQueue<(string Step, string Raw, bool Flag)>();
+            var wire = new ConcurrentQueue<string>();
+            host.EventReceived += (topic, payload) =>
             {
-                var line = payload is { } wp && wp.TryGetProperty("line", out var l) ? l.GetString() : "(null)";
-                wire.Enqueue(line ?? "(空)");
+                if (topic == "wire")
+                {
+                    var line = payload is { } wp && wp.TryGetProperty("line", out var l) ? l.GetString() : "(null)";
+                    wire.Enqueue(line ?? "(空)");
+                    return;
+                }
+                if (topic != "bus-proof" || payload is not { } pl) return;
+                var step = pl.TryGetProperty("step", out var s) ? s.GetString() ?? "" : "";
+                var flag = (pl.TryGetProperty("ok", out var ok) && ok.ValueKind == System.Text.Json.JsonValueKind.True)
+                           || (pl.TryGetProperty("rejected", out var rj) && rj.ValueKind == System.Text.Json.JsonValueKind.True);
+                var raw = pl.TryGetProperty("raw", out var rw) ? rw.GetString() : "(无)";
+                proofs.Enqueue((step, raw ?? "", flag));
+            };
+
+            await host.StartAsync(handshakeTimeoutMs: 15000);
+
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            while (proofs.Count < 3 && DateTime.UtcNow < deadline)
+                await Task.Delay(200);
+
+            var list = proofs.ToArray();
+            var diag = $"尝试{attempt}: 实际: " + string.Join(" || ", list.Select(p => $"{p.Step} flag={p.Flag} raw={p.Raw}"))
+                     + "；wire: [" + string.Join(" | ", wire) + "]";
+
+            if (list.Length >= 3)
+            {
+                // 收齐了：语义断言一锤定音（flag 错误 = 真缺陷，不重试）
+                Assert.True(list.Any(p => p is { Step: "log", Flag: true }), "log.write 应成功；" + diag);
+                Assert.Contains(list, p => p is { Step: "store", Flag: true });   // store.get 被宿主拒（2001）
+                Assert.Contains(list, p => p is { Step: "ssrf", Flag: true });    // http.fetch 打环回被 SSRF 卫兵拒（2003）
                 return;
             }
-            if (topic != "bus-proof" || payload is not { } pl) return;
-            var step = pl.TryGetProperty("step", out var s) ? s.GetString() ?? "" : "";
-            var flag = (pl.TryGetProperty("ok", out var ok) && ok.ValueKind == System.Text.Json.JsonValueKind.True)
-                       || (pl.TryGetProperty("rejected", out var rj) && rj.ValueKind == System.Text.Json.JsonValueKind.True);
-            var raw = pl.TryGetProperty("raw", out var rw) ? rw.GetString() : "(无)";
-            proofs.Enqueue((step, raw ?? "", flag));
-        };
 
-        await host.StartAsync(handshakeTimeoutMs: 15000);
+            // 数量枯竭：记录诊断，进入下一尝试（最后一轮枯竭则落到断言失败）
+            starveDiag.Add(diag);
+        }
 
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (proofs.Count < 3 && DateTime.UtcNow < deadline)
-            await Task.Delay(200);
-
-        var list = proofs.ToArray();
-        var diag = "实际: " + string.Join(" || ", list.Select(p => $"{p.Step} flag={p.Flag} raw={p.Raw}"))
-                 + "；wire: [" + string.Join(" | ", wire) + "]";
-        Assert.True(list.Any(p => p is { Step: "log", Flag: true }), "log.write 应成功；" + diag);
-        Assert.Contains(list, p => p is { Step: "store", Flag: true });   // store.get 被宿主拒（2001）
-        Assert.Contains(list, p => p is { Step: "ssrf", Flag: true });    // http.fetch 打环回被 SSRF 卫兵拒（2003）
+        Assert.Fail($"两轮尝试均转证枯竭（#193 重试窗耗尽）；" + string.Join(" | ", starveDiag));
     }
 }

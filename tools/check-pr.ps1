@@ -50,7 +50,9 @@ if ($touchesFramework.Count -gt 0 -and $addsADR.Count -eq 0) {
 # ---------------------------------------------------------------------------
 Write-Host "[3/4] commit 里的 fixes #N 必须同步到 PR 正文 ..."
 # 取 PR 全部 commit message，提取每个 fixes/closes #N，验证出现在 PR 正文中
-$commitMsgs = @(gh pr view $PrNumber --repo $Repo --json commits -q '.commits[].messageHeadline' 2>$null)
+# 用完整 message 而非 messageHeadline：GitHub 把标题按 ~72 字节截断，中文标题（每字 3 字节）
+# 会把尾部的 fixes #N 连字截丢（PR #212 实测：标题带 4 个 fixes 只被读到 2 个 → 误报虚报）。
+$commitMsgs = @(gh pr view $PrNumber --repo $Repo --json commits -q '.commits[].message' 2>$null)
 $commitFixNums = New-Object 'System.Collections.Generic.HashSet[int]'
 foreach ($msg in $commitMsgs) {
     foreach ($m in [regex]::Matches($msg, '(?i)(?:fixes|closes|resolves)\s+#(\d+)')) {

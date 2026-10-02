@@ -99,13 +99,27 @@ foreach ($l in $AllLangs) {
 }
 $keymap = Read-JsonDict $KeymapP
 $semVals = @($keymap.Values) | Sort-Object -Unique
-# 重复键检测：原两处实现均为结构性死代码，且合计耗时 7.6s（占本段 89%），故直接给出确定结果。
-#   ① $semVals 上一行已 Sort-Object -Unique，分组后 Count 必为 1；
-#   ② $dicts[$l] 是 Read-JsonDict 构造的 Hashtable，键天然唯一。
-# 要真正检出「词典文件里写了重复键」，必须回到 ConvertFrom-Json 之前扫原始 JSON 文本——见 issue #95，
-# 那属行为变更（门禁会变严），单独一批做。此处刻意不改语义，输出与改前一致。
-$dups = @()
+# 重复键真检出（#95）：ConvertFrom-Json 会把重复键折叠成后者胜，Hashtable 阶段无从检出，
+# 故回到解析之前扫原始 JSON 文本。词典/keymap 均为「一行一键」格式（生成器保证），
+# 行首引号键 + 冒号即键定义行；值行不可能顶格成「引号+冒号」形态，误报面为零。
+# （原两处 Group-Object 实现是结构性死代码且合计耗时 7.6s/占本段 89%，已在 #94 移除。）
+function Scan-DupJsonKeys([string]$path) {
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+    $dups = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($line in ((Read-Utf8 $path) -split "`n")) {
+        $m = [regex]::Match($line, '^\s*"((?:[^"\\]|\\.)*)"\s*:')
+        if (-not $m.Success) { continue }
+        $k = $m.Groups[1].Value
+        if (-not $seen.Add($k)) { [void]$dups.Add($k) }
+    }
+    return ,$dups
+}
 $dupInDict = @{}
+foreach ($l in $AllLangs) {
+    $d = Scan-DupJsonKeys (Join-Path $LangsDir ($l + '.json'))
+    if ($d.Count -gt 0) { $dupInDict[$l] = $d }
+}
+$keymapDupKeys = Scan-DupJsonKeys $KeymapP
 # 键集合一致性（全部词典应等于 keymap 语义键集合）
 $refSet = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($s in $semVals) { [void]$refSet.Add($s) }
@@ -120,8 +134,8 @@ foreach ($l in $AllLangs) {
     }
 }
 Write-Host ("    keymap 语义键(唯一): {0}; 词典重复键: {1}; 键集合不一致: {2}" -f $semVals.Count, ($dupInDict.Count), ($keysetMismatch.Count))
-if ($dups.Count -gt 0) { [void]$issues.Add(@{ Check = 1; Level = 'ERROR'; Msg = ("keymap 值重复: " + (($dups | ForEach-Object { $_.Name }) -join ', ')) }) }
-foreach ($k in $dupInDict.Keys) { [void]$issues.Add(@{ Check = 1; Level = 'ERROR'; Msg = ("词典 {0} 存在重复键: {1}" -f $k, (($dupInDict[$k] | ForEach-Object { $_.Name }) -join ', ')) }) }
+if ($keymapDupKeys.Count -gt 0) { [void]$issues.Add(@{ Check = 1; Level = 'ERROR'; Msg = ("keymap 存在重复键: " + (($keymapDupKeys | Select-Object -First 8) -join ', ')) }) }
+foreach ($k in $dupInDict.Keys) { [void]$issues.Add(@{ Check = 1; Level = 'ERROR'; Msg = ("词典 {0} 存在重复键: {1}" -f $k, (($dupInDict[$k] | Select-Object -First 8) -join ', ')) }) }
 foreach ($k in $keysetMismatch.Keys) {
     $m = $keysetMismatch[$k]
     [void]$issues.Add(@{ Check = 1; Level = 'ERROR'; Msg = ("词典 {0} 键集合与 keymap 不一致: 缺 {1} 个 / 多 {2} 个" -f $k, $m.Missing.Count, $m.Extra.Count) })

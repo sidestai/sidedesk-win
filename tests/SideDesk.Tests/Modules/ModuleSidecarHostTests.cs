@@ -12,6 +12,7 @@ namespace SideDesk.Tests;
 /// 一条规则 —— 阳性对照（ok）与各失败形态一一对应。
 /// 子进程较慢（PowerShell 冷启动），超时一律放宽到 15s。
 /// </summary>
+[Collection("PomodoroServiceSeam")]   // 进程级用例与 Bus/E2E 家族串行（#195）：并行时 PowerShell 冷启动 + 杀软扫描会顶穿 15s 握手线
 public class ModuleSidecarHostTests
 {
     private static string FakeModulePath =>
