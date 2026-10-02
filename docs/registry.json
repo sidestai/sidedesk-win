@@ -549,6 +549,12 @@
       "docRef": ""
     },
     {
+      "name": "DiagnosticsService",
+      "file": "src/SideDesk/Services/DiagnosticsService.cs",
+      "summary": "诊断包导出服务：把日志 + 版本 + 环境 + 插件清单打成 zip，供用户报障时一键附上。纯只读（不改设置、不删日志），无网络出口；设置页入口与日志级别/键盘日志开关见 src/SideDesk/Views/SettingsWindow.Diagnostics.cs。",
+      "docRef": "docs/observability.md"
+    },
+    {
       "name": "DigitalEmployeeApiService",
       "file": "src/SideDesk/Services/DigitalEmployeeApiService.cs",
       "summary": "数字员工后端 API 服务：从后端获取用户已选择的数字员工信息与状态。 卡片展示的员工来自\"我的员工\"列表（sidedesk_user_digital_employee），多处展示数据唯一。",
@@ -1398,6 +1404,7 @@
     "DataTemplateMarket",
     "DeskClock",
     "DialogService",
+    "Diagnostics",
     "EnvScan",
     "Favicon",
     "HttpServer",

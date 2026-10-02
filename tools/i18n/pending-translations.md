@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（24 条）
+## de（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -18,6 +18,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -31,7 +44,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（24 条）
+## es（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -47,6 +60,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -60,7 +86,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（24 条）
+## fr（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -76,6 +102,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -89,7 +128,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（24 条）
+## it（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -105,6 +144,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -118,7 +170,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（24 条）
+## ja（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -134,6 +186,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -147,7 +212,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（24 条）
+## ko（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -163,6 +228,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -176,7 +254,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（24 条）
+## pl（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -192,6 +270,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -205,7 +296,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（24 条）
+## pt-BR（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -221,6 +312,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -234,7 +338,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（24 条）
+## ru（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -250,6 +354,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -263,7 +380,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（24 条）
+## tr（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -279,6 +396,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
@@ -292,7 +422,7 @@
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（24 条）
+## zh-TW（37 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -308,6 +438,19 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |

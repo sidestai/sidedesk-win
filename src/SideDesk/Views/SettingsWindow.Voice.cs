@@ -22,9 +22,21 @@ namespace SideDesk
         /// <summary>单次回改退格数的合法上界（再多就不是"改口"而是"删用户内容"了）</summary>
         private const int MaxRetractUpperBound = 200;
 
-        /// <summary>加载语音出字位置设置（由设置页统一加载流程调用）</summary>
-        private void LoadVoiceOutputSettings()
+        /// <summary>
+        /// 加载语音设置（由设置页统一加载流程调用）：热键与引擎选择、出字位置与回改上限。
+        /// 热键/引擎这几行原在主文件的 <c>LoadSettings</c> 里——同域归位到本分片：
+        /// 主文件的初始化段落更内聚，同时给「巨类只减不增」（check-ui-decoupling.ps1）腾出净减空间。
+        /// </summary>
+        private void LoadVoiceSettings()
         {
+            voiceInputHotkeySwitch.IsChecked = _app.AppSettings.EnableVoiceInputHotkey;
+            voiceStartHotkeyBox.Text = string.IsNullOrWhiteSpace(_app.AppSettings.VoiceStartHotkey) ? "Ctrl+B" : _app.AppSettings.VoiceStartHotkey;
+            voiceStopHotkeyBox.Text = string.IsNullOrWhiteSpace(_app.AppSettings.VoiceStopHotkey) ? "Ctrl+B" : _app.AppSettings.VoiceStopHotkey;
+            // 识别引擎选择（issue #44）：按 Tag 匹配设置值（auto/whisper/sapi），未知值回落 auto
+            var engineTag = (_app.AppSettings.VoiceEngine ?? "auto").Trim().ToLowerInvariant();
+            voiceEngineCombo.SelectedIndex = engineTag switch { "sensevoice" => 1, "whisper" => 2, "sapi" => 3, _ => 0 };
+            UpdateVoiceHotkeyUIEnabled();
+
             var mode = (_app.AppSettings.VoiceOutputMode ?? "paste").Trim().ToLowerInvariant();
             voiceOutputModeCombo.SelectedIndex = mode == "inject" ? 1 : 0;
 
