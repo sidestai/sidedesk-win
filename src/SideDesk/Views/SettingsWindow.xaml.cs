@@ -2,7 +2,7 @@
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
-// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除；外观页（主题模式 / 配色主题 / 透明度 / 隐藏标题 / 通知条 / 卡片边框色 / 卡片字号）已迁 Views/AppearanceSettingsPage.xaml + ViewModels/AppearanceSettingsViewModel.cs（停靠配置与虚拟桌面那一族属通用页，未随本批迁出）
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -58,52 +58,6 @@ namespace SideDesk
 
         private void LoadCurrentSettings()
         {
-            // 主题模式
-            themeModeCombo.Items.Add(Framework.Lang.T("common.dark"));
-            themeModeCombo.Items.Add(Framework.Lang.T("common.light"));
-            themeModeCombo.Items.Add(Framework.Lang.T("settings.followSystem"));
-
-            switch (_app.AppSettings.ThemeMode?.ToLower())
-            {
-                case "light": themeModeCombo.SelectedIndex = 1; break;
-                case "system": themeModeCombo.SelectedIndex = 2; break;
-                default: themeModeCombo.SelectedIndex = 0; break;
-            }
-
-            // 配色主题（JSON 自定义主题）
-            customThemeCombo.Items.Add(Framework.Lang.T("common.default"));
-            var customThemes = Services.ThemeManager.LoadThemes();
-            foreach (var t in customThemes) customThemeCombo.Items.Add(new ComboBoxItem { Content = ThemeDisplayName(t), Tag = t.Name });
-            int customIdx = 0;
-            var savedTheme = Framework.AppSettings.Instance.CurrentTheme;
-            if (!string.IsNullOrWhiteSpace(savedTheme))
-            {
-                for (int i = 0; i < customThemes.Count; i++)
-                {
-                    if (string.Equals(customThemes[i].Name, savedTheme, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(customThemes[i].FileName, savedTheme, StringComparison.OrdinalIgnoreCase))
-                    { customIdx = i + 1; break; }
-                }
-            }
-            customThemeCombo.SelectedIndex = customIdx;
-
-            // 背景透明度
-            bgOpacityBox.Text = _app.AppSettings.BackgroundOpacity.ToString("F0");
-
-            // 卡片内字体大小
-            cardFontSizeBox.Text = Framework.AppSettings.Instance.CardFontSize.ToString("F0");
-
-            // 隐藏卡片外框时同时隐藏标题
-            hideModuleTitleSwitch.IsChecked = Framework.AppSettings.Instance.HideModuleTitle;
-
-            // 显示通知条
-            showNotificationStripSwitch.IsChecked = _app.AppSettings.ShowNotificationStrip;
-
-            // 分享/团队卡片边框颜色
-            shareBorderHexBox.Text = Framework.AppSettings.Instance.ShareBorderColor;
-            teamBorderHexBox.Text = Framework.AppSettings.Instance.TeamBorderColor;
-            BuildBorderSwatches(shareBorderSwatches, shareBorderHexBox, isShare: true);
-            BuildBorderSwatches(teamBorderSwatches, teamBorderHexBox, isShare: false);
 
             // 虚拟桌面开关
             perVirtualDesktopSwitch.IsChecked = _app.AppSettings.EnablePerVirtualDesktop;
@@ -181,7 +135,7 @@ namespace SideDesk
                 case 3: pageTeams.Visibility = Visibility.Visible; pageTeams.ViewModel.OnPageShown(); break;
                 case 4: pageFriends.Visibility = Visibility.Visible; pageFriends.ViewModel.OnPageShown(); break;
                 case 5: pageCloudSpaces.Visibility = Visibility.Visible; pageCloudSpaces.ViewModel.OnPageShown(); break;
-                case 6: pageAppearance.Visibility = Visibility.Visible; break;
+                case 6: pageAppearance.Visibility = Visibility.Visible; pageAppearance.ViewModel.OnPageShown(); break;
                 case 7: pageProgramManager.Visibility = Visibility.Visible; pageProgramManager.ViewModel.OnPageShown(); break;
                 case 8: pagePlugins.Visibility = Visibility.Visible; pagePlugins.ViewModel.OnPageShown(); break;
                 case 9: pageTools.Visibility = Visibility.Visible; pageTools.ViewModel.OnPageShown(); break;
@@ -1127,235 +1081,28 @@ namespace SideDesk
         #endregion
 
 
-        private void ThemeMode_Changed(object sender, SelectionChangedEventArgs e)
-        {
-            if (_isLoading) return;
 
-            string mode = themeModeCombo.SelectedIndex switch
-            {
-                1 => "Light",
-                2 => "System",
-                _ => "Dark"
-            };
-
-            _app.AppSettings.ThemeMode = mode;
-            _app.AppSettings.Save();
-            App.ApplyTheme(mode);
-        }
-
-        /// <summary>配色主题选择：默认 = 纯 XAML 深浅主题；其余 = resources/themes 下的 JSON 自定义主题</summary>
-        private void CustomTheme_Changed(object sender, SelectionChangedEventArgs e)
-        {
-            if (_isLoading || _suppressThemeComboChange) return;
-
-            if (customThemeCombo.SelectedIndex <= 0)
-            {
-                // 默认：清除 JSON 覆盖，还原 XAML 主题
-                Services.ThemeManager.ClearTheme();
-                Framework.AppSettings.Instance.CurrentTheme = "";
-            }
-            else
-            {
-                var name = (customThemeCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-                var theme = Services.ThemeManager.GetThemeByName(name);
-                if (theme == null) return;
-                Services.ThemeManager.ApplyTheme(theme);
-                Framework.AppSettings.Instance.CurrentTheme = theme.Name;
-            }
-
-            Framework.AppSettings.Instance.Save();
-        }
 
         /// <summary>配色主题中文显示名（仅中文语言时生效；键为主题文件名无扩展名，比 JSON 内 name 更稳定）</summary>
-        private static readonly Dictionary<string, string> ThemeZhNames = new(System.StringComparer.OrdinalIgnoreCase)
-        {
-            ["AuroraDream_Purple"] = "极光之梦·紫",
-            ["CyberBlue_Neon"] = "赛博蓝·霓虹",
-            ["DarkFlat_Classic"] = "扁平暗色·经典",
-            ["DarkNeo_Modern"] = "新式暗色·现代",
-            ["DeepOcean_Blue"] = "深海·蓝",
-            ["Dracula_Vampire"] = "德古拉·吸血鬼",
-            ["LightPure_Elegant"] = "纯净亮色·优雅",
-            ["MatrixGreen_Terminal"] = "矩阵绿·终端",
-            ["Monokai_Pro"] = "Monokai 专业版",
-            ["SolarAmber_Warm"] = "日光琥珀·暖",
-        };
 
         /// <summary>配色主题显示名：当前语言为中文时给中文翻译，其余语言（或无译文的新主题）显示主题原名</summary>
-        private static string ThemeDisplayName(Services.ThemeManager.JsonTheme t)
-            => Framework.Lang.Current.StartsWith("zh", System.StringComparison.OrdinalIgnoreCase)
-               && ThemeZhNames.TryGetValue(t.FileName, out var zh) ? zh : t.Name;
 
-        private bool _suppressThemeComboChange;
 
-        /// <summary>语言切换后重建配色主题下拉（中文时显示中文翻译），保持当前选中项；重建期间抑制 Changed 防误清主题</summary>
-        private void RefreshCustomThemeCombo()
-        {
-            _suppressThemeComboChange = true;
-            try
-            {
-                int keep = customThemeCombo.SelectedIndex;
-                customThemeCombo.Items.Clear();
-                customThemeCombo.Items.Add(Framework.Lang.T("common.default"));
-                foreach (var t in Services.ThemeManager.LoadThemes())
-                    customThemeCombo.Items.Add(new ComboBoxItem { Content = ThemeDisplayName(t), Tag = t.Name });
-                customThemeCombo.SelectedIndex = keep >= 0 && keep < customThemeCombo.Items.Count ? keep : 0;
-            }
-            finally { _suppressThemeComboChange = false; }
-        }
 
-        private void HideModuleTitleSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            Framework.AppSettings.Instance.HideModuleTitle = hideModuleTitleSwitch.IsChecked ?? false;
-            Framework.AppSettings.Instance.Save();
-            // 即时重新渲染所有主窗口的原生面板
-            foreach (Window window in Application.Current.Windows)
-            {
-                if (window is MainWindow mw)
-                    mw.RefreshNativePanels();
-            }
-        }
 
-        private void ShowNotificationStripSwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            _app.AppSettings.ShowNotificationStrip = showNotificationStripSwitch.IsChecked ?? false;
-            _app.AppSettings.Save();
-            // 即时应用所有主窗口的通知条显隐
-            foreach (Window window in Application.Current.Windows)
-            {
-                if (window is MainWindow mw)
-                    mw.ApplyNotificationStrip();
-            }
-        }
 
         // ===== 卡片内字体大小 =====
 
-        private void CardFontSize_LostFocus(object sender, RoutedEventArgs e)
-        {
-            ApplyCardFontSize();
-        }
 
-        private void CardFontSize_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-            {
-                ApplyCardFontSize();
-                cardFontSizeBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
-            }
-        }
 
-        private void ApplyCardFontSize()
-        {
-            if (_isLoading) return;
-            // 限定 9-24px（与 AppSettings.CardFontSize 一致）；非法输入回退当前值
-            if (!double.TryParse(cardFontSizeBox.Text, out double size) || size < 9 || size > 24)
-            {
-                cardFontSizeBox.Text = Framework.AppSettings.Instance.CardFontSize.ToString("F0");
-                return;
-            }
-
-            if (size != Framework.AppSettings.Instance.CardFontSize)
-            {
-                Framework.AppSettings.Instance.CardFontSize = size;
-                Framework.AppSettings.Instance.Save();
-                cardFontSizeBox.Text = Framework.AppSettings.Instance.CardFontSize.ToString("F0");
-                // 即时重新渲染所有主窗口的原生面板（卡片标题自动大 1 号）
-                foreach (Window window in Application.Current.Windows)
-                {
-                    if (window is MainWindow mw)
-                        mw.RefreshNativePanels();
-                }
-            }
-        }
 
         // ===== 分享/团队卡片边框颜色 =====
 
-        private static readonly string[] BorderColorPresets =
-            { "#A855F7", "#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#EC4899", "#06B6D4", "#8E8E8E" };
 
-        /// <summary>构建预设色板（点击即应用）</summary>
-        private void BuildBorderSwatches(WrapPanel panel, TextBox hexBox, bool isShare)
-        {
-            panel.Children.Clear();
-            foreach (var c in BorderColorPresets)
-            {
-                var swatch = new Border
-                {
-                    Width = 18, Height = 18, Margin = new Thickness(0, 0, 5, 0),
-                    CornerRadius = Services.ThemeTokens.Radius(3),
-                    Cursor = Cursors.Hand, Tag = c, ToolTip = c,
-                    BorderThickness = new Thickness(2)
-                };
-                try { swatch.Background = (SolidColorBrush)new BrushConverter().ConvertFrom(c)!; }
-                catch { swatch.Background = Brushes.Gray; }
-                swatch.MouseLeftButtonUp += (s, e) =>
-                {
-                    hexBox.Text = c;
-                    ApplyBorderColor(isShare, c);
-                };
-                panel.Children.Add(swatch);
-            }
-            // 初始高亮当前选中的色块
-            UpdateBorderSwatchHighlight(panel, hexBox.Text);
-        }
 
-        /// <summary>刷新色板选中态：与当前颜色匹配的色块加高亮框</summary>
-        private void UpdateBorderSwatchHighlight(WrapPanel panel, string? currentColor)
-        {
-            var accent = TryFindResource("BrushAccent") as Brush ?? Brushes.White;
-            foreach (var child in panel.Children)
-            {
-                if (child is Border swatch)
-                {
-                    bool selected = string.Equals(swatch.Tag as string, currentColor?.Trim(), StringComparison.OrdinalIgnoreCase);
-                    swatch.BorderBrush = selected ? accent : Brushes.Transparent;
-                }
-            }
-        }
 
-        /// <summary>应用边框颜色：校验合法性后保存并重新渲染所有主窗口面板</summary>
-        private void ApplyBorderColor(bool isShare, string color)
-        {
-            if (_isLoading) return;
-            var box = isShare ? shareBorderHexBox : teamBorderHexBox;
-            var appSettings = Framework.AppSettings.Instance;
-            string fallback = isShare ? appSettings.ShareBorderColor : appSettings.TeamBorderColor;
-            try
-            {
-                new BrushConverter().ConvertFrom(color.Trim());
-            }
-            catch
-            {
-                box.Text = fallback; // 非法色值回退为当前值
-                return;
-            }
-            if (isShare) appSettings.ShareBorderColor = color.Trim();
-            else appSettings.TeamBorderColor = color.Trim();
-            appSettings.Save();
-            // 刷新对应色板的选中高亮
-            UpdateBorderSwatchHighlight(isShare ? shareBorderSwatches : teamBorderSwatches, color.Trim());
-            // 即时重新渲染所有主窗口的原生面板，让新边框色生效
-            foreach (Window window in Application.Current.Windows)
-            {
-                if (window is MainWindow mw)
-                    mw.RefreshNativePanels();
-            }
-        }
 
-        private void BorderHex_LostFocus(object sender, RoutedEventArgs e)
-        {
-            var box = (TextBox)sender;
-            ApplyBorderColor(Equals(box.Tag, "team") ? false : true, box.Text);
-        }
 
-        private void BorderHex_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-        {
-            if (e.Key != System.Windows.Input.Key.Enter) return;
-            var box = (TextBox)sender;
-            ApplyBorderColor(Equals(box.Tag, "team") ? false : true, box.Text);
-        }
 
         // ===== 虚拟桌面配置 =====
 
@@ -1689,48 +1436,9 @@ namespace SideDesk
             return BuildInfoRow(title, subtitle, wrap, margin);
         }
 
-        private void BgOpacity_LostFocus(object sender, RoutedEventArgs e)
-        {
-            ApplyBgOpacity();
-        }
 
-        private void BgOpacity_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-            {
-                ApplyBgOpacity();
-            }
-        }
 
-        private void ApplyBgOpacity()
-        {
-            if (_isLoading) return;
-            if (!double.TryParse(bgOpacityBox.Text, out double opacity) || opacity < 0 || opacity > 100)
-            {
-                bgOpacityBox.Text = _app.AppSettings.BackgroundOpacity.ToString("F0");
-                return;
-            }
 
-            if (opacity != _app.AppSettings.BackgroundOpacity)
-            {
-                _app.AppSettings.BackgroundOpacity = opacity;
-                _app.AppSettings.Save();
-                ApplyPanelBackgroundOpacity();
-            }
-        }
-
-        private void ApplyPanelBackgroundOpacity()
-        {
-            double opacity = _app.AppSettings.BackgroundOpacity / 100.0;
-            foreach (Window window in Application.Current.Windows)
-            {
-                if (window is MainWindow mw)
-                {
-                    mw.Background = new SolidColorBrush(Color.FromArgb(
-                        (byte)(opacity * 255), 0, 0, 0));
-                }
-            }
-        }
 
 
 
@@ -1787,7 +1495,7 @@ namespace SideDesk
                 _app.AppSettings.Save();
                 Framework.Lang.Apply(tag);
                 // 语言切换后重建配色主题下拉（中文时显示中文翻译）
-                RefreshCustomThemeCombo();
+                pageAppearance.ViewModel.ReloadCustomThemes();
             }
         }
 
