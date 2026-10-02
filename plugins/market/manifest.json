@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "readme": "纯静态 HTML 插件的分发清单（issue #196）。本文件只声明「发布什么、发到哪条通道」；插件 id / 版本 / 权限 / 入口文件一律从各插件目录的 plugin.json 读取——单一真源，避免两处版本号漂移。产物由 tools/pack-plugins.ps1 生成，门禁 tools/check-wiring.ps1 校验本清单与实际插件目录双向一致。",
+  "channels": {
+    "sample": "随包样例：打包脚本把 zip 放进安装包的 market-samples 目录，离线可用，用户无需联网即可安装。",
+    "market": "远端市场：打包脚本产出 dist/plugins/market-index.json 索引与 zip，由发布方上传到 CDN 与后端市场接口。"
+  },
+  "staticPlugins": [
+    {
+      "directory": "HelloWorldHtml",
+      "channels": ["sample"],
+      "note": "HTML 插件最小示例：新插件的起点模板，随包分发让人一眼看到「HTML 插件长什么样」"
+    },
+    {
+      "directory": "TavernAI",
+      "channels": ["sample"],
+      "note": "酒馆 AI 游戏：aiChat 桥参考实现，离线可用（AI 调用仍走宿主已配置的模型）"
+    },
+    {
+      "directory": "DeskPet",
+      "channels": ["sample"],
+      "note": "AI 桌宠：形象随选中的大模型换装，aiChat/aiInfo 桥参考实现"
+    }
+  ]
+}

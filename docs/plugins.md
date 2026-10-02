@@ -55,13 +55,73 @@ DLL 插件经静态门面 `SideDesk.Services.Plugins.PluginHostInfo` 查询宿�
 
 `PluginMarketBridge` 负责市场插件下载、zip 解包安装到插件目录；市场插件可能仍以中文旧键调用 `Lang.T("中文")`——因此 `langs/_legacy.json` 旧键归一化层**永久保留**。
 
+## 上架与分发（纯静态 HTML 插件）
+
+> issue #196。带 csproj 的插件由各自工程构建产出（宿主 `plugins/` 或 `_PACK/market-samples`），
+> 而**纯静态 HTML 插件（无 csproj）此前没有任何分发路径**——插件写完了装不上。
+> 本节就是那条缺失的路径，实现是 `plugins/market/manifest.json`（清单）+ `tools/pack-plugins.ps1`（打包）。
+
+### 两条通道
+
+| 通道 | 谁用 | 产物落点 | 需要联网 |
+|---|---|---|---|
+| **随包样例** `sample` | 内置示例与参考实现 | 安装包内的 `market-samples/`（构建期由打包脚本拷入） | 否，**离线可用** |
+| **远端市场** `market` | 第三方插件 | `dist/plugins/` 下的插件 zip 与 `market-index.json`，由发布方上传 CDN 与后端市场接口 | 是 |
+
+**离线场景的答案**：`sample` 通道的插件随安装包一起分发，断网也能在设置页的插件市场里安装；
+`market` 通道的索引 `url` 指向 CDN，无网时市场列表取不到，但**已安装的插件照常运行**——
+插件字节全在本地，运行期只有 `aiChat`/`aiInfo` 这类桥调用需要网络（且那本来就依赖宿主已配置的模型）。
+
+### 一切从清单出发
+
+`plugins/market/manifest.json` **只声明「发布什么、发到哪条通道」**；插件 `id` / `version` / `permissions` /
+入口文件一律从各插件目录的 `plugin.json` 读取。单一真源，避免「清单里的版本号」与「插件实际版本」两处漂移。
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "staticPlugins": [
+    { "directory": "DeskPet", "channels": ["sample"], "note": "AI 桌宠：aiChat/aiInfo 桥参考实现" }
+  ]
+}
+```
+
+### 上架一个纯静态插件的步骤
+
+1. 插件目录放 `plugins/<Name>/`，含 `plugin.json`（`mode: "html"` + `moduleHtml`，可选 `settingsHtml`/`icon`）；
+2. 在 `plugins/market/manifest.json` 的 `staticPlugins` 加一条：`directory` + `channels`（`sample` / `market`）；
+3. 先校验：`powershell -ExecutionPolicy Bypass -File tools/pack-plugins.ps1 -Verify`（只校验不产出）；
+4. 产出产物：去掉 `-Verify`，得到 `dist/plugins/<id>-<version>.zip` 与 `market-index.json`；
+5. 走 `market` 通道时：把 zip 上传 CDN，用 `-BaseUrl https://cdn.example.com/plugins` 重新生成索引
+   （`url` 变成绝对地址），把 `market-index.json` 交给后端市场接口；
+6. 门禁：`tools/check-wiring.ps1` [5/5] 会双向校验「清单 ↔ 插件目录」——漏登记或引用了不存在的文件都会红。
+
+**示例（TavernAI / DeskPet）**：两者都已在清单中登记为 `sample` 通道，一条命令即可产出可安装产物：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/pack-plugins.ps1
+```
+
+zip 内**平铺**（不含插件目录名本身），宿主 `PluginMarketBridge` 解包后能直接在根目录读到 `plugin.json`。
+
+### 市场索引契约（`market-index.json`）
+
+| 字段 | 说明 |
+|---|---|
+| `schemaVersion` | 契约版本，当前 1 |
+| `generatedAt` | 生成时间（ISO 8601 带时区） |
+| `baseUrl` | 生成时传入的 CDN 基址；为空时 `plugins[].url` 是相对文件名 |
+| `plugins[]` | `id` / `name` / `nameI18n` / `version` / `description` / `author` / `mode` / `apiVersion` / `minHostVersion` / `permissions` / `file` / `url` / `sha256` / `sizeBytes` |
+
+`sha256` 供发布方与后端做完整性校验；`permissions` 是安装期要展示给用户的原始能力声明（见 #214）。
+
 ## 现有插件
 
-| 插件 | 模式 | 用途 |
-|---|---|---|
-| SystemCleaner | native | 系统清理（开发用，进宿主运行目录） |
-| DeskClock | native | 时钟（市场样例） |
-| HelloWorld | native | 最小示例（市场样例） |
-| HelloWorldHtml | html | HTML 插件最小示例 |
-| TavernAI | html | 酒馆 AI 游戏：剧本角色扮演 + 世界状态追踪 + 自动存档（aiChat 桥参考实现） |
-| DeskPet | html | AI 桌宠：形象随选中的大模型自动换装，可陪聊（issue #188，`aiChat`/`aiInfo` 桥参考实现） |
+| 插件 | 模式 | 分发 | 用途 |
+|---|---|---|---|
+| SystemCleaner | native | csproj → 宿主 `plugins/` | 系统清理（开发用，进宿主运行目录） |
+| DeskClock | native | csproj → `_PACK/market-samples` | 时钟（市场样例） |
+| HelloWorld | native | csproj → `_PACK/market-samples` | 最小示例（市场样例） |
+| HelloWorldHtml | html | `manifest.json` → sample | HTML 插件最小示例 |
+| TavernAI | html | `manifest.json` → sample | 酒馆 AI 游戏：剧本角色扮演 + 世界状态追踪 + 自动存档（aiChat 桥参考实现） |
+| DeskPet | html | `manifest.json` → sample | AI 桌宠：形象随选中的大模型自动换装，可陪聊（issue #188，`aiChat`/`aiInfo` 桥参考实现） |
