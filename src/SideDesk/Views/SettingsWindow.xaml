@@ -489,59 +489,8 @@
                 <!-- 云空间页面（[UI-2] #72 Stage 4d 第七批：整页迁 Views/CloudSpaceSettingsPage.xaml + ViewModel） -->
                 <views:CloudSpaceSettingsPage x:Name="pageCloudSpaces" Visibility="Collapsed"/>
 
-                <!-- 团队页面 -->
-                <StackPanel x:Name="pageTeams" Visibility="Collapsed" Margin="0,0,0,20">
-                    <DockPanel Margin="0,0,0,8">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="teamManageBtn" Content="{l:T settings.teamManage}" Click="TeamManage_Click"
-                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6" Margin="0,0,8,0"/>
-                            <Button x:Name="addTeamBtn" Content="{l:T settings.addTeam}" Click="AddTeam_Click"
-                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6" Margin="0,0,8,0"/>
-                            <Button x:Name="joinTeamBtn" Content="{l:T common.joinTeam}" Click="JoinTeam_Click"
-                                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
-                                    ToolTip="{l:T settings.enterTeamCodeHint}"/>
-                        </StackPanel>
-                        <TextBlock Text="{l:T common.team}"
-                                   FontSize="{DynamicResource FontSizeSubtitle}"
-                                   FontWeight="Bold"
-                                   Foreground="{DynamicResource BrushTextMain}"/>
-                    </DockPanel>
-                    <TextBlock Text="{l:T settings.manageYourTeamsAnd}"
-                               Foreground="{DynamicResource BrushTextMuted}"
-                               FontSize="{DynamicResource FontSizeSmall}"
-                               Margin="0,0,0,16"/>
-
-                    <!-- 待处理加入申请区（管理员可见）：放在团队列表之上，待办事项首屏可见，不用往下翻 -->
-                    <Border x:Name="teamApplySection" Background="{DynamicResource BrushInputBG}"
-                            BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
-                            Padding="12" Margin="0,0,0,8" Visibility="Collapsed">
-                        <StackPanel>
-                            <TextBlock Text="{l:T settings.pendingJoinRequests}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource BrushTextMain}" Margin="0,0,0,8"/>
-                            <StackPanel x:Name="teamApplyPanel"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 我收到的团队邀请区：同属待办，一并置顶 -->
-                    <Border x:Name="teamInviteSection" Background="{DynamicResource BrushInputBG}"
-                            BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
-                            Padding="12" Margin="0,0,0,8" Visibility="Collapsed">
-                        <StackPanel>
-                            <TextBlock Text="{l:T settings.teamInvitationsReceived}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource BrushTextMain}" Margin="0,0,0,8"/>
-                            <StackPanel x:Name="teamInvitePanel"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Background="{DynamicResource BrushInputBG}"
-                            BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
-                            Padding="12" Margin="0,0,0,8">
-                        <StackPanel x:Name="teamListPanel"/>
-                    </Border>
-                </StackPanel>
+                <!-- 团队页面（[UI-2] #72 Stage 4d 第八批：整页迁 Views/TeamsSettingsPage.xaml + ViewModel） -->
+                <views:TeamsSettingsPage x:Name="pageTeams" Visibility="Collapsed"/>
 
                 <!-- 好友页面（[UI-2] #72 Stage 4d 第六批：整页迁 Views/FriendsSettingsPage.xaml + ViewModel） -->
                 <views:FriendsSettingsPage x:Name="pageFriends" Visibility="Collapsed"/>

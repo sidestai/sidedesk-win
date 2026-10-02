@@ -2,7 +2,7 @@
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
-// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -186,7 +186,7 @@ namespace SideDesk
                 case 0: pageGeneral.Visibility = Visibility.Visible; break;
                 case 1: pageWindows.Visibility = Visibility.Visible; _ = RefreshWindowListAsync(); break;
                 case 2: pageAccount.Visibility = Visibility.Visible; RefreshAccountUI(); break;
-                case 3: pageTeams.Visibility = Visibility.Visible; _ = RefreshTeamListAsync(); break;
+                case 3: pageTeams.Visibility = Visibility.Visible; pageTeams.ViewModel.OnPageShown(); break;
                 case 4: pageFriends.Visibility = Visibility.Visible; pageFriends.ViewModel.OnPageShown(); break;
                 case 5: pageCloudSpaces.Visibility = Visibility.Visible; pageCloudSpaces.ViewModel.OnPageShown(); break;
                 case 6: pageAppearance.Visibility = Visibility.Visible; break;
@@ -232,7 +232,7 @@ namespace SideDesk
         {
             if (!IsLoaded) return;
             if (string.IsNullOrEmpty(_app.AppSettings.AccountToken)) return;
-            _ = RefreshTeamListAsync();
+            pageTeams.ViewModel.OnPageShown();
             if (membershipChanged) RefreshCorpSelector();
         }
 
@@ -309,7 +309,6 @@ namespace SideDesk
         /// <summary>根据当前登录/同步状态刷新账户页 UI（离线时视为未登录）</summary>
         private void RefreshAccountUI()
         {
-            UpdateTeamActionButtonsEnabled();
             if (accountStatusText == null) return; // 尚未加载完成
             var s = _app.AppSettings;
             // 已登录 = 持有 Token + 不离线 + 本次会话经接口确认；未确认/离线都不宣称已登录
@@ -1024,250 +1023,11 @@ namespace SideDesk
             s.Save();
         }
 
-        /// <summary>未登录时禁用「添加团队/加入团队」按钮：这两个操作依赖账号接口，无 Token 时必然失败</summary>
-        private void UpdateTeamActionButtonsEnabled()
-        {
-            bool loggedIn = !string.IsNullOrEmpty(_app.AppSettings.AccountToken);
-            if (addTeamBtn != null) addTeamBtn.IsEnabled = loggedIn;
-            if (joinTeamBtn != null) joinTeamBtn.IsEnabled = loggedIn;
-        }
 
-        /// <summary>刷新团队列表（异步加载，失败优雅降级）</summary>
-        private async Task RefreshTeamListAsync()
-        {
-            UpdateTeamActionButtonsEnabled();
-            if (teamListPanel == null) return;
-            teamListPanel.Children.Clear();
 
-            // 未登录提示
-            if (string.IsNullOrEmpty(_app.AppSettings.AccountToken))
-            {
-                teamListPanel.Children.Add(BuildTeamHintText(Framework.Lang.T("settings.loginRequiredViewTeams")));
-                return;
-            }
 
-            // 打开团队页即把待处理申请/邀请补进通知中心（覆盖 WS/同步链路不可用场景；Id 去重防重复）
-            _ = Services.TeamNotificationService.Instance.BackfillPendingAsync();
 
-            teamListPanel.Children.Add(BuildTeamHintText(Framework.Lang.T("cloudDrive.loading")));
-            var teams = await TeamService.Instance.ListTeamsAsync();
 
-            teamListPanel.Children.Clear();
-            if (teams == null)
-            {
-                // 检测是否因 Token 过期/无效导致失败
-                if (TeamService.Instance.LastAuthFailed)
-                {
-                    InvalidateLocalToken(Framework.Lang.T("settings.loginExpired"));
-                    teamListPanel.Children.Add(BuildTeamHintText(Framework.Lang.T("settings.loginExpiredViewTeams")));
-                }
-                else
-                {
-                    teamListPanel.Children.Add(BuildTeamHintText(Framework.Lang.T("cloudDrive.loadFailedRetry")));
-                }
-                return;
-            }
-            if (teams.Count == 0)
-            {
-                teamListPanel.Children.Add(BuildTeamHintText(Framework.Lang.T("settings.noTeamsAddTopRight")));
-            }
-            else
-            {
-                foreach (var team in teams)
-                    teamListPanel.Children.Add(BuildTeamRow(team));
-            }
-
-            // 同步刷新待处理加入申请（管理员）与收到的团队邀请
-            _ = RefreshTeamApplicationsAsync();
-            _ = RefreshTeamInvitationsAsync();
-        }
-
-        /// <summary>构建团队提示文本（加载/空/失败）</summary>
-        private TextBlock BuildTeamHintText(string text)
-        {
-            return new TextBlock
-            {
-                Text = text,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = (double)FindResource("FontSizeSmall"),
-                Margin = new Thickness(4)
-            };
-        }
-
-        /// <summary>构建单个团队行：第一行团队名+成员数，第二行成员头像堆叠+添加按钮</summary>
-        private UIElement BuildTeamRow(Team team)
-        {
-            var row = new StackPanel
-            {
-                Orientation = Orientation.Vertical,
-                Margin = new Thickness(4, 8, 4, 8)
-            };
-
-            // 第一行：团队名 + 成员数
-            var headerRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            // 管理员（创建者）标识：团队名前显示皇冠（Emoji.Wpf 彩色渲染）
-            if (team.IsAdmin)
-            {
-                headerRow.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = "👑",
-                    FontSize = (double)FindResource("FontSizeNormal"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 4, 0),
-                    ToolTip = Framework.Lang.T("common.admin")
-                });
-            }
-
-            headerRow.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = team.Name,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                FontSize = (double)FindResource("FontSizeNormal"),
-                VerticalAlignment = VerticalAlignment.Center
-            });
-
-            var members = team.Members ?? new List<TeamMember>();
-            headerRow.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.TF("settings.people", members.Count),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = (double)FindResource("FontSizeSmall"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(10, 0, 0, 0)
-            });
-
-            // 团队码（点击复制，供成员分享）
-            if (!string.IsNullOrEmpty(team.InviteCode))
-            {
-                string code = team.InviteCode;
-                var codeText = new TextBlock
-                {
-                    Text = Framework.Lang.T("settings.teamCode") + ": " + code,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    FontSize = (double)FindResource("FontSizeSmall"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(10, 0, 0, 0),
-                    Cursor = System.Windows.Input.Cursors.Hand,
-                    ToolTip = Framework.Lang.T("settings.clickToCopy")
-                };
-                codeText.MouseLeftButtonUp += (s, e) =>
-                {
-                    try
-                    {
-                        Clipboard.SetText(code);
-                        codeText.Text = Framework.Lang.T("common.copied");
-                        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-                        timer.Tick += (st, at) => { timer.Stop(); codeText.Text = Framework.Lang.T("settings.teamCode") + ": " + code; };
-                        timer.Start();
-                    }
-                    catch { /* 剪贴板占用失败忽略 */ }
-                };
-                headerRow.Children.Add(codeText);
-            }
-            row.Children.Add(headerRow);
-
-            // 第二行：成员头像堆叠（最多 5 个，超出显示 +N）+ 添加成员按钮
-            const int maxAvatars = 5;
-            var avatarStack = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 6, 0, 0)
-            };
-            int shown = Math.Min(members.Count, maxAvatars);
-            for (int i = 0; i < shown; i++)
-            {
-                var avatar = BuildAvatarCircle(members[i].Name, members[i].Avatar, 26);
-                if (i > 0) avatar.Margin = new Thickness(-8, 0, 0, 0); // 负边距堆叠
-                avatarStack.Children.Add(avatar);
-            }
-            if (members.Count > maxAvatars)
-            {
-                var more = BuildAvatarCircle("+" + (members.Count - maxAvatars), null, 26, isMore: true);
-                more.Margin = new Thickness(-8, 0, 0, 0);
-                avatarStack.Children.Add(more);
-            }
-
-            // 「+」添加成员按钮（仅管理员可邀请）
-            if (team.IsAdmin)
-            {
-                var addBtn = new Button
-                {
-                    Width = 26,
-                    Height = 26,
-                    Margin = new Thickness(shown > 0 || members.Count > maxAvatars ? -8 : 0, 0, 0, 0),
-                    Cursor = System.Windows.Input.Cursors.Hand,
-                    ToolTip = Framework.Lang.T("settings.addMember"),
-                    Tag = team,
-                    // 实心主题色圆底 + 白字，与旁边的实心头像堆叠风格一致；描边同头像用面板色做堆叠间隔
-                    Background = (Brush)FindResource("BrushAccent"),
-                    BorderBrush = (Brush)FindResource("BrushInputBG"),
-                    BorderThickness = new Thickness(1.5),
-                    Content = new TextBlock
-                    {
-                        Text = "+",
-                        Foreground = Brushes.White,
-                        FontSize = 14,
-                        FontWeight = FontWeights.Bold,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center
-                    },
-                    Template = null // 使用默认模板
-                };
-                addBtn.Style = null;
-                // 圆形外观
-                addBtn.Template = CreateCircleButtonTemplate();
-                addBtn.Click += AddMember_Click;
-                avatarStack.Children.Add(addBtn);
-            }
-
-            row.Children.Add(avatarStack);
-
-            return row;
-        }
-
-        /// <summary>创建圆形按钮模板</summary>
-        private static System.Windows.Controls.ControlTemplate CreateCircleButtonTemplate()
-        {
-            var template = new System.Windows.Controls.ControlTemplate(typeof(Button));
-            var borderFactory = new FrameworkElementFactory(typeof(Border));
-            borderFactory.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
-            borderFactory.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
-            borderFactory.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
-            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(13));
-            borderFactory.SetValue(Border.WidthProperty, 26.0);
-            borderFactory.SetValue(Border.HeightProperty, 26.0);
-
-            var contentFactory = new FrameworkElementFactory(typeof(ContentPresenter));
-            contentFactory.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            contentFactory.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            borderFactory.AppendChild(contentFactory);
-
-            template.VisualTree = borderFactory;
-            return template;
-        }
-
-        /// <summary>添加成员按钮点击：输入用户名邀请加入团队（后端 WS 通知对方）</summary>
-        private async void AddMember_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is not Button btn || btn.Tag is not Team team) return;
-
-            var dlg = new RenameDialog(Framework.Lang.TF("settings.inviteMemberToJoin", team.Name), "") { Owner = this };
-            if (dlg.ShowDialog() != true) return;
-            string userName = dlg.NewName.Trim();
-            if (string.IsNullOrWhiteSpace(userName)) return;
-
-            var (ok, msg) = await TeamService.Instance.InviteMemberAsync(team.Id, userName);
-            if (ok)
-                ThemedMessageBox.Show(this, string.IsNullOrEmpty(msg) ? Framework.Lang.T("settings.inviteSentWaiting") : msg, Framework.Lang.T("common.notice"));
-            else
-                ThemedMessageBox.Show(this, string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg, Framework.Lang.T("common.notice"));
-        }
 
         /// <summary>
         /// 构建圆形头像：有头像 URL 时后台下载并替换为图片，否则显示名称首字占位圆。
@@ -1358,230 +1118,19 @@ namespace SideDesk
             return palette[Math.Abs(hash) % palette.Length];
         }
 
-        /// <summary>团队管理：系统浏览器打开 web 控制台团队管理页（前端路由 team/my-teams）。
-        /// 内嵌 WebView2 登录态与系统浏览器隔离，故已登录时先换一次性交接码实现免登直达；
-        /// 未登录或换取失败（如后端未部署该接口）则降级为直接打开，由前端守卫引导登录。</summary>
-        private async void TeamManage_Click(object sender, RoutedEventArgs e)
-        {
-            await OAuthLoginService.OpenConsolePageAsync("/team/my-teams");
-        }
 
         /// <summary>进入个人后台：系统浏览器打开 web 控制台「我的」页（前端路由 system/user-center），
-        /// 免登交接与降级策略同 TeamManage_Click。</summary>
+        /// 免登交接与降级策略与团队管理入口一致。</summary>
         private async void UserConsole_Click(object sender, RoutedEventArgs e)
         {
             await OAuthLoginService.OpenConsolePageAsync("/system/user-center");
         }
 
-        /// <summary>添加团队：弹出输入框，调用创建接口</summary>
-        private async void AddTeam_Click(object sender, RoutedEventArgs e)
-        {
-            var dlg = new RenameDialog(Framework.Lang.T("settings.createTeam"), "") { Owner = this };
-            if (dlg.ShowDialog() != true) return;
-            string name = dlg.NewName;
-            if (string.IsNullOrWhiteSpace(name)) return;
 
-            var team = await TeamService.Instance.CreateTeamAsync(name);
-            if (team == null)
-            {
-                MessageBox.Show(Framework.Lang.T("settings.failedToCreateTeam"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            await RefreshTeamListAsync();
-            RefreshCorpSelector();
-        }
 
-        /// <summary>加入团队：弹出输入框输入团队码，提交申请（后端 WS 通知管理员审批）</summary>
-        private async void JoinTeam_Click(object sender, RoutedEventArgs e)
-        {
-            var dlg = new RenameDialog(Framework.Lang.T("settings.enterTeamCode"), "") { Owner = this };
-            if (dlg.ShowDialog() != true) return;
-            string code = dlg.NewName.Trim();
-            if (string.IsNullOrWhiteSpace(code)) return;
 
-            var (ok, msg) = await TeamService.Instance.JoinTeamAsync(code);
-            if (ok)
-                ThemedMessageBox.Show(this, string.IsNullOrEmpty(msg) ? Framework.Lang.T("settings.applySentWaiting") : msg, Framework.Lang.T("common.notice"));
-            else
-                ThemedMessageBox.Show(this, string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg, Framework.Lang.T("common.notice"));
-        }
 
-        /// <summary>刷新待处理加入申请（管理员视角；无申请时隐藏区块）</summary>
-        private async Task RefreshTeamApplicationsAsync()
-        {
-            if (teamApplyPanel == null) return;
-            teamApplyPanel.Children.Clear();
 
-            var list = await TeamService.Instance.GetApplicationsAsync();
-            if (list == null || list.Count == 0)
-            {
-                teamApplySection.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            teamApplySection.Visibility = Visibility.Visible;
-            foreach (var a in list)
-                teamApplyPanel.Children.Add(BuildTeamApplicationRow(a));
-        }
-
-        /// <summary>构建加入申请行：申请人头像 + 名称 + 同意/拒绝按钮</summary>
-        private UIElement BuildTeamApplicationRow(TeamApplication a)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-            row.Children.Add(BuildAvatarCircle(a.ApplicantName, a.ApplicantAvatar, 30));
-
-            var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(btnPanel, Dock.Right);
-
-            var acceptBtn = new Button
-            {
-                Content = Framework.Lang.T("common.agree"),
-                Style = (Style)FindResource("GhostButtonStyle"),
-                Padding = new Thickness(12, 4, 12, 4),
-                Margin = new Thickness(6, 0, 0, 0)
-            };
-            acceptBtn.Click += async (s, e) =>
-            {
-                var (ok, msg) = await TeamService.Instance.HandleApplicationAsync(a.Id, "accept");
-                if (ok)
-                {
-                    TeamNotificationService.Instance.RemoveForApplication(a.Id); // 已审批：通知中心同步移除，红点跟着消
-                    await RefreshTeamListAsync(); // 后端会 WS 通知申请人；本地刷新成员列表与剩余申请
-                }
-                else
-                    ThemedMessageBox.Show(this, string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg, Framework.Lang.T("common.notice"));
-            };
-            btnPanel.Children.Add(acceptBtn);
-
-            var rejectBtn = new Button
-            {
-                Content = Framework.Lang.T("common.decline"),
-                Style = (Style)FindResource("GhostButtonStyle"),
-                Padding = new Thickness(12, 4, 12, 4),
-                Margin = new Thickness(6, 0, 0, 0),
-                Opacity = 0.7
-            };
-            rejectBtn.Click += async (s, e) =>
-            {
-                var (ok, msg) = await TeamService.Instance.HandleApplicationAsync(a.Id, "reject");
-                if (ok)
-                {
-                    TeamNotificationService.Instance.RemoveForApplication(a.Id);
-                    await RefreshTeamApplicationsAsync();
-                }
-                else
-                    ThemedMessageBox.Show(this, string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg, Framework.Lang.T("common.notice"));
-            };
-            btnPanel.Children.Add(rejectBtn);
-            row.Children.Add(btnPanel);
-
-            var info = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            info.Children.Add(new TextBlock
-            {
-                Text = a.ApplicantName,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                FontSize = 13,
-                FontWeight = FontWeights.Medium
-            });
-            info.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.TF("settings.applyToJoinTeam", a.TeamName),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = 11
-            });
-            row.Children.Add(info);
-
-            return row;
-        }
-
-        /// <summary>刷新我收到的待处理团队邀请（无邀请时隐藏区块）</summary>
-        private async Task RefreshTeamInvitationsAsync()
-        {
-            if (teamInvitePanel == null) return;
-            teamInvitePanel.Children.Clear();
-
-            var list = await TeamService.Instance.GetInvitationsAsync();
-            if (list == null || list.Count == 0)
-            {
-                teamInviteSection.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            teamInviteSection.Visibility = Visibility.Visible;
-            foreach (var inv in list)
-                teamInvitePanel.Children.Add(BuildTeamInvitationRow(inv));
-        }
-
-        /// <summary>构建团队邀请行：团队名 + 邀请人 + 接受/拒绝按钮</summary>
-        private UIElement BuildTeamInvitationRow(TeamInvitation inv)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-            row.Children.Add(BuildAvatarCircle(inv.TeamName, null, 30));
-
-            var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(btnPanel, Dock.Right);
-
-            var acceptBtn = new Button
-            {
-                Content = Framework.Lang.T("common.accept"),
-                Style = (Style)FindResource("GhostButtonStyle"),
-                Padding = new Thickness(12, 4, 12, 4),
-                Margin = new Thickness(6, 0, 0, 0)
-            };
-            acceptBtn.Click += async (s, e) =>
-            {
-                var (ok, msg) = await TeamService.Instance.HandleInvitationAsync(inv.Id, "accept");
-                if (ok)
-                {
-                    TeamNotificationService.Instance.RemoveForApplication(inv.Id); // 已处理：通知中心同步移除
-                    await RefreshTeamListAsync();
-                    RefreshCorpSelector(); // 入团后团队切换下拉需补齐
-                }
-                else
-                    ThemedMessageBox.Show(this, string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg, Framework.Lang.T("common.notice"));
-            };
-            btnPanel.Children.Add(acceptBtn);
-
-            var rejectBtn = new Button
-            {
-                Content = Framework.Lang.T("common.decline"),
-                Style = (Style)FindResource("GhostButtonStyle"),
-                Padding = new Thickness(12, 4, 12, 4),
-                Margin = new Thickness(6, 0, 0, 0),
-                Opacity = 0.7
-            };
-            rejectBtn.Click += async (s, e) =>
-            {
-                var (ok, msg) = await TeamService.Instance.HandleInvitationAsync(inv.Id, "reject");
-                if (ok)
-                {
-                    TeamNotificationService.Instance.RemoveForApplication(inv.Id);
-                    await RefreshTeamInvitationsAsync();
-                }
-                else
-                    ThemedMessageBox.Show(this, string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg, Framework.Lang.T("common.notice"));
-            };
-            btnPanel.Children.Add(rejectBtn);
-            row.Children.Add(btnPanel);
-
-            var info = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            info.Children.Add(new TextBlock
-            {
-                Text = inv.TeamName,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                FontSize = 13,
-                FontWeight = FontWeights.Medium
-            });
-            info.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.TF("settings.teamInviteFrom", inv.InviterName),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = 11
-            });
-            row.Children.Add(info);
-
-            return row;
-        }
 
         #endregion
 
@@ -2200,6 +1749,12 @@ namespace SideDesk
         /// <summary>刷新插件页列表。整页已迁 Views/PluginsSettingsPage.xaml（[UI-2] #72 Stage 4d 第二批），
         /// 保留此公开入口是因为插件市场安装完成后由 PluginMarketBridge 回调设置窗口。</summary>
         public void RefreshPluginList() => pagePlugins.ViewModel.Load();
+
+        /// <summary>页面级入口：团队页创建团队 / 受邀入团后刷新左侧团队下拉（[UI-2] #72 Stage 4d 第八批）</summary>
+        public void RefreshCorpSelectorForPages() => RefreshCorpSelector();
+
+        /// <summary>页面级入口：团队页检测到 Token 失效时清除本地登录态（同上）</summary>
+        public void InvalidateLocalTokenForPages(string message) => InvalidateLocalToken(message);
 
         #endregion
 
