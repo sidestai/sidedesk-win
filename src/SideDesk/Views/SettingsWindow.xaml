@@ -486,29 +486,8 @@
                     </Border>
                 </StackPanel>
                 
-                <!-- 云空间页面 -->
-                <StackPanel x:Name="pageCloudSpaces" Visibility="Collapsed" Margin="0,0,0,20">
-                    <TextBlock Text="{l:T common.cloudSpace}"
-                               FontSize="{DynamicResource FontSizeSubtitle}"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource BrushTextMain}"
-                               Margin="0,0,0,8"/>
-                    <TextBlock Text="{l:T settings.cloudDriveManageHint}"
-                               Foreground="{DynamicResource BrushTextMuted}"
-                               FontSize="{DynamicResource FontSizeSmall}"
-                               Margin="0,0,0,16"/>
-
-                    <Border Background="{DynamicResource BrushInputBG}"
-                            BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
-                            Padding="12" Margin="0,0,0,8">
-                        <StackPanel x:Name="cloudSpaceListPanel"/>
-                    </Border>
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="{l:T settings.addCloudSpace}" Click="AddCloudSpace_Click"
-                                Style="{StaticResource GhostButtonStyle}" Padding="12,6" Margin="0,0,8,0"/>
-                    </StackPanel>
-                </StackPanel>
+                <!-- 云空间页面（[UI-2] #72 Stage 4d 第七批：整页迁 Views/CloudSpaceSettingsPage.xaml + ViewModel） -->
+                <views:CloudSpaceSettingsPage x:Name="pageCloudSpaces" Visibility="Collapsed"/>
 
                 <!-- 团队页面 -->
                 <StackPanel x:Name="pageTeams" Visibility="Collapsed" Margin="0,0,0,20">

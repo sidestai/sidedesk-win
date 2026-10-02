@@ -296,5 +296,15 @@
   "该数据源已添加（相同浏览器与 Profile），无需重复添加": { "key": "settings.dashboardSourceAlreadyAdded", "en": "This data source is already added with the same browser and profile, so it does not need to be added again." },
   "DeepSeek 助手": { "key": "nativePanel.dsh", "en": "DeepSeek Assistant" },
   "运行中": { "key": "dsh.running", "en": "Running" },
-  "未安装 DeepSeek": { "key": "dsh.notInstalled", "en": "Not installed" }
+  "未安装 DeepSeek": { "key": "dsh.notInstalled", "en": "Not installed" },
+  "WebDAV 服务器地址": { "key": "settings.webdavUrl", "en": "Server address" },
+  "WebDAV 用户名": { "key": "settings.webdavUser", "en": "Username" },
+  "WebDAV 密码": { "key": "settings.webdavPassword", "en": "Password" },
+  "S3 存储桶": { "key": "settings.s3Bucket", "en": "Bucket" },
+  "S3 区域": { "key": "settings.s3Region", "en": "Region" },
+  "S3 服务端点": { "key": "settings.s3Endpoint", "en": "Endpoint" },
+  "Access Key ID": { "key": "settings.s3AccessKeyId", "en": "Access Key ID" },
+  "Secret Access Key": { "key": "settings.s3SecretKey", "en": "Secret Access Key" },
+  "会话令牌（可选）": { "key": "settings.s3SessionToken", "en": "Session token (optional)" },
+  "存储根前缀（可选）": { "key": "settings.s3Prefix", "en": "Root prefix (optional)" }
 }

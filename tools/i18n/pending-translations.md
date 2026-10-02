@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（61 条）
+## de（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -54,6 +54,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -63,12 +70,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（61 条）
+## es（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -120,6 +131,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -129,12 +147,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（61 条）
+## fr（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -186,6 +208,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -195,12 +224,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（61 条）
+## it（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -252,6 +285,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -261,12 +301,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（61 条）
+## ja（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -318,6 +362,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -327,12 +378,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（61 条）
+## ko（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -384,6 +439,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -393,12 +455,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（61 条）
+## pl（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -450,6 +516,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -459,12 +532,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（61 条）
+## pt-BR（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -516,6 +593,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -525,12 +609,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（61 条）
+## ru（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -582,6 +670,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -591,12 +686,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（61 条）
+## tr（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -648,6 +747,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -657,12 +763,16 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（61 条）
+## zh-TW（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -714,6 +824,13 @@
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -723,6 +840,10 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
 | `sticky.searchClear` | 清除搜索 | Clear search |
 | `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
