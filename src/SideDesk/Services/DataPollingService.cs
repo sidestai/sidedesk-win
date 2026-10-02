@@ -1255,7 +1255,7 @@ public class DataPollingService : IDisposable
         string args;
         if (mode == "headless")
         {
-            args = $"--headless=new --remote-debugging-port={port} --user-data-dir=\"{userDataDir}\" --no-first-run --no-default-browser-check --disable-extensions \"{url}\"";
+            args = $"--headless=new --user-agent=\"{FaviconService.NormalUserAgent}\" --remote-debugging-port={port} --user-data-dir=\"{userDataDir}\" --no-first-run --no-default-browser-check --disable-extensions \"{url}\""; // #51：headless 默认 UA 含 HeadlessChrome，部分站点边缘层直接 403
         }
         else
         {

@@ -45,10 +45,10 @@ namespace SideDesk.Services
         private static readonly Dictionary<string, DateTime> _fetchFailed = new();
         private static readonly TimeSpan _fetchRetryInterval = TimeSpan.FromMinutes(10);
 
+        public const string NormalUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"; // #51：自启隐藏浏览器与 HTTP 抓取共用——headless 默认 UA 含 HeadlessChrome，部分站点边缘层直接 403；实测可换出 WAF 挑战页再取真内容
         private static HttpClient CreateHttp()
         {
-            var h = new HttpClient();
-            h.Timeout = TimeSpan.FromSeconds(8);
+            var h = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
             try { h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"); } catch { }
             return h;
         }

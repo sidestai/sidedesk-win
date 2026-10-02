@@ -262,36 +262,6 @@ namespace SideDesk
         #region Private Methods
 
         /// <summary>
-        /// 判断"当前全屏的应用"（前台窗口）是否与自身 AppBar 在同一显示器——
-        /// ABN_FULLSCREENAPP 是全局通知，不分屏；副屏放全屏视频时主屏侧栏不应让位。
-        /// 以两窗口各自所在的显示器句柄做同源比较。
-        /// </summary>
-        private bool IsFullscreenAppOnMyMonitor(IntPtr myHwnd)
-        {
-            try
-            {
-                var fg = NativeMethods.GetForegroundWindow();
-                if (fg == IntPtr.Zero || fg == myHwnd) return false; // 自己不可能是全屏触发者
-                // 显示桌面/任务视图的 shell 全屏宿主（explorer 进程，如「任务切换」窗）不算全屏应用：
-                // 第二次 Win+D 恢复窗口时伴随 ABN_FULLSCREENAPP(entering)（实测 #52），误判会让侧栏沉底数秒
-                NativeMethods.GetWindowThreadProcessId(fg, out uint fgPid);
-                if (fgPid != 0)
-                {
-                    try
-                    {
-                        var fgProc = System.Diagnostics.Process.GetProcessById((int)fgPid).ProcessName;
-                        if (fgProc.Equals("explorer", StringComparison.OrdinalIgnoreCase)) return false;
-                    }
-                    catch { /* 进程已退出等：继续按显示器比较判断 */ }
-                }
-                var fgMon = NativeMethods.MonitorFromWindow(fg, NativeMethods.MONITOR_DEFAULTTONEAREST);
-                var myMon = NativeMethods.MonitorFromWindow(myHwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
-                return fgMon != IntPtr.Zero && fgMon == myMon;
-            }
-            catch { return false; }   // 判断失败视为不同屏（保守：不让位，保持侧栏可见）
-        }
-
-        /// <summary>
         /// 屏幕扫描版全屏检测：本屏是否存在覆盖 ≥95% 显示器区域的可见窗口（游戏/全屏视频）。
         /// 与前台版的差异：不依赖前台归属——启动自查时前台可能已被自身启动流程抢占（issue #35）。
         /// 排除自身进程窗口与系统壳层（桌面/任务栏）。
@@ -354,6 +324,8 @@ namespace SideDesk
                 NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_BOTTOM, 0, 0, 0, 0,
                     SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
                 _fullscreenYielded = true;
+                var cls = new System.Text.StringBuilder(64); NativeMethods.GetClassName(trigger, cls, 64);
+                Framework.RuntimeLog.Info("AppBar", $"全屏让位：沉底（trigger hwnd={trigger} class={cls}）"); // #124：让位升 INFO 并记触发窗类名（区分游戏/视频/自查路径）
             }
             finally { _allowZOrderChange = false; }
         }
@@ -371,7 +343,7 @@ namespace SideDesk
             _fullscreenYielded = false;
             _yieldTriggerHwnd = IntPtr.Zero;   // 让位结束：清触发窗，看门狗不再据此判活（#52）
             _yieldInvalidTicks = 0;
-            Framework.RuntimeLog.Debug("[AppBar] 全屏让位结束（退出通知或看门狗自检），恢复常驻置顶");
+            Framework.RuntimeLog.Info("AppBar", "全屏让位结束（退出通知或看门狗自检），恢复常驻置顶");
             LogEvent("FullscreenYieldRestored");
         }
 
@@ -439,7 +411,11 @@ namespace SideDesk
                         // 决策收敛到 AppBarFullscreenPolicy（与启动自查共用，两路行为一致，fixes #35）；
                         // 退出通知可能不来（如 Win+D 最小化游戏时实测缺席）→ 看门狗让位自检兜底恢复（#52）
                         bool fullscreenEntering = lParam.ToInt64() != 0;
-                        switch (AppBarFullscreenPolicy.Decide(fullscreenEntering, IsFullscreenAppOnMyMonitor(hwnd), _fullscreenYielded))
+                        bool onMyMonitor = IsFullscreenAppOnMyMonitor(hwnd);
+                        var action = AppBarFullscreenPolicy.Decide(fullscreenEntering, onMyMonitor, _fullscreenYielded);
+                        if (action != AppBarFullscreenAction.None) // #124：迁移升 INFO 取证（此前全程 DEBUG 不落盘）；None（异屏全屏等常态）静默防刷屏
+                            Framework.RuntimeLog.Info("AppBar", $"ABN entering={fullscreenEntering} onMyMonitor={onMyMonitor} yielded={_fullscreenYielded} → {action}");
+                        switch (action)
                         {
                             case AppBarFullscreenAction.Yield:
                                 // 通知路径由前台全屏窗触发，触发窗取前台窗（#52 判活依据）

@@ -13,7 +13,8 @@ namespace SideDesk.Tests
     /// 防止"改了桥、忘了包"的静默漂移。重点三件事：
     /// 1) permissions 含 "ai"——缺了它 aiChat 直接 permissionDenied，游戏不可用；
     /// 2) moduleHtml/settingsHtml 引用的文件真实存在——加载时校验会拒绝缺文件包；
-    /// 3) 图标不用 emoji（红线 #10）——icon 字段要么省略，要么指向包内文件。
+    /// 3) 图标约定（#200 定调）：icon 推荐包内 SVG 相对路径；存量 emoji 允许但不新增（红线 #10）。
+    ///    插件通用守卫（PluginManifestTests，#197）已全量覆盖 plugins/*，本类只留酒馆特有契约。
     /// </summary>
     public class TavernAiPluginManifestTests
     {
@@ -68,13 +69,13 @@ namespace SideDesk.Tests
         }
 
         [Fact]
-        public void manifest_图标不用emoji_红线10()
+        public void manifest_图标若为路径则文件必须存在_推荐SVG()
         {
             var (_, raw, dir) = Load();
             var icon = raw.Value<string?>("icon");
-            if (string.IsNullOrWhiteSpace(icon)) return; // 省略 = 宿主缺省，不算插件新增 emoji
+            if (string.IsNullOrWhiteSpace(icon)) return; // 省略 = 宿主渲染内置矢量拼图，合法（#200）
             Assert.True(File.Exists(Path.Combine(dir, icon.Replace('/', Path.DirectorySeparatorChar))),
-                $"icon=\"{icon}\" 指向的文件不存在；红线 #10 禁止 emoji 作图标，图标必须是包内 SVG/图片文件");
+                $"icon=\"{icon}\" 指向的文件不存在；icon 推荐包内 SVG 相对路径（#200），emoji 文本徽标仅存量允许");
         }
 
         [Fact]

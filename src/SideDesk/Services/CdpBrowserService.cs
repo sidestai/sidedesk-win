@@ -382,8 +382,8 @@ public class CdpBrowserService : IDisposable
             Directory.CreateDirectory(profileDir);
         }
 
-        // 启动隐藏浏览器
-        var args = $"--headless=new --remote-debugging-port={port} --no-first-run --no-default-browser-check --disable-extensions --user-data-dir=\"{profileDir}\"";
+        // 启动隐藏浏览器（--user-agent 见 #51：headless 默认 UA 被 WAF 边缘拒绝）
+        var args = $"--headless=new --user-agent=\"{FaviconService.NormalUserAgent}\" --remote-debugging-port={port} --no-first-run --no-default-browser-check --disable-extensions --user-data-dir=\"{profileDir}\"";
 
         try
         {
