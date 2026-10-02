@@ -2,7 +2,7 @@
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
-// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除；外观页（主题模式 / 配色主题 / 透明度 / 隐藏标题 / 通知条 / 卡片边框色 / 卡片字号）已迁 Views/AppearanceSettingsPage.xaml + ViewModels/AppearanceSettingsViewModel.cs（停靠配置与虚拟桌面那一族属通用页，未随本批迁出）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；「我的数据看板」独立窗口一族仍在本文件（myData 批迁出）；通用页（界面语言 / AI 对话模式 / MCP 工具配置 / 软件渲染 / 虚拟桌面 / 停靠配置 / AI 推荐提示窗）已迁 Views/GeneralSettingsPage.xaml + ViewModels/GeneralSettingsViewModel.cs（seam 与真实实现见 ViewModels/GeneralSeam.cs）；账户页（登录状态 / 个人资料 / 云同步 / 本地备份与导出）已迁 Views/AccountSettingsPage.xaml + ViewModels/AccountSettingsViewModel.cs（接口与真实实现见 ViewModels/AccountSeam.cs），进入个人后台按钮与云同步状态订阅随之迁入该页，Token 失效处理 InvalidateLocalToken 仍留在本文件（团队页共用）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；「我的数据看板」独立窗口一族仍在本文件（myData 批迁出）
+// 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除；外观页（主题模式 / 配色主题 / 透明度 / 隐藏标题 / 通知条 / 卡片边框色 / 卡片字号）已迁 Views/AppearanceSettingsPage.xaml + ViewModels/AppearanceSettingsViewModel.cs（停靠配置与虚拟桌面那一族属通用页，未随本批迁出）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；「我的数据看板」独立窗口一族仍在本文件（myData 批迁出）；通用页（界面语言 / AI 对话模式 / MCP 工具配置 / 软件渲染 / 虚拟桌面 / 停靠配置 / AI 推荐提示窗）已迁 Views/GeneralSettingsPage.xaml + ViewModels/GeneralSettingsViewModel.cs（seam 与真实实现见 ViewModels/GeneralSeam.cs）；快捷键页（Ctrl+数字 切换窗口 / 语音输入热键录制 / 识别引擎 / 出字位置 / 回改上限）已迁 Views/ShortcutsSettingsPage.xaml + ViewModels/ShortcutsSettingsViewModel.cs，原 SettingsWindow.Voice.cs 分片随之整体删除；账户页（登录状态 / 个人资料 / 云同步 / 本地备份与导出）已迁 Views/AccountSettingsPage.xaml + ViewModels/AccountSettingsViewModel.cs（接口与真实实现见 ViewModels/AccountSeam.cs），进入个人后台按钮与云同步状态订阅随之迁入该页，Token 失效处理 InvalidateLocalToken 仍留在本文件（团队页共用）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；「我的数据看板」独立窗口一族仍在本文件（myData 批迁出）；通用页（界面语言 / AI 对话模式 / MCP 工具配置 / 软件渲染 / 虚拟桌面 / 停靠配置 / AI 推荐提示窗）已迁 Views/GeneralSettingsPage.xaml + ViewModels/GeneralSettingsViewModel.cs（seam 见 ViewModels/GeneralSeam.cs）；快捷键页（Ctrl+数字 切换窗口 / 语音输入热键录制 / 识别引擎 / 出字位置 / 回改上限）已迁 Views/ShortcutsSettingsPage.xaml + ViewModels/ShortcutsSettingsViewModel.cs（seam 见 ViewModels/ShortcutsSeam.cs），原 SettingsWindow.Voice.cs 分片随之整体删除
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
 using System;
@@ -51,8 +51,8 @@ namespace SideDesk
             pageGeneral?.ViewModel?.OnPageShown();
 
 
-            windowSwitchHotkeySwitch.IsChecked = _app.AppSettings.EnableWindowSwitchHotkey;
-            LoadVoiceSettings();   // 语音设置（引擎/热键/出字位置；ADR-0014；实现在 SettingsWindow.Voice.cs）
+            // 快捷键页（页面自行重读设置）
+            pageShortcuts?.ViewModel?.OnPageShown();
 
             // 账户 / 云同步（页面自行重读状态）
             pageAccount?.ViewModel?.OnPageShown();
@@ -101,7 +101,7 @@ namespace SideDesk
                 case 10: pageModules.Visibility = Visibility.Visible; pageModules.ViewModel.OnPageShown(); break;
                 case 11: pageMyData.Visibility = Visibility.Visible; RefreshMyDataPage(); break;
                 case 12: pageLlmKeys.Visibility = Visibility.Visible; pageLlmKeys.ViewModel.OnPageShown(); break;
-                case 13: pageShortcuts.Visibility = Visibility.Visible; break;
+                case 13: pageShortcuts.Visibility = Visibility.Visible; pageShortcuts.ViewModel.OnPageShown(); break;
                 case 14: pageAbout.Visibility = Visibility.Visible; pageAbout.ViewModel.OnPageShown(); break;
                 case 15: pageDeveloper.Visibility = Visibility.Visible; pageDeveloper.ViewModel.OnPageShown(); break;
             }
@@ -512,20 +512,6 @@ namespace SideDesk
         #endregion
 
         #region 工具 - 任务栏标题锁定
-
-
-
-        private void WindowSwitchHotkeySwitch_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoading) return;
-            _app.AppSettings.EnableWindowSwitchHotkey = windowSwitchHotkeySwitch.IsChecked == true;
-            _app.AppSettings.Save();
-
-            // 实时按各热键开关刷新全局键盘钩子启停（任一功能开启即安装）
-            Services.GlobalHotkeyService.RefreshState();
-        }
-
-
 
 
         #endregion
