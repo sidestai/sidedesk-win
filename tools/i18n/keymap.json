@@ -1830,5 +1830,11 @@
   "🧪 插件测试": "market.pluginTest",
   "🧮 变量集": "settings.variableSets",
   "🧹 清理内存": "systemCleaner.cleanMemoryButton",
-  "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "settings.windowItemsSummary"
+  "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "settings.windowItemsSummary",
+  "安装 Claude Code（npm -g）": "agent.install.claude",
+  "将执行：{0}": "agent.install.body",
+  "正在安装 {0}…": "agent.install.running",
+  "安装完成，重发一次任务即可使用": "agent.install.done",
+  "安装失败（退出码 {0}）：{1}": "agent.install.failed",
+  "未找到 npm：请先安装 Node.js（npm 随附），再重试": "agent.install.noNpm"
 }

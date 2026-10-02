@@ -387,6 +387,12 @@
       "docRef": ""
     },
     {
+      "name": "AgentCliInstaller",
+      "file": "src/SideDesk/Services/AgentCliInstaller.cs",
+      "summary": "agent CLI 兜底安装器（#164 / ADR-0024）：只装 claude（npm -g @anthropic-ai/claude-code），只在用户显式点击后执行（绝不静默/自动装），不改 npm registry 也不做包校验；10 分钟超时 + stdout/stderr 采集进 RuntimeLog（分类 AgentInstall），失败只回报命令与退出码且不改动原有文本兜底。",
+      "docRef": "docs/decisions/0024-agent-cli-fallback-install.md"
+    },
+    {
       "name": "AgentGatewayClient",
       "file": "src/SideDesk/Services/AgentGateway/AgentGatewayClient.cs",
       "summary": "Agent 网关边车客户端（#65/#67）：拉起 gateway/（Node+TS≥7，node 原生跑 .ts，零 npm 运行时依赖）子进程，HTTP+SSE 通信；路由与 ACP/MCP/CLI 三通道的唯一事实源在边车（gateway/src/registry.ts）。本类管进程生命周期/探活/下发/SSE 事件接收与人话通知映射；语音桥 LooksLikeTask 前缀检查决定'路由下发 or 照常粘贴'；任务级 [provider] 令牌从本地密钥库（AIConfigManager）取 key 经 env 临时注入子进程（不落 agent 配置）。",
@@ -1394,6 +1400,7 @@
   "logCategories": [
     "AddShortcut",
     "AgentGateway",
+    "AgentInstall",
     "AppBar",
     "BackendWS",
     "BrowserExtension",
@@ -1556,6 +1563,11 @@
         "name": "ADR-0023",
         "file": "docs/decisions/0023-http-capability-security.md",
         "summary": "http.* 能力的安全面——受限出站族设计"
+      },
+      {
+        "name": "ADR-0024",
+        "file": "docs/decisions/0024-agent-cli-fallback-install.md",
+        "summary": "noAgent 兜底安装 agent CLI 的来源、权限与确认——只装 claude、只走显式按钮、失败不改兜底"
       }
     ],
   "resources": {

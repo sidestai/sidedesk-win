@@ -82,6 +82,11 @@ namespace SideDesk.Services
                         await HandleTeamApplyAsync(action);
                         break;
 
+                    // 兜底安装（#164）：按钮文案已写明将执行的命令与包名，点击即视为用户确认
+                    case NotificationActionType.InstallAgentCli:
+                        await AgentCliInstaller.InstallAndNotifyAsync();
+                        break;
+
                     case NotificationActionType.Dismiss:
                         // 关闭通知由 UI 层处理，此处无需额外操作
                         break;

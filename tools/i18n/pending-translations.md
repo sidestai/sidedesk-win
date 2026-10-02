@@ -2,10 +2,16 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（55 条）
+## de（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -62,10 +68,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（55 条）
+## es（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -122,10 +134,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（55 条）
+## fr（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -182,10 +200,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（55 条）
+## it（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -242,10 +266,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（55 条）
+## ja（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -302,10 +332,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（55 条）
+## ko（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -362,10 +398,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（55 条）
+## pl（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -422,10 +464,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（55 条）
+## pt-BR（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -482,10 +530,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（55 条）
+## ru（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -542,10 +596,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（55 条）
+## tr（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -602,10 +662,16 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（55 条）
+## zh-TW（61 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
