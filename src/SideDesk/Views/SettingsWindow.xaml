@@ -117,35 +117,7 @@
                 <views:ShortcutsSettingsPage x:Name="pageShortcuts" Visibility="Collapsed"/>
 
                 <!-- 微屏窗口管理页面 -->
-                <StackPanel x:Name="pageWindows" Visibility="Collapsed">
-                    <TextBlock Text="{l:T common.screenWindow}" 
-                               FontSize="{DynamicResource FontSizeSubtitle}" 
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource BrushTextMain}"
-                               Margin="0,0,0,12"/>
-
-                    <!-- 显隐说明：与独立微屏管理窗口同文案，勾选「显示」的微屏才出现在顶部标签栏 -->
-                    <TextBlock Text="{l:T screenTime.screenVisibilityHint}"
-                               Foreground="{DynamicResource BrushTextMuted}"
-                               FontSize="{DynamicResource FontSizeSmall}"
-                               TextWrapping="Wrap"
-                               Margin="0,0,0,16"/>
-
-                    <!-- 操作按钮栏（文案含 emoji，需用 Emoji.Wpf.TextBlock 作 Content 才能彩色渲染） -->
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                        <Button Style="{StaticResource GhostButtonStyle}" 
-                                Padding="12,6" Click="ImportWindow_Click" Margin="0,0,8,0">
-                            <emoji:TextBlock Text="{l:T common.importWindow}"/>
-                        </Button>
-                        <Button Style="{StaticResource GhostButtonStyle}" 
-                                Padding="12,6" Click="MyShares_Click">
-                            <emoji:TextBlock Text="{l:T settings.mySharesEmoji}"/>
-                        </Button>
-                    </StackPanel>
-
-                    <!-- 窗口列表（代码动态生成） -->
-                    <StackPanel x:Name="windowListPanel"/>
-                </StackPanel>
+                <views:WindowsSettingsPage x:Name="pageWindows" Visibility="Collapsed"/>
 
                 <!-- 关于页面（[UI-2] #72 Stage 4d 第四批：整页迁 Views/AboutSettingsPage.xaml + ViewModel） -->
                 <views:AboutSettingsPage x:Name="pageAbout" Visibility="Collapsed"/>

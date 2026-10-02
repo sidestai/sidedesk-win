@@ -1,0 +1,237 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
+using SideDesk.Framework;
+
+namespace SideDesk.ViewModels;
+
+/// <summary>
+/// 设置-微屏窗口页（[UI-2] #72 Stage 4d 第十五批）：本地窗口列表（序号 / 名称 / 类型 / 卡片数 /
+/// 显示开关 / ⋯ 操作）、导入微屏、我的分享入口。
+/// <para>
+/// 整改前这些控件由 <c>SettingsWindow.xaml.cs</c> 的 <c>#region 微屏窗口管理</c> 维护：
+/// 列表靠 <c>BuildWindowRow</c> 命令式建行 UI，「显示」复选框与 ⋯ 菜单各自订阅事件，
+/// 导入与我的分享各是一次命令式搭窗，零测试覆盖。
+/// 现在：窗口读写与 HTTP 流程经 <see cref="IWindowsSeam"/> 注入替身；
+/// 输入框（导入短码）、行操作菜单、结构编辑器、我的分享窗口、分享对话框经属性注入，VM 不碰 WPF 与磁盘。
+/// </para>
+/// <para>
+/// 有意差异：窗口行由 ItemsControl + DataTemplate 呈现（原为代码逐个 new Border/Grid）；
+/// ⋯ 按钮的菜单仍是页面弹（纯视图动作），但菜单里的三项动作都在本 VM。
+/// </para>
+/// </summary>
+public sealed class WindowsSettingsViewModel : ViewModelBase
+{
+    private readonly IWindowsSeam _seam;
+
+    public WindowsSettingsViewModel(IWindowsSeam? seam = null)
+    {
+        _seam = seam ?? new WindowsSeam();
+
+        RefreshCommand = new AsyncRelayCommand(RefreshAsync);
+        ImportCommand = new AsyncRelayCommand(ImportAsync);
+        MySharesCommand = new RelayCommand(() => OpenMyShares());
+
+        _ = RefreshAsync();
+    }
+
+    // ==================== 注入的宿主能力（由页面 code-behind 接线） ====================
+
+    /// <summary>提示框（第三参为 true 时语义上是警告）</summary>
+    public Action<string, string, bool> Alert { get; set; } = (msg, title, warn) => { };
+
+    /// <summary>确认框：返回 true 表示用户确认</summary>
+    public Func<string, string, bool> Confirm { get; set; } = (msg, title) => true;
+
+    /// <summary>请求导入用的分享短码 / 链接（用户取消返回 null）</summary>
+    public Func<string?> RequestShareCode { get; set; } = () => null;
+
+    /// <summary>弹出某行的操作菜单（编辑 / 分享 / 删除）</summary>
+    public Action<WindowRowViewModel, object?> OpenRowMenu { get; set; } = (row, target) => { };
+
+    /// <summary>打开窗口结构编辑器（参数为本地窗口 Id）</summary>
+    public Action<string> OpenStructureEditor { get; set; } = _ => { };
+
+    /// <summary>打开「我的分享」窗口</summary>
+    public Action OpenMyShares { get; set; } = () => { };
+
+    /// <summary>弹出分享对话框（barServerId, itemServerId, 标题）</summary>
+    public Action<string, string?, string> ShowCreateShare { get; set; } = (bar, item, title) => { };
+
+    // ==================== 列表 ====================
+
+    /// <summary>本地窗口行</summary>
+    public ObservableCollection<WindowRowViewModel> LocalRows { get; } = new();
+
+    /// <summary>团队窗口行（只读）</summary>
+    public ObservableCollection<WindowRowViewModel> TeamRows { get; } = new();
+
+    private bool _hasLocalRows;
+    /// <summary>是否有本地窗口</summary>
+    public bool HasLocalRows
+    {
+        get => _hasLocalRows;
+        private set => SetProperty(ref _hasLocalRows, value);
+    }
+
+    private bool _hasTeamRows;
+    /// <summary>是否有团队窗口</summary>
+    public bool HasTeamRows
+    {
+        get => _hasTeamRows;
+        private set => SetProperty(ref _hasTeamRows, value);
+    }
+
+    private bool _noRowsVisible;
+    /// <summary>空态提示可见（本地与团队都没有）</summary>
+    public bool NoRowsVisible
+    {
+        get => _noRowsVisible;
+        private set => SetProperty(ref _noRowsVisible, value);
+    }
+
+    // ==================== 命令 ====================
+
+    /// <summary>刷新窗口列表</summary>
+    public AsyncRelayCommand RefreshCommand { get; }
+
+    /// <summary>导入微屏（输入分享短码 / 链接）</summary>
+    public AsyncRelayCommand ImportCommand { get; }
+
+    /// <summary>打开「我的分享」窗口</summary>
+    public RelayCommand MySharesCommand { get; }
+
+    // ==================== 加载 ====================
+
+    /// <summary>切换到本页时调用：重读窗口列表</summary>
+    public void OnPageShown() => _ = RefreshAsync();
+
+    /// <summary>加载并显示所有窗口（本地 + 服务器团队窗口）</summary>
+    public async Task RefreshAsync()
+    {
+        LocalRows.Clear();
+        foreach (var row in _seam.LoadLocalRows())
+            LocalRows.Add(new WindowRowViewModel(row, _seam));
+
+        TeamRows.Clear();
+        foreach (var row in await _seam.LoadTeamRowsAsync())
+            TeamRows.Add(new WindowRowViewModel(row, _seam));
+
+        HasLocalRows = LocalRows.Count > 0;
+        HasTeamRows = TeamRows.Count > 0;
+        NoRowsVisible = !HasLocalRows && !HasTeamRows;
+    }
+
+    /// <summary>导入微屏：请求短码 → 服务端导入 → 提示结果并刷新列表</summary>
+    public async Task ImportAsync()
+    {
+        string? input = RequestShareCode();
+        if (string.IsNullOrWhiteSpace(input)) return;
+
+        var result = await _seam.ImportShareAsync(input.Trim());
+        Alert(result.Message, result.Ok ? Lang.T("common.importSucceeded") : Lang.T("common.error"), !result.Ok);
+        if (result.Added) await RefreshAsync();
+    }
+
+    // ==================== 行操作（由页面菜单调用） ====================
+
+    /// <summary>打开某行的操作菜单</summary>
+    public void OpenMenu(WindowRowViewModel row, object? menuTarget) => OpenRowMenu(row, menuTarget);
+
+    /// <summary>编辑窗口结构（仅本地窗口）</summary>
+    public void EditWindow(WindowRowViewModel row)
+    {
+        if (string.IsNullOrEmpty(row.LocalId)) return;
+        if (_seam.GetWindowName(row.LocalId) == null)
+        {
+            Alert(Lang.T("settings.noLocalConfigurationFound"), Lang.T("common.notice"), true);
+            return;
+        }
+        OpenStructureEditor(row.LocalId);
+    }
+
+    /// <summary>分享整个微屏（需已同步到服务端）</summary>
+    public void ShareWindow(WindowRowViewModel row)
+    {
+        if (string.IsNullOrEmpty(row.ServerId)) return;
+        ShowCreateShare(row.ServerId, null, Lang.T("settings.createShare"));
+    }
+
+    /// <summary>删除窗口（确认后执行并刷新）</summary>
+    public async Task DeleteWindowAsync(WindowRowViewModel row)
+    {
+        if (string.IsNullOrEmpty(row.LocalId)) return;
+        if (!Confirm(Lang.T("settings.deleteThisWindow"), Lang.T("cloudDrive.confirmDeletion"))) return;
+
+        _seam.DeleteWindow(row.LocalId, row.ServerId);
+        await RefreshAsync();
+    }
+
+    // ==================== 子窗口 VM 工厂（页面复用同一 seam） ====================
+
+    /// <summary>创建窗口结构编辑器 VM</summary>
+    public WindowStructureEditorViewModel CreateStructureEditor(string localId)
+        => new(_seam, localId, _seam.GetWindowName(localId) ?? "");
+
+    /// <summary>创建「我的分享」窗口 VM</summary>
+    public MySharesViewModel CreateMyShares() => new(_seam);
+}
+
+/// <summary>窗口列表的一行：「显示」开关直接写回宿主（同步两侧 dock 并刷新主窗口）</summary>
+public sealed class WindowRowViewModel : ViewModelBase
+{
+    private readonly IWindowsSeam _seam;
+
+    public WindowRowViewModel(WindowRowData data, IWindowsSeam seam)
+    {
+        _seam = seam;
+        Index = data.Index;
+        Name = data.Name;
+        TypeText = data.TypeText;
+        ModuleText = data.ModuleText;
+        LocalId = data.LocalId;
+        ServerId = data.ServerId;
+        IsLocal = data.IsLocal;
+        ToggleEnabled = data.ToggleEnabled;
+        _showInTabs = data.ShowInTabs;
+    }
+
+    /// <summary>序号</summary>
+    public string Index { get; }
+
+    /// <summary>窗口名（可含 emoji）</summary>
+    public string Name { get; }
+
+    /// <summary>类型列（本地：原生 / 网页；团队：可编辑 / 只读）</summary>
+    public string TypeText { get; }
+
+    /// <summary>卡片数列</summary>
+    public string ModuleText { get; }
+
+    /// <summary>本地窗口 Id（团队窗口为 null）</summary>
+    public string? LocalId { get; }
+
+    /// <summary>服务端 bar Id（未同步为 null）</summary>
+    public string? ServerId { get; }
+
+    /// <summary>是否本地窗口</summary>
+    public bool IsLocal { get; }
+
+    /// <summary>「显示」复选框可用（团队窗口不可切换）</summary>
+    public bool ToggleEnabled { get; }
+
+    /// <summary>菜单里是否提供「分享」（需已同步到服务端）</summary>
+    public bool CanShare => IsLocal && !string.IsNullOrEmpty(ServerId);
+
+    private bool _showInTabs;
+    /// <summary>是否显示在顶部标签栏（切换即同步两侧 dock 并刷新主窗口）</summary>
+    public bool ShowInTabs
+    {
+        get => _showInTabs;
+        set
+        {
+            if (!SetProperty(ref _showInTabs, value)) return;
+            if (!string.IsNullOrEmpty(LocalId)) _seam.SetShowInTabs(LocalId, value);
+        }
+    }
+}
