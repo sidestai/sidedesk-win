@@ -7,6 +7,7 @@ namespace SideDesk.Tests;
 /// AgentGatewayClient 单测（#65）：本地前缀检查语义（与边车 TASK_PREFIXES 对齐）。
 /// 下发/SSE 走真机冒烟（边车 + 真实 claude），不在单测拉起子进程。
 /// </summary>
+[Collection("AiConfigSeam")]   // 与 TavernAiPluginE2ETests 串行：共享 AIConfigManager 内存态，避免并行改写选中模型导致偶发（fixes #215）
 public class AgentGatewayClientTests
 {
     [Theory]

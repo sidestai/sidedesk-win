@@ -37,10 +37,38 @@ namespace SideDesk.Models
     public static class AIConfigManager
     {
         private const string DbKey = "ai_config";
-        private static readonly string _filePath;
+        // 测试缝隙：隔离目录（ADR-0003 同款；null=真实路径）。设置后 AIConfig 走独立 JSON 文件，
+        // 不触碰真实 aiconfig.json / 业务库，E2E 改写选中模型不再污染用户配置（fixes #215）。
+        private static string? _dirOverride;
         // 首次访问时由 GetConfig() 惰性加载并缓存（未加载前为 null）
         private static AIConfig? _config;
         private static readonly object _lock = new object();
+
+        /// <summary>
+        /// 测试缝隙：重定向 AI 配置持久化目录（ADR-0003 同款形态）。
+        /// 设置后 GetConfig/SaveConfig 走独立 JSON 文件（&lt;dir&gt;/aiconfig.json）而非真实用户配置，
+        /// 并清空内存缓存从隔离文件重载；读回真实配置请置 null。
+        /// </summary>
+        internal static string? DirOverride
+        {
+            get => _dirOverride;
+            set
+            {
+                _dirOverride = value;
+                lock (_lock) { _config = null; }
+            }
+        }
+
+        /// <summary>aiconfig.json 路径：DirOverride 生效时指向隔离目录（语义同 Services.LocalDbService.DirOverride）。</summary>
+        private static string FilePath
+        {
+            get
+            {
+                string folder = _dirOverride
+                    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk");
+                return Path.Combine(folder, "aiconfig.json");
+            }
+        }
 
         public static readonly List<AIModelInfo> SupportedModels = new List<AIModelInfo>
         {
@@ -70,15 +98,6 @@ namespace SideDesk.Models
             new AIModelInfo { Id = "custom", Name = "自定义", ApiBaseUrl = "", DefaultModelId = "", Region = "custom" }
         };
 
-        static AIConfigManager()
-        {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string folder = Path.Combine(appData, "SideDesk");
-            if (!Directory.Exists(folder))
-                Directory.CreateDirectory(folder);
-            _filePath = Path.Combine(folder, "aiconfig.json");
-        }
-
         public static AIConfig GetConfig()
         {
             if (_config != null)
@@ -91,23 +110,32 @@ namespace SideDesk.Models
 
                 try
                 {
-                    // 主存储：SQLite（local_app_state KV）；无值时从旧 aiconfig.json 一次性迁入
-                    if (Services.LocalDbService.DbExists)
+                    // 隔离模式（测试）：仅走独立 JSON 文件，完全不碰真实业务库 / aiconfig.json
+                    if (_dirOverride != null)
+                    {
+                        if (File.Exists(FilePath))
+                        {
+                            string fileJson = File.ReadAllText(FilePath);
+                            _config = JsonConvert.DeserializeObject<AIConfig>(fileJson);
+                        }
+                    }
+                    // 真实模式：主存储 SQLite（local_app_state KV）；无值时从旧 aiconfig.json 一次性迁入
+                    else if (Services.LocalDbService.DbExists)
                     {
                         string? dbJson = Services.LocalDbService.LoadBusinessData(DbKey);
                         if (!string.IsNullOrEmpty(dbJson))
                             _config = JsonConvert.DeserializeObject<AIConfig>(dbJson);
-                        else if (File.Exists(_filePath))
+                        else if (File.Exists(FilePath))
                         {
-                            string fileJson = File.ReadAllText(_filePath);
+                            string fileJson = File.ReadAllText(FilePath);
                             _config = JsonConvert.DeserializeObject<AIConfig>(fileJson);
                             if (_config != null)
                                 Services.LocalDbService.SaveBusinessData(DbKey, JsonConvert.SerializeObject(_config));
                         }
                     }
-                    else if (File.Exists(_filePath))
+                    else if (File.Exists(FilePath))
                     {
-                        string json = File.ReadAllText(_filePath);
+                        string json = File.ReadAllText(FilePath);
                         _config = JsonConvert.DeserializeObject<AIConfig>(json);
                     }
                 }
@@ -139,13 +167,23 @@ namespace SideDesk.Models
                 {
                     _config = config;
                     string json = JsonConvert.SerializeObject(config, Formatting.Indented);
+                    // 隔离模式（测试）：只写独立文件，不触碰真实业务库（fixes #215）
+                    if (_dirOverride != null)
+                    {
+                        string dir = Path.GetDirectoryName(FilePath)!;
+                        if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                        File.WriteAllText(FilePath, json);
+                        return;
+                    }
                     if (Services.LocalDbService.DbExists)
                     {
                         try { Services.LocalDbService.SaveBusinessData(DbKey, json); return; }
                         catch { }
                     }
                     // db 不可用/未建立：退回旧 JSON 存储
-                    File.WriteAllText(_filePath, json);
+                    string realDir = Path.GetDirectoryName(FilePath)!;
+                    if (!Directory.Exists(realDir)) Directory.CreateDirectory(realDir);
+                    File.WriteAllText(FilePath, json);
                 }
                 catch
                 {
