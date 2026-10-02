@@ -183,7 +183,7 @@ sherpa-onnx 的 `OfflineRecognizer` 是单个共享模型实例，`NumThreads=4`
 | 编排层 | `src/SideDesk/Controls/NativeModePanel.VoiceStream.cs` + `NativeModePanel.Voice.cs` + `VoiceSessionBuffer.cs` | 已完成（120ms 节流泵；事件里只置脏位，不刷 UI） |
 | 注入 | `src/SideDesk/NativeMethods.VoiceInput.cs` + `VoiceInjectionSession.cs` + `TextEditPlan.cs` + `MainWindow.VoiceInject.cs` | 已完成 |
 | 整理文字 | `SpeechTextPolisher.cs` + `VoicePolishLlmClient.cs` + `MainWindow.VoicePolish.cs` | 已完成 |
-| 设置 | `Settings.cs`（`VoiceOutputMode` / `VoiceInjectMaxRetract`）+ `src/SideDesk/Views/SettingsWindow.Voice.cs` | 已完成 |
+| 设置 | `Settings.cs`（`VoiceOutputMode` / `VoiceInjectMaxRetract`）+ `src/SideDesk/Views/ShortcutsSettingsPage.xaml` / `ViewModels/ShortcutsSettingsViewModel.cs`（[UI-2] #72 Stage 4d 第十四批：原 `SettingsWindow.Voice.cs` 分片随快捷键页迁出而整体删除） | 已完成 |
 
 ## 后果
 
