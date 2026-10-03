@@ -1,6 +1,6 @@
 ﻿{
     "_readme":  "check-style.ps1 规则 [4] 生成的彩色 emoji 基线（只减不增，红线 10 / issue #252）。重新生成：-UpdateBaseline",
-    "generatedAt":  "2026-10-03",
+    "generatedAt":  "2026-10-04",
     "rule":  "字符串字面量内的彩色 emoji（1F000-1FAFF + 少数 BMP 彩色字形 + \\\\uXXXX/\\\\UXXXXXXXX 转义等价计数）",
     "files":  {
                   "src/SideDesk/Controls/ModelDisplay.cs":  1,
@@ -24,11 +24,9 @@
                   "src/SideDesk/Views/AddCloudFileDialog.xaml.cs":  1,
                   "src/SideDesk/Views/AIChatDialog.cs":  1,
                   "src/SideDesk/Views/BaiduPanWindow.xaml.cs":  2,
-                  "src/SideDesk/Views/ClipboardPickDialog.xaml.cs":  3,
                   "src/SideDesk/Views/CloudDriveWindow.xaml.cs":  3,
                   "src/SideDesk/Views/ExtensionEditorWindow.cs":  8,
                   "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs":  8,
-                  "src/SideDesk/Windows/PluginTestWindow.xaml.cs":  1,
-                  "src/SideDesk/Windows/TeamLibraryWindow.xaml.cs":  22
+                  "src/SideDesk/Windows/PluginTestWindow.xaml.cs":  1
               }
 }
