@@ -346,11 +346,10 @@ public class LlmKeysSettingsViewModelTests
     }
 
     [Fact]
-    public void 编辑多条目自定义厂商行_名称与接入地址取不到_与整改前同款已知缺口()
+    public void 编辑多条目自定义厂商行_选中自定义项且名称与接入地址预填()
     {
-        // 已知缺口（见 #222）：厂商下拉只有一个 Tag="custom" 的项，「custom-xxxx」这类多条目
-        // 自定义模型编辑时选不中，于是名称栏为空、接入地址为空且只读、保存早退。
-        // 整改前的 SettingsWindow.LlmKeys.cs 行为完全相同，本用例守住这份等价——修 #222 时应改成本用例的期望值。
+        // #222 之前：厂商下拉只有一个 Tag="custom" 的项，「custom-xxxx」这类多条目自定义模型
+        // 编辑时选不中 —— 名称栏为空、接入地址为空且只读、保存早退。本用例钉住修复后的行为。
         var f = new Fixture();
         f.Configure("custom-9ac0e9d9", "sk-custom-1");
         f.Store.Models.Insert(2, new AIModelInfo
@@ -365,12 +364,39 @@ public class LlmKeysSettingsViewModelTests
 
         vm.ShowForm("custom-9ac0e9d9");
 
-        Assert.Null(vm.SelectedProvider);            // 下拉里没有这个 id
-        Assert.Equal("", vm.NameText);               // 旧实现只在 providerId == "custom" 时预填名称
-        Assert.Equal("sk-custom-1", vm.ApiKeyText);  // Key 与模型 ID 仍然预填
+        Assert.Equal("custom", vm.SelectedProvider?.Id);              // 选中下拉里唯一那条「自定义」项
+        Assert.Equal("我的中转", vm.NameText);                         // 名称按自定义前缀预填
+        Assert.Equal("sk-custom-1", vm.ApiKeyText);
         Assert.Equal("m1", vm.ModelIdText);
-        Assert.Equal("", vm.BaseUrlText);
-        Assert.True(vm.IsBaseUrlReadOnly);
+        Assert.Equal("https://relay.example.com/v1", vm.BaseUrlText); // 接入地址来自该条目本身
+        Assert.False(vm.IsBaseUrlReadOnly);                           // 自定义厂商 → 接入地址可编辑
+    }
+
+    [Fact]
+    public async Task 保存_编辑多条目自定义_沿用原id且Key写在该条目下()
+    {
+        // #222：编辑多条目自定义后保存必须复用原条目 id（不新增条目），Key 也不该落到通用 custom 键上
+        var f = new Fixture();
+        f.Configure("custom-9ac0e9d9", "sk-old");
+        f.Store.Models.Insert(2, new AIModelInfo
+        {
+            Id = "custom-9ac0e9d9",
+            Name = "我的中转",
+            ApiBaseUrl = "https://relay.example.com/v1",
+            DefaultModelId = "m1",
+            Region = "custom",
+        });
+        var vm = f.Build();
+        vm.ShowForm("custom-9ac0e9d9");
+        vm.ApiKeyText = "sk-new";
+
+        await vm.SaveAsync();
+
+        var saved = Assert.Single(f.Store.CustomUpserts);
+        Assert.Equal("custom-9ac0e9d9", saved.Id);
+        Assert.Equal("我的中转", saved.Name);
+        Assert.Equal("sk-new", f.Store.Config.ApiKeys!["custom-9ac0e9d9"]);
+        Assert.False(f.Store.Config.ApiKeys!.ContainsKey("custom"));   // 不再污染通用 custom 键
     }
 
     [Fact]
