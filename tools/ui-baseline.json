@@ -49,7 +49,7 @@
                       "src/SideDesk/Views/ExtensionEditorWindow.cs":  562,
                       "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs":  861,
                       "src/SideDesk/Views/MainWindow.xaml.cs":  2035,
-                      "src/SideDesk/Views/QuickGroupDialogs.cs":  581,
+                      "src/SideDesk/Views/QuickGroupDialogs.cs":  580,
                       "src/SideDesk/Views/SettingsWindow.xaml.cs":  569,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
