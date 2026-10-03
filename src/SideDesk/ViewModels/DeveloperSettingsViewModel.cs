@@ -56,9 +56,11 @@ public sealed class DeveloperSettingsViewModel : ViewModelBase
         Action<string>? copyToClipboard = null,
         Func<TimeSpan, Task>? delay = null)
     {
-        _listKeys = listKeys ?? ApiKeyService.Instance.ListAsync;
-        _createKey = createKey ?? ApiKeyService.Instance.CreateAsync;
-        _deleteKey = deleteKey ?? ApiKeyService.Instance.DeleteAsync;
+        // 默认实现经组合根取用（ADR-0025）：解析写在 ?? 右侧 —— 用例总是显式传替身，
+        // 短路后不会碰容器（测试环境没有启动装配，无条件解析会抛错）
+        _listKeys = listKeys ?? Composition.AppContainer.Resolve<ApiKeyService>().ListAsync;
+        _createKey = createKey ?? Composition.AppContainer.Resolve<ApiKeyService>().CreateAsync;
+        _deleteKey = deleteKey ?? Composition.AppContainer.Resolve<ApiKeyService>().DeleteAsync;
         _accountToken = accountToken ?? (() => (Application.Current as App)?.AppSettings?.AccountToken);
         _copyToClipboard = copyToClipboard ?? DefaultCopy;
         _delay = delay ?? Task.Delay;

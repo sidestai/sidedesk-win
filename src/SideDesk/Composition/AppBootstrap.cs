@@ -1,0 +1,31 @@
+using SideDesk.Services;
+using SideDesk.Services.UI;
+
+namespace SideDesk.Composition;
+
+/// <summary>
+/// 启动期服务登记（ADR-0025）：组合根的**唯一装配入口**，由 <c>App.OnStartup</c> 调用一次。
+///
+/// <para><b>为什么单独成文件</b>：<c>App.xaml.cs</c> 是巨类冻结文件（只减不增），而随着迁移推进
+/// 登记项只会越来越多 —— 把清单放在这里，App 侧永远只有一行调用。这也符合 ADR-0025 的第 3 条纪律
+/// 「登记只发生在一处」。</para>
+///
+/// <para><b>实例还是工厂</b>：无状态服务（构造无副作用）注册实例；有状态服务（构造就起定时器、
+/// 建连接）注册**工厂**，把副作用推迟到真正被取用时 —— 与 ADR-0025「迁移顺序：无状态 → 有状态」
+/// 对应，取用点也因此在启动路径上不再承担额外代价。</para>
+/// </summary>
+public static class AppBootstrap
+{
+    /// <summary>登记全部启动期服务（重复调用幂等：同类型后者覆盖前者）</summary>
+    public static void RegisterDefaults()
+    {
+        // ---- 无状态服务：构造无副作用，直接给实例 ----
+        AppContainer.Register(new DialogService());
+
+        // ---- 有状态服务：注册工厂，延迟到首次取用才构造 ----
+        // SystemMetricsService：构造即起 2 秒采样的定时器（进程级，随进程退出结束）
+        AppContainer.Register(() => new SystemMetricsService());
+        // ApiKeyService：无字段状态，但持有 static HttpClient，仍按延迟构造登记
+        AppContainer.Register(() => new ApiKeyService());
+    }
+}

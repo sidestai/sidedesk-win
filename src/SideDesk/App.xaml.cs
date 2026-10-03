@@ -153,7 +153,7 @@ namespace SideDesk
             // 运行时配置层：exe 旁无 runtime-config.json 时写默认模板（自文档化；已存在不覆盖）——issue #39
             // 必须在 DirOverride 布置之后（test-mode 下模板写入隔离目录，不污染产品目录）
             Framework.RuntimeConfig.WriteTemplateIfMissing();
-            Composition.AppContainer.Register(new Services.UI.DialogService());   // 组合根（ADR-0025）：装配只此一处
+            Composition.AppBootstrap.RegisterDefaults();   // 组合根装配（ADR-0025）：登记清单在 Composition/AppBootstrap.cs
 
             // 启动耗时度量：从 OnStartup 入口到首个侧栏窗口 ApplyLayout 完成
             var bootWatch = System.Diagnostics.Stopwatch.StartNew();
