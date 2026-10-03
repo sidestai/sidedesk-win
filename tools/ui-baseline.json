@@ -32,6 +32,7 @@
                       "src/SideDesk/Services/QuickGroupUIService.PanelBuilding.cs":  536,
                       "src/SideDesk/Services/QuickGroupUIService.WidgetBuilding.cs":  786,
                       "src/SideDesk/Services/TeamService.cs":  525,
+                      "src/SideDesk/UI/Yaml/UiRenderer.cs":  519,
                       "src/SideDesk/ViewModels/AccountSettingsViewModel.cs":  635,
                       "src/SideDesk/ViewModels/AddBackgroundDashItemViewModel.cs":  517,
                       "src/SideDesk/ViewModels/AppearanceSettingsViewModel.cs":  540,

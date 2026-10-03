@@ -275,6 +275,58 @@ namespace SideDesk.Tests.Ui
             });
         }
 
+        // ---------- Text 的 emoji 开关（issue #238 缺口一的首个补丁）----------
+
+        [Fact]
+        public void Text置emoji_换成彩色emoji文本控件_文本走它自己的依赖属性()
+        {
+            Sta(() =>
+            {
+                var node = Node("Text", props: new()
+                {
+                    ["text"] = "@common.add", ["emoji"] = "true", ["margin"] = "0,0,0,8",
+                });
+                var el = UiRenderer.Build(Doc(node), Reg, null, null).Element;
+
+                // 精确类型 + 文本非空：Emoji.Wpf.TextBlock **遮蔽**了 TextBlock.Text，
+                // 若把文本写进基类那个属性，它不会上屏 —— 这里的 Text 会是空串。这条就是那个坑的守门人。
+                var tb = Assert.IsType<Emoji.Wpf.TextBlock>(el);
+                Assert.Equal(SideDesk.Framework.Lang.T("common.add"), tb.Text);
+                Assert.Equal(new Thickness(0, 0, 0, 8), tb.Margin);   // ApplyCommon 同样作用在它身上
+            });
+        }
+
+        [Fact]
+        public void Text置emoji_绑定首帧取值_且数据变化后重绘()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["t.text"] = "第一行";
+                var node = Node("Text", props: new() { ["text"] = "{t.text}", ["emoji"] = "true" });
+                var view = UiRenderer.Build(Doc(node), Reg, src, null);
+                var tb = Assert.IsType<Emoji.Wpf.TextBlock>(view.Element);
+                Assert.Equal("第一行", tb.Text);
+
+                src.Values["t.text"] = "改过了";
+                src.Raise();
+                Assert.Equal("改过了", tb.Text);   // 重求值也必须落到遮蔽后的那个 Text 属性上
+            });
+        }
+
+        [Fact]
+        public void Text不写emoji_仍是普通TextBlock()
+        {
+            Sta(() =>
+            {
+                var node = Node("Text", props: new() { ["text"] = "@common.add" });
+                var el = UiRenderer.Build(Doc(node), Reg, null, null).Element;
+
+                Assert.IsType<TextBlock>(el);                    // 精确类型：已验收卡片走的路一条没变
+                Assert.IsNotType<Emoji.Wpf.TextBlock>(el);
+            });
+        }
+
         // ---------- Box 与版面词汇（P2 加）----------
 
         [Fact]

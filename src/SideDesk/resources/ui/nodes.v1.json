@@ -148,10 +148,11 @@
       "events": []
     },
     "Text": {
-      "summary": "文本",
+      "summary": "文本。emoji: true 改用 Emoji.Wpf.TextBlock 渲染（彩色 emoji）—— 内容可能含 emoji 的卡片（便签/待办/剪贴板这类用户内容）应置 true，否则 emoji 渲染成单色字形；默认 false 走普通 TextBlock，已验收卡片的渲染路径逐像素不变（issue #238 缺口一）",
       "children": false,
       "props": {
         "text": "textToken",
+        "emoji": "bool",
         "style": { "kind": "choice", "values": ["hint", "micro"] },
         "color": "colorToken",
         "size": "sizeToken",
