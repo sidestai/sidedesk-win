@@ -252,7 +252,7 @@ namespace SideDesk.Services
                 var tools = McpToolRegistryService.GetActiveToolDefinitions();
                 WriteJson(resp, 200, new JObject
                 {
-                    ["registryActive"] = McpToolRegistryService.Instance.IsActive,
+                    ["registryActive"] = Composition.AppContainer.Resolve<McpToolRegistryService>().IsActive,
                     ["tools"] = JToken.FromObject(tools)
                 }.ToString());
                 return;

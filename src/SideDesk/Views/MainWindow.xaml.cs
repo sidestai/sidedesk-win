@@ -1847,7 +1847,7 @@ namespace SideDesk
                 else
                 {
                     // 点过即已读：无 clickMain 的卡片点开详情也算已读，回传服务端
-                    Services.NotificationSyncService.Instance.MarkRead(n);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().MarkRead(n);
                     ShowNotificationDetail($"{n.Title}\n{n.Body}");
                 }
             };

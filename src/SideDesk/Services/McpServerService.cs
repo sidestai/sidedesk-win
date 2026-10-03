@@ -31,7 +31,7 @@ namespace SideDesk.Services
         private McpServerService()
         {
             // 工具注册表变化（网页上改了配置 / 登录态变化）：重建工具列表
-            McpToolRegistryService.Instance.RegistryChanged += () =>
+            Composition.AppContainer.Resolve<McpToolRegistryService>().RegistryChanged += () =>
             {
                 if (!_running) return;
                 _ = Task.Run(() =>
@@ -108,9 +108,9 @@ namespace SideDesk.Services
             var mcp = McpApp.Create("SideDesk", "1.0.0");
 
             // ═══════════ 网页版工具注册表生效时：按服务端清单动态注册（执行统一走 AIToolService） ═══════════
-            if (McpToolRegistryService.Instance.IsActive)
+            if (Composition.AppContainer.Resolve<McpToolRegistryService>().IsActive)
             {
-                var tools = McpToolRegistryService.Instance.Tools.Where(t => t.Enabled).ToList();
+                var tools = Composition.AppContainer.Resolve<McpToolRegistryService>().Tools.Where(t => t.Enabled).ToList();
                 if (tools.Count > 0)
                 {
                     foreach (var t in tools)

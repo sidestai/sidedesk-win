@@ -343,7 +343,7 @@ namespace SideDesk
             // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具；test-mode 跳过）
             if (!Framework.RuntimeMode.IsTestMode)
             {
-                try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); }
+                try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); }
                 catch { }
             }
 
@@ -569,7 +569,7 @@ namespace SideDesk
                     catch (Exception wsEx) { Framework.RuntimeLog.Debug($"[BackendWS] start error: {wsEx.Message}"); }
 
                     // 登录态有效 → 同步服务端 MCP 工具注册表
-                    try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
+                    try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); } catch { }
                     // 本次刚默认开启云同步 → 立即对账一次（OnStartup 时尚未开启、未触发同步；已开启时不重复启动）
                     if (justEnabledCloudSync)
                     {
@@ -601,7 +601,7 @@ namespace SideDesk
                     try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Stop(); } catch { }
 
                     // 登录态失效 → 注册表回退内置工具（隐私模式）
-                    try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
+                    try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); } catch { }
 
                     // 后端 WebSocket 降级为访客连接（设备仍未登录，保持可接收设备维度通知）
                     try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(null); } catch { }
@@ -680,7 +680,7 @@ namespace SideDesk
             DismissLoggedOutNotification();    // 关闭主窗口上的掉线登录提示
 
             try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(token!); } catch { } // 启动后端 WebSocket 长连接
-            _ = Services.McpToolRegistryService.Instance.SyncAsync(); // 立即拉取服务端 MCP 工具注册表
+            _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); // 立即拉取服务端 MCP 工具注册表
             // 云同步已开启 → 立即对账一次（上传本地结构并回写 ServerId，分享等入口随之可用）
             if (s.EnableCloudSync)
             {

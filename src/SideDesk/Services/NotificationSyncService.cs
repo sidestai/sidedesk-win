@@ -17,12 +17,12 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class NotificationSyncService
     {
-        private static readonly Lazy<NotificationSyncService> _instance = new(() => new NotificationSyncService());
-        public static NotificationSyncService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 3）
 
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
-        private NotificationSyncService() { }
+        internal NotificationSyncService() { }
 
         #region 列表同步
 
@@ -118,7 +118,7 @@ namespace SideDesk.Services
                 Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload);
             }
 
-            if (toMarkRead.Count > 0) _ = Instance.PostReadAsync(toMarkRead, all: false);
+            if (toMarkRead.Count > 0) _ = Composition.AppContainer.Resolve<NotificationSyncService>().PostReadAsync(toMarkRead, all: false);   // static 方法内：经组合根（ADR-0025）
         }
 
         /// <summary>

@@ -261,7 +261,7 @@ internal sealed class GeneralSeam : IGeneralSeam
 
     public string McpStatusText()
     {
-        var reg = Services.McpToolRegistryService.Instance;
+        var reg = Composition.AppContainer.Resolve<Services.McpToolRegistryService>();
         var fileTime = Services.McpToolRegistryService.GetLocalPresetFileTime();
         if (!fileTime.HasValue)
             return Lang.T("settings.mcpToolNotDownloadedHint");
@@ -294,7 +294,7 @@ internal sealed class GeneralSeam : IGeneralSeam
     }
 
     public Task<(bool ok, string msg)> DownloadMcpPresetAsync()
-        => Services.McpToolRegistryService.Instance.DownloadPresetAsync();
+        => Composition.AppContainer.Resolve<Services.McpToolRegistryService>().DownloadPresetAsync();
 
     public void ApplyLanguage(string tag) => Lang.Apply(tag);
 
