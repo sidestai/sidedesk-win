@@ -22,7 +22,7 @@
                       "src/SideDesk/Services/CdpBrowserService.cs":  894,
                       "src/SideDesk/Services/CloudDriveService.cs":  562,
                       "src/SideDesk/Services/CloudSyncService.cs":  2959,
-                      "src/SideDesk/Services/DataPollingService.cs":  2339,
+                      "src/SideDesk/Services/DataPollingService.cs":  2338,
                       "src/SideDesk/Services/FaviconService.cs":  518,
                       "src/SideDesk/Services/HttpServerService.cs":  616,
                       "src/SideDesk/Services/KeyboardHookService.cs":  552,
@@ -54,7 +54,7 @@
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  145,
+                       "uiInstance":  129,
                        "uiMessageBox":  64,
                        "uiBareDialog":  14,
                        "bareWindowSubclass":  37

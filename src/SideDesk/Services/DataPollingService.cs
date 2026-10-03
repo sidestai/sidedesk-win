@@ -24,9 +24,6 @@ namespace SideDesk.Services;
 /// </summary>
 public class DataPollingService : IDisposable
 {
-    private static readonly Lazy<DataPollingService> _instance = new(() => new DataPollingService());
-    public static DataPollingService Instance => _instance.Value;
-
     /// <summary>数据项更新事件 (itemId, newValue)</summary>
     public event Action<string, string>? DataUpdated;
 
@@ -116,7 +113,9 @@ public class DataPollingService : IDisposable
         return "local";
     }
 
-    private DataPollingService()
+    /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造即订阅后端变量变更推送，
+    /// 故登记用工厂、延迟到首次取用（与原先首次经 Instance 取用时构造同语义）。</summary>
+    internal DataPollingService()
     {
         // 后端推送 data_variable_value_changed（外部程序经后端接口改了变量值）→ 本地立即生效
         BackendWebSocketService.Instance.MessageReceived += OnBackendMessage;

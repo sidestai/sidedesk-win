@@ -33,7 +33,7 @@ public sealed class DataDashboardSource : IUiDataSource, IDisposable
         _items = items;
         _columns = Math.Clamp(columns, 1, 4);
         _onUpdated = (_, _) => Changed?.Invoke();
-        DataPollingService.Instance.DataUpdated += _onUpdated;
+        Composition.AppContainer.Resolve<DataPollingService>().DataUpdated += _onUpdated;
     }
 
     /// <summary>数据更新通知。**可能在后台线程触发** —— 渲染器已负责切回 UI 线程</summary>
@@ -105,7 +105,7 @@ public sealed class DataDashboardSource : IUiDataSource, IDisposable
     internal static Models.DataDashboardItem ResolveDisplay(Models.DataDashboardItem it)
     {
         if (string.IsNullOrEmpty(it.RefVarKey)) return it;
-        var source = DataPollingService.Instance.FindItemByVarKey(it.RefVarKey);
+        var source = Composition.AppContainer.Resolve<DataPollingService>().FindItemByVarKey(it.RefVarKey);
         return source ?? it;
     }
 
@@ -123,7 +123,7 @@ public sealed class DataDashboardSource : IUiDataSource, IDisposable
         {
             var key = m.Groups[1].Value.Trim();
             if (key is "0" or "变量") return v;
-            var src = DataPollingService.Instance.FindItemByVarKey(key);
+            var src = Composition.AppContainer.Resolve<DataPollingService>().FindItemByVarKey(key);
             return string.IsNullOrEmpty(src?.Value) ? "--" : src!.Value;
         });
     }
@@ -151,7 +151,7 @@ public sealed class DataDashboardSource : IUiDataSource, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        DataPollingService.Instance.DataUpdated -= _onUpdated;
+        Composition.AppContainer.Resolve<DataPollingService>().DataUpdated -= _onUpdated;
         Changed = null;
     }
 }

@@ -3889,7 +3889,7 @@ namespace SideDesk.Controls
         {
             if (_currentWindowConfig == null || _configManager == null) return;
             AddDataBlockPanel(tpl);
-            Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+            Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
         }
 
         /// <summary>市场模板唤起原生数据项配置对话框（本地桥按 tid 拉取详情后在 UI 线程调用），确认后将数据项落地到侧边栏，并存入本机模板库供设置页列出与管理</summary>
@@ -5837,7 +5837,7 @@ namespace SideDesk.Controls
                 if (newItem == null) return;
                 // 重复添加拦截：同一数据源（同模板/同网址+选择器，且同浏览器+Profile）已存在则拒绝；
                 // 浏览器或 Profile 不一致则身份不同、天然放行（允许不同会话并行取数）
-                var dup = newItem.FirstOrDefault(d => Services.DataPollingService.Instance.IsDuplicateSource(d));
+                var dup = newItem.FirstOrDefault(d => Composition.AppContainer.Resolve<Services.DataPollingService>().IsDuplicateSource(d));
                 if (dup != null)
                 {
                     MessageBox.Show(Framework.Lang.T("settings.dashboardSourceAlreadyAdded"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -5846,7 +5846,7 @@ namespace SideDesk.Controls
                 item.DashboardItems ??= new List<DataDashboardItem>();
                 item.DashboardItems.AddRange(newItem);
                 _configManager?.Save();
-                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
                 RenderPanels();
                 PromptDataConnectionModeIfNeeded();
             }
@@ -5914,8 +5914,8 @@ namespace SideDesk.Controls
                 {
                     var target = string.IsNullOrEmpty(capturedDash.RefVarKey)
                         ? capturedDash
-                        : Services.DataPollingService.Instance.FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
-                    await Services.DataPollingService.Instance.RefreshItemAsync(target);
+                        : Composition.AppContainer.Resolve<Services.DataPollingService>().FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
+                    await Composition.AppContainer.Resolve<Services.DataPollingService>().RefreshItemAsync(target);
                 }
                 catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataDashboard] manual refresh failed {capturedDash.Label}: {ex.Message}"); }
             };
@@ -5948,7 +5948,7 @@ namespace SideDesk.Controls
                     item.DashboardItems.InsertRange(idx, updatedGroup);
                 }
                 _configManager?.Save();
-                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
                 // 引用目标变化（含旧式配置项转为引用）或组结构变化（单项变多项/多项变单项）
                 // 需重建 UI 重新订阅数据源更新；否则重求值即可（定向、不闪烁）
                 bool refChanged = updatedGroup.Count != 1
@@ -5965,7 +5965,7 @@ namespace SideDesk.Controls
             {
                 item.DashboardItems?.Remove(capturedDash);
                 _configManager?.Save();
-                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
                 RenderPanels();
             };
             dashItemMenu.Items.Add(dashItemDel);
@@ -5973,7 +5973,7 @@ namespace SideDesk.Controls
 
             // 点击卡片以 app 模式打开目标网址
             cell.MouseLeftButtonUp += (_, _) =>
-                Services.DataPollingService.Instance.OpenItemUrlInAppMode(capturedDash);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().OpenItemUrlInAppMode(capturedDash);
         }
 
 
@@ -6785,7 +6785,7 @@ namespace SideDesk.Controls
             // refPanel 已提前声明
 
             // 后台数据 = 当前运行中的数据卡片（轮询实例：面板项 + 后台项，按身份去重）+ 变量集，编辑时排除自身
-            var bgSources = Services.DataPollingService.Instance.GetAllItems()
+            var bgSources = Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems()
                 .Where(d => !string.IsNullOrEmpty(d.VarKey))
                 .Where(d => editItem == null || d.Id != editItem.Id)
                 .Concat(Services.VariableSetService.Instance.GetItems()
@@ -6932,7 +6932,7 @@ namespace SideDesk.Controls
                         // 整组提取点回显：同组 API 项；无组则仅自身
                         var apiGroup = string.IsNullOrEmpty(editItem.DashboardGroupId)
                             ? new List<DataDashboardItem> { editItem }
-                            : Services.DataPollingService.Instance.GetAllItems()
+                            : Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems()
                                 .Where(d => d.DashboardGroupId == editItem.DashboardGroupId && !string.IsNullOrEmpty(d.ApiMethod))
                                 .ToList();
                         if (apiGroup.Count == 0) apiGroup = new List<DataDashboardItem> { editItem };
@@ -6944,7 +6944,7 @@ namespace SideDesk.Controls
                         // 整组编辑：载入同 DashboardGroupId 的全部点位（无分组则仅自身单点）
                         var groupItems = string.IsNullOrEmpty(editItem.DashboardGroupId)
                             ? new List<DataDashboardItem> { editItem }
-                            : Services.DataPollingService.Instance.GetAllItems()
+                            : Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems()
                                 .Where(d => d.DashboardGroupId == editItem.DashboardGroupId
                                     && string.IsNullOrEmpty(d.RefVarKey) && string.IsNullOrEmpty(d.ApiMethod))
                                 .ToList();
@@ -7291,7 +7291,7 @@ namespace SideDesk.Controls
                 // 若该点配了提取正则，对缓存值重放一次提取——正则新增/修改后立即见效，不必等下次取数
                 var oldValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 if (editItem != null)
-                    foreach (var d in Services.DataPollingService.Instance.GetAllItems())
+                    foreach (var d in Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems())
                         if ((d.Id == editItem.Id || d.DashboardGroupId == editItem.DashboardGroupId)
                             && !string.IsNullOrEmpty(d.VarKey) && !string.IsNullOrEmpty(d.Value))
                             oldValues[d.VarKey] = d.Value!;

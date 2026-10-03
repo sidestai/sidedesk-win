@@ -35,5 +35,7 @@ public static class AppBootstrap
         AppContainer.Register(() => new ScreenTimeHourlyService());
         // NotificationService：持通知队列/历史/稍后提醒定时器（有状态），按延迟构造登记
         AppContainer.Register(() => new NotificationService());
+        // DataPollingService：构造即订阅后端变量变更推送（有副作用），按延迟构造登记
+        AppContainer.Register(() => new DataPollingService());
     }
 }
