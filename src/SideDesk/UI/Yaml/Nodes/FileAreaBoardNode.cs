@@ -177,11 +177,19 @@ public sealed class FileAreaBoardNode
             ? Framework.Lang.T("cloudDrive.networkFile")
             : fileItem.CloudSpaceName;
         var target = fileItem.CloudFileId ?? fileItem.CloudUrl ?? fileItem.Path;
-        return $"☁️ {space}：{target}";
+        return $"{space}：{target}";   // 去掉 ☁️ 前缀：提示文字本身已写明云空间名（红线 10 / issue #252）
     }
 
     /// <summary>云文件/云目录图标：基础图标 + 右下角云标记（原主文件 BuildCloudIcon，三档尺寸由调用方给）。
     /// 同 <see cref="CloudToolTip"/>：主文件那份副本已随 Popup 布局迁入而删除。</summary>
+    /// <summary>矢量图标 + 右间距（旧实现把间距写在文本控件上，这里保留同一口径；红线 10 / issue #252）</summary>
+    private static System.Windows.Shapes.Path VecIcon(string name, double size, double rightMargin = 0)
+    {
+        var p = SideDesk.Controls.UiIcons.Create(name, size);
+        p.Margin = new Thickness(0, 0, rightMargin, 0);
+        return p;
+    }
+
     public static Grid CloudIcon(bool isFolder, double iconSize)
     {
         var grid = new Grid
@@ -189,20 +197,14 @@ public sealed class FileAreaBoardNode
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center
         };
-        grid.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = isFolder ? "📁" : "📄",
-            FontSize = iconSize,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        grid.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "☁️",
-            FontSize = Math.Max(8, iconSize * 0.45),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Bottom
-        });
+        var cloudBase = VecIcon(isFolder ? "folder" : "file", iconSize);
+        cloudBase.HorizontalAlignment = HorizontalAlignment.Center;
+        cloudBase.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(cloudBase);
+        var cloudMark = VecIcon("cloud", Math.Max(8, iconSize * 0.45));
+        cloudMark.HorizontalAlignment = HorizontalAlignment.Right;
+        cloudMark.VerticalAlignment = VerticalAlignment.Bottom;
+        grid.Children.Add(cloudMark);
         return grid;
     }
 
@@ -223,12 +225,7 @@ public sealed class FileAreaBoardNode
         var cloudIconGrid = isCloud ? CloudIcon(isFolder, iconSize) : null;
         FrameworkElement iconElement = cloudIconGrid != null
             ? cloudIconGrid
-            : new Emoji.Wpf.TextBlock
-            {
-                Text = isFolder ? "📁" : "📄",
-                FontSize = iconSize,
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
+            : VecIcon(isFolder ? "folder" : "file", iconSize);
         // 图标套一层图标大小的 Grid：编辑模式的删除按钮才能贴着图标右缘（而非整个单元格）
         var iconHolder = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
         iconHolder.Children.Add(iconElement);
@@ -322,12 +319,10 @@ public sealed class FileAreaBoardNode
             Orientation = Orientation.Vertical,
             HorizontalAlignment = HorizontalAlignment.Center
         };
-        triggerContent.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "📁",
-            FontSize = UiTokens.Font("hero"),   // 旧实现 FS(30)：阶梯无 30 档，取语义最近的 hero(32)，偏差 2px 有意接受（同 PomodoroTimerNode 的 22→20）
-            HorizontalAlignment = HorizontalAlignment.Center
-        });
+        // 旧实现是 FS(30) 的 emoji：阶梯无 30 档，取语义最近的 hero(32)，偏差 2px 有意接受（同 PomodoroTimerNode 的 22→20）
+        var triggerIcon = VecIcon("folder", UiTokens.Font("hero"));
+        triggerIcon.HorizontalAlignment = HorizontalAlignment.Center;
+        triggerContent.Children.Add(triggerIcon);
         var labelText = new Emoji.Wpf.TextBlock
         {
             Text = label,
@@ -420,13 +415,7 @@ public sealed class FileAreaBoardNode
         var cloudIconGrid = isCloud ? CloudIcon(isFolder, 15) : null;
         FrameworkElement iconEl = cloudIconGrid != null
             ? cloudIconGrid
-            : new Emoji.Wpf.TextBlock
-            {
-                Text = isFolder ? "📁" : "📄",
-                FontSize = UiTokens.Font("large"),   // 旧实现 FS(15)：token large = 15，值相同
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 7, 0)
-            };
+            : VecIcon(isFolder ? "folder" : "file", UiTokens.Font("large"), 7);
         sp.Children.Add(iconEl);
         var nameText = new Emoji.Wpf.TextBlock
         {
@@ -472,8 +461,7 @@ public sealed class FileAreaBoardNode
 
         var openBtn = new Button
         {
-            Content = "📂",
-            FontSize = UiTokens.Font("tiny"),   // 旧实现 FS(10)
+            Content = VecIcon("openFolder", UiTokens.Font("tiny")),   // 旧实现是 FS(10) 的 emoji
             Padding = new Thickness(3, 0, 3, 0),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
@@ -499,13 +487,7 @@ public sealed class FileAreaBoardNode
         var cloudIconGrid = isCloud ? CloudIcon(isFolder, 15) : null;
         FrameworkElement iconEl = cloudIconGrid != null
             ? cloudIconGrid
-            : new Emoji.Wpf.TextBlock
-            {
-                Text = isFolder ? "📁" : "📄",
-                FontSize = UiTokens.Font("large"),   // 旧实现 FS(15)：token large = 15，值相同
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 5, 0)
-            };
+            : VecIcon(isFolder ? "folder" : "file", UiTokens.Font("large"), 5);
         iconNamePanel.Children.Add(iconEl);
         iconNamePanel.Children.Add(nameBlock);
 

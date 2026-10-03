@@ -133,7 +133,12 @@ function Get-EmojiCount([string]$text) {
 }
 # 豁免：文件内容**本身就是 emoji 数据**（选择器调色板 / 表情表），不是"图标位"——理应随需要增长。
 # 目前只有一处（emoji 输入框的调色板）。新增豁免必须在此写明理由，不豁免就进基线（只减不增）。
-$emojiExempt = @('src/SideDesk/Controls/EmojiTextBox.xaml.cs')
+$emojiExempt = @(
+    'src/SideDesk/Controls/EmojiTextBox.xaml.cs',
+    # 打卡卡：图标是**用户数据** —— 预设只是候选，用户可手工输入并持久化到 CheckInItem.Icon
+    # （与应用图标不同：它不是我们选的图标，而是用户选/打的内容，同 EmojiTextBox 的调色板）
+    'src/SideDesk/Controls/NativeModePanel.CheckIn.cs'
+)
 $emojiCounts = [ordered]@{}
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
     if ($f.FullName -match '\\(bin|obj)\\') { continue }

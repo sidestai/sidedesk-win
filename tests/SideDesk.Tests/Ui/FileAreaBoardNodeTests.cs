@@ -143,18 +143,18 @@ public class FileAreaBoardNodeTests
             var largeStack = Assert.IsType<StackPanel>(large.Rows[0].Element);
             Assert.True(large.Rows[0].IsIconLayout);
             Assert.Equal(new Thickness(4), largeStack.Margin);
-            var largeIcon = Assert.IsType<Emoji.Wpf.TextBlock>(
+            // 图标自 #252 起是矢量 Path（随主题填色），尺寸由 Width/Height 给定
+            var largeIcon = Assert.IsType<System.Windows.Shapes.Path>(
                 Assert.IsType<Grid>(largeStack.Children[0]).Children[0]);
-            Assert.Equal(48d, largeIcon.FontSize);
-            Assert.Equal("📄", largeIcon.Text);
+            Assert.Equal(48d, largeIcon.Width);
             Assert.Equal(32d, large.Rows[0].Name.MaxHeight);
             Assert.Equal(TextAlignment.Center, large.Rows[0].Name.TextAlignment);
 
             var (_, small) = NodeOf(FileAreaBoardNode.Create(items, "SmallIcons", 2, editMode: false));
             var smallStack = Assert.IsType<StackPanel>(small.Rows[0].Element);
-            var smallIcon = Assert.IsType<Emoji.Wpf.TextBlock>(
+            var smallIcon = Assert.IsType<System.Windows.Shapes.Path>(
                 Assert.IsType<Grid>(smallStack.Children[0]).Children[0]);
-            Assert.Equal(28d, smallIcon.FontSize);
+            Assert.Equal(28d, smallIcon.Width);
             Assert.Equal(16d, small.Rows[0].Name.MaxHeight);
         });
     }
@@ -209,11 +209,10 @@ public class FileAreaBoardNodeTests
 
             // CloudIcon 的三档尺寸：基础图标用传入尺寸，云标记取 0.45 倍且不低于 8
             var grid = FileAreaBoardNode.CloudIcon(isFolder: true, iconSize: 28);
-            var icon = Assert.IsType<Emoji.Wpf.TextBlock>(grid.Children[0]);
-            var mark = Assert.IsType<Emoji.Wpf.TextBlock>(grid.Children[1]);
-            Assert.Equal("📁", icon.Text);
-            Assert.Equal(28d, icon.FontSize);
-            Assert.Equal(Math.Max(8, 28 * 0.45), mark.FontSize, 3);
+            var icon = Assert.IsType<System.Windows.Shapes.Path>(grid.Children[0]);
+            var mark = Assert.IsType<System.Windows.Shapes.Path>(grid.Children[1]);
+            Assert.Equal(28d, icon.Width);
+            Assert.Equal(Math.Max(8, 28 * 0.45), mark.Width, 3);
             Assert.Equal(HorizontalAlignment.Right, mark.HorizontalAlignment);
             Assert.Equal(VerticalAlignment.Bottom, mark.VerticalAlignment);
         });
@@ -278,9 +277,10 @@ public class FileAreaBoardNodeTests
             Assert.Same(trigger, node.TriggerButton);
             var content = Assert.IsType<StackPanel>(trigger.Content);
             Assert.Equal(Orientation.Vertical, content.Orientation);
-            var icon = Assert.IsType<Emoji.Wpf.TextBlock>(content.Children[0]);
+            var icon = Assert.IsType<System.Windows.Shapes.Path>(content.Children[0]);
             var label = Assert.IsType<Emoji.Wpf.TextBlock>(content.Children[1]);
-            Assert.Equal("📁", icon.Text);
+            // 触发按钮用 hero 档；测试环境没有 Application，UiTokens.Font 会回落默认值，故与它自身对齐断言
+            Assert.Equal(SideDesk.UI.Yaml.UiTokens.Font("hero"), icon.Width);
             Assert.Equal("文件区（2）", label.Text);
             Assert.Equal(new Thickness(2), trigger.Margin);
 

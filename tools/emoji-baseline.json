@@ -5,7 +5,6 @@
     "files":  {
                   "src/SideDesk/Controls/ModelDisplay.cs":  1,
                   "src/SideDesk/Controls/ModuleControl.cs":  1,
-                  "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  19,
                   "src/SideDesk/Controls/NativeModePanel.xaml.cs":  9,
                   "src/SideDesk/Controls/VoiceModelPicker.cs":  1,
                   "src/SideDesk/Models/CloudSpace.cs":  2,
@@ -17,7 +16,6 @@
                   "src/SideDesk/Services/WebShareService.cs":  6,
                   "src/SideDesk/UI/Yaml/Cards/PomodoroSource.cs":  2,
                   "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs":  7,
-                  "src/SideDesk/UI/Yaml/Nodes/FileAreaBoardNode.cs":  12,
                   "src/SideDesk/UI/Yaml/Nodes/FriendBoardNode.cs":  1,
                   "src/SideDesk/ViewModels/CloudSpaceEditorViewModels.cs":  3,
                   "src/SideDesk/ViewModels/CloudSpaceSettingsViewModel.cs":  1,
