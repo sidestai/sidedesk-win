@@ -410,7 +410,7 @@ namespace SideDesk.Services
                     dialog.Close();
 
                     // 异步回传回复到后端
-                    _ = BackendWebSocketService.Instance.SendAsync(
+                    _ = Composition.AppContainer.Resolve<BackendWebSocketService>().SendAsync(
                         Newtonsoft.Json.JsonConvert.SerializeObject(new
                         {
                             @event = "notification_reply",

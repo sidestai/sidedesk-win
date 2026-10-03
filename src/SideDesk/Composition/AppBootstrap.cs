@@ -46,5 +46,8 @@ public static class AppBootstrap
         AppContainer.Register(() => new TeamService());
         // PluginLoaderService：构造探测插件目录并订阅宿主配置变更（有副作用），按延迟构造登记
         AppContainer.Register(() => new PluginLoaderService());
+        // BackendWebSocketService：后端 WS 长连接（登录态 / 访客态各自 Start，自动重连 + 心跳）；
+        // 构造本身不建连接，按延迟构造登记 —— 与既有 12 个服务同形
+        AppContainer.Register(() => new BackendWebSocketService());
     }
 }

@@ -175,7 +175,7 @@ internal sealed class AccountSeam : IAccountSeam
         S.Save();
 
         StopCloudSync();
-        try { Services.BackendWebSocketService.Instance.Start(null); } catch { } // 登出后降级为访客连接，保持可接收设备维度通知
+        try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(null); } catch { } // 登出后降级为访客连接，保持可接收设备维度通知
         _ = Services.McpToolRegistryService.Instance.SyncAsync(); // 登出：注册表回退内置工具（隐私模式）
 
         // 作用域已回退：进程内切换到未登录（本地）数据，无需重启打断用户

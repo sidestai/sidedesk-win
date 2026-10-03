@@ -226,7 +226,7 @@ namespace SideDesk
 
             App.AccountTokenExpiredMessage = message;
             try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Stop(); } catch { }
-            try { Services.BackendWebSocketService.Instance.Start(null); } catch { } // 降级为访客连接，保持可接收设备维度通知
+            try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(null); } catch { } // 降级为访客连接，保持可接收设备维度通知
             _ = Services.McpToolRegistryService.Instance.SyncAsync(); // Token 失效：注册表回退内置工具
 
             pageAccount?.ViewModel?.Refresh();

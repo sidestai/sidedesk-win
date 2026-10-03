@@ -82,7 +82,7 @@ namespace SideDesk.Services
             }, null, TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(10));
 
             // 后端推送 mcp_registry_changed（网页端改了工具配置）→ 延迟 500ms 合并多次推送后重新拉取
-            BackendWebSocketService.Instance.MessageReceived += text =>
+            Composition.AppContainer.Resolve<BackendWebSocketService>().MessageReceived += text =>
             {
                 try
                 {

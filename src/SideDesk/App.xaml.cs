@@ -305,11 +305,11 @@ namespace SideDesk
             // 订阅后端 WebSocket 消息（好友请求等通知），无论哪条登录路径都生效
             try
             {
-                Services.BackendWebSocketService.Instance.MessageReceived -= OnBackendWsMessage;
-                Services.BackendWebSocketService.Instance.MessageReceived += OnBackendWsMessage;
+                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().MessageReceived -= OnBackendWsMessage;
+                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().MessageReceived += OnBackendWsMessage;
                 // 连接建立（登录 / 断线重连）后补拉待处理的团队申请与邀请，离线期间错过的也能进通知中心
-                Services.BackendWebSocketService.Instance.Connected -= OnBackendWsConnected;
-                Services.BackendWebSocketService.Instance.Connected += OnBackendWsConnected;
+                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Connected -= OnBackendWsConnected;
+                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Connected += OnBackendWsConnected;
             }
             catch (Exception ex)
             {
@@ -514,7 +514,7 @@ namespace SideDesk
                         ShowLoggedOutNotification();
 
                     // 未登录 → 以访客（设备）身份建立后端 WebSocket 连接，使本设备可接收“按设备/未登录用户”维度的通知
-                    try { Services.BackendWebSocketService.Instance.Start(null); }
+                    try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(null); }
                     catch (Exception wsEx) { Framework.RuntimeLog.Debug($"[BackendWS] guest start error: {wsEx.Message}"); }
                     return;
                 }
@@ -565,7 +565,7 @@ namespace SideDesk
                     await FetchAndSaveUserInfoAsync(token);
 
                     // Token 有效 → 启动后端 WebSocket 长连接（消息订阅已在 OnStartup 统一建立）
-                    try { Services.BackendWebSocketService.Instance.Start(token); }
+                    try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(token); }
                     catch (Exception wsEx) { Framework.RuntimeLog.Debug($"[BackendWS] start error: {wsEx.Message}"); }
 
                     // 登录态有效 → 同步服务端 MCP 工具注册表
@@ -604,7 +604,7 @@ namespace SideDesk
                     try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
 
                     // 后端 WebSocket 降级为访客连接（设备仍未登录，保持可接收设备维度通知）
-                    try { Services.BackendWebSocketService.Instance.Start(null); } catch { }
+                    try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(null); } catch { }
 
                     // 显示橙色掉线通知
                     ShowLoggedOutNotification();
@@ -679,7 +679,7 @@ namespace SideDesk
             MarkAccountOffline(false);         // 清除离线标记（内部亦会关闭掉线通知）
             DismissLoggedOutNotification();    // 关闭主窗口上的掉线登录提示
 
-            try { Services.BackendWebSocketService.Instance.Start(token!); } catch { } // 启动后端 WebSocket 长连接
+            try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(token!); } catch { } // 启动后端 WebSocket 长连接
             _ = Services.McpToolRegistryService.Instance.SyncAsync(); // 立即拉取服务端 MCP 工具注册表
             // 云同步已开启 → 立即对账一次（上传本地结构并回写 ServerId，分享等入口随之可用）
             if (s.EnableCloudSync)
@@ -1145,7 +1145,7 @@ namespace SideDesk
             try { _notifyIcon?.Dispose(); } catch { }
 
             // 停止后端 WebSocket 客户端连接
-            try { Services.BackendWebSocketService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Stop(); } catch { }
 
             // 停止本地 WebSocket 服务端
             try

@@ -33,6 +33,7 @@ namespace SideDesk.Tests.Ui
         static UiRendererTests()
         {
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.BackendWebSocketService());   // DataPollingService 的构造会订阅后端 WS（#270 批次 1）
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.Plugins.PluginLoaderService());
         }
 
@@ -44,6 +45,7 @@ namespace SideDesk.Tests.Ui
             // 双保险：AppContainerTests 会 Clear() 全局登记（它自身用例需要隔离），并行跑时可能清掉静态构造里
             // 的注册 —— 每个用例执行前再登记一次（幂等），使渲染期解析容器始终可用。
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.BackendWebSocketService());   // DataPollingService 的构造会订阅后端 WS（#270 批次 1）
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.Plugins.PluginLoaderService());
             Exception? error = null;
             var t = new Thread(() =>
