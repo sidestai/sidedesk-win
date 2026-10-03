@@ -73,8 +73,8 @@ public sealed class PomodoroSource : IUiDataSource
                         _ => Framework.Lang.T("nativePanel.focusing"),
                     };
                     value = s.IsRunning
-                        ? $"🍅 × {s.CompletedCount}  |  {modeText}"
-                        : $"🍅 × {s.CompletedCount}";
+                        ? $"× {s.CompletedCount}  |  {modeText}"
+                        : $"× {s.CompletedCount}";
                 }
                 return true;
 

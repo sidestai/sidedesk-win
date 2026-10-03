@@ -150,7 +150,7 @@ namespace SideDesk.Controls
         public virtual string GetDisplayTitle()
         {
             var title = string.IsNullOrEmpty(Item.Title) ? DefaultTitle : Item.Title;
-            return Item.IsPinned ? $"\U0001F4CC {title}" : title;
+            return Item.IsPinned ? $"⌖ {title}" : title;   // ⌖ 是文本字形不是彩色 emoji（红线 10 / issue #252）
         }
 
         /// <summary>在标题栏左侧插入元素（如展开/收起箭头），Dock.Left</summary>

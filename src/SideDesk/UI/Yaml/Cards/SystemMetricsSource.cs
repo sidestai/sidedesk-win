@@ -65,17 +65,17 @@ public sealed class SystemMetricsSource : IUiDataSource, IDisposable
 
     // ---- 与原实现逐字一致的格式化 ----
 
-    private static string CpuText(SystemMetrics? m) => m == null || m.CpuPercent < 0 ? "🖥 --" : $"🖥 {m.CpuPercent:0}%";
+    private static string CpuText(SystemMetrics? m) => m == null || m.CpuPercent < 0 ? "--" : $"{m.CpuPercent:0}%";
     private static string CpuTip(SystemMetrics? m) => m == null || m.CpuPercent < 0 ? "CPU --" : $"CPU {m.CpuPercent:0}%";
-    private static string MemText(SystemMetrics? m) => m == null || m.MemoryTotalBytes == 0 ? "🧠 --" : $"🧠 {m.MemoryPercent}%";
+    private static string MemText(SystemMetrics? m) => m == null || m.MemoryTotalBytes == 0 ? "--" : $"{m.MemoryPercent}%";
 
     private static string MemTip(SystemMetrics? m) => m == null || m.MemoryTotalBytes == 0
         ? "RAM --"
         : $"{FormatMemGB(m.MemoryUsedBytes)} / {FormatMemGB(m.MemoryTotalBytes)} ({m.MemoryPercent}%)";
 
-    private string NetText(SystemMetrics? m) => m == null ? "🌐 --"
-        : _netShowTotal ? $"🌐 {FormatNetTotal(m.NetTotalDownBytes + m.NetTotalUpBytes)}"
-                        : $"🌐 {FormatNetRate(m.NetDownBytesPerSec + m.NetUpBytesPerSec)}/s";
+    private string NetText(SystemMetrics? m) => m == null ? "--"
+        : _netShowTotal ? $"{FormatNetTotal(m.NetTotalDownBytes + m.NetTotalUpBytes)}"
+                        : $"{FormatNetRate(m.NetDownBytesPerSec + m.NetUpBytesPerSec)}/s";
 
     private string NetTip(SystemMetrics? m) => m == null ? "NET --"
         : _netShowTotal ? $"Σ ↓ {FormatNetTotal(m.NetTotalDownBytes)}  ↑ {FormatNetTotal(m.NetTotalUpBytes)}"

@@ -18,7 +18,7 @@ namespace SideDesk
 
         // ===== 显示用包装属性（避免 dummy 节点空引用）=====
         public string DisplayName => IsDummy ? Framework.Lang.T("cloudDrive.loading") : File.Name;
-        public string Icon => IsDummy ? "" : File.TypeIcon;
+        public string IconName => IsDummy ? "" : File.TypeIconName;
         public string SizeText => IsDummy ? "" : File.SizeText;
 
         private bool _isChecked;

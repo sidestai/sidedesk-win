@@ -139,4 +139,19 @@ namespace SideDesk
             return null!;
         }
     }
+
+    /// <summary>语义图标名 → 矢量图标元素（红线 10 / issue #252）：文件类型图标表给语义名，XAML 经它取图。
+    /// ConverterParameter 传尺寸（可选，默认 20）。空名返回 null（如树里的占位节点）。</summary>
+    public class IconNameToElementConverter : IValueConverter
+    {
+        public object? Convert(object value, Type targetType, object? parameter, CultureInfo culture)
+        {
+            if (value is not string name || string.IsNullOrEmpty(name)) return null;
+            double size = 20;
+            if (parameter is string p && double.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out var s)) size = s;
+            return SideDesk.Controls.UiIcons.Create(name, size);
+        }
+
+        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) => null!;
+    }
 }

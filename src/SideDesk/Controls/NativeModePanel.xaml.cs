@@ -278,9 +278,9 @@ namespace SideDesk.Controls
                 _mouseHookService?.Start();
                 int keys = _keyboardHookService?.TodayKeyCount ?? 0;
                 long dist = _mouseHookService?.TodayMouseDistance ?? 0;
-                keyCountText.Text = $"⌨ {KeyboardHookService.FormatCount(keys)}";
+                keyCountText.Text = KeyboardHookService.FormatCount(keys);
                 keyCountText.ToolTip = FormatKeyCountTooltip(keys);
-                mouseDistText.Text = $"🖱 {MouseHookService.FormatDistance(dist)}";
+                mouseDistText.Text = MouseHookService.FormatDistance(dist);
                 mouseDistText.ToolTip = FormatMouseDistanceTooltip(dist);
             }
             else
@@ -4984,7 +4984,7 @@ namespace SideDesk.Controls
         {
             Dispatcher.BeginInvoke(() =>
             {
-                keyCountText.Text = $"⌨ {KeyboardHookService.FormatCount(count)}";
+                keyCountText.Text = KeyboardHookService.FormatCount(count);
                 keyCountText.ToolTip = FormatKeyCountTooltip(count);
             });
         }
@@ -4995,7 +4995,7 @@ namespace SideDesk.Controls
             if (distance % 100 != 0) return;
             Dispatcher.BeginInvoke(() =>
             {
-                mouseDistText.Text = $"🖱 {MouseHookService.FormatDistance(distance)}";
+                mouseDistText.Text = MouseHookService.FormatDistance(distance);
                 mouseDistText.ToolTip = FormatMouseDistanceTooltip(distance);
             });
         }

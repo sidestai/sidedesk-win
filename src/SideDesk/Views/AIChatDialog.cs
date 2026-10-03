@@ -99,13 +99,16 @@ namespace SideDesk
             };
             var titleText = new Emoji.Wpf.TextBlock
             {
-                Text = "🤖 AI Chat",
+                Text = "AI Chat",
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(12, 8, 0, 2)
+                Margin = new Thickness(12, 8, 0, 2)   // 图标由下方 Inlines 内联（红线 10 / issue #252）
             };
+            var titleIcon = SideDesk.Controls.UiIcons.Create("robot", 13);
+            titleIcon.Margin = new Thickness(0, 0, 6, 0);
+            titleText.Inlines.InsertBefore(titleText.Inlines.FirstInline, new System.Windows.Documents.InlineUIContainer(titleIcon) { BaselineAlignment = System.Windows.BaselineAlignment.Center });
             var closeBtn = new Button
             {
                 Width = 26,
