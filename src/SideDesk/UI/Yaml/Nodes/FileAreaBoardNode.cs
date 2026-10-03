@@ -274,12 +274,12 @@ public sealed class FileAreaBoardNode
                 CornerRadius = Services.ThemeTokens.Radius(8),
                 Child = delBtn
             };
-            // 删除按钮叠在 iconHolder 上，随图标居中，不受单元格宽度影响
+            // 删除按钮叠在 iconHolder 上随图标居中；Border 恒可见只作圆角裁剪，切的是按钮自身（修 issue 253）
             iconHolder.Children.Add(delIconBorder);
             row.DeleteButton = delBtn;
 
-            iconStack.MouseEnter += (_, _) => delIconBorder.Visibility = Visibility.Visible;
-            iconStack.MouseLeave += (_, _) => delIconBorder.Visibility = Visibility.Collapsed;
+            iconStack.MouseEnter += (_, _) => delBtn.Visibility = Visibility.Visible;
+            iconStack.MouseLeave += (_, _) => delBtn.Visibility = Visibility.Collapsed;
         }
 
         _rows.Add(row);
