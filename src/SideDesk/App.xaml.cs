@@ -351,7 +351,7 @@ namespace SideDesk
             try
             {
                 if (AppSettings.EnableHttpServer)
-                    Services.HttpServerService.Instance.Start(AppSettings.HttpServerPort);
+                    Composition.AppContainer.Resolve<Services.HttpServerService>().Start(AppSettings.HttpServerPort);
             }
             catch (Exception ex)
             {
@@ -1159,7 +1159,7 @@ namespace SideDesk
             try { Services.McpServerService.Instance.Stop(); } catch { }
 
             // 停止内置 HTTP Server
-            try { Services.HttpServerService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.HttpServerService>().Stop(); } catch { }
 
             // 停止全局窗口切换热键
             try { GlobalHotkeyService.Instance.Stop(); } catch { }

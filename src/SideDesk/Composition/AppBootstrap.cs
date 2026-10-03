@@ -49,5 +49,10 @@ public static class AppBootstrap
         // BackendWebSocketService：后端 WS 长连接（登录态 / 访客态各自 Start，自动重连 + 心跳）；
         // 构造本身不建连接，按延迟构造登记 —— 与既有 12 个服务同形
         AppContainer.Register(() => new BackendWebSocketService());
+        // MobileVoiceService / HttpServerService / BrowserExtensionService：手机语音中继 / 内置 HTTP 服务 / 浏览器扩展
+        // （MobileVoiceService 构造即订阅后端 WS，故与既有服务同形按延迟构造登记）
+        AppContainer.Register(() => new MobileVoiceService());
+        AppContainer.Register(() => new HttpServerService());
+        AppContainer.Register(() => new BrowserExtensionService());
     }
 }

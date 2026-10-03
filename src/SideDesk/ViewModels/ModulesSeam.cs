@@ -131,17 +131,17 @@ internal sealed class ModulesSeam : IModulesSeam
 
     public void Save() => S.Save();
 
-    public bool ExtensionInstalled => Services.BrowserExtensionService.Instance.IsInstalled;
+    public bool ExtensionInstalled => Composition.AppContainer.Resolve<Services.BrowserExtensionService>().IsInstalled;
 
-    public string? ExtensionVersion => Services.BrowserExtensionService.Instance.GetInstalledVersion();
+    public string? ExtensionVersion => Composition.AppContainer.Resolve<Services.BrowserExtensionService>().GetInstalledVersion();
 
-    public void UninstallExtension() => Services.BrowserExtensionService.Instance.Uninstall();
+    public void UninstallExtension() => Composition.AppContainer.Resolve<Services.BrowserExtensionService>().Uninstall();
 
     public async Task UpdateExtensionAsync()
     {
         try
         {
-            await Services.BrowserExtensionService.Instance.CheckAndUpdateAsync();
+            await Composition.AppContainer.Resolve<Services.BrowserExtensionService>().CheckAndUpdateAsync();
         }
         catch
         {
