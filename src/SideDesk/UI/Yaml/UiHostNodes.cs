@@ -35,6 +35,7 @@ public static partial class UiRenderer
         "ClipboardBoard" => RenderClipboardBoard(node, ctx, here),
         "ClipboardHistoryBoard" => RenderClipboardHistoryBoard(node, ctx, here),
         "CheckInBoard" => RenderCheckInBoard(node, ctx, here),
+        "EmployeeBoard" => RenderEmployeeBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -311,5 +312,24 @@ public static partial class UiRenderer
                 : s;
 
         return Nodes.CheckInBoardNode.Create(items, columns, style);
+    }
+
+    /// <summary>数字员工网格宿主节点：items 类型直通（员工原对象）+ 列数；卡片视觉与状态提示在节点里，
+    /// 悬停拉后端状态、点击打开网页与三个菜单归宿主。</summary>
+    private static UIElement RenderEmployeeBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.DigitalEmployee>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到员工列表的路径（数据源未提供或类型不符）");
+
+        var columns = 3;
+        if (Prop(node, "columnCount") is { Length: > 0 } c)
+        {
+            var raw = c[0] == '{'
+                ? (ctx.Resolve(c[1..^1], out var cv) ? cv?.ToString() ?? "3" : "3")
+                : c;
+            columns = (int)Num(raw, 3);
+        }
+
+        return Nodes.EmployeeBoardNode.Create(items, columns);
     }
 }

@@ -60,6 +60,17 @@ namespace SideDesk.Controls
             }
         }
 
+        /// <summary>按面板记录的 Id 顺序解析出要展示的员工（缺失项过滤）—— 卡片分片经它取列表。</summary>
+        internal List<DigitalEmployee> ResolveShownEmployees(PanelItem item)
+        {
+            if (item.DigitalEmployeeIds == null) return new List<DigitalEmployee>();
+            return item.DigitalEmployeeIds
+                .Select(id => DigitalEmployees.GetById(id))
+                .Where(emp => emp != null)
+                .Cast<DigitalEmployee>()
+                .ToList();
+        }
+
         // 服务实例
         private KeyboardHookService? _keyboardHookService;
         private MouseHookService? _mouseHookService;
@@ -578,7 +589,7 @@ namespace SideDesk.Controls
                 PanelType.TodoList => BuildTodoCard(item),
                 PanelType.SignalLight => BuildSignalLightWidget(item),
                 PanelType.CheckIn => BuildCheckInWidget(item),
-                PanelType.DigitalEmployee => BuildDigitalEmployeeWidget(item),
+                PanelType.DigitalEmployee => BuildEmployeeCard(item),
                 PanelType.Friend => BuildFriendWidget(item),
                 PanelType.ImageCarousel => BuildImageCarouselWidget(item),
                 PanelType.DailyActivity => BuildDailyActivityWidget(item),
@@ -5094,181 +5105,7 @@ namespace SideDesk.Controls
 
         #region 数字员工面板
 
-        private UIElement BuildDigitalEmployeeWidget(PanelItem item)
-        {
-            item.DigitalEmployeeIds ??= new List<string>();
-            var columns = Math.Clamp(item.DigitalEmployeeColumns <= 0 ? 3 : item.DigitalEmployeeColumns, 1, 5);
-
-            var container = new StackPanel();
-
-            // 按卡片指定的 Id 顺序取出存在的员工
-            var shown = item.DigitalEmployeeIds
-                .Select(id => DigitalEmployees.GetById(id))
-                .Where(emp => emp != null)
-                .Cast<DigitalEmployee>()
-                .ToList();
-
-            if (shown.Count == 0)
-            {
-                container.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noEmployeeSelectedClick"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    FontSize = 12,
-                    Opacity = 0.7,
-                    Margin = new Thickness(2, 2, 0, 2)
-                });
-            }
-            else
-            {
-                var grid = new WrapPanel { Orientation = Orientation.Horizontal };
-                foreach (var emp in shown)
-                    grid.Children.Add(CreateEmployeeCard(emp, columns));
-                container.Children.Add(grid);
-            }
-
-            // 基于 ModuleControl 基础组件包装
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.digitalEmployees"), item);
-
-            // 管理数字员工
-            var manageMi = new MenuItem { Header = Framework.Lang.T("nativePanel.manageDigitalEmployees") };
-            manageMi.Click += (s, e) => OpenDigitalEmployeeManager();
-            module.AddCustomMenuItem(manageMi);
-
-            // 选择展示员工（子菜单勾选）
-            var selectMi = new MenuItem { Header = Framework.Lang.T("nativePanel.selectEmployeeToDisplay") };
-            selectMi.SubmenuOpened += (s, e) => PopulateEmployeeSelectMenu(selectMi, item);
-            PopulateEmployeeSelectMenu(selectMi, item);
-            module.AddCustomMenuItem(selectMi);
-
-            // 每排列数
-            var columnsMi = new MenuItem { Header = Framework.Lang.T("nativePanel.itemsPerRow") };
-            for (int c = 1; c <= 5; c++)
-            {
-                int cc = c;
-                var cmi = new MenuItem { Header = cc.ToString(), IsCheckable = true, IsChecked = columns == cc };
-                cmi.Click += (s, e) =>
-                {
-                    item.DigitalEmployeeColumns = cc;
-                    _configManager?.Save();
-                    RenderPanels();
-                };
-                columnsMi.Items.Add(cmi);
-            }
-            module.AddCustomMenuItem(columnsMi);
-
-            module.SetContent(container);
-            return module;
-        }
-
         /// <summary>创建单个员工卡片（头像 + 名字），点击弹出详情</summary>
-        private FrameworkElement CreateEmployeeCard(DigitalEmployee emp, int columns)
-        {
-            var card = new StackPanel
-            {
-                Width = columns switch { 1 => 150, 2 => 88, 3 => 60, 4 => 46, _ => 38 },
-                Margin = new Thickness(4, 4, 4, 8),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Cursor = Cursors.Hand
-            };
-
-            double avatarSize = columns switch { 1 => 48, 2 => 44, 3 => 40, 4 => 36, _ => 30 };
-
-            var avatarBorder = new Border
-            {
-                Width = avatarSize,
-                Height = avatarSize,
-                CornerRadius = new CornerRadius(avatarSize / 2),
-                Background = (Brush)FindResource("BrushAccent"),
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-
-            if (!string.IsNullOrWhiteSpace(emp.AvatarPath) && System.IO.File.Exists(emp.AvatarPath))
-            {
-                try
-                {
-                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.UriSource = new Uri(emp.AvatarPath);
-                    bmp.EndInit();
-                    avatarBorder.Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
-                }
-                catch
-                {
-                    avatarBorder.Child = CreateAvatarFallbackText(emp, avatarSize);
-                }
-            }
-            else
-            {
-                avatarBorder.Child = CreateAvatarFallbackText(emp, avatarSize);
-            }
-
-            card.Children.Add(avatarBorder);
-
-            var nameBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = emp.Name,
-                FontSize = columns >= 4 ? 10 : 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 4, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 140
-            };
-            card.Children.Add(nameBlock);
-
-            if (columns <= 2 && !string.IsNullOrWhiteSpace(emp.Role))
-            {
-                card.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = emp.Role,
-                    FontSize = FS(10),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    TextAlignment = TextAlignment.Center,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    MaxWidth = 140
-                });
-            }
-
-            var tooltip = CreateEmployeeStatusTooltip(emp, out var statusDot, out var statusText);
-            card.ToolTip = tooltip;
-            card.MouseEnter += async (s, e) =>
-            {
-                // 悬停时从后端获取最新状态（我的员工列表）
-                var remote = await Services.DigitalEmployeeApiService.Instance.GetMyListAsync();
-                if (remote == null) return;
-                var match = remote.FirstOrDefault(r => r.Name == emp.Name);
-                if (match == null) return;
-                await Dispatcher.InvokeAsync(() =>
-                {
-                    var color = match.Status switch
-                    {
-                        "online" => (Color)ColorConverter.ConvertFromString("#22C55E"),
-                        "busy" => (Color)ColorConverter.ConvertFromString("#F59E0B"),
-                        _ => (Color)ColorConverter.ConvertFromString("#9CA3AF")
-                    };
-                    statusDot.Fill = new SolidColorBrush(color);
-                    statusText.Text = match.StatusText;
-                    statusText.Foreground = new SolidColorBrush(color);
-                });
-            };
-            card.MouseLeftButtonUp += (s, e) => OpenDigitalEmployeeWebPage(emp);
-
-            return card;
-        }
-
-        private Emoji.Wpf.TextBlock CreateAvatarFallbackText(DigitalEmployee emp, double avatarSize) => new()
-        {
-            Text = emp.AvatarFallback,
-            Foreground = Brushes.White,
-            FontSize = avatarSize * 0.42,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
         /// <summary>填充“选择展示员工”子菜单（全局员工列表勾选）</summary>
         private void PopulateEmployeeSelectMenu(MenuItem menu, PanelItem item)
         {
@@ -5356,9 +5193,9 @@ namespace SideDesk.Controls
                     bmp.EndInit();
                     avatarBorder.Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
                 }
-                catch { avatarBorder.Child = CreateAvatarFallbackText(emp, 56); }
+                catch { avatarBorder.Child = EmployeeBoardNode.FallbackText(emp, 56); }
             }
-            else avatarBorder.Child = CreateAvatarFallbackText(emp, 56);
+            else avatarBorder.Child = EmployeeBoardNode.FallbackText(emp, 56);
             top.Children.Add(avatarBorder);
 
             var nameCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -5410,120 +5247,6 @@ namespace SideDesk.Controls
         }
 
         /// <summary>创建员工悬停状态浮窗（显示头像、姓名、职位、状态指示）</summary>
-        private ToolTip CreateEmployeeStatusTooltip(DigitalEmployee emp, out System.Windows.Shapes.Ellipse statusDot, out TextBlock statusText)
-        {
-            var statusColor = emp.Status switch
-            {
-                "online" => (Color)ColorConverter.ConvertFromString("#22C55E"),
-                "busy" => (Color)ColorConverter.ConvertFromString("#F59E0B"),
-                "offline" => (Color)ColorConverter.ConvertFromString("#9CA3AF"),
-                _ => (Color)ColorConverter.ConvertFromString("#22C55E")
-            };
-
-            var panel = new StackPanel { Margin = new Thickness(2) };
-
-            // 第一行：头像 + 姓名/职位
-            var top = new StackPanel { Orientation = Orientation.Horizontal };
-            var avatar = new Border
-            {
-                Width = 36, Height = 36, CornerRadius = new CornerRadius(18),
-                Background = (Brush)FindResource("BrushAccent"),
-                Margin = new Thickness(0, 0, 10, 0)
-            };
-            if (!string.IsNullOrWhiteSpace(emp.AvatarPath) && System.IO.File.Exists(emp.AvatarPath))
-            {
-                try
-                {
-                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.UriSource = new Uri(emp.AvatarPath);
-                    bmp.EndInit();
-                    avatar.Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
-                }
-                catch { avatar.Child = CreateAvatarFallbackText(emp, 36); }
-            }
-            else avatar.Child = CreateAvatarFallbackText(emp, 36);
-            top.Children.Add(avatar);
-
-            var nameCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            nameCol.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = emp.Name, FontSize = FS(14), FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain")
-            });
-            if (!string.IsNullOrWhiteSpace(emp.Role) || !string.IsNullOrWhiteSpace(emp.Department))
-            {
-                var sub = string.Join(" · ", new[] { emp.Role, emp.Department }.Where(x => !string.IsNullOrWhiteSpace(x)));
-                nameCol.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = sub, FontSize = 11, Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Margin = new Thickness(0, 2, 0, 0)
-                });
-            }
-            top.Children.Add(nameCol);
-            panel.Children.Add(top);
-
-            // 第二行：状态指示（悬停时从后端实时刷新）
-            var statusRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 10, 0, 0)
-            };
-            statusDot = new System.Windows.Shapes.Ellipse
-            {
-                Width = 8, Height = 8,
-                Fill = new SolidColorBrush(statusColor),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
-            };
-            statusRow.Children.Add(statusDot);
-            statusText = new TextBlock
-            {
-                Text = emp.StatusText,
-                FontSize = 12,
-                Foreground = new SolidColorBrush(statusColor),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            statusRow.Children.Add(statusText);
-            panel.Children.Add(statusRow);
-
-            // 第三行：技能摘要（如有）
-            if (!string.IsNullOrWhiteSpace(emp.Skills))
-            {
-                panel.Children.Add(new TextBlock
-                {
-                    Text = Framework.Lang.TF("nativePanel.skills", emp.Skills),
-                    FontSize = 11,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Margin = new Thickness(0, 6, 0, 0),
-                    MaxWidth = 220,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                });
-            }
-
-            // 提示点击打开详情
-            panel.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.T("nativePanel.openBackendHint"),
-                FontSize = FS(10),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Opacity = 0.7,
-                Margin = new Thickness(0, 8, 0, 0)
-            });
-
-            return new ToolTip
-            {
-                Content = panel,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                Padding = new Thickness(12, 10, 12, 10),
-                Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
-                HorizontalOffset = 12,
-                VerticalOffset = 12
-            };
-        }
-
         /// <summary>打开数字员工 Web 后台页面（WebView2 窗口）</summary>
         private void OpenDigitalEmployeeWebPage(DigitalEmployee emp)
         {
