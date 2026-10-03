@@ -34,9 +34,6 @@ public class SystemMetrics
 /// </summary>
 public sealed class SystemMetricsService : IDisposable
 {
-    private static readonly Lazy<SystemMetricsService> _instance = new(() => new SystemMetricsService());
-    /// <summary>全局单例。</summary>
-    public static SystemMetricsService Instance => _instance.Value;
 
     /// <summary>指标更新事件（后台线程触发；UI 侧需 Dispatcher 切回）。</summary>
     public event Action<SystemMetrics>? MetricsChanged;
@@ -62,7 +59,8 @@ public sealed class SystemMetricsService : IDisposable
 
     private const int IntervalMs = 2000;
 
-    private SystemMetricsService()
+    /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造即起采样定时器。</summary>
+    internal SystemMetricsService()
     {
         // 首次 500ms 后出样（此时 CPU 尚无历史样本，显示 --；第二个样本起才有 CPU 值）
         _timer = new Timer(_ => Sample(), null, TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(IntervalMs));

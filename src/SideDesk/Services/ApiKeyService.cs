@@ -31,14 +31,12 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class ApiKeyService
     {
-        private static readonly Lazy<ApiKeyService> _lazy = new(() => new ApiKeyService());
-        public static ApiKeyService Instance => _lazy.Value;
-
         private const string BaseUrl = Constants.URLs.ServerBaseUrl;
 
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
-        private ApiKeyService() { }
+        /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）。</summary>
+        internal ApiKeyService() { }
 
         private static string GetToken()
         {

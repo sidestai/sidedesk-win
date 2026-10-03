@@ -23,9 +23,13 @@ public sealed class SystemMetricsSource : IUiDataSource, IDisposable
     // 状态归数据源而非宿主面板 —— 卡片视图在，状态在；视图重建不丢切换。
     private bool _netShowTotal;
 
-    public SystemMetricsSource()
+    private readonly SystemMetricsService _service;
+
+    /// <param name="service">采样服务；默认经组合根取用（ADR-0025），测试可传替身</param>
+    public SystemMetricsSource(SystemMetricsService? service = null)
     {
-        SystemMetricsService.Instance.MetricsChanged += OnChanged;
+        _service = service ?? Composition.AppContainer.Resolve<SystemMetricsService>();
+        _service.MetricsChanged += OnChanged;
     }
 
     /// <inheritdoc />
@@ -44,7 +48,7 @@ public sealed class SystemMetricsSource : IUiDataSource, IDisposable
     {
         value = null;
         if (!path.StartsWith("metrics.", StringComparison.Ordinal)) return false;
-        var m = SystemMetricsService.Instance.Last;
+        var m = _service.Last;
 
         value = path switch
         {
@@ -106,7 +110,7 @@ public sealed class SystemMetricsSource : IUiDataSource, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        SystemMetricsService.Instance.MetricsChanged -= OnChanged;
+        _service.MetricsChanged -= OnChanged;
         Changed = null;
     }
 }
