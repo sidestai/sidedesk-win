@@ -235,7 +235,7 @@ namespace SideDesk.Controls
             UnsubscribePanelEvents();
 
             // 退订远程语音浮层状态事件（EnsureVoiceQrPopup 中订阅；单例服务常驻，不退订会泄漏面板）
-            var mobileVoice = MobileVoiceService.Instance;
+            var mobileVoice = Composition.AppContainer.Resolve<MobileVoiceService>();
             mobileVoice.SessionStarted -= VoiceQrPopup_OnSessionStarted;
             mobileVoice.SessionStopRequested -= VoiceQrPopup_OnSessionStop;
             mobileVoice.SessionAborted -= VoiceQrPopup_OnSessionAborted;
@@ -2416,7 +2416,7 @@ namespace SideDesk.Controls
                 if (!string.IsNullOrEmpty(d.VarKey))
                     seen.TryAdd(d.VarKey, d);
             // 变量集（多变量聚合生成的新变量）同样可作为条件来源
-            foreach (var d in Services.VariableSetService.Instance.GetItems())
+            foreach (var d in Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems())
                 seen.TryAdd(d.VarKey!, d);
             return seen.Values.ToList();
         }
@@ -2790,7 +2790,7 @@ namespace SideDesk.Controls
         {
             string type = string.IsNullOrWhiteSpace(timer.Name) ? Framework.Lang.T("common.timer") : timer.Name.Trim();
             string? corpId = _currentWindowConfig?.OwnerType == "team" ? _currentWindowConfig?.CorpId : null;
-            _ = Services.DailyActivityService.Instance.AddAsync(corpId, type, DateTime.Now, segment.TotalMinutes);
+            _ = Composition.AppContainer.Resolve<Services.DailyActivityService>().AddAsync(corpId, type, DateTime.Now, segment.TotalMinutes);
         }
 
         private void ShowTimerEditDialog(TimerItem timer, PanelItem panelItem)
@@ -2975,7 +2975,7 @@ namespace SideDesk.Controls
             if (metadeskSpace != null && metadeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
             {
                 _ = DownloadAndOpenCloudFileAsync(
-                    savePath => CloudDriveService.Instance.DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
+                    savePath => Composition.AppContainer.Resolve<CloudDriveService>().DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
                     fileItem);
                 return;
             }
@@ -3295,7 +3295,7 @@ namespace SideDesk.Controls
             // 拦截“注定失败”的上传（未登录/连不上/凭证无效），避免进度环走完才静默失败。
             string? probeError = backend != null
                 ? await backend.ProbeWritableAsync(parentId)
-                : await CloudDriveService.Instance.ProbeUploadAsync();
+                : await Composition.AppContainer.Resolve<CloudDriveService>().ProbeUploadAsync();
             if (probeError != null)
             {
                 MessageBox.Show(probeError, Framework.Lang.T("cloudDrive.uploadResult"),
@@ -3327,13 +3327,13 @@ namespace SideDesk.Controls
                 };
                 bool success = backend != null
                     ? await backend.UploadFileAsync(path, parentId, onProgress)
-                    : await Task.Run(() => CloudDriveService.Instance.UploadFileAsync(path, parentId, onProgress));
+                    : await Task.Run(() => Composition.AppContainer.Resolve<CloudDriveService>().UploadFileAsync(path, parentId, onProgress));
                 if (success) done++;
                 else
                 {
                     failedNames.Add(System.IO.Path.GetFileName(path));
                     // 记录首个失败原因（backend.LastUploadError 已在上传失败时本地化）
-                    lastError ??= backend?.LastUploadError ?? CloudDriveService.Instance.LastUploadError;
+                    lastError ??= backend?.LastUploadError ?? Composition.AppContainer.Resolve<CloudDriveService>().LastUploadError;
                 }
                 ring?.SetProgress((double)done / total);
             }
@@ -3942,13 +3942,13 @@ namespace SideDesk.Controls
             if (mode == "extension")
             {
                 // 自动安装插件
-                _ = Services.BrowserExtensionService.Instance.CheckAndUpdateAsync();
+                _ = Composition.AppContainer.Resolve<Services.BrowserExtensionService>().CheckAndUpdateAsync();
             }
             else
             {
                 // CDP 模式：如果已安装插件则卸载
-                if (Services.BrowserExtensionService.Instance.IsInstalled)
-                    Services.BrowserExtensionService.Instance.Uninstall();
+                if (Composition.AppContainer.Resolve<Services.BrowserExtensionService>().IsInstalled)
+                    Composition.AppContainer.Resolve<Services.BrowserExtensionService>().Uninstall();
             }
         }
 
@@ -3956,7 +3956,7 @@ namespace SideDesk.Controls
         private static bool HasChosenDataConnectionMode(App app) =>
             app.AppSettings.DataConnectionModeChosen
             || string.Equals(app.AppSettings.DataConnectionMode, "cdp", StringComparison.OrdinalIgnoreCase)
-            || Services.BrowserExtensionService.Instance.IsInstalled;
+            || Composition.AppContainer.Resolve<Services.BrowserExtensionService>().IsInstalled;
 
         private void AddTimerPanel_Click(object sender, RoutedEventArgs e)
         {
@@ -4275,7 +4275,7 @@ namespace SideDesk.Controls
         {
             try
             {
-                bool fetched = await Services.DailyActivityService.Instance.EnsureLoadedAsync(corpId, type, start, end);
+                bool fetched = await Composition.AppContainer.Resolve<Services.DailyActivityService>().EnsureLoadedAsync(corpId, type, start, end);
                 if (fetched) await Dispatcher.InvokeAsync(RenderPanels);
             }
             catch { }
@@ -4340,7 +4340,7 @@ namespace SideDesk.Controls
             // 异步加载作用域内其他类型（未登录/后端不可达时仅保留当前项）
             Dispatcher.InvokeAsync(async () =>
             {
-                var types = await Services.DailyActivityService.Instance.ListTypesAsync(corpId);
+                var types = await Composition.AppContainer.Resolve<Services.DailyActivityService>().ListTypesAsync(corpId);
                 if (types == null) return;
                 foreach (var t in types)
                 {
@@ -4376,7 +4376,7 @@ namespace SideDesk.Controls
             refreshMi.Click += (s, e) =>
             {
                 if (type != "screen")
-                    Services.DailyActivityService.Instance.Invalidate(corpId, type);
+                    Composition.AppContainer.Resolve<Services.DailyActivityService>().Invalidate(corpId, type);
                 RenderPanels();
             };
             module.AddCustomMenuItem(refreshMi);
@@ -6788,7 +6788,7 @@ namespace SideDesk.Controls
             var bgSources = Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems()
                 .Where(d => !string.IsNullOrEmpty(d.VarKey))
                 .Where(d => editItem == null || d.Id != editItem.Id)
-                .Concat(Services.VariableSetService.Instance.GetItems()
+                .Concat(Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems()
                     .Where(d => editItem == null || d.Id != editItem.Id))
                 .ToList();
 
@@ -7510,7 +7510,7 @@ namespace SideDesk.Controls
                 foreach (var panel in win.Panels)
                     ScanPanel(panel);
             foreach (var di in app.WindowConfigs.BackgroundDashboardItems) Scan(di);
-            foreach (var vs in Services.VariableSetService.Instance.GetItems())
+            foreach (var vs in Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems())
                 if (!string.IsNullOrEmpty(vs.VarKey)) result.Add(vs.VarKey!);
         }
 
@@ -8002,9 +8002,9 @@ namespace SideDesk.Controls
 
             // 远程会话状态同步到浮层（事件在 WS 线程触发，处理器内切 UI 线程）；
             // 提为命名处理器并在面板 Unloaded 退订，避免单例服务订阅闭包造成面板泄漏
-            MobileVoiceService.Instance.SessionStarted += VoiceQrPopup_OnSessionStarted;
-            MobileVoiceService.Instance.SessionStopRequested += VoiceQrPopup_OnSessionStop;
-            MobileVoiceService.Instance.SessionAborted += VoiceQrPopup_OnSessionAborted;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionStarted += VoiceQrPopup_OnSessionStarted;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionStopRequested += VoiceQrPopup_OnSessionStop;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionAborted += VoiceQrPopup_OnSessionAborted;
         }
 
         /// <summary>浮层状态同步：手机已连接（命名处理器，Unloaded 时退订）</summary>
@@ -8054,7 +8054,7 @@ namespace SideDesk.Controls
 
                 _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voiceWaitingPhone");
 
-                var code = await MobileVoiceService.Instance.ClaimNewCodeAsync();
+                var code = await Composition.AppContainer.Resolve<MobileVoiceService>().ClaimNewCodeAsync();
                 if (_voiceQrPopup?.IsOpen != true) return; // 悬停已结束，丢弃本次二维码
                 var url = Constants.URLs.FrontendBaseUrl + "/#/voice?code=" + code;
                 _voiceQrImageRef.Source = QrPngToBitmapImage(GenerateQrPng(url));

@@ -138,7 +138,7 @@ public partial class App : Application
                     var fromName = (string?)data["fromName"] ?? Framework.Lang.T("nativePanel.unknownUser");
                     var requestId = (string?)data["requestId"] ?? "";
                     // 同步写一条进通知中心（参与服务端已读状态与红点，气泡只是瞬时提示）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("friend_request", data);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent("friend_request", data);
 
                     Dispatcher.Invoke(() =>
                     {
@@ -181,7 +181,7 @@ public partial class App : Application
                     bool accepted = data["accepted"]?.ToObject<bool>() == true;
                     var friendName = (string?)data["friendName"] ?? Framework.Lang.T("nativePanel.unknownUser");
                     // 同步写进通知中心（未读亮红点，点过即已读并回传服务端）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("friend_request_result", data);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent("friend_request_result", data);
                     Dispatcher.Invoke(() =>
                     {
                         foreach (var mw in _windows)
@@ -344,7 +344,7 @@ public partial class App : Application
                     bool accepted = data["accepted"]?.ToObject<bool>() == true;
                     var teamName = (string?)data["teamName"] ?? "";
                     // 同步写进通知中心（未读亮红点，点过即已读并回传服务端）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("team_application_result", data);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent("team_application_result", data);
                     Dispatcher.Invoke(() =>
                     {
                         foreach (var mw in _windows)
@@ -373,7 +373,7 @@ public partial class App : Application
                     var memberName = (string?)data["memberName"] ?? Framework.Lang.T("team.newMember");
                     var teamName = (string?)data["teamName"] ?? "";
                     // 同步写进通知中心（参与已读状态与红点）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("team_member_joined", data);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent("team_member_joined", data);
                     Dispatcher.Invoke(() =>
                     {
                         foreach (var mw in _windows)

@@ -217,10 +217,10 @@ namespace SideDesk
             Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
 
             // 初始化变量集服务（多变量聚合生成本地新变量，依赖中央数据源的运行中变量）
-            Services.VariableSetService.Instance.Init(WindowConfigs);
+            Composition.AppContainer.Resolve<Services.VariableSetService>().Init(WindowConfigs);
             // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过（test-mode 跳过——不发网络请求）
             if (!Framework.RuntimeMode.IsTestMode)
-                _ = Services.VariableSetService.Instance.PullRemoteAsync();
+                _ = Composition.AppContainer.Resolve<Services.VariableSetService>().PullRemoteAsync();
 
             // 加载程序注册表
             ProgramRegistry = ProgramRegistryManager.Load();
@@ -343,7 +343,7 @@ namespace SideDesk
             // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具；test-mode 跳过）
             if (!Framework.RuntimeMode.IsTestMode)
             {
-                try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); }
+                try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); }
                 catch { }
             }
 
@@ -351,7 +351,7 @@ namespace SideDesk
             try
             {
                 if (AppSettings.EnableHttpServer)
-                    Services.HttpServerService.Instance.Start(AppSettings.HttpServerPort);
+                    Composition.AppContainer.Resolve<Services.HttpServerService>().Start(AppSettings.HttpServerPort);
             }
             catch (Exception ex)
             {
@@ -569,7 +569,7 @@ namespace SideDesk
                     catch (Exception wsEx) { Framework.RuntimeLog.Debug($"[BackendWS] start error: {wsEx.Message}"); }
 
                     // 登录态有效 → 同步服务端 MCP 工具注册表
-                    try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
+                    try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); } catch { }
                     // 本次刚默认开启云同步 → 立即对账一次（OnStartup 时尚未开启、未触发同步；已开启时不重复启动）
                     if (justEnabledCloudSync)
                     {
@@ -601,7 +601,7 @@ namespace SideDesk
                     try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Stop(); } catch { }
 
                     // 登录态失效 → 注册表回退内置工具（隐私模式）
-                    try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
+                    try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); } catch { }
 
                     // 后端 WebSocket 降级为访客连接（设备仍未登录，保持可接收设备维度通知）
                     try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(null); } catch { }
@@ -680,7 +680,7 @@ namespace SideDesk
             DismissLoggedOutNotification();    // 关闭主窗口上的掉线登录提示
 
             try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(token!); } catch { } // 启动后端 WebSocket 长连接
-            _ = Services.McpToolRegistryService.Instance.SyncAsync(); // 立即拉取服务端 MCP 工具注册表
+            _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); // 立即拉取服务端 MCP 工具注册表
             // 云同步已开启 → 立即对账一次（上传本地结构并回写 ServerId，分享等入口随之可用）
             if (s.EnableCloudSync)
             {
@@ -1159,7 +1159,7 @@ namespace SideDesk
             try { Services.McpServerService.Instance.Stop(); } catch { }
 
             // 停止内置 HTTP Server
-            try { Services.HttpServerService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.HttpServerService>().Stop(); } catch { }
 
             // 停止全局窗口切换热键
             try { GlobalHotkeyService.Instance.Stop(); } catch { }
@@ -1538,7 +1538,7 @@ namespace SideDesk
                     WindowConfigs.Save();
                     Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 }
-                Services.VariableSetService.Instance.PurgeTeam(corpId);
+                Composition.AppContainer.Resolve<Services.VariableSetService>().PurgeTeam(corpId);
 
                 // 8) UI：摘掉已移除团队窗口的标签并切走、重绘面板；团队下拉与云盘窗口一并刷新
                 foreach (var mw in _windows)
@@ -2446,51 +2446,6 @@ namespace SideDesk
             catch { /* ignore DWM failures */ }
         }
 
-        /// <summary>
-        /// 将当前主题色同步到 AppSettings.Instance 供旧绑定使用。
-        /// JSON 自定义主题生效时颜色桥跟随自定义主题色，否则用基础深浅调色板——
-        /// 不同步则底部工具栏/状态栏/分组边框等旧绑定停留基础色，与主题文字笔刷反色错配（浅底+白字=看不见）。
-        /// </summary>
-        private static void SyncThemeToAppSettings(bool useLightTheme)
-        {
-            try
-            {
-                var settings = Framework.AppSettings.Instance;
-                var bridge = Services.ThemeManager.SettingsColorBridge;
-                if (bridge.HasValue)
-                {
-                    settings.BGColor = bridge.Value.BG;
-                    settings.FontColor = bridge.Value.Font;
-                    settings.GroupBGColor = bridge.Value.GroupBG;
-                    return;
-                }
-                if (useLightTheme)
-                {
-                    settings.BGColor = "#F9FAFB";
-                    settings.FontColor = "#111827";
-                    settings.GroupBGColor = "#F3F4F6";
-                }
-                else
-                {
-                    settings.BGColor = "#161616";
-                    settings.FontColor = "#FFFFFF";
-                    settings.GroupBGColor = "#252525";
-                }
-            }
-            catch { /* 如果 AppSettings 不存在属性则忽略 */ }
-        }
-
-        /// <summary>按当前主题（含 JSON 自定义主题）重同步 AppSettings 颜色桥（应用/清除自定义主题后调用）</summary>
-        internal static void SyncSettingsColorBridge() => SyncThemeToAppSettings(BaseUseLightTheme());
-
-        /// <summary>基础模式（Dark/Light/System）的明暗判定，不含 JSON 自定义主题覆盖</summary>
-        private static bool BaseUseLightTheme()
-        {
-            if (string.Equals(_currentThemeMode, "System", StringComparison.OrdinalIgnoreCase))
-                return IsSystemLightTheme();
-            return string.Equals(_currentThemeMode, "Light", StringComparison.OrdinalIgnoreCase);
-        }
-
         #endregion
         
         #region 全局异常处理
@@ -2539,105 +2494,6 @@ namespace SideDesk
                 MessageBoxImage.Error);
         }
 
-        // 渲染线程死亡后仅重启一次：DispatcherUnhandledException 会在相邻窗口消息上连发多次
-        private bool _renderRecoveryInitiated;
-
-        /// <summary>
-        /// 判断异常是否为 WPF 渲染线程不可恢复失败（UCEERR_* / MIL 错误码，HRESULT 属 0x8898xxxx 段）。
-        /// 渲染线程死后相邻窗口消息常以兄弟码再次抛出，故整段纳入判定而非只匹配 0x88980406。
-        /// </summary>
-        private static bool IsRenderThreadFailure(Exception? ex)
-        {
-            while (ex != null)
-            {
-                if (ex is System.Runtime.InteropServices.COMException com)
-                {
-                    uint hr = unchecked((uint)com.HResult);
-                    // UCEERR_RENDERTHREADFAILURE = 0x88980406，其余 MIL/UCEERR 码同属 0x8898xxxx 段
-                    if ((hr & 0xFFFF0000) == 0x88980000) return true;
-                }
-                ex = ex.InnerException;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// 渲染线程死亡后的进程级恢复：重启自身还原侧栏。带重启环回保护——
-        /// 60s 内连续重启超过 3 次即判定为驱动持续重置 / 死循环，放弃重启只留证据，避免刷屏与反复拉起。
-        /// </summary>
-        private void RestartForRenderRecovery()
-        {
-            if (_renderRecoveryInitiated) return; // 只恢复一次
-            _renderRecoveryInitiated = true;
-
-            // 环回保护：跨进程用标记文件统计近 60s 内的重启次数（重启后进程内状态会丢失）。
-            // 放在 SideDesk 目录而非 Logs：ClearDebugLogsOnStartup 每次启动会清空 Logs 下非豁免文件，
-            // 标记若在其中会被新进程启动即删掉，导致计数永远归零、环回保护失效。
-            string markerPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "render-recovery.marker");
-            long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            int recentCount = 0;
-            try
-            {
-                if (File.Exists(markerPath))
-                {
-                    var parts = File.ReadAllText(markerPath).Split('|');
-                    if (parts.Length == 2 && long.TryParse(parts[0], out long lastUnix) && int.TryParse(parts[1], out int cnt))
-                        recentCount = (nowUnix - lastUnix <= 60) ? cnt : 0;
-                }
-            }
-            catch { }
-
-            if (recentCount >= 3)
-            {
-                Framework.RuntimeLog.Error("Render",
-                    $"render thread failure repeated {recentCount + 1} times within 60s, suppressing auto-restart to avoid loop (check GPU driver / display transition)");
-                return;
-            }
-
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(markerPath)!);
-                File.WriteAllText(markerPath, $"{nowUnix}|{recentCount + 1}");
-            }
-            catch { }
-
-            Framework.RuntimeLog.Warn("Render",
-                "render thread failure (UCEERR_RENDERTHREADFAILURE) — WPF render thread unrecoverable in-process; restarting to restore sidebar");
-
-            // 先注销 AppBar + 恢复工作区（渲染线程已死，勿触碰 WPF 窗口对象，仅走 Win32 注销），
-            // 避免退出后工作区残留 band；新进程启动时的 CleanupStaleAppBar 再兜底一次。
-            try
-            {
-                Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
-                foreach (var w in _windows.ToList())
-                    w.UnregisterAppBar();
-                _windows.Clear();
-                RestoreWorkAreaOnExit();
-            }
-            catch { }
-
-            // 拉起新实例，随后硬退出本进程（Environment.Exit 不走 OnExit 的 WPF 关停链路，渲染线程已死无法优雅关闭）
-            try
-            {
-                var exe = Environment.ProcessPath;
-                if (!string.IsNullOrEmpty(exe))
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
-                else
-                {
-                    Framework.RuntimeLog.Error("Render", "cannot resolve exe path, abort render-recovery restart");
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Error("Render", $"failed to relaunch after render thread failure: {ex.Message}");
-                return;
-            }
-
-            Environment.Exit(0);
-        }
-        
         /// <summary>
         /// 全局未处理异常（会导致程序退出）
         /// </summary>

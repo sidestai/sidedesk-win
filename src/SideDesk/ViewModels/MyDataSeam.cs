@@ -252,7 +252,7 @@ internal sealed class MyDataSeam : IMyDataSeam
         bool loggedIn = !string.IsNullOrEmpty(Host?.AppSettings.AccountToken);
         double? pomodoro = null;
         if (loggedIn)
-            pomodoro = DailyActivityService.Instance.TryGetCachedValue(null, DailyActivityTypes.Pomodoro, DateTime.Today);
+            pomodoro = Composition.AppContainer.Resolve<DailyActivityService>().TryGetCachedValue(null, DailyActivityTypes.Pomodoro, DateTime.Today);
 
         int localVars = LoadVariableRows().Count;
         int sets = Manager.VariableSets.Count;
@@ -389,7 +389,7 @@ internal sealed class MyDataSeam : IMyDataSeam
     {
         if (string.IsNullOrEmpty(Host?.AppSettings.AccountToken)) return null;
 
-        var types = await DailyActivityService.Instance.ListTypesAsync(null);
+        var types = await Composition.AppContainer.Resolve<DailyActivityService>().ListTypesAsync(null);
         if (types == null) return new List<(string, string, double, double, double)>();
 
         var rows = new List<(string Scope, string Type, double Today, double Week, double Month)>();
@@ -398,7 +398,7 @@ internal sealed class MyDataSeam : IMyDataSeam
 
         async Task AddAsync(string scope, string type, string? corpId)
         {
-            var values = await DailyActivityService.Instance.GetValuesAsync(corpId, type, start, end);
+            var values = await Composition.AppContainer.Resolve<DailyActivityService>().GetValuesAsync(corpId, type, start, end);
             double today = values != null && values.TryGetValue(end.ToString("yyyy-MM-dd"), out var v) ? v : 0;
             double week = 0, month = 0;
             if (values != null)
@@ -419,7 +419,7 @@ internal sealed class MyDataSeam : IMyDataSeam
         {
             foreach (var team in teams)
             {
-                var teamTypes = await DailyActivityService.Instance.ListTypesAsync(team.Id);
+                var teamTypes = await Composition.AppContainer.Resolve<DailyActivityService>().ListTypesAsync(team.Id);
                 if (teamTypes == null) continue;
                 foreach (var t in teamTypes) await AddAsync(Lang.TF("settings.teamNamed", team.Name), t, team.Id);
             }
@@ -456,7 +456,7 @@ internal sealed class MyDataSeam : IMyDataSeam
 
     public List<VariableSet> LoadVariableSets() => Manager.VariableSets.ToList();
 
-    public string? VariableSetValue(VariableSet set) => VariableSetService.Instance.FindItemByVarKey(set.VarKey)?.Value;
+    public string? VariableSetValue(VariableSet set) => Composition.AppContainer.Resolve<VariableSetService>().FindItemByVarKey(set.VarKey)?.Value;
 
     public string VariableSetOpName(string op) => (op ?? "").ToUpperInvariant() switch
     {
@@ -471,15 +471,15 @@ internal sealed class MyDataSeam : IMyDataSeam
     {
         var localKeys = new HashSet<string>(Manager.VariableSets.Select(v => v.VarKey), StringComparer.OrdinalIgnoreCase);
         var list = new List<(VariableSet, string?)>();
-        foreach (var r in VariableSetService.Instance.GetRemoteSets())
+        foreach (var r in Composition.AppContainer.Resolve<VariableSetService>().GetRemoteSets())
         {
             if (string.IsNullOrEmpty(r.VarKey) || localKeys.Contains(r.VarKey)) continue;
-            list.Add((r, VariableSetService.Instance.FindItemByVarKey(r.VarKey)?.Value));
+            list.Add((r, Composition.AppContainer.Resolve<VariableSetService>().FindItemByVarKey(r.VarKey)?.Value));
         }
         return list;
     }
 
-    public Task PullRemoteVariableSetsAsync() => VariableSetService.Instance.PullRemoteAsync();
+    public Task PullRemoteVariableSetsAsync() => Composition.AppContainer.Resolve<VariableSetService>().PullRemoteAsync();
 
     public Task<bool> DeleteRemoteVariableSetAsync(VariableSet set)
         => Task.Run(() => Composition.AppContainer.Resolve<DataVariableService>().DeleteSetAsync(set.VarKey, set.TeamId));
@@ -488,14 +488,14 @@ internal sealed class MyDataSeam : IMyDataSeam
     {
         Manager.VariableSets.Remove(set);
         Manager.Save();
-        VariableSetService.Instance.Rebuild();
+        Composition.AppContainer.Resolve<VariableSetService>().Rebuild();
     }
 
     public void AddLocalVariableSet(VariableSet set)
     {
         Manager.VariableSets.Add(set);
         Manager.Save();
-        VariableSetService.Instance.Rebuild();
+        Composition.AppContainer.Resolve<VariableSetService>().Rebuild();
     }
 
     public bool IsVarKeyDuplicateLocally(string varKey, string? teamId, string? excludeItemId)

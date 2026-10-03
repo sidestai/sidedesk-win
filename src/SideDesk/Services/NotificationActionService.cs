@@ -24,7 +24,7 @@ namespace SideDesk.Services
             try
             {
                 // 点过即已读：本地标记 + 回传服务端（红点随之更新）
-                NotificationSyncService.Instance.MarkRead(context);
+                Composition.AppContainer.Resolve<NotificationSyncService>().MarkRead(context);
 
                 // 免打扰标识（如欢迎引导）：任一入口点过即永久抑制，避免重启后同条通知再以未读复现
                 if (context != null && !string.IsNullOrEmpty(context.NoticeKey)

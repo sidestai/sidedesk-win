@@ -176,7 +176,7 @@ namespace SideDesk.Controls
             if (!string.IsNullOrEmpty(text))
             {
                 string? corpId = CardCtx.CurrentConfig?.OwnerType == "team" ? CardCtx.CurrentConfig?.CorpId : null;
-                _ = Services.DailyActivityService.Instance.AddAsync(corpId, text, DateTime.Now, 1);
+                _ = Composition.AppContainer.Resolve<Services.DailyActivityService>().AddAsync(corpId, text, DateTime.Now, 1);
             }
 
             CardCtx.ConfigManager?.Save();

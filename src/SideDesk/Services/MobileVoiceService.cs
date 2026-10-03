@@ -23,8 +23,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class MobileVoiceService
     {
-        private static readonly Lazy<MobileVoiceService> _instance = new(() => new MobileVoiceService());
-        public static MobileVoiceService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 4）
 
         /// <summary>手机配对成功（携带配对码）：UI 层应取 <see cref="CurrentAudioStream"/> 喂给识别引擎</summary>
         public event Action<string>? SessionStarted;
@@ -47,7 +47,7 @@ namespace SideDesk.Services
             get { lock (_gate) return _sessionStream; }
         }
 
-        private MobileVoiceService()
+        internal MobileVoiceService()
         {
             // 复用现有后端 WS 长连接：自行按 event 字段过滤远程语音消息（同 DataPollingService 模式）
             Composition.AppContainer.Resolve<BackendWebSocketService>().MessageReceived += OnBackendMessage;

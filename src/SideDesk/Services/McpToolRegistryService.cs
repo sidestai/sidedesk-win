@@ -34,8 +34,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class McpToolRegistryService
     {
-        private static readonly Lazy<McpToolRegistryService> _instance = new(() => new McpToolRegistryService());
-        public static McpToolRegistryService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 3）
 
         private const string BaseUrl = Constants.URLs.ServerBaseUrl + "/api/mcp-tool";
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
@@ -71,7 +71,7 @@ namespace SideDesk.Services
         /// <summary>清单变化时触发（需要重建 MCP Server / 刷新 AI 工具列表）</summary>
         public event Action? RegistryChanged;
 
-        private McpToolRegistryService()
+        internal McpToolRegistryService()
         {
             // 清单变更以 WebSocket 推送为主（OnRegistryChangedPush），轮询仅作兜底（推送丢失/未连接时每 10 分钟拉一次）
             _pollTimer = new System.Threading.Timer(_ =>
@@ -368,7 +368,7 @@ namespace SideDesk.Services
         /// </summary>
         public static List<object> GetActiveToolDefinitions()
         {
-            var reg = Instance;
+            var reg = Composition.AppContainer.Resolve<McpToolRegistryService>();   // static 方法内：经组合根（ADR-0025）
             if (reg.IsActive)
             {
                 var defs = reg.Tools.Where(t => t.Enabled).Select(t =>

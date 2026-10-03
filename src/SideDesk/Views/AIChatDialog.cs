@@ -738,7 +738,7 @@ namespace SideDesk
 
                 // 与 AIChatWebWindow 一致的参数：proxy 本机代理 / token 登录态 / theme 宿主主题
                 var app = (App)Application.Current;
-                var proxy = $"http://127.0.0.1:{Services.HttpServerService.Instance.CurrentPort}";
+                var proxy = $"http://127.0.0.1:{Composition.AppContainer.Resolve<Services.HttpServerService>().CurrentPort}";
                 var token = app.AppSettings.AccountToken ?? "";
                 var url = $"{Constants.URLs.FrontendBaseUrl}/#/ai-chat?proxy={Uri.EscapeDataString(proxy)}&token={Uri.EscapeDataString(token)}&theme={App.FrontendThemeParam}&lang={App.FrontendLangParam}&version={App.FrontendVersionParam}";
                 webView.CoreWebView2.Navigate(url);

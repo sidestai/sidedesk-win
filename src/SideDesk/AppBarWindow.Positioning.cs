@@ -6,6 +6,9 @@
 //       70 行，本子系统自成一域，整块迁出以恢复冻结基线（#189）。
 // ============================================================================
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
@@ -168,4 +171,48 @@ public partial class AppBarWindow   // 基类由主声明给出，partial 不重
             => a.HasValue
                && a.Value.Left == b.Left && a.Value.Top == b.Top
                && a.Value.Right == b.Right && a.Value.Bottom == b.Bottom;
+
+        // ---- 显示器/DPI 查询辅助（自 AppBarWindow.cs 拆入，与 PositionAppBar 同处；ADR-0011 巨类只减不增，#274 步骤 2）----
+
+        /// <summary>返回目标显示器的句柄+信息（句柄用于查该屏 DPI，保证 DPI 与坐标同源）。</summary>
+        private (IntPtr handle, MONITORINFO info) GetTargetMonitorEx()
+        {
+            var monitors = new List<(IntPtr handle, MONITORINFO info)>();
+
+            NativeMethods.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMonitor, IntPtr hdc, ref RECT pRect, int dwData) =>
+            {
+                var info = new MONITORINFO();
+                info.cbSize = Marshal.SizeOf<MONITORINFO>();
+                NativeMethods.GetMonitorInfo(hMonitor, ref info);
+                monitors.Add((hMonitor, info));
+                return true;
+            }, 0);
+
+            // 按主显示器优先排序
+            var sorted = monitors.OrderByDescending(m => m.info.dwFlags & 1).ToList();
+
+            int index = Math.Min(ScreenIndex, sorted.Count - 1);
+            return sorted[index];
+        }
+
+        private MONITORINFO GetTargetMonitor() => GetTargetMonitorEx().info;
+
+        /// <summary>查询指定显示器句柄的 DPI。必须传入与坐标同源的 monitor 句柄（见 GetTargetMonitorEx），
+        /// 不可再按 ScreenIndex 独立枚举——枚举顺序不保证与排序后的目标屏一致，异 DPI 多屏下会取错屏导致定位错乱。</summary>
+        private void GetMonitorDpi(IntPtr hMonitor, out double dpiX, out double dpiY)
+        {
+            dpiX = 96;
+            dpiY = 96;
+
+            try
+            {
+                NativeMethods.GetDpiForMonitor(hMonitor, 0 /* MDT_EFFECTIVE_DPI */, out uint dx, out uint dy);
+                dpiX = dx;
+                dpiY = dy;
+            }
+            catch
+            {
+                // 回退到 96 DPI
+            }
+        }
 }
