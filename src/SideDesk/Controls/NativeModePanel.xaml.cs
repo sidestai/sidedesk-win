@@ -9778,11 +9778,13 @@ namespace SideDesk.Controls
             {
                 if (!first)
                 {
-                    // 添加分隔符
+                    // 添加分隔符；语音块与上方工具（如 AI 助手）拉开间隔，视觉独立成块
                     toolsBarContent.Children.Add(new Separator
                     {
                         Height = 1,
-                        Margin = new Thickness(0, 3, 0, 3),
+                        Margin = toolKey == "VoiceInput"
+                            ? new Thickness(0, 10, 0, 6)
+                            : new Thickness(0, 3, 0, 3),
                     });
                 }
                 first = false;
@@ -9851,7 +9853,6 @@ namespace SideDesk.Controls
                     Padding = new Thickness(8, 4, 8, 4),
                     MinHeight = 22,
                     Background = Brushes.Transparent,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
                     Tag = toolKey,
@@ -9866,7 +9867,6 @@ namespace SideDesk.Controls
                     Padding = new Thickness(8, 4, 8, 4),
                     MinHeight = 22,
                     Background = Brushes.Transparent,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
                     Tag = toolKey,
@@ -9881,7 +9881,6 @@ namespace SideDesk.Controls
                     Padding = new Thickness(8, 4, 8, 4),
                     MinHeight = 22,
                     Background = Brushes.Transparent,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
                     Tag = toolKey,
@@ -9898,6 +9897,9 @@ namespace SideDesk.Controls
 
             if (btn != null)
             {
+                // 字色挂动态资源：工具栏不随主题切换重建（RenderPanels 不重建 toolsBar），
+                // 创建期快照会在换主题后与工具栏底色反色错配（浅底深字快照落深底=看不见）
+                btn.SetResourceReference(ForegroundProperty, "BrushTextMain");
                 btn.Click += (s, e) =>
                 {
                     if (toolKey == "ClipboardHistory") ShowClipboardHistoryPopup(btn);
@@ -9966,13 +9968,8 @@ namespace SideDesk.Controls
             //    录音态隐藏 Logo 与文字，显示随音量震动的声波柱；状态从右侧气泡弹出
             var orb = new VoiceOrbButton();
             orb.Tooltip = Framework.Lang.TF("nativePanel.voiceHotkeyLine", VoiceStartHotkeyDisplay);
-            var orbRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 6, 0, 2)
-            };
-            orbRow.Children.Add(orb.Element);
+            // 方形圆角按钮撑满容器宽（不再居中窄圆钮），左右留 4px 边距避免贴面板边缘
+            orb.Element.Margin = new Thickness(4, 6, 4, 2);
 
             // ② 快捷键提示（显示设置里的预置启动热键；修改见 设置-快捷键）
             var hotkeyText = new TextBlock
@@ -10030,7 +10027,7 @@ namespace SideDesk.Controls
             // （微屏提供的 API / 分割线 / 已添加自定义模型 / 底部添加）
             var modelRow = VoiceModelPicker.CreateRow();
             container.Children.Add(modelRow);
-            container.Children.Add(orbRow);
+            container.Children.Add(orb.Element);
             container.Children.Add(hotkeyText);
             container.Children.Add(statusText);
             if (scanRow != null) container.Children.Add(scanRow);

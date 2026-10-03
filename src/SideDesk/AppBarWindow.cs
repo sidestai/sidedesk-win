@@ -116,6 +116,11 @@ namespace SideDesk
             // 启动常驻置顶看门狗：Win+D 摘除 topmost 不伴随任何窗口消息（实测 #52），
             // 事件触发点（WINDOWPOSCHANGED/ABN_POSCHANGED）可能永远等不到，周期自检兜底
             StartTopmostWatchdog();
+
+            // 挂 shell 可观测性：explorer 死亡-重启后旧 AppBar 注册表随旧 shell 消失，
+            // 需按事件重新注册；挂起恢复需重定位（见 OnShellChanged）
+            Services.ExplorerShellWatcher.Start();
+            Services.ExplorerShellWatcher.ShellChanged += OnShellChanged;
         }
 
         /// <summary>
@@ -125,6 +130,7 @@ namespace SideDesk
         {
             if (!IsAppBarRegistered) return;
 
+            Services.ExplorerShellWatcher.ShellChanged -= OnShellChanged;
             _topmostWatchdog?.Stop();
             _topmostWatchdog = null;
             _posChangedTimer?.Stop();
@@ -569,6 +575,37 @@ namespace SideDesk
             }
 
             return IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// shell 可观测性事件处理（explorer 挂起/死亡-重启的 rect 重处理入口）：
+        /// Restarted——新 shell 不认识旧 band，工作区不再为本侧保留空间（最大化窗口盖住侧栏），
+        ///          必须注销再注册（ABM_REMOVE+ABM_NEW+SETPOS）重建 band，注册落定自查兼盖任务栏重建滞后窗；
+        /// HangRecovered——挂起期间 rcWork 可能陈旧，恢复后防抖重定位一次（SameRect 收敛，常态零副作用）。
+        /// 事件由线程池线程发出，此处 marshal 回 UI 线程。
+        /// </summary>
+        private void OnShellChanged(Services.ExplorerShellWatcher.ShellChangeKind kind)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => OnShellChanged(kind)));
+                return;
+            }
+            if (!IsAppBarRegistered) return;
+            switch (kind)
+            {
+                case Services.ExplorerShellWatcher.ShellChangeKind.Restarted:
+                    Framework.RuntimeLog.Info("AppBar", "explorer restarted, re-registering appbar to reclaim band");
+                    LogEvent("ShellRestartedReRegister");
+                    UnregisterAppBar();
+                    RegisterAppBar();
+                    break;
+                case Services.ExplorerShellWatcher.ShellChangeKind.HangRecovered:
+                    Framework.RuntimeLog.Info("AppBar", "explorer recovered from hang, scheduling reposition");
+                    LogEvent("ShellHangRecoveredReposition");
+                    SchedulePositionRefresh();
+                    break;
+            }
         }
 
         /// <summary>ABN_POSCHANGED 防抖重定位：任务栏重建期间通知成串到达，300ms 防抖收敛后重算一次。</summary>

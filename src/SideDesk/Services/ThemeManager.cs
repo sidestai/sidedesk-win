@@ -74,6 +74,28 @@ namespace SideDesk.Services
         /// <summary>当前已应用的 JSON 主题（null 表示使用默认 XAML 主题）</summary>
         public static JsonTheme? Current { get; private set; }
 
+        /// <summary>
+        /// 当前 JSON 自定义主题的 AppSettings 颜色桥值（背景/正文/分组底，不透明 #RRGGBB）；无自定义主题时为 null。
+        /// 旧绑定（底部工具栏/状态栏/分组边框/正文样式类）只认 AppSettings 颜色桥，JSON 主题生效时若不同步，
+        /// 这些底色会停留基础深浅色，与主题文字笔刷形成反色错配（浅底+白字=看不见）。
+        /// </summary>
+        public static (string BG, string Font, string GroupBG)? SettingsColorBridge
+        {
+            get
+            {
+                var t = Current;
+                if (t == null) return null;
+                var bg = ParseColor(t.Color.Background) ?? (Color)ColorConverter.ConvertFromString("#FF161616");
+                var text = ParseColor(t.Color.TextPrimary) ?? (Color)ColorConverter.ConvertFromString("#FFFFFFFF");
+                var groupBG = ParseColor(t.Color.GroupBackground)
+                              ?? Blend(bg, Colors.White, Luminance(bg) > 0.5 ? 0.70 : 0.08);
+                return (ToHex(bg), ToHex(text), ToHex(groupBG));
+            }
+        }
+
+        /// <summary>颜色转不透明 #RRGGBB 字符串（AppSettings 颜色桥只接受不透明 hex）</summary>
+        private static string ToHex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
         #region 加载
 
         /// <summary>扫描主题目录，解析全部合法 JSON 主题（按名称排序）</summary>
@@ -220,6 +242,7 @@ namespace SideDesk.Services
             }
 
             Current = theme;
+            App.SyncSettingsColorBridge(); // 设置颜色桥跟随自定义主题（底部工具栏/状态栏/分组边框等旧绑定）
             Framework.RuntimeLog.Info("Theme", $"应用主题 {theme.Name} v{theme.Version}");
 
             // 通知 App 同步标题栏明暗（自定义主题背景可能与默认深浅模式不一致）
@@ -237,6 +260,7 @@ namespace SideDesk.Services
             ApplyFontScale(); // 主题清掉后，系统文本缩放/尺寸档位继续生效（issue #48）
             Current = null;
             App.SetCustomThemeLightOverride(null);
+            App.SyncSettingsColorBridge(); // 设置颜色桥还原为基础深浅调色板
             App.RaiseThemeChanged();
         }
 

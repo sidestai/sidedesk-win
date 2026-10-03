@@ -2278,15 +2278,7 @@ namespace SideDesk
         {
             _currentThemeMode = themeMode;
 
-            bool useLightTheme = false;
-            if (string.Equals(themeMode, "System", StringComparison.OrdinalIgnoreCase))
-            {
-                useLightTheme = IsSystemLightTheme();
-            }
-            else if (string.Equals(themeMode, "Light", StringComparison.OrdinalIgnoreCase))
-            {
-                useLightTheme = true;
-            }
+            bool useLightTheme = BaseUseLightTheme();
 
             string themeUri = useLightTheme
                 ? "Themes/LightTheme.xaml"
@@ -2455,13 +2447,23 @@ namespace SideDesk
         }
 
         /// <summary>
-        /// 将当前主题色同步到 AppSettings.Instance 供旧绑定使用
+        /// 将当前主题色同步到 AppSettings.Instance 供旧绑定使用。
+        /// JSON 自定义主题生效时颜色桥跟随自定义主题色，否则用基础深浅调色板——
+        /// 不同步则底部工具栏/状态栏/分组边框等旧绑定停留基础色，与主题文字笔刷反色错配（浅底+白字=看不见）。
         /// </summary>
         private static void SyncThemeToAppSettings(bool useLightTheme)
         {
             try
             {
                 var settings = Framework.AppSettings.Instance;
+                var bridge = Services.ThemeManager.SettingsColorBridge;
+                if (bridge.HasValue)
+                {
+                    settings.BGColor = bridge.Value.BG;
+                    settings.FontColor = bridge.Value.Font;
+                    settings.GroupBGColor = bridge.Value.GroupBG;
+                    return;
+                }
                 if (useLightTheme)
                 {
                     settings.BGColor = "#F9FAFB";
@@ -2476,6 +2478,17 @@ namespace SideDesk
                 }
             }
             catch { /* 如果 AppSettings 不存在属性则忽略 */ }
+        }
+
+        /// <summary>按当前主题（含 JSON 自定义主题）重同步 AppSettings 颜色桥（应用/清除自定义主题后调用）</summary>
+        internal static void SyncSettingsColorBridge() => SyncThemeToAppSettings(BaseUseLightTheme());
+
+        /// <summary>基础模式（Dark/Light/System）的明暗判定，不含 JSON 自定义主题覆盖</summary>
+        private static bool BaseUseLightTheme()
+        {
+            if (string.Equals(_currentThemeMode, "System", StringComparison.OrdinalIgnoreCase))
+                return IsSystemLightTheme();
+            return string.Equals(_currentThemeMode, "Light", StringComparison.OrdinalIgnoreCase);
         }
 
         #endregion
@@ -2508,12 +2521,121 @@ namespace SideDesk
         {
             LogCrash("DispatcherUnhandledException", e.Exception);
             e.Handled = true; // 阻止程序崩溃
-            
+
+            // WPF 渲染线程死亡（UCEERR_RENDERTHREADFAILURE 0x88980406 等 MIL 错误）：
+            // 常见于解锁屏幕 / 切换会话 / 分辨率或显示器拓扑变化 / 显卡驱动 TDR 重置。
+            // 此时 MIL 渲染线程已死，e.Handled=true 无法复活它，应用会沦为僵尸（窗口全花/无响应），
+            // 弹窗也渲染不出来。进程内唯一可靠恢复手段是重启自身还原侧栏。
+            if (IsRenderThreadFailure(e.Exception))
+            {
+                RestartForRenderRecovery();
+                return;
+            }
+
             MessageBox.Show(
                 Framework.Lang.TF("nativePanel.anErrorOccurred", e.Exception.Message, e.Exception.StackTrace),
                 Framework.Lang.T("crash.programException"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
+        }
+
+        // 渲染线程死亡后仅重启一次：DispatcherUnhandledException 会在相邻窗口消息上连发多次
+        private bool _renderRecoveryInitiated;
+
+        /// <summary>
+        /// 判断异常是否为 WPF 渲染线程不可恢复失败（UCEERR_* / MIL 错误码，HRESULT 属 0x8898xxxx 段）。
+        /// 渲染线程死后相邻窗口消息常以兄弟码再次抛出，故整段纳入判定而非只匹配 0x88980406。
+        /// </summary>
+        private static bool IsRenderThreadFailure(Exception? ex)
+        {
+            while (ex != null)
+            {
+                if (ex is System.Runtime.InteropServices.COMException com)
+                {
+                    uint hr = unchecked((uint)com.HResult);
+                    // UCEERR_RENDERTHREADFAILURE = 0x88980406，其余 MIL/UCEERR 码同属 0x8898xxxx 段
+                    if ((hr & 0xFFFF0000) == 0x88980000) return true;
+                }
+                ex = ex.InnerException;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 渲染线程死亡后的进程级恢复：重启自身还原侧栏。带重启环回保护——
+        /// 60s 内连续重启超过 3 次即判定为驱动持续重置 / 死循环，放弃重启只留证据，避免刷屏与反复拉起。
+        /// </summary>
+        private void RestartForRenderRecovery()
+        {
+            if (_renderRecoveryInitiated) return; // 只恢复一次
+            _renderRecoveryInitiated = true;
+
+            // 环回保护：跨进程用标记文件统计近 60s 内的重启次数（重启后进程内状态会丢失）。
+            // 放在 SideDesk 目录而非 Logs：ClearDebugLogsOnStartup 每次启动会清空 Logs 下非豁免文件，
+            // 标记若在其中会被新进程启动即删掉，导致计数永远归零、环回保护失效。
+            string markerPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "render-recovery.marker");
+            long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            int recentCount = 0;
+            try
+            {
+                if (File.Exists(markerPath))
+                {
+                    var parts = File.ReadAllText(markerPath).Split('|');
+                    if (parts.Length == 2 && long.TryParse(parts[0], out long lastUnix) && int.TryParse(parts[1], out int cnt))
+                        recentCount = (nowUnix - lastUnix <= 60) ? cnt : 0;
+                }
+            }
+            catch { }
+
+            if (recentCount >= 3)
+            {
+                Framework.RuntimeLog.Error("Render",
+                    $"render thread failure repeated {recentCount + 1} times within 60s, suppressing auto-restart to avoid loop (check GPU driver / display transition)");
+                return;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(markerPath)!);
+                File.WriteAllText(markerPath, $"{nowUnix}|{recentCount + 1}");
+            }
+            catch { }
+
+            Framework.RuntimeLog.Warn("Render",
+                "render thread failure (UCEERR_RENDERTHREADFAILURE) — WPF render thread unrecoverable in-process; restarting to restore sidebar");
+
+            // 先注销 AppBar + 恢复工作区（渲染线程已死，勿触碰 WPF 窗口对象，仅走 Win32 注销），
+            // 避免退出后工作区残留 band；新进程启动时的 CleanupStaleAppBar 再兜底一次。
+            try
+            {
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+                foreach (var w in _windows.ToList())
+                    w.UnregisterAppBar();
+                _windows.Clear();
+                RestoreWorkAreaOnExit();
+            }
+            catch { }
+
+            // 拉起新实例，随后硬退出本进程（Environment.Exit 不走 OnExit 的 WPF 关停链路，渲染线程已死无法优雅关闭）
+            try
+            {
+                var exe = Environment.ProcessPath;
+                if (!string.IsNullOrEmpty(exe))
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
+                else
+                {
+                    Framework.RuntimeLog.Error("Render", "cannot resolve exe path, abort render-recovery restart");
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Error("Render", $"failed to relaunch after render thread failure: {ex.Message}");
+                return;
+            }
+
+            Environment.Exit(0);
         }
         
         /// <summary>
