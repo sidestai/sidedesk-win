@@ -296,17 +296,22 @@ namespace SideDesk.Controls
 
         private Emoji.Wpf.TextBlock? _pinnedPlaceholder; // 置顶区拖放目标占位提示（仅拖拽期间临时显示，复用实例避免重复创建）
 
-        /// <summary>内嵌网页组件（WebBaidu 等）实例跟踪：全量重绘前统一释放，避免 WebView2 浏览器进程泄漏</summary>
-        private readonly List<Microsoft.Web.WebView2.Wpf.WebView2> _panelWebViews = new();
+        /// <summary>卡片自持资源的释放登记（如 WebView 节点的 WebView2）：全量重绘前统一释放，避免浏览器进程泄漏。</summary>
+        /// 旧实现是一份 WebView2 实例清单（唯一生产者是百度卡），卡片迁进声明式后改由**卡片分片登记释放动作**——
+        /// 释放的驱动时点仍归宿主（全量重绘前），与旧语义一致。
+        private readonly List<Action> _panelDisposables = new();
+
+        /// <summary>登记一个卡片自持资源的释放动作（由卡片分片调用；宿主在全量重绘前统一执行）</summary>
+        internal void TrackPanelDisposable(Action dispose) => _panelDisposables.Add(dispose);
 
         private void DisposePanelWebViews()
         {
-            foreach (var wv in _panelWebViews)
+            foreach (var dispose in _panelDisposables)
             {
-                try { wv.Dispose(); }
-                catch (Exception ex) { Framework.RuntimeLog.Debug($"[NativeModePanel] failed to dispose embedded web component: {ex.Message}"); }
+                try { dispose(); }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[NativeModePanel] failed to dispose card resource: {ex.Message}"); }
             }
-            _panelWebViews.Clear();
+            _panelDisposables.Clear();
         }
 
         /// <summary>卡片字号换算（设计基准 12）：卡片内各处字号随 设置→外观→卡片内字体大小 同步缩放；标题用 FS(13) 即自动大 1 号</summary>
@@ -584,7 +589,7 @@ namespace SideDesk.Controls
                 PanelType.Countdown => BuildCountdownWidget(item),
                 PanelType.Pomodoro => BuildPomodoroCard(item),
                 PanelType.Dsh => BuildDshCard(item),
-                PanelType.WebBaidu => BuildWebBaiduWidget(item),
+                PanelType.WebBaidu => BuildWebBaiduCard(item),
                 PanelType.Group => BuildGroupWidget(item),
                 _ => null
             };
@@ -2011,30 +2016,6 @@ namespace SideDesk.Controls
         /// 构建百度搜索卡片：标准 ModuleControl 外框（标题栏/下拉菜单/拖拽手柄），内容区为内嵌 WebView2 加载百度首页。
         /// 填充模式：内容区无滚动条，WebView 始终 100% 铺满卡片内容区（网页自带滚动）。
         /// </summary>
-        private UIElement BuildWebBaiduWidget(PanelItem item)
-        {
-            var webView = new Microsoft.Web.WebView2.Wpf.WebView2();
-            _panelWebViews.Add(webView);
-
-            webView.Loaded += async (s, e) =>
-            {
-                // 重复附加（置顶切换/局部刷新）时不重复初始化与导航
-                if (webView.Tag as string == "ready") return;
-                try
-                {
-                    await webView.EnsureCoreWebView2Async(await SideDesk.Services.WebView2Shared.GetAsync());
-                    webView.CoreWebView2.Navigate("https://www.baidu.com");
-                    webView.Tag = "ready";
-                }
-                catch (Exception ex)
-                {
-                    Framework.RuntimeLog.Debug($"[WebBaidu] WebView2 init failed: {ex.Message}");
-                }
-            };
-
-            return WrapWidget(Framework.Lang.T("nativePanel.baiduSearch"), webView, item, fillContent: true);
-        }
-
         #region 信号灯面板
 
 

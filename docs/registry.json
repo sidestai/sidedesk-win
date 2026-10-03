@@ -1373,6 +1373,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "WebViewNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/WebViewNode.cs",
+        "summary": "内嵌网页宿主自绘节点：铺满内容区的 WebView2，Loaded 初始化（共享 WebView2Shared 环境）、Dispose 幂等；释放时点由宿主在全量重绘前驱动",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "WebBaiduSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/WebBaiduSource.cs",
+        "summary": "百度搜索卡片的数据源：起始地址（wb.url，经绑定给出——URL 既不是词典键也不该翻译）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",

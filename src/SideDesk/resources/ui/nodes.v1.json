@@ -87,6 +87,15 @@
       "bindable": {},
       "events": []
     },
+    "WebView": {
+      "summary": "内嵌网页（宿主自绘节点）：铺满卡片内容区的 WebView2，初始化与释放自包含（重复附加不重复导航；宿主在全量重绘前释放）。url 只接受绑定 —— URL 既不是词典键也不该翻译，文本槽位规则下绑定是唯一合规形态",
+      "children": false,
+      "props": {
+        "url": "textToken"
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,
@@ -242,7 +251,7 @@
   "reserved": {
     "_readme": "以下节点**尚未实现**（写在这里是为了让评审看到边界）。此刻用作 type 会被门禁拒绝 —— 这是有意的：避免『注册表说支持、实现还没有』。上线一个节点 = 同时改本表与 UiRenderer。",
     "planned": [
-      "List", "Badge", "CalendarGrid", "FileDrop", "WebView", "PluginHost"
+      "List", "Badge", "CalendarGrid", "FileDrop", "PluginHost"
     ],
     "plannedWhy": {
       "其余": "随各自的卡片期次加入"
