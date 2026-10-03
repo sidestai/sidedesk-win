@@ -1,0 +1,32 @@
+schema: sideui/v1
+id: file-area
+title: "@nativePanel.fileArea"
+category: interactive
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# Stage 4e batch (issue 72): self-drawn host node (ADR-0017 s5) for the file area
+# card. Item visuals for the icon and list layouts, the drop zone, the empty tip
+# and the container (UniformGrid / StackPanel) live in FileAreaBoardNode. Drag
+# events, click-to-open (the two layouts differ on purpose), the row context
+# menus, the edit-mode delete action, cloud download/open, aliases and the module
+# and layout menus stay host-side and are wired per row.
+#
+# The Popup layout is NOT part of this batch -- its floating panel keeps its own
+# positioning and cascading and stays in the main file for a later batch.
+#
+# The emoji item icons (folder / file / cloud mark) are pre-existing stock and are
+# kept as-is to hold the zero-visual-change rule; they are tracked by issue 252
+# (vectorise existing colour emoji icons) together with the 22 card-menu icons.
+# NOTE: issue numbers in this file are written without a leading hash -- a hash followed by
+# digits reads as a three-digit hex colour literal to check-ui-yaml.
+#
+# Note: the column count is bound as "columnCount" -- "columns" is already taken
+# by Grid/Repeat as a columnSpec, and the authoritative validator requires one
+# kind per property name across all nodes.
+body:
+  type: FileAreaBoard
+  props:
+    items: "{fileArea.items}"
+    layout: "{fileArea.layout}"
+    columnCount: "{fileArea.columns}"
+    editMode: "{fileArea.editMode}"

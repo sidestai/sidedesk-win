@@ -388,3 +388,42 @@ Viewbox 剩余时间 / 摘要行）进节点；每秒 tick、到期判定与提�
 **⑤ 两处顺带**：`StartCountdownTick` 的第 5 个形参由 `Border` 放宽为 `FrameworkElement`（它只用于挂
 `Unloaded`，而节点暴露的 `Card` 是 `FrameworkElement`，与计时器侧 `StartTimerUpdate` 的签名口径一致）；
 `DeleteTimer` 文档注释里一行缩进错位（16 空格，HEAD 既有）顺手规范为 8 空格。
+
+### 文件区卡（第一部分）：emoji 图标存量与「两布局差异是契约」（2026-10-03，Stage 4e 第十五批）
+
+文件区卡是本阶段最大的一张（`BuildFileAreaWidget` 约 700 行，另有 245 行的项右键菜单与两段弹出视图）。
+本批只做**第一部分**：列表布局与图标布局的**项视觉**、拖拽区与空态提示进节点 `FileAreaBoardNode`；
+拖拽事件、点击打开、右键菜单、编辑删除动作、云文件下载打开、别名与文件系统操作留宿主。
+**`Popup` 布局与它那两个方法（`BuildFileAreaPopupContent` / `PopupItem`）不在本批** —— 它们自带浮层
+定位与级联，属纯宿主行为，留给下一批；`FileAreaLayout == "Popup"` 时宿主仍走旧路径。
+
+**① emoji 图标存量：本批按「零外观变化」保留，并单独建 issue**。文件区的项图标是 emoji
+（文件夹 / 文件 / 云标记）。红线 10 要求「图标一律 SVG、存量随触批迁移」，但在执行层面有两个空白：
+仓库没有通用矢量图标库（`BrandIcons` 只有品牌图标工厂），且换掉彩色 emoji 会产生**可见的外观变化**
+—— 与本阶段各批「迁移零外观变化」的纪律直接冲突。扫描后确认存量共约 31 处（文件区 4 处、
+`AddCards.cs` 的**添加卡菜单 22 处**、`Views/` 5 处），且既有节点事实上仍在用 emoji 与符号字形，
+说明这条红线的存量迁移**尚未开始**。故按仓库流程（AGENTS.md 会话启动检查：发现缺口先建 issue）
+建 **issue #252** 记录存量清单、冲突与三种分批方案（一个独立矢量化批 / 随卡迁移 / 收紧口径 + CI 检查），
+本批不做矢量化。
+
+**② 两种布局的差异是契约，不是可以统一的重复**：图标布局的点击是「打开文件」，列表布局的图标名面板
+是「用资源管理器定位文件」；图标布局的拖拽高亮是**整项透明度 0.6**，列表布局是**悬停底色**。
+故节点在行原语上暴露 `IsIconLayout`，由宿主分支 —— 若把它当成「两段相似代码」合并，就是外观与行为回归。
+
+**③ 一处 1px 的字号偏差是有意接受**：删除钮的 `✕` 旧实现写死 9，字号阶梯无 9 档，取语义最近的
+`tiny`(10)。这与 `PomodoroTimerNode` 把旧 `FS(22)` 取 `title`(20)（偏差 2px）同款处理。
+
+**⑤ 迁移中发现一个既有功能缺陷，已建 issue 而非顺手修**：图标布局的删除钮把初始 `Collapsed` 设在
+**按钮**上，而悬停切的是外层 `Border` 的可见性 —— 按钮永远收不到 `Visible`，于是编辑模式下无法用该按钮
+删除项（列表布局不受影响，它悬停时切的是按钮本身）。本批按「迁移零行为变化」纪律**忠实照搬**，并在节点
+测试里以断言钉住照搬后的事实（Border 恒可见、按钮恒折叠），缺陷记入 **issue 253**（含两行修改建议）。
+这是本批的第二处「只记录不修改」：第一处是 emoji 图标存量（issue 252）。
+**⑤ 两个 helper 的副本要活到 Popup 视图迁移为止**：`BuildCloudIcon` 与 `BuildCloudToolTip` 仍被
+`BuildFileAreaPopupContent` / `PopupItem` 使用（下一批才迁），故本批**不删**它们 —— 节点里各有一份
+（与主文件副本并存，是本节点的第 2 份实现）。这是批 13 教训的反向应用：**删任何 helper 前先列它的全部
+调用点**，这次在删除前查清了 `FileItemDisplayName` 与 `BuildFileAreaWidget` 的调用点全在被删段内（可删），
+而两个 Cloud helper 有界外调用点（保留）。
+**④ 拖拽委托从局部函数改为分片私有方法**：`IsDropOverFolderItem` / `HandleFileDragEnter` /
+`HandleFileDragLeave` / `HandleFileDrop` 原为 `BuildFileAreaWidget` 内的局部函数（捕获 `container`），
+迁移后成为分片私有方法，落点判定改用节点暴露的 `ListContainer` —— 这是「节点暴露结构原语、宿主接线」
+分工的又一例（同 `SignalLightBoardNode.LightsPanel`）。

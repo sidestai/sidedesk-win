@@ -1481,6 +1481,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "FileAreaBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/FileAreaBoardNode.cs",
+        "summary": "文件区卡片的宿主自绘节点：拖拽区与空态提示 / 列表边框与容器（UniformGrid 或 StackPanel）/ 图标布局项与列表布局项视觉（含编辑模式删除钮与悬停显形）；拖拽事件、点击打开（两布局语义不同）、右键菜单与文件系统操作归宿主，按 Rows 接线（IsIconLayout / DeleteButton / OpenButton / CloudIcon）；Popup 布局不在本批",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "FileAreaSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/FileAreaSource.cs",
+        "summary": "文件区卡片的数据源：项列表（类型直通 FileAreaItem 原对象）+ 布局 + 列数 + 编辑模式四个槽位",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",

@@ -148,7 +148,8 @@ namespace SideDesk.Tests.Ui
                 ["PluginHost"] = typeof(TextBlock),
                 ["FriendBoard"] = typeof(StackPanel),
                 ["TimerBoard"] = typeof(StackPanel),
-                ["CountdownBoard"] = typeof(StackPanel)
+                ["CountdownBoard"] = typeof(StackPanel),
+                ["FileAreaBoard"] = typeof(System.Windows.Controls.Grid)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),
@@ -211,6 +212,14 @@ namespace SideDesk.Tests.Ui
                         src2.Values["cd.items"] = new List<SideDesk.Models.CountdownItem>();
                         src2.Values["cd.editMode"] = "false";
                     }
+                    // 文件区：items 类型直通（List<FileAreaItem> 原对象）→ 空列表（空态拖拽区）；另有布局/列数/编辑模式三个槽位
+                    if (type == "FileAreaBoard")
+                    {
+                        src2.Values["fa.items"] = new List<SideDesk.Models.FileAreaItem>();
+                        src2.Values["fa.layout"] = "List";
+                        src2.Values["fa.columns"] = "1";
+                        src2.Values["fa.editMode"] = "false";
+                    }
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
@@ -234,9 +243,14 @@ namespace SideDesk.Tests.Ui
                         "FriendBoard" => Node(type, props: new() { ["items"] = "{fr.items}" }),
                         "TimerBoard" => Node(type, props: new() { ["items"] = "{tm.items}", ["editMode"] = "{tm.editMode}" }),
                         "CountdownBoard" => Node(type, props: new() { ["items"] = "{cd.items}", ["editMode"] = "{cd.editMode}" }),
+                        "FileAreaBoard" => Node(type, props: new()
+                        {
+                            ["items"] = "{fa.items}", ["layout"] = "{fa.layout}",
+                            ["columnCount"] = "{fa.columns}", ["editMode"] = "{fa.editMode}"
+                        }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
@@ -865,6 +879,7 @@ namespace SideDesk.Tests.Ui
         [InlineData("friend")]
         [InlineData("timer")]
         [InlineData("countdown")]
+        [InlineData("file-area")]
         public void 每张已落盘的卡片声明_都能通过校验(string cardId)
         {
             // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，
