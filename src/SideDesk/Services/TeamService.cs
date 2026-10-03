@@ -95,14 +95,14 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class TeamService
     {
-        private static readonly Lazy<TeamService> _lazy = new(() => new TeamService());
-        public static TeamService Instance => _lazy.Value;
 
         private const string BaseUrl = Constants.URLs.ServerBaseUrl;
 
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
-        private TeamService() { }
+        /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）。</summary>
+
+        internal TeamService() { }
 
         /// <summary>最近一次请求是否因认证失败（401/403），供 UI 层判断是否需要刷新登录状态</summary>
         public bool LastAuthFailed { get; private set; } = false;
@@ -129,7 +129,7 @@ namespace SideDesk.Services
             {
                 // HTTP 层失败（极少见，后端通常统一返回 200）
                 if ((int)resp.StatusCode == 401 || (int)resp.StatusCode == 403)
-                    Instance.LastAuthFailed = true;
+                    Composition.AppContainer.Resolve<TeamService>().LastAuthFailed = true;
                 return null;
             }
 
@@ -139,10 +139,10 @@ namespace SideDesk.Services
             // 业务层认证失败（后端将 401/403 包装为 HTTP 200 + code:401/403）
             if (bizCode == 401 || bizCode == 403)
             {
-                Instance.LastAuthFailed = true;
+                Composition.AppContainer.Resolve<TeamService>().LastAuthFailed = true;
                 return null;
             }
-            Instance.LastAuthFailed = false;
+            Composition.AppContainer.Resolve<TeamService>().LastAuthFailed = false;
 
             if (bizCode != 200) return null;
             return root["data"];
@@ -156,7 +156,7 @@ namespace SideDesk.Services
             if (!resp.IsSuccessStatusCode)
             {
                 if ((int)resp.StatusCode == 401 || (int)resp.StatusCode == 403)
-                    Instance.LastAuthFailed = true;
+                    Composition.AppContainer.Resolve<TeamService>().LastAuthFailed = true;
                 return (false, "", null);
             }
 
@@ -166,10 +166,10 @@ namespace SideDesk.Services
 
             if (bizCode == 401 || bizCode == 403)
             {
-                Instance.LastAuthFailed = true;
+                Composition.AppContainer.Resolve<TeamService>().LastAuthFailed = true;
                 return (false, msg, null);
             }
-            Instance.LastAuthFailed = false;
+            Composition.AppContainer.Resolve<TeamService>().LastAuthFailed = false;
 
             return (bizCode == 200, msg, root["data"]);
         }

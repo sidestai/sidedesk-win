@@ -285,11 +285,11 @@ namespace SideDesk
             corpSelectorCombo.Items.Add(new ComboBoxItem { Content = personalLabel, Tag = null });
 
             // 异步加载团队列表
-            var teams = await TeamService.Instance.ListTeamsAsync();
+            var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
             if (corpSelectorCombo == null) return; // 窗口可能已关闭
 
             // 检测 Token 失效：清除登录状态并重置下拉框
-            if (teams == null && TeamService.Instance.LastAuthFailed)
+            if (teams == null && Composition.AppContainer.Resolve<TeamService>().LastAuthFailed)
             {
                 InvalidateLocalToken(Framework.Lang.T("settings.loginExpired"));
                 return; // InvalidateLocalToken 已调用 RefreshCorpSelector 重新填充

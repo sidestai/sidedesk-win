@@ -151,8 +151,8 @@ namespace SideDesk.Services
             bool accepted = string.Equals(decision, "accept", StringComparison.OrdinalIgnoreCase);
 
             var (ok, msg) = isInvite
-                ? await TeamService.Instance.HandleInvitationAsync(applicationId, decision)
-                : await TeamService.Instance.HandleApplicationAsync(applicationId, decision);
+                ? await Composition.AppContainer.Resolve<TeamService>().HandleInvitationAsync(applicationId, decision)
+                : await Composition.AppContainer.Resolve<TeamService>().HandleApplicationAsync(applicationId, decision);
 
             if (!ok)
             {

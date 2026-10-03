@@ -41,5 +41,7 @@ public static class AppBootstrap
         AppContainer.Register(() => new CloudSyncService());
         // WebSocketServerService：本地 127.0.0.1:19191 服务端（浏览器插件 / 插件市场 / 编辑器共用此桥）
         AppContainer.Register(() => new WebSocketServerService());
+        // TeamService：团队/协作后端接口
+        AppContainer.Register(() => new TeamService());
     }
 }

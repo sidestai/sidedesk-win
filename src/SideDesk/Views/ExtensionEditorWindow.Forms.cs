@@ -558,7 +558,7 @@ public partial class ExtensionEditorWindow
             {
                 try
                 {
-                    var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                    var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                     await Dispatcher.InvokeAsync(() =>
                     {
                         if (_teamCombo == null || _teamCombo.Items.Count > 1) return; // 已加载过，避免重复

@@ -31,7 +31,7 @@ public interface ITeamNotifications
 /// <summary>seam 的真实实现：转发 <see cref="TeamService"/> 与 <see cref="TeamNotificationService"/>。</summary>
 internal sealed class TeamServiceSeam : ITeamService
 {
-    private static TeamService Real => TeamService.Instance;
+    private static TeamService Real => Composition.AppContainer.Resolve<TeamService>();
 
     public bool LastAuthFailed => Real.LastAuthFailed;
 

@@ -54,7 +54,7 @@
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "uiCounters":  {
-                       "uiInstance":  109,
+                       "uiInstance":  102,
                        "uiMessageBox":  64,
                        "uiBareDialog":  14,
                        "bareWindowSubclass":  37

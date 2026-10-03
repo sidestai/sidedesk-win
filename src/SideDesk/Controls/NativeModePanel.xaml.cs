@@ -1306,7 +1306,7 @@ namespace SideDesk.Controls
                 var app = (App)Application.Current;
                 if (string.IsNullOrEmpty(app.AppSettings.AccountToken)) return; // 未登录只有个人
 
-                var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                 if (teams == null) return;
 
                 await Dispatcher.InvokeAsync(() =>
@@ -6636,7 +6636,7 @@ namespace SideDesk.Controls
             {
                 try
                 {
-                    var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                    var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                     await Dispatcher.InvokeAsync(() =>
                     {
                         if (teamCombo.Items.Count > 1) return; // 已加载过，避免重复

@@ -217,11 +217,11 @@ internal sealed class ModulesSeam : IModulesSeam
         var result = new List<DataTemplate>();
         try
         {
-            var teams = await Services.TeamService.Instance.ListTeamsAsync();
+            var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
             if (teams == null) return result;
             foreach (var team in teams)
             {
-                var remote = await Services.TeamService.Instance.GetTeamTemplatesAsync(team.Id);
+                var remote = await Composition.AppContainer.Resolve<Services.TeamService>().GetTeamTemplatesAsync(team.Id);
                 if (remote == null) continue;
                 foreach (var r in remote)
                 {
@@ -271,15 +271,15 @@ internal sealed class ModulesSeam : IModulesSeam
     public void MarkTemplateDeleted(string templateId) => DataTemplateManager.MarkDeleted(templateId);
 
     public Task<(bool Ok, string Msg)> DeleteTeamTemplateAsync(string teamId, string templateId)
-        => Services.TeamService.Instance.DeleteTeamTemplateAsync(teamId, templateId);
+        => Composition.AppContainer.Resolve<Services.TeamService>().DeleteTeamTemplateAsync(teamId, templateId);
 
     public Task<(bool Ok, string Msg)> PublishMarketTemplateAsync(DataTemplate template)
-        => Services.TeamService.Instance.PublishMarketTemplateAsync(template);
+        => Composition.AppContainer.Resolve<Services.TeamService>().PublishMarketTemplateAsync(template);
 
     public Task<(bool Ok, string Msg)> SaveTeamTemplateAsync(DataTemplate template)
-        => Services.TeamService.Instance.SaveTeamTemplateAsync(template);
+        => Composition.AppContainer.Resolve<Services.TeamService>().SaveTeamTemplateAsync(template);
 
-    public Task<List<Services.Team>?> ListTeamsAsync() => Services.TeamService.Instance.ListTeamsAsync();
+    public Task<List<Services.Team>?> ListTeamsAsync() => Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
 
     public List<(string WindowName, DataDashboardItem Item)> EnumerateDashboardItems()
     {
