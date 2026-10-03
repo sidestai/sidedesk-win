@@ -10,8 +10,8 @@ using System.Windows.Threading;
 namespace SideDesk.Controls;
 
 /// <summary>
-/// 圆形语音按钮（#84）：
-/// - 常态：纯色（主题 accent，BrushAccent）圆底 + 中央"点我说话"；
+/// 方形圆角语音按钮（#84）：
+/// - 常态：纯色（主题 accent，BrushAccent）圆角矩形底 + 中央"点我说话"；
 ///   点击切换录音（不再按住），Ctrl+B 等外部路径经 SetRecording 驱动同一套视觉
 /// - 录音态：文字隐藏，5 根声波柱随麦克风音量震动（OnLevel 由引擎逐帧喂入）
 /// - 状态气泡：从按钮右侧弹出带尾巴的 Popup，文本走 Lang.T（i18n 文本模块）
@@ -19,7 +19,10 @@ namespace SideDesk.Controls;
 /// </summary>
 public sealed class VoiceOrbButton : IDisposable
 {
-    private const double OrbSize = 56;
+    /// <summary>按钮高度（宽度撑满宿主容器，方形圆角而非正圆）</summary>
+    private const double OrbHeight = 40;
+    /// <summary>圆角半径（方形圆角）</summary>
+    private const double OrbRadius = 10;
 
     /// <summary>左指尾（弹层在按钮右侧时用，尖头朝左指向按钮）</summary>
     private static readonly PointCollection LeftPointingTail = new() { new(7, 0), new(0, 5), new(7, 10) };
@@ -97,9 +100,9 @@ public sealed class VoiceOrbButton : IDisposable
 
         _orb = new Border
         {
-            Width = OrbSize,
-            Height = OrbSize,
-            CornerRadius = new CornerRadius(OrbSize / 2),
+            Height = OrbHeight,
+            CornerRadius = new CornerRadius(OrbRadius),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Child = content,
             Cursor = System.Windows.Input.Cursors.Hand,
         };
@@ -157,7 +160,7 @@ public sealed class VoiceOrbButton : IDisposable
             // StaysOpen=true：手动关闭（StaysOpen=false 会捕获鼠标，干扰侧栏工具栏悬停态——同二维码浮层的既有结论）
             StaysOpen = true,
             AllowsTransparency = true,
-            VerticalOffset = 14, // 气泡卡片垂直居中于圆形按钮
+            VerticalOffset = 6, // 气泡卡片垂直居中于方形按钮（高 40）
             Child = bubbleHost,
         };
         _bubble.Opened += (_, _) => UpdateTailSide();

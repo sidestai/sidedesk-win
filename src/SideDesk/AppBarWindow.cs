@@ -78,7 +78,7 @@ namespace SideDesk
             var data = CreateAppBarData(hwnd);
             data.uCallbackMessage = _callbackMessageId;
             NativeMethods.SHAppBarMessage(AppBarMessage.ABM_NEW, ref data);
-            
+
             Framework.RuntimeLog.Debug($"[AppBar] ABM_NEW registered - hwnd={hwnd}");
             LogEvent($"AppBarRegistered - hwnd={hwnd}");
 
@@ -113,6 +113,11 @@ namespace SideDesk
             // 启动常驻置顶看门狗：Win+D 摘除 topmost 不伴随任何窗口消息（实测 #52），
             // 事件触发点（WINDOWPOSCHANGED/ABN_POSCHANGED）可能永远等不到，周期自检兜底
             StartTopmostWatchdog();
+
+            // 挂 shell 可观测性：explorer 死亡-重启后旧 AppBar 注册表随旧 shell 消失，
+            // 需按事件重新注册；挂起恢复需重定位（见 OnShellChanged）
+            Services.ExplorerShellWatcher.Start();
+            Services.ExplorerShellWatcher.ShellChanged += OnShellChanged;
         }
 
         /// <summary>
@@ -122,6 +127,7 @@ namespace SideDesk
         {
             if (!IsAppBarRegistered) return;
 
+            Services.ExplorerShellWatcher.ShellChanged -= OnShellChanged;
             _topmostWatchdog?.Stop();
             _topmostWatchdog = null;
             _posChangedTimer?.Stop();
@@ -229,9 +235,9 @@ namespace SideDesk
         }
 
         #endregion
-        
+
         #region Logging
-        
+
         /// <summary>
         /// 记录窗口事件到日志
         /// </summary>
@@ -241,22 +247,22 @@ namespace SideDesk
             {
                 string timestamp = DateTime.Now.ToString("HH:mm:ss.fff");
                 string logLine = $"[{timestamp}] [AppBarWindow] {eventName} - Title={Title}, Handle={new System.Windows.Interop.WindowInteropHelper(this).Handle}";
-                
+
                 Framework.RuntimeLog.Debug(logLine);
-                
+
                 // 写入文件日志
                 string logDir = System.IO.Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "SideDesk",
                     "Logs");
                 System.IO.Directory.CreateDirectory(logDir);
-                
+
                 string logFile = System.IO.Path.Combine(logDir, "window.log");
                 System.IO.File.AppendAllText(logFile, logLine + Environment.NewLine);
             }
             catch { }
         }
-        
+
         #endregion
 
         #region Private Methods
@@ -432,6 +438,78 @@ namespace SideDesk
 
             return IntPtr.Zero;
         }
+
+        /// <summary>
+        /// shell 可观测性事件处理（explorer 挂起/死亡-重启的 rect 重处理入口）：
+        /// Restarted——新 shell 不认识旧 band，工作区不再为本侧保留空间（最大化窗口盖住侧栏），
+        ///          必须注销再注册（ABM_REMOVE+ABM_NEW+SETPOS）重建 band，注册落定自查兼盖任务栏重建滞后窗；
+        /// HangRecovered——挂起期间 rcWork 可能陈旧，恢复后防抖重定位一次（SameRect 收敛，常态零副作用）。
+        /// 事件由线程池线程发出，此处 marshal 回 UI 线程。
+        /// </summary>
+        private void OnShellChanged(Services.ExplorerShellWatcher.ShellChangeKind kind)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => OnShellChanged(kind)));
+                return;
+            }
+            if (!IsAppBarRegistered) return;
+            switch (kind)
+            {
+                case Services.ExplorerShellWatcher.ShellChangeKind.Restarted:
+                    Framework.RuntimeLog.Info("AppBar", "explorer restarted, re-registering appbar to reclaim band");
+                    LogEvent("ShellRestartedReRegister");
+                    UnregisterAppBar();
+                    RegisterAppBar();
+                    break;
+                case Services.ExplorerShellWatcher.ShellChangeKind.HangRecovered:
+                    Framework.RuntimeLog.Info("AppBar", "explorer recovered from hang, scheduling reposition");
+                    LogEvent("ShellHangRecoveredReposition");
+                    SchedulePositionRefresh();
+                    break;
+            }
+        }
+
+        /// <summary>ABN_POSCHANGED 防抖重定位：任务栏重建期间通知成串到达，300ms 防抖收敛后重算一次。</summary>
+        private void SchedulePositionRefresh()
+        {
+            if (_posChangedTimer == null)
+            {
+                _posChangedTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+                _posChangedTimer.Tick += (_, _) =>
+                {
+                    _posChangedTimer?.Stop();
+                    _posChangedTimer = null;
+                    PositionAppBar();
+                };
+            }
+            _posChangedTimer.Stop();
+            _posChangedTimer.Start();
+        }
+
+        /// <summary>
+        /// 注册落定自查（一次性 1.5s）：插拔屏时 explorer 任务栏重建可能滞后于拓扑变化，注册瞬间
+        /// rcWork 短暂等于整屏（实测接电视时 B=1440），侧栏按全高注册盖住任务栏；若 shell 落定
+        /// 过程未补发 ABN_POSCHANGED，此处兜底重算一次（矩形未变时跳过 SETPOS，常态零副作用）。
+        /// </summary>
+        private void StartSettleWatch()
+        {
+            _settleTimer?.Stop();
+            _settleTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            _settleTimer.Tick += (_, _) =>
+            {
+                _settleTimer?.Stop();
+                _settleTimer = null;
+                PositionAppBar();
+            };
+            _settleTimer.Start();
+        }
+
+        /// <summary>两矩形是否完全一致（纯函数便于单测）：重定位时据此跳过重复 SETPOS 注册，切断自激循环。</summary>
+        internal static bool SameRect(RECT? a, RECT b)
+            => a.HasValue
+               && a.Value.Left == b.Left && a.Value.Top == b.Top
+               && a.Value.Right == b.Right && a.Value.Bottom == b.Bottom;
 
         private void LockPosition()
         {

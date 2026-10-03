@@ -326,7 +326,7 @@ public static partial class UiRenderer
         return bar;
     }
 
-    /// <summary>
+    /// <summary>把多个子元素包进一个纵向 StackPanel，间距只作用在项与项之间（Box/Repeat 共用）。</summary>
     private static UIElement Wrap(List<UIElement> parts, double spacing)
     {
         var box = new StackPanel();

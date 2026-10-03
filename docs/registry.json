@@ -663,6 +663,12 @@
       "docRef": ""
     },
     {
+      "name": "ExplorerShellWatcher",
+      "file": "src/SideDesk/Services/ExplorerShellWatcher.cs",
+      "summary": "系统 explorer 状态可观测性：轮询任务栏存在/响应性与 PID，产出消失/重启/挂起事件，驱动 AppBar 重注册与 rect 重处理",
+      "docRef": ""
+    },
+    {
       "name": "JsonTheme",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "",
@@ -1578,6 +1584,7 @@
     "Render",
     "SenseVoice",
     "Settings",
+    "Shell",
     "SidebarPanel",
     "SystemCleaner",
     "StickyMarkdown",
