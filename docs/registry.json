@@ -1457,6 +1457,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "TimerBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/TimerBoardNode.cs",
+        "summary": "计时器卡片的宿主自绘节点（主面板路径）：带边框的卡 / 名称与编辑字形 / 开始停止圆钮（矢量图标与自绘圆模板）/ Viewbox 时间显示（Consolas，运行态强调色）/ 今日总计行；每秒刷新、开关落库与右键菜单归宿主，按位置 Wire（Rows[i] = (Card, TimeDisplay, Toggle, Edit)）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "TimerSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/TimerSource.cs",
+        "summary": "计时器卡片的数据源：per-panel 计时器列表（类型直通 TimerItem 原对象）+ 编辑模式",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",

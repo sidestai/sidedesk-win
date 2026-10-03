@@ -154,6 +154,16 @@
       "bindable": {},
       "events": []
     },
+    "TimerBoard": {
+      "summary": "计时器卡片（宿主自绘节点）：带边框的卡 / 名称 + 编辑字形 + 开始停止圆钮（矢量图标，圆钮自绘模板）/ Viewbox 包裹的时间显示（Consolas，运行态用强调色）/ 今日总计行自包含。**每秒刷新定时器、开关计时的落库与每日活跃回写、行右键菜单与编辑对话框都不在这里** —— 由宿主按位置 Wire（Rows[i] = (Card, TimeDisplay, Toggle, Edit)）",
+      "children": false,
+      "props": {
+        "items": "any",
+        "editMode": "bool"
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,

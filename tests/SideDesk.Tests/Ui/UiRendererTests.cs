@@ -146,7 +146,8 @@ namespace SideDesk.Tests.Ui
                 ["CheckInBoard"] = typeof(StackPanel),
                 ["EmployeeBoard"] = typeof(WrapPanel),
                 ["PluginHost"] = typeof(TextBlock),
-                ["FriendBoard"] = typeof(StackPanel)
+                ["FriendBoard"] = typeof(StackPanel),
+                ["TimerBoard"] = typeof(StackPanel)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),
@@ -197,6 +198,12 @@ namespace SideDesk.Tests.Ui
                     // 好友列表：items 类型直通（List<FriendUser> 原对象），夹具给空列表 → 空态占位
                     if (type == "FriendBoard")
                         src2.Values["fr.items"] = new List<SideDesk.Services.FriendUser>();
+                    // 计时器：items 类型直通（List<TimerItem> 原对象）→ 空列表；editMode 是声明里的第二个槽位，须给值
+                    if (type == "TimerBoard")
+                    {
+                        src2.Values["tm.items"] = new List<SideDesk.Models.TimerItem>();
+                        src2.Values["tm.editMode"] = "false";
+                    }
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
@@ -218,9 +225,10 @@ namespace SideDesk.Tests.Ui
                         "EmployeeBoard" => Node(type, props: new() { ["items"] = "{emp.items}" }),
                         "PluginHost" => Node(type, props: new() { ["pluginId"] = "{pl.pluginId}" }),
                         "FriendBoard" => Node(type, props: new() { ["items"] = "{fr.items}" }),
+                        "TimerBoard" => Node(type, props: new() { ["items"] = "{tm.items}", ["editMode"] = "{tm.editMode}" }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
@@ -847,6 +855,7 @@ namespace SideDesk.Tests.Ui
         [InlineData("employees")]
         [InlineData("plugin")]
         [InlineData("friend")]
+        [InlineData("timer")]
         public void 每张已落盘的卡片声明_都能通过校验(string cardId)
         {
             // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，

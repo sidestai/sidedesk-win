@@ -585,7 +585,7 @@ namespace SideDesk.Controls
                 PanelType.FileArea => BuildFileAreaWidget(item),
                 PanelType.ClipboardHistory => BuildClipboardHistoryCard(item),
                 PanelType.DataDashboard => BuildDataDashboardWidget(item),
-                PanelType.Timer => BuildTimerWidget(item),
+                PanelType.Timer => BuildTimerCard(item),
                 PanelType.TodoList => BuildTodoCard(item),
                 PanelType.SignalLight => BuildSignalLightWidget(item),
                 PanelType.CheckIn => BuildCheckInWidget(item),
@@ -2568,40 +2568,6 @@ namespace SideDesk.Controls
             Check(_currentWindowConfig.Panels);
         }
 
-        private UIElement BuildTimerWidget(PanelItem item)
-        {
-            item.TimerItems ??= new List<TimerItem>();
-
-            var container = new StackPanel();
-
-            // 计时器列表
-            foreach (var timer in item.TimerItems)
-            {
-                var timerCard = CreateTimerCard(timer, item);
-                container.Children.Add(timerCard);
-            }
-
-            // 添加计时器逻辑（空状态点击与标题栏菜单共用）
-            void AddTimer()
-            {
-                item.TimerItems.Add(new TimerItem());
-                _configManager?.Save();
-                RenderPanels();
-            }
-
-            // 空列表提示：点击直接添加计时器
-            if (item.TimerItems.Count == 0)
-                container.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noTimersClickTo"), AddTimer));
-
-            // 基于 ModuleControl 基础组件包装
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.timer"), item);
-            var addTimerMi = new MenuItem { Header = Framework.Lang.T("nativePanel.addTimer") };
-            addTimerMi.Click += (s, e) => AddTimer();
-            module.AddCustomMenuItem(addTimerMi);
-            module.SetContent(container);
-            return module;
-        }
-
         // ==================== 图片轮播卡片 ====================
 
         /// <summary>加载指定目录下的图片文件路径列表</summary>
@@ -2742,166 +2708,6 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        private Border CreateTimerCard(TimerItem timer, PanelItem panelItem)
-        {
-            var card = new Border
-            {
-                Margin = new Thickness(0, 0, 0, 3),
-                Padding = new Thickness(3),
-                Background = (Brush)FindResource("BrushBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.ThemeTokens.Radius(4)
-            };
-
-            // 右键菜单：计时器级 + 卡片级操作
-            var cardMenu = new ContextMenu();
-            var editMenuItem = new MenuItem { Header = Framework.Lang.T("common.edit") };
-            editMenuItem.Click += (s, e) => ShowTimerEditDialog(timer, panelItem);
-            cardMenu.Items.Add(editMenuItem);
-            var deleteMenuItem = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteTimer") };
-            deleteMenuItem.Click += (s, e) => DeleteTimer(timer, panelItem);
-            cardMenu.Items.Add(deleteMenuItem);
-            cardMenu.Items.Add(new Separator());
-            cardMenu.Items.Add(BuildSettingsMenuItem(panelItem, Framework.Lang.T("nativePanel.timer")));
-            var cardHideMi = new MenuItem { Header = Framework.Lang.T("common.hideModuleFrame"), IsCheckable = true, IsChecked = panelItem.HideFrame };
-            cardHideMi.Click += (s, e) => { panelItem.HideFrame = cardHideMi.IsChecked; _configManager?.Save(); RenderPanels(); };
-            cardMenu.Items.Add(cardHideMi);
-            cardMenu.Items.Add(BuildPinMenuItem(panelItem));
-            var cardDelModuleMi = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteModule") };
-            cardDelModuleMi.Click += (s, e) => RemovePanel(panelItem);
-            cardMenu.Items.Add(cardDelModuleMi);
-            card.ContextMenu = cardMenu;
-
-            var mainStack = new StackPanel();
-
-            // 时间显示（先声明，供 toggleBtn 的点击事件引用）
-            var timeDisplay = new Emoji.Wpf.TextBlock
-            {
-                Text = FormatTimeSpan(timer.GetElapsed()),
-                FontSize = FS(24),
-                FontWeight = FontWeights.Bold,
-                FontFamily = new FontFamily("Consolas"),
-                Foreground = timer.IsRunning ? (Brush)FindResource("BrushAccent") : (Brush)FindResource("BrushTextMain"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 3, 0, 3)
-            };
-            // 用 Viewbox 包裹实现自适应缩放：时间超长时自动缩小字号以完整显示
-            var timeBox = new Viewbox
-            {
-                Stretch = Stretch.Uniform,
-                StretchDirection = StretchDirection.DownOnly,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Child = timeDisplay
-            };
-
-            // 标题行：名称 + 开始/停止圆钮 + 编辑按钮
-            var headerPanel = new DockPanel();
-
-            var nameBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = timer.Name,
-                FontWeight = FontWeights.Bold,
-                FontSize = 13,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            // 开始/停止圆钮（放在标题右侧）
-            // 默认按钮模板的背景是矩形且不会被外层 Border 裁剪，故自定义圆形模板让背景真正圆角
-            var toggleBtn = new Button
-            {
-                Content = timer.IsRunning ? BuildStopIcon() : BuildPlayIcon(),
-                Width = 22,
-                Height = 22,
-                FontSize = FS(10),
-                Background = timer.IsRunning ? Brushes.IndianRed : new SolidColorBrush(Color.FromRgb(52, 152, 219)),
-                Foreground = Brushes.White,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Padding = new Thickness(0),
-                Template = BuildCircleButtonTemplate()
-            };
-            DockPanel.SetDock(toggleBtn, Dock.Right);
-
-            // 如果计时器正在运行，启动更新
-            if (timer.IsRunning)
-            {
-                StartTimerUpdate(timer, timeDisplay, panelItem, toggleBtn, card);
-            }
-
-            toggleBtn.Click += (s, e) =>
-            {
-                if (!timer.IsRunning)
-                {
-                    timer.IsRunning = true;
-                    timer.StartTime = DateTime.Now;
-                    _configManager?.Save();
-                    StartTimerUpdate(timer, timeDisplay, panelItem, toggleBtn, card);
-                    toggleBtn.Content = BuildStopIcon();
-                    toggleBtn.Background = Brushes.IndianRed;
-                }
-                else
-                {
-                    TimeSpan segment = TimeSpan.Zero;
-                    if (timer.StartTime.HasValue)
-                    {
-                        segment = DateTime.Now - timer.StartTime.Value;
-                        timer.ElapsedTime += segment;
-                    }
-                    timer.IsRunning = false;
-                    timer.StartTime = null;
-                    AccumulateToDailyRecord(timer);
-                    // 勾选「记录到每日活跃」时：把本次时段时长（分钟）按计时器名称写入每日活跃数据
-                    if (timer.StoreToDailyActivity && segment.TotalSeconds > 0)
-                        WriteTimerToDailyActivity(timer, segment);
-                    _configManager?.Save();
-                    RenderPanels();
-                }
-            };
-
-            // 编辑按钮
-            var editBtn = new Button
-            {
-                Content = "✏",
-                Width = 24,
-                Height = 24,
-                FontSize = 12,
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Visibility = _isEditMode ? Visibility.Visible : Visibility.Collapsed
-            };
-            DockPanel.SetDock(editBtn, Dock.Right);
-            editBtn.Click += (s, e) => ShowTimerEditDialog(timer, panelItem);
-
-            headerPanel.Children.Add(editBtn);
-            headerPanel.Children.Add(toggleBtn);
-            headerPanel.Children.Add(nameBlock);
-
-            mainStack.Children.Add(headerPanel);
-            mainStack.Children.Add(timeBox);
-
-            // 今日统计
-            var today = DateTime.Now.ToString("yyyy-MM-dd");
-            if (timer.DailyRecords.TryGetValue(today, out int todaySeconds) && todaySeconds > 0)
-            {
-                var todayStat = new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.TF("nativePanel.todayTotal", FormatTimeSpan(TimeSpan.FromSeconds(todaySeconds))),
-                    FontSize = 11,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 4, 0, 0)
-                };
-                mainStack.Children.Add(todayStat);
-            }
-
-            card.Child = mainStack;
-            return card;
-        }
-
         /// <summary>圆形按钮模板：默认按钮模板背景为矩形无法圆角，自定义带 CornerRadius 的模板</summary>
         private static ControlTemplate BuildCircleButtonTemplate()
         {
@@ -2931,18 +2737,7 @@ namespace SideDesk.Controls
             };
         }
 
-        /// <summary>停止图标：白色方块（用几何形状代替字符，确保圆钮内精确居中）</summary>
-        private static UIElement BuildStopIcon()
-        {
-            return new System.Windows.Shapes.Rectangle
-            {
-                Width = 8,
-                Height = 8,
-                Fill = Brushes.White
-            };
-        }
-
-        /// <summary>
+                /// <summary>
         /// 删除指定计时器；若删除后卡片为空，询问是否删除整个计时器卡片。
         /// 供编辑模式的✕按钮与右键菜单共用。
         /// </summary>
@@ -3105,12 +2900,8 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        private string FormatTimeSpan(TimeSpan ts)
-        {
-            if (ts.TotalHours >= 1)
-                return $"{ts.Hours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}";
-            return $"{ts.Minutes:D2}:{ts.Seconds:D2}";
-        }
+        /// <summary>时长格式化（唯一实现在节点里；快捷分组仍用它自己那份副本，见 ADR-0017 修订节）</summary>
+        private string FormatTimeSpan(TimeSpan ts) => TimerBoardNode.FormatTimeSpan(ts);
 
         private UIElement BuildFileAreaWidget(PanelItem item)
         {

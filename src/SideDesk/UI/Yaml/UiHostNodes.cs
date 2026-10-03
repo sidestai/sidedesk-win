@@ -38,6 +38,7 @@ public static partial class UiRenderer
         "EmployeeBoard" => RenderEmployeeBoard(node, ctx, here),
         "PluginHost" => RenderPluginHost(node, ctx, here),
         "FriendBoard" => RenderFriendBoard(node, ctx, here),
+        "TimerBoard" => RenderTimerBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -353,5 +354,21 @@ public static partial class UiRenderer
             ?? throw new InvalidOperationException($"{here}.items 必须是绑定到好友列表的路径（数据源未提供或类型不符）");
 
         return Nodes.FriendBoardNode.Create(items);
+    }
+
+    /// <summary>计时器卡片宿主节点：items 类型直通 + editMode（决定编辑字形是否可见）；卡片视觉在节点里，
+    /// 每秒刷新、开关计时的落库与右键菜单归宿主。</summary>
+    private static UIElement RenderTimerBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.TimerItem>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<TimerItem> 的路径（数据源未提供或类型不符）");
+
+        var editMode = false;
+        if (Prop(node, "editMode") is { Length: > 0 } em)
+            editMode = em[0] == '{'
+                ? ctx.Resolve(em[1..^1], out var ev) && string.Equals(ev?.ToString(), "true", StringComparison.Ordinal)
+                : em == "true";
+
+        return Nodes.TimerBoardNode.Create(items, editMode);
     }
 }
