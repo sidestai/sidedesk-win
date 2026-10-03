@@ -41,7 +41,7 @@ public partial class TeamLibraryWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center
         });
 
-        var teams = await TeamService.Instance.ListTeamsAsync();
+        var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
         if (teams == null || teams.Count == 0)
         {
             listPanel.Children.Clear();
@@ -52,7 +52,7 @@ public partial class TeamLibraryWindow : Window
         _teams = teams;
 
         // 一次拉全部团队的共享卡片：供「全部」视图、下拉计数与切团队本地过滤
-        _allItems = await TeamService.Instance.GetTeamLibraryAsync();
+        _allItems = await Composition.AppContainer.Resolve<TeamService>().GetTeamLibraryAsync();
 
         var counts = new System.Collections.Generic.Dictionary<string, int>();
         foreach (var i in _allItems ?? new List<TeamLibraryItem>())

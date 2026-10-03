@@ -391,7 +391,7 @@ namespace SideDesk.Services
             // GET /variable/teams → 当前登录用户可写的团队列表（外部程序据此获取 corpId）
             if (method == "GET" && path == "/variable/teams")
             {
-                var teams = await TeamService.Instance.ListTeamsAsync();
+                var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
                 if (teams == null)
                 {
                     WriteJson(resp, 401, new JObject { ["ok"] = false, ["error"] = "未登录或团队列表获取失败" }.ToString());
@@ -526,7 +526,7 @@ namespace SideDesk.Services
                 // 带 corpId 时需与本人所在团队的加密 ID 一致才提交服务端
                 if (!string.IsNullOrWhiteSpace(corpId))
                 {
-                    var teams = await TeamService.Instance.ListTeamsAsync().ConfigureAwait(false);
+                    var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync().ConfigureAwait(false);
                     if (teams == null) return (false, "团队列表获取失败，无法转发");
                     if (!teams.Any(t => string.Equals(t.Id, corpId, StringComparison.Ordinal)))
                         return (false, "corpId 与当前账号所在团队不匹配");

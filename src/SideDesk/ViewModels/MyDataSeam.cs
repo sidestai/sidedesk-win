@@ -282,9 +282,9 @@ internal sealed class MyDataSeam : IMyDataSeam
         if (string.IsNullOrEmpty(Host?.AppSettings.AccountToken)) return ctx;
 
         var ids = serverIds.Where(s => !string.IsNullOrEmpty(s)).Select(s => s!).Distinct().ToList();
-        var teamTask = ctx.Teams == null ? TeamService.Instance.ListTeamsAsync() : Task.FromResult<List<Team>?>(null);
+        var teamTask = ctx.Teams == null ? Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync() : Task.FromResult<List<Team>?>(null);
         var creatorTask = ids.Count > 0
-            ? TeamService.Instance.GetItemCreatorsAsync(ids)
+            ? Composition.AppContainer.Resolve<TeamService>().GetItemCreatorsAsync(ids)
             : Task.FromResult<Dictionary<string, ItemOwnerInfo>?>(null);
 
         var teamList = await teamTask;
@@ -414,7 +414,7 @@ internal sealed class MyDataSeam : IMyDataSeam
 
         foreach (var t in types) await AddAsync(Lang.T("common.personal"), t, null);
 
-        var teams = await TeamService.Instance.ListTeamsAsync();
+        var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
         if (teams != null)
         {
             foreach (var team in teams)
@@ -634,7 +634,7 @@ internal sealed class MyDataSeam : IMyDataSeam
                 b.Profiles.Select(p => (p.Id, p.Name)).ToList()))
             .ToList();
 
-    public Task<List<Team>?> LoadTeamsAsync() => TeamService.Instance.ListTeamsAsync();
+    public Task<List<Team>?> LoadTeamsAsync() => Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
 
     /// <summary>递归遍历所有窗口的全部面板（含分组子面板）</summary>
     private static void WalkPanels(Action<WindowConfig, PanelItem> visit)

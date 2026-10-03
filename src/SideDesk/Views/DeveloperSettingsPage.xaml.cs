@@ -38,7 +38,7 @@ public partial class DeveloperSettingsPage : UserControl
         _viewModel.ConfirmDelete = (message, title) => ThemedMessageBox.Confirm(owner(), message, title);
         _viewModel.PickKeyDraft = async () =>
         {
-            var teams = await TeamService.Instance.ListTeamsAsync() ?? new List<Team>();
+            var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync() ?? new List<Team>();
             var dialog = new ApiKeyCreateDialog(teams) { Owner = owner() };
             if (dialog.ShowDialog() != true) return null;
             return new ApiKeyDraft(dialog.KeyName, dialog.CorpId);

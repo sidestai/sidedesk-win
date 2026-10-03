@@ -66,7 +66,7 @@ public partial class App : Application
             try
             {
                 if (string.IsNullOrEmpty(AppSettings.AccountToken)) return;
-                var teams = await Services.TeamService.Instance.ListTeamsAsync().ConfigureAwait(false);
+                var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync().ConfigureAwait(false);
                 if (teams == null) return;
                 var joined = new System.Collections.Generic.HashSet<string>(
                     teams.Where(t => !string.IsNullOrEmpty(t.Id)).Select(t => t.Id), StringComparer.Ordinal);

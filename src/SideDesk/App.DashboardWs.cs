@@ -85,7 +85,7 @@ public partial class App : Application
         {
             try
             {
-                var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                 var list = (teams ?? new List<Team>())
                     .Select(t => new { id = t.Id, name = t.Name })
                     .Cast<object>()

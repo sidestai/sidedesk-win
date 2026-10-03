@@ -92,7 +92,7 @@ namespace SideDesk.Services
 
             try
             {
-                var applies = await TeamService.Instance.GetApplicationsAsync().ConfigureAwait(false);
+                var applies = await Composition.AppContainer.Resolve<TeamService>().GetApplicationsAsync().ConfigureAwait(false);
                 if (applies != null)
                 {
                     foreach (var a in applies)
@@ -108,7 +108,7 @@ namespace SideDesk.Services
                     }
                 }
 
-                var invites = await TeamService.Instance.GetInvitationsAsync().ConfigureAwait(false);
+                var invites = await Composition.AppContainer.Resolve<TeamService>().GetInvitationsAsync().ConfigureAwait(false);
                 if (invites != null)
                 {
                     foreach (var inv in invites)

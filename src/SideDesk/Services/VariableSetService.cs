@@ -147,7 +147,7 @@ public sealed class VariableSetService
                 foreach (var s in mine)
                     fetched.Add(ToSet(s, null, null));
             // 每个已加入团队的作用域
-            var teams = await TeamService.Instance.ListTeamsAsync().ConfigureAwait(false);
+            var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync().ConfigureAwait(false);
             if (teams != null)
             {
                 foreach (var t in teams)
