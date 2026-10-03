@@ -96,6 +96,16 @@
       "bindable": {},
       "events": []
     },
+    "ClipboardBoard": {
+      "summary": "剪贴板收藏列表（宿主自绘节点）：24px 行 / 两个 20×20 透明按钮 / 首行 40 字预览与 200 字截断提示自包含，删除钮仅编辑模式悬停可见。**写入剪贴板、粘贴到前台窗口、删除落库、右键菜单与拖拽收藏都不在这里** —— 由宿主按位置 Wire（Rows[i] ↔ items[i]）",
+      "children": false,
+      "props": {
+        "items": "any",
+        "editMode": "bool"
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,
