@@ -24,8 +24,9 @@ namespace SideDesk.UI.Yaml.Nodes;
 /// **整项透明度**（0.6），列表布局用**悬停底色**；两者的「点击」动作也不同（见上）。因此行原语里的
 /// <c>IsIconLayout</c> 必须由宿主用于分支，不能把两种布局当成「两段相似代码」合并。</para>
 ///
-/// <para><b>本批不含 `Popup` 布局</b>：<c>FileAreaLayout == "Popup"</c> 的浮层（触发按钮 + 弹出项
-/// 列表）自带级联与浮层定位，属纯宿主行为，仍留在主文件，留给下一批。</para>
+/// <para><b>`Popup` 布局</b>（第十六批迁入）：触发按钮（竖排大图标 + 「标题（项数）」）+ 浮层列表
+/// （圆角边框 + 滚动 + 每项一行）。浮层的开关与 <c>StaysOpen=false</c> 的级联在节点里；拖放、
+/// 点击打开与云右键菜单归宿主，按 <see cref="PopupRows"/> 接线。</para>
 ///
 /// <para><b>emoji 图标是存量，本批原样保留（零外观变化）</b>：文件夹 / 文件 / 云标记用的是 emoji
 /// （旧实现如此），与既有节点的 <c>✕</c> 符号字形同属「存量图标形态」。红线 10（图标一律 SVG）
@@ -52,6 +53,13 @@ public sealed class FileAreaBoardNode
     private Panel? _listContainer;
     private Emoji.Wpf.TextBlock? _emptyTip;
 
+    // ===== Popup 布局（桌面快捷方式风格：触发按钮 + 浮层列表）=====
+    private Button? _triggerButton;
+    private Popup? _popup;
+    private Border? _popupBorder;
+    private StackPanel? _popupStack;
+    private readonly List<(Border Element, FileAreaItem Item, bool IsCloud, Grid? CloudIcon)> _popupRows = new();
+
     private FileAreaBoardNode() { }
 
     /// <summary>行原语（宿主 Wire 用），与 <c>items</c> 按 AddedAt 倒序后同序</summary>
@@ -70,9 +78,28 @@ public sealed class FileAreaBoardNode
     /// <summary>空态提示文本（无项时；宿主不需要它，暴露供测试与将来调整）</summary>
     public Emoji.Wpf.TextBlock? EmptyTip => _emptyTip;
 
-    /// <summary>工厂：按项列表与布局建视觉。<paramref name="layout"/> 为 List / LargeIcons / SmallIcons。</summary>
-    public static UIElement Create(IReadOnlyList<FileAreaItem> items, string layout, int columns, bool editMode)
+    /// <summary>Popup 布局的触发按钮（宿主设样式与挂拖拽；点击开关浮层在节点内）</summary>
+    public Button? TriggerButton => _triggerButton;
+
+    /// <summary>Popup 布局的浮层（宿主在项被点击/拖放后关闭它）</summary>
+    public Popup? Popup => _popup;
+
+    /// <summary>Popup 布局的浮层边框（宿主挂拖放：释放在空白处 = 添加到本文件区）</summary>
+    public Border? PopupBorder => _popupBorder;
+
+    /// <summary>Popup 布局的项容器（宿主在列表为空时往里加空态提示 —— 与三种列表布局同款分工）</summary>
+    public StackPanel? PopupStack => _popupStack;
+
+    /// <summary>Popup 布局的行原语（宿主挂点击打开、拖放接收与云右键菜单）</summary>
+    public IReadOnlyList<(Border Element, FileAreaItem Item, bool IsCloud, Grid? CloudIcon)> PopupRows => _popupRows;
+
+    /// <summary>工厂：按项列表与布局建视觉。<paramref name="layout"/> 为 List / LargeIcons / SmallIcons / Popup。
+    /// Popup 布局返回包裹触发按钮的容器（浮层经 <see cref="Popup"/> 暴露、项在 <see cref="PopupRows"/> 里），
+    /// 其余三种返回列表容器。<paramref name="title"/> 是卡片标题（经 <c>fileArea.title</c> 传入），仅 Popup 的 label 用。</summary>
+    public static UIElement Create(IReadOnlyList<FileAreaItem> items, string layout, int columns, bool editMode,
+        string? title = null)
     {
+        if (layout == "Popup") return BuildPopup(items, title);
         var node = new FileAreaBoardNode();
         // 用 Grid 作内容容器，使其唯一子项（拖拽区 / 列表）在固定高度时可垂直撑满（旧实现注释）
         var container = new Grid();
@@ -143,8 +170,7 @@ public sealed class FileAreaBoardNode
     public static string DisplayName(FileAreaItem f) => string.IsNullOrWhiteSpace(f.Alias) ? f.Name : f.Alias!;
 
     /// <summary>云文件 ToolTip：云盘名 + 文件ID/链接（原主文件 BuildCloudToolTip；云标记字形属存量，见 issue 252）。
-    /// 主文件里那份副本仍在服务 **Popup 布局**的视图（`BuildFileAreaPopupContent` 未迁），
-    /// 待该视图迁移时收掉 —— 届时这里成为唯一实现。</summary>
+    /// Popup 布局迁入后主文件那份副本已删除，这里是唯一实现。</summary>
     public static string CloudToolTip(FileAreaItem fileItem)
     {
         var space = string.IsNullOrEmpty(fileItem.CloudSpaceName)
@@ -155,7 +181,7 @@ public sealed class FileAreaBoardNode
     }
 
     /// <summary>云文件/云目录图标：基础图标 + 右下角云标记（原主文件 BuildCloudIcon，三档尺寸由调用方给）。
-    /// 同 <see cref="CloudToolTip"/>：主文件那份副本仍在服务 Popup 布局的视图，待其迁移时收掉。</summary>
+    /// 同 <see cref="CloudToolTip"/>：主文件那份副本已随 Popup 布局迁入而删除。</summary>
     public static Grid CloudIcon(bool isFolder, double iconSize)
     {
         var grid = new Grid
@@ -258,6 +284,167 @@ public sealed class FileAreaBoardNode
 
         _rows.Add(row);
         return iconStack;
+    }
+
+    /// <summary>去掉标题开头的 emoji/符号（如「📁 文件区」→「文件区」）—— 原主文件 StripLeadingEmoji，
+    /// Popup 的 label 用它避免与文件夹图标重复。</summary>
+    public static string StripLeadingEmoji(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        var i = 0;
+        while (i < s.Length)
+        {
+            var c = s[i];
+            if (char.IsSurrogate(c)) { i += 2; continue; }                    // emoji 代理对
+            if (c == '\uFE0F' || char.IsWhiteSpace(c)) { i++; continue; }     // 变体选择符 / 空白
+            var cat = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(s, i);
+            if (cat == System.Globalization.UnicodeCategory.OtherSymbol) { i++; continue; }
+            break;
+        }
+        return s.Substring(i).Trim();
+    }
+
+    /// <summary>Popup 布局：桌面快捷方式风格 —— 竖排大图标 + 「标题（项数）」的触发按钮 + 浮层列表。
+    /// 浮层的开关与级联在节点里；拖放、点击打开、右键菜单归宿主（按 <see cref="PopupRows"/> 接线）。
+    /// 返回 Grid 包裹的触发按钮，与三种列表布局的「容器」返回形态一致（Tag 同样回挂节点）。</summary>
+    private static UIElement BuildPopup(IReadOnlyList<FileAreaItem> items, string? title)
+    {
+        var node = new FileAreaBoardNode();
+
+        // label：取卡片标题（去掉开头 emoji 避免与文件夹图标重复）并附加项数
+        var label = string.IsNullOrEmpty(title) ? Framework.Lang.T("common.fileArea") : title!;
+        label = StripLeadingEmoji(label);
+        if (label.Length == 0) label = Framework.Lang.T("common.fileArea");
+        label = $"{label}（{items.Count}）";
+
+        var triggerContent = new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        triggerContent.Children.Add(new Emoji.Wpf.TextBlock
+        {
+            Text = "📁",
+            FontSize = UiTokens.Font("hero"),   // 旧实现 FS(30)：阶梯无 30 档，取语义最近的 hero(32)，偏差 2px 有意接受（同 PomodoroTimerNode 的 22→20）
+            HorizontalAlignment = HorizontalAlignment.Center
+        });
+        var labelText = new Emoji.Wpf.TextBlock
+        {
+            Text = label,
+            FontSize = UiTokens.Font("small"),   // 旧实现写死的 11
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 3, 0, 0),
+            MaxWidth = 120,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        UiTokens.SetBrush(labelText, TextBlock.ForegroundProperty, "text.main");
+        triggerContent.Children.Add(labelText);
+
+        var triggerBtn = new Button
+        {
+            Content = triggerContent,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(2),
+            Padding = new Thickness(10, 4, 10, 4)
+        };
+
+        var popup = new Popup
+        {
+            PlacementTarget = triggerBtn,
+            Placement = PlacementMode.Bottom,
+            StaysOpen = false,
+            AllowsTransparency = true
+        };
+
+        var popupStack = new StackPanel { Orientation = Orientation.Vertical };
+        foreach (var fileItem in items.OrderByDescending(f => f.AddedAt))
+        {
+            var item = BuildPopupItem(fileItem);
+            popupStack.Children.Add(item.Element);
+            node._popupRows.Add(item);
+        }
+
+        var popupScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            MaxHeight = 360,
+            Content = popupStack
+        };
+
+        var popupBorder = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = Services.ThemeTokens.Radius(6),
+            Padding = new Thickness(4),
+            MinWidth = 190,
+            Child = popupScroll
+        };
+        UiTokens.SetBrush(popupBorder, Border.BackgroundProperty, "bg.panel");
+        UiTokens.SetBrush(popupBorder, Border.BorderBrushProperty, "border");
+        popup.Child = popupBorder;
+
+        // 点击开关浮层（级联与失焦关闭由 WPF 的 StaysOpen=false 负责）
+        triggerBtn.Click += (_, _) => popup.IsOpen = !popup.IsOpen;
+
+        node._triggerButton = triggerBtn;
+        node._popup = popup;
+        node._popupBorder = popupBorder;
+        node._popupStack = popupStack;
+
+        var host = new Grid();
+        host.Children.Add(triggerBtn);
+        host.Tag = node;   // 与三种列表布局一致：宿主从返回的容器取回节点
+        return host;
+    }
+
+    /// <summary>浮层内的一项：圆角行 + 图标 + 名称（点击打开、拖放与云右键菜单归宿主）</summary>
+    private static (Border Element, FileAreaItem Item, bool IsCloud, Grid? CloudIcon) BuildPopupItem(FileAreaItem fileItem)
+    {
+        var isFolder = fileItem.IsFolder;
+        var isCloud = fileItem.IsCloudFile;
+
+        var row = new Border
+        {
+            Padding = new Thickness(8, 5, 8, 5),
+            CornerRadius = Services.ThemeTokens.Radius(4),
+            Background = Brushes.Transparent,
+            Cursor = Cursors.Hand
+        };
+        var sp = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var cloudIconGrid = isCloud ? CloudIcon(isFolder, 15) : null;
+        FrameworkElement iconEl = cloudIconGrid != null
+            ? cloudIconGrid
+            : new Emoji.Wpf.TextBlock
+            {
+                Text = isFolder ? "📁" : "📄",
+                FontSize = UiTokens.Font("large"),   // 旧实现 FS(15)：token large = 15，值相同
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 7, 0)
+            };
+        sp.Children.Add(iconEl);
+        var nameText = new Emoji.Wpf.TextBlock
+        {
+            Text = fileItem.Name,
+            FontSize = UiTokens.Font("smallPlus"),   // 旧实现写死的 12
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = isCloud ? CloudToolTip(fileItem) : fileItem.Path
+        };
+        UiTokens.SetBrush(nameText, TextBlock.ForegroundProperty, "text.main");
+        sp.Children.Add(nameText);
+        row.Child = sp;
+
+        // 悬停高亮（纯视觉；拖放时宿主复用同一语义色）
+        row.MouseEnter += (_, _) => UiTokens.SetBrush(row, Border.BackgroundProperty, "hover.bg");
+        row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
+
+        return (row, fileItem, isCloud, cloudIconGrid);
     }
 
     private UIElement BuildListItem(FileAreaItem fileItem, bool editMode)

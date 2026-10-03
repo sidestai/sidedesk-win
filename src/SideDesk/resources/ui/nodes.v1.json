@@ -175,7 +175,7 @@
       "events": []
     },
     "FileAreaBoard": {
-      "summary": "文件区卡片（宿主自绘节点）：拖拽区与空态提示 / 列表边框与容器（按布局与列数选 UniformGrid 或 StackPanel）/ 图标布局项（图标 + 名称 + 编辑模式删除钮，目录项带 __folder__ 标记供落点判定）/ 列表布局项（图标名面板 + 悬停显形的删除与打开钮）自包含。**点击打开（两种布局语义不同）、右键菜单、拖拽事件、云文件下载打开、别名与文件系统操作都不在这里** —— 由宿主遍历 Rows 接线（行含 IsIconLayout / DeleteButton / OpenButton / CloudIcon）；Popup 布局另走旧路径。项图标用 emoji 属既有存量，见 issue 252",
+      "summary": "文件区卡片（宿主自绘节点）：拖拽区与空态提示 / 列表边框与容器（按布局与列数选 UniformGrid 或 StackPanel）/ 图标布局项（图标 + 名称 + 编辑模式删除钮，目录项带 __folder__ 标记供落点判定）/ 列表布局项（图标名面板 + 悬停显形的删除与打开钮）自包含。**点击打开（两种布局语义不同）、右键菜单、拖拽事件、云文件下载打开、别名与文件系统操作都不在这里** —— 由宿主遍历 Rows 接线（行含 IsIconLayout / DeleteButton / OpenButton / CloudIcon）；**Popup 布局**（触发按钮 + 浮层列表，第十六批迁入）由 TriggerButton / Popup / PopupBorder / PopupStack / PopupRows 暴露，浮层开关与级联在节点内、拖放与菜单归宿主。项图标用 emoji 属既有存量，见 issue 252",
       "children": false,
       "props": {
         "items": "any",
@@ -184,7 +184,8 @@
           "values": ["List", "LargeIcons", "SmallIcons", "Popup"]
         },
         "columnCount": "number",
-        "editMode": "bool"
+        "editMode": "bool",
+        "panelTitle": "textToken"
       },
       "bindable": {},
       "events": []

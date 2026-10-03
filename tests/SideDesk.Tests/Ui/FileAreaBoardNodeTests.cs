@@ -254,12 +254,117 @@ public class FileAreaBoardNodeTests
         Assert.Equal("3", c);
         Assert.True(src.TryGet("fileArea.editMode", out var e));
         Assert.Equal("true", e);
+        Assert.True(src.TryGet("fileArea.title", out var t));
+        Assert.Equal(item.Title, t);            // Popup 的 label 用它
         Assert.False(src.TryGet("fa.nope", out _));
 
         // 列表为 null 时给空表，不抛
         var src2 = new FileAreaSource(new PanelItem(), editMode: false);
         Assert.True(src2.TryGet("fileArea.items", out var v2));
         Assert.Empty(Assert.IsAssignableFrom<IEnumerable<FileAreaItem>>(v2));
+    }
+
+    [Fact]
+    public void Popup布局_触发按钮与浮层结构()
+    {
+        Sta(() =>
+        {
+            var items = new List<FileAreaItem> { Item("早的.txt", addedOrder: 1), Item("目录", folder: true, addedOrder: 2) };
+            var (host, node) = NodeOf(FileAreaBoardNode.Create(items, "Popup", 1, editMode: false, title: "📁 文件区"));
+
+            // 触发按钮：竖排（大图标 + 「标题（项数）」），label 去掉了开头 emoji
+            var trigger = Assert.IsType<Button>(host.Children[0]);
+            Assert.Same(trigger, node.TriggerButton);
+            var content = Assert.IsType<StackPanel>(trigger.Content);
+            Assert.Equal(Orientation.Vertical, content.Orientation);
+            var icon = Assert.IsType<Emoji.Wpf.TextBlock>(content.Children[0]);
+            var label = Assert.IsType<Emoji.Wpf.TextBlock>(content.Children[1]);
+            Assert.Equal("📁", icon.Text);
+            Assert.Equal("文件区（2）", label.Text);
+            Assert.Equal(new Thickness(2), trigger.Margin);
+
+            // 浮层：定位到触发按钮、失焦即关、透明
+            var popup = Assert.IsType<Popup>(node.Popup);
+            Assert.Same(trigger, popup.PlacementTarget);
+            Assert.Equal(PlacementMode.Bottom, popup.Placement);
+            Assert.False(popup.StaysOpen);
+            Assert.True(popup.AllowsTransparency);
+
+            // 浮层边框：圆角 Radius(6)、最小宽度 190、底色与边色是资源引用
+            var border = Assert.IsType<Border>(node.PopupBorder);
+            Assert.Same(border, popup.Child);
+            Assert.Equal(6d, border.CornerRadius.TopLeft);
+            Assert.Equal(190d, border.MinWidth);
+            Assert.Equal(new Thickness(4), border.Padding);
+            Assert.IsNotType<SolidColorBrush>(border.ReadLocalValue(Border.BackgroundProperty));
+            Assert.IsNotType<SolidColorBrush>(border.ReadLocalValue(Border.BorderBrushProperty));
+
+            // 行原语：与 items 按 AddedAt 倒序同序；浮层容器里就是这些行
+            Assert.Equal(2, node.PopupRows.Count);
+            Assert.Equal("目录", node.PopupRows[0].Item.Name);
+            Assert.Equal("早的.txt", node.PopupRows[1].Item.Name);
+            var stack = Assert.IsType<StackPanel>(node.PopupStack);
+            Assert.Same(node.PopupRows[0].Element, stack.Children[0]);
+            Assert.Same(node.PopupRows[1].Element, stack.Children[1]);
+
+            // 点击开关浮层（节点内建；级联与失焦关闭交给 StaysOpen=false）
+            Assert.False(popup.IsOpen);
+            Raise(trigger, System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
+            Assert.True(popup.IsOpen);
+            Raise(trigger, System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
+            Assert.False(popup.IsOpen);
+
+            // Popup 布局不出现在三种列表布局的通道里
+            Assert.Null(node.DropZone);
+            Assert.Null(node.ListBorder);
+            Assert.Empty(node.Rows);
+        });
+    }
+
+    [Fact]
+    public void Popup行_结构与悬停高亮()
+    {
+        Sta(() =>
+        {
+            var items = new List<FileAreaItem> { Item("甲.txt", addedOrder: 1), Item("云档", addedOrder: 2, cloud: true) };
+            var (_, node) = NodeOf(FileAreaBoardNode.Create(items, "Popup", 1, editMode: false, title: "文件区"));
+
+            // 第一行（云档，AddedAt 靠后故在前）：圆角行 + 横排（云图标 + 名称）
+            var row = node.PopupRows[0].Element;
+            Assert.True(node.PopupRows[0].IsCloud);
+            Assert.NotNull(node.PopupRows[0].CloudIcon);
+            Assert.Equal(new Thickness(8, 5, 8, 5), row.Padding);
+            Assert.Equal(4d, row.CornerRadius.TopLeft);
+            Assert.Same(Brushes.Transparent, row.Background);
+            var sp = Assert.IsType<StackPanel>(row.Child);
+            Assert.Equal(Orientation.Horizontal, sp.Orientation);
+            var name = Assert.IsType<Emoji.Wpf.TextBlock>(sp.Children[1]);
+            Assert.Equal("云档", name.Text);                    // Popup 行用原始名称（不走别名）
+            Assert.Contains("百度网盘", (string)name.ToolTip!);  // 云项提示走云文案
+            Assert.Same(node.PopupRows[0].CloudIcon, sp.Children[0]);
+
+            // 悬停高亮：进入改为资源引用（悬停底），离开回到透明
+            Raise(row, UIElement.MouseEnterEvent);
+            Assert.IsNotType<SolidColorBrush>(row.ReadLocalValue(Border.BackgroundProperty));
+            Raise(row, UIElement.MouseLeaveEvent);
+            Assert.Same(Brushes.Transparent, row.Background);
+
+            // 非云行的提示是文件路径
+            var lastRow = Assert.IsType<Border>(node.PopupRows[1].Element);
+            var lastSp = Assert.IsType<StackPanel>(lastRow.Child);
+            Assert.Equal(@"C:\tmp\甲.txt", ((Emoji.Wpf.TextBlock)lastSp.Children[1]).ToolTip);
+        });
+    }
+
+    [Fact]
+    public void 标题去emoji_纯函数()
+    {
+        Assert.Equal("文件区", FileAreaBoardNode.StripLeadingEmoji("📁 文件区"));
+        Assert.Equal("文件区", FileAreaBoardNode.StripLeadingEmoji("📁文件区"));
+        Assert.Equal("待办", FileAreaBoardNode.StripLeadingEmoji("✅ 待办"));
+        Assert.Equal("纯文本", FileAreaBoardNode.StripLeadingEmoji("纯文本"));
+        Assert.Equal("", FileAreaBoardNode.StripLeadingEmoji(""));
+        Assert.Equal("", FileAreaBoardNode.StripLeadingEmoji("📁 "));
     }
 
     [Fact]
