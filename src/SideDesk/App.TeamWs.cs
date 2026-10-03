@@ -30,7 +30,7 @@ public partial class App : Application
             {
                 var text = Services.NotificationSyncService.BuildTeamNoticeText(evt, data);
                 if (string.IsNullOrEmpty(text)) return;
-                Services.NotificationSyncService.Instance.EnqueueLiveSilent(evt, data);
+                Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent(evt, data);
                 Dispatcher.Invoke(() =>
                 {
                     foreach (var mw in _windows)
@@ -51,7 +51,7 @@ public partial class App : Application
         /// 并对账一次团队身份，补上离线期间错过的 team_membership_revoked 推送</summary>
         private void OnBackendWsConnected()
         {
-            _ = Services.NotificationSyncService.Instance.SyncAsync();
+            _ = Composition.AppContainer.Resolve<Services.NotificationSyncService>().SyncAsync();
             _ = ReconcileTeamMembershipAsync();
         }
 

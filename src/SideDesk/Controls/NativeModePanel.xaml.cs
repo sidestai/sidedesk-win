@@ -2790,7 +2790,7 @@ namespace SideDesk.Controls
         {
             string type = string.IsNullOrWhiteSpace(timer.Name) ? Framework.Lang.T("common.timer") : timer.Name.Trim();
             string? corpId = _currentWindowConfig?.OwnerType == "team" ? _currentWindowConfig?.CorpId : null;
-            _ = Services.DailyActivityService.Instance.AddAsync(corpId, type, DateTime.Now, segment.TotalMinutes);
+            _ = Composition.AppContainer.Resolve<Services.DailyActivityService>().AddAsync(corpId, type, DateTime.Now, segment.TotalMinutes);
         }
 
         private void ShowTimerEditDialog(TimerItem timer, PanelItem panelItem)
@@ -4275,7 +4275,7 @@ namespace SideDesk.Controls
         {
             try
             {
-                bool fetched = await Services.DailyActivityService.Instance.EnsureLoadedAsync(corpId, type, start, end);
+                bool fetched = await Composition.AppContainer.Resolve<Services.DailyActivityService>().EnsureLoadedAsync(corpId, type, start, end);
                 if (fetched) await Dispatcher.InvokeAsync(RenderPanels);
             }
             catch { }
@@ -4340,7 +4340,7 @@ namespace SideDesk.Controls
             // 异步加载作用域内其他类型（未登录/后端不可达时仅保留当前项）
             Dispatcher.InvokeAsync(async () =>
             {
-                var types = await Services.DailyActivityService.Instance.ListTypesAsync(corpId);
+                var types = await Composition.AppContainer.Resolve<Services.DailyActivityService>().ListTypesAsync(corpId);
                 if (types == null) return;
                 foreach (var t in types)
                 {
@@ -4376,7 +4376,7 @@ namespace SideDesk.Controls
             refreshMi.Click += (s, e) =>
             {
                 if (type != "screen")
-                    Services.DailyActivityService.Instance.Invalidate(corpId, type);
+                    Composition.AppContainer.Resolve<Services.DailyActivityService>().Invalidate(corpId, type);
                 RenderPanels();
             };
             module.AddCustomMenuItem(refreshMi);

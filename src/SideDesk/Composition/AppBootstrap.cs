@@ -52,5 +52,10 @@ public static class AppBootstrap
         // VariableSetService / CloudDriveService：面板变量集与云盘（构造无副作用，按延迟构造登记）
         AppContainer.Register(() => new VariableSetService());
         AppContainer.Register(() => new CloudDriveService());
+        // NotificationSyncService / McpToolRegistryService / DailyActivityService：通知服务端同步 /
+        // MCP 工具注册表 / 每日活跃（三者构造无副作用，按延迟构造登记）
+        AppContainer.Register(() => new NotificationSyncService());
+        AppContainer.Register(() => new McpToolRegistryService());
+        AppContainer.Register(() => new DailyActivityService());
     }
 }
