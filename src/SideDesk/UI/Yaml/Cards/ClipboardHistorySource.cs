@@ -22,7 +22,7 @@ public sealed class ClipboardHistorySource : IUiDataSource
         switch (path)
         {
             case "ch.items":
-                value = ClipboardService.Instance.ClipboardHistory;
+                value = Composition.AppContainer.Resolve<ClipboardService>().ClipboardHistory;
                 return true;
             default:
                 value = null;

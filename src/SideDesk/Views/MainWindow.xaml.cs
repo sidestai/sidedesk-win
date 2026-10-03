@@ -1336,7 +1336,7 @@ namespace SideDesk
             };
             acceptBtn.Click += async (s, ev) =>
             {
-                var (ok, msg) = await Services.FriendService.Instance.HandleRequestAsync(requestId, "accept");
+                var (ok, msg) = await Composition.AppContainer.Resolve<Services.FriendService>().HandleRequestAsync(requestId, "accept");
                 ThemedMessageBox.Show(dialog, ok ? Framework.Lang.T(Framework.Lang.T("nativePanel.friendAdded")) : (string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg), Framework.Lang.T("common.notice"));
                 dialog.Close();
             };
@@ -1351,7 +1351,7 @@ namespace SideDesk
             };
             rejectBtn.Click += async (s, ev) =>
             {
-                await Services.FriendService.Instance.HandleRequestAsync(requestId, "reject");
+                await Composition.AppContainer.Resolve<Services.FriendService>().HandleRequestAsync(requestId, "reject");
                 dialog.Close();
             };
             btnPanel.Children.Add(rejectBtn);

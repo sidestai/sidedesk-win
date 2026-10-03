@@ -253,7 +253,7 @@ internal sealed class AccountSeam : IAccountSeam
             if (string.IsNullOrEmpty(S.AccountToken)) return;
             if (string.IsNullOrEmpty(avatarBase64)) return;
             byte[] bytes = Convert.FromBase64String(avatarBase64);
-            string? url = await Services.FriendService.Instance.UploadAvatarToCacheAsync(bytes);
+            string? url = await Composition.AppContainer.Resolve<Services.FriendService>().UploadAvatarToCacheAsync(bytes);
             if (string.IsNullOrEmpty(url))
             {
                 RuntimeLog.Debug("[Settings] avatar OSS cache upload failed, skipping backend sync this time");
@@ -271,7 +271,7 @@ internal sealed class AccountSeam : IAccountSeam
     {
         try
         {
-            var (ok, msg) = await Services.FriendService.Instance.UpdateMyProfileAsync(nickName, avatarUrl);
+            var (ok, msg) = await Composition.AppContainer.Resolve<Services.FriendService>().UpdateMyProfileAsync(nickName, avatarUrl);
             if (!ok) RuntimeLog.Debug($"[Settings] profile sync to backend failed: {msg}");
         }
         catch (Exception ex)

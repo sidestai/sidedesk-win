@@ -13,8 +13,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class GlobalHotkeyService
     {
-        private static readonly Lazy<GlobalHotkeyService> _instance = new(() => new GlobalHotkeyService());
-        public static GlobalHotkeyService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 6）
 
         private IntPtr _hookId = IntPtr.Zero;
         private NativeMethods.LowLevelKeyboardProc? _proc;
@@ -65,7 +65,7 @@ namespace SideDesk.Services
         /// <summary>停止语音识别热键被按下</summary>
         public event Action? VoiceStopRequested;
 
-        private GlobalHotkeyService() { }
+        internal GlobalHotkeyService() { }
 
         /// <summary>安装全局键盘钩子（幂等）</summary>
         public void Start()
@@ -99,9 +99,9 @@ namespace SideDesk.Services
                 var settings = SettingsProvider?.Invoke() ?? ReadSnapshotFromApp();
                 if (settings == null) return;
                 if (settings.EnableWindowSwitchHotkey || settings.EnableVoiceInputHotkey)
-                    Instance.Start();
+                    Composition.AppContainer.Resolve<GlobalHotkeyService>().Start();
                 else
-                    Instance.Stop();
+                    Composition.AppContainer.Resolve<GlobalHotkeyService>().Stop();
             }
             catch (Exception ex)
             {
