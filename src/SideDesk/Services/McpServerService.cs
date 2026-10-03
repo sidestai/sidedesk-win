@@ -191,7 +191,7 @@ namespace SideDesk.Services
                     version = "1.0.0",
                     theme = app.AppSettings.ThemeMode,
                     windows = app.WindowConfigs.Windows.Count,
-                    wsClients = WebSocketServerService.Instance.ClientCount
+                    wsClients = Composition.AppContainer.Resolve<WebSocketServerService>().ClientCount
                 };
             });
 

@@ -66,7 +66,7 @@ public partial class App : Application
                     type = "browsersList",
                     browsers
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
             }
             catch (Exception ex)
             {
@@ -76,7 +76,7 @@ public partial class App : Application
                     type = "browsersList",
                     browsers = new List<object>()
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, errResponse);
             }
         }
 
@@ -95,7 +95,7 @@ public partial class App : Application
                     type = "teamsList",
                     teams = list
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
             }
             catch (Exception ex)
             {
@@ -105,7 +105,7 @@ public partial class App : Application
                     type = "teamsList",
                     teams = new List<object>()
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, errResponse);
             }
         }
 
@@ -340,7 +340,7 @@ public partial class App : Application
                 varKeys,
                 error
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>查找首个数据看板面板（含分组子面板），用于落扩展提交的展示卡片</summary>

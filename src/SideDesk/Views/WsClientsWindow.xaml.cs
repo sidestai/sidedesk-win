@@ -19,14 +19,14 @@ namespace SideDesk
             SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(this, App.IsCurrentThemeLight());
             Loaded += (s, e) =>
             {
-                WebSocketServerService.Instance.ClientInfoUpdated += OnClientInfoUpdated;
-                WebSocketServerService.Instance.ClientConnected += _ => Dispatcher.Invoke(RefreshList);
-                WebSocketServerService.Instance.ClientDisconnected += _ => Dispatcher.Invoke(RefreshList);
+                Composition.AppContainer.Resolve<WebSocketServerService>().ClientInfoUpdated += OnClientInfoUpdated;
+                Composition.AppContainer.Resolve<WebSocketServerService>().ClientConnected += _ => Dispatcher.Invoke(RefreshList);
+                Composition.AppContainer.Resolve<WebSocketServerService>().ClientDisconnected += _ => Dispatcher.Invoke(RefreshList);
                 RefreshList();
             };
             Closed += (s, e) =>
             {
-                WebSocketServerService.Instance.ClientInfoUpdated -= OnClientInfoUpdated;
+                Composition.AppContainer.Resolve<WebSocketServerService>().ClientInfoUpdated -= OnClientInfoUpdated;
             };
         }
 
@@ -44,7 +44,7 @@ namespace SideDesk
         {
             clientListPanel.Children.Clear();
 
-            var clients = WebSocketServerService.Instance.GetConnectedClients();
+            var clients = Composition.AppContainer.Resolve<WebSocketServerService>().GetConnectedClients();
             countText.Text = Framework.Lang.TF("nativePanel.connectionsInTotal", clients.Count);
 
             if (clients.Count == 0)

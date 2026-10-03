@@ -197,8 +197,8 @@ internal sealed class ModulesSeam : IModulesSeam
     {
         try
         {
-            if (!Services.WebSocketServerService.Instance.IsRunning)
-                Services.WebSocketServerService.Instance.Start();
+            if (!Composition.AppContainer.Resolve<Services.WebSocketServerService>().IsRunning)
+                Composition.AppContainer.Resolve<Services.WebSocketServerService>().Start();
         }
         catch
         {
