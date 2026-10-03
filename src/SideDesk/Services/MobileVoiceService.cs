@@ -50,9 +50,9 @@ namespace SideDesk.Services
         private MobileVoiceService()
         {
             // 复用现有后端 WS 长连接：自行按 event 字段过滤远程语音消息（同 DataPollingService 模式）
-            BackendWebSocketService.Instance.MessageReceived += OnBackendMessage;
+            Composition.AppContainer.Resolve<BackendWebSocketService>().MessageReceived += OnBackendMessage;
             // 断连看门狗：后端 WS 断开时中继必然中断，终止当前会话（停止识别 + 恢复麦克风，走既有 SessionAborted 路径）
-            BackendWebSocketService.Instance.Disconnected += OnBackendDisconnected;
+            Composition.AppContainer.Resolve<BackendWebSocketService>().Disconnected += OnBackendDisconnected;
         }
 
         /// <summary>
@@ -105,7 +105,7 @@ namespace SideDesk.Services
             }
 
             var msg = JsonSerializer.Serialize(new { @event = "voice_pair_claim", data = new { code } });
-            await BackendWebSocketService.Instance.SendAsync(msg).ConfigureAwait(false);
+            await Composition.AppContainer.Resolve<BackendWebSocketService>().SendAsync(msg).ConfigureAwait(false);
             Framework.RuntimeLog.Debug($"[MobileVoice] pair code claimed: {code}");
             return code;
         }
@@ -123,7 +123,7 @@ namespace SideDesk.Services
                 _sessionStream = null;
             }
             var msg = JsonSerializer.Serialize(new { @event = "voice_stop", data = new { code } });
-            await BackendWebSocketService.Instance.SendAsync(msg).ConfigureAwait(false);
+            await Composition.AppContainer.Resolve<BackendWebSocketService>().SendAsync(msg).ConfigureAwait(false);
             Framework.RuntimeLog.Debug($"[MobileVoice] start failed, voice_stop sent to terminate session: {code}");
         }
 

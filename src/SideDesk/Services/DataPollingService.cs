@@ -118,7 +118,7 @@ public class DataPollingService : IDisposable
     internal DataPollingService()
     {
         // 后端推送 data_variable_value_changed（外部程序经后端接口改了变量值）→ 本地立即生效
-        BackendWebSocketService.Instance.MessageReceived += OnBackendMessage;
+        Composition.AppContainer.Resolve<BackendWebSocketService>().MessageReceived += OnBackendMessage;
     }
 
     /// <summary>处理后端 WebSocket 推送的变量值变更消息</summary>

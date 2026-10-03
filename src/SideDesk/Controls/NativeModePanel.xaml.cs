@@ -8048,7 +8048,7 @@ namespace SideDesk.Controls
                 _voiceQrPopup.IsOpen = true;
 
                 // 后端 WS 未连接时无法声明配对码：不渲染二维码，仅提示（浮层保持打开展示文案）
-                if (!BackendWebSocketService.Instance.IsConnected)
+                if (!Composition.AppContainer.Resolve<BackendWebSocketService>().IsConnected)
                 {
                     _voiceQrImageRef.Source = null;
                     _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voiceBackendNotConnected");
