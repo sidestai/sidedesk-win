@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using SideDesk.Controls;
 using SideDesk.UI;
 
 namespace SideDesk;
@@ -51,20 +52,16 @@ public partial class AddCardDialog : Window
         }
     }
 
-    /// <summary>单个卡片类型按钮：彩色 emoji 图标 + 名称（样式共用 CardButtonStyle）</summary>
+    /// <summary>单个卡片类型按钮：矢量图标 + 名称（样式共用 CardButtonStyle）</summary>
     private Button BuildCardButton(CardEntry entry)
     {
         var btn = new Button { Style = (Style)FindResource("CardButtonStyle") };
 
         var content = new StackPanel { Orientation = Orientation.Horizontal };
-        // 彩色 emoji 必须用 Emoji.Wpf.TextBlock（普通 TextBlock 在 WPF 下只出单色轮廓）
-        content.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = entry.Icon,
-            FontSize = 20,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0)
-        });
+        // 图标是语义名 → UiIcons 取矢量图（红线 10：图标一律 SVG；原为彩色 emoji，见 issue #252）
+        var icon = UiIcons.Create(entry.Icon, 20);
+        icon.Margin = new Thickness(0, 0, 8, 0);
+        content.Children.Add(icon);
         content.Children.Add(new TextBlock
         {
             Text = entry.Name,
