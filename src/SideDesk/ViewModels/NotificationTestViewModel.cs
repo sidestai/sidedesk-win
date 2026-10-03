@@ -35,9 +35,9 @@ public sealed class NotificationTestViewModel : ViewModelBase
         Action<string, int?, string?>? updateProgress = null,
         Func<TimeSpan, Action, IDisposable>? tickerFactory = null)
     {
-        _enqueue = enqueue ?? (payload => NotificationService.Instance.Enqueue(payload));
+        _enqueue = enqueue ?? (payload => Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload));
         _updateProgress = updateProgress ?? ((groupId, progress, body) =>
-            NotificationService.Instance.UpdateProgress(groupId, progress, body));
+            Composition.AppContainer.Resolve<NotificationService>().UpdateProgress(groupId, progress, body));
         _ticker = tickerFactory ?? DispatcherTicker;
 
         SendCommand = new RelayCommand(parameter => Send(parameter as string ?? ""));

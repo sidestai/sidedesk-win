@@ -141,8 +141,8 @@ namespace SideDesk.Services
         public void RemoveForApplication(string applicationId)
         {
             if (string.IsNullOrEmpty(applicationId)) return;
-            NotificationService.Instance.RemoveById(JoinIdPrefix + applicationId);
-            NotificationService.Instance.RemoveById(InviteIdPrefix + applicationId);
+            Composition.AppContainer.Resolve<NotificationService>().RemoveById(JoinIdPrefix + applicationId);
+            Composition.AppContainer.Resolve<NotificationService>().RemoveById(InviteIdPrefix + applicationId);
         }
 
         #endregion
@@ -199,8 +199,8 @@ namespace SideDesk.Services
         /// </summary>
         private void EnqueueOrRepush(NotificationPayload payload)
         {
-            NotificationService.Instance.ForgetReadMarker(payload.Id);
-            NotificationService.Instance.RemoveById(payload.Id);
+            Composition.AppContainer.Resolve<NotificationService>().ForgetReadMarker(payload.Id);
+            Composition.AppContainer.Resolve<NotificationService>().RemoveById(payload.Id);
             lock (_seen) _seen.Remove(payload.Id);
             Framework.RuntimeLog.Debug($"[TeamNotify] repush team notification: {payload.Id}");
             Enqueue(payload);
@@ -215,9 +215,9 @@ namespace SideDesk.Services
                 _seen.Add(payload.Id);
             }
 
-            if (NotificationService.Instance.ContainsId(payload.Id)) return;
+            if (Composition.AppContainer.Resolve<NotificationService>().ContainsId(payload.Id)) return;
 
-            NotificationService.Instance.Enqueue(payload);
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload);
             Framework.RuntimeLog.Debug($"[TeamNotify] enqueued team notification: {payload.Id} (mode={payload.DisplayMode})");
         }
 

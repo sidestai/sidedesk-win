@@ -70,7 +70,7 @@ namespace SideDesk.Services
                         if (context != null)
                         {
                             var minutes = action.GetPayloadNumber("snoozeInterval", 5);
-                            NotificationService.Instance.Snooze(context, minutes);
+                            Composition.AppContainer.Resolve<NotificationService>().Snooze(context, minutes);
                         }
                         break;
 

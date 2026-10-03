@@ -51,7 +51,28 @@ Services.CloudSyncService.Instance.Start();   // 另有 575 / 686 两处重复
    `check-ui-decoupling` 的 `uiInstance` 计数**只减不增**。
 3. **登记只发生在 `App.OnStartup` 一处**。业务代码不得 `Register`（否则等于换了个名字的服务定位器）。
 
-### 4. 迁移顺序（分批，不一次性重构）
+### 4. 例外：被 XAML 静态绑定的**数据对象**保留静态实例
+
+`AppSettings` **不迁容器**。它有 9 处以上这样的绑定：
+
+```xml
+<Setter Property="Foreground" Value="{Binding Source={x:Static framework:AppSettings.Instance},
+                                        Path=FontColor, Mode=OneWay, Converter=...}" />
+```
+
+（换肤与外观管线，见 `Themes/Controls.xaml` 与 `Controls/NativeModePanel.xaml`。）`x:Static` 要求
+**静态可访问**的成员，把实例藏进容器会让这些绑定无处落笔 —— 而这条绑定链是已投产的。
+
+**判据**（不是「配置对象一律豁免」，而是看消费方形态）：
+
+- 该静态成员的**消费方是 XAML 绑定**，且它承担的是「绑定源（应用级数据）」职责 → **保留**静态实例，
+  并在声明处写一句为什么（如「换肤管线经 `{x:Static}` 绑定本实例，见 ADR-0025 §4」）；
+- 消费方是 **C# 代码**（哪怕是配置读取）→ 按本 ADR 迁容器，例如 `ApiKeyService` 的 token 读取走的是
+  `Application.Current as App).AppSettings`，与容器无关，不需要额外处理；
+- **服务**（有行为、有生命周期）→ 一律迁容器，不存在例外。
+
+换言之：这条纪律针对的是「服务定位」，不是「数据可达性」。`AppSettings` 属后者。
+### 5. 迁移顺序（分批，不一次性重构）
 
 按「改造风险从低到高」推进：
 

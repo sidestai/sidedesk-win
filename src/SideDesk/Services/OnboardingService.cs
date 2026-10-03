@@ -16,7 +16,7 @@ public static class OnboardingService
     public static void EnqueueAll(App app)
     {
         foreach (var payload in BuildSteps(app))
-            NotificationService.Instance.Enqueue(payload);
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload);
     }
 
     private static IEnumerable<NotificationPayload> BuildSteps(App app)

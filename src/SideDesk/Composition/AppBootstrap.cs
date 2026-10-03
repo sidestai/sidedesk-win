@@ -33,5 +33,7 @@ public static class AppBootstrap
         // 构造不启副作用（采集器与定时器由 Start() 起），按延迟构造登记
         AppContainer.Register(() => new WindowUsageService());
         AppContainer.Register(() => new ScreenTimeHourlyService());
+        // NotificationService：持通知队列/历史/稍后提醒定时器（有状态），按延迟构造登记
+        AppContainer.Register(() => new NotificationService());
     }
 }

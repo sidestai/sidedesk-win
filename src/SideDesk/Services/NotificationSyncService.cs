@@ -84,13 +84,13 @@ namespace SideDesk.Services
                 if (ct != null && ct.Type == JTokenType.Date) payload.Timestamp = ct.ToObject<DateTime>();
 
                 // 本地持久化已读但服务端仍未读（此前回传失败/旧数据）：以本地为准，并顺便回传对齐
-                if (!read && NotificationService.Instance.IsLocallyRead(payload.Id))
+                if (!read && Composition.AppContainer.Resolve<NotificationService>().IsLocallyRead(payload.Id))
                 {
                     read = true;
                     if (!string.IsNullOrEmpty(serverId)) toMarkRead.Add(serverId);
                 }
 
-                var existing = NotificationService.Instance.FindById(payload.Id);
+                var existing = Composition.AppContainer.Resolve<NotificationService>().FindById(payload.Id);
                 if (existing != null)
                 {
                     // 服务端重通知（如重复提交加入申请会新建一行并重新推送）：同 Id 但服务端行已换新且未读，
@@ -101,21 +101,21 @@ namespace SideDesk.Services
                     if (newerServerRow)
                     {
                         existing.ServerId = serverId;
-                        NotificationService.Instance.Bump(existing.Id, payload.Timestamp);
+                        Composition.AppContainer.Resolve<NotificationService>().Bump(existing.Id, payload.Timestamp);
                         continue;
                     }
                     if (string.IsNullOrEmpty(existing.ServerId)) existing.ServerId = serverId;
                     if (existing.IsRead && !read && !string.IsNullOrEmpty(serverId))
                         toMarkRead.Add(serverId); // 本地点过但服务端未读（回传失败/旧数据）：对齐一次
                     else if (!existing.IsRead && read)
-                        NotificationService.Instance.MarkRead(existing.Id); // 其他设备已读
+                        Composition.AppContainer.Resolve<NotificationService>().MarkRead(existing.Id); // 其他设备已读
                     continue;
                 }
 
                 payload.IsRead = read;
                 // 同步回来的历史只进通知中心：未读亮红点，不连环弹窗
                 payload.DisplayMode = NotificationDisplayMode.Silent;
-                NotificationService.Instance.Enqueue(payload);
+                Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload);
             }
 
             if (toMarkRead.Count > 0) _ = Instance.PostReadAsync(toMarkRead, all: false);
@@ -131,8 +131,8 @@ namespace SideDesk.Services
             if (payload == null) return;
             payload.ServerId = (string?)data["notificationId"];
             payload.DisplayMode = NotificationDisplayMode.Silent;
-            if (NotificationService.Instance.ContainsId(payload.Id)) return;
-            NotificationService.Instance.Enqueue(payload);
+            if (Composition.AppContainer.Resolve<NotificationService>().ContainsId(payload.Id)) return;
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload);
         }
 
         #endregion
@@ -143,7 +143,7 @@ namespace SideDesk.Services
         public void MarkRead(NotificationPayload? n)
         {
             if (n == null || n.IsRead) return;
-            NotificationService.Instance.MarkRead(n.Id);
+            Composition.AppContainer.Resolve<NotificationService>().MarkRead(n.Id);
             if (!string.IsNullOrEmpty(n.ServerId))
                 _ = PostReadAsync(new List<string> { n.ServerId! }, all: false);
         }
