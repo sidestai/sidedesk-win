@@ -439,7 +439,7 @@ internal sealed class WindowsSeam : IWindowsSeam
             string pluginName = Lang.T("common.plugins");
             if (!string.IsNullOrEmpty(panel.PluginId))
             {
-                var p = Services.Plugins.PluginLoaderService.Instance.GetPlugin(panel.PluginId);
+                var p = Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().GetPlugin(panel.PluginId);
                 if (p != null) pluginName = p.Config.DisplayName;
             }
             return string.IsNullOrEmpty(panel.Title) ? pluginName : panel.Title;

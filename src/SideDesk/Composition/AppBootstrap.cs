@@ -1,5 +1,6 @@
 using SideDesk.Services;
 using SideDesk.Services.UI;
+using SideDesk.Services.Plugins;
 
 namespace SideDesk.Composition;
 
@@ -43,5 +44,7 @@ public static class AppBootstrap
         AppContainer.Register(() => new WebSocketServerService());
         // TeamService：团队/协作后端接口
         AppContainer.Register(() => new TeamService());
+        // PluginLoaderService：构造探测插件目录并订阅宿主配置变更（有副作用），按延迟构造登记
+        AppContainer.Register(() => new PluginLoaderService());
     }
 }

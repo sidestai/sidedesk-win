@@ -82,7 +82,7 @@ public static class PluginMarketBridge
     {
         try
         {
-            var configs = PluginLoaderService.Instance.ScanAllPluginConfigs();
+            var configs = Composition.AppContainer.Resolve<PluginLoaderService>().ScanAllPluginConfigs();
             var list = configs.ConvertAll(c => new { id = c.Id, version = c.Version, name = c.Name });
             return Newtonsoft.Json.JsonConvert.SerializeObject(list);
         }
@@ -161,7 +161,7 @@ public static class PluginMarketBridge
     /// </summary>
     private static async Task InstallFromZipFileAsync(string zipPath, string notifyTitle)
     {
-        var pluginsDir = PluginLoaderService.Instance.PluginsDirectory;
+        var pluginsDir = Composition.AppContainer.Resolve<PluginLoaderService>().PluginsDirectory;
         // 解压到 plugins 目录内的暂存目录（同卷）：目标目录名取决于 zip 内 plugin.json，
         // 需先解压校验再 Move 到位；同卷 Move 不会跨卷失败，也不会把未校验内容暴露给插件扫描
         var stagingDir = System.IO.Path.Combine(pluginsDir, $".staging_{Guid.NewGuid():N}");
@@ -199,8 +199,8 @@ public static class PluginMarketBridge
 
             // 3. 目标目录：plugins/<插件ID>；已装同 ID 插件先卸载并清理旧目录
             var folderName = SanitizeDirName(cfg.Id);
-            var targetDir = System.IO.Path.Combine(PluginLoaderService.Instance.PluginsDirectory, folderName);
-            await DispatcherInvoke(() => PluginLoaderService.Instance.UnloadPlugin(cfg.Id));
+            var targetDir = System.IO.Path.Combine(Composition.AppContainer.Resolve<PluginLoaderService>().PluginsDirectory, folderName);
+            await DispatcherInvoke(() => Composition.AppContainer.Resolve<PluginLoaderService>().UnloadPlugin(cfg.Id));
             GC.Collect();
             GC.WaitForPendingFinalizers();
             await Task.Delay(200);
@@ -210,7 +210,7 @@ public static class PluginMarketBridge
             // 4. 同卷移动到最终目录并加载
             MoveDirectory(pluginRoot, targetDir);
             LoadedPlugin? loaded = null;
-            await DispatcherInvoke(() => loaded = PluginLoaderService.Instance.LoadDevPlugin(targetDir));
+            await DispatcherInvoke(() => loaded = Composition.AppContainer.Resolve<PluginLoaderService>().LoadDevPlugin(targetDir));
 
             if (loaded != null)
                 Notify(true, Framework.Lang.TF("market.pluginInstalledSuccess", loaded.Config.DisplayName), notifyTitle);

@@ -228,7 +228,7 @@ namespace SideDesk
             // 加载外部插件
             try
             {
-                Services.Plugins.PluginLoaderService.Instance.LoadAllPlugins(AppSettings.DisabledPlugins);
+                Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().LoadAllPlugins(AppSettings.DisabledPlugins);
             }
             catch (Exception ex)
             {
@@ -1731,7 +1731,7 @@ namespace SideDesk
             // 编译前先卸载同名插件（必须在 UI 线程执行，因为要从可视化树移除插件 UI）
             await Dispatcher.InvokeAsync(() =>
             {
-                Services.Plugins.PluginLoaderService.Instance.UnloadPlugin(request.PluginId);
+                Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().UnloadPlugin(request.PluginId);
             });
             // Unload 是异步的，触发 GC 并等待文件锁释放
             GC.Collect();
@@ -1757,7 +1757,7 @@ namespace SideDesk
                 var pluginDir = System.IO.Path.GetDirectoryName(result.OutputPath)!;
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    Services.Plugins.PluginLoaderService.Instance.LoadDevPlugin(pluginDir);
+                    Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().LoadDevPlugin(pluginDir);
                 });
             }
         }
@@ -1765,7 +1765,7 @@ namespace SideDesk
         /// <summary>处理插件列表请求</summary>
         private async void HandlePluginList(Guid clientId)
         {
-            var plugins = Services.Plugins.PluginLoaderService.Instance.Plugins
+            var plugins = Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().Plugins
                 .Select(p => new
                 {
                     id = p.Config.Id,
@@ -1790,8 +1790,8 @@ namespace SideDesk
         private async void HandlePluginLoad(Guid clientId, Newtonsoft.Json.Linq.JObject obj)
         {
             var pluginId = (string?)obj["pluginId"] ?? "";
-            Services.Plugins.PluginLoaderService.Instance.LoadAllPlugins(AppSettings.DisabledPlugins);
-            var plugin = Services.Plugins.PluginLoaderService.Instance.GetPlugin(pluginId);
+            Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().LoadAllPlugins(AppSettings.DisabledPlugins);
+            var plugin = Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().GetPlugin(pluginId);
 
             var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
             {
@@ -1808,7 +1808,7 @@ namespace SideDesk
         {
             var pluginId = (string?)obj["pluginId"] ?? "";
             // 当前简化处理：重新加载所有插件（待实现单独卸载）
-            Services.Plugins.PluginLoaderService.Instance.LoadAllPlugins(AppSettings.DisabledPlugins);
+            Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().LoadAllPlugins(AppSettings.DisabledPlugins);
 
             var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
             {
@@ -1828,7 +1828,7 @@ namespace SideDesk
 
             Dispatcher.InvokeAsync(() =>
             {
-                var loader = Services.Plugins.PluginLoaderService.Instance;
+                var loader = Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>();
 
                 // 插件未加载时（如测试窗口关闭后 DLL 已卸载），自动从 plugin_dev 目录重新加载
                 if (loader.GetPlugin(pluginId) == null)

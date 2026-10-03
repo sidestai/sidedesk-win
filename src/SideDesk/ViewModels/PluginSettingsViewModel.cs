@@ -75,7 +75,7 @@ public sealed class PluginRowViewModel : ViewModelBase
 
 /// <summary>
 /// 插件域接缝（[UI-2] #72 Stage 4d 第二批）：页面 ViewModel 不直接摸
-/// <c>PluginLoaderService.Instance</c> / <c>AppSettings</c> / <c>PluginMarketBridge</c>，
+/// <c>Composition.AppContainer.Resolve<PluginLoaderService>()</c> / <c>AppSettings</c> / <c>PluginMarketBridge</c>，
 /// 单测替换成替身即可验证启停、删除、导入的分支；真实实现见 <see cref="PluginAdminSeam"/>。
 /// </summary>
 public interface IPluginAdminSeam
@@ -113,7 +113,7 @@ public sealed class PluginAdminSeam : IPluginAdminSeam
 {
     private static Settings AppSettings => ((App)System.Windows.Application.Current).AppSettings;
 
-    public List<PluginConfig> ScanAll() => PluginLoaderService.Instance.ScanAllPluginConfigs();
+    public List<PluginConfig> ScanAll() => Composition.AppContainer.Resolve<PluginLoaderService>().ScanAllPluginConfigs();
 
     public HashSet<string> DisabledIds() => AppSettings.DisabledPlugins;
 
@@ -124,13 +124,13 @@ public sealed class PluginAdminSeam : IPluginAdminSeam
         else disabled.Add(id);
         AppSettings.Save();
 
-        PluginLoaderService.Instance.UnloadAll();
-        PluginLoaderService.Instance.LoadAllPlugins(disabled);
+        Composition.AppContainer.Resolve<PluginLoaderService>().UnloadAll();
+        Composition.AppContainer.Resolve<PluginLoaderService>().LoadAllPlugins(disabled);
     }
 
     public void Unload(string id)
     {
-        try { PluginLoaderService.Instance.UnloadPlugin(id); } catch { }
+        try { Composition.AppContainer.Resolve<PluginLoaderService>().UnloadPlugin(id); } catch { }
     }
 
     public void ForgetDisabled(string id)
