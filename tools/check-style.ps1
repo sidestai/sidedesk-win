@@ -8,9 +8,15 @@
 #   [3] 文本元素前景色（WARN 级报告）：C# 构造的 TextBlock 初始化块及其后 14 行内既无
 #       Foreground 也无 SetResourceReference(ForegroundProperty) 时报出——这类元素只能靠继承，
 #       宿主底色一变就破相（#83 语音面板热键行即此形态）
+#   [4] 彩色 emoji 图标位（只减不增，红线 10 / issue #252）：**字符串字面量**里的彩色 emoji 按文件计数，
+#       超过 tools/emoji-baseline.json 即 ERROR（新文件出现即 ERROR）。注释里的 ✅/⚠ 不算（不在字面量内）；
+#       \uXXXX / \UXXXXXXXX 转义等价计数。✕ ✎ ✏ ✓ ◆ 等文本字形刻意不算（不是彩色 emoji）。
+#       重新生成基线：-UpdateBaseline
 # 退出码：ERROR>0 → 1（WARN 不阻断，作为报告供人审）
 # 用法：powershell -ExecutionPolicy Bypass -File tools/check-style.ps1
 # =============================================================================
+param([switch]$UpdateBaseline)
+
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -30,7 +36,7 @@ function Get-XamlKeys([string]$path) {
 }
 
 # ---------------------------------------------------------------------------
-Write-Host '[1/3] 主题键对称性（Dark ↔ Light）...'
+Write-Host '[1/4] 主题键对称性（Dark ↔ Light）...'
 $darkPath = Join-Path $SrcDir 'Themes\DarkTheme.xaml'
 $lightPath = Join-Path $SrcDir 'Themes\LightTheme.xaml'
 $dark = Get-XamlKeys $darkPath
@@ -42,7 +48,7 @@ foreach ($k in $darkOnly) { $errors.Add("DarkTheme.xaml 有而 LightTheme.xaml �
 foreach ($k in $lightOnly) { $errors.Add("LightTheme.xaml 有而 DarkTheme.xaml 无的键：$k（换肤后该键引用处静默回退）") }
 
 # ---------------------------------------------------------------------------
-Write-Host '[2/3] 代码引用键存在性 ...'
+Write-Host '[2/4] 代码引用键存在性 ...'
 $allXamlKeys = New-Object System.Collections.Generic.HashSet[string]
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.xaml')) {
     foreach ($k in (Get-XamlKeys $f.FullName)) { [void]$allXamlKeys.Add($k) }
@@ -73,7 +79,7 @@ foreach ($k in $missing) {
 }
 
 # ---------------------------------------------------------------------------
-Write-Host '[3/3] C# 构造文本元素的前景色（WARN 级）...'
+Write-Host '[3/4] C# 构造文本元素的前景色（WARN 级）...'
 $rxCtor = [regex]'new\s+(?:Emoji\.Wpf\.|System\.Windows\.Controls\.)?TextBlock\s*[\{\r]'
 $warnCount = 0
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
@@ -89,6 +95,80 @@ foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
     }
 }
 Write-Host ("    无显式前景色的构造点：{0} 处" -f $warnCount)
+
+# ---------------------------------------------------------------------------
+Write-Host '[4/4] 彩色 emoji 图标位（只减不增；红线 10 / issue #252）...'
+# 判据：1F000–1FAFF 整块 + 少数 BMP 彩色字形（下方集合）。只看字符串字面量，注释天然不计。
+$EmojiBaselinePath = Join-Path $Root 'tools\emoji-baseline.json'
+$rxString = [regex]'"([^"\\]|\\.)*"'
+$rxEsc = [regex]'\\(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))'
+$emojiSingles = @(0x2601, 0x26A1, 0x2705, 0x2714, 0x23F1, 0x23F3, 0x2328, 0x2B50)
+function Test-EmojiCp([int]$cp) {
+    if ($cp -ge 0x1F000 -and $cp -le 0x1FAFF) { return $true }
+    return ($emojiSingles -contains $cp)
+}
+function Get-EmojiCount([string]$text) {
+    $n = 0
+    foreach ($m in $rxString.Matches($text)) {
+        $s = $m.Value
+        for ($i = 0; $i -lt $s.Length; $i++) {
+            $c = [int]$s[$i]
+            if ($c -ge 0xD800 -and $c -le 0xDBFF -and ($i + 1) -lt $s.Length) {
+                $lo = [int]$s[$i + 1]
+                if ($lo -ge 0xDC00 -and $lo -le 0xDFFF) {
+                    $cp = 0x10000 + (($c - 0xD800) * 0x400) + ($lo - 0xDC00)
+                    if (Test-EmojiCp $cp) { $n++ }
+                    $i++
+                    continue
+                }
+            }
+            if (Test-EmojiCp $c) { $n++ }
+        }
+        foreach ($e in $rxEsc.Matches($s)) {
+            $hex = if ($e.Groups[1].Success) { $e.Groups[1].Value } else { $e.Groups[2].Value }
+            if (Test-EmojiCp ([Convert]::ToInt32($hex, 16))) { $n++ }
+        }
+    }
+    return $n
+}
+# 豁免：文件内容**本身就是 emoji 数据**（选择器调色板 / 表情表），不是"图标位"——理应随需要增长。
+# 目前只有一处（emoji 输入框的调色板）。新增豁免必须在此写明理由，不豁免就进基线（只减不增）。
+$emojiExempt = @('src/SideDesk/Controls/EmojiTextBox.xaml.cs')
+$emojiCounts = [ordered]@{}
+foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
+    if ($f.FullName -match '\\(bin|obj)\\') { continue }
+    if ($emojiExempt -contains (Rel $f.FullName)) { continue }
+    $c = Get-EmojiCount (Read-Utf8 $f.FullName)
+    if ($c -gt 0) { $emojiCounts[(Rel $f.FullName)] = $c }
+}
+$emojiTotal = 0
+foreach ($v in $emojiCounts.Values) { $emojiTotal += $v }
+Write-Host ("    含彩色 emoji 的文件 {0} 个，共 {1} 处" -f $emojiCounts.Count, $emojiTotal)
+
+if ($UpdateBaseline) {
+    $payload = [ordered]@{
+        '_readme' = 'check-style.ps1 规则 [4] 生成的彩色 emoji 基线（只减不增，红线 10 / issue #252）。重新生成：-UpdateBaseline'
+        'generatedAt' = (Get-Date -Format 'yyyy-MM-dd')
+        'rule' = '字符串字面量内的彩色 emoji（1F000-1FAFF + 少数 BMP 彩色字形 + \\uXXXX/\\UXXXXXXXX 转义等价计数）'
+        'files' = $emojiCounts
+    }
+    ($payload | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $EmojiBaselinePath -Encoding UTF8
+    Write-Host ("    emoji 基线已更新：{0}（{1} 个文件 / {2} 处）" -f (Rel $EmojiBaselinePath), $emojiCounts.Count, $emojiTotal)
+}
+elseif (-not (Test-Path $EmojiBaselinePath)) {
+    $errors.Add('emoji 基线缺失：先跑 check-style.ps1 -UpdateBaseline 并提交 tools/emoji-baseline.json')
+}
+else {
+    $eb = (Read-Utf8 $EmojiBaselinePath) | ConvertFrom-Json
+    $known = @($eb.files.PSObject.Properties.Name)
+    foreach ($k in @($emojiCounts.Keys)) {
+        $base = 0
+        if ($known -contains $k) { $base = [int]$eb.files.$k }
+        if ($emojiCounts[$k] -gt $base) {
+            $errors.Add(("{0} 彩色 emoji 图标位 {1} 处 > 基线 {2}（红线 10：图标一律 SVG，新增请用 Controls/UiIcons，issue #252）" -f $k, $emojiCounts[$k], $base))
+        }
+    }
+}
 
 # ---------------------------------------------------------------------------
 Write-Host ''

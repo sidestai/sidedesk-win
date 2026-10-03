@@ -18,4 +18,6 @@ namespace SideDesk.UI;
 /// </summary>
 public sealed record CardCategory(string Label, IReadOnlyList<CardEntry> Entries);
 
+/// <summary>目录项。<paramref name="Icon"/> 是**语义图标名**（<see cref="Controls.UiIcons"/> 取矢量图），
+/// 不是字形本身 —— 红线 10（图标一律 SVG）下的形态，见 issue #252。</summary>
 public sealed record CardEntry(string Icon, string Name, Action OnClick);
