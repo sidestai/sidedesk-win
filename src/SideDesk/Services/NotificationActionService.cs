@@ -164,7 +164,7 @@ namespace SideDesk.Services
             }
 
             Framework.RuntimeLog.Debug($"[NotificationAction] team {(isInvite ? "invite" : "apply")} {applicationId} {decision}ed");
-            TeamNotificationService.Instance.RemoveForApplication(applicationId);
+            Composition.AppContainer.Resolve<TeamNotificationService>().RemoveForApplication(applicationId);
             // 接受邀请才改变本人成员关系（需重建团队切换下拉）；管理员审批他人申请只刷新团队页列表
             (Application.Current as App)?.NotifySettingsTeamChanged(membershipChanged: isInvite && accepted);
         }

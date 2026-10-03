@@ -142,7 +142,7 @@ public sealed class VariableSetService
         {
             var fetched = new List<VariableSet>();
             // 个人作用域
-            var mine = await DataVariableService.Instance.ListSetsAsync(null).ConfigureAwait(false);
+            var mine = await Composition.AppContainer.Resolve<DataVariableService>().ListSetsAsync(null).ConfigureAwait(false);
             if (mine != null)
                 foreach (var s in mine)
                     fetched.Add(ToSet(s, null, null));
@@ -152,7 +152,7 @@ public sealed class VariableSetService
             {
                 foreach (var t in teams)
                 {
-                    var list = await DataVariableService.Instance.ListSetsAsync(t.Id).ConfigureAwait(false);
+                    var list = await Composition.AppContainer.Resolve<DataVariableService>().ListSetsAsync(t.Id).ConfigureAwait(false);
                     if (list == null) continue;
                     foreach (var s in list)
                         fetched.Add(ToSet(s, t.Id, t.Name));

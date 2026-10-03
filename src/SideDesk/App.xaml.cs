@@ -1739,7 +1739,7 @@ namespace SideDesk
             await Task.Delay(300);
 
             // 在线程池执行编译，避免阻塞 UI
-            var result = await Task.Run(() => Services.Plugins.PluginBuildService.Instance.Build(request));
+            var result = await Task.Run(() => Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().Build(request));
 
             var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
             {
@@ -1835,7 +1835,7 @@ namespace SideDesk
                 {
                     var assemblyName = pluginId.Replace("-", "_").Replace(" ", "_");
                     var devDir = System.IO.Path.Combine(
-                        Services.Plugins.PluginBuildService.Instance.PluginsOutputDir, assemblyName);
+                        Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().PluginsOutputDir, assemblyName);
                     if (System.IO.Directory.Exists(devDir))
                         loader.LoadDevPlugin(devDir);
                 }
@@ -1853,7 +1853,7 @@ namespace SideDesk
 
             var assemblyName = pluginId.Replace("-", "_").Replace(" ", "_");
             var pluginDir = System.IO.Path.Combine(
-                Services.Plugins.PluginBuildService.Instance.PluginsOutputDir, assemblyName);
+                Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().PluginsOutputDir, assemblyName);
 
             if (!System.IO.Directory.Exists(pluginDir))
             {
@@ -1925,7 +1925,7 @@ namespace SideDesk
         /// <summary>处理开发项目列表请求：扫描 plugin_dev 目录</summary>
         private async void HandlePluginDevList(Guid clientId)
         {
-            var devDir = Services.Plugins.PluginBuildService.Instance.PluginsOutputDir;
+            var devDir = Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().PluginsOutputDir;
             var projects = new System.Collections.Generic.List<object>();
 
             if (System.IO.Directory.Exists(devDir))
@@ -1967,7 +1967,7 @@ namespace SideDesk
             var dirName = (string?)obj["dirName"] ?? "";
             if (string.IsNullOrEmpty(dirName)) return;
 
-            var devDir = Services.Plugins.PluginBuildService.Instance.PluginsOutputDir;
+            var devDir = Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().PluginsOutputDir;
             var projectDir = System.IO.Path.Combine(devDir, dirName);
 
             if (!System.IO.Directory.Exists(projectDir))

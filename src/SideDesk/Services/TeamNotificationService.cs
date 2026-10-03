@@ -16,8 +16,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class TeamNotificationService
     {
-        private static readonly Lazy<TeamNotificationService> _instance = new(() => new TeamNotificationService());
-        public static TeamNotificationService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 5）
 
         /// <summary>加入申请（管理员视角）通知 ID 前缀（NotificationSyncService 复用同一规则保证去重）</summary>
         internal const string JoinIdPrefix = "team-apply-";
@@ -28,7 +28,7 @@ namespace SideDesk.Services
         /// <summary>本次运行内已入队过的申请/邀请 ID：防止 WS 重复推送或多次补拉造成重复条目</summary>
         private readonly HashSet<string> _seen = new();
 
-        private TeamNotificationService() { }
+        internal TeamNotificationService() { }
 
         #region WS 实时事件入队
 

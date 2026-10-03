@@ -204,7 +204,7 @@ public partial class App : Application
                     foreach (var s in selectors)
                     {
                         bool available;
-                        try { available = await Services.DataVariableService.Instance.CheckAsync(s.VarKey, teamId); }
+                        try { available = await Composition.AppContainer.Resolve<Services.DataVariableService>().CheckAsync(s.VarKey, teamId); }
                         catch { available = true; }
                         if (!available)
                         {

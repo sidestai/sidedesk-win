@@ -49,5 +49,11 @@ public static class AppBootstrap
         // BackendWebSocketService：后端 WS 长连接（登录态 / 访客态各自 Start，自动重连 + 心跳）；
         // 构造本身不建连接，按延迟构造登记 —— 与既有 12 个服务同形
         AppContainer.Register(() => new BackendWebSocketService());
+        // TeamNotificationService / PluginBuildService / FocusWatchService / DataVariableService：
+        // 团队通知 / 插件编译 / 焦点监视 / 数据变量（构造无副作用者按延迟构造登记）
+        AppContainer.Register(() => new TeamNotificationService());
+        AppContainer.Register(() => new PluginBuildService());
+        AppContainer.Register(() => new FocusWatchService());
+        AppContainer.Register(() => new DataVariableService());
     }
 }
