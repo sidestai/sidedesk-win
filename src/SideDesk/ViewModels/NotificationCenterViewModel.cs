@@ -14,7 +14,7 @@ namespace SideDesk.ViewModels;
 /// 通知中心窗口（[UI-2] #72 Stage 4b）的 ViewModel：把通知历史映射成可绑定条目 + 命令。
 /// <para>
 /// 改造前这里是 354 行命令式 code-behind：手工 <c>new TextBlock</c>、用事件闭包直取
-/// <c>NotificationService.Instance</c> / <c>NotificationSyncService.Instance</c>。现在取数、
+/// <c>Composition.AppContainer.Resolve<NotificationService>()</c> / <c>NotificationSyncService.Instance</c>。现在取数、
 /// 已读回传、清空、动作执行、变更订阅**全部经构造参数注入**（默认指向真实单例），
 /// 单测据此脱离 WPF、通知服务与网络。
 /// </para>
@@ -36,11 +36,11 @@ public sealed class NotificationCenterViewModel : ViewModelBase, IDisposable
     private bool _isEmpty = true;
     private bool _disposed;
 
-    /// <param name="historyProvider">取通知历史；默认 <c>NotificationService.Instance.History</c></param>
+    /// <param name="historyProvider">取通知历史；默认 <c>Composition.AppContainer.Resolve<NotificationService>().History</c></param>
     /// <param name="clearAll">清空历史（本地 + 服务端）；默认两者同清，避免下次同步把已清条目拉回来</param>
     /// <param name="markRead">标记单条已读（本地 + 回传服务端）；默认 <c>NotificationSyncService.Instance.MarkRead</c></param>
     /// <param name="executeAction">执行通知动作；默认 <see cref="NotificationActionService.ExecuteAsync"/></param>
-    /// <param name="subscribeChanged">订阅历史变更；默认挂 <c>NotificationService.Instance.HistoryChanged</c></param>
+    /// <param name="subscribeChanged">订阅历史变更；默认挂 <c>Composition.AppContainer.Resolve<NotificationService>().HistoryChanged</c></param>
     /// <param name="unsubscribeChanged">退订历史变更；默认摘同一个事件</param>
     /// <param name="dispatch">把回调切回 UI 线程；默认走 <c>Application.Current.Dispatcher</c>（无 Application 时直接调用）</param>
     public NotificationCenterViewModel(
@@ -52,12 +52,12 @@ public sealed class NotificationCenterViewModel : ViewModelBase, IDisposable
         Action<Action>? unsubscribeChanged = null,
         Action<Action>? dispatch = null)
     {
-        _historyProvider = historyProvider ?? (() => NotificationService.Instance.History);
+        _historyProvider = historyProvider ?? (() => Composition.AppContainer.Resolve<NotificationService>().History);
         _clearAll = clearAll ?? DefaultClearAll;
         _markRead = markRead ?? (n => NotificationSyncService.Instance.MarkRead(n));
         _executeAction = executeAction ?? ((action, context) => NotificationActionService.ExecuteAsync(action, context));
-        _subscribeChanged = subscribeChanged ?? (h => NotificationService.Instance.HistoryChanged += h);
-        _unsubscribeChanged = unsubscribeChanged ?? (h => NotificationService.Instance.HistoryChanged -= h);
+        _subscribeChanged = subscribeChanged ?? (h => Composition.AppContainer.Resolve<NotificationService>().HistoryChanged += h);
+        _unsubscribeChanged = unsubscribeChanged ?? (h => Composition.AppContainer.Resolve<NotificationService>().HistoryChanged -= h);
         _dispatch = dispatch ?? DefaultDispatch;
 
         _onHistoryChanged = () => _dispatch(Refresh);
@@ -166,7 +166,7 @@ public sealed class NotificationCenterViewModel : ViewModelBase, IDisposable
     /// <summary>清空历史 + 服务端同清（避免下次同步把已清条目拉回来）</summary>
     private static void DefaultClearAll()
     {
-        NotificationService.Instance.ClearHistory();
+        Composition.AppContainer.Resolve<NotificationService>().ClearHistory();
         NotificationSyncService.Instance.ClearServer();
     }
 

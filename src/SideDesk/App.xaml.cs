@@ -319,10 +319,10 @@ namespace SideDesk
             // 订阅通知服务事件：队列就绪的通知转发到所有已加载的主窗口渲染
             try
             {
-                Services.NotificationService.Instance.NotificationReady -= OnNotificationReady;
-                Services.NotificationService.Instance.NotificationReady += OnNotificationReady;
-                Services.NotificationService.Instance.NotificationUpdated -= OnNotificationUpdated;
-                Services.NotificationService.Instance.NotificationUpdated += OnNotificationUpdated;
+                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationReady -= OnNotificationReady;
+                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationReady += OnNotificationReady;
+                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationUpdated -= OnNotificationUpdated;
+                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationUpdated += OnNotificationUpdated;
             }
             catch (Exception ex)
             {

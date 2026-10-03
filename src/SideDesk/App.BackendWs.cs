@@ -288,7 +288,7 @@ public partial class App : Application
                 {
                     // 富通知推送：解析载荷并入队（NotificationService 负责限流/分组/显示）
                     var payload = Models.NotificationPayload.FromJson(data);
-                    Services.NotificationService.Instance.Enqueue(payload);
+                    Composition.AppContainer.Resolve<Services.NotificationService>().Enqueue(payload);
                 }
                 else if (evt == "notification_progress" && data != null)
                 {
@@ -296,7 +296,7 @@ public partial class App : Application
                     var groupId = (string?)data["group_id"] ?? "";
                     var progress = (int?)data["progress"];
                     var body = (string?)data["body"];
-                    Services.NotificationService.Instance.UpdateProgress(groupId, progress, body);
+                    Composition.AppContainer.Resolve<Services.NotificationService>().UpdateProgress(groupId, progress, body);
                 }
                 else if (evt == "team_row_updated" && data != null)
                 {

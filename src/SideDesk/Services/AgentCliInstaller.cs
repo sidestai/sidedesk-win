@@ -184,7 +184,7 @@ public static class AgentCliInstaller
     {
         try
         {
-            NotificationService.Instance.Enqueue(new Models.NotificationPayload
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(new Models.NotificationPayload
             {
                 Title = title,
                 GroupId = groupId,

@@ -63,8 +63,8 @@ namespace SideDesk
             Loaded += MainWindow_Loaded;
 
             // 未读红点：通知中心数据变化（新增/已读/清空/移除）时刷新更多按钮与「通知中心」菜单项的未读标记
-            Services.NotificationService.Instance.HistoryChanged += OnNotificationHistoryChanged;
-            Closed += (s, e) => Services.NotificationService.Instance.HistoryChanged -= OnNotificationHistoryChanged;
+            Composition.AppContainer.Resolve<Services.NotificationService>().HistoryChanged += OnNotificationHistoryChanged;
+            Closed += (s, e) => Composition.AppContainer.Resolve<Services.NotificationService>().HistoryChanged -= OnNotificationHistoryChanged;
             // 气泡浮窗随属主关闭（避免主窗口关了浮窗还悬在屏幕上）
             Closed += (s, e) => { try { _bubbleWindow?.Close(); } catch { /* 已关闭则忽略 */ } _bubbleWindow = null; };
 
@@ -344,7 +344,7 @@ namespace SideDesk
         /// </summary>
         private void UpdateUnreadBadge()
         {
-            var visibility = Services.NotificationService.Instance.UnreadCount > 0
+            var visibility = Composition.AppContainer.Resolve<Services.NotificationService>().UnreadCount > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             if (moreUnreadDot != null) moreUnreadDot.Visibility = visibility;
@@ -1655,7 +1655,7 @@ namespace SideDesk
             holder.Card.BeginAnimation(OpacityProperty, fadeOut);
 
             _richCards.Remove(holder.Payload.Id);
-            NotificationService.Instance.OnNotificationDismissed(holder.Payload);
+            Composition.AppContainer.Resolve<NotificationService>().OnNotificationDismissed(holder.Payload);
         }
 
         /// <summary>构建富通知卡片 UI</summary>
@@ -2009,7 +2009,7 @@ namespace SideDesk
             }
 
             // 统一在关闭时释放显示槽位（无论按钮/✕/clickMain 关闭）
-            dialog.Closed += (s, e) => NotificationService.Instance.OnNotificationDismissed(n);
+            dialog.Closed += (s, e) => Composition.AppContainer.Resolve<NotificationService>().OnNotificationDismissed(n);
             dialog.ShowDialog();
         }
 

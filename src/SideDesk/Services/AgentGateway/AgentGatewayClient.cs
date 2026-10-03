@@ -417,7 +417,7 @@ public static class AgentGatewayClient
         var command = npm == null ? null : AgentCliInstaller.BuildCommandLine(npm);
         try
         {
-            NotificationService.Instance.Enqueue(new Models.NotificationPayload
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(new Models.NotificationPayload
             {
                 Title = Framework.Lang.T("agent.task.noAgent"),
                 Body = command == null
@@ -441,7 +441,7 @@ public static class AgentGatewayClient
     {
         try
         {
-            NotificationService.Instance.Enqueue(new Models.NotificationPayload
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(new Models.NotificationPayload
             {
                 Title = title,
                 GroupId = groupId,

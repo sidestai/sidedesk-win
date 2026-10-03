@@ -14,9 +14,6 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class NotificationService
     {
-        private static readonly Lazy<NotificationService> _instance = new(() => new NotificationService());
-        public static NotificationService Instance => _instance.Value;
-
         /// <summary>最大同时显示的通知数量</summary>
         public const int MaxConcurrent = 3;
 
@@ -62,7 +59,8 @@ namespace SideDesk.Services
         /// <summary>通知中心数据变更时触发（新增/已读/清空）</summary>
         public event Action? HistoryChanged;
 
-        private NotificationService() { }
+        /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造只建队列/历史/锁，定时器按需创建。</summary>
+        internal NotificationService() { }
 
         /// <summary>
         /// 通知入队（线程安全）。
