@@ -115,6 +115,17 @@
       "bindable": {},
       "events": []
     },
+    "CheckInBoard": {
+      "summary": "打卡按钮网格（宿主自绘节点，首个网格形制）：按列数铺开的圆角按钮（底色/描边由数据色派生）/ 四种样式 / 当日计数徽标（仅文字样式内联、其余右上角叠加）/ 整卡悬停提示自包含。**打卡、编辑/删除对话框、列数与样式菜单、空态提示都不在这里** —— 由宿主按位置 Wire（Rows[i] ↔ items[i]），点击后原地刷新徽标",
+      "children": false,
+      "props": {
+        "items": "any",
+        "columnCount": "number",
+        "buttonStyle": { "kind": "choice", "values": ["TextOnly", "IconOnly", "IconTextVertical", "IconTextHorizontal"] }
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,

@@ -34,6 +34,7 @@ public static partial class UiRenderer
         "WebView" => RenderWebView(node, ctx, here),
         "ClipboardBoard" => RenderClipboardBoard(node, ctx, here),
         "ClipboardHistoryBoard" => RenderClipboardHistoryBoard(node, ctx, here),
+        "CheckInBoard" => RenderCheckInBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -285,5 +286,30 @@ public static partial class UiRenderer
         if (view is FrameworkElement el && el.Tag is Nodes.ClipboardHistoryNode board)
             board.Rebuild(items);
         return view;
+    }
+
+    /// <summary>打卡按钮网格宿主节点：items 类型直通 + 列数 + 样式；按钮视觉在节点里，
+    /// 打卡/编辑/删除与两个设置菜单归宿主。</summary>
+    private static UIElement RenderCheckInBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.CheckInItem>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<CheckInItem> 的路径（数据源未提供或类型不符）");
+
+        var columns = 1;
+        if (Prop(node, "columnCount") is { Length: > 0 } c)
+        {
+            var raw = c[0] == '{'
+                ? (ctx.Resolve(c[1..^1], out var cv) ? cv?.ToString() ?? "1" : "1")
+                : c;
+            columns = (int)Num(raw, 1);
+        }
+
+        var style = "IconTextVertical";
+        if (Prop(node, "buttonStyle") is { Length: > 0 } s)
+            style = s[0] == '{'
+                ? (ctx.Resolve(s[1..^1], out var sv) ? sv?.ToString() ?? style : style)
+                : s;
+
+        return Nodes.CheckInBoardNode.Create(items, columns, style);
     }
 }

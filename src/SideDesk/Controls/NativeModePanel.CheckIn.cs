@@ -7,6 +7,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using SideDesk.Models;
+using SideDesk.UI.Yaml;
+using SideDesk.UI.Yaml.Cards;
+using SideDesk.UI.Yaml.Nodes;
 
 namespace SideDesk.Controls
 {
@@ -57,25 +60,37 @@ namespace SideDesk.Controls
         {
             item.CheckInItems ??= new List<CheckInItem>();
 
-            var container = new StackPanel();
+            var source = new CheckInSource(item);
+            var view = UiCardHost.Build("checkin", source, null, out var reason);
 
-            if (item.CheckInItems.Count == 0)
+            UIElement content;
+            if (view == null)
             {
-                // 空态：点击提示直接打开添加弹窗
-                container.Children.Add(BuildEmptyAddTip(
-                    Framework.Lang.T("nativePanel.addCheckIn"),
-                    () => ShowCheckInPickerDialog(item)));
+                content = DeclFailedTip("checkin", reason);
             }
             else
             {
-                int cols = Math.Clamp(item.CheckInColumns, 1, 4);
-                var grid = new UniformGrid { Columns = cols };
-                foreach (var ci in item.CheckInItems)
-                    grid.Children.Add(BuildCheckInButton(item, ci));
-                container.Children.Add(grid);
+                var board = (CheckInBoardNode)((FrameworkElement)view.Element).Tag;
+                var items = item.CheckInItems;
+
+                // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ items[i]）
+                for (var i = 0; i < board.Rows.Count && i < items.Count; i++)
+                    WireCheckInButton(item, board.Rows[i]);
+
+                content = view.Element;
+
+                // 空态：点击提示直接打开添加弹窗
+                if (items.Count == 0)
+                {
+                    var stack = new StackPanel();
+                    stack.Children.Add(content);
+                    stack.Children.Add(BuildEmptyAddTip(
+                        Framework.Lang.T("nativePanel.addCheckIn"), () => ShowCheckInPickerDialog(item)));
+                    content = stack;
+                }
             }
 
-            var module = WrapWidget(Framework.Lang.T("common.checkIn"), container, item,
+            var module = WrapWidget(Framework.Lang.T("common.checkIn"), content, item,
                 () => ShowCheckInPickerDialog(item), null, Framework.Lang.T("nativePanel.addCheckIn"));
 
             // 右键「列数」子菜单：1~4 列可选，勾选当前值（与文件区列数菜单一致）
@@ -117,145 +132,28 @@ namespace SideDesk.Controls
             return module;
         }
 
-        /// <summary>构建单个打卡按钮卡片：图标 + 文字 + 右上角计数徽标；左键打卡、右键编辑/删除。</summary>
-        private UIElement BuildCheckInButton(PanelItem panel, CheckInItem ci)
+        /// <summary>一个打卡按钮的宿主行为：左键打卡并原地刷新徽标、右键编辑/删除</summary>
+        private void WireCheckInButton(PanelItem panel,
+            (FrameworkElement Overlay, TextBlock BadgeText, CheckInItem Item) row)
         {
-            var color = TryParseCheckInColor(ci.Color);
-
-            var card = new Border
-            {
-                CornerRadius = Services.ThemeTokens.Radius(8),
-                Background = WithAlpha(color, 0.14),
-                BorderBrush = WithAlpha(color, 0.55),
-                BorderThickness = new Thickness(1),
-                Margin = new Thickness(3),
-                Padding = new Thickness(6, 8, 6, 8),
-                Cursor = Cursors.Hand,
-                MinHeight = 56
-            };
-
-            // 按样式决定图标/文字显隐与排列方向（计数徽标在所有样式下都保留）
-            string style = string.IsNullOrEmpty(panel.CheckInStyle) ? "IconTextVertical" : panel.CheckInStyle;
-            bool textOnly = style == "TextOnly";
-            bool showIcon = !textOnly;
-            bool showText = style != "IconOnly";
-            bool horizontal = style == "IconTextHorizontal";
-
-            // 计数徽标（始终显示当日计数）：仅文字样式内联到文字末尾同一行，其余样式右上角叠加
-            var badgeText = new TextBlock
-            {
-                Text = ci.TodayCount().ToString(),
-                FontSize = FS(10),
-                FontWeight = FontWeights.Bold,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            var badge = new Border
-            {
-                Background = new SolidColorBrush(color),
-                CornerRadius = new CornerRadius(9),
-                MinWidth = 18,
-                Height = 18,
-                Padding = new Thickness(4, 0, 4, 0),
-                Child = badgeText
-            };
-
-            var overlay = new Grid { Margin = new Thickness(0) };
-
-            if (textOnly)
-            {
-                // 仅文字：文字与计数同一行，数字排在末尾（不换行、更省空间）
-                card.MinHeight = 0;
-                card.Padding = new Thickness(6, 4, 6, 4);
-
-                var row = new Grid { VerticalAlignment = VerticalAlignment.Center };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                var text = new TextBlock
-                {
-                    Text = string.IsNullOrEmpty(ci.Text) ? Framework.Lang.T("common.checkIn") : ci.Text,
-                    FontSize = FS(13),
-                    Foreground = (Brush)FindResource("BrushTextMain"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    TextAlignment = TextAlignment.Left,
-                    TextWrapping = TextWrapping.NoWrap,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    Margin = new Thickness(0, 0, 6, 0)
-                };
-                Grid.SetColumn(text, 0);
-                row.Children.Add(text);
-
-                badge.HorizontalAlignment = HorizontalAlignment.Right;
-                badge.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(badge, 1);
-                row.Children.Add(badge);
-
-                card.Child = row;
-                overlay.Children.Add(card);
-            }
-            else
-            {
-                var content = new StackPanel
-                {
-                    Orientation = horizontal ? Orientation.Horizontal : Orientation.Vertical,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                if (showIcon && !string.IsNullOrEmpty(ci.Icon))
-                {
-                    content.Children.Add(new Emoji.Wpf.TextBlock
-                    {
-                        Text = ci.Icon,
-                        FontSize = horizontal ? 18 : 20,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Margin = horizontal ? new Thickness(0, 0, 5, 0) : new Thickness(0, 0, 0, 2)
-                    });
-                }
-                if (showText)
-                {
-                    content.Children.Add(new TextBlock
-                    {
-                        Text = string.IsNullOrEmpty(ci.Text) ? Framework.Lang.T("common.checkIn") : ci.Text,
-                        FontSize = FS(11),
-                        Foreground = (Brush)FindResource("BrushTextMain"),
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        TextAlignment = horizontal ? TextAlignment.Left : TextAlignment.Center,
-                        TextWrapping = horizontal ? TextWrapping.NoWrap : TextWrapping.Wrap,
-                        TextTrimming = TextTrimming.CharacterEllipsis,
-                        MaxHeight = 30
-                    });
-                }
-                card.Child = content;
-
-                // 计数徽标右上角叠加
-                badge.HorizontalAlignment = HorizontalAlignment.Right;
-                badge.VerticalAlignment = VerticalAlignment.Top;
-                badge.Margin = new Thickness(0, 4, 4, 0);
-
-                overlay.Children.Add(card);
-                overlay.Children.Add(badge);
-            }
+            var ci = row.Item;
 
             // 左键：打卡 +1（原地刷新徽标，避免整面板重绘造成闪烁）
-            overlay.MouseLeftButtonUp += (s, e) =>
+            row.Overlay.MouseLeftButtonUp += (_, e) =>
             {
                 DoCheckIn(panel, ci);
-                badgeText.Text = ci.TodayCount().ToString();
-                overlay.ToolTip = Framework.Lang.TF("nativePanel.checkInTodayCount", ci.TodayCount());
+                row.BadgeText.Text = ci.TodayCount().ToString();
+                row.Overlay.ToolTip = Framework.Lang.TF("nativePanel.checkInTodayCount", ci.TodayCount());
                 e.Handled = true;
             };
 
             // 右键：编辑 / 删除
             var menu = new ContextMenu();
             var editMi = new MenuItem { Header = Framework.Lang.T("common.edit") };
-            editMi.Click += (s, e) => ShowCheckInEditor(panel, ci);
+            editMi.Click += (_, _) => ShowCheckInEditor(panel, ci);
             menu.Items.Add(editMi);
             var delMi = new MenuItem { Header = Framework.Lang.T("common.delete") };
-            delMi.Click += (s, e) =>
+            delMi.Click += (_, _) =>
             {
                 panel.CheckInItems?.Remove(ci);
                 ReindexCheckIn(panel);
@@ -263,12 +161,10 @@ namespace SideDesk.Controls
                 RenderPanels();
             };
             menu.Items.Add(delMi);
-            overlay.ContextMenu = menu;
-
-            overlay.ToolTip = Framework.Lang.TF("nativePanel.checkInTodayCount", ci.TodayCount());
-            return overlay;
+            row.Overlay.ContextMenu = menu;
         }
 
+        /// <summary>构建单个打卡按钮卡片：图标 + 文字 + 右上角计数徽标；左键打卡、右键编辑/删除。</summary>
         /// <summary>执行一次打卡：当日计数 +1，镜像写入「每日活跃」同名类型，持久化。</summary>
         private void DoCheckIn(PanelItem panel, CheckInItem ci)
         {
