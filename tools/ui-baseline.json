@@ -7,7 +7,7 @@
                       "src/SideDesk/App.xaml.cs":  2930,
                       "src/SideDesk/AppBarWindow.cs":  574,
                       "src/SideDesk/Controls/ModuleControl.cs":  669,
-                      "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  569,
+                      "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  566,
                       "src/SideDesk/Controls/NativeModePanel.xaml.cs":  8659,
                       "src/SideDesk/Controls/StickyNotePanel.cs":  654,
                       "src/SideDesk/Controls/WindowUsagePanel.cs":  898,

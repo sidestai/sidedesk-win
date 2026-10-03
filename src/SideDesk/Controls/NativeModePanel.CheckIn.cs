@@ -561,8 +561,5 @@ namespace SideDesk.Controls
             catch { return Color.FromRgb(0x4A, 0x90, 0xD9); }
         }
 
-        /// <summary>在给定颜色上叠加透明度（用于卡片淡色填充与描边）。</summary>
-        private static SolidColorBrush WithAlpha(Color c, double alpha)
-            => new SolidColorBrush(Color.FromArgb((byte)Math.Clamp((int)(alpha * 255), 0, 255), c.R, c.G, c.B));
     }
 }
