@@ -42,7 +42,7 @@ public partial class AIChatWebWindow : Window
             // token 供页面在登录态下访问后端 API（未登录时为空，页面自动走本地能力）
             // theme 传递宿主当前主题（dark/light），使页面按一致的主题风格渲染
             var app = (App)Application.Current;
-            var proxy = $"http://127.0.0.1:{Services.HttpServerService.Instance.CurrentPort}";
+            var proxy = $"http://127.0.0.1:{Composition.AppContainer.Resolve<Services.HttpServerService>().CurrentPort}";
             var token = app.AppSettings.AccountToken ?? "";
             var url = $"{ChatBaseUrl}?proxy={Uri.EscapeDataString(proxy)}&token={Uri.EscapeDataString(token)}&theme={App.FrontendThemeParam}&lang={App.FrontendLangParam}&version={App.FrontendVersionParam}";
             webView.CoreWebView2.Navigate(url);

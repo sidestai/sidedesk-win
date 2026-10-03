@@ -14,7 +14,7 @@ namespace SideDesk
         /// <summary>初始化手机扫码远程语音订阅（窗口加载时调用，紧邻 <see cref="InitVoiceHotkey"/>）</summary>
         private void InitMobileVoice()
         {
-            var svc = Services.MobileVoiceService.Instance;
+            var svc = Composition.AppContainer.Resolve<Services.MobileVoiceService>();
             svc.SessionStarted += MobileVoice_OnSessionStarted;
             svc.SessionStopRequested += MobileVoice_OnSessionStop;
             svc.SessionAborted += MobileVoice_OnSessionAborted;
@@ -34,7 +34,7 @@ namespace SideDesk
             {
                 try
                 {
-                    var svc = Services.MobileVoiceService.Instance;
+                    var svc = Composition.AppContainer.Resolve<Services.MobileVoiceService>();
                     var panel = VoiceHotkeyPanel;
 
                     // 本窗口不具备启动条件（无面板/正在录音）：若尚无窗口认领，发 voice_stop 终结会话，
@@ -86,7 +86,7 @@ namespace SideDesk
             {
                 try
                 {
-                    var svc = Services.MobileVoiceService.Instance;
+                    var svc = Composition.AppContainer.Resolve<Services.MobileVoiceService>();
                     // 非 owner 窗口：不动标志、不停面板，直接忽略
                     if (!svc.IsUiClaimedBy(this)) return;
 
@@ -118,7 +118,7 @@ namespace SideDesk
             {
                 try
                 {
-                    var svc = Services.MobileVoiceService.Instance;
+                    var svc = Composition.AppContainer.Resolve<Services.MobileVoiceService>();
                     // 非 owner 窗口：不动标志、不停面板，直接忽略
                     if (!svc.IsUiClaimedBy(this)) return;
 

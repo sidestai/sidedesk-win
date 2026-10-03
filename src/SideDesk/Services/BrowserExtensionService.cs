@@ -23,8 +23,8 @@ namespace SideDesk.Services;
 /// </summary>
 public sealed class BrowserExtensionService
 {
-    private static readonly Lazy<BrowserExtensionService> _instance = new(() => new BrowserExtensionService());
-    public static BrowserExtensionService Instance => _instance.Value;
+    // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+    // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 4）
 
     /// <summary>扩展 zip 下载地址（CDN）</summary>
     private const string ExtensionZipUrl = "https://cdn.bigjing.com/updates/sidedesk-cn/sidedesk-chrome-extension.zip";
@@ -46,7 +46,7 @@ public sealed class BrowserExtensionService
 
     private bool _isWorking;
 
-    private BrowserExtensionService() { }
+    internal BrowserExtensionService() { }
 
     // ==================== 公共 API ====================
 

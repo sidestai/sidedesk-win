@@ -235,7 +235,7 @@ namespace SideDesk.Controls
             UnsubscribePanelEvents();
 
             // 退订远程语音浮层状态事件（EnsureVoiceQrPopup 中订阅；单例服务常驻，不退订会泄漏面板）
-            var mobileVoice = MobileVoiceService.Instance;
+            var mobileVoice = Composition.AppContainer.Resolve<MobileVoiceService>();
             mobileVoice.SessionStarted -= VoiceQrPopup_OnSessionStarted;
             mobileVoice.SessionStopRequested -= VoiceQrPopup_OnSessionStop;
             mobileVoice.SessionAborted -= VoiceQrPopup_OnSessionAborted;
@@ -3942,13 +3942,13 @@ namespace SideDesk.Controls
             if (mode == "extension")
             {
                 // 自动安装插件
-                _ = Services.BrowserExtensionService.Instance.CheckAndUpdateAsync();
+                _ = Composition.AppContainer.Resolve<Services.BrowserExtensionService>().CheckAndUpdateAsync();
             }
             else
             {
                 // CDP 模式：如果已安装插件则卸载
-                if (Services.BrowserExtensionService.Instance.IsInstalled)
-                    Services.BrowserExtensionService.Instance.Uninstall();
+                if (Composition.AppContainer.Resolve<Services.BrowserExtensionService>().IsInstalled)
+                    Composition.AppContainer.Resolve<Services.BrowserExtensionService>().Uninstall();
             }
         }
 
@@ -3956,7 +3956,7 @@ namespace SideDesk.Controls
         private static bool HasChosenDataConnectionMode(App app) =>
             app.AppSettings.DataConnectionModeChosen
             || string.Equals(app.AppSettings.DataConnectionMode, "cdp", StringComparison.OrdinalIgnoreCase)
-            || Services.BrowserExtensionService.Instance.IsInstalled;
+            || Composition.AppContainer.Resolve<Services.BrowserExtensionService>().IsInstalled;
 
         private void AddTimerPanel_Click(object sender, RoutedEventArgs e)
         {
@@ -8002,9 +8002,9 @@ namespace SideDesk.Controls
 
             // 远程会话状态同步到浮层（事件在 WS 线程触发，处理器内切 UI 线程）；
             // 提为命名处理器并在面板 Unloaded 退订，避免单例服务订阅闭包造成面板泄漏
-            MobileVoiceService.Instance.SessionStarted += VoiceQrPopup_OnSessionStarted;
-            MobileVoiceService.Instance.SessionStopRequested += VoiceQrPopup_OnSessionStop;
-            MobileVoiceService.Instance.SessionAborted += VoiceQrPopup_OnSessionAborted;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionStarted += VoiceQrPopup_OnSessionStarted;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionStopRequested += VoiceQrPopup_OnSessionStop;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionAborted += VoiceQrPopup_OnSessionAborted;
         }
 
         /// <summary>浮层状态同步：手机已连接（命名处理器，Unloaded 时退订）</summary>
@@ -8054,7 +8054,7 @@ namespace SideDesk.Controls
 
                 _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voiceWaitingPhone");
 
-                var code = await MobileVoiceService.Instance.ClaimNewCodeAsync();
+                var code = await Composition.AppContainer.Resolve<MobileVoiceService>().ClaimNewCodeAsync();
                 if (_voiceQrPopup?.IsOpen != true) return; // 悬停已结束，丢弃本次二维码
                 var url = Constants.URLs.FrontendBaseUrl + "/#/voice?code=" + code;
                 _voiceQrImageRef.Source = QrPngToBitmapImage(GenerateQrPng(url));

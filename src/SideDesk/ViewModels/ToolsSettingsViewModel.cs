@@ -112,8 +112,8 @@ internal sealed class ToolsSettingsSeam : IToolsSettingsSeam
             Settings.Save();
             try
             {
-                if (value) HttpServerService.Instance.Start(Settings.HttpServerPort);
-                else HttpServerService.Instance.Stop();
+                if (value) Composition.AppContainer.Resolve<HttpServerService>().Start(Settings.HttpServerPort);
+                else Composition.AppContainer.Resolve<HttpServerService>().Stop();
             }
             catch (Exception ex)
             {
@@ -133,7 +133,7 @@ internal sealed class ToolsSettingsSeam : IToolsSettingsSeam
             try
             {
                 // 端口变化时先停后启（运行中才需要）
-                if (Settings.EnableHttpServer) HttpServerService.Instance.Start(value);
+                if (Settings.EnableHttpServer) Composition.AppContainer.Resolve<HttpServerService>().Start(value);
             }
             catch (Exception ex)
             {
@@ -175,7 +175,7 @@ internal sealed class ToolsSettingsSeam : IToolsSettingsSeam
     {
         get
         {
-            var svc = HttpServerService.Instance;
+            var svc = Composition.AppContainer.Resolve<HttpServerService>();
             return (Settings.EnableHttpServer, svc.IsRunning, svc.CurrentPort);
         }
     }
