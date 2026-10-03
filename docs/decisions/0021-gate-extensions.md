@@ -1,7 +1,8 @@
 # ADR-0021：UI 门禁扩展（G1–G6）与门禁自身的纪律
 
 - 日期：2026-09-28
-- 状态：**部分落地**（G1 快道 + 权威道已落地；G2–G6 随 P1/P3）
+- 状态：**已落地**——G1/G2/G3/G4 均已落地；G5 的静态半已**激活**（[5] 段读 `capabilities.v1.json`，见该脚本头部注释）；
+  G6 的失败分类契约测试由 `tests/SideDesk.Tests/Modules/ModuleSidecarHostTests.cs` 与 `SidecarLifecycleTests.cs` 覆盖（断言 `ModuleSidecarException` 与熔断，不是空结果）
 - 关联：issue #136；ADR-0012（门禁表，本 ADR **扩充**其 §2）、ADR-0017（声明式 UI）、ADR-0018（失败分类契约测试）、ADR-0019（清单门禁）、ADR-0020（契约漂移检查）
 
 ## 背景

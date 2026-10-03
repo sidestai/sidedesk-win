@@ -1,7 +1,8 @@
 # ADR-0020：契约单一事实源——从 TS 侧泛化到模块边界
 
 - 日期：2026-09-28
-- 状态：**契约已定，实现未开始**（P3 落地）
+- 状态：**已落地**——`contracts/{pomodoro,dsh}/v1/`（schema + `protocol.json`）为源，`gen/*.g.cs` 为产物，
+  `tools/gen-module-contract.ps1 -Check` 已接进 CI（`.github/workflows/ci.yml` 的「契约漂移检查」两步，每个模块一道）
 - 关联：issue #136；ADR-0013（TS↔C# 边界，本 ADR **泛化**其 §1）、ADR-0018（模块 Sidecar 运行时）、ADR-0019（能力白名单）
 - 无取代关系
 
