@@ -32,6 +32,7 @@ public static partial class UiRenderer
         "StickyBoard" => RenderStickyBoard(node, ctx, here),
         "TodoBoard" => RenderTodoBoard(node, ctx, here),
         "WebView" => RenderWebView(node, ctx, here),
+        "ClipboardBoard" => RenderClipboardBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -254,5 +255,21 @@ public static partial class UiRenderer
             url = raw;   // 字面量（注册表把该槽位声明为 textToken，正常文档到不了这里）
         }
         return Nodes.WebViewNode.Create(url);
+    }
+
+    /// <summary>剪贴板收藏宿主节点：items 类型直通（收藏原对象）+ editMode（决定删除钮是否出现），
+    /// 行视觉与 hover 显隐在节点里，复制/粘贴/删除/右键菜单归宿主。</summary>
+    private static UIElement RenderClipboardBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.ClipboardSavedItem>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<ClipboardSavedItem> 的路径（数据源未提供或类型不符）");
+
+        var editMode = false;
+        if (Prop(node, "editMode") is { Length: > 0 } em)
+            editMode = em[0] == '{'
+                ? ctx.Resolve(em[1..^1], out var ev) && string.Equals(ev?.ToString(), "true", StringComparison.Ordinal)
+                : em == "true";
+
+        return Nodes.ClipboardBoardNode.Create(items, editMode);
     }
 }
