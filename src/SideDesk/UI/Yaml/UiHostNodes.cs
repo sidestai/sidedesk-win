@@ -36,6 +36,7 @@ public static partial class UiRenderer
         "ClipboardHistoryBoard" => RenderClipboardHistoryBoard(node, ctx, here),
         "CheckInBoard" => RenderCheckInBoard(node, ctx, here),
         "EmployeeBoard" => RenderEmployeeBoard(node, ctx, here),
+        "PluginHost" => RenderPluginHost(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -331,5 +332,15 @@ public static partial class UiRenderer
         }
 
         return Nodes.EmployeeBoardNode.Create(items, columns);
+    }
+
+    /// <summary>插件宿主节点：把插件 id 交给节点取 UI（取不到时节点自己画弱化提示），宿主不参与。</summary>
+    private static UIElement RenderPluginHost(UiNode node, Ctx ctx, string here)
+    {
+        var raw = Prop(node, "pluginId");
+        var pluginId = raw.Length >= 2 && raw[0] == '{' && raw[^1] == '}'
+            ? (ctx.Resolve(raw[1..^1], out var v) ? v?.ToString() ?? "" : "")
+            : raw;
+        return Nodes.PluginHostNode.Create(pluginId);
     }
 }

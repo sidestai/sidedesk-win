@@ -594,7 +594,7 @@ namespace SideDesk.Controls
                 PanelType.ImageCarousel => BuildImageCarouselWidget(item),
                 PanelType.DailyActivity => BuildDailyActivityWidget(item),
                 PanelType.Calendar => BuildCalendarWidget(item),
-                PanelType.Plugin => BuildPluginWidget(item),
+                PanelType.Plugin => BuildPluginCard(item),
                 PanelType.ScreenTime => BuildScreenTimeWidget(item),
                 PanelType.Countdown => BuildCountdownWidget(item),
                 PanelType.Pomodoro => BuildPomodoroCard(item),
@@ -5663,52 +5663,6 @@ namespace SideDesk.Controls
         // ==================== 插件卡片 ====================
 
         /// <summary>构建外部插件卡片 UI</summary>
-        private UIElement BuildPluginWidget(PanelItem item)
-        {
-            var pluginId = item.PluginId;
-            if (string.IsNullOrEmpty(pluginId))
-            {
-                return WrapWidget(Framework.Lang.T("common.pluginsEmoji"), new TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noPluginSpecified"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Opacity = 0.6,
-                    Margin = new Thickness(8)
-                }, item);
-            }
-
-            var loader = PluginLoaderService.Instance;
-            var plugin = loader.GetPlugin(pluginId);
-            if (plugin == null)
-            {
-                return WrapWidget(Framework.Lang.T("common.pluginsEmoji"), new TextBlock
-                {
-                    Text = Framework.Lang.TF("market.pluginNotLoaded", pluginId),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Opacity = 0.6,
-                    Margin = new Thickness(8)
-                }, item);
-            }
-
-            var ui = loader.CreatePluginUI(pluginId);
-            if (ui == null)
-            {
-                return WrapWidget(Services.Plugins.PluginIcons.Title(plugin.Config), new TextBlock
-                {
-                    Text = Framework.Lang.T("market.createPluginUiFailed"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Opacity = 0.6,
-                    Margin = new Thickness(8)
-                }, item);
-            }
-
-            var title = string.IsNullOrEmpty(item.Title)
-                ? Services.Plugins.PluginIcons.Title(plugin.Config)
-                : item.Title;
-
-            return WrapWidget(title, ui, item);
-        }
-
         #endregion
 
         #region 好友面板
