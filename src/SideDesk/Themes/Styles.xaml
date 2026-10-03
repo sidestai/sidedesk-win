@@ -34,6 +34,20 @@
     <SolidColorBrush x:Key="BrushActivityLevel3" Color="#26A641" />
     <SolidColorBrush x:Key="BrushActivityLevel4" Color="#39D353" />
 
+    <!-- 好友在线状态色（Stage 4e 批 11 从 GetFriendStatusBrush 的四个 Color.FromRgb 提升而来）：
+         与活跃度色阶同属"刻意不随主题变"的语义色 —— 在线/离开/忙碌/离线在深浅主题下应是同一组颜色。
+         提升的动机是可迁移性：颜色字面量会让「卡片迁进自绘节点」被主题门禁挡下
+         （新文件的耦合额度为 0），进常量表后节点只需引用语义名。 -->
+    <SolidColorBrush x:Key="BrushStatusFriendOnline" Color="#4CAF50" />
+    <SolidColorBrush x:Key="BrushStatusFriendAway" Color="#FFB300" />
+    <SolidColorBrush x:Key="BrushStatusFriendBusy" Color="#F44336" />
+    <SolidColorBrush x:Key="BrushStatusFriendOffline" Color="#9E9E9E" />
+    <!-- 计时器开关圆钮两态色（同批从主文件的 Brushes.IndianRed 与 rgb(52,152,219) 提升而来）：
+         stopped 的值必须与 WPF 的 IndianRed 逐位一致（#CD5C5C），否则外观会变 —— 有单测钉住。
+         注意 QuickGroupUIService 里的计时器卡副本仍用原写法，随它自己的批次迁移。 -->
+    <SolidColorBrush x:Key="BrushTimerRunning" Color="#3498DB" />
+    <SolidColorBrush x:Key="BrushTimerStopped" Color="#CD5C5C" />
+
     <CornerRadius x:Key="CornerRadiusSmall">4</CornerRadius>
     <CornerRadius x:Key="CornerRadiusMedium">6</CornerRadius>
     <CornerRadius x:Key="CornerRadiusLarge">8</CornerRadius>

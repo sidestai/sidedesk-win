@@ -70,7 +70,13 @@
     "cat.life": "BrushCatLife",
     "cat.social": "BrushCatSocial",
     "cat.uncategorized": "BrushCatUncategorized",
-    "brand.pomodoro": "BrushPomodoro"
+    "brand.pomodoro": "BrushPomodoro",
+    "status.friendOnline": "BrushStatusFriendOnline",
+    "status.friendAway": "BrushStatusFriendAway",
+    "status.friendBusy": "BrushStatusFriendBusy",
+    "status.friendOffline": "BrushStatusFriendOffline",
+    "timer.running": "BrushTimerRunning",
+    "timer.stopped": "BrushTimerStopped"
   },
   "other": {
     "fontFamily": "FontFamilyMain",
