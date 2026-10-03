@@ -37,6 +37,7 @@ public static partial class UiRenderer
         "CheckInBoard" => RenderCheckInBoard(node, ctx, here),
         "EmployeeBoard" => RenderEmployeeBoard(node, ctx, here),
         "PluginHost" => RenderPluginHost(node, ctx, here),
+        "FriendBoard" => RenderFriendBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -342,5 +343,15 @@ public static partial class UiRenderer
             ? (ctx.Resolve(raw[1..^1], out var v) ? v?.ToString() ?? "" : "")
             : raw;
         return Nodes.PluginHostNode.Create(pluginId);
+    }
+
+    /// <summary>好友列表宿主节点：items 类型直通（好友原对象），行视觉与空态占位在节点里；
+    /// 头像异步回填、占位点击与列表解析归宿主。</summary>
+    private static UIElement RenderFriendBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Services.FriendUser>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到好友列表的路径（数据源未提供或类型不符）");
+
+        return Nodes.FriendBoardNode.Create(items);
     }
 }
