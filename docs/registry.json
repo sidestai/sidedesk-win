@@ -1421,6 +1421,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "EmployeeBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/EmployeeBoardNode.cs",
+        "summary": "数字员工网格的宿主自绘节点（第二个网格形制）：列数决定卡片宽度与头像尺寸 / 圆形头像（本地图片，表情或首字占位）/ 姓名与职位 / 悬停状态提示（状态点与文字经 Rows 暴露给宿主刷新）；悬停拉后端状态、点击打开网页与三个菜单归宿主",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "EmployeeSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/EmployeeSource.cs",
+        "summary": "数字员工卡片的数据源：展示列表（类型直通 DigitalEmployee 原对象，解析与过滤归宿主）+ 钳制后的列数",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",
