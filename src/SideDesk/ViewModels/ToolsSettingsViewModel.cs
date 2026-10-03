@@ -151,7 +151,7 @@ internal sealed class ToolsSettingsSeam : IToolsSettingsSeam
             AppSettings.Instance.Save();
             try
             {
-                WindowUsageService.Instance.ApplyEnabled(value);
+                Composition.AppContainer.Resolve<WindowUsageService>().ApplyEnabled(value);
             }
             catch (Exception ex)
             {

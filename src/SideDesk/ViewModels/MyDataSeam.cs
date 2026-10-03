@@ -555,7 +555,7 @@ internal sealed class MyDataSeam : IMyDataSeam
 
     public async Task<List<ScreenTimeRowData>> LoadScreenTimeAsync(string granularity, DateTime? from, DateTime? to)
     {
-        var svc = ScreenTimeHourlyService.Instance;
+        var svc = Composition.AppContainer.Resolve<ScreenTimeHourlyService>();
         var rows = svc.Query(granularity, from, to);
         // 云端合并：服务端已排除本机设备（本机数据以本地为准），失败时降级为仅本地
         var cloud = await svc.GetCloudStatsAsync(granularity, from, to);
