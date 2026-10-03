@@ -1397,6 +1397,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "ClipboardHistoryNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/ClipboardHistoryNode.cs",
+        "summary": "剪贴板历史列表的宿主自绘节点：22px 行 / 内容类型图标（字形与颜色由服务给）/ 悬停显形的复制钮 / 按类型截断的 30 字预览；含空态提示与原地 Rebuild（列表变化频繁不走整卡重绘）；复制、删除、右键菜单、拖到收藏卡归宿主",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "ClipboardHistorySource",
+        "file": "src/SideDesk/UI/Yaml/Cards/ClipboardHistorySource.cs",
+        "summary": "剪贴板历史卡片的数据源：全局历史快照（ClipboardService 单例，与 MCP/AI 工具共享）——变化由宿主订阅服务事件后调节点原地重建",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",

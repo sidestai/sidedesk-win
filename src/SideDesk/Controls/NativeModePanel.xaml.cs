@@ -93,7 +93,6 @@ namespace SideDesk.Controls
 
         // 剪贴板历史
         private ClipboardService? _clipboardService;
-        private StackPanel? _clipboardHistoryContainer;
         private Popup? _clipboardHistoryPopup;
         /// <summary>剪贴板历史→收藏拖拽的自定义数据格式</summary>
         private const string ClipboardDragFormat = "SideDesk/ClipboardEntry";
@@ -573,7 +572,7 @@ namespace SideDesk.Controls
                 // 点击动作名 ai-chat.open 在 InvokeCardAction 里接线
                 PanelType.AIChat => BuildYamlCard("ai-chat", item, "nativePanel.aiChat"),
                 PanelType.FileArea => BuildFileAreaWidget(item),
-                PanelType.ClipboardHistory => BuildClipboardHistoryWidget(item),
+                PanelType.ClipboardHistory => BuildClipboardHistoryCard(item),
                 PanelType.DataDashboard => BuildDataDashboardWidget(item),
                 PanelType.Timer => BuildTimerWidget(item),
                 PanelType.TodoList => BuildTodoCard(item),
@@ -4458,38 +4457,9 @@ namespace SideDesk.Controls
 
         #region 剪贴板历史面板
 
-        private UIElement BuildClipboardHistoryWidget(PanelItem item)
-        {
-            var container = new StackPanel();
-            _clipboardHistoryContainer = container;
-
-            // 初始化剪贴板监控服务
-            EnsureClipboardServiceStarted();
-
-            // 初始渲染
-            RefreshClipboardHistoryUI();
-
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.clipboardHistory"), item);
-
-            // 标题栏右侧：历史弹窗按钮（点击弹出侧边 popup，列出最近 50 条）
-            var expandBtn = new Button
-            {
-                Content = "⤢",
-                FontSize = 12,
-                Padding = new Thickness(4, 0, 4, 0),
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("nativePanel.viewRecentClipboardHistory")
-            };
-            expandBtn.Click += (s, e) => ShowClipboardHistoryPopup(expandBtn);
-            DockPanel.SetDock(expandBtn, Dock.Right);
-            module.Header.Children.Add(expandBtn);
-
-            module.SetContent(container);
-            return module;
-        }
+        /// <summary>从剪贴板历史里删除一条记录（服务是单例，但统一经宿主持有的引用访问 —— 卡片分片不直接取单例，
+        /// 免得再添一个静态单例调用计数）</summary>
+        private void RemoveClipboardHistoryEntry(ClipboardEntry entry) => _clipboardService?.RemoveEntry(entry);
 
         private void EnsureClipboardServiceStarted()
         {
@@ -4513,143 +4483,21 @@ namespace SideDesk.Controls
             _clipboardService.Start(mainHwnd);
         }
 
+        /// <summary>
+        /// 按当前历史刷新卡片：调节点**原地重建**（剪贴板复制频繁，整卡重绘代价不成比例），
+        /// 再按位置把每行的行为重挂一遍（重建后行对象是新的）。空态提示由节点给。
+        /// </summary>
         private void RefreshClipboardHistoryUI()
         {
-            if (_clipboardHistoryContainer == null || _clipboardService == null) return;
-            _clipboardHistoryContainer.Children.Clear();
+            var board = _clipboardHistoryBoard;
+            if (board == null || _clipboardService == null) return;
 
-            if (_clipboardService.ClipboardHistory.Count == 0)
-            {
-                _clipboardHistoryContainer.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noRecordsContentAppears"),
-                    Foreground = (Brush)Application.Current.FindResource("BrushTextMuted"),
-                    FontSize = (double)Application.Current.FindResource("FontSizeTiny"),
-                    Margin = new Thickness(4)
-                });
-                return;
-            }
+            var entries = _clipboardService.ClipboardHistory;
+            board.Rebuild(entries);
 
-            foreach (var entry in _clipboardService.ClipboardHistory)
-            {
-                _clipboardHistoryContainer.Children.Add(BuildClipboardHistoryItem(entry));
-            }
-        }
-
-        private UIElement BuildClipboardHistoryItem(ClipboardEntry entry)
-        {
-            var row = new DockPanel
-            {
-                Margin = new Thickness(3, 1, 3, 1),
-                Cursor = Cursors.Hand,
-                Height = 22
-            };
-
-            // 右键菜单：从历史删除该条记录
-            var histMenu = new ContextMenu();
-            var histDelItem = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteFromHistory") };
-            histDelItem.Click += (s, e) => _clipboardService?.RemoveEntry(entry);
-            histMenu.Items.Add(histDelItem);
-            row.ContextMenu = histMenu;
-
-            // 内容类型图标
-            string icon = ClipboardService.GetContentTypeIcon(entry.ContentType);
-            string timeStr = entry.Time.ToString("HH:mm:ss");
-            var iconText = new Emoji.Wpf.TextBlock
-            {
-                Text = icon,
-                FontSize = 12,
-                Foreground = ClipboardService.GetContentTypeColor(entry.ContentType),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0),
-                ToolTip = timeStr
-            };
-            DockPanel.SetDock(iconText, Dock.Left);
-            row.Children.Add(iconText);
-
-            // 复制按钮（悬停显示）
-            var copyBtn = new Button
-            {
-                Content = "⎘",
-                Width = 20, Height = 20,
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0),
-                FontSize = 12,
-                Padding = new Thickness(0),
-                Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("common.copyToClipboard"),
-                Visibility = Visibility.Collapsed
-            };
-            DockPanel.SetDock(copyBtn, Dock.Right);
-            row.Children.Add(copyBtn);
-
-            row.MouseEnter += (s, e) => copyBtn.Visibility = Visibility.Visible;
-            row.MouseLeave += (s, e) => copyBtn.Visibility = Visibility.Collapsed;
-
-            // 文本内容
-            string displayText = entry.Text;
-            if (entry.ContentType == ClipboardContentType.Text)
-            {
-                int newline = displayText.IndexOfAny(new char[] { '\n', '\r' });
-                if (newline >= 0) displayText = displayText.Substring(0, newline) + "…";
-            }
-            if (displayText.Length > 30) displayText = displayText.Substring(0, 30) + "…";
-
-            var textBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = displayText,
-                FontSize = 11,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                ToolTip = entry.Text.Length > 200 ? entry.Text.Substring(0, 200) + "..." : entry.Text
-            };
-            row.Children.Add(textBlock);
-
-            // 点击复制逻辑
-            var text = entry.Text;
-            var filePaths = entry.FilePaths;
-            var contentType = entry.ContentType;
-
-            Action doCopy = () =>
-            {
-                try
-                {
-                    if (contentType == ClipboardContentType.File && filePaths != null && filePaths.Count > 0)
-                    {
-                        var sc = new StringCollection();
-                        sc.AddRange(filePaths.ToArray());
-                        Clipboard.SetFileDropList(sc);
-                    }
-                    else
-                    {
-                        Clipboard.SetText(text);
-                    }
-                }
-                catch { }
-            };
-
-            copyBtn.Click += (s, e) => { doCopy(); e.Handled = true; };
-            row.MouseLeftButtonUp += (s, e) => { if (!e.Handled) doCopy(); };
-
-            // 拖拽到「剪贴板收藏」卡片：按住移动超过阈值发起拖拽（单击仍为复制）
-            Point? dragStart = null;
-            row.MouseLeftButtonDown += (s, e) => { dragStart = e.GetPosition(null); };
-            row.MouseMove += (s, e) =>
-            {
-                if (dragStart == null || e.LeftButton != MouseButtonState.Pressed) return;
-                var pos = e.GetPosition(null);
-                if (Math.Abs(pos.X - dragStart.Value.X) < SystemParameters.MinimumHorizontalDragDistance &&
-                    Math.Abs(pos.Y - dragStart.Value.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-                dragStart = null;
-                var data = new DataObject();
-                data.SetData(ClipboardDragFormat, entry);
-                data.SetText(entry.Text);
-                DragDrop.DoDragDrop(row, data, DragDropEffects.Copy);
-            };
-
-            return row;
+            // 宿主 Wire：位置对应（Rows[i] ↔ entries[i]）
+            for (var i = 0; i < board.Rows.Count && i < entries.Count; i++)
+                WireClipboardHistoryRow(entries[i], board.Rows[i]);
         }
 
         /// <summary>侧边弹窗：列出最近最多 50 条剪贴板记录（点击复制、右键删除，实时刷新）</summary>
@@ -4665,24 +4513,18 @@ namespace SideDesk.Controls
             EnsureClipboardServiceStarted();
 
             var listPanel = new StackPanel();
+            // 行视觉与空态提示与卡片同一份实现（节点复用）；每行行为复用同一个 Wire 方法
+            var popupBoardElement = ClipboardHistoryNode.Create();
+            var popupBoard = (ClipboardHistoryNode)((FrameworkElement)popupBoardElement).Tag;
+            listPanel.Children.Add(popupBoardElement);
 
             Action rebuild = () =>
             {
-                listPanel.Children.Clear();
                 var history = _clipboardService?.ClipboardHistory;
-                if (history == null || history.Count == 0)
-                {
-                    listPanel.Children.Add(new Emoji.Wpf.TextBlock
-                    {
-                        Text = Framework.Lang.T("nativePanel.noRecordsContentAppears"),
-                        Foreground = (Brush)FindResource("BrushTextMuted"),
-                        FontSize = (double)FindResource("FontSizeTiny"),
-                        Margin = new Thickness(4)
-                    });
-                    return;
-                }
-                foreach (var entry in history.Take(50))
-                    listPanel.Children.Add(BuildClipboardHistoryItem(entry));
+                popupBoard.Rebuild(history == null ? new List<ClipboardEntry>() : history.Take(50).ToList());
+                if (history == null) return;
+                for (var i = 0; i < popupBoard.Rows.Count && i < history.Count; i++)
+                    WireClipboardHistoryRow(history[i], popupBoard.Rows[i]);
             };
             rebuild();
 

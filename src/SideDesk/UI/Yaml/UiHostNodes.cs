@@ -33,6 +33,7 @@ public static partial class UiRenderer
         "TodoBoard" => RenderTodoBoard(node, ctx, here),
         "WebView" => RenderWebView(node, ctx, here),
         "ClipboardBoard" => RenderClipboardBoard(node, ctx, here),
+        "ClipboardHistoryBoard" => RenderClipboardHistoryBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -271,5 +272,18 @@ public static partial class UiRenderer
                 : em == "true";
 
         return Nodes.ClipboardBoardNode.Create(items, editMode);
+    }
+
+    /// <summary>剪贴板历史宿主节点：items 类型直通（全局历史的当前快照），行视觉在节点里，
+    /// 列表变化由宿主订阅服务事件后调节点的原地重建（不走整卡重绘）。</summary>
+    private static UIElement RenderClipboardHistoryBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Services.ClipboardEntry>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到剪贴板历史的路径（数据源未提供或类型不符）");
+
+        var view = Nodes.ClipboardHistoryNode.Create();
+        if (view is FrameworkElement el && el.Tag is Nodes.ClipboardHistoryNode board)
+            board.Rebuild(items);
+        return view;
     }
 }
