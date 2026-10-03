@@ -6,33 +6,6 @@ using System.Windows.Media;
 
 namespace SideDesk
 {
-    public class IntToStringConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
-        {
-            // 参数来自 XAML ConverterParameter（未设置时为 null）；显式转换语义与原来一致（非字符串仍抛 InvalidCastException）
-            string? _format = (string?)parameter;
-
-            if (string.IsNullOrEmpty(_format))
-            {
-                return value.ToString()!;
-            }
-            else
-            {
-                return string.Format(culture, _format, value);
-            }
-        }
-
-        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
-        {
-            int _return = 0;
-
-            int.TryParse(value.ToString(), out _return);
-
-            return _return;
-        }
-    }
-
     public class PercentConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object? parameter, CultureInfo culture)
