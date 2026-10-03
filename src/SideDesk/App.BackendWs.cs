@@ -335,7 +335,7 @@ public partial class App : Application
                 else if (evt == "team_join_request" && data != null)
                 {
                     // 团队加入申请（管理员收到）：写入通知中心（未读红点 + 卡片上直接同意/拒绝，点击主体跳设置团队页）
-                    Services.TeamNotificationService.Instance.EnqueueJoinRequest(data);
+                    Composition.AppContainer.Resolve<Services.TeamNotificationService>().EnqueueJoinRequest(data);
                     Dispatcher.Invoke(() => NotifySettingsTeamChanged(membershipChanged: false));
                 }
                 else if (evt == "team_application_result" && data != null)
@@ -364,7 +364,7 @@ public partial class App : Application
                 else if (evt == "team_invite" && data != null)
                 {
                     // 团队邀请（被邀请人收到）：同样进通知中心，卡片上可直接接受/拒绝
-                    Services.TeamNotificationService.Instance.EnqueueInvitation(data);
+                    Composition.AppContainer.Resolve<Services.TeamNotificationService>().EnqueueInvitation(data);
                     Dispatcher.Invoke(() => NotifySettingsTeamChanged(membershipChanged: false));
                 }
                 else if (evt == "team_member_joined" && data != null)

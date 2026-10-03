@@ -56,9 +56,9 @@ internal sealed class TeamServiceSeam : ITeamService
 
 internal sealed class TeamNotificationSeam : ITeamNotifications
 {
-    public Task BackfillPendingAsync() => TeamNotificationService.Instance.BackfillPendingAsync();
+    public Task BackfillPendingAsync() => Composition.AppContainer.Resolve<TeamNotificationService>().BackfillPendingAsync();
 
-    public void RemoveForApplication(string applicationId) => TeamNotificationService.Instance.RemoveForApplication(applicationId);
+    public void RemoveForApplication(string applicationId) => Composition.AppContainer.Resolve<TeamNotificationService>().RemoveForApplication(applicationId);
 }
 
 /// <summary>

@@ -44,10 +44,10 @@ namespace SideDesk.Services
         /// <summary>退避期时长：期间命中该进程的前台窗口直接跳过检测</summary>
         private static readonly TimeSpan BackoffDuration = TimeSpan.FromSeconds(30);
 
-        private static readonly Lazy<FocusWatchService> _instance = new(() => new FocusWatchService());
-        public static FocusWatchService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 5）
 
-        private FocusWatchService() { }
+        internal FocusWatchService() { }
 
         private Timer? _timer;
         private Dispatcher? _dispatcher;

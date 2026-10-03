@@ -237,7 +237,7 @@ public static class PluginMarketBridge
 
     private static async Task EditSourceAsync(string pluginKey, string url)
     {
-        var devBaseDir = PluginBuildService.Instance.PluginsOutputDir;
+        var devBaseDir = Composition.AppContainer.Resolve<PluginBuildService>().PluginsOutputDir;
         var tempZip = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"sd_market_src_{Guid.NewGuid():N}.zip");
         // 同卷暂存解压（理由同 InstallAsync）
         var stagingDir = System.IO.Path.Combine(devBaseDir, $".staging_{Guid.NewGuid():N}");
@@ -259,7 +259,7 @@ public static class PluginMarketBridge
 
             // 与编辑器编译约定一致：目录名 = 插件 ID 的连字符替换为下划线
             var dirName = pluginKey.Replace("-", "_").Replace(" ", "_");
-            var devDir = System.IO.Path.Combine(PluginBuildService.Instance.PluginsOutputDir, dirName);
+            var devDir = System.IO.Path.Combine(Composition.AppContainer.Resolve<PluginBuildService>().PluginsOutputDir, dirName);
             if (System.IO.Directory.Exists(devDir))
                 System.IO.Directory.Delete(devDir, true);
             MoveDirectory(sourceRoot, devDir);

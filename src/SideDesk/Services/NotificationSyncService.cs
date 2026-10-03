@@ -46,12 +46,12 @@ namespace SideDesk.Services
                 MergeServerRows(arr);
                 // 服务端通知表只记部署后发生的事件：待处理加入申请/邀请以 system_team_apply 为准，
                 // 同步成功后仍补拉一次，避免表里无对应行（离线期间/落库失败/部署前事件）时通知中心漏条目（Id 去重防重复）
-                await TeamNotificationService.Instance.BackfillPendingAsync().ConfigureAwait(false);
+                await Composition.AppContainer.Resolve<TeamNotificationService>().BackfillPendingAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 Framework.RuntimeLog.Debug($"[NotificationSync] list sync failed, fallback to team pending backfill: {ex.Message}");
-                await TeamNotificationService.Instance.BackfillPendingAsync().ConfigureAwait(false);
+                await Composition.AppContainer.Resolve<TeamNotificationService>().BackfillPendingAsync().ConfigureAwait(false);
             }
         }
 

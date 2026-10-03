@@ -7229,7 +7229,7 @@ namespace SideDesk.Controls
                             var vk = varKeys[i];
                             // 被编辑组原有的变量名：服务端记录就是本组自己同步的，再问必然“撞自己”，跳过
                             if (originalGroupVarKeys.Contains(vk)) continue;
-                            bool available = await Services.DataVariableService.Instance.CheckAsync(vk, teamId);
+                            bool available = await Composition.AppContainer.Resolve<Services.DataVariableService>().CheckAsync(vk, teamId);
                             int guard = 0;
                             while (!available && DataPointEntriesPanel.IsAutoVarName(vk) && guard++ < 100)
                             {
@@ -7238,7 +7238,7 @@ namespace SideDesk.Controls
                                 backendTaken.Add(vk);
                                 varKeys[i] = vk;
                                 if (isNewApi) apiEntries[i].Var.Text = vk; else pointsPanel.SetVarKeyAt(i, vk);
-                                available = await Services.DataVariableService.Instance.CheckAsync(vk, teamId);
+                                available = await Composition.AppContainer.Resolve<Services.DataVariableService>().CheckAsync(vk, teamId);
                             }
                             if (!available)
                             {

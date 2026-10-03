@@ -107,8 +107,8 @@ namespace SideDesk
                 clipboard.Start(new WindowInteropHelper(this).Handle);
             clipboard.ClipboardChanged += FloatingContext_OnClipboardChanged;
 
-            FocusWatchService.Instance.FocusChanged += FloatingContext_OnFocusChanged;
-            FocusWatchService.Instance.Start();
+            Composition.AppContainer.Resolve<FocusWatchService>().FocusChanged += FloatingContext_OnFocusChanged;
+            Composition.AppContainer.Resolve<FocusWatchService>().Start();
         }
 
         /// <summary>停用上下文来源并可选隐藏面板，幂等</summary>
@@ -118,8 +118,8 @@ namespace SideDesk
             _fcSourcesStarted = false;
 
             ClipboardService.Instance.ClipboardChanged -= FloatingContext_OnClipboardChanged;
-            FocusWatchService.Instance.FocusChanged -= FloatingContext_OnFocusChanged;
-            FocusWatchService.Instance.Stop();
+            Composition.AppContainer.Resolve<FocusWatchService>().FocusChanged -= FloatingContext_OnFocusChanged;
+            Composition.AppContainer.Resolve<FocusWatchService>().Stop();
 
             if (hidePanel)
             {
@@ -141,7 +141,7 @@ namespace SideDesk
             _fcSourcesStarted = false;
 
             ClipboardService.Instance.ClipboardChanged -= FloatingContext_OnClipboardChanged;
-            FocusWatchService.Instance.FocusChanged -= FloatingContext_OnFocusChanged;
+            Composition.AppContainer.Resolve<FocusWatchService>().FocusChanged -= FloatingContext_OnFocusChanged;
 
             bool hasOtherConsumer = false;
             foreach (Window w in Application.Current.Windows)
@@ -152,7 +152,7 @@ namespace SideDesk
                     break;
                 }
             }
-            if (!hasOtherConsumer) FocusWatchService.Instance.Stop();
+            if (!hasOtherConsumer) Composition.AppContainer.Resolve<FocusWatchService>().Stop();
         }
 
         // ═══════════ 上下文事件 ═══════════

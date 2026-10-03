@@ -482,7 +482,7 @@ internal sealed class MyDataSeam : IMyDataSeam
     public Task PullRemoteVariableSetsAsync() => Composition.AppContainer.Resolve<VariableSetService>().PullRemoteAsync();
 
     public Task<bool> DeleteRemoteVariableSetAsync(VariableSet set)
-        => Task.Run(() => DataVariableService.Instance.DeleteSetAsync(set.VarKey, set.TeamId));
+        => Task.Run(() => Composition.AppContainer.Resolve<DataVariableService>().DeleteSetAsync(set.VarKey, set.TeamId));
 
     public void DeleteLocalVariableSet(VariableSet set)
     {
@@ -526,7 +526,7 @@ internal sealed class MyDataSeam : IMyDataSeam
     }
 
     public Task<bool> CheckVarKeyAsync(string varKey, string? teamId)
-        => DataVariableService.Instance.CheckAsync(varKey, teamId);
+        => Composition.AppContainer.Resolve<DataVariableService>().CheckAsync(varKey, teamId);
 
     public List<string> VariableCandidates()
     {
