@@ -102,8 +102,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class BaiduPanService
     {
-        private static readonly Lazy<BaiduPanService> _lazy = new(() => new BaiduPanService());
-        public static BaiduPanService Instance => _lazy.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 第 7 批）
 
         // ===== 应用凭证（开发者预置） =====
         private const string RedirectUri = "http://localhost:19193/callback";
@@ -122,7 +122,7 @@ namespace SideDesk.Services
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
         private static readonly HttpClient _uploadHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
 
-        private BaiduPanService() { }
+        internal BaiduPanService() { }
 
         #region Token 管理
 

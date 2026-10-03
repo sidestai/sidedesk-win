@@ -111,7 +111,7 @@ public partial class NativeModePanel
         row.Card.MouseEnter += async (_, _) =>
         {
             // 悬停时从后端获取最新状态（我的员工列表）
-            var remote = await DigitalEmployeeApiService.Instance.GetMyListAsync();
+            var remote = await Composition.AppContainer.Resolve<DigitalEmployeeApiService>().GetMyListAsync();
             if (remote == null) return;
             var match = remote.FirstOrDefault(r => r.Name == emp.Name);
             if (match == null) return;
