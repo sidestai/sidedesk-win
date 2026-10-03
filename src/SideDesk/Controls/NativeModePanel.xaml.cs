@@ -3448,7 +3448,7 @@ namespace SideDesk.Controls
             if (_clipboardService != null) return;
 
             // 使用全局单例，与 MCP / AI 工具共享同一份剪贴板历史数据
-            _clipboardService = ClipboardService.Instance;
+            _clipboardService = Composition.AppContainer.Resolve<ClipboardService>();
             _clipboardService.ClipboardChanged += () =>
             {
                 Dispatcher.BeginInvoke((Action)RefreshClipboardHistoryUI,
@@ -4654,7 +4654,7 @@ namespace SideDesk.Controls
         {
             try
             {
-                var list = await FriendService.Instance.GetFriendListAsync();
+                var list = await Composition.AppContainer.Resolve<FriendService>().GetFriendListAsync();
                 if (list == null) return;
                 _friendListCache = list;
                 await Dispatcher.InvokeAsync(() => RenderPanels());
@@ -4752,7 +4752,7 @@ namespace SideDesk.Controls
             }
 
             // 拉取最新好友列表
-            var friends = await FriendService.Instance.GetFriendListAsync();
+            var friends = await Composition.AppContainer.Resolve<FriendService>().GetFriendListAsync();
             if (friends == null)
             {
                 ThemedMessageBox.Show(Window.GetWindow(this), Framework.Lang.T("nativePanel.fetchFriendsFailed"), Framework.Lang.T("common.notice"));

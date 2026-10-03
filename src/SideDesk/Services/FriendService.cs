@@ -40,14 +40,14 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class FriendService
     {
-        private static readonly Lazy<FriendService> _lazy = new(() => new FriendService());
-        public static FriendService Instance => _lazy.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 6）
 
         private const string BaseUrl = Constants.URLs.ServerBaseUrl;
 
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
-        private FriendService() { }
+        internal FriendService() { }
 
         /// <summary>最近一次请求是否因认证失败（401/403）</summary>
         public bool LastAuthFailed { get; private set; } = false;
@@ -73,7 +73,7 @@ namespace SideDesk.Services
             if (!resp.IsSuccessStatusCode)
             {
                 if ((int)resp.StatusCode == 401 || (int)resp.StatusCode == 403)
-                    Instance.LastAuthFailed = true;
+                    Composition.AppContainer.Resolve<FriendService>().LastAuthFailed = true;
                 return null;
             }
 
@@ -82,10 +82,10 @@ namespace SideDesk.Services
 
             if (bizCode == 401 || bizCode == 403)
             {
-                Instance.LastAuthFailed = true;
+                Composition.AppContainer.Resolve<FriendService>().LastAuthFailed = true;
                 return null;
             }
-            Instance.LastAuthFailed = false;
+            Composition.AppContainer.Resolve<FriendService>().LastAuthFailed = false;
 
             if (bizCode != 200) return null;
             return root["data"];
@@ -102,7 +102,7 @@ namespace SideDesk.Services
             string msg = root["msg"]?.Value<string>() ?? "";
 
             if (bizCode == 401 || bizCode == 403)
-                Instance.LastAuthFailed = true;
+                Composition.AppContainer.Resolve<FriendService>().LastAuthFailed = true;
 
             return (bizCode == 200, msg);
         }

@@ -27,6 +27,8 @@ public class ClipboardHistoryNodeTests
 {
     private static void Sta(Action body)
     {
+        // 取数/渲染路径经组合根取 ClipboardService（ADR-0025，#270 第 6 批）；测试宿主没有 App.OnStartup 的装配
+        SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.ClipboardService());
         Exception? error = null;
         var t = new Thread(() =>
         {

@@ -52,7 +52,7 @@ public sealed class FriendsSettingsViewModel : ViewModelBase
 
     private sealed class FriendServiceSeam : IFriendService
     {
-        private static FriendService Real => FriendService.Instance;
+        private static FriendService Real => Composition.AppContainer.Resolve<FriendService>();
 
         public Task<List<FriendUser>?> GetFriendListAsync() => Real.GetFriendListAsync();
 

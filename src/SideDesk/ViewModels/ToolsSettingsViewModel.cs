@@ -93,8 +93,8 @@ internal sealed class ToolsSettingsSeam : IToolsSettingsSeam
             Settings.Save();
             try
             {
-                if (value) McpServerService.Instance.Start();
-                else McpServerService.Instance.Stop();
+                if (value) Composition.AppContainer.Resolve<McpServerService>().Start();
+                else Composition.AppContainer.Resolve<McpServerService>().Stop();
             }
             catch (Exception ex)
             {

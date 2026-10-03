@@ -97,7 +97,7 @@ namespace SideDesk.Services
             return new
             {
                 appName = "微屏 (SideDesk)",
-                mcpServer = new { running = McpServerService.Instance.IsRunning, port = McpServerService.Port },
+                mcpServer = new { running = Composition.AppContainer.Resolve<McpServerService>().IsRunning, port = McpServerService.Port },
                 webSocketServer = new
                 {
                     running = Composition.AppContainer.Resolve<WebSocketServerService>().IsRunning,
@@ -361,7 +361,7 @@ namespace SideDesk.Services
         /// <summary>获取剪贴板历史服务单例；未启动时在 UI 线程自动启动监控，确保 MCP/AI 始终可访问最近复制历史</summary>
         private static ClipboardService EnsureClipboardService()
         {
-            var svc = ClipboardService.Instance;
+            var svc = Composition.AppContainer.Resolve<ClipboardService>();
             if (!svc.IsRunning)
             {
                 try

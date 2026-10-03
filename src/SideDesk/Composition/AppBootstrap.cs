@@ -68,5 +68,11 @@ public static class AppBootstrap
         AppContainer.Register(() => new NotificationSyncService());
         AppContainer.Register(() => new McpToolRegistryService());
         AppContainer.Register(() => new DailyActivityService());
+        // FriendService / ClipboardService / McpServerService / GlobalHotkeyService：
+        // 好友域 / 剪贴板历史 / 内置 MCP 服务端 / 全局热键（构造无副作用者按延迟构造登记）
+        AppContainer.Register(() => new FriendService());
+        AppContainer.Register(() => new ClipboardService());
+        AppContainer.Register(() => new McpServerService());
+        AppContainer.Register(() => new GlobalHotkeyService());
     }
 }

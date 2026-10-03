@@ -13,8 +13,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class McpServerService
     {
-        private static readonly Lazy<McpServerService> _instance = new(() => new McpServerService());
-        public static McpServerService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 6）
 
         /// <summary>MCP HTTP 监听端口</summary>
         /// <summary>监听端口：RuntimeConfig 读取（环境变量 SIDESK_MCP_PORT > runtime-config.json mcp.port > 默认 19192，issue #39）</summary>
@@ -28,7 +28,7 @@ namespace SideDesk.Services
         /// <summary>服务是否正在运行</summary>
         public bool IsRunning => _running;
 
-        private McpServerService()
+        internal McpServerService()
         {
             // 工具注册表变化（网页上改了配置 / 登录态变化）：重建工具列表
             Composition.AppContainer.Resolve<McpToolRegistryService>().RegistryChanged += () =>

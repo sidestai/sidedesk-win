@@ -333,7 +333,7 @@ namespace SideDesk
             try
             {
                 if (AppSettings.EnableMcpServer && !Framework.RuntimeMode.IsTestMode)
-                    Services.McpServerService.Instance.Start();
+                    Composition.AppContainer.Resolve<Services.McpServerService>().Start();
             }
             catch (Exception ex)
             {
@@ -1156,13 +1156,13 @@ namespace SideDesk
             catch { }
 
             // 停止 MCP Server
-            try { Services.McpServerService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.McpServerService>().Stop(); } catch { }
 
             // 停止内置 HTTP Server
             try { Composition.AppContainer.Resolve<Services.HttpServerService>().Stop(); } catch { }
 
             // 停止全局窗口切换热键
-            try { GlobalHotkeyService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<GlobalHotkeyService>().Stop(); } catch { }
 
             // 停止窗口使用时长采集
             try { Composition.AppContainer.Resolve<Services.WindowUsageService>().Stop(); } catch { }
