@@ -170,17 +170,18 @@ public class FileAreaBoardNodeTests
             var iconHolder = Assert.IsType<Grid>(Assert.IsType<StackPanel>(node.Rows[0].Element).Children[0]);
             Assert.Equal(2, iconHolder.Children.Count);        // 图标 + 删除宿主
             Assert.NotNull(node.Rows[0].DeleteButton);
-            // 删除宿主（圆角 Radius(8) 的 Border）叠在图标上；**忠实照搬既有行为**：
-            // 旧实现把 Collapsed 设在按钮上、悬停切的是这个 Border 的可见性 —— 于是按钮恒不可见
-            // （既有缺陷，见 issue 253）。本批不动它，故这里钉住的是「照搬后的事实」。
+            // 删除宿主（圆角 Radius(8) 的 Border）叠在图标上，负责把红色按钮裁成圆角；
+            // 悬停切的是**按钮自身**的可见性（与列表布局同款）——
+            // 修 issue 253 之前，旧实现把初始 Collapsed 留在按钮上而悬停切 Border，删除钮永远看不见。
             var deleteHost = Assert.IsType<Border>(iconHolder.Children[1]);
             Assert.Equal(8d, deleteHost.CornerRadius.TopLeft);
-            Assert.Equal(Visibility.Visible, deleteHost.Visibility);            // 悬停切它
-            Assert.Equal(Visibility.Collapsed, node.Rows[0].DeleteButton!.Visibility);   // 按钮本身恒折叠
+            Assert.Equal(Visibility.Visible, deleteHost.Visibility);                     // 恒可见，只作裁剪
+            Assert.Equal(Visibility.Collapsed, node.Rows[0].DeleteButton!.Visibility);   // 初始隐藏
 
-            // 悬停也只切 Border，按钮仍不显形（照搬的缺陷行为）
+            // 悬停显形、离开隐藏
             Raise(node.Rows[0].Element, UIElement.MouseEnterEvent);
-            Assert.Equal(Visibility.Visible, deleteHost.Visibility);
+            Assert.Equal(Visibility.Visible, node.Rows[0].DeleteButton.Visibility);
+            Raise(node.Rows[0].Element, UIElement.MouseLeaveEvent);
             Assert.Equal(Visibility.Collapsed, node.Rows[0].DeleteButton.Visibility);
             Assert.Equal("✕", node.Rows[0].DeleteButton!.Content);
             Assert.Null(node.Rows[0].OpenButton);              // 图标布局没有打开钮
