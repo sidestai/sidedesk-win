@@ -2416,7 +2416,7 @@ namespace SideDesk.Controls
                 if (!string.IsNullOrEmpty(d.VarKey))
                     seen.TryAdd(d.VarKey, d);
             // 变量集（多变量聚合生成的新变量）同样可作为条件来源
-            foreach (var d in Services.VariableSetService.Instance.GetItems())
+            foreach (var d in Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems())
                 seen.TryAdd(d.VarKey!, d);
             return seen.Values.ToList();
         }
@@ -2975,7 +2975,7 @@ namespace SideDesk.Controls
             if (metadeskSpace != null && metadeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
             {
                 _ = DownloadAndOpenCloudFileAsync(
-                    savePath => CloudDriveService.Instance.DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
+                    savePath => Composition.AppContainer.Resolve<CloudDriveService>().DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
                     fileItem);
                 return;
             }
@@ -3295,7 +3295,7 @@ namespace SideDesk.Controls
             // 拦截“注定失败”的上传（未登录/连不上/凭证无效），避免进度环走完才静默失败。
             string? probeError = backend != null
                 ? await backend.ProbeWritableAsync(parentId)
-                : await CloudDriveService.Instance.ProbeUploadAsync();
+                : await Composition.AppContainer.Resolve<CloudDriveService>().ProbeUploadAsync();
             if (probeError != null)
             {
                 MessageBox.Show(probeError, Framework.Lang.T("cloudDrive.uploadResult"),
@@ -3327,13 +3327,13 @@ namespace SideDesk.Controls
                 };
                 bool success = backend != null
                     ? await backend.UploadFileAsync(path, parentId, onProgress)
-                    : await Task.Run(() => CloudDriveService.Instance.UploadFileAsync(path, parentId, onProgress));
+                    : await Task.Run(() => Composition.AppContainer.Resolve<CloudDriveService>().UploadFileAsync(path, parentId, onProgress));
                 if (success) done++;
                 else
                 {
                     failedNames.Add(System.IO.Path.GetFileName(path));
                     // 记录首个失败原因（backend.LastUploadError 已在上传失败时本地化）
-                    lastError ??= backend?.LastUploadError ?? CloudDriveService.Instance.LastUploadError;
+                    lastError ??= backend?.LastUploadError ?? Composition.AppContainer.Resolve<CloudDriveService>().LastUploadError;
                 }
                 ring?.SetProgress((double)done / total);
             }
@@ -6788,7 +6788,7 @@ namespace SideDesk.Controls
             var bgSources = Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems()
                 .Where(d => !string.IsNullOrEmpty(d.VarKey))
                 .Where(d => editItem == null || d.Id != editItem.Id)
-                .Concat(Services.VariableSetService.Instance.GetItems()
+                .Concat(Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems()
                     .Where(d => editItem == null || d.Id != editItem.Id))
                 .ToList();
 
@@ -7510,7 +7510,7 @@ namespace SideDesk.Controls
                 foreach (var panel in win.Panels)
                     ScanPanel(panel);
             foreach (var di in app.WindowConfigs.BackgroundDashboardItems) Scan(di);
-            foreach (var vs in Services.VariableSetService.Instance.GetItems())
+            foreach (var vs in Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems())
                 if (!string.IsNullOrEmpty(vs.VarKey)) result.Add(vs.VarKey!);
         }
 

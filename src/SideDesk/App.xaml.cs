@@ -217,10 +217,10 @@ namespace SideDesk
             Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
 
             // 初始化变量集服务（多变量聚合生成本地新变量，依赖中央数据源的运行中变量）
-            Services.VariableSetService.Instance.Init(WindowConfigs);
+            Composition.AppContainer.Resolve<Services.VariableSetService>().Init(WindowConfigs);
             // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过（test-mode 跳过——不发网络请求）
             if (!Framework.RuntimeMode.IsTestMode)
-                _ = Services.VariableSetService.Instance.PullRemoteAsync();
+                _ = Composition.AppContainer.Resolve<Services.VariableSetService>().PullRemoteAsync();
 
             // 加载程序注册表
             ProgramRegistry = ProgramRegistryManager.Load();
@@ -1538,7 +1538,7 @@ namespace SideDesk
                     WindowConfigs.Save();
                     Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 }
-                Services.VariableSetService.Instance.PurgeTeam(corpId);
+                Composition.AppContainer.Resolve<Services.VariableSetService>().PurgeTeam(corpId);
 
                 // 8) UI：摘掉已移除团队窗口的标签并切走、重绘面板；团队下拉与云盘窗口一并刷新
                 foreach (var mw in _windows)

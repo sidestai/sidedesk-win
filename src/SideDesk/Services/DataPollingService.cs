@@ -297,7 +297,7 @@ public class DataPollingService : IDisposable
         foreach (var item in GetAllItems())
             if (!string.IsNullOrEmpty(item.VarKey))
                 dict[item.VarKey!] = (item.Value ?? "--", item.Label ?? "", GetManualValue(item.VarKey!) != null);
-        foreach (var item in VariableSetService.Instance.GetItems())
+        foreach (var item in Composition.AppContainer.Resolve<VariableSetService>().GetItems())
             if (!string.IsNullOrEmpty(item.VarKey) && !dict.ContainsKey(item.VarKey!))
                 dict[item.VarKey!] = (item.Value ?? "--", item.Label ?? "", GetManualValue(item.VarKey!) != null);
         EnsureManualLoaded(CurrentDataScope());
@@ -412,7 +412,7 @@ public class DataPollingService : IDisposable
             var found = _items.FirstOrDefault(i => string.Equals(i.VarKey, varKey, StringComparison.OrdinalIgnoreCase));
             if (found != null) return found;
         }
-        return VariableSetService.Instance.FindItemByVarKey(varKey);
+        return Composition.AppContainer.Resolve<VariableSetService>().FindItemByVarKey(varKey);
     }
 
     /// <summary>广播外部数据项（如变量集虚拟项）的值更新，供订阅方（引用展示/格式渲染/信号灯）刷新</summary>
