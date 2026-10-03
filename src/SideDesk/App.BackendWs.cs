@@ -50,7 +50,7 @@ public partial class App : Application
                         else
                         {
                             // 数据轮询服务：在途拉取应答（requestId 命中）或扩展主动推送（无 requestId，按 varKey 落值）
-                            DataPollingService.Instance.HandleExtensionFetchResult(requestId, varKey, success, value, error);
+                            Composition.AppContainer.Resolve<DataPollingService>().HandleExtensionFetchResult(requestId, varKey, success, value, error);
                         }
 
                         return; // fetchResult 不弹窗，由回调更新UI
@@ -65,7 +65,7 @@ public partial class App : Application
                         Services.WebSocketServerService.Instance.UpdateClientInfo(clientId, uniqId, title, url, tabId);
                         Framework.RuntimeLog.Debug($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
                         // 新扩展连接：推一次数据任务清单（页面加载/刷新完成时扩展按清单取数推送）
-                        DataPollingService.Instance.OnExtensionRegistered(clientId);
+                        Composition.AppContainer.Resolve<DataPollingService>().OnExtensionRegistered(clientId);
                         return; // register 不弹窗
                     }
 

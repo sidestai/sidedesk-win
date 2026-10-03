@@ -187,7 +187,7 @@ public sealed class SignalLightBoardNode
     private static bool CondMet(SignalLightCondition c)
     {
         if (string.IsNullOrEmpty(c.VarKey)) return false;
-        var src = SideDesk.Services.DataPollingService.Instance.FindItemByVarKey(c.VarKey);
+        var src = SideDesk.Composition.AppContainer.Resolve<Services.DataPollingService>().FindItemByVarKey(c.VarKey);
         var missing = src == null || string.IsNullOrEmpty(src.Value) || src.Value == "--";
         if (string.Equals(c.Op, "MISSING", StringComparison.OrdinalIgnoreCase)) return missing;
         string rawValue = src?.Value ?? "";
@@ -219,7 +219,7 @@ public sealed class SignalLightBoardNode
     {
         // 变量值更新时重新评估；事件可能在后台线程 —— 切回元素的 Dispatcher
         Action<string, string> handler = (_, _) => _root.Dispatcher.BeginInvoke(new Action(RefreshVisuals));
-        SideDesk.Services.DataPollingService.Instance.DataUpdated += handler;
+        SideDesk.Composition.AppContainer.Resolve<Services.DataPollingService>().DataUpdated += handler;
         _subscribed = true;
 
         // 每 1 秒重算三态条件：变量缺失/未被轮询等场景也能及时激活状态
@@ -231,7 +231,7 @@ public sealed class SignalLightBoardNode
         {
             if (_subscribed)
             {
-                SideDesk.Services.DataPollingService.Instance.DataUpdated -= handler;
+                SideDesk.Composition.AppContainer.Resolve<Services.DataPollingService>().DataUpdated -= handler;
                 _subscribed = false;
             }
             _monitorTimer?.Stop();

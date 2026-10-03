@@ -33,6 +33,9 @@ namespace SideDesk.Tests.Ui
         /// <summary>在自建 STA 线程上跑完整个测试体（建元素 + 断言都在同一线程）</summary>
         private static void Sta(Action body)
         {
+            // 渲染真实节点/数据源时会经组合根取服务（ADR-0025），而测试宿主没有 App.OnStartup 的装配 ——
+            // 在此登记（幂等；DataPollingService 的构造只订阅 BackendWebSocketService 的空构造，无副作用）。
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
             Exception? error = null;
             var t = new Thread(() =>
             {

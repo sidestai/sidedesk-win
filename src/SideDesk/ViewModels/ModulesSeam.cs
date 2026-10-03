@@ -206,7 +206,7 @@ internal sealed class ModulesSeam : IModulesSeam
         }
     }
 
-    public void PushTasksToExtensions() => Services.DataPollingService.Instance.PushTasksToExtensions();
+    public void PushTasksToExtensions() => Composition.AppContainer.Resolve<Services.DataPollingService>().PushTasksToExtensions();
 
     public string UserTemplatesFilePath => DataTemplateManager.UserTemplatesFilePath;
 

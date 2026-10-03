@@ -47,7 +47,7 @@ namespace SideDesk.Controls
                 dash.DashboardItems ??= new List<DataDashboardItem>();
                 dash.DashboardItems.AddRange(items);
                 _configManager.Save();
-                Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
                 RenderPanels();
                 PromptDataConnectionModeIfNeeded();
                 return;
@@ -58,7 +58,7 @@ namespace SideDesk.Controls
                 Title = Framework.Lang.T("common.dataDashboard"),
                 DashboardItems = new List<DataDashboardItem>(items)
             });
-            Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+            Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
             PromptDataConnectionModeIfNeeded();
         }
 
@@ -81,7 +81,7 @@ namespace SideDesk.Controls
                 }, insertIndex);
             }
             _configManager?.Save();
-            if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+            if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
             RenderPanels();
             PromptDataConnectionModeIfNeeded();
         }
@@ -90,7 +90,7 @@ namespace SideDesk.Controls
         /// 浏览器或 Profile 不一致则身份不同、天然放行（允许不同会话并行取数）。</summary>
         private static bool PassDuplicateSourceCheck(List<DataDashboardItem> items)
         {
-            var dup = items.FirstOrDefault(d => Services.DataPollingService.Instance.IsDuplicateSource(d));
+            var dup = items.FirstOrDefault(d => Composition.AppContainer.Resolve<Services.DataPollingService>().IsDuplicateSource(d));
             if (dup == null) return true;
             MessageBox.Show(Framework.Lang.T("settings.dashboardSourceAlreadyAdded"),
                 Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);

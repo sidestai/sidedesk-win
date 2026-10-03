@@ -30,11 +30,11 @@ public partial class App : Application
                 case "getTeams": HandleGetTeams(clientId); return true;
                 case "getTasks":
                     // 扩展（重）连接后主动索取数据任务清单
-                    DataPollingService.Instance.PushTasksToExtensions();
+                    Composition.AppContainer.Resolve<DataPollingService>().PushTasksToExtensions();
                     return true;
                 case "showTabResult":
                     // 点击数据项时请扩展把匹配标签页切到前台的应答
-                    DataPollingService.Instance.HandleExtensionShowTabResult(
+                    Composition.AppContainer.Resolve<DataPollingService>().HandleExtensionShowTabResult(
                         (string?)obj["requestId"] ?? "", (bool?)obj["success"] ?? false);
                     return true;
                 default: return false;
@@ -227,7 +227,7 @@ public partial class App : Application
                         BrowserId = browserId,
                         ProfileId = profileId
                     };
-                    if (Services.DataPollingService.Instance.IsDuplicateSource(probe))
+                    if (Composition.AppContainer.Resolve<Services.DataPollingService>().IsDuplicateSource(probe))
                     {
                         await SendAddDashboardResult(clientId, false, null, null, $"same data source already added (same browser and profile): {s.TargetUrl}");
                         return;
@@ -311,7 +311,7 @@ public partial class App : Application
                 }
 
                 WindowConfigs.Save();
-                Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 // 面板重建须在 UI 线程执行（不等它 —— 这里只投递，返回值无意义）
                 _ = Dispatcher.BeginInvoke(new Action(() =>
                 {

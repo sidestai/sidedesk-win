@@ -36,7 +36,7 @@ public sealed class VariableSetService
     public void Init(WindowConfigManager configs)
     {
         _configs = configs;
-        DataPollingService.Instance.DataUpdated += OnDataUpdated;
+        Composition.AppContainer.Resolve<DataPollingService>().DataUpdated += OnDataUpdated;
         Rebuild();
 
         // 兜底定时重算：源变量陆续上线、通配符匹配集变化时也能及时更新
@@ -212,7 +212,7 @@ public sealed class VariableSetService
 
         // 运行中变量：VarKey -> 该名下的全部运行值（变量名允许重复：多个 Profile/账号下的同名变量
         // 各占一个值，聚合时全部参与，如 SUM(xiaohongshu.visit_count) 汇总 10 个账户）
-        var running = DataPollingService.Instance.GetAllItems()
+        var running = Composition.AppContainer.Resolve<DataPollingService>().GetAllItems()
             .Where(i => !string.IsNullOrEmpty(i.VarKey))
             .GroupBy(i => i.VarKey ?? string.Empty, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Value ?? "").ToList(), StringComparer.OrdinalIgnoreCase);
@@ -221,13 +221,13 @@ public sealed class VariableSetService
         {
             if (!_items.TryGetValue(set.VarKey, out var item)) continue;
             // 手动值覆盖：外部已设置值时跳过自动重算，保持手动值直到解除
-            if (DataPollingService.Instance.GetManualValue(set.VarKey) != null) continue;
+            if (Composition.AppContainer.Resolve<DataPollingService>().GetManualValue(set.VarKey) != null) continue;
             var newValue = ComputeValue(set, running);
             if (!string.Equals(item.Value, newValue, StringComparison.Ordinal))
             {
                 item.Value = newValue;
                 // 经中央轮询服务广播更新：引用展示/格式渲染/信号灯均订阅该事件
-                DataPollingService.Instance.PublishUpdate(item.Id, newValue);
+                Composition.AppContainer.Resolve<DataPollingService>().PublishUpdate(item.Id, newValue);
             }
         }
     }

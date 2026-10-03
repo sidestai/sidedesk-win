@@ -534,13 +534,13 @@ internal sealed class MyDataSeam : IMyDataSeam
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var key in LoadVariableRows().Select(v => v.Item.VarKey!))
             if (seen.Add(key)) candidates.Add(key);
-        foreach (var it in DataPollingService.Instance.GetAllItems())
+        foreach (var it in Composition.AppContainer.Resolve<DataPollingService>().GetAllItems())
             if (!string.IsNullOrEmpty(it.VarKey) && seen.Add(it.VarKey)) candidates.Add(it.VarKey);
         return candidates;
     }
 
     public Dictionary<string, List<string>> RunningVariableValues()
-        => DataPollingService.Instance.GetAllItems()
+        => Composition.AppContainer.Resolve<DataPollingService>().GetAllItems()
             .Where(i => !string.IsNullOrEmpty(i.VarKey))
             .GroupBy(i => i.VarKey ?? string.Empty, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Value ?? "").ToList(), StringComparer.OrdinalIgnoreCase);
@@ -605,26 +605,26 @@ internal sealed class MyDataSeam : IMyDataSeam
         return merged;
     }
 
-    public string DashboardItemState(DataDashboardItem item) => DataPollingService.Instance.GetItemState(item).ToString();
+    public string DashboardItemState(DataDashboardItem item) => Composition.AppContainer.Resolve<DataPollingService>().GetItemState(item).ToString();
 
     public bool HasDashboardConnection(DataDashboardItem item)
-        => DataPollingService.Instance.GetConnection(DataPollingService.Instance.GetConnectionKey(item)) != null;
+        => Composition.AppContainer.Resolve<DataPollingService>().GetConnection(Composition.AppContainer.Resolve<DataPollingService>().GetConnectionKey(item)) != null;
 
     public void DisconnectDashboardItem(DataDashboardItem item)
-        => DataPollingService.Instance.DisconnectConnection(DataPollingService.Instance.GetConnectionKey(item));
+        => Composition.AppContainer.Resolve<DataPollingService>().DisconnectConnection(Composition.AppContainer.Resolve<DataPollingService>().GetConnectionKey(item));
 
     public Task RefreshDashboardItemAsync(DataDashboardItem item)
-        => DataPollingService.Instance.RefreshItemAsync(item);
+        => Composition.AppContainer.Resolve<DataPollingService>().RefreshItemAsync(item);
 
     public void AddBackgroundDashboardItem(DataDashboardItem item)
     {
         Manager.BackgroundDashboardItems.Add(item);
         Manager.Save();
         // 同步到轮询服务
-        DataPollingService.Instance.SyncFromConfigs(Manager);
+        Composition.AppContainer.Resolve<DataPollingService>().SyncFromConfigs(Manager);
     }
 
-    public bool IsDuplicateDashboardSource(DataDashboardItem item) => DataPollingService.Instance.IsDuplicateSource(item);
+    public bool IsDuplicateDashboardSource(DataDashboardItem item) => Composition.AppContainer.Resolve<DataPollingService>().IsDuplicateSource(item);
 
     public List<DataTemplate> LoadTemplates() => DataTemplateManager.Load().Templates;
 

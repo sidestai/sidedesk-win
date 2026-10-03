@@ -370,7 +370,7 @@ namespace SideDesk.Services
         {
             var req = context.Request;
             var resp = context.Response;
-            var svc = DataPollingService.Instance;
+            var svc = Composition.AppContainer.Resolve<DataPollingService>();
 
             // GET /variable/list → 全部变量当前值（含轮询项、变量集与手动值）
             if (method == "GET" && path == "/variable/list")

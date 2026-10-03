@@ -214,7 +214,7 @@ namespace SideDesk
             WindowConfigs.EnsureAtLeastOneBar();
 
             // 初始化数据轮询服务（中央数据源）
-            Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+            Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
 
             // 初始化变量集服务（多变量聚合生成本地新变量，依赖中央数据源的运行中变量）
             Services.VariableSetService.Instance.Init(WindowConfigs);
@@ -806,7 +806,7 @@ namespace SideDesk
                 {
                     adoptTask = Task.Run(() =>
                     {
-                        try { Services.DataPollingService.Instance.AdoptPendingLocalData(); }
+                        try { Composition.AppContainer.Resolve<Services.DataPollingService>().AdoptPendingLocalData(); }
                         catch (Exception adoptEx) { Framework.RuntimeLog.Debug($"[Auth] orphaned data promotion error: {adoptEx.Message}"); }
                     });
                 }
@@ -1168,7 +1168,7 @@ namespace SideDesk
             try { Composition.AppContainer.Resolve<Services.WindowUsageService>().Stop(); } catch { }
 
             // 释放数据轮询服务：关闭看板打开的浏览器窗口/进程，避免退出后残留
-            try { Services.DataPollingService.Instance.Dispose(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.DataPollingService>().Dispose(); } catch { }
 
             // 停止虚拟桌面服务
             try { VirtualDesktop?.Dispose(); } catch { }
@@ -1213,7 +1213,7 @@ namespace SideDesk
                 _windows.Clear();
                 RestoreWorkAreaOnExit();
                 // 系统关机/注销时同样清理看板拉起的浏览器窗口/进程
-                try { Services.DataPollingService.Instance.Dispose(); } catch { }
+                try { Composition.AppContainer.Resolve<Services.DataPollingService>().Dispose(); } catch { }
             }
             catch { }
             base.OnSessionEnding(e);
@@ -1291,7 +1291,7 @@ namespace SideDesk
                         WindowConfigs.Windows.Remove(win);
                         Services.LocalDbService.HardDeleteRows(null, refItemUids);
                         WindowConfigs.Save();
-                        Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                        Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
                         Framework.RuntimeLog.Debug($"[App] share source bar removed: {win.Name}");
@@ -1404,7 +1404,7 @@ namespace SideDesk
                         WindowConfigs.Windows.Remove(win);
                         Services.LocalDbService.HardDeleteRows(null, refItemUids);
                         WindowConfigs.Save();
-                        Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                        Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
                         Framework.RuntimeLog.Debug($"[App] share cancelled: removing imported window localId={win.Id}, refItems={refItemUids.Count}");
@@ -1419,7 +1419,7 @@ namespace SideDesk
                         // 同上：引用卡片的 ServerId 指向分享者的源模块，硬删避免墓碑误伤源数据
                         Services.LocalDbService.HardDeleteRows(null, refItemUids);
                         WindowConfigs.Save();
-                        Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                        Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RefreshNativePanels();
                         Framework.RuntimeLog.Debug($"[App] share cancelled: removing imported component localId={localId}, ServerId={itemServerId}, panels={refItemUids.Count}");
@@ -1536,7 +1536,7 @@ namespace SideDesk
                 {
                     Services.LocalDbService.HardDeleteRows(removedBarUids, removedItemUids);
                     WindowConfigs.Save();
-                    Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                    Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 }
                 Services.VariableSetService.Instance.PurgeTeam(corpId);
 
@@ -1583,7 +1583,7 @@ namespace SideDesk
 
                 Services.LocalDbService.HardDeleteRows(null, removedItemUids);
                 WindowConfigs.Save();
-                Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 foreach (var mw in _windows)
                     if (mw.IsLoaded) mw.RefreshNativePanels();
                 Framework.RuntimeLog.Debug($"[App] team item removed: serverId={itemServerId}, panels={removedItemUids.Count}");
@@ -1607,7 +1607,7 @@ namespace SideDesk
 
                 Services.LocalDbService.HardDeleteRows(new[] { win.Id }, removedItemUids);
                 WindowConfigs.Save();
-                Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 foreach (var mw in _windows)
                     if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
                 Framework.RuntimeLog.Debug($"[App] team window removed: {win.Name} (serverId={barServerId})");
