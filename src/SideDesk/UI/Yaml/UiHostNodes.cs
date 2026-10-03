@@ -31,6 +31,7 @@ public static partial class UiRenderer
         "PomodoroTimer" => RenderPomodoroTimer(node, ctx, here),
         "StickyBoard" => RenderStickyBoard(node, ctx, here),
         "TodoBoard" => RenderTodoBoard(node, ctx, here),
+        "WebView" => RenderWebView(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -236,5 +237,22 @@ public static partial class UiRenderer
             ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<TodoItem> 的路径（数据源未提供或类型不符）");
 
         return Nodes.TodoBoardNode.Create(items);
+    }
+
+    /// <summary>内嵌网页宿主节点：url 走绑定（文本槽位规则下 URL 的唯一合规形态），初始化与释放自包含。</summary>
+    private static UIElement RenderWebView(UiNode node, Ctx ctx, string here)
+    {
+        var raw = Prop(node, "url");
+        string url;
+        if (raw.Length >= 2 && raw[0] == '{' && raw[^1] == '}')
+        {
+            url = ctx.Resolve(raw[1..^1], out var v) ? v?.ToString() ?? "" : "";
+            if (url.Length == 0) Log($"{here}.url 绑定 '{raw}' 取不到（数据源未提供或值为空）—— 卡片将留白板");
+        }
+        else
+        {
+            url = raw;   // 字面量（注册表把该槽位声明为 textToken，正常文档到不了这里）
+        }
+        return Nodes.WebViewNode.Create(url);
     }
 }

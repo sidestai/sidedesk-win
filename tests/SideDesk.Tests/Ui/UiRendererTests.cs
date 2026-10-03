@@ -139,7 +139,8 @@ namespace SideDesk.Tests.Ui
                 ["Toggle"] = typeof(CheckBox),
                 ["PomodoroTimer"] = typeof(SideDesk.UI.Yaml.Nodes.PomodoroTimerNode),
                 ["StickyBoard"] = typeof(StackPanel),
-                ["TodoBoard"] = typeof(StackPanel)
+                ["TodoBoard"] = typeof(StackPanel),
+                ["WebView"] = typeof(Microsoft.Web.WebView2.Wpf.WebView2)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),
@@ -169,6 +170,9 @@ namespace SideDesk.Tests.Ui
                     // 待办看板：items 同为类型直通（List<TodoItem> 原对象），夹具给空列表 → 空板
                     if (type == "TodoBoard")
                         src2.Values["td.items"] = new List<SideDesk.Models.TodoItem>();
+                    // 内嵌网页：url 走绑定（文本槽位规则下 URL 的唯一合规形态）
+                    if (type == "WebView")
+                        src2.Values["wb.url"] = "https://example.invalid/";
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
@@ -183,9 +187,10 @@ namespace SideDesk.Tests.Ui
                         "PomodoroTimer" => Node(type, props: new() { ["snapshot"] = "{pm.snapshot}" }),
                         "StickyBoard" => Node(type, props: new() { ["notes"] = "{sn.notes}" }),
                         "TodoBoard" => Node(type, props: new() { ["items"] = "{td.items}" }),
+                        "WebView" => Node(type, props: new() { ["url"] = "{wb.url}" }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
@@ -805,6 +810,7 @@ namespace SideDesk.Tests.Ui
         [InlineData("ai-chat")]
         [InlineData("sticky-notes")]
         [InlineData("todo")]
+        [InlineData("web-baidu")]
         public void 每张已落盘的卡片声明_都能通过校验(string cardId)
         {
             // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，
