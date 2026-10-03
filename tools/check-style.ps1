@@ -133,16 +133,49 @@ function Get-EmojiCount([string]$text) {
 }
 # 豁免：文件内容**本身就是 emoji 数据**（选择器调色板 / 表情表），不是"图标位"——理应随需要增长。
 # 目前只有一处（emoji 输入框的调色板）。新增豁免必须在此写明理由，不豁免就进基线（只减不增）。
+# 豁免判据（逐条写明理由，**不豁免就进基线**）：这些位置的 emoji 不是「应用图标」——
+# ① 用户内容/数据（用户自己选或打的内容、或会落盘的字段值）② 日志行装饰 ③ 注入到网页里的内容。
+# 真正的界面图标位仍受本规则约束（只减不增）。
 $emojiExempt = @(
     'src/SideDesk/Controls/EmojiTextBox.xaml.cs',
     # 打卡卡：图标是**用户数据** —— 预设只是候选，用户可手工输入并持久化到 CheckInItem.Icon
     # （与应用图标不同：它不是我们选的图标，而是用户选/打的内容，同 EmojiTextBox 的调色板）
-    'src/SideDesk/Controls/NativeModePanel.CheckIn.cs'
+    'src/SideDesk/Controls/NativeModePanel.CheckIn.cs',
+    # 网页分享 #57：渠道字形（💬/🏢/🐧/🪶/📌）进的是**注入到页面的 JS 载荷**，由浏览器渲染，
+    # 不是 WPF 界面图标（WPF 这里画不出矢量）
+    'src/SideDesk/Services/WebShareService.cs',
+    # 剪贴板：内容是**用户数据**（历史条目），这张表只是把内容类型映射成条目前缀，
+    # 与 EmojiTextBox 的调色板同性质
+    'src/SideDesk/Services/ClipboardService.cs',
+    # 数据轮询：emoji 出现在 RuntimeLog.Debug($"[DataPolling] ✓/✗/🧹 …") 的**日志行**里，不是界面图标
+    'src/SideDesk/Services/DataPollingService.cs',
+    # 云空间：CloudSpace.Icon 是**持久化字段**（内置「元桌云盘」默认 ☁️，用户可改），含编辑 VM 的默认值
+    'src/SideDesk/Models/CloudSpace.cs',
+    'src/SideDesk/ViewModels/CloudSpaceEditorViewModels.cs',
+    # 数字员工：DigitalEmployee.Emoji 是**种子数据字段**（呈现在员工卡上）
+    'src/SideDesk/Models/DigitalEmployee.cs',
+    # 扩展编辑器：TypeMeta 的 emoji 会作为**默认图标值写进 QuickItem.Icon 并持久化**（iconMeta.Emoji 兜底），
+    # 预览图标显示的也是用户填的字形 —— 都是数据而非我们选的图标
+    'src/SideDesk/Views/ExtensionEditorWindow.cs',
+    # 添加云文件对话框：CloudSpaceIcon 是落盘的云空间图标字段
+    'src/SideDesk/Views/AddCloudFileDialog.xaml.cs',
+    # 扩展编辑器表单：预览图标控件显示的是**用户填写的字形**（其默认值 🌐 只是初值），属数据
+    'src/SideDesk/Views/ExtensionEditorWindow.Forms.cs',
+    # 百度网盘：Icon = "🅱️" 是云空间定义的落盘字段
+    'src/SideDesk/Views/BaiduPanWindow.xaml.cs',
+    # 云空间设置 VM：icon 取的是 CloudSpace.Icon（落盘字段），空时给默认值
+    'src/SideDesk/ViewModels/CloudSpaceSettingsViewModel.cs'
 )
 $emojiCounts = [ordered]@{}
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
     if ($f.FullName -match '\\(bin|obj)\\') { continue }
     if ($emojiExempt -contains (Rel $f.FullName)) { continue }
+    $c = Get-EmojiCount (Read-Utf8 $f.FullName)
+    if ($c -gt 0) { $emojiCounts[(Rel $f.FullName)] = $c }
+}
+# 词典（langs/*.json）：XAML 的 {l:T key} 会把整串译文（含 emoji 装饰）渲染到界面上 ——
+# 与代码里的图标位是同一类可见现象，此前只扫 .cs 正好漏掉这一整类。同样只减不增。
+foreach ($f in (Get-ChildItem -Path (Join-Path $SrcDir 'langs') -Filter '*.json' -File)) {
     $c = Get-EmojiCount (Read-Utf8 $f.FullName)
     if ($c -gt 0) { $emojiCounts[(Rel $f.FullName)] = $c }
 }

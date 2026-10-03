@@ -36,7 +36,7 @@ public partial class PluginTestWindow : Window
             return;
         }
 
-        txtTitle.Text = $"🧪 {plugin.Config.Icon} {plugin.Config.DisplayName} v{plugin.Config.Version}";
+        txtTitle.Text = $"{plugin.Config.Icon} {plugin.Config.DisplayName} v{plugin.Config.Version}";   // 去掉 🧪 前缀（红线 10 / issue #252）
 
         var ui = loader.CreatePluginUI(_pluginId);
         if (ui == null)

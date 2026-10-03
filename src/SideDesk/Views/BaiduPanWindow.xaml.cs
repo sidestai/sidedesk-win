@@ -83,7 +83,7 @@ namespace SideDesk
             try
             {
                 var quota = await Composition.AppContainer.Resolve<BaiduPanService>().GetQuotaAsync();
-                quotaText.Text = quota != null ? $"💾 {quota.Summary}" : "";
+                quotaText.Text = quota?.Summary ?? "";   // 去掉 💾 前缀（红线 10 / issue #252）
             }
             catch
             {

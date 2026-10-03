@@ -43,7 +43,7 @@ public static class VoiceModelPicker
         var row = new Border
         {
             Background = Brushes.Transparent,
-            // 窄面板留白从 12 收到 2：侧栏最窄 ~97px，12+12 会把"🐋 DS 4.1 Flash"挤到面板右缘外截断
+            // 窄面板留白从 12 收到 2：侧栏最窄 ~97px，12+12 会把模型名挤到面板右缘外截断
             Padding = new Thickness(2, 3, 2, 3),
             Cursor = Cursors.Hand,
             Child = text,

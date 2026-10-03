@@ -98,15 +98,25 @@ public sealed class FriendBoardNode
             CornerRadius = new CornerRadius(AvatarSize / 2)
         };
         UiTokens.SetBrush(avatarBorder, Border.BackgroundProperty, "accent");
-        string fallback = !string.IsNullOrWhiteSpace(f.NickName) ? f.NickName.Substring(0, 1) : "\U0001F642";
-        avatarBorder.Child = new Emoji.Wpf.TextBlock
+        if (string.IsNullOrWhiteSpace(f.NickName))
         {
-            Text = fallback,
-            Foreground = Brushes.White,
-            FontSize = AvatarSize * 0.42,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+            // 无昵称时不再用 emoji 占位，改画矢量人形（红线 10 / issue #252）
+            var person = SideDesk.Controls.UiIcons.Create("person", AvatarSize * 0.62, "text.onAccent");
+            person.HorizontalAlignment = HorizontalAlignment.Center;
+            person.VerticalAlignment = VerticalAlignment.Center;
+            avatarBorder.Child = person;
+        }
+        else
+        {
+            avatarBorder.Child = new Emoji.Wpf.TextBlock
+            {
+                Text = f.NickName.Substring(0, 1),
+                Foreground = Brushes.White,
+                FontSize = AvatarSize * 0.42,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
         avatarGrid.Children.Add(avatarBorder);
 
         double dotSize = Math.Max(10, AvatarSize * 0.28);

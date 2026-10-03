@@ -13,4 +13,5 @@
             <local:IntToCornerRadiusConverter x:Key="IntToCornerRadiusConverter" />
             <local:IntToThicknessConverter x:Key="IntToThicknessConverter" />
             <local:StringToSolidColorBrushConverter x:Key="StringToSolidColorBrushConverter" />
+            <local:IconNameToElementConverter x:Key="IconNameToElement" />
 </ResourceDictionary>

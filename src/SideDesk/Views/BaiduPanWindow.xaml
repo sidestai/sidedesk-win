@@ -122,8 +122,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <!-- 图标 -->
-                        <emoji:TextBlock Grid.Column="0" Text="{Binding TypeIcon}" FontSize="20"
-                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <ContentControl Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0"
+                                        Content="{Binding TypeIconName, Converter={StaticResource IconNameToElement}, ConverterParameter=20}"/>
                         <!-- 名称 -->
                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13"
                                    VerticalAlignment="Center"

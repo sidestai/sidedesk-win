@@ -59,17 +59,17 @@ public class PomodoroSourceTests
         Assert.Equal(Framework.Lang.T("common.start"), src.TryGet("pm.toggleLabel", out var tl) ? tl! : null);
         // 注意：modeLabel 带下拉箭头（迁移自旧 modeBtn.Content）
         Assert.Equal(Framework.Lang.T("common.pomodoro") + " ▾", src.TryGet("pm.modeLabel", out var ml) ? ml! : null);
-        Assert.Equal($"🍅 × 3", src.TryGet("pm.statusText", out var st) ? st! : null);
+        Assert.Equal($"× 3", src.TryGet("pm.statusText", out var st) ? st! : null);
 
         s.IsRunning = true;
         Assert.Equal(Framework.Lang.T("common.pause"), src.TryGet("pm.toggleLabel", out tl) ? tl! : null);
-        Assert.Equal($"🍅 × 3  |  {Framework.Lang.T("nativePanel.focusing")}",
+        Assert.Equal($"× 3  |  {Framework.Lang.T("nativePanel.focusing")}",
             src.TryGet("pm.statusText", out st) ? st! : null);
 
         s.Mode = "ShortBreak";
         s.IsRunning = false;
         Assert.Equal(Framework.Lang.T("common.shortBreak") + " ▾", src.TryGet("pm.modeLabel", out ml) ? ml! : null);
-        Assert.Equal($"🍅 × 3", src.TryGet("pm.statusText", out st) ? st! : null);
+        Assert.Equal($"× 3", src.TryGet("pm.statusText", out st) ? st! : null);
     }
 
     [Fact]
