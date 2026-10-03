@@ -136,7 +136,7 @@ Write-Host '[5/5] 卡片分片不得直取宿主私有状态...'
 $cardPartials = @(
     'NativeModePanel.CheckIn.cs', 'NativeModePanel.Countdown.cs',
     'NativeModePanel.Pomodoro.cs', 'NativeModePanel.ScreenTime.cs',
-    'NativeModePanel.StickyCard.cs'
+    'NativeModePanel.StickyCard.cs', 'NativeModePanel.TodoCard.cs'
 )
 $hostStateNames = '_configManager', '_currentWindowConfig', '_mainWindow', '_isEditMode'
 $leaks = 0

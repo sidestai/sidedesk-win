@@ -78,6 +78,15 @@
       "bindable": {},
       "events": []
     },
+    "TodoBoard": {
+      "summary": "待办列表（宿主自绘节点）：勾选态 / 完成后的删除线与弱化文字色 / 任务时间的闹钟图标与悬停提示 / 末端省略号自包含。**勾选落库、点击详情、右键菜单不在这里** —— 它们需要对话框与配置保存，由宿主按位置 Wire（Rows[i] ↔ items[i]）；复选款样式亦由宿主套用",
+      "children": false,
+      "props": {
+        "items": "any"
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,

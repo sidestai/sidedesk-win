@@ -571,7 +571,7 @@ namespace SideDesk.Controls
                 PanelType.ClipboardHistory => BuildClipboardHistoryWidget(item),
                 PanelType.DataDashboard => BuildDataDashboardWidget(item),
                 PanelType.Timer => BuildTimerWidget(item),
-                PanelType.TodoList => BuildTodoWidget(item),
+                PanelType.TodoList => BuildTodoCard(item),
                 PanelType.SignalLight => BuildSignalLightWidget(item),
                 PanelType.CheckIn => BuildCheckInWidget(item),
                 PanelType.DigitalEmployee => BuildDigitalEmployeeWidget(item),
@@ -2035,29 +2035,6 @@ namespace SideDesk.Controls
             return WrapWidget(Framework.Lang.T("nativePanel.baiduSearch"), webView, item, fillContent: true);
         }
 
-        private UIElement BuildTodoWidget(PanelItem item)
-        {
-            item.TodoItems ??= new List<TodoItem>();
-
-            var container = new StackPanel();
-
-            // 待办列表：未完成在前，已完成在后
-            foreach (var todo in item.TodoItems.OrderBy(t => t.IsDone))
-            {
-                container.Children.Add(CreateTodoRow(todo, item));
-            }
-
-            // 空列表提示：点击直接弹出添加待办对话框
-            if (item.TodoItems.Count == 0)
-                container.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noTodosClickTo"), () => ShowTodoDialog(item)));
-
-            if (item.SkipWrapper)
-                return container;
-
-            // 标题栏「+」弹出添加待办对话框
-            return WrapWidget(Framework.Lang.T("common.todayTodos"), container, item, () => ShowTodoDialog(item));
-        }
-
         #region 信号灯面板
 
 
@@ -2608,99 +2585,8 @@ namespace SideDesk.Controls
 
         #endregion
 
-        private UIElement CreateTodoRow(TodoItem todo, PanelItem panelItem)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-
-            // 勾选框（左侧）
-            var check = new CheckBox
-            {
-                IsChecked = todo.IsDone,
-                Style = (Style)FindResource("TodoCheckBoxStyle"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0)
-            };
-            DockPanel.SetDock(check, Dock.Left);
-            row.Children.Add(check);
-
-            // 闹钟图标（紧贴文字左侧；有任务时间时显示，鼠标悬停显示具体日期）
-            if (todo.DueTime != null)
-            {
-                var remindText = todo.RemindBeforeMinutes < 0
-                    ? ""
-                    : (todo.RemindBeforeMinutes == 0 ? Framework.Lang.T("nativePanel.remindOnTime") : Framework.Lang.TF("nativePanel.minutesEarly", todo.RemindBeforeMinutes));
-                var clock = new Emoji.Wpf.TextBlock
-                {
-                    Text = "\u23F0",
-                    FontSize = 13,
-                    Width = 18,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    Margin = new Thickness(0, 0, 4, 0),
-                    Cursor = Cursors.Hand,
-                    ToolTip = $"{todo.DueTime.Value:yyyy-MM-dd HH:mm}{remindText}"
-                };
-                DockPanel.SetDock(clock, Dock.Left);
-                row.Children.Add(clock);
-            }
-
-            // 文本（填充剩余空间；完成后加删除线并变灰）
-            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
-
-            var textBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = todo.Text,
-                TextWrapping = TextWrapping.NoWrap,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = (Brush)FindResource(todo.IsDone ? "BrushTextMuted" : "BrushTextMain"),
-                TextDecorations = todo.IsDone ? TextDecorations.Strikethrough : null
-            };
-            textStack.Children.Add(textBlock);
-
-            // 单击查看详情
-            textStack.MouseLeftButtonUp += (s, e) => ShowTodoDetail(todo, panelItem);
-            textStack.ToolTip = Framework.Lang.TF("nativePanel.clickForDetails", todo.Text);
-            row.Children.Add(textStack);
-
-            check.Checked += (s, e) => { todo.IsDone = true; _configManager?.Save(); RenderPanels(); };
-            check.Unchecked += (s, e) => { todo.IsDone = false; _configManager?.Save(); RenderPanels(); };
-
-            // 右键菜单：删除
-            var menu = new ContextMenu();
-            var del = new MenuItem { Header = Framework.Lang.T("common.delete") };
-            del.Click += (s, e) => { panelItem.TodoItems?.Remove(todo); _configManager?.Save(); RenderPanels(); };
-            menu.Items.Add(del);
-            var todoHideMi = new MenuItem { Header = Framework.Lang.T("common.hideModuleFrame"), IsCheckable = true, IsChecked = panelItem.HideFrame };
-            todoHideMi.Click += (s, e) => { panelItem.HideFrame = todoHideMi.IsChecked; _configManager?.Save(); RenderPanels(); };
-            menu.Items.Add(todoHideMi);
-            row.ContextMenu = menu;
-
-            return row;
-        }
-
-        /// <summary>弹出对话框添加新待办</summary>
-        private void ShowTodoDialog(PanelItem panelItem)
-        {
-            panelItem.TodoItems ??= new List<TodoItem>();
-            var dialog = new TodoDialog { Owner = Window.GetWindow(this) };
-            if (dialog.ShowDialog() == true)
-            {
-                panelItem.TodoItems.Add(dialog.Result);
-                _configManager?.Save();
-                RenderPanels();
-            }
-        }
-
-        /// <summary>弹出对话框编辑已有待办</summary>
-        private void EditTodo(TodoItem todo, PanelItem panelItem)
-        {
-            var dialog = new TodoDialog(todo) { Owner = Window.GetWindow(this) };
-            if (dialog.ShowDialog() == true)
-            {
-                _configManager?.Save();
-                RenderPanels();
-            }
-        }
+        /// <summary>待办行复选框的样式（键留在本文件：新分片的主题耦合额度为 0，见 NativeModePanel.TodoCard.cs）</summary>
+        private Style GetTodoCheckBoxStyle() => (Style)FindResource("TodoCheckBoxStyle");
 
         /// <summary>点击待办项时弹出详情窗口，展示完整内容；支持编辑和删除</summary>
         private void ShowTodoDetail(TodoItem todo, PanelItem panelItem)
