@@ -106,6 +106,15 @@
       "bindable": {},
       "events": []
     },
+    "ClipboardHistoryBoard": {
+      "summary": "剪贴板历史列表（宿主自绘节点）：22px 行 / 内容类型图标（字形与颜色由服务给）/ 悬停显形的复制钮 / 按类型截断的 30 字预览与 200 字提示自包含；含空态提示与**原地 Rebuild**（列表变化频繁，不走整卡重绘）。**复制、从历史删除、右键菜单、拖到收藏卡都不在这里** —— 由宿主按位置 Wire（Rows[i] ↔ items[i]）",
+      "children": false,
+      "props": {
+        "items": "any"
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,

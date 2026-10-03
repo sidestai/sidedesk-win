@@ -68,9 +68,9 @@ public sealed class StickyBoardNode
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = Framework.Lang.T("common.delete"),
             Visibility = Visibility.Collapsed,
-            FontSize = TokenFont("tiny")   // 旧实现 FS(10)；token tiny=10，缩放语义一致
+            FontSize = UiTokens.Font("tiny")   // 旧实现 FS(10)；token tiny=10，缩放语义一致
         };
-        SetBrush(delBtn, Control.ForegroundProperty, "text.muted");
+        UiTokens.SetBrush(delBtn, Control.ForegroundProperty, "text.muted");
         DockPanel.SetDock(delBtn, Dock.Right);
         row.Children.Add(delBtn);
 
@@ -85,33 +85,16 @@ public sealed class StickyBoardNode
         var text = new Emoji.Wpf.TextBlock
         {
             Text = note.Preview,
-            FontSize = TokenFont("small"),   // 旧实现裸字面量 11，见类注释
+            FontSize = UiTokens.Font("small"),   // 旧实现裸字面量 11，见类注释
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = note.Content?.Length > 200 ? note.Content.Substring(0, 200) + "..." : note.Content
         };
-        SetBrush(text, TextBlock.ForegroundProperty, "text.main");
+        UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
         row.Children.Add(text);
 
         _rows.Add((row, delBtn));
         return row;
     }
 
-    /// <summary>语义色 → 资源引用（节点自绘无法走 <c>ApplyBrush</c>；键经 token 表取，不出现键字面量）</summary>
-    private static void SetBrush(FrameworkElement el, DependencyProperty prop, string semantic)
-    {
-        var key = UiCardHost.Registries.ResourceKey("brush", semantic);
-        if (key != null) el.SetResourceReference(prop, key);
-    }
-
-    /// <summary>
-    /// 字号语义名 → 缩放后的实际值（查 tokens.v1.json 的资源键再从 Application 资源取，
-    /// 缩放管线已在键里生效）。与 <see cref="CarouselNode"/> 的同名私有实现同款。
-    /// </summary>
-    private static double TokenFont(string semantic)
-    {
-        var key = UiCardHost.Registries.ResourceKey("font", semantic);
-        var v = key == null ? null : System.Windows.Application.Current?.TryFindResource(key);
-        return v is double d ? d : 11;
-    }
 }

@@ -69,7 +69,7 @@ public sealed class TodoBoardNode
             var clock = new Emoji.Wpf.TextBlock
             {
                 Text = "⏰",
-                FontSize = TokenFont("body"),
+                FontSize = UiTokens.Font("body"),
                 Width = 18,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -90,7 +90,7 @@ public sealed class TodoBoardNode
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextDecorations = todo.IsDone ? TextDecorations.Strikethrough : null
         };
-        SetBrush(textBlock, TextBlock.ForegroundProperty, todo.IsDone ? "text.muted" : "text.main");
+        UiTokens.SetBrush(textBlock, TextBlock.ForegroundProperty, todo.IsDone ? "text.muted" : "text.main");
         textStack.Children.Add(textBlock);
         textStack.ToolTip = Framework.Lang.TF("nativePanel.clickForDetails", todo.Text);
         row.Children.Add(textStack);
@@ -99,18 +99,4 @@ public sealed class TodoBoardNode
         return row;
     }
 
-    /// <summary>语义色 → 资源引用（节点自绘无法走 <c>ApplyBrush</c>；键经 token 表取，不出现键字面量）</summary>
-    private static void SetBrush(FrameworkElement el, DependencyProperty prop, string semantic)
-    {
-        var key = UiCardHost.Registries.ResourceKey("brush", semantic);
-        if (key != null) el.SetResourceReference(prop, key);
-    }
-
-    /// <summary>字号语义名 → 缩放后的实际值（与 <see cref="CarouselNode"/> 的同名私有实现同款）</summary>
-    private static double TokenFont(string semantic)
-    {
-        var key = UiCardHost.Registries.ResourceKey("font", semantic);
-        var v = key == null ? null : System.Windows.Application.Current?.TryFindResource(key);
-        return v is double d ? d : 13;
-    }
 }

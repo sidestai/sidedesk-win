@@ -1,0 +1,23 @@
+schema: sideui/v1
+id: clipboard-history
+title: "@nativePanel.clipboardHistory"
+category: interactive
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# Stage 4e batch (issue 72): self-drawn host node (ADR-0017 s5), sibling of the
+# clipboard favourites card. Row visuals -- 22px row, content-type glyph (glyph
+# and colour both come from the service), hover-only copy button, preview cut to
+# 30 chars (text entries lose everything after the first line) with a 200-char
+# truncated tip -- live in ClipboardHistoryNode.
+#
+# Data is the GLOBAL clipboard history (ClipboardService singleton, shared with the
+# MCP / AI tools), so the list changes often: the host subscribes to the service and
+# calls the node's in-place Rebuild instead of repainting the whole panel. Copying,
+# deleting from history, the row context menu and dragging onto the favourites card
+# stay host-side and are wired by position: Rows[i] <-> items[i].
+#
+# items is a TYPED binding: the row actions work by object identity.
+body:
+  type: ClipboardHistoryBoard
+  props:
+    items: "{ch.items}"
