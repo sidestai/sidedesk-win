@@ -1361,6 +1361,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "TodoBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/TodoBoardNode.cs",
+        "summary": "待办列表的宿主自绘节点：勾选态 / 完成态删除线与弱化色 / 任务时间的闹钟图标与提示 / 末端省略号；勾选落库、点击详情、右键菜单与复选框样式归宿主按位置 Wire（Rows[i] ↔ items[i]）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "TodoSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/TodoSource.cs",
+        "summary": "待办卡片的数据源：per-panel 待办列表（类型直通 TodoItem 原对象）；未完成在前的排序口径与节点、宿主 Wire 共用",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",

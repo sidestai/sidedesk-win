@@ -30,6 +30,7 @@ public static partial class UiRenderer
         "PieChart" => RenderPieChart(node, ctx, here),
         "PomodoroTimer" => RenderPomodoroTimer(node, ctx, here),
         "StickyBoard" => RenderStickyBoard(node, ctx, here),
+        "TodoBoard" => RenderTodoBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -226,5 +227,14 @@ public static partial class UiRenderer
                 : em == "true";
 
         return Nodes.StickyBoardNode.Create(notes, editMode);
+    }
+
+    /// <summary>待办列表宿主节点：items 类型直通（待办原对象），行视觉与行内状态在节点里，每行交互归宿主。</summary>
+    private static UIElement RenderTodoBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.TodoItem>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<TodoItem> 的路径（数据源未提供或类型不符）");
+
+        return Nodes.TodoBoardNode.Create(items);
     }
 }
