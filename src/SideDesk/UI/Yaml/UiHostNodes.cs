@@ -39,6 +39,7 @@ public static partial class UiRenderer
         "PluginHost" => RenderPluginHost(node, ctx, here),
         "FriendBoard" => RenderFriendBoard(node, ctx, here),
         "TimerBoard" => RenderTimerBoard(node, ctx, here),
+        "CountdownBoard" => RenderCountdownBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -370,5 +371,21 @@ public static partial class UiRenderer
                 : em == "true";
 
         return Nodes.TimerBoardNode.Create(items, editMode);
+    }
+
+    /// <summary>倒计时卡片宿主节点：items 类型直通 + editMode（决定编辑字形是否可见）；卡片视觉在节点里，
+    /// 每秒 tick、到期提醒（闪烁/弹窗/休眠/关机）与右键菜单归宿主。</summary>
+    private static UIElement RenderCountdownBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.CountdownItem>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<CountdownItem> 的路径（数据源未提供或类型不符）");
+
+        var editMode = false;
+        if (Prop(node, "editMode") is { Length: > 0 } em)
+            editMode = em[0] == '{'
+                ? ctx.Resolve(em[1..^1], out var ev) && string.Equals(ev?.ToString(), "true", StringComparison.Ordinal)
+                : em == "true";
+
+        return Nodes.CountdownBoardNode.Create(items, editMode);
     }
 }

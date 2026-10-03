@@ -140,7 +140,7 @@ $cardPartials = @(
     'NativeModePanel.WebBaiduCard.cs', 'NativeModePanel.ClipboardCard.cs',
     'NativeModePanel.ClipboardHistoryCard.cs', 'NativeModePanel.EmployeeCard.cs',
     'NativeModePanel.PluginCard.cs', 'NativeModePanel.FriendCard.cs',
-    'NativeModePanel.TimerCard.cs'
+    'NativeModePanel.TimerCard.cs', 'NativeModePanel.CountdownCard.cs'
 )
 $hostStateNames = '_configManager', '_currentWindowConfig', '_mainWindow', '_isEditMode'
 $leaks = 0

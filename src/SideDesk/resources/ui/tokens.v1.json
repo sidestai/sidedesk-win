@@ -76,7 +76,10 @@
     "status.friendBusy": "BrushStatusFriendBusy",
     "status.friendOffline": "BrushStatusFriendOffline",
     "timer.running": "BrushTimerRunning",
-    "timer.stopped": "BrushTimerStopped"
+    "timer.stopped": "BrushTimerStopped",
+    "countdown.running": "BrushCountdownRunning",
+    "countdown.ready": "BrushCountdownReady",
+    "countdown.finished": "BrushCountdownFinished"
   },
   "other": {
     "fontFamily": "FontFamilyMain",
