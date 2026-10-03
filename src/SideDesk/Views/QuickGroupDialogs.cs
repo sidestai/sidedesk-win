@@ -70,8 +70,7 @@ internal sealed partial class QuickGroupDialogs
             if (presetType == "url")
             {
                 // 使用 AddShortcutDialog（支持批量模式）——构造与模态收口到 DialogService（首个真实调用点）
-                var (shortcutResult, shortcutDialog) = new Services.UI.DialogService()
-                    .ShowDialog<AddShortcutDialog>(d => d.Owner = OwnerWindow);
+                var (shortcutResult, shortcutDialog) = Composition.AppContainer.Resolve<Services.UI.DialogService>().ShowDialog<AddShortcutDialog>(d => d.Owner = OwnerWindow);
                 if (shortcutResult == true)
                 {
                     if (shortcutDialog.BatchResults != null && shortcutDialog.BatchResults.Count > 0)

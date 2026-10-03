@@ -20,6 +20,7 @@
 | 程序入口/Velopack 引导 | `Program.cs` |
 | i18n 核心（Lang.T/TF、词典加载） | `Framework/Lang.cs` |
 | 设置持久化 | `Settings.cs`、`Framework/AppSettings.cs` |
+| 组合根/服务装配 | `Composition/AppContainer.cs`（ADR-0025）；登记点 `App.xaml.cs` 的 `OnStartup` |
 | 主题/皮肤 | `Services/ThemeManager.cs` + `Themes/*.xaml` + `resources/themes/*.json` |
 | 插件加载/编译/市场 | `Services/Plugins/`（Loader/Build/MarketBridge/HtmlHost） |
 | AI 对话 | `AIChatDialog.cs`、`Services/` 下 AI 相关服务 |

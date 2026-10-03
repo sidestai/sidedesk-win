@@ -1718,7 +1718,12 @@
         "name": "ADR-0024",
         "file": "docs/decisions/0024-agent-cli-fallback-install.md",
         "summary": "noAgent 兜底安装 agent CLI 的来源、权限与确认——只装 claude、只走显式按钮、失败不改兜底"
-      }
+      },
+        {
+          "name": "ADR-0025",
+          "file": "docs/decisions/0025-app-container.md",
+          "summary": "组合根 AppContainer 与静态单例的退场纪律：手写字典容器（不引 DI 框架）、装配集中在 App.OnStartup、新增代码禁用 X.Instance（uiInstance 只减不增）、迁移顺序（无状态→有状态→跨层）"
+        }
     ],
   "resources": {
     "domains": [
