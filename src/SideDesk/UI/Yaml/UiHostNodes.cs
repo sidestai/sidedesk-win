@@ -40,6 +40,7 @@ public static partial class UiRenderer
         "FriendBoard" => RenderFriendBoard(node, ctx, here),
         "TimerBoard" => RenderTimerBoard(node, ctx, here),
         "CountdownBoard" => RenderCountdownBoard(node, ctx, here),
+        "FileAreaBoard" => RenderFileAreaBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -387,5 +388,36 @@ public static partial class UiRenderer
                 : em == "true";
 
         return Nodes.CountdownBoardNode.Create(items, editMode);
+    }
+
+    /// <summary>文件区卡片宿主节点：items 类型直通 + layout / columnCount / editMode 三个结构性参数；
+    /// 项视觉与拖拽区在节点里，拖拽事件、右键菜单与点击打开（两种布局语义不同）归宿主。</summary>
+    private static UIElement RenderFileAreaBoard(UiNode node, Ctx ctx, string here)
+    {
+        var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.FileAreaItem>>(node, "items", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.items 必须是绑定到 List<FileAreaItem> 的路径（数据源未提供或类型不符）");
+
+        var layout = "List";
+        if (Prop(node, "layout") is { Length: > 0 } l)
+            layout = l[0] == '{'
+                ? (ctx.Resolve(l[1..^1], out var lv) ? lv?.ToString() ?? layout : layout)
+                : l;
+
+        var columnCount = 1;
+        if (Prop(node, "columnCount") is { Length: > 0 } c)
+        {
+            var raw = c[0] == '{'
+                ? (ctx.Resolve(c[1..^1], out var cv) ? cv?.ToString() ?? "1" : "1")
+                : c;
+            columnCount = (int)Num(raw, 1);
+        }
+
+        var editMode = false;
+        if (Prop(node, "editMode") is { Length: > 0 } em)
+            editMode = em[0] == '{'
+                ? ctx.Resolve(em[1..^1], out var ev) && string.Equals(ev?.ToString(), "true", StringComparison.Ordinal)
+                : em == "true";
+
+        return Nodes.FileAreaBoardNode.Create(items, layout, columnCount, editMode);
     }
 }

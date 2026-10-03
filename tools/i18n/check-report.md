@@ -19,9 +19,9 @@
 | zh-TW | 1838 |
 | keymap 语义键(唯一) | 1838 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 121）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 123）
 
-### INFO（121）
+### INFO（123）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -80,6 +80,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.myDataDashboardLegacy
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.noDataItemsEdit
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.openAiChat
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.popup
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetBreath
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetMedicine
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.presetWalk
@@ -87,6 +88,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledBarNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.smallIcons
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm

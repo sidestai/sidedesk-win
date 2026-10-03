@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using SideDesk.Framework;
+using SideDesk.Models;
+using SideDesk.UI.Yaml;
+using SideDesk.UI.Yaml.Cards;
+using SideDesk.UI.Yaml.Nodes;
+using Xunit;
+
+namespace SideDesk.Tests.Ui;
+
+/// <summary>
+/// 文件区卡的自绘节点与数据源（[UI-2] #72 Stage 4e 第十五批）。钉住：
+/// ① 空态（拖拽区 + 提示，且**没有**列表边框）与非空态（列表边框 + 容器，且**没有**拖拽区）；
+/// ② 列表布局的行结构（右侧删除/打开钮、图标名面板、目录项的 <c>__folder__</c> 标记）与别名优先的显示名；
+/// ③ 图标布局的大/小图标两档尺寸与名称行高；④ 编辑模式的删除钮仅在编辑模式构造；
+/// ⑤ 云图标（三档尺寸 + 右下角云标记）与云提示；⑥ 两个纯函数（显示名 / 云提示）；
+/// ⑦ 数据源四个槽位；⑧ 真卡片端到端。
+///
+/// <para><b>两种布局的差异是契约</b>：点击动作（宿主侧）与拖拽高亮方式（整项透明度 vs 悬停底色）
+/// 都按 <c>Row.IsIconLayout</c> 分支 —— 这里钉住该标记与两种布局的结构差异。</para>
+/// </summary>
+public class FileAreaBoardNodeTests
+{
+    private static void Sta(Action body)
+    {
+        Exception? error = null;
+        var t = new Thread(() =>
+        {
+            try { body(); }
+            catch (Exception e) { error = e; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.IsBackground = true;
+        t.Start();
+        Assert.True(t.Join(TimeSpan.FromSeconds(60)), "STA 线程未在 60s 内结束");
+        if (error != null) throw new AggregateException(error).Flatten();
+    }
+
+    private static void Raise(UIElement target, RoutedEvent evt)
+        => target.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = evt });
+
+    private static FileAreaItem Item(string name, bool folder = false, int addedOrder = 0, string? alias = null,
+        bool cloud = false)
+        => new()
+        {
+            Path = @"C:\tmp\" + name,
+            Name = name,
+            Alias = alias,
+            IsFolder = folder,
+            IsCloudFile = cloud,
+            CloudSpaceName = cloud ? "百度网盘" : null,
+            CloudFileId = cloud ? "cid-1" : null,
+            AddedAt = new DateTime(2026, 1, 1).AddMinutes(addedOrder),
+        };
+
+    private static node_result NodeOf(UIElement el)
+        => new((Grid)el, (FileAreaBoardNode)((FrameworkElement)el).Tag);
+
+    private sealed record node_result(Grid Root, FileAreaBoardNode Node);
+
+    [Fact]
+    public void 空态_拖拽区与提示_且无列表边框()
+    {
+        Sta(() =>
+        {
+            var (_, node) = NodeOf(FileAreaBoardNode.Create(new List<FileAreaItem>(), "List", 1, editMode: false));
+
+            Assert.Empty(node.Rows);
+            Assert.NotNull(node.DropZone);
+            Assert.Null(node.ListBorder);
+            Assert.Null(node.ListContainer);
+            Assert.NotNull(node.EmptyTip);
+            Assert.Equal(Lang.T("nativePanel.dragFilesHere"), node.EmptyTip!.Text);
+            Assert.Same(node.EmptyTip, node.DropZone!.Child);
+            Assert.Equal(40d, node.DropZone.MinHeight);
+            Assert.True(node.DropZone.AllowDrop);
+            Assert.IsNotType<SolidColorBrush>(node.DropZone.ReadLocalValue(Border.BorderBrushProperty));
+        });
+    }
+
+    [Fact]
+    public void 列表布局_行结构与钮与别名显示_且按加入时间倒序()
+    {
+        Sta(() =>
+        {
+            var items = new List<FileAreaItem>
+            {
+                Item("早的.txt", addedOrder: 1),
+                Item("目录", folder: true, addedOrder: 2, alias: "别名目录"),
+            };
+            var (_, node) = NodeOf(FileAreaBoardNode.Create(items, "List", 1, editMode: true));
+
+            Assert.Null(node.DropZone);
+            Assert.NotNull(node.ListBorder);
+            Assert.Equal(2, node.Rows.Count);
+
+            // 倒序：后加入的目录在前
+            Assert.Equal("目录", node.Rows[0].Item.Name);
+            Assert.Equal("早的.txt", node.Rows[1].Item.Name);
+
+            // 别名优先显示
+            Assert.Equal("别名目录", node.Rows[0].Name.Text);
+            Assert.Equal("早的.txt", node.Rows[1].Name.Text);
+
+            var rowPanel = Assert.IsType<DockPanel>(node.Rows[0].Element);
+            Assert.False(node.Rows[0].IsIconLayout);
+            Assert.Equal("__folder__", rowPanel.Tag);          // 宿主落点判定按这个标记识别目录项
+            Assert.Equal(2d, rowPanel.Margin.Top);
+
+            // 编辑模式：删除钮与打开钮都在（右侧停靠）
+            Assert.NotNull(node.Rows[0].DeleteButton);
+            Assert.NotNull(node.Rows[0].OpenButton);
+            Assert.Equal(Dock.Right, DockPanel.GetDock(node.Rows[0].DeleteButton!));
+            Assert.Equal(Dock.Right, DockPanel.GetDock(node.Rows[0].OpenButton!));
+            Assert.Equal(Visibility.Collapsed, node.Rows[0].DeleteButton!.Visibility);   // 悬停才显形
+
+            // 非编辑模式：删除钮仍**构造**（旧实现如此）但从不显形 —— hover 也不显
+            var (_, plain) = NodeOf(FileAreaBoardNode.Create(items, "List", 1, editMode: false));
+            Assert.NotNull(plain.Rows[0].DeleteButton);
+            Assert.Equal(Visibility.Collapsed, plain.Rows[0].DeleteButton!.Visibility);
+            Raise(plain.Rows[0].Element, UIElement.MouseEnterEvent);
+            Assert.Equal(Visibility.Collapsed, plain.Rows[0].DeleteButton.Visibility);
+            Assert.Equal(Visibility.Visible, plain.Rows[0].OpenButton!.Visibility);   // 只显打开钮
+        });
+    }
+
+    [Fact]
+    public void 图标布局_大小两档尺寸与名称行高()
+    {
+        Sta(() =>
+        {
+            var items = new List<FileAreaItem> { Item("甲.txt") };
+
+            var (_, large) = NodeOf(FileAreaBoardNode.Create(items, "LargeIcons", 2, editMode: false));
+            var largeStack = Assert.IsType<StackPanel>(large.Rows[0].Element);
+            Assert.True(large.Rows[0].IsIconLayout);
+            Assert.Equal(new Thickness(4), largeStack.Margin);
+            var largeIcon = Assert.IsType<Emoji.Wpf.TextBlock>(
+                Assert.IsType<Grid>(largeStack.Children[0]).Children[0]);
+            Assert.Equal(48d, largeIcon.FontSize);
+            Assert.Equal("📄", largeIcon.Text);
+            Assert.Equal(32d, large.Rows[0].Name.MaxHeight);
+            Assert.Equal(TextAlignment.Center, large.Rows[0].Name.TextAlignment);
+
+            var (_, small) = NodeOf(FileAreaBoardNode.Create(items, "SmallIcons", 2, editMode: false));
+            var smallStack = Assert.IsType<StackPanel>(small.Rows[0].Element);
+            var smallIcon = Assert.IsType<Emoji.Wpf.TextBlock>(
+                Assert.IsType<Grid>(smallStack.Children[0]).Children[0]);
+            Assert.Equal(28d, smallIcon.FontSize);
+            Assert.Equal(16d, small.Rows[0].Name.MaxHeight);
+        });
+    }
+
+    [Fact]
+    public void 图标布局_编辑模式删除钮叠在图标上且初始隐藏()
+    {
+        Sta(() =>
+        {
+            var items = new List<FileAreaItem> { Item("甲.txt"), Item("目录", folder: true) };
+            var (_, node) = NodeOf(FileAreaBoardNode.Create(items, "LargeIcons", 1, editMode: true));
+
+            var iconHolder = Assert.IsType<Grid>(Assert.IsType<StackPanel>(node.Rows[0].Element).Children[0]);
+            Assert.Equal(2, iconHolder.Children.Count);        // 图标 + 删除宿主
+            Assert.NotNull(node.Rows[0].DeleteButton);
+            // 删除宿主（圆角 Radius(8) 的 Border）叠在图标上；**忠实照搬既有行为**：
+            // 旧实现把 Collapsed 设在按钮上、悬停切的是这个 Border 的可见性 —— 于是按钮恒不可见
+            // （既有缺陷，见 issue 253）。本批不动它，故这里钉住的是「照搬后的事实」。
+            var deleteHost = Assert.IsType<Border>(iconHolder.Children[1]);
+            Assert.Equal(8d, deleteHost.CornerRadius.TopLeft);
+            Assert.Equal(Visibility.Visible, deleteHost.Visibility);            // 悬停切它
+            Assert.Equal(Visibility.Collapsed, node.Rows[0].DeleteButton!.Visibility);   // 按钮本身恒折叠
+
+            // 悬停也只切 Border，按钮仍不显形（照搬的缺陷行为）
+            Raise(node.Rows[0].Element, UIElement.MouseEnterEvent);
+            Assert.Equal(Visibility.Visible, deleteHost.Visibility);
+            Assert.Equal(Visibility.Collapsed, node.Rows[0].DeleteButton.Visibility);
+            Assert.Equal("✕", node.Rows[0].DeleteButton!.Content);
+            Assert.Null(node.Rows[0].OpenButton);              // 图标布局没有打开钮
+
+            // 目录项带 __folder__ 标记（列表布局与图标布局同款）
+            Assert.Equal("__folder__", ((StackPanel)node.Rows[1].Element).Tag);
+            Assert.Null(((StackPanel)node.Rows[0].Element).Tag);
+        });
+    }
+
+    [Fact]
+    public void 云项_图标叠加云标记且提示走云文案()
+    {
+        Sta(() =>
+        {
+            var items = new List<FileAreaItem> { Item("云档", cloud: true) };
+            var (_, node) = NodeOf(FileAreaBoardNode.Create(items, "List", 1, editMode: false));
+
+            Assert.NotNull(node.Rows[0].CloudIcon);
+            Assert.Same(node.Rows[0].CloudIcon, node.Rows[0].Element is DockPanel
+                ? ((DockPanel)node.Rows[0].Element).Children.OfType<StackPanel>().First().Children[0]
+                : null);
+            Assert.Contains("百度网盘", (string)node.Rows[0].Name.ToolTip!);
+            Assert.Contains("cid-1", (string)node.Rows[0].Name.ToolTip!);
+
+            // CloudIcon 的三档尺寸：基础图标用传入尺寸，云标记取 0.45 倍且不低于 8
+            var grid = FileAreaBoardNode.CloudIcon(isFolder: true, iconSize: 28);
+            var icon = Assert.IsType<Emoji.Wpf.TextBlock>(grid.Children[0]);
+            var mark = Assert.IsType<Emoji.Wpf.TextBlock>(grid.Children[1]);
+            Assert.Equal("📁", icon.Text);
+            Assert.Equal(28d, icon.FontSize);
+            Assert.Equal(Math.Max(8, 28 * 0.45), mark.FontSize, 3);
+            Assert.Equal(HorizontalAlignment.Right, mark.HorizontalAlignment);
+            Assert.Equal(VerticalAlignment.Bottom, mark.VerticalAlignment);
+        });
+    }
+
+    [Fact]
+    public void 纯函数_显示名与云提示()
+    {
+        Assert.Equal("原名.txt", FileAreaBoardNode.DisplayName(Item("原名.txt")));
+        Assert.Equal("别名", FileAreaBoardNode.DisplayName(Item("原名.txt", alias: "别名")));
+        Assert.Equal("原名.txt", FileAreaBoardNode.DisplayName(Item("原名.txt", alias: "   ")));   // 空别名回退
+
+        var noSpace = Item("x");
+        noSpace.CloudFileId = "id9";
+        Assert.Contains(Lang.T("cloudDrive.networkFile"), FileAreaBoardNode.CloudToolTip(noSpace));
+        Assert.Contains("id9", FileAreaBoardNode.CloudToolTip(noSpace));
+
+        var withUrl = Item("y");
+        withUrl.CloudUrl = "https://example.invalid/a";
+        Assert.Contains("https://example.invalid/a", FileAreaBoardNode.CloudToolTip(withUrl));
+    }
+
+    [Fact]
+    public void 数据源_四个槽位()
+    {
+        var item = new PanelItem
+        {
+            FileItems = new List<FileAreaItem> { Item("甲") },
+            FileAreaLayout = "SmallIcons",
+            FileAreaColumns = 3
+        };
+
+        var src = new FileAreaSource(item, editMode: true);
+        Assert.True(src.TryGet("fileArea.items", out var v));
+        Assert.Same(item.FileItems, v);
+        Assert.True(src.TryGet("fileArea.layout", out var l));
+        Assert.Equal("SmallIcons", l);
+        Assert.True(src.TryGet("fileArea.columns", out var c));
+        Assert.Equal("3", c);
+        Assert.True(src.TryGet("fileArea.editMode", out var e));
+        Assert.Equal("true", e);
+        Assert.False(src.TryGet("fa.nope", out _));
+
+        // 列表为 null 时给空表，不抛
+        var src2 = new FileAreaSource(new PanelItem(), editMode: false);
+        Assert.True(src2.TryGet("fileArea.items", out var v2));
+        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<FileAreaItem>>(v2));
+    }
+
+    [Fact]
+    public void 真卡片声明_通过校验并渲染出两态()
+    {
+        Sta(() =>
+        {
+            // 空列表 + 列表布局 → 空态拖拽区
+            var emptyItem = new PanelItem();
+            var empty = UiCardHost.Build("file-area", new FileAreaSource(emptyItem, false), null, out var r1);
+            Assert.True(empty != null, $"文件区卡没通过校验或渲染：{r1}");
+            var emptyNode = Assert.IsType<FileAreaBoardNode>(((FrameworkElement)empty!.Element).Tag);
+            Assert.Empty(emptyNode.Rows);
+            Assert.NotNull(emptyNode.DropZone);
+            Assert.Equal(Lang.T("nativePanel.fileArea"),
+                UiCardHost.ResolveTitle(empty.Document, new FileAreaSource(emptyItem, false)));
+
+            // 有项 + 图标布局 + 编辑模式 → 图标项与删除钮
+            var item = new PanelItem
+            {
+                FileItems = new List<FileAreaItem> { Item("甲.txt"), Item("目录", folder: true) },
+                FileAreaLayout = "LargeIcons",
+                FileAreaColumns = 2
+            };
+            var view = UiCardHost.Build("file-area", new FileAreaSource(item, editMode: true), null, out var r2);
+            Assert.True(view != null, r2);
+            var node = Assert.IsType<FileAreaBoardNode>(((FrameworkElement)view!.Element).Tag);
+            Assert.Equal(2, node.Rows.Count);
+            Assert.True(node.Rows[0].IsIconLayout);
+            Assert.NotNull(node.Rows[0].DeleteButton);
+            Assert.NotNull(node.ListBorder);
+            Assert.Null(node.DropZone);
+        });
+    }
+}
