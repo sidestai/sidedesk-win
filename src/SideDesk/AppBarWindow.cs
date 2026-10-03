@@ -470,47 +470,6 @@ namespace SideDesk
             }
         }
 
-        /// <summary>ABN_POSCHANGED 防抖重定位：任务栏重建期间通知成串到达，300ms 防抖收敛后重算一次。</summary>
-        private void SchedulePositionRefresh()
-        {
-            if (_posChangedTimer == null)
-            {
-                _posChangedTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-                _posChangedTimer.Tick += (_, _) =>
-                {
-                    _posChangedTimer?.Stop();
-                    _posChangedTimer = null;
-                    PositionAppBar();
-                };
-            }
-            _posChangedTimer.Stop();
-            _posChangedTimer.Start();
-        }
-
-        /// <summary>
-        /// 注册落定自查（一次性 1.5s）：插拔屏时 explorer 任务栏重建可能滞后于拓扑变化，注册瞬间
-        /// rcWork 短暂等于整屏（实测接电视时 B=1440），侧栏按全高注册盖住任务栏；若 shell 落定
-        /// 过程未补发 ABN_POSCHANGED，此处兜底重算一次（矩形未变时跳过 SETPOS，常态零副作用）。
-        /// </summary>
-        private void StartSettleWatch()
-        {
-            _settleTimer?.Stop();
-            _settleTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
-            _settleTimer.Tick += (_, _) =>
-            {
-                _settleTimer?.Stop();
-                _settleTimer = null;
-                PositionAppBar();
-            };
-            _settleTimer.Start();
-        }
-
-        /// <summary>两矩形是否完全一致（纯函数便于单测）：重定位时据此跳过重复 SETPOS 注册，切断自激循环。</summary>
-        internal static bool SameRect(RECT? a, RECT b)
-            => a.HasValue
-               && a.Value.Left == b.Left && a.Value.Top == b.Top
-               && a.Value.Right == b.Right && a.Value.Bottom == b.Bottom;
-
         private void LockPosition()
         {
             if (_isMoveLocked || _hwndSource == null) return;
