@@ -740,6 +740,7 @@ namespace SideDesk.Tests.Ui
         [InlineData("screen-time-pie")]
         [InlineData("screen-time-category")]
         [InlineData("screen-time-window")]
+        [InlineData("ai-chat")]
         public void 每张已落盘的卡片声明_都能通过校验(string cardId)
         {
             // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，
@@ -796,6 +797,38 @@ namespace SideDesk.Tests.Ui
                     .SelectMany(n => n.Events.Values).ToList();
                 Assert.Equal(2, actions.Count);
                 foreach (var a in actions) Assert.StartsWith("usage-stats.", a);
+            });
+        }
+
+        /// <summary>
+        /// AI 对话卡（[UI-2] #72 Stage 4e 首批）：旧的 <c>BuildAIChatWidget</c> 手搓一个 Button 交给 WrapWidget，
+        /// 现在由 <c>ai-chat.yaml</c> 声明。这里钉住三件事：① 根节点就是那个按钮（不额外包容器，与原 DOM 一致）；
+        /// ② 文案与标题槽位走 Lang.T，不是把键原样显示；③ 点击真的派发到宿主动作名 —— 宿主侧
+        /// <c>InvokeCardAction</c> 的 <c>ai-chat.open</c> 分支据此接线，动作名拼错时这条会红。
+        /// </summary>
+        [Fact]
+        public void AI对话卡_一个按钮_点击派发到宿主动作名()
+        {
+            Sta(() =>
+            {
+                var invoked = new List<string>();
+                var view = UiCardHost.Build("ai-chat", null,
+                    new DelegateUiActionHost(a => { invoked.Add(a); return true; }), out _);
+                Assert.NotNull(view);
+
+                var btn = Assert.IsType<Button>(view!.Element);
+                Assert.Equal(SideDesk.Framework.Lang.T("nativePanel.openAiChat"), btn.Content);
+                Assert.Equal(SideDesk.Framework.Lang.T("nativePanel.aiChat"),
+                    UiCardHost.ResolveTitle(view.Document, null));
+
+                // 动作名带卡片前缀（与 usage-stats.* 同形，ADR-0019 §4 的同名规则）
+                var actions = UiDocumentLoader.Walk(view.Document.Root)
+                    .SelectMany(n => n.Events.Values).ToList();
+                Assert.Equal(new[] { "ai-chat.open" }, actions);
+
+                // 未注册的动作名渲染器只记日志不派发 —— 这里给的是注册好的宿主，点击必须送达
+                btn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.Equal(new[] { "ai-chat.open" }, invoked);
             });
         }
 
