@@ -135,7 +135,8 @@ Write-Host '[5/5] 卡片分片不得直取宿主私有状态...'
 # 直取宿主私有字段 = 伪拆分复发（分片寄生宿主状态，永远变不成自治单元）
 $cardPartials = @(
     'NativeModePanel.CheckIn.cs', 'NativeModePanel.Countdown.cs',
-    'NativeModePanel.Pomodoro.cs', 'NativeModePanel.ScreenTime.cs'
+    'NativeModePanel.Pomodoro.cs', 'NativeModePanel.ScreenTime.cs',
+    'NativeModePanel.StickyCard.cs'
 )
 $hostStateNames = '_configManager', '_currentWindowConfig', '_mainWindow', '_isEditMode'
 $leaks = 0

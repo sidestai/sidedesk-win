@@ -68,6 +68,16 @@
       "bindable": {},
       "events": []
     },
+    "StickyBoard": {
+      "summary": "便签列表（宿主自绘节点）：22px 行 / 编辑模式下 hover 才显形的 ✕ / 可渲染彩色 emoji 的预览文本与超 200 字截断的 tooltip 自包含。**每行的点击与右键菜单不在这里** —— 它们需要编辑器浮窗与配置保存，由宿主按位置 Wire（Rows[i] ↔ notes[i]，同 SignalLightBoard 的位置契约）",
+      "children": false,
+      "props": {
+        "notes": "any",
+        "editMode": "bool"
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,

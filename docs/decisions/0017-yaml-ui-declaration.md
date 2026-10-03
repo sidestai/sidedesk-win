@@ -143,3 +143,17 @@ issue #136 列了三条机器可验的闸门，前两条早已就位（巨类绊
 - **首个消费者留到下一批**：便签卡（用户内容确实含 emoji）。本批不动任何已落盘卡片，外观零变更。
 
 其余三条缺口（`Text` 无装饰属性、`Toggle` 无 `bind`、`reserved.planned` 的 8 个节点）仍旧未决，按卡片批次逐个补。
+
+### 便签卡：为什么不做 `Repeat` 化（2026-10-03，Stage 4e 同批）
+
+逐行核对后，「`Repeat` + 通用节点」的路线**不成立**，改走宿主自绘节点（`StickyBoard`）：
+
+- `RenderButton` 只写死 `Height 28 / Margin 0,3,0,3` 且**不调** `ApplyCommon`，`Button` 节点只声明 `label/color/size/enabled` —— 行尾那个 18×18、透明底、hover 才显形的 ✕ 表达不出来；
+- `Text` 节点没有 `tip`，`Grid` / `Stack` 没有行高；
+- 硬补这些等于让**通用**节点朝单卡外观生长，与 §5 的自绘节点定位、以及 `Repeat` 注释里「等真有卡片这么用再泛化」相悖。
+
+于是：行视觉（22px 行 / hover 显隐 / 彩色 emoji 预览 / 200 字截断 tooltip）归 `Nodes/StickyBoardNode`；
+每行的点击、删除、右键菜单归宿主，按 `Rows[i] ↔ notes[i]` 位置接线（与 SignalLightBoard 同一契约）。
+`notes` 走类型直通（便签原对象，身份不能丢），`editMode` 由数据源给 —— 节点不读宿主状态。
+
+**结论**：「列表卡一律 Repeat 化」不成立 —— 逐卡看行内交互密度再选形制（这正是缺口四要一张张补的原因）。
