@@ -54,5 +54,8 @@ public static class AppBootstrap
         AppContainer.Register(() => new MobileVoiceService());
         AppContainer.Register(() => new HttpServerService());
         AppContainer.Register(() => new BrowserExtensionService());
+        // VariableSetService / CloudDriveService：面板变量集与云盘（构造无副作用，按延迟构造登记）
+        AppContainer.Register(() => new VariableSetService());
+        AppContainer.Register(() => new CloudDriveService());
     }
 }

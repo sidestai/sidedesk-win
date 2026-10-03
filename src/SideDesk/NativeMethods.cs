@@ -84,9 +84,6 @@ namespace SideDesk
 
         internal const uint SMTO_ABORTIFHUNG = 0x0002;
 
-        // 空消息：仅探测目标窗口消息泵是否存活（explorer 挂起观测用）
-        internal const uint WM_NULL = 0x0000;
-
         // SendMessageTimeout：StringBuilder 重载，用于跨进程读取控件文本（WM_GETTEXT）
         [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         internal static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, StringBuilder lParam,

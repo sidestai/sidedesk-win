@@ -456,7 +456,7 @@ internal sealed class MyDataSeam : IMyDataSeam
 
     public List<VariableSet> LoadVariableSets() => Manager.VariableSets.ToList();
 
-    public string? VariableSetValue(VariableSet set) => VariableSetService.Instance.FindItemByVarKey(set.VarKey)?.Value;
+    public string? VariableSetValue(VariableSet set) => Composition.AppContainer.Resolve<VariableSetService>().FindItemByVarKey(set.VarKey)?.Value;
 
     public string VariableSetOpName(string op) => (op ?? "").ToUpperInvariant() switch
     {
@@ -471,15 +471,15 @@ internal sealed class MyDataSeam : IMyDataSeam
     {
         var localKeys = new HashSet<string>(Manager.VariableSets.Select(v => v.VarKey), StringComparer.OrdinalIgnoreCase);
         var list = new List<(VariableSet, string?)>();
-        foreach (var r in VariableSetService.Instance.GetRemoteSets())
+        foreach (var r in Composition.AppContainer.Resolve<VariableSetService>().GetRemoteSets())
         {
             if (string.IsNullOrEmpty(r.VarKey) || localKeys.Contains(r.VarKey)) continue;
-            list.Add((r, VariableSetService.Instance.FindItemByVarKey(r.VarKey)?.Value));
+            list.Add((r, Composition.AppContainer.Resolve<VariableSetService>().FindItemByVarKey(r.VarKey)?.Value));
         }
         return list;
     }
 
-    public Task PullRemoteVariableSetsAsync() => VariableSetService.Instance.PullRemoteAsync();
+    public Task PullRemoteVariableSetsAsync() => Composition.AppContainer.Resolve<VariableSetService>().PullRemoteAsync();
 
     public Task<bool> DeleteRemoteVariableSetAsync(VariableSet set)
         => Task.Run(() => DataVariableService.Instance.DeleteSetAsync(set.VarKey, set.TeamId));
@@ -488,14 +488,14 @@ internal sealed class MyDataSeam : IMyDataSeam
     {
         Manager.VariableSets.Remove(set);
         Manager.Save();
-        VariableSetService.Instance.Rebuild();
+        Composition.AppContainer.Resolve<VariableSetService>().Rebuild();
     }
 
     public void AddLocalVariableSet(VariableSet set)
     {
         Manager.VariableSets.Add(set);
         Manager.Save();
-        VariableSetService.Instance.Rebuild();
+        Composition.AppContainer.Resolve<VariableSetService>().Rebuild();
     }
 
     public bool IsVarKeyDuplicateLocally(string varKey, string? teamId, string? excludeItemId)
