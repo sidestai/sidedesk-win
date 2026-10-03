@@ -373,7 +373,7 @@ namespace SideDesk
             try
             {
                 if (SideDesk.Framework.AppSettings.Instance.ShowUsageStats && !Framework.RuntimeMode.IsTestMode)
-                    Services.WindowUsageService.Instance.Start();
+                    Composition.AppContainer.Resolve<Services.WindowUsageService>().Start();
             }
             catch (Exception ex)
             {
@@ -1165,7 +1165,7 @@ namespace SideDesk
             try { GlobalHotkeyService.Instance.Stop(); } catch { }
 
             // 停止窗口使用时长采集
-            try { Services.WindowUsageService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.WindowUsageService>().Stop(); } catch { }
 
             // 释放数据轮询服务：关闭看板打开的浏览器窗口/进程，避免退出后残留
             try { Services.DataPollingService.Instance.Dispose(); } catch { }

@@ -257,7 +257,7 @@ namespace SideDesk.Controls
             Framework.AppSettings.Instance.Save();
             try
             {
-                Services.WindowUsageService.Instance.ApplyEnabled(true);
+                Composition.AppContainer.Resolve<Services.WindowUsageService>().ApplyEnabled(true);
             }
             catch (Exception ex)
             {

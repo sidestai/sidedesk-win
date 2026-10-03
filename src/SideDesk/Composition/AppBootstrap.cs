@@ -29,5 +29,9 @@ public static class AppBootstrap
         AppContainer.Register(() => new ApiKeyService());
         // CdpBrowserService：持实例池与缓存的 CDP 连接（IDisposable），按延迟构造登记
         AppContainer.Register(() => new CdpBrowserService());
+        // WindowUsageService / ScreenTimeHourlyService：采集与落库互相联动（见 WindowUsageService.Start/Stop），
+        // 构造不启副作用（采集器与定时器由 Start() 起），按延迟构造登记
+        AppContainer.Register(() => new WindowUsageService());
+        AppContainer.Register(() => new ScreenTimeHourlyService());
     }
 }
