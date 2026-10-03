@@ -1,0 +1,22 @@
+schema: sideui/v1
+id: timer
+title: "@nativePanel.timer"
+category: interactive
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# Stage 4e batch (issue 72): self-drawn host node (ADR-0017 s5) for the MAIN
+# PANEL timer card. The quick-group service keeps its own copy of the timer card
+# for now -- the two have visibly drifted (vector icons vs text glyphs, radius 4
+# vs 8, Consolas vs default, edit button present vs absent), so unifying them is
+# a deliberate, visible change and belongs in its own batch.
+#
+# Row visuals -- bordered card, name + edit glyph + start/stop circle, Viewbox'd
+# time display (Consolas, accent while running) and today's total line -- live in
+# TimerBoardNode. The per-second ticker, start/stop bookkeeping (save + daily
+# activity), the row context menu and the edit dialog stay host-side and are
+# wired by position: Rows[i] = (Card, TimeDisplay, Toggle, Edit).
+body:
+  type: TimerBoard
+  props:
+    items: "{timer.items}"
+    editMode: "{timer.editMode}"
