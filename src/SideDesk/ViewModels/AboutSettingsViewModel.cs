@@ -46,7 +46,7 @@ public sealed class AboutSettingsViewModel : ViewModelBase
     /// <summary>seam 的真实实现：把 <see cref="VelopackUpdateService"/> 单例转成不透明句柄。</summary>
     private sealed class VelopackUpdateAdapter : IUpdateService
     {
-        private static VelopackUpdateService Real => VelopackUpdateService.Instance;
+        private static VelopackUpdateService Real => Composition.AppContainer.Resolve<VelopackUpdateService>();
 
         public bool IsUpdateReady => Real.IsUpdateReady;
 

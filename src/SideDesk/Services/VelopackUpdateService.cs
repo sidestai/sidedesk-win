@@ -11,8 +11,8 @@ namespace SideDesk.Services;
 
 public sealed class VelopackUpdateService
 {
-    private static readonly Lazy<VelopackUpdateService> _instance = new(() => new VelopackUpdateService());
-    public static VelopackUpdateService Instance => _instance.Value;
+    // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+    // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 第 7 批）
 
     private readonly string _sourceUrl = Constants.URLs.VelopackUpdateUrl;
     private UpdateManager? _updateManager;
@@ -28,7 +28,7 @@ public sealed class VelopackUpdateService
     private int _silentCheckFailureCount = 0;
     private const int MaxSilentCheckFailures = 3;
 
-    private VelopackUpdateService()
+    internal VelopackUpdateService()
     {
         InitializeManager();
     }

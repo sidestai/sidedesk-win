@@ -12,14 +12,14 @@ namespace SideDesk.Services;
 /// </summary>
 public sealed class DigitalEmployeeApiService
 {
-    private static readonly Lazy<DigitalEmployeeApiService> _lazy = new(() => new DigitalEmployeeApiService());
-    public static DigitalEmployeeApiService Instance => _lazy.Value;
+    // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+    // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 第 7 批）
 
     private const string BaseUrl = Constants.URLs.ServerBaseUrl;
 
     private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
-    private DigitalEmployeeApiService() { }
+    internal DigitalEmployeeApiService() { }
 
     /// <summary>最近一次请求是否因认证失败（401/403）</summary>
     public bool LastAuthFailed { get; private set; } = false;
@@ -45,14 +45,14 @@ public sealed class DigitalEmployeeApiService
         if (!resp.IsSuccessStatusCode)
         {
             if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized || resp.StatusCode == System.Net.HttpStatusCode.Forbidden)
-                Instance.LastAuthFailed = true;
+                Composition.AppContainer.Resolve<DigitalEmployeeApiService>().LastAuthFailed = true;
             return null;
         }
 
         var root = JObject.Parse(json);
         int bizCode = root["code"]?.Value<int>() ?? 0;
         if (bizCode == 401 || bizCode == 403)
-            Instance.LastAuthFailed = true;
+            Composition.AppContainer.Resolve<DigitalEmployeeApiService>().LastAuthFailed = true;
         if (bizCode != 200) return null;
         return root["data"];
     }

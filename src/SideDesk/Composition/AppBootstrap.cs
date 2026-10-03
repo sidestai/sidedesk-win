@@ -74,5 +74,10 @@ public static class AppBootstrap
         AppContainer.Register(() => new ClipboardService());
         AppContainer.Register(() => new McpServerService());
         AppContainer.Register(() => new GlobalHotkeyService());
+        // BaiduPanService / VelopackUpdateService / DigitalEmployeeApiService：
+        // 百度网盘 / 自动更新 / 数字员工接口（构造无副作用者按延迟构造登记）
+        AppContainer.Register(() => new BaiduPanService());
+        AppContainer.Register(() => new VelopackUpdateService());
+        AppContainer.Register(() => new DigitalEmployeeApiService());
     }
 }

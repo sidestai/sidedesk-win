@@ -432,12 +432,12 @@ namespace SideDesk
             // test-mode 跳过——E2E 断言点之一（scenario: test-mode 下跳过更新检查）。
             if (!Framework.RuntimeMode.IsTestMode)
             {
-                Services.VelopackUpdateService.Instance.UpdateReadyChanged += OnUpdateReadyNotify;
+                Composition.AppContainer.Resolve<Services.VelopackUpdateService>().UpdateReadyChanged += OnUpdateReadyNotify;
                 _ = Task.Delay(5000).ContinueWith(async _ =>
                 {
                     try
                     {
-                        await Services.VelopackUpdateService.Instance.StartSilentUpdateCheckAndDownloadAsync();
+                        await Composition.AppContainer.Resolve<Services.VelopackUpdateService>().StartSilentUpdateCheckAndDownloadAsync();
                     }
                     catch (Exception ex)
                     {
@@ -468,7 +468,7 @@ namespace SideDesk
         /// <summary>静默下载完成后触发：在主窗口通知条提示新版本就绪，点击打开设置→关于页手动应用重启</summary>
         private void OnUpdateReadyNotify()
         {
-            var version = Services.VelopackUpdateService.Instance.ReadyUpdateInfo?.TargetFullRelease.Version.ToString() ?? "";
+            var version = Composition.AppContainer.Resolve<Services.VelopackUpdateService>().ReadyUpdateInfo?.TargetFullRelease.Version.ToString() ?? "";
             Dispatcher.Invoke(() => ShowUpdateReadyNotification(version));
         }
 
