@@ -137,7 +137,8 @@ namespace SideDesk.Tests.Ui
                 ["MetricCard"] = typeof(Button),
                 ["Button"] = typeof(Button),
                 ["Toggle"] = typeof(CheckBox),
-                ["PomodoroTimer"] = typeof(SideDesk.UI.Yaml.Nodes.PomodoroTimerNode)
+                ["PomodoroTimer"] = typeof(SideDesk.UI.Yaml.Nodes.PomodoroTimerNode),
+                ["StickyBoard"] = typeof(StackPanel)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),
@@ -161,6 +162,9 @@ namespace SideDesk.Tests.Ui
                           new(30, System.Windows.Media.Color.FromRgb(60, 120, 200)) };
                     if (type == "PomodoroTimer")
                         src2.Values["pm.snapshot"] = new SideDesk.Services.Modules.PomodoroSnapshot();
+                    // 便签看板：notes 是类型直通绑定（List<StickyNote> 原对象），夹具给空列表 → 空板
+                    if (type == "StickyBoard")
+                        src2.Values["sn.notes"] = new List<SideDesk.Models.StickyNote>();
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
@@ -173,9 +177,10 @@ namespace SideDesk.Tests.Ui
                         "RatioBar" => Node(type, props: new() { ["value"] = "42", ["color"] = "viz.appbar" }),
                         "PieChart" => Node(type, props: new() { ["slices"] = "{st.slices}", ["height"] = "100" }),
                         "PomodoroTimer" => Node(type, props: new() { ["snapshot"] = "{pm.snapshot}" }),
+                        "StickyBoard" => Node(type, props: new() { ["notes"] = "{sn.notes}" }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
@@ -793,6 +798,7 @@ namespace SideDesk.Tests.Ui
         [InlineData("screen-time-category")]
         [InlineData("screen-time-window")]
         [InlineData("ai-chat")]
+        [InlineData("sticky-notes")]
         public void 每张已落盘的卡片声明_都能通过校验(string cardId)
         {
             // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，

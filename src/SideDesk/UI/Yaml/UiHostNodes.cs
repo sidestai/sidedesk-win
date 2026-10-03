@@ -29,6 +29,7 @@ public static partial class UiRenderer
         "RatioBar" => RenderRatioBar(node, ctx, here),
         "PieChart" => RenderPieChart(node, ctx, here),
         "PomodoroTimer" => RenderPomodoroTimer(node, ctx, here),
+        "StickyBoard" => RenderStickyBoard(node, ctx, here),
         _ => null,   // 不可达：入口 switch 已白名单这几个
     };
 
@@ -210,5 +211,20 @@ public static partial class UiRenderer
         var view = Nodes.PomodoroTimerNode.Create(snap);
         ctx.Rebinders.Add(() => view.Update(snap));
         return view;
+    }
+
+    /// <summary>便签列表宿主节点：notes 类型直通（便签原对象），行视觉与 hover 在节点里，每行交互归宿主。</summary>
+    private static UIElement RenderStickyBoard(UiNode node, Ctx ctx, string here)
+    {
+        var notes = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.StickyNote>>(node, "notes", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.notes 必须是绑定到 List<StickyNote> 的路径（数据源未提供或类型不符）");
+
+        var editMode = false;
+        if (Prop(node, "editMode") is { Length: > 0 } em)
+            editMode = em[0] == '{'
+                ? ctx.Resolve(em[1..^1], out var ev) && string.Equals(ev?.ToString(), "true", StringComparison.Ordinal)
+                : em == "true";
+
+        return Nodes.StickyBoardNode.Create(notes, editMode);
     }
 }

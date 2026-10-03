@@ -1349,6 +1349,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "StickyBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/StickyBoardNode.cs",
+        "summary": "便签列表的宿主自绘节点：22px 行 / 编辑模式下 hover 才显形的 ✕ / 可渲染彩色 emoji 的预览文本与超 200 字截断 tooltip；每行交互归宿主按位置 Wire（Rows[i] ↔ notes[i]）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "StickyNoteSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/StickyNoteSource.cs",
+        "summary": "便签卡片的数据源：per-panel 便签列表（类型直通 StickyNote 原对象）+ 编辑模式；排序口径与节点、宿主 Wire 共用同一静态方法",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",
