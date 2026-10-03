@@ -34,8 +34,6 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class CloudSyncService
     {
-        private static readonly Lazy<CloudSyncService> _lazy = new(() => new CloudSyncService());
-        public static CloudSyncService Instance => _lazy.Value;
 
         /// <summary>上次因「模块不存在」触发愈合同步的时间（UTC），用于节流</summary>
         private DateTime _lastHealSyncUtc = DateTime.MinValue;
@@ -87,7 +85,9 @@ namespace SideDesk.Services
         /// <summary>同步状态变化通知（状态, 说明文本），供 UI 显示</summary>
         public event Action<CloudSyncState, string>? StatusChanged;
 
-        private CloudSyncService() { }
+        /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）。</summary>
+
+        internal CloudSyncService() { }
 
         /// <summary>开启云同步：执行一次启动对账（不再定时全量上传）。</summary>
         public void Start()

@@ -226,7 +226,7 @@ internal sealed class WindowsSeam : IWindowsSeam
         mgr.EnsureAtLeastOneBar();
         ApplyWindowStructureChange();
         if (!string.IsNullOrEmpty(serverId))
-            _ = Services.CloudSyncService.Instance.DeleteBarOnServerAsync(serverId);
+            _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().DeleteBarOnServerAsync(serverId);
     }
 
     public string? GetWindowName(string localId) => Manager?.GetById(localId)?.Name;
@@ -291,7 +291,7 @@ internal sealed class WindowsSeam : IWindowsSeam
                 var refItems = dataNode?["items"] as Newtonsoft.Json.Linq.JArray;
                 if (refItems != null && refItems.Count > 0)
                 {
-                    await Services.CloudSyncService.Instance.BuildReferenceWindowPanelsAsync(
+                    await Composition.AppContainer.Resolve<Services.CloudSyncService>().BuildReferenceWindowPanelsAsync(
                         newWin, refItems, shareMode!,
                         dataNode?["shareId"]?.ToString(), dataNode?["shareCode"]?.ToString(),
                         newWin.AllowEdit, newWin.AllowDelete, newWin.AllowReShare);
@@ -303,7 +303,7 @@ internal sealed class WindowsSeam : IWindowsSeam
             {
                 // copy 模式：服务端已把源窗口全部模块复制到新窗口(barServerId)，但本地 newWin.Panels 为空。
                 // SyncNowAsync 只同步行数据不拉结构，必须用 ReconcileAsync(pushLocal:false) 拉服务端结构把模块补进来，否则窗口空着要等重启。
-                await Services.CloudSyncService.Instance.ReconcileAsync(pushLocal: false);
+                await Composition.AppContainer.Resolve<Services.CloudSyncService>().ReconcileAsync(pushLocal: false);
             }
 
             string modeText = shareMode == "copy" ? Lang.T("common.copy") : Lang.T("common.reference");

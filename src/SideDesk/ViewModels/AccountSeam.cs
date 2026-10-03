@@ -185,12 +185,12 @@ internal sealed class AccountSeam : IAccountSeam
 
     public void StartCloudSync()
     {
-        try { Services.CloudSyncService.Instance.Start(); } catch { }
+        try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Start(); } catch { }
     }
 
     public void StopCloudSync()
     {
-        try { Services.CloudSyncService.Instance.Stop(); } catch { }
+        try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Stop(); } catch { }
     }
 
     public Task ValidateTokenAsync() => Host?.ValidateAccountTokenAsync() ?? Task.CompletedTask;
@@ -202,9 +202,9 @@ internal sealed class AccountSeam : IAccountSeam
     public Task FetchUserInfoAsync(string token)
         => Host?.FetchAndSaveUserInfoAsync(token) ?? Task.CompletedTask;
 
-    public Task SyncNowAsync() => Services.CloudSyncService.Instance.SyncNowAsync(silent: false);
+    public Task SyncNowAsync() => Composition.AppContainer.Resolve<Services.CloudSyncService>().SyncNowAsync(silent: false);
 
-    public Task<int> RestoreSettingsAsync() => Services.CloudSyncService.Instance.RestoreSettingsAsync();
+    public Task<int> RestoreSettingsAsync() => Composition.AppContainer.Resolve<Services.CloudSyncService>().RestoreSettingsAsync();
 
     public bool HasLocalBackup() => Services.CloudSyncService.HasLocalBackup();
 

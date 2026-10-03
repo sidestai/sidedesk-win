@@ -925,7 +925,7 @@ namespace SideDesk
                         // copy 模式服务端已复制源模块行数据，同样需要全量拉取才能看到副本内容）
                         if (resultShareMode == "reference" || resultShareMode == "copy")
                         {
-                            bool pulled = await CloudSyncService.Instance.PullItemFullAsync(newPanel);
+                            bool pulled = await Composition.AppContainer.Resolve<CloudSyncService>().PullItemFullAsync(newPanel);
                             Framework.RuntimeLog.Debug($"[ImportShare] {resultShareMode} full pull {(pulled ? "ok" : "no data/failed")}");
                             if (pulled) _configManager.Save();
                         }
@@ -936,7 +936,7 @@ namespace SideDesk
                 }
 
                 dialog.Close();
-                _ = CloudSyncService.Instance.SyncNowAsync(silent: true);
+                _ = Composition.AppContainer.Resolve<CloudSyncService>().SyncNowAsync(silent: true);
                 ThemedMessageBox.Show(this,
                     Framework.Lang.TF("share.moduleImportCompleted", resultShareMode == "copy" ? Framework.Lang.T("share.copyIndependent") : Framework.Lang.T("share.referenceRealtime")),
                     Framework.Lang.T("common.importSucceeded"));
@@ -973,7 +973,7 @@ namespace SideDesk
                     var refItems = data["items"] as Newtonsoft.Json.Linq.JArray;
                     if (refItems != null && refItems.Count > 0)
                     {
-                        await CloudSyncService.Instance.BuildReferenceWindowPanelsAsync(
+                        await Composition.AppContainer.Resolve<CloudSyncService>().BuildReferenceWindowPanelsAsync(
                             newWin, refItems, resultShareMode, resultShareId, resultShareCode,
                             resultAllowEdit, resultAllowDelete, resultAllowReShare);
                         _configManager?.Save();
@@ -985,7 +985,7 @@ namespace SideDesk
                     // copy 模式：服务端已把源窗口全部模块复制到新窗口(resultBarServerId)，但本地 newWin.Panels 为空。
                     // SyncNowAsync 只同步行数据、不拉结构，必须用 ReconcileAsync(pushLocal:false) 拉服务端结构把模块合并进来并全量拉行；
                     // 否则导入后窗口是空的（看起来“组件全丢了”），要等下次重启对账才补齐。
-                    await CloudSyncService.Instance.ReconcileAsync(pushLocal: false);
+                    await Composition.AppContainer.Resolve<CloudSyncService>().ReconcileAsync(pushLocal: false);
                 }
 
                 ThemedMessageBox.Show(this,
@@ -1005,7 +1005,7 @@ namespace SideDesk
                 WindowTab_Click(_dockState!.WindowIds.Count - 1);
 
                 // 已登录且开启云同步时，调用专用接口只提交新建的窗口（避免全量同步副作用；未登录/未开启时方法内部会跳过）
-                _ = Services.CloudSyncService.Instance.CreateBarOnServerAsync(dialog.Result);
+                _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().CreateBarOnServerAsync(dialog.Result);
             }
         }
 

@@ -520,7 +520,7 @@ public partial class QuickGroupUIService
                     MessageBox.Show(Framework.Lang.T("nativePanel.windowNotSynced"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
-                var newId = await CloudSyncService.Instance.EnsureItemServerIdAsync(panel, barServerId);
+                var newId = await Composition.AppContainer.Resolve<CloudSyncService>().EnsureItemServerIdAsync(panel, barServerId);
                 if (string.IsNullOrEmpty(newId))
                 {
                     MessageBox.Show(Framework.Lang.T("nativePanel.moduleSyncFailedCannot"), Framework.Lang.T("common.error"), MessageBoxButton.OK, MessageBoxImage.Warning);

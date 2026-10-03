@@ -692,7 +692,7 @@ public class WindowConfigManager
         }
     
         // 行级同步：任何配置保存后通知 CloudSyncService（防抖 2s + 快照对比确保不重复推送）
-        try { Services.CloudSyncService.Instance.NotifyRowsChanged(); } catch { }
+        try { Composition.AppContainer.Resolve<Services.CloudSyncService>().NotifyRowsChanged(); } catch { }   // Models→上层服务：既有反向依赖（ADR-0025）
     }
     
     /// <summary>

@@ -349,7 +349,7 @@ namespace SideDesk.Controls
             }
 
             // 行级同步：通知 CloudSyncService 数据可能变更（防抖 2s 后自动推送）
-            Services.CloudSyncService.Instance.NotifyRowsChanged();
+            Composition.AppContainer.Resolve<Services.CloudSyncService>().NotifyRowsChanged();
 
             bool hasPinned = false;
             foreach (var panel in _currentWindowConfig.Panels)
@@ -952,7 +952,7 @@ namespace SideDesk.Controls
                 var settings = app.AppSettings;
                 if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return;
                 if (string.IsNullOrEmpty(item.ServerId)) return;
-                _ = Services.CloudSyncService.Instance.DeleteItemOnServerAsync(item.ServerId!);
+                _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().DeleteItemOnServerAsync(item.ServerId!);
             }
             catch (System.Exception ex)
             {
@@ -973,7 +973,7 @@ namespace SideDesk.Controls
                     MessageBox.Show(Framework.Lang.T("nativePanel.windowNotSynced"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
-                var newId = await Services.CloudSyncService.Instance.EnsureItemServerIdAsync(item, barServerId);
+                var newId = await Composition.AppContainer.Resolve<Services.CloudSyncService>().EnsureItemServerIdAsync(item, barServerId);
                 if (string.IsNullOrEmpty(newId))
                 {
                     MessageBox.Show(Framework.Lang.T("nativePanel.moduleSyncFailedCannot"), Framework.Lang.T("common.error"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1481,12 +1481,12 @@ namespace SideDesk.Controls
                 if (needSync)
                 {
                     var isTopLevel = _currentWindowConfig?.Panels.Contains(item) == true;
-                    var syncResult = await Services.CloudSyncService.Instance.UpdateItemOwnershipAsync(item,
+                    var syncResult = await Composition.AppContainer.Resolve<Services.CloudSyncService>().UpdateItemOwnershipAsync(item,
                         isTopLevel ? _currentWindowConfig : null);
                     if (syncResult == false)
                     {
                         // 同步失败不阻断本地保存（下次全量同步会重试），但明确提示用户
-                        var err = Services.CloudSyncService.Instance.LastOwnershipError;
+                        var err = Composition.AppContainer.Resolve<Services.CloudSyncService>().LastOwnershipError;
                         MessageBox.Show(Framework.Lang.TF("nativePanel.ownershipSavedLocallyBut", err),
                             Framework.Lang.T("settings.syncNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
@@ -5366,7 +5366,7 @@ namespace SideDesk.Controls
                 corpId = _currentWindowConfig.CorpId;
             }
 
-            await Services.CloudSyncService.Instance.PushResourcePosAsync("item", serverIds, corpId).ConfigureAwait(false);
+            await Composition.AppContainer.Resolve<Services.CloudSyncService>().PushResourcePosAsync("item", serverIds, corpId).ConfigureAwait(false);
         }
 
         #endregion

@@ -160,7 +160,7 @@ public partial class App : Application
                 // 强制全量：走 CloudSyncService 的全量拉取（整体替换本地行）后刷新 UI
                 if (forceFull)
                 {
-                    bool changed = await Services.CloudSyncService.Instance.PullItemFullAsync(target);
+                    bool changed = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullItemFullAsync(target);
                     Framework.RuntimeLog.Debug($"[App] forced full refresh {(changed ? "changed" : "no change")}: {target.Type}");
                     await Dispatcher.InvokeAsync(() =>
                     {
@@ -175,7 +175,7 @@ public partial class App : Application
 
                 // 合并语义全量拉取：只增改、通过墓碑删除，不会整体删除未返回的本地行；
                 // 绑定同一 ServerId 的其他视图由 CloudSyncService 内部镜像同步
-                bool mergeChanged = await Services.CloudSyncService.Instance.PullItemMergeFullAsync(target);
+                bool mergeChanged = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullItemMergeFullAsync(target);
                 Framework.RuntimeLog.Debug($"[App] team row update applied: {target.Type}, {(mergeChanged ? "changed" : "no change")}");
                 if (mergeChanged)
                 {

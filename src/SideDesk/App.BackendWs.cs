@@ -315,7 +315,7 @@ public partial class App : Application
                 {
                     // 窗口/模块结构变更（同账号其他设备的新建/删除等操作）：拉取对账补齐本地；
                     // pushLocal=false 只拉不推，避免多设备间循环触发
-                    _ = Services.CloudSyncService.Instance.ReconcileAsync(pushLocal: false);
+                    _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().ReconcileAsync(pushLocal: false);
                 }
                 else if (evt == "share_item_meta_updated" && data != null)
                 {

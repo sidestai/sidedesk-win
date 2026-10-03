@@ -82,7 +82,7 @@ namespace SideDesk
             // 登出/登录态失效路径已清 Token 并关闭云同步，条件为假不会误触发。
             if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
             {
-                try { _ = Services.CloudSyncService.Instance.ReconcileAsync(pushLocal: true); } catch { }
+                try { _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().ReconcileAsync(pushLocal: true); } catch { }
             }
         }
 
@@ -415,7 +415,7 @@ namespace SideDesk
             try
             {
                 if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken) && !Framework.RuntimeMode.IsTestMode)
-                    Services.CloudSyncService.Instance.Start();
+                    Composition.AppContainer.Resolve<Services.CloudSyncService>().Start();
             }
             catch (Exception ex)
             {
@@ -573,7 +573,7 @@ namespace SideDesk
                     // 本次刚默认开启云同步 → 立即对账一次（OnStartup 时尚未开启、未触发同步；已开启时不重复启动）
                     if (justEnabledCloudSync)
                     {
-                        try { Services.CloudSyncService.Instance.Start(); } catch { }
+                        try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Start(); } catch { }
                     }
                     return;
                 }
@@ -598,7 +598,7 @@ namespace SideDesk
                     AppSettings.Save();
 
                     // 停止云同步
-                    try { Services.CloudSyncService.Instance.Stop(); } catch { }
+                    try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Stop(); } catch { }
 
                     // 登录态失效 → 注册表回退内置工具（隐私模式）
                     try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
@@ -684,7 +684,7 @@ namespace SideDesk
             // 云同步已开启 → 立即对账一次（上传本地结构并回写 ServerId，分享等入口随之可用）
             if (s.EnableCloudSync)
             {
-                try { Services.CloudSyncService.Instance.Start(); } catch { }
+                try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Start(); } catch { }
             }
             return true;
         }
@@ -1179,7 +1179,7 @@ namespace SideDesk
                 if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
                 {
                     System.Threading.Tasks.Task.Run(() =>
-                        Services.CloudSyncService.Instance.SyncNowAsync(silent: true))
+                        Composition.AppContainer.Resolve<Services.CloudSyncService>().SyncNowAsync(silent: true))
                         .Wait(TimeSpan.FromSeconds(8));
                 }
             }
@@ -1249,8 +1249,8 @@ namespace SideDesk
                 }
                 if (target == null) return;  // 本地未绑定该模块（可能是行级分享或已移除）
 
-                bool metaChanged = await Services.CloudSyncService.Instance.PullSharedItemMetaAsync(target);
-                bool rowsChanged = await Services.CloudSyncService.Instance.PullItemMergeFullAsync(target);
+                bool metaChanged = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullSharedItemMetaAsync(target);
+                bool rowsChanged = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullItemMergeFullAsync(target);
                 Framework.RuntimeLog.Debug($"[App] share item meta update applied: {target.Type}, meta={metaChanged}, rows={rowsChanged}");
                 if (metaChanged || rowsChanged)
                 {
@@ -1305,7 +1305,7 @@ namespace SideDesk
                     if (w.SourceBarId == sourceBarId) { entry = w; break; }
                 if (entry == null) return;
 
-                bool changed = await Services.CloudSyncService.Instance.PullSharedSourceBarAsync(entry);
+                bool changed = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullSharedSourceBarAsync(entry);
                 Framework.RuntimeLog.Debug($"[App] share source bar items changed: {entry.Name}, {(changed ? "updated" : "no change")}");
                 if (changed)
                 {
