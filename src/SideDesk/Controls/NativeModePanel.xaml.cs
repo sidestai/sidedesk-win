@@ -1001,7 +1001,7 @@ namespace SideDesk.Controls
 
             if (!stillReferenced)
             {
-                Services.Plugins.PluginLoaderService.Instance.UnloadPlugin(pluginId);
+                Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().UnloadPlugin(pluginId);
                 Framework.RuntimeLog.Debug($"[NativeModePanel] plugin {pluginId} has no remaining references, DLL unloaded");
 
                 // AssemblyLoadContext.Unload() 是异步的，实际需要 Gen2 GC 才能回收 ALC 及其程序集。
@@ -1154,7 +1154,7 @@ namespace SideDesk.Controls
             groupPluginSub.SubmenuOpened += (s, ev) =>
             {
                 groupPluginSub.Items.Clear();
-                var plugins = PluginLoaderService.Instance.Plugins;
+                var plugins = Composition.AppContainer.Resolve<PluginLoaderService>().Plugins;
                 if (plugins.Count == 0)
                 {
                     groupPluginSub.Items.Add(new MenuItem { Header = Framework.Lang.T("nativePanel.noLoadedPlugins"), IsEnabled = false });
@@ -3779,7 +3779,7 @@ namespace SideDesk.Controls
             if (menu == null) return;
             menu.Items.Clear();
 
-            var plugins = PluginLoaderService.Instance.Plugins;
+            var plugins = Composition.AppContainer.Resolve<PluginLoaderService>().Plugins;
             if (plugins.Count == 0)
             {
                 menu.Items.Add(new MenuItem { Header = Framework.Lang.T("nativePanel.noLoadedPlugins"), IsEnabled = false });
@@ -3799,7 +3799,7 @@ namespace SideDesk.Controls
         private void AddPluginPanel(string pluginId)
         {
             if (_currentWindowConfig == null || _configManager == null) return;
-            var plugin = PluginLoaderService.Instance.GetPlugin(pluginId);
+            var plugin = Composition.AppContainer.Resolve<PluginLoaderService>().GetPlugin(pluginId);
             var newPanel = new PanelItem
             {
                 Type = PanelType.Plugin,

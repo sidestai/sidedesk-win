@@ -11,8 +11,14 @@ namespace SideDesk.UI.Yaml.Cards;
 public sealed class PluginSource : IUiDataSource
 {
     private readonly PanelItem _item;
+    private readonly PluginLoaderService? _loader;
 
-    public PluginSource(PanelItem item) => _item = item;
+    /// <param name="loader">插件加载服务；默认经组合根取用（ADR-0025），测试可传参以避免依赖全局容器</param>
+    public PluginSource(PanelItem item, PluginLoaderService? loader = null)
+    {
+        _item = item;
+        _loader = loader;
+    }
 
     /// <summary>插件加载/卸载由宿主的面板增删驱动（重绘时重新取 UI），本源不做增量通知</summary>
     public event Action? Changed { add { } remove { } }
@@ -38,7 +44,7 @@ public sealed class PluginSource : IUiDataSource
         if (!string.IsNullOrEmpty(_item.Title)) return _item.Title;
         var plugin = string.IsNullOrEmpty(_item.PluginId)
             ? null
-            : PluginLoaderService.Instance.GetPlugin(_item.PluginId);
+            : (_loader ?? Composition.AppContainer.Resolve<PluginLoaderService>()).GetPlugin(_item.PluginId);
         return plugin != null
             ? PluginIcons.Title(plugin.Config)
             : Framework.Lang.T("common.pluginsEmoji");

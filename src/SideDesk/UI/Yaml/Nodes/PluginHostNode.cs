@@ -22,12 +22,13 @@ public sealed class PluginHostNode
     private PluginHostNode() { }
 
     /// <summary>工厂：按插件 id 取 UI；取不到时返回对应的弱化提示（绝不抛）。</summary>
-    public static UIElement Create(string pluginId)
+    /// <param name="loader">插件加载服务；默认经组合根取用（ADR-0025），测试可传参以避免依赖全局容器</param>
+    public static UIElement Create(string pluginId, PluginLoaderService? loader = null)
     {
         if (string.IsNullOrEmpty(pluginId))
             return Tip(Framework.Lang.T("nativePanel.noPluginSpecified"));
 
-        var loader = PluginLoaderService.Instance;
+        loader ??= Composition.AppContainer.Resolve<PluginLoaderService>();
         var plugin = loader.GetPlugin(pluginId);
         if (plugin == null)
             return Tip(Framework.Lang.TF("market.pluginNotLoaded", pluginId));

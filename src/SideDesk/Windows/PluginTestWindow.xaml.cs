@@ -27,7 +27,7 @@ public partial class PluginTestWindow : Window
 
     private void LoadPluginUI()
     {
-        var loader = PluginLoaderService.Instance;
+        var loader = Composition.AppContainer.Resolve<PluginLoaderService>();
         var plugin = loader.GetPlugin(_pluginId);
 
         if (plugin == null)
@@ -58,7 +58,7 @@ public partial class PluginTestWindow : Window
         pluginContainer.Child = null;
 
         // 卸载插件（DetachPluginUI + AssemblyLoadContext.Unload）
-        PluginLoaderService.Instance.UnloadPlugin(_pluginId);
+        Composition.AppContainer.Resolve<PluginLoaderService>().UnloadPlugin(_pluginId);
 
         // 触发 GC 加速释放 DLL 文件锁
         GC.Collect();

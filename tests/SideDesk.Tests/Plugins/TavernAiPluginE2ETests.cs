@@ -23,6 +23,9 @@ namespace SideDesk.Tests.Plugins;
 [Collection("AiConfigSeam")]   // 与 AgentGatewayClientTests 串行：二者共享 AIConfigManager 内存态，避免并行改写选中模型导致偶发（fixes #215）
 public class TavernAiPluginE2ETests
 {
+    // 测试宿主没有 App.OnStartup 的装配：本组用例直接加载真实插件包，需先登记组合根（ADR-0025）
+    static TavernAiPluginE2ETests() => SideDesk.Composition.AppContainer.Register(() => new PluginLoaderService());
+
     private const string PluginId = "tavern-ai-game";
     private const string RelayId = "tavern-e2e-relay";
 
@@ -42,7 +45,7 @@ public class TavernAiPluginE2ETests
     [Fact]
     public void 宿主加载_包通过校验并注册为HTML插件()
     {
-        var loaded = PluginLoaderService.Instance.LoadDevPlugin(PluginDirectory());
+        var loaded = SideDesk.Composition.AppContainer.Resolve<PluginLoaderService>().LoadDevPlugin(PluginDirectory());
         try
         {
             Assert.NotNull(loaded);
@@ -56,7 +59,7 @@ public class TavernAiPluginE2ETests
         }
         finally
         {
-            PluginLoaderService.Instance.UnloadPlugin(PluginId);
+            SideDesk.Composition.AppContainer.Resolve<PluginLoaderService>().UnloadPlugin(PluginId);
         }
     }
 

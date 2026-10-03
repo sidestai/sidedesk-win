@@ -28,14 +28,23 @@ namespace SideDesk.Tests.Ui
     /// </summary>
     public class UiRendererTests
     {
+        // 本组用例会渲染真实节点/数据源，渲染期经组合根取服务（ADR-0025），
+        // 而测试宿主没有 App.OnStartup 的装配 —— 在静态构造里登记一次（幂等，且这些服务的构造无副作用）。
+        static UiRendererTests()
+        {
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.Plugins.PluginLoaderService());
+        }
+
         private static readonly UiRegistries Reg = UiCardHost.Registries;
 
         /// <summary>在自建 STA 线程上跑完整个测试体（建元素 + 断言都在同一线程）</summary>
         private static void Sta(Action body)
         {
-            // 渲染真实节点/数据源时会经组合根取服务（ADR-0025），而测试宿主没有 App.OnStartup 的装配 ——
-            // 在此登记（幂等；DataPollingService 的构造只订阅 BackendWebSocketService 的空构造，无副作用）。
+            // 双保险：AppContainerTests 会 Clear() 全局登记（它自身用例需要隔离），并行跑时可能清掉静态构造里
+            // 的注册 —— 每个用例执行前再登记一次（幂等），使渲染期解析容器始终可用。
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.Plugins.PluginLoaderService());
             Exception? error = null;
             var t = new Thread(() =>
             {

@@ -35,7 +35,7 @@ public static class DiagnosticsService
 
     /// <summary>
     /// 插件清单提供者接缝（单测注入假数据）。默认解析真实插件加载器——单测若直连
-    /// <c>PluginLoaderService.Instance</c> 会构造全局单例并订阅静态事件，跨用例互相污染（同 ADR-0003 的接缝思路）。
+    /// <c>Composition.AppContainer.Resolve<PluginLoaderService>()</c> 会构造全局单例并订阅静态事件，跨用例互相污染（同 ADR-0003 的接缝思路）。
     /// </summary>
     internal static Func<string> PluginsJsonProvider { get; set; } = BuildPluginsJsonCore;
 
@@ -128,7 +128,7 @@ public static class DiagnosticsService
     {
         try
         {
-            var loader = PluginLoaderService.Instance;
+            var loader = Composition.AppContainer.Resolve<PluginLoaderService>();
             var items = loader.Plugins.Select(p => new
             {
                 id = p.Config?.Id,

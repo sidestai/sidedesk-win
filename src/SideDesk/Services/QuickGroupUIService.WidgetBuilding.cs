@@ -497,7 +497,7 @@ public partial class QuickGroupUIService
             if (string.IsNullOrEmpty(pluginId))
                 return WrapWithThemeBackground(new TextBlock { Text = Framework.Lang.T("nativePanel.noPluginSpecified"), Opacity = 0.6, Margin = new Thickness(8) });
 
-            var loader = Plugins.PluginLoaderService.Instance;
+            var loader = Composition.AppContainer.Resolve<Plugins.PluginLoaderService>();
             var ui = loader.CreatePluginUI(pluginId);
             if (ui == null)
                 return WrapWithThemeBackground(new TextBlock { Text = Framework.Lang.TF("market.pluginNotLoaded", pluginId), Opacity = 0.6, Margin = new Thickness(8) });
