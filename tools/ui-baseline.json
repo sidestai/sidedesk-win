@@ -19,7 +19,7 @@
                       "src/SideDesk/Services/AIToolService.cs":  748,
                       "src/SideDesk/Services/BaiduPanService.cs":  734,
                       "src/SideDesk/Services/BrowserExtensionService.cs":  553,
-                      "src/SideDesk/Services/CdpBrowserService.cs":  896,
+                      "src/SideDesk/Services/CdpBrowserService.cs":  894,
                       "src/SideDesk/Services/CloudDriveService.cs":  562,
                       "src/SideDesk/Services/CloudSyncService.cs":  2959,
                       "src/SideDesk/Services/DataPollingService.cs":  2339,

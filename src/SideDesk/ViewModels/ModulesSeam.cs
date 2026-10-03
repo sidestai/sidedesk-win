@@ -155,7 +155,7 @@ internal sealed class ModulesSeam : IModulesSeam
         try
         {
             // 复用已缓存的 WebSocket CDP 连接（避免重复新建连接触发浏览器弹窗）
-            var client = await Services.CdpBrowserService.Instance.GetOrConnectBrowserAsync(port);
+            var client = await Composition.AppContainer.Resolve<Services.CdpBrowserService>().GetOrConnectBrowserAsync(port);
             if (client == null)
             {
                 resultText = Framework.Lang.TF("settings.cdpConnectFailedDetail", port, port);
