@@ -564,7 +564,9 @@ namespace SideDesk.Controls
                 PanelType.Clipboard => BuildClipboardWidget(item),
                 PanelType.SystemMonitor => BuildYamlCard("system-monitor", item, "nativePanel.systemInfo"),
                 PanelType.UsageStats => BuildYamlCard("usage-stats", item, "nativePanel.usageStatistics"),
-                PanelType.AIChat => BuildAIChatWidget(item),
+                // [UI-2] #72 Stage 4e：AI 对话卡已声明化（resources/ui/cards/ai-chat.yaml），
+                // 点击动作名 ai-chat.open 在 InvokeCardAction 里接线
+                PanelType.AIChat => BuildYamlCard("ai-chat", item, "nativePanel.aiChat"),
                 PanelType.FileArea => BuildFileAreaWidget(item),
                 PanelType.ClipboardHistory => BuildClipboardHistoryWidget(item),
                 PanelType.DataDashboard => BuildDataDashboardWidget(item),
@@ -2033,6 +2035,7 @@ namespace SideDesk.Controls
             {
                 case "usage-stats.open": UsageStatsButton_Click(this, new RoutedEventArgs()); return true;
                 case "usage-stats.taskbar": TaskbarOverlayButton_Click(this, new RoutedEventArgs()); return true;
+                case "ai-chat.open": AIChatButton_Click(this, new RoutedEventArgs()); return true;
                 // 网络卡在 实时速率 / 今日累计总流量 间切换（状态在数据源里，切换后重求值即刷新）
                 case "system-monitor.netToggle":
                     if (_sysMetricsSource == null) return false;
@@ -2040,19 +2043,6 @@ namespace SideDesk.Controls
                     return true;
                 default: return false;
             }
-        }
-
-        private UIElement BuildAIChatWidget(PanelItem item)
-        {
-            var btn = new Button
-            {
-                Content = Framework.Lang.T("nativePanel.openAiChat"),
-                Height = 28,
-                Margin = new Thickness(0, 3, 0, 3),
-                Cursor = Cursors.Hand
-            };
-            btn.Click += (s, e) => AIChatButton_Click(s, e);
-            return WrapWidget(Framework.Lang.T("nativePanel.aiChat"), btn, item);
         }
 
         /// <summary>
