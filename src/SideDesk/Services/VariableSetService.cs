@@ -18,8 +18,8 @@ namespace SideDesk.Services;
 /// </summary>
 public sealed class VariableSetService
 {
-    private static readonly Lazy<VariableSetService> _lazy = new(() => new VariableSetService());
-    public static VariableSetService Instance => _lazy.Value;
+// 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+// Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 2）
 
     private WindowConfigManager? _configs;
     // 变量集名 -> 虚拟数据项（保持实例稳定，引用方持有的对象不失效）
@@ -30,7 +30,7 @@ public sealed class VariableSetService
     private DispatcherTimer? _timer;
     private bool _recomputePending;
 
-    private VariableSetService() { }
+    internal VariableSetService() { }
 
     /// <summary>应用启动时初始化（在 DataPollingService.SyncFromConfigs 之后调用）</summary>
     public void Init(WindowConfigManager configs)

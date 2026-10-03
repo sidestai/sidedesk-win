@@ -103,7 +103,7 @@ public partial class AddCloudFileDialog : Window
     {
         // 元桌云盘桶为私有 ACL，不存匿名直链快照：Path 存对象键（打开时据此签名下载，
         // 编辑别名对话框可显示/复制），CloudUrl 保持 null
-        string? downloadUrl = external ? null : CloudDriveService.Instance.BuildDownloadUrl(file);
+        string? downloadUrl = external ? null : Composition.AppContainer.Resolve<CloudDriveService>().BuildDownloadUrl(file);
         return new FileAreaItem
         {
             Name = file.Name,
