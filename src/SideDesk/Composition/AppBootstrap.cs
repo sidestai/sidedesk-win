@@ -27,5 +27,7 @@ public static class AppBootstrap
         AppContainer.Register(() => new SystemMetricsService());
         // ApiKeyService：无字段状态，但持有 static HttpClient，仍按延迟构造登记
         AppContainer.Register(() => new ApiKeyService());
+        // CdpBrowserService：持实例池与缓存的 CDP 连接（IDisposable），按延迟构造登记
+        AppContainer.Register(() => new CdpBrowserService());
     }
 }
