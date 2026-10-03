@@ -89,8 +89,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class CloudDriveService
     {
-        private static readonly Lazy<CloudDriveService> _lazy = new(() => new CloudDriveService());
-        public static CloudDriveService Instance => _lazy.Value;
+// 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+// Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 2）
 
         /// <summary>最近一次上传失败的原因（已本地化，成功或从未失败为 null）</summary>
         public string? LastUploadError { get; private set; }
@@ -116,7 +116,7 @@ namespace SideDesk.Services
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
         private static readonly HttpClient _uploadHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
 
-        private CloudDriveService() { }
+        internal CloudDriveService() { }
 
         private static string GetToken()
         {

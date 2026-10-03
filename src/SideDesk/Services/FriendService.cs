@@ -377,7 +377,7 @@ namespace SideDesk.Services
                 if (cfg == null || string.IsNullOrEmpty(cfg.Domain)) return null;
 
                 // STS 凭证复用云盘服务的通用上传凭证接口（/api/common/upload/request-sts-token）
-                var sts = await CloudDriveService.Instance.RequestStsTokenAsync().ConfigureAwait(false);
+                var sts = await Composition.AppContainer.Resolve<CloudDriveService>().RequestStsTokenAsync().ConfigureAwait(false);
                 if (sts == null || string.IsNullOrEmpty(sts.AccessKeyId)) return null;
 
                 string ossKey = $"{cfg.AvatarPrefix.Trim('/')}/{DateTime.Now:yyyyMMddHHmmssfff}_{Random.Shared.Next(1000, 10000)}.jpg";
