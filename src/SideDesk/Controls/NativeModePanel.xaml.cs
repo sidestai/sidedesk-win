@@ -596,7 +596,7 @@ namespace SideDesk.Controls
                 PanelType.Calendar => BuildCalendarWidget(item),
                 PanelType.Plugin => BuildPluginCard(item),
                 PanelType.ScreenTime => BuildScreenTimeWidget(item),
-                PanelType.Countdown => BuildCountdownWidget(item),
+                PanelType.Countdown => BuildCountdownCard(item),
                 PanelType.Pomodoro => BuildPomodoroCard(item),
                 PanelType.Dsh => BuildDshCard(item),
                 PanelType.WebBaidu => BuildWebBaiduCard(item),
@@ -2708,36 +2708,7 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        /// <summary>圆形按钮模板：默认按钮模板背景为矩形无法圆角，自定义带 CornerRadius 的模板</summary>
-        private static ControlTemplate BuildCircleButtonTemplate()
-        {
-            var template = new ControlTemplate(typeof(Button));
-            var border = new FrameworkElementFactory(typeof(Border));
-            border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));
-            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            border.AppendChild(presenter);
-            template.VisualTree = border;
-            return template;
-        }
-
-        /// <summary>播放图标：白色右指三角形。三角形质心在包围盒中心左侧 4/3px（平底边在左、尖端在右），
-        /// 放包围盒居中后视觉仍偏左，故用 RenderTransform 右移该偏移量实现光学居中。</summary>
-        private static UIElement BuildPlayIcon()
-        {
-            return new System.Windows.Shapes.Polygon
-            {
-                Points = new PointCollection { new Point(0, 0), new Point(0, 10), new Point(8, 5) },
-                Fill = Brushes.White,
-                Width = 8,
-                Height = 10,
-                RenderTransform = new TranslateTransform(1.33, 0)
-            };
-        }
-
-                /// <summary>
+        /// <summary>
         /// 删除指定计时器；若删除后卡片为空，询问是否删除整个计时器卡片。
         /// 供编辑模式的✕按钮与右键菜单共用。
         /// </summary>

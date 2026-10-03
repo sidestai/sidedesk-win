@@ -47,6 +47,12 @@
          注意 QuickGroupUIService 里的计时器卡副本仍用原写法，随它自己的批次迁移。 -->
     <SolidColorBrush x:Key="BrushTimerRunning" Color="#3498DB" />
     <SolidColorBrush x:Key="BrushTimerStopped" Color="#CD5C5C" />
+    <!-- 倒计时卡三态色（Stage 4e 批 14 随卡片迁移从 WPF 的 DarkOrange / OrangeRed 与
+         rgb(46,160,67) 提升而来）：色值与旧字面量逐位相同，否则圆钮与时间显示的外观会变 ——
+         有单测钉住。语义按状态命名而非颜色：运行 / 就绪（暂停与可启动共用）/ 已到期。 -->
+    <SolidColorBrush x:Key="BrushCountdownRunning" Color="#FF8C00" />
+    <SolidColorBrush x:Key="BrushCountdownReady" Color="#2EA043" />
+    <SolidColorBrush x:Key="BrushCountdownFinished" Color="#FF4500" />
 
     <CornerRadius x:Key="CornerRadiusSmall">4</CornerRadius>
     <CornerRadius x:Key="CornerRadiusMedium">6</CornerRadius>

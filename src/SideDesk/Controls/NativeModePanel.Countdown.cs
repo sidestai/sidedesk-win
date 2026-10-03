@@ -8,12 +8,14 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using SideDesk.Models;
+using SideDesk.UI.Yaml.Nodes;
 
 namespace SideDesk.Controls
 {
     /// <summary>
-    /// 「倒计时器」卡片：支持添加多个倒计时（时/分输入 + 名称 + 到时提醒方式），
-    /// 标题右侧按钮启动/暂停，到时支持闪烁、弹窗、休眠、关机。
+    /// 「倒计时器」卡片的宿主侧：每秒 tick、到期判定与提醒（闪烁 / 弹窗 / 休眠 / 关机）、
+    /// 启动与暂停的结算落库、三个对话框（添加 / 编辑 / 到期弹窗）、删除与闪烁窗口。
+    /// **卡片视觉在自绘节点 CountdownBoardNode 里**（见 ADR-0017 第十四批节）。
     /// </summary>
     public partial class NativeModePanel
     {
@@ -23,209 +25,8 @@ namespace SideDesk.Controls
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool ExitWindowsEx(uint uFlags, uint dwReason);
 
-        private UIElement BuildCountdownWidget(PanelItem item)
-        {
-            item.CountdownItems ??= new List<CountdownItem>();
-
-            var container = new StackPanel();
-
-            foreach (var cd in item.CountdownItems)
-            {
-                container.Children.Add(CreateCountdownCard(cd, item));
-            }
-
-            // 空列表提示：点击直接弹出添加倒计时对话框
-            if (item.CountdownItems.Count == 0)
-                container.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noCountdownsClickTo"), () => ShowAddCountdownDialog(item)));
-
-            // 基于 ModuleControl 基础组件包装
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.countdown"), item);
-            var addMi = new MenuItem { Header = Framework.Lang.T("nativePanel.addCountdown") };
-            addMi.Click += (s, e) => ShowAddCountdownDialog(item);
-            module.AddCustomMenuItem(addMi);
-            module.SetContent(container);
-            return module;
-        }
-
-        private Border CreateCountdownCard(CountdownItem cd, PanelItem panelItem)
-        {
-            var card = new Border
-            {
-                Margin = new Thickness(0, 0, 0, 3),
-                Padding = new Thickness(3),
-                Background = (Brush)FindResource("BrushBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.ThemeTokens.Radius(4)
-            };
-
-            // 右键菜单
-            var cardMenu = new ContextMenu();
-            var editMi = new MenuItem { Header = Framework.Lang.T("nativePanel.editCountdown") };
-            editMi.Click += (s, e) => ShowCountdownEditDialog(cd, panelItem);
-            cardMenu.Items.Add(editMi);
-            var resetMi = new MenuItem { Header = Framework.Lang.T("common.reset") };
-            resetMi.Click += (s, e) =>
-            {
-                cd.IsRunning = false;
-                cd.StartTime = null;
-                cd.RemainingSeconds = cd.TotalSeconds;
-                cd.IsFinished = false;
-                CardCtx.ConfigManager?.Save();
-                RenderPanels();
-            };
-            cardMenu.Items.Add(resetMi);
-            var deleteMi = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteCountdown") };
-            deleteMi.Click += (s, e) => DeleteCountdown(cd, panelItem);
-            cardMenu.Items.Add(deleteMi);
-            cardMenu.Items.Add(new Separator());
-            cardMenu.Items.Add(BuildSettingsMenuItem(panelItem, Framework.Lang.T("nativePanel.countdown")));
-            var cardHideMi = new MenuItem { Header = Framework.Lang.T("common.hideModuleFrame"), IsCheckable = true, IsChecked = panelItem.HideFrame };
-            cardHideMi.Click += (s, e) => { panelItem.HideFrame = cardHideMi.IsChecked; CardCtx.ConfigManager?.Save(); RenderPanels(); };
-            cardMenu.Items.Add(cardHideMi);
-            cardMenu.Items.Add(BuildPinMenuItem(panelItem));
-            var cardDelModuleMi = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteModule") };
-            cardDelModuleMi.Click += (s, e) => RemovePanel(panelItem);
-            cardMenu.Items.Add(cardDelModuleMi);
-            card.ContextMenu = cardMenu;
-
-            var mainStack = new StackPanel();
-
-            // 剩余时间显示
-            var timeDisplay = new Emoji.Wpf.TextBlock
-            {
-                Text = FormatCountdown(cd.GetRemaining()),
-                FontSize = FS(24),
-                FontWeight = FontWeights.Bold,
-                FontFamily = new FontFamily("Consolas"),
-                Foreground = cd.IsRunning ? (Brush)FindResource("BrushAccent")
-                    : cd.IsFinished ? Brushes.OrangeRed
-                    : (Brush)FindResource("BrushTextMain"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 3, 0, 3)
-            };
-            var timeBox = new Viewbox
-            {
-                Stretch = Stretch.Uniform,
-                StretchDirection = StretchDirection.DownOnly,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Child = timeDisplay
-            };
-
-            // 标题行：名称 + 启动/暂停圆钮 + 编辑按钮
-            var headerPanel = new DockPanel();
-
-            var nameBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = cd.Name,
-                FontWeight = FontWeights.Bold,
-                FontSize = FS(13),
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            // 启动/暂停圆钮（标题右侧）
-            var toggleBtn = new Button
-            {
-                Content = cd.IsRunning ? BuildPauseIcon() : BuildPlayIcon(),
-                Width = 22,
-                Height = 22,
-                FontSize = FS(10),
-                Background = cd.IsRunning ? Brushes.DarkOrange : new SolidColorBrush(Color.FromRgb(46, 160, 67)),
-                Foreground = Brushes.White,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Padding = new Thickness(0),
-                Template = BuildCircleButtonTemplate(),
-                ToolTip = cd.IsRunning ? Framework.Lang.T("common.pause") : Framework.Lang.T("common.start")
-            };
-            DockPanel.SetDock(toggleBtn, Dock.Right);
-
-            // 运行中：启动 DispatcherTimer 更新显示
-            if (cd.IsRunning && !cd.IsFinished)
-            {
-                StartCountdownTick(cd, timeDisplay, panelItem, toggleBtn, card);
-            }
-
-            toggleBtn.Click += (s, e) =>
-            {
-                if (cd.IsFinished)
-                {
-                    // 已到期：点击重新开始（重置后启动）
-                    cd.RemainingSeconds = cd.TotalSeconds;
-                    cd.IsFinished = false;
-                }
-
-                if (!cd.IsRunning)
-                {
-                    // 启动 / 继续
-                    if (cd.RemainingSeconds <= 0) cd.RemainingSeconds = cd.TotalSeconds;
-                    cd.IsRunning = true;
-                    cd.StartTime = DateTime.Now;
-                    CardCtx.ConfigManager?.Save();
-                    StartCountdownTick(cd, timeDisplay, panelItem, toggleBtn, card);
-                    toggleBtn.Content = BuildPauseIcon();
-                    toggleBtn.Background = Brushes.DarkOrange;
-                    toggleBtn.ToolTip = Framework.Lang.T("common.pause");
-                    timeDisplay.Foreground = (Brush)FindResource("BrushAccent");
-                }
-                else
-                {
-                    // 暂停：结算剩余
-                    if (cd.StartTime.HasValue)
-                        cd.RemainingSeconds = Math.Max(0, cd.RemainingSeconds - (DateTime.Now - cd.StartTime.Value).TotalSeconds);
-                    cd.IsRunning = false;
-                    cd.StartTime = null;
-                    CardCtx.ConfigManager?.Save();
-                    toggleBtn.Content = BuildPlayIcon();
-                    toggleBtn.Background = new SolidColorBrush(Color.FromRgb(46, 160, 67));
-                    toggleBtn.ToolTip = Framework.Lang.T("common.start");
-                    timeDisplay.Text = FormatCountdown(cd.GetRemaining());
-                    timeDisplay.Foreground = (Brush)FindResource("BrushTextMain");
-                }
-            };
-
-            // 编辑按钮（编辑模式可见）
-            var editBtn = new Button
-            {
-                Content = "✏",
-                Width = 24,
-                Height = 24,
-                FontSize = FS(12),
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Visibility = CardCtx.IsEditMode ? Visibility.Visible : Visibility.Collapsed
-            };
-            DockPanel.SetDock(editBtn, Dock.Right);
-            editBtn.Click += (s, e) => ShowCountdownEditDialog(cd, panelItem);
-
-            headerPanel.Children.Add(editBtn);
-            headerPanel.Children.Add(toggleBtn);
-            headerPanel.Children.Add(nameBlock);
-
-            mainStack.Children.Add(headerPanel);
-            mainStack.Children.Add(timeBox);
-
-            // 状态行：总时长 + 提醒方式摘要
-            var summary = BuildCountdownSummary(cd);
-            var infoLine = new Emoji.Wpf.TextBlock
-            {
-                Text = summary,
-                FontSize = FS(11),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 4, 0, 0)
-            };
-            mainStack.Children.Add(infoLine);
-
-            card.Child = mainStack;
-            return card;
-        }
-
         /// <summary>倒计时每秒刷新</summary>
-        private void StartCountdownTick(CountdownItem cd, TextBlock timeDisplay, PanelItem panelItem, Button toggleBtn, Border card)
+        private void StartCountdownTick(CountdownItem cd, TextBlock timeDisplay, PanelItem panelItem, Button toggleBtn, FrameworkElement card)
         {
             var dt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             dt.Tick += (s, e) =>
@@ -237,7 +38,7 @@ namespace SideDesk.Controls
                 }
 
                 var remaining = cd.GetRemaining();
-                timeDisplay.Text = FormatCountdown(remaining);
+                timeDisplay.Text = CountdownBoardNode.FormatCountdown(remaining);
 
                 if (remaining.TotalSeconds <= 0)
                 {
@@ -249,11 +50,7 @@ namespace SideDesk.Controls
                     cd.IsFinished = true;
                     CardCtx.ConfigManager?.Save();
 
-                    timeDisplay.Text = "00:00:00";
-                    timeDisplay.Foreground = Brushes.OrangeRed;
-                    toggleBtn.Content = BuildPlayIcon();
-                    toggleBtn.Background = new SolidColorBrush(Color.FromRgb(46, 160, 67));
-                    toggleBtn.ToolTip = Framework.Lang.T("nativePanel.restart");
+                    CountdownBoardNode.MarkFinished(toggleBtn, timeDisplay);
 
                     ExecuteCountdownReminder(cd);
                 }
@@ -578,46 +375,5 @@ namespace SideDesk.Controls
             RenderPanels();
         }
 
-        /// <summary>格式化倒计时显示：始终 HH:MM:SS</summary>
-        private static string FormatCountdown(TimeSpan ts)
-        {
-            var c = TimeSpan.FromSeconds(Math.Ceiling(ts.TotalSeconds)); // 天花板取整（修 15:00 跳 14:58）：剩余带小数，截断会跳秒
-            return $"{(int)c.TotalHours:D2}:{c.Minutes:D2}:{c.Seconds:D2}";
-        }
-
-        /// <summary>摘要行：总时长 + 提醒方式</summary>
-        private static string BuildCountdownSummary(CountdownItem cd)
-        {
-            var parts = new List<string>();
-            var total = TimeSpan.FromSeconds(cd.TotalSeconds);
-            parts.Add(Framework.Lang.TF("nativePanel.hMinInTotal", (int)total.TotalHours, total.Minutes));
-
-            var reminds = new List<string>();
-            if (cd.RemindFlash) reminds.Add(Framework.Lang.T("common.flash"));
-            if (cd.RemindPopup) reminds.Add(Framework.Lang.T("common.popup"));
-            if (cd.RemindAction == "Hibernate") reminds.Add(Framework.Lang.T("nativePanel.hibernate"));
-            else if (cd.RemindAction == "Shutdown") reminds.Add(Framework.Lang.T("nativePanel.shutDown"));
-            if (reminds.Count > 0)
-                parts.Add(Framework.Lang.T("nativePanel.at") + string.Join("/", reminds));
-
-            if (cd.IsFinished) parts.Add(Framework.Lang.T("nativePanel.overdue"));
-            else if (!cd.IsRunning && cd.GetRemaining().TotalSeconds < cd.TotalSeconds) parts.Add(Framework.Lang.T("nativePanel.paused"));
-
-            return string.Join("  |  ", parts);
-        }
-
-        /// <summary>暂停图标：白色双竖线</summary>
-        private static UIElement BuildPauseIcon()
-        {
-            var panel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            panel.Children.Add(new System.Windows.Shapes.Rectangle { Width = 3, Height = 9, Fill = Brushes.White });
-            panel.Children.Add(new System.Windows.Shapes.Rectangle { Width = 3, Height = 9, Fill = Brushes.White, Margin = new Thickness(2, 0, 0, 0) });
-            return panel;
-        }
     }
 }

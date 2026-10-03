@@ -10,10 +10,11 @@ using Xunit;
 namespace SideDesk.Tests.Ui;
 
 /// <summary>
-/// 状态色 token 组（[UI-2] #72 Stage 4e 第十一批）。这一组的目的是**解开被主题门禁挡住的三张卡**
-/// （好友 / 计时器 / 倒数日）：颜色字面量进不了新节点（新文件耦合额度为 0），进常量表后节点只需引用语义名。
+/// 状态色 token 组（[UI-2] #72 Stage 4e 第十一批落地，第十四批补倒计时三色）。这一组的目的是
+/// **解开被主题门禁挡住的卡**（好友 / 计时器 / 倒计时）：颜色字面量进不了新节点
+/// （新文件耦合额度为 0），进常量表后节点只需引用语义名。
 ///
-/// <para>钉住三件事：① 六个语义名到资源键的映射（渲染器与校验器两侧同一判据）；
+/// <para>钉住三件事：① 九个语义名到资源键的映射（渲染器与校验器两侧同一判据）；
 /// ② 每个键在 <c>Styles.xaml</c> 里的色值与**旧的字面量逐一相等**（迁移不得改外观）；
 /// ③ <c>timer.stopped</c> 与 WPF 的 <c>Brushes.IndianRed</c> **逐位一致**（旧实现用的正是它）。
 /// 常量必须落在与主题无关的样式表 —— 这条由 <see cref="UiDocumentValidatorTests"/> 的专门锁管，
@@ -50,6 +51,10 @@ public class StatusTokenTests
         new object[] { "status.friendBusy",    "BrushStatusFriendBusy",    "#F44336" },
         new object[] { "status.friendOffline", "BrushStatusFriendOffline", "#9E9E9E" },
         new object[] { "timer.running",        "BrushTimerRunning",        "#3498DB" },
+        // 第十四批（倒计时卡迁移同批）：三态语义色按状态命名，不按颜色
+        new object[] { "countdown.running",    "BrushCountdownRunning",    "#FF8C00" },
+        new object[] { "countdown.ready",      "BrushCountdownReady",      "#2EA043" },
+        new object[] { "countdown.finished",   "BrushCountdownFinished",   "#FF4500" },
     };
 
     [Theory]
@@ -70,6 +75,20 @@ public class StatusTokenTests
         Assert.Equal("BrushTimerStopped", Reg.ResourceKey("brush", "timer.stopped"));
         var fromXaml = (Color)ColorConverter.ConvertFromString(ColorOf("BrushTimerStopped"));
         Assert.Equal(Brushes.IndianRed.Color, fromXaml);
+    }
+
+    [Fact]
+    public void 倒计时三态色_与旧字面量逐位一致()
+    {
+        // 旧实现：运行态 Brushes.DarkOrange、就绪态 rgb(46,160,67)、已到期态 Brushes.OrangeRed。
+        // 常量表里的值必须与它们逐位相同，否则圆钮与时间显示的外观会变。
+        // 按 Color 值比较（不按字符串：Color.ToString() 带 alpha 前缀，与 XAML 的简写形式不同）。
+        Assert.Equal(Brushes.DarkOrange.Color,
+            (Color)ColorConverter.ConvertFromString(ColorOf("BrushCountdownRunning")));
+        Assert.Equal(Color.FromRgb(46, 160, 67),
+            (Color)ColorConverter.ConvertFromString(ColorOf("BrushCountdownReady")));
+        Assert.Equal(Brushes.OrangeRed.Color,
+            (Color)ColorConverter.ConvertFromString(ColorOf("BrushCountdownFinished")));
     }
 
     [Fact]
