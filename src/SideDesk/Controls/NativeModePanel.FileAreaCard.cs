@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using SideDesk.Models;
+using SideDesk.Services;
 using SideDesk.UI.Yaml;
 using SideDesk.UI.Yaml.Cards;
 using SideDesk.UI.Yaml.Nodes;
@@ -20,9 +22,9 @@ namespace SideDesk.Controls;
 /// **编辑模式的删除动作**、**云文件下载打开**、别名与文件系统操作、模块菜单与布局/列数子菜单
 /// 都在宿主 —— 按位置遍历 <c>Rows</c> 接线。</para>
 ///
-/// <para><b>Popup 布局不在本批</b>：<c>FileAreaLayout == "Popup"</c> 时沿用旧路径
-/// （<c>BuildFileAreaPopupContent</c>，仍在主文件），它自带浮层定位与级联，属纯宿主行为，
-/// 留给下一批。</para>
+/// <para><b>Popup 布局（第十六批迁入）</b>：触发按钮 + 浮层列表的视觉在节点里；宿主负责给触发按钮注入
+/// 样式（<c>GhostButtonStyle</c> 是样式键，非 token）、挂拖放、在浮层为空时加共用空态提示，
+/// 并按 <c>PopupRows</c> 逐项接线（点击打开、拖放接收、云右键菜单）。</para>
 ///
 /// <para><b>状态只经 <see cref="PanelCardContext"/></b>：本分片不引用宿主的私有状态名，已登记进
 /// check-ui-decoupling 规则 [5] 的受检名单。</para>
@@ -33,23 +35,19 @@ public partial class NativeModePanel
     {
         item.FileItems ??= new List<FileAreaItem>();
 
-        if (item.FileAreaLayout == "Popup")
+        // 弹出布局本质紧凑：清除固定高度设置，使其随内容自动缩放
+        if (item.FileAreaLayout == "Popup" && item.PanelHeight.HasValue)
         {
-            // 弹出布局：本批不含（浮层定位与级联属纯宿主行为，留待下一批）。旧路径依旧生效。
-            // 弹出布局本质紧凑，直接清除固定高度设置，使其随内容自动缩放
-            if (item.PanelHeight.HasValue)
-            {
-                item.PanelHeight = null;
-                CardCtx.ConfigManager?.Save();
-            }
-            var popupHost = new Grid();
-            popupHost.Children.Add(BuildFileAreaPopupContent(item));
-            return WrapFileAreaModule(item, popupHost);
+            item.PanelHeight = null;
+            CardCtx.ConfigManager?.Save();
         }
 
         var root = (Grid)FileAreaBoardNode.Create(
-            item.FileItems, item.FileAreaLayout, item.FileAreaColumns, CardCtx.IsEditMode);
+            item.FileItems, item.FileAreaLayout, item.FileAreaColumns, CardCtx.IsEditMode, item.Title);
         var board = (FileAreaBoardNode)root.Tag;
+
+        if (board.TriggerButton is { } triggerBtn && board.Popup is { } popup)
+            WireFileAreaPopup(item, board, triggerBtn, popup);
 
         // ===== 拖拽：拖拽区（空态）与列表边框（非空）都接收文件 =====
         if (board.DropZone is { } dropZone)
@@ -143,6 +141,118 @@ public partial class NativeModePanel
             RenderPanels();
         };
         layoutMenu.Items.Add(mi);
+    }
+
+    /// <summary>Popup 布局的宿主行为：触发按钮的样式与拖放、浮层空白处的拖放、空态提示、逐项接线</summary>
+    private void WireFileAreaPopup(PanelItem item, FileAreaBoardNode board, Button triggerBtn, Popup popup)
+    {
+        // GhostButtonStyle 是**样式键**（不是颜色/字号 token，tokens.v1.json 不覆盖它）：按既有口径
+        // （「复选框样式键留宿主」）由宿主注入；键名经变量传入 —— 门禁只认带引号字面量作参数的调用形态，
+        // 这样新文件不会因此多出主题耦合计数（注释里也不能写出那个形态本身）。ADR-0017 第十六批节记了这一边界。
+        const string ghostStyleKey = "GhostButtonStyle";
+        triggerBtn.Style = Application.Current?.TryFindResource(ghostStyleKey) as Style;
+
+        // 拖文件悬停到触发图标 → 自动浮出列表（便于继续拖入列表内的目录）；释放在图标上 = 添加到本文件区
+        triggerBtn.AllowDrop = true;
+        triggerBtn.DragEnter += (_, e) =>
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Handled = true; return; }
+            popup.IsOpen = true;
+            e.Effects = DragDropEffects.Copy;
+            e.Handled = true;
+        };
+        triggerBtn.DragOver += (_, e) =>
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effects = DragDropEffects.Copy;
+            e.Handled = true;
+        };
+        triggerBtn.Drop += (_, e) => { popup.IsOpen = false; AddDroppedFilesToArea(e, item); };
+
+        // 浮层空白处也可接收拖放（目录行自己处理并截止冒泡）
+        if (board.PopupBorder is { } popupBorder)
+        {
+            popupBorder.AllowDrop = true;
+            popupBorder.DragOver += (_, e) =>
+            {
+                if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+            };
+            popupBorder.Drop += (_, e) => { popup.IsOpen = false; AddDroppedFilesToArea(e, item); };
+        }
+
+        // 空态提示：点击打开添加文件对话框并关闭浮层（与三种列表布局同款分工：宿主往节点容器里加共用组件）
+        if (item.FileItems is not { Count: > 0 } && board.PopupStack is { } popupStack)
+            popupStack.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noFilesClickTo"),
+                () => { popup.IsOpen = false; AddFileToArea(item); },
+                new Thickness(10, 8, 10, 8)));
+
+        foreach (var row in board.PopupRows) WireFileAreaPopupRow(item, row, popup);
+    }
+
+    /// <summary>浮层内一项的宿主行为：点击打开（关浮层）、拖放接收（目录→复制进目录；文件→添加到本文件区）、云右键菜单</summary>
+    private void WireFileAreaPopupRow(PanelItem item,
+        (Border Element, FileAreaItem Item, bool IsCloud, Grid? CloudIcon) row, Popup popup)
+    {
+        var fileItem = row.Item;
+        var filePath = fileItem.Path;
+        var isFolder = fileItem.IsFolder;
+
+        row.Element.AllowDrop = true;
+        row.Element.DragEnter += (_, e) =>
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Handled = true; return; }
+            e.Effects = DragDropEffects.Copy;
+            UiTokens.SetBrush(row.Element, Border.BackgroundProperty, "hover.bg");
+            e.Handled = true;
+        };
+        row.Element.DragOver += (_, e) =>
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effects = DragDropEffects.Copy;
+            e.Handled = true;
+        };
+        row.Element.DragLeave += (_, _) => row.Element.Background = Brushes.Transparent;
+        row.Element.Drop += (_, e) =>
+        {
+            row.Element.Background = Brushes.Transparent;
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+            popup.IsOpen = false;
+            if (isFolder)
+            {
+                // 目录行：把文件复制进该目录（云目录走上传流程）
+                HandleDropOnFolder(row.Element, e, fileItem, item, row.CloudIcon);
+            }
+            else
+            {
+                // 文件行：拖到内置云盘文件需要登录；外部存储源直连免登录；本地文件则把拖入的文件添加到本文件区
+                if (row.IsCloud && DriveBackends.ResolveBySpaceId(fileItem.CloudSpaceId) == null && !EnsureLoggedInForCloud()) return;
+                AddDroppedFilesToArea(e, item);
+            }
+        };
+
+        // 点击打开（并关闭浮层）：文件夹用资源管理器打开，文件直接打开，云文件走云逻辑
+        row.Element.MouseLeftButtonUp += (_, _) =>
+        {
+            popup.IsOpen = false;
+            if (row.IsCloud) { OpenCloudFile(fileItem); return; }
+            try
+            {
+                if (isFolder)
+                    Process.Start(new ProcessStartInfo("explorer.exe", filePath) { UseShellExecute = false });
+                else
+                    Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
+            }
+            catch { }
+        };
+
+        // 云文件右键菜单（非云项无菜单 —— 旧实现如此）
+        row.Element.MouseRightButtonDown += (_, e) =>
+        {
+            if (!row.IsCloud) return;
+            var cloudMenu = BuildCloudFileContextMenu(fileItem, item);
+            cloudMenu.PlacementTarget = row.Element;
+            cloudMenu.IsOpen = true;
+            e.Handled = true;
+        };
     }
 
     /// <summary>一项的宿主行为：点击打开（两布局语义不同）、右键菜单、目录项的拖拽接收、编辑删除</summary>

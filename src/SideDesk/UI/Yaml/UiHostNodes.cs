@@ -418,6 +418,10 @@ public static partial class UiRenderer
                 ? ctx.Resolve(em[1..^1], out var ev) && string.Equals(ev?.ToString(), "true", StringComparison.Ordinal)
                 : em == "true";
 
-        return Nodes.FileAreaBoardNode.Create(items, layout, columnCount, editMode);
+        var panelTitle = Prop(node, "panelTitle") is { Length: > 0 } pt
+            ? (pt[0] == '{' ? (ctx.Resolve(pt[1..^1], out var pv) ? pv?.ToString() : null) : pt)
+            : null;
+
+        return Nodes.FileAreaBoardNode.Create(items, layout, columnCount, editMode, panelTitle);
     }
 }

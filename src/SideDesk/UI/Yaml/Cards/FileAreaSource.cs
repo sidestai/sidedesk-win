@@ -39,6 +39,10 @@ public sealed class FileAreaSource : IUiDataSource
             case "fileArea.layout":
                 value = _item.FileAreaLayout;
                 return true;
+            // 卡片标题（Popup 布局的 label 用：去开头 emoji + 项数）
+            case "fileArea.title":
+                value = _item.Title;
+                return true;
             // 数字槽位按不变文化的十进制字符串给（与既有约定一致）
             case "fileArea.columns":
                 value = _item.FileAreaColumns.ToString(System.Globalization.CultureInfo.InvariantCulture);

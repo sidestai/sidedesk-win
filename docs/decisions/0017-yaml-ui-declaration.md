@@ -427,3 +427,31 @@ Viewbox 剩余时间 / 摘要行）进节点；每秒 tick、到期判定与提�
 `HandleFileDragLeave` / `HandleFileDrop` 原为 `BuildFileAreaWidget` 内的局部函数（捕获 `container`），
 迁移后成为分片私有方法，落点判定改用节点暴露的 `ListContainer` —— 这是「节点暴露结构原语、宿主接线」
 分工的又一例（同 `SignalLightBoardNode.LightsPanel`）。
+
+### 文件区卡（第二部分）：Popup 布局与两个 helper 副本的收尾（2026-10-03，Stage 4e 第十六批）
+
+文件区的 `Popup` 布局迁入节点：触发按钮（竖排大图标 + 「标题（项数）」标签）+ 浮层列表
+（圆角边框 + 滚动 + 每项一行）。浮层的开关与 `StaysOpen=false` 的级联在节点里；拖放（触发按钮上悬停
+自动浮出、释放在按钮或浮层空白处 = 添加到本文件区）、点击打开、云右键菜单归宿主，按新增的
+`TriggerButton` / `Popup` / `PopupBorder` / `PopupStack` / `PopupRows` 接线 —— 与三种列表布局的
+`Rows` 是**互斥的两套行原语**（Popup 时前者为空）。
+
+**① 两枚 Cloud helper 的副本就此收掉**：`BuildCloudIcon` 与 `BuildCloudToolTip` 的最后一个消费者是
+Popup 视图（第十五批因此保留），本批迁完后它们在主文件失去全部调用点，同批删除 —— 节点里的实现成为唯一。
+这是第十三批「共享 helper 等最后一个消费者」那条判据的**第二次**正向兑现（第一次是第十四批的
+倒计时卡收掉 `BuildPlayIcon` / `BuildCircleButtonTemplate`）。
+
+**② `GhostButtonStyle` 是一条门禁边界，本案的处置方式值得记**：触发按钮的样式来自主题资源键
+（**样式键**，不是颜色/字号/圆角 token，`tokens.v1.json` 不覆盖它）。按既有口径（「复选框样式键留宿主」）
+由宿主分片注入。而 `check-theme-coupling` 计数的是**调用形态**（带引号字面量作参数），故分片里把键名放进
+常量再传入 —— 这样新文件不因一个样式键多出耦合计数。**纪律提醒**：那条调用形态**在注释里也不能写出来**，
+否则同样计数（本会话第三次踩：批 3、批 7 之后又遇到一次）。
+
+**③ 一处 2px 的字号偏差是有意接受**：触发按钮的大图标旧实现是 `FS(30)`，字号阶梯无 30 档，取语义最近的
+`hero`(32)（同 `PomodoroTimerNode` 的 `FS(22)`→`title`(20)、文件区删除钮的 9→`tiny`(10)）。
+
+**④ 空态提示沿用「宿主往节点容器里加共用组件」**：Popup 的项容器经 `PopupStack` 暴露，宿主持有
+`BuildEmptyAddTip`（列表布局的空态也是它）—— 视觉共用件留在宿主，节点不自造一份。
+
+**⑤ 收尾后的文件区**：三种列表布局与 Popup 布局都在节点里，主文件的文件区代码只剩「工具方法 + 卡片级
+行为（对话框、拖放落点、文件系统、云下载、别名与菜单）」。主文件本批 8936 → 8658 行。

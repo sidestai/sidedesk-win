@@ -11,8 +11,10 @@ category: interactive
 # menus, the edit-mode delete action, cloud download/open, aliases and the module
 # and layout menus stay host-side and are wired per row.
 #
-# The Popup layout is NOT part of this batch -- its floating panel keeps its own
-# positioning and cascading and stays in the main file for a later batch.
+# The Popup layout is part of this batch: the trigger button, the floating panel
+# and its rows are built by the node; the host injects the trigger style
+# (GhostButtonStyle is a style key, not a colour/size token), wires drag-and-drop
+# and appends the shared empty tip when the list is empty.
 #
 # The emoji item icons (folder / file / cloud mark) are pre-existing stock and are
 # kept as-is to hold the zero-visual-change rule; they are tracked by issue 252
@@ -30,3 +32,5 @@ body:
     layout: "{fileArea.layout}"
     columnCount: "{fileArea.columns}"
     editMode: "{fileArea.editMode}"
+    # Popup layout only: the trigger label is "<title> (<count>)"
+    panelTitle: "{fileArea.title}"
