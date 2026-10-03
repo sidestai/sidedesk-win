@@ -62,7 +62,7 @@ public partial class App : Application
                         var title = (string?)obj["title"] ?? "";
                         var url = (string?)obj["url"] ?? "";
                         int? tabId = obj["tabId"] != null ? (int?)obj["tabId"] : null;
-                        Services.WebSocketServerService.Instance.UpdateClientInfo(clientId, uniqId, title, url, tabId);
+                        Composition.AppContainer.Resolve<Services.WebSocketServerService>().UpdateClientInfo(clientId, uniqId, title, url, tabId);
                         Framework.RuntimeLog.Debug($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
                         // 新扩展连接：推一次数据任务清单（页面加载/刷新完成时扩展按清单取数推送）
                         Composition.AppContainer.Resolve<DataPollingService>().OnExtensionRegistered(clientId);

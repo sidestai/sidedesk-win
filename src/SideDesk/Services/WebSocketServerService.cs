@@ -30,9 +30,6 @@ namespace SideDesk.Services
 
     public sealed class WebSocketServerService
     {
-        private static readonly Lazy<WebSocketServerService> _instance =
-            new(() => new WebSocketServerService());
-        public static WebSocketServerService Instance => _instance.Value;
 
         /// <summary>监听地址</summary>
         public const string Host = "127.0.0.1";
@@ -60,7 +57,9 @@ namespace SideDesk.Services
         /// <summary>当前连接的客户端数量</summary>
         public int ClientCount => _clients.Count;
 
-        private WebSocketServerService() { }
+        /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造为空，监听器由 <c>Start()</c> 起。</summary>
+
+        internal WebSocketServerService() { }
 
         /// <summary>
         /// 启动服务端（幂等：已运行时重复调用无副作用）

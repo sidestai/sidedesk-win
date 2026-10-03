@@ -39,5 +39,7 @@ public static class AppBootstrap
         AppContainer.Register(() => new DataPollingService());
         // CloudSyncService：云同步对账（构造本身为空，登记方式与行为无关）
         AppContainer.Register(() => new CloudSyncService());
+        // WebSocketServerService：本地 127.0.0.1:19191 服务端（浏览器插件 / 插件市场 / 编辑器共用此桥）
+        AppContainer.Register(() => new WebSocketServerService());
     }
 }

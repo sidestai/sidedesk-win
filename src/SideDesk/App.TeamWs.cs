@@ -134,7 +134,7 @@ public partial class App : Application
         public async void CloseWsClientTab(Guid clientId)
         {
             var payload = Newtonsoft.Json.JsonConvert.SerializeObject(new { type = "closeTab" });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, payload);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, payload);
         }
 
         /// <summary>

@@ -731,7 +731,7 @@ public class DataPollingService : IDisposable
     /// </summary>
     private async Task PollViaExtensionAsync(DataDashboardItem item, Settings? appSettings, bool forceLaunch)
     {
-        var ws = WebSocketServerService.Instance;
+        var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
         if (!ws.IsRunning || ws.ClientCount == 0)
         {
             Framework.RuntimeLog.Debug($"[DataPolling] ↷ \"{item.Label}\" extension fetch skipped: no extension connected");
@@ -947,7 +947,7 @@ public class DataPollingService : IDisposable
     {
         try
         {
-            var ws = WebSocketServerService.Instance;
+            var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
             if (!ws.IsRunning || ws.ClientCount == 0) return;
             var tasks = GetAllItems()
                 .Where(i => string.IsNullOrEmpty(i.ApiMethod) && !string.IsNullOrEmpty(i.TargetUrl) && !string.IsNullOrEmpty(i.Selector))
@@ -1991,7 +1991,7 @@ public class DataPollingService : IDisposable
     /// 成功返回 true。用于点击数据项时直接展示取数页面（含登录态/报错现场），方便排查数据问题</summary>
     private static async Task<bool> RequestExtensionShowTabAsync(string url)
     {
-        var ws = WebSocketServerService.Instance;
+        var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
         if (!ws.IsRunning || ws.ClientCount == 0 || string.IsNullOrEmpty(url)) return false;
 
         var requestId = Guid.NewGuid().ToString("N");

@@ -294,8 +294,8 @@ namespace SideDesk
             // 除浏览器插件外，插件市场 / 插件编辑器也依赖此桥与宿主通信
             try
             {
-                WebSocketServerService.Instance.MessageReceived += OnWebSocketMessageReceived;
-                WebSocketServerService.Instance.Start();
+                Composition.AppContainer.Resolve<WebSocketServerService>().MessageReceived += OnWebSocketMessageReceived;
+                Composition.AppContainer.Resolve<WebSocketServerService>().Start();
             }
             catch (Exception ex)
             {
@@ -1150,8 +1150,8 @@ namespace SideDesk
             // 停止本地 WebSocket 服务端
             try
             {
-                WebSocketServerService.Instance.MessageReceived -= OnWebSocketMessageReceived;
-                WebSocketServerService.Instance.Stop();
+                Composition.AppContainer.Resolve<WebSocketServerService>().MessageReceived -= OnWebSocketMessageReceived;
+                Composition.AppContainer.Resolve<WebSocketServerService>().Stop();
             }
             catch { }
 
@@ -1749,7 +1749,7 @@ namespace SideDesk
                 errors = result.Errors,
                 warnings = result.Warnings
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
 
             // 编译成功后从临时目录加载插件（供测试运行）
             if (result.Success && result.OutputPath != null)
@@ -1783,7 +1783,7 @@ namespace SideDesk
                 type = "pluginListResult",
                 plugins
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>处理插件加载请求</summary>
@@ -1800,7 +1800,7 @@ namespace SideDesk
                 pluginId,
                 message = plugin != null ? Framework.Lang.TF("nativePanel.pluginLoaded", plugin.Config.Name) : Framework.Lang.TF("nativePanel.failedToLoadPlugin", pluginId)
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>处理插件卸载请求</summary>
@@ -1817,7 +1817,7 @@ namespace SideDesk
                 pluginId,
                 message = Framework.Lang.TF("nativePanel.pluginUnloaded", pluginId)
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>处理插件测试运行请求：弹出独立窗口展示插件 UI</summary>
@@ -1863,7 +1863,7 @@ namespace SideDesk
                     success = false,
                     message = Framework.Lang.T("nativePanel.pluginNotCompiled")
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, errResponse);
                 return;
             }
 
@@ -1890,7 +1890,7 @@ namespace SideDesk
                     success = false,
                     message = Framework.Lang.T("nativePanel.saveCancelled")
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, cancelResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, cancelResponse);
                 return;
             }
 
@@ -1908,7 +1908,7 @@ namespace SideDesk
                     message = Framework.Lang.TF("nativePanel.pluginSaved", savePath),
                     path = savePath
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, okResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, okResponse);
             }
             catch (Exception ex)
             {
@@ -1918,7 +1918,7 @@ namespace SideDesk
                     success = false,
                     message = Framework.Lang.TF("nativePanel.failedToSave", ex.Message)
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, failResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, failResponse);
             }
         }
 
@@ -1958,7 +1958,7 @@ namespace SideDesk
                 type = "pluginDevListResult",
                 projects
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>处理加载开发项目请求：读取源码文件返回给前端</summary>
@@ -1978,7 +1978,7 @@ namespace SideDesk
                     success = false,
                     message = Framework.Lang.T("nativePanel.theProjectDirectoryDoes")
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResp);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, errResp);
                 return;
             }
 
@@ -2018,7 +2018,7 @@ namespace SideDesk
                 code,
                 xaml
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         #endregion
