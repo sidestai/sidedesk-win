@@ -39,10 +39,10 @@ public partial class AccountSettingsPage : UserControl
         _viewModel.Refresh();
 
         // 订阅云同步状态变化，实时更新本页提示文本（服务可能从线程池回调，VM 内部投递到 UI 线程）
-        Services.CloudSyncService.Instance.StatusChanged += OnCloudSyncStatusChanged;
+        Composition.AppContainer.Resolve<Services.CloudSyncService>().StatusChanged += OnCloudSyncStatusChanged;
         Unloaded += (s, e) =>
         {
-            try { Services.CloudSyncService.Instance.StatusChanged -= OnCloudSyncStatusChanged; } catch { }
+            try { Composition.AppContainer.Resolve<Services.CloudSyncService>().StatusChanged -= OnCloudSyncStatusChanged; } catch { }
         };
     }
 

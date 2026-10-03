@@ -278,7 +278,7 @@ public static class ThemedMessageBox
                 if (itemServerId == null)
                 {
                     confirmBtn.Content = Framework.Lang.T("cloudDrive.syncing");
-                    if (!await Services.CloudSyncService.Instance.SyncNowAsync(silent: true))
+                    if (!await Composition.AppContainer.Resolve<Services.CloudSyncService>().SyncNowAsync(silent: true))
                     {
                         MessageBox.Show(Framework.Lang.T("cloudDrive.syncFailed"), Framework.Lang.T("settings.createShareFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;

@@ -37,5 +37,7 @@ public static class AppBootstrap
         AppContainer.Register(() => new NotificationService());
         // DataPollingService：构造即订阅后端变量变更推送（有副作用），按延迟构造登记
         AppContainer.Register(() => new DataPollingService());
+        // CloudSyncService：云同步对账（构造本身为空，登记方式与行为无关）
+        AppContainer.Register(() => new CloudSyncService());
     }
 }
