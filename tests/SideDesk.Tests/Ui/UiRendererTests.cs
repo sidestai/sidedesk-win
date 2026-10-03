@@ -142,7 +142,8 @@ namespace SideDesk.Tests.Ui
                 ["TodoBoard"] = typeof(StackPanel),
                 ["WebView"] = typeof(Microsoft.Web.WebView2.Wpf.WebView2),
                 ["ClipboardBoard"] = typeof(StackPanel),
-                ["ClipboardHistoryBoard"] = typeof(StackPanel)
+                ["ClipboardHistoryBoard"] = typeof(StackPanel),
+                ["CheckInBoard"] = typeof(StackPanel)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),
@@ -181,6 +182,9 @@ namespace SideDesk.Tests.Ui
                     // 剪贴板历史：items 是全局历史的快照（类型直通），夹具给空列表 → 空态提示
                     if (type == "ClipboardHistoryBoard")
                         src2.Values["ch.items"] = new List<SideDesk.Services.ClipboardEntry>();
+                    // 打卡：items 类型直通（List<CheckInItem> 原对象），夹具给空列表 → 空网格
+                    if (type == "CheckInBoard")
+                        src2.Values["ci.items"] = new List<SideDesk.Models.CheckInItem>();
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
@@ -198,9 +202,10 @@ namespace SideDesk.Tests.Ui
                         "WebView" => Node(type, props: new() { ["url"] = "{wb.url}" }),
                         "ClipboardBoard" => Node(type, props: new() { ["items"] = "{cb.items}" }),
                         "ClipboardHistoryBoard" => Node(type, props: new() { ["items"] = "{ch.items}" }),
+                        "CheckInBoard" => Node(type, props: new() { ["items"] = "{ci.items}" }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
@@ -823,6 +828,7 @@ namespace SideDesk.Tests.Ui
         [InlineData("web-baidu")]
         [InlineData("clipboard")]
         [InlineData("clipboard-history")]
+        [InlineData("checkin")]
         public void 每张已落盘的卡片声明_都能通过校验(string cardId)
         {
             // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，

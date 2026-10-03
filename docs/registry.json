@@ -1409,6 +1409,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "CheckInBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/CheckInBoardNode.cs",
+        "summary": "打卡按钮网格的宿主自绘节点（首个网格形制）：按列数铺开的圆角按钮（底色/描边由数据色派生）/ 四种样式 / 当日计数徽标（仅文字样式内联、其余右上角叠加）；打卡、编辑删除对话框、列数与样式菜单、空态提示归宿主按位置 Wire（Rows[i] ↔ items[i]），点击后原地刷新徽标",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CheckInSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/CheckInSource.cs",
+        "summary": "打卡卡片的数据源：per-panel 打卡项（类型直通 CheckInItem 原对象）+ 钳制后的列数 + 样式（缺省 IconTextVertical）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",
