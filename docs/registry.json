@@ -1433,6 +1433,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "PluginHostNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/PluginHostNode.cs",
+        "summary": "插件宿主（宿主自绘节点，兑现 planned 的 PluginHost）：把插件自己的 UI（松散 XAML / native 控件 / HTML 宿主控件）摆进内容区，三条失败分支画成弱化提示；刻意不自持释放 —— 插件 UI 生命周期归加载器（面板移除时卸载）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PluginSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/PluginSource.cs",
+        "summary": "插件卡片的数据源：插件 id 与卡片标题（面板自定义标题优先，否则插件显示名，未加载时通用「插件」标题）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",
