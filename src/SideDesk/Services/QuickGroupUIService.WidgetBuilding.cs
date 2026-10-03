@@ -17,6 +17,7 @@ using System.Windows.Threading;
 using SideDesk.Models;
 using SideDesk.Windows;
 using SideDesk.Controls;
+using SideDesk.UI.Yaml.Nodes;
 
 namespace SideDesk.Services;
 
@@ -170,10 +171,15 @@ public partial class QuickGroupUIService
                 container.Children.Add(addBtn);
             }
 
-            // 渲染每个计时器
-            foreach (var timer in panel.TimerItems)
+            // 渲染每个计时器：卡视觉来自主面板的自绘节点 TimerBoardNode（#256：两处不再各持一份实现），
+            // 行交互（开关落库、编辑对话框）仍由本服务接线
+            if (panel.TimerItems.Count > 0)
             {
-                container.Children.Add(BuildTimerCard(timer, panel));
+                var boardView = TimerBoardNode.Create(panel.TimerItems, IsEditMode);
+                var board = (TimerBoardNode)((FrameworkElement)boardView).Tag;
+                for (var i = 0; i < board.Rows.Count && i < panel.TimerItems.Count; i++)
+                    WireQuickTimerRow(panel, board.Rows[i]);
+                container.Children.Add(boardView);
             }
 
             return WrapWithThemeBackground(container);
@@ -213,135 +219,6 @@ public partial class QuickGroupUIService
             return WrapWithThemeBackground(container);
         }
 
-        private FrameworkElement BuildTimerCard(TimerItem timer, PanelItem panel)
-        {
-            var card = new Border
-            {
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(3),
-                Margin = new Thickness(0, 0, 0, 3)
-            };
-            ApplyModuleBackground(card);
-
-            var mainStack = new StackPanel();
-            
-            // 时间显示（先声明，供 toggleBtn 的点击事件引用）
-            var timeDisplay = new Emoji.Wpf.TextBlock
-            {
-                Text = FormatTimeSpan(timer.GetElapsed()),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                FontSize = 24,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 3, 0, 3)
-            };
-            // 用 Viewbox 包裹实现自适应缩放：时间超长时自动缩小字号以完整显示
-            var timeBox = new Viewbox
-            {
-                Stretch = Stretch.Uniform,
-                StretchDirection = StretchDirection.DownOnly,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Child = timeDisplay
-            };
-            
-            // 标题行
-            var titleRow = new DockPanel();
-            var titleLabel = new Emoji.Wpf.TextBlock
-            {
-                Text = string.IsNullOrEmpty(timer.Name) ? Framework.Lang.T("nativePanel.newTimer") : timer.Name,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                FontSize = 13,
-                FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            titleRow.Children.Add(titleLabel);
-            
-            // 开始/停止圆钮（放在标题右侧）
-            var toggleBtn = new Button
-            {
-                Content = timer.IsRunning ? "⏹" : "▶",
-                Width = 22,
-                Height = 22,
-                FontSize = 10,
-                Background = timer.IsRunning ? Brushes.IndianRed : new SolidColorBrush(Color.FromRgb(52, 152, 219)),
-                Foreground = (Brush)Application.Current.FindResource("BrushAccentText"),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Padding = new Thickness(0),
-                Template = new ControlTemplate(typeof(Button))
-                {
-                    VisualTree = new FrameworkElementFactory(typeof(Border))
-                }
-            };
-            // 用圆角 Border 包裹实现圆形按钮效果
-            var toggleBtnBorder = new Border
-            {
-                CornerRadius = new CornerRadius(11),
-                Child = toggleBtn
-            };
-            DockPanel.SetDock(toggleBtnBorder, Dock.Right);
-            toggleBtn.Click += (s, e) =>
-            {
-                if (!timer.IsRunning)
-                {
-                    timer.IsRunning = true;
-                    timer.StartTime = DateTime.Now;
-                    QuickGroupManager.Save();
-                    StartTimerUpdate(timer, timeDisplay, panel, toggleBtn);
-                    toggleBtn.Content = "⏹";
-                    toggleBtn.Background = Brushes.IndianRed;
-                }
-                else
-                {
-                    if (timer.StartTime.HasValue)
-                        timer.ElapsedTime += (DateTime.Now - timer.StartTime.Value);
-                    timer.IsRunning = false;
-                    timer.StartTime = null;
-                    AccumulateToDailyRecord(timer);
-                    QuickGroupManager.Save();
-                    LoadGroups();
-                }
-            };
-            titleRow.Children.Add(toggleBtnBorder);
-            
-            // 编辑按钮
-            var editBtn = new Button
-            {
-                Content = "",
-                Width = 24,
-                Height = 24,
-                FontSize = 12,
-                Background = Brushes.Transparent,
-                Foreground = ParseBrush("#9CA3AF"),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand
-            };
-            DockPanel.SetDock(editBtn, Dock.Right);
-            editBtn.Click += (s, e) => ShowEditTimerDialog(timer, panel);
-            titleRow.Children.Add(editBtn);
-            
-            mainStack.Children.Add(titleRow);
-            mainStack.Children.Add(timeBox);
-            
-            // 今日统计
-            var today = DateTime.Now.ToString("yyyy-MM-dd");
-            if (timer.DailyRecords.TryGetValue(today, out int todaySeconds) && todaySeconds > 0)
-            {
-                var todayText = new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.TF("nativePanel.today", FormatTimeSpan(TimeSpan.FromSeconds(todaySeconds))),
-                    Foreground = ParseBrush("#9CA3AF"),
-                    FontSize = 11,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 4, 0, 0)
-                };
-                mainStack.Children.Add(todayText);
-            }
-
-            card.Child = mainStack;
-            return card;
-        }
-
         private void StartTimerUpdate(TimerItem timer, TextBlock display, PanelItem panel, Button toggleBtn)
         {
             var timerObj = new System.Windows.Threading.DispatcherTimer
@@ -355,9 +232,44 @@ public partial class QuickGroupUIService
                     timerObj.Stop();
                     return;
                 }
-                display.Text = FormatTimeSpan(timer.GetElapsed());
+                display.Text = TimerBoardNode.FormatTimeSpan(timer.GetElapsed());
             };
             timerObj.Start();
+        }
+
+        /// <summary>快捷分组里的计时器行接线：卡视觉与两态圆钮外观来自主面板节点，这里只接行交互（#256）</summary>
+        private void WireQuickTimerRow(PanelItem panel,
+            (FrameworkElement Card, TextBlock TimeDisplay, Button Toggle, Button Edit, TimerItem Timer) row)
+        {
+            var timer = row.Timer;
+
+            // 已在运行：启动每秒刷新（控件卸载时自动停）
+            if (timer.IsRunning)
+                StartTimerUpdate(timer, row.TimeDisplay, panel, row.Toggle);
+
+            row.Toggle.Click += (s, e) =>
+            {
+                if (!timer.IsRunning)
+                {
+                    timer.IsRunning = true;
+                    timer.StartTime = DateTime.Now;
+                    QuickGroupManager.Save();
+                    StartTimerUpdate(timer, row.TimeDisplay, panel, row.Toggle);
+                    TimerBoardNode.ApplyToggleState(row.Toggle, running: true);
+                }
+                else
+                {
+                    if (timer.StartTime.HasValue)
+                        timer.ElapsedTime += (DateTime.Now - timer.StartTime.Value);
+                    timer.IsRunning = false;
+                    timer.StartTime = null;
+                    AccumulateToDailyRecord(timer);
+                    QuickGroupManager.Save();
+                    LoadGroups();
+                }
+            };
+
+            row.Edit.Click += (s, e) => ShowEditTimerDialog(timer, panel);
         }
 
         private void ShowEditTimerDialog(TimerItem timer, PanelItem panel)
@@ -465,13 +377,6 @@ public partial class QuickGroupUIService
 
             dialog.Content = rootPanel;
             dialog.ShowDialog();
-        }
-
-        private string FormatTimeSpan(TimeSpan ts)
-        {
-            if (ts.TotalHours >= 1)
-                return $"{(int)ts.TotalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}";
-            return $"{ts.Minutes:D2}:{ts.Seconds:D2}";
         }
 
         private void AccumulateToDailyRecord(TimerItem timer)
