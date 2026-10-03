@@ -145,6 +145,15 @@
       "bindable": {},
       "events": []
     },
+    "FriendBoard": {
+      "summary": "好友列表（宿主自绘节点）：30px 圆形头像 + 右下角在线状态点（色走 status.friend* 常量组）/ 昵称与状态文字自包含；未选好友时给 46px 圆加号占位。**真实头像的异步下载/解码、占位点击（选好友）与列表解析都不在这里** —— 由宿主按位置 Wire（Rows[i].Avatar ↔ items[i]，Placeholder 挂点击）",
+      "children": false,
+      "props": {
+        "items": "any"
+      },
+      "bindable": {},
+      "events": []
+    },
     "PieChart": {
       "summary": "饼图（宿主自绘节点）：slices 类型直通 List<PieSliceData>（数据源按分类聚合好值与颜色，节点算角度画弧）；<1% 的扇区跳过、整圆退化成 Ellipse、尺寸变化重绘",
       "children": false,

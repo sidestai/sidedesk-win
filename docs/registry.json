@@ -1445,6 +1445,18 @@
         "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
       },
       {
+        "name": "FriendBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/FriendBoardNode.cs",
+        "summary": "好友卡的宿主自绘节点：30px 圆形头像 + 右下角在线状态点（色走 status.friend* 常量组）+ 昵称与状态文字；空列表给 46px 圆加号占位。头像异步回填、占位点击与列表解析归宿主，按位置 Wire（Rows[i].Avatar ↔ items[i]）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "FriendSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/FriendSource.cs",
+        "summary": "好友卡片的数据源：展示列表类型直通（FriendUser 原对象；解析与缺失过滤归宿主）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
         "name": "SystemMetricsSource",
         "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
         "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",

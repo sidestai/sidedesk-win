@@ -590,7 +590,7 @@ namespace SideDesk.Controls
                 PanelType.SignalLight => BuildSignalLightWidget(item),
                 PanelType.CheckIn => BuildCheckInWidget(item),
                 PanelType.DigitalEmployee => BuildEmployeeCard(item),
-                PanelType.Friend => BuildFriendWidget(item),
+                PanelType.Friend => BuildFriendCard(item),
                 PanelType.ImageCarousel => BuildImageCarouselWidget(item),
                 PanelType.DailyActivity => BuildDailyActivityWidget(item),
                 PanelType.Calendar => BuildCalendarWidget(item),
@@ -5667,24 +5667,6 @@ namespace SideDesk.Controls
 
         #region 好友面板
 
-        /// <summary>好友在线状态 → 颜色</summary>
-        private Brush GetFriendStatusBrush(string? status) => status switch
-        {
-            "online" => new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50)), // 绿色 在线
-            "away"   => new SolidColorBrush(Color.FromRgb(0xFF, 0xB3, 0x00)), // 橙黄 离开
-            "busy"   => new SolidColorBrush(Color.FromRgb(0xF4, 0x43, 0x36)), // 红色 忙碌
-            _        => new SolidColorBrush(Color.FromRgb(0x9E, 0x9E, 0x9E)), // 灰色 离线
-        };
-
-        /// <summary>好友在线状态 → 中文标签</summary>
-        private string GetFriendStatusLabel(string? status) => status switch
-        {
-            "online" => Framework.Lang.T("common.online"),
-            "away"   => Framework.Lang.T("common.away"),
-            "busy"   => Framework.Lang.T("digitalEmployee.busy"),
-            _        => Framework.Lang.T("common.offline"),
-        };
-
         /// <summary>后端好友列表缓存（供好友卡片展示与选择器使用）</summary>
         private List<FriendUser>? _friendListCache;
 
@@ -5707,6 +5689,18 @@ namespace SideDesk.Controls
                 await Dispatcher.InvokeAsync(() => RenderPanels());
             }
             catch { /* 忽略加载失败，面板保持占位提示 */ }
+        }
+
+        /// <summary>按面板记录的好友 Id 顺序，从后端缓存里解析出要展示的好友（缺失项过滤）—— 卡片分片经它取列表。</summary>
+        private List<FriendUser> ResolveShownFriends(PanelItem item)
+        {
+            var cache = _friendListCache;
+            if (cache == null || item.FriendUserIds == null) return new List<FriendUser>();
+            return item.FriendUserIds
+                .Select(id => cache.FirstOrDefault(f => f.UserId == id))
+                .Where(f => f != null)
+                .Cast<FriendUser>()
+                .ToList();
         }
 
         /// <summary>异步加载好友头像（URL 下载 / base64 解码），成功后替换首字占位；失败保留占位</summary>
@@ -5770,162 +5764,9 @@ namespace SideDesk.Controls
             RenderPanels();
         }
 
-        private UIElement BuildFriendWidget(PanelItem item)
-        {
-            item.FriendUserIds ??= new List<string>();
-
-            // 列表展示已勾选的后端好友；未选择时显示“圆加号”引导占位（点击选择好友）
-            UIElement content = BuildFriendListContent(item);
-
-            // 基于 ModuleControl 基础组件包装（直接添加菜单项，保留子菜单）
-            var module = CreateModuleControl(Framework.Lang.T("common.friends"), item);
-
-            // 选择好友（从后端好友列表勾选展示，可多选）
-            var selectMi = new MenuItem { Header = Framework.Lang.T("nativePanel.selectFriends") };
-            selectMi.Click += (s, e) => ShowFriendPickerDialog(item);
-            module.AddCustomMenuItem(selectMi);
-
-            // 添加新好友
-            var addMi = new MenuItem { Header = Framework.Lang.T("nativePanel.addNewFriend") };
-            addMi.Click += (s, e) => ShowAddFriendByCodeDialog();
-            module.AddCustomMenuItem(addMi);
-
-            module.SetContent(content);
-            return module;
-        }
-
         /// <summary>好友列表内容：按 FriendUserIds 顺序渲染已勾选的后端好友；未选择时显示圆加号占位</summary>
-        private UIElement BuildFriendListContent(PanelItem item)
-        {
-            TriggerFriendListLoad(); // 缓存为空时触发异步加载
-
-            var container = new StackPanel();
-            var cache = _friendListCache;
-
-            // 按卡片指定的 userId 顺序取出存在的好友（缓存未就绪时视为空）
-            var shown = cache == null
-                ? new List<FriendUser>()
-                : item.FriendUserIds!
-                    .Select(id => cache.FirstOrDefault(f => f.UserId == id))
-                    .Where(f => f != null)
-                    .Cast<FriendUser>()
-                    .ToList();
-
-            // 未选择好友 → 圆加号占位（点击打开好友选择器）
-            if (shown.Count == 0)
-            {
-                container.Children.Add(BuildFriendEmptyPlaceholder(item));
-                return container;
-            }
-
-            foreach (var f in shown)
-                container.Children.Add(BuildFriendListRow(f));
-
-            return container;
-        }
-
         /// <summary>未选择好友时的占位：圆加号，点击打开好友选择器</summary>
-        private UIElement BuildFriendEmptyPlaceholder(PanelItem item)
-        {
-            double size = 46;
-            var circle = new Border
-            {
-                Width = size,
-                Height = size,
-                CornerRadius = new CornerRadius(size / 2),
-                BorderBrush = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(1.5),
-                Background = Brushes.Transparent,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("nativePanel.clickToSelectFriends"),
-                Margin = new Thickness(0, 8, 0, 8)
-            };
-            circle.Child = new TextBlock
-            {
-                Text = "+",
-                FontSize = FS(28),
-                FontWeight = FontWeights.Light,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            circle.MouseLeftButtonUp += (s, e) => { if (!_isEditMode) ShowFriendPickerDialog(item); };
-            return circle;
-        }
-
         /// <summary>好友列表中的单行：头像（带在线状态点）+ 昵称 + 状态</summary>
-        private UIElement BuildFriendListRow(FriendUser f)
-        {
-            string status = f.IsOnline == 1 ? "online" : "offline";
-
-            var row = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 4, 0, 4),
-                Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("nativePanel.friendDisplayHint")
-            };
-
-            // 圆形头像 + 右下角在线状态点
-            double size = 30;
-            var avatarGrid = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-            var avatarBorder = new Border
-            {
-                Width = size, Height = size,
-                CornerRadius = new CornerRadius(size / 2),
-                Background = (Brush)FindResource("BrushAccent")
-            };
-            string fallback = !string.IsNullOrWhiteSpace(f.NickName) ? f.NickName.Substring(0, 1) : "\U0001F642";
-            avatarBorder.Child = new Emoji.Wpf.TextBlock
-            {
-                Text = fallback,
-                Foreground = Brushes.White,
-                FontSize = size * 0.42,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            // 异步加载真实头像（URL 下载 / base64 解码），成功后替换首字占位
-            ApplyFriendAvatarAsync(avatarBorder, f.Avatar);
-            avatarGrid.Children.Add(avatarBorder);
-            double dotSize = Math.Max(10, size * 0.28);
-            avatarGrid.Children.Add(new Border
-            {
-                Width = dotSize, Height = dotSize,
-                CornerRadius = new CornerRadius(dotSize / 2),
-                Background = GetFriendStatusBrush(status),
-                BorderBrush = (Brush)FindResource("BrushInputBG"),
-                BorderThickness = new Thickness(2),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                ToolTip = GetFriendStatusLabel(status)
-            });
-            row.Children.Add(avatarGrid);
-
-            // 昵称 + 在线状态
-            var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-            col.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(f.NickName) ? f.UserName : f.NickName,
-                FontSize = FS(14),
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 170
-            });
-            col.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = GetFriendStatusLabel(status),
-                FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 2, 0, 0)
-            });
-            row.Children.Add(col);
-
-            return row;
-        }
-
         /// <summary>选择好友弹窗：列出全部后端好友并勾选，勾选者将在卡片列表中展示</summary>
         private async void ShowFriendPickerDialog(PanelItem item)
         {
