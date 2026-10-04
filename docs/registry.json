@@ -1770,6 +1770,11 @@
         "name": "ADR-0027",
         "file": "docs/decisions/0027-module-runtime-contract-and-pool.md",
         "summary": "模块运行时统一契约与运行时池：IModuleRuntime 统一 Sidecar/WASM 两后端，ModuleRuntimeFault 收敛失败轴一，ModuleRuntimePool 按层配额+审计+统一释放，两个随包模块改由池取运行时"
+      },
+      {
+        "name": "ADR-0028",
+        "file": "docs/decisions/0028-untrusted-egress-whitelist.md",
+        "summary": "不可信层的出网白名单：把 ADR-0026 §1「碰不到任何东西」从文档变成机制——按信任层取值，沙箱侧 http.* 需安装期逐主机授权（默认全拒/2009），可信层不变，SSRF 黑名单两层仍生效"
       }
     ],
   "resources": {

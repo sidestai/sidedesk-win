@@ -393,7 +393,8 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
             var args = root.TryGetProperty("params", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.Object
                 ? (System.Text.Json.JsonElement?)rp.Clone()
                 : System.Text.Json.JsonDocument.Parse("null").RootElement;
-            var result = await ApiBus.InvokeAsync(ModuleId, DeclaredCapabilities, method!, args).ConfigureAwait(false);
+            var result = await ApiBus.InvokeAsync(ModuleId, DeclaredCapabilities, method!, args,
+                ModuleTrustTier.Trusted).ConfigureAwait(false);
 
             // 线上形状按契约（小写）：result 直接是内容本体（ADR-0020——不要把 C# record 原样序列化）
             if (result.Ok)

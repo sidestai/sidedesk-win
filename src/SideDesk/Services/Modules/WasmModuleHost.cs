@@ -436,7 +436,8 @@ public sealed class WasmModuleHost : IModuleRuntime
                 return WriteEnvelope(outPtr, outCap, ErrorEnvelope(id, 2003, "host_bus_unavailable"));
 
             // 判据只有一处：授权（安装时刻）+ 声明覆盖（握手时刻）都在 ApiBus 里（ADR-0019 §2）
-            var res = bus.InvokeAsync(_moduleId, _declared, method, args).GetAwaiter().GetResult();
+            var res = bus.InvokeAsync(_moduleId, _declared, method, args,
+                ModuleTrustTier.Untrusted).GetAwaiter().GetResult();
             return res.Ok
                 ? WriteEnvelope(outPtr, outCap, OkEnvelope(id, res.Result))
                 : WriteEnvelope(outPtr, outCap, ErrorEnvelope(id, res.ErrorCode, res.ErrorMessage));
