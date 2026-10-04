@@ -576,6 +576,7 @@ namespace SideDesk.Controls
                 {
                 PanelType.QuickGroup => BuildQuickGroupWidget(item),
                 PanelType.StickyNotes => BuildStickyNotesCard(item),
+                PanelType.Notes => BuildDeskNotesCard(item),
                 PanelType.Clipboard => BuildClipboardCard(item),
                 PanelType.SystemMonitor => BuildYamlCard("system-monitor", item, "nativePanel.systemInfo"),
                 PanelType.UsageStats => BuildYamlCard("usage-stats", item, "nativePanel.usageStatistics"),
@@ -1122,6 +1123,7 @@ namespace SideDesk.Controls
             {
                 (Framework.Lang.T("common.shortcut"), PanelType.QuickGroup),
                 (Framework.Lang.T("common.stickyNotes"), PanelType.StickyNotes),
+                (Framework.Lang.T("common.notes"), PanelType.Notes),
                 (Framework.Lang.T("common.todayTodos"), PanelType.TodoList),
                 (Framework.Lang.T("common.clipboardFavorites"), PanelType.Clipboard),
                 (Framework.Lang.T("common.systemInfo"), PanelType.SystemMonitor),
@@ -3586,6 +3588,8 @@ namespace SideDesk.Controls
             // 新面板初始化为空，避免触发全局迁移
             if (type == PanelType.StickyNotes)
                 newPanel.StickyNotes = new List<StickyNote>();
+            else if (type == PanelType.Notes)
+                newPanel.DeskNotes = new List<DeskNote>();
             else if (type == PanelType.TodoList)
                 newPanel.TodoItems = new List<TodoItem>();
 
@@ -3720,6 +3724,8 @@ namespace SideDesk.Controls
                 // 新面板初始化为空，避免触发全局迁移
                 if (type == PanelType.StickyNotes)
                     newPanelItem.StickyNotes = new List<StickyNote>();
+                else if (type == PanelType.Notes)
+                    newPanelItem.DeskNotes = new List<DeskNote>();
                 else if (type == PanelType.TodoList)
                     newPanelItem.TodoItems = new List<TodoItem>();
             }
@@ -3740,6 +3746,7 @@ namespace SideDesk.Controls
         }
 
         private void AddStickyNotesPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.StickyNotes);
+        private void AddNotesPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.Notes);
         private void AddTodoPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.TodoList);
         private void AddClipboardPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.Clipboard);
         private void AddSystemMonitorPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.SystemMonitor);
@@ -5105,6 +5112,19 @@ namespace SideDesk.Controls
                     _mainWindow.Top, 300, _mainWindow.Height,
                     note, () => RefreshStickyNotesInto(container));
             }
+        }
+
+        #endregion
+
+        #region 记事
+
+        private DeskNotePanel? _deskNotePanelDialog;
+
+        /// <summary>记事浮窗实例（懒建）</summary>
+        internal DeskNotePanel GetDeskNoteFlyout()
+        {
+            _deskNotePanelDialog ??= new DeskNotePanel();
+            return _deskNotePanelDialog;
         }
 
         #endregion
@@ -7582,6 +7602,7 @@ namespace SideDesk.Controls
             menu.Items.Add(new Separator());
             menu.Items.Add(Make(Framework.Lang.T("common.shortcut"), AddQuickGroupPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.stickyNotes"), AddStickyNotesPanel_Click));
+            menu.Items.Add(Make(Framework.Lang.T("common.notes"), AddNotesPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.todayTodos"), AddTodoPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.clipboardFavorites"), AddClipboardPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.systemInfo"), AddSystemMonitorPanel_Click));

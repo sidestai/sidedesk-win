@@ -568,6 +568,7 @@ namespace SideDesk.Services
 
                     // 行级同步类型的列表/对象已改由行表读取，剔除服务端旧快照避免覆盖本地行数据
                     data.Remove("StickyNotes");
+                    data.Remove("DeskNotes");
                     data.Remove("TodoItems");
                     data.Remove("TimerItems");
                     data.Remove("CountdownItems");
@@ -864,7 +865,7 @@ namespace SideDesk.Services
                 // 元数据字段以本地为准，不允许 itemData 覆盖；
                 // 行级同步类型的列表/对象已改由行表读取，服务端 itemData 中的旧快照不得回灌
                 if (prop.Name is "Id" or "ServerId" or "Type" or "ChildPanels" or "Pomodoro"
-                    or "StickyNotes" or "TodoItems" or "TimerItems" or "CountdownItems"
+                    or "StickyNotes" or "DeskNotes" or "TodoItems" or "TimerItems" or "CountdownItems"
                     or "SignalLights" or "ClipboardItems" or "FileItems"
                     or "DashboardItems" or "DigitalEmployeeIds" or "FriendUserIds" or "QuickItems"
                     or "CheckInItems") continue;
@@ -1111,6 +1112,7 @@ namespace SideDesk.Services
             object? list = p.Type switch
             {
                 PanelType.StickyNotes => p.StickyNotes,
+                PanelType.Notes => p.DeskNotes,
                 PanelType.TodoList => p.TodoItems,
                 PanelType.Timer => p.TimerItems,
                 PanelType.Countdown => p.CountdownItems,
@@ -1906,6 +1908,9 @@ namespace SideDesk.Services
                 case PanelType.StickyNotes:
                     p.StickyNotes = NJson.JsonConvert.DeserializeObject<List<StickyNote>>(json) ?? new();
                     break;
+                case PanelType.Notes:
+                    p.DeskNotes = NJson.JsonConvert.DeserializeObject<List<DeskNote>>(json) ?? new();
+                    break;
                 case PanelType.TodoList:
                     p.TodoItems = NJson.JsonConvert.DeserializeObject<List<TodoItem>>(json) ?? new();
                     break;
@@ -2300,6 +2305,7 @@ namespace SideDesk.Services
             jo.Remove("ChildPanels");
             // 排除列表数据（改由行级同步端点处理）
             jo.Remove("StickyNotes");
+            jo.Remove("DeskNotes");
             jo.Remove("TodoItems");
             jo.Remove("TimerItems");
             jo.Remove("CountdownItems");

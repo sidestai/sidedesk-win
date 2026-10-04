@@ -17,7 +17,7 @@ namespace SideDesk.Services;
 ///                        分组树用 parent_uid 表达（Group 的子面板），sort_order 保持顺序；
 ///                        item_data 只存模块级设置（不含行列表数据）
 ///   local_item_row  —— 行级数据（每条便签/待办/计时器…一行，镜像服务端 item_row）
-///   local_sticky_note / local_todo_item / local_clipboard_item
+///   local_sticky_note / local_desk_note / local_todo_item / local_clipboard_item
 ///                     —— 独立数据表（镜像服务端数据表，按 uid 存取）
 ///   local_app_state   —— 应用级状态 KV（左右停靠、后台看板项）
 /// </summary>
@@ -157,6 +157,7 @@ public static class LocalDbService
         AddColumnIfMissing(conn, "local_item", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_item_row", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_sticky_note", "user_id", "TEXT NOT NULL DEFAULT 'local'");
+        AddColumnIfMissing(conn, "local_desk_note", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_global_note", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_todo_item", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_clipboard_item", "user_id", "TEXT NOT NULL DEFAULT 'local'");
@@ -250,6 +251,14 @@ CREATE TABLE IF NOT EXISTS local_sticky_note (
 );
 
 CREATE TABLE IF NOT EXISTS local_global_note (
+  uid        TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL DEFAULT 'local',
+  content    TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS local_desk_note (
   uid        TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL DEFAULT 'local',
   content    TEXT,
@@ -438,6 +447,7 @@ DROP TABLE local_data_variable_old;";
             {
                 delRows.CommandText = @"DELETE FROM local_item_row WHERE user_id=$scope;
 DELETE FROM local_sticky_note WHERE user_id=$scope;
+DELETE FROM local_desk_note WHERE user_id=$scope;
 DELETE FROM local_todo_item WHERE user_id=$scope;
 DELETE FROM local_clipboard_item WHERE user_id=$scope;";
                 delRows.Parameters.AddWithValue("$scope", scope);
@@ -684,6 +694,15 @@ WHERE row_uid = $uid;";
                 UpsertStickyNote(conn, n, scope);
             }
         }
+        if (p.DeskNotes != null)
+        {
+            int o = 0;
+            foreach (var n in p.DeskNotes)
+            {
+                Insert(n.Id, "desk_note", JsonConvert.SerializeObject(n), o++);
+                UpsertDeskNote(conn, n, scope);
+            }
+        }
         if (p.TodoItems != null)
         {
             int o = 0;
@@ -803,6 +822,64 @@ ON CONFLICT(uid) DO UPDATE SET user_id=excluded.user_id, content=excluded.conten
         cmd.ExecuteNonQuery();
     }
 
+    private static void UpsertDeskNote(SqliteConnection conn, DeskNote n, string scope)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"INSERT INTO local_desk_note (uid, user_id, content, created_at, updated_at)
+VALUES ($uid, $scope, $content, $created, $updated)
+ON CONFLICT(uid) DO UPDATE SET user_id=excluded.user_id, content=excluded.content, updated_at=excluded.updated_at;";
+        cmd.Parameters.AddWithValue("$uid", n.Id);
+        cmd.Parameters.AddWithValue("$scope", scope);
+        cmd.Parameters.AddWithValue("$content", n.Content);
+        cmd.Parameters.AddWithValue("$created", n.CreatedAt.ToString("o"));
+        cmd.Parameters.AddWithValue("$updated", n.UpdatedAt.ToString("o"));
+        cmd.ExecuteNonQuery();
+    }
+
+    public static List<DeskNote> LoadDeskNotes()
+    {
+        var list = new List<DeskNote>();
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT uid, content, created_at, updated_at FROM local_desk_note WHERE user_id=$scope";
+        cmd.Parameters.AddWithValue("$scope", CurrentScope());
+        using var rd = cmd.ExecuteReader();
+        while (rd.Read())
+        {
+            var n = new DeskNote { Id = rd.GetString(0), Content = rd.IsDBNull(1) ? "" : rd.GetString(1) };
+            if (!rd.IsDBNull(2) && DateTime.TryParse(rd.GetString(2), out var c)) n.CreatedAt = c;
+            if (!rd.IsDBNull(3) && DateTime.TryParse(rd.GetString(3), out var u)) n.UpdatedAt = u;
+            list.Add(n);
+        }
+        return list;
+    }
+
+    public static void SaveDeskNotes(IReadOnlyList<DeskNote> notes)
+    {
+        var scope = CurrentScope();
+        using var conn = Open();
+        using var tx = conn.BeginTransaction();
+        using (var del = conn.CreateCommand())
+        {
+            del.CommandText = "DELETE FROM local_desk_note WHERE user_id=$scope";
+            del.Parameters.AddWithValue("$scope", scope);
+            del.ExecuteNonQuery();
+        }
+        foreach (var n in notes)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"INSERT INTO local_desk_note (uid, user_id, content, created_at, updated_at)
+VALUES ($uid, $scope, $content, $created, $updated);";
+            cmd.Parameters.AddWithValue("$uid", n.Id);
+            cmd.Parameters.AddWithValue("$scope", scope);
+            cmd.Parameters.AddWithValue("$content", n.Content);
+            cmd.Parameters.AddWithValue("$created", n.CreatedAt.ToString("o"));
+            cmd.Parameters.AddWithValue("$updated", n.UpdatedAt.ToString("o"));
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
     /// <summary>
     /// 全局便签库（「我的数据」便签列表 + AI 工具）。
     /// 独立于面板行数据表，不参与 SaveManager 的全量重写；原存储为 sticky-notes.json。
@@ -875,7 +952,7 @@ WHERE user_id=$from AND server_id IS NULL AND deleted_at IS NULL
         }
 
         foreach (var table in new[] { "local_bar", "local_item", "local_item_row", "local_row_id_map",
-            "local_sticky_note", "local_global_note", "local_todo_item", "local_clipboard_item" })
+            "local_sticky_note", "local_desk_note", "local_global_note", "local_todo_item", "local_clipboard_item" })
         {
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"UPDATE {table} SET user_id=$to WHERE user_id=$from";
@@ -1350,6 +1427,7 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
             rowsByItem.TryGetValue(p.Id, out var rows);
             rows ??= new List<(string, string?)>();
             p.StickyNotes = RowsToList<StickyNote>(rows, "sticky_note");
+            p.DeskNotes = RowsToList<DeskNote>(rows, "desk_note");
             p.TodoItems = RowsToList<TodoItem>(rows, "todo");
             p.ClipboardItems = RowsToList<ClipboardSavedItem>(rows, "clipboard");
             p.TimerItems = RowsToList<TimerItem>(rows, "timer");
@@ -1387,6 +1465,7 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
                 switch (p.Type)
                 {
                     case PanelType.StickyNotes: p.StickyNotes ??= new List<StickyNote>(); break;
+                    case PanelType.Notes: p.DeskNotes ??= new List<DeskNote>(); break;
                     case PanelType.TodoList: p.TodoItems ??= new List<TodoItem>(); break;
                     case PanelType.Clipboard: p.ClipboardItems ??= new List<ClipboardSavedItem>(); break;
                     case PanelType.Timer: p.TimerItems ??= new List<TimerItem>(); break;

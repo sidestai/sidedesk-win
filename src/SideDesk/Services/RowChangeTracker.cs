@@ -114,6 +114,7 @@ public class RowChangeTracker
     public static string GetRowType(PanelType type) => type switch
     {
         PanelType.StickyNotes => "sticky_note",
+        PanelType.Notes => "desk_note",
         PanelType.TodoList => "todo",
         PanelType.Timer => "timer",
         PanelType.Countdown => "countdown",
@@ -132,7 +133,7 @@ public class RowChangeTracker
     /// <summary>判断模块类型是否支持行级同步</summary>
     public static bool IsRowSyncable(PanelType type) => type switch
     {
-        PanelType.StickyNotes or PanelType.TodoList or PanelType.Timer
+        PanelType.StickyNotes or PanelType.Notes or PanelType.TodoList or PanelType.Timer
             or PanelType.Countdown or PanelType.SignalLight
             or PanelType.Clipboard or PanelType.FileArea
             or PanelType.Pomodoro or PanelType.DataDashboard

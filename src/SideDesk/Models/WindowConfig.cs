@@ -31,7 +31,8 @@ public enum PanelType
     Pomodoro,        // 番茄闹钟
     WebBaidu,        // 百度搜索（内嵌网页组件）
     CheckIn,         // 打卡（多个打卡按钮，点击计数并写入每日活跃）
-    Dsh              // DeepSeek DSH 桌面版状态卡（#176：探测/启动聚焦，模块 Sidecar）
+    Dsh,             // DeepSeek DSH 桌面版状态卡（#176：探测/启动聚焦，模块 Sidecar）
+    Notes,           // 记事（Markdown 笔记，独立于便签）
 }
 
 public class PanelItem
@@ -51,6 +52,7 @@ public class PanelItem
     public string? GroupBGColor { get; set; }              // 分组自定义背景色（hex字符串，null=跟随主题）
     public string? BGColor { get; set; }                   // 卡片自定义背景色（hex字符串，null=跟随主题）
     public List<StickyNote>? StickyNotes { get; set; } // 便签数据（per-panel）
+    public List<DeskNote>? DeskNotes { get; set; }     // 记事数据（per-panel）
     public List<TodoItem>? TodoItems { get; set; } // 今日待办数据（per-panel）
     public bool SkipWrapper { get; set; } = false;     // 是否跳过外层容器包装
     public bool HideFrame { get; set; } = false;       // 单个卡片独立隐藏外框（边框/标题/背景/内边距）

@@ -540,6 +540,7 @@ namespace SideDesk
         {
             PanelType.QuickGroup => Framework.Lang.T("common.shortcut"),
             PanelType.StickyNotes => Framework.Lang.T("common.stickyNotes"),
+            PanelType.Notes => Framework.Lang.T("common.notes"),
             PanelType.Clipboard => Framework.Lang.T("common.clipboardFavorites"),
             PanelType.SystemMonitor => Framework.Lang.T("common.systemInfo"),
             PanelType.UsageStats => Framework.Lang.T("common.usageStatistics"),

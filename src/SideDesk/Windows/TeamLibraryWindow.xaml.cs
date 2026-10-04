@@ -293,6 +293,9 @@ public partial class TeamLibraryWindow : Window
                     case PanelType.StickyNotes:
                         panel.StickyNotes = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.List<StickyNote>>(listJson) ?? new();
                         break;
+                    case PanelType.Notes:
+                        panel.DeskNotes = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.List<DeskNote>>(listJson) ?? new();
+                        break;
                     case PanelType.TodoList:
                         panel.TodoItems = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.List<TodoItem>>(listJson) ?? new();
                         break;
@@ -328,6 +331,7 @@ public partial class TeamLibraryWindow : Window
     {
         "QuickGroup" => "bolt",
         "StickyNotes" => "notes",
+        "Notes" => "memo",
         "TodoList" => "todo",
         "Clipboard" => "clipboard",
         "SystemMonitor" => "stats",
@@ -355,6 +359,7 @@ public partial class TeamLibraryWindow : Window
     {
         "QuickGroup" => Framework.Lang.T("common.shortcut"),
         "StickyNotes" => Framework.Lang.T("common.stickyNotes"),
+        "Notes" => Framework.Lang.T("common.notes"),
         "TodoList" => Framework.Lang.T("common.todayTodos"),
         "Clipboard" => Framework.Lang.T("common.clipboardFavorites"),
         "SystemMonitor" => Framework.Lang.T("common.systemInfo"),

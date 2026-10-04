@@ -125,6 +125,8 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
             core.AddWebResourceRequestedFilter($"https://{VirtualHost}/*", CoreWebView2WebResourceContext.Document);
             // #216 便签图片：同虚拟主机下的 /note-images/ 走独立物理根，由 OnWebResourceRequested 喂图
             core.AddWebResourceRequestedFilter($"https://{VirtualHost}/note-images/*", CoreWebView2WebResourceContext.Image);
+            // 记事图片：同虚拟主机下的 /desk-note-images/ 走独立物理根
+                        core.AddWebResourceRequestedFilter($"https://{VirtualHost}/desk-note-images/*", CoreWebView2WebResourceContext.Image);
             core.WebResourceRequested += OnWebResourceRequested;
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationStarting += OnNavigationStarting;
@@ -301,6 +303,12 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
             {
                 baseDir = Services.StickyNoteImageService.NoteImagesRoot;
                 isImage = true;
+            }
+            else if (rel.StartsWith("desk-note-images/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseDir = Services.DeskNoteImageService.NoteImagesRoot;
+                isImage = true;
+                rel = rel.Substring("desk-note-images/".Length);
             }
             else
             {
