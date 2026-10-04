@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Linq;
 using SideDesk.Models;
 using Xunit;
@@ -7,10 +9,28 @@ namespace SideDesk.Tests;
 /// <summary>
 /// 自定义模型持久化单测（#71）：列表增删改、重启恢复、内置/自定义分区、选中持久化。
 /// AIConfigManager 为静态单例（共享 SupportedModels），本类内用例串行且各自清理前缀。
+/// 持久化经 DirOverride 隔离到临时目录，避免把自定义模型写进真实 ai_config 污染用户配置（fixes #293，同 #215 接缝）。
 /// </summary>
-public class CustomModelTests
+[Collection("AiConfigSeam")]   // 与 TavernAiPluginE2ETests/AgentGatewayClientTests 串行：共享 AIConfigManager 内存态
+public class CustomModelTests : IDisposable
 {
     private const string Prefix = "custom-test-";
+    // 隔离到临时目录：用例只读写独立 aiconfig.json，不碰真实业务库 / 用户 aiconfig.json
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "sidedesk-aiconfig-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly string? _originalOverride;
+
+    public CustomModelTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _originalOverride = AIConfigManager.DirOverride;
+        AIConfigManager.DirOverride = _dir;
+    }
+
+    public void Dispose()
+    {
+        AIConfigManager.DirOverride = _originalOverride;
+        try { Directory.Delete(_dir, recursive: true); } catch { /* 清理失败不影响用例 */ }
+    }
 
     private static AIModelInfo NewModel(string suffix, string name) => new()
     {
