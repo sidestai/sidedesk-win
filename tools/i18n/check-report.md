@@ -19,9 +19,9 @@
 | zh-TW | 1838 |
 | keymap 语义键(唯一) | 1838 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 130）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 123）
 
-### INFO（130）
+### INFO（123）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -30,11 +30,6 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTeam
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTime
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTodo
-- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeClipboard
-- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeExec
-- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeKeys
-- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typePaste
-- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeScript
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
@@ -83,7 +78,6 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.extensionMessageReceived
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.myDataDashboardLegacy
-- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.newTimer
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.noDataItemsEdit
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.openAiChat
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.popup
@@ -95,7 +89,6 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.smallIcons
-- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.today
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm
