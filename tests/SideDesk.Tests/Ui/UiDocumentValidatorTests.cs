@@ -399,7 +399,7 @@ body:
         {
             var planned = ((JArray)NodesJson()["reserved"]!["planned"]!)
                 .Select(v => (string?)v ?? "").ToList();
-            Assert.NotEmpty(planned);
+            // 四个 planned 节点已于 #238 全部兑现，planned 现为空 —— 保留下面那条不变式即可
             // 列在 planned 里的**不得**同时可用 —— 否则"注册表说支持、实现还没有"
             foreach (var p in planned)
                 Assert.False(Reg.Nodes.ContainsKey(p), $"'{p}' 同时出现在 planned 与可用节点里");
