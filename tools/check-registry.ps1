@@ -121,6 +121,27 @@ foreach ($d in $reg.decisions) {
         if (-not (Test-Path $p)) { $errors.Add("[decisions] 失效指针: $($d.name) -> $($d.file)") }
     }
 }
+# 反向（#290）：docs/decisions/*.md 里每个 ADR 必须在 decisions 段内 ——
+# 此前只有"表里有而文件没有"这一向，于是"文件在而表里没有"（或误登记进 domains）静默漏过，
+# decisions 作为 AI 感知入口会给出不完整的 ADR 清单。
+$decReg = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($d in $reg.decisions) { if ($d.file) { [void]$decReg.Add(($d.file -replace '\\', '/')) } }
+$decDir = Join-Path $Root 'docs\decisions'
+if (Test-Path $decDir) {
+    foreach ($f in (Get-ChildItem -Path $decDir -Filter '*.md' -File)) {
+        $relDec = 'docs/decisions/' + $f.Name
+        if (-not $decReg.Contains($relDec)) {
+            $errors.Add("[decisions] 有 ADR 文件而注册表无: $relDec（新增 ADR 必须登记 registry.json 的 decisions 段）")
+        }
+    }
+}
+# resources.domains 的形状（#290）：条目必须带 purpose + source。无 source 的条目会被下面的
+# 存在性校验整条跳过 —— 那正是"ADR 条目误登记成域名"能一路绿灯的原因，故形状本身就是判据。
+foreach ($d in $reg.resources.domains) {
+    if (-not ($d.PSObject.Properties['purpose'] -and $d.PSObject.Properties['source'])) {
+        $errors.Add("[resources.domains] 条目形状非法（必须带 purpose 与 source）: $($d.name) —— 域名段不是 ADR 索引")
+    }
+}
 foreach ($a in @($reg.resources.assets) + @($reg.resources.contracts)) {
     if ($a -and $a.PSObject.Properties['source'] -and $a.source) {
         $p = Join-Path $Root ($a.source -replace '/', '\')

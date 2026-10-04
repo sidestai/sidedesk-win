@@ -64,7 +64,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 | 改构建/打包/发布 | `docs/build.md` |
 | 改 UI 文案、新增多语言键 | `docs/i18n.md` |
 | 写插件或改插件宿主 | `docs/plugins.md`、`docs/html-plugin-spec.md`（HTML 插件规范全文） |
-| 改 WASM 沙箱 / 不可信模块的执行边界 | `docs/wasm-sandbox.md` |
+| 改 WASM 沙箱 / 不可信模块 / 模块运行时契约与池 | `docs/wasm-sandbox.md`（ADR-0027：统一契约 `IModuleRuntime` + 运行时池 `ModuleRuntimePool`） |
 | 改便签 Markdown 渲染 / 随包前端库 | `docs/markdown-preview.md`（含 mermaid/KaTeX/Prism 的取用与契约） |
 | 代码风格/命名/提交规范 | `docs/conventions.md` |
 | 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |

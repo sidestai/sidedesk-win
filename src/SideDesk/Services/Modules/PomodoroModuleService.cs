@@ -28,6 +28,7 @@ public sealed class PomodoroModuleService : IDisposable
     private readonly SideDesk.Models.PomodoroSettings _p;
     private readonly SidecarBackoffPolicy _backoff = new();
     private ModuleSidecarHost? _host;
+    private ModuleRuntimePool? _pool;
     private int _started;
     private int _consecutiveFailures;
     private volatile bool _circuitOpen;
@@ -84,32 +85,40 @@ public sealed class PomodoroModuleService : IDisposable
             return;
         try
         {
-            _host?.Dispose();
-            // 授权种子（#163 v1：随包官方模块缺省授予其声明族——ADR-0019 §6 v1 trust 口径）
-            ModuleAuthorizationStore.EnsureSeeded(SideDesk.Contracts.PomodoroContract.ModuleId,
-                PomodoroContract.Capabilities);
+            ReleaseHost();
             var exePath = ExePathProvider();
             if (!File.Exists(exePath))
                 throw new ModuleSidecarException(SidecarFailureKind.SidecarSpawnFailed,
                     $"模块产物缺失：{exePath}", recoverable: true);
 
-            var host = new ModuleSidecarHost(exePath, "", Path.GetDirectoryName(exePath));
-            host.EventReceived += OnEvent;
-            host.Exited += code => OnExited(
-                code == 0 && !_snap.IsRunning ? "空闲退出" : "模块进程退出", code);
-            // 能力子集校验（ADR-0019 §2 握手时刻）：违约即 HandshakeRejected（确定性，不重试）
-            host.ApiBus = ModuleApiBus.Default;
-            host.CapabilityValidator = (declared, provided, supersedes) =>
+            // 池（ADR-0027）：授权种子 / 能力总线 / 握手期能力校验 / 失败审计统一由池接线 ——
+            // 这三样此前在两个模块服务里逐字重复（ADR-0019 §5「同判据两实现」）。
+            var pool = ModuleRuntimePool.Current;
+            var host = pool.Acquire<ModuleSidecarHost>(new ModuleRuntimeSpec
             {
-                var errors = CapabilityRegistry.Validate("pomodoro", declared, provided, supersedes,
-                    // 接管是否生效看用户确认记录（ADR-0019 §3）：注册表保持无状态，确认查询在此注入
-                    (moduleId, capability) => ModuleAuthorizationStore.GetSupersedeConsent(moduleId, capability) != null);
-                if (errors.Count > 0)
-                    throw new ModuleSidecarException(SidecarFailureKind.HandshakeRejected,
-                        string.Join("; ", errors),
-                        recoverable: false, string.Join("\n", host.StderrTailLines()));
-            };
-            await host.StartAsync(handshakeTimeoutMs).ConfigureAwait(false);
+                ModuleId = PomodoroContract.ModuleId,
+                Tier = ModuleTrustTier.Trusted,
+                SeedGrantFamilies = PomodoroContract.Capabilities,
+                Create = () =>
+                {
+                    var h = new ModuleSidecarHost(exePath, "", Path.GetDirectoryName(exePath));
+                    h.EventReceived += OnEvent;
+                    h.Exited += code => OnExited(
+                        code == 0 && !_snap.IsRunning ? "空闲退出" : "模块进程退出", code);
+                    return h;
+                },
+            });
+            try
+            {
+                await host.StartAsync(handshakeTimeoutMs).ConfigureAwait(false);
+            }
+            catch
+            {
+                // 失败即归还配额：池记着一个永远起不来的实例，会白占一个名额（ADR-0027 §配额）
+                pool.Release(host);
+                throw;
+            }
+            _pool = pool;
             _host = host;
 
             // ---- 现场重放（模块无状态，这是唯一的状态来源）----
@@ -187,8 +196,7 @@ public sealed class PomodoroModuleService : IDisposable
     internal void ShutdownKeepSnapshot()
     {
         if (_host == null) return;
-        _host.Dispose();
-        _host = null;
+        ReleaseHost();
         _snap.Ready = false;
         _snap.Failure = null;
         MirrorChanged?.Invoke();
@@ -334,11 +342,19 @@ public sealed class PomodoroModuleService : IDisposable
         if (!_circuitOpen) ScheduleRetry();
     }
 
+    /// <summary>归还运行时给池（释放由池统一做，ADR-0027）。幂等：重复调用与未知实例都安全。</summary>
+    private void ReleaseHost()
+    {
+        if (_host is null) return;
+        (_pool ?? ModuleRuntimePool.Current).Release(_host);
+        _host = null;
+        _pool = null;
+    }
+
     public void Dispose()
     {
         _disposed = true;
         _snap.Ready = false;
-        _host?.Dispose();
-        _host = null;
+        ReleaseHost();
     }
 }

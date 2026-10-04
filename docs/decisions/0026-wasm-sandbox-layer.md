@@ -1,7 +1,8 @@
 # ADR-0026：WASM 沙箱——不可信模块的执行边界
 
-- **状态**：已落地（`Services/Modules/WasmModuleHost.cs` + `tests/SideDesk.Tests/Modules/WasmModuleHostTests.cs`；
-  ABI 规范见 `docs/wasm-sandbox.md`）
+- **状态**：已落地并**已接线**（`Services/Modules/WasmModuleHost.cs` + `tests/SideDesk.Tests/Modules/WasmModuleHostTests.cs`；
+  ABI 规范见 `docs/wasm-sandbox.md`）。接线形态由 ADR-0027 定：沙箱与 Sidecar 共用一个运行时契约
+  （`IModuleRuntime`）与一个运行时池（`ModuleRuntimePool`），两个随包模块改由池取运行时。
 - **日期**：2026-10-04
 - **关联**：issue #286（#136 的 P6 拆出）、ADR-0018 §未决、ADR-0019 §6、ADR-0020（契约单一源）、ADR-0023（http 能力安全）
 
@@ -122,4 +123,5 @@ trap 之后的实例状态不可信（可能停在半次写入上）。`WasmModu
   等第一个真实模块。
 - **`http.*` 在沙箱内的姿势**：是否复用 ADR-0023 的全部约束（SSRF 黑名单/上限/审计）——
   目前是（同一份 `ModuleApiBus`），但要重新评审"沙箱内发起网络请求"是否符合本层"碰不到任何东西"的承诺。
+  **已单独立 issue #292 跟踪**（威胁模型不同：Sidecar 是"可信模块被诱导"，沙箱是"不可信模块主动外泄"）。
 - **安全评审**：Wasmtime 本身的版本跟进策略、`Config` 提案面的收紧清单。

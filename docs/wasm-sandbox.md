@@ -113,3 +113,38 @@
 
 trap 之后的实例状态不可信（可能停在半次写入上）。`WasmModuleHost` **不提供重启**：
 要重试就丢弃实例、用同一份 `ModuleBytes` 建新的。这也让 `Dispose` 与执行中的调用天然互斥。
+
+> **但宿主不因此自动作废实例**：trap 之后实例仍可被再次调用（边界失败不污染后续调用，
+> `deadline` 已复位）。ADR-0026 §6 的"丢弃重建"是**给调用方的纪律**，不是宿主的状态迁移 ——
+> 宿主自作主张报废会把调用方的取证与重试路径剪断。既有用例钉住这条语义。
+
+## 7. 接线：统一运行时契约与运行时池（ADR-0027）
+
+本层不是孤立的后端：它与可信 Sidecar 层**共用同一个运行时契约**（`IModuleRuntime`）与**同一个运行时池**
+（`ModuleRuntimePool`）。沙箱宿主的实现方式：
+
+| 契约成员 | 沙箱的实现 |
+|---|---|
+| `Tier` | `Untrusted` —— 池据此按不可信层配额（默认 4）记账 |
+| `State` | `NotStarted → Starting`（实例化中）`→ Ready`；`Exited` 只在 `Dispose` 之后 |
+| `StartAsync(budget)` | 把同步 `Start()` 移到线程池；**不兑现超时语义**（实例化不可安全中断，耗时由引擎限额界定） |
+| `InvokeAsync` | **串行化**（`SemaphoreSlim`）：实例内可变状态是单线程的，Wasmtime 的 `Store`/`Instance` 也不保证线程安全（#291） |
+| `EventReceived` | ABI v1 没有事件通道 → **永不触发**（保留是为了两层的事件面在类型上对称） |
+| `Faulted` | 载入/实例化失败、trap、预算耗尽、ABI 违约都投影成 `ModuleRuntimeFault` 广播；**不改实例状态** |
+
+经池取一个沙箱运行时（`Acquire` 会把授权种子、能力总线、失败审计一并接好）：
+
+```csharp
+var pool = ModuleRuntimePool.Current;
+var runtime = pool.Acquire(new ModuleRuntimeSpec
+{
+    ModuleId = "my-untrusted-module",
+    Tier = ModuleTrustTier.Untrusted,
+    Create = () => WasmModuleHost.FromBytes("my-untrusted-module", wasmBytes, declaredCapabilities),
+});
+try { await runtime.StartAsync(); /* 调用经 runtime.InvokeAsync */ }
+finally { pool.Release(runtime); }
+```
+
+**配额**：不可信层默认 4 个在飞实例。超限抛 `ModuleRuntimeQuotaException`（可恢复，带层/上限/在飞数）
+—— 与边界失败同族，**不退化成空结果**。

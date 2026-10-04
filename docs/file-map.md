@@ -23,6 +23,7 @@
 | 组合根/服务装配 | `Composition/AppContainer.cs`（ADR-0025）；登记点 `App.xaml.cs` 的 `OnStartup` |
 | 主题/皮肤 | `Services/ThemeManager.cs` + `Themes/*.xaml` + `resources/themes/*.json` |
 | 插件加载/编译/市场 | `Services/Plugins/`（Loader/Build/MarketBridge/HtmlHost） |
+| 模块运行时（可信 Sidecar / 不可信沙箱） | `Services/Modules/`（ADR-0018/0026/0027：统一契约 + 运行时池 + 能力总线）+ `contracts/{pomodoro,dsh}/v1/` |
 | AI 对话 | `AIChatDialog.cs`、`Services/` 下 AI 相关服务 |
 | 云盘（S3/WebDAV/百度） | `Models/S3Source.cs`、`Models/WebDavSource.cs`、`BaiduPanWindow.*`、`CloudDrivePickerWindow.*` |
 | 数据看板模板 | `Models/DataDashboard.cs` + `data-templates/builtin-templates.json` |

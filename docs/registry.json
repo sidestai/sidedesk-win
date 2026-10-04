@@ -825,6 +825,24 @@
       "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
     },
     {
+      "name": "ModuleRuntimePool",
+      "file": "src/SideDesk/Services/Modules/ModuleRuntimePool.cs",
+      "summary": "模块运行时池（ADR-0027）：可信 Sidecar 与不可信 WASM 的唯一在飞记账处——按层配额（超限抛 ModuleRuntimeQuotaException）+ 失败审计 + 统一释放；Acquire 一处接线（授权种子/能力总线/握手期能力校验）。不复用实例（终结后不可信）。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
+    },
+    {
+      "name": "ModuleFault",
+      "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
+      "summary": "边界失败统一投影（ADR-0027 §2.2）：SidecarFailureKind 与 WasmFailureKind 收敛成一条轴一 ModuleFaultKind；轴二 Recoverable 按后端如实分布不拉平；Detail 保留 stderr 尾 / trap 码取证——跨后端调用方只依赖本类。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
+    },
+    {
+      "name": "ModuleRuntimeQuotaException",
+      "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
+      "summary": "池的按层配额拒绝（ADR-0027 §2.4）：可恢复的边界失败（带层/上限/在飞数），绝不退化成空结果（ADR-0018 §6 硬规则 3）。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
+    },
+    {
       "name": "ModuleAuthorizationStore",
       "file": "src/SideDesk/Services/Modules/ModuleAuthorizationStore.cs",
       "summary": "模块授权存储（#163，ADR-0019 §2 安装时刻）：module-authorizations.json（LocalAppData，不进云同步）；模块级授予/拒绝 + 能力族快照；损坏 fail-closed。v1 官方随包模块缺省授予（trust 口径），安装 UI 另批。",
@@ -1742,7 +1760,17 @@
           "name": "ADR-0025",
           "file": "docs/decisions/0025-app-container.md",
           "summary": "组合根 AppContainer 与静态单例的退场纪律：手写字典容器（不引 DI 框架）、装配集中在 App.OnStartup、新增代码禁用 X.Instance（uiInstance 只减不增）、迁移顺序（无状态→有状态→跨层）"
-        }
+        },
+      {
+        "name": "ADR-0026",
+        "file": "docs/decisions/0026-wasm-sandbox-layer.md",
+        "summary": "WASM 沙箱——不可信模块的执行边界"
+      },
+      {
+        "name": "ADR-0027",
+        "file": "docs/decisions/0027-module-runtime-contract-and-pool.md",
+        "summary": "模块运行时统一契约与运行时池：IModuleRuntime 统一 Sidecar/WASM 两后端，ModuleRuntimeFault 收敛失败轴一，ModuleRuntimePool 按层配额+审计+统一释放，两个随包模块改由池取运行时"
+      }
     ],
   "resources": {
     "domains": [
@@ -1750,11 +1778,6 @@
         "name": "api.sidedesk.bigjing.com",
         "purpose": "中文区后端 API（ApiRegion=zh，默认）",
         "source": "src/SideDesk/Constants.cs"
-      },
-      {
-        "name": "ADR-0026",
-        "file": "docs/decisions/0026-wasm-sandbox-layer.md",
-        "summary": "WASM 沙箱——不可信模块的执行边界"
       },
       {
         "name": "api.sidedesk.desktxp.com",

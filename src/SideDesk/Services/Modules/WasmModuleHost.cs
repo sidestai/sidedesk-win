@@ -62,7 +62,7 @@ public sealed record WasmLimits
 /// 重试应由调用方丢弃本实例、用同一个 <see cref="ModuleBytes"/> 建新的（ADR-0026 §5）。
 /// 这也让 <see cref="Dispose"/> 与执行中的调用天然互斥：调用方守住"没有在飞的调用才丢"。</para>
 /// </summary>
-public sealed class WasmModuleHost : IDisposable
+public sealed class WasmModuleHost : IModuleRuntime
 {
     /// <summary>ABI 版本闸（与 <see cref="ModuleSidecarHost.ProtocolVersion"/> 同一纪律：不认识就拒绝，不静默降级）。</summary>
     public const string AbiVersion = "wasm-sandbox/v1";
@@ -110,17 +110,47 @@ public sealed class WasmModuleHost : IDisposable
     private int _started;
     private volatile bool _disposed;
 
+    /// <summary>统一状态机字段（ADR-0027）：NotStarted → Starting → Ready → Exited（报废）。</summary>
+    private int _runtimeState = (int)ModuleRuntimeState.NotStarted;
+
+    /// <summary>串行闸：沙箱实例内部可变状态是单线程的（见 <see cref="InvokeAsync"/> 的并发语义）。</summary>
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
     /// <summary>模块声明的能力族（消费面）。判定由 <see cref="ApiBus"/> 的调用期判据用，本类不另设一套。</summary>
     public IReadOnlyList<string> DeclaredCapabilities => _declared;
 
     /// <summary>模块 id（能力请求以此上报给 <see cref="ModuleApiBus"/>：授权与审计都按它记账）。</summary>
     public string ModuleId => _moduleId;
 
-    /// <summary>宿主能力总线。默认 <see cref="ModuleApiBus.Default"/>（与 Sidecar 层同一个实例）；测试可换成隔离实例。</summary>
-    public ModuleApiBus ApiBus { get; set; } = ModuleApiBus.Default;
+    /// <summary>宿主能力总线。默认 <see cref="ModuleApiBus.Default"/>（与 Sidecar 层同一个实例）；测试可换成隔离实例。
+    /// null = 未接总线（能力请求回 2003 host_bus_unavailable，fail-closed）。</summary>
+    public ModuleApiBus? ApiBus { get; set; } = ModuleApiBus.Default;
+
+    /// <summary>信任层：沙箱承载的都是不可信模块（ADR-0019 §6）。</summary>
+    public ModuleTrustTier Tier => ModuleTrustTier.Untrusted;
 
     /// <summary>是否已实例化（<see cref="Start"/> 成功过）。</summary>
     public bool IsStarted => Volatile.Read(ref _started) == 1;
+
+    /// <summary>统一状态机（ADR-0027）。沙箱不握手，Starting 仅在 <see cref="Start"/> 执行期间可见。
+    /// **trap 不改状态**：边界失败不污染后续调用（既有用例钉住），实例是否作废是调用方的决定（ADR-0026 §6）。</summary>
+    public ModuleRuntimeState State => (ModuleRuntimeState)Volatile.Read(ref _runtimeState);
+
+    /// <summary>
+    /// 模块上行事件。**沙箱 ABI v1 没有事件通道**（只有请求/响应两个方向），故本事件永不触发 ——
+    /// 保留它是为了让统一契约在两层都可订阅（将来 ABI 扩事件时订阅方零改动）。
+    /// 这不是"实现漏了"，是 ABI 的缺口；删掉它会让两层的事件面在类型上不对称。
+    /// </summary>
+    public event Action<string, JsonElement?>? EventReceived
+    {
+        add { /* ABI v1 无事件通道 */ }
+        remove { }
+    }
+
+    /// <summary>边界失败的统一投影（ADR-0027）：实例化失败、执行期 trap / 预算耗尽 / ABI 违约。
+    /// 与 <see cref="ModuleSidecarHost.Faulted"/> 同一轴。调用期失败既抛给调用方（异常）也广播在此 ——
+    /// 观察者（池的审计）据此看到实例级故障，不必逐个调用点去接异常。</summary>
+    public event Action<ModuleRuntimeFault>? Faulted;
 
     /// <summary>沙箱档（模块 id + 已装订的 wasm 字节），用于失败后按同一份字节重建实例。</summary>
     public byte[] ModuleBytes { get; }
@@ -200,9 +230,12 @@ public sealed class WasmModuleHost : IDisposable
         if (Interlocked.CompareExchange(ref _started, 1, 0) != 0)
             throw new InvalidOperationException("沙箱已启动过（trap 后的实例不再复用：丢弃本实例重建，ADR-0026 §5）");
 
+        Volatile.Write(ref _runtimeState, (int)ModuleRuntimeState.Starting);
+        Store? store = null;
+        Linker? linker = null;
         try
         {
-            var store = new Store(_engine);
+            store = new Store(_engine);
             store.SetEpochDeadline(NoDeadline);   // 实例化前就必须设：默认 0 = 已到期（见 NoDeadline）
             store.SetLimits(
                 memorySize: _limits.MemoryBytes,
@@ -211,7 +244,7 @@ public sealed class WasmModuleHost : IDisposable
                 tables: _limits.MaxTables,
                 memories: _limits.MaxMemories);
 
-            var linker = new Linker(_engine);
+            linker = new Linker(_engine);
             linker.DefineFunction(ImportModule, ImportRequest, (Func<int, int, int, int, int>)OnGuestRequest);
 
             var instance = linker.Instantiate(store, _module);
@@ -235,24 +268,51 @@ public sealed class WasmModuleHost : IDisposable
             _alloc = alloc;
             _invoke = invoke;
             _epochTimer = new Timer(OnEpochTick, null, _limits.TickMs, _limits.TickMs);
+            Volatile.Write(ref _runtimeState, (int)ModuleRuntimeState.Ready);
         }
-        catch (ModuleSandboxException)
+        catch (ModuleSandboxException ex)
         {
-            Interlocked.Exchange(ref _started, 0);
+            RaiseFault(ex);
+            RollbackFailedStart(store, linker);
             throw;
         }
         catch (WasmtimeException ex)
         {
-            Interlocked.Exchange(ref _started, 0);
-            throw new ModuleSandboxException(WasmFailureKind.ModuleInvalid,
+            var fault = new ModuleSandboxException(WasmFailureKind.ModuleInvalid,
                 $"模块 '{_moduleId}' 实例化被拒（缺导入 / 校验失败 / 触限额）：{ex.Message}", false);
+            RaiseFault(fault);
+            RollbackFailedStart(store, linker);
+            throw fault;
         }
         catch
         {
-            Interlocked.Exchange(ref _started, 0);
+            RollbackFailedStart(store, linker);
             throw;
         }
     }
+
+    /// <summary>
+    /// 启动失败的收尾（#291）：把**尚未交给字段**的局部 store/linker 释放掉，并把状态退回未启动。
+    /// 修复前的形态是只复位 <c>_started</c>，于是每次"实例化被拒后重建"都留下一个 Store/Linker
+    /// —— 而 ADR-0026 §6 规定**重建是唯一的重试方式**，这条路径会被反复走。
+    /// </summary>
+    private void RollbackFailedStart(Store? store, Linker? linker)
+    {
+        Interlocked.Exchange(ref _started, 0);
+        Volatile.Write(ref _runtimeState, (int)ModuleRuntimeState.NotStarted);
+        try { linker?.Dispose(); } catch { /* 收尾不抛，不掩盖原异常 */ }
+        try { store?.Dispose(); } catch { }
+    }
+
+    /// <summary>
+    /// 统一契约的启动入口：把同步的 <see cref="Start"/> 移到线程池，免得调用方被实例化阻塞。
+    ///
+    /// <para><b>为什么这里不实现 <paramref name="handshakeTimeoutMs"/> 的超时语义</b>：沙箱不握手，
+    /// 实例化是**同步且不可安全中断**的（在飞时释放引擎 = 未定义行为）。它的耗时由引擎限额
+    /// （栈 / 内存 / 表）与 Wasmtime 的校验界定 —— 比"用 Task.Delay 抢跑、背后继续实例化"
+    /// 诚实。该参数在沙箱后端**不生效**：不是漏了，是没有可安全兑现的语义。</para>
+    /// </summary>
+    public Task StartAsync(int handshakeTimeoutMs = 5000) => Task.Run(Start);
 
     /// <summary>
     /// 调一次模块。返回 <see cref="ModuleReply"/> 的**语义与 Sidecar 层完全一致**：
@@ -260,8 +320,29 @@ public sealed class WasmModuleHost : IDisposable
     /// <see cref="ModuleSandboxException"/> —— 与 ADR-0018 §6 硬规则 3 同一条纪律，
     /// 沙箱里更要紧：trap 后返回 null 会让调用方分不清"模块说没有"与"模块炸了"。
     /// </summary>
-    public Task<ModuleReply> InvokeAsync(string method, object? parameters, int timeoutMs = 10_000)
-        => Task.Run(() => InvokeCore(method, parameters, timeoutMs));
+    /// <summary>
+    /// 调一次模块。**并发语义**（统一契约的一部分）：本后端把调用**串行化** —— 沙箱实例内部的可变状态
+    /// （<c>Store</c> 的 epoch 截止、在飞标志、内存句柄、请求序号）都是单线程的，两次调用并发进来会互相破坏
+    /// （预算被改写、内存句柄被换），且 Wasmtime 的 <c>Store</c>/<c>Instance</c> 本就不保证线程安全（#291）。
+    /// 契约上调用方**不应依赖串行**：换成 Sidecar 后端后同一段代码是真并发 —— 那正是"各后端共一个契约"的意义。
+    /// </summary>
+    public async Task<ModuleReply> InvokeAsync(string method, object? parameters, int timeoutMs = 10_000)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => InvokeCore(method, parameters, timeoutMs)).ConfigureAwait(false);
+        }
+        catch (ModuleSandboxException ex)
+        {
+            RaiseFault(ex);
+            throw;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     private ModuleReply InvokeCore(string method, object? parameters, int timeoutMs)
     {
@@ -428,6 +509,19 @@ public sealed class WasmModuleHost : IDisposable
 
     private static string Truncate(string s, int max = 200) => s.Length <= max ? s : s[..max] + "…";
 
+    /// <summary>把边界失败广播给观察者（ADR-0027）。**只广播，不改状态** ——
+    /// trap 后实例是否作废由调用方决定（ADR-0026 §6 的纪律是给调用方的；既有用例
+    /// 「trap_归类Trapped_且实例不因此失效」钉住"边界失败不污染后续调用：deadline 已复位，
+    /// 第二次调用照常"）。宿主自作主张报废实例会剪断调用方的取证与重试路径。</summary>
+    private void RaiseFault(ModuleSandboxException ex)
+    {
+        try { Faulted?.Invoke(ModuleFault.From(ex)); }
+        catch (Exception inner)
+        {
+            SideDesk.Framework.RuntimeLog.Warn("Modules", $"[wasm] Faulted 订阅者异常（忽略）：{inner.Message}");
+        }
+    }
+
     /// <summary>epoch 推进：只在有调用在飞时推（空闲沙箱不烧 CPU），空闲时不推也就不会误伤下一次调用。</summary>
     private void OnEpochTick(object? _)
     {
@@ -441,6 +535,7 @@ public sealed class WasmModuleHost : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        Volatile.Write(ref _runtimeState, (int)ModuleRuntimeState.Exited);
         _epochTimer?.Dispose();
         _epochTimer = null;
         _invoke = null;
