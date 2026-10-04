@@ -41,7 +41,7 @@ public class ModuleSidecarHostTests
         using var host = CreateHost("ok");
         await host.StartAsync(handshakeTimeoutMs: 15000);
 
-        Assert.Equal(SidecarState.Ready, host.State);
+        Assert.Equal(ModuleRuntimeState.Ready, host.State);
         Assert.Equal("fake-module", host.ModuleId);
 
         var reply = await host.InvokeAsync("ping", new { n = 1 }, timeoutMs: 15000);
@@ -151,7 +151,7 @@ public class ModuleSidecarHostTests
 
         await host.StartAsync(handshakeTimeoutMs: 15000);
 
-        Assert.Equal(SidecarState.Ready, host.State);
+        Assert.Equal(ModuleRuntimeState.Ready, host.State);
         Assert.Contains("pomodoro.state", seenProvided!);
         Assert.Equal(new[] { "pomodoro.state" }, seenSupersedes!);
         Assert.Equal(new[] { "pomodoro.state" }, host.DeclaredSupersedes);

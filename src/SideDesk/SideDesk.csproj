@@ -108,6 +108,9 @@
          只用在 resources/ui 的注册表与（P1 起的）卡片声明上；校验器在运行期也要用它，
          所以是产品依赖而非仅测试依赖。 -->
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <!-- WASM 沙箱（#286 / ADR-0026）：不可信模块的执行边界。Wasmtime 随包带 win-x64 原生
+         wasmtime.dll（与 foundry_local / sherpa-onnx 同类的 RID 特定资产，RID 已固定在上面声明）。 -->
+    <PackageReference Include="Wasmtime" Version="48.0.2" />
   </ItemGroup>
 
   <ItemGroup>

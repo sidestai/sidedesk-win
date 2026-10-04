@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace SideDesk.Services.Modules;
@@ -83,7 +84,7 @@ public static class ModuleAuthorizationStore
                 grantedFamilies,
                 decidedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
             });
-            Save(modules, LoadRawSection("supersedes"));
+            Save(modules, LoadRawSection("supersedes"), LoadRawSection("httpDomains"));
         }
     }
 
@@ -143,7 +144,7 @@ public static class ModuleAuthorizationStore
                 decidedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
             }));
             supersedes[moduleId] = JsonSerializer.SerializeToElement(list);
-            Save(LoadRawSection("modules"), supersedes);
+            Save(LoadRawSection("modules"), supersedes, LoadRawSection("httpDomains"));
         }
 
         Framework.RuntimeLog.Warn("Modules",
@@ -169,7 +170,7 @@ public static class ModuleAuthorizationStore
                 list.Add(e.Clone());
             }
             supersedes[moduleId] = JsonSerializer.SerializeToElement(list);
-            Save(LoadRawSection("modules"), supersedes);
+            Save(LoadRawSection("modules"), supersedes, LoadRawSection("httpDomains"));
         }
         Framework.RuntimeLog.Info("Modules", $"[supersede] 已撤销 {moduleId} 对 '{capability}' 的接管确认");
     }
@@ -189,6 +190,106 @@ public static class ModuleAuthorizationStore
             result.Add(new SupersedeConsent(cap, prev, at));
         }
         return result;
+    }
+
+    // ---------- 出网域名授权（ADR-0028 / #292） ----------
+
+    /// <summary>
+    /// 该模块是否被授权出站到 <paramref name="host"/> —— **不可信层的唯一判据**
+    /// （<see cref="ModuleApiBus.InvokeAsync"/> 的出网闸只查这一处）。无记录 / 空清单 → false（fail-closed）。
+    /// </summary>
+    public static bool IsHttpDomainGranted(string moduleId, string host)
+    {
+        if (string.IsNullOrWhiteSpace(moduleId) || string.IsNullOrWhiteSpace(host)) return false;
+        lock (_lock)
+        {
+            foreach (var pattern in ListHttpDomainsCore(moduleId))
+                if (HostMatches(pattern, host)) return true;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 授权一个出站主机（安装期授权 UI / 设置页调用 —— **调用方须已获得用户明示同意**）。
+    /// 支持精确主机（<c>api.example.com</c>）与子域通配（<c>*.example.com</c>，覆盖子域、
+    /// 不覆盖父域与他域，与 TLS 通配同语义）。幂等：重复授权同一主机不产生重复条目。
+    /// </summary>
+    public static void GrantHttpDomain(string moduleId, string host)
+    {
+        var pattern = NormalizeHost(host);
+        if (pattern.Length == 0) throw new ArgumentException("出站主机不能为空", nameof(host));
+        lock (_lock)
+        {
+            var list = ListHttpDomainsCore(moduleId);
+            if (!list.Any(h => string.Equals(h, pattern, StringComparison.OrdinalIgnoreCase)))
+                list.Add(pattern);
+            WriteHttpDomains(moduleId, list);
+        }
+        Framework.RuntimeLog.Info("Modules", $"[egress] 已授权 {moduleId} 出站到 '{pattern}'（ADR-0028）");
+    }
+
+    /// <summary>撤销一个出站主机授权（可逆：用户决定必须能反悔，与接管确认同族）。</summary>
+    public static void RevokeHttpDomain(string moduleId, string host)
+    {
+        var pattern = NormalizeHost(host);
+        lock (_lock)
+        {
+            var list = ListHttpDomainsCore(moduleId)
+                .Where(h => !string.Equals(h, pattern, StringComparison.OrdinalIgnoreCase)).ToList();
+            WriteHttpDomains(moduleId, list);
+        }
+        Framework.RuntimeLog.Info("Modules", $"[egress] 已撤销 {moduleId} 出站到 '{pattern}'");
+    }
+
+    /// <summary>列出某模块已授权的主机（授权 UI 展示 / 诊断用）。</summary>
+    public static IReadOnlyList<string> ListHttpDomains(string moduleId)
+    {
+        lock (_lock) { return ListHttpDomainsCore(moduleId); }
+    }
+
+    private static List<string> ListHttpDomainsCore(string moduleId)
+    {
+        var result = new List<string>();
+        if (string.IsNullOrWhiteSpace(moduleId)) return result;
+        var section = LoadSection("httpDomains");
+        if (!section.TryGetValue(moduleId, out var arr) || arr.ValueKind != JsonValueKind.Array) return result;
+        foreach (var e in arr.EnumerateArray())
+            if (e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 } s)
+                result.Add(s);
+        return result;
+    }
+
+    private static void WriteHttpDomains(string moduleId, List<string> patterns)
+    {
+        var httpDomains = LoadRawSection("httpDomains");
+        httpDomains[moduleId] = JsonSerializer.SerializeToElement(patterns);
+        Save(LoadRawSection("modules"), LoadRawSection("supersedes"), httpDomains);
+    }
+
+    /// <summary>归一：去空白、小写、剥掉可选的 scheme 与路径（用户可能整条 URL 贴进来）。</summary>
+    private static string NormalizeHost(string host)
+    {
+        var h = (host ?? "").Trim().ToLowerInvariant();
+        if (h.Length == 0) return "";
+        if (h.Contains("://", StringComparison.Ordinal) && Uri.TryCreate(h, UriKind.Absolute, out var uri)) h = uri.Host;
+        var slash = h.IndexOf('/');
+        if (slash >= 0) h = h[..slash];
+        return h;
+    }
+
+    /// <summary>
+    /// 通配匹配（ADR-0028 §2.6，与 TLS 通配语义一致）：<c>*.example.com</c> 覆盖 <c>a.example.com</c>
+    /// 与 <c>a.b.example.com</c>，**不覆盖** <c>example.com</c>（父域要单独授权）与
+    /// <c>evil-example.com</c>（后缀不等价）。比较大小写不敏感。
+    /// </summary>
+    private static bool HostMatches(string pattern, string host)
+    {
+        if (pattern.StartsWith("*.", StringComparison.Ordinal))
+        {
+            var suffix = pattern[1..];   // ".example.com"
+            return host.Length > suffix.Length && host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
+        }
+        return string.Equals(pattern, host, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---------- 存取 ----------
@@ -219,12 +320,13 @@ public static class ModuleAuthorizationStore
 
     private static Dictionary<string, JsonElement> LoadSection(string section) => LoadRawSection(section);
 
-    private static void Save(Dictionary<string, JsonElement> modules, Dictionary<string, JsonElement> supersedes)
+    private static void Save(Dictionary<string, JsonElement> modules, Dictionary<string, JsonElement> supersedes,
+        Dictionary<string, JsonElement> httpDomains)
     {
         var dir = Path.GetDirectoryName(FilePath)!;
         Directory.CreateDirectory(dir);
         File.WriteAllText(FilePath,
-            JsonSerializer.Serialize(new { modules, supersedes },
+            JsonSerializer.Serialize(new { modules, supersedes, httpDomains },
                 new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
     }
 }

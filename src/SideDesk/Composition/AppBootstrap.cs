@@ -1,5 +1,6 @@
 using SideDesk.Services;
 using SideDesk.Services.UI;
+using SideDesk.Services.Modules;
 using SideDesk.Services.Plugins;
 
 namespace SideDesk.Composition;
@@ -79,5 +80,9 @@ public static class AppBootstrap
         AppContainer.Register(() => new BaiduPanService());
         AppContainer.Register(() => new VelopackUpdateService());
         AppContainer.Register(() => new DigitalEmployeeApiService());
+        // ModuleRuntimePool：模块运行时池（ADR-0027）—— 可信 Sidecar 与不可信 WASM 的**唯一**在飞记账处
+        // （配额 + 审计 + 统一释放）。进程级独占资源，与 ModuleApiBus.Default 同性质；未登记时
+        // 消费方回落 ModuleRuntimePool.Active（测试宿主不装配容器）。
+        AppContainer.Register(() => new ModuleRuntimePool());
     }
 }

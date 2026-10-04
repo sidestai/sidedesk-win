@@ -29,6 +29,17 @@ public sealed class ModuleApiBus
     private static JsonElement ArgsOrEmpty(JsonElement? args)
         => args ?? JsonDocument.Parse("{}").RootElement;
 
+    /// <summary>
+    /// 从 <c>args.url</c> 取主机名（缺失 / 非绝对 URL → null）。出网闸（ADR-0028）的判据输入。
+    /// null 与空串都落到"拒"——**不回退成放行**（ADR-0018 §6 硬规则 3 的同一个态度）。
+    /// </summary>
+    private static string? TryReadHost(JsonElement? args)
+    {
+        if (args is not { } a || a.ValueKind != JsonValueKind.Object) return null;
+        if (!a.TryGetProperty("url", out var u) || u.ValueKind != JsonValueKind.String) return null;
+        return Uri.TryCreate(u.GetString(), UriKind.Absolute, out var uri) ? uri.Host : null;
+    }
+
     /// <summary>v2：异步 handler（http.fetch 等异步 I/O 能力）。与帧泵串行 await（ADR-0023 §4）。</summary>
     public delegate Task<BusResult> Handler(string moduleId, JsonElement? args);
 
@@ -53,10 +64,14 @@ public sealed class ModuleApiBus
     }
 
     /// <summary>
-    /// 路由一次模块调用（ADR-0019 §2 调用时刻）：授权检查 → 派发 → 审计。
-    /// 错误码：2001 = capability_not_declared（调用了未声明的能力族）；-32601 = 未知方法。
+    /// 路由一次模块调用（ADR-0019 §2 调用时刻）：授权检查 → 声明覆盖 → **按层的出网闸** → 派发 → 审计。
+    /// 错误码：2001 = capability_not_declared（调用了未声明的能力族）；2003 = http.denied（请求本身不合规）；
+    /// 2009 = http.domain_not_authorized（不可信模块的出站主机未获安装期授权，ADR-0028）；-32601 = 未知方法。
     /// </summary>
-    public async Task<BusResult> InvokeAsync(string moduleId, IReadOnlyList<string> declaredCapabilities, string method, JsonElement? args)
+    /// <param name="tier">调用方的信任层。默认 <see cref="ModuleTrustTier.Trusted"/>（既有调用点语义不变）；
+    /// **沙箱宿主必须显式传 <see cref="ModuleTrustTier.Untrusted"/>**，否则出网闸不生效。</param>
+    public async Task<BusResult> InvokeAsync(string moduleId, IReadOnlyList<string> declaredCapabilities,
+        string method, JsonElement? args, ModuleTrustTier tier = ModuleTrustTier.Trusted)
     {
         // 调用时刻授权（ADR-0019 §2 第三时刻，#163）：模块被拒/未种子 → 恒拒（fail-closed）
         var grant = ModuleAuthorizationStore.Get(moduleId);
@@ -73,6 +88,28 @@ public sealed class ModuleApiBus
             SideDesk.Framework.RuntimeLog.Info("Modules",
                 $"[api-bus] 审计 拒绝 {moduleId} {method}（capability_not_declared）");
             return BusResult.Fail(2001, $"capability_not_declared: {method}");
+        }
+
+        // 按层的出网闸（ADR-0028 / #292）：不可信模块的 http.* 只放行**安装期逐主机授权**的目标。
+        // 可信层不设这道闸 —— 出网白名单对付的是"模块主动作恶"（ADR-0026 §1），不是"可信模块被诱导"。
+        // 注意 SSRF 黑名单（ADR-0023）**两层都仍然生效**：白名单是允许清单、黑名单是禁止清单，
+        // 两层都过才出站（纵深，不是替代）。
+        if (tier == ModuleTrustTier.Untrusted && method.StartsWith("http.", StringComparison.Ordinal))
+        {
+            var host = TryReadHost(args);
+            if (host is null)
+            {
+                SideDesk.Framework.RuntimeLog.Info("Modules",
+                    $"[api-bus] 审计 拒绝 {moduleId} {method}（http.denied：请求缺少或非法的 url）");
+                return BusResult.Fail(2003, "http.denied: 缺少或非法的 url");
+            }
+            if (!ModuleAuthorizationStore.IsHttpDomainGranted(moduleId, host))
+            {
+                SideDesk.Framework.RuntimeLog.Info("Modules",
+                    $"[api-bus] 审计 拒绝 {moduleId} {method}（http.domain_not_authorized：{host}）");
+                return BusResult.Fail(2009,
+                    $"http.domain_not_authorized: {host}（不可信模块的出站需安装期授权，ADR-0028）");
+            }
         }
 
         if (!_handlers.TryGetValue(method, out var handler))

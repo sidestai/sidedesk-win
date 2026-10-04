@@ -21,9 +21,6 @@ public sealed class ModuleReply
     public System.Text.Json.JsonElement? ErrorData { get; init; }
 }
 
-/// <summary>宿主状态机（ADR-0018 §5）。Idle/Backoff 的自动转换属后续批次，本批先有 Exited/Crashed。</summary>
-public enum SidecarState { NotStarted, Starting, Ready, Exited }
-
 /// <summary>
 /// 模块 Sidecar 宿主（ADR-0018 第一批）：一个长驻子进程 + stdio 上的 NDJSON/JSON-RPC 2.0。
 ///
@@ -43,7 +40,7 @@ public enum SidecarState { NotStarted, Starting, Ready, Exited }
 /// <para><b>stderr 纪律</b>（ADR-0018 §1）：stderr 专供诊断；宿主保留末尾若干行，崩溃时经
 /// <see cref="ModuleSidecarException.StderrTail"/> 交给调用方/日志。</para>
 /// </summary>
-public sealed partial class ModuleSidecarHost : IDisposable
+public sealed partial class ModuleSidecarHost : IModuleRuntime
 {
     /// <summary>协议版本闸（ADR-0018 §3）：不认识即拒绝，不静默降级。</summary>
     public const string ProtocolVersion = "sidecar/v1";
@@ -59,12 +56,20 @@ public sealed partial class ModuleSidecarHost : IDisposable
     private Process? _proc;
     private StreamWriter? _stdin;
     private int _idSeq;
-    private int _state = (int)SidecarState.NotStarted;
+    private int _state = (int)ModuleRuntimeState.NotStarted;
     private string _moduleId = "";
     private bool _disposed;
 
     /// <summary>当前状态（线程安全）。</summary>
-    public SidecarState State => (SidecarState)Volatile.Read(ref _state);
+    public ModuleRuntimeState State => (ModuleRuntimeState)Volatile.Read(ref _state);
+
+    /// <summary>信任层：经本宿主运行的模块都是可信模块（ADR-0019 §6）。</summary>
+    public ModuleTrustTier Tier => ModuleTrustTier.Trusted;
+
+    /// <summary>边界失败的统一投影（ADR-0027）。触发点 = **调用点之外的失败**：进程退出、启动/握手失败
+    /// —— 这些没有调用方在等异常，观察者（池的审计、降级态看板）只能靠事件知道。
+    /// 调用期的失败由 <see cref="InvokeAsync"/> 直接抛给调用方，不重复广播。</summary>
+    public event Action<ModuleRuntimeFault>? Faulted;
 
     /// <summary>握手成功的模块 id（initialize 的 params.moduleId）。</summary>
     public string ModuleId => _moduleId;
@@ -132,8 +137,8 @@ public sealed partial class ModuleSidecarHost : IDisposable
     /// </summary>
     public async Task StartAsync(int handshakeTimeoutMs = 5000)
     {
-        if (Interlocked.CompareExchange(ref _state, (int)SidecarState.Starting, (int)SidecarState.NotStarted)
-            != (int)SidecarState.NotStarted)
+        if (Interlocked.CompareExchange(ref _state, (int)ModuleRuntimeState.Starting, (int)ModuleRuntimeState.NotStarted)
+            != (int)ModuleRuntimeState.NotStarted)
             throw new ModuleSidecarException(SidecarFailureKind.ProtocolViolation,
                 "StartAsync 已调用过", ModuleSidecarException.DefaultRecoverable(SidecarFailureKind.ProtocolViolation));
 
@@ -159,7 +164,13 @@ public sealed partial class ModuleSidecarHost : IDisposable
             _proc.EnableRaisingEvents = true;
 
             await HandshakeAsync(handshakeTimeoutMs).ConfigureAwait(false);
-            Volatile.Write(ref _state, (int)SidecarState.Ready);
+            Volatile.Write(ref _state, (int)ModuleRuntimeState.Ready);
+        }
+        catch (ModuleSidecarException ex)
+        {
+            KillProc();
+            RaiseFault(ex);
+            throw;
         }
         catch
         {
@@ -174,7 +185,7 @@ public sealed partial class ModuleSidecarHost : IDisposable
     /// </summary>
     public async Task<ModuleReply> InvokeAsync(string method, object? parameters, int timeoutMs = 10000)
     {
-        if (State != SidecarState.Ready)
+        if (State != ModuleRuntimeState.Ready)
             throw new ModuleSidecarException(SidecarFailureKind.ProtocolViolation,
                 $"模块不在 Ready（当前 {State}）", recoverable: false);
         if (_proc == null || _stdin == null)
@@ -365,7 +376,7 @@ public sealed partial class ModuleSidecarHost : IDisposable
 
         // Ready 后模块仍上行请求：经 API Bus 路由（能力授权 + 宿主能力实现，ADR-0019 §2
         // 调用时刻 / #162）。未挂 Bus（旧测试）→ 维持 -32601 让模块侧立刻显形。
-        if (State == SidecarState.Ready)
+        if (State == ModuleRuntimeState.Ready)
         {
             var reqId = idEl.GetString() ?? "";
             if (ApiBus == null)
@@ -382,7 +393,8 @@ public sealed partial class ModuleSidecarHost : IDisposable
             var args = root.TryGetProperty("params", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.Object
                 ? (System.Text.Json.JsonElement?)rp.Clone()
                 : System.Text.Json.JsonDocument.Parse("null").RootElement;
-            var result = await ApiBus.InvokeAsync(ModuleId, DeclaredCapabilities, method!, args).ConfigureAwait(false);
+            var result = await ApiBus.InvokeAsync(ModuleId, DeclaredCapabilities, method!, args,
+                ModuleTrustTier.Trusted).ConfigureAwait(false);
 
             // 线上形状按契约（小写）：result 直接是内容本体（ADR-0020——不要把 C# record 原样序列化）
             if (result.Ok)
@@ -427,7 +439,7 @@ public sealed partial class ModuleSidecarHost : IDisposable
 
     private void OnExited(int exitCode)
     {
-        Volatile.Write(ref _state, (int)SidecarState.Exited);
+        Volatile.Write(ref _state, (int)ModuleRuntimeState.Exited);
         // 硬规则 2：进程死亡时所有 pending 以边界失败完成 —— 半路死亡是被检出的状态。
         var tail = string.Join("\n", StderrTailLines());
         foreach (var kv in _pending)
@@ -436,6 +448,8 @@ public sealed partial class ModuleSidecarHost : IDisposable
         // 握手期死亡同样按 Exited 显形 —— 不能让它落到 HandshakeTimeout（那是"活着但沉默"的名字）
         _initAwaiter?.TrySetException(new ModuleSidecarException(SidecarFailureKind.Exited,
             $"模块进程在握手期退出（code {exitCode}）", recoverable: true, tail));
+        RaiseFault(new ModuleSidecarException(SidecarFailureKind.Exited,
+            $"模块进程退出（code {exitCode}）", recoverable: true, tail));
         Exited?.Invoke(exitCode);
     }
 
@@ -447,6 +461,16 @@ public sealed partial class ModuleSidecarHost : IDisposable
     }
 
     private static string Truncate(string s) => s.Length <= 200 ? s : s[..200] + "…";
+
+    /// <summary>把边界失败广播给观察者（ADR-0027）。订阅者异常只记日志 —— 广播不该炸宿主。</summary>
+    private void RaiseFault(ModuleSidecarException ex)
+    {
+        try { Faulted?.Invoke(ModuleFault.From(ex)); }
+        catch (Exception inner)
+        {
+            SideDesk.Framework.RuntimeLog.Warn("Modules", $"[sidecar] Faulted 订阅者异常（忽略）：{inner.Message}");
+        }
+    }
 
     public void Dispose()
     {
