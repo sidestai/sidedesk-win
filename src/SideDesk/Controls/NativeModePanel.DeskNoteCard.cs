@@ -49,7 +49,8 @@ public partial class NativeModePanel
         Services.UiWarmup.TriggerScene("desknotes.preview", Dispatcher);
 
         return WrapWidget(Framework.Lang.T("common.notes"), content, item,
-            CardCtx.IsEditMode ? null : () => AddDeskNote(item));
+            CardCtx.IsEditMode ? null : () => AddDeskNote(item),
+            addMenuHeader: Framework.Lang.T("notes.addNote"));
     }
 
     /// <summary>一行记事的宿主行为：点击打开编辑器、✕ 删除、右键菜单</summary>
