@@ -163,7 +163,11 @@ namespace SideDesk.Tests.Ui
                 ["FriendBoard"] = typeof(StackPanel),
                 ["TimerBoard"] = typeof(StackPanel),
                 ["CountdownBoard"] = typeof(StackPanel),
-                ["FileAreaBoard"] = typeof(System.Windows.Controls.Grid)
+                ["FileAreaBoard"] = typeof(System.Windows.Controls.Grid),
+                ["List"] = typeof(StackPanel),
+                ["Badge"] = typeof(System.Windows.Controls.Border),
+                ["CalendarGrid"] = typeof(StackPanel),
+                ["FileDrop"] = typeof(System.Windows.Controls.Border)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),

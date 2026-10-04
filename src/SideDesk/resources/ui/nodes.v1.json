@@ -339,14 +339,41 @@
       "props": { "label": "textToken", "size": "sizeToken" },
       "bindable": {},
       "events": ["change"]
+    },
+    "List": {
+      "summary": "纵向列表容器：按 spacing 排列孩子；itemCount 绑到 0 且有 emptyText 时在构建期显示空态文案。",
+      "children": true,
+      "childrenOptional": true,
+      "props": { "spacing": "number", "emptyText": "textToken", "margin": "thickness" },
+      "bindable": { "itemCount": "number" },
+      "events": []
+    },
+    "Badge": {
+      "summary": "小徽标：圆角药丸 + 文本（未读数、状态标记）。",
+      "children": false,
+      "props": { "text": "textToken", "color": "colorToken", "fg": "colorToken", "radius": "radiusToken", "size": "sizeToken", "margin": "thickness" },
+      "bindable": { "text": "textToken" },
+      "events": []
+    },
+    "CalendarGrid": {
+      "summary": "月历网格：7 列日期格。firstDay 为月初的星期偏移（0=周日），days 为逗号分隔的日期，marked 为要高亮的日期，title 为可选标题。",
+      "children": false,
+      "props": { "cellSize": "number", "accent": "colorToken", "muted": "colorToken", "border": "colorToken", "margin": "thickness" },
+      "bindable": { "days": "textToken", "marked": "textToken", "firstDay": "number", "title": "textToken" },
+      "events": []
+    },
+    "FileDrop": {
+      "summary": "文件拖放区：提示文案 + 虚框；声明 drop 事件后才接受拖入，落下的文件路径写进元素的 Tag（动作名按 ADR-0017 §1 不携带参数）。",
+      "children": false,
+      "props": { "hint": "textToken", "height": "number", "color": "colorToken", "border": "colorToken", "radius": "radiusToken", "margin": "thickness" },
+      "bindable": { "hint": "textToken" },
+      "events": ["drop"]
     }
   },
 
   "reserved": {
     "_readme": "以下节点**尚未实现**（写在这里是为了让评审看到边界）。此刻用作 type 会被门禁拒绝 —— 这是有意的：避免『注册表说支持、实现还没有』。上线一个节点 = 同时改本表与 UiRenderer。",
-    "planned": [
-      "List", "Badge", "CalendarGrid", "FileDrop"
-    ],
+    "planned": [],
     "plannedWhy": {
       "其余": "随各自的卡片期次加入"
     }
