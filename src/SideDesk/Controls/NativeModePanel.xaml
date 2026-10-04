@@ -17,6 +17,7 @@
                 <Separator/>
                 <MenuItem Header="{l:T common.shortcut}" Click="AddQuickGroupPanel_Click"/>
                 <MenuItem Header="{l:T common.stickyNotes}" Click="AddStickyNotesPanel_Click"/>
+                <MenuItem Header="{l:T common.notes}" Click="AddNotesPanel_Click"/>
                 <MenuItem Header="{l:T common.todayTodos}" Click="AddTodoPanel_Click"/>
                 <MenuItem Header="{l:T common.clipboardFavorites}" Click="AddClipboardPanel_Click"/>
                 <MenuItem Header="{l:T common.systemInfo}" Click="AddSystemMonitorPanel_Click"/>
