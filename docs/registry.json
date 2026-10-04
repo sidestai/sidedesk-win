@@ -813,6 +813,18 @@
       "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
     },
     {
+      "name": "ModuleSandboxException",
+      "file": "src/SideDesk/Services/Modules/ModuleSandboxException.cs",
+      "summary": "WASM 沙箱的边界失败异常（ADR-0026 §4）：WasmFailureKind 六类 + Recoverable 轴二 + TrapCode 取证；与 ModuleSidecarException 同构，但轴一的分布不同（沙箱里确定性失败占压倒多数）。",
+      "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
+    },
+    {
+      "name": "WasmModuleHost",
+      "file": "src/SideDesk/Services/Modules/WasmModuleHost.cs",
+      "summary": "不可信模块的 WASM 沙箱宿主（#286 / ADR-0026，ADR-0018 §未决里「另立项」的那层）：单一对称 ABI（一个导入 sideDesk.request + 三个导出），资源全硬上限，抢占走 epoch（Wasmtime 48 的 Store 无燃料 API）；能力请求一律路由进 ModuleApiBus——与 Sidecar 层同一套三时刻判据，沙箱层不实现也不另设白名单。",
+      "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
+    },
+    {
       "name": "ModuleAuthorizationStore",
       "file": "src/SideDesk/Services/Modules/ModuleAuthorizationStore.cs",
       "summary": "模块授权存储（#163，ADR-0019 §2 安装时刻）：module-authorizations.json（LocalAppData，不进云同步）；模块级授予/拒绝 + 能力族快照；损坏 fail-closed。v1 官方随包模块缺省授予（trust 口径），安装 UI 另批。",
@@ -1738,6 +1750,11 @@
         "name": "api.sidedesk.bigjing.com",
         "purpose": "中文区后端 API（ApiRegion=zh，默认）",
         "source": "src/SideDesk/Constants.cs"
+      },
+      {
+        "name": "ADR-0026",
+        "file": "docs/decisions/0026-wasm-sandbox-layer.md",
+        "summary": "WASM 沙箱——不可信模块的执行边界"
       },
       {
         "name": "api.sidedesk.desktxp.com",
