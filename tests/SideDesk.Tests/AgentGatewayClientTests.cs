@@ -65,10 +65,13 @@ public class AgentGatewayClientTests
         var (task, env, chat) = AgentGatewayClient.BuildDispatchPayload("记忆存储用了什么方案");
         Assert.Equal("记忆存储用了什么方案", task);
         Assert.Null(env);
-        // 本机已配置 deepseek key（用户本地），故 chat 非空；未配置环境此断言退化为 null 也成立
+        // 本机已配置 key 时 chat 非空；未配置环境此断言退化为 null 也成立
         if (chat != null)
         {
-            Assert.Equal("deepseek", chat["provider"]);
+            // 不硬编码 "deepseek"——本机选中的模型可能是自定义模型（#301），
+            // 按 SelectedModelId 动态取期望值，验证行为而非特定配置
+            var expectedProvider = SideDesk.Models.AIConfigManager.GetConfig().SelectedModelId ?? "deepseek";
+            Assert.Equal(expectedProvider, chat["provider"]);
             Assert.StartsWith("sk-", (string)chat["apiKey"]!);
         }
     }
