@@ -957,6 +957,12 @@
       "docRef": "docs/plugins.md"
     },
     {
+      "name": "PluginMarketService",
+      "file": "src/SideDesk/Services/Plugins/PluginMarketService.cs",
+      "summary": "市场目录拉取（30min 缓存）、下载校验安装、已装扫描；传输层可注入 stub 便于单测",
+      "docRef": "docs/plugins.md"
+    },
+    {
       "name": "PluginVersion",
       "file": "src/SideDesk/Services/Plugins/PluginVersion.cs",
       "summary": "宽松语义化版本比较：按 . 分段取前 3 段数字，忽略预发布/构建后缀",
@@ -1653,6 +1659,8 @@
     "NativeModePanel",
     "OAuth",
     "PluginLoader",
+    "PluginMarket",
+    "PluginMarketBridge",
     "Render",
     "SenseVoice",
     "Settings",
