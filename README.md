@@ -42,9 +42,9 @@ dotnet run --project src/SideDesk
 | 代码约定 | [docs/conventions.md](docs/conventions.md) |
 | 文件导航 | [docs/file-map.md](docs/file-map.md) |
 
-## 模块共享（规划中）
+## 模块共享
 
-支持选择若干元素共享给他人/团队：输入共享码即可添加，控件全员可操作（可设只读）；一人可属多团队，任意桌面可混合放置不同团队的共享模块。
+支持选择若干元素共享给他人/团队：输入共享码即可添加，控件全员可操作（可设只读）；一人可属多团队，任意桌面可混合放置不同团队的共享模块（产品侧说明见 [docs/SideDesk-产品与开发者文档.md](docs/SideDesk-产品与开发者文档.md) §4.3）。
 
 ## 发布
 

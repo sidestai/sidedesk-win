@@ -44,6 +44,5 @@ Framework.RuntimeLog.Debug($"[LegacyTag] ...");                   // 单参（�
 
 ## 已知边界（跟踪于 GitHub Issues，异步操作）
 
-- 日志无用户出口、keyboard.log 无开关（UI 迭代解锁）
 - 60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）
 - 存量 ~320 处空 catch 未补痕（按文件触碰时渐进，见 conventions）

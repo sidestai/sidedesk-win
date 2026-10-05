@@ -8,7 +8,7 @@ on:
   # 为何必须带上 dev（#103）：dev 是实际集成分支，合并后不复验会漏。
   # 实测教训：某 PR 单独看 CI 全绿，与另一 PR 叠加后才越过冻结基线（#101），
   # 而 dev 上没有门禁，没人发现 —— 主干复验是「单 PR 绿 ≠ 合并后绿」的唯一兜底。
-  # 纯文档变更（*.md / docs/）跳过：四道门禁均不消费 markdown。
+  # 纯文档变更（*.md / docs/）跳过：八道门禁均不消费 markdown。
   push:
     branches: [main, dev]
     paths-ignore: ['**.md', 'docs/**']

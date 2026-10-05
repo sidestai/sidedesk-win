@@ -1,7 +1,7 @@
 # ADR-0011：UI 层组件化——补上缺失的应用架构层
 
 - 日期：2026-09-21
-- 状态：已实施中（Stage 1-3 完成；Stage 4 分批迁移中，4a 对话框群 / 4b 通知中心已落地；路线图见 #72）
+- 状态：已实施（Stage 1-5 完成；#72 路线图已关闭，4a 对话框群 / 4b 通知中心 / 4d 设置页 / 4e 卡片 / Stage 5 组合根配套均已落地——见 ADR-0025）
 - 关联：`docs/ui-componentization.md`（写法规范）；`src/SideDesk/ViewModels/`、`src/SideDesk/Controls/ThemedWindow.cs`、`src/SideDesk/Services/UI/DialogService.cs`
 
 ## 背景

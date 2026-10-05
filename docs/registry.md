@@ -33,7 +33,7 @@
 ## 校验
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1   # CI 第五道门禁，exit 0 才算过
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1   # CI 脚本门禁之一（清单见 AGENTS.md），exit 0 才算过
 ```
 
 常见红因：新增对象未登记；对象删除后表未清理；docRef 指向已删/改名文档。
