@@ -20,7 +20,7 @@
     },
     "http.*": {
       "provider": "host",
-      "summary": "受限 HTTP 族（ADR-0023：SSRF 黑名单 + 硬上限 + 审计；http.fetch 已实现）"
+      "summary": "受限 HTTP 族（ADR-0023：SSRF 黑名单 + 硬上限 + 审计；http.fetch 已实现）。不可信层另需逐主机出网白名单（ADR-0028）：未授权即 2009 恒拒"
     },
     "test.*": {
       "provider": "host",
@@ -29,6 +29,10 @@
     "pomodoro.state": {
       "provider": "pomodoro",
       "summary": "番茄钟状态事件流（event topic state）"
+    },
+    "dsh.state": {
+      "provider": "dsh",
+      "summary": "DSH 桌面版状态事件流（event topic state，探测/启动聚焦落点后发）"
     }
   }
 }

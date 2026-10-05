@@ -24,9 +24,6 @@ namespace SideDesk.Services;
 /// </summary>
 public class DataPollingService : IDisposable
 {
-    private static readonly Lazy<DataPollingService> _instance = new(() => new DataPollingService());
-    public static DataPollingService Instance => _instance.Value;
-
     /// <summary>数据项更新事件 (itemId, newValue)</summary>
     public event Action<string, string>? DataUpdated;
 
@@ -116,10 +113,12 @@ public class DataPollingService : IDisposable
         return "local";
     }
 
-    private DataPollingService()
+    /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造即订阅后端变量变更推送，
+    /// 故登记用工厂、延迟到首次取用（与原先首次经 Instance 取用时构造同语义）。</summary>
+    internal DataPollingService()
     {
         // 后端推送 data_variable_value_changed（外部程序经后端接口改了变量值）→ 本地立即生效
-        BackendWebSocketService.Instance.MessageReceived += OnBackendMessage;
+        Composition.AppContainer.Resolve<BackendWebSocketService>().MessageReceived += OnBackendMessage;
     }
 
     /// <summary>处理后端 WebSocket 推送的变量值变更消息</summary>
@@ -298,7 +297,7 @@ public class DataPollingService : IDisposable
         foreach (var item in GetAllItems())
             if (!string.IsNullOrEmpty(item.VarKey))
                 dict[item.VarKey!] = (item.Value ?? "--", item.Label ?? "", GetManualValue(item.VarKey!) != null);
-        foreach (var item in VariableSetService.Instance.GetItems())
+        foreach (var item in Composition.AppContainer.Resolve<VariableSetService>().GetItems())
             if (!string.IsNullOrEmpty(item.VarKey) && !dict.ContainsKey(item.VarKey!))
                 dict[item.VarKey!] = (item.Value ?? "--", item.Label ?? "", GetManualValue(item.VarKey!) != null);
         EnsureManualLoaded(CurrentDataScope());
@@ -413,7 +412,7 @@ public class DataPollingService : IDisposable
             var found = _items.FirstOrDefault(i => string.Equals(i.VarKey, varKey, StringComparison.OrdinalIgnoreCase));
             if (found != null) return found;
         }
-        return VariableSetService.Instance.FindItemByVarKey(varKey);
+        return Composition.AppContainer.Resolve<VariableSetService>().FindItemByVarKey(varKey);
     }
 
     /// <summary>广播外部数据项（如变量集虚拟项）的值更新，供订阅方（引用展示/格式渲染/信号灯）刷新</summary>
@@ -732,7 +731,7 @@ public class DataPollingService : IDisposable
     /// </summary>
     private async Task PollViaExtensionAsync(DataDashboardItem item, Settings? appSettings, bool forceLaunch)
     {
-        var ws = WebSocketServerService.Instance;
+        var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
         if (!ws.IsRunning || ws.ClientCount == 0)
         {
             Framework.RuntimeLog.Debug($"[DataPolling] ↷ \"{item.Label}\" extension fetch skipped: no extension connected");
@@ -948,7 +947,7 @@ public class DataPollingService : IDisposable
     {
         try
         {
-            var ws = WebSocketServerService.Instance;
+            var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
             if (!ws.IsRunning || ws.ClientCount == 0) return;
             var tasks = GetAllItems()
                 .Where(i => string.IsNullOrEmpty(i.ApiMethod) && !string.IsNullOrEmpty(i.TargetUrl) && !string.IsNullOrEmpty(i.Selector))
@@ -1255,7 +1254,7 @@ public class DataPollingService : IDisposable
         string args;
         if (mode == "headless")
         {
-            args = $"--headless=new --remote-debugging-port={port} --user-data-dir=\"{userDataDir}\" --no-first-run --no-default-browser-check --disable-extensions \"{url}\"";
+            args = $"--headless=new --user-agent=\"{FaviconService.NormalUserAgent}\" --remote-debugging-port={port} --user-data-dir=\"{userDataDir}\" --no-first-run --no-default-browser-check --disable-extensions \"{url}\""; // #51：headless 默认 UA 含 HeadlessChrome，部分站点边缘层直接 403
         }
         else
         {
@@ -1992,7 +1991,7 @@ public class DataPollingService : IDisposable
     /// 成功返回 true。用于点击数据项时直接展示取数页面（含登录态/报错现场），方便排查数据问题</summary>
     private static async Task<bool> RequestExtensionShowTabAsync(string url)
     {
-        var ws = WebSocketServerService.Instance;
+        var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
         if (!ws.IsRunning || ws.ClientCount == 0 || string.IsNullOrEmpty(url)) return false;
 
         var requestId = Guid.NewGuid().ToString("N");

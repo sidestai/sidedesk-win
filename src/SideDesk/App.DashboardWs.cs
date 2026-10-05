@@ -30,11 +30,11 @@ public partial class App : Application
                 case "getTeams": HandleGetTeams(clientId); return true;
                 case "getTasks":
                     // 扩展（重）连接后主动索取数据任务清单
-                    DataPollingService.Instance.PushTasksToExtensions();
+                    Composition.AppContainer.Resolve<DataPollingService>().PushTasksToExtensions();
                     return true;
                 case "showTabResult":
                     // 点击数据项时请扩展把匹配标签页切到前台的应答
-                    DataPollingService.Instance.HandleExtensionShowTabResult(
+                    Composition.AppContainer.Resolve<DataPollingService>().HandleExtensionShowTabResult(
                         (string?)obj["requestId"] ?? "", (bool?)obj["success"] ?? false);
                     return true;
                 default: return false;
@@ -66,7 +66,7 @@ public partial class App : Application
                     type = "browsersList",
                     browsers
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
             }
             catch (Exception ex)
             {
@@ -76,7 +76,7 @@ public partial class App : Application
                     type = "browsersList",
                     browsers = new List<object>()
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, errResponse);
             }
         }
 
@@ -85,7 +85,7 @@ public partial class App : Application
         {
             try
             {
-                var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                 var list = (teams ?? new List<Team>())
                     .Select(t => new { id = t.Id, name = t.Name })
                     .Cast<object>()
@@ -95,7 +95,7 @@ public partial class App : Application
                     type = "teamsList",
                     teams = list
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
             }
             catch (Exception ex)
             {
@@ -105,7 +105,7 @@ public partial class App : Application
                     type = "teamsList",
                     teams = new List<object>()
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, errResponse);
             }
         }
 
@@ -204,7 +204,7 @@ public partial class App : Application
                     foreach (var s in selectors)
                     {
                         bool available;
-                        try { available = await Services.DataVariableService.Instance.CheckAsync(s.VarKey, teamId); }
+                        try { available = await Composition.AppContainer.Resolve<Services.DataVariableService>().CheckAsync(s.VarKey, teamId); }
                         catch { available = true; }
                         if (!available)
                         {
@@ -227,7 +227,7 @@ public partial class App : Application
                         BrowserId = browserId,
                         ProfileId = profileId
                     };
-                    if (Services.DataPollingService.Instance.IsDuplicateSource(probe))
+                    if (Composition.AppContainer.Resolve<Services.DataPollingService>().IsDuplicateSource(probe))
                     {
                         await SendAddDashboardResult(clientId, false, null, null, $"same data source already added (same browser and profile): {s.TargetUrl}");
                         return;
@@ -311,7 +311,7 @@ public partial class App : Application
                 }
 
                 WindowConfigs.Save();
-                Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 // 面板重建须在 UI 线程执行（不等它 —— 这里只投递，返回值无意义）
                 _ = Dispatcher.BeginInvoke(new Action(() =>
                 {
@@ -340,7 +340,7 @@ public partial class App : Application
                 varKeys,
                 error
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>查找首个数据看板面板（含分组子面板），用于落扩展提交的展示卡片</summary>

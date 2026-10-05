@@ -31,6 +31,12 @@ public class VoiceHotkeyHookE2ETests : IDisposable
     /// <summary>钩子回调上报的按键序列（HookDiagnosticSink 收集，内存零 I/O）。</summary>
     private static readonly ConcurrentQueue<string> _seen = new();
 
+    /// <summary>GlobalHotkeyService 已按 ADR-0025 迁组合根（#270）；集成测试宿主没有 App.OnStartup 的装配，这里登记一次</summary>
+    static VoiceHotkeyHookE2ETests()
+    {
+        SideDesk.Composition.AppContainer.Register(() => new GlobalHotkeyService());
+    }
+
     public VoiceHotkeyHookE2ETests()
     {
         // 固定 RuntimeLog 落盘目录（集成测试既有隔离机制）——取证断言读本目录
@@ -48,7 +54,7 @@ public class VoiceHotkeyHookE2ETests : IDisposable
         // 泵线程上卸钩子 + 关派发器
         _pumpDispatcher?.Invoke(() =>
         {
-            GlobalHotkeyService.Instance.Stop();
+            SideDesk.Composition.AppContainer.Resolve<GlobalHotkeyService>().Stop();
             Dispatcher.CurrentDispatcher.InvokeShutdown();
         }, DispatcherPriority.Send);
         _pumpThread?.Join(3000);
@@ -70,8 +76,8 @@ public class VoiceHotkeyHookE2ETests : IDisposable
                     VoiceStartHotkey: "Ctrl+B",
                     VoiceStopHotkey: "Ctrl+B",
                     EnableWindowSwitchHotkey: false);
-            GlobalHotkeyService.Instance.VoiceStartRequested += () => started.TrySetResult(true);
-            GlobalHotkeyService.Instance.Start();
+            SideDesk.Composition.AppContainer.Resolve<GlobalHotkeyService>().VoiceStartRequested += () => started.TrySetResult(true);
+            SideDesk.Composition.AppContainer.Resolve<GlobalHotkeyService>().Start();
             _pumpReady.Set();
             Dispatcher.Run();
         });
@@ -79,7 +85,7 @@ public class VoiceHotkeyHookE2ETests : IDisposable
         _pumpThread.IsBackground = true;
         _pumpThread.Start();
         Assert.True(_pumpReady.WaitOne(10000), "泵线程未就绪");
-        Assert.True(GlobalHotkeyService.Instance.IsRunning, "钩子未安装");
+        Assert.True(SideDesk.Composition.AppContainer.Resolve<GlobalHotkeyService>().IsRunning, "钩子未安装");
 
         // ---- 测试基建注入 Ctrl+B（KeyboardInjector）----
         KeyboardInjector.SendCtrlB();

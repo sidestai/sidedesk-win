@@ -2,25 +2,65 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（25 条）
+## de（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -30,27 +70,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（25 条）
+## es（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -60,27 +147,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（25 条）
+## fr（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -90,27 +224,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（25 条）
+## it（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -120,27 +301,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（25 条）
+## ja（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -150,27 +378,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（25 条）
+## ko（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -180,27 +455,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（25 条）
+## pl（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -210,27 +532,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（25 条）
+## pt-BR（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -240,27 +609,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（25 条）
+## ru（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -270,27 +686,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（25 条）
+## tr（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -300,27 +763,74 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（25 条）
+## zh-TW（72 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
+| `agent.install.body` | 将执行：{0} | Will run: {0} |
+| `agent.install.claude` | 安装 Claude Code（npm -g） | Install Claude Code (npm -g) |
+| `agent.install.done` | 安装完成，重发一次任务即可使用 | Installed — send the task again to use it |
+| `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
+| `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
+| `agent.install.running` | 正在安装 {0}… | Installing {0}… |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
-| `nativePanel.cardDeclFailed` | 卡片 {0} 的声明不可用 | Card {0}: declaration unavailable |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.diagnostics` | 诊断 | Diagnostics |
+| `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
+| `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
+| `settings.diagnosticsExport` | 导出诊断包 | Export diagnostics |
+| `settings.diagnosticsExportFailed` | 导出失败：{0} | Export failed: {0} |
+| `settings.diagnosticsExported` | 已导出：{0} | Exported: {0} |
+| `settings.diagnosticsHint` | 报障时一键导出日志、版本、环境与插件清单 | Export logs, version, environment and plugin list when reporting a problem |
+| `settings.diagnosticsKeyboardLog` | 键盘事件日志 | Keyboard event log |
+| `settings.diagnosticsKeyboardLogHint` | 记录按键的 VK 键名（不含输入内容），默认开启 | Records VK key names only, never what you type (on by default) |
+| `settings.diagnosticsLogLevel` | 日志级别 | Log level |
+| `settings.diagnosticsLogLevelApplied` | 日志级别已切为 {0}（SIDESK_LOG_LEVEL 环境变量优先时以其为准） | Log level set to {0} (the SIDESK_LOG_LEVEL environment variable takes precedence) |
+| `settings.diagnosticsLogLevelHint` | 写入 app.log 的最低级别，排查问题时调低（默认 Info） | Minimum level written to app.log; lower it when troubleshooting (default Info) |
+| `settings.diagnosticsOpenLog` | 打开日志目录 | Open log folder |
+| `settings.moduleAuthConfirmSupersede` | 确认接管 | Confirm supersede |
+| `settings.moduleAuthConsumes` | 消费能力 | Consumes |
+| `settings.moduleAuthDenied` | 已拒绝（运行时恒拒） | Denied (denied at runtime) |
+| `settings.moduleAuthGrant` | 授予 | Grant |
+| `settings.moduleAuthGranted` | 已授权 | Authorized |
+| `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
+| `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthProvides` | 提供能力 | Provides |
+| `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
+| `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
+| `settings.moduleAuthSupersedeConfirmed` | 接管已确认：{0}（原提供方 {1}） | Supersede confirmed: {0} (previous provider {1}) |
+| `settings.moduleAuthSupersedeRevoked` | 接管已撤销：{0} | Supersede revoked: {0} |
+| `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
+| `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
+| `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
+| `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
+| `settings.s3Bucket` | S3 存储桶 | Bucket |
+| `settings.s3Endpoint` | S3 服务端点 | Endpoint |
+| `settings.s3Prefix` | 存储根前缀（可选） | Root prefix (optional) |
+| `settings.s3Region` | S3 区域 | Region |
+| `settings.s3SecretKey` | Secret Access Key | Secret Access Key |
+| `settings.s3SessionToken` | 会话令牌（可选） | Session token (optional) |
 | `settings.voiceEngine` | 识别引擎 | Recognition engine |
 | `settings.voiceEngineAuto` | 自动（推荐） | Auto (recommended) |
 | `settings.voiceEngineSapi` | 系统语音 | System speech |
@@ -330,5 +840,12 @@
 | `settings.voiceOutputInject` | 边说边打字（微信式） | Type as you speak (WeChat style) |
 | `settings.voiceOutputMode` | 出字位置 | Text output |
 | `settings.voiceOutputPaste` | 松手后粘贴（默认） | Paste on release (default) |
+| `settings.webdavPassword` | WebDAV 密码 | Password |
+| `settings.webdavUrl` | WebDAV 服务器地址 | Server address |
+| `settings.webdavUser` | WebDAV 用户名 | Username |
+| `sticky.pasteImageFailed` | 图片插入失败，请重试 | Failed to insert image. Please try again. |
+| `sticky.searchClear` | 清除搜索 | Clear search |
+| `sticky.searchNoMatch` | 没有匹配的便签 | No matching notes |
+| `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 

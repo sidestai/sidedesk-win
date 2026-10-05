@@ -228,7 +228,7 @@ public sealed class DailyActivitySource : IUiDataSource
     /// <summary>取数统一入口：screen=本地屏幕使用分钟，其他类型=服务端独立数据（缓存未命中返回 null）</summary>
     internal static double? MinutesFor(string? corpId, string type, DateTime date) => type == "screen"
         ? SideDesk.Windows.WindowUsageStats.GetActiveMinutesForDate(date)
-        : DailyActivityService.Instance.TryGetCachedValue(corpId, type, date);
+        : Composition.AppContainer.Resolve<DailyActivityService>().TryGetCachedValue(corpId, type, date);
 
     internal static string Format(string type, double minutes) => type == "screen"
         ? SideDesk.Windows.WindowUsageStats.FormatDuration(TimeSpan.FromMinutes(minutes), showSeconds: false)

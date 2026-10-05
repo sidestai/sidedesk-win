@@ -1,0 +1,17 @@
+<controls:ThemedWindow x:Class="SideDesk.Views.CdpTestResultWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:SideDesk.Controls"
+        Width="520" Height="400"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
+        Background="{DynamicResource BrushDialogBG}" Foreground="{DynamicResource BrushTextMain}">
+    <!--
+        CDP 连接自检结果窗（[UI-2] #72 Stage 4d 第十二批）：整改前是 SettingsWindow.xaml.cs 的
+        TestCdpConnection_Click 里命令式 new Window + TextBox 拼出来的，现改为独立 XAML 窗口；
+        标题与正文由调用方（数据看板页）构造时传入，窗口自身无逻辑。
+    -->
+    <TextBox x:Name="ResultBox" IsReadOnly="True" TextWrapping="Wrap"
+             VerticalScrollBarVisibility="Auto" Padding="12" BorderThickness="0"
+             Background="Transparent" Foreground="{DynamicResource BrushTextMain}"
+             FontFamily="Consolas, Microsoft YaHei" FontSize="12"/>
+</controls:ThemedWindow>

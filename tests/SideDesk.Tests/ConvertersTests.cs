@@ -10,21 +10,6 @@ namespace SideDesk.Tests
         private static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
         [Fact]
-        public void IntToString_NoFormat_ReturnsString()
-            => Assert.Equal("255", new IntToStringConverter().Convert(255, typeof(string), null, C));
-
-        [Fact]
-        public void IntToString_WithFormat_AppliesFormat()
-            => Assert.Equal("ff", new IntToStringConverter().Convert(255, typeof(string), "{0:x2}", C));
-
-        [Theory]
-        [InlineData("42", 42)]
-        [InlineData("abc", 0)]
-        [InlineData("", 0)]
-        public void IntToString_ConvertBack_ParsesOrZero(string input, int expected)
-            => Assert.Equal(expected, new IntToStringConverter().ConvertBack(input, typeof(int), null, C));
-
-        [Fact]
         public void Percent_Rounds()
             => Assert.Equal("13%", new PercentConverter().Convert(12.6, typeof(string), null, C));
 

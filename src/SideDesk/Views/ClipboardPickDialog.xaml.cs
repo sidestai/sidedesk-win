@@ -41,11 +41,12 @@ public partial class ClipboardPickDialog : Window
         {
             var item = candidates[i];
 
-            string icon = item.ContentType switch
+            // 图标语义名（UiIcons 取矢量图；红线 10 / issue #252）
+            string iconName = item.ContentType switch
             {
-                "Image" => "🖼️",
-                "File" => "📁",
-                _ => "📝"
+                "Image" => "image",
+                "File" => "folder",
+                _ => "notes"
             };
 
             string preview = item.Content;
@@ -55,16 +56,23 @@ public partial class ClipboardPickDialog : Window
 
             var label = new Emoji.Wpf.TextBlock
             {
-                Text = $"{icon}  {preview}",
+                Text = preview,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = (Brush)FindResource("BrushTextMain"),
                 ToolTip = item.Content.Length > 300 ? item.Content.Substring(0, 300) + "..." : item.Content
             };
 
+            // 图标 + 文本的水平面板（原来是拼进文本的前缀；图标改为矢量，随主题填色）
+            var content = new StackPanel { Orientation = Orientation.Horizontal };
+            var iconEl = SideDesk.Controls.UiIcons.Create(iconName, 14);
+            iconEl.Margin = new Thickness(0, 0, 6, 0);
+            content.Children.Add(iconEl);
+            content.Children.Add(label);
+
             var check = new CheckBox
             {
-                Content = label,
+                Content = content,
                 IsChecked = i == 0,
                 Margin = new Thickness(2, 5, 2, 5),
                 VerticalContentAlignment = VerticalAlignment.Center

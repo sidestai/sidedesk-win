@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Documents;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Controls;
@@ -16,6 +17,23 @@ namespace SideDesk;
 /// </summary>
 public partial class ExtensionEditorWindow
 {
+    /// <summary>动作类型表单的标题行：矢量图标 + 文案（图标用 InlineUIContainer 放进同一 TextBlock；红线 10 / issue #252）</summary>
+    private Emoji.Wpf.TextBlock Titled(string iconName, string textKey)
+    {
+        var tb = new Emoji.Wpf.TextBlock
+        {
+            Text = Framework.Lang.T(textKey),
+            FontSize = (double)FindResource("FontSizeSubtitle"),
+            FontWeight = FontWeights.Bold,
+            Foreground = (Brush)FindResource("BrushTextMain"),
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        var icon = UiIcons.Create(iconName, 16);
+        icon.Margin = new Thickness(0, 0, 6, 0);
+        tb.Inlines.InsertBefore(tb.Inlines.FirstInline, new InlineUIContainer(icon) { BaselineAlignment = BaselineAlignment.Center });
+        return tb;
+    }
+
     // ===== url =====
     private TextBox _fUrlBox = null!;
     private ComboBox _fBrowserCombo = null!;
@@ -181,14 +199,7 @@ public partial class ExtensionEditorWindow
     {
         // ---------- url ----------
         var urlForm = MakeForm("url");
-        urlForm.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "🌐 " + Framework.Lang.T("notification.openWebPage"),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
-            FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        urlForm.Children.Add(Titled("globe", "notification.openWebPage"));
         _fUrlBox = MakeInput("https://");
         AddField(urlForm, "advanced.urlLabel", _fUrlBox, "advanced.queryHint");
         _fBrowserCombo = MakeCombo();
@@ -216,14 +227,7 @@ public partial class ExtensionEditorWindow
 
         // ---------- exec ----------
         var execForm = MakeForm("exec");
-        execForm.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "🚀 " + Framework.Lang.T("advanced.typeExec"),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
-            FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        execForm.Children.Add(Titled("rocket", "advanced.typeExec"));
         _fPathBox = MakeInput();
         var pathDock = new DockPanel();
         var browseBtn = MakeGhostButton(Framework.Lang.T("advanced.browse"));
@@ -246,14 +250,7 @@ public partial class ExtensionEditorWindow
 
         // ---------- keys ----------
         var keysForm = MakeForm("keys");
-        keysForm.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "⌨️ " + Framework.Lang.T("advanced.typeKeys"),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
-            FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        keysForm.Children.Add(Titled("keyboard", "advanced.typeKeys"));
         keysForm.Children.Add(MakeLabel(Framework.Lang.T("advanced.keySequences")));
         keysForm.Children.Add(MakeHint(Framework.Lang.T("advanced.keyCaptureHint")));
         _fKeySeqPanel = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -289,14 +286,7 @@ public partial class ExtensionEditorWindow
 
         // ---------- paste ----------
         var pasteForm = MakeForm("paste");
-        pasteForm.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "📋 " + Framework.Lang.T("advanced.typePaste"),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
-            FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        pasteForm.Children.Add(Titled("clipboard", "advanced.typePaste"));
         _fPasteTextBox = MakeMultilineInput();
         AddField(pasteForm, "advanced.pasteContent", _fPasteTextBox);
         _fPasteModeCombo = MakeCombo(
@@ -311,14 +301,7 @@ public partial class ExtensionEditorWindow
 
         // ---------- script ----------
         var scriptForm = MakeForm("script");
-        scriptForm.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "🖥️ " + Framework.Lang.T("advanced.typeScript"),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
-            FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        scriptForm.Children.Add(Titled("monitor", "advanced.typeScript"));
         _fRuntimeCombo = MakeCombo("PowerShell", "CMD");
         AddField(scriptForm, "advanced.runtime", _fRuntimeCombo);
         _fScriptCodeBox = new TextBox
@@ -354,14 +337,7 @@ public partial class ExtensionEditorWindow
 
         // ---------- clipboard ----------
         var clipForm = MakeForm("clipboard");
-        clipForm.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "📎 " + Framework.Lang.T("advanced.typeClipboard"),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
-            FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        clipForm.Children.Add(Titled("paperclip", "advanced.typeClipboard"));
         _fClipboardTextBox = MakeMultilineInput();
         AddField(clipForm, "advanced.content", _fClipboardTextBox);
         _fClipNotifyCombo = MakeCombo(
@@ -371,14 +347,7 @@ public partial class ExtensionEditorWindow
 
         // ---------- search ----------
         var searchForm = MakeForm("search");
-        searchForm.Children.Add(new Emoji.Wpf.TextBlock
-        {
-            Text = "🔍 " + Framework.Lang.T("common.search"),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
-            FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
-            Margin = new Thickness(0, 0, 0, 12)
-        });
+        searchForm.Children.Add(Titled("search", "common.search"));
         _fSearchPresetCombo = MakeCombo("Google", "Bing", Framework.Lang.T("advanced.baidu"), "GitHub", Framework.Lang.T("common.custom"));
         _fSearchPresetCombo.SelectionChanged += (s, e) =>
         {
@@ -558,7 +527,7 @@ public partial class ExtensionEditorWindow
             {
                 try
                 {
-                    var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                    var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                     await Dispatcher.InvokeAsync(() =>
                     {
                         if (_teamCombo == null || _teamCombo.Items.Count > 1) return; // 已加载过，避免重复

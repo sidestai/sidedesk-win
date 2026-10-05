@@ -47,11 +47,14 @@ public sealed class PomodoroSource : IUiDataSource
                 return true;
 
             case "pm.ready":
-                value = s.Ready;
+                // if 求值按字符串 "true"（Ordinal）判——必须给 BoolStr 形态：bool.ToString()
+                // 是 "True"，Ordinal 比对恒不等，条件节点会被整棵丢弃。pm.ready/pm.failed
+                // 两个条件按钮因此自 P3 起从未渲染（issue #183）。同约定见 ScreenTimeSource。
+                value = BoolStr(s.Ready);
                 return true;
 
             case "pm.failed":
-                value = s.Failure != null;
+                value = BoolStr(s.Failure != null);
                 return true;
 
             case "pm.statusText":
@@ -70,8 +73,8 @@ public sealed class PomodoroSource : IUiDataSource
                         _ => Framework.Lang.T("nativePanel.focusing"),
                     };
                     value = s.IsRunning
-                        ? $"🍅 × {s.CompletedCount}  |  {modeText}"
-                        : $"🍅 × {s.CompletedCount}";
+                        ? $"× {s.CompletedCount}  |  {modeText}"
+                        : $"× {s.CompletedCount}";
                 }
                 return true;
 
@@ -80,4 +83,6 @@ public sealed class PomodoroSource : IUiDataSource
                 return false;
         }
     }
+
+    private static string BoolStr(bool b) => b ? "true" : "false";
 }

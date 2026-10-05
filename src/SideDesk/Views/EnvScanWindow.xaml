@@ -36,6 +36,9 @@
     <DockPanel Margin="20">
         <!-- 底部按钮：可用性由命令的 CanExecute 驱动，扫描中自动禁用 -->
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <!-- 兜底安装（#164）：常驻入口——noAgent 通知会消失，事后想装还能装 -->
+            <Button Content="{l:T agent.install.claude}" Command="{Binding InstallAgentCommand}"
+                    Margin="0,0,10,0" Padding="12,6" Style="{StaticResource StandardButtonStyle}" Cursor="Hand" />
             <Button Content="{l:T aienv.rescan}" Command="{Binding ScanCommand}" Margin="0,0,10,0"
                     Padding="12,6" Style="{StaticResource StandardButtonStyle}" Cursor="Hand" />
             <Button Content="{l:T aienv.copyReport}" Command="{Binding CopyReportCommand}"

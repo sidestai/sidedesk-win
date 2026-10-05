@@ -99,13 +99,13 @@ namespace SideDesk
             };
             var titleText = new Emoji.Wpf.TextBlock
             {
-                Text = "🤖 AI Chat",
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
+                Text = "AI Chat",
+                FontSize = 13, FontWeight = FontWeights.SemiBold,
                 Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(12, 8, 0, 2)
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 8, 0, 2)   // 图标由下方 Inlines 内联（红线 10 / issue #252）
             };
+            var titleIcon = SideDesk.Controls.UiIcons.Create("robot", 13); titleIcon.Margin = new Thickness(0, 0, 6, 0);
+            titleText.Inlines.InsertBefore(titleText.Inlines.FirstInline, new System.Windows.Documents.InlineUIContainer(titleIcon) { BaselineAlignment = System.Windows.BaselineAlignment.Center });
             var closeBtn = new Button
             {
                 Width = 26,
@@ -544,7 +544,7 @@ namespace SideDesk
             if (string.IsNullOrEmpty(modelId))
                 modelId = modelInfo.DefaultModelId;
 
-            string url = apiBase + "/v1/chat/completions";
+            string url = AIConfigManager.BuildChatCompletionsUrl(apiBase);
             // 注册表生效时（已登录）用服务端清单，否则内置工具（隐私模式）
             var tools = McpToolRegistryService.GetActiveToolDefinitions();
 
@@ -651,7 +651,7 @@ namespace SideDesk
             if (string.IsNullOrEmpty(modelId))
                 modelId = modelInfo.DefaultModelId;
 
-            string url = apiBase + "/v1/chat/completions";
+            string url = AIConfigManager.BuildChatCompletionsUrl(apiBase);
             Framework.RuntimeLog.Debug($"[AIChat] CallApiAsync request: POST {url}, model: {modelId}");
 
             var requestBody = new
@@ -738,7 +738,7 @@ namespace SideDesk
 
                 // 与 AIChatWebWindow 一致的参数：proxy 本机代理 / token 登录态 / theme 宿主主题
                 var app = (App)Application.Current;
-                var proxy = $"http://127.0.0.1:{Services.HttpServerService.Instance.CurrentPort}";
+                var proxy = $"http://127.0.0.1:{Composition.AppContainer.Resolve<Services.HttpServerService>().CurrentPort}";
                 var token = app.AppSettings.AccountToken ?? "";
                 var url = $"{Constants.URLs.FrontendBaseUrl}/#/ai-chat?proxy={Uri.EscapeDataString(proxy)}&token={Uri.EscapeDataString(token)}&theme={App.FrontendThemeParam}&lang={App.FrontendLangParam}&version={App.FrontendVersionParam}";
                 webView.CoreWebView2.Navigate(url);

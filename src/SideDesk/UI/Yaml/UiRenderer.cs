@@ -47,7 +47,7 @@ public static partial class UiRenderer
 
     public static readonly IReadOnlySet<string> RenderableTypes =
         new HashSet<string>(StringComparer.Ordinal)
-        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle", "SignalLightBoard", "Carousel", "RatioBar", "PieChart", "PomodoroTimer" };
+        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle", "SignalLightBoard", "Carousel", "RatioBar", "PieChart", "PomodoroTimer", "StickyBoard", "DeskNoteBoard", "TodoBoard", "WebView", "ClipboardBoard", "ClipboardHistoryBoard", "CheckInBoard", "EmployeeBoard", "PluginHost", "FriendBoard", "TimerBoard", "CountdownBoard", "FileAreaBoard", "List", "Badge", "CalendarGrid", "FileDrop" };
 
     // 日志分类 ui.yaml 须登记在 docs/registry.json 的 logCategories。
     // 分类名**必须写成调用点的字面量**（不能用 const 中转）：check-registry 的分类检测
@@ -125,7 +125,7 @@ public static partial class UiRenderer
             "Grid" => RenderGrid(node, ctx, source, here),
             "Section" => RenderSection(node, ctx, source, here),
             "Box" => RenderBox(node, ctx, source, here),
-            "SignalLightBoard" or "Carousel" or "RatioBar" or "PieChart" or "PomodoroTimer" or "Preset"
+            "SignalLightBoard" or "Carousel" or "RatioBar" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "DeskNoteBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard" or "List" or "Badge" or "CalendarGrid" or "FileDrop" or "Preset"
                 => RenderHostNode(node, ctx, source, path, here),
             "Repeat" => RenderRepeat(node, ctx, source, here),
             "Text" => RenderText(node, ctx, source, here),
@@ -326,7 +326,7 @@ public static partial class UiRenderer
         return bar;
     }
 
-    /// <summary>
+    /// <summary>把多个子元素包进一个纵向 StackPanel，间距只作用在项与项之间（Box/Repeat 共用）。</summary>
     private static UIElement Wrap(List<UIElement> parts, double spacing)
     {
         var box = new StackPanel();
@@ -340,8 +340,30 @@ public static partial class UiRenderer
 
     private static UIElement RenderText(UiNode node, Ctx ctx, string source, string here)
     {
+        // emoji: true → Emoji.Wpf.TextBlock（彩色 emoji）。**这是构建期决定**（选哪个控件），
+        // 与 wrap/trim 同类，故走 StructuralProp：写成绑定会记日志，而不是静默退化成普通 TextBlock。
+        //
+        // 为什么 opt-in 而不是一律换掉：① 已验收卡片（每日活跃/系统监控/屏幕时长…）的渲染路径要
+        // 逐像素不变；② Emoji.Wpf.TextBlock **遮蔽**了 Text 依赖属性（自有同名 DP），写基类那个
+        // 属性不会上屏 —— 文本必须经 writeText 回调落到控件自己的属性上（见 ApplyTextProps）。
+        if (StructuralProp(node, "emoji", here) == "true")
+        {
+            var emojiTb = new Emoji.Wpf.TextBlock();
+            ApplyTextProps(node, ctx, here, emojiTb, v => emojiTb.Text = v);
+            return emojiTb;
+        }
         var tb = new TextBlock();
-        ApplyValueSlot(node, "text", ctx, here, v => tb.Text = v);
+        ApplyTextProps(node, ctx, here, tb, v => tb.Text = v);
+        return tb;
+    }
+
+    /// <summary>
+    /// Text 的属性应用（两种文本控件共用）。<paramref name="writeText"/> 由调用方给 ——
+    /// <see cref="Emoji.Wpf.TextBlock"/> 遮蔽了 <c>Text</c> 依赖属性，只有调用方知道该写到哪个属性上。
+    /// </summary>
+    private static void ApplyTextProps(UiNode node, Ctx ctx, string here, TextBlock tb, Action<string> writeText)
+    {
+        ApplyValueSlot(node, "text", ctx, here, writeText);
         ApplyBrush(node, "color", ctx, tb, TextBlock.ForegroundProperty, TextColorFallback(node, ctx));
         ApplyFontSize(node, "size", ctx, tb, TextBlock.FontSizeProperty, TextSizeFallback(node, ctx));
         if (Prop(node, "wrap") == "true") tb.TextWrapping = TextWrapping.Wrap;
@@ -369,7 +391,6 @@ public static partial class UiRenderer
             };
         });
         ApplyCommon(tb, node, ctx, here);
-        return tb;
     }
 
     private static UIElement RenderButton(UiNode node, Ctx ctx, string source, string here)

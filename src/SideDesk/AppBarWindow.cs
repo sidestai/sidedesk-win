@@ -78,14 +78,19 @@ namespace SideDesk
             var data = CreateAppBarData(hwnd);
             data.uCallbackMessage = _callbackMessageId;
             NativeMethods.SHAppBarMessage(AppBarMessage.ABM_NEW, ref data);
-            
+
             Framework.RuntimeLog.Debug($"[AppBar] ABM_NEW registered - hwnd={hwnd}");
             LogEvent($"AppBarRegistered - hwnd={hwnd}");
 
             IsAppBarRegistered = true;
+            _lastSetPosRc = null; // 新注册：band 尚未建立，首次 SETPOS 不可跳过
 
             // 设置位置
             PositionAppBar();
+
+            // 注册落定自查：插拔屏时 explorer 任务栏重建可能滞后于拓扑变化，注册瞬间 rcWork 短暂
+            // 等于整屏（实测接电视时 B=1440），侧栏按全高注册盖住任务栏；shell 落定后补算一次自愈
+            StartSettleWatch();
 
             // 添加消息 Hook
             _hwndSource.AddHook(AppBarWndProc);
@@ -108,6 +113,8 @@ namespace SideDesk
             // 启动常驻置顶看门狗：Win+D 摘除 topmost 不伴随任何窗口消息（实测 #52），
             // 事件触发点（WINDOWPOSCHANGED/ABN_POSCHANGED）可能永远等不到，周期自检兜底
             StartTopmostWatchdog();
+
+            SubscribeShellWatcher(); // shell 可观测性接线拆至 AppBarWindow.Shell.cs
         }
 
         /// <summary>
@@ -117,8 +124,14 @@ namespace SideDesk
         {
             if (!IsAppBarRegistered) return;
 
+            UnsubscribeShellWatcher();
             _topmostWatchdog?.Stop();
             _topmostWatchdog = null;
+            _posChangedTimer?.Stop();
+            _posChangedTimer = null;
+            _settleTimer?.Stop();
+            _settleTimer = null;
+            _lastSetPosRc = null;
 
             Framework.RuntimeLog.Debug($"[AppBar] UnregisterAppBar called");
             LogEvent("AppBarUnregister");
@@ -139,105 +152,6 @@ namespace SideDesk
 
             _registeredHwnd = IntPtr.Zero;
             IsAppBarRegistered = false;
-        }
-
-        /// <summary>
-        /// 重新计算并应用 AppBar 位置
-        /// </summary>
-        public void PositionAppBar()
-        {
-            if (!IsAppBarRegistered) return;
-            if (_isPositioning) return; // 防止重入
-
-            try
-            {
-                _isPositioning = true;
-
-                var hwnd = new WindowInteropHelper(this).Handle;
-                var (monitorHandle, monitor) = GetTargetMonitorEx();
-
-                // 使用 rcMonitor（完整显示器区域）计算左右边界
-                // 使用 rcWork 的上下边界（避开任务栏）
-                var monitorRect = monitor.rcMonitor;
-                var workArea = monitor.rcWork;
-
-                // 先取目标屏 DPI：AppBarWidth 为逻辑像素(DIP)恒定，注册给系统的物理宽度 = DIP * 该屏缩放，
-                // 保证高 DPI 屏上逻辑宽度不缩小（否则 150% 屏内容/字体被挤压）
-                GetMonitorDpi(monitorHandle, out double dpiX, out double dpiY);
-                double scaleX = dpiX / 96.0;
-                double scaleY = dpiY / 96.0;
-                int appBarWidthPhysical = (int)Math.Round(AppBarWidth * scaleX);
-
-                Framework.RuntimeLog.Debug($"[AppBar] Monitor: L={monitorRect.Left} T={monitorRect.Top} R={monitorRect.Right} B={monitorRect.Bottom}");
-                Framework.RuntimeLog.Debug($"[AppBar] WorkArea: L={workArea.Left} T={workArea.Top} R={workArea.Right} B={workArea.Bottom}");
-
-                // 计算 AppBar 占用区域（物理像素）
-                var data = CreateAppBarData(hwnd);
-                data.uEdge = DockSide == DockEdge.Left ? AppBarEdge.ABE_LEFT : AppBarEdge.ABE_RIGHT;
-
-                if (DockSide == DockEdge.Left)
-                {
-                    data.rc.Left = monitorRect.Left;
-                    data.rc.Top = workArea.Top;
-                    data.rc.Right = monitorRect.Left + appBarWidthPhysical;
-                    data.rc.Bottom = workArea.Bottom;
-                }
-                else
-                {
-                    data.rc.Left = monitorRect.Right - appBarWidthPhysical;
-                    data.rc.Top = workArea.Top;
-                    data.rc.Right = monitorRect.Right;
-                    data.rc.Bottom = workArea.Bottom;
-                }
-
-                Framework.RuntimeLog.Debug($"[AppBar] Before QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
-
-                // 保存期望矩形：当系统 AppBar 协调失败返回无效矩形时用于回退，
-                // 避免窗口停留在初始的居中大尺寸位置
-                RECT expectedRc = data.rc;
-
-                // 查询并设置位置
-                NativeMethods.SHAppBarMessage(AppBarMessage.ABM_QUERYPOS, ref data);
-                Framework.RuntimeLog.Debug($"[AppBar] After QUERYPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
-
-                NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
-                Framework.RuntimeLog.Debug($"[AppBar] After SETPOS: L={data.rc.Left} T={data.rc.Top} R={data.rc.Right} B={data.rc.Bottom}");
-
-                // 系统返回无效矩形时回退到期望矩形，确保窗口仍停靠到屏幕边缘
-                if (data.rc.Width <= 0 || data.rc.Height <= 0)
-                {
-                    Framework.RuntimeLog.Debug("[AppBar] SETPOS returned invalid rect, falling back to expected rect");
-                    LogEvent($"PositionAppBar fallback - expected L={expectedRc.Left} T={expectedRc.Top} R={expectedRc.Right} B={expectedRc.Bottom}");
-                    data.rc = expectedRc;
-                    // 回退矩形必须重新注册给系统，否则工作区不会为 AppBar 保留空间，
-                    // 最大化窗口将占满整屏并覆盖侧边栏（副屏坐标异常时易触发）
-                    NativeMethods.SHAppBarMessage(AppBarMessage.ABM_SETPOS, ref data);
-                }
-
-                Framework.RuntimeLog.Debug($"[AppBar] DPI: {dpiX}x{dpiY}, Scale: {scaleX}x{scaleY}");
-
-                // 移动窗口到 AppBar 位置（转换为 WPF 逻辑像素）
-                double newLeft = data.rc.Left / scaleX;
-                double newTop = data.rc.Top / scaleY;
-                double newWidth = data.rc.Width / scaleX;
-                double newHeight = data.rc.Height / scaleY;
-                Framework.RuntimeLog.Debug($"[AppBar] Window pos: Left={newLeft} Top={newTop} Width={newWidth} Height={newHeight}");
-
-                UnlockPosition();
-                this.Left = newLeft;
-                this.Top = newTop;
-                this.Width = newWidth;
-                this.Height = newHeight;
-                LockPosition();
-
-                // 位置重算后宽度已恢复为 AppBarWidth，同步重置悬停展开标记，
-                // 避免分辨率变化等场景下标记与真实宽度不一致导致后续收回失效
-                _isHoverExpanded = false;
-            }
-            finally
-            {
-                _isPositioning = false;
-            }
         }
 
         /// <summary>
@@ -318,9 +232,9 @@ namespace SideDesk
         }
 
         #endregion
-        
+
         #region Logging
-        
+
         /// <summary>
         /// 记录窗口事件到日志
         /// </summary>
@@ -330,55 +244,25 @@ namespace SideDesk
             {
                 string timestamp = DateTime.Now.ToString("HH:mm:ss.fff");
                 string logLine = $"[{timestamp}] [AppBarWindow] {eventName} - Title={Title}, Handle={new System.Windows.Interop.WindowInteropHelper(this).Handle}";
-                
+
                 Framework.RuntimeLog.Debug(logLine);
-                
+
                 // 写入文件日志
                 string logDir = System.IO.Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "SideDesk",
                     "Logs");
                 System.IO.Directory.CreateDirectory(logDir);
-                
+
                 string logFile = System.IO.Path.Combine(logDir, "window.log");
                 System.IO.File.AppendAllText(logFile, logLine + Environment.NewLine);
             }
             catch { }
         }
-        
+
         #endregion
 
         #region Private Methods
-
-        /// <summary>
-        /// 判断"当前全屏的应用"（前台窗口）是否与自身 AppBar 在同一显示器——
-        /// ABN_FULLSCREENAPP 是全局通知，不分屏；副屏放全屏视频时主屏侧栏不应让位。
-        /// 以两窗口各自所在的显示器句柄做同源比较。
-        /// </summary>
-        private bool IsFullscreenAppOnMyMonitor(IntPtr myHwnd)
-        {
-            try
-            {
-                var fg = NativeMethods.GetForegroundWindow();
-                if (fg == IntPtr.Zero || fg == myHwnd) return false; // 自己不可能是全屏触发者
-                // 显示桌面/任务视图的 shell 全屏宿主（explorer 进程，如「任务切换」窗）不算全屏应用：
-                // 第二次 Win+D 恢复窗口时伴随 ABN_FULLSCREENAPP(entering)（实测 #52），误判会让侧栏沉底数秒
-                NativeMethods.GetWindowThreadProcessId(fg, out uint fgPid);
-                if (fgPid != 0)
-                {
-                    try
-                    {
-                        var fgProc = System.Diagnostics.Process.GetProcessById((int)fgPid).ProcessName;
-                        if (fgProc.Equals("explorer", StringComparison.OrdinalIgnoreCase)) return false;
-                    }
-                    catch { /* 进程已退出等：继续按显示器比较判断 */ }
-                }
-                var fgMon = NativeMethods.MonitorFromWindow(fg, NativeMethods.MONITOR_DEFAULTTONEAREST);
-                var myMon = NativeMethods.MonitorFromWindow(myHwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
-                return fgMon != IntPtr.Zero && fgMon == myMon;
-            }
-            catch { return false; }   // 判断失败视为不同屏（保守：不让位，保持侧栏可见）
-        }
 
         /// <summary>
         /// 屏幕扫描版全屏检测：本屏是否存在覆盖 ≥95% 显示器区域的可见窗口（游戏/全屏视频）。
@@ -443,6 +327,8 @@ namespace SideDesk
                 NativeMethods.SetWindowPos(hwnd, HwndConstants.HWND_BOTTOM, 0, 0, 0, 0,
                     SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
                 _fullscreenYielded = true;
+                var cls = new System.Text.StringBuilder(64); NativeMethods.GetClassName(trigger, cls, 64);
+                Framework.RuntimeLog.Info("AppBar", $"全屏让位：沉底（trigger hwnd={trigger} class={cls}）"); // #124：让位升 INFO 并记触发窗类名（区分游戏/视频/自查路径）
             }
             finally { _allowZOrderChange = false; }
         }
@@ -460,7 +346,7 @@ namespace SideDesk
             _fullscreenYielded = false;
             _yieldTriggerHwnd = IntPtr.Zero;   // 让位结束：清触发窗，看门狗不再据此判活（#52）
             _yieldInvalidTicks = 0;
-            Framework.RuntimeLog.Debug("[AppBar] 全屏让位结束（退出通知或看门狗自检），恢复常驻置顶");
+            Framework.RuntimeLog.Info("AppBar", "全屏让位结束（退出通知或看门狗自检），恢复常驻置顶");
             LogEvent("FullscreenYieldRestored");
         }
 
@@ -511,10 +397,14 @@ namespace SideDesk
                 switch (notify)
                 {
                     case AppBarNotify.ABN_POSCHANGED:
-                        // 不自动重新定位，避免无限循环
-                        // 原 SidebarDiagnostics 项目也禁用了此处理；
-                        // 但 Win+D 显示桌面会伴随此通知（实测约 100ms 后到达），顺带自检 topmost 位
+                        // Win+D 显示桌面会伴随此通知（实测约 100ms 后到达），顺带自检 topmost 位
                         EnsureTopmost(hwnd);
+                        // shell 工作区变化（任务栏重建/移动、其他 appbar 增减）：防抖后重定位。
+                        // 原项目为避免自激循环直接禁用重定位，结果插拔屏撞上陈旧工作区（explorer
+                        // 任务栏重建滞后于拓扑变化，rcWork 短暂等于整屏）时全高 band 永不自愈、
+                        // 盖住任务栏（实测接电视）；现配合 SameRect 跳过重复 SETPOS 注册，循环收敛
+                        Framework.RuntimeLog.Debug("[AppBar] ABN_POSCHANGED received, scheduling reposition");
+                        SchedulePositionRefresh();
                         break;
 
                     case AppBarNotify.ABN_FULLSCREENAPP:
@@ -524,7 +414,11 @@ namespace SideDesk
                         // 决策收敛到 AppBarFullscreenPolicy（与启动自查共用，两路行为一致，fixes #35）；
                         // 退出通知可能不来（如 Win+D 最小化游戏时实测缺席）→ 看门狗让位自检兜底恢复（#52）
                         bool fullscreenEntering = lParam.ToInt64() != 0;
-                        switch (AppBarFullscreenPolicy.Decide(fullscreenEntering, IsFullscreenAppOnMyMonitor(hwnd), _fullscreenYielded))
+                        bool onMyMonitor = IsFullscreenAppOnMyMonitor(hwnd);
+                        var action = AppBarFullscreenPolicy.Decide(fullscreenEntering, onMyMonitor, _fullscreenYielded);
+                        if (action != AppBarFullscreenAction.None) // #124：迁移升 INFO 取证（此前全程 DEBUG 不落盘）；None（异屏全屏等常态）静默防刷屏
+                            Framework.RuntimeLog.Info("AppBar", $"ABN entering={fullscreenEntering} onMyMonitor={onMyMonitor} yielded={_fullscreenYielded} → {action}");
+                        switch (action)
                         {
                             case AppBarFullscreenAction.Yield:
                                 // 通知路径由前台全屏窗触发，触发窗取前台窗（#52 判活依据）
@@ -575,48 +469,6 @@ namespace SideDesk
             return IntPtr.Zero;
         }
 
-
-        /// <summary>返回目标显示器的句柄+信息（句柄用于查该屏 DPI，保证 DPI 与坐标同源）。</summary>
-        private (IntPtr handle, MONITORINFO info) GetTargetMonitorEx()
-        {
-            var monitors = new List<(IntPtr handle, MONITORINFO info)>();
-
-            NativeMethods.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMonitor, IntPtr hdc, ref RECT pRect, int dwData) =>
-            {
-                var info = new MONITORINFO();
-                info.cbSize = Marshal.SizeOf<MONITORINFO>();
-                NativeMethods.GetMonitorInfo(hMonitor, ref info);
-                monitors.Add((hMonitor, info));
-                return true;
-            }, 0);
-
-            // 按主显示器优先排序
-            var sorted = monitors.OrderByDescending(m => m.info.dwFlags & 1).ToList();
-
-            int index = Math.Min(ScreenIndex, sorted.Count - 1);
-            return sorted[index];
-        }
-
-        private MONITORINFO GetTargetMonitor() => GetTargetMonitorEx().info;
-
-        /// <summary>查询指定显示器句柄的 DPI。必须传入与坐标同源的 monitor 句柄（见 GetTargetMonitorEx），
-        /// 不可再按 ScreenIndex 独立枚举——枚举顺序不保证与排序后的目标屏一致，异 DPI 多屏下会取错屏导致定位错乱。</summary>
-        private void GetMonitorDpi(IntPtr hMonitor, out double dpiX, out double dpiY)
-        {
-            dpiX = 96;
-            dpiY = 96;
-
-            try
-            {
-                NativeMethods.GetDpiForMonitor(hMonitor, 0 /* MDT_EFFECTIVE_DPI */, out uint dx, out uint dy);
-                dpiX = dx;
-                dpiY = dy;
-            }
-            catch
-            {
-                // 回退到 96 DPI
-            }
-        }
 
         #endregion
     }

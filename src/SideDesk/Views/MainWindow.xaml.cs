@@ -63,8 +63,8 @@ namespace SideDesk
             Loaded += MainWindow_Loaded;
 
             // 未读红点：通知中心数据变化（新增/已读/清空/移除）时刷新更多按钮与「通知中心」菜单项的未读标记
-            Services.NotificationService.Instance.HistoryChanged += OnNotificationHistoryChanged;
-            Closed += (s, e) => Services.NotificationService.Instance.HistoryChanged -= OnNotificationHistoryChanged;
+            Composition.AppContainer.Resolve<Services.NotificationService>().HistoryChanged += OnNotificationHistoryChanged;
+            Closed += (s, e) => Composition.AppContainer.Resolve<Services.NotificationService>().HistoryChanged -= OnNotificationHistoryChanged;
             // 气泡浮窗随属主关闭（避免主窗口关了浮窗还悬在屏幕上）
             Closed += (s, e) => { try { _bubbleWindow?.Close(); } catch { /* 已关闭则忽略 */ } _bubbleWindow = null; };
 
@@ -344,7 +344,7 @@ namespace SideDesk
         /// </summary>
         private void UpdateUnreadBadge()
         {
-            var visibility = Services.NotificationService.Instance.UnreadCount > 0
+            var visibility = Composition.AppContainer.Resolve<Services.NotificationService>().UnreadCount > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             if (moreUnreadDot != null) moreUnreadDot.Visibility = visibility;
@@ -780,280 +780,19 @@ namespace SideDesk
 
         private void ImportShare_Click(object sender, RoutedEventArgs e)
         {
-            ShowImportShareDialog();
-        }
-
-        /// <summary>
-        /// 导入分享对话框：两步流程。
-        /// 步骤1：输入短码 → 查询预览信息展示给用户；
-        /// 步骤2：用户确认 → 执行导入。
-        /// </summary>
-        private void ShowImportShareDialog()
-        {
             var app = (App)Application.Current;
             if (string.IsNullOrEmpty(app.AppSettings?.AccountToken))
             {
-                ThemedMessageBox.Show(this, Framework.Lang.T(Framework.Lang.T("nativePanel.loginRequiredImportShare")), Framework.Lang.T("common.notice"));
+                ThemedMessageBox.Show(this, Framework.Lang.T("nativePanel.loginRequiredImportShare"), Framework.Lang.T("common.notice"));
                 return;
             }
 
-            var dialog = new Window
-            {
-                Title = Framework.Lang.T("cloudDrive.importShare"),
-                Width = 400,
-                SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = this,
-                ResizeMode = ResizeMode.NoResize,
-                WindowStyle = WindowStyle.None,
-                AllowsTransparency = true,
-                Background = System.Windows.Media.Brushes.Transparent,
-                ShowInTaskbar = false
-            };
-
-            var root = new Border
-            {
-                Background = (System.Windows.Media.Brush)TryFindResource("BrushDialogBG"),
-                BorderBrush = (System.Windows.Media.Brush)TryFindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.ThemeTokens.Radius(10)
-            };
-
-            var outerStack = new StackPanel();
-
-            // ===== 标题栏 =====
-            var titleBar = new Grid { Background = System.Windows.Media.Brushes.Transparent };
-            titleBar.MouseLeftButtonDown += (s, e) =>
-            {
-                if (e.OriginalSource is Button) return;
-                if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed) dialog.DragMove();
-            };
-            var titleText = new TextBlock
-            {
-                Text = Framework.Lang.T("cloudDrive.importShare"),
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(16, 12, 0, 12)
-            };
-            titleBar.Children.Add(titleText);
-            var closeBtn = new Button
-            {
-                Content = "\u2715",
-                Width = 26, Height = 26, FontSize = 11,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 10, 0),
-                Style = (Style)TryFindResource("GhostButtonStyle"),
-                Cursor = System.Windows.Input.Cursors.Hand
-            };
-            closeBtn.Click += (s, e) => dialog.Close();
-            titleBar.Children.Add(closeBtn);
-            outerStack.Children.Add(titleBar);
-
-            // ===== 步骤1：输入区域 =====
-            var inputArea = new StackPanel { Margin = new Thickness(16, 0, 16, 0) };
-            inputArea.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.T("settings.enterTheShareShort"),
-                FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
-                Margin = new Thickness(0, 0, 0, 6)
-            });
-            var inputRow = new Grid();
-            inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var inputBox = new TextBox
-            {
-                FontSize = 13,
-                Padding = new Thickness(8, 6, 8, 6),
-                BorderThickness = new Thickness(1),
-                BorderBrush = (System.Windows.Media.Brush)TryFindResource("BrushBorder"),
-                Background = (System.Windows.Media.Brush)TryFindResource("BrushInputBG"),
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextMain"),
-                CaretBrush = (System.Windows.Media.Brush)TryFindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            Grid.SetColumn(inputBox, 0);
-            var lookupBtn = new Button
-            {
-                Content = Framework.Lang.T("common.query"),
-                Width = 64,
-                Margin = new Thickness(8, 0, 0, 0),
-                Style = (Style)TryFindResource("StandardButtonStyle"),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                IsDefault = true
-            };
-            Grid.SetColumn(lookupBtn, 1);
-            inputRow.Children.Add(inputBox);
-            inputRow.Children.Add(lookupBtn);
-            inputArea.Children.Add(inputRow);
-            outerStack.Children.Add(inputArea);
-
-            // ===== 步骤2：预览信息区域（初始隐藏）=====
-            var previewArea = new Border
-            {
-                Margin = new Thickness(16, 12, 16, 0),
-                Padding = new Thickness(12),
-                BorderThickness = new Thickness(1),
-                BorderBrush = (System.Windows.Media.Brush)TryFindResource("BrushBorder"),
-                CornerRadius = Services.ThemeTokens.Radius(6),
-                Background = (System.Windows.Media.Brush)TryFindResource("BrushInputBG"),
-                Visibility = Visibility.Collapsed
-            };
-            var previewStack = new StackPanel();
-            var previewTitle  = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextMain"),
-                Margin = new Thickness(0, 0, 0, 4) };
-            var previewType   = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
-                Margin = new Thickness(0, 0, 0, 2) };
-            var previewMode   = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec"),
-                Margin = new Thickness(0, 0, 0, 2) };
-            var previewCount  = new TextBlock { FontSize = 12,
-                Foreground = (System.Windows.Media.Brush)TryFindResource("BrushTextSec") };
-            previewStack.Children.Add(previewTitle);
-            previewStack.Children.Add(previewType);
-            previewStack.Children.Add(previewMode);
-            previewStack.Children.Add(previewCount);
-            previewArea.Child = previewStack;
-            outerStack.Children.Add(previewArea);
-
-            // ===== 底部按钮 =====
-            var btnPanel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(16, 12, 16, 16)
-            };
-            var cancelBtn = new Button
-            {
-                Content = Framework.Lang.T("common.cancel"),
-                Width = 72,
-                Margin = new Thickness(0, 0, 10, 0),
-                Style = (Style)TryFindResource("StandardButtonStyle"),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                IsCancel = true
-            };
-            cancelBtn.Click += (s, e) => dialog.Close();
-            var importBtn = new Button
-            {
-                Content = Framework.Lang.T("nativePanel.confirmImport"),
-                Width = 88,
-                Style = (Style)TryFindResource("PrimaryButtonStyle"),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                IsEnabled = false   // 查询成功后才激活
-            };
-            btnPanel.Children.Add(cancelBtn);
-            btnPanel.Children.Add(importBtn);
-            outerStack.Children.Add(btnPanel);
-
-            root.Child = outerStack;
-            dialog.Content = root;
-
-            // 缓存预览结果，供导入步骤使用
-            string cachedCode = "";
-            string cachedShareLevel = "";
-
-            // ===== 步骤1：查询 =====
-            lookupBtn.Click += async (_, _) =>
-            {
-                string input = inputBox.Text.Trim();
-                if (string.IsNullOrEmpty(input)) return;
-
-                string code = input;
-                if (input.Contains("/s/"))
-                {
-                    var parts = input.Split("/s/");
-                    if (parts.Length > 1) code = parts[1].Trim().TrimEnd('/');
-                }
-                Framework.RuntimeLog.Debug($"[ImportShare] user input: '{input}' -> code: '{code}'");
-
-                lookupBtn.IsEnabled = false;
-                lookupBtn.Content = Framework.Lang.T("nativePanel.querying");
-                previewArea.Visibility = Visibility.Collapsed;
-                importBtn.IsEnabled = false;
-                try
-                {
-                    var token = app.AppSettings.AccountToken;
-                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-                    string previewUrl = $"{Constants.URLs.ServerBaseUrl}/api/sidebar/share/{Uri.EscapeDataString(code)}";
-                    Framework.RuntimeLog.Debug($"[ImportShare] preview request: GET {previewUrl}");
-                    using var req = new HttpRequestMessage(HttpMethod.Get, previewUrl);
-                    req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
-                    using var resp = await Services.HttpLog.SendAsync(http, req);
-                    string json = await resp.Content.ReadAsStringAsync();
-                    Framework.RuntimeLog.Debug($"[ImportShare] preview response HTTP {(int)resp.StatusCode}: {json}");
-                    var root2 = Newtonsoft.Json.Linq.JObject.Parse(json);
-
-                    if (root2["code"]?.ToObject<int>() != 200)
-                    {
-                        string errMsg = root2["msg"]?.ToString() ?? Framework.Lang.T("nativePanel.shareExpiredOrMissing");
-                        Framework.RuntimeLog.Debug($"[ImportShare] preview failed: {errMsg}");
-                        ThemedMessageBox.Show(dialog, errMsg, Framework.Lang.T(Framework.Lang.T("screenTime.queryFailed")));
-                        return;
-                    }
-
-                    var d = root2["data"]!;
-                    string shareLevel = d["shareLevel"]?.ToString() ?? "bar";
-                    string shareMode  = d["shareMode"]?.ToString() ?? "copy";
-                    string barTitle   = d["barTitle"]?.ToString() ?? Framework.Lang.T("settings.untitledWindow");
-                    string itemType   = d["itemType"]?.ToString() ?? "";
-                    string itemTitle  = d["itemTitle"]?.ToString() ?? "";
-                    int    itemCount  = d["itemCount"]?.ToObject<int>() ?? 0;
-
-                    // itemTitle 若为空用 itemType 兜底
-                    string displayName = !string.IsNullOrEmpty(itemTitle) ? itemTitle
-                                       : !string.IsNullOrEmpty(itemType)  ? itemType
-                                       : barTitle;
-                    Framework.RuntimeLog.Debug($"[ImportShare] preview ok: shareLevel={shareLevel}, shareMode={shareMode}, barTitle={barTitle}, itemTitle={itemTitle}, itemType={itemType}");
-
-                    // 填充预览区
-                    previewTitle.Text = shareLevel == "item" ? displayName : barTitle;
-                    previewType.Text  = shareLevel == "item"
-                        ? Framework.Lang.TF("nativePanel.typeModuleWindow", itemType, barTitle)
-                        : Framework.Lang.TF("nativePanel.typeWindowModulesIn", itemCount);
-                    previewMode.Text  = Framework.Lang.TF("nativePanel.shareMode", shareMode == "copy" ? Framework.Lang.T("settings.shareModeCopyHint") : Framework.Lang.T("nativePanel.referenceLiveDataHint"));
-                    previewCount.Text = shareLevel == "bar" ? "" : "";
-                    previewCount.Visibility = Visibility.Collapsed;
-                    previewArea.Visibility = Visibility.Visible;
-
-                    // 缓存给导入步骤
-                    cachedCode       = code;
-                    cachedShareLevel = shareLevel;
-                    importBtn.IsEnabled = true;
-                }
-                catch (Exception ex)
-                {
-                    Framework.RuntimeLog.Debug($"[ImportShare] preview error: {ex.Message}");
-                    ThemedMessageBox.Show(dialog, Framework.Lang.TF("nativePanel.queryFailed", ex.Message), Framework.Lang.T("common.error"));
-                }
-                finally
-                {
-                    lookupBtn.IsEnabled = true;
-                    lookupBtn.Content = Framework.Lang.T("common.query");
-                }
-            };
-
-            // ===== 步骤2：确认导入 =====
-            importBtn.Click += async (_, _) =>
-            {
-                if (string.IsNullOrEmpty(cachedCode)) return;
-                importBtn.IsEnabled = false;
-                importBtn.Content = Framework.Lang.T("nativePanel.importing");
-                try
-                {
-                    await DoImportShareAsync(cachedCode, cachedShareLevel, dialog);
-                }
-                finally
-                {
-                    importBtn.IsEnabled = true;
-                    importBtn.Content = Framework.Lang.T("nativePanel.confirmImport");
-                }
-            };
-
+            // 对话框本体已迁 Views/ShareImportWindow.* + ViewModels/ShareImportViewModel（[UI-2] #72 Stage 4c）；
+            // 导入要落库、动本窗口的配置与 dock 状态，故仍由本类执行，经委托交进去
+            Views.ShareImportWindow? dialog = null;
+            var viewModel = new ViewModels.ShareImportViewModel(
+                importExecutor: (code, shareLevel) => DoImportShareAsync(code, shareLevel, dialog!));
+            dialog = new Views.ShareImportWindow(viewModel) { Owner = this };
             dialog.ShowDialog();
         }
 
@@ -1186,7 +925,7 @@ namespace SideDesk
                         // copy 模式服务端已复制源模块行数据，同样需要全量拉取才能看到副本内容）
                         if (resultShareMode == "reference" || resultShareMode == "copy")
                         {
-                            bool pulled = await CloudSyncService.Instance.PullItemFullAsync(newPanel);
+                            bool pulled = await Composition.AppContainer.Resolve<CloudSyncService>().PullItemFullAsync(newPanel);
                             Framework.RuntimeLog.Debug($"[ImportShare] {resultShareMode} full pull {(pulled ? "ok" : "no data/failed")}");
                             if (pulled) _configManager.Save();
                         }
@@ -1197,7 +936,7 @@ namespace SideDesk
                 }
 
                 dialog.Close();
-                _ = CloudSyncService.Instance.SyncNowAsync(silent: true);
+                _ = Composition.AppContainer.Resolve<CloudSyncService>().SyncNowAsync(silent: true);
                 ThemedMessageBox.Show(this,
                     Framework.Lang.TF("share.moduleImportCompleted", resultShareMode == "copy" ? Framework.Lang.T("share.copyIndependent") : Framework.Lang.T("share.referenceRealtime")),
                     Framework.Lang.T("common.importSucceeded"));
@@ -1234,7 +973,7 @@ namespace SideDesk
                     var refItems = data["items"] as Newtonsoft.Json.Linq.JArray;
                     if (refItems != null && refItems.Count > 0)
                     {
-                        await CloudSyncService.Instance.BuildReferenceWindowPanelsAsync(
+                        await Composition.AppContainer.Resolve<CloudSyncService>().BuildReferenceWindowPanelsAsync(
                             newWin, refItems, resultShareMode, resultShareId, resultShareCode,
                             resultAllowEdit, resultAllowDelete, resultAllowReShare);
                         _configManager?.Save();
@@ -1246,7 +985,7 @@ namespace SideDesk
                     // copy 模式：服务端已把源窗口全部模块复制到新窗口(resultBarServerId)，但本地 newWin.Panels 为空。
                     // SyncNowAsync 只同步行数据、不拉结构，必须用 ReconcileAsync(pushLocal:false) 拉服务端结构把模块合并进来并全量拉行；
                     // 否则导入后窗口是空的（看起来“组件全丢了”），要等下次重启对账才补齐。
-                    await CloudSyncService.Instance.ReconcileAsync(pushLocal: false);
+                    await Composition.AppContainer.Resolve<CloudSyncService>().ReconcileAsync(pushLocal: false);
                 }
 
                 ThemedMessageBox.Show(this,
@@ -1266,7 +1005,7 @@ namespace SideDesk
                 WindowTab_Click(_dockState!.WindowIds.Count - 1);
 
                 // 已登录且开启云同步时，调用专用接口只提交新建的窗口（避免全量同步副作用；未登录/未开启时方法内部会跳过）
-                _ = Services.CloudSyncService.Instance.CreateBarOnServerAsync(dialog.Result);
+                _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().CreateBarOnServerAsync(dialog.Result);
             }
         }
 
@@ -1597,7 +1336,7 @@ namespace SideDesk
             };
             acceptBtn.Click += async (s, ev) =>
             {
-                var (ok, msg) = await Services.FriendService.Instance.HandleRequestAsync(requestId, "accept");
+                var (ok, msg) = await Composition.AppContainer.Resolve<Services.FriendService>().HandleRequestAsync(requestId, "accept");
                 ThemedMessageBox.Show(dialog, ok ? Framework.Lang.T(Framework.Lang.T("nativePanel.friendAdded")) : (string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg), Framework.Lang.T("common.notice"));
                 dialog.Close();
             };
@@ -1612,7 +1351,7 @@ namespace SideDesk
             };
             rejectBtn.Click += async (s, ev) =>
             {
-                await Services.FriendService.Instance.HandleRequestAsync(requestId, "reject");
+                await Composition.AppContainer.Resolve<Services.FriendService>().HandleRequestAsync(requestId, "reject");
                 dialog.Close();
             };
             btnPanel.Children.Add(rejectBtn);
@@ -1916,7 +1655,7 @@ namespace SideDesk
             holder.Card.BeginAnimation(OpacityProperty, fadeOut);
 
             _richCards.Remove(holder.Payload.Id);
-            NotificationService.Instance.OnNotificationDismissed(holder.Payload);
+            Composition.AppContainer.Resolve<NotificationService>().OnNotificationDismissed(holder.Payload);
         }
 
         /// <summary>构建富通知卡片 UI</summary>
@@ -2108,7 +1847,7 @@ namespace SideDesk
                 else
                 {
                     // 点过即已读：无 clickMain 的卡片点开详情也算已读，回传服务端
-                    Services.NotificationSyncService.Instance.MarkRead(n);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().MarkRead(n);
                     ShowNotificationDetail($"{n.Title}\n{n.Body}");
                 }
             };
@@ -2270,7 +2009,7 @@ namespace SideDesk
             }
 
             // 统一在关闭时释放显示槽位（无论按钮/✕/clickMain 关闭）
-            dialog.Closed += (s, e) => NotificationService.Instance.OnNotificationDismissed(n);
+            dialog.Closed += (s, e) => Composition.AppContainer.Resolve<NotificationService>().OnNotificationDismissed(n);
             dialog.ShowDialog();
         }
 

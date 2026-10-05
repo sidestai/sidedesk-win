@@ -69,7 +69,7 @@ internal static class ModelDisplay
     internal static System.Windows.Shapes.Path? Icon(AIModelInfo model, double size) =>
         BrandIcons.Create(model.Id, size);
 
-    /// <summary>选择器行 / 当前模型行的完整展示："🐋 DS 4.1 Flash" 的文本部分（图标由消费方配）。
+    /// <summary>选择器行 / 当前模型行的完整展示的**文本部分**（图标由消费方配，见 BrandIcons / UiIcons）。
     /// 侧栏面板最窄约 97px：展示串要能整行放下（2026-09-21 实机截图确认 "DS 4.1 FLASH" 被面板右缘截断成 "DS 4.1 FLA"）。
     /// 历史形态 <c>Display()</c> 返回"emoji+空格+简写"，emoji 禁令后拆为 Icon+Short 两件套。</summary>
     internal static string Display(AIModelInfo model) => Short(model);

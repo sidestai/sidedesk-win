@@ -1,0 +1,59 @@
+<controls:ThemedWindow x:Class="SideDesk.Views.CloudSpaceEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:SideDesk.Framework"
+        xmlns:controls="clr-namespace:SideDesk.Controls"
+        Title="{Binding Title}" Width="400" Height="430"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource BrushBG}" Foreground="{DynamicResource BrushTextMain}">
+    <!--
+        WebDAV 云盘编辑器（[UI-2] #72 Stage 4d 第七批）：整改前是 SettingsWindow.xaml.cs 里
+        ShowCloudSpaceEditDialog 命令式搭出来的窗口（尺寸与字段顺序照旧）。
+        字段与保存 / 测试连接流程在 ViewModels/CloudSpaceEditViewModels（CloudSpaceEditViewModel）。
+    -->
+    <controls:ThemedWindow.Resources>
+        <Style x:Key="EditorLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmallPlus}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}"/>
+            <Setter Property="Margin" Value="0,10,0,4"/>
+        </Style>
+    </controls:ThemedWindow.Resources>
+
+    <!-- 小分辨率/高缩放下内容可能超出窗口高度，滚动条保护避免底部按钮被裁切（与整改前一致） -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="16">
+            <!-- 归属团队（新建显示当前选中的团队；编辑显示已记录的团队） -->
+            <TextBlock Text="{Binding TeamText}" Margin="0,0,0,4"
+                       Foreground="{DynamicResource BrushTextMuted}"
+                       FontSize="{DynamicResource FontSizeSmall}"/>
+
+            <TextBlock Text="{l:T common.name}" Margin="0,0,0,4" Style="{StaticResource EditorLabel}"/>
+            <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource GlobalTextBoxStyle}"/>
+
+            <TextBlock Text="{l:T settings.webdavUrl}" Style="{StaticResource EditorLabel}"/>
+            <TextBox Text="{Binding Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource GlobalTextBoxStyle}"/>
+
+            <TextBlock Text="{l:T settings.webdavUser}" Style="{StaticResource EditorLabel}"/>
+            <TextBox Text="{Binding Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource GlobalTextBoxStyle}"/>
+
+            <TextBlock Text="{l:T settings.webdavPassword}" Style="{StaticResource EditorLabel}"/>
+            <!-- PasswordBox.Password 不是依赖属性，无法绑定：由 code-behind 双向同步 -->
+            <PasswordBox x:Name="PasswordInput" Style="{StaticResource GlobalPasswordBoxStyle}"/>
+
+            <Button Content="{Binding TestButtonText}" Command="{Binding TestCommand}"
+                    Style="{StaticResource StandardButtonStyle}" Padding="10,4"
+                    FontSize="{DynamicResource FontSizeSmallPlus}"
+                    HorizontalAlignment="Left" Margin="0,12,0,0" Cursor="Hand"/>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="{l:T common.ok}" Width="70" IsDefault="True" Margin="0,0,8,0"
+                        Style="{StaticResource PrimaryButtonStyle}" Click="Ok_Click"/>
+                <Button Content="{l:T common.cancel}" Width="70" IsCancel="True"
+                        Style="{StaticResource StandardButtonStyle}" Click="Cancel_Click"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</controls:ThemedWindow>

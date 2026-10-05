@@ -1,0 +1,23 @@
+schema: sideui/v1
+id: countdown
+title: "@nativePanel.countdown"
+category: interactive
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# Stage 4e batch (issue 72): self-drawn host node (ADR-0017 s5) for the
+# countdown card. Row visuals -- bordered card, name + edit glyph, start/pause
+# circle with vector icons, Viewbox'd remaining time (Consolas, three semantic
+# colours) and a summary line -- live in CountdownBoardNode. The per-second
+# tick, expiry reminder (flash / popup / hibernate / shutdown), the row context
+# menu, start/pause bookkeeping and the edit dialog stay host-side and are wired
+# by position: Rows[i] = (Card, TimeDisplay, Toggle, Edit, Countdown).
+#
+# This batch also promotes the three hardcoded colours to tokens
+# (countdown.running / countdown.ready / countdown.finished) with values
+# bit-identical to the old literals, and deletes the main file's shared
+# BuildPlayIcon / BuildCircleButtonTemplate -- this card was their last caller.
+body:
+  type: CountdownBoard
+  props:
+    items: "{countdown.items}"
+    editMode: "{countdown.editMode}"

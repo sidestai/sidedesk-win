@@ -18,9 +18,9 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class BackendWebSocketService
     {
-        private static readonly Lazy<BackendWebSocketService> _instance =
-            new(() => new BackendWebSocketService());
-        public static BackendWebSocketService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例，消费方经 AppContainer 取用；
+        // 构造放宽到 internal，供 Composition/AppBootstrap 登记（延迟构造 = 首次取用才建）。
+        
 
         /// <summary>本地开发回退：直连本机后端 WS 网关端口（生产由网关 443 反代，不走此端口）</summary>
         private const string LocalWsHost = "127.0.0.1";
@@ -71,7 +71,7 @@ namespace SideDesk.Services
         /// <summary>服务是否处于运行状态（含重连等待期间）</summary>
         public bool IsRunning => _running;
 
-        private BackendWebSocketService() { }
+        internal BackendWebSocketService() { }
 
         /// <summary>
         /// 启动 WebSocket 连接（幂等：身份未变时跳过；身份变化时重连）。

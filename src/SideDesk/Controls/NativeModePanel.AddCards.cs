@@ -20,6 +20,7 @@ namespace SideDesk.Controls
         internal IReadOnlyList<SideDesk.UI.CardCategory> BuildCardCatalog()
         {
             var args = new RoutedEventArgs();
+            // 图标参数是**语义图标名**（Controls/UiIcons 取矢量图），不是字形（红线 10，issue #252）
             SideDesk.UI.CardEntry E(string icon, string nameKey, Action add)
                 => new(icon, Framework.Lang.T(nameKey), () => add());
             SideDesk.UI.CardCategory Cat(string catKey, params SideDesk.UI.CardEntry[] entries)
@@ -28,31 +29,33 @@ namespace SideDesk.Controls
             return new[]
             {
                 Cat("addCard.catBasic",
-                    E("📂", "common.group", () => AddGroupPanel_Click(this, args)),
-                    E("📝", "common.stickyNotes", () => AddStickyNotesPanel_Click(this, args)),
-                    E("📁", "common.fileArea", () => AddFileAreaPanel_Click(this, args))),
+                    E("group", "common.group", () => AddGroupPanel_Click(this, args)),
+                    E("notes", "common.stickyNotes", () => AddStickyNotesPanel_Click(this, args)),
+                    E("edit", "common.notes", () => AddNotesPanel_Click(this, args)),
+                    E("folder", "common.fileArea", () => AddFileAreaPanel_Click(this, args))),
                 Cat("addCard.catEfficiency",
-                    E("⚡", "common.shortcut", () => AddQuickGroupPanel_Click(this, args)),
-                    E("🍅", "common.pomodoroAlarm", () => AddPomodoroPanel_Click(this, args))),
+                    E("bolt", "common.shortcut", () => AddQuickGroupPanel_Click(this, args)),
+                    E("tomato", "common.pomodoroAlarm", () => AddPomodoroPanel_Click(this, args)),
+                    E("diamond", "nativePanel.dsh", () => AddDshPanel_Click(this, args))),
                 Cat("addCard.catTodo",
-                    E("✅", "common.todayTodos", () => AddTodoPanel_Click(this, args)),
-                    E("📋", "common.clipboardFavorites", () => AddClipboardPanel_Click(this, args)),
-                    E("✔", "common.checkIn", () => AddCheckInPanel_Click(this, args)),
-                    E("🔥", "common.dailyActivity", () => AddDailyActivityPanel_Click(this, args))),
+                    E("todo", "common.todayTodos", () => AddTodoPanel_Click(this, args)),
+                    E("clipboard", "common.clipboardFavorites", () => AddClipboardPanel_Click(this, args)),
+                    E("check", "common.checkIn", () => AddCheckInPanel_Click(this, args)),
+                    E("fire", "common.dailyActivity", () => AddDailyActivityPanel_Click(this, args))),
                 Cat("addCard.catTime",
-                    E("⏱", "common.timer", () => AddTimerPanel_Click(this, args)),
-                    E("⏳", "common.countdown", () => AddCountdownPanel_Click(this, args)),
-                    E("📅", "common.calendar", () => AddCalendarPanel_Click(this, args))),
+                    E("timer", "common.timer", () => AddTimerPanel_Click(this, args)),
+                    E("hourglass", "common.countdown", () => AddCountdownPanel_Click(this, args)),
+                    E("calendar", "common.calendar", () => AddCalendarPanel_Click(this, args))),
                 Cat("addCard.catData",
-                    E("💻", "common.systemInfo", () => AddSystemMonitorPanel_Click(this, args)),
-                    E("📊", "common.screenTime", () => AddScreenTimePanel_Click(this, args)),
-                    E("📈", "common.dataDashboard", () => AddDataDashboard_Click(this, args)),
-                    E("🚦", "common.signalLight", () => AddSignalLightPanel_Click(this, args))),
+                    E("monitor", "common.systemInfo", () => AddSystemMonitorPanel_Click(this, args)),
+                    E("stats", "common.screenTime", () => AddScreenTimePanel_Click(this, args)),
+                    E("trend", "common.dataDashboard", () => AddDataDashboard_Click(this, args)),
+                    E("traffic", "common.signalLight", () => AddSignalLightPanel_Click(this, args))),
                 Cat("addCard.catSocial",
-                    E("👥", "common.friends", () => AddFriendPanel_Click(this, args)),
-                    E("🔍", "settings.baiduSearch", () => AddWebBaiduPanel_Click(this, args))),
+                    E("friends", "common.friends", () => AddFriendPanel_Click(this, args)),
+                    E("search", "settings.baiduSearch", () => AddWebBaiduPanel_Click(this, args))),
                 Cat("addCard.catTeam",
-                    E("📦", "nativePanel.addFromTeamComponent", () => AddFromTeamLibrary_Click(this, args))),
+                    E("package", "nativePanel.addFromTeamComponent", () => AddFromTeamLibrary_Click(this, args))),
             };
         }
 

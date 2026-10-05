@@ -82,7 +82,7 @@ namespace SideDesk
             // 登出/登录态失效路径已清 Token 并关闭云同步，条件为假不会误触发。
             if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
             {
-                try { _ = Services.CloudSyncService.Instance.ReconcileAsync(pushLocal: true); } catch { }
+                try { _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().ReconcileAsync(pushLocal: true); } catch { }
             }
         }
 
@@ -153,6 +153,7 @@ namespace SideDesk
             // 运行时配置层：exe 旁无 runtime-config.json 时写默认模板（自文档化；已存在不覆盖）——issue #39
             // 必须在 DirOverride 布置之后（test-mode 下模板写入隔离目录，不污染产品目录）
             Framework.RuntimeConfig.WriteTemplateIfMissing();
+            Composition.AppBootstrap.RegisterDefaults();   // 组合根装配（ADR-0025）：登记清单在 Composition/AppBootstrap.cs
 
             // 启动耗时度量：从 OnStartup 入口到首个侧栏窗口 ApplyLayout 完成
             var bootWatch = System.Diagnostics.Stopwatch.StartNew();
@@ -213,13 +214,13 @@ namespace SideDesk
             WindowConfigs.EnsureAtLeastOneBar();
 
             // 初始化数据轮询服务（中央数据源）
-            Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+            Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
 
             // 初始化变量集服务（多变量聚合生成本地新变量，依赖中央数据源的运行中变量）
-            Services.VariableSetService.Instance.Init(WindowConfigs);
+            Composition.AppContainer.Resolve<Services.VariableSetService>().Init(WindowConfigs);
             // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过（test-mode 跳过——不发网络请求）
             if (!Framework.RuntimeMode.IsTestMode)
-                _ = Services.VariableSetService.Instance.PullRemoteAsync();
+                _ = Composition.AppContainer.Resolve<Services.VariableSetService>().PullRemoteAsync();
 
             // 加载程序注册表
             ProgramRegistry = ProgramRegistryManager.Load();
@@ -227,7 +228,7 @@ namespace SideDesk
             // 加载外部插件
             try
             {
-                Services.Plugins.PluginLoaderService.Instance.LoadAllPlugins(AppSettings.DisabledPlugins);
+                Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().LoadAllPlugins(AppSettings.DisabledPlugins);
             }
             catch (Exception ex)
             {
@@ -293,8 +294,8 @@ namespace SideDesk
             // 除浏览器插件外，插件市场 / 插件编辑器也依赖此桥与宿主通信
             try
             {
-                WebSocketServerService.Instance.MessageReceived += OnWebSocketMessageReceived;
-                WebSocketServerService.Instance.Start();
+                Composition.AppContainer.Resolve<WebSocketServerService>().MessageReceived += OnWebSocketMessageReceived;
+                Composition.AppContainer.Resolve<WebSocketServerService>().Start();
             }
             catch (Exception ex)
             {
@@ -304,11 +305,11 @@ namespace SideDesk
             // 订阅后端 WebSocket 消息（好友请求等通知），无论哪条登录路径都生效
             try
             {
-                Services.BackendWebSocketService.Instance.MessageReceived -= OnBackendWsMessage;
-                Services.BackendWebSocketService.Instance.MessageReceived += OnBackendWsMessage;
+                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().MessageReceived -= OnBackendWsMessage;
+                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().MessageReceived += OnBackendWsMessage;
                 // 连接建立（登录 / 断线重连）后补拉待处理的团队申请与邀请，离线期间错过的也能进通知中心
-                Services.BackendWebSocketService.Instance.Connected -= OnBackendWsConnected;
-                Services.BackendWebSocketService.Instance.Connected += OnBackendWsConnected;
+                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Connected -= OnBackendWsConnected;
+                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Connected += OnBackendWsConnected;
             }
             catch (Exception ex)
             {
@@ -318,10 +319,10 @@ namespace SideDesk
             // 订阅通知服务事件：队列就绪的通知转发到所有已加载的主窗口渲染
             try
             {
-                Services.NotificationService.Instance.NotificationReady -= OnNotificationReady;
-                Services.NotificationService.Instance.NotificationReady += OnNotificationReady;
-                Services.NotificationService.Instance.NotificationUpdated -= OnNotificationUpdated;
-                Services.NotificationService.Instance.NotificationUpdated += OnNotificationUpdated;
+                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationReady -= OnNotificationReady;
+                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationReady += OnNotificationReady;
+                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationUpdated -= OnNotificationUpdated;
+                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationUpdated += OnNotificationUpdated;
             }
             catch (Exception ex)
             {
@@ -332,7 +333,7 @@ namespace SideDesk
             try
             {
                 if (AppSettings.EnableMcpServer && !Framework.RuntimeMode.IsTestMode)
-                    Services.McpServerService.Instance.Start();
+                    Composition.AppContainer.Resolve<Services.McpServerService>().Start();
             }
             catch (Exception ex)
             {
@@ -342,7 +343,7 @@ namespace SideDesk
             // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具；test-mode 跳过）
             if (!Framework.RuntimeMode.IsTestMode)
             {
-                try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); }
+                try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); }
                 catch { }
             }
 
@@ -350,7 +351,7 @@ namespace SideDesk
             try
             {
                 if (AppSettings.EnableHttpServer)
-                    Services.HttpServerService.Instance.Start(AppSettings.HttpServerPort);
+                    Composition.AppContainer.Resolve<Services.HttpServerService>().Start(AppSettings.HttpServerPort);
             }
             catch (Exception ex)
             {
@@ -372,7 +373,7 @@ namespace SideDesk
             try
             {
                 if (SideDesk.Framework.AppSettings.Instance.ShowUsageStats && !Framework.RuntimeMode.IsTestMode)
-                    Services.WindowUsageService.Instance.Start();
+                    Composition.AppContainer.Resolve<Services.WindowUsageService>().Start();
             }
             catch (Exception ex)
             {
@@ -414,7 +415,7 @@ namespace SideDesk
             try
             {
                 if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken) && !Framework.RuntimeMode.IsTestMode)
-                    Services.CloudSyncService.Instance.Start();
+                    Composition.AppContainer.Resolve<Services.CloudSyncService>().Start();
             }
             catch (Exception ex)
             {
@@ -431,12 +432,12 @@ namespace SideDesk
             // test-mode 跳过——E2E 断言点之一（scenario: test-mode 下跳过更新检查）。
             if (!Framework.RuntimeMode.IsTestMode)
             {
-                Services.VelopackUpdateService.Instance.UpdateReadyChanged += OnUpdateReadyNotify;
+                Composition.AppContainer.Resolve<Services.VelopackUpdateService>().UpdateReadyChanged += OnUpdateReadyNotify;
                 _ = Task.Delay(5000).ContinueWith(async _ =>
                 {
                     try
                     {
-                        await Services.VelopackUpdateService.Instance.StartSilentUpdateCheckAndDownloadAsync();
+                        await Composition.AppContainer.Resolve<Services.VelopackUpdateService>().StartSilentUpdateCheckAndDownloadAsync();
                     }
                     catch (Exception ex)
                     {
@@ -467,7 +468,7 @@ namespace SideDesk
         /// <summary>静默下载完成后触发：在主窗口通知条提示新版本就绪，点击打开设置→关于页手动应用重启</summary>
         private void OnUpdateReadyNotify()
         {
-            var version = Services.VelopackUpdateService.Instance.ReadyUpdateInfo?.TargetFullRelease.Version.ToString() ?? "";
+            var version = Composition.AppContainer.Resolve<Services.VelopackUpdateService>().ReadyUpdateInfo?.TargetFullRelease.Version.ToString() ?? "";
             Dispatcher.Invoke(() => ShowUpdateReadyNotification(version));
         }
 
@@ -513,7 +514,7 @@ namespace SideDesk
                         ShowLoggedOutNotification();
 
                     // 未登录 → 以访客（设备）身份建立后端 WebSocket 连接，使本设备可接收“按设备/未登录用户”维度的通知
-                    try { Services.BackendWebSocketService.Instance.Start(null); }
+                    try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(null); }
                     catch (Exception wsEx) { Framework.RuntimeLog.Debug($"[BackendWS] guest start error: {wsEx.Message}"); }
                     return;
                 }
@@ -564,15 +565,15 @@ namespace SideDesk
                     await FetchAndSaveUserInfoAsync(token);
 
                     // Token 有效 → 启动后端 WebSocket 长连接（消息订阅已在 OnStartup 统一建立）
-                    try { Services.BackendWebSocketService.Instance.Start(token); }
+                    try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(token); }
                     catch (Exception wsEx) { Framework.RuntimeLog.Debug($"[BackendWS] start error: {wsEx.Message}"); }
 
                     // 登录态有效 → 同步服务端 MCP 工具注册表
-                    try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
+                    try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); } catch { }
                     // 本次刚默认开启云同步 → 立即对账一次（OnStartup 时尚未开启、未触发同步；已开启时不重复启动）
                     if (justEnabledCloudSync)
                     {
-                        try { Services.CloudSyncService.Instance.Start(); } catch { }
+                        try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Start(); } catch { }
                     }
                     return;
                 }
@@ -597,13 +598,13 @@ namespace SideDesk
                     AppSettings.Save();
 
                     // 停止云同步
-                    try { Services.CloudSyncService.Instance.Stop(); } catch { }
+                    try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Stop(); } catch { }
 
                     // 登录态失效 → 注册表回退内置工具（隐私模式）
-                    try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
+                    try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); } catch { }
 
                     // 后端 WebSocket 降级为访客连接（设备仍未登录，保持可接收设备维度通知）
-                    try { Services.BackendWebSocketService.Instance.Start(null); } catch { }
+                    try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(null); } catch { }
 
                     // 显示橙色掉线通知
                     ShowLoggedOutNotification();
@@ -678,12 +679,12 @@ namespace SideDesk
             MarkAccountOffline(false);         // 清除离线标记（内部亦会关闭掉线通知）
             DismissLoggedOutNotification();    // 关闭主窗口上的掉线登录提示
 
-            try { Services.BackendWebSocketService.Instance.Start(token!); } catch { } // 启动后端 WebSocket 长连接
-            _ = Services.McpToolRegistryService.Instance.SyncAsync(); // 立即拉取服务端 MCP 工具注册表
+            try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Start(token!); } catch { } // 启动后端 WebSocket 长连接
+            _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); // 立即拉取服务端 MCP 工具注册表
             // 云同步已开启 → 立即对账一次（上传本地结构并回写 ServerId，分享等入口随之可用）
             if (s.EnableCloudSync)
             {
-                try { Services.CloudSyncService.Instance.Start(); } catch { }
+                try { Composition.AppContainer.Resolve<Services.CloudSyncService>().Start(); } catch { }
             }
             return true;
         }
@@ -805,7 +806,7 @@ namespace SideDesk
                 {
                     adoptTask = Task.Run(() =>
                     {
-                        try { Services.DataPollingService.Instance.AdoptPendingLocalData(); }
+                        try { Composition.AppContainer.Resolve<Services.DataPollingService>().AdoptPendingLocalData(); }
                         catch (Exception adoptEx) { Framework.RuntimeLog.Debug($"[Auth] orphaned data promotion error: {adoptEx.Message}"); }
                     });
                 }
@@ -1144,30 +1145,30 @@ namespace SideDesk
             try { _notifyIcon?.Dispose(); } catch { }
 
             // 停止后端 WebSocket 客户端连接
-            try { Services.BackendWebSocketService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Stop(); } catch { }
 
             // 停止本地 WebSocket 服务端
             try
             {
-                WebSocketServerService.Instance.MessageReceived -= OnWebSocketMessageReceived;
-                WebSocketServerService.Instance.Stop();
+                Composition.AppContainer.Resolve<WebSocketServerService>().MessageReceived -= OnWebSocketMessageReceived;
+                Composition.AppContainer.Resolve<WebSocketServerService>().Stop();
             }
             catch { }
 
             // 停止 MCP Server
-            try { Services.McpServerService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.McpServerService>().Stop(); } catch { }
 
             // 停止内置 HTTP Server
-            try { Services.HttpServerService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.HttpServerService>().Stop(); } catch { }
 
             // 停止全局窗口切换热键
-            try { GlobalHotkeyService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<GlobalHotkeyService>().Stop(); } catch { }
 
             // 停止窗口使用时长采集
-            try { Services.WindowUsageService.Instance.Stop(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.WindowUsageService>().Stop(); } catch { }
 
             // 释放数据轮询服务：关闭看板打开的浏览器窗口/进程，避免退出后残留
-            try { Services.DataPollingService.Instance.Dispose(); } catch { }
+            try { Composition.AppContainer.Resolve<Services.DataPollingService>().Dispose(); } catch { }
 
             // 停止虚拟桌面服务
             try { VirtualDesktop?.Dispose(); } catch { }
@@ -1178,7 +1179,7 @@ namespace SideDesk
                 if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
                 {
                     System.Threading.Tasks.Task.Run(() =>
-                        Services.CloudSyncService.Instance.SyncNowAsync(silent: true))
+                        Composition.AppContainer.Resolve<Services.CloudSyncService>().SyncNowAsync(silent: true))
                         .Wait(TimeSpan.FromSeconds(8));
                 }
             }
@@ -1212,12 +1213,11 @@ namespace SideDesk
                 _windows.Clear();
                 RestoreWorkAreaOnExit();
                 // 系统关机/注销时同样清理看板拉起的浏览器窗口/进程
-                try { Services.DataPollingService.Instance.Dispose(); } catch { }
+                try { Composition.AppContainer.Resolve<Services.DataPollingService>().Dispose(); } catch { }
             }
             catch { }
             base.OnSessionEnding(e);
         }
-
 
         /// <summary>刷新所有已加载主窗口的面板渲染（数据同步后调用）</summary>
         public void RefreshAllMainWindows()
@@ -1249,8 +1249,8 @@ namespace SideDesk
                 }
                 if (target == null) return;  // 本地未绑定该模块（可能是行级分享或已移除）
 
-                bool metaChanged = await Services.CloudSyncService.Instance.PullSharedItemMetaAsync(target);
-                bool rowsChanged = await Services.CloudSyncService.Instance.PullItemMergeFullAsync(target);
+                bool metaChanged = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullSharedItemMetaAsync(target);
+                bool rowsChanged = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullItemMergeFullAsync(target);
                 Framework.RuntimeLog.Debug($"[App] share item meta update applied: {target.Type}, meta={metaChanged}, rows={rowsChanged}");
                 if (metaChanged || rowsChanged)
                 {
@@ -1291,7 +1291,7 @@ namespace SideDesk
                         WindowConfigs.Windows.Remove(win);
                         Services.LocalDbService.HardDeleteRows(null, refItemUids);
                         WindowConfigs.Save();
-                        Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                        Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
                         Framework.RuntimeLog.Debug($"[App] share source bar removed: {win.Name}");
@@ -1305,7 +1305,7 @@ namespace SideDesk
                     if (w.SourceBarId == sourceBarId) { entry = w; break; }
                 if (entry == null) return;
 
-                bool changed = await Services.CloudSyncService.Instance.PullSharedSourceBarAsync(entry);
+                bool changed = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullSharedSourceBarAsync(entry);
                 Framework.RuntimeLog.Debug($"[App] share source bar items changed: {entry.Name}, {(changed ? "updated" : "no change")}");
                 if (changed)
                 {
@@ -1404,7 +1404,7 @@ namespace SideDesk
                         WindowConfigs.Windows.Remove(win);
                         Services.LocalDbService.HardDeleteRows(null, refItemUids);
                         WindowConfigs.Save();
-                        Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                        Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
                         Framework.RuntimeLog.Debug($"[App] share cancelled: removing imported window localId={win.Id}, refItems={refItemUids.Count}");
@@ -1419,7 +1419,7 @@ namespace SideDesk
                         // 同上：引用卡片的 ServerId 指向分享者的源模块，硬删避免墓碑误伤源数据
                         Services.LocalDbService.HardDeleteRows(null, refItemUids);
                         WindowConfigs.Save();
-                        Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                        Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                         foreach (var mw in _windows)
                             if (mw.IsLoaded) mw.RefreshNativePanels();
                         Framework.RuntimeLog.Debug($"[App] share cancelled: removing imported component localId={localId}, ServerId={itemServerId}, panels={refItemUids.Count}");
@@ -1536,9 +1536,9 @@ namespace SideDesk
                 {
                     Services.LocalDbService.HardDeleteRows(removedBarUids, removedItemUids);
                     WindowConfigs.Save();
-                    Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                    Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 }
-                Services.VariableSetService.Instance.PurgeTeam(corpId);
+                Composition.AppContainer.Resolve<Services.VariableSetService>().PurgeTeam(corpId);
 
                 // 8) UI：摘掉已移除团队窗口的标签并切走、重绘面板；团队下拉与云盘窗口一并刷新
                 foreach (var mw in _windows)
@@ -1583,7 +1583,7 @@ namespace SideDesk
 
                 Services.LocalDbService.HardDeleteRows(null, removedItemUids);
                 WindowConfigs.Save();
-                Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 foreach (var mw in _windows)
                     if (mw.IsLoaded) mw.RefreshNativePanels();
                 Framework.RuntimeLog.Debug($"[App] team item removed: serverId={itemServerId}, panels={removedItemUids.Count}");
@@ -1607,7 +1607,7 @@ namespace SideDesk
 
                 Services.LocalDbService.HardDeleteRows(new[] { win.Id }, removedItemUids);
                 WindowConfigs.Save();
-                Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
                 foreach (var mw in _windows)
                     if (mw.IsLoaded) mw.RemoveSharedWindowById(win.Id);
                 Framework.RuntimeLog.Debug($"[App] team window removed: {win.Name} (serverId={barServerId})");
@@ -1731,7 +1731,7 @@ namespace SideDesk
             // 编译前先卸载同名插件（必须在 UI 线程执行，因为要从可视化树移除插件 UI）
             await Dispatcher.InvokeAsync(() =>
             {
-                Services.Plugins.PluginLoaderService.Instance.UnloadPlugin(request.PluginId);
+                Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().UnloadPlugin(request.PluginId);
             });
             // Unload 是异步的，触发 GC 并等待文件锁释放
             GC.Collect();
@@ -1739,7 +1739,7 @@ namespace SideDesk
             await Task.Delay(300);
 
             // 在线程池执行编译，避免阻塞 UI
-            var result = await Task.Run(() => Services.Plugins.PluginBuildService.Instance.Build(request));
+            var result = await Task.Run(() => Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().Build(request));
 
             var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
             {
@@ -1749,7 +1749,7 @@ namespace SideDesk
                 errors = result.Errors,
                 warnings = result.Warnings
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
 
             // 编译成功后从临时目录加载插件（供测试运行）
             if (result.Success && result.OutputPath != null)
@@ -1757,7 +1757,7 @@ namespace SideDesk
                 var pluginDir = System.IO.Path.GetDirectoryName(result.OutputPath)!;
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    Services.Plugins.PluginLoaderService.Instance.LoadDevPlugin(pluginDir);
+                    Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().LoadDevPlugin(pluginDir);
                 });
             }
         }
@@ -1765,7 +1765,7 @@ namespace SideDesk
         /// <summary>处理插件列表请求</summary>
         private async void HandlePluginList(Guid clientId)
         {
-            var plugins = Services.Plugins.PluginLoaderService.Instance.Plugins
+            var plugins = Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().Plugins
                 .Select(p => new
                 {
                     id = p.Config.Id,
@@ -1783,15 +1783,15 @@ namespace SideDesk
                 type = "pluginListResult",
                 plugins
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>处理插件加载请求</summary>
         private async void HandlePluginLoad(Guid clientId, Newtonsoft.Json.Linq.JObject obj)
         {
             var pluginId = (string?)obj["pluginId"] ?? "";
-            Services.Plugins.PluginLoaderService.Instance.LoadAllPlugins(AppSettings.DisabledPlugins);
-            var plugin = Services.Plugins.PluginLoaderService.Instance.GetPlugin(pluginId);
+            Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().LoadAllPlugins(AppSettings.DisabledPlugins);
+            var plugin = Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().GetPlugin(pluginId);
 
             var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
             {
@@ -1800,7 +1800,7 @@ namespace SideDesk
                 pluginId,
                 message = plugin != null ? Framework.Lang.TF("nativePanel.pluginLoaded", plugin.Config.Name) : Framework.Lang.TF("nativePanel.failedToLoadPlugin", pluginId)
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>处理插件卸载请求</summary>
@@ -1808,7 +1808,7 @@ namespace SideDesk
         {
             var pluginId = (string?)obj["pluginId"] ?? "";
             // 当前简化处理：重新加载所有插件（待实现单独卸载）
-            Services.Plugins.PluginLoaderService.Instance.LoadAllPlugins(AppSettings.DisabledPlugins);
+            Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().LoadAllPlugins(AppSettings.DisabledPlugins);
 
             var response = Newtonsoft.Json.JsonConvert.SerializeObject(new
             {
@@ -1817,7 +1817,7 @@ namespace SideDesk
                 pluginId,
                 message = Framework.Lang.TF("nativePanel.pluginUnloaded", pluginId)
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>处理插件测试运行请求：弹出独立窗口展示插件 UI</summary>
@@ -1828,14 +1828,14 @@ namespace SideDesk
 
             Dispatcher.InvokeAsync(() =>
             {
-                var loader = Services.Plugins.PluginLoaderService.Instance;
+                var loader = Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>();
 
                 // 插件未加载时（如测试窗口关闭后 DLL 已卸载），自动从 plugin_dev 目录重新加载
                 if (loader.GetPlugin(pluginId) == null)
                 {
                     var assemblyName = pluginId.Replace("-", "_").Replace(" ", "_");
                     var devDir = System.IO.Path.Combine(
-                        Services.Plugins.PluginBuildService.Instance.PluginsOutputDir, assemblyName);
+                        Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().PluginsOutputDir, assemblyName);
                     if (System.IO.Directory.Exists(devDir))
                         loader.LoadDevPlugin(devDir);
                 }
@@ -1853,7 +1853,7 @@ namespace SideDesk
 
             var assemblyName = pluginId.Replace("-", "_").Replace(" ", "_");
             var pluginDir = System.IO.Path.Combine(
-                Services.Plugins.PluginBuildService.Instance.PluginsOutputDir, assemblyName);
+                Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().PluginsOutputDir, assemblyName);
 
             if (!System.IO.Directory.Exists(pluginDir))
             {
@@ -1863,7 +1863,7 @@ namespace SideDesk
                     success = false,
                     message = Framework.Lang.T("nativePanel.pluginNotCompiled")
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, errResponse);
                 return;
             }
 
@@ -1890,7 +1890,7 @@ namespace SideDesk
                     success = false,
                     message = Framework.Lang.T("nativePanel.saveCancelled")
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, cancelResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, cancelResponse);
                 return;
             }
 
@@ -1908,7 +1908,7 @@ namespace SideDesk
                     message = Framework.Lang.TF("nativePanel.pluginSaved", savePath),
                     path = savePath
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, okResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, okResponse);
             }
             catch (Exception ex)
             {
@@ -1918,14 +1918,14 @@ namespace SideDesk
                     success = false,
                     message = Framework.Lang.TF("nativePanel.failedToSave", ex.Message)
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, failResponse);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, failResponse);
             }
         }
 
         /// <summary>处理开发项目列表请求：扫描 plugin_dev 目录</summary>
         private async void HandlePluginDevList(Guid clientId)
         {
-            var devDir = Services.Plugins.PluginBuildService.Instance.PluginsOutputDir;
+            var devDir = Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().PluginsOutputDir;
             var projects = new System.Collections.Generic.List<object>();
 
             if (System.IO.Directory.Exists(devDir))
@@ -1958,7 +1958,7 @@ namespace SideDesk
                 type = "pluginDevListResult",
                 projects
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         /// <summary>处理加载开发项目请求：读取源码文件返回给前端</summary>
@@ -1967,7 +1967,7 @@ namespace SideDesk
             var dirName = (string?)obj["dirName"] ?? "";
             if (string.IsNullOrEmpty(dirName)) return;
 
-            var devDir = Services.Plugins.PluginBuildService.Instance.PluginsOutputDir;
+            var devDir = Composition.AppContainer.Resolve<Services.Plugins.PluginBuildService>().PluginsOutputDir;
             var projectDir = System.IO.Path.Combine(devDir, dirName);
 
             if (!System.IO.Directory.Exists(projectDir))
@@ -1978,7 +1978,7 @@ namespace SideDesk
                     success = false,
                     message = Framework.Lang.T("nativePanel.theProjectDirectoryDoes")
                 });
-                await Services.WebSocketServerService.Instance.SendAsync(clientId, errResp);
+                await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, errResp);
                 return;
             }
 
@@ -2018,7 +2018,7 @@ namespace SideDesk
                 code,
                 xaml
             });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, response);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, response);
         }
 
         #endregion
@@ -2278,15 +2278,7 @@ namespace SideDesk
         {
             _currentThemeMode = themeMode;
 
-            bool useLightTheme = false;
-            if (string.Equals(themeMode, "System", StringComparison.OrdinalIgnoreCase))
-            {
-                useLightTheme = IsSystemLightTheme();
-            }
-            else if (string.Equals(themeMode, "Light", StringComparison.OrdinalIgnoreCase))
-            {
-                useLightTheme = true;
-            }
+            bool useLightTheme = BaseUseLightTheme();
 
             string themeUri = useLightTheme
                 ? "Themes/LightTheme.xaml"
@@ -2454,30 +2446,6 @@ namespace SideDesk
             catch { /* ignore DWM failures */ }
         }
 
-        /// <summary>
-        /// 将当前主题色同步到 AppSettings.Instance 供旧绑定使用
-        /// </summary>
-        private static void SyncThemeToAppSettings(bool useLightTheme)
-        {
-            try
-            {
-                var settings = Framework.AppSettings.Instance;
-                if (useLightTheme)
-                {
-                    settings.BGColor = "#F9FAFB";
-                    settings.FontColor = "#111827";
-                    settings.GroupBGColor = "#F3F4F6";
-                }
-                else
-                {
-                    settings.BGColor = "#161616";
-                    settings.FontColor = "#FFFFFF";
-                    settings.GroupBGColor = "#252525";
-                }
-            }
-            catch { /* 如果 AppSettings 不存在属性则忽略 */ }
-        }
-
         #endregion
         
         #region 全局异常处理
@@ -2508,14 +2476,24 @@ namespace SideDesk
         {
             LogCrash("DispatcherUnhandledException", e.Exception);
             e.Handled = true; // 阻止程序崩溃
-            
+
+            // WPF 渲染线程死亡（UCEERR_RENDERTHREADFAILURE 0x88980406 等 MIL 错误）：
+            // 常见于解锁屏幕 / 切换会话 / 分辨率或显示器拓扑变化 / 显卡驱动 TDR 重置。
+            // 此时 MIL 渲染线程已死，e.Handled=true 无法复活它，应用会沦为僵尸（窗口全花/无响应），
+            // 弹窗也渲染不出来。进程内唯一可靠恢复手段是重启自身还原侧栏。
+            if (IsRenderThreadFailure(e.Exception))
+            {
+                RestartForRenderRecovery();
+                return;
+            }
+
             MessageBox.Show(
                 Framework.Lang.TF("nativePanel.anErrorOccurred", e.Exception.Message, e.Exception.StackTrace),
                 Framework.Lang.T("crash.programException"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
-        
+
         /// <summary>
         /// 全局未处理异常（会导致程序退出）
         /// </summary>

@@ -50,7 +50,7 @@ public partial class App : Application
                         else
                         {
                             // 数据轮询服务：在途拉取应答（requestId 命中）或扩展主动推送（无 requestId，按 varKey 落值）
-                            DataPollingService.Instance.HandleExtensionFetchResult(requestId, varKey, success, value, error);
+                            Composition.AppContainer.Resolve<DataPollingService>().HandleExtensionFetchResult(requestId, varKey, success, value, error);
                         }
 
                         return; // fetchResult 不弹窗，由回调更新UI
@@ -62,10 +62,10 @@ public partial class App : Application
                         var title = (string?)obj["title"] ?? "";
                         var url = (string?)obj["url"] ?? "";
                         int? tabId = obj["tabId"] != null ? (int?)obj["tabId"] : null;
-                        Services.WebSocketServerService.Instance.UpdateClientInfo(clientId, uniqId, title, url, tabId);
+                        Composition.AppContainer.Resolve<Services.WebSocketServerService>().UpdateClientInfo(clientId, uniqId, title, url, tabId);
                         Framework.RuntimeLog.Debug($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
                         // 新扩展连接：推一次数据任务清单（页面加载/刷新完成时扩展按清单取数推送）
-                        DataPollingService.Instance.OnExtensionRegistered(clientId);
+                        Composition.AppContainer.Resolve<DataPollingService>().OnExtensionRegistered(clientId);
                         return; // register 不弹窗
                     }
 
@@ -138,7 +138,7 @@ public partial class App : Application
                     var fromName = (string?)data["fromName"] ?? Framework.Lang.T("nativePanel.unknownUser");
                     var requestId = (string?)data["requestId"] ?? "";
                     // 同步写一条进通知中心（参与服务端已读状态与红点，气泡只是瞬时提示）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("friend_request", data);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent("friend_request", data);
 
                     Dispatcher.Invoke(() =>
                     {
@@ -181,7 +181,7 @@ public partial class App : Application
                     bool accepted = data["accepted"]?.ToObject<bool>() == true;
                     var friendName = (string?)data["friendName"] ?? Framework.Lang.T("nativePanel.unknownUser");
                     // 同步写进通知中心（未读亮红点，点过即已读并回传服务端）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("friend_request_result", data);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent("friend_request_result", data);
                     Dispatcher.Invoke(() =>
                     {
                         foreach (var mw in _windows)
@@ -288,7 +288,7 @@ public partial class App : Application
                 {
                     // 富通知推送：解析载荷并入队（NotificationService 负责限流/分组/显示）
                     var payload = Models.NotificationPayload.FromJson(data);
-                    Services.NotificationService.Instance.Enqueue(payload);
+                    Composition.AppContainer.Resolve<Services.NotificationService>().Enqueue(payload);
                 }
                 else if (evt == "notification_progress" && data != null)
                 {
@@ -296,7 +296,7 @@ public partial class App : Application
                     var groupId = (string?)data["group_id"] ?? "";
                     var progress = (int?)data["progress"];
                     var body = (string?)data["body"];
-                    Services.NotificationService.Instance.UpdateProgress(groupId, progress, body);
+                    Composition.AppContainer.Resolve<Services.NotificationService>().UpdateProgress(groupId, progress, body);
                 }
                 else if (evt == "team_row_updated" && data != null)
                 {
@@ -315,7 +315,7 @@ public partial class App : Application
                 {
                     // 窗口/模块结构变更（同账号其他设备的新建/删除等操作）：拉取对账补齐本地；
                     // pushLocal=false 只拉不推，避免多设备间循环触发
-                    _ = Services.CloudSyncService.Instance.ReconcileAsync(pushLocal: false);
+                    _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().ReconcileAsync(pushLocal: false);
                 }
                 else if (evt == "share_item_meta_updated" && data != null)
                 {
@@ -335,7 +335,7 @@ public partial class App : Application
                 else if (evt == "team_join_request" && data != null)
                 {
                     // 团队加入申请（管理员收到）：写入通知中心（未读红点 + 卡片上直接同意/拒绝，点击主体跳设置团队页）
-                    Services.TeamNotificationService.Instance.EnqueueJoinRequest(data);
+                    Composition.AppContainer.Resolve<Services.TeamNotificationService>().EnqueueJoinRequest(data);
                     Dispatcher.Invoke(() => NotifySettingsTeamChanged(membershipChanged: false));
                 }
                 else if (evt == "team_application_result" && data != null)
@@ -344,7 +344,7 @@ public partial class App : Application
                     bool accepted = data["accepted"]?.ToObject<bool>() == true;
                     var teamName = (string?)data["teamName"] ?? "";
                     // 同步写进通知中心（未读亮红点，点过即已读并回传服务端）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("team_application_result", data);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent("team_application_result", data);
                     Dispatcher.Invoke(() =>
                     {
                         foreach (var mw in _windows)
@@ -364,7 +364,7 @@ public partial class App : Application
                 else if (evt == "team_invite" && data != null)
                 {
                     // 团队邀请（被邀请人收到）：同样进通知中心，卡片上可直接接受/拒绝
-                    Services.TeamNotificationService.Instance.EnqueueInvitation(data);
+                    Composition.AppContainer.Resolve<Services.TeamNotificationService>().EnqueueInvitation(data);
                     Dispatcher.Invoke(() => NotifySettingsTeamChanged(membershipChanged: false));
                 }
                 else if (evt == "team_member_joined" && data != null)
@@ -373,7 +373,7 @@ public partial class App : Application
                     var memberName = (string?)data["memberName"] ?? Framework.Lang.T("team.newMember");
                     var teamName = (string?)data["teamName"] ?? "";
                     // 同步写进通知中心（参与已读状态与红点）
-                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("team_member_joined", data);
+                    Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent("team_member_joined", data);
                     Dispatcher.Invoke(() =>
                     {
                         foreach (var mw in _windows)

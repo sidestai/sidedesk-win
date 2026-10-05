@@ -34,8 +34,6 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class CloudSyncService
     {
-        private static readonly Lazy<CloudSyncService> _lazy = new(() => new CloudSyncService());
-        public static CloudSyncService Instance => _lazy.Value;
 
         /// <summary>上次因「模块不存在」触发愈合同步的时间（UTC），用于节流</summary>
         private DateTime _lastHealSyncUtc = DateTime.MinValue;
@@ -87,7 +85,9 @@ namespace SideDesk.Services
         /// <summary>同步状态变化通知（状态, 说明文本），供 UI 显示</summary>
         public event Action<CloudSyncState, string>? StatusChanged;
 
-        private CloudSyncService() { }
+        /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）。</summary>
+
+        internal CloudSyncService() { }
 
         /// <summary>开启云同步：执行一次启动对账（不再定时全量上传）。</summary>
         public void Start()
@@ -195,7 +195,7 @@ namespace SideDesk.Services
                     System.Windows.Application.Current?.Dispatcher?.Invoke(() => app.WindowConfigs.Save());
                     app.RefreshAllMainWindows();
                     // 结构变更可能增删数据看板项：重新登记轮询（否则新项要等重启才进入轮询/任务清单）
-                    DataPollingService.Instance.SyncFromConfigs(app.WindowConfigs);
+                    Composition.AppContainer.Resolve<DataPollingService>().SyncFromConfigs(app.WindowConfigs);
                     // 结构变更可能增删窗口，同步刷新所有窗口的顶部标签栏
                     app.RefreshAllWindowTabs();
                 }
@@ -568,6 +568,7 @@ namespace SideDesk.Services
 
                     // 行级同步类型的列表/对象已改由行表读取，剔除服务端旧快照避免覆盖本地行数据
                     data.Remove("StickyNotes");
+                    data.Remove("DeskNotes");
                     data.Remove("TodoItems");
                     data.Remove("TimerItems");
                     data.Remove("CountdownItems");
@@ -864,7 +865,7 @@ namespace SideDesk.Services
                 // 元数据字段以本地为准，不允许 itemData 覆盖；
                 // 行级同步类型的列表/对象已改由行表读取，服务端 itemData 中的旧快照不得回灌
                 if (prop.Name is "Id" or "ServerId" or "Type" or "ChildPanels" or "Pomodoro"
-                    or "StickyNotes" or "TodoItems" or "TimerItems" or "CountdownItems"
+                    or "StickyNotes" or "DeskNotes" or "TodoItems" or "TimerItems" or "CountdownItems"
                     or "SignalLights" or "ClipboardItems" or "FileItems"
                     or "DashboardItems" or "DigitalEmployeeIds" or "FriendUserIds" or "QuickItems"
                     or "CheckInItems") continue;
@@ -1111,6 +1112,7 @@ namespace SideDesk.Services
             object? list = p.Type switch
             {
                 PanelType.StickyNotes => p.StickyNotes,
+                PanelType.Notes => p.DeskNotes,
                 PanelType.TodoList => p.TodoItems,
                 PanelType.Timer => p.TimerItems,
                 PanelType.Countdown => p.CountdownItems,
@@ -1489,7 +1491,7 @@ namespace SideDesk.Services
                 app.WindowConfigs.Save();
                 app.RefreshAllMainWindows();
                 // 行合并可能新增数据看板项（如分享/模板行落地）：重新登记轮询，免重启生效
-                DataPollingService.Instance.SyncFromConfigs(app.WindowConfigs);
+                Composition.AppContainer.Resolve<DataPollingService>().SyncFromConfigs(app.WindowConfigs);
             });
         }
 
@@ -1906,6 +1908,9 @@ namespace SideDesk.Services
                 case PanelType.StickyNotes:
                     p.StickyNotes = NJson.JsonConvert.DeserializeObject<List<StickyNote>>(json) ?? new();
                     break;
+                case PanelType.Notes:
+                    p.DeskNotes = NJson.JsonConvert.DeserializeObject<List<DeskNote>>(json) ?? new();
+                    break;
                 case PanelType.TodoList:
                     p.TodoItems = NJson.JsonConvert.DeserializeObject<List<TodoItem>>(json) ?? new();
                     break;
@@ -2300,6 +2305,7 @@ namespace SideDesk.Services
             jo.Remove("ChildPanels");
             // 排除列表数据（改由行级同步端点处理）
             jo.Remove("StickyNotes");
+            jo.Remove("DeskNotes");
             jo.Remove("TodoItems");
             jo.Remove("TimerItems");
             jo.Remove("CountdownItems");

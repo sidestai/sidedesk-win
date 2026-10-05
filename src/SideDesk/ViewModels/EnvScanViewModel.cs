@@ -18,27 +18,34 @@ public sealed class EnvScanViewModel : ViewModelBase
     private readonly Func<Task<EnvScanService.HardwareInfo>> _scanHardware;
     private readonly Func<Task<List<EnvScanService.ToolResult>>> _scanTools;
     private readonly Action<string> _copyToClipboard;
+    private readonly Func<Task<AgentCliInstaller.InstallResult>> _installAgent;
 
     private EnvScanService.HardwareInfo? _hardware;
     private List<EnvScanService.ToolResult> _tools = new();
     private string _statusText;
     private bool _isScanning;
+    private bool _isInstalling;
 
     /// <param name="scanHardware">硬件扫描；默认用 <see cref="EnvScanService.ScanHardwareAsync"/></param>
     /// <param name="scanTools">工具探测；默认用 <see cref="EnvScanService.ScanToolsAsync"/></param>
     /// <param name="copyToClipboard">写剪贴板；默认用 <see cref="Clipboard.SetText(string)"/></param>
+    /// <param name="installAgent">兜底安装 agent CLI（#164）；默认用 <see cref="AgentCliInstaller.InstallClaudeAsync()"/>（不额外发通知，结果走状态行）</param>
     public EnvScanViewModel(
         Func<Task<EnvScanService.HardwareInfo>>? scanHardware = null,
         Func<Task<List<EnvScanService.ToolResult>>>? scanTools = null,
-        Action<string>? copyToClipboard = null)
+        Action<string>? copyToClipboard = null,
+        Func<Task<AgentCliInstaller.InstallResult>>? installAgent = null)
     {
         _scanHardware = scanHardware ?? EnvScanService.ScanHardwareAsync;
         _scanTools = scanTools ?? EnvScanService.ScanToolsAsync;
         _copyToClipboard = copyToClipboard ?? Clipboard.SetText;
+        _installAgent = installAgent ?? (() => AgentCliInstaller.InstallClaudeAsync());
         _statusText = Lang.T("aienv.scanning");
 
         ScanCommand = new AsyncRelayCommand(ScanAsync);
         CopyReportCommand = new RelayCommand(CopyReport, () => _hardware is not null);
+        // 扫描中不许装：两者都在跑进程，并发只会让状态行互相覆盖
+        InstallAgentCommand = new AsyncRelayCommand(InstallAgentAsync, () => !_isScanning);
     }
 
     /// <summary>硬件摘要各行</summary>
@@ -65,14 +72,28 @@ public sealed class EnvScanViewModel : ViewModelBase
         }
     }
 
-    /// <summary>非扫描态（供绑定需要正向布尔值的场景）</summary>
-    public bool IsIdle => !IsScanning;
+    /// <summary>空闲态：既不扫描也不安装（供绑定需要正向布尔值的场景）</summary>
+    public bool IsIdle => !IsScanning && !IsInstalling;
 
     /// <summary>发起扫描（同时禁用自身直至完成）</summary>
     public ICommand ScanCommand { get; }
 
     /// <summary>复制纯文本报告（未扫描时不可用）</summary>
     public ICommand CopyReportCommand { get; }
+
+    /// <summary>兜底安装 agent CLI（#164）：常驻入口——通知会消失，事后想装还能装；扫描中不可用</summary>
+    public ICommand InstallAgentCommand { get; }
+
+    /// <summary>是否正在安装；驱动状态行与「重新扫描」的互斥</summary>
+    public bool IsInstalling
+    {
+        get => _isInstalling;
+        private set
+        {
+            if (!SetProperty(ref _isInstalling, value)) return;
+            OnPropertyChanged(nameof(IsIdle));
+        }
+    }
 
     /// <summary>
     /// 执行一次体检：并发拉取硬件与工具，成功后重绘两个分区并更新状态行。
@@ -175,6 +196,36 @@ public sealed class EnvScanViewModel : ViewModelBase
 
                 ToolsLines.Add(new EnvScanLine { Text = text.Trim(), IsMissing = !t.Found });
             }
+        }
+    }
+
+    /// <summary>
+    /// 兜底安装 agent CLI（#164 / ADR-0024）：结果只写状态行，不发通知——
+    /// 用户此刻正看着这个窗口，再弹一条通知是重复。
+    /// 安装失败/缺 npm 都不改变既有兜底，状态行如实回报退出码与输出尾部。
+    /// </summary>
+    private async Task InstallAgentAsync()
+    {
+        IsInstalling = true;
+        StatusText = Lang.TF("agent.install.running", AgentCliInstaller.PackageName);
+        try
+        {
+            var result = await _installAgent().ConfigureAwait(false);
+            StatusText = result.Ok
+                ? Lang.T("agent.install.done")
+                : result.IsNoNpm
+                    ? Lang.T("agent.install.noNpm")
+                    : Lang.TF("agent.install.failed", result.ExitCode, result.OutputTail);
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Warn("EnvScan", "安装 agent CLI 失败: " + ex.Message);
+            StatusText = Lang.TF("agent.install.failed", AgentCliInstaller.ExitCodeHostError, ex.Message);
+        }
+        finally
+        {
+            IsInstalling = false;
+            CommandManager.InvalidateRequerySuggested(); // 安装结束后刷新各命令可用性
         }
     }
 

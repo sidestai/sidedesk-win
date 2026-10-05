@@ -37,11 +37,10 @@ namespace SideDesk.Services
         /// <summary>历史记录保留上限（最近 100 条复制记录）</summary>
         public const int MaxItems = 100;
 
-        private static readonly Lazy<ClipboardService> _instance = new(() => new ClipboardService());
-        /// <summary>全局单例：剪贴板历史面板与 MCP / AI 工具共享同一份历史数据</summary>
-        public static ClipboardService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 6）
 
-        private ClipboardService() { }
+        internal ClipboardService() { }
         private static readonly IntPtr HWND_MESSAGE = new IntPtr(-3);
 
         private readonly List<ClipboardEntry> _clipboardHistory = new();

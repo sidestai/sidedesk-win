@@ -28,8 +28,9 @@ internal static class CdpPageFetcher
     /// <summary>取 CDP 客户端的接缝（集成测试可注入）；默认复用 CdpBrowserService 的连接缓存。</summary>
     internal static Func<int, Task<DefaultProtocolClient?>> ClientProvider { get; set; } = DefaultClientProvider;
 
+    // 容器解析写在方法体里：只有真正取用（且接缝未被测试替换）时才碰容器（ADR-0025）
     private static Task<DefaultProtocolClient?> DefaultClientProvider(int port)
-        => CdpBrowserService.Instance.GetOrConnectBrowserAsync(port);
+        => Composition.AppContainer.Resolve<CdpBrowserService>().GetOrConnectBrowserAsync(port);
 
     /// <summary>端口接缝：&gt;0 时覆盖设置值（集成测试无 App 宿主，需显式指定被测浏览器端口）。</summary>
     internal static int PortOverride { get; set; }

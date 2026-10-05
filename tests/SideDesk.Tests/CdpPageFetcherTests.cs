@@ -20,6 +20,7 @@ namespace SideDesk.Tests
     /// 无 Edge/Chrome 时用例直接返回（不误判为失败）。
     /// </summary>
     [Trait("Category", "Integration")]
+    [Collection("PomodoroServiceSeam")]   // 用例内改写 FaviconService.DirOverride，与 FaviconServiceTests 串行防互踩（#123 同族）
     public class CdpPageFetcherTests : IDisposable
     {
         private const string DeepSeek = "https://chat.deepseek.com/";

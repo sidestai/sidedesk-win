@@ -38,14 +38,14 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class DataVariableService
     {
-        private static readonly Lazy<DataVariableService> _lazy = new(() => new DataVariableService());
-        public static DataVariableService Instance => _lazy.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 5）
 
         private const string BaseUrl = Constants.URLs.ServerBaseUrl;
 
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
 
-        private DataVariableService() { }
+        internal DataVariableService() { }
 
         private static string GetToken()
         {

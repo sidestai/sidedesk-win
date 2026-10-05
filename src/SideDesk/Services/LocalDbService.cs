@@ -17,11 +17,11 @@ namespace SideDesk.Services;
 ///                        分组树用 parent_uid 表达（Group 的子面板），sort_order 保持顺序；
 ///                        item_data 只存模块级设置（不含行列表数据）
 ///   local_item_row  —— 行级数据（每条便签/待办/计时器…一行，镜像服务端 item_row）
-///   local_sticky_note / local_todo_item / local_clipboard_item
+///   local_sticky_note / local_desk_note / local_todo_item / local_clipboard_item
 ///                     —— 独立数据表（镜像服务端数据表，按 uid 存取）
 ///   local_app_state   —— 应用级状态 KV（左右停靠、后台看板项）
 /// </summary>
-public static class LocalDbService
+public static partial class LocalDbService
 {
     internal static string? DirOverride;   // 测试缝隙：目录覆盖（集成测试隔离 LocalAppData；null=真实路径，见 ADR-0003）
     private static string Dir => DirOverride ?? Path.Combine(
@@ -157,6 +157,7 @@ public static class LocalDbService
         AddColumnIfMissing(conn, "local_item", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_item_row", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_sticky_note", "user_id", "TEXT NOT NULL DEFAULT 'local'");
+        AddColumnIfMissing(conn, "local_desk_note", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_global_note", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_todo_item", "user_id", "TEXT NOT NULL DEFAULT 'local'");
         AddColumnIfMissing(conn, "local_clipboard_item", "user_id", "TEXT NOT NULL DEFAULT 'local'");
@@ -250,6 +251,14 @@ CREATE TABLE IF NOT EXISTS local_sticky_note (
 );
 
 CREATE TABLE IF NOT EXISTS local_global_note (
+  uid        TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL DEFAULT 'local',
+  content    TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS local_desk_note (
   uid        TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL DEFAULT 'local',
   content    TEXT,
@@ -438,6 +447,7 @@ DROP TABLE local_data_variable_old;";
             {
                 delRows.CommandText = @"DELETE FROM local_item_row WHERE user_id=$scope;
 DELETE FROM local_sticky_note WHERE user_id=$scope;
+DELETE FROM local_desk_note WHERE user_id=$scope;
 DELETE FROM local_todo_item WHERE user_id=$scope;
 DELETE FROM local_clipboard_item WHERE user_id=$scope;";
                 delRows.Parameters.AddWithValue("$scope", scope);
@@ -665,110 +675,6 @@ WHERE row_uid = $uid;";
         return result;
     }
 
-    /// <summary>将面板的行列表数据写入 local_item_row + 独立数据表（镜像服务端结构；打当前作用域）。</summary>
-    private static void SaveItemRows(SqliteConnection conn, PanelItem p, string now,
-        Dictionary<string, (string? RowServerId, string? DataServerId)> serverIdMap, string scope)
-    {
-        void Insert(string rowUid, string rowType, string content, int order)
-        {
-            serverIdMap.TryGetValue(rowUid, out var sids);
-            InsertRow(conn, p.Id, rowUid, rowType, content, order, now, sids.RowServerId, sids.DataServerId, scope);
-        }
-
-        if (p.StickyNotes != null)
-        {
-            int o = 0;
-            foreach (var n in p.StickyNotes)
-            {
-                Insert(n.Id, "sticky_note", JsonConvert.SerializeObject(n), o++);
-                UpsertStickyNote(conn, n, scope);
-            }
-        }
-        if (p.TodoItems != null)
-        {
-            int o = 0;
-            foreach (var t in p.TodoItems)
-            {
-                Insert(t.Id, "todo", JsonConvert.SerializeObject(t), o++);
-                UpsertTodoItem(conn, t, scope);
-            }
-        }
-        if (p.ClipboardItems != null)
-        {
-            int o = 0;
-            foreach (var c in p.ClipboardItems)
-            {
-                Insert(c.Id, "clipboard", JsonConvert.SerializeObject(c), o++);
-                UpsertClipboardItem(conn, c, scope);
-            }
-        }
-        if (p.TimerItems != null)
-        {
-            int o = 0;
-            foreach (var t in p.TimerItems)
-                Insert(t.Id, "timer", JsonConvert.SerializeObject(t), o++);
-        }
-        if (p.CountdownItems != null)
-        {
-            int o = 0;
-            foreach (var c in p.CountdownItems)
-                Insert(c.Id, "countdown", JsonConvert.SerializeObject(c), o++);
-        }
-        if (p.SignalLights != null)
-        {
-            int o = 0;
-            foreach (var s in p.SignalLights)
-                Insert(s.Id, "signal_light", JsonConvert.SerializeObject(s), o++);
-        }
-        if (p.FileItems != null)
-        {
-            int o = 0;
-            foreach (var f in p.FileItems)
-                Insert(f.Id, "file_area", JsonConvert.SerializeObject(f), o++);
-        }
-        // 番茄钟：单行记录（设置+运行状态），与其他行同步面板统一走行级存储
-        if (p.Pomodoro != null)
-            Insert(p.Pomodoro.Id, "pomodoro", JsonConvert.SerializeObject(p.Pomodoro), 0);
-        if (p.DashboardItems != null)
-        {
-            int o = 0;
-            foreach (var d in p.DashboardItems)
-                Insert(d.Id, "dashboard", JsonConvert.SerializeObject(d), o++);
-        }
-        // 数字员工/好友：引用 Id 列表包装为行对象（Id = 引用 Id）
-        if (p.DigitalEmployeeIds != null)
-        {
-            int o = 0;
-            foreach (var id in p.DigitalEmployeeIds)
-            {
-                if (string.IsNullOrEmpty(id)) continue;
-                Insert(id, "digital_employee",
-                    JsonConvert.SerializeObject(new DigitalEmployeeRow { Id = id, EmployeeId = id }), o++);
-            }
-        }
-        if (p.FriendUserIds != null)
-        {
-            int o = 0;
-            foreach (var id in p.FriendUserIds)
-                Insert(id.ToString(), "friend_user",
-                    JsonConvert.SerializeObject(new FriendUserRow { Id = id.ToString(), UserId = id.ToString() }), o++);
-        }
-        // 快捷方式：每个快捷项一行（原 quickgroups.json 数据已迁入面板）
-        if (p.QuickItems != null)
-        {
-            int o = 0;
-            foreach (var q in p.QuickItems)
-                Insert(q.Id, "shortcut", JsonConvert.SerializeObject(q), o++);
-        }
-        // 打卡：每个打卡项一行（含当日计数，跨天由客户端 EnsureTodayCount 清零）
-        if (p.CheckInItems != null)
-        {
-            int o = 0;
-            foreach (var c in p.CheckInItems)
-                Insert(c.Id, "check_in", JsonConvert.SerializeObject(c), o++);
-        }
-    }
-
     private static void InsertRow(SqliteConnection conn, string itemUid, string rowUid,
         string rowType, string content, int order, string now, string? rowServerId, string? dataServerId, string scope)
     {
@@ -875,7 +781,7 @@ WHERE user_id=$from AND server_id IS NULL AND deleted_at IS NULL
         }
 
         foreach (var table in new[] { "local_bar", "local_item", "local_item_row", "local_row_id_map",
-            "local_sticky_note", "local_global_note", "local_todo_item", "local_clipboard_item" })
+            "local_sticky_note", "local_desk_note", "local_global_note", "local_todo_item", "local_clipboard_item" })
         {
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"UPDATE {table} SET user_id=$to WHERE user_id=$from";
@@ -1350,6 +1256,7 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
             rowsByItem.TryGetValue(p.Id, out var rows);
             rows ??= new List<(string, string?)>();
             p.StickyNotes = RowsToList<StickyNote>(rows, "sticky_note");
+            p.DeskNotes = RowsToList<DeskNote>(rows, "desk_note");
             p.TodoItems = RowsToList<TodoItem>(rows, "todo");
             p.ClipboardItems = RowsToList<ClipboardSavedItem>(rows, "clipboard");
             p.TimerItems = RowsToList<TimerItem>(rows, "timer");
@@ -1387,6 +1294,7 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
                 switch (p.Type)
                 {
                     case PanelType.StickyNotes: p.StickyNotes ??= new List<StickyNote>(); break;
+                    case PanelType.Notes: p.DeskNotes ??= new List<DeskNote>(); break;
                     case PanelType.TodoList: p.TodoItems ??= new List<TodoItem>(); break;
                     case PanelType.Clipboard: p.ClipboardItems ??= new List<ClipboardSavedItem>(); break;
                     case PanelType.Timer: p.TimerItems ??= new List<TimerItem>(); break;

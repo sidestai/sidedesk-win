@@ -20,6 +20,12 @@ export function buildNotification(method: string, params?: unknown): string {
   return JSON.stringify({ jsonrpc: "2.0", method, params: params ?? {} });
 }
 
+/** 服务端→客户端请求的应答帧（#175：session/request_permission 等必须应答，否则 agent 挂死整回合）。 */
+export function buildResponse(id: number, result?: unknown, error?: { code: number; message: string }): string {
+  if (error !== undefined) return JSON.stringify({ jsonrpc: "2.0", id, error });
+  return JSON.stringify({ jsonrpc: "2.0", id, result: result ?? {} });
+}
+
 /** 解析一行：空行/非 JSON/非对象返回 null（对 npm 提示等噪声容忍）。 */
 export function parseLine(line: string): RpcMessage | null {
   const t = (line ?? "").trim();

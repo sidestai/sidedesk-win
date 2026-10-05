@@ -15,8 +15,8 @@ namespace SideDesk
         /// <summary>初始化语音热键订阅（窗口加载时调用，幂等由 _fcInited 同级时机保证只调一次）</summary>
         private void InitVoiceHotkey()
         {
-            Services.GlobalHotkeyService.Instance.VoiceStartRequested += VoiceHotkey_OnStart;
-            Services.GlobalHotkeyService.Instance.VoiceStopRequested += VoiceHotkey_OnStop;
+            Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceStartRequested += VoiceHotkey_OnStart;
+            Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceStopRequested += VoiceHotkey_OnStop;
 
             // 常驻订阅语音面板事件：识别文本实时刷新浮动窗（热键/按钮长按均适用）；按钮松开后显示并复制
             var panel = VoiceHotkeyPanel;
@@ -29,8 +29,8 @@ namespace SideDesk
 
             Closed += (_, _) =>
             {
-                Services.GlobalHotkeyService.Instance.VoiceStartRequested -= VoiceHotkey_OnStart;
-                Services.GlobalHotkeyService.Instance.VoiceStopRequested -= VoiceHotkey_OnStop;
+                Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceStartRequested -= VoiceHotkey_OnStart;
+                Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceStopRequested -= VoiceHotkey_OnStop;
                 var p = VoiceHotkeyPanel;
                 if (p != null)
                 {

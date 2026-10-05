@@ -41,7 +41,7 @@ public partial class TeamLibraryWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center
         });
 
-        var teams = await TeamService.Instance.ListTeamsAsync();
+        var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
         if (teams == null || teams.Count == 0)
         {
             listPanel.Children.Clear();
@@ -52,7 +52,7 @@ public partial class TeamLibraryWindow : Window
         _teams = teams;
 
         // 一次拉全部团队的共享卡片：供「全部」视图、下拉计数与切团队本地过滤
-        _allItems = await TeamService.Instance.GetTeamLibraryAsync();
+        _allItems = await Composition.AppContainer.Resolve<TeamService>().GetTeamLibraryAsync();
 
         var counts = new System.Collections.Generic.Dictionary<string, int>();
         foreach (var i in _allItems ?? new List<TeamLibraryItem>())
@@ -147,14 +147,9 @@ public partial class TeamLibraryWindow : Window
         DockPanel.SetDock(addBtn, Dock.Right);
         dock.Children.Add(addBtn);
 
-        // 左侧：图标 + 信息
-        var icon = new TextBlock
-        {
-            Text = GetTypeIcon(libItem.ItemType),
-            FontSize = 18,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 0)
-        };
+        // 左侧：图标 + 信息（矢量图标，随主题填色；红线 10 / issue #252）
+        var icon = SideDesk.Controls.UiIcons.Create(GetTypeIcon(libItem.ItemType), 18);
+        icon.Margin = new Thickness(0, 0, 10, 0);
         dock.Children.Add(icon);
 
         var infoPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -298,6 +293,9 @@ public partial class TeamLibraryWindow : Window
                     case PanelType.StickyNotes:
                         panel.StickyNotes = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.List<StickyNote>>(listJson) ?? new();
                         break;
+                    case PanelType.Notes:
+                        panel.DeskNotes = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.List<DeskNote>>(listJson) ?? new();
+                        break;
                     case PanelType.TodoList:
                         panel.TodoItems = Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.List<TodoItem>>(listJson) ?? new();
                         break;
@@ -328,31 +326,32 @@ public partial class TeamLibraryWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
-    /// <summary>卡片类型 -> 图标</summary>
+    /// <summary>卡片类型 -> 图标语义名（<see cref="Controls.UiIcons"/> 取矢量图；红线 10 / issue #252）</summary>
     private static string GetTypeIcon(string itemType) => itemType switch
     {
-        "QuickGroup" => "⚡",
-        "StickyNotes" => "📝",
-        "TodoList" => "✅",
-        "Clipboard" => "📋",
-        "SystemMonitor" => "📊",
-        "UsageStats" => "📈",
-        "AIChat" => "🤖",
-        "FileArea" => "📁",
-        "DataDashboard" => "📉",
-        "Timer" => "⏱",
-        "Countdown" => "⏳",
-        "Pomodoro" => "🍅",
-        "SignalLight" => "🚦",
-        "CheckIn" => "🎯",
-        "ImageCarousel" => "🖼",
-        "DailyActivity" => "📅",
-        "Calendar" => "🗓",
-        "DigitalEmployee" => "👤",
-        "Friend" => "💬",
-        "Group" => "📦",
-        "ScreenTime" => "🕐",
-        _ => "🧩"
+        "QuickGroup" => "bolt",
+        "StickyNotes" => "notes",
+        "Notes" => "memo",
+        "TodoList" => "todo",
+        "Clipboard" => "clipboard",
+        "SystemMonitor" => "stats",
+        "UsageStats" => "trend",
+        "AIChat" => "robot",
+        "FileArea" => "folder",
+        "DataDashboard" => "trendDown",
+        "Timer" => "timer",
+        "Countdown" => "hourglass",
+        "Pomodoro" => "tomato",
+        "SignalLight" => "traffic",
+        "CheckIn" => "target",
+        "ImageCarousel" => "image",
+        "DailyActivity" => "calendar",
+        "Calendar" => "calendar",
+        "DigitalEmployee" => "person",
+        "Friend" => "chat",
+        "Group" => "package",
+        "ScreenTime" => "clock",
+        _ => "puzzle"
     };
 
     /// <summary>卡片类型 -> 中文名称</summary>
@@ -360,6 +359,7 @@ public partial class TeamLibraryWindow : Window
     {
         "QuickGroup" => Framework.Lang.T("common.shortcut"),
         "StickyNotes" => Framework.Lang.T("common.stickyNotes"),
+        "Notes" => Framework.Lang.T("common.notes"),
         "TodoList" => Framework.Lang.T("common.todayTodos"),
         "Clipboard" => Framework.Lang.T("common.clipboardFavorites"),
         "SystemMonitor" => Framework.Lang.T("common.systemInfo"),

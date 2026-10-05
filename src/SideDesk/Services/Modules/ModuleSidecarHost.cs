@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,9 +20,6 @@ public sealed class ModuleReply
     public string ErrorMessage { get; init; } = "";
     public System.Text.Json.JsonElement? ErrorData { get; init; }
 }
-
-/// <summary>宿主状态机（ADR-0018 §5）。Idle/Backoff 的自动转换属后续批次，本批先有 Exited/Crashed。</summary>
-public enum SidecarState { NotStarted, Starting, Ready, Exited }
 
 /// <summary>
 /// 模块 Sidecar 宿主（ADR-0018 第一批）：一个长驻子进程 + stdio 上的 NDJSON/JSON-RPC 2.0。
@@ -44,7 +40,7 @@ public enum SidecarState { NotStarted, Starting, Ready, Exited }
 /// <para><b>stderr 纪律</b>（ADR-0018 §1）：stderr 专供诊断；宿主保留末尾若干行，崩溃时经
 /// <see cref="ModuleSidecarException.StderrTail"/> 交给调用方/日志。</para>
 /// </summary>
-public sealed class ModuleSidecarHost : IDisposable
+public sealed partial class ModuleSidecarHost : IModuleRuntime
 {
     /// <summary>协议版本闸（ADR-0018 §3）：不认识即拒绝，不静默降级。</summary>
     public const string ProtocolVersion = "sidecar/v1";
@@ -60,32 +56,23 @@ public sealed class ModuleSidecarHost : IDisposable
     private Process? _proc;
     private StreamWriter? _stdin;
     private int _idSeq;
-    private int _state = (int)SidecarState.NotStarted;
+    private int _state = (int)ModuleRuntimeState.NotStarted;
     private string _moduleId = "";
     private bool _disposed;
 
-    /// <summary>握手期等待模块第一帧 initialize 的信箱（ADR-0018 §3：模块必须先发它）。非 null 仅限握手窗口。</summary>
-    private volatile TaskCompletionSource<InitFrame>? _initAwaiter;
-
-    /// <summary>
-    /// 模块第一帧 initialize 的载荷（ADR-0018 §3：模块 id、协议版本、声明/提供的能力）。
-    /// Id 是该请求的 wire id，宿主的 result 回包要原样带回。
-    /// </summary>
-    private sealed record InitFrame(
-        string Id, string? ProtocolVersion, string? ModuleId,
-        IReadOnlyList<string> Capabilities, IReadOnlyList<string> Provides);
-
     /// <summary>当前状态（线程安全）。</summary>
-    public SidecarState State => (SidecarState)Volatile.Read(ref _state);
+    public ModuleRuntimeState State => (ModuleRuntimeState)Volatile.Read(ref _state);
+
+    /// <summary>信任层：经本宿主运行的模块都是可信模块（ADR-0019 §6）。</summary>
+    public ModuleTrustTier Tier => ModuleTrustTier.Trusted;
+
+    /// <summary>边界失败的统一投影（ADR-0027）。触发点 = **调用点之外的失败**：进程退出、启动/握手失败
+    /// —— 这些没有调用方在等异常，观察者（池的审计、降级态看板）只能靠事件知道。
+    /// 调用期的失败由 <see cref="InvokeAsync"/> 直接抛给调用方，不重复广播。</summary>
+    public event Action<ModuleRuntimeFault>? Faulted;
 
     /// <summary>握手成功的模块 id（initialize 的 params.moduleId）。</summary>
     public string ModuleId => _moduleId;
-
-    /// <summary>模块在 initialize 里声明的能力（ADR-0019 的注册表校验属后续批次，此处先保真持有）。</summary>
-    public IReadOnlyList<string> DeclaredCapabilities { get; private set; } = Array.Empty<string>();
-
-    /// <summary>模块在 initialize 里声明提供的能力（provides）。</summary>
-    public IReadOnlyList<string> ProvidedCapabilities { get; private set; } = Array.Empty<string>();
 
     /// <summary>进程退出（崩溃/正常）。宿主在此把所有 pending 以 Exited 完成（硬规则 2）。</summary>
     public event Action<int>? Exited;
@@ -93,15 +80,30 @@ public sealed class ModuleSidecarHost : IDisposable
     /// <summary>
     /// 模块上行事件（ADR-0018 §1：通知帧 <c>event(topic,payload)</c>，无 id）。
     /// **后台线程触发**；payload 缺 topic 键时为 null。订阅者抛异常只记日志，不炸泵。
+    /// 事件是否触发受 <see cref="SubscribeTopic"/>/<see cref="UnsubscribeTopic"/> 控制。
     /// </summary>
     public event Action<string, System.Text.Json.JsonElement?>? EventReceived;
 
-    /// <summary>
-    /// 能力子集校验钩子（ADR-0018 §3 / ADR-0019 §2）：握手末尾（转 Ready 前）调用，
-    /// 抛出的 <see cref="ModuleSidecarException"/> 走既有失败路径（回收进程、不留孤儿）。
-    /// 宿主不知道注册表——由调用方（如 PomodoroModuleService）接到 CapabilityRegistry。
-    /// </summary>
-    public Action<IReadOnlyList<string>, IReadOnlyList<string>>? CapabilityValidator { get; set; }
+    /// <summary>已订阅的 topic（空集 = 全量透传）。调用 <see cref="SubscribeTopic"/>/<see cref="UnsubscribeTopic"/> 变更。</summary>
+    private readonly HashSet<string> _subscribedTopics = new(StringComparer.Ordinal);
+
+    /// <summary>订阅一个 topic（仅已订阅的 topic 会触发 <see cref="EventReceived"/>；空集 = 全量）。</summary>
+    public void SubscribeTopic(string topic)
+    {
+        lock (_subscribedTopics) _subscribedTopics.Add(topic);
+    }
+
+    /// <summary>退订一个 topic。</summary>
+    public void UnsubscribeTopic(string topic)
+    {
+        lock (_subscribedTopics) _subscribedTopics.Remove(topic);
+    }
+
+    /// <summary>topic 是否已订阅（空集 = 全量透传）。</summary>
+    private bool IsTopicSubscribed(string topic)
+    {
+        lock (_subscribedTopics) return _subscribedTopics.Count == 0 || _subscribedTopics.Contains(topic);
+    }
 
     /// <summary>
     /// 宿主能力 API Bus（ADR-0019 §2 调用时刻 / #162）：Ready 后模块上行 method 请求经此路由
@@ -135,8 +137,8 @@ public sealed class ModuleSidecarHost : IDisposable
     /// </summary>
     public async Task StartAsync(int handshakeTimeoutMs = 5000)
     {
-        if (Interlocked.CompareExchange(ref _state, (int)SidecarState.Starting, (int)SidecarState.NotStarted)
-            != (int)SidecarState.NotStarted)
+        if (Interlocked.CompareExchange(ref _state, (int)ModuleRuntimeState.Starting, (int)ModuleRuntimeState.NotStarted)
+            != (int)ModuleRuntimeState.NotStarted)
             throw new ModuleSidecarException(SidecarFailureKind.ProtocolViolation,
                 "StartAsync 已调用过", ModuleSidecarException.DefaultRecoverable(SidecarFailureKind.ProtocolViolation));
 
@@ -162,7 +164,13 @@ public sealed class ModuleSidecarHost : IDisposable
             _proc.EnableRaisingEvents = true;
 
             await HandshakeAsync(handshakeTimeoutMs).ConfigureAwait(false);
-            Volatile.Write(ref _state, (int)SidecarState.Ready);
+            Volatile.Write(ref _state, (int)ModuleRuntimeState.Ready);
+        }
+        catch (ModuleSidecarException ex)
+        {
+            KillProc();
+            RaiseFault(ex);
+            throw;
         }
         catch
         {
@@ -177,7 +185,7 @@ public sealed class ModuleSidecarHost : IDisposable
     /// </summary>
     public async Task<ModuleReply> InvokeAsync(string method, object? parameters, int timeoutMs = 10000)
     {
-        if (State != SidecarState.Ready)
+        if (State != ModuleRuntimeState.Ready)
             throw new ModuleSidecarException(SidecarFailureKind.ProtocolViolation,
                 $"模块不在 Ready（当前 {State}）", recoverable: false);
         if (_proc == null || _stdin == null)
@@ -245,9 +253,10 @@ public sealed class ModuleSidecarHost : IDisposable
             _moduleId = init.ModuleId!;
             DeclaredCapabilities = init.Capabilities;
             ProvidedCapabilities = init.Provides;
+            DeclaredSupersedes = init.Supersedes;
 
             // 能力子集校验（ADR-0019 §2 握手时刻）：未挂校验器 = 不校验（FakeModule 等测试夹具）
-            CapabilityValidator?.Invoke(DeclaredCapabilities, ProvidedCapabilities);
+            CapabilityValidator?.Invoke(DeclaredCapabilities, ProvidedCapabilities, DeclaredSupersedes);
 
             WriteFrameAsync(new { jsonrpc = "2.0", id = init.Id, result = (object)new { protocolVersion = ProtocolVersion } });
         }
@@ -255,35 +264,6 @@ public sealed class ModuleSidecarHost : IDisposable
         {
             _initAwaiter = null;
         }
-    }
-
-    /// <summary>从 initialize 请求帧提取载荷（在 OnRequest 线程上做，避免 JsonElement 出借用期问题）。</summary>
-    private static InitFrame ParseInitFrame(System.Text.Json.JsonElement root)
-    {
-        var id = root.TryGetProperty("id", out var i) && i.ValueKind == System.Text.Json.JsonValueKind.String
-            ? i.GetString() ?? "" : "";
-        var p = root.TryGetProperty("params", out var pp) ? pp : default;
-
-        string? pv = null, mid = null;
-        if (p.ValueKind == System.Text.Json.JsonValueKind.Object)
-        {
-            if (p.TryGetProperty("protocolVersion", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String)
-                pv = v.GetString();
-            if (p.TryGetProperty("moduleId", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.String)
-                mid = m.GetString();
-        }
-        return new InitFrame(id, pv, mid, ReadStringArray(p, "capabilities"), ReadStringArray(p, "provides"));
-    }
-
-    private static IReadOnlyList<string> ReadStringArray(System.Text.Json.JsonElement p, string name)
-    {
-        if (p.ValueKind != System.Text.Json.JsonValueKind.Object
-            || !p.TryGetProperty(name, out var arr) || arr.ValueKind != System.Text.Json.JsonValueKind.Array)
-            return Array.Empty<string>();
-        return arr.EnumerateArray()
-            .Where(e => e.ValueKind == System.Text.Json.JsonValueKind.String)
-            .Select(e => e.GetString()!)
-            .ToList();
     }
 
     // ---------- 帧泵 ----------
@@ -361,7 +341,13 @@ public sealed class ModuleSidecarHost : IDisposable
                 && np.TryGetProperty("topic", out var tp) && tp.ValueKind == System.Text.Json.JsonValueKind.String)
             {
                 var payload = np.TryGetProperty("payload", out var pp) ? pp.Clone() : (System.Text.Json.JsonElement?)null;
-                try { EventReceived?.Invoke(tp.GetString()!, payload); }
+                var topic = tp.GetString()!;
+                if (!IsTopicSubscribed(topic))
+                {
+                    SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 事件 {topic} 未订阅（静默丢弃）");
+                    return;
+                }
+                try { EventReceived?.Invoke(topic, payload); }
                 catch (Exception ex)
                 {
                     SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 事件订阅者异常（不炸泵）：{ex.Message}");
@@ -390,7 +376,7 @@ public sealed class ModuleSidecarHost : IDisposable
 
         // Ready 后模块仍上行请求：经 API Bus 路由（能力授权 + 宿主能力实现，ADR-0019 §2
         // 调用时刻 / #162）。未挂 Bus（旧测试）→ 维持 -32601 让模块侧立刻显形。
-        if (State == SidecarState.Ready)
+        if (State == ModuleRuntimeState.Ready)
         {
             var reqId = idEl.GetString() ?? "";
             if (ApiBus == null)
@@ -407,7 +393,8 @@ public sealed class ModuleSidecarHost : IDisposable
             var args = root.TryGetProperty("params", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.Object
                 ? (System.Text.Json.JsonElement?)rp.Clone()
                 : System.Text.Json.JsonDocument.Parse("null").RootElement;
-            var result = await ApiBus.InvokeAsync(ModuleId, DeclaredCapabilities, method!, args).ConfigureAwait(false);
+            var result = await ApiBus.InvokeAsync(ModuleId, DeclaredCapabilities, method!, args,
+                ModuleTrustTier.Trusted).ConfigureAwait(false);
 
             // 线上形状按契约（小写）：result 直接是内容本体（ADR-0020——不要把 C# record 原样序列化）
             if (result.Ok)
@@ -452,7 +439,7 @@ public sealed class ModuleSidecarHost : IDisposable
 
     private void OnExited(int exitCode)
     {
-        Volatile.Write(ref _state, (int)SidecarState.Exited);
+        Volatile.Write(ref _state, (int)ModuleRuntimeState.Exited);
         // 硬规则 2：进程死亡时所有 pending 以边界失败完成 —— 半路死亡是被检出的状态。
         var tail = string.Join("\n", StderrTailLines());
         foreach (var kv in _pending)
@@ -461,6 +448,8 @@ public sealed class ModuleSidecarHost : IDisposable
         // 握手期死亡同样按 Exited 显形 —— 不能让它落到 HandshakeTimeout（那是"活着但沉默"的名字）
         _initAwaiter?.TrySetException(new ModuleSidecarException(SidecarFailureKind.Exited,
             $"模块进程在握手期退出（code {exitCode}）", recoverable: true, tail));
+        RaiseFault(new ModuleSidecarException(SidecarFailureKind.Exited,
+            $"模块进程退出（code {exitCode}）", recoverable: true, tail));
         Exited?.Invoke(exitCode);
     }
 
@@ -472,6 +461,16 @@ public sealed class ModuleSidecarHost : IDisposable
     }
 
     private static string Truncate(string s) => s.Length <= 200 ? s : s[..200] + "…";
+
+    /// <summary>把边界失败广播给观察者（ADR-0027）。订阅者异常只记日志 —— 广播不该炸宿主。</summary>
+    private void RaiseFault(ModuleSidecarException ex)
+    {
+        try { Faulted?.Invoke(ModuleFault.From(ex)); }
+        catch (Exception inner)
+        {
+            SideDesk.Framework.RuntimeLog.Warn("Modules", $"[sidecar] Faulted 订阅者异常（忽略）：{inner.Message}");
+        }
+    }
 
     public void Dispose()
     {

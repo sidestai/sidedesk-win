@@ -126,7 +126,7 @@
                         <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center"
                                   Margin="0,0,8,0"
                                   Checked="Selection_Changed" Unchecked="Selection_Changed"/>
-                        <emoji:TextBlock Text="{Binding Icon}" FontSize="16" VerticalAlignment="Center"
+                        <ContentControl VerticalAlignment="Center" Content="{Binding IconName, Converter={StaticResource IconNameToElement}, ConverterParameter=16}"
                                    Margin="0,0,8,0"/>
                         <emoji:TextBlock Text="{Binding DisplayName}" FontSize="13" VerticalAlignment="Center"
                                    Foreground="{DynamicResource BrushTextMain}"

@@ -19,7 +19,7 @@
   },
   "presets": {
     "listRow": {
-      "summary": "Label + value row (P3 style aggregation, ADR-0022 s3): Grid(*,auto) two-text row, both center-aligned. Params feed the skeleton via whole-value placeholders; an omitted optional param drops that prop (falls back to node defaults). Cross-card admission rule: must be reused by >= 2 real cards.",
+      "summary": "Label + value row (P3 style aggregation, ADR-0022 s3): Grid(*,auto) two-text row, both center-aligned. Params feed the skeleton via whole-value placeholders; an omitted optional param drops that prop (falls back to node defaults). Admission rule (ADR-0022 s3, revised 2026-09-30): the FIRST preset only needs a motive + >= 1 real card measured (screen-time-list: 12 in-row props -> 4); from the 2nd preset on, cross-card reuse by >= 2 real cards.",
       "params": {
         "label": "textToken",
         "value": "textToken",

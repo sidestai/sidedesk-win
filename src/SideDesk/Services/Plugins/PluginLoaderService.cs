@@ -16,8 +16,6 @@ namespace SideDesk.Services.Plugins;
 /// </summary>
 public class PluginLoaderService
 {
-    private static readonly Lazy<PluginLoaderService> _instance = new(() => new PluginLoaderService());
-    public static PluginLoaderService Instance => _instance.Value;
 
     private readonly List<LoadedPlugin> _plugins = new();
     private readonly Dictionary<string, LoadedPlugin> _pluginMap = new();
@@ -28,7 +26,11 @@ public class PluginLoaderService
     /// <summary>插件根目录（exe 同级 plugins 文件夹）</summary>
     public string PluginsDirectory { get; }
 
-    private PluginLoaderService()
+    /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造探测插件目录并订阅宿主配置变更，
+
+    /// 故登记用工厂、延迟到首次取用（与原先首次经 Instance 取用时构造同语义）。</summary>
+
+    internal PluginLoaderService()
     {
         // 插件目录：优先使用 exe 同级 plugins，其次 AppData
         var exeDir = AppDomain.CurrentDomain.BaseDirectory;

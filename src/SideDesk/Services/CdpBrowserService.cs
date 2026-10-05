@@ -22,9 +22,6 @@ namespace SideDesk.Services;
 /// </summary>
 public class CdpBrowserService : IDisposable
 {
-    private static readonly Lazy<CdpBrowserService> _instance = new(() => new CdpBrowserService());
-    public static CdpBrowserService Instance => _instance.Value;
-
     // 实例池：key = "{browserId}_{profileId}"
     private readonly Dictionary<string, CdpBrowserInstance> _instances = new();
     private readonly object _lock = new();
@@ -35,7 +32,8 @@ public class CdpBrowserService : IDisposable
     private int _cachedPort;
     private readonly SemaphoreSlim _connectLock = new(1, 1);
 
-    private CdpBrowserService() { }
+    /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造只建实例池与连接锁，不起副作用。</summary>
+    internal CdpBrowserService() { }
 
     private static readonly HttpClient _discoverHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
 
@@ -382,8 +380,8 @@ public class CdpBrowserService : IDisposable
             Directory.CreateDirectory(profileDir);
         }
 
-        // 启动隐藏浏览器
-        var args = $"--headless=new --remote-debugging-port={port} --no-first-run --no-default-browser-check --disable-extensions --user-data-dir=\"{profileDir}\"";
+        // 启动隐藏浏览器（--user-agent 见 #51：headless 默认 UA 被 WAF 边缘拒绝）
+        var args = $"--headless=new --user-agent=\"{FaviconService.NormalUserAgent}\" --remote-debugging-port={port} --no-first-run --no-default-browser-check --disable-extensions --user-data-dir=\"{profileDir}\"";
 
         try
         {

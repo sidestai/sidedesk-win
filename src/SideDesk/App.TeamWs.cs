@@ -30,7 +30,7 @@ public partial class App : Application
             {
                 var text = Services.NotificationSyncService.BuildTeamNoticeText(evt, data);
                 if (string.IsNullOrEmpty(text)) return;
-                Services.NotificationSyncService.Instance.EnqueueLiveSilent(evt, data);
+                Composition.AppContainer.Resolve<Services.NotificationSyncService>().EnqueueLiveSilent(evt, data);
                 Dispatcher.Invoke(() =>
                 {
                     foreach (var mw in _windows)
@@ -51,7 +51,7 @@ public partial class App : Application
         /// 并对账一次团队身份，补上离线期间错过的 team_membership_revoked 推送</summary>
         private void OnBackendWsConnected()
         {
-            _ = Services.NotificationSyncService.Instance.SyncAsync();
+            _ = Composition.AppContainer.Resolve<Services.NotificationSyncService>().SyncAsync();
             _ = ReconcileTeamMembershipAsync();
         }
 
@@ -66,7 +66,7 @@ public partial class App : Application
             try
             {
                 if (string.IsNullOrEmpty(AppSettings.AccountToken)) return;
-                var teams = await Services.TeamService.Instance.ListTeamsAsync().ConfigureAwait(false);
+                var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync().ConfigureAwait(false);
                 if (teams == null) return;
                 var joined = new System.Collections.Generic.HashSet<string>(
                     teams.Where(t => !string.IsNullOrEmpty(t.Id)).Select(t => t.Id), StringComparer.Ordinal);
@@ -134,7 +134,7 @@ public partial class App : Application
         public async void CloseWsClientTab(Guid clientId)
         {
             var payload = Newtonsoft.Json.JsonConvert.SerializeObject(new { type = "closeTab" });
-            await Services.WebSocketServerService.Instance.SendAsync(clientId, payload);
+            await Composition.AppContainer.Resolve<Services.WebSocketServerService>().SendAsync(clientId, payload);
         }
 
         /// <summary>
@@ -160,7 +160,7 @@ public partial class App : Application
                 // 强制全量：走 CloudSyncService 的全量拉取（整体替换本地行）后刷新 UI
                 if (forceFull)
                 {
-                    bool changed = await Services.CloudSyncService.Instance.PullItemFullAsync(target);
+                    bool changed = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullItemFullAsync(target);
                     Framework.RuntimeLog.Debug($"[App] forced full refresh {(changed ? "changed" : "no change")}: {target.Type}");
                     await Dispatcher.InvokeAsync(() =>
                     {
@@ -175,7 +175,7 @@ public partial class App : Application
 
                 // 合并语义全量拉取：只增改、通过墓碑删除，不会整体删除未返回的本地行；
                 // 绑定同一 ServerId 的其他视图由 CloudSyncService 内部镜像同步
-                bool mergeChanged = await Services.CloudSyncService.Instance.PullItemMergeFullAsync(target);
+                bool mergeChanged = await Composition.AppContainer.Resolve<Services.CloudSyncService>().PullItemMergeFullAsync(target);
                 Framework.RuntimeLog.Debug($"[App] team row update applied: {target.Type}, {(mergeChanged ? "changed" : "no change")}");
                 if (mergeChanged)
                 {

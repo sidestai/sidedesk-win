@@ -24,17 +24,19 @@ powershell -ExecutionPolicy Bypass -File tools/check-style.ps1          # UI 视
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1         # 接线门禁（随包资源进包 + WebView2 宿主释放登记）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # UI 解耦门禁（巨类冻结 + 计数只减不增，基线 tools/ui-baseline.json）
 powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1 # 皮肤耦合门禁（骨架↔皮肤魔法字符串/硬编码视觉值只减不增，基线 tools/theme-baseline.json）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1         # YAML 声明门禁（节点/令牌/预设白名单 + 样式聚合 lint G7，ADR-0021/0022）
+powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1 # 模块清单门禁（plugin.json 的能力与图标声明一致性）
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1   # 测试后回收残留进程（MSBuild 节点/构建产物实例；TestKit 进程已由作业内核兜底）
 ```
 
 ## 红线（违反即返工）
 
 1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
-2. 提交前必须过两道脚本门禁：`check-i18n.ps1`（ERROR/WARN 零容忍）与 `check-registry.ps1`（注册表双向一致）。
+2. 提交前必须过 CI `gates` 作业的**八道**脚本门禁（清单与用法见「常用命令」，2026-10-02 从「两道」的旧表述修正——旧表述会让新会话漏跑后六道）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为八段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`——任一 ERROR 即失败。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
 3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
 4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
-6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制）；注册表只登记身份与指针，不登记体量等必腐状态。
+6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / **`src/SideDesk/UI/` 下的公有 class/record/struct** / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制，该门禁 2026-10-02 起含 UI 层与 ADR 索引八段检测）；注册表只登记身份与指针，不登记体量等必腐状态。各节口径差异见 `docs/registry.md`。
 7. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。
 8. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
 9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。
@@ -50,7 +52,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 │   ├── Services/              52+ 服务；Plugins/ 子目录为插件全链路
 │   ├── Models/ Controls/ Windows/ Themes/
 │   ├── langs/ resources/ data-templates/    运行时资源（CopyToOutput）
-├── plugins/                   4 个插件（SystemCleaner 进宿主 bin；DeskClock/HelloWorld 进 _PACK 市场样例；HelloWorldHtml 无 csproj）
+├── plugins/                   5 个插件（SystemCleaner 进宿主 bin；DeskClock/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
 ├── tools/i18n/                词典生成与校验脚本
 └── docs/                      领域文档（见下表）
 ```
@@ -62,6 +64,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 | 改构建/打包/发布 | `docs/build.md` |
 | 改 UI 文案、新增多语言键 | `docs/i18n.md` |
 | 写插件或改插件宿主 | `docs/plugins.md`、`docs/html-plugin-spec.md`（HTML 插件规范全文） |
+| 改 WASM 沙箱 / 不可信模块 / 模块运行时契约与池 | `docs/wasm-sandbox.md`（ADR-0027：统一契约 `IModuleRuntime` + 运行时池 `ModuleRuntimePool`） |
 | 改便签 Markdown 渲染 / 随包前端库 | `docs/markdown-preview.md`（含 mermaid/KaTeX/Prism 的取用与契约） |
 | 代码风格/命名/提交规范 | `docs/conventions.md` |
 | 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |

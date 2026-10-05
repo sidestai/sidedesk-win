@@ -28,11 +28,25 @@ namespace SideDesk.Tests.Ui
     /// </summary>
     public class UiRendererTests
     {
+        // 本组用例会渲染真实节点/数据源，渲染期经组合根取服务（ADR-0025），
+        // 而测试宿主没有 App.OnStartup 的装配 —— 在静态构造里登记一次（幂等，且这些服务的构造无副作用）。
+        static UiRendererTests()
+        {
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.BackendWebSocketService());   // DataPollingService 的构造会订阅后端 WS（#270 批次 1）
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.Plugins.PluginLoaderService());
+        }
+
         private static readonly UiRegistries Reg = UiCardHost.Registries;
 
         /// <summary>在自建 STA 线程上跑完整个测试体（建元素 + 断言都在同一线程）</summary>
         private static void Sta(Action body)
         {
+            // 双保险：AppContainerTests 会 Clear() 全局登记（它自身用例需要隔离），并行跑时可能清掉静态构造里
+            // 的注册 —— 每个用例执行前再登记一次（幂等），使渲染期解析容器始终可用。
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.BackendWebSocketService());   // DataPollingService 的构造会订阅后端 WS（#270 批次 1）
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.Plugins.PluginLoaderService());
             Exception? error = null;
             var t = new Thread(() =>
             {
@@ -137,7 +151,24 @@ namespace SideDesk.Tests.Ui
                 ["MetricCard"] = typeof(Button),
                 ["Button"] = typeof(Button),
                 ["Toggle"] = typeof(CheckBox),
-                ["PomodoroTimer"] = typeof(SideDesk.UI.Yaml.Nodes.PomodoroTimerNode)
+                ["PomodoroTimer"] = typeof(SideDesk.UI.Yaml.Nodes.PomodoroTimerNode),
+                ["StickyBoard"] = typeof(StackPanel),
+                ["DeskNoteBoard"] = typeof(StackPanel),
+                ["TodoBoard"] = typeof(StackPanel),
+                ["WebView"] = typeof(Microsoft.Web.WebView2.Wpf.WebView2),
+                ["ClipboardBoard"] = typeof(StackPanel),
+                ["ClipboardHistoryBoard"] = typeof(StackPanel),
+                ["CheckInBoard"] = typeof(StackPanel),
+                ["EmployeeBoard"] = typeof(WrapPanel),
+                ["PluginHost"] = typeof(TextBlock),
+                ["FriendBoard"] = typeof(StackPanel),
+                ["TimerBoard"] = typeof(StackPanel),
+                ["CountdownBoard"] = typeof(StackPanel),
+                ["FileAreaBoard"] = typeof(System.Windows.Controls.Grid),
+                ["List"] = typeof(StackPanel),
+                ["Badge"] = typeof(System.Windows.Controls.Border),
+                ["CalendarGrid"] = typeof(StackPanel),
+                ["FileDrop"] = typeof(System.Windows.Controls.Border)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),
@@ -161,6 +192,60 @@ namespace SideDesk.Tests.Ui
                           new(30, System.Windows.Media.Color.FromRgb(60, 120, 200)) };
                     if (type == "PomodoroTimer")
                         src2.Values["pm.snapshot"] = new SideDesk.Services.Modules.PomodoroSnapshot();
+                    // 便签看板：notes 是类型直通绑定（List<StickyNote> 原对象），夹具给空列表 → 空板
+                    if (type == "StickyBoard")
+                        src2.Values["sn.notes"] = new List<SideDesk.Models.StickyNote>();
+                    // 记事看板：notes 同为类型直通（List<DeskNote> 原对象），夹具给空列表 → 空板；
+                    // editMode 是声明里的第二个槽位，须给值
+                    if (type == "DeskNoteBoard")
+                    {
+                        src2.Values["dn.notes"] = new List<SideDesk.Models.DeskNote>();
+                        src2.Values["dn.editMode"] = "false";
+                    }
+                    // 待办看板：items 同为类型直通（List<TodoItem> 原对象），夹具给空列表 → 空板
+                    if (type == "TodoBoard")
+                        src2.Values["td.items"] = new List<SideDesk.Models.TodoItem>();
+                    // 内嵌网页：url 走绑定（文本槽位规则下 URL 的唯一合规形态）
+                    if (type == "WebView")
+                        src2.Values["wb.url"] = "https://example.invalid/";
+                    // 剪贴板收藏：items 同为类型直通（List<ClipboardSavedItem> 原对象），夹具给空列表 → 空板
+                    if (type == "ClipboardBoard")
+                        src2.Values["cb.items"] = new List<SideDesk.Models.ClipboardSavedItem>();
+                    // 剪贴板历史：items 是全局历史的快照（类型直通），夹具给空列表 → 空态提示
+                    if (type == "ClipboardHistoryBoard")
+                        src2.Values["ch.items"] = new List<SideDesk.Services.ClipboardEntry>();
+                    // 打卡：items 类型直通（List<CheckInItem> 原对象），夹具给空列表 → 空网格
+                    if (type == "CheckInBoard")
+                        src2.Values["ci.items"] = new List<SideDesk.Models.CheckInItem>();
+                    // 数字员工：items 类型直通（List<DigitalEmployee> 原对象），夹具给空列表 → 空网格
+                    if (type == "EmployeeBoard")
+                        src2.Values["emp.items"] = new List<SideDesk.Models.DigitalEmployee>();
+                    // 插件宿主：夹具给空 id → 节点走「未指定插件」的弱化提示分支（TextBlock）
+                    if (type == "PluginHost")
+                        src2.Values["pl.pluginId"] = "";
+                    // 好友列表：items 类型直通（List<FriendUser> 原对象），夹具给空列表 → 空态占位
+                    if (type == "FriendBoard")
+                        src2.Values["fr.items"] = new List<SideDesk.Services.FriendUser>();
+                    // 计时器：items 类型直通（List<TimerItem> 原对象）→ 空列表；editMode 是声明里的第二个槽位，须给值
+                    if (type == "TimerBoard")
+                    {
+                        src2.Values["tm.items"] = new List<SideDesk.Models.TimerItem>();
+                        src2.Values["tm.editMode"] = "false";
+                    }
+                    // 倒计时：items 类型直通（List<CountdownItem> 原对象）→ 空列表；editMode 是第二个槽位，须给值
+                    if (type == "CountdownBoard")
+                    {
+                        src2.Values["cd.items"] = new List<SideDesk.Models.CountdownItem>();
+                        src2.Values["cd.editMode"] = "false";
+                    }
+                    // 文件区：items 类型直通（List<FileAreaItem> 原对象）→ 空列表（空态拖拽区）；另有布局/列数/编辑模式三个槽位
+                    if (type == "FileAreaBoard")
+                    {
+                        src2.Values["fa.items"] = new List<SideDesk.Models.FileAreaItem>();
+                        src2.Values["fa.layout"] = "List";
+                        src2.Values["fa.columns"] = "1";
+                        src2.Values["fa.editMode"] = "false";
+                    }
                     var node = type switch
                     {
                         "Stack" or "Grid" or "Section" => Node(type, children: new List<UiNode> { Node("Text") }),
@@ -173,9 +258,26 @@ namespace SideDesk.Tests.Ui
                         "RatioBar" => Node(type, props: new() { ["value"] = "42", ["color"] = "viz.appbar" }),
                         "PieChart" => Node(type, props: new() { ["slices"] = "{st.slices}", ["height"] = "100" }),
                         "PomodoroTimer" => Node(type, props: new() { ["snapshot"] = "{pm.snapshot}" }),
+                        "StickyBoard" => Node(type, props: new() { ["notes"] = "{sn.notes}" }),
+                        "DeskNoteBoard" => Node(type, props: new() { ["notes"] = "{dn.notes}", ["editMode"] = "{dn.editMode}" }),
+                        "TodoBoard" => Node(type, props: new() { ["items"] = "{td.items}" }),
+                        "WebView" => Node(type, props: new() { ["url"] = "{wb.url}" }),
+                        "ClipboardBoard" => Node(type, props: new() { ["items"] = "{cb.items}" }),
+                        "ClipboardHistoryBoard" => Node(type, props: new() { ["items"] = "{ch.items}" }),
+                        "CheckInBoard" => Node(type, props: new() { ["items"] = "{ci.items}" }),
+                        "EmployeeBoard" => Node(type, props: new() { ["items"] = "{emp.items}" }),
+                        "PluginHost" => Node(type, props: new() { ["pluginId"] = "{pl.pluginId}" }),
+                        "FriendBoard" => Node(type, props: new() { ["items"] = "{fr.items}" }),
+                        "TimerBoard" => Node(type, props: new() { ["items"] = "{tm.items}", ["editMode"] = "{tm.editMode}" }),
+                        "CountdownBoard" => Node(type, props: new() { ["items"] = "{cd.items}", ["editMode"] = "{cd.editMode}" }),
+                        "FileAreaBoard" => Node(type, props: new()
+                        {
+                            ["items"] = "{fa.items}", ["layout"] = "{fa.layout}",
+                            ["columnCount"] = "{fa.columns}", ["editMode"] = "{fa.editMode}"
+                        }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard" or "DeskNoteBoard";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
@@ -272,6 +374,58 @@ namespace SideDesk.Tests.Ui
                 var local = tb.ReadLocalValue(TextBlock.FontSizeProperty);
                 Assert.NotSame(DependencyProperty.UnsetValue, local);
                 Assert.IsNotType<double>(local);
+            });
+        }
+
+        // ---------- Text 的 emoji 开关（issue #238 缺口一的首个补丁）----------
+
+        [Fact]
+        public void Text置emoji_换成彩色emoji文本控件_文本走它自己的依赖属性()
+        {
+            Sta(() =>
+            {
+                var node = Node("Text", props: new()
+                {
+                    ["text"] = "@common.add", ["emoji"] = "true", ["margin"] = "0,0,0,8",
+                });
+                var el = UiRenderer.Build(Doc(node), Reg, null, null).Element;
+
+                // 精确类型 + 文本非空：Emoji.Wpf.TextBlock **遮蔽**了 TextBlock.Text，
+                // 若把文本写进基类那个属性，它不会上屏 —— 这里的 Text 会是空串。这条就是那个坑的守门人。
+                var tb = Assert.IsType<Emoji.Wpf.TextBlock>(el);
+                Assert.Equal(SideDesk.Framework.Lang.T("common.add"), tb.Text);
+                Assert.Equal(new Thickness(0, 0, 0, 8), tb.Margin);   // ApplyCommon 同样作用在它身上
+            });
+        }
+
+        [Fact]
+        public void Text置emoji_绑定首帧取值_且数据变化后重绘()
+        {
+            Sta(() =>
+            {
+                var src = new FakeSource();
+                src.Values["t.text"] = "第一行";
+                var node = Node("Text", props: new() { ["text"] = "{t.text}", ["emoji"] = "true" });
+                var view = UiRenderer.Build(Doc(node), Reg, src, null);
+                var tb = Assert.IsType<Emoji.Wpf.TextBlock>(view.Element);
+                Assert.Equal("第一行", tb.Text);
+
+                src.Values["t.text"] = "改过了";
+                src.Raise();
+                Assert.Equal("改过了", tb.Text);   // 重求值也必须落到遮蔽后的那个 Text 属性上
+            });
+        }
+
+        [Fact]
+        public void Text不写emoji_仍是普通TextBlock()
+        {
+            Sta(() =>
+            {
+                var node = Node("Text", props: new() { ["text"] = "@common.add" });
+                var el = UiRenderer.Build(Doc(node), Reg, null, null).Element;
+
+                Assert.IsType<TextBlock>(el);                    // 精确类型：已验收卡片走的路一条没变
+                Assert.IsNotType<Emoji.Wpf.TextBlock>(el);
             });
         }
 
@@ -740,6 +894,19 @@ namespace SideDesk.Tests.Ui
         [InlineData("screen-time-pie")]
         [InlineData("screen-time-category")]
         [InlineData("screen-time-window")]
+        [InlineData("ai-chat")]
+        [InlineData("sticky-notes")]
+        [InlineData("todo")]
+        [InlineData("web-baidu")]
+        [InlineData("clipboard")]
+        [InlineData("clipboard-history")]
+        [InlineData("checkin")]
+        [InlineData("employees")]
+        [InlineData("plugin")]
+        [InlineData("friend")]
+        [InlineData("timer")]
+        [InlineData("countdown")]
+        [InlineData("file-area")]
         public void 每张已落盘的卡片声明_都能通过校验(string cardId)
         {
             // 只验**声明**（校验器的契约），不渲染 —— 渲染那一步对每日活跃需要实时数据，
@@ -796,6 +963,79 @@ namespace SideDesk.Tests.Ui
                     .SelectMany(n => n.Events.Values).ToList();
                 Assert.Equal(2, actions.Count);
                 foreach (var a in actions) Assert.StartsWith("usage-stats.", a);
+            });
+        }
+
+        /// <summary>
+        /// AI 对话卡（[UI-2] #72 Stage 4e 首批）：旧的 <c>BuildAIChatWidget</c> 手搓一个 Button 交给 WrapWidget，
+        /// 现在由 <c>ai-chat.yaml</c> 声明。这里钉住三件事：① 根节点就是那个按钮（不额外包容器，与原 DOM 一致）；
+        /// ② 文案与标题槽位走 Lang.T，不是把键原样显示；③ 点击真的派发到宿主动作名 —— 宿主侧
+        /// <c>InvokeCardAction</c> 的 <c>ai-chat.open</c> 分支据此接线，动作名拼错时这条会红。
+        /// </summary>
+        [Fact]
+        public void AI对话卡_一个按钮_点击派发到宿主动作名()
+        {
+            Sta(() =>
+            {
+                var invoked = new List<string>();
+                var view = UiCardHost.Build("ai-chat", null,
+                    new DelegateUiActionHost(a => { invoked.Add(a); return true; }), out _);
+                Assert.NotNull(view);
+
+                var btn = Assert.IsType<Button>(view!.Element);
+                Assert.Equal(SideDesk.Framework.Lang.T("nativePanel.openAiChat"), btn.Content);
+                Assert.Equal(SideDesk.Framework.Lang.T("nativePanel.aiChat"),
+                    UiCardHost.ResolveTitle(view.Document, null));
+
+                // 动作名带卡片前缀（与 usage-stats.* 同形，ADR-0019 §4 的同名规则）
+                var actions = UiDocumentLoader.Walk(view.Document.Root)
+                    .SelectMany(n => n.Events.Values).ToList();
+                Assert.Equal(new[] { "ai-chat.open" }, actions);
+
+                // 未注册的动作名渲染器只记日志不派发 —— 这里给的是注册好的宿主，点击必须送达
+                btn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.Equal(new[] { "ai-chat.open" }, invoked);
+            });
+        }
+
+        /// <summary>
+        /// 回归（issue #183）：番茄钟卡的两个条件按钮（<c>if: "{pm.failed}"</c> 重试钮 /
+        /// <c>if: "{pm.ready}"</c> 开始暂停钮）必须真的渲染。UiRenderer 对 if 的求值是构建时的
+        /// 字符串 "true"（Ordinal）比对——数据源若给裸 bool（ToString() = "True"）条件节点会被整棵
+        /// 丢弃，按钮永不可见（自 P3 起一直如此）。这里喂**真** PomodoroSource、走**真** pomodoro.yaml，
+        /// 钉住"按钮确实在"——这正是偏离源头字符串化约定时唯一会红的测试。
+        /// </summary>
+        [Fact]
+        public void 番茄钟卡_条件按钮随连接态出现()
+        {
+            Sta(() =>
+            {
+                var svc = new SideDesk.Services.Modules.PomodoroModuleService(
+                    new SideDesk.Models.PomodoroSettings());
+                var src = new SideDesk.UI.Yaml.Cards.PomodoroSource(svc);
+                var actions = new DelegateUiActionHost(_ => true);
+
+                // 结构：Box > Stack[ 模式菜单按钮, PomodoroTimer, (if pm.failed 重试钮), (if pm.ready 开始暂停钮), 状态行 ]
+                static StackPanel StackOf(UiCardView v) =>
+                    Assert.IsType<StackPanel>(Assert.IsType<Border>(v.Element).Child);
+
+                // ① 未就绪、无失败：只有模式菜单按钮（基线 3 = 按钮 + 计时器 + 状态行）
+                var a = UiCardHost.Build("pomodoro", src, actions, out var reason);
+                Assert.True(a != null, $"番茄钟卡构建失败：{reason}");
+                Assert.Equal(3, StackOf(a!).Children.Count);
+
+                // ② Ready：开始/暂停钮（if pm.ready）出现 —— 修复前这里恒为 3
+                svc.Snapshot.Ready = true;
+                var sb = StackOf(UiCardHost.Build("pomodoro", src, actions, out _)!);
+                Assert.Equal(4, sb.Children.Count);
+                Assert.IsType<Button>(sb.Children[2]);
+
+                // ③ 失败：重试钮（if pm.failed）出现且为禁用态
+                svc.Snapshot.Ready = false;
+                svc.Snapshot.Failure = "SidecarSpawnFailed: 模块产物缺失";
+                var sc = StackOf(UiCardHost.Build("pomodoro", src, actions, out _)!);
+                Assert.Equal(4, sc.Children.Count);
+                Assert.False(Assert.IsType<Button>(sc.Children[2]).IsEnabled);
             });
         }
 

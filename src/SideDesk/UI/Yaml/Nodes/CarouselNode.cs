@@ -61,7 +61,7 @@ public sealed class CarouselNode
         {
             // 字号走 token（tiny=10）：恢复旧实现 FS(10) 的缩放语义（随字体设置缩放），
             // 且不出现字号字面量（新文件耦合额度为 0）
-            FontSize = TokenFont("tiny"),
+            FontSize = UiTokens.Font("tiny"),
             Foreground = Brushes.White,
             Background = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)),
             Padding = new Thickness(4, 1, 4, 1),
@@ -76,7 +76,7 @@ public sealed class CarouselNode
             Foreground = FindMuted(),
             // 走 token（smallPlus=12）。旧实现这里是不缩放的裸 12 —— 统一进缩放管线，
             // 是一处**有意的 1px 级行为变化**（随字体设置缩放），与全库其它空态提示一致
-            FontSize = TokenFont("smallPlus"),
+            FontSize = UiTokens.Font("smallPlus"),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -159,15 +159,6 @@ public sealed class CarouselNode
             _infoLabel.Visibility = Visibility.Visible;
         }
         catch { _image.Source = null; }
-    }
-
-    /// <summary>字号语义名 → 缩放后的实际值（节点自绘无法用资源引用时走这里；
-    /// 查 tokens.v1.json 的资源键再从 Application 资源取，缩放管线已在键里生效）</summary>
-    private static double TokenFont(string semantic)
-    {
-        var key = UiCardHost.Registries.ResourceKey("font", semantic);
-        var v = key == null ? null : System.Windows.Application.Current?.TryFindResource(key);
-        return v is double d ? d : 12;
     }
 
     /// <summary>空态提示的弱化文字色 —— 经 token 表取资源键再查字典（节点不写键字面量）</summary>

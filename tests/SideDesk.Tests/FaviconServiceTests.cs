@@ -9,6 +9,7 @@ using Xunit;
 namespace SideDesk.Tests
 {
     /// <summary>favicon 抓取/解码修复（issue #42）：HTML 伪装检测、大尺寸优先、多帧 ICO 选最大帧</summary>
+    [Collection("PomodoroServiceSeam")]   // 用例内改写 FaviconService.DirOverride/缓存静态，与 CdpPageFetcherTests 串行防互踩（#123 同族）
     public class FaviconServiceTests : IDisposable
     {
         private readonly string _dir = Path.Combine(Path.GetTempPath(), "sidedesk-favicon-test-" + Guid.NewGuid().ToString("N"));
@@ -237,6 +238,57 @@ namespace SideDesk.Tests
                     "非图片内容被 GuessExt 拒绝后不得落盘（否则又是坏图标占坑）");
             }
             finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = origin; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        // ---------- 仅 SVG 图标站点：CDP 栅格化兜底(issue #50) ----------
+
+        private static readonly byte[] SvgBytes = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"7\"/></svg>"u8.ToArray();
+
+        [Fact]
+        public async Task 仅SVG图标站点_栅格候选全灭_经CDP栅格化落盘PNG()
+        {
+            FaviconService.DirOverride = _dir;
+            var originFetch = FaviconService.CdpFetchOverride;
+            var originRaster = FaviconService.CdpSvgRasterOverride;
+            var asked = new List<string>();
+            // 站点只声明 SVG 图标：直连取到 .svg 字节被跳过，/favicon.ico 返回 HTML 伪装被拒
+            using var server = new StubHttpServer(req => req.Path.EndsWith(".svg")
+                ? ("image/svg+xml", SvgBytes)
+                : ("text/html", Encoding.UTF8.GetBytes("<head><link rel=\"icon\" href=\"/icon.svg\"></head>")));
+            try
+            {
+                FaviconService.CdpModeGateOverride = () => true;
+                FaviconService.CdpFetchOverride = _ => Task.FromResult<CdpFetchResult?>(null);   // 无栅格候选可取
+                FaviconService.CdpSvgRasterOverride = url =>
+                {
+                    asked.Add(url);
+                    return Task.FromResult<byte[]?>(PngBytes);   // 假栅格化器：返回合法 PNG 魔数字节
+                };
+
+                var path = await FaviconService.FetchFaviconAsync(server.BaseUrl);
+
+                Assert.NotNull(path);
+                Assert.EndsWith(".png", path!);
+                Assert.Equal(PngBytes, File.ReadAllBytes(path!));        // 落盘的是栅格化产物，可解码
+                Assert.Contains(server.BaseUrl + "icon.svg", asked);     // 确实把 SVG 候选交给栅格化
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpFetchOverride = originFetch; FaviconService.CdpSvgRasterOverride = originRaster; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task SVG栅格化也失败_保持空占位_不落缓存()
+        {
+            FaviconService.DirOverride = _dir;
+            var originRaster = FaviconService.CdpSvgRasterOverride;
+            try
+            {
+                FaviconService.CdpSvgRasterOverride = _ => Task.FromResult<byte[]?>(null);
+
+                Assert.Null(await FaviconService.FetchFaviconAsync(DeadUrl));
+                Assert.False(Directory.Exists(Path.Combine(_dir, "favicons")),
+                    "SVG 兜底失败时同样不得落盘（与栅格候选失败同语义）");
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpSvgRasterOverride = originRaster; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
         }
     }
 }

@@ -95,7 +95,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
     $staleBranches = @(); $orphanBranches = @()
     foreach ($br in @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })) {
-        if ($br -in @('main', 'dev')) { continue }
+        if ($br -in @('main', 'dev', 'public')) { continue }  # public 为 repo-to-public.yml 的开源镜像源分支，不可删（见 docs/workflow.md 回收规则节）
         if ($mergedHeads.ContainsKey($br)) { $staleBranches += $br; continue }
         if (-not $openHeads.ContainsKey($br)) { $orphanBranches += $br }
     }
@@ -153,7 +153,16 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         # 审计自身也要有注入验证：取不到数据必须**报出来**，不能静默跳过（曾两例静默失效）
         $findings.Add("B11 取已合并 PR 失败（gh pr list --state merged 无输出）——合并顺序审计本次未生效")
     } else {
-        try { $mergedPRs = @($mergedRaw | ConvertFrom-Json) } catch {
+        try {
+            $parsed = $mergedRaw | ConvertFrom-Json
+            # ConvertFrom-Json 对「JSON 数组」的管道展开行为在不同宿主/版本下不一致（实测同一语句：
+            # 交互进程平铺为 50 个 PR，-File 子进程包成 1 个嵌套数组）——强制解包到 PSCustomObject 层，
+            # 否则下面 foreach 里 $pr.mergedAt 是对数组成员枚举，[datetime] 转换全军覆没
+            while ($parsed -is [System.Array] -and @($parsed).Count -gt 0 -and @($parsed)[0] -isnot [System.Management.Automation.PSCustomObject]) {
+                $parsed = @($parsed)[0]
+            }
+            $mergedPRs = @($parsed)
+        } catch {
             $findings.Add("B11 解析已合并 PR 失败：$($_.Exception.Message)——合并顺序审计本次未生效")
         }
     }
@@ -162,6 +171,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     $since = (Get-Date).ToUniversalTime().AddDays(-7)
     $redMerged = @(); $halfBaked = @(); $noCI = @()
     foreach ($pr in $mergedPRs) {
+      try {
         $at = [datetime]$pr.mergedAt
         if ($at -lt $since) { continue }
         $pre = @($pr.statusCheckRollup | Where-Object { $_.startedAt -and ([datetime]$_.startedAt) -lt $at })
@@ -178,6 +188,11 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         if ($failed.Count -gt 0) {
             $redMerged += "#$($pr.number)（$(($failed | ForEach-Object { "$($_.name):$($_.conclusion)" }) -join '/')）"
         }
+      } catch {
+        # 单条脏数据（实测：合并落库瞬间 statusCheckRollup 处于竞态中间态，字段偶发被数组包装）
+        # 不许崩掉整段审计，但也不许静默——记入 findings 让下次重跑确认（与「取不到数据必须报出」同则）
+        $findings.Add("B11 PR #$($pr.number) check 数据异常（$($_.Exception.Message)）——疑似 gh 竞态脏数据，请重跑审计确认")
+      }
     }
     # 按类聚合而不是一个 PR 一条：一次审计掉出二十条同质 finding 会把报告淹掉，
     # 而它们要的动作是同一个（改合并习惯 + 上分支保护）。
@@ -190,6 +205,38 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
     if ($noCI.Count -gt 0) {
         $findings.Add("$($noCI.Count) 个 PR 一条 CI 记录都没有就合并了（$($noCI -join '，')）——合并前必须有 CI 记录")
+    }
+
+    # B12: 已合入 dev 但 issue 仍未关（#109 的机制兜底）
+    # 自动闭环（issue-close-on-dev-merge.yml）在合并那一刻就跑；这里做的是**事后对账**：
+    # workflow 被禁用、token 权限不足、脚本报错、历史人工漏关——四种都会表现为
+    # "dev 里已有 fixes #N，issue 还开着"。只认关闭关键字（不认「关联 #N」），与 check-pr.ps1 同界。
+    # 窗口取最近 30 个已合并 dev PR（不按天数：dev 合并密度低，7 天窗口可能为空）。
+    $devMergedRaw = gh pr list -R $Repo --base dev --state merged --limit 30 --json number,body,commits 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($devMergedRaw)) {
+        $findings.Add("B12 取已合并 dev PR 失败（gh pr list --base dev 无输出）——issue 闭环对账本次未生效")
+    } else {
+        $kw = '(?i)(?:fixes|closes|resolves)\s+#(\d+)'
+        $claimed = @{}
+        foreach ($pr in ($devMergedRaw | ConvertFrom-Json)) {
+            $t = "$($pr.body)"
+            foreach ($c in $pr.commits) { $t += "`n" + $c.messageHeadline }
+            foreach ($m in [regex]::Matches($t, $kw)) {
+                $n = [int]$m.Groups[1].Value
+                if (-not $claimed.ContainsKey($n)) { $claimed[$n] = "#$($pr.number)" }
+            }
+        }
+        $stillOpen = @()
+        foreach ($n in ($claimed.Keys | Sort-Object)) {
+            $st = (gh issue view $n -R $Repo --json state -q '.state' 2>$null | Out-String).Trim()
+            if ($st -eq 'OPEN') { $stillOpen += "#$n（$($claimed[$n]) 声明关闭）" }
+        }
+        if ($stillOpen.Count -gt 0) {
+            $findings.Add("$($stillOpen.Count) 个 issue 的工作已合入 dev 却仍开着：$($stillOpen -join '，')——自动闭环没生效或历史漏关")
+            $suggestions.Add("核对后补关；若自动闭环本应生效而未生效，先查 issue-close-on-dev-merge.yml 的运行历史与 issues:write 权限")
+        } else {
+            Write-Host "    B12: 已合并 dev PR 声明的 issue 均已关闭"
+        }
     }
 
 } else {
@@ -205,6 +252,7 @@ $rules = @(
     @{ DocRule = 'commit fixes #N 同步 PR 正文'; CICheck = 'check-pr.ps1 [3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-pr.ps1')) },
     @{ DocRule = '新对象登记 registry'; CICheck = 'check-registry.ps1 [1-3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '文档路径引用有效'; CICheck = 'check-registry.ps1 [5]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
+    @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'issue-close-on-dev-merge.yml（自检在 ci.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\issue-close-on-dev-merge.yml')) },
     @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {

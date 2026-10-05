@@ -105,7 +105,7 @@ public partial class NativeModePanel
         {
             // 每日活跃记录：固定向内置类型「番茄」当日数值 +1（与旧实现同点）
             string? corpId = CardCtx.CurrentConfig?.OwnerType == "team" ? CardCtx.CurrentConfig?.CorpId : null;
-            _ = Services.DailyActivityService.Instance.AddAsync(corpId, Services.DailyActivityTypes.Pomodoro, DateTime.Now, 1);
+            _ = Composition.AppContainer.Resolve<Services.DailyActivityService>().AddAsync(corpId, Services.DailyActivityTypes.Pomodoro, DateTime.Now, 1);
         }
 
         if (p.RemindFlash) FlashMainWindow();

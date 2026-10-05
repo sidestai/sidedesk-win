@@ -1,0 +1,24 @@
+schema: sideui/v1
+id: employees
+title: "@nativePanel.digitalEmployees"
+category: interactive
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# Stage 4e batch (issue 72): self-drawn host node (ADR-0017 s5) -- a second GRID
+# node (after checkin). Card visuals -- width and avatar size per column count,
+# circular avatar (local image, emoji/initial fallback), name, optional role, and
+# a hover status tooltip (avatar, name/role/department, status dot + text, skills,
+# click hint) -- live in EmployeeBoardNode.
+#
+# Hovering asks the backend for the latest status (network) and clicking opens the
+# employee web page: both stay host-side, as do the manage/select/column menus and
+# the empty-state tip. They are wired by position: Rows[i] <-> employees[i].
+#
+# items is a TYPED binding: the row needs object identity (avatar path, status).
+# The prop is columnCount, not columns: Grid/Repeat already own "columns" as a
+# columnSpec and the authoritative validator pins one kind per property name.
+body:
+  type: EmployeeBoard
+  props:
+    items: "{emp.items}"
+    columnCount: "{emp.columnCount}"

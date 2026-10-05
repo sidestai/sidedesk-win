@@ -62,5 +62,25 @@ namespace SideDesk.Tests
         [Fact]
         public void CoversMonitor_MinimizedEmptyRect_NotCovers()
             => Assert.False(AppBarWindow.CoversMonitor(Rect(-32000, -32000, -31840, -31972), Rect(0, 0, 2560, 1440)));
+
+        // ---------- SameRect（重定位跳过重复 SETPOS 注册的判定：切断 ABN_POSCHANGED 自激循环） ----------
+
+        [Fact]
+        public void SameRect_NoLastRegistration_NotSame()
+            => Assert.False(AppBarWindow.SameRect(null, Rect(0, 0, 105, 1400)));
+
+        [Fact]
+        public void SameRect_IdenticalRect_Same()
+            => Assert.True(AppBarWindow.SameRect(Rect(0, 0, 105, 1400), Rect(0, 0, 105, 1400)));
+
+        [Fact]
+        public void SameRect_StaleFullHeightBand_NotSame()
+            // 接电视实测场景：陈旧工作区注册的全高 band（B=1440）与落定后矩形（B=1400）不一致，
+            // 必须重注册自愈，否则侧栏盖住任务栏
+            => Assert.False(AppBarWindow.SameRect(Rect(0, 0, 105, 1440), Rect(0, 0, 105, 1400)));
+
+        [Fact]
+        public void SameRect_OtherMonitorBand_NotSame()
+            => Assert.False(AppBarWindow.SameRect(Rect(0, 0, 105, 1400), Rect(3440, 0, 3545, 1400)));
     }
 }

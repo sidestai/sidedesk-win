@@ -97,12 +97,12 @@ namespace SideDesk.Services
             return new
             {
                 appName = "微屏 (SideDesk)",
-                mcpServer = new { running = McpServerService.Instance.IsRunning, port = McpServerService.Port },
+                mcpServer = new { running = Composition.AppContainer.Resolve<McpServerService>().IsRunning, port = McpServerService.Port },
                 webSocketServer = new
                 {
-                    running = WebSocketServerService.Instance.IsRunning,
+                    running = Composition.AppContainer.Resolve<WebSocketServerService>().IsRunning,
                     port = WebSocketServerService.Port,
-                    clientCount = WebSocketServerService.Instance.ClientCount
+                    clientCount = Composition.AppContainer.Resolve<WebSocketServerService>().ClientCount
                 },
                 windowCount = app.WindowConfigs.Windows.Count,
                 themeMode = app.AppSettings.ThemeMode,
@@ -182,10 +182,10 @@ namespace SideDesk.Services
 
         public static object Tool_ListWsClients()
         {
-            var clients = WebSocketServerService.Instance.GetConnectedClients();
+            var clients = Composition.AppContainer.Resolve<WebSocketServerService>().GetConnectedClients();
             return new
             {
-                isRunning = WebSocketServerService.Instance.IsRunning,
+                isRunning = Composition.AppContainer.Resolve<WebSocketServerService>().IsRunning,
                 clientCount = clients.Count,
                 clients = clients.Select(c => new
                 {
@@ -203,8 +203,8 @@ namespace SideDesk.Services
             if (string.IsNullOrWhiteSpace(message))
                 return new { success = false, error = "消息内容不能为空" };
 
-            _ = WebSocketServerService.Instance.BroadcastAsync(message);
-            return new { success = true, message = $"已广播到 {WebSocketServerService.Instance.ClientCount} 个客户端" };
+            _ = Composition.AppContainer.Resolve<WebSocketServerService>().BroadcastAsync(message);
+            return new { success = true, message = $"已广播到 {Composition.AppContainer.Resolve<WebSocketServerService>().ClientCount} 个客户端" };
         }
 
         public static object Tool_ListNotes()
@@ -361,7 +361,7 @@ namespace SideDesk.Services
         /// <summary>获取剪贴板历史服务单例；未启动时在 UI 线程自动启动监控，确保 MCP/AI 始终可访问最近复制历史</summary>
         private static ClipboardService EnsureClipboardService()
         {
-            var svc = ClipboardService.Instance;
+            var svc = Composition.AppContainer.Resolve<ClipboardService>();
             if (!svc.IsRunning)
             {
                 try

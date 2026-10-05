@@ -45,10 +45,10 @@ namespace SideDesk.Services
         private static readonly Dictionary<string, DateTime> _fetchFailed = new();
         private static readonly TimeSpan _fetchRetryInterval = TimeSpan.FromMinutes(10);
 
+        public const string NormalUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"; // #51：自启隐藏浏览器与 HTTP 抓取共用——headless 默认 UA 含 HeadlessChrome，部分站点边缘层直接 403；实测可换出 WAF 挑战页再取真内容
         private static HttpClient CreateHttp()
         {
-            var h = new HttpClient();
-            h.Timeout = TimeSpan.FromSeconds(8);
+            var h = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
             try { h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"); } catch { }
             return h;
         }
@@ -146,6 +146,7 @@ namespace SideDesk.Services
             if (!string.IsNullOrEmpty(parsed)) candidates.Add(parsed);
             candidates.Add(key.TrimEnd('/') + "/favicon.ico");
 
+            var svgCandidates = new List<string>();   // 仅 SVG 图标站点：栅格候选全灭后走 CDP 栅格化兜底（#50）
             foreach (var favUrl in candidates)
             {
                 try
@@ -155,7 +156,7 @@ namespace SideDesk.Services
                     string? ext = GuessExt(favUrl, bytes);
                     Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} len={bytes.Length} ext={(ext ?? "<reject>")}");
                     if (ext == null) continue;   // 内容不是图片（HTML 错误页/防爬页）——尝试下一个候选
-                    if (ext == ".svg") continue; // WPF 无法直接渲染 svg，尝试下一个候选
+                    if (ext == ".svg") { svgCandidates.Add(favUrl); continue; } // WPF 无法解码 SVG，先收集（#50 兜底见循环后）
                     Directory.CreateDirectory(CacheDir);
                     string localPath = Path.Combine(CacheDir, SafeFileName(key) + ext);
                     await File.WriteAllBytesAsync(localPath, bytes);
@@ -168,7 +169,9 @@ namespace SideDesk.Services
                 }
                 catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} failed: {ex.Message}"); }
             }
-            return null;
+
+            // 仅 SVG 图标站点兜底（#50）：栅格候选全灭 → CDP 浏览器栅格化为 PNG 落盘
+            return await TrySvgRasterFallbackAsync(key, svgCandidates);
         }
 
         /// <summary>CDP 兜底抓取接缝（单测注入假抓取器）；默认让真实浏览器取字节（issue #49）。</summary>
@@ -215,13 +218,6 @@ namespace SideDesk.Services
             if (!IsCdpModeAllowed()) return null;
             var viaCdp = await CdpFetchOverride(favUrl);
             return viaCdp?.Bytes;
-        }
-
-        /// <summary>响应体按 UTF-8 解码为文本（图标链接是 ASCII，编码不完美也不影响解析）。</summary>
-        private static string DecodeText(byte[] bytes)
-        {
-            try { return System.Text.Encoding.UTF8.GetString(bytes); }
-            catch { return ""; }
         }
 
         /// <summary>
@@ -303,6 +299,8 @@ namespace SideDesk.Services
             // ICO 魔数校验（00 00 01 00）：URL 以 .ico 结尾但内容不是 ICO 的（HTML 错误页/防爬页常见，
             // 曾被原样存成 .ico → 渲染垃圾）
             if (bytes.Length >= 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 1 && bytes[3] == 0) return ".ico";
+            // SVG 文本同为 '<' 开头，但可 CDP 栅格化（#50）：先于 HTML 伪装检测识别；内容须含 <svg 标记，防反爬页/错误页顶着 .svg 后缀误判
+            if (url.Split('?')[0].EndsWith(".svg", StringComparison.OrdinalIgnoreCase) && System.Text.Encoding.ASCII.GetString(bytes, 0, Math.Min(bytes.Length, 512)).Contains("<svg")) return ".svg";
             // 内容以 '<' 开头 = HTML/XML（错误页、首页跳转），不是任何图片格式 → null 让调用方试下一候选
             foreach (var b in bytes)
             {

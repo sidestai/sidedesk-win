@@ -36,7 +36,7 @@
             <emoji:TextBlock x:Name="capacityText" DockPanel.Dock="Right" Text=""
                     FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
                     VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel x:Name="titleRow" Orientation="Horizontal" VerticalAlignment="Center">
                 <emoji:TextBlock x:Name="titleText" Text="{l:T cloudDrive.metadeskDriveEmoji}"
                            FontSize="{DynamicResource FontSizeSubtitle}"
                            FontWeight="Bold"
@@ -131,8 +131,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <!-- 图标 -->
-                        <emoji:TextBlock Grid.Column="0" Text="{Binding TypeIcon}" FontSize="20"
-                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <ContentControl Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0"
+                                        Content="{Binding TypeIconName, Converter={StaticResource IconNameToElement}, ConverterParameter=20}"/>
                         <!-- 名称 -->
                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13"
                                    VerticalAlignment="Center"

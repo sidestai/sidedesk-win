@@ -17,13 +17,26 @@ _PACK/
 TestResults/
 *.tmp
 *.binlog
+# 会话临时产物（构建/测试/门禁日志）。刻意用窄模式：根目录的 _fix_translations.json
+# 是入库文件，写成 _* 或 _*.json 会让后来者误判它"不该在库里"。
+_*.log
 
 # 个人协作笔记（本地私有，不提交）
 MY-NOTES.md
+
+# AI 助手本地工作数据（按日累积的工作日志与项目记忆，单机痕迹，不随仓库共享）
+.workbuddy/
 gateway/node_modules/
 gateway/dist/
 *_wpftmp.csproj
 
+# 插件分发产物（tools/pack-plugins.ps1 生成，随时可复现，不入库）
+dist/
+
 # 语音 A/B 语料（体积大且可由 tools/voice-ab/make-corpus.ps1 复现，不入库）
 tools/voice-ab/corpus/*.wav
 tools/voice-ab/captures/
+src/SideDesk/bin_tmp_verify/
+tests/SideDesk.IntegrationTests/bin_tmp_verify/
+tests/SideDesk.Tests/bin_tmp_verify/
+tests/SideDesk.TestKit/bin_tmp_verify/

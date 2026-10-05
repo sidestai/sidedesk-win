@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>酒馆 AI 游戏 · 设置</title>
+<style>
+  :root, [data-theme="dark"] {
+    --bg: #14120e;
+    --panel: #1d1913;
+    --ink: #ece3d0;
+    --muted: #9a917e;
+    --accent: #d9a441;
+    --accent-ink: #14120e;
+    --line: rgba(236, 227, 208, 0.14);
+    --input: #14120e;
+    --danger: #c96a5a;
+  }
+  [data-theme="light"] {
+    --bg: #f3ecdd;
+    --panel: #fbf6ea;
+    --ink: #33302a;
+    --muted: #8a8271;
+    --accent: #a96f1c;
+    --accent-ink: #fbf6ea;
+    --line: rgba(51, 48, 42, 0.16);
+    --input: #f3ecdd;
+    --danger: #a4432f;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Georgia, "Palatino Linotype", "Songti SC", "SimSun", serif;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    overflow-y: auto;
+    transition: background .35s ease, color .35s ease;
+  }
+
+  .card {
+    width: min(460px, calc(100% - 48px));
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 26px 28px 22px;
+    margin: 24px 0;
+    transition: background .35s ease;
+  }
+  .kicker {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 10px; letter-spacing: .32em; text-transform: uppercase;
+    color: var(--muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .kicker img { width: 14px; height: 14px; color: var(--accent); }
+  h1 { font-size: 19px; margin: 10px 0 4px; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 18px; }
+
+  .field { margin-bottom: 16px; }
+  label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 10px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  label .val { color: var(--accent); letter-spacing: 0; font-size: 12px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  input[type="number"], select {
+    width: 100%;
+    font-family: inherit; font-size: 14px;
+    color: var(--ink);
+    background: var(--input);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color .2s ease;
+  }
+  input[type="number"]:focus, select:focus { border-color: var(--accent); }
+  select option { background: var(--panel); color: var(--ink); }
+
+  .row { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+  button.save {
+    font-family: inherit; font-size: 14px;
+    background: var(--accent); color: var(--accent-ink);
+    border: none; border-radius: 10px;
+    padding: 10px 22px;
+    box-shadow: 0 3px 0 rgba(0,0,0,.22);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  button.save:hover { transform: translateY(-1px); }
+  button.save:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.22); }
+  button.save:disabled { opacity: .55; cursor: default; transform: none; }
+  button.danger {
+    font-family: inherit; font-size: 12px;
+    background: none; color: var(--danger);
+    border: 1px solid var(--danger); border-radius: 10px;
+    padding: 8px 14px;
+    transition: background .2s ease;
+  }
+  button.danger:hover { background: rgba(201, 106, 90, .12); }
+  .status { font-size: 12px; color: var(--muted); min-height: 16px; }
+  .status.ok { color: var(--accent); }
+  .divider { border: none; border-top: 1px solid var(--line); margin: 20px 0 16px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="kicker"><img src="assets/icon.svg" alt="">SideDesk · Tavern AI · Settings</div>
+    <h1 data-i18n="title"></h1>
+    <p class="hint" data-i18n="hint"></p>
+
+    <div class="field">
+      <label><span data-i18n="temperature"></span><span class="val" id="temperatureVal"></span></label>
+      <input type="range" id="temperature" min="0" max="2" step="0.1">
+    </div>
+
+    <div class="field">
+      <label><span data-i18n="contextTurns"></span></label>
+      <input type="number" id="contextTurns" min="4" max="40" step="2">
+    </div>
+
+    <div class="field">
+      <label><span data-i18n="narrativeLang"></span></label>
+      <select id="narrativeLang">
+        <option value="auto"></option>
+        <option value="zh-CN"></option>
+        <option value="en"></option>
+      </select>
+    </div>
+
+    <div class="row">
+      <button class="save" id="saveBtn" data-i18n="save"></button>
+      <span class="status" id="status"></span>
+    </div>
+
+    <hr class="divider">
+    <div class="row" style="margin-top:0">
+      <button class="danger" id="wipeBtn" data-i18n="wipe"></button>
+      <span class="status" id="wipeStatus"></span>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  var I18N = {
+    'zh-CN': {
+      title: '酒馆 AI 游戏 · 设置',
+      hint: '设置保存在插件私有存储，游戏页下次创建时生效。AI 模型与密钥统一在 SideDesk 设置 → 大模型 里配置，本插件不单独保存密钥。',
+      temperature: '叙事温度（越高越发散）',
+      contextTurns: '上下文携带条数（4~40）',
+      narrativeLang: '叙事语言',
+      langAuto: '跟随界面',
+      langZh: '简体中文',
+      langEn: 'English',
+      save: '保存',
+      saved: '已保存 ✓',
+      saveFailed: '保存失败：',
+      wipe: '清空当前游戏存档',
+      wipeConfirm: '确定清空当前游戏进度？此操作不可撤销。',
+      wiped: '已清空 ✓',
+      loadFailed: '读取配置失败'
+    },
+    'en': {
+      title: 'Tavern AI Game · Settings',
+      hint: 'Settings live in the plugin\'s private storage and apply the next time the game view is created. The AI model and key are configured once in SideDesk Settings → AI Model; this plugin never stores keys.',
+      temperature: 'Narrative temperature (higher = wilder)',
+      contextTurns: 'Context messages kept (4~40)',
+      narrativeLang: 'Narration language',
+      langAuto: 'Follow UI',
+      langZh: '简体中文',
+      langEn: 'English',
+      save: 'Save',
+      saved: 'Saved ✓',
+      saveFailed: 'Save failed: ',
+      wipe: 'Wipe current save',
+      wipeConfirm: 'Wipe the current run? This cannot be undone.',
+      wiped: 'Wiped ✓',
+      loadFailed: 'Failed to load config'
+    }
+  };
+
+  var lang = 'zh-CN';
+  var cfg = { settings: { temperature: 0.8, contextTurns: 12, narrativeLang: 'auto' }, game: null };
+  var statusTimer = 0, wipeTimer = 0;
+
+  function t(key) { return (I18N[lang] && I18N[lang][key]) || I18N['zh-CN'][key] || key; }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+  }
+
+  function renderStatic() {
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    var sel = document.getElementById('narrativeLang');
+    sel.options[0].textContent = t('langAuto');
+    sel.options[1].textContent = t('langZh');
+    sel.options[2].textContent = t('langEn');
+  }
+
+  function load() {
+    var temp = document.getElementById('temperature');
+    var val = document.getElementById('temperatureVal');
+    var turns = document.getElementById('contextTurns');
+    var nl = document.getElementById('narrativeLang');
+    temp.value = cfg.settings.temperature;
+    val.textContent = Number(cfg.settings.temperature).toFixed(1);
+    turns.value = cfg.settings.contextTurns;
+    nl.value = cfg.settings.narrativeLang;
+  }
+
+  function flash(el, text, ok) {
+    el.textContent = text;
+    el.className = 'status' + (ok ? ' ok' : '');
+    clearTimeout(el === document.getElementById('status') ? statusTimer : wipeTimer);
+    var timer = setTimeout(function () { el.textContent = ''; }, 2500);
+    if (el === document.getElementById('status')) statusTimer = timer; else wipeTimer = timer;
+  }
+
+  var theme = new URLSearchParams(location.search).get('theme') || 'dark';
+  applyTheme(theme);
+  window.sideDesk.onEvent(function (data, event) {
+    if (event === 'themeChanged' && data && data.theme) applyTheme(data.theme);
+  });
+
+  window.sideDesk.getConfig().then(function (data) {
+    if (data) {
+      if (data.settings) Object.assign(cfg.settings, data.settings);
+      if ('game' in data) cfg.game = data.game;
+    }
+    lang = /^en/i.test(navigator.language || '') ? 'en' : 'zh-CN';
+    document.documentElement.lang = lang;
+    renderStatic();
+    load();
+  }).catch(function () {
+    renderStatic();
+    flash(document.getElementById('status'), t('loadFailed'), false);
+  });
+
+  document.getElementById('temperature').addEventListener('input', function () {
+    document.getElementById('temperatureVal').textContent = Number(this.value).toFixed(1);
+  });
+
+  document.getElementById('saveBtn').addEventListener('click', async function () {
+    var btn = document.getElementById('saveBtn');
+    cfg.settings.temperature = Number(document.getElementById('temperature').value);
+    var turns = parseInt(document.getElementById('contextTurns').value, 10);
+    if (isNaN(turns)) turns = 12;
+    cfg.settings.contextTurns = Math.min(40, Math.max(4, turns));
+    cfg.settings.narrativeLang = document.getElementById('narrativeLang').value;
+    btn.disabled = true;
+    try {
+      await window.sideDesk.setConfig(cfg);
+      flash(document.getElementById('status'), t('saved'), true);
+    } catch (err) {
+      flash(document.getElementById('status'), t('saveFailed') + ((err && err.message) || ''), false);
+    }
+    btn.disabled = false;
+  });
+
+  document.getElementById('wipeBtn').addEventListener('click', async function () {
+    if (!confirm(t('wipeConfirm'))) return;
+    cfg.game = null;
+    try {
+      await window.sideDesk.setConfig(cfg);
+      flash(document.getElementById('wipeStatus'), t('wiped'), true);
+    } catch (err) {
+      flash(document.getElementById('wipeStatus'), t('saveFailed') + ((err && err.message) || ''), false);
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -6,13 +6,14 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using SideDesk.Models;
+using SideDesk.Services;
 
 namespace SideDesk.Controls
 {
     /// <summary>
     /// 便签编辑面板 - 右侧浮出式窗口
     /// </summary>
-    public class StickyNotePanel
+    public partial class StickyNotePanel
     {
         private Window? _dialog;   // 以下控件引用由 EnsureWindow/BuildUI 构建，窗口关闭（DisposePreview/Hide）时释放回 null
         private TextBox? _contentBox;
@@ -100,6 +101,7 @@ namespace SideDesk.Controls
                 // 内容区先是面板底色，渲染完再一次性显形；失败路径才回落到编辑框
                 if (_contentBox != null) _contentBox.Visibility = Visibility.Collapsed;
                 if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
+                ShowPreviewPlaceholder();   // 藏了源码就得立刻顶上占位，否则这段等待就是一片空白（#298）
             }
             else if (_contentBox != null)
             {
@@ -202,6 +204,7 @@ namespace SideDesk.Controls
                 // 回中性态（隐藏前先复位，避免缓存到"有保存按钮/有内容"的位图——见 SaveAndClose 注释）
                 _currentNote = null;
                 _previewVisible = false;
+                HidePreviewPlaceholder();   // 中性态：与 _saveButton 同理，缓存位图里不能留着占位
                 _previewHost?.Clear();
                 if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
                 try { _dialog?.Hide(); } catch { }
@@ -344,24 +347,8 @@ namespace SideDesk.Controls
             contentPanel.Margin = new Thickness(12);
             Grid.SetRow(contentPanel, 1);
 
-            // 编辑区（TextBox）
-            _contentBox = new TextBox
-            {
-                Text = _currentNote?.Content ?? "",
-                AcceptsReturn = true,
-                AcceptsTab = true,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Padding = new Thickness(12),
-                FontSize = Framework.AppSettings.Instance.FS(14),
-                BorderThickness = new Thickness(0),
-                Background = Brushes.Transparent,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                CaretBrush = (Brush)Application.Current.FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Stretch
-            };
-            // 三连击选中整行（对齐浏览器 textarea 的选段习惯）
-            Framework.TripleClickSelect.Enable(_contentBox);
+            // 编辑区（TextBox）：构建 + 图片粘贴/拖入接线见拆出的 partial StickyNotePanel.ImagePaste.cs
+            BuildEditorBox();
             // 新便签：首次输入内容时正式提交入库（不输入则不产生空便签）
             _contentBox.TextChanged += (s, e) =>
             {
@@ -386,6 +373,7 @@ namespace SideDesk.Controls
             var contentStack = new Grid();
             contentStack.Children.Add(_contentBox);
             contentStack.Children.Add(_previewHost);
+            contentStack.Children.Add(BuildPreviewPlaceholder());   // 加载占位：#298——预览绘出前内容区不再是空的
             Grid.SetRow(contentStack, 0);
             contentPanel.Children.Add(contentStack);
 
@@ -438,94 +426,6 @@ namespace SideDesk.Controls
 
             mainGrid.Children.Add(contentPanel);
             dialog.Content = outerBorder;
-        }
-
-        /// <summary>
-        /// 进入预览态：把编辑框的当前文本转 HTML 交渲染页画出来（#87）。
-        /// 失败（WebView2 运行时缺失等）自动退回编辑态，不打断用户。
-        /// </summary>
-        private async void ShowPreview()
-        {
-            if (_previewHost is not { } host || _contentBox is not { } box || _previewFailed || _disposed || _previewPreparing) return;
-
-            // 预览前先落库：列表/统计立刻反映最新内容，也避免切来切去丢改动
-            SaveIfChanged();
-            // 按钮立刻出现（此刻仍是编辑态语义），别等 WebView2 初始化完才让它现身——
-            // 首帧要建浏览器进程，按钮迟到会被读成"卡顿"
-            UpdateModeButton();
-
-            // **先等预览就绪再切换视图**（踩坑教训：先藏编辑框再初始化，一旦初始化吊住，
-            // 用户就停在一片空白且无法输入的死状态里）。就绪前保持编辑器可见可编辑。
-            _previewPreparing = true;
-            try
-            {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                var ok = await host.EnsureReadyAsync();
-                if (_disposed) return;
-                if (!ok)
-                {
-                    SwitchToEdit();   // OnPreviewFailed 已记日志，这里只复位视图
-                    return;
-                }
-                // 首次打开的成本（建控件/建浏览器进程/导航/页面就绪）——留痕便于判断"卡顿"来自哪一段
-                Framework.RuntimeLog.Debug("StickyMarkdown", $"预览就绪耗时 {sw.ElapsedMilliseconds}ms");
-
-                _previewVisible = true;
-                box.Visibility = Visibility.Collapsed;
-                host.Render(Services.MarkdownService.ToHtml(box.Text));
-                // 等内容真画上去再显形：否则先露出"空的底色面板"再跳出内容，又是一次闪烁
-                var painted = await host.WaitFirstRenderAsync(2000);
-                if (_disposed) return;
-                if (!painted) Framework.RuntimeLog.Debug("StickyMarkdown", "首帧渲染回报超时，直接显形");
-                host.MakeInteractive();
-                UpdateModeButton();
-            }
-            finally
-            {
-                _previewPreparing = false;
-            }
-        }
-
-        /// <summary>切回源码编辑态。内容唯一真源始终是编辑框，这里不做任何回写。</summary>
-        private void SwitchToEdit()
-        {
-            if (_disposed) return;
-            _previewVisible = false;
-            _previewHost?.Clear();                                   // 释放页内渲染对象（图/SVG 不小）
-            if (_previewHost != null) _previewHost.Visibility = Visibility.Collapsed;
-            if (_contentBox != null)
-            {
-                _contentBox.Visibility = Visibility.Visible;
-                _contentBox.Focus();
-            }
-            UpdateModeButton();
-        }
-
-        /// <summary>切换按钮的文案与可用性：显示的是"点下去会变成什么"。</summary>
-        private void UpdateModeButton()
-        {
-            // 渲染态没有"保存"可点（不在编辑态，改的是编辑框文本）——随状态一起显隐
-            if (_saveButton != null) _saveButton.Visibility = _previewVisible ? Visibility.Collapsed : Visibility.Visible;
-            if (_modeButton == null) return;
-            if (_previewFailed) { _modeButton.Visibility = Visibility.Collapsed; return; }
-            _modeButton.Visibility = Visibility.Visible;
-            var key = _previewVisible ? "sticky.switchToEdit" : "sticky.switchToPreview";
-            _modeButton.Content = Framework.Lang.T(key);
-            _modeButton.ToolTip = Framework.Lang.T(key);
-        }
-
-        /// <summary>预览不可用（WebView2 初始化失败）：留在编辑态，按钮隐掉，行为等同改造前。</summary>
-        private void OnPreviewFailed(string message)
-        {
-            _previewFailed = true;
-            _previewVisible = false;
-            if (_previewHost != null) _previewHost.Visibility = Visibility.Collapsed;
-            if (_contentBox != null)
-            {
-                _contentBox.Visibility = Visibility.Visible;
-                _contentBox.Focus();
-            }
-            UpdateModeButton();
         }
 
         /// <summary>预览页里的外链：交系统默认浏览器打开（页面自身不导航）</summary>
@@ -583,6 +483,7 @@ namespace SideDesk.Controls
             _onSaved?.Invoke();
         }
 
+
         /// <summary>显式保存（保存按钮 / Ctrl+S）：新便签即使内容为空也提交入库（用户明确意图）</summary>
         private void ExplicitSave()
         {
@@ -621,6 +522,7 @@ namespace SideDesk.Controls
             // 位图，下次显示时先亮一帧旧位图——编辑态关闭时那张位图里有保存按钮，于是
             // "打开便签看到保存按钮一闪再消失"（用户反馈 #87）。缓存成中性态就没有这一帧
             if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
+            HidePreviewPlaceholder();   // 中性态：与 _saveButton 同理，缓存位图里不能留着占位
             _previewHost?.Clear();   // 同上：避免下一轮开窗先闪出上一条便签的渲染内容
             _previewVisible = false;
             try { _dialog?.Hide(); } catch { }

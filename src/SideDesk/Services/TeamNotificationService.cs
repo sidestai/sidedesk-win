@@ -16,8 +16,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class TeamNotificationService
     {
-        private static readonly Lazy<TeamNotificationService> _instance = new(() => new TeamNotificationService());
-        public static TeamNotificationService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 5）
 
         /// <summary>加入申请（管理员视角）通知 ID 前缀（NotificationSyncService 复用同一规则保证去重）</summary>
         internal const string JoinIdPrefix = "team-apply-";
@@ -28,7 +28,7 @@ namespace SideDesk.Services
         /// <summary>本次运行内已入队过的申请/邀请 ID：防止 WS 重复推送或多次补拉造成重复条目</summary>
         private readonly HashSet<string> _seen = new();
 
-        private TeamNotificationService() { }
+        internal TeamNotificationService() { }
 
         #region WS 实时事件入队
 
@@ -92,7 +92,7 @@ namespace SideDesk.Services
 
             try
             {
-                var applies = await TeamService.Instance.GetApplicationsAsync().ConfigureAwait(false);
+                var applies = await Composition.AppContainer.Resolve<TeamService>().GetApplicationsAsync().ConfigureAwait(false);
                 if (applies != null)
                 {
                     foreach (var a in applies)
@@ -108,7 +108,7 @@ namespace SideDesk.Services
                     }
                 }
 
-                var invites = await TeamService.Instance.GetInvitationsAsync().ConfigureAwait(false);
+                var invites = await Composition.AppContainer.Resolve<TeamService>().GetInvitationsAsync().ConfigureAwait(false);
                 if (invites != null)
                 {
                     foreach (var inv in invites)
@@ -141,8 +141,8 @@ namespace SideDesk.Services
         public void RemoveForApplication(string applicationId)
         {
             if (string.IsNullOrEmpty(applicationId)) return;
-            NotificationService.Instance.RemoveById(JoinIdPrefix + applicationId);
-            NotificationService.Instance.RemoveById(InviteIdPrefix + applicationId);
+            Composition.AppContainer.Resolve<NotificationService>().RemoveById(JoinIdPrefix + applicationId);
+            Composition.AppContainer.Resolve<NotificationService>().RemoveById(InviteIdPrefix + applicationId);
         }
 
         #endregion
@@ -199,8 +199,8 @@ namespace SideDesk.Services
         /// </summary>
         private void EnqueueOrRepush(NotificationPayload payload)
         {
-            NotificationService.Instance.ForgetReadMarker(payload.Id);
-            NotificationService.Instance.RemoveById(payload.Id);
+            Composition.AppContainer.Resolve<NotificationService>().ForgetReadMarker(payload.Id);
+            Composition.AppContainer.Resolve<NotificationService>().RemoveById(payload.Id);
             lock (_seen) _seen.Remove(payload.Id);
             Framework.RuntimeLog.Debug($"[TeamNotify] repush team notification: {payload.Id}");
             Enqueue(payload);
@@ -215,9 +215,9 @@ namespace SideDesk.Services
                 _seen.Add(payload.Id);
             }
 
-            if (NotificationService.Instance.ContainsId(payload.Id)) return;
+            if (Composition.AppContainer.Resolve<NotificationService>().ContainsId(payload.Id)) return;
 
-            NotificationService.Instance.Enqueue(payload);
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload);
             Framework.RuntimeLog.Debug($"[TeamNotify] enqueued team notification: {payload.Id} (mode={payload.DisplayMode})");
         }
 

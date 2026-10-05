@@ -5,35 +5,7 @@ namespace SideDesk.Models;
 
 public enum WindowType { Native, WebView }
 
-public enum PanelType
-{
-    QuickGroup,      // 快捷方式
-    StickyNotes,     // 便签
-    Clipboard,       // 剪贴板收藏
-    SystemMonitor,   // 系统信息/计数器
-    UsageStats,      // 使用统计
-    AIChat,          // AI 对话
-    FileArea,        // 文件区
-    ClipboardHistory,  // 剪贴板历史
-    DataDashboard,     // 数据看板
-    Timer,           // 计时器
-    Group,           // 分组
-    TodoList,        // 今日待办
-    SignalLight,     // 信号灯
-    DigitalEmployee, // 数字员工
-    Friend,          // 好友
-    ImageCarousel,   // 图片轮播
-    DailyActivity,   // 每日活跃
-    Calendar,        // 日历
-    Plugin,          // 外部插件
-    ScreenTime,      // 屏幕时长
-    Countdown,       // 倒计时器
-    Pomodoro,        // 番茄闹钟
-    WebBaidu,        // 百度搜索（内嵌网页组件）
-    CheckIn          // 打卡（多个打卡按钮，点击计数并写入每日活跃）
-}
-
-public class PanelItem
+public partial class PanelItem
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string? ServerId { get; set; }  // 云同步服务器端 ID（服务器返回，持久化到 windows.json；null=尚未同步）
@@ -691,7 +663,7 @@ public class WindowConfigManager
         }
     
         // 行级同步：任何配置保存后通知 CloudSyncService（防抖 2s + 快照对比确保不重复推送）
-        try { Services.CloudSyncService.Instance.NotifyRowsChanged(); } catch { }
+        try { Composition.AppContainer.Resolve<Services.CloudSyncService>().NotifyRowsChanged(); } catch { }   // Models→上层服务：既有反向依赖（ADR-0025）
     }
     
     /// <summary>

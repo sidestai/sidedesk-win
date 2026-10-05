@@ -24,7 +24,7 @@ namespace SideDesk.Services
             try
             {
                 // 点过即已读：本地标记 + 回传服务端（红点随之更新）
-                NotificationSyncService.Instance.MarkRead(context);
+                Composition.AppContainer.Resolve<NotificationSyncService>().MarkRead(context);
 
                 // 免打扰标识（如欢迎引导）：任一入口点过即永久抑制，避免重启后同条通知再以未读复现
                 if (context != null && !string.IsNullOrEmpty(context.NoticeKey)
@@ -70,7 +70,7 @@ namespace SideDesk.Services
                         if (context != null)
                         {
                             var minutes = action.GetPayloadNumber("snoozeInterval", 5);
-                            NotificationService.Instance.Snooze(context, minutes);
+                            Composition.AppContainer.Resolve<NotificationService>().Snooze(context, minutes);
                         }
                         break;
 
@@ -80,6 +80,11 @@ namespace SideDesk.Services
 
                     case NotificationActionType.TeamApplyHandle:
                         await HandleTeamApplyAsync(action);
+                        break;
+
+                    // 兜底安装（#164）：按钮文案已写明将执行的命令与包名，点击即视为用户确认
+                    case NotificationActionType.InstallAgentCli:
+                        await AgentCliInstaller.InstallAndNotifyAsync();
                         break;
 
                     case NotificationActionType.Dismiss:
@@ -146,8 +151,8 @@ namespace SideDesk.Services
             bool accepted = string.Equals(decision, "accept", StringComparison.OrdinalIgnoreCase);
 
             var (ok, msg) = isInvite
-                ? await TeamService.Instance.HandleInvitationAsync(applicationId, decision)
-                : await TeamService.Instance.HandleApplicationAsync(applicationId, decision);
+                ? await Composition.AppContainer.Resolve<TeamService>().HandleInvitationAsync(applicationId, decision)
+                : await Composition.AppContainer.Resolve<TeamService>().HandleApplicationAsync(applicationId, decision);
 
             if (!ok)
             {
@@ -159,7 +164,7 @@ namespace SideDesk.Services
             }
 
             Framework.RuntimeLog.Debug($"[NotificationAction] team {(isInvite ? "invite" : "apply")} {applicationId} {decision}ed");
-            TeamNotificationService.Instance.RemoveForApplication(applicationId);
+            Composition.AppContainer.Resolve<TeamNotificationService>().RemoveForApplication(applicationId);
             // 接受邀请才改变本人成员关系（需重建团队切换下拉）；管理员审批他人申请只刷新团队页列表
             (Application.Current as App)?.NotifySettingsTeamChanged(membershipChanged: isInvite && accepted);
         }
@@ -405,7 +410,7 @@ namespace SideDesk.Services
                     dialog.Close();
 
                     // 异步回传回复到后端
-                    _ = BackendWebSocketService.Instance.SendAsync(
+                    _ = Composition.AppContainer.Resolve<BackendWebSocketService>().SendAsync(
                         Newtonsoft.Json.JsonConvert.SerializeObject(new
                         {
                             @event = "notification_reply",

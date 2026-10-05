@@ -49,6 +49,25 @@ h3 { font-size: 1.15em; }
 h4, h5, h6 { font-size: 1em; }
 #content > :first-child { margin-top: 0; }
 
+/* 分区折叠（#155）：标题是折叠把手，箭头标识状态；收起的是整节（含子标题），同级节互不影响。
+   颜色一律走变量——深浅主题与自定义主题都靠宿主下发的 --sd-* 跟随。 */
+.sd-sec-head { cursor: pointer; }
+.sd-sec-head:hover { color: var(--sd-accent); }
+.sd-sec-toggle {
+  display: inline-block;
+  width: 0.85em;
+  margin-right: 0.15em;
+  color: var(--sd-fg-muted);
+  font-size: 0.85em;
+  line-height: 1;
+  transition: transform 0.12s ease;
+  transform-origin: 50% 55%;
+}
+.sd-sec-head:hover .sd-sec-toggle { color: var(--sd-accent); }
+.sd-sec-head.sd-collapsed .sd-sec-toggle { transform: rotate(-90deg); }
+.sd-sec-head.sd-collapsed { opacity: 0.75; }
+.sd-folded { display: none !important; }
+
 p { margin: 0.6em 0; }
 ul, ol { margin: 0.5em 0; padding-left: 1.6em; }
 li { margin: 0.2em 0; }

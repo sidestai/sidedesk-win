@@ -29,6 +29,8 @@
          解决方案里 restore 了但没构建，SystemCleaner 同样从来不在）—— 引用进来让
          测试闭包必然产出 modules/PomodoroSidecar/（OutputPath 落主 bin） -->
     <ProjectReference Include="..\..\src\PomodoroSidecar\PomodoroSidecar.csproj" />
+    <!-- DshSidecar：同上（#176 CI 首跑实证 DshSidecarTests 五例全因 exe 缺失即死） -->
+    <ProjectReference Include="..\..\src\DshSidecar\DshSidecar.csproj" />
   </ItemGroup>
 
   <!-- 拷贝真实主题工件到测试输出：ThemeManager 集成测试验证 10 个内置主题全部可解析（测真文件而非复制品） -->
@@ -40,5 +42,7 @@
     <None Include="fixtures\*.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- FakeModule.ps1：模块 Sidecar 契约测试（G6）的假模块，随测试进输出目录 -->
     <None Include="fixtures\*.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <!-- windows-frozen.json：#136 闸门 3 的冻结夹具（窗口配置零字段丢失断言） -->
+    <None Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -20,8 +20,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed partial class HttpServerService
     {
-        private static readonly Lazy<HttpServerService> _instance = new(() => new HttpServerService());
-        public static HttpServerService Instance => _instance.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 4）
 
         /// <summary>默认监听端口</summary>
         public const int DefaultPort = 19195;
@@ -39,7 +39,7 @@ namespace SideDesk.Services
         /// <summary>当前监听端口</summary>
         public int CurrentPort { get; private set; } = DefaultPort;
 
-        private HttpServerService() { }
+        internal HttpServerService() { }
 
         /// <summary>启动 HTTP Server（幂等；端口变化时先停后启）</summary>
         public void Start(int port = DefaultPort)
@@ -252,7 +252,7 @@ namespace SideDesk.Services
                 var tools = McpToolRegistryService.GetActiveToolDefinitions();
                 WriteJson(resp, 200, new JObject
                 {
-                    ["registryActive"] = McpToolRegistryService.Instance.IsActive,
+                    ["registryActive"] = Composition.AppContainer.Resolve<McpToolRegistryService>().IsActive,
                     ["tools"] = JToken.FromObject(tools)
                 }.ToString());
                 return;
@@ -322,7 +322,7 @@ namespace SideDesk.Services
             }
             catch { /* 非法 JSON 原样转发，由上游报错 */ }
 
-            var url = modelInfo.ApiBaseUrl.TrimEnd('/') + "/v1/chat/completions";
+            var url = AIConfigManager.BuildChatCompletionsUrl(modelInfo.ApiBaseUrl);
             Framework.RuntimeLog.Debug($"[HttpServer] AI Chat forward: POST {url}");
 
             HttpResponseMessage upResp;
@@ -370,7 +370,7 @@ namespace SideDesk.Services
         {
             var req = context.Request;
             var resp = context.Response;
-            var svc = DataPollingService.Instance;
+            var svc = Composition.AppContainer.Resolve<DataPollingService>();
 
             // GET /variable/list → 全部变量当前值（含轮询项、变量集与手动值）
             if (method == "GET" && path == "/variable/list")
@@ -391,7 +391,7 @@ namespace SideDesk.Services
             // GET /variable/teams → 当前登录用户可写的团队列表（外部程序据此获取 corpId）
             if (method == "GET" && path == "/variable/teams")
             {
-                var teams = await TeamService.Instance.ListTeamsAsync();
+                var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
                 if (teams == null)
                 {
                     WriteJson(resp, 401, new JObject { ["ok"] = false, ["error"] = "未登录或团队列表获取失败" }.ToString());
@@ -526,7 +526,7 @@ namespace SideDesk.Services
                 // 带 corpId 时需与本人所在团队的加密 ID 一致才提交服务端
                 if (!string.IsNullOrWhiteSpace(corpId))
                 {
-                    var teams = await TeamService.Instance.ListTeamsAsync().ConfigureAwait(false);
+                    var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync().ConfigureAwait(false);
                     if (teams == null) return (false, "团队列表获取失败，无法转发");
                     if (!teams.Any(t => string.Equals(t.Id, corpId, StringComparison.Ordinal)))
                         return (false, "corpId 与当前账号所在团队不匹配");

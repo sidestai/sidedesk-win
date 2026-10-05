@@ -22,6 +22,15 @@ namespace SideDesk
         private readonly IDriveBackend _backend;
         private bool _uploading;
 
+    /// <summary>标题行左侧的矢量图标（随存储后端不同；红线 10 / issue #252）</summary>
+    private void SetTitleIcon(string iconName)
+    {
+        if (titleRow.Children.Count > 0 && titleRow.Children[0] is System.Windows.Shapes.Path) titleRow.Children.RemoveAt(0);
+        var icon = SideDesk.Controls.UiIcons.Create(iconName, 16);
+        icon.Margin = new Thickness(0, 0, 6, 0);
+        titleRow.Children.Insert(0, icon);
+    }
+
         public CloudDriveWindow()
         {
             InitializeComponent();
@@ -32,7 +41,8 @@ namespace SideDesk
             // 标题栏显示当前团队名（个人模式显示“个人”）
             var app = (App)Application.Current;
             var corpName = app.AppSettings.SelectedCorpName;
-            titleText.Text = string.IsNullOrEmpty(corpName) ? Framework.Lang.T("cloudDrive.personal") : $"☁️ {corpName}";
+            SetTitleIcon("cloud");
+            titleText.Text = string.IsNullOrEmpty(corpName) ? Framework.Lang.T("cloudDrive.personal") : corpName;
             corpNameText.Text = "";
 
             Loaded += async (_, _) => await LoadFilesAsync(updateCapacity: true);
@@ -42,7 +52,8 @@ namespace SideDesk
         public CloudDriveWindow(S3Source source, string? initialFolderId = null, string? initialFolderName = null) : this()
         {
             _backend = new S3DriveBackend(source);
-            titleText.Text = $"🪣 {source.Name}";
+            SetTitleIcon("bucket");
+            titleText.Text = source.Name;
             corpNameText.Text = $"{source.Bucket} · {source.Region}";
             PushInitialFolder(initialFolderId, initialFolderName);
         }
@@ -51,7 +62,8 @@ namespace SideDesk
         public CloudDriveWindow(WebDavSource source, string? initialFolderId = null, string? initialFolderName = null) : this()
         {
             _backend = new WebDavDriveBackend(source);
-            titleText.Text = $"🌐 {source.Name}";
+            SetTitleIcon("globe");
+            titleText.Text = source.Name;
             try { corpNameText.Text = new Uri(source.BaseUrl).Host; }
             catch { corpNameText.Text = source.Url; }
             PushInitialFolder(initialFolderId, initialFolderName);
@@ -253,7 +265,7 @@ namespace SideDesk
             if (_uploading) return;
             if (!CanOperate)
             {
-                MessageBox.Show(Framework.Lang.T("cloudDrive.loginRequiredUpload"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Information);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.loginRequiredUpload"), Framework.Lang.T("common.notice"));
                 return;
             }
 
@@ -300,8 +312,7 @@ namespace SideDesk
             if (successCount < totalCount)
             {
                 uploadProgressText.Text = Framework.Lang.TF("cloudDrive.doneSummary", successCount, totalCount);
-                MessageBox.Show(Framework.Lang.TF("cloudDrive.uploadSummary", successCount, totalCount - successCount),
-                    Framework.Lang.T("cloudDrive.uploadResult"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.TF("cloudDrive.uploadSummary", successCount, totalCount - successCount), Framework.Lang.T("cloudDrive.uploadResult"));
             }
             else
             {
@@ -358,7 +369,7 @@ namespace SideDesk
             if (result != null)
                 await LoadFilesAsync(updateCapacity: true);
             else
-                MessageBox.Show(Framework.Lang.T("cloudDrive.createFolderFailedExists"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.createFolderFailedExists"), Framework.Lang.T("common.operationFailed"));
         }
 
         /// <summary>右键菜单 - 下载（元桌云盘打开直链；S3 源认证下载到本地）</summary>
@@ -409,7 +420,7 @@ namespace SideDesk
             else
             {
                 progressPanel.Visibility = Visibility.Collapsed;
-                MessageBox.Show(Framework.Lang.T("cloudDrive.downloadFailedPleaseTry"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.downloadFailedPleaseTry"), Framework.Lang.T("common.operationFailed"));
             }
         }
 
@@ -419,15 +430,14 @@ namespace SideDesk
             if (fileListView.SelectedItem is not CloudDriveFile file) return;
 
             string typeText = file.IsFolder ? Framework.Lang.T("cloudDrive.folderWithContents") : Framework.Lang.T("cloudDrive.fileItem");
-            if (MessageBox.Show(Framework.Lang.TF("cloudDrive.confirmDeleteItem", typeText, file.Name),
-                Framework.Lang.T("cloudDrive.confirmDeletion"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+            if (!ThemedMessageBox.Confirm(this, Framework.Lang.TF("cloudDrive.confirmDeleteItem", typeText, file.Name), Framework.Lang.T("cloudDrive.confirmDeletion")))
                 return;
 
             bool ok = await _backend.DeleteAsync(file);
             if (ok)
                 await LoadFilesAsync(updateCapacity: true);
             else
-                MessageBox.Show(Framework.Lang.T("cloudDrive.deletionFailedPleaseTry"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.deletionFailedPleaseTry"), Framework.Lang.T("common.operationFailed"));
         }
 
         #endregion

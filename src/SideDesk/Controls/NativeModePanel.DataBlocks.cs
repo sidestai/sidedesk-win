@@ -36,14 +36,6 @@ namespace SideDesk.Controls
             return null;
         }
 
-        /// <summary>
-        /// 把一条数据项落进当前窗口**已有的**数据看板；没有才新建一张。
-        /// <b>数据看板是容器</b>：条目进它的 DashboardItems，而不是一条数据一张卡 ——
-        /// 否则扩展/市场每推一条就多一张卡，微屏很快被同名卡刷满（2026-09-29 用户实测截图）。
-        /// </summary>
-        private void AddDashboardItemToCurrentWindow(DataDashboardItem item)
-            => AddDashboardItemsToCurrentWindow(new List<DataDashboardItem> { item });
-
         /// <summary>整组版本（多点位对话框/模板一次产出多条）：带重复数据源拦截与连接方式引导弹窗。</summary>
         private void AddDashboardItemsToCurrentWindow(List<DataDashboardItem> items)
         {
@@ -55,7 +47,7 @@ namespace SideDesk.Controls
                 dash.DashboardItems ??= new List<DataDashboardItem>();
                 dash.DashboardItems.AddRange(items);
                 _configManager.Save();
-                Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
                 RenderPanels();
                 PromptDataConnectionModeIfNeeded();
                 return;
@@ -66,14 +58,9 @@ namespace SideDesk.Controls
                 Title = Framework.Lang.T("common.dataDashboard"),
                 DashboardItems = new List<DataDashboardItem>(items)
             });
-            Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+            Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
             PromptDataConnectionModeIfNeeded();
         }
-
-        /// <summary>把一条数据项落进**分组内已有的**数据看板（只看直属子面板 —— 分组是用户
-        /// 显式的容器语义，找不到不逃逸到顶层）；没有才在分组里新建一张。</summary>
-        private void AddDashboardItemToGroup(PanelItem groupItem, DataDashboardItem item, int insertIndex = -1)
-            => AddDashboardItemsToGroup(groupItem, new List<DataDashboardItem> { item }, insertIndex);
 
         /// <summary>整组版本（多点位对话框/模板一次产出多条）：带重复数据源拦截与连接方式引导弹窗。</summary>
         private void AddDashboardItemsToGroup(PanelItem groupItem, List<DataDashboardItem> items, int insertIndex = -1)
@@ -94,7 +81,7 @@ namespace SideDesk.Controls
                 }, insertIndex);
             }
             _configManager?.Save();
-            if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+            if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
             RenderPanels();
             PromptDataConnectionModeIfNeeded();
         }
@@ -103,7 +90,7 @@ namespace SideDesk.Controls
         /// 浏览器或 Profile 不一致则身份不同、天然放行（允许不同会话并行取数）。</summary>
         private static bool PassDuplicateSourceCheck(List<DataDashboardItem> items)
         {
-            var dup = items.FirstOrDefault(d => Services.DataPollingService.Instance.IsDuplicateSource(d));
+            var dup = items.FirstOrDefault(d => Composition.AppContainer.Resolve<Services.DataPollingService>().IsDuplicateSource(d));
             if (dup == null) return true;
             MessageBox.Show(Framework.Lang.T("settings.dashboardSourceAlreadyAdded"),
                 Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);

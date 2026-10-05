@@ -7,6 +7,7 @@ using Xunit;
 namespace SideDesk.Tests
 {
     /// <summary>路径注入缝隙（ADR-0003）：DirOverride 优先 + RuntimeMode.DetectCore 纯函数优先级穷举</summary>
+    [Collection("PomodoroServiceSeam")]   // 用例内改写并复位 LocalDbService/Settings/RuntimeLog.DirOverride，必须与 DataLayerTests 等接缝类串行（#123 根因）
     public class PathSeamTests : IDisposable
     {
         private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "sidedesk-test-" + Guid.NewGuid().ToString("N"));
@@ -103,6 +104,35 @@ namespace SideDesk.Tests
             RuntimeLog.DirOverride = _tempDir;
             Assert.StartsWith(_tempDir, RuntimeLog.FilePath, StringComparison.OrdinalIgnoreCase);
             Assert.EndsWith("app.log", RuntimeLog.FilePath, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // ---------- AIConfig 缝隙（fixes #215）----------
+
+        [Fact]
+        public void AIConfig_DirOverride_隔离临时目录不碰真实配置()
+        {
+            var realPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "aiconfig.json");
+            string? realBefore = File.Exists(realPath) ? File.ReadAllText(realPath) : null;
+
+            SideDesk.Models.AIConfigManager.DirOverride = _tempDir;
+            try
+            {
+                // 改写选中模型只落隔离文件，真实 aiconfig.json 不受影响（fixes #215）
+                SideDesk.Models.AIConfigManager.SelectModel("tavern-e2e-relay");
+                Assert.Equal("tavern-e2e-relay", SideDesk.Models.AIConfigManager.GetConfig().SelectedModelId);
+
+                var isoPath = Path.Combine(_tempDir, "aiconfig.json");
+                Assert.True(File.Exists(isoPath), "隔离目录应落盘 aiconfig.json");
+                Assert.Contains("tavern-e2e-relay", File.ReadAllText(isoPath));
+
+                if (realBefore != null)
+                    Assert.Equal(realBefore, File.Exists(realPath) ? File.ReadAllText(realPath) : null);
+            }
+            finally
+            {
+                SideDesk.Models.AIConfigManager.DirOverride = null;
+            }
         }
     }
 }

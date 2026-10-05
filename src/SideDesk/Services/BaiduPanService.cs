@@ -41,8 +41,8 @@ namespace SideDesk.Services
         /// <summary>右侧元信息</summary>
         public string MetaText => IsFolder ? Framework.Lang.T("common.folder") : Framework.Lang.T("common.files");
 
-        /// <summary>文件类型图标</summary>
-        public string TypeIcon => IsFolder ? "\U0001F4C1" : GetFileIcon(Name);
+        /// <summary>文件类型图标的**语义名**（XAML 经 IconNameToElement 转换器取矢量图；红线 10 / issue #252）</summary>
+        public string TypeIconName => IsFolder ? "folder" : GetFileIcon(Name);
 
         public static string FormatSize(long bytes)
         {
@@ -57,18 +57,18 @@ namespace SideDesk.Services
             string ext = System.IO.Path.GetExtension(name).ToLowerInvariant();
             return ext switch
             {
-                ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".svg" => "\U0001F5BC\uFE0F",
-                ".mp4" or ".avi" or ".mkv" or ".mov" or ".wmv" or ".flv" => "\U0001F3AC",
-                ".mp3" or ".wav" or ".flac" or ".aac" or ".ogg" => "\U0001F3B5",
-                ".doc" or ".docx" => "\U0001F4DD",
-                ".xls" or ".xlsx" or ".csv" => "\U0001F4CA",
-                ".ppt" or ".pptx" => "\U0001F4FD\uFE0F",
-                ".pdf" => "\U0001F4D5",
-                ".zip" or ".rar" or ".7z" or ".tar" or ".gz" => "\U0001F4E6",
-                ".txt" or ".md" or ".log" => "\U0001F4C4",
-                ".exe" or ".msi" => "\u2699\uFE0F",
-                ".json" or ".xml" or ".html" or ".css" or ".js" or ".cs" => "\U0001F4BB",
-                _ => "\U0001F4C4"
+                ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".svg" => "image",
+                ".mp4" or ".avi" or ".mkv" or ".mov" or ".wmv" or ".flv" => "video",
+                ".mp3" or ".wav" or ".flac" or ".aac" or ".ogg" => "audio",
+                ".doc" or ".docx" => "notes",
+                ".xls" or ".xlsx" or ".csv" => "stats",
+                ".ppt" or ".pptx" => "presentation",
+                ".pdf" => "book",
+                ".zip" or ".rar" or ".7z" or ".tar" or ".gz" => "package",
+                ".txt" or ".md" or ".log" => "file",
+                ".exe" or ".msi" => "gear",
+                ".json" or ".xml" or ".html" or ".css" or ".js" or ".cs" => "code",
+                _ => "file"
             };
         }
     }
@@ -102,8 +102,8 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class BaiduPanService
     {
-        private static readonly Lazy<BaiduPanService> _lazy = new(() => new BaiduPanService());
-        public static BaiduPanService Instance => _lazy.Value;
+        // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+        // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 第 7 批）
 
         // ===== 应用凭证（开发者预置） =====
         private const string RedirectUri = "http://localhost:19193/callback";
@@ -122,7 +122,7 @@ namespace SideDesk.Services
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
         private static readonly HttpClient _uploadHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
 
-        private BaiduPanService() { }
+        internal BaiduPanService() { }
 
         #region Token 管理
 

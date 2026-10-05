@@ -60,6 +60,17 @@ namespace SideDesk.Controls
             }
         }
 
+        /// <summary>按面板记录的 Id 顺序解析出要展示的员工（缺失项过滤）—— 卡片分片经它取列表。</summary>
+        internal List<DigitalEmployee> ResolveShownEmployees(PanelItem item)
+        {
+            if (item.DigitalEmployeeIds == null) return new List<DigitalEmployee>();
+            return item.DigitalEmployeeIds
+                .Select(id => DigitalEmployees.GetById(id))
+                .Where(emp => emp != null)
+                .Cast<DigitalEmployee>()
+                .ToList();
+        }
+
         // 服务实例
         private KeyboardHookService? _keyboardHookService;
         private MouseHookService? _mouseHookService;
@@ -93,7 +104,6 @@ namespace SideDesk.Controls
 
         // 剪贴板历史
         private ClipboardService? _clipboardService;
-        private StackPanel? _clipboardHistoryContainer;
         private Popup? _clipboardHistoryPopup;
         /// <summary>剪贴板历史→收藏拖拽的自定义数据格式</summary>
         private const string ClipboardDragFormat = "SideDesk/ClipboardEntry";
@@ -225,7 +235,7 @@ namespace SideDesk.Controls
             UnsubscribePanelEvents();
 
             // 退订远程语音浮层状态事件（EnsureVoiceQrPopup 中订阅；单例服务常驻，不退订会泄漏面板）
-            var mobileVoice = MobileVoiceService.Instance;
+            var mobileVoice = Composition.AppContainer.Resolve<MobileVoiceService>();
             mobileVoice.SessionStarted -= VoiceQrPopup_OnSessionStarted;
             mobileVoice.SessionStopRequested -= VoiceQrPopup_OnSessionStop;
             mobileVoice.SessionAborted -= VoiceQrPopup_OnSessionAborted;
@@ -268,9 +278,9 @@ namespace SideDesk.Controls
                 _mouseHookService?.Start();
                 int keys = _keyboardHookService?.TodayKeyCount ?? 0;
                 long dist = _mouseHookService?.TodayMouseDistance ?? 0;
-                keyCountText.Text = $"⌨ {KeyboardHookService.FormatCount(keys)}";
+                keyCountText.Text = KeyboardHookService.FormatCount(keys);
                 keyCountText.ToolTip = FormatKeyCountTooltip(keys);
-                mouseDistText.Text = $"🖱 {MouseHookService.FormatDistance(dist)}";
+                mouseDistText.Text = MouseHookService.FormatDistance(dist);
                 mouseDistText.ToolTip = FormatMouseDistanceTooltip(dist);
             }
             else
@@ -296,17 +306,22 @@ namespace SideDesk.Controls
 
         private Emoji.Wpf.TextBlock? _pinnedPlaceholder; // 置顶区拖放目标占位提示（仅拖拽期间临时显示，复用实例避免重复创建）
 
-        /// <summary>内嵌网页组件（WebBaidu 等）实例跟踪：全量重绘前统一释放，避免 WebView2 浏览器进程泄漏</summary>
-        private readonly List<Microsoft.Web.WebView2.Wpf.WebView2> _panelWebViews = new();
+        /// <summary>卡片自持资源的释放登记（如 WebView 节点的 WebView2）：全量重绘前统一释放，避免浏览器进程泄漏。</summary>
+        /// 旧实现是一份 WebView2 实例清单（唯一生产者是百度卡），卡片迁进声明式后改由**卡片分片登记释放动作**——
+        /// 释放的驱动时点仍归宿主（全量重绘前），与旧语义一致。
+        private readonly List<Action> _panelDisposables = new();
+
+        /// <summary>登记一个卡片自持资源的释放动作（由卡片分片调用；宿主在全量重绘前统一执行）</summary>
+        internal void TrackPanelDisposable(Action dispose) => _panelDisposables.Add(dispose);
 
         private void DisposePanelWebViews()
         {
-            foreach (var wv in _panelWebViews)
+            foreach (var dispose in _panelDisposables)
             {
-                try { wv.Dispose(); }
-                catch (Exception ex) { Framework.RuntimeLog.Debug($"[NativeModePanel] failed to dispose embedded web component: {ex.Message}"); }
+                try { dispose(); }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[NativeModePanel] failed to dispose card resource: {ex.Message}"); }
             }
-            _panelWebViews.Clear();
+            _panelDisposables.Clear();
         }
 
         /// <summary>卡片字号换算（设计基准 12）：卡片内各处字号随 设置→外观→卡片内字体大小 同步缩放；标题用 FS(13) 即自动大 1 号</summary>
@@ -334,7 +349,7 @@ namespace SideDesk.Controls
             }
 
             // 行级同步：通知 CloudSyncService 数据可能变更（防抖 2s 后自动推送）
-            Services.CloudSyncService.Instance.NotifyRowsChanged();
+            Composition.AppContainer.Resolve<Services.CloudSyncService>().NotifyRowsChanged();
 
             bool hasPinned = false;
             foreach (var panel in _currentWindowConfig.Panels)
@@ -560,28 +575,32 @@ namespace SideDesk.Controls
                 return item.Type switch
                 {
                 PanelType.QuickGroup => BuildQuickGroupWidget(item),
-                PanelType.StickyNotes => BuildStickyNotesWidget(item),
-                PanelType.Clipboard => BuildClipboardWidget(item),
+                PanelType.StickyNotes => BuildStickyNotesCard(item),
+                PanelType.Notes => BuildDeskNotesCard(item),
+                PanelType.Clipboard => BuildClipboardCard(item),
                 PanelType.SystemMonitor => BuildYamlCard("system-monitor", item, "nativePanel.systemInfo"),
                 PanelType.UsageStats => BuildYamlCard("usage-stats", item, "nativePanel.usageStatistics"),
-                PanelType.AIChat => BuildAIChatWidget(item),
-                PanelType.FileArea => BuildFileAreaWidget(item),
-                PanelType.ClipboardHistory => BuildClipboardHistoryWidget(item),
+                // [UI-2] #72 Stage 4e：AI 对话卡已声明化（resources/ui/cards/ai-chat.yaml），
+                // 点击动作名 ai-chat.open 在 InvokeCardAction 里接线
+                PanelType.AIChat => BuildYamlCard("ai-chat", item, "nativePanel.aiChat"),
+                PanelType.FileArea => BuildFileAreaCard(item),
+                PanelType.ClipboardHistory => BuildClipboardHistoryCard(item),
                 PanelType.DataDashboard => BuildDataDashboardWidget(item),
-                PanelType.Timer => BuildTimerWidget(item),
-                PanelType.TodoList => BuildTodoWidget(item),
+                PanelType.Timer => BuildTimerCard(item),
+                PanelType.TodoList => BuildTodoCard(item),
                 PanelType.SignalLight => BuildSignalLightWidget(item),
                 PanelType.CheckIn => BuildCheckInWidget(item),
-                PanelType.DigitalEmployee => BuildDigitalEmployeeWidget(item),
-                PanelType.Friend => BuildFriendWidget(item),
+                PanelType.DigitalEmployee => BuildEmployeeCard(item),
+                PanelType.Friend => BuildFriendCard(item),
                 PanelType.ImageCarousel => BuildImageCarouselWidget(item),
                 PanelType.DailyActivity => BuildDailyActivityWidget(item),
                 PanelType.Calendar => BuildCalendarWidget(item),
-                PanelType.Plugin => BuildPluginWidget(item),
+                PanelType.Plugin => BuildPluginCard(item),
                 PanelType.ScreenTime => BuildScreenTimeWidget(item),
-                PanelType.Countdown => BuildCountdownWidget(item),
+                PanelType.Countdown => BuildCountdownCard(item),
                 PanelType.Pomodoro => BuildPomodoroCard(item),
-                PanelType.WebBaidu => BuildWebBaiduWidget(item),
+                PanelType.Dsh => BuildDshCard(item),
+                PanelType.WebBaidu => BuildWebBaiduCard(item),
                 PanelType.Group => BuildGroupWidget(item),
                 _ => null
             };
@@ -934,7 +953,7 @@ namespace SideDesk.Controls
                 var settings = app.AppSettings;
                 if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return;
                 if (string.IsNullOrEmpty(item.ServerId)) return;
-                _ = Services.CloudSyncService.Instance.DeleteItemOnServerAsync(item.ServerId!);
+                _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().DeleteItemOnServerAsync(item.ServerId!);
             }
             catch (System.Exception ex)
             {
@@ -955,7 +974,7 @@ namespace SideDesk.Controls
                     MessageBox.Show(Framework.Lang.T("nativePanel.windowNotSynced"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
-                var newId = await Services.CloudSyncService.Instance.EnsureItemServerIdAsync(item, barServerId);
+                var newId = await Composition.AppContainer.Resolve<Services.CloudSyncService>().EnsureItemServerIdAsync(item, barServerId);
                 if (string.IsNullOrEmpty(newId))
                 {
                     MessageBox.Show(Framework.Lang.T("nativePanel.moduleSyncFailedCannot"), Framework.Lang.T("common.error"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -983,7 +1002,7 @@ namespace SideDesk.Controls
 
             if (!stillReferenced)
             {
-                Services.Plugins.PluginLoaderService.Instance.UnloadPlugin(pluginId);
+                Composition.AppContainer.Resolve<Services.Plugins.PluginLoaderService>().UnloadPlugin(pluginId);
                 Framework.RuntimeLog.Debug($"[NativeModePanel] plugin {pluginId} has no remaining references, DLL unloaded");
 
                 // AssemblyLoadContext.Unload() 是异步的，实际需要 Gen2 GC 才能回收 ALC 及其程序集。
@@ -1104,6 +1123,7 @@ namespace SideDesk.Controls
             {
                 (Framework.Lang.T("common.shortcut"), PanelType.QuickGroup),
                 (Framework.Lang.T("common.stickyNotes"), PanelType.StickyNotes),
+                (Framework.Lang.T("common.notes"), PanelType.Notes),
                 (Framework.Lang.T("common.todayTodos"), PanelType.TodoList),
                 (Framework.Lang.T("common.clipboardFavorites"), PanelType.Clipboard),
                 (Framework.Lang.T("common.systemInfo"), PanelType.SystemMonitor),
@@ -1114,6 +1134,7 @@ namespace SideDesk.Controls
                 (Framework.Lang.T("common.timer"), PanelType.Timer),
                 (Framework.Lang.T("common.countdown"), PanelType.Countdown),
                 (Framework.Lang.T("common.pomodoroAlarm"), PanelType.Pomodoro),
+                (Framework.Lang.T("nativePanel.dsh"), PanelType.Dsh),
                 (Framework.Lang.T("common.signalLight"), PanelType.SignalLight),
                 (Framework.Lang.T("common.checkIn"), PanelType.CheckIn),
                 (Framework.Lang.T("common.imageCarousel"), PanelType.ImageCarousel),
@@ -1135,7 +1156,7 @@ namespace SideDesk.Controls
             groupPluginSub.SubmenuOpened += (s, ev) =>
             {
                 groupPluginSub.Items.Clear();
-                var plugins = PluginLoaderService.Instance.Plugins;
+                var plugins = Composition.AppContainer.Resolve<PluginLoaderService>().Plugins;
                 if (plugins.Count == 0)
                 {
                     groupPluginSub.Items.Add(new MenuItem { Header = Framework.Lang.T("nativePanel.noLoadedPlugins"), IsEnabled = false });
@@ -1143,7 +1164,7 @@ namespace SideDesk.Controls
                 }
                 foreach (var p in plugins)
                 {
-                    var pmi = new MenuItem { Header = $"{p.Config.Icon} {p.Config.DisplayName}" };
+                    var pmi = new MenuItem { Header = Services.Plugins.PluginIcons.Title(p.Config), Icon = Services.Plugins.PluginIcons.CreateMenuVisual(p.Config) };
                     var pid = p.Config.Id;
                     var capturedGroup = item;
                     pmi.Click += (s2, ev2) =>
@@ -1152,7 +1173,7 @@ namespace SideDesk.Controls
                         {
                             Type = PanelType.Plugin,
                             PluginId = pid,
-                            Title = $"{p.Config.Icon} {p.Config.DisplayName}"
+                            Title = Services.Plugins.PluginIcons.Title(p.Config)
                         }, pendingGroupInsertIdx);
                         _configManager?.Save();
                         RenderPanels();
@@ -1287,7 +1308,7 @@ namespace SideDesk.Controls
                 var app = (App)Application.Current;
                 if (string.IsNullOrEmpty(app.AppSettings.AccountToken)) return; // 未登录只有个人
 
-                var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                 if (teams == null) return;
 
                 await Dispatcher.InvokeAsync(() =>
@@ -1462,12 +1483,12 @@ namespace SideDesk.Controls
                 if (needSync)
                 {
                     var isTopLevel = _currentWindowConfig?.Panels.Contains(item) == true;
-                    var syncResult = await Services.CloudSyncService.Instance.UpdateItemOwnershipAsync(item,
+                    var syncResult = await Composition.AppContainer.Resolve<Services.CloudSyncService>().UpdateItemOwnershipAsync(item,
                         isTopLevel ? _currentWindowConfig : null);
                     if (syncResult == false)
                     {
                         // 同步失败不阻断本地保存（下次全量同步会重试），但明确提示用户
-                        var err = Services.CloudSyncService.Instance.LastOwnershipError;
+                        var err = Composition.AppContainer.Resolve<Services.CloudSyncService>().LastOwnershipError;
                         MessageBox.Show(Framework.Lang.TF("nativePanel.ownershipSavedLocallyBut", err),
                             Framework.Lang.T("settings.syncNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
@@ -1637,197 +1658,6 @@ namespace SideDesk.Controls
             stack.Children.Add(host);
             stack.Children.Add(CreateResizeGrip(host, item));
             return stack;
-        }
-
-        private UIElement BuildStickyNotesWidget(PanelItem item)
-        {
-            // 便签数据 per-panel 存储：新建/导入的卡片一律从空列表开始。
-            // 旧版全局库（sticky-notes.json）已在升级后首次启动时由 WindowConfigManager.Load 一次性迁入遗留卡片，
-            // 不能在此处再播种，否则导入分享得到的新卡片会被全局遗留数据污染
-            item.StickyNotes ??= new List<StickyNote>();
-
-            var container = new StackPanel();
-
-            // 便签列表
-            var notePanel = new StackPanel();
-            container.Children.Add(notePanel);
-
-            // 渲染便签（空列表时点击提示可直接添加）
-            RefreshPanelStickyNotes(notePanel, item, AddNote);
-
-            // 场景预热（Tier 1，见 Services/UiWarmup）：便签列表已经摆在用户眼前 → 大概率马上点开一条，
-            // 用空闲优先级把预览宿主的初始化（实测 629-1046ms，主要是拉浏览器渲染进程）先做掉。
-            // 登记动作也在这里：只有真的用到便签功能才预热，没这个卡片的用户不付代价
-            Services.UiWarmup.RegisterScene("notes.preview", () =>
-            {
-                if (_stickyNotePanelDialog == null)
-                    _stickyNotePanelDialog = new StickyNotePanel();
-                return _mainWindow != null ? _stickyNotePanelDialog.WarmupAsync(_mainWindow) : Task.CompletedTask;
-            });
-            Services.UiWarmup.TriggerScene("notes.preview", Dispatcher);
-
-            // 添加便签逻辑（用于 WrapWidget 的 onAddClick 回调）
-            void AddNote()
-            {
-                // 新建便签不立即写入存储：输入内容或显式保存时才正式提交记录（避免留下空便签）
-                var note = new StickyNote();
-                OpenPanelStickyNoteEditor(note, notePanel, item, n => item.StickyNotes.Insert(0, n));
-            }
-
-            return WrapWidget(Framework.Lang.T("nativePanel.stickyNotes"), container, item, _isEditMode ? null : AddNote);
-        }
-
-        private UIElement BuildClipboardWidget(PanelItem item)
-        {
-            // 确保数据列表存在
-            item.ClipboardItems ??= new List<ClipboardSavedItem>();
-
-            var container = new StackPanel();
-
-            // 已收藏列表
-            if (item.ClipboardItems.Count == 0)
-            {
-                container.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noFavoritesClickTo"), () => ShowClipboardPickDialog(item)));
-            }
-            else
-            {
-                foreach (var clip in item.ClipboardItems.OrderByDescending(c => c.SavedAt))
-                {
-                    var itemPanel = new DockPanel
-                    {
-                        Margin = new Thickness(0, 2, 0, 2),
-                        Height = 24
-                    };
-
-                    // 右键菜单：删除收藏项（无需进入编辑模式）
-                    var clipMenu = new ContextMenu();
-                    var clipDelItem = new MenuItem { Header = Framework.Lang.T("common.delete") };
-                    var capturedClip = clip;
-                    clipDelItem.Click += (s, ev) =>
-                    {
-                        item.ClipboardItems.RemoveAll(c => c.Id == capturedClip.Id);
-                        _configManager?.Save();
-                        RenderPanels();
-                    };
-                    clipMenu.Items.Add(clipDelItem);
-                    var clipHideMi = new MenuItem { Header = Framework.Lang.T("common.hideModuleFrame"), IsCheckable = true, IsChecked = item.HideFrame };
-                    clipHideMi.Click += (s, ev) => { item.HideFrame = clipHideMi.IsChecked; _configManager?.Save(); RenderPanels(); };
-                    clipMenu.Items.Add(clipHideMi);
-                    itemPanel.ContextMenu = clipMenu;
-
-                    // 删除按钮
-                    var delBtn = new Button
-                    {
-                        Content = "✕", Width = 20, Height = 20, FontSize = FS(10),
-                        Background = Brushes.Transparent,
-                        Foreground = (Brush)FindResource("BrushTextMuted"),
-                        BorderThickness = new Thickness(0), Padding = new Thickness(0),
-                        Cursor = Cursors.Hand, ToolTip = Framework.Lang.T("common.delete"),
-                        Visibility = Visibility.Collapsed
-                    };
-                    DockPanel.SetDock(delBtn, Dock.Right);
-                    itemPanel.Children.Add(delBtn);
-
-                    // 复制按钮
-                    var copyBtn = new Button
-                    {
-                        Content = "⎘", Width = 20, Height = 20, FontSize = 12,
-                        Background = Brushes.Transparent,
-                        Foreground = (Brush)FindResource("BrushTextSec"),
-                        BorderThickness = new Thickness(0), Padding = new Thickness(0),
-                        Cursor = Cursors.Hand, ToolTip = Framework.Lang.T("common.copyToClipboard"),
-                        Visibility = Visibility.Collapsed
-                    };
-                    DockPanel.SetDock(copyBtn, Dock.Right);
-                    itemPanel.Children.Add(copyBtn);
-
-                    // 内容预览
-                    string displayText = clip.Content;
-                    int newline = displayText.IndexOfAny(new char[] { '\n', '\r' });
-                    if (newline >= 0) displayText = displayText.Substring(0, newline) + "…";
-                    if (displayText.Length > 40) displayText = displayText.Substring(0, 40) + "…";
-
-                    var preview = new Emoji.Wpf.TextBlock
-                    {
-                        Text = displayText,
-                        FontSize = 11,
-                        Foreground = (Brush)FindResource("BrushTextMain"),
-                        VerticalAlignment = VerticalAlignment.Center,
-                        TextTrimming = TextTrimming.CharacterEllipsis,
-                        ToolTip = clip.Content.Length > 200 ? clip.Content.Substring(0, 200) + "..." : clip.Content
-                    };
-                    itemPanel.Children.Add(preview);
-
-                    // hover 显示按钮（删除按钮仅编辑模式，复制按钮始终可hover）；悬停进入时先记录外部前台窗口（点击会抢焦点，粘贴目标需在激活前捕获）
-                    if (_isEditMode)
-                    {
-                        itemPanel.MouseEnter += (s, ev) => { CaptureExternalForeground(); delBtn.Visibility = Visibility.Visible; copyBtn.Visibility = Visibility.Visible; };
-                        itemPanel.MouseLeave += (s, ev) => { delBtn.Visibility = Visibility.Collapsed; copyBtn.Visibility = Visibility.Collapsed; };
-                    }
-                    else
-                    {
-                        itemPanel.MouseEnter += (s, ev) => { CaptureExternalForeground(); copyBtn.Visibility = Visibility.Visible; };
-                        itemPanel.MouseLeave += (s, ev) => { copyBtn.Visibility = Visibility.Collapsed; };
-                    }
-
-                    // 复制事件
-                    string clipContent = clip.Content;
-                    string clipType = clip.ContentType;
-                    copyBtn.Click += (s, ev) =>
-                    {
-                        try
-                        {
-                            if (clipType == "File" && clipContent.Contains("\n"))
-                            {
-                                var sc = new StringCollection();
-                                sc.AddRange(clipContent.Split('\n', StringSplitOptions.RemoveEmptyEntries));
-                                Clipboard.SetFileDropList(sc);
-                            }
-                            else
-                            {
-                                Clipboard.SetText(clipContent);
-                            }
-                        }
-                        catch { }
-                        ev.Handled = true;
-                    };
-
-                    // 删除事件
-                    string clipId = clip.Id;
-                    delBtn.Click += (s, ev) =>
-                    {
-                        item.ClipboardItems.RemoveAll(c => c.Id == clipId);
-                        _configManager?.Save();
-                        RenderPanels();
-                        ev.Handled = true;
-                    };
-
-                    // 点击整行：粘贴到进入侧边栏前的前台窗口焦点位置（复制/删除按钮点击已被 Button 标记 Handled，不会误触）
-                    itemPanel.Background = Brushes.Transparent; // 整行可命中（无背景的空白区域不响应点击）
-                    itemPanel.MouseLeftButtonUp += (s, ev) => PasteFavoriteToForeground(clipContent, clipType);
-
-                    container.Children.Add(itemPanel);
-                }
-            }
-
-            var favModule = WrapWidget(Framework.Lang.T("nativePanel.clipboardFavorites"), container, item, () => ShowClipboardPickDialog(item));
-
-            // 拖拽收藏：从剪贴板历史弹窗拖条目到本卡片即添加收藏
-            favModule.AllowDrop = true;
-            favModule.DragOver += (s, e) =>
-            {
-                e.Effects = e.Data.GetDataPresent(ClipboardDragFormat) ? DragDropEffects.Copy : DragDropEffects.None;
-                e.Handled = true;
-            };
-            favModule.Drop += (s, e) =>
-            {
-                if (e.Data.GetData(ClipboardDragFormat) is ClipboardEntry entry)
-                {
-                    AddClipboardFavoriteFromEntry(item, entry);
-                    e.Handled = true;
-                }
-            };
-            return favModule;
         }
 
         /// <summary>进入侧边栏前的前台窗口：点击侧边栏会抢焦点，悬停进入时先记录外部窗口，作为收藏项点击粘贴的目标</summary>
@@ -2031,6 +1861,7 @@ namespace SideDesk.Controls
             {
                 case "usage-stats.open": UsageStatsButton_Click(this, new RoutedEventArgs()); return true;
                 case "usage-stats.taskbar": TaskbarOverlayButton_Click(this, new RoutedEventArgs()); return true;
+                case "ai-chat.open": AIChatButton_Click(this, new RoutedEventArgs()); return true;
                 // 网络卡在 实时速率 / 今日累计总流量 间切换（状态在数据源里，切换后重求值即刷新）
                 case "system-monitor.netToggle":
                     if (_sysMetricsSource == null) return false;
@@ -2040,70 +1871,10 @@ namespace SideDesk.Controls
             }
         }
 
-        private UIElement BuildAIChatWidget(PanelItem item)
-        {
-            var btn = new Button
-            {
-                Content = Framework.Lang.T("nativePanel.openAiChat"),
-                Height = 28,
-                Margin = new Thickness(0, 3, 0, 3),
-                Cursor = Cursors.Hand
-            };
-            btn.Click += (s, e) => AIChatButton_Click(s, e);
-            return WrapWidget(Framework.Lang.T("nativePanel.aiChat"), btn, item);
-        }
-
         /// <summary>
         /// 构建百度搜索卡片：标准 ModuleControl 外框（标题栏/下拉菜单/拖拽手柄），内容区为内嵌 WebView2 加载百度首页。
         /// 填充模式：内容区无滚动条，WebView 始终 100% 铺满卡片内容区（网页自带滚动）。
         /// </summary>
-        private UIElement BuildWebBaiduWidget(PanelItem item)
-        {
-            var webView = new Microsoft.Web.WebView2.Wpf.WebView2();
-            _panelWebViews.Add(webView);
-
-            webView.Loaded += async (s, e) =>
-            {
-                // 重复附加（置顶切换/局部刷新）时不重复初始化与导航
-                if (webView.Tag as string == "ready") return;
-                try
-                {
-                    await webView.EnsureCoreWebView2Async(await SideDesk.Services.WebView2Shared.GetAsync());
-                    webView.CoreWebView2.Navigate("https://www.baidu.com");
-                    webView.Tag = "ready";
-                }
-                catch (Exception ex)
-                {
-                    Framework.RuntimeLog.Debug($"[WebBaidu] WebView2 init failed: {ex.Message}");
-                }
-            };
-
-            return WrapWidget(Framework.Lang.T("nativePanel.baiduSearch"), webView, item, fillContent: true);
-        }
-
-        private UIElement BuildTodoWidget(PanelItem item)
-        {
-            item.TodoItems ??= new List<TodoItem>();
-
-            var container = new StackPanel();
-
-            // 待办列表：未完成在前，已完成在后
-            foreach (var todo in item.TodoItems.OrderBy(t => t.IsDone))
-            {
-                container.Children.Add(CreateTodoRow(todo, item));
-            }
-
-            // 空列表提示：点击直接弹出添加待办对话框
-            if (item.TodoItems.Count == 0)
-                container.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noTodosClickTo"), () => ShowTodoDialog(item)));
-
-            if (item.SkipWrapper)
-                return container;
-
-            // 标题栏「+」弹出添加待办对话框
-            return WrapWidget(Framework.Lang.T("common.todayTodos"), container, item, () => ShowTodoDialog(item));
-        }
-
         #region 信号灯面板
 
 
@@ -2647,106 +2418,15 @@ namespace SideDesk.Controls
                 if (!string.IsNullOrEmpty(d.VarKey))
                     seen.TryAdd(d.VarKey, d);
             // 变量集（多变量聚合生成的新变量）同样可作为条件来源
-            foreach (var d in Services.VariableSetService.Instance.GetItems())
+            foreach (var d in Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems())
                 seen.TryAdd(d.VarKey!, d);
             return seen.Values.ToList();
         }
 
         #endregion
 
-        private UIElement CreateTodoRow(TodoItem todo, PanelItem panelItem)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-
-            // 勾选框（左侧）
-            var check = new CheckBox
-            {
-                IsChecked = todo.IsDone,
-                Style = (Style)FindResource("TodoCheckBoxStyle"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0)
-            };
-            DockPanel.SetDock(check, Dock.Left);
-            row.Children.Add(check);
-
-            // 闹钟图标（紧贴文字左侧；有任务时间时显示，鼠标悬停显示具体日期）
-            if (todo.DueTime != null)
-            {
-                var remindText = todo.RemindBeforeMinutes < 0
-                    ? ""
-                    : (todo.RemindBeforeMinutes == 0 ? Framework.Lang.T("nativePanel.remindOnTime") : Framework.Lang.TF("nativePanel.minutesEarly", todo.RemindBeforeMinutes));
-                var clock = new Emoji.Wpf.TextBlock
-                {
-                    Text = "\u23F0",
-                    FontSize = 13,
-                    Width = 18,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    Margin = new Thickness(0, 0, 4, 0),
-                    Cursor = Cursors.Hand,
-                    ToolTip = $"{todo.DueTime.Value:yyyy-MM-dd HH:mm}{remindText}"
-                };
-                DockPanel.SetDock(clock, Dock.Left);
-                row.Children.Add(clock);
-            }
-
-            // 文本（填充剩余空间；完成后加删除线并变灰）
-            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
-
-            var textBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = todo.Text,
-                TextWrapping = TextWrapping.NoWrap,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = (Brush)FindResource(todo.IsDone ? "BrushTextMuted" : "BrushTextMain"),
-                TextDecorations = todo.IsDone ? TextDecorations.Strikethrough : null
-            };
-            textStack.Children.Add(textBlock);
-
-            // 单击查看详情
-            textStack.MouseLeftButtonUp += (s, e) => ShowTodoDetail(todo, panelItem);
-            textStack.ToolTip = Framework.Lang.TF("nativePanel.clickForDetails", todo.Text);
-            row.Children.Add(textStack);
-
-            check.Checked += (s, e) => { todo.IsDone = true; _configManager?.Save(); RenderPanels(); };
-            check.Unchecked += (s, e) => { todo.IsDone = false; _configManager?.Save(); RenderPanels(); };
-
-            // 右键菜单：删除
-            var menu = new ContextMenu();
-            var del = new MenuItem { Header = Framework.Lang.T("common.delete") };
-            del.Click += (s, e) => { panelItem.TodoItems?.Remove(todo); _configManager?.Save(); RenderPanels(); };
-            menu.Items.Add(del);
-            var todoHideMi = new MenuItem { Header = Framework.Lang.T("common.hideModuleFrame"), IsCheckable = true, IsChecked = panelItem.HideFrame };
-            todoHideMi.Click += (s, e) => { panelItem.HideFrame = todoHideMi.IsChecked; _configManager?.Save(); RenderPanels(); };
-            menu.Items.Add(todoHideMi);
-            row.ContextMenu = menu;
-
-            return row;
-        }
-
-        /// <summary>弹出对话框添加新待办</summary>
-        private void ShowTodoDialog(PanelItem panelItem)
-        {
-            panelItem.TodoItems ??= new List<TodoItem>();
-            var dialog = new TodoDialog { Owner = Window.GetWindow(this) };
-            if (dialog.ShowDialog() == true)
-            {
-                panelItem.TodoItems.Add(dialog.Result);
-                _configManager?.Save();
-                RenderPanels();
-            }
-        }
-
-        /// <summary>弹出对话框编辑已有待办</summary>
-        private void EditTodo(TodoItem todo, PanelItem panelItem)
-        {
-            var dialog = new TodoDialog(todo) { Owner = Window.GetWindow(this) };
-            if (dialog.ShowDialog() == true)
-            {
-                _configManager?.Save();
-                RenderPanels();
-            }
-        }
+        /// <summary>待办行复选框的样式（键留在本文件：新分片的主题耦合额度为 0，见 NativeModePanel.TodoCard.cs）</summary>
+        private Style GetTodoCheckBoxStyle() => (Style)FindResource("TodoCheckBoxStyle");
 
         /// <summary>点击待办项时弹出详情窗口，展示完整内容；支持编辑和删除</summary>
         private void ShowTodoDetail(TodoItem todo, PanelItem panelItem)
@@ -2890,40 +2570,6 @@ namespace SideDesk.Controls
             Check(_currentWindowConfig.Panels);
         }
 
-        private UIElement BuildTimerWidget(PanelItem item)
-        {
-            item.TimerItems ??= new List<TimerItem>();
-
-            var container = new StackPanel();
-
-            // 计时器列表
-            foreach (var timer in item.TimerItems)
-            {
-                var timerCard = CreateTimerCard(timer, item);
-                container.Children.Add(timerCard);
-            }
-
-            // 添加计时器逻辑（空状态点击与标题栏菜单共用）
-            void AddTimer()
-            {
-                item.TimerItems.Add(new TimerItem());
-                _configManager?.Save();
-                RenderPanels();
-            }
-
-            // 空列表提示：点击直接添加计时器
-            if (item.TimerItems.Count == 0)
-                container.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noTimersClickTo"), AddTimer));
-
-            // 基于 ModuleControl 基础组件包装
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.timer"), item);
-            var addTimerMi = new MenuItem { Header = Framework.Lang.T("nativePanel.addTimer") };
-            addTimerMi.Click += (s, e) => AddTimer();
-            module.AddCustomMenuItem(addTimerMi);
-            module.SetContent(container);
-            return module;
-        }
-
         // ==================== 图片轮播卡片 ====================
 
         /// <summary>加载指定目录下的图片文件路径列表</summary>
@@ -3064,206 +2710,6 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        private Border CreateTimerCard(TimerItem timer, PanelItem panelItem)
-        {
-            var card = new Border
-            {
-                Margin = new Thickness(0, 0, 0, 3),
-                Padding = new Thickness(3),
-                Background = (Brush)FindResource("BrushBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.ThemeTokens.Radius(4)
-            };
-
-            // 右键菜单：计时器级 + 卡片级操作
-            var cardMenu = new ContextMenu();
-            var editMenuItem = new MenuItem { Header = Framework.Lang.T("common.edit") };
-            editMenuItem.Click += (s, e) => ShowTimerEditDialog(timer, panelItem);
-            cardMenu.Items.Add(editMenuItem);
-            var deleteMenuItem = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteTimer") };
-            deleteMenuItem.Click += (s, e) => DeleteTimer(timer, panelItem);
-            cardMenu.Items.Add(deleteMenuItem);
-            cardMenu.Items.Add(new Separator());
-            cardMenu.Items.Add(BuildSettingsMenuItem(panelItem, Framework.Lang.T("nativePanel.timer")));
-            var cardHideMi = new MenuItem { Header = Framework.Lang.T("common.hideModuleFrame"), IsCheckable = true, IsChecked = panelItem.HideFrame };
-            cardHideMi.Click += (s, e) => { panelItem.HideFrame = cardHideMi.IsChecked; _configManager?.Save(); RenderPanels(); };
-            cardMenu.Items.Add(cardHideMi);
-            cardMenu.Items.Add(BuildPinMenuItem(panelItem));
-            var cardDelModuleMi = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteModule") };
-            cardDelModuleMi.Click += (s, e) => RemovePanel(panelItem);
-            cardMenu.Items.Add(cardDelModuleMi);
-            card.ContextMenu = cardMenu;
-
-            var mainStack = new StackPanel();
-
-            // 时间显示（先声明，供 toggleBtn 的点击事件引用）
-            var timeDisplay = new Emoji.Wpf.TextBlock
-            {
-                Text = FormatTimeSpan(timer.GetElapsed()),
-                FontSize = FS(24),
-                FontWeight = FontWeights.Bold,
-                FontFamily = new FontFamily("Consolas"),
-                Foreground = timer.IsRunning ? (Brush)FindResource("BrushAccent") : (Brush)FindResource("BrushTextMain"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 3, 0, 3)
-            };
-            // 用 Viewbox 包裹实现自适应缩放：时间超长时自动缩小字号以完整显示
-            var timeBox = new Viewbox
-            {
-                Stretch = Stretch.Uniform,
-                StretchDirection = StretchDirection.DownOnly,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Child = timeDisplay
-            };
-
-            // 标题行：名称 + 开始/停止圆钮 + 编辑按钮
-            var headerPanel = new DockPanel();
-
-            var nameBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = timer.Name,
-                FontWeight = FontWeights.Bold,
-                FontSize = 13,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            // 开始/停止圆钮（放在标题右侧）
-            // 默认按钮模板的背景是矩形且不会被外层 Border 裁剪，故自定义圆形模板让背景真正圆角
-            var toggleBtn = new Button
-            {
-                Content = timer.IsRunning ? BuildStopIcon() : BuildPlayIcon(),
-                Width = 22,
-                Height = 22,
-                FontSize = FS(10),
-                Background = timer.IsRunning ? Brushes.IndianRed : new SolidColorBrush(Color.FromRgb(52, 152, 219)),
-                Foreground = Brushes.White,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Padding = new Thickness(0),
-                Template = BuildCircleButtonTemplate()
-            };
-            DockPanel.SetDock(toggleBtn, Dock.Right);
-
-            // 如果计时器正在运行，启动更新
-            if (timer.IsRunning)
-            {
-                StartTimerUpdate(timer, timeDisplay, panelItem, toggleBtn, card);
-            }
-
-            toggleBtn.Click += (s, e) =>
-            {
-                if (!timer.IsRunning)
-                {
-                    timer.IsRunning = true;
-                    timer.StartTime = DateTime.Now;
-                    _configManager?.Save();
-                    StartTimerUpdate(timer, timeDisplay, panelItem, toggleBtn, card);
-                    toggleBtn.Content = BuildStopIcon();
-                    toggleBtn.Background = Brushes.IndianRed;
-                }
-                else
-                {
-                    TimeSpan segment = TimeSpan.Zero;
-                    if (timer.StartTime.HasValue)
-                    {
-                        segment = DateTime.Now - timer.StartTime.Value;
-                        timer.ElapsedTime += segment;
-                    }
-                    timer.IsRunning = false;
-                    timer.StartTime = null;
-                    AccumulateToDailyRecord(timer);
-                    // 勾选「记录到每日活跃」时：把本次时段时长（分钟）按计时器名称写入每日活跃数据
-                    if (timer.StoreToDailyActivity && segment.TotalSeconds > 0)
-                        WriteTimerToDailyActivity(timer, segment);
-                    _configManager?.Save();
-                    RenderPanels();
-                }
-            };
-
-            // 编辑按钮
-            var editBtn = new Button
-            {
-                Content = "✏",
-                Width = 24,
-                Height = 24,
-                FontSize = 12,
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Visibility = _isEditMode ? Visibility.Visible : Visibility.Collapsed
-            };
-            DockPanel.SetDock(editBtn, Dock.Right);
-            editBtn.Click += (s, e) => ShowTimerEditDialog(timer, panelItem);
-
-            headerPanel.Children.Add(editBtn);
-            headerPanel.Children.Add(toggleBtn);
-            headerPanel.Children.Add(nameBlock);
-
-            mainStack.Children.Add(headerPanel);
-            mainStack.Children.Add(timeBox);
-
-            // 今日统计
-            var today = DateTime.Now.ToString("yyyy-MM-dd");
-            if (timer.DailyRecords.TryGetValue(today, out int todaySeconds) && todaySeconds > 0)
-            {
-                var todayStat = new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.TF("nativePanel.todayTotal", FormatTimeSpan(TimeSpan.FromSeconds(todaySeconds))),
-                    FontSize = 11,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 4, 0, 0)
-                };
-                mainStack.Children.Add(todayStat);
-            }
-
-            card.Child = mainStack;
-            return card;
-        }
-
-        /// <summary>圆形按钮模板：默认按钮模板背景为矩形无法圆角，自定义带 CornerRadius 的模板</summary>
-        private static ControlTemplate BuildCircleButtonTemplate()
-        {
-            var template = new ControlTemplate(typeof(Button));
-            var border = new FrameworkElementFactory(typeof(Border));
-            border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));
-            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            border.AppendChild(presenter);
-            template.VisualTree = border;
-            return template;
-        }
-
-        /// <summary>播放图标：白色右指三角形。三角形质心在包围盒中心左侧 4/3px（平底边在左、尖端在右），
-        /// 放包围盒居中后视觉仍偏左，故用 RenderTransform 右移该偏移量实现光学居中。</summary>
-        private static UIElement BuildPlayIcon()
-        {
-            return new System.Windows.Shapes.Polygon
-            {
-                Points = new PointCollection { new Point(0, 0), new Point(0, 10), new Point(8, 5) },
-                Fill = Brushes.White,
-                Width = 8,
-                Height = 10,
-                RenderTransform = new TranslateTransform(1.33, 0)
-            };
-        }
-
-        /// <summary>停止图标：白色方块（用几何形状代替字符，确保圆钮内精确居中）</summary>
-        private static UIElement BuildStopIcon()
-        {
-            return new System.Windows.Shapes.Rectangle
-            {
-                Width = 8,
-                Height = 8,
-                Fill = Brushes.White
-            };
-        }
-
         /// <summary>
         /// 删除指定计时器；若删除后卡片为空，询问是否删除整个计时器卡片。
         /// 供编辑模式的✕按钮与右键菜单共用。
@@ -3346,7 +2792,7 @@ namespace SideDesk.Controls
         {
             string type = string.IsNullOrWhiteSpace(timer.Name) ? Framework.Lang.T("common.timer") : timer.Name.Trim();
             string? corpId = _currentWindowConfig?.OwnerType == "team" ? _currentWindowConfig?.CorpId : null;
-            _ = Services.DailyActivityService.Instance.AddAsync(corpId, type, DateTime.Now, segment.TotalMinutes);
+            _ = Composition.AppContainer.Resolve<Services.DailyActivityService>().AddAsync(corpId, type, DateTime.Now, segment.TotalMinutes);
         }
 
         private void ShowTimerEditDialog(TimerItem timer, PanelItem panelItem)
@@ -3427,521 +2873,8 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        private string FormatTimeSpan(TimeSpan ts)
-        {
-            if (ts.TotalHours >= 1)
-                return $"{ts.Hours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}";
-            return $"{ts.Minutes:D2}:{ts.Seconds:D2}";
-        }
-
-        private UIElement BuildFileAreaWidget(PanelItem item)
-        {
-            item.FileItems ??= new List<FileAreaItem>();
-
-            // 用 Grid 作为内容容器，使其唯一子项（文件列表/拖拽区）在固定高度时可垂直擑满
-            var container = new Grid();
-
-            // 拖拽事件处理委托
-            Panel? fileAreaListContainer = null; // 稍后赋值，用于检测落点是否在目录项上
-
-            // 判断拖放位置是否在某个目录项上
-            bool IsDropOverFolderItem(DragEventArgs e)
-            {
-                if (fileAreaListContainer == null) return false;
-                try
-                {
-                    var pt = e.GetPosition(fileAreaListContainer);
-                    var hit = VisualTreeHelper.HitTest(fileAreaListContainer, pt);
-                    if (hit == null) return false;
-                    var dep = hit.VisualHit;
-                    while (dep != null && dep != fileAreaListContainer)
-                    {
-                        if (dep is FrameworkElement fe)
-                        {
-                            // 检查 Tag 是否标记为文件夹项
-                            if (fe.Tag is string t && t == "__folder__") return true;
-                            // 检查 DataContext
-                            if (fe.DataContext is FileAreaItem fai && fai.IsFolder) return true;
-                        }
-                        dep = VisualTreeHelper.GetParent(dep);
-                    }
-                }
-                catch { }
-                return false;
-            }
-
-            void HandleFileDragEnter(object sender, DragEventArgs e, Border zone)
-            {
-                if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                {
-                    // 如果落在目录项上，不处理（让目录项自己处理）
-                    if (IsDropOverFolderItem(e)) return;
-                    e.Effects = DragDropEffects.Copy;
-                    zone.BorderBrush = (Brush)FindResource("BrushAccent");
-                }
-                e.Handled = true;
-            }
-            void HandleFileDragLeave(object sender, DragEventArgs e, Border zone)
-            {
-                zone.BorderBrush = (Brush)FindResource("BrushBorder");
-            }
-            void HandleFileDrop(object sender, DragEventArgs e)
-            {
-                if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                {
-                    // 如果落在目录项上，不添加到列表（由目录项的 HandleDropOnFolder 处理）
-                    if (IsDropOverFolderItem(e))
-                    {
-                        e.Handled = true;
-                        return;
-                    }
-                    var files = (string[])e.Data.GetData(DataFormats.FileDrop);
-                    foreach (var path in files)
-                    {
-                        var isDir = System.IO.Directory.Exists(path);
-                        item.FileItems!.Add(new FileAreaItem
-                        {
-                            Path = path,
-                            Name = System.IO.Path.GetFileName(path),
-                            IsFolder = isDir
-                        });
-                    }
-                    _configManager?.Save();
-                    RenderPanels();
-                    // 截止事件冒泡：文件已落入文件区，阻止继续传递到底层窗口（MainWindow.Window_Drop），
-                    // 避免重复弹出 FileDropDialog。仅当文件未被文件区接收时，底层窗口才会弹窗提示用户。
-                    e.Handled = true;
-                }
-            }
-
-            // 拖拽区域
-            var dropZone = new Border
-            {
-                MinHeight = 40,
-                Margin = new Thickness(0, 0, 0, 5),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.ThemeTokens.Radius(3),
-                AllowDrop = true,
-                Background = Brushes.Transparent
-            };
-
-            dropZone.DragEnter += (s, e) => HandleFileDragEnter(s, e, dropZone);
-            dropZone.DragLeave += (s, e) => HandleFileDragLeave(s, e, dropZone);
-            dropZone.Drop += (s, e) => { dropZone.BorderBrush = (Brush)FindResource("BrushBorder"); HandleFileDrop(s, e); };
-
-            if (item.FileAreaLayout == "Popup")
-            {
-                // ===== 弹出显示布局：仅显示一个文件夹图标+label，点击弹出浮层列出所有文件项 =====
-                // 弹出布局本质紧凑，直接清除固定高度设置，使其随内容自动缩放
-                if (item.PanelHeight.HasValue)
-                {
-                    item.PanelHeight = null;
-                    _configManager?.Save();
-                }
-                container.Children.Add(BuildFileAreaPopupContent(item));
-            }
-            else if (item.FileItems.Count == 0)
-            {
-                dropZone.Child = new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.dragFilesHere"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 8, 0, 8),
-                    FontSize = 12,
-                    Opacity = 0.6
-                };
-                container.Children.Add(dropZone);
-            }
-            else
-            {
-                // 文件列表（支持多种布局 + 拖拽）
-                var listBorder = new Border
-                {
-                    AllowDrop = true,
-                    Background = Brushes.Transparent,
-                    BorderBrush = (Brush)FindResource("BrushBorder"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = Services.ThemeTokens.Radius(3),
-                    Padding = new Thickness(4)
-                };
-
-                listBorder.DragEnter += (s, e) => HandleFileDragEnter(s, e, listBorder);
-                listBorder.DragOver += (s, e) =>
-                {
-                    if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                    {
-                        // 如果拖在目录项上，不设置 Effects（让目录项自己的 DragOver 处理）
-                        if (!IsDropOverFolderItem(e))
-                        {
-                            e.Effects = DragDropEffects.Copy;
-                        }
-                    }
-                    e.Handled = true;
-                };
-                listBorder.DragLeave += (s, e) => HandleFileDragLeave(s, e, listBorder);
-                listBorder.Drop += (s, e) => { listBorder.BorderBrush = (Brush)FindResource("BrushBorder"); HandleFileDrop(s, e); };
-
-                Panel listContainer;
-                bool isIconLayout = item.FileAreaLayout == "LargeIcons" || item.FileAreaLayout == "SmallIcons";
-                int cols = Math.Clamp(item.FileAreaColumns, 1, 4);
-
-                if (isIconLayout)
-                {
-                    // UniformGrid 按用户选择的列数分列：项撑满单元格并在其中水平居中（WrapPanel 整体左对齐无法居中）
-                    listContainer = new UniformGrid { Columns = cols };
-                }
-                else if (cols > 1)
-                {
-                    var grid = new UniformGrid { Columns = cols };
-                    listContainer = grid;
-                }
-                else
-                {
-                    var sp = new StackPanel();
-                    listContainer = sp;
-                }
-
-                listBorder.Child = listContainer;
-                fileAreaListContainer = listContainer; // 供 IsDropOverFolderItem 使用
-
-                foreach (var fileItem in item.FileItems.OrderByDescending(f => f.AddedAt))
-                {
-                    string filePath = fileItem.Path;
-                    bool isFolder = fileItem.IsFolder;
-                    bool isCloud = fileItem.IsCloudFile;
-                    var capturedFileItem = fileItem;
-
-                    if (isIconLayout)
-                    {
-                        // ===== 图标布局（大/小图标）=====
-                        bool isLarge = item.FileAreaLayout == "LargeIcons";
-                        double iconSize = isLarge ? 48 : 28;
-
-                        // 项宽不写死：撑满单元格（容器宽度 ÷ 列数），名称在单元格内换行并居中
-                        var iconStack = new StackPanel
-                        {
-                            Margin = new Thickness(4),
-                            Cursor = Cursors.Hand,
-                            Tag = isFolder ? "__folder__" : null
-                        };
-
-                        // 图标（云文件/云目录带云标记；云项保留 Grid 引用供上传进度环叠加）
-                        Grid? cloudIconGrid = isCloud ? BuildCloudIcon(isFolder, iconSize) : null;
-                        FrameworkElement iconElement = cloudIconGrid != null
-                            ? cloudIconGrid
-                            : new Emoji.Wpf.TextBlock
-                            {
-                                Text = isFolder ? "📁" : "📄",
-                                FontSize = iconSize,
-                                HorizontalAlignment = HorizontalAlignment.Center
-                            };
-                        // 图标套一层图标大小的 Grid：编辑模式的删除按钮才能贴着图标右缘（而非整个单元格）
-                        var iconHolder = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
-                        iconHolder.Children.Add(iconElement);
-                        iconStack.Children.Add(iconHolder);
-
-                        // 名称
-                        var nameText = new Emoji.Wpf.TextBlock
-                        {
-                            Text = FileItemDisplayName(fileItem),
-                            FontSize = isLarge ? 12 : 11,
-                            TextAlignment = TextAlignment.Center,
-                            TextTrimming = TextTrimming.CharacterEllipsis,
-                            TextWrapping = TextWrapping.Wrap,
-                            MaxHeight = isLarge ? 32 : 16,
-                            Foreground = (Brush)FindResource("BrushTextMain"),
-                            ToolTip = isCloud ? BuildCloudToolTip(fileItem) : fileItem.Path,
-                            HorizontalAlignment = HorizontalAlignment.Center
-                        };
-                        iconStack.Children.Add(nameText);
-
-                        // 点击打开
-                        iconStack.MouseLeftButtonUp += (s, e) =>
-                        {
-                            if (isCloud) { OpenCloudFile(capturedFileItem); return; }
-                            try
-                            {
-                                if (isFolder)
-                                    Process.Start(new ProcessStartInfo("explorer.exe", filePath) { UseShellExecute = false });
-                                else
-                                    Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
-                            }
-                            catch { }
-                        };
-
-                        // 右键菜单：云文件用云菜单；本地文件用自有菜单（系统右键收进菜单末项）
-                        iconStack.MouseRightButtonDown += (s, e) =>
-                        {
-                            var menu = isCloud
-                                ? BuildCloudFileContextMenu(capturedFileItem, item)
-                                : BuildFileItemContextMenu(capturedFileItem, item, filePath, isFolder);
-                            menu.PlacementTarget = iconStack;
-                            menu.IsOpen = true;
-                            e.Handled = true;
-                        };
-
-                        // 编辑模式：hover 显示删除
-                        if (_isEditMode)
-                        {
-                            var delIconBtn = new Button
-                            {
-                                Content = "✕", FontSize = 9,
-                                Width = 16, Height = 16,
-                                Background = Brushes.IndianRed,
-                                Foreground = Brushes.White,
-                                BorderThickness = new Thickness(0),
-                                Padding = new Thickness(0),
-                                Cursor = Cursors.Hand,
-                                HorizontalAlignment = HorizontalAlignment.Right,
-                                Visibility = Visibility.Collapsed,
-                                Margin = new Thickness(0, -iconSize - 4, 0, 0)
-                            };
-                            var delIconBorder = new Border
-                            {
-                                CornerRadius = Services.ThemeTokens.Radius(8),
-                                Child = delIconBtn
-                            };
-                            delIconBtn.Click += (s, e) =>
-                            {
-                                item.FileItems.Remove(capturedFileItem);
-                                _configManager?.Save();
-                                RenderPanels();
-                            };
-                            iconStack.MouseEnter += (s, e) => delIconBorder.Visibility = Visibility.Visible;
-                            iconStack.MouseLeave += (s, e) => delIconBorder.Visibility = Visibility.Collapsed;
-
-                            // 删除按钮叠在 iconHolder 上，随图标居中，不受单元格宽度影响
-                            iconHolder.Children.Add(delIconBorder);
-                        }
-                        listContainer.Children.Add(iconStack);
-
-                        // 目录项支持拖拽接收
-                        if (isFolder)
-                        {
-                            iconStack.AllowDrop = true;
-                            // 关键修复：StackPanel 默认 Background=null，空白区不接收命中测试，拖拽会穿透到外层
-                            // 被当成“添加到文件区”。设为 Transparent 让整个文件夹项都能接收拖放 → 正确复制进目录。
-                            iconStack.Background = Brushes.Transparent;
-                            iconStack.DragEnter += (s, e) =>
-                            {
-                                if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                                {
-                                    e.Effects = DragDropEffects.Copy;
-                                    iconStack.Opacity = 0.6;
-                                }
-                                e.Handled = true;
-                            };
-                            iconStack.DragOver += (s, e) =>
-                            {
-                                if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                                {
-                                    e.Effects = DragDropEffects.Copy;
-                                }
-                                e.Handled = true;
-                            };
-                            iconStack.DragLeave += (s, e) => iconStack.Opacity = 1.0;
-                            iconStack.Drop += (s, e) =>
-                            {
-                                iconStack.Opacity = 1.0;
-                                HandleDropOnFolder(s, e, capturedFileItem, item, cloudIconGrid);
-                            };
-                        }
-                    }
-                    else
-                    {
-                        // ===== 列表布局（支持多列）=====
-                        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2), Tag = isFolder ? "__folder__" : null };
-
-                        // 删除按钮
-                        var delBtn = new Button
-                        {
-                            Content = "✕", FontSize = FS(10),
-                            Padding = new Thickness(3, 0, 3, 0),
-                            Background = Brushes.Transparent,
-                            Foreground = (Brush)FindResource("BrushTextMuted"),
-                            BorderThickness = new Thickness(0),
-                            Cursor = Cursors.Hand,
-                            Visibility = Visibility.Collapsed
-                        };
-                        delBtn.Click += (s, e) =>
-                        {
-                            item.FileItems.Remove(capturedFileItem);
-                            _configManager?.Save();
-                            RenderPanels();
-                        };
-
-                        // 打开按钮
-                        var openBtn = new Button
-                        {
-                            Content = "📂", FontSize = FS(10),
-                            Padding = new Thickness(3, 0, 3, 0),
-                            Background = Brushes.Transparent,
-                            BorderThickness = new Thickness(0),
-                            Cursor = Cursors.Hand,
-                            Visibility = Visibility.Collapsed
-                        };
-                        openBtn.Click += (s, e) =>
-                        {
-                            if (isCloud) { OpenCloudFile(capturedFileItem); return; }
-                            try { Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true }); }
-                            catch { }
-                        };
-
-                        // 图标 + 名称（云文件/云目录带云标记）
-                        var nameBlock = new Emoji.Wpf.TextBlock
-                        {
-                            Text = FileItemDisplayName(fileItem),
-                            VerticalAlignment = VerticalAlignment.Center,
-                            TextTrimming = TextTrimming.CharacterEllipsis,
-                            Foreground = (Brush)FindResource("BrushTextMain"),
-                            ToolTip = isCloud ? BuildCloudToolTip(fileItem) : fileItem.Path
-                        };
-                        var iconNamePanel = new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal,
-                            VerticalAlignment = VerticalAlignment.Center,
-                            Cursor = Cursors.Hand
-                        };
-                        Grid? cloudIconGrid = isCloud ? BuildCloudIcon(isFolder, 15) : null;
-                        FrameworkElement iconEl = cloudIconGrid != null
-                            ? cloudIconGrid
-                            : new Emoji.Wpf.TextBlock
-                            {
-                                Text = isFolder ? "📁" : "📄",
-                                FontSize = FS(15),
-                                VerticalAlignment = VerticalAlignment.Center,
-                                Margin = new Thickness(0, 0, 5, 0)
-                            };
-                        iconNamePanel.Children.Add(iconEl);
-                        iconNamePanel.Children.Add(nameBlock);
-
-                        iconNamePanel.MouseLeftButtonUp += (s, e) =>
-                        {
-                            if (isCloud) { OpenCloudFile(capturedFileItem); return; }
-                            try
-                            {
-                                if (isFolder)
-                                    Process.Start(new ProcessStartInfo("explorer.exe", filePath) { UseShellExecute = false });
-                                else
-                                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = false });
-                            }
-                            catch { }
-                        };
-
-                        DockPanel.SetDock(delBtn, Dock.Right);
-                        DockPanel.SetDock(openBtn, Dock.Right);
-                        row.Children.Add(delBtn);
-                        row.Children.Add(openBtn);
-                        row.Children.Add(iconNamePanel);
-
-                        // 右键菜单：云文件用云菜单；本地文件用自有菜单（系统右键收进菜单末项）
-                        row.MouseRightButtonDown += (s, e) =>
-                        {
-                            var menu = isCloud
-                                ? BuildCloudFileContextMenu(capturedFileItem, item)
-                                : BuildFileItemContextMenu(capturedFileItem, item, filePath, isFolder);
-                            menu.PlacementTarget = row;
-                            menu.IsOpen = true;
-                            e.Handled = true;
-                        };
-
-                        // hover 显示按钮
-                        if (_isEditMode)
-                        {
-                            row.MouseEnter += (s, e) => { delBtn.Visibility = Visibility.Visible; openBtn.Visibility = Visibility.Visible; };
-                            row.MouseLeave += (s, e) => { delBtn.Visibility = Visibility.Collapsed; openBtn.Visibility = Visibility.Collapsed; };
-                        }
-                        else
-                        {
-                            row.MouseEnter += (s, e) => { openBtn.Visibility = Visibility.Visible; };
-                            row.MouseLeave += (s, e) => { openBtn.Visibility = Visibility.Collapsed; };
-                        }
-
-                        // 目录项支持拖拽接收
-                        if (isFolder)
-                        {
-                            row.AllowDrop = true;
-                            // 关键修复：DockPanel 默认 Background=null，空白区拖拽穿透（同图标布局）→ 设 Transparent
-                            row.Background = Brushes.Transparent;
-                            row.DragEnter += (s, e) =>
-                            {
-                                if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                                {
-                                    e.Effects = DragDropEffects.Copy;
-                                    row.Background = (Brush)FindResource("BrushListViewItemMouseOver");
-                                }
-                                e.Handled = true;
-                            };
-                            row.DragOver += (s, e) =>
-                            {
-                                if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                                {
-                                    e.Effects = DragDropEffects.Copy;
-                                }
-                                e.Handled = true;
-                            };
-                            row.DragLeave += (s, e) => row.Background = Brushes.Transparent;
-                            row.Drop += (s, e) =>
-                            {
-                                row.Background = Brushes.Transparent;
-                                HandleDropOnFolder(s, e, capturedFileItem, item, cloudIconGrid);
-                            };
-                        }
-
-                        listContainer.Children.Add(row);
-                    }
-                }
-                container.Children.Add(listBorder);
-            }
-
-            // 基于 ModuleControl 基础组件包装
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.fileArea"), item);
-
-            var addFileMi = new MenuItem { Header = Framework.Lang.T("nativePanel.addFileEmoji") };
-            addFileMi.Click += (s, e) => AddFileToArea(item);
-            module.AddCustomMenuItem(addFileMi);
-
-            var addFolderMi = new MenuItem { Header = Framework.Lang.T("nativePanel.addFolderEmoji") };
-            addFolderMi.Click += (s, e) => AddFolderToArea(item);
-            module.AddCustomMenuItem(addFolderMi);
-
-            var addCloudFileMi = new MenuItem { Header = Framework.Lang.T("cloudDrive.addCloudFileEmoji") };
-            addCloudFileMi.Click += (s, e) => AddCloudFileToArea(item);
-            module.AddCustomMenuItem(addCloudFileMi);
-
-            // 布局子菜单
-            var layoutMenu = new MenuItem { Header = Framework.Lang.T("common.layout") };
-            var largeIconsMi = new MenuItem { Header = Framework.Lang.T("nativePanel.largeIcons"), IsCheckable = true, IsChecked = item.FileAreaLayout == "LargeIcons" };
-            largeIconsMi.Click += (s, e) => { item.FileAreaLayout = "LargeIcons"; _configManager?.Save(); RenderPanels(); };
-            layoutMenu.Items.Add(largeIconsMi);
-            var smallIconsMi = new MenuItem { Header = Framework.Lang.T("nativePanel.smallIcons"), IsCheckable = true, IsChecked = item.FileAreaLayout == "SmallIcons" };
-            smallIconsMi.Click += (s, e) => { item.FileAreaLayout = "SmallIcons"; _configManager?.Save(); RenderPanels(); };
-            layoutMenu.Items.Add(smallIconsMi);
-            var listMi = new MenuItem { Header = Framework.Lang.T("common.list"), IsCheckable = true, IsChecked = item.FileAreaLayout == "List" };
-            listMi.Click += (s, e) => { item.FileAreaLayout = "List"; _configManager?.Save(); RenderPanels(); };
-            layoutMenu.Items.Add(listMi);
-            var popupMi = new MenuItem { Header = Framework.Lang.T("nativePanel.popup"), IsCheckable = true, IsChecked = item.FileAreaLayout == "Popup" };
-            popupMi.Click += (s, e) => { item.FileAreaLayout = "Popup"; _configManager?.Save(); RenderPanels(); };
-            layoutMenu.Items.Add(popupMi);
-            module.AddCustomMenuItem(layoutMenu);
-
-            // 列数子菜单
-            var columnsMenu = new MenuItem { Header = Framework.Lang.T("common.columns") };
-            for (int col = 1; col <= 4; col++)
-            {
-                var colItem = new MenuItem { Header = Framework.Lang.TF("nativePanel.columnCountValue", col), IsCheckable = true, IsChecked = item.FileAreaColumns == col };
-                int colCount = col;
-                colItem.Click += (s, e) => { item.FileAreaColumns = colCount; _configManager?.Save(); RenderPanels(); };
-                columnsMenu.Items.Add(colItem);
-            }
-            module.AddCustomMenuItem(columnsMenu);
-
-            module.SetContent(container);
-            return module;
-        }
+        /// <summary>时长格式化（唯一实现在节点里；快捷分组仍用它自己那份副本，见 ADR-0017 修订节）</summary>
+        private string FormatTimeSpan(TimeSpan ts) => TimerBoardNode.FormatTimeSpan(ts);
 
         private void AddFileToArea(PanelItem item)
         {
@@ -4001,14 +2934,6 @@ namespace SideDesk.Controls
             }
         }
 
-        /// <summary>云文件 ToolTip：云盘名 + 文件ID/链接</summary>
-        private static string BuildCloudToolTip(FileAreaItem fileItem)
-        {
-            string space = string.IsNullOrEmpty(fileItem.CloudSpaceName) ? Framework.Lang.T("cloudDrive.networkFile") : fileItem.CloudSpaceName;
-            string target = fileItem.CloudFileId ?? fileItem.CloudUrl ?? fileItem.Path;
-            return $"☁️ {space}：{target}";
-        }
-
         /// <summary>打开云文件：云目录直接用云盘查看器打开并定位；链接用浏览器打开；纯ID（非网址）复制到剪贴板</summary>
         private void OpenCloudFile(FileAreaItem fileItem)
         {
@@ -4052,7 +2977,7 @@ namespace SideDesk.Controls
             if (metadeskSpace != null && metadeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
             {
                 _ = DownloadAndOpenCloudFileAsync(
-                    savePath => CloudDriveService.Instance.DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
+                    savePath => Composition.AppContainer.Resolve<CloudDriveService>().DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
                     fileItem);
                 return;
             }
@@ -4110,10 +3035,6 @@ namespace SideDesk.Controls
                 MessageBox.Show(Framework.Lang.T("cloudDrive.downloadFailedPleaseTry"), Framework.Lang.T("common.operationFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
-
-        /// <summary>文件区项显示名：别名优先，未设别名回退原始文件名</summary>
-        private static string FileItemDisplayName(FileAreaItem f) =>
-            string.IsNullOrWhiteSpace(f.Alias) ? f.Name : f.Alias!;
 
         /// <summary>向菜单加入「编辑别名」项：别名屏幕上优先显示，清空恢复原名</summary>
         private void AddEditAliasMenuItem(ContextMenu ctx, FileAreaItem fileItem)
@@ -4356,276 +3277,6 @@ namespace SideDesk.Controls
             return true;
         }
 
-        /// <summary>构建云文件/云目录图标：基础图标 + 右下角云标记</summary>
-        private static Grid BuildCloudIcon(bool isFolder, double iconSize)
-        {
-            var grid = new Grid
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-            grid.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = isFolder ? "📁" : "📄",
-                FontSize = iconSize,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            grid.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = "☁️",
-                FontSize = Math.Max(8, iconSize * 0.45),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Bottom
-            });
-            return grid;
-        }
-
-        /// <summary>弹出显示布局：文件夹图标+label 触发按钮，点击弹出浮层列出所有文件项（参考快捷组弹出菜单效果）</summary>
-        private UIElement BuildFileAreaPopupContent(PanelItem item)
-        {
-            // label：取卡片标题（去掉开头 emoji 避免与文件夹图标重复）并附加项数
-            string title = string.IsNullOrEmpty(item.Title) ? Framework.Lang.T("common.fileArea") : item.Title;
-            string label = StripLeadingEmoji(title);
-            if (label.Length == 0) label = Framework.Lang.T("common.fileArea");
-            label = $"{label}（{item.FileItems?.Count ?? 0}）";
-
-            // 竖排：上方大图标 + 下方 label（桌面快捷方式风格）
-            var triggerContent = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Center };
-            triggerContent.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = "📁",
-                FontSize = FS(30),
-                HorizontalAlignment = HorizontalAlignment.Center
-            });
-            triggerContent.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = label,
-                FontSize = 11,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 3, 0, 0),
-                MaxWidth = 120,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = (Brush)FindResource("BrushTextMain")
-            });
-
-            var triggerBtn = new Button
-            {
-                Content = triggerContent,
-                Style = (Style)FindResource("GhostButtonStyle"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(2),
-                Padding = new Thickness(10, 4, 10, 4)
-            };
-
-            var itemPopup = new Popup
-            {
-                PlacementTarget = triggerBtn,
-                Placement = PlacementMode.Bottom,
-                StaysOpen = false,
-                AllowsTransparency = true
-            };
-
-            var popupStack = new StackPanel { Orientation = Orientation.Vertical };
-            var fileItems = item.FileItems;   // 未初始化（null）等同于没有文件项
-            if (fileItems is not { Count: > 0 })
-            {
-                // 空状态提示：点击直接打开添加文件对话框（并关闭弹窗）
-                popupStack.Children.Add(BuildEmptyAddTip(Framework.Lang.T("nativePanel.noFilesClickTo"),
-                    () => { itemPopup.IsOpen = false; AddFileToArea(item); },
-                    new Thickness(10, 8, 10, 8)));
-            }
-            else
-            {
-                foreach (var fileItem in fileItems.OrderByDescending(f => f.AddedAt))
-                    popupStack.Children.Add(BuildFileAreaPopupItem(fileItem, item, itemPopup));
-            }
-
-            var popupScroll = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                MaxHeight = 360,
-                Content = popupStack
-            };
-
-            var popupBorder = new Border
-            {
-                Background = (Brush)FindResource("BrushBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = Services.ThemeTokens.Radius(6),
-                Padding = new Thickness(4),
-                MinWidth = 190,
-                Child = popupScroll
-            };
-            itemPopup.Child = popupBorder;
-
-            triggerBtn.Click += (s, e) => { itemPopup.IsOpen = !itemPopup.IsOpen; };
-
-            // 拖拽支持：拖文件悬停到触发图标时自动浮动出列表，便于继续拖入列表内的目录；
-            // 直接释放在触发图标上 = 添加到本文件区
-            triggerBtn.AllowDrop = true;
-            triggerBtn.DragEnter += (s, e) =>
-            {
-                if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                {
-                    itemPopup.IsOpen = true; // 浮动出列表供选择目标目录
-                    e.Effects = DragDropEffects.Copy;
-                }
-                e.Handled = true;
-            };
-            triggerBtn.DragOver += (s, e) =>
-            {
-                if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effects = DragDropEffects.Copy;
-                e.Handled = true;
-            };
-            triggerBtn.Drop += (s, e) =>
-            {
-                itemPopup.IsOpen = false;
-                AddDroppedFilesToArea(e, item); // 拖到主弹出文件夹 = 添加到本文件区
-            };
-
-            // 浮层空白处也可接收拖放：释放 = 添加到本文件区（目录行自己处理并截止冒泡）
-            popupBorder.AllowDrop = true;
-            popupBorder.DragOver += (s, e) =>
-            {
-                if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effects = DragDropEffects.Copy;
-                e.Handled = true;
-            };
-            popupBorder.Drop += (s, e) =>
-            {
-                itemPopup.IsOpen = false;
-                AddDroppedFilesToArea(e, item);
-            };
-
-            return triggerBtn;
-        }
-
-        /// <summary>弹出显示布局浮层内的文件项：图标+名称，点击打开，云文件支持右键菜单</summary>
-        private UIElement BuildFileAreaPopupItem(FileAreaItem fileItem, PanelItem panelItem, Popup popup)
-        {
-            bool isFolder = fileItem.IsFolder;
-            bool isCloud = fileItem.IsCloudFile;
-            string filePath = fileItem.Path;
-
-            var row = new Border
-            {
-                Padding = new Thickness(8, 5, 8, 5),
-                CornerRadius = Services.ThemeTokens.Radius(4),
-                Background = Brushes.Transparent,
-                Cursor = Cursors.Hand
-            };
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-
-            Grid? cloudIconGrid = isCloud ? BuildCloudIcon(isFolder, 15) : null;
-            FrameworkElement iconEl = cloudIconGrid != null
-                ? cloudIconGrid
-                : new Emoji.Wpf.TextBlock
-                {
-                    Text = isFolder ? "📁" : "📄",
-                    FontSize = FS(15),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 7, 0)
-                };
-            sp.Children.Add(iconEl);
-            sp.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = fileItem.Name,
-                FontSize = 12,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                ToolTip = isCloud ? BuildCloudToolTip(fileItem) : fileItem.Path
-            });
-            row.Child = sp;
-
-            var hoverBrush = (Brush)FindResource("BrushListViewItemMouseOver");
-            row.MouseEnter += (s, e) => row.Background = hoverBrush;
-            row.MouseLeave += (s, e) => row.Background = Brushes.Transparent;
-
-            // 拖拽接收：目录行→复制到该目录（云目录走上传）；文件行→添加到本文件区
-            row.AllowDrop = true;
-            row.DragEnter += (s, e) =>
-            {
-                if (e.Data.GetDataPresent(DataFormats.FileDrop))
-                {
-                    e.Effects = DragDropEffects.Copy;
-                    row.Background = hoverBrush;
-                }
-                e.Handled = true;
-            };
-            row.DragOver += (s, e) =>
-            {
-                if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effects = DragDropEffects.Copy;
-                e.Handled = true;
-            };
-            row.DragLeave += (s, e) => row.Background = Brushes.Transparent;
-            row.Drop += (s, e) =>
-            {
-                row.Background = Brushes.Transparent;
-                if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
-                popup.IsOpen = false;
-                if (isFolder)
-                {
-                    // 目录行：把文件复制进该目录（云目录走上传流程）
-                    HandleDropOnFolder(s, e, fileItem, panelItem, cloudIconGrid);
-                }
-                else
-                {
-                    // 文件行：拖到内置云盘文件需要登录；外部存储源直连免登录；本地文件则把拖入的文件添加到本文件区
-                    if (fileItem.IsCloudFile && DriveBackends.ResolveBySpaceId(fileItem.CloudSpaceId) == null && !EnsureLoggedInForCloud()) return;
-                    AddDroppedFilesToArea(e, panelItem);
-                }
-            };
-
-            // 点击打开（并关闭浮层）：文件夹用资源管理器打开，文件直接打开，云文件走云逻辑
-            row.MouseLeftButtonUp += (s, e) =>
-            {
-                popup.IsOpen = false;
-                if (isCloud) { OpenCloudFile(fileItem); return; }
-                try
-                {
-                    if (isFolder)
-                        Process.Start(new ProcessStartInfo("explorer.exe", filePath) { UseShellExecute = false });
-                    else
-                        Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
-                }
-                catch { }
-            };
-
-            // 云文件右键菜单
-            row.MouseRightButtonDown += (s, e) =>
-            {
-                if (isCloud)
-                {
-                    var cloudMenu = BuildCloudFileContextMenu(fileItem, panelItem);
-                    cloudMenu.PlacementTarget = row;
-                    cloudMenu.IsOpen = true;
-                    e.Handled = true;
-                }
-            };
-
-            return row;
-        }
-
-        /// <summary>去掉标题开头的 emoji/符号（如“📁 文件区”→“文件区”）</summary>
-        private static string StripLeadingEmoji(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return "";
-            int i = 0;
-            while (i < s.Length)
-            {
-                char c = s[i];
-                if (char.IsSurrogate(c)) { i += 2; continue; }                    // emoji 代理对
-                if (c == '\uFE0F' || char.IsWhiteSpace(c)) { i++; continue; }     // 变体选择符/空白
-                var cat = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(s, i);
-                if (cat == System.Globalization.UnicodeCategory.OtherSymbol) { i++; continue; }
-                break;
-            }
-            return s.Substring(i).Trim();
-        }
-
         /// <summary>拖拽文件到云目录：上传到对应云盘目录，并在目录图标上显示环形进度条（backend 非空时上传到外部存储源）</summary>
         private async void HandleDropOnCloudFolder(DragEventArgs e, FileAreaItem folderItem, Grid? iconGrid, IDriveBackend? backend = null)
         {
@@ -4646,7 +3297,7 @@ namespace SideDesk.Controls
             // 拦截“注定失败”的上传（未登录/连不上/凭证无效），避免进度环走完才静默失败。
             string? probeError = backend != null
                 ? await backend.ProbeWritableAsync(parentId)
-                : await CloudDriveService.Instance.ProbeUploadAsync();
+                : await Composition.AppContainer.Resolve<CloudDriveService>().ProbeUploadAsync();
             if (probeError != null)
             {
                 MessageBox.Show(probeError, Framework.Lang.T("cloudDrive.uploadResult"),
@@ -4678,13 +3329,13 @@ namespace SideDesk.Controls
                 };
                 bool success = backend != null
                     ? await backend.UploadFileAsync(path, parentId, onProgress)
-                    : await Task.Run(() => CloudDriveService.Instance.UploadFileAsync(path, parentId, onProgress));
+                    : await Task.Run(() => Composition.AppContainer.Resolve<CloudDriveService>().UploadFileAsync(path, parentId, onProgress));
                 if (success) done++;
                 else
                 {
                     failedNames.Add(System.IO.Path.GetFileName(path));
                     // 记录首个失败原因（backend.LastUploadError 已在上传失败时本地化）
-                    lastError ??= backend?.LastUploadError ?? CloudDriveService.Instance.LastUploadError;
+                    lastError ??= backend?.LastUploadError ?? Composition.AppContainer.Resolve<CloudDriveService>().LastUploadError;
                 }
                 ring?.SetProgress((double)done / total);
             }
@@ -4790,45 +3441,16 @@ namespace SideDesk.Controls
 
         #region 剪贴板历史面板
 
-        private UIElement BuildClipboardHistoryWidget(PanelItem item)
-        {
-            var container = new StackPanel();
-            _clipboardHistoryContainer = container;
-
-            // 初始化剪贴板监控服务
-            EnsureClipboardServiceStarted();
-
-            // 初始渲染
-            RefreshClipboardHistoryUI();
-
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.clipboardHistory"), item);
-
-            // 标题栏右侧：历史弹窗按钮（点击弹出侧边 popup，列出最近 50 条）
-            var expandBtn = new Button
-            {
-                Content = "⤢",
-                FontSize = 12,
-                Padding = new Thickness(4, 0, 4, 0),
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("nativePanel.viewRecentClipboardHistory")
-            };
-            expandBtn.Click += (s, e) => ShowClipboardHistoryPopup(expandBtn);
-            DockPanel.SetDock(expandBtn, Dock.Right);
-            module.Header.Children.Add(expandBtn);
-
-            module.SetContent(container);
-            return module;
-        }
+        /// <summary>从剪贴板历史里删除一条记录（服务是单例，但统一经宿主持有的引用访问 —— 卡片分片不直接取单例，
+        /// 免得再添一个静态单例调用计数）</summary>
+        private void RemoveClipboardHistoryEntry(ClipboardEntry entry) => _clipboardService?.RemoveEntry(entry);
 
         private void EnsureClipboardServiceStarted()
         {
             if (_clipboardService != null) return;
 
             // 使用全局单例，与 MCP / AI 工具共享同一份剪贴板历史数据
-            _clipboardService = ClipboardService.Instance;
+            _clipboardService = Composition.AppContainer.Resolve<ClipboardService>();
             _clipboardService.ClipboardChanged += () =>
             {
                 Dispatcher.BeginInvoke((Action)RefreshClipboardHistoryUI,
@@ -4845,143 +3467,21 @@ namespace SideDesk.Controls
             _clipboardService.Start(mainHwnd);
         }
 
+        /// <summary>
+        /// 按当前历史刷新卡片：调节点**原地重建**（剪贴板复制频繁，整卡重绘代价不成比例），
+        /// 再按位置把每行的行为重挂一遍（重建后行对象是新的）。空态提示由节点给。
+        /// </summary>
         private void RefreshClipboardHistoryUI()
         {
-            if (_clipboardHistoryContainer == null || _clipboardService == null) return;
-            _clipboardHistoryContainer.Children.Clear();
+            var board = _clipboardHistoryBoard;
+            if (board == null || _clipboardService == null) return;
 
-            if (_clipboardService.ClipboardHistory.Count == 0)
-            {
-                _clipboardHistoryContainer.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noRecordsContentAppears"),
-                    Foreground = (Brush)Application.Current.FindResource("BrushTextMuted"),
-                    FontSize = (double)Application.Current.FindResource("FontSizeTiny"),
-                    Margin = new Thickness(4)
-                });
-                return;
-            }
+            var entries = _clipboardService.ClipboardHistory;
+            board.Rebuild(entries);
 
-            foreach (var entry in _clipboardService.ClipboardHistory)
-            {
-                _clipboardHistoryContainer.Children.Add(BuildClipboardHistoryItem(entry));
-            }
-        }
-
-        private UIElement BuildClipboardHistoryItem(ClipboardEntry entry)
-        {
-            var row = new DockPanel
-            {
-                Margin = new Thickness(3, 1, 3, 1),
-                Cursor = Cursors.Hand,
-                Height = 22
-            };
-
-            // 右键菜单：从历史删除该条记录
-            var histMenu = new ContextMenu();
-            var histDelItem = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteFromHistory") };
-            histDelItem.Click += (s, e) => _clipboardService?.RemoveEntry(entry);
-            histMenu.Items.Add(histDelItem);
-            row.ContextMenu = histMenu;
-
-            // 内容类型图标
-            string icon = ClipboardService.GetContentTypeIcon(entry.ContentType);
-            string timeStr = entry.Time.ToString("HH:mm:ss");
-            var iconText = new Emoji.Wpf.TextBlock
-            {
-                Text = icon,
-                FontSize = 12,
-                Foreground = ClipboardService.GetContentTypeColor(entry.ContentType),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0),
-                ToolTip = timeStr
-            };
-            DockPanel.SetDock(iconText, Dock.Left);
-            row.Children.Add(iconText);
-
-            // 复制按钮（悬停显示）
-            var copyBtn = new Button
-            {
-                Content = "⎘",
-                Width = 20, Height = 20,
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0),
-                FontSize = 12,
-                Padding = new Thickness(0),
-                Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("common.copyToClipboard"),
-                Visibility = Visibility.Collapsed
-            };
-            DockPanel.SetDock(copyBtn, Dock.Right);
-            row.Children.Add(copyBtn);
-
-            row.MouseEnter += (s, e) => copyBtn.Visibility = Visibility.Visible;
-            row.MouseLeave += (s, e) => copyBtn.Visibility = Visibility.Collapsed;
-
-            // 文本内容
-            string displayText = entry.Text;
-            if (entry.ContentType == ClipboardContentType.Text)
-            {
-                int newline = displayText.IndexOfAny(new char[] { '\n', '\r' });
-                if (newline >= 0) displayText = displayText.Substring(0, newline) + "…";
-            }
-            if (displayText.Length > 30) displayText = displayText.Substring(0, 30) + "…";
-
-            var textBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = displayText,
-                FontSize = 11,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                ToolTip = entry.Text.Length > 200 ? entry.Text.Substring(0, 200) + "..." : entry.Text
-            };
-            row.Children.Add(textBlock);
-
-            // 点击复制逻辑
-            var text = entry.Text;
-            var filePaths = entry.FilePaths;
-            var contentType = entry.ContentType;
-
-            Action doCopy = () =>
-            {
-                try
-                {
-                    if (contentType == ClipboardContentType.File && filePaths != null && filePaths.Count > 0)
-                    {
-                        var sc = new StringCollection();
-                        sc.AddRange(filePaths.ToArray());
-                        Clipboard.SetFileDropList(sc);
-                    }
-                    else
-                    {
-                        Clipboard.SetText(text);
-                    }
-                }
-                catch { }
-            };
-
-            copyBtn.Click += (s, e) => { doCopy(); e.Handled = true; };
-            row.MouseLeftButtonUp += (s, e) => { if (!e.Handled) doCopy(); };
-
-            // 拖拽到「剪贴板收藏」卡片：按住移动超过阈值发起拖拽（单击仍为复制）
-            Point? dragStart = null;
-            row.MouseLeftButtonDown += (s, e) => { dragStart = e.GetPosition(null); };
-            row.MouseMove += (s, e) =>
-            {
-                if (dragStart == null || e.LeftButton != MouseButtonState.Pressed) return;
-                var pos = e.GetPosition(null);
-                if (Math.Abs(pos.X - dragStart.Value.X) < SystemParameters.MinimumHorizontalDragDistance &&
-                    Math.Abs(pos.Y - dragStart.Value.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-                dragStart = null;
-                var data = new DataObject();
-                data.SetData(ClipboardDragFormat, entry);
-                data.SetText(entry.Text);
-                DragDrop.DoDragDrop(row, data, DragDropEffects.Copy);
-            };
-
-            return row;
+            // 宿主 Wire：位置对应（Rows[i] ↔ entries[i]）
+            for (var i = 0; i < board.Rows.Count && i < entries.Count; i++)
+                WireClipboardHistoryRow(entries[i], board.Rows[i]);
         }
 
         /// <summary>侧边弹窗：列出最近最多 50 条剪贴板记录（点击复制、右键删除，实时刷新）</summary>
@@ -4997,24 +3497,18 @@ namespace SideDesk.Controls
             EnsureClipboardServiceStarted();
 
             var listPanel = new StackPanel();
+            // 行视觉与空态提示与卡片同一份实现（节点复用）；每行行为复用同一个 Wire 方法
+            var popupBoardElement = ClipboardHistoryNode.Create();
+            var popupBoard = (ClipboardHistoryNode)((FrameworkElement)popupBoardElement).Tag;
+            listPanel.Children.Add(popupBoardElement);
 
             Action rebuild = () =>
             {
-                listPanel.Children.Clear();
                 var history = _clipboardService?.ClipboardHistory;
-                if (history == null || history.Count == 0)
-                {
-                    listPanel.Children.Add(new Emoji.Wpf.TextBlock
-                    {
-                        Text = Framework.Lang.T("nativePanel.noRecordsContentAppears"),
-                        Foreground = (Brush)FindResource("BrushTextMuted"),
-                        FontSize = (double)FindResource("FontSizeTiny"),
-                        Margin = new Thickness(4)
-                    });
-                    return;
-                }
-                foreach (var entry in history.Take(50))
-                    listPanel.Children.Add(BuildClipboardHistoryItem(entry));
+                popupBoard.Rebuild(history == null ? new List<ClipboardEntry>() : history.Take(50).ToList());
+                if (history == null) return;
+                for (var i = 0; i < popupBoard.Rows.Count && i < history.Count; i++)
+                    WireClipboardHistoryRow(history[i], popupBoard.Rows[i]);
             };
             rebuild();
 
@@ -5094,6 +3588,8 @@ namespace SideDesk.Controls
             // 新面板初始化为空，避免触发全局迁移
             if (type == PanelType.StickyNotes)
                 newPanel.StickyNotes = new List<StickyNote>();
+            else if (type == PanelType.Notes)
+                newPanel.DeskNotes = new List<DeskNote>();
             else if (type == PanelType.TodoList)
                 newPanel.TodoItems = new List<TodoItem>();
 
@@ -5228,6 +3724,8 @@ namespace SideDesk.Controls
                 // 新面板初始化为空，避免触发全局迁移
                 if (type == PanelType.StickyNotes)
                     newPanelItem.StickyNotes = new List<StickyNote>();
+                else if (type == PanelType.Notes)
+                    newPanelItem.DeskNotes = new List<DeskNote>();
                 else if (type == PanelType.TodoList)
                     newPanelItem.TodoItems = new List<TodoItem>();
             }
@@ -5248,6 +3746,7 @@ namespace SideDesk.Controls
         }
 
         private void AddStickyNotesPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.StickyNotes);
+        private void AddNotesPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.Notes);
         private void AddTodoPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.TodoList);
         private void AddClipboardPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.Clipboard);
         private void AddSystemMonitorPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.SystemMonitor);
@@ -5287,7 +3786,7 @@ namespace SideDesk.Controls
             if (menu == null) return;
             menu.Items.Clear();
 
-            var plugins = PluginLoaderService.Instance.Plugins;
+            var plugins = Composition.AppContainer.Resolve<PluginLoaderService>().Plugins;
             if (plugins.Count == 0)
             {
                 menu.Items.Add(new MenuItem { Header = Framework.Lang.T("nativePanel.noLoadedPlugins"), IsEnabled = false });
@@ -5296,7 +3795,7 @@ namespace SideDesk.Controls
 
             foreach (var p in plugins)
             {
-                var mi = new MenuItem { Header = $"{p.Config.Icon} {p.Config.DisplayName}" };
+                var mi = new MenuItem { Header = Services.Plugins.PluginIcons.Title(p.Config), Icon = Services.Plugins.PluginIcons.CreateMenuVisual(p.Config) };
                 var pluginId = p.Config.Id;
                 mi.Click += (s, ev) => AddPluginPanel(pluginId);
                 menu.Items.Add(mi);
@@ -5307,12 +3806,12 @@ namespace SideDesk.Controls
         private void AddPluginPanel(string pluginId)
         {
             if (_currentWindowConfig == null || _configManager == null) return;
-            var plugin = PluginLoaderService.Instance.GetPlugin(pluginId);
+            var plugin = Composition.AppContainer.Resolve<PluginLoaderService>().GetPlugin(pluginId);
             var newPanel = new PanelItem
             {
                 Type = PanelType.Plugin,
                 PluginId = pluginId,
-                Title = plugin != null ? $"{plugin.Config.Icon} {plugin.Config.DisplayName}" : null
+                Title = plugin != null ? Services.Plugins.PluginIcons.Title(plugin.Config) : null
             };
             AddTopLevelPanel(newPanel);
         }
@@ -5397,7 +3896,7 @@ namespace SideDesk.Controls
         {
             if (_currentWindowConfig == null || _configManager == null) return;
             AddDataBlockPanel(tpl);
-            Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+            Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
         }
 
         /// <summary>市场模板唤起原生数据项配置对话框（本地桥按 tid 拉取详情后在 UI 线程调用），确认后将数据项落地到侧边栏，并存入本机模板库供设置页列出与管理</summary>
@@ -5450,13 +3949,13 @@ namespace SideDesk.Controls
             if (mode == "extension")
             {
                 // 自动安装插件
-                _ = Services.BrowserExtensionService.Instance.CheckAndUpdateAsync();
+                _ = Composition.AppContainer.Resolve<Services.BrowserExtensionService>().CheckAndUpdateAsync();
             }
             else
             {
                 // CDP 模式：如果已安装插件则卸载
-                if (Services.BrowserExtensionService.Instance.IsInstalled)
-                    Services.BrowserExtensionService.Instance.Uninstall();
+                if (Composition.AppContainer.Resolve<Services.BrowserExtensionService>().IsInstalled)
+                    Composition.AppContainer.Resolve<Services.BrowserExtensionService>().Uninstall();
             }
         }
 
@@ -5464,7 +3963,7 @@ namespace SideDesk.Controls
         private static bool HasChosenDataConnectionMode(App app) =>
             app.AppSettings.DataConnectionModeChosen
             || string.Equals(app.AppSettings.DataConnectionMode, "cdp", StringComparison.OrdinalIgnoreCase)
-            || Services.BrowserExtensionService.Instance.IsInstalled;
+            || Composition.AppContainer.Resolve<Services.BrowserExtensionService>().IsInstalled;
 
         private void AddTimerPanel_Click(object sender, RoutedEventArgs e)
         {
@@ -5584,181 +4083,7 @@ namespace SideDesk.Controls
 
         #region 数字员工面板
 
-        private UIElement BuildDigitalEmployeeWidget(PanelItem item)
-        {
-            item.DigitalEmployeeIds ??= new List<string>();
-            var columns = Math.Clamp(item.DigitalEmployeeColumns <= 0 ? 3 : item.DigitalEmployeeColumns, 1, 5);
-
-            var container = new StackPanel();
-
-            // 按卡片指定的 Id 顺序取出存在的员工
-            var shown = item.DigitalEmployeeIds
-                .Select(id => DigitalEmployees.GetById(id))
-                .Where(emp => emp != null)
-                .Cast<DigitalEmployee>()
-                .ToList();
-
-            if (shown.Count == 0)
-            {
-                container.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noEmployeeSelectedClick"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    FontSize = 12,
-                    Opacity = 0.7,
-                    Margin = new Thickness(2, 2, 0, 2)
-                });
-            }
-            else
-            {
-                var grid = new WrapPanel { Orientation = Orientation.Horizontal };
-                foreach (var emp in shown)
-                    grid.Children.Add(CreateEmployeeCard(emp, columns));
-                container.Children.Add(grid);
-            }
-
-            // 基于 ModuleControl 基础组件包装
-            var module = CreateModuleControl(Framework.Lang.T("nativePanel.digitalEmployees"), item);
-
-            // 管理数字员工
-            var manageMi = new MenuItem { Header = Framework.Lang.T("nativePanel.manageDigitalEmployees") };
-            manageMi.Click += (s, e) => OpenDigitalEmployeeManager();
-            module.AddCustomMenuItem(manageMi);
-
-            // 选择展示员工（子菜单勾选）
-            var selectMi = new MenuItem { Header = Framework.Lang.T("nativePanel.selectEmployeeToDisplay") };
-            selectMi.SubmenuOpened += (s, e) => PopulateEmployeeSelectMenu(selectMi, item);
-            PopulateEmployeeSelectMenu(selectMi, item);
-            module.AddCustomMenuItem(selectMi);
-
-            // 每排列数
-            var columnsMi = new MenuItem { Header = Framework.Lang.T("nativePanel.itemsPerRow") };
-            for (int c = 1; c <= 5; c++)
-            {
-                int cc = c;
-                var cmi = new MenuItem { Header = cc.ToString(), IsCheckable = true, IsChecked = columns == cc };
-                cmi.Click += (s, e) =>
-                {
-                    item.DigitalEmployeeColumns = cc;
-                    _configManager?.Save();
-                    RenderPanels();
-                };
-                columnsMi.Items.Add(cmi);
-            }
-            module.AddCustomMenuItem(columnsMi);
-
-            module.SetContent(container);
-            return module;
-        }
-
         /// <summary>创建单个员工卡片（头像 + 名字），点击弹出详情</summary>
-        private FrameworkElement CreateEmployeeCard(DigitalEmployee emp, int columns)
-        {
-            var card = new StackPanel
-            {
-                Width = columns switch { 1 => 150, 2 => 88, 3 => 60, 4 => 46, _ => 38 },
-                Margin = new Thickness(4, 4, 4, 8),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Cursor = Cursors.Hand
-            };
-
-            double avatarSize = columns switch { 1 => 48, 2 => 44, 3 => 40, 4 => 36, _ => 30 };
-
-            var avatarBorder = new Border
-            {
-                Width = avatarSize,
-                Height = avatarSize,
-                CornerRadius = new CornerRadius(avatarSize / 2),
-                Background = (Brush)FindResource("BrushAccent"),
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-
-            if (!string.IsNullOrWhiteSpace(emp.AvatarPath) && System.IO.File.Exists(emp.AvatarPath))
-            {
-                try
-                {
-                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.UriSource = new Uri(emp.AvatarPath);
-                    bmp.EndInit();
-                    avatarBorder.Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
-                }
-                catch
-                {
-                    avatarBorder.Child = CreateAvatarFallbackText(emp, avatarSize);
-                }
-            }
-            else
-            {
-                avatarBorder.Child = CreateAvatarFallbackText(emp, avatarSize);
-            }
-
-            card.Children.Add(avatarBorder);
-
-            var nameBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = emp.Name,
-                FontSize = columns >= 4 ? 10 : 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 4, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 140
-            };
-            card.Children.Add(nameBlock);
-
-            if (columns <= 2 && !string.IsNullOrWhiteSpace(emp.Role))
-            {
-                card.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = emp.Role,
-                    FontSize = FS(10),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    TextAlignment = TextAlignment.Center,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    MaxWidth = 140
-                });
-            }
-
-            var tooltip = CreateEmployeeStatusTooltip(emp, out var statusDot, out var statusText);
-            card.ToolTip = tooltip;
-            card.MouseEnter += async (s, e) =>
-            {
-                // 悬停时从后端获取最新状态（我的员工列表）
-                var remote = await Services.DigitalEmployeeApiService.Instance.GetMyListAsync();
-                if (remote == null) return;
-                var match = remote.FirstOrDefault(r => r.Name == emp.Name);
-                if (match == null) return;
-                await Dispatcher.InvokeAsync(() =>
-                {
-                    var color = match.Status switch
-                    {
-                        "online" => (Color)ColorConverter.ConvertFromString("#22C55E"),
-                        "busy" => (Color)ColorConverter.ConvertFromString("#F59E0B"),
-                        _ => (Color)ColorConverter.ConvertFromString("#9CA3AF")
-                    };
-                    statusDot.Fill = new SolidColorBrush(color);
-                    statusText.Text = match.StatusText;
-                    statusText.Foreground = new SolidColorBrush(color);
-                });
-            };
-            card.MouseLeftButtonUp += (s, e) => OpenDigitalEmployeeWebPage(emp);
-
-            return card;
-        }
-
-        private Emoji.Wpf.TextBlock CreateAvatarFallbackText(DigitalEmployee emp, double avatarSize) => new()
-        {
-            Text = emp.AvatarFallback,
-            Foreground = Brushes.White,
-            FontSize = avatarSize * 0.42,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
         /// <summary>填充“选择展示员工”子菜单（全局员工列表勾选）</summary>
         private void PopulateEmployeeSelectMenu(MenuItem menu, PanelItem item)
         {
@@ -5846,9 +4171,9 @@ namespace SideDesk.Controls
                     bmp.EndInit();
                     avatarBorder.Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
                 }
-                catch { avatarBorder.Child = CreateAvatarFallbackText(emp, 56); }
+                catch { avatarBorder.Child = EmployeeBoardNode.FallbackText(emp, 56); }
             }
-            else avatarBorder.Child = CreateAvatarFallbackText(emp, 56);
+            else avatarBorder.Child = EmployeeBoardNode.FallbackText(emp, 56);
             top.Children.Add(avatarBorder);
 
             var nameCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -5900,120 +4225,6 @@ namespace SideDesk.Controls
         }
 
         /// <summary>创建员工悬停状态浮窗（显示头像、姓名、职位、状态指示）</summary>
-        private ToolTip CreateEmployeeStatusTooltip(DigitalEmployee emp, out System.Windows.Shapes.Ellipse statusDot, out TextBlock statusText)
-        {
-            var statusColor = emp.Status switch
-            {
-                "online" => (Color)ColorConverter.ConvertFromString("#22C55E"),
-                "busy" => (Color)ColorConverter.ConvertFromString("#F59E0B"),
-                "offline" => (Color)ColorConverter.ConvertFromString("#9CA3AF"),
-                _ => (Color)ColorConverter.ConvertFromString("#22C55E")
-            };
-
-            var panel = new StackPanel { Margin = new Thickness(2) };
-
-            // 第一行：头像 + 姓名/职位
-            var top = new StackPanel { Orientation = Orientation.Horizontal };
-            var avatar = new Border
-            {
-                Width = 36, Height = 36, CornerRadius = new CornerRadius(18),
-                Background = (Brush)FindResource("BrushAccent"),
-                Margin = new Thickness(0, 0, 10, 0)
-            };
-            if (!string.IsNullOrWhiteSpace(emp.AvatarPath) && System.IO.File.Exists(emp.AvatarPath))
-            {
-                try
-                {
-                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.UriSource = new Uri(emp.AvatarPath);
-                    bmp.EndInit();
-                    avatar.Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
-                }
-                catch { avatar.Child = CreateAvatarFallbackText(emp, 36); }
-            }
-            else avatar.Child = CreateAvatarFallbackText(emp, 36);
-            top.Children.Add(avatar);
-
-            var nameCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            nameCol.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = emp.Name, FontSize = FS(14), FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain")
-            });
-            if (!string.IsNullOrWhiteSpace(emp.Role) || !string.IsNullOrWhiteSpace(emp.Department))
-            {
-                var sub = string.Join(" · ", new[] { emp.Role, emp.Department }.Where(x => !string.IsNullOrWhiteSpace(x)));
-                nameCol.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = sub, FontSize = 11, Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Margin = new Thickness(0, 2, 0, 0)
-                });
-            }
-            top.Children.Add(nameCol);
-            panel.Children.Add(top);
-
-            // 第二行：状态指示（悬停时从后端实时刷新）
-            var statusRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 10, 0, 0)
-            };
-            statusDot = new System.Windows.Shapes.Ellipse
-            {
-                Width = 8, Height = 8,
-                Fill = new SolidColorBrush(statusColor),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
-            };
-            statusRow.Children.Add(statusDot);
-            statusText = new TextBlock
-            {
-                Text = emp.StatusText,
-                FontSize = 12,
-                Foreground = new SolidColorBrush(statusColor),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            statusRow.Children.Add(statusText);
-            panel.Children.Add(statusRow);
-
-            // 第三行：技能摘要（如有）
-            if (!string.IsNullOrWhiteSpace(emp.Skills))
-            {
-                panel.Children.Add(new TextBlock
-                {
-                    Text = Framework.Lang.TF("nativePanel.skills", emp.Skills),
-                    FontSize = 11,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Margin = new Thickness(0, 6, 0, 0),
-                    MaxWidth = 220,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                });
-            }
-
-            // 提示点击打开详情
-            panel.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.T("nativePanel.openBackendHint"),
-                FontSize = FS(10),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Opacity = 0.7,
-                Margin = new Thickness(0, 8, 0, 0)
-            });
-
-            return new ToolTip
-            {
-                Content = panel,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
-                Padding = new Thickness(12, 10, 12, 10),
-                Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
-                HorizontalOffset = 12,
-                VerticalOffset = 12
-            };
-        }
-
         /// <summary>打开数字员工 Web 后台页面（WebView2 窗口）</summary>
         private void OpenDigitalEmployeeWebPage(DigitalEmployee emp)
         {
@@ -6071,7 +4282,7 @@ namespace SideDesk.Controls
         {
             try
             {
-                bool fetched = await Services.DailyActivityService.Instance.EnsureLoadedAsync(corpId, type, start, end);
+                bool fetched = await Composition.AppContainer.Resolve<Services.DailyActivityService>().EnsureLoadedAsync(corpId, type, start, end);
                 if (fetched) await Dispatcher.InvokeAsync(RenderPanels);
             }
             catch { }
@@ -6136,7 +4347,7 @@ namespace SideDesk.Controls
             // 异步加载作用域内其他类型（未登录/后端不可达时仅保留当前项）
             Dispatcher.InvokeAsync(async () =>
             {
-                var types = await Services.DailyActivityService.Instance.ListTypesAsync(corpId);
+                var types = await Composition.AppContainer.Resolve<Services.DailyActivityService>().ListTypesAsync(corpId);
                 if (types == null) return;
                 foreach (var t in types)
                 {
@@ -6172,7 +4383,7 @@ namespace SideDesk.Controls
             refreshMi.Click += (s, e) =>
             {
                 if (type != "screen")
-                    Services.DailyActivityService.Instance.Invalidate(corpId, type);
+                    Composition.AppContainer.Resolve<Services.DailyActivityService>().Invalidate(corpId, type);
                 RenderPanels();
             };
             module.AddCustomMenuItem(refreshMi);
@@ -6430,73 +4641,9 @@ namespace SideDesk.Controls
         // ==================== 插件卡片 ====================
 
         /// <summary>构建外部插件卡片 UI</summary>
-        private UIElement BuildPluginWidget(PanelItem item)
-        {
-            var pluginId = item.PluginId;
-            if (string.IsNullOrEmpty(pluginId))
-            {
-                return WrapWidget(Framework.Lang.T("common.pluginsEmoji"), new TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noPluginSpecified"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Opacity = 0.6,
-                    Margin = new Thickness(8)
-                }, item);
-            }
-
-            var loader = PluginLoaderService.Instance;
-            var plugin = loader.GetPlugin(pluginId);
-            if (plugin == null)
-            {
-                return WrapWidget(Framework.Lang.T("common.pluginsEmoji"), new TextBlock
-                {
-                    Text = Framework.Lang.TF("market.pluginNotLoaded", pluginId),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Opacity = 0.6,
-                    Margin = new Thickness(8)
-                }, item);
-            }
-
-            var ui = loader.CreatePluginUI(pluginId);
-            if (ui == null)
-            {
-                return WrapWidget($"{plugin.Config.Icon} {plugin.Config.DisplayName}", new TextBlock
-                {
-                    Text = Framework.Lang.T("market.createPluginUiFailed"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    Opacity = 0.6,
-                    Margin = new Thickness(8)
-                }, item);
-            }
-
-            var title = string.IsNullOrEmpty(item.Title)
-                ? $"{plugin.Config.Icon} {plugin.Config.DisplayName}"
-                : item.Title;
-
-            return WrapWidget(title, ui, item);
-        }
-
         #endregion
 
         #region 好友面板
-
-        /// <summary>好友在线状态 → 颜色</summary>
-        private Brush GetFriendStatusBrush(string? status) => status switch
-        {
-            "online" => new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50)), // 绿色 在线
-            "away"   => new SolidColorBrush(Color.FromRgb(0xFF, 0xB3, 0x00)), // 橙黄 离开
-            "busy"   => new SolidColorBrush(Color.FromRgb(0xF4, 0x43, 0x36)), // 红色 忙碌
-            _        => new SolidColorBrush(Color.FromRgb(0x9E, 0x9E, 0x9E)), // 灰色 离线
-        };
-
-        /// <summary>好友在线状态 → 中文标签</summary>
-        private string GetFriendStatusLabel(string? status) => status switch
-        {
-            "online" => Framework.Lang.T("common.online"),
-            "away"   => Framework.Lang.T("common.away"),
-            "busy"   => Framework.Lang.T("digitalEmployee.busy"),
-            _        => Framework.Lang.T("common.offline"),
-        };
 
         /// <summary>后端好友列表缓存（供好友卡片展示与选择器使用）</summary>
         private List<FriendUser>? _friendListCache;
@@ -6514,12 +4661,24 @@ namespace SideDesk.Controls
         {
             try
             {
-                var list = await FriendService.Instance.GetFriendListAsync();
+                var list = await Composition.AppContainer.Resolve<FriendService>().GetFriendListAsync();
                 if (list == null) return;
                 _friendListCache = list;
                 await Dispatcher.InvokeAsync(() => RenderPanels());
             }
             catch { /* 忽略加载失败，面板保持占位提示 */ }
+        }
+
+        /// <summary>按面板记录的好友 Id 顺序，从后端缓存里解析出要展示的好友（缺失项过滤）—— 卡片分片经它取列表。</summary>
+        private List<FriendUser> ResolveShownFriends(PanelItem item)
+        {
+            var cache = _friendListCache;
+            if (cache == null || item.FriendUserIds == null) return new List<FriendUser>();
+            return item.FriendUserIds
+                .Select(id => cache.FirstOrDefault(f => f.UserId == id))
+                .Where(f => f != null)
+                .Cast<FriendUser>()
+                .ToList();
         }
 
         /// <summary>异步加载好友头像（URL 下载 / base64 解码），成功后替换首字占位；失败保留占位</summary>
@@ -6583,162 +4742,9 @@ namespace SideDesk.Controls
             RenderPanels();
         }
 
-        private UIElement BuildFriendWidget(PanelItem item)
-        {
-            item.FriendUserIds ??= new List<string>();
-
-            // 列表展示已勾选的后端好友；未选择时显示“圆加号”引导占位（点击选择好友）
-            UIElement content = BuildFriendListContent(item);
-
-            // 基于 ModuleControl 基础组件包装（直接添加菜单项，保留子菜单）
-            var module = CreateModuleControl(Framework.Lang.T("common.friends"), item);
-
-            // 选择好友（从后端好友列表勾选展示，可多选）
-            var selectMi = new MenuItem { Header = Framework.Lang.T("nativePanel.selectFriends") };
-            selectMi.Click += (s, e) => ShowFriendPickerDialog(item);
-            module.AddCustomMenuItem(selectMi);
-
-            // 添加新好友
-            var addMi = new MenuItem { Header = Framework.Lang.T("nativePanel.addNewFriend") };
-            addMi.Click += (s, e) => ShowAddFriendByCodeDialog();
-            module.AddCustomMenuItem(addMi);
-
-            module.SetContent(content);
-            return module;
-        }
-
         /// <summary>好友列表内容：按 FriendUserIds 顺序渲染已勾选的后端好友；未选择时显示圆加号占位</summary>
-        private UIElement BuildFriendListContent(PanelItem item)
-        {
-            TriggerFriendListLoad(); // 缓存为空时触发异步加载
-
-            var container = new StackPanel();
-            var cache = _friendListCache;
-
-            // 按卡片指定的 userId 顺序取出存在的好友（缓存未就绪时视为空）
-            var shown = cache == null
-                ? new List<FriendUser>()
-                : item.FriendUserIds!
-                    .Select(id => cache.FirstOrDefault(f => f.UserId == id))
-                    .Where(f => f != null)
-                    .Cast<FriendUser>()
-                    .ToList();
-
-            // 未选择好友 → 圆加号占位（点击打开好友选择器）
-            if (shown.Count == 0)
-            {
-                container.Children.Add(BuildFriendEmptyPlaceholder(item));
-                return container;
-            }
-
-            foreach (var f in shown)
-                container.Children.Add(BuildFriendListRow(f));
-
-            return container;
-        }
-
         /// <summary>未选择好友时的占位：圆加号，点击打开好友选择器</summary>
-        private UIElement BuildFriendEmptyPlaceholder(PanelItem item)
-        {
-            double size = 46;
-            var circle = new Border
-            {
-                Width = size,
-                Height = size,
-                CornerRadius = new CornerRadius(size / 2),
-                BorderBrush = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(1.5),
-                Background = Brushes.Transparent,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("nativePanel.clickToSelectFriends"),
-                Margin = new Thickness(0, 8, 0, 8)
-            };
-            circle.Child = new TextBlock
-            {
-                Text = "+",
-                FontSize = FS(28),
-                FontWeight = FontWeights.Light,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            circle.MouseLeftButtonUp += (s, e) => { if (!_isEditMode) ShowFriendPickerDialog(item); };
-            return circle;
-        }
-
         /// <summary>好友列表中的单行：头像（带在线状态点）+ 昵称 + 状态</summary>
-        private UIElement BuildFriendListRow(FriendUser f)
-        {
-            string status = f.IsOnline == 1 ? "online" : "offline";
-
-            var row = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 4, 0, 4),
-                Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("nativePanel.friendDisplayHint")
-            };
-
-            // 圆形头像 + 右下角在线状态点
-            double size = 30;
-            var avatarGrid = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-            var avatarBorder = new Border
-            {
-                Width = size, Height = size,
-                CornerRadius = new CornerRadius(size / 2),
-                Background = (Brush)FindResource("BrushAccent")
-            };
-            string fallback = !string.IsNullOrWhiteSpace(f.NickName) ? f.NickName.Substring(0, 1) : "\U0001F642";
-            avatarBorder.Child = new Emoji.Wpf.TextBlock
-            {
-                Text = fallback,
-                Foreground = Brushes.White,
-                FontSize = size * 0.42,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            // 异步加载真实头像（URL 下载 / base64 解码），成功后替换首字占位
-            ApplyFriendAvatarAsync(avatarBorder, f.Avatar);
-            avatarGrid.Children.Add(avatarBorder);
-            double dotSize = Math.Max(10, size * 0.28);
-            avatarGrid.Children.Add(new Border
-            {
-                Width = dotSize, Height = dotSize,
-                CornerRadius = new CornerRadius(dotSize / 2),
-                Background = GetFriendStatusBrush(status),
-                BorderBrush = (Brush)FindResource("BrushInputBG"),
-                BorderThickness = new Thickness(2),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                ToolTip = GetFriendStatusLabel(status)
-            });
-            row.Children.Add(avatarGrid);
-
-            // 昵称 + 在线状态
-            var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-            col.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(f.NickName) ? f.UserName : f.NickName,
-                FontSize = FS(14),
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 170
-            });
-            col.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = GetFriendStatusLabel(status),
-                FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                Margin = new Thickness(0, 2, 0, 0)
-            });
-            row.Children.Add(col);
-
-            return row;
-        }
-
         /// <summary>选择好友弹窗：列出全部后端好友并勾选，勾选者将在卡片列表中展示</summary>
         private async void ShowFriendPickerDialog(PanelItem item)
         {
@@ -6753,7 +4759,7 @@ namespace SideDesk.Controls
             }
 
             // 拉取最新好友列表
-            var friends = await FriendService.Instance.GetFriendListAsync();
+            var friends = await Composition.AppContainer.Resolve<FriendService>().GetFriendListAsync();
             if (friends == null)
             {
                 ThemedMessageBox.Show(Window.GetWindow(this), Framework.Lang.T("nativePanel.fetchFriendsFailed"), Framework.Lang.T("common.notice"));
@@ -6985,7 +4991,7 @@ namespace SideDesk.Controls
         {
             Dispatcher.BeginInvoke(() =>
             {
-                keyCountText.Text = $"⌨ {KeyboardHookService.FormatCount(count)}";
+                keyCountText.Text = KeyboardHookService.FormatCount(count);
                 keyCountText.ToolTip = FormatKeyCountTooltip(count);
             });
         }
@@ -6996,227 +5002,13 @@ namespace SideDesk.Controls
             if (distance % 100 != 0) return;
             Dispatcher.BeginInvoke(() =>
             {
-                mouseDistText.Text = $"🖱 {MouseHookService.FormatDistance(distance)}";
+                mouseDistText.Text = MouseHookService.FormatDistance(distance);
                 mouseDistText.ToolTip = FormatMouseDistanceTooltip(distance);
             });
         }
 
         #endregion
 
-        #region 便签
-
-        private StickyNotePanel? _stickyNotePanelDialog;
-
-        private void RefreshStickyNotesInto(StackPanel container)
-        {
-            container.Children.Clear();
-            var notes = StickyNoteManager.GetAll();
-            foreach (var note in notes)
-            {
-                container.Children.Add(BuildStickyNoteItem(note, container));
-            }
-            if (notes.Count == 0)
-            {
-                container.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noStickyNotes"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    FontSize = 11,
-                    Margin = new Thickness(4)
-                });
-            }
-        }
-
-        /// <summary>渲染面板级便签（per-panel 存储）；onEmptyAdd 非空时空列表提示可点击直接添加</summary>
-        private void RefreshPanelStickyNotes(StackPanel container, PanelItem item, Action? onEmptyAdd = null)
-        {
-            container.Children.Clear();
-            var notes = item.StickyNotes ?? new List<StickyNote>();
-            foreach (var note in notes.OrderByDescending(n => n.UpdatedAt))
-            {
-                container.Children.Add(BuildPanelStickyNoteItem(note, container, item));
-            }
-            if (notes.Count == 0)
-            {
-                container.Children.Add(onEmptyAdd != null
-                    ? BuildEmptyAddTip(Framework.Lang.T("nativePanel.noStickyNotesClick"), onEmptyAdd)
-                    : new Emoji.Wpf.TextBlock
-                    {
-                        Text = Framework.Lang.T("nativePanel.noStickyNotes"),
-                        Foreground = (Brush)FindResource("BrushTextMuted"),
-                        FontSize = 11,
-                        Margin = new Thickness(4)
-                    });
-            }
-        }
-
-        private UIElement BuildPanelStickyNoteItem(StickyNote note, StackPanel container, PanelItem item)
-        {
-            var row = new DockPanel
-            {
-                Margin = new Thickness(2, 1, 2, 1),
-                Cursor = Cursors.Hand,
-                Height = 22
-            };
-
-            // 右键菜单：删除便签（无需进入编辑模式）
-            var noteMenu = new ContextMenu();
-            var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("common.deleteStickyNote") };
-            deleteNoteItem.Click += (s, e) =>
-            {
-                item.StickyNotes?.RemoveAll(n => n.Id == note.Id);
-                _configManager?.Save();
-                RefreshPanelStickyNotes(container, item);
-            };
-            noteMenu.Items.Add(deleteNoteItem);
-            var noteHideMi = new MenuItem { Header = Framework.Lang.T("common.hideModuleFrame"), IsCheckable = true, IsChecked = item.HideFrame };
-            noteHideMi.Click += (s, e) => { item.HideFrame = noteHideMi.IsChecked; _configManager?.Save(); RenderPanels(); };
-            noteMenu.Items.Add(noteHideMi);
-            row.ContextMenu = noteMenu;
-
-            var delBtn = new Button
-            {
-                Content = "✕", Width = 18, Height = 18,
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0), FontSize = FS(10),
-                Padding = new Thickness(0), Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("common.delete"), Visibility = Visibility.Collapsed
-            };
-            DockPanel.SetDock(delBtn, Dock.Right);
-            row.Children.Add(delBtn);
-
-            if (_isEditMode)
-            {
-                row.MouseEnter += (s, e) => delBtn.Visibility = Visibility.Visible;
-                row.MouseLeave += (s, e) => delBtn.Visibility = Visibility.Collapsed;
-            }
-
-            var textBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = note.Preview, FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextMain"), VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                ToolTip = note.Content?.Length > 200 ? note.Content.Substring(0, 200) + "..." : note.Content
-            };
-            row.Children.Add(textBlock);
-
-            row.MouseLeftButtonUp += (s, e) =>
-            {
-                if (e.Handled) return;
-                OpenPanelStickyNoteEditor(note, container, item);
-            };
-
-            delBtn.Click += (s, e) =>
-            {
-                item.StickyNotes?.RemoveAll(n => n.Id == note.Id);
-                _configManager?.Save();
-                RefreshPanelStickyNotes(container, item);
-                e.Handled = true;
-            };
-
-            return row;
-        }
-
-        private void OpenPanelStickyNoteEditor(StickyNote note, StackPanel container, PanelItem item, Action<StickyNote>? onCommitNew = null)
-        {
-            if (_stickyNotePanelDialog == null)
-                _stickyNotePanelDialog = new StickyNotePanel();
-
-            if (_mainWindow != null)
-            {
-                // 便签浮窗贴着本侧边栏弹出（左停靠弹右侧、右停靠弹左侧），弹窗宽度 420
-                double noteLeft = _mainWindow.GetFlyoutLeft(420);
-
-                _stickyNotePanelDialog.Show(_mainWindow,
-                    noteLeft,
-                    _mainWindow.Top, 300, _mainWindow.Height,
-                    note, () =>
-                    {
-                        note.UpdatedAt = DateTime.Now;
-                        _configManager?.Save();
-                        RefreshPanelStickyNotes(container, item);
-                    },
-                    onCommitNew);
-            }
-        }
-
-        private UIElement BuildStickyNoteItem(StickyNote note, StackPanel container)
-        {
-            var row = new DockPanel
-            {
-                Margin = new Thickness(2, 1, 2, 1),
-                Cursor = Cursors.Hand,
-                Height = 22
-            };
-
-            // 删除按钮
-            var delBtn = new Button
-            {
-                Content = "✕", Width = 18, Height = 18,
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0), FontSize = FS(10),
-                Padding = new Thickness(0), Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("common.delete"), Visibility = Visibility.Collapsed
-            };
-            DockPanel.SetDock(delBtn, Dock.Right);
-            row.Children.Add(delBtn);
-
-            if (_isEditMode)
-            {
-                row.MouseEnter += (s, e) => delBtn.Visibility = Visibility.Visible;
-                row.MouseLeave += (s, e) => delBtn.Visibility = Visibility.Collapsed;
-            }
-
-            var textBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = note.Preview, FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextMain"), VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                ToolTip = note.Content?.Length > 200 ? note.Content.Substring(0, 200) + "..." : note.Content
-            };
-            row.Children.Add(textBlock);
-
-            // 点击打开编辑
-            string noteId = note.Id;
-            row.MouseLeftButtonUp += (s, e) =>
-            {
-                if (e.Handled) return;
-                OpenStickyNoteEditor(noteId, container);
-            };
-
-            delBtn.Click += (s, e) =>
-            {
-                StickyNoteManager.Delete(noteId);
-                RefreshStickyNotesInto(container);
-                e.Handled = true;
-            };
-
-            return row;
-        }
-
-        private void OpenStickyNoteEditor(string noteId, StackPanel container)
-        {
-            var note = StickyNoteManager.GetById(noteId);
-            if (note == null) return;
-
-            if (_stickyNotePanelDialog == null)
-                _stickyNotePanelDialog = new StickyNotePanel();
-
-            if (_mainWindow != null)
-            {
-                // 便签浮窗贴着本侧边栏弹出（左停靠弹右侧、右停靠弹左侧），弹窗宽度 420
-                double noteLeft = _mainWindow.GetFlyoutLeft(420);
-
-                _stickyNotePanelDialog.Show(_mainWindow,
-                    noteLeft,
-                    _mainWindow.Top, 300, _mainWindow.Height,
-                    note, () => RefreshStickyNotesInto(container));
-            }
-        }
-
-        #endregion
 
         #region 拖放处理
 
@@ -7475,7 +5267,7 @@ namespace SideDesk.Controls
                 corpId = _currentWindowConfig.CorpId;
             }
 
-            await Services.CloudSyncService.Instance.PushResourcePosAsync("item", serverIds, corpId).ConfigureAwait(false);
+            await Composition.AppContainer.Resolve<Services.CloudSyncService>().PushResourcePosAsync("item", serverIds, corpId).ConfigureAwait(false);
         }
 
         #endregion
@@ -7946,7 +5738,7 @@ namespace SideDesk.Controls
                 if (newItem == null) return;
                 // 重复添加拦截：同一数据源（同模板/同网址+选择器，且同浏览器+Profile）已存在则拒绝；
                 // 浏览器或 Profile 不一致则身份不同、天然放行（允许不同会话并行取数）
-                var dup = newItem.FirstOrDefault(d => Services.DataPollingService.Instance.IsDuplicateSource(d));
+                var dup = newItem.FirstOrDefault(d => Composition.AppContainer.Resolve<Services.DataPollingService>().IsDuplicateSource(d));
                 if (dup != null)
                 {
                     MessageBox.Show(Framework.Lang.T("settings.dashboardSourceAlreadyAdded"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -7955,7 +5747,7 @@ namespace SideDesk.Controls
                 item.DashboardItems ??= new List<DataDashboardItem>();
                 item.DashboardItems.AddRange(newItem);
                 _configManager?.Save();
-                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
                 RenderPanels();
                 PromptDataConnectionModeIfNeeded();
             }
@@ -8023,8 +5815,8 @@ namespace SideDesk.Controls
                 {
                     var target = string.IsNullOrEmpty(capturedDash.RefVarKey)
                         ? capturedDash
-                        : Services.DataPollingService.Instance.FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
-                    await Services.DataPollingService.Instance.RefreshItemAsync(target);
+                        : Composition.AppContainer.Resolve<Services.DataPollingService>().FindItemByVarKey(capturedDash.RefVarKey) ?? capturedDash;
+                    await Composition.AppContainer.Resolve<Services.DataPollingService>().RefreshItemAsync(target);
                 }
                 catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataDashboard] manual refresh failed {capturedDash.Label}: {ex.Message}"); }
             };
@@ -8057,7 +5849,7 @@ namespace SideDesk.Controls
                     item.DashboardItems.InsertRange(idx, updatedGroup);
                 }
                 _configManager?.Save();
-                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
                 // 引用目标变化（含旧式配置项转为引用）或组结构变化（单项变多项/多项变单项）
                 // 需重建 UI 重新订阅数据源更新；否则重求值即可（定向、不闪烁）
                 bool refChanged = updatedGroup.Count != 1
@@ -8074,7 +5866,7 @@ namespace SideDesk.Controls
             {
                 item.DashboardItems?.Remove(capturedDash);
                 _configManager?.Save();
-                if (_configManager != null) Services.DataPollingService.Instance.SyncFromConfigs(_configManager);
+                if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
                 RenderPanels();
             };
             dashItemMenu.Items.Add(dashItemDel);
@@ -8082,7 +5874,7 @@ namespace SideDesk.Controls
 
             // 点击卡片以 app 模式打开目标网址
             cell.MouseLeftButtonUp += (_, _) =>
-                Services.DataPollingService.Instance.OpenItemUrlInAppMode(capturedDash);
+                Composition.AppContainer.Resolve<Services.DataPollingService>().OpenItemUrlInAppMode(capturedDash);
         }
 
 
@@ -8745,7 +6537,7 @@ namespace SideDesk.Controls
             {
                 try
                 {
-                    var teams = await Services.TeamService.Instance.ListTeamsAsync();
+                    var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                     await Dispatcher.InvokeAsync(() =>
                     {
                         if (teamCombo.Items.Count > 1) return; // 已加载过，避免重复
@@ -8894,10 +6686,10 @@ namespace SideDesk.Controls
             // refPanel 已提前声明
 
             // 后台数据 = 当前运行中的数据卡片（轮询实例：面板项 + 后台项，按身份去重）+ 变量集，编辑时排除自身
-            var bgSources = Services.DataPollingService.Instance.GetAllItems()
+            var bgSources = Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems()
                 .Where(d => !string.IsNullOrEmpty(d.VarKey))
                 .Where(d => editItem == null || d.Id != editItem.Id)
-                .Concat(Services.VariableSetService.Instance.GetItems()
+                .Concat(Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems()
                     .Where(d => editItem == null || d.Id != editItem.Id))
                 .ToList();
 
@@ -9041,7 +6833,7 @@ namespace SideDesk.Controls
                         // 整组提取点回显：同组 API 项；无组则仅自身
                         var apiGroup = string.IsNullOrEmpty(editItem.DashboardGroupId)
                             ? new List<DataDashboardItem> { editItem }
-                            : Services.DataPollingService.Instance.GetAllItems()
+                            : Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems()
                                 .Where(d => d.DashboardGroupId == editItem.DashboardGroupId && !string.IsNullOrEmpty(d.ApiMethod))
                                 .ToList();
                         if (apiGroup.Count == 0) apiGroup = new List<DataDashboardItem> { editItem };
@@ -9053,7 +6845,7 @@ namespace SideDesk.Controls
                         // 整组编辑：载入同 DashboardGroupId 的全部点位（无分组则仅自身单点）
                         var groupItems = string.IsNullOrEmpty(editItem.DashboardGroupId)
                             ? new List<DataDashboardItem> { editItem }
-                            : Services.DataPollingService.Instance.GetAllItems()
+                            : Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems()
                                 .Where(d => d.DashboardGroupId == editItem.DashboardGroupId
                                     && string.IsNullOrEmpty(d.RefVarKey) && string.IsNullOrEmpty(d.ApiMethod))
                                 .ToList();
@@ -9338,7 +7130,7 @@ namespace SideDesk.Controls
                             var vk = varKeys[i];
                             // 被编辑组原有的变量名：服务端记录就是本组自己同步的，再问必然“撞自己”，跳过
                             if (originalGroupVarKeys.Contains(vk)) continue;
-                            bool available = await Services.DataVariableService.Instance.CheckAsync(vk, teamId);
+                            bool available = await Composition.AppContainer.Resolve<Services.DataVariableService>().CheckAsync(vk, teamId);
                             int guard = 0;
                             while (!available && DataPointEntriesPanel.IsAutoVarName(vk) && guard++ < 100)
                             {
@@ -9347,7 +7139,7 @@ namespace SideDesk.Controls
                                 backendTaken.Add(vk);
                                 varKeys[i] = vk;
                                 if (isNewApi) apiEntries[i].Var.Text = vk; else pointsPanel.SetVarKeyAt(i, vk);
-                                available = await Services.DataVariableService.Instance.CheckAsync(vk, teamId);
+                                available = await Composition.AppContainer.Resolve<Services.DataVariableService>().CheckAsync(vk, teamId);
                             }
                             if (!available)
                             {
@@ -9400,7 +7192,7 @@ namespace SideDesk.Controls
                 // 若该点配了提取正则，对缓存值重放一次提取——正则新增/修改后立即见效，不必等下次取数
                 var oldValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 if (editItem != null)
-                    foreach (var d in Services.DataPollingService.Instance.GetAllItems())
+                    foreach (var d in Composition.AppContainer.Resolve<Services.DataPollingService>().GetAllItems())
                         if ((d.Id == editItem.Id || d.DashboardGroupId == editItem.DashboardGroupId)
                             && !string.IsNullOrEmpty(d.VarKey) && !string.IsNullOrEmpty(d.Value))
                             oldValues[d.VarKey] = d.Value!;
@@ -9619,7 +7411,7 @@ namespace SideDesk.Controls
                 foreach (var panel in win.Panels)
                     ScanPanel(panel);
             foreach (var di in app.WindowConfigs.BackgroundDashboardItems) Scan(di);
-            foreach (var vs in Services.VariableSetService.Instance.GetItems())
+            foreach (var vs in Composition.AppContainer.Resolve<Services.VariableSetService>().GetItems())
                 if (!string.IsNullOrEmpty(vs.VarKey)) result.Add(vs.VarKey!);
         }
 
@@ -9691,6 +7483,7 @@ namespace SideDesk.Controls
             menu.Items.Add(new Separator());
             menu.Items.Add(Make(Framework.Lang.T("common.shortcut"), AddQuickGroupPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.stickyNotes"), AddStickyNotesPanel_Click));
+            menu.Items.Add(Make(Framework.Lang.T("common.notes"), AddNotesPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.todayTodos"), AddTodoPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.clipboardFavorites"), AddClipboardPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.systemInfo"), AddSystemMonitorPanel_Click));
@@ -9703,6 +7496,7 @@ namespace SideDesk.Controls
             menu.Items.Add(Make(Framework.Lang.T("common.timer"), AddTimerPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.countdown"), AddCountdownPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.pomodoroAlarm"), AddPomodoroPanel_Click));
+            menu.Items.Add(Make(Framework.Lang.T("nativePanel.dsh"), AddDshPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.signalLight"), AddSignalLightPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.checkIn"), AddCheckInPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.imageCarousel"), AddImageCarouselPanel_Click));
@@ -9778,11 +7572,13 @@ namespace SideDesk.Controls
             {
                 if (!first)
                 {
-                    // 添加分隔符
+                    // 添加分隔符；语音块与上方工具（如 AI 助手）拉开间隔，视觉独立成块
                     toolsBarContent.Children.Add(new Separator
                     {
                         Height = 1,
-                        Margin = new Thickness(0, 3, 0, 3),
+                        Margin = toolKey == "VoiceInput"
+                            ? new Thickness(0, 10, 0, 6)
+                            : new Thickness(0, 3, 0, 3),
                     });
                 }
                 first = false;
@@ -9851,7 +7647,6 @@ namespace SideDesk.Controls
                     Padding = new Thickness(8, 4, 8, 4),
                     MinHeight = 22,
                     Background = Brushes.Transparent,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
                     Tag = toolKey,
@@ -9866,7 +7661,6 @@ namespace SideDesk.Controls
                     Padding = new Thickness(8, 4, 8, 4),
                     MinHeight = 22,
                     Background = Brushes.Transparent,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
                     Tag = toolKey,
@@ -9881,7 +7675,6 @@ namespace SideDesk.Controls
                     Padding = new Thickness(8, 4, 8, 4),
                     MinHeight = 22,
                     Background = Brushes.Transparent,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
                     Tag = toolKey,
@@ -9898,6 +7691,9 @@ namespace SideDesk.Controls
 
             if (btn != null)
             {
+                // 字色挂动态资源：工具栏不随主题切换重建（RenderPanels 不重建 toolsBar），
+                // 创建期快照会在换主题后与工具栏底色反色错配（浅底深字快照落深底=看不见）
+                btn.SetResourceReference(ForegroundProperty, "BrushTextMain");
                 btn.Click += (s, e) =>
                 {
                     if (toolKey == "ClipboardHistory") ShowClipboardHistoryPopup(btn);
@@ -9966,13 +7762,8 @@ namespace SideDesk.Controls
             //    录音态隐藏 Logo 与文字，显示随音量震动的声波柱；状态从右侧气泡弹出
             var orb = new VoiceOrbButton();
             orb.Tooltip = Framework.Lang.TF("nativePanel.voiceHotkeyLine", VoiceStartHotkeyDisplay);
-            var orbRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 6, 0, 2)
-            };
-            orbRow.Children.Add(orb.Element);
+            // 方形圆角按钮撑满容器宽（不再居中窄圆钮），左右留 4px 边距避免贴面板边缘
+            orb.Element.Margin = new Thickness(4, 6, 4, 2);
 
             // ② 快捷键提示（显示设置里的预置启动热键；修改见 设置-快捷键）
             var hotkeyText = new TextBlock
@@ -10030,7 +7821,7 @@ namespace SideDesk.Controls
             // （微屏提供的 API / 分割线 / 已添加自定义模型 / 底部添加）
             var modelRow = VoiceModelPicker.CreateRow();
             container.Children.Add(modelRow);
-            container.Children.Add(orbRow);
+            container.Children.Add(orb.Element);
             container.Children.Add(hotkeyText);
             container.Children.Add(statusText);
             if (scanRow != null) container.Children.Add(scanRow);
@@ -10113,9 +7904,9 @@ namespace SideDesk.Controls
 
             // 远程会话状态同步到浮层（事件在 WS 线程触发，处理器内切 UI 线程）；
             // 提为命名处理器并在面板 Unloaded 退订，避免单例服务订阅闭包造成面板泄漏
-            MobileVoiceService.Instance.SessionStarted += VoiceQrPopup_OnSessionStarted;
-            MobileVoiceService.Instance.SessionStopRequested += VoiceQrPopup_OnSessionStop;
-            MobileVoiceService.Instance.SessionAborted += VoiceQrPopup_OnSessionAborted;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionStarted += VoiceQrPopup_OnSessionStarted;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionStopRequested += VoiceQrPopup_OnSessionStop;
+            Composition.AppContainer.Resolve<MobileVoiceService>().SessionAborted += VoiceQrPopup_OnSessionAborted;
         }
 
         /// <summary>浮层状态同步：手机已连接（命名处理器，Unloaded 时退订）</summary>
@@ -10156,7 +7947,7 @@ namespace SideDesk.Controls
                 _voiceQrPopup.IsOpen = true;
 
                 // 后端 WS 未连接时无法声明配对码：不渲染二维码，仅提示（浮层保持打开展示文案）
-                if (!BackendWebSocketService.Instance.IsConnected)
+                if (!Composition.AppContainer.Resolve<BackendWebSocketService>().IsConnected)
                 {
                     _voiceQrImageRef.Source = null;
                     _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voiceBackendNotConnected");
@@ -10165,7 +7956,7 @@ namespace SideDesk.Controls
 
                 _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voiceWaitingPhone");
 
-                var code = await MobileVoiceService.Instance.ClaimNewCodeAsync();
+                var code = await Composition.AppContainer.Resolve<MobileVoiceService>().ClaimNewCodeAsync();
                 if (_voiceQrPopup?.IsOpen != true) return; // 悬停已结束，丢弃本次二维码
                 var url = Constants.URLs.FrontendBaseUrl + "/#/voice?code=" + code;
                 _voiceQrImageRef.Source = QrPngToBitmapImage(GenerateQrPng(url));

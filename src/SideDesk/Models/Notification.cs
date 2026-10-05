@@ -39,6 +39,8 @@ namespace SideDesk.Models
         Dismiss,
         /// <summary>团队加入申请/邀请的审批（同意或拒绝），payload: applicationId / kind / decision</summary>
         TeamApplyHandle,
+        /// <summary>兜底安装 agent CLI（#164 / ADR-0024）：点击即视为确认，执行 npm 全局安装 claude</summary>
+        InstallAgentCli,
         Unknown
     }
 
@@ -72,6 +74,7 @@ namespace SideDesk.Models
                 "input_reply" => NotificationActionType.InputReply,
                 "dismiss" => NotificationActionType.Dismiss,
                 "team_apply_handle" => NotificationActionType.TeamApplyHandle,
+                "install_agent_cli" => NotificationActionType.InstallAgentCli,
                 _ => NotificationActionType.Unknown
             };
         }

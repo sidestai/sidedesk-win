@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -298,7 +299,7 @@ public static class AgentGatewayClient
             if (mode == "paste") return "paste";
             if (mode == "agent" && decision == null)
             {
-                Notify(Framework.Lang.T("agent.task.noAgent"), null);
+                NotifyNoAgent();
                 return null;
             }
             if (mode == "chat")
@@ -406,11 +407,41 @@ public static class AgentGatewayClient
         }
     }
 
+    /// <summary>
+    /// noAgent 通知（#164 / ADR-0024）：正文写出**将要执行的具体命令**，按钮即确认。
+    /// 找不到 npm 时不给按钮（装不了就是装不了），改为直说原因——不为"看起来有办法"而给一个点了必然失败的按钮。
+    /// </summary>
+    private static void NotifyNoAgent()
+    {
+        var npm = AgentCliInstaller.FindNpm();
+        var command = npm == null ? null : AgentCliInstaller.BuildCommandLine(npm);
+        try
+        {
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(new Models.NotificationPayload
+            {
+                Title = Framework.Lang.T("agent.task.noAgent"),
+                Body = command == null
+                    ? Framework.Lang.T("agent.install.noNpm")
+                    : Framework.Lang.TF("agent.install.body", command),
+                Timeout = 20,   // 带按钮的通知要留够读与点的时间
+                Buttons = command == null ? null : new List<Models.NotificationAction>
+                {
+                    new()
+                    {
+                        Type = "install_agent_cli",
+                        Label = Framework.Lang.T("agent.install.claude"),
+                    },
+                },
+            });
+        }
+        catch { /* 通知层异常不影响任务执行 */ }
+    }
+
     private static void Notify(string title, string? groupId)
     {
         try
         {
-            NotificationService.Instance.Enqueue(new Models.NotificationPayload
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(new Models.NotificationPayload
             {
                 Title = title,
                 GroupId = groupId,

@@ -25,9 +25,6 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class ScreenTimeHourlyService
     {
-        private static readonly Lazy<ScreenTimeHourlyService> _instance = new(() => new ScreenTimeHourlyService());
-        public static ScreenTimeHourlyService Instance => _instance.Value;
-
         private const string MarkerKey = "screen_time_last_past_date";
         private const string CloudMarkerKey = "screen_time_cloud_synced_date";
         /// <summary>原始窗口日志 windowlog_*.txt 的保留天数：仅保留最近 7 天，更早的在聚合入库后删除。</summary>
@@ -40,7 +37,8 @@ namespace SideDesk.Services
         private System.Timers.Timer? _timer;
         private DateTime _lastTodayPush = DateTime.MinValue;
 
-        private ScreenTimeHourlyService() { }
+        /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造只建锁与状态，定时器由 <c>Start()</c> 起。</summary>
+        internal ScreenTimeHourlyService() { }
 
         /// <summary>启动后台同步：先全量补齐历史（后台线程），之后每 5 分钟重算今天</summary>
         public void Start()

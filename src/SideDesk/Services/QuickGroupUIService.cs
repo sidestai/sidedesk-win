@@ -361,7 +361,7 @@ namespace SideDesk.Services
             {
                 try
                 {
-                    var teams = await TeamService.Instance.ListTeamsAsync();
+                    var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
                     await _dispatcher.InvokeAsync(() =>
                     {
                         if (teamCombo.Items.Count > 1) return; // 已加载过，避免重复

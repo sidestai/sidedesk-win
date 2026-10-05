@@ -42,6 +42,12 @@ $params = @{ protocolVersion = 'sidecar/v1'; moduleId = 'fake-module' }
 if ($Mode -eq 'usebus') { $params.capabilities = @('log.*','test.*','http.*') }
 if ($Mode -eq 'badversion') { $params.protocolVersion = 'sidecar/v0' }
 if ($Mode -eq 'nomoduleid') { $params.Remove('moduleId') }
+# 接管声明（ADR-0019 §3 / #214）：声明提供并接管 pomodoro.state —— 提供方是别人，
+# 于是校验钩子的第三个参数（supersedes）成为判定依据。
+if ($Mode -eq 'supersede') {
+    $params.provides = @('pomodoro.state')
+    $params.supersedes = @('pomodoro.state')
+}
 Send-Frame @{ jsonrpc = '2.0'; id = 'init-1'; method = 'initialize'; params = $params }
 
 $respLine = [Console]::In.ReadLine()

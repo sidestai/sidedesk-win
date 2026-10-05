@@ -25,7 +25,7 @@ if (-not (Test-Path $RegistryP)) { Write-Error "registry.json 不存在"; exit 1
 $reg = (Read-Utf8 $RegistryP) | ConvertFrom-Json
 
 # ---------------------------------------------------------------------------
-Write-Host "[1/5] settings：Settings.cs 公有属性 ↔ 注册表 ..."
+Write-Host "[1/8] settings：Settings.cs 公有属性 ↔ 注册表 ..."
 $settingsCode = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($m in [regex]::Matches((Read-Utf8 (Join-Path $SrcDir 'Settings.cs')),
         '(?m)^\s*public\s+[\w<>?\[\],\. ]+?\s+(\w+)\s*\{\s*get;')) {
@@ -38,7 +38,7 @@ foreach ($n in $settingsReg) { if (-not $settingsCode.Contains($n)) { $errors.Ad
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $settingsCode.Count, $settingsReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[2/5] services：Services/ 公有类 ↔ 注册表 ..."
+Write-Host "[2/8] services：Services/ 公有类 ↔ 注册表 ..."
 $svcCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $svcFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'Services') -Recurse -Include '*.cs' |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
@@ -55,7 +55,7 @@ foreach ($n in $svcReg) { if (-not $svcCode.Contains($n)) { $errors.Add("[servic
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $svcCode.Count, $svcReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[3/5] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
+Write-Host "[3/8] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
 $catsCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })
 $allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
@@ -77,7 +77,28 @@ foreach ($n in $catsReg) { if (-not $catsCode.Contains($n)) { $errors.Add("[logC
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $catsCode.Count, $catsReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[4/5] docRef：注册表引用的文档存在性 ..."
+Write-Host "[4/8] uiTypes：UI/ 公有类型 ↔ 注册表 ..."
+# 口径与 services 段不同是**有意的**（见 docs/registry.md「各节的口径差异」）：
+# services 收 class；UI 层是 ADR-0017 引入的声明式 UI 层，其契约面大量由 record 承载
+# （NodeSpec/PresetSpec/PropSpec/UiNode/CardEntry），只收 class 会让 AI 感知入口在整层缺角。
+# 两节都不收 enum/interface —— 它们不是可定位对象。
+$uiCode = New-Object 'System.Collections.Generic.HashSet[string]'
+$uiFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'UI') -Recurse -Include '*.cs' |
+    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+foreach ($f in $uiFiles) {
+    foreach ($m in [regex]::Matches((Read-Utf8 $f.FullName),
+            'public\s+(?:(?:static|sealed|abstract|readonly|partial)\s+)*(?:record\s+struct|class|record|struct)\s+(\w+)')) {
+        [void]$uiCode.Add($m.Groups[1].Value)
+    }
+}
+$uiReg = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($s in $reg.uiTypes) { [void]$uiReg.Add($s.name) }
+foreach ($n in $uiCode) { if (-not $uiReg.Contains($n)) { $errors.Add("[uiTypes] 代码有而注册表无: $n（新增 UI 公有类型必须登记 registry.json）") } }
+foreach ($n in $uiReg) { if (-not $uiCode.Contains($n)) { $errors.Add("[uiTypes] 注册表有而代码无: $n（对象已删/改名，表未清理）") } }
+Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $uiCode.Count, $uiReg.Count)
+
+# ---------------------------------------------------------------------------
+Write-Host "[5/8] docRef：注册表引用的文档存在性 ..."
 $docRefCount = 0
 foreach ($s in @($reg.settings) + @($reg.services)) {
     if ($s.PSObject.Properties['docRef'] -and $s.docRef) {
@@ -92,10 +113,46 @@ foreach ($d in $reg.resources.domains) {
         if (-not (Test-Path $p)) { $errors.Add("[resources] 失效 source: $($d.name) -> $($d.source)") }
     }
 }
+# decisions 段（ADR 索引）与 resources 新增资源面同走 file/source 存在性校验：
+# 指向已删/改名文档的指针 = ERROR，防「AI 感知入口指向空气」。
+foreach ($d in $reg.decisions) {
+    if ($d.PSObject.Properties['file'] -and $d.file) {
+        $p = Join-Path $Root ($d.file -replace '/', '\')
+        if (-not (Test-Path $p)) { $errors.Add("[decisions] 失效指针: $($d.name) -> $($d.file)") }
+    }
+}
+# 反向（#290）：docs/decisions/*.md 里每个 ADR 必须在 decisions 段内 ——
+# 此前只有"表里有而文件没有"这一向，于是"文件在而表里没有"（或误登记进 domains）静默漏过，
+# decisions 作为 AI 感知入口会给出不完整的 ADR 清单。
+$decReg = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($d in $reg.decisions) { if ($d.file) { [void]$decReg.Add(($d.file -replace '\\', '/')) } }
+$decDir = Join-Path $Root 'docs\decisions'
+if (Test-Path $decDir) {
+    foreach ($f in (Get-ChildItem -Path $decDir -Filter '*.md' -File)) {
+        $relDec = 'docs/decisions/' + $f.Name
+        if (-not $decReg.Contains($relDec)) {
+            $errors.Add("[decisions] 有 ADR 文件而注册表无: $relDec（新增 ADR 必须登记 registry.json 的 decisions 段）")
+        }
+    }
+}
+# resources.domains 的形状（#290）：条目必须带 purpose + source。无 source 的条目会被下面的
+# 存在性校验整条跳过 —— 那正是"ADR 条目误登记成域名"能一路绿灯的原因，故形状本身就是判据。
+foreach ($d in $reg.resources.domains) {
+    if (-not ($d.PSObject.Properties['purpose'] -and $d.PSObject.Properties['source'])) {
+        $errors.Add("[resources.domains] 条目形状非法（必须带 purpose 与 source）: $($d.name) —— 域名段不是 ADR 索引")
+    }
+}
+foreach ($a in @($reg.resources.assets) + @($reg.resources.contracts)) {
+    if ($a -and $a.PSObject.Properties['source'] -and $a.source) {
+        $p = Join-Path $Root ($a.source -replace '/', '\')
+        if (-not (Test-Path $p)) { $errors.Add("[resources] 失效 source: $($a.name) -> $($a.source)") }
+    }
+}
+
 Write-Host ("    校验 docRef/source {0} 条" -f $docRefCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[5/5] docPaths：文档中的 src/ 路径引用存在性 ..."
+Write-Host "[6/8] docPaths：文档中的 src/ 路径引用存在性 ..."
 # 扫描全部 .md 文件中的 src/ tools/ tests/ plugins/ 路径引用，验证文件存在
 # 防文档引用了已移动/删除的文件（映射表纪律的自动化兜底）
 $mdFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.md' -File |
@@ -118,7 +175,7 @@ foreach ($f in $mdFiles) {
 Write-Host ("    校验路径引用 {0} 条" -f $docPathCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[6/7] 插件引用红线：ProjectReference 必须 Private=false + ExcludeAssets=runtime ..."
+Write-Host "[7/8] 插件引用红线：ProjectReference 必须 Private=false + ExcludeAssets=runtime ..."
 $pluginCsprojs = @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter '*.csproj' |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
 $pluginRefCount = 0
@@ -138,7 +195,7 @@ foreach ($f in $pluginCsprojs) {
 Write-Host ("    检查 {0} 个插件工程 {1} 处引用" -f $pluginCsprojs.Count, $pluginRefCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[7/7] 裸 Debug.WriteLine 红线：Release 下被剔除的日志禁止作为唯一日志 ..."
+Write-Host "[8/8] 裸 Debug.WriteLine 红线：Release 下被剔除的日志禁止作为唯一日志 ..."
 $bareDbgCount = 0
 $scanFiles = @($allCs)
 foreach ($f in $scanFiles) {

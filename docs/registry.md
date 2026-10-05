@@ -8,8 +8,16 @@
 
 - **只登记身份与指针**：`name` / `file` / `summary`（一句话）/ `docRef`（相关文档，可空但填了必须存在）
 - **不登记状态**：体量、行数、版本号等必腐数据不入表（教训：file-map 的体量列错过后才修）
-- 新增 Settings 公有属性 / Services 公有类 / 新日志分类 → **同一次提交**登记 registry.json
+- 新增 Settings 公有属性 / Services 公有类 / **UI 公有类型** / 新日志分类 → **同一次提交**登记 registry.json
 - 删除/改名对象 → 同步清理表项（门禁双向检测会拦）
+
+### 各节的口径差异（2026-10-02 新增 `uiTypes` 时明确）
+
+`services` 收 `class`，`uiTypes` 收 `class` / `record` / `struct` —— 口径不同是**有意的**，不是疏漏：
+
+- `services` 是「服务类」清单，class 是其唯一形态；
+- `uiTypes` 是「声明式 UI 层的一等公民」清单（ADR-0017）。该层的契约面**大量由 `record` 承载**（`NodeSpec` / `PresetSpec` / `PropSpec` / `UiNode` / `PieSliceData` / `CardEntry`），只收 class 会让 registry 作为「AI 感知入口」在整层缺角——这正是本节点被补上的原因；
+- 两节都**不收** `enum` / `interface`：它们不是可定位的对象，登记它们只增维护负担（实测 Services/ 下未登记的 `enum`/`interface`/`record` 共 19 个，本次刻意不动，避免顺带扩张既有基线）。
 
 ## 节结构
 
@@ -17,8 +25,10 @@
 |---|---|---|
 | `settings` | Settings.cs 公有自动属性 | 双向孤儿检测 |
 | `services` | Services/ 下公有类 | 双向孤儿检测 |
+| `uiTypes` | `src/SideDesk/UI/` 下公有 class/record/struct | 双向孤儿检测 |
 | `logCategories` | 代码实际使用的 RuntimeLog 分类（方括号标签或双参首参） | 双向孤儿检测 |
-| `resources` | 域名 / 更新源 / secrets（只登名称）/ 发布环境 | source 路径存在性 |
+| `decisions` | `docs/decisions/` 下的 ADR 索引 | file 路径存在性 |
+| `resources` | 域名 / 更新源 / secrets（只登名称）/ 发布环境 / 随包资源 / 跨进程契约 | source 路径存在性 |
 
 ## 校验
 

@@ -9,13 +9,11 @@ namespace SideDesk.Services
     /// </summary>
     public sealed class WindowUsageService
     {
-        private static readonly Lazy<WindowUsageService> _instance = new(() => new WindowUsageService());
-        public static WindowUsageService Instance => _instance.Value;
-
         private readonly object _lock = new();
         private WindowLogger? _logger;
 
-        private WindowUsageService() { }
+        /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）。</summary>
+        internal WindowUsageService() { }
 
         /// <summary>采集器是否正在运行</summary>
         public bool IsRunning { get; private set; }
@@ -31,7 +29,8 @@ namespace SideDesk.Services
                 IsRunning = true;
             }
             // 联动小时粒度落库：补齐历史 + 定期重算今天
-            ScreenTimeHourlyService.Instance.Start();
+            // 服务间取用也走容器（解析在方法体内，惰性；ADR-0025）
+            Composition.AppContainer.Resolve<ScreenTimeHourlyService>().Start();
         }
 
         /// <summary>停止采集并释放资源（幂等）</summary>
@@ -44,7 +43,7 @@ namespace SideDesk.Services
                 _logger = null;
                 IsRunning = false;
             }
-            ScreenTimeHourlyService.Instance.Stop();
+            Composition.AppContainer.Resolve<ScreenTimeHourlyService>().Stop();
         }
 
         /// <summary>根据开关状态启动/停止采集</summary>

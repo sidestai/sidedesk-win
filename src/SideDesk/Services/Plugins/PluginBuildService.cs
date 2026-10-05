@@ -53,13 +53,13 @@ public class PluginBuildRequest
 /// </summary>
 public class PluginBuildService
 {
-    private static readonly Lazy<PluginBuildService> _instance = new(() => new PluginBuildService());
-    public static PluginBuildService Instance => _instance.Value;
+    // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
+    // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 5）
 
     /// <summary>插件开发临时输出目录（不直接写入 plugins 目录，保存时导出 zip）</summary>
     public string PluginsOutputDir { get; }
 
-    private PluginBuildService()
+    internal PluginBuildService()
     {
         var exeDir = AppDomain.CurrentDomain.BaseDirectory;
         PluginsOutputDir = Path.Combine(exeDir, "plugin_dev");

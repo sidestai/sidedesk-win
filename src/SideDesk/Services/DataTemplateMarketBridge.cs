@@ -83,7 +83,7 @@ public static class DataTemplateMarketBridge
 
         _ = Task.Run(async () =>
         {
-            var tpl = await TeamService.Instance.GetMarketTemplateAsync(tid);
+            var tpl = await Composition.AppContainer.Resolve<TeamService>().GetMarketTemplateAsync(tid);
             if (tpl == null)
             {
                 Framework.RuntimeLog.Debug("[DataTemplateMarket] failed to fetch template details or it has been removed");

@@ -40,19 +40,19 @@ namespace SideDesk.Services
         public bool RequiresLogin => true;
 
         public Task<List<CloudDriveFile>?> ListFilesAsync(string parentId)
-            => CloudDriveService.Instance.ListFilesAsync(parentId);
+            => Composition.AppContainer.Resolve<CloudDriveService>().ListFilesAsync(parentId);
 
         public Task<bool> UploadFileAsync(string localPath, string parentId, Action<double>? progress)
-            => CloudDriveService.Instance.UploadFileAsync(localPath, parentId, progress);
+            => Composition.AppContainer.Resolve<CloudDriveService>().UploadFileAsync(localPath, parentId, progress);
 
         public Task<CloudDriveFile?> MkdirAsync(string parentId, string name)
-            => CloudDriveService.Instance.MkdirAsync(parentId, name);
+            => Composition.AppContainer.Resolve<CloudDriveService>().MkdirAsync(parentId, name);
 
         public Task<bool> DeleteAsync(CloudDriveFile file)
-            => CloudDriveService.Instance.DeleteAsync(file.Id);
+            => Composition.AppContainer.Resolve<CloudDriveService>().DeleteAsync(file.Id);
 
         public Task<long> GetTotalUsedBytesAsync()
-            => CloudDriveService.Instance.GetTotalUsedBytesAsync();
+            => Composition.AppContainer.Resolve<CloudDriveService>().GetTotalUsedBytesAsync();
 
         /// <summary>元桌云盘桶为私有 ACL，不提供匿名直链，打开/下载一律走 STS 签名 GET</summary>
         public string? BuildOpenUrl(CloudDriveFile file) => null;
@@ -61,13 +61,13 @@ namespace SideDesk.Services
         {
             // 私有桶：按文件记录 ID 向后端请求预签名直链下载（file.Id 为加密记录 id）
             if (file.IsFolder || string.IsNullOrEmpty(file.Id)) return false;
-            return await CloudDriveService.Instance.DownloadViaPresignedUrlAsync(file.Id, savePath, progress).ConfigureAwait(false);
+            return await Composition.AppContainer.Resolve<CloudDriveService>().DownloadViaPresignedUrlAsync(file.Id, savePath, progress).ConfigureAwait(false);
         }
 
-        public string? LastUploadError => CloudDriveService.Instance.LastUploadError;
+        public string? LastUploadError => Composition.AppContainer.Resolve<CloudDriveService>().LastUploadError;
 
         public Task<string?> ProbeWritableAsync(string parentId)
-            => CloudDriveService.Instance.ProbeUploadAsync();
+            => Composition.AppContainer.Resolve<CloudDriveService>().ProbeUploadAsync();
     }
 
     /// <summary>S3 存储源后端：客户端直连用户自己的 S3 桶（无需元桌登录）</summary>

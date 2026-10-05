@@ -387,6 +387,12 @@
       "docRef": ""
     },
     {
+      "name": "AgentCliInstaller",
+      "file": "src/SideDesk/Services/AgentCliInstaller.cs",
+      "summary": "agent CLI 兜底安装器（#164 / ADR-0024）：只装 claude（npm -g @anthropic-ai/claude-code），只在用户显式点击后执行（绝不静默/自动装），不改 npm registry 也不做包校验；10 分钟超时 + stdout/stderr 采集进 RuntimeLog（分类 AgentInstall），失败只回报命令与退出码且不改动原有文本兜底。",
+      "docRef": "docs/decisions/0024-agent-cli-fallback-install.md"
+    },
+    {
       "name": "AgentGatewayClient",
       "file": "src/SideDesk/Services/AgentGateway/AgentGatewayClient.cs",
       "summary": "Agent 网关边车客户端（#65/#67）：拉起 gateway/（Node+TS≥7，node 原生跑 .ts，零 npm 运行时依赖）子进程，HTTP+SSE 通信；路由与 ACP/MCP/CLI 三通道的唯一事实源在边车（gateway/src/registry.ts）。本类管进程生命周期/探活/下发/SSE 事件接收与人话通知映射；语音桥 LooksLikeTask 前缀检查决定'路由下发 or 照常粘贴'；任务级 [provider] 令牌从本地密钥库（AIConfigManager）取 key 经 env 临时注入子进程（不落 agent 配置）。",
@@ -549,6 +555,12 @@
       "docRef": ""
     },
     {
+      "name": "DiagnosticsService",
+      "file": "src/SideDesk/Services/DiagnosticsService.cs",
+      "summary": "诊断包导出服务：把日志 + 版本 + 环境 + 插件清单打成 zip，供用户报障时一键附上。纯只读（不改设置、不删日志），无网络出口；设置页入口与日志级别/键盘日志开关见 src/SideDesk/Views/ToolsSettingsPage.xaml 与 ViewModels/ToolsSettingsViewModel.cs。",
+      "docRef": "docs/observability.md"
+    },
+    {
       "name": "DigitalEmployeeApiService",
       "file": "src/SideDesk/Services/DigitalEmployeeApiService.cs",
       "summary": "数字员工后端 API 服务：从后端获取用户已选择的数字员工信息与状态。 卡片展示的员工来自\"我的员工\"列表（sidedesk_user_digital_employee），多处展示数据唯一。",
@@ -565,6 +577,24 @@
       "file": "src/SideDesk/Services/FaviconService.cs",
       "summary": "网站 favicon 查询/下载/缓存服务，兼作本地文件图标（exe/图片）的加载工具。 下载的 favicon 持久化到本地，网址→本地图标路径建立索引，避免重复拉取远端图标。",
       "docRef": ""
+    },
+    {
+      "name": "StickyNoteImageService",
+      "file": "src/SideDesk/Services/StickyNoteImageService.cs",
+      "summary": "便签图片存取（#216）：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/note-images/<noteId>/<hash>.png，正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 MarkdownPreviewHost 经 WebResourceRequested 喂图；便签删除时回收孤儿图片。",
+      "docRef": "docs/markdown-preview.md"
+    },
+    {
+      "name": "StickyDesktopService",
+      "file": "src/SideDesk/Services/StickyDesktopService.cs",
+      "summary": "便签钉选到桌面（#300）：把选中的便签以黄色便签悬浮窗（topmost、窄边框、可调尺寸、可直接编辑）常驻屏幕；管理开/关/幂等重建、几何（位置+尺寸）防抖落盘、取消钉选回调。几何解析走纯函数 ResolveGeometry 便于单测。",
+      "docRef": ""
+    },
+    {
+      "name": "DeskNoteImageService",
+      "file": "src/SideDesk/Services/DeskNoteImageService.cs",
+      "summary": "记事图片存取：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/desk-note-images/<noteId>/<hash>.png，Markdown 引用经 MarkdownPreviewHost 的 desk-note-images 路由喂图；记事删除时回收孤儿图片。",
+      "docRef": "docs/markdown-preview.md"
     },
     {
       "name": "FocusContext",
@@ -642,6 +672,12 @@
       "name": "ItemOwnerInfo",
       "file": "src/SideDesk/Services/TeamService.cs",
       "summary": "模块归属信息（批量查创建者/团队）",
+      "docRef": ""
+    },
+    {
+      "name": "ExplorerShellWatcher",
+      "file": "src/SideDesk/Services/ExplorerShellWatcher.cs",
+      "summary": "系统 explorer 状态可观测性：轮询任务栏存在/响应性与 PID，产出消失/重启/挂起事件，驱动 AppBar 重注册与 rect 重处理",
       "docRef": ""
     },
     {
@@ -759,6 +795,18 @@
       "docRef": "contracts/pomodoro/v1/README.md"
     },
     {
+      "name": "DshModuleService",
+      "file": "src/SideDesk/Services/Modules/DshModuleService.cs",
+      "summary": "DSH 模块边车运行器（#176，ADR-0018 懒激活）：纳管 DeepSeek DSH 桌面版——dsh.scan 探测 / dsh.open 深链启动聚焦，状态事件投影进 DshSnapshot；业务（探测/激活）在 DshSidecar，卡片生命周期/重试在宿主。",
+      "docRef": "contracts/dsh/v1/README.md"
+    },
+    {
+      "name": "DshSnapshot",
+      "file": "src/SideDesk/Services/Modules/DshSnapshot.cs",
+      "summary": "DSH 模块状态快照（contracts/dsh/v1 dshState 投影：not_installed/stopped/running + Ready/Failure 连接态）；可变对象，服务就地更新，UI 每 Changed 重读。",
+      "docRef": "contracts/dsh/v1/README.md"
+    },
+    {
       "name": "CapabilityRegistry",
       "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
       "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",
@@ -775,6 +823,36 @@
       "file": "src/SideDesk/Services/Modules/ModuleApiBus.cs",
       "summary": "宿主能力 API Bus（#162，ADR-0019 §2 调用时刻）：模块上行 method 请求的路由——授权检查（声明能力族覆盖）→ 宿主能力实现（log/store/test/http，http 族受 ADR-0023 约束）→ 审计。默认实例 ModuleApiBus.Default，ModuleSidecarHost.ApiBus 挂接。",
       "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
+      "name": "ModuleSandboxException",
+      "file": "src/SideDesk/Services/Modules/ModuleSandboxException.cs",
+      "summary": "WASM 沙箱的边界失败异常（ADR-0026 §4）：WasmFailureKind 六类 + Recoverable 轴二 + TrapCode 取证；与 ModuleSidecarException 同构，但轴一的分布不同（沙箱里确定性失败占压倒多数）。",
+      "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
+    },
+    {
+      "name": "WasmModuleHost",
+      "file": "src/SideDesk/Services/Modules/WasmModuleHost.cs",
+      "summary": "不可信模块的 WASM 沙箱宿主（#286 / ADR-0026，ADR-0018 §未决里「另立项」的那层）：单一对称 ABI（一个导入 sideDesk.request + 三个导出），资源全硬上限，抢占走 epoch（Wasmtime 48 的 Store 无燃料 API）；能力请求一律路由进 ModuleApiBus——与 Sidecar 层同一套三时刻判据，沙箱层不实现也不另设白名单。",
+      "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
+    },
+    {
+      "name": "ModuleRuntimePool",
+      "file": "src/SideDesk/Services/Modules/ModuleRuntimePool.cs",
+      "summary": "模块运行时池（ADR-0027）：可信 Sidecar 与不可信 WASM 的唯一在飞记账处——按层配额（超限抛 ModuleRuntimeQuotaException）+ 失败审计 + 统一释放；Acquire 一处接线（授权种子/能力总线/握手期能力校验）。不复用实例（终结后不可信）。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
+    },
+    {
+      "name": "ModuleFault",
+      "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
+      "summary": "边界失败统一投影（ADR-0027 §2.2）：SidecarFailureKind 与 WasmFailureKind 收敛成一条轴一 ModuleFaultKind；轴二 Recoverable 按后端如实分布不拉平；Detail 保留 stderr 尾 / trap 码取证——跨后端调用方只依赖本类。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
+    },
+    {
+      "name": "ModuleRuntimeQuotaException",
+      "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
+      "summary": "池的按层配额拒绝（ADR-0027 §2.4）：可恢复的边界失败（带层/上限/在飞数），绝不退化成空结果（ADR-0018 §6 硬规则 3）。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
     },
     {
       "name": "ModuleAuthorizationStore",
@@ -1197,9 +1275,342 @@
       "docRef": "docs/workflow.md"
     }
   ],
+    "uiTypes": [
+      {
+        "name": "CardCategory",
+        "file": "src/SideDesk/UI/CardCatalog.cs",
+        "summary": "添加卡片目录的分类条目（数据形状）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CardEntry",
+        "file": "src/SideDesk/UI/CardCatalog.cs",
+        "summary": "添加卡片目录的一条卡片条目：图标/名称键/添加处理器（编译期检查的委托，替代旧的三处字符串对齐）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CarouselNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/CarouselNode.cs",
+        "summary": "轮播图宿主节点：图片显示（限宽解码防大图占内存）/序号标签/空态/顺序或随机翻页/自动播放状态机",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CarouselSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/CarouselSource.cs",
+        "summary": "轮播图卡片数据源：目录枚举（取数）与版面/播放配置标量",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DailyActivitySource",
+        "file": "src/SideDesk/UI/Yaml/Cards/DailyActivitySource.cs",
+        "summary": "每日活跃卡片数据源：取数/分档/格式化/文案归后端（ADR-0017 §1：YAML 只描述长什么样）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DataDashboardSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/DataDashboardSource.cs",
+        "summary": "数据看板卡片数据源：取数/值格式化/订阅 DataPollingService 更新（走统一重求值模型，避免全量重绘）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DelegateUiActionHost",
+        "file": "src/SideDesk/UI/Yaml/UiSeams.cs",
+        "summary": "UI 动作宿主接缝：委托实现，供测试注入而不起真窗口",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DshSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/DshSource.cs",
+        "summary": "DSH 卡片数据源（#176）：把 DshModuleService 快照投成绑定词表",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "FieldsSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/ScreenTimeSource.cs",
+        "summary": "一行数据的字段视图基类（按字段名取值的标量字典）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "NodeSpec",
+        "file": "src/SideDesk/UI/Yaml/UiRegistries.cs",
+        "summary": "节点规格：nodes.v1.json 的条目（类型名 + 属性白名单）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PieChartNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/RatioBarNode.cs",
+        "summary": "饼图宿主节点：Canvas 弧形几何自绘",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PieSliceData",
+        "file": "src/SideDesk/UI/Yaml/Nodes/RatioBarNode.cs",
+        "summary": "饼图切片数据（值 + 已解析画刷）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PomodoroSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/PomodoroSource.cs",
+        "summary": "番茄钟卡片数据源：把 PomodoroModuleService 快照投成绑定词表（文案全部复用既有词典键）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PomodoroTimerNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/PomodoroTimerNode.cs",
+        "summary": "番茄钟表盘宿主节点：环形表盘 + mm:ss 剩余时间",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PresetSpec",
+        "file": "src/SideDesk/UI/Yaml/UiRegistries.cs",
+        "summary": "布局预设规格：presets.v1.json 条目（参数表 + 展开骨架）",
+        "docRef": "docs/decisions/0022-declarative-ui-style-aggregation.md"
+      },
+      {
+        "name": "PropSpec",
+        "file": "src/SideDesk/UI/Yaml/UiRegistries.cs",
+        "summary": "属性规格：节点的单个可声明属性（类型/默认/枚举）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "RatioBarNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/RatioBarNode.cs",
+        "summary": "比例条宿主节点：track（主题资源）+ fill（渲染器解析好的画刷），填充比 = value/100",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "ScreenTimeSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/ScreenTimeSource.cs",
+        "summary": "屏幕时长卡片数据源（四视图共用，构造时给定 view）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "SignalLightBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/SignalLightBoard.cs",
+        "summary": "信号灯看板宿主节点：视觉与状态机（自绘批次首个）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "SignalLightSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/SignalLightSource.cs",
+        "summary": "信号灯卡片数据源：灯配置与版面设置（typed 直通 + 标量）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "StickyBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/StickyBoardNode.cs",
+        "summary": "便签列表的宿主自绘节点：22px 行 / 编辑模式下 hover 才显形的 ✕ / 可渲染彩色 emoji 的预览文本与超 200 字截断 tooltip；每行交互归宿主按位置 Wire（Rows[i] ↔ notes[i]）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DeskNoteBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/DeskNoteBoardNode.cs",
+        "summary": "记事列表的宿主自绘节点：22px 行 / 编辑模式下 hover 才显形的 ✕ / 可渲染彩色 emoji 的预览文本与超 200 字截断 tooltip；每行交互归宿主按位置 Wire（Rows[i] ↔ notes[i]）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "StickyNoteSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/StickyNoteSource.cs",
+        "summary": "便签卡片的数据源：per-panel 便签列表（类型直通 StickyNote 原对象）+ 编辑模式；排序口径与节点、宿主 Wire 共用同一静态方法",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "DeskNoteSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/DeskNoteSource.cs",
+        "summary": "记事卡片的数据源：per-panel 记事列表（类型直通 DeskNote 原对象）+ 编辑模式；排序口径与节点、宿主 Wire 共用同一静态方法",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "TodoBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/TodoBoardNode.cs",
+        "summary": "待办列表的宿主自绘节点：勾选态 / 完成态删除线与弱化色 / 任务时间的闹钟图标与提示 / 末端省略号；勾选落库、点击详情、右键菜单与复选框样式归宿主按位置 Wire（Rows[i] ↔ items[i]）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "TodoSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/TodoSource.cs",
+        "summary": "待办卡片的数据源：per-panel 待办列表（类型直通 TodoItem 原对象）；未完成在前的排序口径与节点、宿主 Wire 共用",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "WebViewNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/WebViewNode.cs",
+        "summary": "内嵌网页宿主自绘节点：铺满内容区的 WebView2，Loaded 初始化（共享 WebView2Shared 环境）、Dispose 幂等；释放时点由宿主在全量重绘前驱动",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "WebBaiduSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/WebBaiduSource.cs",
+        "summary": "百度搜索卡片的数据源：起始地址（wb.url，经绑定给出——URL 既不是词典键也不该翻译）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "ClipboardBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/ClipboardBoardNode.cs",
+        "summary": "剪贴板收藏列表的宿主自绘节点：24px 行 / 两个 20×20 透明按钮（删除钮仅编辑模式悬停可见）/ 首行 40 字预览与 200 字截断提示；复制、粘贴、删除与右键菜单归宿主按位置 Wire（Rows[i] ↔ items[i]）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "ClipboardSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/ClipboardSource.cs",
+        "summary": "剪贴板收藏卡片的数据源：per-panel 收藏列表（类型直通 ClipboardSavedItem 原对象）+ 编辑模式；收藏时间倒序口径与节点、宿主 Wire 共用",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "ClipboardHistoryNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/ClipboardHistoryNode.cs",
+        "summary": "剪贴板历史列表的宿主自绘节点：22px 行 / 内容类型图标（字形与颜色由服务给）/ 悬停显形的复制钮 / 按类型截断的 30 字预览；含空态提示与原地 Rebuild（列表变化频繁不走整卡重绘）；复制、删除、右键菜单、拖到收藏卡归宿主",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "ClipboardHistorySource",
+        "file": "src/SideDesk/UI/Yaml/Cards/ClipboardHistorySource.cs",
+        "summary": "剪贴板历史卡片的数据源：全局历史快照（ClipboardService 单例，与 MCP/AI 工具共享）——变化由宿主订阅服务事件后调节点原地重建",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CheckInBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/CheckInBoardNode.cs",
+        "summary": "打卡按钮网格的宿主自绘节点（首个网格形制）：按列数铺开的圆角按钮（底色/描边由数据色派生）/ 四种样式 / 当日计数徽标（仅文字样式内联、其余右上角叠加）；打卡、编辑删除对话框、列数与样式菜单、空态提示归宿主按位置 Wire（Rows[i] ↔ items[i]），点击后原地刷新徽标",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CheckInSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/CheckInSource.cs",
+        "summary": "打卡卡片的数据源：per-panel 打卡项（类型直通 CheckInItem 原对象）+ 钳制后的列数 + 样式（缺省 IconTextVertical）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "EmployeeBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/EmployeeBoardNode.cs",
+        "summary": "数字员工网格的宿主自绘节点（第二个网格形制）：列数决定卡片宽度与头像尺寸 / 圆形头像（本地图片，表情或首字占位）/ 姓名与职位 / 悬停状态提示（状态点与文字经 Rows 暴露给宿主刷新）；悬停拉后端状态、点击打开网页与三个菜单归宿主",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "EmployeeSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/EmployeeSource.cs",
+        "summary": "数字员工卡片的数据源：展示列表（类型直通 DigitalEmployee 原对象，解析与过滤归宿主）+ 钳制后的列数",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PluginHostNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/PluginHostNode.cs",
+        "summary": "插件宿主（宿主自绘节点，兑现 planned 的 PluginHost）：把插件自己的 UI（松散 XAML / native 控件 / HTML 宿主控件）摆进内容区，三条失败分支画成弱化提示；刻意不自持释放 —— 插件 UI 生命周期归加载器（面板移除时卸载）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "PluginSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/PluginSource.cs",
+        "summary": "插件卡片的数据源：插件 id 与卡片标题（面板自定义标题优先，否则插件显示名，未加载时通用「插件」标题）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "FriendBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/FriendBoardNode.cs",
+        "summary": "好友卡的宿主自绘节点：30px 圆形头像 + 右下角在线状态点（色走 status.friend* 常量组）+ 昵称与状态文字；空列表给 46px 圆加号占位。头像异步回填、占位点击与列表解析归宿主，按位置 Wire（Rows[i].Avatar ↔ items[i]）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "FriendSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/FriendSource.cs",
+        "summary": "好友卡片的数据源：展示列表类型直通（FriendUser 原对象；解析与缺失过滤归宿主）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "TimerBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/TimerBoardNode.cs",
+        "summary": "计时器卡片的宿主自绘节点（主面板路径）：带边框的卡 / 名称与编辑字形 / 开始停止圆钮（矢量图标与自绘圆模板）/ Viewbox 时间显示（Consolas，运行态强调色）/ 今日总计行；每秒刷新、开关落库与右键菜单归宿主，按位置 Wire（Rows[i] = (Card, TimeDisplay, Toggle, Edit)）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "TimerSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/TimerSource.cs",
+        "summary": "计时器卡片的数据源：per-panel 计时器列表（类型直通 TimerItem 原对象）+ 编辑模式",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CountdownBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/CountdownBoardNode.cs",
+        "summary": "倒计时卡片的宿主自绘节点：带边框的卡 / 名称与编辑字形 / 启动暂停圆钮（矢量图标与自绘圆模板）/ Viewbox 剩余时间（Consolas，三态语义色）/ 摘要行；每秒 tick、到期提醒与右键菜单归宿主，按位置 Wire（Rows[i] = (Card, TimeDisplay, Toggle, Edit, Countdown)）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "CountdownSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/CountdownSource.cs",
+        "summary": "倒计时卡片的数据源：per-panel 倒计时列表（类型直通 CountdownItem 原对象）+ 编辑模式",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "FileAreaBoardNode",
+        "file": "src/SideDesk/UI/Yaml/Nodes/FileAreaBoardNode.cs",
+        "summary": "文件区卡片的宿主自绘节点：拖拽区与空态提示 / 列表边框与容器（UniformGrid 或 StackPanel）/ 图标布局项与列表布局项视觉（含编辑模式删除钮与悬停显形）；拖拽事件、点击打开（两布局语义不同）、右键菜单与文件系统操作归宿主，按 Rows 接线（IsIconLayout / DeleteButton / OpenButton / CloudIcon）；Popup 布局不在本批",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "FileAreaSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/FileAreaSource.cs",
+        "summary": "文件区卡片的数据源：项列表（类型直通 FileAreaItem 原对象）+ 布局 + 列数 + 编辑模式四个槽位",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "SystemMetricsSource",
+        "file": "src/SideDesk/UI/Yaml/Cards/SystemMetricsSource.cs",
+        "summary": "系统监控卡片数据源：SystemMetricsService 采样映射成绑定路径（构造即订阅、Dispose 退订）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiCardHost",
+        "file": "src/SideDesk/UI/Yaml/UiCardHost.cs",
+        "summary": "卡片运行期入口：定位→载入→校验→渲染；校验先于渲染且与 CI 门禁同一实现，失败不抛（坏卡退化成没有这张卡）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiCardView",
+        "file": "src/SideDesk/UI/Yaml/UiSeams.cs",
+        "summary": "一张渲染好的卡片视图；持有它 = 持有订阅，Dispose 退订",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiDocument",
+        "file": "src/SideDesk/UI/Yaml/UiDocument.cs",
+        "summary": "解析后的卡片声明（渲染器输入）；与校验器分工：校验答「合不合法」，加载答「变成可渲染树」",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiDocumentLoader",
+        "file": "src/SideDesk/UI/Yaml/UiDocument.cs",
+        "summary": "卡片声明加载器：YAML → 可渲染树（只关心结构）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiDocumentValidator",
+        "file": "src/SideDesk/UI/Yaml/UiDocumentValidator.cs",
+        "summary": "卡片声明结构级校验（ADR-0017 §6 权威道）：渲染前 fail-closed，一次报全部错误",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiNode",
+        "file": "src/SideDesk/UI/Yaml/UiDocument.cs",
+        "summary": "声明树节点（类型 + 属性 + 子节点）",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      },
+      {
+        "name": "UiRegistries",
+        "file": "src/SideDesk/UI/Yaml/UiRegistries.cs",
+        "summary": "节点与令牌注册表的运行期视图：读 resources/ui/{nodes,tokens,presets}.v1.json",
+        "docRef": "docs/decisions/0022-declarative-ui-style-aggregation.md"
+      },
+      {
+        "name": "UiRenderer",
+        "file": "src/SideDesk/UI/Yaml/UiRenderer.cs",
+        "summary": "把卡片声明渲染成 WPF 元素（ADR-0017）。partial 分片：UiHostNodes 宿主节点分派 / UiValueSlots 值槽位 / UiRenderer.Repeat 集合展开",
+        "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+      }
+    ],
   "logCategories": [
     "AddShortcut",
     "AgentGateway",
+    "AgentInstall",
     "AppBar",
     "BackendWS",
     "BrowserExtension",
@@ -1210,6 +1621,7 @@
     "DataTemplateMarket",
     "DeskClock",
     "DialogService",
+    "Diagnostics",
     "EnvScan",
     "Favicon",
     "HttpServer",
@@ -1226,9 +1638,12 @@
     "Render",
     "SenseVoice",
     "Settings",
+    "Shell",
     "SidebarPanel",
     "SystemCleaner",
     "StickyMarkdown",
+    "StickyDesktop",
+    "DeskNoteMarkdown",
     "Tuning",
     "TitleLock",
     "VelopackUpdate",
@@ -1246,6 +1661,148 @@
     "A11y",
     "ui.yaml"
   ],
+    "decisions": [
+      {
+        "name": "ADR-0001",
+        "file": "docs/decisions/0001-src-layout.md",
+        "summary": "src/ 布局与 AI Coding 脚手架"
+      },
+      {
+        "name": "ADR-0002",
+        "file": "docs/decisions/0002-runtime-log.md",
+        "summary": "自建 RuntimeLog 而非引入日志框架"
+      },
+      {
+        "name": "ADR-0003",
+        "file": "docs/decisions/0003-test-path-seams.md",
+        "summary": "路径注入缝隙（测试数据目录隔离）"
+      },
+      {
+        "name": "ADR-0004",
+        "file": "docs/decisions/0004-test-mode.md",
+        "summary": "--test-mode 启动参数（E2E 进程测试模式）"
+      },
+      {
+        "name": "ADR-0005",
+        "file": "docs/decisions/0005-runtime-config.md",
+        "summary": "运行时配置层(配置与代码解耦)"
+      },
+      {
+        "name": "ADR-0006",
+        "file": "docs/decisions/0006-whisper-asr.md",
+        "summary": "语音识别引擎——Whisper（Foundry Local）主力 + SAPI 兜底"
+      },
+      {
+        "name": "ADR-0007",
+        "file": "docs/decisions/0007-theme-v2-style.md",
+        "summary": "主题 v2——样式层激活（字体/圆角随主题切换）与 Codex 风格"
+      },
+      {
+        "name": "ADR-0008",
+        "file": "docs/decisions/0008-adaptive-environment.md",
+        "summary": "环境适应层——系统偏好（无障碍）× 尺寸档位"
+      },
+      {
+        "name": "ADR-0009",
+        "file": "docs/decisions/0009-favicon-cdp-fallback.md",
+        "summary": "favicon 抓取降级链：直连 → CDP 浏览器兜底"
+      },
+      {
+        "name": "ADR-0010",
+        "file": "docs/decisions/0010-wind-topmost-resident.md",
+        "summary": "Win+D 显示桌面常驻置顶——多层守卫而非单点拦截"
+      },
+      {
+        "name": "ADR-0011",
+        "file": "docs/decisions/0011-ui-componentization.md",
+        "summary": "UI 层组件化——补上缺失的应用架构层"
+      },
+      {
+        "name": "ADR-0012",
+        "file": "docs/decisions/0012-ui-wiring-primitives.md",
+        "summary": "接线基元与接线门禁——不让每个新 UI 功能重踩同一批坑"
+      },
+      {
+        "name": "ADR-0013",
+        "file": "docs/decisions/0013-gateway-contract-boundary.md",
+        "summary": "TS↔C# 边界——契约单一事实源与边车生命周期收口"
+      },
+      {
+        "name": "ADR-0014",
+        "file": "docs/decisions/0014-voice-streaming-typing.md",
+        "summary": "语音输入微信化——进程内滑动窗口流式与有界回改"
+      },
+      {
+        "name": "ADR-0015",
+        "file": "docs/decisions/0015-voice-frontend.md",
+        "summary": "语音前端——VAD 与谱减降噪（非 NN 那几环）"
+      },
+      {
+        "name": "ADR-0016",
+        "file": "docs/decisions/0016-voice-audio-source-seam.md",
+        "summary": "音频采集缝——IAudioSource 与 VoiceFrontEnd"
+      },
+      {
+        "name": "ADR-0017",
+        "file": "docs/decisions/0017-yaml-ui-declaration.md",
+        "summary": "声明式 UI 层——YAML 描述布局，Schema 描述交互"
+      },
+      {
+        "name": "ADR-0018",
+        "file": "docs/decisions/0018-module-sidecar-runtime.md",
+        "summary": "模块 Sidecar 运行时——NDJSON 上的 JSON-RPC 2.0、能力总线与失败分类"
+      },
+      {
+        "name": "ADR-0019",
+        "file": "docs/decisions/0019-capability-whitelist-and-naming.md",
+        "summary": "能力白名单、命名唯一性与分层隔离"
+      },
+      {
+        "name": "ADR-0020",
+        "file": "docs/decisions/0020-contract-single-source-of-truth.md",
+        "summary": "契约单一事实源——从 TS 侧泛化到模块边界"
+      },
+      {
+        "name": "ADR-0021",
+        "file": "docs/decisions/0021-gate-extensions.md",
+        "summary": "UI 门禁扩展（G1–G6）与门禁自身的纪律"
+      },
+      {
+        "name": "ADR-0022",
+        "file": "docs/decisions/0022-declarative-ui-style-aggregation.md",
+        "summary": "声明式 UI 的样式聚合与最小声明——默认值单源、语义样式类、布局预设"
+      },
+      {
+        "name": "ADR-0023",
+        "file": "docs/decisions/0023-http-capability-security.md",
+        "summary": "http.* 能力的安全面——受限出站族设计"
+      },
+      {
+        "name": "ADR-0024",
+        "file": "docs/decisions/0024-agent-cli-fallback-install.md",
+        "summary": "noAgent 兜底安装 agent CLI 的来源、权限与确认——只装 claude、只走显式按钮、失败不改兜底"
+      },
+        {
+          "name": "ADR-0025",
+          "file": "docs/decisions/0025-app-container.md",
+          "summary": "组合根 AppContainer 与静态单例的退场纪律：手写字典容器（不引 DI 框架）、装配集中在 App.OnStartup、新增代码禁用 X.Instance（uiInstance 只减不增）、迁移顺序（无状态→有状态→跨层）"
+        },
+      {
+        "name": "ADR-0026",
+        "file": "docs/decisions/0026-wasm-sandbox-layer.md",
+        "summary": "WASM 沙箱——不可信模块的执行边界"
+      },
+      {
+        "name": "ADR-0027",
+        "file": "docs/decisions/0027-module-runtime-contract-and-pool.md",
+        "summary": "模块运行时统一契约与运行时池：IModuleRuntime 统一 Sidecar/WASM 两后端，ModuleRuntimeFault 收敛失败轴一，ModuleRuntimePool 按层配额+审计+统一释放，两个随包模块改由池取运行时"
+      },
+      {
+        "name": "ADR-0028",
+        "file": "docs/decisions/0028-untrusted-egress-whitelist.md",
+        "summary": "不可信层的出网白名单：把 ADR-0026 §1「碰不到任何东西」从文档变成机制——按信任层取值，沙箱侧 http.* 需安装期逐主机授权（默认全拒/2009），可信层不变，SSRF 黑名单两层仍生效"
+      }
+    ],
   "resources": {
     "domains": [
       {
@@ -1292,6 +1849,40 @@
         "purpose": "生产通道：tag v* → 签名正式 Release",
         "status": "Environments 待建；CDN 上传凭证未接入（产物手工发布到更新源）"
       }
-    ]
+    ],
+      "assets": [
+        {
+          "name": "ui/nodes.v1.json",
+          "purpose": "声明式 UI 节点与属性白名单（ADR-0017 §2）",
+          "source": "src/SideDesk/resources/ui/nodes.v1.json"
+        },
+        {
+          "name": "ui/tokens.v1.json",
+          "purpose": "语义颜色/字号令牌表（渲染器解析与门禁共用）",
+          "source": "src/SideDesk/resources/ui/tokens.v1.json"
+        },
+        {
+          "name": "ui/presets.v1.json",
+          "purpose": "样式聚合唯一事实源：默认值 / 语义样式类 / 布局预设（ADR-0022）",
+          "source": "src/SideDesk/resources/ui/presets.v1.json"
+        },
+        {
+          "name": "capabilities.v1.json",
+          "purpose": "模块能力白名单（ADR-0019）",
+          "source": "src/SideDesk/resources/capabilities.v1.json"
+        }
+      ],
+      "contracts": [
+        {
+          "name": "pomodoro/v1",
+          "purpose": "番茄钟模块契约（单一事实源 + gen 漂移检查，ADR-0020）",
+          "source": "contracts/pomodoro/v1/protocol.json"
+        },
+        {
+          "name": "dsh/v1",
+          "purpose": "DSH 模块契约（单一事实源 + gen 漂移检查，ADR-0020）",
+          "source": "contracts/dsh/v1/protocol.json"
+        }
+      ]
   }
 }

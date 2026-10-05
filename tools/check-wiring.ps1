@@ -16,6 +16,9 @@
 #       SpeechAudioFormatInfo 构造，采样率实参必须是 VoiceFormat.* 而不是裸数字；
 #       裸采样率数字除豁免清单外一律 ERROR（ADR-0016）
 #       （本轮：规范格式此前只写在注释里，散落成十余处裸字面量——注释挡不住复制粘贴）
+#   [5] 纯静态 HTML 插件的分发覆盖：plugins/*/plugin.json 引用的文件必须存在，且无 csproj
+#       的插件必须在 plugins/market/manifest.json 登记（双向校验，issue #196）——
+#       插件不在任何 csproj 视野里，漏文件/漏登记时 CI 否则全绿
 #
 # 退出码：ERROR>0 → 1（WARN 只报告）
 # 用法：powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1
@@ -242,6 +245,70 @@ for ($a = 0; $a -lt $formatAllow.Count; $a++) {
         $warns.Add("音频格式豁免已失效，请删除该条：$($formatAllow[$a].File) / $($formatAllow[$a].Line)")
     }
 }
+
+# ---------------------------------------------------------------------------
+Write-Host '[5/5] 纯静态 HTML 插件的分发覆盖（issue #196）...'
+# 盲区：plugins/* 不在任何 csproj 与打包脚本的视野里——插件少一个 assets 文件、
+# 或新加了纯静态插件却没进分发清单，CI 依旧全绿，直到用户那边「装不上」才暴露。
+# 两条规则：plugin.json 引用的文件必须真的存在；无 csproj 的插件必须在分发清单里登记（双向）。
+$pluginsDir = Join-Path $Root 'plugins'
+$marketManifest = Join-Path $pluginsDir 'market\manifest.json'
+$declaredDirs = @()
+if (Test-Path $marketManifest) {
+    try {
+        $mf = (Read-Utf8 $marketManifest) | ConvertFrom-Json
+        foreach ($e in $mf.staticPlugins) { $declaredDirs += [string]$e.directory }
+    } catch {
+        $errors.Add("plugins/market/manifest.json 解析失败：$($_.Exception.Message)")
+    }
+} else {
+    $errors.Add('缺 plugins/market/manifest.json——纯静态 HTML 插件没有分发清单，用户拿不到（issue #196）')
+}
+
+$staticPluginDirs = 0
+$declaredMissing = 0
+$pluginsPrefixLen = 'plugins/'.Length
+if (Test-Path $pluginsDir) {
+    $pluginJsons = @(Get-ChildItem -Path $pluginsDir -Recurse -Filter 'plugin.json' -File |
+        Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+    foreach ($pj in $pluginJsons) {
+        $pdir = $pj.Directory
+        $relDir = (Rel $pdir.FullName).Substring($pluginsPrefixLen)
+        $hasCsproj = @(Get-ChildItem -Path $pdir.FullName -Filter '*.csproj' -File).Count -gt 0
+        try { $cfg = (Read-Utf8 $pj.FullName) | ConvertFrom-Json }
+        catch {
+            $errors.Add("plugin.json 解析失败：$(Rel $pj.FullName)：$($_.Exception.Message)")
+            continue
+        }
+        # 引用的文件必须存在。两条豁免（都写明白，免得后来者以为规则漏了）：
+        #   - entry 是**构建产物**（.dll）：源码目录里没有，构建后才出现在输出目录
+        #   - icon 可能是 emoji（存量，红线 #10 允许存量不新增）：只有看起来像文件路径时才校验
+        $refs = @()
+        if ($cfg.moduleHtml) { $refs += [string]$cfg.moduleHtml }
+        if ($cfg.settingsHtml) { $refs += [string]$cfg.settingsHtml }
+        if ($cfg.xaml) { $refs += [string]$cfg.xaml }
+        if ($cfg.entry -and ([string]$cfg.entry) -notmatch '\.dll$') { $refs += [string]$cfg.entry }
+        if ($cfg.icon -and ([string]$cfg.icon) -match '\.\w{2,4}$') { $refs += [string]$cfg.icon }
+        foreach ($rel in $refs) {
+            if (-not (Test-Path (Join-Path $pdir.FullName $rel))) {
+                $errors.Add("plugin.json 引用的文件不存在：$(Rel $pj.FullName) -> $rel")
+            }
+        }
+        if (-not $hasCsproj) {
+            $staticPluginDirs++
+            if ($declaredDirs -notcontains $relDir) {
+                $errors.Add("纯静态插件未进分发清单（plugins/market/manifest.json）：$relDir——用户装不上它")
+            }
+        }
+    }
+}
+foreach ($d in $declaredDirs) {
+    if (-not (Test-Path (Join-Path $pluginsDir $d))) {
+        $declaredMissing++
+        $errors.Add("分发清单登记的插件目录不存在：$d")
+    }
+}
+Write-Host ("    纯静态插件 {0} 个；清单登记 {1} 个；登记但目录缺失 {2}" -f $staticPluginDirs, $declaredDirs.Count, $declaredMissing)
 
 # ---------------------------------------------------------------------------
 Write-Host ''

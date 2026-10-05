@@ -123,6 +123,10 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
 
             core.SetVirtualHostNameToFolderMapping(VirtualHost, ViewDir, CoreWebView2HostResourceAccessKind.Allow);
             core.AddWebResourceRequestedFilter($"https://{VirtualHost}/*", CoreWebView2WebResourceContext.Document);
+            // #216 便签图片：同虚拟主机下的 /note-images/ 走独立物理根，由 OnWebResourceRequested 喂图
+            core.AddWebResourceRequestedFilter($"https://{VirtualHost}/note-images/*", CoreWebView2WebResourceContext.Image);
+            // 记事图片：同虚拟主机下的 /desk-note-images/ 走独立物理根
+                        core.AddWebResourceRequestedFilter($"https://{VirtualHost}/desk-note-images/*", CoreWebView2WebResourceContext.Image);
             core.WebResourceRequested += OnWebResourceRequested;
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationStarting += OnNavigationStarting;
@@ -291,21 +295,56 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
             var uri = new Uri(e.Request.Uri);
             if (!string.Equals(uri.Host, VirtualHost, StringComparison.OrdinalIgnoreCase)) return;
             var rel = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
-            if (string.IsNullOrEmpty(rel)) rel = "index.html";
-            var full = Path.GetFullPath(Path.Combine(ViewDir, rel));
-            if (!full.StartsWith(Path.GetFullPath(ViewDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            // #216 便签图片：同虚拟主机下的 /note-images/ 走独立物理根目录（与渲染页 ViewDir 隔离），
+            // CSP img-src 'self' 已放行同主机，故无需放宽（安全契约见 docs/markdown-preview.md）
+            string baseDir;
+            bool isImage;
+            if (rel.StartsWith("note-images/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseDir = Services.StickyNoteImageService.NoteImagesRoot;
+                isImage = true;
+            }
+            else if (rel.StartsWith("desk-note-images/", StringComparison.OrdinalIgnoreCase))
+            {
+                baseDir = Services.DeskNoteImageService.NoteImagesRoot;
+                isImage = true;
+                rel = rel.Substring("desk-note-images/".Length);
+            }
+            else
+            {
+                if (string.IsNullOrEmpty(rel)) rel = "index.html";
+                baseDir = ViewDir;
+                isImage = false;
+            }
+            var full = Path.GetFullPath(Path.Combine(baseDir, rel));
+            if (!full.StartsWith(Path.GetFullPath(baseDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
                 || !File.Exists(full))
             {
                 e.Response = Response(404, "Not Found", "text/plain", Array.Empty<byte>()); // 路径越界防护（同插件宿主）
                 return;
             }
-            var headers = $"Content-Type: text/html; charset=utf-8\nContent-Security-Policy: {Csp}";
+            var headers = $"Content-Type: {(isImage ? InferImageContentType(full) : "text/html; charset=utf-8")}\nContent-Security-Policy: {Csp}";
             e.Response = Response(200, "OK", null, File.ReadAllBytes(full), headers);
         }
         catch (Exception ex)
         {
             Framework.RuntimeLog.Debug("StickyMarkdown", $"文档响应注入失败: {ex.Message}");
         }
+    }
+
+    /// <summary>按扩展名推断图片 Content-Type（便签图统一 .png，兜底 octet-stream）。</summary>
+    private static string InferImageContentType(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            _ => "application/octet-stream"
+        };
     }
 
     /// <summary>构造响应（环境从当前控件实例取——WebView2Shared 只暴露 GetAsync，没有静态 Environment）</summary>

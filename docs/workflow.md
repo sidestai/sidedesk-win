@@ -101,6 +101,7 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/workflows/notify-pr-clear.yml` | 本表（通知环）——dev PR 清零时推企业微信验收通知，凭据存 secret `WECOM_WEBHOOK` |
+| `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节）——合并进 dev 即闭环，补 #109 缺口 |
 | `.github/dependabot.yml` | 本文档（依赖环） |
 | `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
@@ -141,6 +142,65 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 需手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
 
+## issue 闭环与回收（dev 流程下的 `fixes #N`，#109）
+
+**问题**：GitHub 的 `fixes/closes/resolves #N` 只在提交落进**默认分支（main）**时才关闭
+issue，而本仓库日常合并走 `dev`——关键字全是空转。实测（2026-09-22）：一轮合入 16 个 PR、
+引用 12 个 issue，自动关闭 **0** 个。代价是"每次都得人工补关"，而人工补关不留痕，于是
+积下**看不见的遗留**：工作早已在 dev 里、issue 却还开着（2026-10-01 复核到的
+#185/#187/#188/#189 即此类）。
+
+**机制**：`.github/workflows/issue-close-on-dev-merge.yml` → `tools/close-issues-on-dev-merge.ps1`。
+PR 合入 dev 的**那一刻**，取 PR 正文 + 全部 commit message 里的关闭关键字，对应 issue 仍
+open 时留言（写明 PR 与合并提交）并关闭。
+
+- **判据与 `check-pr.ps1` [3]/[4] 同源**：门禁放行的集合，就是自动关闭的集合——认
+  `fixes/closes/resolves #N`，不认「关联 #N」（关联是引用，不是修复承诺）。
+- **唯一例外**：PR 未合并（被放弃而关闭）时不关任何 issue——**关闭 ≠ 合并**。
+- **判据只写一份**：脚本的 `-SelfTest`（10 个固定用例、不联网）由 ci.yml 的 gates 作业每次
+  执行。这条正则是"写坏看不出来"的一类——少一个字符的表现恰好是"今天没有要关的 issue"。
+
+### 四种状态：遗留到底在哪
+
+| 状态 | 含义 | 看哪里 |
+|---|---|---|
+| issue 开着，工作已合入 dev | **遗留态**：自动闭环没生效（或历史漏关） | 审计 B12 逐条列出，核对后补关 |
+| issue 已关，工作只在 dev | 正常：修复已验收进 dev，随 dev→main 晋升发布 | 里程碑 + dev→main 晋升 PR 正文 |
+| issue 已关，已在 main/发布 | 完全闭环 | release 记录 |
+| issue 开着，代码里找不到 | 真待办：未实现，或 deferred（须注明解锁条件） | 里程碑 |
+
+「已合入 dev、未发布」在本仓库是**正常**状态而非遗留——它只在 dev 长期滞留不晋升 main 时
+才变成风险（用户拿不到修复）。该判据是 dev 落后 main 的量，不是 issue 的开合。
+
+### 回收规则（同一件事的另一半：分支与工作树）
+
+- **分支**：合并即删（远端 `git push origin --delete` + 本地 `git branch -d`）。已合并分支
+  删除零风险——commit 已在 dev。
+- **工作树**：`git worktree list` 里指向已合并分支的用 `git worktree remove` 移除（先
+  `git worktree prune` 清登记）；删目录前先确认里面没有未提交内容。
+- **孤儿分支**（无 PR 挂靠）：审计 B8 列出，确认为废弃后再删。
+- **例外 `origin/public` 不可删**：它是 `repo-to-public.yml` 的开源镜像源分支，删掉会断
+  开源发布链。
+
+### 审计兜底
+
+自动闭环会因 token 权限、workflow 被禁用、脚本报错而**静默失效**——B12 每周对账最近 30 个
+已合入 dev 的 PR × 其关闭关键字 × issue 当前状态，"声明了关闭却还开着"即 finding。
+（教训：闭环是异步动作，异步动作必须有对账，否则失败与"无事发生"无法区分。）
+
+### 什么时候**不**该写关闭关键字
+
+自动闭环只认关键字、不判完整性——正文写了 `fixes #N` 就等于承诺关闭该 issue。所以：
+
+- **路线图 / 多期 issue**：只做了其中一期时写「关联 #N」，不要写 `fixes #N`。否则机制会把没做完的
+  issue 关掉，用新的失真替换旧的失真。
+- **「关联 #N」的语义是"引用，不承诺关闭"**——本仓库沿用 GitHub 惯例，只有 `fixes/closes/resolves`
+  才算承诺（`check-pr.ps1` [3]/[4] 与自动闭环同用这一条）。
+
+实测（2026-10-01）：dev 已合并的 PR 里，#136 被 PR #137 声明关闭、#163 被 PR #171 声明关闭，
+两者都有未完成的验收项——这正是"把关键字当关联用"的代价。注意 B12 只报"声明了却还开着"，
+**不报"声明了但没做完"**：后者只能靠 review 时对照验收标准发现，机制兜不住。
+
 ## 里程碑完结自动回顾（飞轮自动升级——批次层）
 
 里程碑内所有 issue 关闭时（`open_issues == 0`），**必须创建一个回顾 issue**：
@@ -160,6 +220,8 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 
 - 磁盘一致性（复用 registry / i18n 门禁）+ GitHub 内容健康（issue 里程碑与标签、里程碑回顾、PR 年龄、Environments）
 - **PR CI 红灯检测**：open PR 存在失败/未完成 check → finding（[FLY-6] 教训：#53/#55 红灯 9 小时无感知——门禁全部正常，断的是"红灯 → 注意力"的信号链）
+- **测试命令一致性**：AGENTS.md ↔ `/test` 技能的 dotnet test 过滤参数（漂移曾致集成测试未经声明跑上桌面）
+- **issue 闭环对账（B12）**：近 30 个已合入 dev 的 PR 声明的 `fixes #N`，对应 issue 仍开着 → finding（自动闭环静默失效或历史漏关）
 - **测试命令一致性**：AGENTS.md ↔ `/test` 技能的 dotnet test 过滤参数（漂移曾致集成测试未经声明跑上桌面）
 - **E2E 冒烟（仅 CI 环境）**：显式执行 `Category=Integration` 防套件腐烂——"显式跑"若无周期执行点必然腐烂；#32（test-mode + CI 接入）合入后由常规 CI 接管
 
@@ -227,7 +289,7 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 数据隔离+`--test-with-bars` 窗口级，见 ADR-0004）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
-| 提交 | 中文 conventional commits + `fixes #N`（进 main 自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
+| 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 issue-close-on-dev-merge.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 十一道门禁：单测 / Release / 国际版构建 / i18n 零容忍 / 注册表双向孤儿检测 / UI 视觉（check-style）/ 接线（check-wiring）/ UI 解耦（check-ui-decoupling）/ **皮肤耦合（check-theme-coupling，骨架↔皮肤只减不增）** / TS 边车（tsc + node --test）/ **PR 联动审计**（GitHub 内容：正文关键字 + Framework 须 ADR）。**触发策略**：PR（全目标分支）为主门禁；push 仅 main（合并后验证）；纯文档（`*.md`/`docs/`）跳过——门禁不消费 markdown；Release/国际版构建仅在 src/tests 有变更时执行（脚本/配置-only 变更跳过，省 ~2min）。NuGet 包缓存启用。若未来配置分支保护"必需检查"，文档 PR 需补 paths-filter+常绿空任务，避免无检查卡合并 | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
@@ -249,11 +311,14 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 dotnet test SideDesk.slnx -c Debug
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
-powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过
-powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过
+powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过（ERROR/WARN 零容忍）
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（八段双向孤儿检测，2026-10-02 起含 UI 层与 ADR 索引）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 才算过（接线：随包资源进包 + WebView2 宿主释放登记）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 计数只减不增）
+powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1  # exit 0 才算过（皮肤耦合：骨架↔皮肤硬编码视觉值只减不增）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 才算过（YAML 声明：节点/令牌/预设白名单 + 样式聚合 lint G7）
+powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 才算过（模块清单：plugin.json 能力与图标声明一致性）
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # 可选：测试后回收残留进程（MSBuild 节点/构建产物实例）
 ```
 

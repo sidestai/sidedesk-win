@@ -1,0 +1,177 @@
+<UserControl x:Class="SideDesk.Views.WindowsSettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework"
+             xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf">
+    <!--
+        设置-微屏窗口页（[UI-2] #72 Stage 4d 第十五批）：整改前是 SettingsWindow.xaml 的 pageWindows 段
+        加 SettingsWindow.xaml.cs「微屏窗口管理」区里的 BuildWindowRow 等命令式建行 UI。
+        现在整页在此声明，状态与流程在 ViewModels/WindowsSettingsViewModel.cs，
+        宿主为设置窗口的 pageWindows；窗口行由 ItemsControl + DataTemplate 呈现，
+        ⋯ 按钮的菜单仍是页面弹（纯视图动作），但菜单里的三项动作都在 VM。
+        图中标：导入 / 分享两个入口按钮的 emoji 改为 SVG Path（红线 10，随本批迁移）。
+    -->
+    <UserControl.Resources>
+        <!-- 窗口列表的一行：序号 | 名称 | 类型 | 卡片 | 显示 | ⋯ -->
+        <DataTemplate x:Key="WindowRowTemplate">
+            <Border Background="{DynamicResource BrushInputBG}"
+                    CornerRadius="{DynamicResource CornerRadiusSmall}"
+                    Padding="10,8" Margin="0,0,0,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="36"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="40"/>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="36"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Index}" FontSize="12"
+                               Foreground="{DynamicResource BrushTextMuted}"
+                               VerticalAlignment="Center"/>
+                    <emoji:TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13"
+                                     Foreground="{DynamicResource BrushTextMain}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="2" Text="{Binding TypeText}" FontSize="11"
+                               Foreground="{DynamicResource BrushTextMuted}"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding ModuleText}" FontSize="12"
+                               Foreground="{DynamicResource BrushTextMuted}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <CheckBox Grid.Column="4" IsChecked="{Binding ShowInTabs, Mode=TwoWay}"
+                              IsEnabled="{Binding ToggleEnabled}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Style="{StaticResource RaycastSwitchStyle}"/>
+                    <Button Grid.Column="5" Click="RowMore_Click"
+                            Width="28" Height="24" Padding="0"
+                            Background="Transparent" BorderThickness="0"
+                            Foreground="{DynamicResource BrushTextMuted}"
+                            VerticalAlignment="Center" HorizontalAlignment="Center"
+                            ToolTip="{l:T common.actions}">
+                        <!-- ⋯ 图标（原为字符 ⋯，随本批改矢量） -->
+                        <Path Data="M1,4 A1,1 0 1,1 1.01,4 M6,4 A1,1 0 1,1 6.01,4 M11,4 A1,1 0 1,1 11.01,4"
+                              Fill="{DynamicResource BrushTextMuted}"
+                              Width="12" Height="6" Stretch="Uniform"/>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- 列表表头行（与独立微屏管理窗口同构） -->
+        <DataTemplate x:Key="WindowListHeaderTemplate">
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="52"/>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="44"/>
+                    <ColumnDefinition Width="36"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{l:T common.indexNumber}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
+                <TextBlock Grid.Column="1" Text="{l:T common.name}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
+                <TextBlock Grid.Column="2" Text="{l:T common.type}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
+                <TextBlock Grid.Column="3" Text="{l:T common.module}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Grid.Column="4" Text="{l:T common.show}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Grid.Column="5" Text="{l:T common.actions}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
+                           HorizontalAlignment="Center"/>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="{l:T common.screenWindow}"
+                   FontSize="{DynamicResource FontSizeSubtitle}"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,0,0,12"/>
+
+        <!-- 显隐说明：与独立微屏管理窗口同文案，勾选「显示」的微屏才出现在顶部标签栏 -->
+        <TextBlock Text="{l:T screenTime.screenVisibilityHint}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,16"/>
+
+        <!-- 操作按钮栏 -->
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <Button Command="{Binding ImportCommand}"
+                    Style="{StaticResource GhostButtonStyle}"
+                    Padding="12,6" Margin="0,0,8,0">
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="M8,1 L8,8 M5,5 L8,8 L11,5 M2,10 L2,12 L14,12 L14,10"
+                          Stroke="{DynamicResource BrushTextMain}" StrokeThickness="1.2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"/>
+                    <TextBlock Text="{l:T common.importWindow}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Button Command="{Binding MySharesCommand}"
+                    Style="{StaticResource GhostButtonStyle}"
+                    Padding="12,6">
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="M4,7 L9,4.5 M4,7 L9,9.5 M10.5,3.5 A1.2,1.2 0 1,1 10.49,3.5 M10.5,10.5 A1.2,1.2 0 1,1 10.49,10.5 M2.5,7 A1.2,1.2 0 1,1 2.49,7"
+                          Stroke="{DynamicResource BrushTextMain}" StrokeThickness="1.2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"/>
+                    <TextBlock Text="{l:T settings.myShares}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <!-- 本地窗口 -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasLocalRows}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Text="{l:T settings.myWindows}" FontSize="14" FontWeight="SemiBold"
+                       Foreground="{DynamicResource BrushTextMain}" Margin="0,0,0,8"/>
+            <ContentControl ContentTemplate="{StaticResource WindowListHeaderTemplate}"/>
+            <ItemsControl ItemsSource="{Binding LocalRows}" ItemTemplate="{StaticResource WindowRowTemplate}"/>
+        </StackPanel>
+
+        <!-- 团队窗口 -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasTeamRows}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Text="{l:T cloudDrive.teamWindows}" FontSize="14" FontWeight="SemiBold"
+                       Foreground="{DynamicResource BrushTextMain}" Margin="0,16,0,8"/>
+            <ContentControl ContentTemplate="{StaticResource WindowListHeaderTemplate}"/>
+            <ItemsControl ItemsSource="{Binding TeamRows}" ItemTemplate="{StaticResource WindowRowTemplate}"/>
+        </StackPanel>
+
+        <!-- 空态 -->
+        <TextBlock Text="{l:T settings.noWindowsPleaseCreate}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="13" Margin="0,8,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding NoRowsVisible}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </StackPanel>
+</UserControl>
