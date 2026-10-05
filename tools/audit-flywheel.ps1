@@ -184,7 +184,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     # 窗口取 7 天：审计每周一跑一次，每起违规正好浮出来一次；再放宽只会把同一批
     # 历史违规反复报，把其它检查项挤出报告。
     $since = (Get-Date).ToUniversalTime().AddDays(-7)
-    $redMerged = @(); $halfBaked = @(); $noCI = @()
+    $redMerged = @(); $halfBaked = @(); $noCI = @(); $billingMerged = @()
     foreach ($pr in $mergedPRs) {
       try {
         $at = [datetime]$pr.mergedAt
@@ -201,7 +201,29 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         }
         $failed = @($latest | Where-Object { $_.conclusion -in @('FAILURE', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE') })
         if ($failed.Count -gt 0) {
-            $redMerged += "#$($pr.number)（$(($failed | ForEach-Object { "$($_.name):$($_.conclusion)" }) -join '/')）"
+            # 区分「真红灯」与「计费假红」：计费故障时 job 从未启动（0 步、瞬败），
+            # 真实构建/测试失败至少执行了多个 step、耗时数十秒到数分钟。
+            # 耗时 <30s 做初筛（排队延迟可达 ~20s），再用 steps=0 确认（避免启发式误判）。
+            $envFail = @(); $realFail = @()
+            foreach ($f in $failed) {
+                $dur = ([datetime]$f.completedAt) - ([datetime]$f.startedAt)
+                if ($dur.TotalSeconds -lt 30) { $envFail += $f } else { $realFail += $f }
+            }
+            $isBilling = $false
+            if ($envFail.Count -gt 0 -and $realFail.Count -eq 0) {
+                $jobId = ([regex]::Match(($envFail[0].detailsUrl -as [string]), '/job/(\d+)')).Groups[1].Value
+                if ($jobId) {
+                    $stepCount = (gh api repos/$Repo/actions/jobs/$jobId --jq '.steps | length' 2>$null | Out-String).Trim()
+                    if ($stepCount -eq '0') { $isBilling = $true }
+                } else {
+                    $isBilling = $true  # 取不到 job ID 时按耗时启发式归类
+                }
+            }
+            if ($isBilling) {
+                $billingMerged += "#$($pr.number)（$(($envFail | ForEach-Object { $_.name }) -join '/')）"
+            } else {
+                $redMerged += "#$($pr.number)（$(($failed | ForEach-Object { "$($_.name):$($_.conclusion)" }) -join '/')）"
+            }
         }
       } catch {
         # 单条脏数据（实测：合并落库瞬间 statusCheckRollup 处于竞态中间态，字段偶发被数组包装）
@@ -211,6 +233,10 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
     # 按类聚合而不是一个 PR 一条：一次审计掉出二十条同质 finding 会把报告淹掉，
     # 而它们要的动作是同一个（改合并习惯 + 上分支保护）。
+    if ($billingMerged.Count -gt 0) {
+        $findings.Add("$($billingMerged.Count) 个 PR 因 CI 计费故障导致假红合并（$($billingMerged -join '，')）——job 从未启动（0 步/瞬败），非真实红灯；先修复计费再谈合并纪律")
+        $suggestions.Add("管理员在 GitHub Settings → Billing & plans 修复付款后重跑失败 workflow；在此之前 B11 红灯/未跑完统计含此环境性噪声")
+    }
     if ($redMerged.Count -gt 0) {
         $findings.Add("$($redMerged.Count) 个 PR 带着红灯合并（$($redMerged -join '，')）——红灯先消费（修复/重跑/记录原因），不得合并")
     }
