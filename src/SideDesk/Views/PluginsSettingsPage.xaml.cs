@@ -49,10 +49,6 @@ public partial class PluginsSettingsPage : UserControl
     /// <summary>供宿主设置窗口调用（导航到本页时触发刷新）</summary>
     public PluginSettingsViewModel ViewModel => _viewModel;
 
-    /// <summary>插件启停/删除后即时重渲染所有主窗口的原生面板（禁用即显示「插件未加载」，启用即加载 UI）</summary>
-    private static void RefreshHostPanels()
-    {
-        foreach (Window window in Application.Current.Windows)
-            if (window is MainWindow mw) mw.RefreshNativePanels();
-    }
+    /// <summary>插件启停/删除后即时重渲染所有主窗口的原生面板</summary>
+    private static void RefreshHostPanels() => MainWindow.RefreshAllNativePanels();
 }

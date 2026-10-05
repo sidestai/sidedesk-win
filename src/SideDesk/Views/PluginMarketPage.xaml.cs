@@ -35,10 +35,6 @@ public partial class PluginMarketPage : UserControl
     /// <summary>供宿主窗口调用</summary>
     public PluginMarketViewModel ViewModel => _viewModel;
 
-    /// <summary>安装/卸载后即时重渲染所有主窗口的原生面板（与 PluginsSettingsPage 同口径）</summary>
-    private static void RefreshHostPanels()
-    {
-        foreach (Window window in Application.Current.Windows)
-            if (window is MainWindow mw) mw.RefreshNativePanels();
-    }
+    /// <summary>安装/卸载后即时重渲染所有主窗口的原生面板</summary>
+    private static void RefreshHostPanels() => MainWindow.RefreshAllNativePanels();
 }
