@@ -544,7 +544,7 @@ namespace SideDesk
             if (string.IsNullOrEmpty(modelId))
                 modelId = modelInfo.DefaultModelId;
 
-            string url = apiBase + "/v1/chat/completions";
+            string url = AIConfigManager.BuildChatCompletionsUrl(apiBase);
             // 注册表生效时（已登录）用服务端清单，否则内置工具（隐私模式）
             var tools = McpToolRegistryService.GetActiveToolDefinitions();
 
@@ -651,7 +651,7 @@ namespace SideDesk
             if (string.IsNullOrEmpty(modelId))
                 modelId = modelInfo.DefaultModelId;
 
-            string url = apiBase + "/v1/chat/completions";
+            string url = AIConfigManager.BuildChatCompletionsUrl(apiBase);
             Framework.RuntimeLog.Debug($"[AIChat] CallApiAsync request: POST {url}, model: {modelId}");
 
             var requestBody = new
