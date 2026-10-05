@@ -38,9 +38,9 @@ namespace SideDesk.Controls
                 Tag = PreviewPlaceholderTag,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMuted"),
                 Visibility = Visibility.Collapsed,   // 中性态：只有"预览准备中"这一段才显示
             };
+            UI.Yaml.UiTokens.SetBrush(_previewPlaceholder, TextBlock.ForegroundProperty, "text.muted");
             return _previewPlaceholder;
         }
 
