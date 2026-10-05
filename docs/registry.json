@@ -945,6 +945,24 @@
       "docRef": "docs/plugins.md"
     },
     {
+      "name": "PluginMarketCatalog",
+      "file": "src/SideDesk/Services/Plugins/PluginMarketCatalog.cs",
+      "summary": "市场目录信封（= market-index.json 同构）：Parse/Merge/Filter/ComputeState 纯函数",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginMarketCatalogEntry",
+      "file": "src/SideDesk/Services/Plugins/PluginMarketCatalog.cs",
+      "summary": "市场条目模型：id/name/version/sha256/minHostVersion/permissions 等，与 market-index.json 字段对齐",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PluginVersion",
+      "file": "src/SideDesk/Services/Plugins/PluginVersion.cs",
+      "summary": "宽松语义化版本比较：按 . 分段取前 3 段数字，忽略预发布/构建后缀",
+      "docRef": "docs/plugins.md"
+    },
+    {
       "name": "QuickGroupUIService",
       "file": "src/SideDesk/Services/QuickGroupUIService.cs",
       "summary": "快捷项/分组 UI 管理服务 负责构建分组UI、项按钮、拖拽排序、打开/关闭窗口等",
