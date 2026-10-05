@@ -198,6 +198,19 @@ namespace SideDesk.Models
             return SupportedModels.Find(m => m.Id == config.SelectedModelId) ?? SupportedModels[0];
         }
 
+        /// <summary>
+        /// 构造 OpenAI 兼容 chat/completions 端点（fixes #293）：base 末尾已带版本段（/v1、/v2、/v3、/v1beta 等）
+        /// 时只补 /chat/completions，否则补默认的 /v1/chat/completions。全链路统一入口，避免各调用点
+        /// 对已含版本的 base 重复拼出 /v1/v1（kimi/hunyuan/glm/doubao 等曾因此请求失败）。
+        /// </summary>
+        public static string BuildChatCompletionsUrl(string apiBaseUrl)
+        {
+            string b = (apiBaseUrl ?? string.Empty).TrimEnd('/');
+            if (System.Text.RegularExpressions.Regex.IsMatch(b, @"/v\d+[A-Za-z]*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                return b + "/chat/completions";
+            return b + "/v1/chat/completions";
+        }
+
         /// <summary>旧版单 Key 迁移：视为属于当时选中的服务商</summary>
         private static void MigrateLegacyKey(AIConfig config)
         {

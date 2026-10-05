@@ -77,7 +77,7 @@ public sealed class VoicePolishLlmClient
             var cfg = Models.AIConfigManager.GetConfig();
             var apiKey = Models.AIConfigManager.GetApiKeyFor(model.Id);
             var modelId = string.IsNullOrEmpty(cfg.CustomModelId) ? model.DefaultModelId : cfg.CustomModelId;
-            var url = model.ApiBaseUrl.TrimEnd('/') + "/v1/chat/completions";
+            var url = Models.AIConfigManager.BuildChatCompletionsUrl(model.ApiBaseUrl);
 
             var systemPrompt = Framework.Tuning.Prompt("voice-polish", FallbackPrompt);
             var body = new

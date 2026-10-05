@@ -322,7 +322,7 @@ namespace SideDesk.Services
             }
             catch { /* 非法 JSON 原样转发，由上游报错 */ }
 
-            var url = modelInfo.ApiBaseUrl.TrimEnd('/') + "/v1/chat/completions";
+            var url = AIConfigManager.BuildChatCompletionsUrl(modelInfo.ApiBaseUrl);
             Framework.RuntimeLog.Debug($"[HttpServer] AI Chat forward: POST {url}");
 
             HttpResponseMessage upResp;
