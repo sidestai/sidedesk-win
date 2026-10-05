@@ -1,5 +1,6 @@
 {
   "de": {
+    "common.notes": "Notizen",
     "dsh.notInstalled": "Nicht installiert",
     "dsh.running": "Läuft",
     "nativePanel.dashboardTplRefHint": "Dieses Dashboard verwendet die Vorlage „{0}“ mit {1} Datenpunkt(en). Punkte folgen der Vorlage; Bearbeitung unter Einstellungen → Datenvorlagen.",
@@ -249,6 +250,9 @@
     "nativePanel.voiceScanWithPhone": "Mit Telefon scannen und verbinden",
     "nativePanel.voiceWaitingPhone": "Warte auf Telefon-Scan…",
     "nativePanel.wpfAccelerationUnavailable": "Die WPF-Hardwarebeschleunigung ist nicht verfügbar (möglicherweise ein GPU-Treiberproblem); die Oberfläche wurde automatisch auf Software-Rendering umgestellt. Falls Dialoginhalte weiterhin leer sind, aktivieren Sie unter Einstellungen → Allgemein den „Software-Rendering-Modus“ und starten Sie die App neu.",
+    "notes.addNote": "+ Notiz hinzufügen",
+    "notes.deleteNote": "Notiz löschen",
+    "notes.noNotesClick": "(Noch keine Notizen, zum Hinzufügen klicken)",
     "notification.typeReplyPlaceholder": "Antwort eingeben ...",
     "settings.addFriendEmoji": "➕ Freund hinzufügen",
     "settings.addMultiProfile": "Mehrfachinstanz-Profil",
@@ -469,6 +473,7 @@
     "nativePanel.cardDeclFailed": "Karte {0}: Deklaration nicht verfügbar"
   },
   "es": {
+    "common.notes": "Notas",
     "dsh.notInstalled": "No instalado",
     "dsh.running": "En ejecución",
     "nativePanel.dashboardTplRefHint": "Este panel usa la plantilla «{0}» con {1} punto(s) de datos. Los puntos siguen la plantilla; edítelos en Ajustes → Plantillas de datos.",
@@ -718,6 +723,9 @@
     "nativePanel.voiceScanWithPhone": "Conectar escaneando con el teléfono",
     "nativePanel.voiceWaitingPhone": "Esperando escaneo del teléfono…",
     "nativePanel.wpfAccelerationUnavailable": "La aceleración de hardware de WPF no está disponible (posible problema del controlador de GPU); la interfaz pasó automáticamente al renderizado por software. Si el contenido de los diálogos sigue en blanco, activa el «Modo de renderizado por software» en Configuración → General y reinicia la aplicación.",
+    "notes.addNote": "+ Añadir nota",
+    "notes.deleteNote": "Eliminar nota",
+    "notes.noNotesClick": "(Aún no hay notas, haz clic para añadir)",
     "notification.typeReplyPlaceholder": "Escribe una respuesta...",
     "settings.addFriendEmoji": "➕ Añadir amigo",
     "settings.addMultiProfile": "Perfil de multiinstancia",
@@ -938,6 +946,7 @@
     "nativePanel.cardDeclFailed": "Tarjeta {0}: declaración no disponible"
   },
   "fr": {
+    "common.notes": "Notes",
     "dsh.notInstalled": "Non installé",
     "dsh.running": "En cours d'exécution",
     "nativePanel.dashboardTplRefHint": "Ce tableau de bord utilise le modèle « {0} » avec {1} point(s) de données. Les points suivent le modèle ; modifiez-les dans Paramètres → Modèles de données.",
@@ -1187,6 +1196,9 @@
     "nativePanel.voiceScanWithPhone": "Connecter en scannant avec le téléphone",
     "nativePanel.voiceWaitingPhone": "En attente du scan du téléphone…",
     "nativePanel.wpfAccelerationUnavailable": "L'accélération matérielle de WPF est indisponible (problème possible de pilote GPU) ; l'interface est automatiquement passée au rendu logiciel. Si le contenu des boîtes de dialogue est toujours vide, activez le « Mode de rendu logiciel » dans Paramètres → Général et redémarrez l'application.",
+    "notes.addNote": "+ Ajouter une note",
+    "notes.deleteNote": "Supprimer la note",
+    "notes.noNotesClick": "(Aucune note, cliquez pour ajouter)",
     "notification.typeReplyPlaceholder": "Saisissez une réponse...",
     "settings.addFriendEmoji": "➕ Ajouter un ami",
     "settings.addMultiProfile": "Profil multi-instance",
@@ -1407,6 +1419,7 @@
     "nativePanel.cardDeclFailed": "Carte {0} : déclaration indisponible"
   },
   "it": {
+    "common.notes": "Note",
     "dsh.notInstalled": "Non installato",
     "dsh.running": "In esecuzione",
     "nativePanel.dashboardTplRefHint": "Questa dashboard usa il modello \"{0}\" con {1} punti dati. I punti seguono il modello; modificali in Impostazioni → Modelli dati.",
@@ -1656,6 +1669,9 @@
     "nativePanel.voiceScanWithPhone": "Connetti scansionando con il telefono",
     "nativePanel.voiceWaitingPhone": "In attesa della scansione del telefono…",
     "nativePanel.wpfAccelerationUnavailable": "L'accelerazione hardware di WPF non è disponibile (possibile problema del driver GPU); l'interfaccia è passata automaticamente al rendering software. Se il contenuto delle finestre è ancora vuoto, prova ad attivare la «Modalità rendering software» in Impostazioni → Generale e riavvia l'app.",
+    "notes.addNote": "+ Aggiungi nota",
+    "notes.deleteNote": "Elimina nota",
+    "notes.noNotesClick": "(Nessuna nota, fai clic per aggiungere)",
     "notification.typeReplyPlaceholder": "Digita una risposta...",
     "settings.addFriendEmoji": "➕ Aggiungi amico",
     "settings.addMultiProfile": "Profilo multi-istanza",
@@ -1876,6 +1892,7 @@
     "nativePanel.cardDeclFailed": "Scheda {0}: dichiarazione non disponibile"
   },
   "ja": {
+    "common.notes": "メモ",
     "dsh.notInstalled": "未インストール",
     "dsh.running": "実行中",
     "nativePanel.dashboardTplRefHint": "このダッシュボードはテンプレート「{0}」（データポイント {1} 個）を参照します。ポイントはテンプレートに従い、変更は 設定 → データテンプレート で行ってください。",
@@ -2125,6 +2142,9 @@
     "nativePanel.voiceScanWithPhone": "スマホでスキャンして接続",
     "nativePanel.voiceWaitingPhone": "スマホのスキャンを待機中…",
     "nativePanel.wpfAccelerationUnavailable": "WPF ハードウェアアクセラレーションが利用できません（GPU ドライバーの問題の可能性）。インターフェースは自動的にソフトウェアレンダリングに切り替えられました。ポップアップの内容が依然空白の場合は、 設定 → 一般 で「ソフトウェアレンダリングモード」を有効にしてアプリを再起動してください。",
+    "notes.addNote": "+ メモを追加",
+    "notes.deleteNote": "メモを削除",
+    "notes.noNotesClick": "(メモはまだありません。クリックして追加)",
     "notification.typeReplyPlaceholder": "返信を入力...",
     "settings.addFriendEmoji": "➕ フレンドを追加",
     "settings.addMultiProfile": "マルチインスタンスProfile",
@@ -2345,6 +2365,7 @@
     "nativePanel.cardDeclFailed": "カード {0} の宣言を利用できません"
   },
   "ko": {
+    "common.notes": "메모",
     "dsh.notInstalled": "설치되지 않음",
     "dsh.running": "실행 중",
     "nativePanel.dashboardTplRefHint": "이 대시보드는 템플릿 \"{0}\"(데이터 포인트 {1}개)을 참조합니다. 포인트는 템플릿을 따르며, 수정은 설정 → 데이터 템플릿에서 하세요.",
@@ -2594,6 +2615,9 @@
     "nativePanel.voiceScanWithPhone": "휴대폰으로 스캔해 연결",
     "nativePanel.voiceWaitingPhone": "휴대폰 스캔 대기 중…",
     "nativePanel.wpfAccelerationUnavailable": "WPF 하드웨어 가속을 사용할 수 없습니다 (GPU 드라이버 문제일 수 있음). 인터페이스가 자동으로 소프트웨어 렌더링으로 전환되었습니다. 팝업 내용이 여전히 비어 있으면 설정 → 일반에서 “소프트웨어 렌더링 모드”를 켜고 앱을 다시 시작하세요.",
+    "notes.addNote": "+ 메모 추가",
+    "notes.deleteNote": "메모 삭제",
+    "notes.noNotesClick": "(메모가 없습니다. 클릭하여 추가)",
     "notification.typeReplyPlaceholder": "답장 입력...",
     "settings.addFriendEmoji": "➕ 친구 추가",
     "settings.addMultiProfile": "다중 인스턴스 프로필",
@@ -2814,6 +2838,7 @@
     "nativePanel.cardDeclFailed": "카드 {0}의 선언을 사용할 수 없습니다"
   },
   "pl": {
+    "common.notes": "Notatki",
     "dsh.notInstalled": "Nie zainstalowano",
     "dsh.running": "Uruchomiono",
     "nativePanel.dashboardTplRefHint": "Ten pulpit używa szablonu „{0}” z {1} punktami danych. Punkty pochodzą z szablonu; edytuj w Ustawienia → Szablony danych.",
@@ -3063,6 +3088,9 @@
     "nativePanel.voiceScanWithPhone": "Połącz, skanując telefonem",
     "nativePanel.voiceWaitingPhone": "Czekam na skan telefonu…",
     "nativePanel.wpfAccelerationUnavailable": "Sprzętowe przyspieszanie WPF jest niedostępne (możliwy problem ze sterownikiem GPU); interfejs automatycznie przeszedł na renderowanie programowe. Jeśli zawartość okien jest nadal pusta, włącz „Tryb renderowania programowego” w Ustawienia → Ogólne i uruchom aplikację ponownie.",
+    "notes.addNote": "+ Dodaj notatkę",
+    "notes.deleteNote": "Usuń notatkę",
+    "notes.noNotesClick": "(Brak notatek, kliknij, aby dodać)",
     "notification.typeReplyPlaceholder": "Wpisz odpowiedź...",
     "settings.addFriendEmoji": "➕ Dodaj znajomego",
     "settings.addMultiProfile": "Profil wieloinstancyjny",
@@ -3283,6 +3311,7 @@
     "nativePanel.cardDeclFailed": "Karta {0}: deklaracja niedostępna"
   },
   "pt-BR": {
+    "common.notes": "Notas",
     "dsh.notInstalled": "Não instalado",
     "dsh.running": "Em execução",
     "nativePanel.dashboardTplRefHint": "Este painel usa o modelo \"{0}\" com {1} ponto(s) de dados. Os pontos seguem o modelo; edite em Configurações → Modelos de dados.",
@@ -3532,6 +3561,9 @@
     "nativePanel.voiceScanWithPhone": "Conecte escaneando com o telefone",
     "nativePanel.voiceWaitingPhone": "Aguardando escaneamento do telefone…",
     "nativePanel.wpfAccelerationUnavailable": "A aceleração de hardware do WPF não está disponível (possível problema de driver de GPU); a interface passou automaticamente para a renderização por software. Se o conteúdo das janelas continuar em branco, ative o “Modo de renderização por software” em Configurações → Geral e reinicie o aplicativo.",
+    "notes.addNote": "+ Adicionar nota",
+    "notes.deleteNote": "Excluir nota",
+    "notes.noNotesClick": "(Nenhuma nota ainda, clique para adicionar)",
     "notification.typeReplyPlaceholder": "Digite uma resposta...",
     "settings.addFriendEmoji": "➕ Adicionar amigo",
     "settings.addMultiProfile": "Perfil de multi-instância",
@@ -3752,6 +3784,7 @@
     "nativePanel.cardDeclFailed": "Cartão {0}: declaração indisponível"
   },
   "ru": {
+    "common.notes": "Заметки",
     "dsh.notInstalled": "Не установлено",
     "dsh.running": "Выполняется",
     "nativePanel.dashboardTplRefHint": "Этот дашборд ссылается на шаблон «{0}» с {1} точками данных. Точки следуют шаблону; изменение — в Настройки → Шаблоны данных.",
@@ -4001,6 +4034,9 @@
     "nativePanel.voiceScanWithPhone": "Подключитесь, отсканировав телефоном",
     "nativePanel.voiceWaitingPhone": "Ожидание сканирования телефоном…",
     "nativePanel.wpfAccelerationUnavailable": "Аппаратное ускорение WPF недоступно (возможно, проблема с драйвером GPU); интерфейс автоматически переведён на программный рендеринг. Если содержимое окон всё ещё пустое, включите «Программный режим рендеринга» в Настройки → Общие и перезапустите приложение.",
+    "notes.addNote": "+ Добавить заметку",
+    "notes.deleteNote": "Удалить заметку",
+    "notes.noNotesClick": "(Заметок пока нет, нажмите, чтобы добавить)",
     "notification.typeReplyPlaceholder": "Введите ответ...",
     "settings.addFriendEmoji": "➕ Добавить друга",
     "settings.addMultiProfile": "Профиль мульти-инстанса",
@@ -4221,6 +4257,7 @@
     "nativePanel.cardDeclFailed": "Карточка {0}: объявление недоступно"
   },
   "tr": {
+    "common.notes": "Notlar",
     "dsh.notInstalled": "Yüklü değil",
     "dsh.running": "Çalışıyor",
     "nativePanel.dashboardTplRefHint": "Bu pano, {1} veri noktalı \"{0}\" şablonunu kullanır. Noktalar şablonu takip eder; düzenlemek için Ayarlar → Veri Şablonları.",
@@ -4470,6 +4507,9 @@
     "nativePanel.voiceScanWithPhone": "Telefonla tarayarak bağlan",
     "nativePanel.voiceWaitingPhone": "Telefon taraması bekleniyor…",
     "nativePanel.wpfAccelerationUnavailable": "WPF donanım hızlandırması kullanılamıyor (GPU sürücü sorunu olabilir); arayüz otomatik olarak yazılımsal işlemeye geçti. Pencere içeriği hâlâ boşsa, Ayarlar → Genel bölümünde “Yazılımsal İşleme Modu”nu etkinleştirip uygulamayı yeniden başlatmayı deneyin.",
+    "notes.addNote": "+ Not ekle",
+    "notes.deleteNote": "Notu sil",
+    "notes.noNotesClick": "(Henüz not yok, eklemek için tıklayın)",
     "notification.typeReplyPlaceholder": "Yanıt yazın...",
     "settings.addFriendEmoji": "➕ Arkadaş Ekle",
     "settings.addMultiProfile": "Çoklu Örnek Profili",
@@ -4786,6 +4826,7 @@
     "common.joinTeam": "加入團隊",
     "common.max": "最大值",
     "common.min": "最小值",
+    "common.notes": "記事",
     "common.originalFileName": "原始檔案名",
     "common.originalPath": "原始路徑",
     "common.reply": "回覆",
@@ -4931,6 +4972,9 @@
     "nativePanel.voiceScanWithPhone": "用手機掃碼連線",
     "nativePanel.voiceWaitingPhone": "等待手機掃碼…",
     "nativePanel.wpfAccelerationUnavailable": "偵測到 WPF 硬體加速不可用（可能是顯示卡驅動問題），介面已自動降級為軟體繪製。若快顯視窗內容仍空白，可嘗試在 設定 → 一般 中開啟「軟體繪製模式」後重新啟動應用程式。",
+    "notes.addNote": "+ 新增記事",
+    "notes.deleteNote": "刪除記事",
+    "notes.noNotesClick": "(尚無記事，點擊新增)",
     "notification.typeReplyPlaceholder": "輸入回覆內容...",
     "settings.addFriendEmoji": "➕ 新增好友",
     "settings.addMultiProfile": "多開Profile",

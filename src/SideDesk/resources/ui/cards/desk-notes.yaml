@@ -2,9 +2,9 @@ schema: sideui/v1
 id: desk-notes
 title: "@common.notes"
 category: interactive
-# 记事卡片：与 sticky-notes 同构的 Markdown 笔记，独立数据源。
-# 行视觉由 DeskNoteBoardNode 自绘；宿主行为（点击打开编辑器、删除、右键菜单）
-# 由 NativeModePanel.DeskNoteCard.cs 按位置 Wire。
+# Notes card: a Markdown note list isomorphic to sticky-notes, with its own data source.
+# Row visuals are drawn by DeskNoteBoardNode; host behaviour (click to open the editor,
+# delete, context menu) is wired per row in NativeModePanel.DeskNoteCard.cs.
 body:
   type: DeskNoteBoard
   props:

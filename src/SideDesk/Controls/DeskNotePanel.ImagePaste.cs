@@ -1,9 +1,11 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SideDesk.Services;
+using SideDesk.UI.Yaml;
 
 namespace SideDesk.Controls
 {
@@ -13,7 +15,7 @@ namespace SideDesk.Controls
         /// <summary>构建记事编辑框：含三连击选段与图片粘贴 / 拖入接线。</summary>
         private void BuildEditorBox()
         {
-            _contentBox = new TextBox
+            var box = new TextBox
             {
                 Text = _currentNote?.Content ?? "",
                 AcceptsReturn = true,
@@ -21,13 +23,14 @@ namespace SideDesk.Controls
                 TextWrapping = TextWrapping.Wrap,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Padding = new Thickness(12),
-                FontSize = Framework.AppSettings.Instance.FS(14),
+                FontSize = UiTokens.Font("bodyPlus", 14),
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                CaretBrush = (Brush)Application.Current.FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Stretch
             };
+            UiTokens.SetBrush(box, Control.ForegroundProperty, "text.main");
+            UiTokens.SetBrush(box, TextBoxBase.CaretBrushProperty, "text.main");
+            _contentBox = box;
             Framework.TripleClickSelect.Enable(_contentBox);
             WireImagePasteHandlers();
         }
@@ -58,7 +61,7 @@ namespace SideDesk.Controls
             {
                 Framework.RuntimeLog.Warn("DeskNoteMarkdown", $"记事粘贴图片失败: {ex.Message}");
                 e.CancelCommand();
-                ThemedMessageBox.Show(_dialog, Framework.Lang.T("notes.pasteImageFailed"), Framework.Lang.T("common.error"));
+                ThemedMessageBox.Show(_dialog, Framework.Lang.T("sticky.pasteImageFailed"), Framework.Lang.T("common.error"));
             }
         }
 
@@ -104,7 +107,7 @@ namespace SideDesk.Controls
             catch (Exception ex)
             {
                 Framework.RuntimeLog.Warn("DeskNoteMarkdown", $"记事拖入图片失败: {ex.Message}");
-                ThemedMessageBox.Show(_dialog, Framework.Lang.T("notes.pasteImageFailed"), Framework.Lang.T("common.error"));
+                ThemedMessageBox.Show(_dialog, Framework.Lang.T("sticky.pasteImageFailed"), Framework.Lang.T("common.error"));
             }
         }
 

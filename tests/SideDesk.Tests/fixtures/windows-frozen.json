@@ -105,12 +105,25 @@
               "Id": "sd-id",
               "ServerId": "sd-serverid",
               "Type": 1
+            },
+            {
+              "Id": "sd-id",
+              "ServerId": "sd-serverid",
+              "Type": 25
             }
           ],
           "IsExpanded": true,
           "GroupBGColor": "sd-groupbgcolor",
           "BGColor": "sd-bgcolor",
           "StickyNotes": [
+            {
+              "Id": "sd-id",
+              "Content": "sd-content",
+              "CreatedAt": "2026-05-06T07:08:09",
+              "UpdatedAt": "2026-05-06T07:08:09"
+            }
+          ],
+          "DeskNotes": [
             {
               "Id": "sd-id",
               "Content": "sd-content",
