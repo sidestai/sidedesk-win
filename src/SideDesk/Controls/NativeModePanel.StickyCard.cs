@@ -45,7 +45,13 @@ public partial class NativeModePanel
 
         // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ ordered[i]）
         for (var i = 0; i < board.Rows.Count && i < ordered.Count; i++)
-            WireStickyRow(item, ordered[i], board.Rows[i].Row, board.Rows[i].Delete);
+            WireStickyRow(item, ordered[i], board.Rows[i].Row, board.Rows[i].Delete, board.Rows[i].Pin);
+
+        // 启动/重绘恢复钉选（issue #300）：对所有已钉选便签重开桌面悬浮窗。
+        // Open 幂等（已开只刷新回调与内容），故每次 RenderPanels 无脑重放也安全。
+        foreach (var n in ordered)
+            if (n.Pinned)
+                Services.StickyDesktopService.Open(n, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(n));
 
         // 空态：点击提示直接新建（与旧实现同点 —— 编辑模式下也可点）
         UIElement content = view.Element;
@@ -72,8 +78,8 @@ public partial class NativeModePanel
             CardCtx.IsEditMode ? null : () => AddStickyNote(item));
     }
 
-    /// <summary>一行便签的宿主行为：点击打开编辑器、✕ 删除、右键菜单（删除便签 / 隐藏外框）</summary>
-    private void WireStickyRow(PanelItem item, StickyNote note, FrameworkElement row, Button delete)
+    /// <summary>一行便签的宿主行为：点击打开编辑器、✕ 删除、钉选切换、右键菜单（删除便签 / 隐藏外框）</summary>
+    private void WireStickyRow(PanelItem item, StickyNote note, FrameworkElement row, Button delete, Button pin)
     {
         var noteMenu = new ContextMenu();
         var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("common.deleteStickyNote") };
@@ -106,10 +112,38 @@ public partial class NativeModePanel
             RemoveStickyNote(item, note);
             e.Handled = true;
         };
+
+        // 钉选切换（issue #300）：选中 → 桌面弹出黄色便签悬浮窗；取消 → 关闭。与 ✕ 同点：Handled 防冒泡开编辑器
+        pin.Click += (_, e) =>
+        {
+            ToggleStickyPin(note);
+            e.Handled = true;
+        };
+    }
+
+    /// <summary>切换某便签的钉选态：开/关桌面悬浮窗并落盘，整卡重绘以刷新切换按钮视觉。</summary>
+    private void ToggleStickyPin(StickyNote note)
+    {
+        note.Pinned = !note.Pinned;
+        if (note.Pinned)
+            Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(note));
+        else
+            Services.StickyDesktopService.Close(note.Id);
+        CardCtx.ConfigManager?.Save();
+        RenderPanels();
+    }
+
+    /// <summary>用户在桌面悬浮窗内点 ✕ 关窗的回调：取消钉选、落盘、整卡重绘（同步切换按钮视觉）。</summary>
+    private void UnpinSticky(StickyNote note)
+    {
+        note.Pinned = false;
+        CardCtx.ConfigManager?.Save();
+        RenderPanels();
     }
 
     private void RemoveStickyNote(PanelItem item, StickyNote note)
     {
+        Services.StickyDesktopService.Close(note.Id);   // 便签删除前先关掉它的桌面悬浮窗（issue #300）
         item.StickyNotes?.RemoveAll(n => n.Id == note.Id);
         CardCtx.ConfigManager?.Save();
         RenderPanels();
