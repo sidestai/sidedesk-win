@@ -32,7 +32,7 @@ namespace SideDesk.Models
             get
             {
                 if (string.IsNullOrWhiteSpace(Content))
-                    return Framework.Lang.T("notes.empty");
+                    return Framework.Lang.T("sticky.empty");
                 string firstLine = Content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                     .FirstOrDefault() ?? "";
                 return firstLine.Length > 30 ? firstLine.Substring(0, 30) + "…" : firstLine;

@@ -306,5 +306,9 @@
   "Access Key ID": { "key": "settings.s3AccessKeyId", "en": "Access Key ID" },
   "Secret Access Key": { "key": "settings.s3SecretKey", "en": "Secret Access Key" },
   "会话令牌（可选）": { "key": "settings.s3SessionToken", "en": "Session token (optional)" },
-  "存储根前缀（可选）": { "key": "settings.s3Prefix", "en": "Root prefix (optional)" }
+  "存储根前缀（可选）": { "key": "settings.s3Prefix", "en": "Root prefix (optional)" },
+  "记事": { "key": "common.notes", "en": "Notes" },
+  "+ 添加记事": { "key": "notes.addNote", "en": "+ Add note" },
+  "删除记事": { "key": "notes.deleteNote", "en": "Delete note" },
+  "(暂无记事，点击添加)": { "key": "notes.noNotesClick", "en": "(No notes yet, click to add)" }
 }

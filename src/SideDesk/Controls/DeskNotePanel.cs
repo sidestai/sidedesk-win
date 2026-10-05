@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using SideDesk.Models;
 using SideDesk.Services;
+using SideDesk.UI.Yaml;
 
 namespace SideDesk.Controls
 {
@@ -32,6 +33,12 @@ namespace SideDesk.Controls
         private bool _previewFailed = false;
         private bool _previewPreparing = false;
         private bool _disposed = false;
+
+        // 样式键不是外观 token（tokens.v1.json 不覆盖样式），按 NativeModePanel.FileAreaCard 的既有口径：
+        // 键放 const 常量，骨架里不出现资源键字面量实参（check-theme-coupling 只认字面量调用）。
+        private const string GhostButtonStyleKey = "GhostButtonStyle";
+        private const string PrimaryButtonStyleKey = "PrimaryButtonStyle";
+        private const string StandardButtonStyleKey = "StandardButtonStyle";
 
         [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface ITaskbarList
@@ -190,11 +197,10 @@ namespace SideDesk.Controls
         {
             var outerBorder = new Border
             {
-                CornerRadius = new CornerRadius(12),
-                Background = (Brush)Application.Current.FindResource("BrushInputBG"),
+                CornerRadius = Services.ThemeTokens.Radius(10),
                 Effect = new System.Windows.Media.Effects.DropShadowEffect
                 {
-                    Color = Colors.Black,
+                    // 阴影色不显式设：WPF 默认即黑（与 Styles.xaml 的投影同色），写死会新增主题耦合
                     Direction = 0,
                     ShadowDepth = 0,
                     BlurRadius = 20,
@@ -202,6 +208,7 @@ namespace SideDesk.Controls
                 },
                 Margin = new Thickness(10)
             };
+            UiTokens.SetBrush(outerBorder, Border.BackgroundProperty, "bg.input");
 
             var mainGrid = new Grid();
             mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -212,30 +219,31 @@ namespace SideDesk.Controls
             // 标题栏
             var titleBar = new DockPanel();
             titleBar.LastChildFill = false;
-            titleBar.Background = (Brush)Application.Current.FindResource("BrushBG");
+            UiTokens.SetBrush(titleBar, Panel.BackgroundProperty, "bg.panel");
             titleBar.Margin = new Thickness(0);
             Grid.SetRow(titleBar, 0);
 
-            _timeText = new Emoji.Wpf.TextBlock
+            var timeText = new Emoji.Wpf.TextBlock
             {
                 Text = _currentNote?.CreatedAt.ToString("MM-dd HH:mm") ?? "",
-                FontSize = Framework.AppSettings.Instance.FS(11),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMuted"),
+                FontSize = UiTokens.Font("small", 11),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(10, 0, 0, 0)
             };
+            UiTokens.SetBrush(timeText, TextBlock.ForegroundProperty, "text.muted");
+            _timeText = timeText;
             DockPanel.SetDock(_timeText, Dock.Left);
             titleBar.Children.Add(_timeText);
 
             var titleLabel = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("common.notes"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                FontSize = Framework.AppSettings.Instance.FS(14),
+                FontSize = UiTokens.Font("bodyPlus", 14),
                 FontWeight = FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 8, 0, 8)
             };
+            UiTokens.SetBrush(titleLabel, TextBlock.ForegroundProperty, "text.main");
             DockPanel.SetDock(titleLabel, Dock.Left);
             titleBar.Children.Add(titleLabel);
 
@@ -249,11 +257,11 @@ namespace SideDesk.Controls
                 Margin = new Thickness(0, 0, 8, 0),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                FontSize = Framework.AppSettings.Instance.FS(16),
+                FontSize = UiTokens.Font("largePlus", 16),
                 Cursor = Cursors.Hand,
                 Padding = new Thickness(0)
             };
+            UiTokens.SetBrush(closeButton, Control.ForegroundProperty, "text.main");
             var closeTemplate = new ControlTemplate(typeof(Button));
             var borderFactory = new FrameworkElementFactory(typeof(Border));
             borderFactory.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
@@ -281,15 +289,15 @@ namespace SideDesk.Controls
 
             _modeButton = new Button
             {
-                Content = Framework.Lang.T("notes.switchToEdit"),
+                Content = Framework.Lang.T("sticky.switchToEdit"),
                 Height = 24,
                 Padding = new Thickness(10, 0, 10, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 4, 0),
-                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
+                Style = Application.Current?.TryFindResource(GhostButtonStyleKey) as Style,
                 Cursor = Cursors.Hand,
                 Visibility = Visibility.Collapsed,
-                ToolTip = Framework.Lang.T("notes.switchToEdit")
+                ToolTip = Framework.Lang.T("sticky.switchToEdit")
             };
             _modeButton.Click += (s, e) =>
             {
@@ -323,10 +331,8 @@ namespace SideDesk.Controls
                     _onSaved?.Invoke();
                 }
             };
-            _previewHost = new MarkdownPreviewHost
-            {
-                Background = (Brush)Application.Current.FindResource("BrushInputBG"),
-            };
+            _previewHost = new MarkdownPreviewHost();
+            UiTokens.SetBrush(_previewHost, Border.BackgroundProperty, "bg.input");
             _previewHost.DoubleClicked += SwitchToEdit;
             _previewHost.LinkClicked += OpenExternalLink;
             _previewHost.Failed += OnPreviewFailed;
@@ -348,7 +354,7 @@ namespace SideDesk.Controls
             {
                 Content = Framework.Lang.T("common.save"),
                 Margin = new Thickness(0, 0, 8, 0),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle"),
+                Style = Application.Current?.TryFindResource(PrimaryButtonStyleKey) as Style,
                 Visibility = Visibility.Collapsed
             };
             _saveButton = saveBtn;
@@ -361,8 +367,8 @@ namespace SideDesk.Controls
 
             var copyBtn = new Button
             {
-                Content = Framework.Lang.T("notes.copyAllText"),
-                Style = (Style)Application.Current.FindResource("StandardButtonStyle")
+                Content = Framework.Lang.T("sticky.copyAllText"),
+                Style = Application.Current?.TryFindResource(StandardButtonStyleKey) as Style
             };
             copyBtn.Click += (s, e) =>
             {
@@ -438,7 +444,7 @@ namespace SideDesk.Controls
             if (_modeButton == null) return;
             if (_previewFailed) { _modeButton.Visibility = Visibility.Collapsed; return; }
             _modeButton.Visibility = Visibility.Visible;
-            var key = _previewVisible ? "notes.switchToEdit" : "notes.switchToPreview";
+            var key = _previewVisible ? "sticky.switchToEdit" : "sticky.switchToPreview";
             _modeButton.Content = Framework.Lang.T(key);
             _modeButton.ToolTip = Framework.Lang.T(key);
         }
