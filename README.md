@@ -48,4 +48,4 @@ dotnet run --project src/SideDesk
 
 ## 发布
 
-版本号由 csproj 按构建时间自动生成（`1.0.<天数>.<HHmm>`），Velopack 打包命令模板见 [docs/build.md](docs/build.md)（发布在独立的发布检出目录进行）。
+版本号由 csproj 按构建时间自动生成（`1.0.<天数>.<HHmm>`），Velopack 打包命令模板见 [docs/build.md](docs/build.md)（发布在独立的发布检出目录进行）。重要变更按里程碑记入 [CHANGELOG.md](CHANGELOG.md)。

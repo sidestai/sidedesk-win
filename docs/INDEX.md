@@ -22,6 +22,7 @@
 | [wechat-voice-pipeline.md](wechat-voice-pipeline.md) | 微信语音管线设计 | 微信语音管线改动 |
 | [registry.md](registry.md) + [registry.json](registry.json) | 代码对象注册表：新对象登记流程与 AI 感知入口 | 新增 设置项/服务类/日志分类/环境资源 时 |
 | [file-map.md](file-map.md) | 巨型文件导航、功能入口速查 | 找代码位置 |
+| [../CHANGELOG.md](../CHANGELOG.md) | 更新日志：按里程碑组织的版本迭代记录 | 查某个阶段做过什么、发包前补条目 |
 | [decisions/](decisions/) | ADR 架构决策记录 | 想知道"为什么这么做" |
 | [SideDesk-产品与开发者文档.md](SideDesk-产品与开发者文档.md) | 产品 + 开发者参考：产品形态、组件数据模型、对外 API、插件/后端/构建约定 | 了解产品全貌、对接与二次开发 |
 | [微屏-产品使用手册.md](微屏-产品使用手册.md) | 面向用户的使用手册：安装、界面、模块逐步操作、设置、FAQ（配截图） | 日常怎么用 |
