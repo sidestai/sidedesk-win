@@ -38,6 +38,8 @@ public partial class QuickGroupUIService
             {
                 case PanelType.StickyNotes:
                     return BuildStickyNotesModule(panel, groupId);
+                case PanelType.Notes:
+                    return BuildDeskNotesModule(panel, groupId);
                 case PanelType.Timer:
                     return BuildTimerModule(panel, groupId);
                 case PanelType.Countdown:
@@ -96,10 +98,6 @@ public partial class QuickGroupUIService
 
             return WrapWithThemeBackground(container);
         }
-
-        /// <summary>解析 #RRGGBB 颜色串为画刷（调用点均为固定字面量；解析失败退回透明）</summary>
-        private static Brush ParseBrush(string hex) =>
-            new BrushConverter().ConvertFrom(hex) as Brush ?? Brushes.Transparent;
 
         private FrameworkElement BuildStickyNoteItem(StickyNote note, PanelItem panel)
         {

@@ -31,6 +31,7 @@ namespace SideDesk.Controls
                 Cat("addCard.catBasic",
                     E("group", "common.group", () => AddGroupPanel_Click(this, args)),
                     E("notes", "common.stickyNotes", () => AddStickyNotesPanel_Click(this, args)),
+                    E("edit", "common.notes", () => AddNotesPanel_Click(this, args)),
                     E("folder", "common.fileArea", () => AddFileAreaPanel_Click(this, args))),
                 Cat("addCard.catEfficiency",
                     E("bolt", "common.shortcut", () => AddQuickGroupPanel_Click(this, args)),

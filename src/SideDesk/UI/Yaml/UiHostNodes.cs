@@ -30,6 +30,7 @@ public static partial class UiRenderer
         "PieChart" => RenderPieChart(node, ctx, here),
         "PomodoroTimer" => RenderPomodoroTimer(node, ctx, here),
         "StickyBoard" => RenderStickyBoard(node, ctx, here),
+        "DeskNoteBoard" => RenderDeskNoteBoard(node, ctx, here),
         "TodoBoard" => RenderTodoBoard(node, ctx, here),
         "WebView" => RenderWebView(node, ctx, here),
         "ClipboardBoard" => RenderClipboardBoard(node, ctx, here),
@@ -243,6 +244,21 @@ public static partial class UiRenderer
         return Nodes.StickyBoardNode.Create(notes, editMode);
     }
 
+    /// <summary>记事列表宿主节点：与 RenderStickyBoard 同构。</summary>
+    private static UIElement RenderDeskNoteBoard(UiNode node, Ctx ctx, string here)
+    {
+        var notes = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.DeskNote>>(node, "notes", ctx, here)
+            ?? throw new InvalidOperationException($"{here}.notes 必须是绑定到 List<DeskNote> 的路径（数据源未提供或类型不符）");
+
+        var editMode = false;
+        if (Prop(node, "editMode") is { Length: > 0 } em)
+            editMode = em[0] == '{'
+                ? ctx.Resolve(em[1..^1], out var ev) && string.Equals(ev?.ToString(), "true", StringComparison.Ordinal)
+                : em == "true";
+
+        return Nodes.DeskNoteBoardNode.Create(notes, editMode);
+    }
+
     /// <summary>待办列表宿主节点：items 类型直通（待办原对象），行视觉与行内状态在节点里，每行交互归宿主。</summary>
     private static UIElement RenderTodoBoard(UiNode node, Ctx ctx, string here)
     {
@@ -396,143 +412,280 @@ public static partial class UiRenderer
 
     /// <summary>文件区卡片宿主节点：items 类型直通 + layout / columnCount / editMode 三个结构性参数；
     /// 项视觉与拖拽区在节点里，拖拽事件、右键菜单与点击打开（两种布局语义不同）归宿主。</summary>
-    /// <summary>List（#238）：纵向列表容器 + 构建期空态（itemCount 绑到 0 且有 emptyText）。</summary>
-    private static UIElement RenderList(UiNode node, Ctx ctx, string source, string here)
-    {
-        var panel = new StackPanel();
-        var spacing = Num(StructuralProp(node, "spacing", here), 6);
-        var count = -1d;
-        ApplyValueSlot(node, "itemCount", ctx, here, v => count = Num(v, -1));
-        if (count == 0 && Prop(node, "emptyText").Length > 0)
-        {
-            var tip = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4) };
-            ApplyValueSlot(node, "emptyText", ctx, here, v => tip.Text = v);
-            UiTokens.SetBrush(tip, TextBlock.ForegroundProperty, "text.muted");
-            panel.Children.Add(tip);
-        }
-        var kids = RenderChildren(node, ctx, source, here);
-        for (var i = 0; i < kids.Count; i++)
-        {
-            ApplyGap(kids[i], spacing, last: i == kids.Count - 1, horizontal: false);
-            panel.Children.Add(kids[i]);
-        }
-        ApplyCommon(panel, node, ctx, here);
-        return panel;
-    }
-
-    /// <summary>Badge（#238）：圆角药丸 + 文本。</summary>
-    private static UIElement RenderBadge(UiNode node, Ctx ctx, string here)
-    {
-        var border = new Border
-        {
-            CornerRadius = Services.ThemeTokens.Radius(4),   // 有 radius 槽位时按 token 覆盖
-            Padding = new Thickness(6, 2, 6, 2)
-        };
-        ApplyRadius(node, "radius", ctx, border);
-        ApplyBrush(node, "color", ctx, border, Border.BackgroundProperty, DefaultAccentColor);
-
-        var tb = new TextBlock { FontSize = UiTokens.Font("tiny") };
-        ApplyTextProps(node, ctx, here, tb, t => tb.Text = t);
-        ApplyBrush(node, "fg", ctx, tb, TextBlock.ForegroundProperty, null);
-        border.Child = tb;
-
-        ApplyCommon(border, node, ctx, here);
-        return border;
-    }
-
-    /// <summary>CalendarGrid（#238）：7 列日期格；firstDay 偏移、marked 高亮、title 可选。</summary>
-    private static UIElement RenderCalendarGrid(UiNode node, Ctx ctx, string here)
-    {
-        var root = new StackPanel();
-        var title = Prop(node, "title");
-        if (title.Length > 0)
-        {
-            var head = new TextBlock { FontSize = UiTokens.Font("small"), Margin = new Thickness(0, 0, 0, 4) };
-            ApplyValueSlot(node, "title", ctx, here, v => head.Text = v);
-            UiTokens.SetBrush(head, TextBlock.ForegroundProperty, "text.main");
-            root.Children.Add(head);
-        }
-
-        string days = "", marked = "";
-        ApplyValueSlot(node, "days", ctx, here, v => days = v);
-        ApplyValueSlot(node, "marked", ctx, here, v => marked = v);
-        var firstDay = 0;
-        ApplyValueSlot(node, "firstDay", ctx, here, v => firstDay = (int)Num(v, 0));
-
-        var cell = Num(StructuralProp(node, "cellSize", here), 22);
-        var markedSet = new HashSet<string>(marked.Split(',', StringSplitOptions.RemoveEmptyEntries));
-        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7 };
-        for (var i = 0; i < firstDay; i++)
-            grid.Children.Add(new Border { Width = cell, Height = cell });   // 月初空位
-        foreach (var d in days.Split(',', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var box = new Border
-            {
-                Width = cell,
-                Height = cell,
-                CornerRadius = Services.ThemeTokens.Radius(4),
-                Child = new TextBlock
-                {
-                    Text = d.Trim(),
-                    FontSize = UiTokens.Font("tiny"),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
-            };
-            var text = (TextBlock)box.Child;
-            if (markedSet.Contains(d.Trim()))
-            {
-                UiTokens.SetBrush(box, Border.BackgroundProperty, "accent");
-                UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.onAccent");
-            }
-            else
-            {
-                UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
-            }
-            grid.Children.Add(box);
-        }
-        root.Children.Add(grid);
-
-        ApplyCommon(root, node, ctx, here);
-        return root;
-    }
-
-    /// <summary>FileDrop（#238）：拖放区；声明 drop 事件后接拖入，路径写进 Tag 并调动作。</summary>
-    private static UIElement RenderFileDrop(UiNode node, Ctx ctx, string here)
-    {
-        var height = Num(StructuralProp(node, "height", here), 64);
-        var hintText = new TextBlock { FontSize = UiTokens.Font("small") };
-        ApplyValueSlot(node, "hint", ctx, here, v => hintText.Text = v);
-        UiTokens.SetBrush(hintText, TextBlock.ForegroundProperty, "text.muted");
-
-        var box = new Border
-        {
-            Height = height,
-            CornerRadius = Services.ThemeTokens.Radius(4),
-            BorderThickness = new Thickness(1),
-            Child = hintText
-        };
-        ApplyRadius(node, "radius", ctx, box);
-        ApplyBrush(node, "color", ctx, box, Border.BackgroundProperty, null);
-        ApplyBrush(node, "border", ctx, box, Border.BorderBrushProperty, null);
-        ApplyCommon(box, node, ctx, here);
-
-        if (node.Events.TryGetValue("drop", out var action))
-        {
-            box.AllowDrop = true;
-            box.DragOver += (_, e) => e.Effects = DragDropEffects.Copy;
-            box.Drop += (_, e) =>
-            {
-                if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
-                var paths = (string[])e.Data.GetData(DataFormats.FileDrop)!;
-                box.Tag = paths;   // 动作名不携带参数（ADR-0017 §1）：落下结果经 Tag 交给宿主
-                if (ctx.Actions == null || !ctx.Actions.TryInvoke(action))
-                    Log($"{here} 的动作 '{action}' 未注册（宿主未提供或名字拼错）");
-            };
-        }
-        return box;
-    }
-
+    /// <summary>List（#238）：纵向列表容器 + 构建期空态（itemCount 绑到 0 且有 emptyText）。</summary>
+
+    private static UIElement RenderList(UiNode node, Ctx ctx, string source, string here)
+
+    {
+
+        var panel = new StackPanel();
+
+        var spacing = Num(StructuralProp(node, "spacing", here), 6);
+
+        var count = -1d;
+
+        ApplyValueSlot(node, "itemCount", ctx, here, v => count = Num(v, -1));
+
+        if (count == 0 && Prop(node, "emptyText").Length > 0)
+
+        {
+
+            var tip = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4) };
+
+            ApplyValueSlot(node, "emptyText", ctx, here, v => tip.Text = v);
+
+            UiTokens.SetBrush(tip, TextBlock.ForegroundProperty, "text.muted");
+
+            panel.Children.Add(tip);
+
+        }
+
+        var kids = RenderChildren(node, ctx, source, here);
+
+        for (var i = 0; i < kids.Count; i++)
+
+        {
+
+            ApplyGap(kids[i], spacing, last: i == kids.Count - 1, horizontal: false);
+
+            panel.Children.Add(kids[i]);
+
+        }
+
+        ApplyCommon(panel, node, ctx, here);
+
+        return panel;
+
+    }
+
+
+
+    /// <summary>Badge（#238）：圆角药丸 + 文本。</summary>
+
+    private static UIElement RenderBadge(UiNode node, Ctx ctx, string here)
+
+    {
+
+        var border = new Border
+
+        {
+
+            CornerRadius = Services.ThemeTokens.Radius(4),   // 有 radius 槽位时按 token 覆盖
+
+            Padding = new Thickness(6, 2, 6, 2)
+
+        };
+
+        ApplyRadius(node, "radius", ctx, border);
+
+        ApplyBrush(node, "color", ctx, border, Border.BackgroundProperty, DefaultAccentColor);
+
+
+
+        var tb = new TextBlock { FontSize = UiTokens.Font("tiny") };
+
+        ApplyTextProps(node, ctx, here, tb, t => tb.Text = t);
+
+        ApplyBrush(node, "fg", ctx, tb, TextBlock.ForegroundProperty, null);
+
+        border.Child = tb;
+
+
+
+        ApplyCommon(border, node, ctx, here);
+
+        return border;
+
+    }
+
+
+
+    /// <summary>CalendarGrid（#238）：7 列日期格；firstDay 偏移、marked 高亮、title 可选。</summary>
+
+    private static UIElement RenderCalendarGrid(UiNode node, Ctx ctx, string here)
+
+    {
+
+        var root = new StackPanel();
+
+        var title = Prop(node, "title");
+
+        if (title.Length > 0)
+
+        {
+
+            var head = new TextBlock { FontSize = UiTokens.Font("small"), Margin = new Thickness(0, 0, 0, 4) };
+
+            ApplyValueSlot(node, "title", ctx, here, v => head.Text = v);
+
+            UiTokens.SetBrush(head, TextBlock.ForegroundProperty, "text.main");
+
+            root.Children.Add(head);
+
+        }
+
+
+
+        string days = "", marked = "";
+
+        ApplyValueSlot(node, "days", ctx, here, v => days = v);
+
+        ApplyValueSlot(node, "marked", ctx, here, v => marked = v);
+
+        var firstDay = 0;
+
+        ApplyValueSlot(node, "firstDay", ctx, here, v => firstDay = (int)Num(v, 0));
+
+
+
+        var cell = Num(StructuralProp(node, "cellSize", here), 22);
+
+        var markedSet = new HashSet<string>(marked.Split(',', StringSplitOptions.RemoveEmptyEntries));
+
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7 };
+
+        for (var i = 0; i < firstDay; i++)
+
+            grid.Children.Add(new Border { Width = cell, Height = cell });   // 月初空位
+
+        foreach (var d in days.Split(',', StringSplitOptions.RemoveEmptyEntries))
+
+        {
+
+            var box = new Border
+
+            {
+
+                Width = cell,
+
+                Height = cell,
+
+                CornerRadius = Services.ThemeTokens.Radius(4),
+
+                Child = new TextBlock
+
+                {
+
+                    Text = d.Trim(),
+
+                    FontSize = UiTokens.Font("tiny"),
+
+                    HorizontalAlignment = HorizontalAlignment.Center,
+
+                    VerticalAlignment = VerticalAlignment.Center
+
+                }
+
+            };
+
+            var text = (TextBlock)box.Child;
+
+            if (markedSet.Contains(d.Trim()))
+
+            {
+
+                UiTokens.SetBrush(box, Border.BackgroundProperty, "accent");
+
+                UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.onAccent");
+
+            }
+
+            else
+
+            {
+
+                UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
+
+            }
+
+            grid.Children.Add(box);
+
+        }
+
+        root.Children.Add(grid);
+
+
+
+        ApplyCommon(root, node, ctx, here);
+
+        return root;
+
+    }
+
+
+
+    /// <summary>FileDrop（#238）：拖放区；声明 drop 事件后接拖入，路径写进 Tag 并调动作。</summary>
+
+    private static UIElement RenderFileDrop(UiNode node, Ctx ctx, string here)
+
+    {
+
+        var height = Num(StructuralProp(node, "height", here), 64);
+
+        var hintText = new TextBlock { FontSize = UiTokens.Font("small") };
+
+        ApplyValueSlot(node, "hint", ctx, here, v => hintText.Text = v);
+
+        UiTokens.SetBrush(hintText, TextBlock.ForegroundProperty, "text.muted");
+
+
+
+        var box = new Border
+
+        {
+
+            Height = height,
+
+            CornerRadius = Services.ThemeTokens.Radius(4),
+
+            BorderThickness = new Thickness(1),
+
+            Child = hintText
+
+        };
+
+        ApplyRadius(node, "radius", ctx, box);
+
+        ApplyBrush(node, "color", ctx, box, Border.BackgroundProperty, null);
+
+        ApplyBrush(node, "border", ctx, box, Border.BorderBrushProperty, null);
+
+        ApplyCommon(box, node, ctx, here);
+
+
+
+        if (node.Events.TryGetValue("drop", out var action))
+
+        {
+
+            box.AllowDrop = true;
+
+            box.DragOver += (_, e) => e.Effects = DragDropEffects.Copy;
+
+            box.Drop += (_, e) =>
+
+            {
+
+                if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+
+                var paths = (string[])e.Data.GetData(DataFormats.FileDrop)!;
+
+                box.Tag = paths;   // 动作名不携带参数（ADR-0017 §1）：落下结果经 Tag 交给宿主
+
+                if (ctx.Actions == null || !ctx.Actions.TryInvoke(action))
+
+                    Log($"{here} 的动作 '{action}' 未注册（宿主未提供或名字拼错）");
+
+            };
+
+        }
+
+        return box;
+
+    }
+
+
+
     private static UIElement RenderFileAreaBoard(UiNode node, Ctx ctx, string here)
     {
         var items = ResolveTyped<System.Collections.Generic.IReadOnlyList<SideDesk.Models.FileAreaItem>>(node, "items", ctx, here)

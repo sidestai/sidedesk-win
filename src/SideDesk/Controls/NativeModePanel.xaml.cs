@@ -576,6 +576,7 @@ namespace SideDesk.Controls
                 {
                 PanelType.QuickGroup => BuildQuickGroupWidget(item),
                 PanelType.StickyNotes => BuildStickyNotesCard(item),
+                PanelType.Notes => BuildDeskNotesCard(item),
                 PanelType.Clipboard => BuildClipboardCard(item),
                 PanelType.SystemMonitor => BuildYamlCard("system-monitor", item, "nativePanel.systemInfo"),
                 PanelType.UsageStats => BuildYamlCard("usage-stats", item, "nativePanel.usageStatistics"),
@@ -1122,6 +1123,7 @@ namespace SideDesk.Controls
             {
                 (Framework.Lang.T("common.shortcut"), PanelType.QuickGroup),
                 (Framework.Lang.T("common.stickyNotes"), PanelType.StickyNotes),
+                (Framework.Lang.T("common.notes"), PanelType.Notes),
                 (Framework.Lang.T("common.todayTodos"), PanelType.TodoList),
                 (Framework.Lang.T("common.clipboardFavorites"), PanelType.Clipboard),
                 (Framework.Lang.T("common.systemInfo"), PanelType.SystemMonitor),
@@ -3586,6 +3588,8 @@ namespace SideDesk.Controls
             // 新面板初始化为空，避免触发全局迁移
             if (type == PanelType.StickyNotes)
                 newPanel.StickyNotes = new List<StickyNote>();
+            else if (type == PanelType.Notes)
+                newPanel.DeskNotes = new List<DeskNote>();
             else if (type == PanelType.TodoList)
                 newPanel.TodoItems = new List<TodoItem>();
 
@@ -3720,6 +3724,8 @@ namespace SideDesk.Controls
                 // 新面板初始化为空，避免触发全局迁移
                 if (type == PanelType.StickyNotes)
                     newPanelItem.StickyNotes = new List<StickyNote>();
+                else if (type == PanelType.Notes)
+                    newPanelItem.DeskNotes = new List<DeskNote>();
                 else if (type == PanelType.TodoList)
                     newPanelItem.TodoItems = new List<TodoItem>();
             }
@@ -3740,6 +3746,7 @@ namespace SideDesk.Controls
         }
 
         private void AddStickyNotesPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.StickyNotes);
+        private void AddNotesPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.Notes);
         private void AddTodoPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.TodoList);
         private void AddClipboardPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.Clipboard);
         private void AddSystemMonitorPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.SystemMonitor);
@@ -5002,112 +5009,6 @@ namespace SideDesk.Controls
 
         #endregion
 
-        #region 便签
-
-        private StickyNotePanel? _stickyNotePanelDialog;
-
-        /// <summary>便签浮窗实例（卡片分片与全局便签列表两处共用；懒建）——分片经它取用，不触碰本字段</summary>
-        internal StickyNotePanel GetStickyFlyout()
-        {
-            _stickyNotePanelDialog ??= new StickyNotePanel();
-            return _stickyNotePanelDialog;
-        }
-
-        private void RefreshStickyNotesInto(StackPanel container)
-        {
-            container.Children.Clear();
-            var notes = StickyNoteManager.GetAll();
-            foreach (var note in notes)
-            {
-                container.Children.Add(BuildStickyNoteItem(note, container));
-            }
-            if (notes.Count == 0)
-            {
-                container.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = Framework.Lang.T("nativePanel.noStickyNotes"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    FontSize = 11,
-                    Margin = new Thickness(4)
-                });
-            }
-        }
-
-        private UIElement BuildStickyNoteItem(StickyNote note, StackPanel container)
-        {
-            var row = new DockPanel
-            {
-                Margin = new Thickness(2, 1, 2, 1),
-                Cursor = Cursors.Hand,
-                Height = 22
-            };
-
-            // 删除按钮
-            var delBtn = new Button
-            {
-                Content = "✕", Width = 18, Height = 18,
-                Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                BorderThickness = new Thickness(0), FontSize = FS(10),
-                Padding = new Thickness(0), Cursor = Cursors.Hand,
-                ToolTip = Framework.Lang.T("common.delete"), Visibility = Visibility.Collapsed
-            };
-            DockPanel.SetDock(delBtn, Dock.Right);
-            row.Children.Add(delBtn);
-
-            if (_isEditMode)
-            {
-                row.MouseEnter += (s, e) => delBtn.Visibility = Visibility.Visible;
-                row.MouseLeave += (s, e) => delBtn.Visibility = Visibility.Collapsed;
-            }
-
-            var textBlock = new Emoji.Wpf.TextBlock
-            {
-                Text = note.Preview, FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextMain"), VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                ToolTip = note.Content?.Length > 200 ? note.Content.Substring(0, 200) + "..." : note.Content
-            };
-            row.Children.Add(textBlock);
-
-            // 点击打开编辑
-            string noteId = note.Id;
-            row.MouseLeftButtonUp += (s, e) =>
-            {
-                if (e.Handled) return;
-                OpenStickyNoteEditor(noteId, container);
-            };
-
-            delBtn.Click += (s, e) =>
-            {
-                StickyNoteManager.Delete(noteId);
-                RefreshStickyNotesInto(container);
-                e.Handled = true;
-            };
-
-            return row;
-        }
-
-        private void OpenStickyNoteEditor(string noteId, StackPanel container)
-        {
-            var note = StickyNoteManager.GetById(noteId);
-            if (note == null) return;
-
-            var flyout = GetStickyFlyout();
-
-            if (_mainWindow != null)
-            {
-                // 便签浮窗贴着本侧边栏弹出（左停靠弹右侧、右停靠弹左侧），弹窗宽度 420
-                double noteLeft = _mainWindow.GetFlyoutLeft(420);
-
-                flyout.Show(_mainWindow,
-                    noteLeft,
-                    _mainWindow.Top, 300, _mainWindow.Height,
-                    note, () => RefreshStickyNotesInto(container));
-            }
-        }
-
-        #endregion
 
         #region 拖放处理
 
@@ -7582,6 +7483,7 @@ namespace SideDesk.Controls
             menu.Items.Add(new Separator());
             menu.Items.Add(Make(Framework.Lang.T("common.shortcut"), AddQuickGroupPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.stickyNotes"), AddStickyNotesPanel_Click));
+            menu.Items.Add(Make(Framework.Lang.T("common.notes"), AddNotesPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.todayTodos"), AddTodoPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.clipboardFavorites"), AddClipboardPanel_Click));
             menu.Items.Add(Make(Framework.Lang.T("common.systemInfo"), AddSystemMonitorPanel_Click));

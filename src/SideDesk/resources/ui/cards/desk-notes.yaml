@@ -1,0 +1,12 @@
+schema: sideui/v1
+id: desk-notes
+title: "@common.notes"
+category: interactive
+# Notes card: a Markdown note list isomorphic to sticky-notes, with its own data source.
+# Row visuals are drawn by DeskNoteBoardNode; host behaviour (click to open the editor,
+# delete, context menu) is wired per row in NativeModePanel.DeskNoteCard.cs.
+body:
+  type: DeskNoteBoard
+  props:
+    notes: "{dn.notes}"
+    editMode: "{dn.editMode}"

@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1838 |
-| en | 1838 |
-| de | 1838 |
-| es | 1838 |
-| fr | 1838 |
-| it | 1838 |
-| ja | 1838 |
-| ko | 1838 |
-| pl | 1838 |
-| pt-BR | 1838 |
-| ru | 1838 |
-| tr | 1838 |
-| zh-TW | 1838 |
-| keymap 语义键(唯一) | 1838 |
+| zh-CN | 1842 |
+| en | 1842 |
+| de | 1842 |
+| es | 1842 |
+| fr | 1842 |
+| it | 1842 |
+| ja | 1842 |
+| ko | 1842 |
+| pl | 1842 |
+| pt-BR | 1842 |
+| ru | 1842 |
+| tr | 1842 |
+| zh-TW | 1842 |
+| keymap 语义键(唯一) | 1842 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 123）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 130）
 
-### INFO（123）
+### INFO（130）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -30,6 +30,11 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTeam
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTime
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catTodo
+- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeClipboard
+- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeExec
+- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeKeys
+- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typePaste
+- [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeScript
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
@@ -78,6 +83,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.extensionMessageReceived
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.myDataDashboardLegacy
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.newTimer
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.noDataItemsEdit
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.openAiChat
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.popup
@@ -89,6 +95,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.smallIcons
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.today
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm

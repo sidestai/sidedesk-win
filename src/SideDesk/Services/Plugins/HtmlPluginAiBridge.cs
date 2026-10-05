@@ -159,7 +159,7 @@ internal static class HtmlPluginAiBridge
             if (string.IsNullOrWhiteSpace(model.ApiBaseUrl) || string.IsNullOrWhiteSpace(apiKey))
                 return (null, "宿主未配置 AI 模型或 API 密钥（SideDesk 设置 → 大模型）");
             modelId = string.IsNullOrEmpty(cfg.CustomModelId) ? model.DefaultModelId : cfg.CustomModelId;
-            url = model.ApiBaseUrl.TrimEnd('/') + "/v1/chat/completions";
+            url = Models.AIConfigManager.BuildChatCompletionsUrl(model.ApiBaseUrl);
         }
         catch (Exception ex)
         {

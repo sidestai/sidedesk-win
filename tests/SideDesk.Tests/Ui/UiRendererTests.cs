@@ -153,6 +153,7 @@ namespace SideDesk.Tests.Ui
                 ["Toggle"] = typeof(CheckBox),
                 ["PomodoroTimer"] = typeof(SideDesk.UI.Yaml.Nodes.PomodoroTimerNode),
                 ["StickyBoard"] = typeof(StackPanel),
+                ["DeskNoteBoard"] = typeof(StackPanel),
                 ["TodoBoard"] = typeof(StackPanel),
                 ["WebView"] = typeof(Microsoft.Web.WebView2.Wpf.WebView2),
                 ["ClipboardBoard"] = typeof(StackPanel),
@@ -194,6 +195,13 @@ namespace SideDesk.Tests.Ui
                     // 便签看板：notes 是类型直通绑定（List<StickyNote> 原对象），夹具给空列表 → 空板
                     if (type == "StickyBoard")
                         src2.Values["sn.notes"] = new List<SideDesk.Models.StickyNote>();
+                    // 记事看板：notes 同为类型直通（List<DeskNote> 原对象），夹具给空列表 → 空板；
+                    // editMode 是声明里的第二个槽位，须给值
+                    if (type == "DeskNoteBoard")
+                    {
+                        src2.Values["dn.notes"] = new List<SideDesk.Models.DeskNote>();
+                        src2.Values["dn.editMode"] = "false";
+                    }
                     // 待办看板：items 同为类型直通（List<TodoItem> 原对象），夹具给空列表 → 空板
                     if (type == "TodoBoard")
                         src2.Values["td.items"] = new List<SideDesk.Models.TodoItem>();
@@ -251,6 +259,7 @@ namespace SideDesk.Tests.Ui
                         "PieChart" => Node(type, props: new() { ["slices"] = "{st.slices}", ["height"] = "100" }),
                         "PomodoroTimer" => Node(type, props: new() { ["snapshot"] = "{pm.snapshot}" }),
                         "StickyBoard" => Node(type, props: new() { ["notes"] = "{sn.notes}" }),
+                        "DeskNoteBoard" => Node(type, props: new() { ["notes"] = "{dn.notes}", ["editMode"] = "{dn.editMode}" }),
                         "TodoBoard" => Node(type, props: new() { ["items"] = "{td.items}" }),
                         "WebView" => Node(type, props: new() { ["url"] = "{wb.url}" }),
                         "ClipboardBoard" => Node(type, props: new() { ["items"] = "{cb.items}" }),
@@ -268,7 +277,7 @@ namespace SideDesk.Tests.Ui
                         }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard" or "DeskNoteBoard";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }

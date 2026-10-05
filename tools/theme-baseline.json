@@ -1,9 +1,9 @@
 ﻿{
     "_readme":  "check-theme-coupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
-    "generatedAt":  "2026-10-04",
+    "generatedAt":  "2026-10-05",
     "totals":  {
-                   "findResourceLiteral":  599,
-                   "hardcodedFontSize":  149,
+                   "findResourceLiteral":  584,
+                   "hardcodedFontSize":  147,
                    "hardcodedRadius":  16,
                    "hardcodedColor":  43
                },
@@ -57,10 +57,10 @@
                     "src/SideDesk/Converters.cs|hardcodedRadius":  1,
                     "src/SideDesk/Views/AddShortcutDialog.xaml.cs|findResourceLiteral":  6,
                     "src/SideDesk/Views/WsClientsWindow.xaml.cs|hardcodedColor":  3,
-                    "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs|findResourceLiteral":  42,
+                    "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs|findResourceLiteral":  30,
                     "src/SideDesk/Views/BaiduPanWindow.xaml.cs|hardcodedFontSize":  2,
                     "src/SideDesk/UI/Yaml/Cards/DailyActivitySource.cs|findResourceLiteral":  1,
-                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|hardcodedFontSize":  41,
+                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|hardcodedFontSize":  39,
                     "src/SideDesk/Controls/StickyNotePanel.cs|findResourceLiteral":  9,
                     "src/SideDesk/Views/AddCardDialog.xaml.cs|findResourceLiteral":  3,
                     "src/SideDesk/Windows/TeamLibraryWindow.xaml.cs|hardcodedFontSize":  6,
@@ -85,7 +85,7 @@
                     "src/SideDesk/Views/ExtensionEditorWindow.cs|findResourceLiteral":  23,
                     "src/SideDesk/Windows/TeamLibraryWindow.xaml.cs|findResourceLiteral":  7,
                     "src/SideDesk/Views/SettingsWindow.xaml.cs|hardcodedColor":  6,
-                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|findResourceLiteral":  176,
+                    "src/SideDesk/Controls/NativeModePanel.xaml.cs|findResourceLiteral":  173,
                     "src/SideDesk/Views/BaiduPanWindow.xaml.cs|findResourceLiteral":  7,
                     "src/SideDesk/Views/CloudDriveWindow.xaml.cs|hardcodedFontSize":  2
                 }
