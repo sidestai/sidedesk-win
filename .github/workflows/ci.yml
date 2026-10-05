@@ -158,7 +158,7 @@ jobs:
             Write-Host "门禁失败: $($failed -join ', ')"
             exit 1
           }
-          Write-Host '五道门禁全部通过'
+          Write-Host '八道脚本门禁全部通过'
 
       - name: 安装 Node（TS 边车检查用；边车靠 node 原生 type-stripping 直跑 .ts）
         uses: actions/setup-node@v7

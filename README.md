@@ -20,9 +20,9 @@ dotnet run --project src/SideDesk
 ## 目录结构
 
 ```
-├── SideDesk.slnx           解决方案（主工程 + SystemCleaner）
+├── SideDesk.slnx           解决方案（4 源工程 + 3 测试工程）
 ├── src/SideDesk/           主工程全部源码与运行时资源
-├── plugins/                插件（native DLL ×3 + HTML ×1）
+├── plugins/                插件（native DLL ×3 + HTML ×3）
 ├── tools/i18n/             多语言词典生成/校验脚本
 ├── docs/                   领域文档（入口：docs/INDEX.md）
 ├── AGENTS.md               AI 编码指南（Qoder/Claude Code 等工具自动读取）

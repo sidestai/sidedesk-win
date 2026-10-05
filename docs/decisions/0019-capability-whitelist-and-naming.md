@@ -2,7 +2,7 @@
 
 - 日期：2026-09-28
 - 状态：**已落地（§6 的可信两层）**——§1/§2/§5 已实现（#162/#163）；§3 的 supersede 交互与生效范围由 #214 定案（见 §7）；
-  §5 的**静态半已激活**（`tools/check-module-manifest.ps1` 的 [5] 段读 `resources/capabilities.v1.json`）。§6 的**不可信层（WASM）另立项**，见 ADR-0018 §未决
+  §5 的**静态半已激活**（`tools/check-module-manifest.ps1` 的 [5] 段读 `resources/capabilities.v1.json`）。§6 的**不可信层（WASM）**已由 ADR-0026/ADR-0027 落地
 - 关联：issue #136、#214；ADR-0017（声明式 UI）、ADR-0018（模块 Sidecar 运行时）
 - **修订** ADR-0011「插件兼容面已核实极小」—— 不可信层会终止"插件引用宿主程序集"的现状，属**计划内的破坏性变更**（见「后果」）
 
