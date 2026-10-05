@@ -156,83 +156,33 @@ public static class PluginMarketBridge
     }
 
     /// <summary>
-    /// 本地 zip 插件包通用安装流程：安全解压到同卷暂存 → 定位并校验 plugin.json →
-    /// 卸载同 ID 旧插件 → 移动到 plugins/&lt;插件ID&gt; → 热加载。不删除源 zip（由调用方决定）。
+    /// 本地 zip 插件包通用安装流程：委托 <see cref="PluginInstallPipeline.InstallFromZipAsync"/>，
+    /// SPA 路径无 hash → 跳过 sha256 校验并 Warn（保持旧协议兼容）。
     /// </summary>
     private static async Task InstallFromZipFileAsync(string zipPath, string notifyTitle)
     {
-        var pluginsDir = Composition.AppContainer.Resolve<PluginLoaderService>().PluginsDirectory;
-        // 解压到 plugins 目录内的暂存目录（同卷）：目标目录名取决于 zip 内 plugin.json，
-        // 需先解压校验再 Move 到位；同卷 Move 不会跨卷失败，也不会把未校验内容暴露给插件扫描
-        var stagingDir = System.IO.Path.Combine(pluginsDir, $".staging_{Guid.NewGuid():N}");
-        try
+        if (!PluginInstallPipeline.VerifySha256(zipPath, null))
+            Framework.RuntimeLog.Warn("[PluginMarketBridge] SPA install skipped sha256 verification (no hash in protocol)");
+        // SPA 协议无 hash 字段 → expectedSha256=null 跳过校验；hostVersion 取当前宿主
+        var result = await PluginInstallPipeline.InstallFromZipAsync(zipPath);
+        if (result.Ok)
+            Notify(true, Framework.Lang.TF("market.pluginInstalledSuccess", result.Config!.DisplayName), notifyTitle);
+        else
+            Notify(false, FormatError(result), notifyTitle);
+
+        // 设置窗口若开着，同步刷新插件列表
+        await DispatcherInvoke(() =>
         {
-            // 1. 安全解压到同卷暂存目录（拦截 zip slip 越界路径）
-            SafeExtractZip(zipPath, stagingDir);
+            foreach (Window w in Application.Current.Windows)
+                if (w is SettingsWindow sw) sw.RefreshPluginList();
+        });
+    }
 
-            // 2. 定位插件根目录（兼容带/不带根文件夹的 zip）
-            var pluginRoot = FindPluginRoot(stagingDir);
-            if (pluginRoot == null)
-            {
-                Notify(false, Framework.Lang.T("market.pluginPackageMissingManifest"), notifyTitle);
-                return;
-            }
-            var configPath = System.IO.Path.Combine(pluginRoot, "plugin.json");
-            var cfg = Newtonsoft.Json.JsonConvert.DeserializeObject<PluginConfig>(
-                System.IO.File.ReadAllText(configPath));
-            if (cfg == null || string.IsNullOrEmpty(cfg.Id))
-            {
-                Notify(false, Framework.Lang.T("market.pluginManifestMissingId"), notifyTitle);
-                return;
-            }
-
-            // HTML 组件模式：强制校验 moduleHtml 文件存在，避免安装后加载失败
-            if (string.Equals(cfg.Mode, "html", StringComparison.OrdinalIgnoreCase))
-            {
-                if (string.IsNullOrEmpty(cfg.ModuleHtml)
-                    || !System.IO.File.Exists(System.IO.Path.Combine(pluginRoot, cfg.ModuleHtml)))
-                {
-                    Notify(false, Framework.Lang.T("market.pluginHtmlLoadFailed"), notifyTitle);
-                    return;
-                }
-            }
-
-            // 3. 目标目录：plugins/<插件ID>；已装同 ID 插件先卸载并清理旧目录
-            var folderName = SanitizeDirName(cfg.Id);
-            var targetDir = System.IO.Path.Combine(Composition.AppContainer.Resolve<PluginLoaderService>().PluginsDirectory, folderName);
-            await DispatcherInvoke(() => Composition.AppContainer.Resolve<PluginLoaderService>().UnloadPlugin(cfg.Id));
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            await Task.Delay(200);
-            if (System.IO.Directory.Exists(targetDir))
-                System.IO.Directory.Delete(targetDir, true);
-
-            // 4. 同卷移动到最终目录并加载
-            MoveDirectory(pluginRoot, targetDir);
-            LoadedPlugin? loaded = null;
-            await DispatcherInvoke(() => loaded = Composition.AppContainer.Resolve<PluginLoaderService>().LoadDevPlugin(targetDir));
-
-            if (loaded != null)
-                Notify(true, Framework.Lang.TF("market.pluginInstalledSuccess", loaded.Config.DisplayName), notifyTitle);
-            else
-                Notify(false, Framework.Lang.T("market.pluginInstalledLoadFailedRetry"), notifyTitle);
-
-            // 设置窗口若开着，同步刷新插件列表
-            await DispatcherInvoke(() =>
-            {
-                foreach (Window w in Application.Current.Windows)
-                    if (w is SettingsWindow sw) sw.RefreshPluginList();
-            });
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Warn($"[PluginMarketBridge] install failed: {ex.Message}");
-            Notify(false, Framework.Lang.TF("market.pluginInstallFailed", ex.Message), notifyTitle);
-        }
-        finally
-        {
-            try { if (System.IO.Directory.Exists(stagingDir)) System.IO.Directory.Delete(stagingDir, true); } catch { }
-        }
+    /// <summary>将安装失败结果格式化为用户可读消息</summary>
+    private static string FormatError(PluginInstallPipeline.InstallResult result)
+    {
+        var msg = Framework.Lang.T(result.ErrorKey);
+        return string.IsNullOrEmpty(result.ErrorDetail) ? msg : $"{msg}：{result.ErrorDetail}";
     }
 
     private static async Task EditSourceAsync(string pluginKey, string url)
@@ -248,9 +198,9 @@ public static class PluginMarketBridge
                 var bytes = await http.GetByteArrayAsync(url);
                 await System.IO.File.WriteAllBytesAsync(tempZip, bytes);
             }
-            SafeExtractZip(tempZip, stagingDir);
+            PluginInstallPipeline.SafeExtractZip(tempZip, stagingDir);
 
-            var sourceRoot = FindPluginRoot(stagingDir);
+            var sourceRoot = PluginInstallPipeline.FindPluginRoot(stagingDir);
             if (sourceRoot == null)
             {
                 Notify(false, Framework.Lang.T("market.sourcePackageMissingManifest"), Framework.Lang.T("market.pluginMarket"));
@@ -262,7 +212,7 @@ public static class PluginMarketBridge
             var devDir = System.IO.Path.Combine(Composition.AppContainer.Resolve<PluginBuildService>().PluginsOutputDir, dirName);
             if (System.IO.Directory.Exists(devDir))
                 System.IO.Directory.Delete(devDir, true);
-            MoveDirectory(sourceRoot, devDir);
+            PluginInstallPipeline.MoveDirectory(sourceRoot, devDir);
 
             // 打开插件编辑器，用户在“开发项目列表”中选择该项目即可修改编译
             await DispatcherInvoke(() =>
@@ -299,96 +249,5 @@ public static class PluginMarketBridge
         var text = success ? message : "❌ " + message;
         _ = DispatcherInvoke(() =>
             ThemedMessageBox.Show(Application.Current?.MainWindow, text, title));
-    }
-
-    /// <summary>安全解压 zip：拒绝越界条目（zip slip 防护），并限制条目数与累计字节（防 zip bomb）</summary>
-    private const int MaxZipEntries = 5000;
-    private const long MaxZipTotalBytes = 200L * 1024 * 1024; // 200MB
-
-    private static void SafeExtractZip(string zipPath, string destDir)
-    {
-        System.IO.Directory.CreateDirectory(destDir);
-        var destFull = System.IO.Path.GetFullPath(destDir);
-        using var zip = System.IO.Compression.ZipFile.OpenRead(zipPath);
-
-        if (zip.Entries.Count > MaxZipEntries)
-            throw new System.IO.IOException($"插件包条目数超限（>{MaxZipEntries}）");
-
-        long totalBytes = 0;
-        foreach (var entry in zip.Entries)
-        {
-            var destPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(destDir, entry.FullName));
-            if (!destPath.StartsWith(destFull + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                && destPath != destFull)
-                throw new System.IO.IOException($"非法的插件包条目: {entry.FullName}");
-
-            if (string.IsNullOrEmpty(entry.Name))
-            {
-                System.IO.Directory.CreateDirectory(destPath);
-                continue;
-            }
-
-            // 累计字节上限：先按声明长度快速拦截，写入时同步累计实际字节兼容伪造长度
-            totalBytes += entry.Length;
-            if (totalBytes > MaxZipTotalBytes)
-                throw new System.IO.IOException($"插件包解压体积超限（>{MaxZipTotalBytes / 1024 / 1024}MB）");
-
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destPath)!);
-            using (var entryStream = entry.Open())
-            using (var fileStream = System.IO.File.Create(destPath))
-            {
-                var buffer = new byte[81920];
-                int read;
-                while ((read = entryStream.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    fileStream.Write(buffer, 0, read);
-                    totalBytes += read; // 实际写入字节同步累计，兼容声明长度被伪造的恶意包
-                    if (totalBytes > MaxZipTotalBytes)
-                        throw new System.IO.IOException($"插件包解压体积超限（>{MaxZipTotalBytes / 1024 / 1024}MB）");
-                }
-            }
-        }
-    }
-
-    /// <summary>在解压目录中定位插件根（含 plugin.json 的目录），兼容单层根文件夹的 zip</summary>
-    private static string? FindPluginRoot(string dir)
-    {
-        if (System.IO.File.Exists(System.IO.Path.Combine(dir, "plugin.json"))) return dir;
-        foreach (var sub in System.IO.Directory.GetDirectories(dir))
-        {
-            if (System.IO.File.Exists(System.IO.Path.Combine(sub, "plugin.json"))) return sub;
-        }
-        return null;
-    }
-
-    /// <summary>移动目录：同卷直接 Move，跨卷（如 C: Temp → F: plugins）回退为复制+删除</summary>
-    private static void MoveDirectory(string sourceDir, string destDir)
-    {
-        try
-        {
-            System.IO.Directory.Move(sourceDir, destDir);
-        }
-        catch (System.IO.IOException)
-        {
-            CopyDirectory(sourceDir, destDir);
-            System.IO.Directory.Delete(sourceDir, true);
-        }
-    }
-
-    private static void CopyDirectory(string sourceDir, string destDir)
-    {
-        System.IO.Directory.CreateDirectory(destDir);
-        foreach (var file in System.IO.Directory.GetFiles(sourceDir))
-            System.IO.File.Copy(file, System.IO.Path.Combine(destDir, System.IO.Path.GetFileName(file)), true);
-        foreach (var sub in System.IO.Directory.GetDirectories(sourceDir))
-            CopyDirectory(sub, System.IO.Path.Combine(destDir, System.IO.Path.GetFileName(sub)));
-    }
-
-    /// <summary>目录名清洗：仅保留字母数字、连字符与下划线</summary>
-    private static string SanitizeDirName(string name)
-    {
-        var chars = name.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').ToArray();
-        var result = new string(chars);
-        return string.IsNullOrEmpty(result) ? "plugin" : result;
     }
 }

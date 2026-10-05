@@ -115,6 +115,19 @@ zip 内**平铺**（不含插件目录名本身），宿主 `PluginMarketBridge`
 
 `sha256` 供发布方与后端做完整性校验；`permissions` 是安装期要展示给用户的原始能力声明（见 #214）。
 
+### 客户端市场 REST 契约（`/api/plugin-market/list`）
+
+客户端原生市场页（`PluginMarketPage`）从后端拉取目录，响应体与 `market-index.json` **同构**（字段见上表）：
+
+```
+GET {ServerBaseUrl}/api/plugin-market/list
+```
+
+- 成功：`200` + `PluginMarketCatalog` JSON（`schemaVersion` / `generatedAt` / `baseUrl` / `plugins[]`）；
+- 失败/超时：客户端回落本地缓存 `%LocalAppData%\SideDesk\plugin-market-cache.json`（TTL 30 分钟，见 `PluginMarketService`）；
+- `plugins[].url` 为绝对地址（`baseUrl` 已拼好）或相对文件名（`baseUrl` 为空时客户端自行拼接）；
+- 下载后强制 `sha256` 校验，不符拒装；`minHostVersion` 不满足在 UI 层直接禁用安装按钮。
+
 ## 现有插件
 
 | 插件 | 模式 | 分发 | 用途 |

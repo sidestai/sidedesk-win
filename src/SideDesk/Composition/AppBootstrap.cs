@@ -80,6 +80,8 @@ public static class AppBootstrap
         AppContainer.Register(() => new BaiduPanService());
         AppContainer.Register(() => new VelopackUpdateService());
         AppContainer.Register(() => new DigitalEmployeeApiService());
+        // PluginMarketService：插件市场目录/安装服务（构造无副作用，按延迟构造登记）
+        AppContainer.Register(() => new Services.Plugins.PluginMarketService());
         // ModuleRuntimePool：模块运行时池（ADR-0027）—— 可信 Sidecar 与不可信 WASM 的**唯一**在飞记账处
         // （配额 + 审计 + 统一释放）。进程级独占资源，与 ModuleApiBus.Default 同性质；未登记时
         // 消费方回落 ModuleRuntimePool.Active（测试宿主不装配容器）。
