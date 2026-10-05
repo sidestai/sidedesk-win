@@ -49,7 +49,7 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 
 ## 分支
 
-- 主开发分支 `main`；大改动走特性分支（如 `restructure/ai-coding-layout`）
+- 主开发分支 `dev`；稳定后 dev→main 晋升发布；大改动走特性分支（如 `restructure/ai-coding-layout`）
 
 ## 语言规范（2026-09-20 立：#38 英文标题教训）
 

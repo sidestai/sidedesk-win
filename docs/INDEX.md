@@ -12,7 +12,14 @@
 | [workflow.md](workflow.md) | 开发飞轮：issue→分支→测试→CI→合并全流程与 PR 自查单 | 开始任何工作之前 |
 | [conventions.md](conventions.md) | 代码风格、命名、日志、提交规范 | 写任何代码之前 |
 | [ui-componentization.md](ui-componentization.md) | UI 组件化：ViewModel/XAML 分工、代码落点、对话框、绑定与 i18n 写法 | 写或改任何界面之前 |
+| [markdown-preview.md](markdown-preview.md) | 便签 Markdown 渲染管线、随包前端库（mermaid/KaTeX/Prism）取用与契约 | 改便签预览 / Markdown 渲染 |
+| [wasm-sandbox.md](wasm-sandbox.md) | WASM 沙箱、不可信模块、统一契约 `IModuleRuntime` 与运行时池 | 改 WASM / 不可信模块 |
 | [observability.md](observability.md) | 日志通道、RuntimeLog 用法、埋点 | 写日志/排查问题 |
+| [voice-wechat-gap.md](voice-wechat-gap.md) | 语音与微信链路差距分析 | 语音/微信相关改动 |
+| [voice-ab-wechat.md](voice-ab-wechat.md) | 语音 A/B 与微信对比实测 | 语音效果对比 |
+| [voice-wasapi-capture-eval.md](voice-wasapi-capture-eval.md) | WASAPI 采集链路评估 | 改语音采集 |
+| [wechat-voice-local-flow.md](wechat-voice-local-flow.md) | 微信语音本地流程 | 微信语音相关 |
+| [wechat-voice-pipeline.md](wechat-voice-pipeline.md) | 微信语音管线设计 | 微信语音管线改动 |
 | [registry.md](registry.md) + [registry.json](registry.json) | 代码对象注册表：新对象登记流程与 AI 感知入口 | 新增 设置项/服务类/日志分类/环境资源 时 |
 | [file-map.md](file-map.md) | 巨型文件导航、功能入口速查 | 找代码位置 |
 | [decisions/](decisions/) | ADR 架构决策记录 | 想知道"为什么这么做" |

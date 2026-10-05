@@ -15,7 +15,7 @@ Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板
 ## 常用命令（仓库根执行）
 
 ```powershell
-dotnet build SideDesk.slnx -c Debug                    # 主工程 + SystemCleaner + 测试工程
+dotnet build SideDesk.slnx -c Debug                    # 4 源工程 + 3 测试工程
 dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"  # 单测（集成测试需显式跑：--filter Category=Integration）
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
@@ -45,14 +45,14 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ## 目录速览
 
 ```
-├── SideDesk.slnx              解决方案（主工程 + SystemCleaner）
+├── SideDesk.slnx              解决方案（4 源工程：SideDesk + SystemCleaner + PomodoroSidecar + DshSidecar；3 测试工程）
 ├── src/SideDesk/              主工程全部源码（csproj 在此；根仅入口+基建 ~14 文件）
-│   ├── Views/                 全部 UI 视图（60 文件：对话框/窗口/消息框/屏幕工具）
+│   ├── Views/                 全部 UI 视图（128 文件：73 .cs + 55 .xaml，对话框/窗口/消息框/屏幕工具）
 │   ├── Framework/             基础设施：Lang(i18n核心) AppSettings
-│   ├── Services/              52+ 服务；Plugins/ 子目录为插件全链路
+│   ├── Services/              76 个服务（顶层 .cs）；Plugins/ 子目录为插件全链路
 │   ├── Models/ Controls/ Windows/ Themes/
 │   ├── langs/ resources/ data-templates/    运行时资源（CopyToOutput）
-├── plugins/                   5 个插件（SystemCleaner 进宿主 bin；DeskClock/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
+├── plugins/                   6 个插件（SystemCleaner 进宿主 bin；DeskClock/DeskPet/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
 ├── tools/i18n/                词典生成与校验脚本
 └── docs/                      领域文档（见下表）
 ```

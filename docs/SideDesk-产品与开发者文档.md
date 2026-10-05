@@ -24,7 +24,7 @@
 
 1. [产品总览](#1-产品总览)
 2. [核心概念](#2-核心概念)
-3. [组件大全（24 种）](#3-组件大全24-种)
+3. [组件大全（26 种）](#3-组件大全26-种)
 4. [横切功能](#4-横切功能)
 5. [数据看板与变量系统](#5-数据看板与变量系统)
 6. [开发者集成 API](#6-开发者集成-api)
@@ -77,7 +77,7 @@
 理解以下术语有助于阅读后续章节：
 
 - **微屏窗口（Window）**：一个停靠区域（左 / 右 / 双侧），内部是可垂直滚动的面板列表，可置顶部分面板。配置持久化在 `windows.json` 与本地 SQLite。
-- **面板 / 组件（PanelItem / PanelType）**：窗口内的一个功能单元（待办、便签、数据看板…）。`PanelType` 枚举共 24 种，见 [§3](#3-组件大全24-种)。
+- **面板 / 组件（PanelItem / PanelType）**：窗口内的一个功能单元（待办、便签、数据看板…）。`PanelType` 枚举共 26 种，见 [§3](#3-组件大全26-种)。
 - **分组（Group）**：一种容器型组件，可嵌套子面板（`ChildPanels`），用于折叠归类。
 - **作用域（Scope）**：数据与配置归属的边界。`corpId` 有值 = **团队**作用域（团队内共享、跨成员）；为空 = **个人**作用域（按 `userId` 隔离）。变量、数据项、分享均遵循此模型。
 - **服务端 ID（ServerId）**：本地面板首次同步后由后端回写的稳定 ID，用于云端幂等更新；`null` 表示尚未同步。
@@ -86,7 +86,7 @@
 
 ---
 
-## 3. 组件大全（24 种）
+## 3. 组件大全（26 种）
 
 `PanelType` 定义了所有组件类型。下表按功能归类，列出用途、可右键配置项与是否出现在「添加模块」菜单中。
 
@@ -98,7 +98,8 @@
 | 组件 | 枚举值 | 说明 | 主要能力 |
 |---|---|---|---|
 | 快捷方式 ★ | `QuickGroup` | 文件 / 程序 / URL / 云盘 快捷入口分组 | 可关联 `GroupId`，支持拖放添加、图标抓取（Favicon） |
-| 便签 ★ | `StickyNotes` | 轻量文本便签，per-panel 存储 | 新建 / 编辑 / 删除，支持全局便签与模块内便签；MCP 可增删查 |
+| 便签 ★ | `StickyNotes` | 轻量文本便签，per-panel 存储 | 新建 / 编辑 / 删除，支持全局便签与模块内便签；Markdown 预览、粘贴图片、钉选到桌面；MCP 可增删查 |
+| 记事 ★ | `Notes` | 记事卡片面板（`DeskNoteBoard`） | 多条记事卡片（`DeskNoteCard`），Markdown 渲染、独立浮窗编辑 |
 | 今日待办 ★ | `TodoList` | 当日任务清单（`TodoItem`） | 勾选完成、排序；跨日归档 |
 | 剪贴板收藏 ★ | `Clipboard` | 手动收藏的剪贴板条目（`ClipboardSavedItem`） | 永久保存常用文本 / 图片 / 文件 |
 | 剪贴板历史 | `ClipboardHistory` | 自动记录的剪贴板历史（最多约 100 条） | 文本 / 图片 / 文件；MCP 可搜索 |
@@ -142,6 +143,7 @@
 | 文件区 ★ | `FileArea` | 文件夹 / 文件快捷区（`FileAreaItem`） | 布局 `LargeIcons/SmallIcons/List`（`FileAreaLayout`）、列数 1~4（`FileAreaColumns`）、拖放 |
 | 图片轮播 ★ | `ImageCarousel` | 图片轮播展示 | 自动切换 |
 | AI 对话 | `AIChat` | 内嵌 AI 对话面板 | 走本机 `/ai-chat` 代理，密钥不出本机 |
+| DeepSeek 助手 | `Dsh` | DeepSeek 侧挂助手面板 | 快速 AI 问答；走本机代理链路 |
 | 百度搜索 | `WebBaidu` | 内嵌网页组件（WebView2） | `WebViewModePanel` 承载 |
 | 外部插件 ★ | `Plugin` | 第三方插件挂载的自定义组件 | 见 [§7](#7-插件系统) |
 
@@ -498,7 +500,7 @@ curl -H "X-API-Key: skd_xxx..." \
 
 ## 7. 插件系统
 
-规范详见 [`docs/html-plugin-spec.md`](file:///f:/_WORK/_SIDEDESK/sidedesk-win-exe/docs/html-plugin-spec.md)。SideDesk 支持两种插件模式，由 `plugin.json` 的 `mode` 区分：
+规范详见 [`docs/html-plugin-spec.md`](html-plugin-spec.md)。SideDesk 支持两种插件模式，由 `plugin.json` 的 `mode` 区分：
 
 | 模式 | `mode` | 形态 | 运行环境 |
 |---|---|---|---|
@@ -509,7 +511,7 @@ curl -H "X-API-Key: skd_xxx..." \
 
 1. **manifest 声明**：`plugin.json` ↔ `manifest.json`，安装 / 启用 / 版本 / 入口全部声明式。
 2. **受控运行环境**：HTML 插件运行在专属虚拟主机 `https://sd-plugin-<id>.local/`，与其它插件、宿主页面**相互隔离**（独立 origin / 存储）。
-3. **最小能力暴露**：插件只能通过 `window.sideDesk` 桥调用宿主白名单方法（当前：`getConfig` / `setConfig` / `openUrl`），未注册方法结构化拒绝。
+3. **最小能力暴露**：插件只能通过 `window.sideDesk` 桥调用宿主白名单方法（当前：`getConfig` / `setConfig` / `openUrl` / `aiChat` / `aiInfo`），未注册方法结构化拒绝。`permissions: ["ai"]` 时才暴露 `aiChat`/`aiInfo`。
 4. **消息桥通信**：版本化 JSON 信封（postMessage），宿主内部状态（账号、凭据、其它插件数据）对插件不可见。
 5. **复用生命周期**：HTML 插件经 `HtmlPluginAdapter` 适配为 `ISideDeskPlugin`，安装 / 市场 / 挂载 / 启停 / 卸载复用 DLL 链路。
 
@@ -698,7 +700,7 @@ vpk pack --packId com.desktxp.sidedesk `
 
 ### 12.1 多语言（i18n）开发约定
 
-> 完整规范见 [`docs/用户手册-开发者文档.md`](file:///f:/_WORK/_SIDEDESK/sidedesk-win-exe/docs/用户手册-开发者文档.md)。
+> 完整规范见 [`docs/html-plugin-spec.md`](html-plugin-spec.md)。
 
 **基本原则**：
 - 所有新增**用户可见文案**必须走多语言，禁止硬编码：

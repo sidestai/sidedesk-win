@@ -8,7 +8,7 @@
 ## 主工程
 
 ```powershell
-dotnet build SideDesk.slnx -c Debug                     # 主工程 + SystemCleaner 插件
+dotnet build SideDesk.slnx -c Debug                     # 4 源工程（SideDesk + SystemCleaner + PomodoroSidecar + DshSidecar）+ 3 测试工程
 dotnet build src/SideDesk/SideDesk.csproj -c Release    # 发布构建
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=en   # 国际版后端域名
 ```
@@ -25,7 +25,7 @@ dotnet build plugins/DeskClock/DeskClock.csproj -c Debug           # → _PACK/m
 dotnet build plugins/HelloWorld/HelloWorld.csproj -c Debug         # → _PACK/market-samples/HelloWorld/
 ```
 
-DeskClock/HelloWorld 未加入 slnx（市场样例，按需单独构建）；HelloWorldHtml 无 csproj（纯静态）。
+DeskClock/HelloWorld 未加入 slnx（市场样例，按需单独构建）；DeskPet/HelloWorldHtml/TavernAI 无 csproj（纯静态 HTML 或打包样例）。SystemCleaner 进宿主 bin，其余进 _PACK 市场样例。
 
 ## i18n 工具链
 
@@ -67,12 +67,10 @@ vpk pack --packId com.desktxp.sidedesk --packDir src\SideDesk\bin\Release\net10.
 - **release.yml 自动**：打包前用 `tools/whisper-downloader` 把模型下载进 `packDir/models/`（SDK 从 Microsoft Foundry 目录拉取，首个 CI 运行约 25s）
 - **本地手工打包**：先执行
   ```powershell
-  dotnet run --project tools/whisper-downloader -- src\SideDeskin\Release
-et10.0-windows10.0.19041\models
+  dotnet run --project tools/whisper-downloader -- src\SideDesk\bin\Release\net10.0-windows10.0.19041\models
   ```
   再照常 `vpk pack`（模型目录无 .xml/.pdb，现有 --exclude 不误伤）
-- **开发机跑 Debug**：同样命令把目标目录换成 `src\SideDeskin\Debug
-et10.0-windows10.0.19041\models` 即可
+- **开发机跑 Debug**：同样命令把目标目录换成 `src\SideDesk\bin\Debug\net10.0-windows10.0.19041\models` 即可
   （运行时 `ModelCacheDir` 固定指向 `{exe目录}/models`；无模型时自动回落系统 SAPI，功能不中断）
 - 模型文件**不入 git**；Velopack delta 对未变化的模型文件不重传（更新包不重复 132MB）
 
