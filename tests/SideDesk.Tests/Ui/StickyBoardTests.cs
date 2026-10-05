@@ -72,7 +72,7 @@ public class StickyBoardTests
             var longContent = new string('字', 250);
             var el = StickyBoardNode.Create(new List<StickyNote> { Note(longContent, 1) }, editMode: false);
             var board = (StickyBoardNode)((StackPanel)el).Tag;
-            var (row, del) = board.Rows[0];
+            var (row, del, pin) = board.Rows[0];
 
             Assert.Equal(22d, row.Height);
             Assert.Equal(new Thickness(2, 1, 2, 1), row.Margin);
@@ -85,8 +85,15 @@ public class StickyBoardTests
             Assert.Equal(Visibility.Collapsed, del.Visibility);
             Assert.Equal(Lang.T("common.delete"), del.ToolTip);
 
+            // 钉选切换按钮（issue #300）：13×13 checkbox 观感小方块，默认未钉选 → tooltip 为「钉选到桌面」
+            Assert.Equal(13d, pin.Width);
+            Assert.Equal(13d, pin.Height);
+            Assert.Equal(new Thickness(1), pin.BorderThickness);
+            Assert.Equal(Lang.T("sticky.pinToDesktop"), pin.ToolTip);
+
             // 预览文本：可渲染彩色 emoji 的控件（便签内容可含 emoji）、末端省略号、tooltip 截断 200 字 + ...
-            var text = Assert.IsType<Emoji.Wpf.TextBlock>(Assert.IsType<DockPanel>(row).Children[1]);
+            // 行内子元素顺序（DockPanel.Children）：[0]=✕删除(Dock.Right) [1]=钉选(Dock.Left) [2]=预览文本
+            var text = Assert.IsType<Emoji.Wpf.TextBlock>(Assert.IsType<DockPanel>(row).Children[2]);
             Assert.Equal(new string('字', 30) + "…", text.Text);   // 模型 Preview：首行 30 字 + 省略号
             Assert.Equal(TextTrimming.CharacterEllipsis, text.TextTrimming);
             Assert.Equal(new string('字', 200) + "...", Assert.IsType<string>(text.ToolTip));
@@ -100,7 +107,7 @@ public class StickyBoardTests
         {
             var el = StickyBoardNode.Create(new List<StickyNote> { Note("A", 1) }, editMode: true);
             var board = (StickyBoardNode)((StackPanel)el).Tag;
-            var (row, del) = board.Rows[0];
+            var (row, del, _) = board.Rows[0];
 
             Assert.Equal(Visibility.Collapsed, del.Visibility);
             Raise(row, UIElement.MouseEnterEvent);
@@ -110,7 +117,7 @@ public class StickyBoardTests
 
             var el2 = StickyBoardNode.Create(new List<StickyNote> { Note("A", 1) }, editMode: false);
             var board2 = (StickyBoardNode)((StackPanel)el2).Tag;
-            var (row2, del2) = board2.Rows[0];
+            var (row2, del2, _) = board2.Rows[0];
             Raise(row2, UIElement.MouseEnterEvent);
             Assert.Equal(Visibility.Collapsed, del2.Visibility);   // 绑定模式下 ✕ 从不出现
         });

@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shell;
+using System.Windows.Threading;
+using SideDesk.Models;
+
+namespace SideDesk.Services;
+
+/// <summary>
+/// 便签「钉选到桌面」的悬浮窗服务（issue #300）：把某条便签以黄色便签样式常驻屏幕（topmost），
+/// 可直接在窗内编辑，改动同步回便签数据；取消钉选即关闭。
+///
+/// <para><b>为什么放 Services 而非 Controls</b>：本服务创建并托管若干独立顶层窗口（不属于侧栏可视树），
+/// 是「跨侧栏的桌面级窗口管理」职责，与 <c>WebShareService</c>/<c>ClipboardService</c> 同层。窗口以
+/// <c>new Window{}</c> 实例构建（非 <c>Window</c> 子类），外观全部经主题资源键 <c>SetResourceReference</c>
+/// 取用，不写死颜色/字号/圆角字面量（皮肤耦合门禁）。</para>
+///
+/// <para><b>幂等</b>：以 <c>note.Id</c> 为键。<see cref="Open"/> 对已开的便签只刷新回调与内容，不重复建窗——
+/// 于是宿主每次 <c>RenderPanels</c>（含启动恢复）都可无脑对所有钉选便签调用 <see cref="Open"/>。</para>
+/// </summary>
+public static class StickyDesktopService
+{
+    private const double DefaultW = 240;
+    private const double DefaultH = 240;
+    private const double MinSize = 40;      // 小于此值视为「尚未调整过尺寸」
+    private const int SaveDebounceMs = 600; // 输入/拖动/缩放停止后多久落盘
+
+    private sealed class Entry
+    {
+        public Window Window = null!;
+        public TextBox Editor = null!;
+        public StickyNote Note = null!;
+        public Action Persist = static () => { };   // 写盘（ConfigManager.Save）
+        public Action Unpinned = static () => { };  // 用户关窗 → 通知宿主取消钉选
+        public DispatcherTimer? SaveTimer;
+        public bool SuppressText;                    // 程序回填文本时抑制 TextChanged（防误标脏）
+    }
+
+    private static readonly Dictionary<string, Entry> _open = new();
+    private static int _cascade;   // 新窗级联偏移计数（避免多张便签完全重叠）
+
+    /// <summary>该便签的桌面悬浮窗是否已打开。</summary>
+    public static bool IsOpen(string noteId) => _open.ContainsKey(noteId);
+
+    /// <summary>
+    /// 打开（或刷新）某条便签的桌面悬浮窗。幂等：已开则更新回调并同步内容，不重建窗口。
+    /// </summary>
+    /// <param name="note">目标便签（其 <see cref="StickyNote.Pinned"/>/几何字段由本服务读写）</param>
+    /// <param name="persist">落盘回调（内容/几何变化后调用，宿主负责 ConfigManager.Save）</param>
+    /// <param name="unpinned">用户在窗内点 ✕ 关窗时回调（宿主据此把 Pinned 置回 false 并刷新卡片）</param>
+    public static void Open(StickyNote note, Action persist, Action unpinned)
+    {
+        if (note == null) return;
+        if (_open.TryGetValue(note.Id, out var exist))
+        {
+            exist.Persist = persist ?? exist.Persist;
+            exist.Unpinned = unpinned ?? exist.Unpinned;
+            exist.Note = note;
+            // 内容可能在别处（编辑浮窗）被改：同步到已开的桌面窗（程序回填，不触发脏标记）
+            var content = note.Content ?? "";
+            if (exist.Editor.Text != content)
+            {
+                exist.SuppressText = true;
+                exist.Editor.Text = content;
+                exist.SuppressText = false;
+            }
+            return;
+        }
+        Build(note, persist, unpinned);
+    }
+
+    /// <summary>静默关闭某便签的桌面悬浮窗（宿主主动取消钉选时用；不回调 <c>unpinned</c>，状态由宿主自己维护）。</summary>
+    public static void Close(string noteId)
+    {
+        if (!_open.TryGetValue(noteId, out var e)) return;
+        e.SaveTimer?.Stop();
+        _open.Remove(noteId);          // 先摘除：Closed 回调据此判定为「静默关闭」，不再回通知宿主
+        try { e.Window.Close(); } catch { }
+    }
+
+    /// <summary>关闭全部桌面悬浮窗（退出兜底用；应用关停时 WPF 也会关闭这些顶层窗口）。</summary>
+    public static void CloseAll()
+    {
+        foreach (var id in new List<string>(_open.Keys)) Close(id);
+    }
+
+    // ------------------------------------------------------------------
+    // 构建
+    // ------------------------------------------------------------------
+    private static void Build(StickyNote note, Action persist, Action unpinned)
+    {
+        var id = note.Id;
+        var geo = ResolveGeometry(note, SystemParameters.WorkArea, _cascade++);
+
+        var win = new Window
+        {
+            Title = Framework.Lang.T("common.stickyNotes"),
+            Width = geo.W,
+            Height = geo.H,
+            Left = geo.Left,
+            Top = geo.Top,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            WindowStyle = WindowStyle.None,     // 无标题栏 → 无最大化/最小化按钮
+            ResizeMode = ResizeMode.CanResize,  // 可调整尺寸（边缘拖拽由 WindowChrome 提供）
+            Topmost = true,                     // 常驻置顶
+            ShowInTaskbar = false,
+            ShowActivated = false,              // 不抢焦点（启动恢复多张时尤其重要）
+            Background = Brushes.Transparent,
+        };
+        // 无边框窗口保留原生边缘拖拽调整大小；CaptionHeight=0 由自绘顶栏接管拖动
+        WindowChrome.SetWindowChrome(win, new WindowChrome
+        {
+            CaptionHeight = 0,
+            ResizeBorderThickness = new Thickness(6),
+            CornerRadius = new CornerRadius(),  // 直角（不写字面量数字，避开皮肤耦合门禁）
+            GlassFrameThickness = new Thickness(0, 0, 0, 1),
+        });
+
+        var root = new Border { BorderThickness = new Thickness(1) };   // 边框很窄
+        root.SetResourceReference(Border.BackgroundProperty, "BrushStickyNoteBG");
+        root.SetResourceReference(Border.BorderBrushProperty, "BrushStickyNoteBorder");
+        root.CornerRadius = ThemeTokens.Radius(4);
+
+        var grid = new Grid();
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // 顶栏（拖动 + ✕）
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 编辑区
+
+        // === 顶栏：可拖动 + 右侧 ✕（点 ✕ = 取消钉选）===
+        var topBar = new Grid { Height = 24, Background = Brushes.Transparent };
+        topBar.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.OriginalSource is Button) return;    // 点在 ✕ 上不拖动
+            if (e.LeftButton == MouseButtonState.Pressed) { try { win.DragMove(); } catch { } }
+        };
+        var closeBtn = BuildCloseButton();
+        closeBtn.Click += (_, _) => { try { win.Close(); } catch { } };   // Closed 回调负责通知宿主取消钉选
+        topBar.Children.Add(closeBtn);
+        Grid.SetRow(topBar, 0);
+
+        // === 编辑区：可直接改内容，改动同步回便签数据 ===
+        var editor = new TextBox
+        {
+            Text = note.Content ?? "",
+            AcceptsReturn = true,
+            AcceptsTab = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            BorderThickness = new Thickness(0),
+            Background = Brushes.Transparent,
+            Padding = new Thickness(10, 2, 10, 10),
+            FontSize = Framework.AppSettings.Instance.FS(14),
+        };
+        editor.SetResourceReference(Control.ForegroundProperty, "BrushStickyNoteText");
+        editor.SetResourceReference(TextBox.CaretBrushProperty, "BrushStickyNoteText");
+        Grid.SetRow(editor, 1);
+
+        grid.Children.Add(topBar);
+        grid.Children.Add(editor);
+        root.Child = grid;
+        win.Content = root;
+
+        var entry = new Entry { Window = win, Editor = editor, Note = note, Persist = persist ?? (() => { }), Unpinned = unpinned ?? (() => { }) };
+        _open[id] = entry;
+
+        editor.TextChanged += (_, _) =>
+        {
+            if (entry.SuppressText) return;
+            entry.Note.Content = editor.Text;   // 数据即时同步（同一对象引用）
+            ScheduleSave(entry);
+        };
+        win.LocationChanged += (_, _) => { entry.Note.PinLeft = win.Left; entry.Note.PinTop = win.Top; ScheduleSave(entry); };
+        win.SizeChanged += (_, _) => { entry.Note.PinWidth = win.Width; entry.Note.PinHeight = win.Height; ScheduleSave(entry); };
+        win.Closed += (_, _) =>
+        {
+            if (!_open.TryGetValue(id, out var e2)) return;   // 已被 Close() 静默摘除 → 宿主已知晓，不重复通知
+            e2.SaveTimer?.Stop();
+            _open.Remove(id);
+            try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 → 取消钉选
+        };
+
+        try { win.Show(); } catch (Exception ex) { Framework.RuntimeLog.Debug("StickyDesktop", $"打开桌面便签失败: {ex.Message}"); }
+    }
+
+    /// <summary>顶栏 ✕ 按钮：去默认外观、悬停微高亮（走主题资源键，不写死颜色）。</summary>
+    private static Button BuildCloseButton()
+    {
+        var btn = new Button
+        {
+            Content = "✕",
+            Width = 20,
+            Height = 20,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 4, 0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            Cursor = Cursors.Hand,
+            FontSize = Framework.AppSettings.Instance.FS(12),
+            ToolTip = Framework.Lang.T("common.close"),
+        };
+        btn.SetResourceReference(Control.ForegroundProperty, "BrushStickyNoteText");
+
+        // 自定义模板：Border(背景随 TemplateBinding) 承载居中内容，去掉系统按钮 chrome
+        var tpl = new ControlTemplate(typeof(Button));
+        var borderF = new FrameworkElementFactory(typeof(Border));
+        borderF.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        borderF.SetValue(Border.CornerRadiusProperty, ThemeTokens.Radius(4));
+        var presenterF = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenterF.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenterF.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+        borderF.AppendChild(presenterF);
+        tpl.VisualTree = borderF;
+        btn.Template = tpl;
+
+        btn.MouseEnter += (_, _) => btn.SetResourceReference(Control.BackgroundProperty, "BrushStickyNoteBorder");
+        btn.MouseLeave += (_, _) => btn.Background = Brushes.Transparent;
+        return btn;
+    }
+
+    /// <summary>防抖落盘：输入/拖动/缩放停止 <see cref="SaveDebounceMs"/> 后写一次盘（避免拖动时高频全量保存）。</summary>
+    private static void ScheduleSave(Entry e)
+    {
+        if (e.SaveTimer == null)
+        {
+            e.SaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(SaveDebounceMs) };
+            e.SaveTimer.Tick += (_, _) =>
+            {
+                e.SaveTimer?.Stop();
+                try { e.Persist(); } catch { }
+            };
+        }
+        e.SaveTimer.Stop();
+        e.SaveTimer.Start();
+    }
+
+    /// <summary>
+    /// 计算悬浮窗几何（纯函数，可单测）：已调整过尺寸则还原上次位置/尺寸（并夹进工作区），
+    /// 否则用默认尺寸 + 级联位置（避免多张便签完全重叠）。
+    /// </summary>
+    internal static (double Left, double Top, double W, double H) ResolveGeometry(StickyNote note, Rect workArea, int cascadeIndex)
+    {
+        double w = note.PinWidth >= MinSize ? note.PinWidth : DefaultW;
+        double h = note.PinHeight >= MinSize ? note.PinHeight : DefaultH;
+
+        double left, top;
+        if (note.PinWidth >= MinSize && note.PinHeight >= MinSize)
+        {
+            left = note.PinLeft;
+            top = note.PinTop;
+        }
+        else
+        {
+            const int step = 28;
+            int i = ((cascadeIndex % 8) + 8) % 8;
+            left = workArea.Left + 80 + i * step;
+            top = workArea.Top + 80 + i * step;
+        }
+
+        // 夹进工作区（还原到已拔掉的副屏、或级联溢出时兜底）
+        if (left + w > workArea.Right) left = workArea.Right - w - 20;
+        if (top + h > workArea.Bottom) top = workArea.Bottom - h - 20;
+        if (left < workArea.Left) left = workArea.Left + 20;
+        if (top < workArea.Top) top = workArea.Top + 20;
+        return (left, top, w, h);
+    }
+}

@@ -1253,6 +1253,8 @@
   "清除搜索": "sticky.searchClear",
   "渲染模式提示": "nativePanel.renderingModeNotice",
   "渲染预览": "sticky.switchToPreview",
+  "钉到桌面": "sticky.pinToDesktop",
+  "取消钉选": "sticky.unpinFromDesktop",
   "源码包格式错误：未找到 plugin.json": "market.sourcePackageMissingManifest",
   "源码已下载到插件编辑器目录（{0}），请在编辑器中打开该项目": "market.sourceDownloadedOpenInEditor",
   "灯大小：": "nativePanel.lightSize",

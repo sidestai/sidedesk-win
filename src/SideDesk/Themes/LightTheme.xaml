@@ -39,4 +39,9 @@
     <SolidColorBrush x:Key="BrushMenuItemHighlightBG" Color="#10000000"/>
     <SolidColorBrush x:Key="BrushMenuItemGestureText" Color="#80000000"/>
     <SolidColorBrush x:Key="BrushMenuItemDisabledText" Color="#40000000"/>
+
+    <!-- 桌面便签（钉选悬浮窗，issue #300）：黄色便签，不随深浅色主题变化（同实体便签） -->
+    <SolidColorBrush x:Key="BrushStickyNoteBG" Color="#FFFFF9C4"/>
+    <SolidColorBrush x:Key="BrushStickyNoteBorder" Color="#FFE0C862"/>
+    <SolidColorBrush x:Key="BrushStickyNoteText" Color="#FF4A3B00"/>
 </ResourceDictionary>

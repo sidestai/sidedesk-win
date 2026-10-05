@@ -27,7 +27,7 @@ namespace SideDesk.UI.Yaml.Nodes;
 /// </summary>
 public sealed class StickyBoardNode
 {
-    private readonly List<(FrameworkElement Row, Button Delete)> _rows = new();
+    private readonly List<(FrameworkElement Row, Button Delete, Button Pin)> _rows = new();
 
     private StickyBoardNode() { }
 
@@ -45,8 +45,8 @@ public sealed class StickyBoardNode
         return panel;
     }
 
-    /// <summary>行与删除按钮（宿主 Wire 用）：Row 挂点击与右键菜单，Delete 挂删除。</summary>
-    public IReadOnlyList<(FrameworkElement Row, Button Delete)> Rows => _rows;
+    /// <summary>行、删除按钮与钉选切换按钮（宿主 Wire 用）：Row 挂点击与右键菜单，Delete 挂删除，Pin 挂「钉选到桌面」切换。</summary>
+    public IReadOnlyList<(FrameworkElement Row, Button Delete, Button Pin)> Rows => _rows;
 
     private UIElement BuildRow(StickyNote note, bool editMode)
     {
@@ -74,6 +74,24 @@ public sealed class StickyBoardNode
         DockPanel.SetDock(delBtn, Dock.Right);
         row.Children.Add(delBtn);
 
+        // 钉选切换（issue #300）：checkbox 观感的小方块，选中填充强调色、未选为面板底色 + 边框（无钩子）。
+        // 状态取自 note.Pinned —— 宿主切换后走 RenderPanels 整卡重绘，节点据最新数据重建视觉，不做实时翻转。
+        var pin = new Button
+        {
+            Width = 13,
+            Height = 13,
+            Margin = new Thickness(0, 0, 6, 0),
+            Padding = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+            BorderThickness = new Thickness(1),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            ToolTip = Framework.Lang.T(note.Pinned ? "sticky.unpinFromDesktop" : "sticky.pinToDesktop")
+        };
+        UiTokens.SetBrush(pin, Control.BorderBrushProperty, "border");
+        UiTokens.SetBrush(pin, Control.BackgroundProperty, note.Pinned ? "accent" : "bg.panel");
+        DockPanel.SetDock(pin, Dock.Left);
+        row.Children.Add(pin);
+
         if (editMode)
         {
             // hover 显隐只在编辑模式挂（绑定模式下 ✕ 从不出现）—— 与旧实现同点
@@ -93,7 +111,7 @@ public sealed class StickyBoardNode
         UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
         row.Children.Add(text);
 
-        _rows.Add((row, delBtn));
+        _rows.Add((row, delBtn, pin));
         return row;
     }
 

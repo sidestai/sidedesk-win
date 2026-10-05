@@ -1199,6 +1199,8 @@
   "清除头像": "Remove avatar",
   "清除搜索": "Clear search",
   "渲染预览": "Rendered preview",
+  "钉到桌面": "Pin to desktop",
+  "取消钉选": "Unpin from desktop",
   "源码包格式错误：未找到 plugin.json": "Invalid source package: plugin.json not found",
   "源码已下载到插件编辑器目录（{0}），请在编辑器中打开该项目": "Source code downloaded to the plugin editor directory ({0}). Open the project in the editor",
   "灯大小：": "Light size:",

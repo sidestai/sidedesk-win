@@ -585,6 +585,12 @@
       "docRef": "docs/markdown-preview.md"
     },
     {
+      "name": "StickyDesktopService",
+      "file": "src/SideDesk/Services/StickyDesktopService.cs",
+      "summary": "便签钉选到桌面（#300）：把选中的便签以黄色便签悬浮窗（topmost、窄边框、可调尺寸、可直接编辑）常驻屏幕；管理开/关/幂等重建、几何（位置+尺寸）防抖落盘、取消钉选回调。几何解析走纯函数 ResolveGeometry 便于单测。",
+      "docRef": ""
+    },
+    {
       "name": "DeskNoteImageService",
       "file": "src/SideDesk/Services/DeskNoteImageService.cs",
       "summary": "记事图片存取：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/desk-note-images/<noteId>/<hash>.png，Markdown 引用经 MarkdownPreviewHost 的 desk-note-images 路由喂图；记事删除时回收孤儿图片。",
@@ -1636,6 +1642,7 @@
     "SidebarPanel",
     "SystemCleaner",
     "StickyMarkdown",
+    "StickyDesktop",
     "DeskNoteMarkdown",
     "Tuning",
     "TitleLock",
