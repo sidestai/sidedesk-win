@@ -3,7 +3,7 @@
 - 日期：2026-09-28
 - 状态：**已落地**（P3 交付：`Services/Modules/ModuleSidecarHost` + 能力总线 `ModuleApiBus` + 失败分类/退避熔断 `SidecarBackoffPolicy`；番茄钟与 DSH 两个模块已接入，契约见 ADR-0020）。
   原「另立项」的 WASM 沙箱已由 ADR-0026/ADR-0027 落地（统一契约 `IModuleRuntime` + 运行时池 `ModuleRuntimePool`）
-- 关联：issue #136；ADR-0013（契约边界与边车生命周期）、ADR-0017（声明式 UI）、ADR-0019（能力白名单与分层隔离，待写）、ADR-0020（契约单一事实源，待写）
+- 关联：issue #136；ADR-0013（契约边界与边车生命周期）、ADR-0017（声明式 UI）、ADR-0019（能力白名单与分层隔离）、ADR-0020（契约单一事实源）
 - **扩展** ADR-0013（把进程边界纪律从"宿主 ↔ 自己的 TS 边车"推广到"宿主 ↔ N 个可插拔模块"）
 - **取代** ADR-0013 §2 的**端口快照**机制（stdio 形态下端口整类消失 —— 见「与既有 gateway 边车的关系」）
 
@@ -179,4 +179,4 @@ UI 进降级态并给"手动重试"出口）。
 - **stdout 纪律的实测验证**（见 §2 的待确认项）。
 - **gateway 边车的失败分类补课**（缺口 ②），作为独立批次。
 - **SDK 的具体形状** → P3，与能力 API 同时定型。
-- **WASM 沙箱** → 另立项（重依赖：仓库无 WASM 运行时，且现有插件全是官方/可信的）。
+- **WASM 沙箱** → 已由 ADR-0026/ADR-0027 落地（统一契约 `IModuleRuntime` + 运行时池 `ModuleRuntimePool`）。
