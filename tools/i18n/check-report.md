@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1844 |
-| en | 1844 |
-| de | 1844 |
-| es | 1844 |
-| fr | 1844 |
-| it | 1844 |
-| ja | 1844 |
-| ko | 1844 |
-| pl | 1844 |
-| pt-BR | 1844 |
-| ru | 1844 |
-| tr | 1844 |
-| zh-TW | 1844 |
-| keymap 语义键(唯一) | 1844 |
+| zh-CN | 1859 |
+| en | 1859 |
+| de | 1859 |
+| es | 1859 |
+| fr | 1859 |
+| it | 1859 |
+| ja | 1859 |
+| ko | 1859 |
+| pl | 1859 |
+| pt-BR | 1859 |
+| ru | 1859 |
+| tr | 1859 |
+| zh-TW | 1859 |
+| keymap 语义键(唯一) | 1859 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 132）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 136）
 
-### INFO（132）
+### INFO（136）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -69,6 +69,10 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: login.registerOpensInBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: login.sessionExpiredRestartConfirm
 - [检查4] 词典键未被静态引用（可能动态拼接）: login.switchAccount
+- [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginHtmlLoadFailed
+- [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginInstalledLoadFailedRetry
+- [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginManifestMissingId
+- [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginPackageMissingManifest
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.containsPlaceholder
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.originalChinese
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.addFile

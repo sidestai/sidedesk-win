@@ -36,7 +36,7 @@ public partial class PluginsSettingsPage : UserControl
             };
             return dlg.ShowDialog() == true ? dlg.FileName : null;
         };
-        _viewModel.OpenMarket = () => MarketWindow.Open("/plugin-market", Lang.T("market.pluginMarketEmoji"));
+        _viewModel.OpenMarket = () => PluginMarketWindow.Open(owner());
         _viewModel.OpenModuleAuth = () =>
         {
             new ModuleAuthorizationWindow { Owner = owner() }.ShowDialog();
