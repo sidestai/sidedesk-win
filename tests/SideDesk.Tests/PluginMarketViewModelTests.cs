@@ -52,7 +52,7 @@ public class PluginMarketViewModelTests
         public List<(string Id, bool Enabled)> SetEnabledCalls { get; } = new();
 
         /// <summary>下次 InstallAsync 返回值；默认成功</summary>
-        public PluginMarketService.InstallOutcome InstallResult { get; set; }
+        public PluginMarketInstallResult InstallResult { get; set; }
             = new(true, null, "");
 
         public int LoadCalls { get; private set; }
@@ -63,7 +63,7 @@ public class PluginMarketViewModelTests
             return Task.FromResult(Catalog);
         }
 
-        public Task<PluginMarketService.InstallOutcome> InstallAsync(
+        public Task<PluginMarketInstallResult> InstallAsync(
             PluginMarketCatalogEntry entry, IProgress<double>? progress)
         {
             InstallCalls.Add((entry.Id, progress));
@@ -225,7 +225,7 @@ public class PluginMarketViewModelTests
     {
         var seam = new SpySeam
         {
-            InstallResult = new PluginMarketService.InstallOutcome(false, null, "market.integrityCheckFailed"),
+            InstallResult = new PluginMarketInstallResult(false, null, "market.integrityCheckFailed"),
         };
         seam.Catalog.Plugins.Add(MakeEntry(id: "p1"));
         var messages = new List<(string Title, string Message)>();

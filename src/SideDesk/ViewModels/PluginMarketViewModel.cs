@@ -98,7 +98,7 @@ public sealed class PluginMarketRowViewModel : ViewModelBase
 public interface IPluginMarketSeam
 {
     Task<PluginMarketCatalog> LoadCatalogAsync(bool forceRefresh);
-    Task<PluginMarketService.InstallOutcome> InstallAsync(PluginMarketCatalogEntry entry, IProgress<double>? progress);
+    Task<PluginMarketInstallResult> InstallAsync(PluginMarketCatalogEntry entry, IProgress<double>? progress);
     List<PluginConfig> ScanInstalled();
     void Uninstall(string id);
     void SetEnabled(string id, bool enabled);
@@ -114,7 +114,7 @@ public sealed class PluginMarketSeam : IPluginMarketSeam
     public Task<PluginMarketCatalog> LoadCatalogAsync(bool forceRefresh) =>
         Composition.AppContainer.Resolve<PluginMarketService>().LoadCatalogAsync(forceRefresh);
 
-    public Task<PluginMarketService.InstallOutcome> InstallAsync(PluginMarketCatalogEntry entry, IProgress<double>? progress) =>
+    public Task<PluginMarketInstallResult> InstallAsync(PluginMarketCatalogEntry entry, IProgress<double>? progress) =>
         Composition.AppContainer.Resolve<PluginMarketService>().InstallAsync(entry, progress);
 
     public List<PluginConfig> ScanInstalled() =>
@@ -133,16 +133,7 @@ public sealed class PluginMarketSeam : IPluginMarketSeam
         catch { }
     }
 
-    public void SetEnabled(string id, bool enabled)
-    {
-        var disabled = AppSettings.DisabledPlugins;
-        if (enabled) disabled.Remove(id);
-        else disabled.Add(id);
-        AppSettings.Save();
-        var loader = Composition.AppContainer.Resolve<PluginLoaderService>();
-        loader.UnloadAll();
-        loader.LoadAllPlugins(disabled);
-    }
+    public void SetEnabled(string id, bool enabled) => new PluginAdminSeam().SetEnabled(id, enabled);
 
     public HashSet<string> DisabledIds() => AppSettings.DisabledPlugins;
 
@@ -257,21 +248,15 @@ public sealed class PluginMarketViewModel : ViewModelBase
     private void ApplyFilter()
     {
         var kw = SearchText?.Trim();
-        var filtered = string.IsNullOrEmpty(kw)
-            ? _allRows
-            : _allRows.Where(r => Matches(r, kw!)).ToList();
+        // 复用数据层 Filter（按 Name/Id/Author/Description/NameI18n 过滤），避免旁路实现
+        var filteredEntries = PluginMarketCatalog.Filter(_allRows.Select(r => r.Entry).ToList(), kw);
+        var keepIds = new HashSet<string>(filteredEntries.Select(e => e.Id), StringComparer.OrdinalIgnoreCase);
+        var filtered = _allRows.Where(r => keepIds.Contains(r.Entry.Id)).ToList();
 
         Rows.Clear();
         foreach (var r in filtered) Rows.Add(r);
         OnPropertyChanged(nameof(HasRows));
     }
-
-    private static bool Matches(PluginMarketRowViewModel row, string kw) =>
-        Contains(row.DisplayName, kw) || Contains(row.Entry.Id, kw)
-        || Contains(row.Entry.Author, kw) || Contains(row.Description, kw);
-
-    private static bool Contains(string? s, string kw) =>
-        !string.IsNullOrEmpty(s) && s.Contains(kw, StringComparison.OrdinalIgnoreCase);
 
     private void OnEnabledChanged(PluginMarketRowViewModel row, bool enabled)
         => _seam.SetEnabled(row.Entry.Id, enabled);

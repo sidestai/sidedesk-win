@@ -5,14 +5,15 @@ using System.Threading.Tasks;
 
 namespace SideDesk.Services.Plugins;
 
+/// <summary>安装结果 DTO（独立类型，供 IPluginMarketSeam 消费，不依赖 PluginMarketService）</summary>
+public readonly record struct PluginMarketInstallResult(bool Ok, PluginConfig? Config, string ErrorKey, string? ErrorDetail = null);
+
 /// <summary>
-/// 插件市场服务：目录拉取（缓存 TTL 30 分钟）、下载校验安装、已装扫描。
+/// 插件市场服务：目录拉取（缓存 TTL 30 分钟）、下载校验安装。
 /// 传输层可注入 stub 便于单测；生产路径走 <see cref="HttpLog.SendAsync"/>。
 /// </summary>
 public class PluginMarketService
 {
-    /// <summary>安装结果（公开给 ViewModel 消费）</summary>
-    public readonly record struct InstallOutcome(bool Ok, PluginConfig? Config, string ErrorKey, string? ErrorDetail = null);
 
     private const int CacheTtlMinutes = 30;
     private static readonly string DefaultCacheDir = Path.Combine(
@@ -132,21 +133,21 @@ public class PluginMarketService
     /// </summary>
     /// <param name="entry">市场条目</param>
     /// <param name="progress">下载进度（0~1），可空</param>
-    public async Task<InstallOutcome> InstallAsync(PluginMarketCatalogEntry entry, IProgress<double>? progress = null)
+    public async Task<PluginMarketInstallResult> InstallAsync(PluginMarketCatalogEntry entry, IProgress<double>? progress = null)
     {
         if (entry == null || string.IsNullOrEmpty(entry.Id))
-            return new InstallOutcome(false, null, "market.pluginManifestMissingId");
+            return new PluginMarketInstallResult(false, null, "market.pluginManifestMissingId");
 
         // sha256 强制：市场条目必须带 hash，缺失直接拒装（不下载）
         if (string.IsNullOrWhiteSpace(entry.Sha256))
         {
             Framework.RuntimeLog.Warn($"[PluginMarket] entry {entry.Id} missing sha256, refuse install");
-            return new InstallOutcome(false, null, "market.integrityCheckFailed");
+            return new PluginMarketInstallResult(false, null, "market.integrityCheckFailed");
         }
 
         var downloadUrl = ResolveDownloadUrl(entry);
         if (string.IsNullOrEmpty(downloadUrl))
-            return new InstallOutcome(false, null, "market.pluginDownloadFailedHttp", "0");
+            return new PluginMarketInstallResult(false, null, "market.pluginDownloadFailedHttp", "0");
 
         var tempZip = Path.Combine(Path.GetTempPath(), $"sd_market_{Guid.NewGuid():N}.zip");
         try
@@ -162,20 +163,20 @@ public class PluginMarketService
             }
 
             if (!File.Exists(tempZip))
-                return new InstallOutcome(false, null, "market.pluginDownloadFailedHttp", "0");
+                return new PluginMarketInstallResult(false, null, "market.pluginDownloadFailedHttp", "0");
 
             // 2. sha256 完整性校验
             if (!PluginInstallPipeline.VerifySha256(tempZip, entry.Sha256))
-                return new InstallOutcome(false, null, "market.integrityCheckFailed");
+                return new PluginMarketInstallResult(false, null, "market.integrityCheckFailed");
 
             // 3. 委托安装管线（含 minHostVersion/apiVersion 门禁）
             var result = await PluginInstallPipeline.InstallFromZipAsync(tempZip, entry.Sha256);
-            return new InstallOutcome(result.Ok, result.Config, result.ErrorKey, result.ErrorDetail);
+            return new PluginMarketInstallResult(result.Ok, result.Config, result.ErrorKey, result.ErrorDetail);
         }
         catch (Exception ex)
         {
             Framework.RuntimeLog.Warn($"[PluginMarket] install failed: {ex.Message}");
-            return new InstallOutcome(false, null, "market.pluginInstallFailed", ex.Message);
+            return new PluginMarketInstallResult(false, null, "market.pluginInstallFailed", ex.Message);
         }
         finally
         {
@@ -224,11 +225,4 @@ public class PluginMarketService
         progress?.Report(1.0);
     }
 
-    // ==================== 已装扫描 ====================
-
-    /// <summary>扫描本地已安装插件配置（委托 PluginLoaderService）</summary>
-    public System.Collections.Generic.List<PluginConfig> ScanInstalled()
-    {
-        return Composition.AppContainer.Resolve<PluginLoaderService>().ScanAllPluginConfigs();
-    }
 }
