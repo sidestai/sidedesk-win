@@ -44,11 +44,16 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         $suggestions.Add("为上述 issue 打标签（P0-P3 / bug / enhancement）")
     }
 
-    # B3: 里程碑完结但无回顾 issue
-    $milestones = @(gh api repos/$Repo/milestones --jq '.[] | select(.open_issues == 0 and .state == "open") | .title' 2>$null)
+    # B3: 里程碑完结但无回顾 issue（标题前缀精确匹配，不走全文搜索——全文会误匹配提到"回顾"的其他 issue）
+    # 实现注意：PS 5.1 调 gh 会剥掉 jq 里的双引号（"open"→open→function not found），故 JSON 过滤一律走 ConvertFrom-Json
+    $msAll = @(gh api repos/$Repo/milestones 2>$null | ConvertFrom-Json)
+    $milestones = @($msAll | Where-Object { $_.open_issues -eq 0 -and $_.state -eq 'open' } | ForEach-Object { $_.title })
+    $retroTitles = @(gh issue list -R $Repo --state all --limit 200 --json title 2>$null | ConvertFrom-Json |
+        ForEach-Object { $_.title } | Where-Object { $_ -match '^回顾[:：]' })
     foreach ($ms in $milestones) {
-        $hasRetro = gh issue list -R $Repo --state all --search "回顾 $ms" --json number -q 'length' 2>$null
-        if ([int]$hasRetro -eq 0) {
+        $msPattern = [regex]::Escape($ms)
+        $hasRetro = @($retroTitles | Where-Object { $_ -match "^回顾[:：]\s*$msPattern" }).Count
+        if ($hasRetro -eq 0) {
             $findings.Add("里程碑「$ms」已完结但无回顾 issue")
             $suggestions.Add("创建回顾 issue：$ms 什么靠人肉？什么该升为门禁？")
         }
@@ -85,6 +90,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
 
     # B8: 分支生命周期（已合并未删 / 无开放 PR 挂靠的孤儿）
+    # 远端被删后本地副本仍留着是常态（ls-remote 看不见），故远端 + 本地双扫；参照系 origin/dev
     $mergedHeads = @{}
     foreach ($pr in @(gh pr list -R $Repo --state merged --json headRefName -q '.[].headRefName' 2>$null | Select-Object -First 30)) {
         $mergedHeads[$pr] = $true
@@ -93,10 +99,15 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     foreach ($pr in @(gh pr list -R $Repo --state open --json headRefName -q '.[].headRefName' 2>$null)) {
         $openHeads[$pr] = $true
     }
+    $protected = @('main', 'dev', 'public')  # public 为 repo-to-public.yml 开源镜像源，不可删（见 workflow.md 回收规则节）
     $staleBranches = @(); $orphanBranches = @()
-    foreach ($br in @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })) {
-        if ($br -in @('main', 'dev', 'public')) { continue }  # public 为 repo-to-public.yml 的开源镜像源分支，不可删（见 docs/workflow.md 回收规则节）
-        if ($mergedHeads.ContainsKey($br)) { $staleBranches += $br; continue }
+    $remoteBranches = @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })
+    $localBranches = @(git branch --format '%(refname:short)' 2>$null)
+    $localMerged = @(git branch --merged origin/dev --format '%(refname:short)' 2>$null)
+    foreach ($br in ($remoteBranches + $localBranches | Select-Object -Unique)) {
+        if ($br -in $protected) { continue }
+        $isMerged = $mergedHeads.ContainsKey($br) -or ($localMerged -contains $br)
+        if ($isMerged) { $staleBranches += $br; continue }
         if (-not $openHeads.ContainsKey($br)) { $orphanBranches += $br }
     }
     if ($staleBranches.Count -gt 0) {
@@ -107,12 +118,16 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
 
     # B9: 语言规范——issue/PR 标题必须中文（conventions.md 语言规范；#38 英文标题教训）
+    # 同 B3：jq 字符串字面量在 PS 5.1 下被剥引号，改 ConvertFrom-Json
     $badTitles = @()
-    foreach ($t in @(gh issue list -R $Repo --state all --limit 20 --json number,title -q '.[] | "#\(.number) \(.title)"' 2>$null)) {
+    foreach ($t in @(gh issue list -R $Repo --state all --limit 20 --json number,title 2>$null | ConvertFrom-Json |
+        ForEach-Object { "#$($_.number) $($_.title)" })) {
         if ($t -notmatch '[一-鿿]') { $badTitles += $t }
     }
     # PR 排除 bot 作者（Dependabot 自动 PR 标题英文且不可控，不在规范范围）
-    foreach ($t in @(gh pr list -R $Repo --state all --limit 20 --json number,title,author -q '.[] | select(.author.__typename != "Bot" or .author.login != "dependabot[bot]") | "PR#\(.number) \(.title)"' 2>$null)) {
+    foreach ($t in @(gh pr list -R $Repo --state all --limit 20 --json number,title,author 2>$null | ConvertFrom-Json |
+        Where-Object { $_.author.login -ne 'dependabot[bot]' } |
+        ForEach-Object { "PR#$($_.number) $($_.title)" })) {
         if ($t -notmatch '[一-鿿]') { $badTitles += $t }
     }
     if ($badTitles.Count -gt 0) {
