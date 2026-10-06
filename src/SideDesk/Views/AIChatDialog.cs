@@ -159,9 +159,9 @@ namespace SideDesk
                 }
                 else
                 {
-                    var cfg = AIConfigManager.GetConfig();
+                    var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
                     cfg.SelectedModelId = selected.Tag.ToString();
-                    AIConfigManager.SaveConfig(cfg);
+                    Composition.AppContainer.Resolve<AIConfigService>().SaveConfig(cfg);
                     SwitchToClientMode();
                 }
             };
@@ -373,8 +373,8 @@ namespace SideDesk
             if (string.IsNullOrEmpty(text) || _isProcessing)
                 return false;
 
-            var cfg = AIConfigManager.GetConfig();
-            if (string.IsNullOrEmpty(AIConfigManager.GetApiKeyFor(AIConfigManager.GetSelectedModel().Id)))
+            var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
+            if (string.IsNullOrEmpty(Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel().Id)))
             {
                 AddMessage("system", Framework.Lang.T("aiChat.configureApiKeyFirst"));
                 return false;
@@ -537,14 +537,14 @@ namespace SideDesk
         private async Task<string> CallApiWithToolsAsync(AIConfig config)
         {
             const int MaxToolRounds = 8;
-            var modelInfo = AIConfigManager.GetSelectedModel();
+            var modelInfo = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
             string apiBase = modelInfo.ApiBaseUrl;
-            string apiKey = AIConfigManager.GetApiKeyFor(modelInfo.Id);
+            string apiKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(modelInfo.Id);
             string modelId = config.CustomModelId;
             if (string.IsNullOrEmpty(modelId))
                 modelId = modelInfo.DefaultModelId;
 
-            string url = AIConfigManager.BuildChatCompletionsUrl(apiBase);
+            string url = AIConfigService.BuildChatCompletionsUrl(apiBase);
             // 注册表生效时（已登录）用服务端清单，否则内置工具（隐私模式）
             var tools = McpToolRegistryService.GetActiveToolDefinitions();
 
@@ -644,14 +644,14 @@ namespace SideDesk
 
         private async Task<string> CallApiAsync(AIConfig config, List<Dictionary<string, string>> messages)
         {
-            var modelInfo = AIConfigManager.GetSelectedModel();
+            var modelInfo = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
             string apiBase = modelInfo.ApiBaseUrl;
-            string apiKey = AIConfigManager.GetApiKeyFor(modelInfo.Id);
+            string apiKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(modelInfo.Id);
             string modelId = config.CustomModelId;
             if (string.IsNullOrEmpty(modelId))
                 modelId = modelInfo.DefaultModelId;
 
-            string url = AIConfigManager.BuildChatCompletionsUrl(apiBase);
+            string url = AIConfigService.BuildChatCompletionsUrl(apiBase);
             Framework.RuntimeLog.Debug($"[AIChat] CallApiAsync request: POST {url}, model: {modelId}");
 
             var requestBody = new
@@ -698,10 +698,10 @@ namespace SideDesk
             if (_modelCombo == null) return false;
             if (string.IsNullOrEmpty(preferTag))
                 preferTag = (_modelCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString()
-                            ?? AIConfigManager.GetConfig().SelectedModelId;
+                            ?? Composition.AppContainer.Resolve<AIConfigService>().GetConfig().SelectedModelId;
 
             _modelCombo.Items.Clear();
-            foreach (var model in AIConfigManager.GetConfiguredModels())
+            foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().GetConfiguredModels())
                 _modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
             _modelCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("aiChat.webVersionEmoji"), Tag = WebModeTag });
 
@@ -778,7 +778,7 @@ namespace SideDesk
             var scrollViewer = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             var mainPanel = new StackPanel { Margin = new Thickness(20) };
 
-            var cfg = AIConfigManager.GetConfig();
+            var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
 
             mainPanel.Children.Add(new Emoji.Wpf.TextBlock
             {
@@ -807,7 +807,7 @@ namespace SideDesk
             });
 
             var modelCombo = new ComboBox { Height = 30, Margin = new Thickness(0, 0, 0, 15), Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle") };
-            foreach (var model in AIConfigManager.SupportedModels)
+            foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().SupportedModels)
             {
                 modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
             }
@@ -841,7 +841,7 @@ namespace SideDesk
             var keyBox = new TextBox
             {
                 Height = 30,
-                Text = AIConfigManager.GetApiKeyFor(cfg.SelectedModelId ?? "deepseek"),
+                Text = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(cfg.SelectedModelId ?? "deepseek"),
                 Margin = new Thickness(0, 0, 0, 15),
                 VerticalContentAlignment = VerticalAlignment.Center,
                 Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
@@ -852,7 +852,7 @@ namespace SideDesk
             modelCombo.SelectionChanged += (s, e) =>
             {
                 var sel = modelCombo.SelectedItem as ComboBoxItem;
-                if (sel != null) keyBox.Text = AIConfigManager.GetApiKeyFor(sel.Tag?.ToString() ?? string.Empty);
+                if (sel != null) keyBox.Text = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(sel.Tag?.ToString() ?? string.Empty);
             };
 
             // Custom Model ID
@@ -911,7 +911,7 @@ namespace SideDesk
                     cfg.ApiKeys[cfg.SelectedModelId] = newKey;
                 cfg.ApiKey = newKey; // 同步旧版单 Key 字段
                 cfg.CustomModelId = customBox.Text.Trim();
-                AIConfigManager.SaveConfig(cfg);
+                Composition.AppContainer.Resolve<AIConfigService>().SaveConfig(cfg);
 
                 // 重建主下拉并切换到对应模式
                 if (RefreshModelCombo(cfg.SelectedModelId))

@@ -339,9 +339,9 @@ public class HtmlPluginHost : UserControl, IDisposable
                     }
                     try
                     {
-                        var model = Models.AIConfigManager.GetSelectedModel();
-                        var aiCfg = Models.AIConfigManager.GetConfig();
-                        var hasKey = !string.IsNullOrWhiteSpace(Models.AIConfigManager.GetApiKeyFor(model.Id));
+                        var model = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
+                        var aiCfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
+                        var hasKey = !string.IsNullOrWhiteSpace(Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(model.Id));
                         Respond(id, true, HtmlPluginAiBridge.BuildInfo(model, hasKey, aiCfg.CustomModelId), null);
                     }
                     catch (Exception ex)

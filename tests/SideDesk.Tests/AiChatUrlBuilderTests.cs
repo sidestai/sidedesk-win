@@ -1,12 +1,12 @@
-using SideDesk.Models;
+using SideDesk.Services;
 using Xunit;
 
 namespace SideDesk.Tests;
 
 /// <summary>
 /// chat/completions 端点拼接（fixes #293）：base 已带版本段时不得重复拼 /v1，
-/// 统一入口 <see cref="AIConfigManager.BuildChatCompletionsUrl"/> 覆盖全链路 5 个调用点。
-/// 纯函数，不触碰 AIConfigManager 持久化状态，无需隔离。
+/// 统一入口 <see cref="AIConfigService.BuildChatCompletionsUrl"/> 覆盖全链路 5 个调用点。
+/// 纯函数，不触碰 AIConfigService 持久化状态，无需隔离。
 /// </summary>
 public class AiChatUrlBuilderTests
 {
@@ -28,12 +28,12 @@ public class AiChatUrlBuilderTests
     [InlineData("", "/v1/chat/completions")]
     public void 端点拼接_已带版本段不重复拼v1(string baseUrl, string expected)
     {
-        Assert.Equal(expected, AIConfigManager.BuildChatCompletionsUrl(baseUrl));
+        Assert.Equal(expected, AIConfigService.BuildChatCompletionsUrl(baseUrl));
     }
 
     [Fact]
     public void 端点拼接_null输入_按空串处理不抛()
     {
-        Assert.Equal("/v1/chat/completions", AIConfigManager.BuildChatCompletionsUrl(null!));
+        Assert.Equal("/v1/chat/completions", AIConfigService.BuildChatCompletionsUrl(null!));
     }
 }

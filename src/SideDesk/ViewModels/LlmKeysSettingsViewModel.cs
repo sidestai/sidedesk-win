@@ -26,7 +26,7 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
 {
     // ==================== 域 seam ====================
 
-    /// <summary>大模型配置域（默认实现走 <see cref="AIConfigManager"/>；单测注入替身，避免碰它的静态状态）</summary>
+    /// <summary>大模型配置域（默认实现走 <see cref="AIConfigService"/>；单测注入替身，避免碰它的静态状态）</summary>
     public interface ILlmKeyStore
     {
         List<AIModelInfo> SupportedModels { get; }
@@ -49,28 +49,28 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
         Task<bool> ActivateAsync(string serverId);
     }
 
-    /// <summary>域 seam 的真实实现：全部转发到 <see cref="AIConfigManager"/> 静态 API。</summary>
+    /// <summary>域 seam 的真实实现：全部转发到 <see cref="AIConfigService"/> 实例 API。</summary>
     private sealed class AIConfigStore : ILlmKeyStore
     {
-        public List<AIModelInfo> SupportedModels => AIConfigManager.SupportedModels;
+        public List<AIModelInfo> SupportedModels => Composition.AppContainer.Resolve<AIConfigService>().SupportedModels;
 
-        public List<AIModelInfo> GetConfiguredModels() => AIConfigManager.GetConfiguredModels();
+        public List<AIModelInfo> GetConfiguredModels() => Composition.AppContainer.Resolve<AIConfigService>().GetConfiguredModels();
 
-        public AIConfig GetConfig() => AIConfigManager.GetConfig();
+        public AIConfig GetConfig() => Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
 
-        public void SaveConfig(AIConfig config) => AIConfigManager.SaveConfig(config);
+        public void SaveConfig(AIConfig config) => Composition.AppContainer.Resolve<AIConfigService>().SaveConfig(config);
 
-        public string GetApiKeyFor(string providerId) => AIConfigManager.GetApiKeyFor(providerId);
+        public string GetApiKeyFor(string providerId) => Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(providerId);
 
-        public string? GetServerKeyId(string providerId) => AIConfigManager.GetServerKeyId(providerId);
+        public string? GetServerKeyId(string providerId) => Composition.AppContainer.Resolve<AIConfigService>().GetServerKeyId(providerId);
 
-        public void SetServerKeyId(string providerId, string serverId) => AIConfigManager.SetServerKeyId(providerId, serverId);
+        public void SetServerKeyId(string providerId, string serverId) => Composition.AppContainer.Resolve<AIConfigService>().SetServerKeyId(providerId, serverId);
 
-        public void AddOrUpdateCustomModel(AIModelInfo model, string? apiKey) => AIConfigManager.AddOrUpdateCustomModel(model, apiKey);
+        public void AddOrUpdateCustomModel(AIModelInfo model, string? apiKey) => Composition.AppContainer.Resolve<AIConfigService>().AddOrUpdateCustomModel(model, apiKey);
 
-        public void AddOrUpdateModel(AIModelInfo model) => AIConfigManager.AddOrUpdateModel(model);
+        public void AddOrUpdateModel(AIModelInfo model) => Composition.AppContainer.Resolve<AIConfigService>().AddOrUpdateModel(model);
 
-        public void RemoveModel(string providerId) => AIConfigManager.RemoveModel(providerId);
+        public void RemoveModel(string providerId) => Composition.AppContainer.Resolve<AIConfigService>().RemoveModel(providerId);
     }
 
     /// <summary>云端 seam 的真实实现：15s 超时、Bearer 账户 token、业务 code==200 视为成功（与整改前同款）。</summary>

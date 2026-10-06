@@ -1,11 +1,12 @@
 using System.Windows;
 using SideDesk.Models;
+using SideDesk.Services;
 
 namespace SideDesk.Views;
 
 /// <summary>
 /// 添加自定义模型对话框（#71）：名称 / Base URL / 模型 ID / API Key。
-/// 保存即持久化（AIConfigManager.AddOrUpdateCustomModel → CustomModels 列表，重启不丢）。
+/// 保存即持久化（Composition.AppContainer.Resolve<AIConfigService>().AddOrUpdateCustomModel → CustomModels 列表，重启不丢）。
 /// </summary>
 public partial class AddCustomModelDialog : Window
 {
@@ -29,7 +30,7 @@ public partial class AddCustomModelDialog : Window
             statusText.Text = Framework.Lang.T("voice.model.needAllFields");
             return;
         }
-        Saved = AIConfigManager.AddOrUpdateCustomModel(new AIModelInfo
+        Saved = Composition.AppContainer.Resolve<AIConfigService>().AddOrUpdateCustomModel(new AIModelInfo
         {
             Name = string.IsNullOrEmpty(name) ? modelId : name,
             ApiBaseUrl = baseUrl,

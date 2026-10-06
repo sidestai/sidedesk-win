@@ -395,7 +395,7 @@
     {
       "name": "AgentGatewayClient",
       "file": "src/SideDesk/Services/AgentGateway/AgentGatewayClient.cs",
-      "summary": "Agent 网关边车客户端（#65/#67）：拉起 gateway/（Node+TS≥7，node 原生跑 .ts，零 npm 运行时依赖）子进程，HTTP+SSE 通信；路由与 ACP/MCP/CLI 三通道的唯一事实源在边车（gateway/src/registry.ts）。本类管进程生命周期/探活/下发/SSE 事件接收与人话通知映射；语音桥 LooksLikeTask 前缀检查决定'路由下发 or 照常粘贴'；任务级 [provider] 令牌从本地密钥库（AIConfigManager）取 key 经 env 临时注入子进程（不落 agent 配置）。",
+      "summary": "Agent 网关边车客户端（#65/#67）：拉起 gateway/（Node+TS≥7，node 原生跑 .ts，零 npm 运行时依赖）子进程，HTTP+SSE 通信；路由与 ACP/MCP/CLI 三通道的唯一事实源在边车（gateway/src/registry.ts）。本类管进程生命周期/探活/下发/SSE 事件接收与人话通知映射；语音桥 LooksLikeTask 前缀检查决定'路由下发 or 照常粘贴'；任务级 [provider] 令牌从本地密钥库（AIConfigService）取 key 经 env 临时注入子进程（不落 agent 配置）。",
       "docRef": ""
     },
     {
@@ -1271,7 +1271,7 @@
     {
       "name": "VoicePolishLlmClient",
       "file": "src/SideDesk/Services/Voice/VoicePolishLlmClient.cs",
-      "summary": "整理文字的 LLM 增强层（ADR-0014）：把规则层结果交给已选中的对话模型按 resources/prompts/voice-polish.md 润色。复用 AIConfigManager 的模型与密钥，不新增配置入口。任何失败（未配置密钥/网络错/超时/返回不合法）一律返回 null，调用方回落规则层——整理文字不能因为 AI 不可用而不可用。结果做长度、提示词回声、列表化三道守卫，挡住「模型复述提示词」与「模型顺手改写」这两种最伤用户的坏输出。",
+      "summary": "整理文字的 LLM 增强层（ADR-0014）：把规则层结果交给已选中的对话模型按 resources/prompts/voice-polish.md 润色。复用 AIConfigService 的模型与密钥，不新增配置入口。任何失败（未配置密钥/网络错/超时/返回不合法）一律返回 null，调用方回落规则层——整理文字不能因为 AI 不可用而不可用。结果做长度、提示词回声、列表化三道守卫，挡住「模型复述提示词」与「模型顺手改写」这两种最伤用户的坏输出。",
       "docRef": "docs/decisions/0014-voice-streaming-typing.md"
     },
     {
@@ -1332,6 +1332,12 @@
       "name": "DeskNoteService",
       "file": "src/SideDesk/Services/DeskNoteService.cs",
       "summary": "记事管理服务（#339 Models 去 ActiveRecord）：原 DeskNoteManager 静态门面改为实例服务，主存储 SQLite（local_desk_note 表），首次访问时从旧 desk-notes.json 一次性迁入。",
+      "docRef": ""
+    },
+    {
+      "name": "AIConfigService",
+      "file": "src/SideDesk/Services/AIConfigService.cs",
+      "summary": "AI 配置管理服务（#339 Models 去 ActiveRecord）：原 AIConfigManager 静态门面改为实例服务，管理对话模型选中态、API Key、自定义模型目录；主存储 SQLite（local_app_state KV）回退 aiconfig.json；BuildChatCompletionsUrl 纯函数保持 static。",
       "docRef": ""
     }
   ],

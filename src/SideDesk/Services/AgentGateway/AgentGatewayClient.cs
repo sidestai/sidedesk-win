@@ -138,7 +138,7 @@ public static class AgentGatewayClient
         System.Collections.Generic.Dictionary<string, string>? env = null;
         if (provider != null)
         {
-            var key = Models.AIConfigManager.GetApiKeyFor(provider);
+            var key = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(provider);
             if (!string.IsNullOrEmpty(key)) env = BuildProviderEnv(provider, key);
             else Framework.RuntimeLog.Info("[AgentGateway] provider " + provider + " has no local key, dispatch without env");
         }
@@ -146,14 +146,14 @@ public static class AgentGatewayClient
         // chat 路径：用语音面板当前选中的模型（#71）；显式 [provider] 令牌优先。
         // 内置模型只传 provider+key（模型/基址以网关提供商表为准，避免宿主预设过期值覆盖）；
         // 自定义模型（Region=custom）传 baseUrl+model（网关对未知 provider 凭这两项放行）。
-        var cfg = Models.AIConfigManager.GetConfig();
+        var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
         var chatProvider = provider ?? cfg.SelectedModelId ?? "deepseek";
-        var chatKey = Models.AIConfigManager.GetApiKeyFor(chatProvider);
+        var chatKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(chatProvider);
         System.Collections.Generic.Dictionary<string, object?>? chat = null;
         if (!string.IsNullOrEmpty(chatKey))
         {
             chat = new System.Collections.Generic.Dictionary<string, object?> { ["provider"] = chatProvider, ["apiKey"] = chatKey };
-            var def = Models.AIConfigManager.SupportedModels.Find(m => m.Id == chatProvider);
+            var def = Composition.AppContainer.Resolve<AIConfigService>().SupportedModels.Find(m => m.Id == chatProvider);
             var isCustom = def != null && (def.Region == "custom" || chatProvider.StartsWith("custom", StringComparison.OrdinalIgnoreCase));
             if (isCustom && def != null)
             {
@@ -307,7 +307,7 @@ public static class AgentGatewayClient
                 // chat：路由到本地选中的模型（#71 选择器）
                 var chatProviderId = chatCfg != null && chatCfg.TryGetValue("provider", out var pv) && pv is string ps && ps.Length > 0
                     ? ps : "deepseek";
-                var chatModelName = Models.AIConfigManager.SupportedModels
+                var chatModelName = Composition.AppContainer.Resolve<AIConfigService>().SupportedModels
                     .Find(x => x.Id == chatProviderId)?.Name ?? chatProviderId;
                 Notify(Framework.Lang.TF("agent.task.routed", chatModelName, "CHAT"), "route");
             }

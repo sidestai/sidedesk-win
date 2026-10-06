@@ -7,9 +7,11 @@ namespace SideDesk.Tests;
 /// AgentGatewayClient 单测（#65）：本地前缀检查语义（与边车 TASK_PREFIXES 对齐）。
 /// 下发/SSE 走真机冒烟（边车 + 真实 claude），不在单测拉起子进程。
 /// </summary>
-[Collection("AiConfigSeam")]   // 与 TavernAiPluginE2ETests 串行：共享 AIConfigManager 内存态，避免并行改写选中模型导致偶发（fixes #215）
+[Collection("AiConfigSeam")]   // 与 TavernAiPluginE2ETests 串行：共享 AppContainer 内的 AIConfigService 实例，避免并行改写选中模型导致偶发（fixes #215）
 public class AgentGatewayClientTests
 {
+    // 测试宿主没有 App.OnStartup 的装配：BuildDispatchPayload 内部经 AppContainer.Resolve 取 AIConfigService，需先登记
+    static AgentGatewayClientTests() => SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.AIConfigService());
     [Theory]
     [InlineData("任务 修复登录bug", true)]
     [InlineData("任务：写个脚本", true)]
@@ -70,7 +72,7 @@ public class AgentGatewayClientTests
         {
             // 不硬编码 "deepseek"——本机选中的模型可能是自定义模型（#301），
             // 按 SelectedModelId 动态取期望值，验证行为而非特定配置
-            var expectedProvider = SideDesk.Models.AIConfigManager.GetConfig().SelectedModelId ?? "deepseek";
+            var expectedProvider = SideDesk.Composition.AppContainer.Resolve<SideDesk.Services.AIConfigService>().GetConfig().SelectedModelId ?? "deepseek";
             Assert.Equal(expectedProvider, chat["provider"]);
             Assert.StartsWith("sk-", (string)chat["apiKey"]!);
         }
