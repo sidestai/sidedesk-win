@@ -579,9 +579,9 @@
       "docRef": ""
     },
     {
-      "name": "StickyNoteImageService",
-      "file": "src/SideDesk/Services/StickyNoteImageService.cs",
-      "summary": "便签图片存取（#216）：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/note-images/<noteId>/<hash>.png，正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 MarkdownPreviewHost 经 WebResourceRequested 喂图；便签删除时回收孤儿图片。",
+      "name": "NoteImageService",
+      "file": "src/SideDesk/Services/NoteImageService.cs",
+      "summary": "笔记图片存取（合并原 StickyNoteImageService / DeskNoteImageService 双胞胎）：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/{note-images|desk-note-images}/<noteId>/<hash>.png，正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 MarkdownPreviewHost 经 WebResourceRequested 喂图；笔记删除时回收孤儿图片。NoteImageKind 枚举区分便签/记事。",
       "docRef": "docs/markdown-preview.md"
     },
     {
@@ -589,12 +589,6 @@
       "file": "src/SideDesk/Services/StickyDesktopService.cs",
       "summary": "便签钉选到桌面（#300）：把选中的便签以黄色便签悬浮窗（topmost、窄边框、可调尺寸、可直接编辑）常驻屏幕；管理开/关/幂等重建、几何（位置+尺寸）防抖落盘、取消钉选回调。几何解析走纯函数 ResolveGeometry 便于单测。",
       "docRef": ""
-    },
-    {
-      "name": "DeskNoteImageService",
-      "file": "src/SideDesk/Services/DeskNoteImageService.cs",
-      "summary": "记事图片存取：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/desk-note-images/<noteId>/<hash>.png，Markdown 引用经 MarkdownPreviewHost 的 desk-note-images 路由喂图；记事删除时回收孤儿图片。",
-      "docRef": "docs/markdown-preview.md"
     },
     {
       "name": "FocusContext",

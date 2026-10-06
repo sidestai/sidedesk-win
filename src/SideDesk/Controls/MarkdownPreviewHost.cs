@@ -301,12 +301,12 @@ public sealed class MarkdownPreviewHost : Border, IDisposable
             bool isImage;
             if (rel.StartsWith("note-images/", StringComparison.OrdinalIgnoreCase))
             {
-                baseDir = Services.StickyNoteImageService.NoteImagesRoot;
+                baseDir = Services.NoteImageService.GetImagesRoot(Services.NoteImageKind.StickyNote);
                 isImage = true;
             }
             else if (rel.StartsWith("desk-note-images/", StringComparison.OrdinalIgnoreCase))
             {
-                baseDir = Services.DeskNoteImageService.NoteImagesRoot;
+                baseDir = Services.NoteImageService.GetImagesRoot(Services.NoteImageKind.DeskNote);
                 isImage = true;
                 rel = rel.Substring("desk-note-images/".Length);
             }

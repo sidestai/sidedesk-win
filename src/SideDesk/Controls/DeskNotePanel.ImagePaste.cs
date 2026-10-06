@@ -50,10 +50,10 @@ namespace SideDesk.Controls
             if (_currentNote == null || e.DataObject?.GetDataPresent(DataFormats.Bitmap) != true) return;
             try
             {
-                var bytes = Clipboard.GetImage() is { } src ? DeskNoteImageService.EncodePng(src)
-                            : DeskNoteImageService.ReadBitmapData(e.DataObject);
+                var bytes = Clipboard.GetImage() is { } src ? NoteImageService.EncodePng(src)
+                            : NoteImageService.ReadBitmapData(NoteImageKind.DeskNote, e.DataObject);
                 if (bytes == null) { e.CancelCommand(); return; }
-                var md = DeskNoteImageService.SaveImage(_currentNote.Id, bytes);
+                var md = NoteImageService.SaveImage(NoteImageKind.DeskNote, _currentNote.Id, bytes);
                 e.DataObject = new System.Windows.DataObject(DataFormats.UnicodeText, md);
                 e.FormatToApply = DataFormats.UnicodeText;
             }
@@ -83,14 +83,14 @@ namespace SideDesk.Controls
                         foreach (var f in files)
                         {
                             if (!IsImageFile(f)) continue;
-                            var png = DeskNoteImageService.LoadImageFileToPng(f);
-                            if (png != null) refs.Add(DeskNoteImageService.SaveImage(_currentNote.Id, png));
+                            var png = NoteImageService.LoadImageFileToPng(NoteImageKind.DeskNote, f);
+                            if (png != null) refs.Add(NoteImageService.SaveImage(NoteImageKind.DeskNote, _currentNote.Id, png));
                         }
                 }
                 else if (e.Data.GetDataPresent(DataFormats.Bitmap))
                 {
-                    var png = DeskNoteImageService.ReadBitmapData(e.Data);
-                    if (png != null) refs.Add(DeskNoteImageService.SaveImage(_currentNote.Id, png));
+                    var png = NoteImageService.ReadBitmapData(NoteImageKind.DeskNote, e.Data);
+                    if (png != null) refs.Add(NoteImageService.SaveImage(NoteImageKind.DeskNote, _currentNote.Id, png));
                 }
 
                 if (refs.Count > 0)

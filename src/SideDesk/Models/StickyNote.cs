@@ -173,7 +173,7 @@ namespace SideDesk.Models
                 EnsureLoaded();
                 _notes.RemoveAll(n => n.Id == id);
             }
-            Services.StickyNoteImageService.DeleteNoteImages(id);  // #216 回收该便签的孤儿图片
+            Services.NoteImageService.DeleteNoteImages(Services.NoteImageKind.StickyNote, id);  // #216 回收该便签的孤儿图片
             Save();
         }
 

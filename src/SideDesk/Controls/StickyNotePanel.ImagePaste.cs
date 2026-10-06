@@ -51,10 +51,10 @@ namespace SideDesk.Controls
             try
             {
                 // 优先读真实剪贴板位图（截图工具多走此路径），回退到事件携带的 IDataObject
-                var bytes = Clipboard.GetImage() is { } src ? StickyNoteImageService.EncodePng(src)
-                            : StickyNoteImageService.ReadBitmapData(e.DataObject);
+                var bytes = Clipboard.GetImage() is { } src ? NoteImageService.EncodePng(src)
+                            : NoteImageService.ReadBitmapData(NoteImageKind.StickyNote, e.DataObject);
                 if (bytes == null) { e.CancelCommand(); return; }
-                var md = StickyNoteImageService.SaveImage(_currentNote.Id, bytes);
+                var md = NoteImageService.SaveImage(NoteImageKind.StickyNote, _currentNote.Id, bytes);
                 // 用纯文本 DataObject 替换，让默认粘贴命令在光标处插入引用（含选区替换），无需手动处理光标
                 e.DataObject = new System.Windows.DataObject(DataFormats.UnicodeText, md);
                 e.FormatToApply = DataFormats.UnicodeText;
@@ -87,14 +87,14 @@ namespace SideDesk.Controls
                         foreach (var f in files)
                         {
                             if (!IsImageFile(f)) continue;
-                            var png = StickyNoteImageService.LoadImageFileToPng(f);
-                            if (png != null) refs.Add(StickyNoteImageService.SaveImage(_currentNote.Id, png));
+                            var png = NoteImageService.LoadImageFileToPng(NoteImageKind.StickyNote, f);
+                            if (png != null) refs.Add(NoteImageService.SaveImage(NoteImageKind.StickyNote, _currentNote.Id, png));
                         }
                 }
                 else if (e.Data.GetDataPresent(DataFormats.Bitmap))
                 {
-                    var png = StickyNoteImageService.ReadBitmapData(e.Data);
-                    if (png != null) refs.Add(StickyNoteImageService.SaveImage(_currentNote.Id, png));
+                    var png = NoteImageService.ReadBitmapData(NoteImageKind.StickyNote, e.Data);
+                    if (png != null) refs.Add(NoteImageService.SaveImage(NoteImageKind.StickyNote, _currentNote.Id, png));
                 }
 
                 if (refs.Count > 0)
