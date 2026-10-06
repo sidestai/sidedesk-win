@@ -112,14 +112,14 @@ public partial class QuickGroupUIService
                 var child = _container.Children[i] as Border;
                 if (child == null) continue;
                 string? id = child.Tag as string;
-                var g = QuickGroupManager.GetAll().FirstOrDefault(x => x.Id == id);
+                var g = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(x => x.Id == id);
                 if (g != null)
                 {
                     g.Order = i + 1;
-                    QuickGroupManager.UpdateGroup(g);
+                    Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(g);
                 }
             }
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
         }
 
         #endregion
@@ -205,7 +205,7 @@ public partial class QuickGroupUIService
         private void ScanLongTermWindows()
         {
             var pending = new List<QuickItem>();
-            foreach (var grp in QuickGroupManager.GetAll())
+            foreach (var grp in Composition.AppContainer.Resolve<QuickGroupService>().GetAll())
             {
                 if (grp?.Items == null) continue;
                 foreach (var it in grp.Items)

@@ -488,7 +488,7 @@ public sealed partial class CloudSyncService
                     break;
                 case PanelType.QuickGroup:
                     var quickItems = NJson.JsonConvert.DeserializeObject<List<QuickItem>>(json) ?? new();
-                    QuickGroupManager.SortByIndex(quickItems); // 服务端按 id 返回，需按 SortIndex 恢复用户自定义顺序
+                    QuickGroupService.SortByIndex(quickItems); // 服务端按 id 返回，需按 SortIndex 恢复用户自定义顺序
                     p.QuickItems = quickItems;
                     break;
                 case PanelType.CheckIn:

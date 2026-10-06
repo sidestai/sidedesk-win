@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using SideDesk.Models;
 using SideDesk.UI.Yaml;
+using SideDesk.Services;
 
 namespace SideDesk.Views;
 
@@ -31,8 +32,8 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
         void ToggleHideFrame()
         {
             group.HideFrame = !group.HideFrame;
-            QuickGroupManager.UpdateGroup(group);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(group);
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             if (!string.IsNullOrEmpty(host.BoundGroupId)) host.LoadSingleGroup(host.BoundGroupId);
             else host.LoadGroups();
         }
@@ -96,8 +97,8 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
                     : Framework.Lang.TF("nativePanel.deleteGroupConfirmStraight", group.Name);
                 if (ThemedMessageBox.Confirm(host.OwnerWindow, message, Framework.Lang.T("common.confirm")))
                 {
-                    QuickGroupManager.RemoveGroup(group.Id);
-                    QuickGroupManager.Save();
+                    Composition.AppContainer.Resolve<QuickGroupService>().RemoveGroup(group.Id);
+                    Composition.AppContainer.Resolve<QuickGroupService>().Save();
                     (border.Parent as Panel)?.Children.Remove(border);
                     host.NotifyGroupDeleted(group.Id);
                 }
@@ -164,25 +165,25 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
 
             if (sourceGroupId == group.Id)
             {
-                var items = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == group.Id)?.Items;
+                var items = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == group.Id)?.Items;
                 var dragged = items?.FirstOrDefault(i => i.Id == draggedItemId);
                 if (dragged != null && items != null)
                 {
                     items.Remove(dragged);
                     items.Add(dragged);
-                    QuickGroupManager.ReindexItems(group.Id);
-                    QuickGroupManager.Save();
+                    Composition.AppContainer.Resolve<QuickGroupService>().ReindexItems(group.Id);
+                    Composition.AppContainer.Resolve<QuickGroupService>().Save();
                     host.LoadGroups();
                 }
                 return;
             }
 
-            var sourceGroup = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == sourceGroupId);
+            var sourceGroup = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == sourceGroupId);
             var draggedItem = sourceGroup?.Items.FirstOrDefault(i => i.Id == draggedItemId);
             if (draggedItem == null) return;
-            QuickGroupManager.RemoveItem(sourceGroupId, draggedItemId);
-            QuickGroupManager.AddItem(group.Id, draggedItem);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().RemoveItem(sourceGroupId, draggedItemId);
+            Composition.AppContainer.Resolve<QuickGroupService>().AddItem(group.Id, draggedItem);
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             host.LoadGroups();
         };
 
@@ -192,7 +193,7 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
         {
             group.IsExpanded = !group.IsExpanded;
             contentHost.Visibility = group.IsExpanded ? Visibility.Visible : Visibility.Collapsed;
-            QuickGroupManager.UpdateGroup(group);
+            Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(group);
         };
 
         if (isPopup)
@@ -252,7 +253,7 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
             {
                 group.IsExpanded = !group.IsExpanded;
                 contentHost.Visibility = group.IsExpanded ? Visibility.Visible : Visibility.Collapsed;
-                QuickGroupManager.UpdateGroup(group);
+                Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(group);
             };
             popup.Items.Add(expandItem);
             popup.Items.Add(new Separator());
@@ -266,7 +267,7 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
             {
                 int col = c;
                 var mi = new MenuItem { Header = Framework.Lang.TF("nativePanel.columnCountValue", col), IsChecked = (group.Columns == col) };
-                mi.Click += (s2, ev2) => { group.Columns = col; if (group.DisplayMode != "list") contentPanel.Columns = col; QuickGroupManager.UpdateGroup(group); QuickGroupManager.Save(); };
+                mi.Click += (s2, ev2) => { group.Columns = col; if (group.DisplayMode != "list") contentPanel.Columns = col; Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(group); Composition.AppContainer.Resolve<QuickGroupService>().Save(); };
                 colItem.Items.Add(mi);
             }
             popup.Items.Add(colItem);
@@ -315,8 +316,8 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
                     : Framework.Lang.TF("nativePanel.deleteGroupConfirmStraight", group.Name);
                 if (ThemedMessageBox.Confirm(host.OwnerWindow, message, Framework.Lang.T("common.confirm")))
                 {
-                    QuickGroupManager.RemoveGroup(group.Id);
-                    QuickGroupManager.Save();
+                    Composition.AppContainer.Resolve<QuickGroupService>().RemoveGroup(group.Id);
+                    Composition.AppContainer.Resolve<QuickGroupService>().Save();
                     (border.Parent as Panel)?.Children.Remove(border);
                     host.NotifyGroupDeleted(group.Id);
                 }
@@ -392,7 +393,7 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
     /// <summary>增量增删项后刷新分组标题栏的项数计数</summary>
     internal void UpdateGroupTitleCount(string groupId)
     {
-        var group = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == groupId);
+        var group = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == groupId);
         if (group == null) return;
         string title = $"{group.Name} ({group.Items.Count})";
         foreach (var child in host.Container.Children)
@@ -420,7 +421,7 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
     /// <summary>将新增快捷项刷新到 UI：网格模式增量追加，列表/弹出模式整体重建</summary>
     internal void AddNewItemToUI(QuickItem newItem, string groupId, UniformGrid? contentPanel)
     {
-        var group = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == groupId);
+        var group = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == groupId);
         if ((group?.DisplayMode ?? "grid") == "grid" && contentPanel != null)
         {
             contentPanel.Children.Add(widgetBuilder.BuildItemButton(newItem, groupId, listMode: false, largeIcon: true));

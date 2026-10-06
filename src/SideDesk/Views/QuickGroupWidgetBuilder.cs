@@ -126,7 +126,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         addBtn.Click += (s, e) =>
         {
             panel.StickyNotes.Insert(0, new StickyNote());
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             host.LoadGroups();
         };
         container.Children.Add(addBtn);
@@ -169,7 +169,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         delBtn.Click += (s, e) =>
         {
             panel.StickyNotes?.RemoveAll(n => n.Id == note.Id);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             host.LoadGroups();
             e.Handled = true;
         };
@@ -193,7 +193,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         addBtn.Click += (s, e) =>
         {
             panel.DeskNotes.Insert(0, new DeskNote());
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             host.LoadGroups();
         };
         container.Children.Add(addBtn);
@@ -236,7 +236,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         delBtn.Click += (s, e) =>
         {
             panel.DeskNotes?.RemoveAll(n => n.Id == note.Id);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             host.LoadGroups();
             e.Handled = true;
         };
@@ -262,7 +262,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
             addBtn.Click += (s, e) =>
             {
                 panel.TimerItems.Add(new TimerItem());
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 host.LoadGroups();
             };
             container.Children.Add(addBtn);
@@ -307,7 +307,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
             {
                 timer.IsRunning = true;
                 timer.StartTime = DateTime.Now;
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 StartTimerUpdate(timer, row.TimeDisplay);
                 UI.Yaml.Nodes.TimerBoardNode.ApplyToggleState(row.Toggle, running: true);
             }
@@ -318,7 +318,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
                 timer.IsRunning = false;
                 timer.StartTime = null;
                 host.AccumulateToDailyRecord(timer);
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 host.LoadGroups();
             }
         };
@@ -488,7 +488,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
 
             if (sourceGroupId == groupId)
             {
-                var targetGroup = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == groupId);
+                var targetGroup = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == groupId);
                 var items = targetGroup?.Items;
                 if (items == null) return;
                 var dragged = items.FirstOrDefault(i => i.Id == draggedItemId);
@@ -505,18 +505,18 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
                 if (idx2 >= 0) items.Insert(after ? idx2 + 1 : idx2, dragged);
                 else items.Add(dragged);
 
-                QuickGroupManager.ReindexItems(groupId);
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().ReindexItems(groupId);
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 host.LoadGroups();
                 return;
             }
 
-            var sourceGroup = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == sourceGroupId);
+            var sourceGroup = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == sourceGroupId);
             var draggedItem = sourceGroup?.Items.FirstOrDefault(i => i.Id == draggedItemId);
             if (draggedItem == null) return;
-            QuickGroupManager.RemoveItem(sourceGroupId, draggedItemId);
-            QuickGroupManager.AddItem(groupId, draggedItem);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().RemoveItem(sourceGroupId, draggedItemId);
+            Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, draggedItem);
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             host.LoadGroups();
         };
 
@@ -547,11 +547,11 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         menu.Items.Add(editItem);
 
         var topmostItem = new MenuItem { Header = Framework.Lang.T("nativePanel.alwaysOnTop"), IsCheckable = true, IsChecked = item.AlwaysOnTop };
-        topmostItem.Click += (s, ev) => { item.AlwaysOnTop = topmostItem.IsChecked; pinDot.Visibility = item.AlwaysOnTop ? Visibility.Visible : Visibility.Collapsed; host.ApplyTopmostIfPossible(item); QuickGroupManager.Save(); };
+        topmostItem.Click += (s, ev) => { item.AlwaysOnTop = topmostItem.IsChecked; pinDot.Visibility = item.AlwaysOnTop ? Visibility.Visible : Visibility.Collapsed; host.ApplyTopmostIfPossible(item); Composition.AppContainer.Resolve<QuickGroupService>().Save(); };
         menu.Items.Add(topmostItem);
 
         var taskbarItem = new MenuItem { Header = Framework.Lang.T("common.showInTaskbar"), IsCheckable = true, IsChecked = item.ShowInTaskbar };
-        taskbarItem.Click += (s, ev) => { item.ShowInTaskbar = taskbarItem.IsChecked; host.ApplyTaskbarVisibility(item); QuickGroupManager.Save(); };
+        taskbarItem.Click += (s, ev) => { item.ShowInTaskbar = taskbarItem.IsChecked; host.ApplyTaskbarVisibility(item); Composition.AppContainer.Resolve<QuickGroupService>().Save(); };
         menu.Items.Add(taskbarItem);
 
         var closeItem = new MenuItem { Header = Framework.Lang.T("common.closeWindow") };
@@ -562,8 +562,8 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         var delItem = new MenuItem { Header = Framework.Lang.T("common.delete") };
         delItem.Click += (s, ev) =>
         {
-            QuickGroupManager.RemoveItem(groupId, item.Id);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().RemoveItem(groupId, item.Id);
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             host.RemoveItemButtons(item);
             (panel.Parent as UniformGrid)?.Children.Remove(panel);
             host.UpdateGroupTitleCount(groupId);
@@ -740,7 +740,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
             Application.Current?.Dispatcher.BeginInvoke(() =>
             {
                 item.Icon = path;
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 btn.Content = largeIcon ? BuildLargeIconContent(item) : BuildItemContent(item, HorizontalAlignment.Left);
             });
         });

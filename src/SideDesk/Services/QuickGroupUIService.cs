@@ -122,7 +122,7 @@ namespace SideDesk.Services
             _boundGroupId = null;
             _container.Children.Clear();
             _itemButtonRefs.Clear();
-            var groups = QuickGroupManager.GetAll();
+            var groups = Composition.AppContainer.Resolve<QuickGroupService>().GetAll();
             foreach (var group in groups)
             {
                 _container.Children.Add(PanelBuilder.BuildGroupPanel(group));
@@ -146,7 +146,7 @@ namespace SideDesk.Services
             _boundGroupId = groupId;
             _container.Children.Clear();
             _itemButtonRefs.Clear();
-            var group = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == groupId);
+            var group = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == groupId);
             if (group != null)
             {
                 _container.Children.Add(PanelBuilder.BuildGroupPanel(group));
@@ -206,14 +206,14 @@ namespace SideDesk.Services
             _longTermWatcher?.Stop();
 
             // 保存分组
-            try { QuickGroupManager.RemoveTransientWindowItems(); } catch { }
-            QuickGroupManager.Save();
+            try { Composition.AppContainer.Resolve<QuickGroupService>().RemoveTransientWindowItems(); } catch { }
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
 
             // 收集不关闭的句柄：长期窗口永远保留；未经弹窗确认时（null）沿用旧行为保留任务栏可见窗口
             var preserveHandles = new HashSet<IntPtr>();
             try
             {
-                foreach (var grp in QuickGroupManager.GetAll())
+                foreach (var grp in Composition.AppContainer.Resolve<QuickGroupService>().GetAll())
                 {
                     if (grp?.Items == null) continue;
                     foreach (var it in grp.Items)
@@ -265,7 +265,7 @@ namespace SideDesk.Services
             {
                 string[] files = (string[])e.Data.GetData(DataFormats.FileDrop);
                 // 优先写入本面板绑定的分组；未绑定时才落到默认分组
-                string groupId = _boundGroupId ?? QuickGroupManager.GetOrCreateDefaultGroup();
+                string groupId = _boundGroupId ?? Composition.AppContainer.Resolve<QuickGroupService>().GetOrCreateDefaultGroup();
                 foreach (string file in files)
                 {
                     var item = new QuickItem
@@ -275,9 +275,9 @@ namespace SideDesk.Services
                         Target = file,
                         UseAppMode = false
                     };
-                    QuickGroupManager.AddItem(groupId, item);
+                    Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, item);
                 }
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 RefreshAfterDrop();
             }
             else if (e.Data.GetDataPresent(DataFormats.UnicodeText))
@@ -285,7 +285,7 @@ namespace SideDesk.Services
                 string text = (string)e.Data.GetData(DataFormats.UnicodeText);
                 if (text.StartsWith("http://") || text.StartsWith("https://"))
                 {
-                    string groupId = _boundGroupId ?? QuickGroupManager.GetOrCreateDefaultGroup();
+                    string groupId = _boundGroupId ?? Composition.AppContainer.Resolve<QuickGroupService>().GetOrCreateDefaultGroup();
                     var item = new QuickItem
                     {
                         Name = text.Length > 30 ? text.Substring(0, 30) + "..." : text,
@@ -293,8 +293,8 @@ namespace SideDesk.Services
                         Target = text,
                         UseAppMode = true
                     };
-                    QuickGroupManager.AddItem(groupId, item);
-                    QuickGroupManager.Save();
+                    Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, item);
+                    Composition.AppContainer.Resolve<QuickGroupService>().Save();
                     RefreshAfterDrop();
                 }
             }
@@ -419,13 +419,13 @@ namespace SideDesk.Services
 
                     // 回退到原有 BrowserProfileManager 逻辑
                     string? browserExe = null;
-                    var exeEntry = BrowserProfileManager.GetExeById(item.BrowserExeId);
+                    var exeEntry = Composition.AppContainer.Resolve<BrowserProfileService>().GetExeById(item.BrowserExeId);
                     if (exeEntry != null && !string.IsNullOrEmpty(exeEntry.ExePath))
                         browserExe = exeEntry.ExePath;
 
                     bool hasProfile = false;
                     string profileArgs = "";
-                    var profileEntry = BrowserProfileManager.GetProfileById(item.BrowserProfileId);
+                    var profileEntry = Composition.AppContainer.Resolve<BrowserProfileService>().GetProfileById(item.BrowserProfileId);
                     if (profileEntry != null && !string.IsNullOrEmpty(profileEntry.UserDataDir))
                     {
                         hasProfile = true;
@@ -774,8 +774,8 @@ namespace SideDesk.Services
         private void SetDisplayMode(QuickGroup group, string mode)
         {
             group.DisplayMode = mode;
-            QuickGroupManager.UpdateGroup(group);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(group);
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             RefreshGroupView();
         }
 

@@ -94,6 +94,11 @@ public static class AppBootstrap
         // （配额 + 审计 + 统一释放）。进程级独占资源，与 ModuleApiBus.Default 同性质；未登记时
         // 消费方回落 ModuleRuntimePool.Active（测试宿主不装配容器）。
         AppContainer.Register(() => new ModuleRuntimePool());
+        // QuickGroupService：快捷分组门面（#335 Models 去 ActiveRecord）—— 原 QuickGroupManager
+        // 静态门面改为实例服务；WindowConfigManager 为可变引用，经 Init 注入
+        AppContainer.Register(() => new QuickGroupService());
+        // BrowserProfileService：浏览器配置文件管理（#335）—— 原 BrowserProfileManager 静态门面
+        AppContainer.Register(() => new BrowserProfileService());
 
         WireUiCallbacks();
     }
