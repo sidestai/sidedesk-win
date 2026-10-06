@@ -126,7 +126,7 @@ namespace SideDesk.Services
                 }
                 else if (cfg.ProfileId.StartsWith("legacy:", StringComparison.Ordinal))
                 {
-                    var entry = BrowserProfileManager.GetProfileById(cfg.ProfileId.Substring("legacy:".Length));
+                    var entry = Composition.AppContainer.Resolve<BrowserProfileService>().GetProfileById(cfg.ProfileId.Substring("legacy:".Length));
                     userDataDir = entry?.UserDataDir;
                 }
             }

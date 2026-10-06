@@ -69,8 +69,8 @@ internal sealed partial class QuickGroupDialogs
             string name = nameBox.Text.Trim();
             if (string.IsNullOrEmpty(name)) { ThemedMessageBox.Show(OwnerWindow, Framework.Lang.T("settings.pleaseEnterAName")); return; }
             var group = new QuickGroup { Name = name, Columns = colCombo.SelectedIndex + 1 };
-            QuickGroupManager.AddGroup(group, OwnerWindowConfig);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().AddGroup(group, OwnerWindowConfig);
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             AddGroupToUI(group);
             dialog.Close();
         };
@@ -213,8 +213,8 @@ internal sealed partial class QuickGroupDialogs
             group.TeamId = selTeam?.Tag as string;
             group.TeamName = string.IsNullOrEmpty(group.TeamId) ? null : selTeam?.Content?.ToString();
             group.OwnerType = string.IsNullOrEmpty(group.TeamId) ? "personal" : "team";
-            QuickGroupManager.UpdateGroup(group);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(group);
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             dialog.Close();
             RefreshGroupView();
         };
@@ -265,8 +265,8 @@ internal sealed partial class QuickGroupDialogs
             string name = nameBox.Text.Trim();
             if (string.IsNullOrEmpty(name)) { ThemedMessageBox.Show(OwnerWindow, Framework.Lang.T("nativePanel.enterGroupNameFull")); return; }
             var group = new QuickGroup { Name = name, Columns = 2 };
-            QuickGroupManager.AddGroup(group, OwnerWindowConfig);
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().AddGroup(group, OwnerWindowConfig);
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             resultId = group.Id;
             dialog.Close();
         };
@@ -347,7 +347,7 @@ internal sealed partial class QuickGroupDialogs
             timer.Name = string.IsNullOrWhiteSpace(nameBox.Text) ? Framework.Lang.T("common.timer") : nameBox.Text.Trim();
             if (int.TryParse(timeoutBox.Text, out int timeout) && timeout > 0)
                 timer.TimeoutSeconds = timeout;
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
             LoadGroups();
             dialog.Close();
         };

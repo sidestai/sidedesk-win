@@ -524,15 +524,15 @@ public partial class ExtensionEditorWindow : Window
         // 所属团队（仅登录时展示）：选择结果回写到所属分组（团队信息存于分组级）
         if (_teamCombo != null && !string.IsNullOrEmpty(_groupId))
         {
-            var group = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == _groupId);
+            var group = Composition.AppContainer.Resolve<Services.QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == _groupId);
             if (group != null)
             {
                 var selTeam = _teamCombo.SelectedItem as ComboBoxItem;
                 group.TeamId = selTeam?.Tag as string;
                 group.TeamName = string.IsNullOrEmpty(group.TeamId) ? null : selTeam?.Content?.ToString();
                 group.OwnerType = string.IsNullOrEmpty(group.TeamId) ? "personal" : "team";
-                QuickGroupManager.UpdateGroup(group);
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<Services.QuickGroupService>().UpdateGroup(group);
+                Composition.AppContainer.Resolve<Services.QuickGroupService>().Save();
             }
         }
 

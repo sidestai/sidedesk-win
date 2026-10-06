@@ -522,7 +522,7 @@ public partial class ExtensionEditorWindow
             panel.Children.Add(_teamCombo);
 
             // 异步拉取团队列表，加载完成后恢复当前分组所属团队的选中项
-            string? pendingTeamId = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == _groupId)?.TeamId;
+            string? pendingTeamId = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == _groupId)?.TeamId;
             _ = System.Threading.Tasks.Task.Run(async () =>
             {
                 try
@@ -792,7 +792,7 @@ public partial class ExtensionEditorWindow
         var browser = GetSelectedBrowser();
         if (browser != null)
             return browser.Profiles.Select(p => (p.Name, p.Id)).ToList();
-        return BrowserProfileManager.GetAllProfiles().Select(p => (p.Name, "legacy:" + p.Id)).ToList();
+        return Composition.AppContainer.Resolve<BrowserProfileService>().GetAllProfiles().Select(p => (p.Name, "legacy:" + p.Id)).ToList();
     }
 
     /// <summary>按当前浏览器重建 Profile 下拉（首项=不使用）</summary>

@@ -416,8 +416,8 @@ public class WindowConfigManager
             mgr.LoadedScope = Services.LocalDbService.CurrentScope();
         // dock 成员自愈：dock 状态与窗口表是两份独立持久化，异常写入可能使二者脱节
         mgr.RepairDockMembership();
-        // 快捷分组门面：将全局配置管理器注入 QuickGroupManager（快捷数据已改存面板）
-        QuickGroupManager.Init(mgr);
+        // 快捷分组门面：将全局配置管理器注入 QuickGroupService（快捷数据已改存面板）
+        Composition.AppContainer.Resolve<Services.QuickGroupService>().Init(mgr);
         // 遗留 JSON → SQLite 迁移预热：各管理器为惰性迁移（首次访问才触发），
         // 此处启动时主动触发一次，确保数据尽早落库而非滞留旧 JSON
         try { AIConfigManager.GetConfig(); } catch { }

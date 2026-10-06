@@ -150,7 +150,7 @@ internal sealed partial class QuickGroupDialogs
                 editor.Owner = OwnerWindow;
                 if (editor.ShowDialog() == true)
                 {
-                    QuickGroupManager.Save();
+                    Composition.AppContainer.Resolve<QuickGroupService>().Save();
                     RefreshGroupView();
                 }
                 return;
@@ -354,8 +354,8 @@ internal sealed partial class QuickGroupDialogs
                 item.UseAppMode = appModeSwitch.IsChecked == true;
                 item.UseBuiltinBrowser = builtinSwitch.IsChecked == true;
                 item.BackgroundColor = selectedColor;
-                QuickGroupManager.UpdateGroup(QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == groupId) ?? new QuickGroup());
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == groupId) ?? new QuickGroup());
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 // 更新按钮背景色（null/空 = 透明，文字同步换主题主色）
                 Brush newBg;
                 if (string.IsNullOrEmpty(item.BackgroundColor)) newBg = Brushes.Transparent;
@@ -433,7 +433,7 @@ internal sealed partial class QuickGroupDialogs
             if (dialog.ShowDialog() == true)
             {
                 string groupId = string.IsNullOrEmpty(targetGroupId)
-                    ? QuickGroupManager.GetOrCreateDefaultGroup()
+                    ? Composition.AppContainer.Resolve<QuickGroupService>().GetOrCreateDefaultGroup()
                     : targetGroupId;
 
                 foreach (var info in dialog.SelectedWindows)
@@ -449,10 +449,10 @@ internal sealed partial class QuickGroupDialogs
                         Source = "window",
                         ShowInTaskbar = true
                     };
-                    QuickGroupManager.AddItem(groupId, newItem);
+                    Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, newItem);
                     _host.TrackWindowHandle(info.Hwnd);
                 }
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 LoadGroups();
             }
         }

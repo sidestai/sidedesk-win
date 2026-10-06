@@ -418,7 +418,7 @@ DROP TABLE local_data_variable_old;";
             // 的分组数据写入对应快捷面板，此后快捷项随面板走行级存储
             if (GetState(conn, "quickgroup_migrated") != "1")
             {
-                try { QuickGroupManager.MigrateLegacyOnce(); }
+                try { Composition.AppContainer.Resolve<QuickGroupService>().MigrateLegacyOnce(); }
                 catch (Exception ex) { Framework.RuntimeLog.Warn("LocalDb", $"quickgroup legacy migration failed: {ex.Message}"); }
                 UpsertState(conn, "quickgroup_migrated", "1");
             }
@@ -1283,7 +1283,7 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
             var shortcuts = RowsToList<QuickItem>(rows, "shortcut");
             if (shortcuts != null)
             {
-                QuickGroupManager.SortByIndex(shortcuts); // 按 SortIndex 恢复用户自定义顺序（sort_order 仅镜像列表顺序）
+                QuickGroupService.SortByIndex(shortcuts); // 按 SortIndex 恢复用户自定义顺序（sort_order 仅镜像列表顺序）
                 p.QuickItems = shortcuts;
             }
 

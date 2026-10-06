@@ -1095,7 +1095,7 @@ namespace SideDesk
         {
             var openHandles = new List<IntPtr>();
             var seen = new HashSet<IntPtr>();
-            foreach (var grp in QuickGroupManager.GetAll())
+            foreach (var grp in Composition.AppContainer.Resolve<QuickGroupService>().GetAll())
             {
                 if (grp?.Items == null) continue;
                 foreach (var it in grp.Items)

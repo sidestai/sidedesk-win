@@ -47,7 +47,7 @@ internal sealed partial class QuickGroupDialogs
     private object BuildItemContent(QuickItem item, HorizontalAlignment align = HorizontalAlignment.Center) => _host.BuildItemContent(item, align);
         public void AddItemToDefaultGroup(string presetType)
         {
-            string groupId = QuickGroupManager.GetOrCreateDefaultGroup();
+            string groupId = Composition.AppContainer.Resolve<QuickGroupService>().GetOrCreateDefaultGroup();
             ShowAddItemDialog(groupId, null, presetType);
         }
 
@@ -60,8 +60,8 @@ internal sealed partial class QuickGroupDialogs
                 editor.Owner = OwnerWindow;
                 if (editor.ShowDialog() == true && editor.Result != null)
                 {
-                    QuickGroupManager.AddItem(groupId, editor.Result);
-                    QuickGroupManager.Save();
+                    Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, editor.Result);
+                    Composition.AppContainer.Resolve<QuickGroupService>().Save();
                     AddNewItemToUI(editor.Result, groupId, contentPanel);
                 }
                 return;
@@ -90,9 +90,9 @@ internal sealed partial class QuickGroupDialogs
                                 BrowserId = result.BrowserId,
                                 ProfileId = result.ProfileId
                             };
-                            QuickGroupManager.AddItem(groupId, newItem);
+                            Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, newItem);
                         }
-                        QuickGroupManager.Save();
+                        Composition.AppContainer.Resolve<QuickGroupService>().Save();
                         RefreshGroupView();
                     }
                     else if (shortcutDialog.SingleResult != null)
@@ -112,8 +112,8 @@ internal sealed partial class QuickGroupDialogs
                             ProfileId = result.ProfileId,
                             BackgroundColor = result.BackgroundColor
                         };
-                        QuickGroupManager.AddItem(groupId, newItem);
-                        QuickGroupManager.Save();
+                        Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, newItem);
+                        Composition.AppContainer.Resolve<QuickGroupService>().Save();
                         AddNewItemToUI(newItem, groupId, contentPanel);
                     }
                 }
@@ -562,8 +562,8 @@ internal sealed partial class QuickGroupDialogs
                     ProfileId = selectedProfileId,
                     BackgroundColor = selectedColor
                 };
-                QuickGroupManager.AddItem(groupId, newItem);
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, newItem);
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 AddNewItemToUI(newItem, groupId, contentPanel);
                 dialog.Close();
             };
