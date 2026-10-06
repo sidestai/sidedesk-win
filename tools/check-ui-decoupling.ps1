@@ -65,6 +65,12 @@ $appShellAccess = 0
 foreach ($f in $csFiles) {
     $appShellAccess += Count-Matches (Read-Utf8 $f.FullName) '\(App\)(?:System\.Windows\.)?Application\.Current'
 }
+# [7] Dispatcher 直写（#340）：Views/Controls 层 Invoke/BeginInvoke 直调，无统一模式；
+# 后续收口到 UiDispatch helper 或服务层回调，此计数只减不增
+$dispatcherInvoke = 0
+foreach ($f in $uiFiles) {
+    $dispatcherInvoke += Count-Matches (Read-Utf8 $f.FullName) 'Dispatcher\.(?:Invoke|BeginInvoke)\s*\('
+}
 
 $current = [ordered]@{
     '_readme' = 'check-ui-decoupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）'
@@ -78,6 +84,7 @@ $current = [ordered]@{
         uiBareDialog = $uiBareDialog
         bareWindowSubclass = $bareWindowSubclass
         appShellAccess = $appShellAccess
+        dispatcherInvoke = $dispatcherInvoke
     }
 }
 # 冻结名单只登记 ≥ 门槛的文件（小文件自由生长，只要不越新文件上限）
@@ -128,7 +135,7 @@ foreach ($k in ($lineCounts.Keys | Sort-Object)) {
 Write-Host ("    非基线文件 {0} 个；超限 {1}" -f ($lineCounts.Count - @($baseline.fileLines.PSObject.Properties).Count), $tooBig)
 
 Write-Host '[3/4] UI 层计数（只减不增）...'
-foreach ($name in @('uiInstance', 'uiMessageBox', 'uiBareDialog', 'bareWindowSubclass', 'appShellAccess')) {
+foreach ($name in @('uiInstance', 'uiMessageBox', 'uiBareDialog', 'bareWindowSubclass', 'appShellAccess', 'dispatcherInvoke')) {
     $base = [int]$baseline.uiCounters.$name
     $now = [int]$current['uiCounters'][$name]
     $mark = if ($now -gt $base) { '🔴' } elseif ($now -lt $base) { '🟢' } else { '  ' }
