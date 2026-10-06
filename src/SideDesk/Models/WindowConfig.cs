@@ -420,7 +420,7 @@ public class WindowConfigManager
         Composition.AppContainer.Resolve<Services.QuickGroupService>().Init(mgr);
         // 遗留 JSON → SQLite 迁移预热：各管理器为惰性迁移（首次访问才触发），
         // 此处启动时主动触发一次，确保数据尽早落库而非滞留旧 JSON
-        try { AIConfigManager.GetConfig(); } catch { }
+        try { Composition.AppContainer.Resolve<Services.AIConfigService>().GetConfig(); } catch { }
         try { Composition.AppContainer.Resolve<Services.CloudSpaceService>().GetAll(); } catch { }
         try { DigitalEmployeeManager.Load(); } catch { }
         try { SideDesk.Windows.TitleLockRuleManager.GetAll(); } catch { }

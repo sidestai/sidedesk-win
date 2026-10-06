@@ -192,9 +192,9 @@ namespace SideDesk.Services
             // GET /ai-chat/config → 本地 AI 配置（API Key 脱敏）+ 支持的模型列表
             if (method == "GET" && path == "/ai-chat/config")
             {
-                var cfg = AIConfigManager.GetConfig();
+                var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
                 var models = new JArray();
-                foreach (var m in AIConfigManager.SupportedModels)
+                foreach (var m in Composition.AppContainer.Resolve<AIConfigService>().SupportedModels)
                     models.Add(new JObject
                     {
                         ["id"] = m.Id,
@@ -207,8 +207,8 @@ namespace SideDesk.Services
                 {
                     ["selectedModelId"] = cfg.SelectedModelId ?? "deepseek",
                     ["customModelId"] = cfg.CustomModelId ?? "",
-                    ["hasApiKey"] = !string.IsNullOrEmpty(AIConfigManager.GetApiKeyFor(cfg.SelectedModelId ?? string.Empty)),   // 未选中服务商按空串查询，与旧版 null 行为一致
-                    ["apiKeyMasked"] = MaskKey(AIConfigManager.GetApiKeyFor(cfg.SelectedModelId ?? string.Empty)),
+                    ["hasApiKey"] = !string.IsNullOrEmpty(Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(cfg.SelectedModelId ?? string.Empty)),   // 未选中服务商按空串查询，与旧版 null 行为一致
+                    ["apiKeyMasked"] = MaskKey(Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(cfg.SelectedModelId ?? string.Empty)),
                     ["models"] = models
                 }.ToString());
                 return;
@@ -218,7 +218,7 @@ namespace SideDesk.Services
             if (method == "POST" && path == "/ai-chat/config")
             {
                 var body = await ReadBodyAsync(req);
-                var cfg = AIConfigManager.GetConfig();
+                var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
                 try
                 {
                     var json = JObject.Parse(body);
@@ -236,7 +236,7 @@ namespace SideDesk.Services
                         if (cfg.ApiKeys == null) cfg.ApiKeys = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                         cfg.ApiKeys[cfg.SelectedModelId ?? "deepseek"] = apiKey.Trim();
                     }
-                    AIConfigManager.SaveConfig(cfg);
+                    Composition.AppContainer.Resolve<AIConfigService>().SaveConfig(cfg);
                     WriteJson(resp, 200, new JObject { ["ok"] = true }.ToString());
                 }
                 catch (Exception ex)
@@ -297,9 +297,9 @@ namespace SideDesk.Services
             var req = context.Request;
             var resp = context.Response;
 
-            var cfg = AIConfigManager.GetConfig();
-            var modelInfo = AIConfigManager.GetSelectedModel();
-            string apiKey = AIConfigManager.GetApiKeyFor(modelInfo.Id);
+            var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
+            var modelInfo = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
+            string apiKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(modelInfo.Id);
 
             if (string.IsNullOrEmpty(modelInfo.ApiBaseUrl))
             {
@@ -322,7 +322,7 @@ namespace SideDesk.Services
             }
             catch { /* 非法 JSON 原样转发，由上游报错 */ }
 
-            var url = AIConfigManager.BuildChatCompletionsUrl(modelInfo.ApiBaseUrl);
+            var url = AIConfigService.BuildChatCompletionsUrl(modelInfo.ApiBaseUrl);
             Framework.RuntimeLog.Debug($"[HttpServer] AI Chat forward: POST {url}");
 
             HttpResponseMessage upResp;

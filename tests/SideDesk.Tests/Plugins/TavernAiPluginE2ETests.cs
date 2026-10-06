@@ -20,11 +20,15 @@ namespace SideDesk.Tests.Plugins;
 /// 提取正文、失败形态），不是模型质量；真模型既慢又不稳定，还会消耗用户密钥额度。
 /// AI 侧一律走 StubHttpServer + 临时自定义模型，用完即恢复用户原本的选中项。</para>
 /// </summary>
-[Collection("AiConfigSeam")]   // 与 AgentGatewayClientTests 串行：二者共享 AIConfigManager 内存态，避免并行改写选中模型导致偶发（fixes #215）
+[Collection("AiConfigSeam")]   // 与 AgentGatewayClientTests 串行：二者共享 AppContainer 内的 AIConfigService 实例，避免并行改写选中模型导致偶发（fixes #215）
 public class TavernAiPluginE2ETests
 {
     // 测试宿主没有 App.OnStartup 的装配：本组用例直接加载真实插件包，需先登记组合根（ADR-0025）
-    static TavernAiPluginE2ETests() => SideDesk.Composition.AppContainer.Register(() => new PluginLoaderService());
+    static TavernAiPluginE2ETests()
+    {
+        SideDesk.Composition.AppContainer.Register(() => new PluginLoaderService());
+        SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.AIConfigService());
+    }
 
     private const string PluginId = "tavern-ai-game";
     private const string RelayId = "tavern-e2e-relay";
@@ -181,12 +185,12 @@ public class TavernAiPluginE2ETests
         // 隔离 AI 配置持久化到临时目录：E2E 改写选中模型不再污染真实 aiconfig.json / 业务库（fixes #215）
         var tempDir = Path.Combine(Path.GetTempPath(), "sidedesk-aiconfig-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(tempDir);
-        var originalOverride = AIConfigManager.DirOverride;
-        AIConfigManager.DirOverride = tempDir;
+        var svc = SideDesk.Composition.AppContainer.Resolve<SideDesk.Services.AIConfigService>();
+        var originalOverride = svc.DirOverride;
+        svc.DirOverride = tempDir;
         try
         {
-            var previousSelected = AIConfigManager.GetConfig().SelectedModelId;
-            AIConfigManager.AddOrUpdateCustomModel(new AIModelInfo
+            svc.AddOrUpdateCustomModel(new AIModelInfo
             {
                 Id = RelayId,
                 Name = "E2E 桩上游",
@@ -194,14 +198,14 @@ public class TavernAiPluginE2ETests
                 DefaultModelId = "stub-model",
                 Region = "custom",
             }, apiKey: "sk-e2e-not-a-real-key");
-            AIConfigManager.SelectModel(RelayId);
-            Assert.Equal(RelayId, AIConfigManager.GetSelectedModel().Id);
+            svc.SelectModel(RelayId);
+            Assert.Equal(RelayId, svc.GetSelectedModel().Id);
             await body();
         }
         finally
         {
-            try { AIConfigManager.RemoveCustomModel(RelayId); } catch { /* 桩模型可能未写入，忽略 */ }
-            AIConfigManager.DirOverride = originalOverride;
+            try { svc.RemoveCustomModel(RelayId); } catch { /* 桩模型可能未写入，忽略 */ }
+            svc.DirOverride = originalOverride;
             try { Directory.Delete(tempDir, recursive: true); } catch { /* 清理失败不影响用例 */ }
         }
     }

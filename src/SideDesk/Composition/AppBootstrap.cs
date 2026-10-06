@@ -105,6 +105,8 @@ public static class AppBootstrap
         AppContainer.Register(() => new S3SourceService());
         AppContainer.Register(() => new WebDavSourceService());
         AppContainer.Register(() => new DeskNoteService());
+        // AIConfigService：AI 配置/模型目录/Key（#339）—— 原 AIConfigManager 静态门面
+        AppContainer.Register(() => new AIConfigService());
 
         WireUiCallbacks();
     }
