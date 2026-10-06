@@ -1339,6 +1339,36 @@
       "file": "src/SideDesk/Services/AIConfigService.cs",
       "summary": "AI 配置管理服务（#339 Models 去 ActiveRecord）：原 AIConfigManager 静态门面改为实例服务，管理对话模型选中态、API Key、自定义模型目录；主存储 SQLite（local_app_state KV）回退 aiconfig.json；BuildChatCompletionsUrl 纯函数保持 static。",
       "docRef": ""
+    },
+    {
+      "name": "ProgramCategoryManager",
+      "file": "src/SideDesk/Services/ProgramCategoryManager.cs",
+      "summary": "程序分类管理器（P3 #341 Windows/ 非 UI 类型迁出）：维护 进程名→类别 匹配规则，持久化到 program_categories.json；提供 GetDisplayName 按 i18n 显示分类名。纯数据 ProgramCategory 见 Models/ProgramCategory.cs。",
+      "docRef": ""
+    },
+    {
+      "name": "TitleLockRuleManager",
+      "file": "src/SideDesk/Services/TitleLockRuleManager.cs",
+      "summary": "标题锁定规则管理器（P3 #341 Windows/ 非 UI 类型迁出）：主存储 SQLite（local_app_state KV，原 title-lock-rules.json），提供规则增删查改与 FindMatch 匹配。纯数据 TitleLockRule/TitleMatchMode 见 Models/TitleLockRule.cs。",
+      "docRef": ""
+    },
+    {
+      "name": "WindowFinder",
+      "file": "src/SideDesk/Services/WindowFinder.cs",
+      "summary": "顶层窗口查找工具（P3 #341 Windows/ 非 UI 类型迁出）：按进程名枚举可见顶层窗口句柄，提供启动前快照与新窗口定位（快捷分组启动绑定用）。",
+      "docRef": ""
+    },
+    {
+      "name": "WindowLogger",
+      "file": "src/SideDesk/Services/WindowLogger.cs",
+      "summary": "前台窗口采集器（P3 #341 Windows/ 非 UI 类型迁出）：每 5 秒轮询前台窗口特征（类名/标题/进程/路径/浏览器 URL）写入 windowlog_YYYYMMDD.txt，供 WindowUsageStats 统计。",
+      "docRef": ""
+    },
+    {
+      "name": "WindowUsageStats",
+      "file": "src/SideDesk/Services/WindowUsageStats.cs",
+      "summary": "窗口使用时长统计（P3 #341 Windows/ 非 UI 类型迁出）：解析 WindowLogger 日志，计算各程序使用时长/子项/活跃分钟；纯数据 WindowRecord/AppUsageItem/AppUsageSubItem 见 Models/WindowUsageData.cs。",
+      "docRef": ""
     }
   ],
   "uiTypes": [

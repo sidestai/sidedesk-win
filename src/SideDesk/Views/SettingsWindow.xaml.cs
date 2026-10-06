@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
@@ -17,7 +17,6 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using SideDesk.Models;
 using SideDesk.Services;
-using SideDesk.Windows;
 using System.Text;
 using Velopack;
 

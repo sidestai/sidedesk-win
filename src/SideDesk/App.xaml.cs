@@ -145,7 +145,7 @@ namespace SideDesk
                 try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性
                 Services.LocalDbService.DirOverride = testDir;
                 Settings.DirOverride = testDir;
-                SideDesk.Windows.ProgramCategoryManager.DirOverride = testDir; // 全限定：避免与 Application.Windows 属性撞名
+                SideDesk.Services.ProgramCategoryManager.DirOverride = testDir; // 全限定：避免与 Application.Windows 属性撞名
                 Framework.RuntimeLog.DirOverride = Path.Combine(testDir, "Logs");
                 Framework.RuntimeConfig.DirOverride = testDir; // 同上：否则模板会写进测试所运行的真实 bin 目录（副作用泄漏）
             }
@@ -388,7 +388,7 @@ namespace SideDesk
             try
             {
                 if (!AppSettings.EnableTitleLock && !AppSettings.TitleLockUserOptOut && !Framework.RuntimeMode.IsTestMode
-                    && SideDesk.Windows.TitleLockRuleManager.GetAll()?.Count > 0)
+                    && SideDesk.Services.TitleLockRuleManager.GetAll()?.Count > 0)
                 {
                     AppSettings.EnableTitleLock = true;
                     AppSettings.Save();

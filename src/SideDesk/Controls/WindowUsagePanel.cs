@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -7,7 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using SideDesk.Windows;
+using SideDesk.Services;
 
 namespace SideDesk.Controls
 {
@@ -543,7 +543,7 @@ namespace SideDesk.Controls
             return path;
         }
 
-        private UIElement CreateSummaryRow(AppUsageItem item, bool initiallyExpanded = false)
+        private UIElement CreateSummaryRow(SideDesk.Models.AppUsageItem item, bool initiallyExpanded = false)
         {
             var outer = new StackPanel();
 
@@ -660,7 +660,7 @@ namespace SideDesk.Controls
         }
 
         /// <summary>创建子项行（域名/标题）</summary>
-        private UIElement CreateSubRow(string parentProcess, AppUsageSubItem sub, bool isBrowser, bool isWechat)
+        private UIElement CreateSubRow(string parentProcess, SideDesk.Models.AppUsageSubItem sub, bool isBrowser, bool isWechat)
         {
             var panel = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
 
@@ -793,7 +793,7 @@ namespace SideDesk.Controls
             popup.IsOpen = true;
         }
 
-        private UIElement CreateRecentRow(WindowRecord record)
+        private UIElement CreateRecentRow(SideDesk.Models.WindowRecord record)
         {
             var panel = new StackPanel { Margin = new Thickness(0, 3, 0, 3) };
 
