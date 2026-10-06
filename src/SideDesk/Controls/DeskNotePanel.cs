@@ -508,7 +508,7 @@ namespace SideDesk.Controls
             if (newContent == _originalContent) return;
 
             _currentNote.Content = newContent;
-            DeskNoteManager.Update(_currentNote);
+            Composition.AppContainer.Resolve<DeskNoteService>().Update(_currentNote);
             _originalContent = newContent;
 
             _onSaved?.Invoke();

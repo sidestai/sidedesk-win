@@ -1,8 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 using Newtonsoft.Json;
 
 namespace SideDesk.Models
@@ -36,7 +32,7 @@ namespace SideDesk.Models
 
         /// <summary>解密后的 SecretAccessKey（解密失败返回空串）</summary>
         [JsonIgnore]
-        public string SecretAccessKey => S3SourceManager.Decrypt(SecretKeyEncrypted);
+        public string SecretAccessKey => SideDesk.Services.S3SourceService.Decrypt(SecretKeyEncrypted);
 
         /// <summary>解密后的会话令牌（无则 null）</summary>
         [JsonIgnore]
@@ -45,7 +41,7 @@ namespace SideDesk.Models
             get
             {
                 if (string.IsNullOrEmpty(SessionTokenEncrypted)) return null;
-                string v = S3SourceManager.Decrypt(SessionTokenEncrypted);
+                string v = SideDesk.Services.S3SourceService.Decrypt(SessionTokenEncrypted);
                 return string.IsNullOrEmpty(v) ? null : v;
             }
         }
@@ -60,141 +56,6 @@ namespace SideDesk.Models
                 if (p.Length == 0) return "";
                 return p.EndsWith('/') ? p : p + "/";
             }
-        }
-    }
-
-    /// <summary>S3 存储源管理器：主存储 SQLite（local_app_state KV），密钥字段以 DPAPI 加密落库</summary>
-    public static class S3SourceManager
-    {
-        private const string DbKey = "s3_sources";
-        private static readonly string _filePath;
-        // 由静态构造函数中的 Load() 填充；此处给空列表兜底
-        private static List<S3Source> _sources = new List<S3Source>();
-        private static readonly object _lock = new object();
-
-        static S3SourceManager()
-        {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string folder = Path.Combine(appData, "SideDesk");
-            if (!Directory.Exists(folder))
-                Directory.CreateDirectory(folder);
-            _filePath = Path.Combine(folder, "s3-sources.json");
-            Load();
-        }
-
-        private static void Load()
-        {
-            lock (_lock)
-            {
-                try
-                {
-                    if (Services.LocalDbService.DbExists)
-                    {
-                        string? dbJson = Services.LocalDbService.LoadBusinessData(DbKey);
-                        if (!string.IsNullOrEmpty(dbJson))
-                        {
-                            _sources = JsonConvert.DeserializeObject<List<S3Source>>(dbJson) ?? new List<S3Source>();
-                            return;
-                        }
-                    }
-                    if (File.Exists(_filePath))
-                    {
-                        string fileJson = File.ReadAllText(_filePath, Encoding.UTF8);
-                        _sources = JsonConvert.DeserializeObject<List<S3Source>>(fileJson) ?? new List<S3Source>();
-                        if (_sources.Count > 0 && Services.LocalDbService.DbExists)
-                            Services.LocalDbService.SaveBusinessData(DbKey, JsonConvert.SerializeObject(_sources));
-                        return;
-                    }
-                }
-                catch { }
-                _sources = new List<S3Source>();
-            }
-        }
-
-        public static void Save()
-        {
-            lock (_lock)
-                SaveNoLock();
-        }
-
-        private static void SaveNoLock()
-        {
-            try
-            {
-                string json = JsonConvert.SerializeObject(_sources, Formatting.Indented);
-                if (Services.LocalDbService.DbExists)
-                {
-                    try { Services.LocalDbService.SaveBusinessData(DbKey, json); return; }
-                    catch { }
-                }
-                File.WriteAllText(_filePath, json, Encoding.UTF8);
-            }
-            catch { }
-        }
-
-        public static List<S3Source> GetAll()
-        {
-            lock (_lock)
-                return new List<S3Source>(_sources);
-        }
-
-        public static S3Source? Find(string id)
-        {
-            lock (_lock)
-                return _sources.Find(s => s.Id == id);
-        }
-
-        public static void Add(S3Source source)
-        {
-            lock (_lock)
-            {
-                _sources.Add(source);
-                SaveNoLock();
-            }
-        }
-
-        public static void Update(S3Source source)
-        {
-            lock (_lock)
-            {
-                int idx = _sources.FindIndex(s => s.Id == source.Id);
-                if (idx >= 0)
-                    _sources[idx] = source;
-                SaveNoLock();
-            }
-        }
-
-        public static void Delete(string id)
-        {
-            lock (_lock)
-            {
-                _sources.RemoveAll(s => s.Id == id);
-                SaveNoLock();
-            }
-        }
-
-        // ===== DPAPI 加解密（仅当前 Windows 用户可解密） =====
-
-        public static string Encrypt(string plain)
-        {
-            if (string.IsNullOrEmpty(plain)) return "";
-            try
-            {
-                byte[] protected_ = ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), null, DataProtectionScope.CurrentUser);
-                return Convert.ToBase64String(protected_);
-            }
-            catch { return ""; }
-        }
-
-        public static string Decrypt(string encryptedBase64)
-        {
-            if (string.IsNullOrEmpty(encryptedBase64)) return "";
-            try
-            {
-                byte[] plain = ProtectedData.Unprotect(Convert.FromBase64String(encryptedBase64), null, DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(plain);
-            }
-            catch { return ""; }
         }
     }
 }

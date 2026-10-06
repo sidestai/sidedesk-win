@@ -212,7 +212,7 @@ namespace SideDesk.Services
             var app = (App)System.Windows.Application.Current;
             var result = new List<object>();
 
-            foreach (var note in StickyNoteManager.GetAll())
+            foreach (var note in Composition.AppContainer.Resolve<StickyNoteService>().GetAll())
             {
                 result.Add(new
                 {
@@ -255,7 +255,7 @@ namespace SideDesk.Services
             var kw = keyword.Trim();
             var result = new List<object>();
 
-            foreach (var note in StickyNoteManager.GetAll())
+            foreach (var note in Composition.AppContainer.Resolve<StickyNoteService>().GetAll())
             {
                 if (note.Content.Contains(kw, StringComparison.OrdinalIgnoreCase))
                     result.Add(new { id = note.Id, content = note.Content, preview = note.Preview, source = "global", updatedAt = note.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss") });
@@ -411,7 +411,7 @@ namespace SideDesk.Services
             }
 
             // 未指定窗口：创建全局便签
-            StickyNoteManager.Add(note);
+            Composition.AppContainer.Resolve<StickyNoteService>().Add(note);
             app.Dispatcher.BeginInvoke(() => app.RefreshAllNativePanels());
             return new { success = true, message = "全局便签已创建", id = note.Id, location = "global" };
         }
@@ -445,7 +445,7 @@ namespace SideDesk.Services
             else
             {
                 // 全局 + 所有窗口卡片
-                foreach (var n in StickyNoteManager.GetAll())
+                foreach (var n in Composition.AppContainer.Resolve<StickyNoteService>().GetAll())
                     candidates.Add((n, "global", null));
                 foreach (var w in app.WindowConfigs.Windows)
                 {
@@ -505,7 +505,7 @@ namespace SideDesk.Services
             }
             else
             {
-                StickyNoteManager.Delete(note.Id);
+                Composition.AppContainer.Resolve<StickyNoteService>().Delete(note.Id);
             }
             app.Dispatcher.BeginInvoke(() => app.RefreshAllNativePanels());
             return new { success = true, message = $"便签已删除（{note.Preview}）", id = note.Id, source };

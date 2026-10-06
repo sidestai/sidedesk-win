@@ -99,6 +99,12 @@ public static class AppBootstrap
         AppContainer.Register(() => new QuickGroupService());
         // BrowserProfileService：浏览器配置文件管理（#335）—— 原 BrowserProfileManager 静态门面
         AppContainer.Register(() => new BrowserProfileService());
+        // #339 Models 去 ActiveRecord 第二批：五个 Models 静态门面改为实例服务
+        AppContainer.Register(() => new CloudSpaceService());
+        AppContainer.Register(() => new StickyNoteService());
+        AppContainer.Register(() => new S3SourceService());
+        AppContainer.Register(() => new WebDavSourceService());
+        AppContainer.Register(() => new DeskNoteService());
 
         WireUiCallbacks();
     }

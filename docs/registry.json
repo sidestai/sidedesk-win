@@ -1303,6 +1303,36 @@
       "file": "src/SideDesk/Services/BrowserProfileService.cs",
       "summary": "浏览器 Profile 管理服务（#335 Models 去 ActiveRecord）：原 BrowserProfileManager 静态门面改为实例服务，读写 browser_profiles.json，管理浏览器可执行文件与 Profile 条目。",
       "docRef": ""
+    },
+    {
+      "name": "CloudSpaceService",
+      "file": "src/SideDesk/Services/CloudSpaceService.cs",
+      "summary": "云空间管理服务（#339 Models 去 ActiveRecord）：原 CloudSpaceManager 静态门面改为实例服务，主存储 SQLite（local_app_state KV，原 cloud-spaces.json），首次运行自动填充内置预设。",
+      "docRef": ""
+    },
+    {
+      "name": "StickyNoteService",
+      "file": "src/SideDesk/Services/StickyNoteService.cs",
+      "summary": "便签管理服务（#339 Models 去 ActiveRecord）：原 StickyNoteManager 静态门面改为实例服务，主存储 SQLite（local_global_note 表），首次访问时从旧 sticky-notes.json 一次性迁入。",
+      "docRef": ""
+    },
+    {
+      "name": "S3SourceService",
+      "file": "src/SideDesk/Services/S3SourceService.cs",
+      "summary": "S3 存储源管理服务（#339 Models 去 ActiveRecord）：原 S3SourceManager 静态门面改为实例服务，主存储 SQLite（local_app_state KV），密钥字段 DPAPI 加密落库；Encrypt/Decrypt 纯函数保持 static。",
+      "docRef": ""
+    },
+    {
+      "name": "WebDavSourceService",
+      "file": "src/SideDesk/Services/WebDavSourceService.cs",
+      "summary": "WebDAV 存储源管理服务（#339 Models 去 ActiveRecord）：原 WebDavSourceManager 静态门面改为实例服务，主存储 SQLite（local_app_state KV），密码字段 DPAPI 加密落库；Encrypt/Decrypt 纯函数保持 static。",
+      "docRef": ""
+    },
+    {
+      "name": "DeskNoteService",
+      "file": "src/SideDesk/Services/DeskNoteService.cs",
+      "summary": "记事管理服务（#339 Models 去 ActiveRecord）：原 DeskNoteManager 静态门面改为实例服务，主存储 SQLite（local_desk_note 表），首次访问时从旧 desk-notes.json 一次性迁入。",
+      "docRef": ""
     }
   ],
   "uiTypes": [

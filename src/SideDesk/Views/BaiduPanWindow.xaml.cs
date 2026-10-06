@@ -164,9 +164,9 @@ namespace SideDesk
                 statusText.Text = Framework.Lang.T("cloudDrive.authorizationSucceeded");
 
                 // 授权成功后自动添加云空间条目（若尚未存在）
-                if (!CloudSpaceManager.GetAll().Exists(s => s.Name == "百度网盘"))
+                if (!Composition.AppContainer.Resolve<CloudSpaceService>().GetAll().Exists(s => s.Name == "百度网盘"))
                 {
-                    CloudSpaceManager.Add(new CloudSpace
+                    Composition.AppContainer.Resolve<CloudSpaceService>().Add(new CloudSpace
                     {
                         Name = "百度网盘",
                         Url = "baidupan://",

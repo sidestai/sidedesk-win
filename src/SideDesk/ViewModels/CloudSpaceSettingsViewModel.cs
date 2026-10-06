@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using SideDesk.Framework;
 using SideDesk.Models;
+using SideDesk.Services;
 
 namespace SideDesk.ViewModels;
 
@@ -31,40 +32,40 @@ public interface ICloudSpaceStore
     string EncryptS3Secret(string plain);
 }
 
-/// <summary>seam 的真实实现：转发 <see cref="CloudSpaceManager"/> 与两个存储源管理器。</summary>
+/// <summary>seam 的真实实现：转发 <see cref="Services.CloudSpaceService"/> 与两个存储源管理器。</summary>
 internal sealed class CloudSpaceStore : ICloudSpaceStore
 {
-    public IReadOnlyList<CloudSpace> Spaces => CloudSpaceManager.GetAll();
+    public IReadOnlyList<CloudSpace> Spaces => Composition.AppContainer.Resolve<CloudSpaceService>().GetAll();
 
-    public string DisplayName(CloudSpace space) => CloudSpaceManager.GetDisplayName(space);
+    public string DisplayName(CloudSpace space) => Composition.AppContainer.Resolve<CloudSpaceService>().GetDisplayName(space);
 
-    public string DisplayUrl(CloudSpace space) => CloudSpaceManager.GetDisplayUrl(space);
+    public string DisplayUrl(CloudSpace space) => Composition.AppContainer.Resolve<CloudSpaceService>().GetDisplayUrl(space);
 
-    public void AddSpace(CloudSpace space) => CloudSpaceManager.Add(space);
+    public void AddSpace(CloudSpace space) => Composition.AppContainer.Resolve<CloudSpaceService>().Add(space);
 
-    public void UpdateSpace(CloudSpace space) => CloudSpaceManager.Update(space);
+    public void UpdateSpace(CloudSpace space) => Composition.AppContainer.Resolve<CloudSpaceService>().Update(space);
 
-    public void DeleteSpace(string id) => CloudSpaceManager.Delete(id);
+    public void DeleteSpace(string id) => Composition.AppContainer.Resolve<CloudSpaceService>().Delete(id);
 
-    public WebDavSource? FindWebDav(string id) => WebDavSourceManager.Find(id);
+    public WebDavSource? FindWebDav(string id) => Composition.AppContainer.Resolve<WebDavSourceService>().Find(id);
 
-    public void AddWebDav(WebDavSource source) => WebDavSourceManager.Add(source);
+    public void AddWebDav(WebDavSource source) => Composition.AppContainer.Resolve<WebDavSourceService>().Add(source);
 
-    public void UpdateWebDav(WebDavSource source) => WebDavSourceManager.Update(source);
+    public void UpdateWebDav(WebDavSource source) => Composition.AppContainer.Resolve<WebDavSourceService>().Update(source);
 
-    public void DeleteWebDav(string id) => WebDavSourceManager.Delete(id);
+    public void DeleteWebDav(string id) => Composition.AppContainer.Resolve<WebDavSourceService>().Delete(id);
 
-    public string EncryptWebDavPassword(string plain) => WebDavSourceManager.Encrypt(plain);
+    public string EncryptWebDavPassword(string plain) => WebDavSourceService.Encrypt(plain);
 
-    public S3Source? FindS3(string id) => S3SourceManager.Find(id);
+    public S3Source? FindS3(string id) => Composition.AppContainer.Resolve<S3SourceService>().Find(id);
 
-    public void AddS3(S3Source source) => S3SourceManager.Add(source);
+    public void AddS3(S3Source source) => Composition.AppContainer.Resolve<S3SourceService>().Add(source);
 
-    public void UpdateS3(S3Source source) => S3SourceManager.Update(source);
+    public void UpdateS3(S3Source source) => Composition.AppContainer.Resolve<S3SourceService>().Update(source);
 
-    public void DeleteS3(string id) => S3SourceManager.Delete(id);
+    public void DeleteS3(string id) => Composition.AppContainer.Resolve<S3SourceService>().Delete(id);
 
-    public string EncryptS3Secret(string plain) => S3SourceManager.Encrypt(plain);
+    public string EncryptS3Secret(string plain) => S3SourceService.Encrypt(plain);
 }
 
 /// <summary>

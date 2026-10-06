@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using SideDesk.Models;
 using SideDesk.UI.Yaml;
+using SideDesk.Services;
 
 namespace SideDesk.Controls;
 
@@ -27,7 +28,7 @@ public partial class NativeModePanel
         private void RefreshStickyNotesInto(StackPanel container)
         {
             container.Children.Clear();
-            var notes = StickyNoteManager.GetAll();
+            var notes = Composition.AppContainer.Resolve<StickyNoteService>().GetAll();
             foreach (var note in notes)
             {
                 container.Children.Add(BuildStickyNoteItem(note, container));
@@ -93,7 +94,7 @@ public partial class NativeModePanel
 
             delBtn.Click += (s, e) =>
             {
-                StickyNoteManager.Delete(noteId);
+                Composition.AppContainer.Resolve<StickyNoteService>().Delete(noteId);
                 RefreshStickyNotesInto(container);
                 e.Handled = true;
             };
@@ -103,7 +104,7 @@ public partial class NativeModePanel
 
         private void OpenStickyNoteEditor(string noteId, StackPanel container)
         {
-            var note = StickyNoteManager.GetById(noteId);
+            var note = Composition.AppContainer.Resolve<StickyNoteService>().GetById(noteId);
             if (note == null) return;
 
             var flyout = GetStickyFlyout();
