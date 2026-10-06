@@ -18,9 +18,11 @@ namespace SideDesk.Views;
 internal interface IQuickGroupDialogHost
 {
     Window? OwnerWindow { get; }
+    WindowConfig? OwnerWindowConfig { get; }
     void LoadGroups();
     void RefreshGroupView();
     void AddNewItemToUI(QuickItem newItem, string groupId, UniformGrid? contentPanel);
+    void AddGroupToUI(QuickGroup group);
     object BuildItemContent(QuickItem item, HorizontalAlignment align);
     /// <summary>登记一个归属快捷组项的窗口句柄（选窗口对话框用；避免暴露服务的可变集合）</summary>
     void TrackWindowHandle(IntPtr hwnd);
@@ -38,13 +40,11 @@ internal sealed partial class QuickGroupDialogs
     public QuickGroupDialogs(IQuickGroupDialogHost host) => _host = host;
 
     // ---- 与宿主同名转发：搬过来的方法体因此零改动（也把依赖收在一处，便于日后继续下沉）----
-    private Window? OwnerWindow => _host.OwnerWindow;
-    private void LoadGroups() => _host.LoadGroups();
-    private void RefreshGroupView() => _host.RefreshGroupView();
+    private Window? OwnerWindow => _host.OwnerWindow;     private WindowConfig? OwnerWindowConfig => _host.OwnerWindowConfig;
+    private void LoadGroups() => _host.LoadGroups();     private void RefreshGroupView() => _host.RefreshGroupView();
     private void AddNewItemToUI(QuickItem newItem, string groupId, UniformGrid? contentPanel) => _host.AddNewItemToUI(newItem, groupId, contentPanel);
+    private void AddGroupToUI(QuickGroup group) => _host.AddGroupToUI(group);     private static FrameworkElement BuildIconPreview(string text) => QuickGroupWidgetBuilder.BuildIconPreview(text);
     private object BuildItemContent(QuickItem item, HorizontalAlignment align = HorizontalAlignment.Center) => _host.BuildItemContent(item, align);
-    private static FrameworkElement BuildIconPreview(string text) => Services.QuickGroupUIService.BuildIconPreview(text);
-
         public void AddItemToDefaultGroup(string presetType)
         {
             string groupId = QuickGroupManager.GetOrCreateDefaultGroup();
