@@ -104,6 +104,9 @@ namespace SideDesk.Services
     {
         // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
         // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 第 7 批）
+        // （#334：构造注入 Settings，替代 App 壳静态定位.AppSettings 静态定位）
+
+        private readonly Settings _settings;
 
         // ===== 应用凭证（开发者预置） =====
         private const string RedirectUri = "http://localhost:19193/callback";
@@ -122,11 +125,11 @@ namespace SideDesk.Services
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
         private static readonly HttpClient _uploadHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
 
-        internal BaiduPanService() { }
+        internal BaiduPanService(Settings settings) => _settings = settings;
 
         #region Token 管理
 
-        private static Settings AppSettings => ((App)System.Windows.Application.Current).AppSettings;
+        private Settings AppSettings => _settings;
 
         /// <summary>当前是否已授权（有有效 access_token）</summary>
         public bool IsAuthorized
@@ -188,7 +191,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>保存 token 到设置</summary>
-        private static void SaveTokens(BaiduTokenResponse token)
+        private void SaveTokens(BaiduTokenResponse token)
         {
             var s = AppSettings;
             s.BaiduPanAccessToken = token.AccessToken;

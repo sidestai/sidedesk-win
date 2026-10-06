@@ -4,7 +4,7 @@
     "freezeThreshold":  500,
     "newFileCeiling":  800,
     "fileLines":  {
-                      "src/SideDesk/App.xaml.cs":  2908,
+                      "src/SideDesk/App.xaml.cs":  2911,
                       "src/SideDesk/AppBarWindow.cs":  535,
                       "src/SideDesk/Controls/DeskNotePanel.cs":  589,
                       "src/SideDesk/Controls/ModuleControl.cs":  669,
@@ -18,7 +18,7 @@
                       "src/SideDesk/NativeMethods.cs":  716,
                       "src/SideDesk/Services/AdvancedActionService.cs":  538,
                       "src/SideDesk/Services/AIToolService.cs":  748,
-                      "src/SideDesk/Services/BaiduPanService.cs":  734,
+                      "src/SideDesk/Services/BaiduPanService.cs":  737,
                       "src/SideDesk/Services/BrowserExtensionService.cs":  553,
                       "src/SideDesk/Services/CdpBrowserService.cs":  894,
                       "src/SideDesk/Services/CloudDriveService.cs":  562,
@@ -26,13 +26,13 @@
                       "src/SideDesk/Services/CloudSyncService.Local.cs":  570,
                       "src/SideDesk/Services/CloudSyncService.RowsPull.cs":  563,
                       "src/SideDesk/Services/DataPollingService.AppMode.cs":  727,
-                      "src/SideDesk/Services/DataPollingService.cs":  690,
+                      "src/SideDesk/Services/DataPollingService.cs":  697,
                       "src/SideDesk/Services/FaviconService.cs":  518,
                       "src/SideDesk/Services/HttpServerService.cs":  616,
                       "src/SideDesk/Services/KeyboardHookService.cs":  552,
                       "src/SideDesk/Services/LocalDbService.cs":  1540,
                       "src/SideDesk/Services/Modules/WasmModuleHost.cs":  553,
-                      "src/SideDesk/Services/QuickGroupUIService.cs":  819,
+                      "src/SideDesk/Services/QuickGroupUIService.cs":  821,
                       "src/SideDesk/Services/TeamService.cs":  525,
                       "src/SideDesk/UI/Yaml/Nodes/FileAreaBoardNode.cs":  518,
                       "src/SideDesk/UI/Yaml/UiHostNodes.cs":  722,
@@ -62,6 +62,7 @@
                        "uiInstance":  32,
                        "uiMessageBox":  64,
                        "uiBareDialog":  14,
-                       "bareWindowSubclass":  37
+                       "bareWindowSubclass":  37,
+                       "appShellAccess":  80
                    }
 }

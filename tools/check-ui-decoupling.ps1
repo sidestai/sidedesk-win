@@ -12,6 +12,8 @@
 #       `.Instance` 静态单例调用 / 裸 `MessageBox.Show(`（前不能是字母，否则 ThemedMessageBox 被误计）/ 裸 `new *Dialog(`
 #   [4] 裸 Window 子类只减不增：全库 `class X : Window`（ADR-0011 要求走 ThemedWindow）
 #   [5] 卡片分片不得直取宿主私有状态（批 3：只准经 PanelCardContext）
+#   [6] `(App)Application.Current` / `(App)System.Windows.Application.Current` 计数只减不增
+#       （#334：Service/ViewModel 禁止静态服务定位 App 壳，改构造注入或窄接口回调）
 #
 # 基线：tools/ui-baseline.json，**由本脚本 -UpdateBaseline 生成**（不手抄——手抄必腐）。
 # 更新基线是有意识的动作，会出现在 diff 里供 review，这正是想要的那点摩擦。
@@ -58,6 +60,11 @@ $bareWindowSubclass = 0
 foreach ($f in $csFiles) {
     $bareWindowSubclass += Count-Matches (Read-Utf8 $f.FullName) 'class\s+[A-Za-z_][A-Za-z0-9_]*\s*:\s*(?:System\.Windows\.)?Window\b'
 }
+# [6] (App)Application.Current 静态服务定位（#334）：含 (App)System.Windows.Application.Current 变体
+$appShellAccess = 0
+foreach ($f in $csFiles) {
+    $appShellAccess += Count-Matches (Read-Utf8 $f.FullName) '\(App\)(?:System\.Windows\.)?Application\.Current'
+}
 
 $current = [ordered]@{
     '_readme' = 'check-ui-decoupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）'
@@ -70,6 +77,7 @@ $current = [ordered]@{
         uiMessageBox = $uiMessageBox
         uiBareDialog = $uiBareDialog
         bareWindowSubclass = $bareWindowSubclass
+        appShellAccess = $appShellAccess
     }
 }
 # 冻结名单只登记 ≥ 门槛的文件（小文件自由生长，只要不越新文件上限）
@@ -120,7 +128,7 @@ foreach ($k in ($lineCounts.Keys | Sort-Object)) {
 Write-Host ("    非基线文件 {0} 个；超限 {1}" -f ($lineCounts.Count - @($baseline.fileLines.PSObject.Properties).Count), $tooBig)
 
 Write-Host '[3/4] UI 层计数（只减不增）...'
-foreach ($name in @('uiInstance', 'uiMessageBox', 'uiBareDialog', 'bareWindowSubclass')) {
+foreach ($name in @('uiInstance', 'uiMessageBox', 'uiBareDialog', 'bareWindowSubclass', 'appShellAccess')) {
     $base = [int]$baseline.uiCounters.$name
     $now = [int]$current['uiCounters'][$name]
     $mark = if ($now -gt $base) { '🔴' } elseif ($now -lt $base) { '🟢' } else { '  ' }

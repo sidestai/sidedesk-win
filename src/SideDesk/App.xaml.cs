@@ -164,6 +164,8 @@ namespace SideDesk
 
             // 加载上次保存的设置
             AppSettings = Settings.Load();
+            // 登记到组合根（#334）：Service/ViewModel 构造注入取用，替代 App 壳静态定位 静态定位
+            Composition.AppContainer.Register(AppSettings);
 
             // 运行时日志：应用级别配置（Settings.LogLevel，环境变量 SIDESK_LOG_LEVEL 优先）
             Framework.RuntimeLog.ApplyConfig(AppSettings.LogLevel);
@@ -213,6 +215,10 @@ namespace SideDesk
             // 兜底：老用户曾删光所有 bar（EnsureDefault 已置标不再播种）或数据异常为空时补一个空 bar，避免侧边栏空白且右键失效
             WindowConfigs.EnsureAtLeastOneBar();
 
+            // 加载程序注册表（#334：前移至服务首次构造之前，确保构造注入拿到完整实例）
+            ProgramRegistry = ProgramRegistryManager.Load();
+            Composition.AppContainer.Register(ProgramRegistry);
+
             // 初始化数据轮询服务（中央数据源）
             Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
 
@@ -221,9 +227,6 @@ namespace SideDesk
             // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过（test-mode 跳过——不发网络请求）
             if (!Framework.RuntimeMode.IsTestMode)
                 _ = Composition.AppContainer.Resolve<Services.VariableSetService>().PullRemoteAsync();
-
-            // 加载程序注册表
-            ProgramRegistry = ProgramRegistryManager.Load();
 
             // 加载外部插件
             try

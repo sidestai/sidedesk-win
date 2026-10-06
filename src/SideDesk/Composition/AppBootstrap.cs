@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows;
+using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Services.UI;
 using SideDesk.Services.Modules;
@@ -41,7 +42,8 @@ public static class AppBootstrap
         // NotificationService：持通知队列/历史/稍后提醒定时器（有状态），按延迟构造登记
         AppContainer.Register(() => new NotificationService());
         // DataPollingService：构造即订阅后端变量变更推送（有副作用），按延迟构造登记
-        AppContainer.Register(() => new DataPollingService());
+        // （#334：构造注入 Settings + ProgramRegistryManager，替代 App 壳静态定位 静态定位）
+        AppContainer.Register(() => new DataPollingService(AppContainer.Resolve<Settings>(), AppContainer.Resolve<ProgramRegistryManager>()));
         // CloudSyncService：云同步对账（构造本身为空，登记方式与行为无关）
         AppContainer.Register(() => new CloudSyncService());
         // WebSocketServerService：本地 127.0.0.1:19191 服务端（浏览器插件 / 插件市场 / 编辑器共用此桥）
@@ -63,14 +65,16 @@ public static class AppBootstrap
         // （MobileVoiceService 构造即订阅后端 WS，故与既有服务同形按延迟构造登记）
         AppContainer.Register(() => new MobileVoiceService());
         AppContainer.Register(() => new HttpServerService());
-        AppContainer.Register(() => new BrowserExtensionService());
+        // BrowserExtensionService：#334 构造注入 ProgramRegistryManager
+        AppContainer.Register(() => new BrowserExtensionService(AppContainer.Resolve<ProgramRegistryManager>()));
         // VariableSetService / CloudDriveService：面板变量集与云盘（构造无副作用，按延迟构造登记）
         AppContainer.Register(() => new VariableSetService());
         AppContainer.Register(() => new CloudDriveService());
         // NotificationSyncService / McpToolRegistryService / DailyActivityService：通知服务端同步 /
         // MCP 工具注册表 / 每日活跃（三者构造无副作用，按延迟构造登记）
         AppContainer.Register(() => new NotificationSyncService());
-        AppContainer.Register(() => new McpToolRegistryService());
+        // McpToolRegistryService：#334 构造注入 Settings
+        AppContainer.Register(() => new McpToolRegistryService(AppContainer.Resolve<Settings>()));
         AppContainer.Register(() => new DailyActivityService());
         // FriendService / ClipboardService / McpServerService / GlobalHotkeyService：
         // 好友域 / 剪贴板历史 / 内置 MCP 服务端 / 全局热键（构造无副作用者按延迟构造登记）
@@ -80,7 +84,8 @@ public static class AppBootstrap
         AppContainer.Register(() => new GlobalHotkeyService());
         // BaiduPanService / VelopackUpdateService / DigitalEmployeeApiService：
         // 百度网盘 / 自动更新 / 数字员工接口（构造无副作用者按延迟构造登记）
-        AppContainer.Register(() => new BaiduPanService());
+        // （#334：BaiduPanService 构造注入 Settings）
+        AppContainer.Register(() => new BaiduPanService(AppContainer.Resolve<Settings>()));
         AppContainer.Register(() => new VelopackUpdateService());
         AppContainer.Register(() => new DigitalEmployeeApiService());
         // PluginMarketService：插件市场目录/安装服务（构造无副作用，按延迟构造登记）

@@ -105,7 +105,7 @@ public partial class DataPollingService
         }
 
         // 指定了浏览器：从 ProgramRegistry 查找
-        var registry = ((App)Application.Current).ProgramRegistry;
+        var registry = _programRegistry;
         var browser = registry.Browsers.FirstOrDefault(b => b.Id == item.BrowserId);
         if (browser == null)
             return (FindDefaultBrowserExe(), "", appSettings.CdpDebugPort);

@@ -111,7 +111,10 @@ public interface IPluginAdminSeam
 /// </summary>
 public sealed class PluginAdminSeam : IPluginAdminSeam
 {
-    private static Settings AppSettings => ((App)System.Windows.Application.Current).AppSettings;
+    // #334：构造注入 Settings，替代 App 壳静态定位.AppSettings 静态定位
+    private readonly Settings _settings;
+    public PluginAdminSeam(Settings settings) => _settings = settings;
+    private Settings AppSettings => _settings;
 
     public List<PluginConfig> ScanAll() => Composition.AppContainer.Resolve<PluginLoaderService>().ScanAllPluginConfigs();
 
@@ -178,7 +181,7 @@ public sealed class PluginSettingsViewModel : ViewModelBase
 
     public PluginSettingsViewModel(IPluginAdminSeam? seam = null)
     {
-        _seam = seam ?? new PluginAdminSeam();
+        _seam = seam ?? new PluginAdminSeam(Composition.AppContainer.Resolve<Settings>());
 
         Plugins = new();
         RefreshCommand = new RelayCommand(Load);
