@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Windows;
 
@@ -187,7 +188,7 @@ namespace SideDesk
                 var mode = await Services.AgentGateway.AgentGatewayClient.DispatchAsync(text);
                 Framework.RuntimeLog.Info($"[VoiceHotkey] 路由结果: mode={mode ?? "null(失败)"}"); // #82 取证链
                 if (mode != "chat" && mode != "agent")
-                    System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => fallback(text));
+                    UiDispatch.Post(() => fallback(text));
             });
         }
 
@@ -210,7 +211,7 @@ namespace SideDesk
                 // 延迟恢复剪贴板，给前台应用完成粘贴留出时间
                 _ = System.Threading.Tasks.Task.Delay(800).ContinueWith(_ =>
                 {
-                    Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                    UiDispatch.Post(new Action(() =>
                     {
                         try
                         {

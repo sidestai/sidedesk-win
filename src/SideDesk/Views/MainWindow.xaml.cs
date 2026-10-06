@@ -1,8 +1,9 @@
-﻿// ============================================================================
+// ============================================================================
 // MainWindow.xaml.cs — 侧栏主壳：AppBar 吸附 / 模块布局 / 拖拽（~108KB 巨文件）
 // 已拆 partial：FloatingContext(悬浮上下文) / MobileVoice(移动端语音) / VoiceHotkey(语音热键)
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,7 +22,6 @@ using SideDesk.Controls;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Windows;
-
 namespace SideDesk
 {
     public partial class MainWindow : AppBarWindow
@@ -336,7 +336,7 @@ namespace SideDesk
         }
 
         /// <summary>通知中心数据变更（可能来自 WS 等非 UI 线程）：切回 UI 线程刷新未读红点</summary>
-        private void OnNotificationHistoryChanged() => Dispatcher.BeginInvoke(new Action(UpdateUnreadBadge));
+        private void OnNotificationHistoryChanged() => UiDispatch.Post(new Action(UpdateUnreadBadge));
 
         /// <summary>
         /// 按未读数刷新红点：标题栏「⋯」按钮右上角 + 菜单里「通知中心」项右侧。
@@ -631,7 +631,7 @@ namespace SideDesk
             // 激活标签滚进视野：按钮多超出标签区宽度时，切换后保证当前项可见；
             // 延到布局更新后执行，否则 ScrollViewer 尺寸未定 BringIntoView 无效
             if (activeBtn != null)
-                Dispatcher.BeginInvoke(new Action(activeBtn.BringIntoView), System.Windows.Threading.DispatcherPriority.Loaded);
+                UiDispatch.Post(new Action(activeBtn.BringIntoView), System.Windows.Threading.DispatcherPriority.Loaded);
 
             UpdateTitleBarDisplay();
         }
@@ -1071,7 +1071,7 @@ namespace SideDesk
                 // 无目标接收处理（如文件区），弹出窗口让用户选择
                 // 注意：不能在 Drop 处理器内同步 ShowDialog，否则会阻塞 OLE 拖放的返回，
                 // 导致后续拖拽不再触发。因此延迟到 Drop 返回后再弹窗。
-                Dispatcher.BeginInvoke(new Action(() =>
+                UiDispatch.Post(new Action(() =>
                 {
                     var dialog = new FileDropDialog(files) { Owner = this };
                     dialog.ShowDialog();
@@ -1897,7 +1897,7 @@ namespace SideDesk
                         bmp.EndInit();
                         bmp.Freeze();
 
-                        image.Dispatcher.Invoke(() => image.Source = bmp);
+                        UiDispatch.Send(() => image.Source = bmp);
                     }
                     catch (Exception ex)
                     {

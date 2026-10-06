@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Diagnostics;
 using System.Windows;
@@ -19,7 +20,7 @@ public partial class AboutSettingsPage : UserControl
     public AboutSettingsPage()
     {
         InitializeComponent();
-        _viewModel = new AboutSettingsViewModel(uiInvoke: action => Dispatcher.Invoke(action));
+        _viewModel = new AboutSettingsViewModel(uiInvoke: action => UiDispatch.Send(action));
         DataContext = _viewModel;
 
         Func<Window?> owner = () => Window.GetWindow(this);

@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System.Windows;
 using System.Windows.Input;
 
@@ -37,7 +38,7 @@ public class ThemedWindow : Window
     {
         // 主题可能在非 UI 线程触发；DWM 调用必须回 UI 线程
         if (Dispatcher.CheckAccess()) App.UpdateWindowDwmTheme(this);
-        else Dispatcher.Invoke(() => App.UpdateWindowDwmTheme(this));
+        else UiDispatch.Send(() => App.UpdateWindowDwmTheme(this));
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)

@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Windows;
 
@@ -30,7 +31,7 @@ namespace SideDesk
         /// <summary>手机配对成功：认领会话并用中继音频流启动远程识别（识别文本经面板 VoiceTextChanged 实时刷新浮动窗，复用热键路径订阅链路）</summary>
         private void MobileVoice_OnSessionStarted(string code)
         {
-            Dispatcher.BeginInvoke(new Action(async () =>
+            UiDispatch.Post(new Action(async () =>
             {
                 try
                 {
@@ -82,7 +83,7 @@ namespace SideDesk
         /// <summary>手机松手：停止识别，把累计文字粘贴到当前焦点位置（仅 owner 窗口处理；识别收尾略有延迟，与热键路径同为同步取文本方式）</summary>
         private void MobileVoice_OnSessionStop()
         {
-            Dispatcher.BeginInvoke(new Action(async () =>
+            UiDispatch.Post(new Action(async () =>
             {
                 try
                 {
@@ -114,7 +115,7 @@ namespace SideDesk
         /// </summary>
         private void MobileVoice_OnSessionAborted()
         {
-            Dispatcher.BeginInvoke(new Action(async () =>
+            UiDispatch.Post(new Action(async () =>
             {
                 try
                 {

@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +10,6 @@ using System.Windows.Documents;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Controls;
-
 namespace SideDesk;
 
 /// <summary>
@@ -528,7 +528,7 @@ public partial class ExtensionEditorWindow
                 try
                 {
                     var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
-                    await Dispatcher.InvokeAsync(() =>
+                    await UiDispatch.RunAsync(() =>
                     {
                         if (_teamCombo == null || _teamCombo.Items.Count > 1) return; // 已加载过，避免重复
                         if (teams != null)

@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -299,7 +300,7 @@ namespace SideDesk
 
                 bool ok = await Task.Run(() =>
                     _backend.UploadFileAsync(path, parentId,
-                        percent => Dispatcher.BeginInvoke(() => uploadProgress.Value = percent)));
+                        percent => UiDispatch.Post(() => uploadProgress.Value = percent)));
 
                 if (ok) successCount++;
                 else
@@ -409,7 +410,7 @@ namespace SideDesk
             string savePath = saveDlg.FileName;
             bool ok = await Task.Run(() =>
                 _backend.DownloadToFileAsync(file, savePath,
-                    percent => Dispatcher.BeginInvoke(() => uploadProgress.Value = percent)));
+                    percent => UiDispatch.Post(() => uploadProgress.Value = percent)));
 
             if (ok)
             {

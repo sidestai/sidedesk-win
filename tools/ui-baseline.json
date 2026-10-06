@@ -63,6 +63,6 @@
                        "uiBareDialog":  14,
                        "bareWindowSubclass":  37,
                        "appShellAccess":  80,
-                       "dispatcherInvoke":  46
+                       "dispatcherInvoke":  0
                    }
 }

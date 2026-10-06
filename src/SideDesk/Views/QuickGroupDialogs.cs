@@ -1,4 +1,5 @@
-﻿using System;
+using SideDesk.Framework;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,7 +8,6 @@ using System.Windows.Media;
 using SideDesk.Windows;
 using SideDesk.Models;
 using SideDesk.Services;
-
 namespace SideDesk.Views;
 
 /// <summary>
@@ -485,7 +485,7 @@ internal sealed partial class QuickGroupDialogs
                     if (sel != null) { nameBox.Text = sel.FillName ?? ""; targetBox.Text = sel.FillPath ?? ""; if (string.IsNullOrWhiteSpace(iconBox.Text)) iconBox.Text = sel.FillPath ?? ""; }
                 };
                 if (InstalledAppsService.GetCached().Count > 0) openPicker();
-                else InstalledAppsService.EnsureLoaded(_ => Application.Current.Dispatcher.BeginInvoke(openPicker));
+                else InstalledAppsService.EnsureLoaded(_ => UiDispatch.Post(openPicker));
             };
 
             // === 浏览器选择事件 ===

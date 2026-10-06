@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Windows.Threading;
 using SideDesk.Services.Voice;
@@ -12,7 +13,7 @@ namespace SideDesk.Controls
     /// 把这个频率直接打到布局上是可感的卡顿源。120ms 节流把 UI 频率与解码频率解耦。</para>
     ///
     /// <para><b>只置脏位、不在事件里刷 UI</b>：引擎事件可能从任意线程来（已由
-    /// <c>Dispatcher.Invoke</c> 切到 UI 线程），事件处理器只写缓冲 + 置脏位；
+    /// <c>UiDispatch.Send</c> 切到 UI 线程），事件处理器只写缓冲 + 置脏位；
     /// 真正的刷新在定时器里做。这样即使引擎突然爆发式推送，UI 也只按自己的节奏走。</para>
     /// </summary>
     public partial class NativeModePanel
