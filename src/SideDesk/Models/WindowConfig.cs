@@ -121,7 +121,7 @@ public class FileAreaItem
 
     // ===== 云文件相关（IsCloudFile=true 时有效）=====
     public bool IsCloudFile { get; set; }       // 是否为云文件（云盘导入）
-    public string? CloudSpaceId { get; set; }   // 所属云空间 Id（CloudSpaceManager）
+    public string? CloudSpaceId { get; set; }   // 所属云空间 Id（CloudSpaceService）
     public string? CloudSpaceName { get; set; } // 云空间名称快照（如"百度网盘"）
     public string? CloudSpaceIcon { get; set; } // 云空间图标快照（emoji）
     public string? CloudFileId { get; set; }    // 云文件ID / 分享链接 / 提取码
@@ -421,7 +421,7 @@ public class WindowConfigManager
         // 遗留 JSON → SQLite 迁移预热：各管理器为惰性迁移（首次访问才触发），
         // 此处启动时主动触发一次，确保数据尽早落库而非滞留旧 JSON
         try { AIConfigManager.GetConfig(); } catch { }
-        try { CloudSpaceManager.GetAll(); } catch { }
+        try { Composition.AppContainer.Resolve<Services.CloudSpaceService>().GetAll(); } catch { }
         try { DigitalEmployeeManager.Load(); } catch { }
         try { SideDesk.Windows.TitleLockRuleManager.GetAll(); } catch { }
         return mgr;
@@ -494,7 +494,7 @@ public class WindowConfigManager
             if (File.Exists(flagPath)) return;
 
             bool migrated = false;
-            var globalNotes = StickyNoteManager.GetAll();
+            var globalNotes = Composition.AppContainer.Resolve<Services.StickyNoteService>().GetAll();
             if (globalNotes.Count > 0)
             {
                 foreach (var win in mgr.Windows)

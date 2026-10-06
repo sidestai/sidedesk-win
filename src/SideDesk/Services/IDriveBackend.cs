@@ -178,17 +178,17 @@ namespace SideDesk.Services
             if (space == null || string.IsNullOrEmpty(space.RefId)) return null;
             if (space.RefType == "webdav")
             {
-                var dav = WebDavSourceManager.Find(space.RefId);
+                var dav = Composition.AppContainer.Resolve<WebDavSourceService>().Find(space.RefId);
                 return dav == null ? null : new WebDavDriveBackend(dav);
             }
-            var s3 = S3SourceManager.Find(space.RefId);
+            var s3 = Composition.AppContainer.Resolve<S3SourceService>().Find(space.RefId);
             return s3 == null ? null : new S3DriveBackend(s3);
         }
 
         public static IDriveBackend? ResolveBySpaceId(string? spaceId)
         {
             if (string.IsNullOrEmpty(spaceId)) return null;
-            return Resolve(CloudSpaceManager.GetAll().Find(sp => sp.Id == spaceId));
+            return Resolve(Composition.AppContainer.Resolve<CloudSpaceService>().GetAll().Find(sp => sp.Id == spaceId));
         }
     }
 }

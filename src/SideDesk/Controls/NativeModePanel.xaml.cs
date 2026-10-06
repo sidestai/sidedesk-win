@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // NativeModePanel.xaml.cs — 原生模式面板（~11.5k 行巨文件）
 // 已拆 partial：CheckIn(签到) / Countdown(倒计时) / Pomodoro(番茄钟) / ScreenTime(屏幕时长)
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
@@ -2973,7 +2973,7 @@ namespace SideDesk.Controls
             // 元桌云盘文件（内置空间 + 有文件记录 ID）：向后端请求预签名直链，下载到临时目录后用默认程序打开
             var metadeskSpace = string.IsNullOrEmpty(fileItem.CloudSpaceId)
                 ? null
-                : CloudSpaceManager.GetAll().Find(sp => sp.Id == fileItem.CloudSpaceId);
+                : Composition.AppContainer.Resolve<CloudSpaceService>().GetAll().Find(sp => sp.Id == fileItem.CloudSpaceId);
             if (metadeskSpace != null && metadeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
             {
                 _ = DownloadAndOpenCloudFileAsync(

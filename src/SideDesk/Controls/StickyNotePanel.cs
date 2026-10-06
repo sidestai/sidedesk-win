@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
@@ -477,7 +477,7 @@ namespace SideDesk.Controls
             if (newContent == _originalContent) return;
 
             _currentNote.Content = newContent;
-            StickyNoteManager.Update(_currentNote);
+            Composition.AppContainer.Resolve<StickyNoteService>().Update(_currentNote);
             _originalContent = newContent;
 
             _onSaved?.Invoke();

@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // App.xaml.cs — 启动装配 / 主题切换 / 全局热键 / 托盘 / 多语言初始化（~157KB 巨文件）
 // 导航地图：docs/file-map.md ｜ 约定：新增功能拆 partial（App.<功能域>.cs），勿回填本文件
 // ============================================================================
@@ -1517,14 +1517,14 @@ namespace SideDesk
 
                 // 5) 团队云盘源（仅存本机，服务端无副本，直接删）
                 int driveRemoved = 0;
-                foreach (var s in S3SourceManager.GetAll().Where(x => x.CorpId == corpId).ToList())
+                foreach (var s in Composition.AppContainer.Resolve<S3SourceService>().GetAll().Where(x => x.CorpId == corpId).ToList())
                 {
-                    S3SourceManager.Delete(s.Id);
+                    Composition.AppContainer.Resolve<S3SourceService>().Delete(s.Id);
                     driveRemoved++;
                 }
-                foreach (var s in WebDavSourceManager.GetAll().Where(x => x.CorpId == corpId).ToList())
+                foreach (var s in Composition.AppContainer.Resolve<WebDavSourceService>().GetAll().Where(x => x.CorpId == corpId).ToList())
                 {
-                    WebDavSourceManager.Delete(s.Id);
+                    Composition.AppContainer.Resolve<WebDavSourceService>().Delete(s.Id);
                     driveRemoved++;
                 }
 
