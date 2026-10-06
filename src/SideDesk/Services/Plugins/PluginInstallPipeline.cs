@@ -16,6 +16,17 @@ internal static class PluginInstallPipeline
     /// <summary>安装结果：Ok=false 时 ErrorKey 为 i18n 键，ErrorDetail 为可选附加信息（如异常消息）</summary>
     internal readonly record struct InstallResult(bool Ok, PluginConfig? Config, string ErrorKey, string? ErrorDetail = null);
 
+    /// <summary>UI 线程调度器（由启动期注入）；null 时直接在当前线程执行。</summary>
+    internal static Func<Action, Task>? UiDispatcher { get; set; }
+
+    /// <summary>在 UI 线程执行动作（经 <see cref="UiDispatcher"/>，无注入时直接执行）</summary>
+    internal static Task RunOnUiAsync(Action action)
+    {
+        if (UiDispatcher != null) return UiDispatcher(action);
+        action();
+        return Task.CompletedTask;
+    }
+
     // ==================== 安全校验 ====================
 
     /// <summary>计算文件 SHA256（hex 小写）</summary>
@@ -109,7 +120,7 @@ internal static class PluginInstallPipeline
             // 5. 目标目录：plugins/<插件ID>；已装同 ID 插件先卸载并清理旧目录
             var folderName = SanitizeDirName(cfg.Id);
             var targetDir = Path.Combine(pluginsDir, folderName);
-            await DispatcherInvoke(() => Composition.AppContainer.Resolve<PluginLoaderService>().UnloadPlugin(cfg.Id));
+            await RunOnUiAsync(() => Composition.AppContainer.Resolve<PluginLoaderService>().UnloadPlugin(cfg.Id));
             GC.Collect();
             GC.WaitForPendingFinalizers();
             await Task.Delay(200);
@@ -119,7 +130,7 @@ internal static class PluginInstallPipeline
             // 6. 同卷移动到最终目录并加载
             MoveDirectory(pluginRoot, targetDir);
             LoadedPlugin? loaded = null;
-            await DispatcherInvoke(() => loaded = Composition.AppContainer.Resolve<PluginLoaderService>().LoadDevPlugin(targetDir));
+            await RunOnUiAsync(() => loaded = Composition.AppContainer.Resolve<PluginLoaderService>().LoadDevPlugin(targetDir));
 
             if (loaded != null)
                 return new InstallResult(true, loaded.Config, "");
@@ -134,6 +145,35 @@ internal static class PluginInstallPipeline
         {
             try { if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, true); } catch { }
         }
+    }
+
+    /// <summary>流式下载 HTTP 文件到指定路径（可选 Authorization 头与进度回调）</summary>
+    internal static async Task DownloadHttpAsync(
+        string url, string destPath, string? authorization = null, IProgress<double>? progress = null)
+    {
+        using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, url);
+        if (!string.IsNullOrEmpty(authorization))
+            req.Headers.TryAddWithoutValidation("Authorization", authorization);
+        using var resp = await HttpLog.SendAsync(http, req, logBody: false,
+            completionOption: System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+        if (!resp.IsSuccessStatusCode)
+            throw new System.Net.Http.HttpRequestException($"HTTP {(int)resp.StatusCode}");
+
+        var total = resp.Content.Headers.ContentLength ?? -1;
+        await using var fs = File.Create(destPath);
+        await using var stream = await resp.Content.ReadAsStreamAsync();
+        var buffer = new byte[81920];
+        long readTotal = 0;
+        int read;
+        while ((read = await stream.ReadAsync(buffer)) > 0)
+        {
+            await fs.WriteAsync(buffer.AsMemory(0, read));
+            readTotal += read;
+            if (total > 0 && progress != null)
+                progress.Report((double)readTotal / total);
+        }
+        progress?.Report(1.0);
     }
 
     // ==================== 解包与目录工具（从 PluginMarketBridge 迁出） ====================
@@ -227,12 +267,5 @@ internal static class PluginInstallPipeline
         var chars = name.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').ToArray();
         var result = new string(chars);
         return string.IsNullOrEmpty(result) ? "plugin" : result;
-    }
-
-    /// <summary>在 UI 线程执行动作</summary>
-    private static Task DispatcherInvoke(Action action)
-    {
-        var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        return dispatcher != null ? dispatcher.InvokeAsync(action).Task : Task.Run(action);
     }
 }

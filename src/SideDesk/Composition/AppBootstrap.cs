@@ -1,3 +1,6 @@
+using System;
+using System.Threading.Tasks;
+using System.Windows;
 using SideDesk.Services;
 using SideDesk.Services.UI;
 using SideDesk.Services.Modules;
@@ -86,5 +89,42 @@ public static class AppBootstrap
         // （配额 + 审计 + 统一释放）。进程级独占资源，与 ModuleApiBus.Default 同性质；未登记时
         // 消费方回落 ModuleRuntimePool.Active（测试宿主不装配容器）。
         AppContainer.Register(() => new ModuleRuntimePool());
+
+        WireUiCallbacks();
+    }
+
+    /// <summary>
+    /// 注入 UI 侧回调（通知弹窗 / 插件编辑器 / 设置页刷新 / 登录态读取），
+    /// 让 <see cref="PluginMarketBridge"/>、<see cref="PluginInstallPipeline"/> 不必静态依赖
+    /// WPF <c>Application.Current</c> 与具体窗口类型（Service→UI 反向依赖解耦）。
+    /// </summary>
+    private static void WireUiCallbacks()
+    {
+        PluginInstallPipeline.UiDispatcher = action =>
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            return dispatcher != null ? dispatcher.InvokeAsync(action).Task : Task.Run(action);
+        };
+
+        PluginMarketBridge.ShowNotification = (success, message, title) =>
+        {
+            // 失败信息带 ❌ 前缀区分，ThemedMessageBox 无图标参数（此处保持与旧行为一致）
+            ThemedMessageBox.Show(Application.Current?.MainWindow, message, title);
+        };
+
+        PluginMarketBridge.OpenPluginEditor = () =>
+        {
+            var window = new Windows.PluginEditorWindow();
+            window.Show();
+        };
+
+        PluginMarketBridge.RefreshSettingsPluginList = () =>
+        {
+            foreach (Window w in Application.Current.Windows)
+                if (w is SettingsWindow sw) sw.RefreshPluginList();
+        };
+
+        PluginMarketBridge.GetAccountToken = () =>
+            (Application.Current as App)?.AppSettings.AccountToken ?? "";
     }
 }

@@ -159,7 +159,7 @@ public class PluginMarketService
             }
             else
             {
-                await DownloadHttpAsync(downloadUrl, tempZip, progress);
+                await PluginInstallPipeline.DownloadHttpAsync(downloadUrl, tempZip, progress: progress);
             }
 
             if (!File.Exists(tempZip))
@@ -198,31 +198,4 @@ public class PluginMarketService
         if (string.IsNullOrEmpty(_lastBaseUrl)) return file;
         return _lastBaseUrl.TrimEnd('/') + "/" + file.TrimStart('/');
     }
-
-    /// <summary>生产 HTTP 流式下载到文件（带进度回调）</summary>
-    private static async Task DownloadHttpAsync(string url, string destPath, IProgress<double>? progress)
-    {
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        using var resp = await HttpLog.SendAsync(http, req, logBody: false,
-            completionOption: HttpCompletionOption.ResponseHeadersRead);
-        if (!resp.IsSuccessStatusCode)
-            throw new HttpRequestException($"HTTP {(int)resp.StatusCode}");
-
-        var total = resp.Content.Headers.ContentLength ?? -1;
-        await using var fs = File.Create(destPath);
-        await using var stream = await resp.Content.ReadAsStreamAsync();
-        var buffer = new byte[81920];
-        long readTotal = 0;
-        int read;
-        while ((read = await stream.ReadAsync(buffer)) > 0)
-        {
-            await fs.WriteAsync(buffer.AsMemory(0, read));
-            readTotal += read;
-            if (total > 0 && progress != null)
-                progress.Report((double)readTotal / total);
-        }
-        progress?.Report(1.0);
-    }
-
 }
