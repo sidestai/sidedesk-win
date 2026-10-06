@@ -1,7 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
 
 namespace SideDesk.Services.Plugins;
 
@@ -9,9 +9,22 @@ namespace SideDesk.Services.Plugins;
 /// 插件市场本地桥：处理 desktxp://sidedesk/* 自定义协议请求（由 MarketWindow 的 WebView2 拦截转发），
 /// 无需 WebSocket。安装/拉源码为 fire-and-forget：立即返回，完成后由宿主弹窗通知，前端轮询已装列表刷新状态。
 /// 协议：desktxp://sidedesk/plugins 查询已装；/install?id=xx 安装；/edit?id=xx&amp;key=xx 拉源码。
+/// <para>UI 交互（通知/编辑器/设置刷新）与登录态读取均经静态回调注入，切断 Service→UI 反向依赖。</para>
 /// </summary>
 public static class PluginMarketBridge
 {
+    /// <summary>UI 通知回调（由启动期注入）：(success, message, title)</summary>
+    public static Action<bool, string, string>? ShowNotification { get; set; }
+
+    /// <summary>打开插件编辑器回调（由启动期注入）</summary>
+    public static Action? OpenPluginEditor { get; set; }
+
+    /// <summary>刷新设置页插件列表回调（由启动期注入）</summary>
+    public static Action? RefreshSettingsPluginList { get; set; }
+
+    /// <summary>登录态 token 读取回调（由启动期注入）；返回空串表示未登录</summary>
+    public static Func<string>? GetAccountToken { get; set; }
+
     /// <summary>
     /// 分发自定义协议请求，返回 (HTTP 状态码, JSON 响应体)。
     /// 下载地址与鉴权由宿主自行拼接（基址 Constants.URLs.ServerBaseUrl，token 取本地登录态）。
@@ -26,7 +39,7 @@ public static class PluginMarketBridge
 
             var query = ParseQuery(uri.Query);
             var baseUrl = Constants.URLs.ServerBaseUrl;
-            var token = (Application.Current as App)?.AppSettings.AccountToken ?? "";
+            var token = GetAccountToken?.Invoke() ?? "";
             var authorization = string.IsNullOrEmpty(token) ? "" : "Bearer " + token;
 
             switch (uri.AbsolutePath.TrimEnd('/'))
@@ -122,27 +135,20 @@ public static class PluginMarketBridge
         var tempZip = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"sd_market_{Guid.NewGuid():N}.zip");
         try
         {
-            // 1. 下载插件包（付费插件需携带 Authorization 头）
-            using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(5) })
-            {
-                using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, url);
-                if (!string.IsNullOrEmpty(authorization))
-                    req.Headers.TryAddWithoutValidation("Authorization", authorization);
-                using var resp = await HttpLog.SendAsync(http, req, logBody: false);
-                if (!resp.IsSuccessStatusCode)
-                {
-                    var code = (int)resp.StatusCode;
-                    Notify(false, code == 403
-                        ? Framework.Lang.T("market.downloadRequiresLoginOrPurchase")
-                        : Framework.Lang.TF("market.pluginDownloadFailedHttp", code), notifyTitle);
-                    return;
-                }
-                await using var fs = System.IO.File.Create(tempZip);
-                await resp.Content.CopyToAsync(fs);
-            }
+            // 1. 流式下载插件包（付费插件需携带 Authorization 头），复用安装管线共享下载器
+            await PluginInstallPipeline.DownloadHttpAsync(url, tempZip, authorization);
 
             // 2. 复用本地 zip 安装通用流程（解压校验 → 部署 → 加载）
             await InstallFromZipFileAsync(tempZip, notifyTitle);
+        }
+        catch (System.Net.Http.HttpRequestException ex) when (ex.Message.Contains("403"))
+        {
+            Notify(false, Framework.Lang.T("market.downloadRequiresLoginOrPurchase"), notifyTitle);
+        }
+        catch (System.Net.Http.HttpRequestException ex)
+        {
+            Framework.RuntimeLog.Warn($"[PluginMarketBridge] install failed: {ex.Message}");
+            Notify(false, Framework.Lang.TF("market.pluginDownloadFailedHttp", ex.Message), notifyTitle);
         }
         catch (Exception ex)
         {
@@ -171,11 +177,7 @@ public static class PluginMarketBridge
             Notify(false, FormatError(result), notifyTitle);
 
         // 设置窗口若开着，同步刷新插件列表
-        await DispatcherInvoke(() =>
-        {
-            foreach (Window w in Application.Current.Windows)
-                if (w is SettingsWindow sw) sw.RefreshPluginList();
-        });
+        await PluginInstallPipeline.RunOnUiAsync(() => RefreshSettingsPluginList?.Invoke());
     }
 
     /// <summary>将安装失败结果格式化为用户可读消息</summary>
@@ -193,11 +195,7 @@ public static class PluginMarketBridge
         var stagingDir = System.IO.Path.Combine(devBaseDir, $".staging_{Guid.NewGuid():N}");
         try
         {
-            using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(5) })
-            {
-                var bytes = await http.GetByteArrayAsync(url);
-                await System.IO.File.WriteAllBytesAsync(tempZip, bytes);
-            }
+            await PluginInstallPipeline.DownloadHttpAsync(url, tempZip);
             PluginInstallPipeline.SafeExtractZip(tempZip, stagingDir);
 
             var sourceRoot = PluginInstallPipeline.FindPluginRoot(stagingDir);
@@ -215,11 +213,7 @@ public static class PluginMarketBridge
             PluginInstallPipeline.MoveDirectory(sourceRoot, devDir);
 
             // 打开插件编辑器，用户在“开发项目列表”中选择该项目即可修改编译
-            await DispatcherInvoke(() =>
-            {
-                var window = new Windows.PluginEditorWindow();
-                window.Show();
-            });
+            await PluginInstallPipeline.RunOnUiAsync(() => OpenPluginEditor?.Invoke());
 
             Notify(true, Framework.Lang.TF("market.sourceDownloadedOpenInEditor", dirName), Framework.Lang.T("market.pluginMarket"));
         }
@@ -235,19 +229,16 @@ public static class PluginMarketBridge
         }
     }
 
-    /// <summary>在 UI 线程执行动作</summary>
-    private static Task DispatcherInvoke(Action action)
-    {
-        var dispatcher = Application.Current?.Dispatcher;
-        return dispatcher != null ? dispatcher.InvokeAsync(action).Task : Task.Run(action);
-    }
-
     /// <summary>安装结果宿主侧弹窗通知（fire-and-forget 模式的结果反馈）</summary>
     private static void Notify(bool success, string message, string title)
     {
         // 失败信息带 ❌ 前缀区分，ThemedMessageBox 无图标参数
         var text = success ? message : "❌ " + message;
-        _ = DispatcherInvoke(() =>
-            ThemedMessageBox.Show(Application.Current?.MainWindow, text, title));
+        if (ShowNotification == null)
+        {
+            Framework.RuntimeLog.Warn($"[PluginMarketBridge] ShowNotification not injected; message dropped: {text}");
+            return;
+        }
+        _ = PluginInstallPipeline.RunOnUiAsync(() => ShowNotification(success, text, title));
     }
 }
