@@ -1,0 +1,209 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using SideDesk.Services;
+using Xunit;
+
+namespace SideDesk.Tests;
+
+/// <summary>
+/// 便签/记事 Markdown 原生渲染契约（#349）：Markdig AST → WPF FlowDocument 的结构钉死。
+/// 替代旧 <c>MarkdownServiceTests</c>（HTML 输出形状）——原生渲染不再产出 HTML 字符串，
+/// 改为钉 FlowDocument 的块/行内结构与降级约定。
+/// </summary>
+public class MarkdownFlowRendererTests
+{
+    private static FlowDocument Doc(string md) => MarkdownFlowRenderer.ToFlowDocument(md);
+
+    /// <summary>
+    /// UIElement（TextBlock/Rectangle 等）构造函数要求 STA 线程，而 xUnit 默认跑 MTA。
+    /// 涉及 <c>BlockUIContainer</c> 的用例整体派发到 STA 线程执行（生产侧调用方是 UI 线程，不受影响）。
+    /// </summary>
+    private static void RunOnSta(Action body)
+    {
+        Exception? ex = null;
+        var t = new Thread(() =>
+        {
+            try { body(); }
+            catch (Exception e) { ex = e; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        if (ex != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex).Throw();
+    }
+
+    [Fact]
+    public void 标题_成加粗段落且字号放大()
+    {
+        var doc = Doc("# 标题\n");
+        var p = Assert.IsType<Paragraph>(doc.Blocks.First());
+        Assert.True(p.FontWeight == FontWeights.Bold || p.FontWeight == FontWeights.SemiBold);
+        Assert.True(p.FontSize > 14);   // 一级标题应比正文基准大
+    }
+
+    [Fact]
+    public void 表格_成Table且表头行加粗()
+    {
+        var doc = Doc("| a | b |\n|---|---|\n| 1 | 2 |\n");
+        var table = doc.Blocks.OfType<System.Windows.Documents.Table>().First();
+        var rows = table.RowGroups.First().Rows;
+        Assert.True(rows.Count >= 2);
+        var headerCells = rows[0].Cells;
+        Assert.All(headerCells, c => Assert.Equal(FontWeights.Bold, c.FontWeight));
+    }
+
+    [Fact]
+    public void 无序列表_成List且标记为圆点()
+    {
+        var doc = Doc("- 甲\n- 乙\n");
+        var list = doc.Blocks.OfType<List>().First();
+        Assert.Equal(TextMarkerStyle.Disc, list.MarkerStyle);
+        Assert.Equal(2, list.ListItems.Count);
+    }
+
+    [Fact]
+    public void 有序列表_保持起始序号()
+    {
+        var doc = Doc("3. 三\n4. 四\n");
+        var list = doc.Blocks.OfType<List>().First();
+        Assert.Equal(TextMarkerStyle.Decimal, list.MarkerStyle);
+        Assert.Equal(3, list.StartIndex);
+    }
+
+    [Fact]
+    public void 引用_成左边框Section()
+    {
+        var doc = Doc("> 引用一行\n");
+        var section = doc.Blocks.OfType<Section>().First();
+        Assert.Equal(3, section.BorderThickness.Left);
+    }
+
+    [Fact]
+    public void 普通代码块_成等宽段落()
+    {
+        var doc = Doc("```csharp\nvar a = 1;\n```\n");
+        var p = doc.Blocks.OfType<Paragraph>().First();
+        Assert.Contains("Consolas", p.FontFamily.Source);
+        Assert.Contains("var a = 1;", ((Run)p.Inlines.First()).Text);
+    }
+
+    [Theory]
+    [InlineData("mermaid")]
+    [InlineData("Mermaid")]
+    [InlineData("MERMAID")]
+    [InlineData("mermaid ")]
+    public void mermaid围栏_成带Tag占位容器(string info)
+    {
+        RunOnSta(() =>
+        {
+            var doc = Doc($"```{info}\ngraph TD; A-->B;\n```\n");
+            var container = doc.Blocks.OfType<BlockUIContainer>().First();
+            var tag = Assert.IsType<string>(container.Tag);
+            Assert.StartsWith(MarkdownFlowRenderer.MermaidTagPrefix, tag);
+            Assert.Contains("graph TD; A-->B;", tag.Substring(MarkdownFlowRenderer.MermaidTagPrefix.Length));
+        });
+    }
+
+    [Fact]
+    public void mermaid围栏_占位显源码而非空白()
+    {
+        RunOnSta(() =>
+        {
+            var doc = Doc("```mermaid\ngraph TD; A-->B;\n```\n");
+            var container = doc.Blocks.OfType<BlockUIContainer>().First();
+            var placeholder = Assert.IsType<TextBlock>(container.Child);
+            Assert.Contains("graph TD;", placeholder.Text);
+        });
+    }
+
+    [Fact]
+    public void 代码块内的美元符号_不被当公式()
+    {
+        var doc = Doc("```bash\necho $HOME $USER\n```\n");
+        var p = doc.Blocks.OfType<Paragraph>().First();
+        var text = string.Concat(p.Inlines.OfType<Run>().Select(r => r.Text));
+        Assert.Contains("$HOME", text);
+    }
+
+    [Fact]
+    public void 行内代码内的美元符号_不被当公式()
+    {
+        var doc = Doc("价格是 `$5` 美元");
+        var p = doc.Blocks.OfType<Paragraph>().First();
+        var codeRun = p.Inlines.OfType<Run>().FirstOrDefault(r => r.FontFamily.Source.Contains("Consolas"));
+        Assert.NotNull(codeRun);
+        Assert.Equal("$5", codeRun!.Text);
+    }
+
+    [Fact]
+    public void 自动链接_成Hyperlink()
+    {
+        var doc = Doc("见 https://example.com/x 说明");
+        var p = doc.Blocks.OfType<Paragraph>().First();
+        var link = p.Inlines.OfType<Hyperlink>().First();
+        Assert.Equal("https://example.com/x", link.NavigateUri?.ToString());
+    }
+
+    [Fact]
+    public void 正文HTML标签_降级为可见源码而非隐形()
+    {
+        // 原生渲染无浏览器环境，HTML 块降级为等宽纯文本（安全兜底，不解析/执行标签）
+        var doc = Doc("正常文字\n\n<script>alert(1)</script>\n");
+        var allText = string.Join("", doc.Blocks.OfType<Paragraph>()
+            .SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text));
+        Assert.Contains("<script>", allText);
+    }
+
+    [Fact]
+    public void 分割线_成BlockUIContainer()
+    {
+        RunOnSta(() =>
+        {
+            var doc = Doc("前\n\n---\n\n后\n");
+            Assert.Contains(doc.Blocks, b => b is BlockUIContainer);
+        });
+    }
+
+    [Fact]
+    public void 任务列表_成复选标记Run()
+    {
+        var doc = Doc("- [x] 做完\n- [ ] 没做\n");
+        var list = doc.Blocks.OfType<List>().First();
+        var texts = list.ListItems.SelectMany(li => li.Blocks.OfType<Paragraph>())
+            .SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text).ToList();
+        Assert.Contains(texts, t => t.Contains("☑"));
+        Assert.Contains(texts, t => t.Contains("☐"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   \n  ")]
+    public void 空输入_返回空文档不抛(string? markdown)
+    {
+        var doc = Doc(markdown);
+        Assert.Empty(doc.Blocks);
+    }
+
+    [Fact]
+    public void 输出不含硬编码中文文案()
+    {
+        RunOnSta(() =>
+        {
+            // 渲染产物里只应出现用户自己的内容：任何新增的固定文案（如"复制""加载中"）都不该混进 FlowDocument
+            var doc = Doc("```mermaid\ngraph TD; A-->B;\n```\n\n| a |\n|---|\n| 1 |\n");
+            var allText = string.Join("", doc.Blocks.OfType<BlockUIContainer>()
+                .Select(b => (b.Child as TextBlock)?.Text ?? "")
+                .Concat(doc.Blocks.OfType<System.Windows.Documents.Table>()
+                    .SelectMany(t => t.RowGroups.SelectMany(g => g.Rows.SelectMany(r => r.Cells.SelectMany(c => c.Blocks.OfType<Paragraph>()))))
+                    .SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text)));
+            foreach (var banned in new[] { "复制", "加载中", "渲染失败", "预览" })
+                Assert.DoesNotContain(banned, allText);
+        });
+    }
+}
