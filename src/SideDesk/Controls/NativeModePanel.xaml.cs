@@ -2740,49 +2740,9 @@ namespace SideDesk.Controls
         }
 
         private void StartTimerUpdate(TimerItem timer, TextBlock timeDisplay, PanelItem panelItem, Button toggleBtn, FrameworkElement? lifecycleOwner = null)
-        {
-            var dispatcherTimer = new DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(1)
-            };
+            => TimerBoardNode.StartTimerUpdate(timer, timeDisplay, TimeSpan.FromSeconds(1), lifecycleOwner);
 
-            dispatcherTimer.Tick += (s, e) =>
-            {
-                if (!timer.IsRunning || timer.StartTime == null)
-                {
-                    dispatcherTimer.Stop();
-                    return;
-                }
-
-                timer.ElapsedTime = DateTime.Now - timer.StartTime.Value;
-                timeDisplay.Text = FormatTimeSpan(timer.ElapsedTime);
-                // 不再在到达预设时长时弹窗提醒/自动停止，计时器持续计时直到手动停止
-            };
-
-            dispatcherTimer.Start();
-
-            // 控件卸载时停止定时器，避免 DispatcherTimer 泄漏（保持整棵 UI 树存活）
-            if (lifecycleOwner != null)
-                lifecycleOwner.Unloaded += (s, e) => dispatcherTimer.Stop();
-        }
-
-        private void AccumulateToDailyRecord(TimerItem timer)
-        {
-            var today = DateTime.Now.ToString("yyyy-MM-dd");
-            var secondsToAdd = (int)timer.ElapsedTime.TotalSeconds;
-
-            if (timer.DailyRecords.ContainsKey(today))
-            {
-                timer.DailyRecords[today] += secondsToAdd;
-            }
-            else
-            {
-                timer.DailyRecords[today] = secondsToAdd;
-            }
-
-            // 不清零，保留当前时间显示，方便继续累加
-            // 用户可以选择继续点击开始按钮继续计时
-        }
+        private void AccumulateToDailyRecord(TimerItem timer) => timer.AccumulateToDailyRecord();
 
         /// <summary>
         /// 将计时器本次时段时长写入「每日活跃」数据（服务端）：类型=计时器名称，数值=分钟。
