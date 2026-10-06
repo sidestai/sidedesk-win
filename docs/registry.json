@@ -1627,6 +1627,7 @@
     ],
   "logCategories": [
     "AddShortcut",
+    "AdvancedAction",
     "AgentGateway",
     "AgentInstall",
     "AppBar",
@@ -1651,6 +1652,7 @@
     "MobileVoice",
     "Modules",
     "NativeModePanel",
+    "NotificationAction",
     "OAuth",
     "PluginLoader",
     "PluginMarket",

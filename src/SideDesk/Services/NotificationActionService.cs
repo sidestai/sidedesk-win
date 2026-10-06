@@ -3,17 +3,28 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using SideDesk.Models;
 
 namespace SideDesk.Services
 {
     /// <summary>
     /// 通知动作执行器：所有 Action 均异步执行（Task.Run），UI 线程只负责关闭窗口和动画。
+    /// UI 交互（弹窗/输入框/WebView）经静态回调注入（由 AppBootstrap.WireUiCallbacks 装配），
+    /// 切断 Service→UI 反向依赖。
     /// </summary>
     public static class NotificationActionService
     {
+        /// <summary>打开 WebView 窗口回调：(url, title)</summary>
+        public static Action<string, string>? ShowWebView { get; set; }
+
+        /// <summary>简单消息框回调：(message, title)</summary>
+        public static Action<string, string>? ShowMessage { get; set; }
+
+        /// <summary>带自定义按钮消息框回调：(title, message, buttons, context, executeAsync)</summary>
+        public static Action<string, string, List<NotificationAction>, NotificationPayload?, Func<NotificationAction, NotificationPayload?, Task>>? ShowCustomMessage { get; set; }
+
+        /// <summary>快速输入框回调：(contextTitle, placeholder, onSend)</summary>
+        public static Action<string?, string, Action<string>>? ShowInputReplyDialog { get; set; }
         /// <summary>
         /// 异步执行通知动作。
         /// </summary>
@@ -116,10 +127,12 @@ namespace SideDesk.Services
             if (string.IsNullOrWhiteSpace(url)) return;
             var title = action.GetPayloadString("title", Framework.Lang.T("common.web"));
 
-            Application.Current?.Dispatcher.InvokeAsync(() =>
+            if (ShowWebView == null)
             {
-                new SideDesk.Windows.WebViewWindow(url, title).Show();
-            });
+                Framework.RuntimeLog.Warn("[NotificationAction] ShowWebView not injected; dropped");
+                return;
+            }
+            Application.Current?.Dispatcher.InvokeAsync(() => ShowWebView(url, title));
         }
 
         /// <summary>打开内部设置页（支持 path/tab 参数定位页面）</summary>
@@ -157,9 +170,12 @@ namespace SideDesk.Services
             if (!ok)
             {
                 Application.Current?.Dispatcher.InvokeAsync(() =>
-                    ThemedMessageBox.Show(null,
-                        string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg,
-                        Framework.Lang.T("common.notice")));
+                {
+                    if (ShowMessage != null)
+                        ShowMessage(
+                            string.IsNullOrEmpty(msg) ? Framework.Lang.T("common.operationFailed") : msg,
+                            Framework.Lang.T("common.notice"));
+                });
                 return;
             }
 
@@ -210,89 +226,12 @@ namespace SideDesk.Services
 
             Application.Current?.Dispatcher.InvokeAsync(() =>
             {
-                if (subButtons.Count == 0)
+                if (ShowCustomMessage == null)
                 {
-                    ThemedMessageBox.Show(null, message, title);
+                    Framework.RuntimeLog.Warn("[NotificationAction] ShowCustomMessage not injected; dropped");
                     return;
                 }
-
-                // 带自定义按钮的消息框
-                var dialog = new Window
-                {
-                    Title = title,
-                    Width = 360,
-                    MinHeight = 150,
-                    SizeToContent = SizeToContent.Height,
-                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                    ResizeMode = ResizeMode.NoResize,
-                    WindowStyle = WindowStyle.None,
-                    AllowsTransparency = true,
-                    Background = System.Windows.Media.Brushes.Transparent,
-                    ShowInTaskbar = false,
-                    Topmost = true
-                };
-
-                var root = new Border
-                {
-                    Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
-                    BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = Services.ThemeTokens.Radius(10)
-                };
-
-                var stack = new StackPanel { Margin = new Thickness(20) };
-
-                stack.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = title,
-                    FontSize = 14,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                    Margin = new Thickness(0, 0, 0, 12)
-                });
-
-                stack.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = message,
-                    FontSize = 12,
-                    Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 0, 0, 20)
-                });
-
-                var btnPanel = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right
-                };
-
-                foreach (var sub in subButtons)
-                {
-                    var btn = new Button
-                    {
-                        Content = sub.Label ?? sub.Type,
-                        MinWidth = 70,
-                        MinHeight = 28,
-                        Margin = new Thickness(8, 0, 0, 0),
-                        Style = (Style)Application.Current.FindResource("StandardButtonStyle")
-                    };
-                    var capturedAction = sub;
-                    btn.Click += async (s, e) =>
-                    {
-                        dialog.Close();
-                        await ExecuteAsync(capturedAction, context);
-                    };
-                    btnPanel.Children.Add(btn);
-                }
-
-                stack.Children.Add(btnPanel);
-                root.Child = stack;
-                dialog.Content = root;
-
-                // 支持拖动
-                root.MouseLeftButtonDown += (s, e) => { try { dialog.DragMove(); } catch { } };
-
-                dialog.Show();
+                ShowCustomMessage(title, message, subButtons, context, ExecuteAsync);
             });
         }
 
@@ -340,76 +279,13 @@ namespace SideDesk.Services
 
             Application.Current?.Dispatcher.InvokeAsync(() =>
             {
-                var dialog = new Window
+                if (ShowInputReplyDialog == null)
                 {
-                    Title = Framework.Lang.T("settings.quickReply"),
-                    Width = 320,
-                    SizeToContent = SizeToContent.Height,
-                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                    ResizeMode = ResizeMode.NoResize,
-                    WindowStyle = WindowStyle.None,
-                    AllowsTransparency = true,
-                    Background = System.Windows.Media.Brushes.Transparent,
-                    ShowInTaskbar = false,
-                    Topmost = true
-                };
-
-                var root = new Border
-                {
-                    Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
-                    BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = Services.ThemeTokens.Radius(10)
-                };
-
-                var stack = new StackPanel { Margin = new Thickness(16) };
-
-                if (!string.IsNullOrEmpty(context?.Title))
-                {
-                    stack.Children.Add(new Emoji.Wpf.TextBlock
-                    {
-                        Text = context.Title,
-                        FontSize = 12,
-                        FontWeight = FontWeights.Bold,
-                        Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                        Margin = new Thickness(0, 0, 0, 10)
-                    });
+                    Framework.RuntimeLog.Warn("[NotificationAction] ShowInputReplyDialog not injected; dropped");
+                    return;
                 }
-
-                var inputBox = new TextBox
+                ShowInputReplyDialog(context?.Title, placeholder, text =>
                 {
-                    FontSize = 12,
-                    Padding = new Thickness(8, 6, 8, 6),
-                    Background = (Brush)Application.Current.FindResource("BrushInputBG"),
-                    Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                    BorderBrush = (Brush)Application.Current.FindResource("BrushBorder")
-                };
-                inputBox.ToolTip = placeholder;
-                stack.Children.Add(inputBox);
-
-                var btnPanel = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Margin = new Thickness(0, 12, 0, 0)
-                };
-
-                var sendBtn = new Button
-                {
-                    Content = Framework.Lang.T("common.send"),
-                    MinWidth = 60,
-                    MinHeight = 26,
-                    IsDefault = true,
-                    Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
-                };
-
-                void DoSend()
-                {
-                    var text = inputBox.Text.Trim();
-                    if (string.IsNullOrEmpty(text)) return;
-                    dialog.Close();
-
-                    // 异步回传回复到后端
                     _ = Composition.AppContainer.Resolve<BackendWebSocketService>().SendAsync(
                         Newtonsoft.Json.JsonConvert.SerializeObject(new
                         {
@@ -421,35 +297,7 @@ namespace SideDesk.Services
                                 notification_id = context?.Id ?? ""
                             }
                         }));
-                }
-
-                sendBtn.Click += (s, e) => DoSend();
-                inputBox.KeyDown += (s, e) =>
-                {
-                    if (e.Key == System.Windows.Input.Key.Enter) DoSend();
-                };
-
-                var cancelBtn = new Button
-                {
-                    Content = Framework.Lang.T("common.cancel"),
-                    MinWidth = 60,
-                    MinHeight = 26,
-                    Margin = new Thickness(8, 0, 0, 0),
-                    IsCancel = true,
-                    Style = (Style)Application.Current.FindResource("StandardButtonStyle")
-                };
-                cancelBtn.Click += (s, e) => dialog.Close();
-
-                btnPanel.Children.Add(sendBtn);
-                btnPanel.Children.Add(cancelBtn);
-                stack.Children.Add(btnPanel);
-
-                root.Child = stack;
-                dialog.Content = root;
-                root.MouseLeftButtonDown += (s, e) => { try { dialog.DragMove(); } catch { } };
-
-                dialog.Show();
-                inputBox.Focus();
+                });
             });
         }
     }

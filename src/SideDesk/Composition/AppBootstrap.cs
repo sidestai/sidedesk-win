@@ -94,9 +94,8 @@ public static class AppBootstrap
     }
 
     /// <summary>
-    /// 注入 UI 侧回调（通知弹窗 / 插件编辑器 / 设置页刷新 / 登录态读取），
-    /// 让 <see cref="PluginMarketBridge"/>、<see cref="PluginInstallPipeline"/> 不必静态依赖
-    /// WPF <c>Application.Current</c> 与具体窗口类型（Service→UI 反向依赖解耦）。
+    /// 注入 UI 侧回调（通知弹窗 / 插件编辑器 / 设置页刷新 / 登录态读取 / 通知动作对话框 / 高级动作 UI / 数据模板市场），
+    /// 让 Service 层不静态依赖 WPF <c>Application.Current</c> 与具体窗口类型（Service→UI 反向依赖解耦）。
     /// </summary>
     private static void WireUiCallbacks()
     {
@@ -126,5 +125,28 @@ public static class AppBootstrap
 
         PluginMarketBridge.GetAccountToken = () =>
             (Application.Current as App)?.AppSettings.AccountToken ?? "";
+
+        // ---- NotificationActionService UI 回调 ----
+        NotificationActionService.ShowWebView = (url, title) =>
+            new Windows.WebViewWindow(url, title).Show();
+        NotificationActionService.ShowMessage = (message, title) =>
+            ThemedMessageBox.Show(null, message, title);
+        NotificationActionService.ShowCustomMessage = (title, message, buttons, context, executeAsync) =>
+            Views.ServiceDialogs.ShowCustomMessage(title, message, buttons, context, executeAsync);
+        NotificationActionService.ShowInputReplyDialog = (contextTitle, placeholder, onSend) =>
+            Views.ServiceDialogs.ShowInputReplyDialog(contextTitle, placeholder, onSend);
+
+        // ---- AdvancedActionService UI 回调 ----
+        AdvancedActionService.ShowSearchInput = () => Views.ServiceDialogs.ShowSearchInputDialog();
+        AdvancedActionService.ShowBubble = text =>
+        {
+            try { (Application.Current.MainWindow as MainWindow)?.ShowBubbleNotification(text); } catch { }
+        };
+
+        // ---- DataTemplateMarketBridge UI 回调 ----
+        DataTemplateMarketBridge.ShowMarketTemplateDialog = tpl =>
+            Controls.NativeModePanel.Instance?.ShowMarketTemplateDialog(tpl);
+        DataTemplateMarketBridge.AddDataTemplateFromMarket = tpl =>
+            Controls.NativeModePanel.Instance?.AddDataTemplateFromMarket(tpl);
     }
 }

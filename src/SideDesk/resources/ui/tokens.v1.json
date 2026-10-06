@@ -81,6 +81,11 @@
     "countdown.ready": "BrushCountdownReady",
     "countdown.finished": "BrushCountdownFinished"
   },
+  "style": {
+    "button.standard": "StandardButtonStyle",
+    "button.primary": "PrimaryButtonStyle",
+    "textBox.global": "GlobalTextBoxStyle"
+  },
   "other": {
     "fontFamily": "FontFamilyMain",
     "animDuration": "UiAnimDuration"
