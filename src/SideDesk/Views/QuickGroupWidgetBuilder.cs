@@ -281,18 +281,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
     }
 
     private static void StartTimerUpdate(TimerItem timer, TextBlock display)
-    {
-        var timerObj = new System.Windows.Threading.DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(100)
-        };
-        timerObj.Tick += (s, e) =>
-        {
-            if (!timer.IsRunning) { timerObj.Stop(); return; }
-            display.Text = UI.Yaml.Nodes.TimerBoardNode.FormatTimeSpan(timer.GetElapsed());
-        };
-        timerObj.Start();
-    }
+        => UI.Yaml.Nodes.TimerBoardNode.StartTimerUpdate(timer, display, TimeSpan.FromMilliseconds(100));
 
     private void WireQuickTimerRow(PanelItem panel,
         (FrameworkElement Card, TextBlock TimeDisplay, Button Toggle, Button Edit, TimerItem Timer) row)

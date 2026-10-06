@@ -805,15 +805,8 @@ namespace SideDesk.Services
             ThemedMessageBox.ShowCreateShareDialog(OwnerWindow, barServerId!, panel.ServerId, Framework.Lang.T("nativePanel.shareModule"));
         }
 
-        /// <summary>计时结束累计到当日记录</summary>
-        private void AccumulateToDailyRecord(TimerItem timer)
-        {
-            var elapsed = timer.GetElapsed();
-            var today = DateTime.Now.ToString("yyyy-MM-dd");
-            if (!timer.DailyRecords.ContainsKey(today))
-                timer.DailyRecords[today] = 0;
-            timer.DailyRecords[today] += (int)elapsed.TotalSeconds;
-        }
+        /// <summary>计时结束累计到当日记录（#340 契约统一：实现已在 TimerItem，此处仅委托）</summary>
+        private void AccumulateToDailyRecord(TimerItem timer) => timer.AccumulateToDailyRecord();
 
         #endregion
     }
