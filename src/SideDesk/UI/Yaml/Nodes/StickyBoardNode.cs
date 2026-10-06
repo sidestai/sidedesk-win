@@ -11,8 +11,8 @@ namespace SideDesk.UI.Yaml.Nodes;
 /// 同 <see cref="SignalLightBoardNode"/> / <see cref="CarouselNode"/>）。
 ///
 /// <para><b>边界刻意划在这里</b>：一行便签长什么样（22px 行高、hover 才显形的 ✕、可渲染彩色 emoji
-/// 的预览文本、内容超 200 字截断的 tooltip）是渲染职责，归节点；每行的点击打开编辑器、✕ 删除、
-/// 右键菜单需要编辑器浮窗与配置保存，由宿主在 Wire 阶段按位置挂到对应元素上
+/// 的预览文本、内容超 200 字截断的 tooltip）是渲染职责，归节点；每行的点击切换黄色桌面便签显隐、✕ 删除、
+/// 右键菜单需要桌面悬浮窗与配置保存，由宿主在 Wire 阶段按位置挂到对应元素上
 /// （<see cref="Rows"/> 的契约：第 i 行 ↔ 传给 <see cref="Create"/> 的第 i 条便签）。</para>
 ///
 /// <para><b>视觉逐项搬自旧实现</b>（<c>NativeModePanel.BuildPanelStickyNoteItem</c>）：行外边距 2,1,2,1 /
@@ -27,7 +27,7 @@ namespace SideDesk.UI.Yaml.Nodes;
 /// </summary>
 public sealed class StickyBoardNode
 {
-    private readonly List<(FrameworkElement Row, Button Delete, Button Pin)> _rows = new();
+    private readonly List<(FrameworkElement Row, Button Delete)> _rows = new();
 
     private StickyBoardNode() { }
 
@@ -45,17 +45,26 @@ public sealed class StickyBoardNode
         return panel;
     }
 
-    /// <summary>行、删除按钮与钉选切换按钮（宿主 Wire 用）：Row 挂点击与右键菜单，Delete 挂删除，Pin 挂「钉选到桌面」切换。</summary>
-    public IReadOnlyList<(FrameworkElement Row, Button Delete, Button Pin)> Rows => _rows;
+    /// <summary>行与删除按钮（宿主 Wire 用）：Row 挂点击（切换黄色桌面便签显隐）与右键菜单，Delete 挂删除。</summary>
+    public IReadOnlyList<(FrameworkElement Row, Button Delete)> Rows => _rows;
 
     private UIElement BuildRow(StickyNote note, bool editMode)
     {
-        var row = new DockPanel
+        // 整行做成一枚「按压开关」（issue #300 交互调整）：点整行 = 切换黄色桌面便签的显隐
+        // （宿主 Wire 挂 ToggleStickyPin，不再打开深色编辑浮窗；编辑改在黄色便签内进行）。
+        // 已钉选（黄色便签正在桌面显示）= 按下态：accent 底 + onAccent 文字；未钉选 = 常态：透明底 + 主文字色。
+        // 状态取自 note.Pinned —— 宿主切换后走 RenderPanels 整卡重绘，节点据最新数据重建视觉，不做实时翻转。
+        var row = new Border
         {
             Margin = new Thickness(2, 1, 2, 1),
+            Padding = new Thickness(6, 0, 6, 0),
             Cursor = System.Windows.Input.Cursors.Hand,
-            Height = 22
+            Height = 22,
+            CornerRadius = Services.ThemeTokens.Radius(4),
+            Background = System.Windows.Media.Brushes.Transparent   // 常态透明：仍给一个画刷，保证空白处也能命中点击
         };
+
+        var inner = new DockPanel();
 
         var delBtn = new Button
         {
@@ -70,27 +79,10 @@ public sealed class StickyBoardNode
             Visibility = Visibility.Collapsed,
             FontSize = UiTokens.Font("tiny")   // 旧实现 FS(10)；token tiny=10，缩放语义一致
         };
-        UiTokens.SetBrush(delBtn, Control.ForegroundProperty, "text.muted");
+        // ✕ 文字色随按压态走：按下态在 accent 底上用 onAccent，常态用弱化色（token 取色，随换肤生效）
+        UiTokens.SetBrush(delBtn, Control.ForegroundProperty, note.Pinned ? "text.onAccent" : "text.muted");
         DockPanel.SetDock(delBtn, Dock.Right);
-        row.Children.Add(delBtn);
-
-        // 钉选切换（issue #300）：checkbox 观感的小方块，选中填充强调色、未选为面板底色 + 边框（无钩子）。
-        // 状态取自 note.Pinned —— 宿主切换后走 RenderPanels 整卡重绘，节点据最新数据重建视觉，不做实时翻转。
-        var pin = new Button
-        {
-            Width = 13,
-            Height = 13,
-            Margin = new Thickness(0, 0, 6, 0),
-            Padding = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Center,
-            BorderThickness = new Thickness(1),
-            Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = Framework.Lang.T(note.Pinned ? "sticky.unpinFromDesktop" : "sticky.pinToDesktop")
-        };
-        UiTokens.SetBrush(pin, Control.BorderBrushProperty, "border");
-        UiTokens.SetBrush(pin, Control.BackgroundProperty, note.Pinned ? "accent" : "bg.panel");
-        DockPanel.SetDock(pin, Dock.Left);
-        row.Children.Add(pin);
+        inner.Children.Add(delBtn);
 
         if (editMode)
         {
@@ -108,10 +100,20 @@ public sealed class StickyBoardNode
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = note.Content?.Length > 200 ? note.Content.Substring(0, 200) + "..." : note.Content
         };
-        UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
-        row.Children.Add(text);
+        // 按下态（已钉选）：accent 底 + onAccent 文字；常态：透明底 + 主文字色
+        if (note.Pinned)
+        {
+            UiTokens.SetBrush(row, Border.BackgroundProperty, "accent");
+            UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.onAccent");
+        }
+        else
+        {
+            UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
+        }
+        inner.Children.Add(text);
 
-        _rows.Add((row, delBtn, pin));
+        row.Child = inner;
+        _rows.Add((row, delBtn));
         return row;
     }
 

@@ -19,7 +19,8 @@ internal sealed class MyDataSpySeam : IMyDataSeam
     public MyDataSummary Summary { get; set; } = new(
         0, null, 0, null, LoggedIn: false, PomodoroToday: null,
         LocalVarCount: 0, VariableSetCount: 0, BackgroundVarCount: 0,
-        TodoPending: 0, TodoDone: 0, ScreenTimeText: "屏幕时长摘要");
+        TodoPending: 0, TodoDone: 0, ScreenTimeText: "屏幕时长摘要",
+        NotesCount: 0, NotesLatest: null);
 
     // ---------- 归属 ----------
     public OwnershipContext Ownership { get; set; } = new();
@@ -32,6 +33,10 @@ internal sealed class MyDataSpySeam : IMyDataSeam
     public string StickyPreviewText { get; set; } = "预览";
     public Func<StickyNote, string?, bool> StickyMatch { get; set; } = (note, keyword) =>
         string.IsNullOrEmpty(keyword) || note.Content.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+
+    // ---------- 笔记 ----------
+    public List<NoteRowData> NoteRows { get; } = new();
+    public string NotePreviewText { get; set; } = "笔记预览";
 
     // ---------- 其它详情 ----------
     public List<ClipboardRowData> ClipboardRows { get; } = new();
@@ -107,6 +112,18 @@ internal sealed class MyDataSpySeam : IMyDataSeam
     public bool StickyMatches(StickyNote note, string? keyword) => StickyMatch(note, keyword);
 
     public string StickyPreview(StickyNote note) => StickyPreviewText;
+
+    public List<NoteRowData> LoadNoteRows() => NoteRows;
+
+    public void DeleteNote(NoteRowData row)
+    {
+        Calls.Add("deleteNote:" + row.Note.Id);
+        NoteRows.Remove(row);
+    }
+
+    public void TouchNote(DeskNote note) => Calls.Add("touchNote:" + note.Id);
+
+    public string NotePreview(DeskNote note) => NotePreviewText;
 
     public List<ClipboardRowData> LoadClipboardRows() => ClipboardRows;
 
