@@ -84,7 +84,10 @@
   "style": {
     "button.standard": "StandardButtonStyle",
     "button.primary": "PrimaryButtonStyle",
-    "textBox.global": "GlobalTextBoxStyle"
+    "textBox.global": "GlobalTextBoxStyle",
+    "button.quickItem": "QuickItemButtonStyle",
+    "radio.dark": "DarkRadioButtonStyle",
+    "comboBox.global": "GlobalComboBoxStyle"
   },
   "other": {
     "fontFamily": "FontFamilyMain",

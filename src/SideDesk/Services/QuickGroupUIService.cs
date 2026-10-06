@@ -23,30 +23,29 @@ namespace SideDesk.Services
     /// <summary>
     /// 快捷项/分组 UI 管理服务
     /// 负责构建分组UI、项按钮、拖拽排序、打开/关闭窗口等
+    /// （#331：控件构建迁出到 Views/QuickGroupWidgetBuilder 与 QuickGroupPanelBuilder，
+    /// 对话框迁出到 Views/QuickGroupDialogs；本服务只保留业务与窗口生命周期，
+    /// 以 <see cref="Views.IQuickGroupWidgetHost"/>/<see cref="Views.IQuickGroupDialogHost"/> 供 UI 层回调。）
     /// </summary>
-    public partial class QuickGroupUIService
+    public partial class QuickGroupUIService : Views.IQuickGroupWidgetHost, Views.IQuickGroupDialogHost
     {
-        // ---- 对话框群（#90 批 1 从本类 Dialogs region 迁出到 Views/）----
-        // 用窄接口把服务私有能力显式暴露给 UI，而不是让 UI 直接抓服务状态
+        // ---- UI 构建与对话框（#331 从本类迁出到 Views/，经窄接口回连本服务）----
+        private Views.QuickGroupWidgetBuilder? _widgetBuilder;
+        private Views.QuickGroupPanelBuilder? _panelBuilder;
         private Views.QuickGroupDialogs? _dialogs;
-        private Views.QuickGroupDialogs Dlgs => _dialogs ??= new Views.QuickGroupDialogs(new DialogHostAdapter(this));
 
-        /// <summary>对话框群与宿主之间的窄契约适配器（只转发真正需要的 5 个成员）</summary>
-        private sealed class DialogHostAdapter(QuickGroupUIService svc) : Views.IQuickGroupDialogHost
-        {
-            public Window? OwnerWindow => svc.OwnerWindow;
-            public void LoadGroups() => svc.LoadGroups();
-            public void RefreshGroupView() => svc.RefreshGroupView();
-            public void AddNewItemToUI(QuickItem newItem, string groupId, UniformGrid? contentPanel) => svc.AddNewItemToUI(newItem, groupId, contentPanel);
-            public object BuildItemContent(QuickItem item, HorizontalAlignment align) => svc.BuildItemContent(item, align);
-            public void TrackWindowHandle(IntPtr hwnd) => svc._quickItemHandles.Add(hwnd);
-        }
+        private Views.QuickGroupWidgetBuilder WidgetBuilder =>
+            _widgetBuilder ??= new Views.QuickGroupWidgetBuilder(this);
+        private Views.QuickGroupPanelBuilder PanelBuilder =>
+            _panelBuilder ??= new Views.QuickGroupPanelBuilder(this, WidgetBuilder);
+        private Views.QuickGroupDialogs Dlgs =>
+            _dialogs ??= new Views.QuickGroupDialogs(this);
 
         private readonly StackPanel _container;
         private readonly Dispatcher _dispatcher;
         private Border? _dragIndicator;
         private readonly HashSet<IntPtr> _quickItemHandles = new();
-        private readonly List<ItemButtonRef> _itemButtonRefs = new();
+        private readonly List<Views.ItemButtonRef> _itemButtonRefs = new();
         private DispatcherTimer? _foregroundWatcher;
         private DispatcherTimer? _longTermWatcher;
 
@@ -56,35 +55,6 @@ namespace SideDesk.Services
         /// 用于让拖入的文件落到当前窗口/面板对应的分组，而不是永远落到默认分组。
         /// </summary>
         private string? _boundGroupId;
-
-        private static readonly Brush ActiveHighlightBorder =
-            new SolidColorBrush(Color.FromRgb(0xFF, 0xD7, 0x00));
-        private static Brush InactiveForeground =>
-            (Brush)Application.Current.FindResource("BrushTextSec");
-
-        /// <summary>
-        /// 为卡片容器应用主题背景色（显式获取资源，确保每次创建时使用当前主题）
-        /// </summary>
-        private static void ApplyModuleBackground(Border border)
-        {
-            border.Background = (Brush)Application.Current.FindResource("BrushInputBG");
-        }
-
-        /// <summary>
-        /// 为卡片容器应用主题背景色（StackPanel 等无 Background 属性的容器，用 Border 包裹）
-        /// </summary>
-        private static Border WrapWithThemeBackground(FrameworkElement content)
-        {
-            var wrapper = new Border
-            {
-                CornerRadius = Services.ThemeTokens.Radius(4),
-                Margin = new Thickness(0, 0, 0, 5),
-                Padding = new Thickness(2),
-                Child = content
-            };
-            wrapper.Background = (Brush)Application.Current.FindResource("BrushInputBG");
-            return wrapper;
-        }
 
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         private static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
@@ -109,6 +79,10 @@ namespace SideDesk.Services
         /// 返回实际放入卡片的内容（限高滚动宿主 + 编辑模式手柄），使手柄位于卡片内底部、背景连贯。
         /// </summary>
         public Func<UIElement, UIElement>? ContentResizer { get; set; }
+
+        // ---- IQuickGroupWidgetHost / IQuickGroupDialogHost 窄接口实现 ----
+        StackPanel Views.IQuickGroupWidgetHost.Container => _container;
+        string? Views.IQuickGroupWidgetHost.BoundGroupId => _boundGroupId;
 
         public QuickGroupUIService(StackPanel container)
         {
@@ -148,19 +122,12 @@ namespace SideDesk.Services
             var groups = QuickGroupManager.GetAll();
             foreach (var group in groups)
             {
-                _container.Children.Add(BuildGroupPanel(group));
+                _container.Children.Add(PanelBuilder.BuildGroupPanel(group));
             }
 
             // 配置容器接受拖放
             _container.AllowDrop = true;
-            _dragIndicator = new Border
-            {
-                Height = 3,
-                Background = Brushes.DodgerBlue,
-                Margin = new Thickness(0, 2, 0, 2),
-                Visibility = Visibility.Collapsed,
-                Tag = "__indicator__"
-            };
+            _dragIndicator = Views.QuickGroupPanelBuilder.CreateDragIndicator();
             _container.DragOver += GroupContainer_DragOver;
             _container.DragLeave += (s, ev) => HideDragIndicator();
             _container.Drop += GroupContainer_Drop;
@@ -179,19 +146,12 @@ namespace SideDesk.Services
             var group = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == groupId);
             if (group != null)
             {
-                _container.Children.Add(BuildGroupPanel(group));
+                _container.Children.Add(PanelBuilder.BuildGroupPanel(group));
             }
 
             // 配置容器接受拖放
             _container.AllowDrop = true;
-            _dragIndicator = new Border
-            {
-                Height = 3,
-                Background = Brushes.DodgerBlue,
-                Margin = new Thickness(0, 2, 0, 2),
-                Visibility = Visibility.Collapsed,
-                Tag = "__indicator__"
-            };
+            _dragIndicator = Views.QuickGroupPanelBuilder.CreateDragIndicator();
             _container.DragOver += GroupContainer_DragOver;
             _container.DragLeave += (s, ev) => HideDragIndicator();
             _container.Drop += GroupContainer_Drop;
@@ -200,371 +160,36 @@ namespace SideDesk.Services
             EnsureLongTermWatcher();
         }
 
-        /// <summary>显示添加分组对话框</summary>
-        public void ShowAddGroupDialog()
-        {
-            var dialog = new Window
-            {
-                Title = Framework.Lang.T("nativePanel.addGroup"),
-                Width = 350, Height = 200,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                ResizeMode = ResizeMode.NoResize,
-                Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                Owner = OwnerWindow
-            };
+        /// <summary>显示添加分组对话框（#331：实现体在 Views/QuickGroupDialogs.Groups）</summary>
+        public void ShowAddGroupDialog() => Dlgs.ShowAddGroupDialog();
 
-            var grid = new Grid();
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            var namePanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 15, 10, 5) };
-            namePanel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.nameLabel"), Foreground = (Brush)Application.Current.FindResource("BrushTextMain"), VerticalAlignment = VerticalAlignment.Center, Width = 50 });
-            var nameBox = new TextBox { Width = 220, Text = Framework.Lang.T("nativePanel.newGroup") };
-            namePanel.Children.Add(nameBox);
-            Grid.SetRow(namePanel, 0);
-            grid.Children.Add(namePanel);
-
-            var colPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 5, 10, 5) };
-            colPanel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("nativePanel.columnCountLabel"), Foreground = (Brush)Application.Current.FindResource("BrushTextMain"), VerticalAlignment = VerticalAlignment.Center, Width = 50 });
-            var colCombo = new ComboBox { Width = 100 };
-            colCombo.Items.Add(Framework.Lang.T("nativePanel.1Column")); colCombo.Items.Add(Framework.Lang.T("nativePanel.2Columns"));
-            colCombo.Items.Add(Framework.Lang.T("nativePanel.3Columns")); colCombo.Items.Add(Framework.Lang.T("nativePanel.4Columns"));
-            colCombo.SelectedIndex = 0;
-            colPanel.Children.Add(colCombo);
-            Grid.SetRow(colPanel, 1);
-            grid.Children.Add(colPanel);
-
-            var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10, 15, 10, 10) };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0) };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70 };
-            okBtn.Click += (s, ev) =>
-            {
-                string name = nameBox.Text.Trim();
-                if (string.IsNullOrEmpty(name)) { MessageBox.Show(Framework.Lang.T("settings.pleaseEnterAName")); return; }
-                var group = new QuickGroup { Name = name, Columns = colCombo.SelectedIndex + 1 };
-                QuickGroupManager.AddGroup(group, OwnerWindowConfig);
-                QuickGroupManager.Save();
-                _container.Children.Add(BuildGroupPanel(group));
-                dialog.Close();
-            };
-            cancelBtn.Click += (s, ev) => dialog.Close();
-            btnPanel.Children.Add(okBtn); btnPanel.Children.Add(cancelBtn);
-            Grid.SetRow(btnPanel, 2);
-            grid.Children.Add(btnPanel);
-
-            dialog.Content = grid;
-            dialog.ShowDialog();
-        }
-
-        /// <summary>编辑快捷组对话框：分组名 / 列数 / 显示模式 / 所属团队（右键标题栏与 ▼ 菜单的“编辑快捷组”入口）</summary>
-        private void ShowEditGroupDialog(QuickGroup group)
-        {
-            var dialog = new Window
-            {
-                Title = Framework.Lang.T("nativePanel.editShortcutGroup"),
-                Width = 360,
-                SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                ResizeMode = ResizeMode.NoResize,
-                Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                Owner = OwnerWindow
-            };
-            dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog, App.IsCurrentThemeLight());
-
-            var radioStyle = (Style)Application.Current.FindResource("DarkRadioButtonStyle");
-            var root = new StackPanel { Margin = new Thickness(20) };
-
-            // 分组名
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("common.groupName"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = (double)Application.Current.FindResource("FontSizeSmall"),
-                Margin = new Thickness(0, 0, 0, 6)
-            });
-            var nameBox = new TextBox { Text = group.Name, Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
-            root.Children.Add(nameBox);
-
-            // 列数
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("common.columnCount"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = (double)Application.Current.FindResource("FontSizeSmall"),
-                Margin = new Thickness(0, 14, 0, 6)
-            });
-            int selectedCol = Math.Clamp(group.Columns, 1, 4);
-            var colPanel = new StackPanel { Orientation = Orientation.Horizontal };
-            for (int c = 1; c <= 4; c++)
-            {
-                int col = c;
-                var r = new RadioButton
-                {
-                    Content = Framework.Lang.TF("nativePanel.columnCountValue", col),
-                    Style = radioStyle,
-                    IsChecked = col == selectedCol,
-                    Margin = new Thickness(0, 0, 16, 0)
-                };
-                r.Checked += (s, ev) => selectedCol = col;
-                colPanel.Children.Add(r);
-            }
-            root.Children.Add(colPanel);
-
-            // 显示模式
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("common.displayMode"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = (double)Application.Current.FindResource("FontSizeSmall"),
-                Margin = new Thickness(0, 14, 0, 6)
-            });
-            string selectedMode = group.DisplayMode ?? "grid";
-            var modePanel = new StackPanel { Orientation = Orientation.Horizontal };
-            var modes = new[] { ("grid", Framework.Lang.T("nativePanel.largeIcons")), ("list", Framework.Lang.T("common.list")), ("popup", Framework.Lang.T("common.popupMenu")) };
-            foreach (var (modeKey, modeLabel) in modes)
-            {
-                var r = new RadioButton
-                {
-                    Content = modeLabel,
-                    Style = radioStyle,
-                    IsChecked = modeKey == selectedMode,
-                    Margin = new Thickness(0, 0, 16, 0)
-                };
-                r.Checked += (s, ev) => selectedMode = modeKey;
-                modePanel.Children.Add(r);
-            }
-            root.Children.Add(modePanel);
-
-            // 所属团队（个人 + 团队列表，异步加载）
-            root.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("common.affiliatedTeam"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = (double)Application.Current.FindResource("FontSizeSmall"),
-                Margin = new Thickness(0, 14, 0, 6)
-            });
-            var teamCombo = new ComboBox
-            {
-                Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle"),
-                IsEditable = false
-            };
-            teamCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("common.personal"), Tag = (string?)null });
-            teamCombo.SelectedIndex = 0;
-            root.Children.Add(teamCombo);
-
-            // 异步拉取团队列表，加载完成后恢复当前所属团队的选中项
-            string? pendingTeamId = group.TeamId;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
-                    await _dispatcher.InvokeAsync(() =>
-                    {
-                        if (teamCombo.Items.Count > 1) return; // 已加载过，避免重复
-                        if (teams != null)
-                        {
-                            foreach (var t in teams)
-                                teamCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
-                        }
-                        if (!string.IsNullOrEmpty(pendingTeamId))
-                        {
-                            for (int i = 1; i < teamCombo.Items.Count; i++)
-                            {
-                                if ((teamCombo.Items[i] as ComboBoxItem)?.Tag as string == pendingTeamId)
-                                { teamCombo.SelectedIndex = i; break; }
-                            }
-                        }
-                    });
-                }
-                catch { }
-            });
-
-            // 按钮
-            var btnPanel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 20, 0, 0)
-            };
-            var cancelBtn = new Button
-            {
-                Content = Framework.Lang.T("common.cancel"),
-                Style = (Style)Application.Current.FindResource("StandardButtonStyle"),
-                Margin = new Thickness(0, 0, 10, 0)
-            };
-            cancelBtn.Click += (s, ev) => dialog.Close();
-            var okBtn = new Button
-            {
-                Content = Framework.Lang.T("common.save"),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
-            };
-            okBtn.Click += (s, ev) =>
-            {
-                string name = nameBox.Text.Trim();
-                if (string.IsNullOrEmpty(name)) { MessageBox.Show(Framework.Lang.T("nativePanel.enterGroupName")); return; }
-                group.Name = name;
-                group.Columns = selectedCol;
-                group.DisplayMode = selectedMode;
-                // 所属团队：选中“个人”（Tag=null）则清空团队标识
-                var selTeam = teamCombo.SelectedItem as ComboBoxItem;
-                group.TeamId = selTeam?.Tag as string;
-                group.TeamName = string.IsNullOrEmpty(group.TeamId) ? null : selTeam?.Content?.ToString();
-                group.OwnerType = string.IsNullOrEmpty(group.TeamId) ? "personal" : "team";
-                QuickGroupManager.UpdateGroup(group);
-                QuickGroupManager.Save();
-                dialog.Close();
-                RefreshGroupView();
-            };
-            btnPanel.Children.Add(cancelBtn);
-            btnPanel.Children.Add(okBtn);
-            root.Children.Add(btnPanel);
-
-            dialog.Content = root;
-            dialog.ShowDialog();
-        }
+        /// <summary>编辑快捷组对话框（IQuickGroupWidgetHost 回调入口）</summary>
+        public void ShowEditGroupDialog(QuickGroup group) => Dlgs.ShowEditGroupDialog(group);
 
         /// <summary>弹出「+」菜单（添加分组/程序/网址/窗口）</summary>
-        public void ShowAddMenu(Button target)
-        {
-            var menu = new ContextMenu();
+        public void ShowAddMenu(Button target) => Dlgs.ShowAddMenu(target);
 
-            var addGroupItem = new MenuItem { Header = Framework.Lang.T("nativePanel.addGroup") };
-            addGroupItem.Click += (s, ev) => ShowAddGroupDialog();
-            menu.Items.Add(addGroupItem);
-            menu.Items.Add(new Separator());
-
-            var addProgItem = new MenuItem { Header = Framework.Lang.T("settings.addProgram") };
-            addProgItem.Click += (s, ev) => Dlgs.AddItemToDefaultGroup("program");
-            menu.Items.Add(addProgItem);
-
-            var addUrlItem = new MenuItem { Header = Framework.Lang.T("settings.addUrl") };
-            addUrlItem.Click += (s, ev) => Dlgs.AddItemToDefaultGroup("url");
-            menu.Items.Add(addUrlItem);
-
-            var addWinItem = new MenuItem { Header = Framework.Lang.T("window.addWindow") };
-            addWinItem.Click += (s, ev) => Dlgs.ShowPickWindowDialog(null);
-            menu.Items.Add(addWinItem);
-
-            // 暂时隐藏「添加高级」入口（需要时取消注释恢复）
-            // var addAdvItem = new MenuItem { Header = Framework.Lang.T("advanced.addAdvancedItem") };
-            // addAdvItem.Click += (s, ev) => Dlgs.AddItemToDefaultGroup("advanced");
-            // menu.Items.Add(addAdvItem);
-
-            menu.PlacementTarget = target;
-            menu.Placement = PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
-
-        /// <summary>弹出快捷添加菜单（网页/程序/窗口），用于右键菜单直接添加</summary>
-        public void ShowAddShortcutMenu(UIElement target)
-        {
-            var menu = new ContextMenu();
-
-            var addUrlItem = new MenuItem { Header = Framework.Lang.T("common.web") };
-            addUrlItem.Click += (s, ev) => Dlgs.AddItemToDefaultGroup("url");
-            menu.Items.Add(addUrlItem);
-
-            var addProgItem = new MenuItem { Header = Framework.Lang.T("common.program") };
-            addProgItem.Click += (s, ev) => Dlgs.AddItemToDefaultGroup("program");
-            menu.Items.Add(addProgItem);
-
-            var addWinItem = new MenuItem { Header = Framework.Lang.T("common.window") };
-            addWinItem.Click += (s, ev) => Dlgs.ShowPickWindowDialog(null);
-            menu.Items.Add(addWinItem);
-
-            // 暂时隐藏「添加高级」入口（需要时取消注释恢复）
-            // var addAdvItem = new MenuItem { Header = Framework.Lang.T("advanced.advancedItem") };
-            // addAdvItem.Click += (s, ev) => Dlgs.AddItemToDefaultGroup("advanced");
-            // menu.Items.Add(addAdvItem);
-
-            menu.PlacementTarget = target;
-            menu.Placement = PlacementMode.MousePoint;
-            menu.IsOpen = true;
-        }
+        /// <summary>弹出快捷添加菜单（网页/程序/窗口）</summary>
+        public void ShowAddShortcutMenu(UIElement target) => Dlgs.ShowAddShortcutMenu(target);
 
         /// <summary>弹出快捷添加菜单（网页/程序/窗口），添加到指定分组</summary>
-        public void ShowAddShortcutMenuForGroup(UIElement target, string groupId)
-        {
-            var menu = new ContextMenu();
-
-            var addUrlItem = new MenuItem { Header = Framework.Lang.T("common.web") };
-            addUrlItem.Click += (s, ev) => Dlgs.ShowAddItemDialog(groupId, null, "url");
-            menu.Items.Add(addUrlItem);
-
-            var addProgItem = new MenuItem { Header = Framework.Lang.T("common.program") };
-            addProgItem.Click += (s, ev) => Dlgs.ShowAddItemDialog(groupId, null, "program");
-            menu.Items.Add(addProgItem);
-
-            var addWinItem = new MenuItem { Header = Framework.Lang.T("common.window") };
-            addWinItem.Click += (s, ev) => Dlgs.ShowPickWindowDialog(groupId);
-            menu.Items.Add(addWinItem);
-
-            // 暂时隐藏「添加高级」入口（需要时取消注释恢复）
-            // var addAdvItem = new MenuItem { Header = Framework.Lang.T("advanced.advancedItem") };
-            // addAdvItem.Click += (s, ev) => Dlgs.ShowAddItemDialog(groupId, null, "advanced");
-            // menu.Items.Add(addAdvItem);
-
-            menu.PlacementTarget = target;
-            menu.Placement = PlacementMode.MousePoint;
-            menu.IsOpen = true;
-        }
+        public void ShowAddShortcutMenuForGroup(UIElement target, string groupId) => Dlgs.ShowAddShortcutMenuForGroup(target, groupId);
 
         /// <summary>弹出分组名称输入对话框，创建分组并返回 groupId；取消返回 null</summary>
-        public string ShowCreateGroupDialog()
-        {
-            string? resultId = null;
+        public string ShowCreateGroupDialog() => Dlgs.ShowCreateGroupDialog();
 
-            var dialog = new Window
-            {
-                Title = Framework.Lang.T("nativePanel.newShortcut"),
-                Width = 340, Height = 170,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                ResizeMode = ResizeMode.NoResize,
-                Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                Owner = OwnerWindow
-            };
+        /// <summary>编辑计时器对话框（IQuickGroupWidgetHost 回调入口）</summary>
+        public void ShowEditTimerDialog(TimerItem timer, PanelItem panel) => Dlgs.ShowEditTimerDialog(timer, panel);
 
-            var grid = new Grid();
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        /// <summary>新增/编辑项对话框（IQuickGroupWidgetHost 回调入口）</summary>
+        public void ShowEditItemDialog(QuickItem item, string groupId, Button btn) => Dlgs.ShowEditItemDialog(item, groupId, btn);
 
-            var namePanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 15, 10, 5) };
-            namePanel.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("nativePanel.groupNameLabel"), Foreground = (Brush)Application.Current.FindResource("BrushTextMain"), VerticalAlignment = VerticalAlignment.Center, Width = 60 });
-            var nameBox = new TextBox { Width = 220 };
-            namePanel.Children.Add(nameBox);
-            Grid.SetRow(namePanel, 0);
-            grid.Children.Add(namePanel);
+        /// <summary>新增快捷项对话框（IQuickGroupWidgetHost 回调入口）</summary>
+        public void ShowAddItemDialog(string groupId, UniformGrid? contentPanel, string? presetType) => Dlgs.ShowAddItemDialog(groupId, contentPanel, presetType);
 
-            var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10, 15, 10, 10) };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0) };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70 };
-            okBtn.Click += (s, ev) =>
-            {
-                string name = nameBox.Text.Trim();
-                if (string.IsNullOrEmpty(name)) { MessageBox.Show(Framework.Lang.T("nativePanel.enterGroupNameFull")); return; }
-                var group = new QuickGroup { Name = name, Columns = 2 };
-                QuickGroupManager.AddGroup(group, OwnerWindowConfig);
-                QuickGroupManager.Save();
-                resultId = group.Id;
-                dialog.Close();
-            };
-            cancelBtn.Click += (s, ev) => dialog.Close();
-            btnPanel.Children.Add(okBtn); btnPanel.Children.Add(cancelBtn);
-            Grid.SetRow(btnPanel, 1);
-            grid.Children.Add(btnPanel);
+        /// <summary>挑选窗口对话框（IQuickGroupWidgetHost 回调入口）</summary>
+        public void ShowPickWindowDialog(string? groupId) => Dlgs.ShowPickWindowDialog(groupId);
 
-            dialog.Content = grid;
-            dialog.ShowDialog();
-
-            return resultId!;
-        }
-
-        /// <summary>
         /// 退出时是否关闭快捷窗口（App.CloseAll 弹窗后设置）：
         /// true=全部关闭（含任务栏可见项），false=全部保留，null=旧行为（仅关非任务栏窗口，未经弹窗的退出路径）。
         /// 长期窗口是接管的既有外部窗口，非 SideDesk 打开，任何情况下都不在退出时关闭。
@@ -1077,204 +702,115 @@ namespace SideDesk.Services
 
 
 
-        #region Helpers
+        #region IQuickGroupWidgetHost / IQuickGroupDialogHost 实现
 
-        /// <summary>大图标模式内容：桌面快捷方式风格，纯大图标在上 + 名称在下（居中、单行超长省略），无按钮背景。</summary>
-        private object BuildLargeIconContent(QuickItem item)
+        // 双接口共用成员用 public 隐式实现（签名一致，一份方法体服务两个契约）
+        /// <summary>增量增删项后刷新分组标题栏计数</summary>
+        public void UpdateGroupTitleCount(string groupId) => PanelBuilder.UpdateGroupTitleCount(groupId);
+
+        /// <summary>将新增快捷项刷新到 UI</summary>
+        public void AddNewItemToUI(QuickItem newItem, string groupId, UniformGrid? contentPanel) => PanelBuilder.AddNewItemToUI(newItem, groupId, contentPanel);
+
+        /// <summary>将新建分组追加到 UI</summary>
+        public void AddGroupToUI(QuickGroup group) => _container.Children.Add(PanelBuilder.BuildGroupPanel(group));
+
+        /// <summary>重建当前分组视图（显示模式切换、增删项后使用）</summary>
+        public void RefreshGroupView()
         {
-            BitmapSource? imgIcon = null;
-            string? emojiIcon = null;
-            if (!string.IsNullOrEmpty(item.Icon))
-            {
-                if (FaviconService.IsPathIcon(item.Icon))
-                    imgIcon = FaviconService.LoadFileIcon(item.Icon);
-                else
-                    emojiIcon = item.Icon;
-            }
-            // 程序/窗口类项未设图标时，自动从 Target 提取应用图标
-            if (imgIcon == null && emojiIcon == null && item.Type == "program")
-                imgIcon = FaviconService.LoadFileIcon(item.Target);
-
-            var panel = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch };
-
-            // 图标尺寸随列宽动态计算：大图标占满单元格宽度（预留左右内边距，上限 40x40），高度=宽度保持 1:1，
-            // 避免固定尺寸与列数不匹配导致图标变形/裁边
-            FrameworkElement iconEl;
-            if (emojiIcon != null)
-                iconEl = new Emoji.Wpf.TextBlock { Text = emojiIcon, FontSize = 34 };
-            else if (imgIcon != null)
-            {
-                // 单个 Rectangle 自定尺寸（无子元素测量干扰，不会被图片原始像素撑大），
-                // DrawingBrush 在 1:1 区域内等比居中绘制图标
-                if (imgIcon.CanFreeze) imgIcon.Freeze();
-                var rect = new System.Windows.Shapes.Rectangle
-                {
-                    Fill = new System.Windows.Media.DrawingBrush
-                    {
-                        Drawing = new System.Windows.Media.ImageDrawing(imgIcon, new Rect(0, 0, 1, 1)),
-                        Stretch = System.Windows.Media.Stretch.Uniform
-                    },
-                    HorizontalAlignment = HorizontalAlignment.Center
-                };
-                // 布局就绪后：宽 = min(单元格宽 - 边距, 40)，高 = 宽（1:1）
-                rect.Loaded += (s, e) =>
-                {
-                    rect.SetBinding(FrameworkElement.WidthProperty,
-                        new System.Windows.Data.Binding("ActualWidth") { Source = panel, Converter = new SubtractConverter(6) });
-                    rect.SetBinding(FrameworkElement.HeightProperty,
-                        new System.Windows.Data.Binding("ActualWidth") { Source = rect });
-                };
-                iconEl = rect;
-            }
-            else
-            {
-                // 无图标：放一个与真实图标同尺寸的空白占位框（同样 min(单元格宽-6,40) 正方形绑定），
-                // 既作“空的默认图标”占位，又保证按钮高度与相邻有图标项一致、不塌下去
-                var placeholder = new Border
-                {
-                    CornerRadius = Services.ThemeTokens.Radius(6),
-                    BorderBrush = (Brush)Application.Current.FindResource("BrushBorder"),
-                    BorderThickness = new Thickness(1),
-                    Background = (Brush)Application.Current.FindResource("BrushInputBG"),
-                    HorizontalAlignment = HorizontalAlignment.Center
-                };
-                placeholder.Loaded += (s, e) =>
-                {
-                    placeholder.SetBinding(FrameworkElement.WidthProperty,
-                        new System.Windows.Data.Binding("ActualWidth") { Source = panel, Converter = new SubtractConverter(6) });
-                    placeholder.SetBinding(FrameworkElement.HeightProperty,
-                        new System.Windows.Data.Binding("ActualWidth") { Source = placeholder });
-                };
-                iconEl = placeholder;
-            }
-            iconEl.HorizontalAlignment = HorizontalAlignment.Center;
-            iconEl.Margin = new Thickness(0, 0, 0, 4);
-            panel.Children.Add(iconEl);
-
-            panel.Children.Add(CreateNameTextBlock(item.Name, center: true));
-
-            return panel;
+            if (!string.IsNullOrEmpty(_boundGroupId)) LoadSingleGroup(_boundGroupId);
+            else LoadGroups();
         }
 
-        /// <summary>
-        /// 程序图标自愈：并发提取风暴下单次提取可能瞬时失败（返回 null）。
-        /// 后台延时重试提取（风暴过后即可成功），一旦拿到图标就回 UI 线程重建按钮内容，
-        /// 无需重启即可显示。LoadFileIcon 不缓存 null，每次重试都是全新提取。
-        /// </summary>
-        private void HealProgramIconAsync(Button btn, QuickItem item, string iconPath, bool largeIcon)
+        /// <summary>项内容渲染（委托控件构建器）</summary>
+        public object BuildItemContent(QuickItem item, HorizontalAlignment align) => WidgetBuilder.BuildItemContent(item, align);
+
+        // 以下成员只在单一接口上，显式实现避免扩大公共面
+        /// <summary>打开快捷项窗口</summary>
+        void Views.IQuickGroupWidgetHost.OpenQuickItem(QuickItem item) => OpenQuickItem(item);
+
+        /// <summary>关闭快捷项窗口</summary>
+        void Views.IQuickGroupWidgetHost.CloseItemWindow(QuickItem item) => CloseItemWindow(item);
+
+        /// <summary>按项设置置顶</summary>
+        void Views.IQuickGroupWidgetHost.ApplyTopmostIfPossible(QuickItem item) => ApplyTopmostIfPossible(item);
+
+        /// <summary>按项设置任务栏可见性</summary>
+        void Views.IQuickGroupWidgetHost.ApplyTaskbarVisibility(QuickItem item) => ApplyTaskbarVisibility(item);
+
+        /// <summary>计时结束累计到日记录（业务留在服务层）</summary>
+        void Views.IQuickGroupWidgetHost.AccumulateToDailyRecord(TimerItem timer) => AccumulateToDailyRecord(timer);
+
+        /// <summary>分组被删除的宿主通知</summary>
+        void Views.IQuickGroupWidgetHost.NotifyGroupDeleted(string groupId) => OnGroupDeleted?.Invoke(groupId);
+
+        /// <summary>切换分组显示模式并重建视图</summary>
+        void Views.IQuickGroupWidgetHost.SetDisplayMode(QuickGroup group, string mode) => SetDisplayMode(group, mode);
+
+        /// <summary>平铺分组下的窗口</summary>
+        void Views.IQuickGroupWidgetHost.TileGroupWindows(QuickGroup group) => TileGroupWindows(group);
+
+        /// <summary>分享快捷组卡片</summary>
+        void Views.IQuickGroupWidgetHost.ShareGroup(QuickGroup group) => ShareGroup_Click(group);
+
+        /// <summary>登记快捷项按钮引用（前台高亮用）</summary>
+        void Views.IQuickGroupWidgetHost.RegisterItemButton(Views.ItemButtonRef r) => _itemButtonRefs.Add(r);
+
+        /// <summary>移除某快捷项的全部按钮引用</summary>
+        void Views.IQuickGroupWidgetHost.RemoveItemButtons(QuickItem item) => _itemButtonRefs.RemoveAll(r => r.Item == item);
+
+        /// <summary>按按钮查引用</summary>
+        Views.ItemButtonRef? Views.IQuickGroupWidgetHost.FindItemButtonRef(Button btn) => _itemButtonRefs.FirstOrDefault(r => r.Button == btn);
+
+        /// <summary>登记快捷项窗口句柄（选窗口对话框用）</summary>
+        void Views.IQuickGroupDialogHost.TrackWindowHandle(IntPtr hwnd) => _quickItemHandles.Add(hwnd);
+
+        #endregion
+
+        #region 业务实现（留在服务层的原 UI 分片残余）
+
+        /// <summary>切换分组显示模式并重建视图。</summary>
+        private void SetDisplayMode(QuickGroup group, string mode)
         {
-            System.Threading.Tasks.Task.Run(async () =>
+            group.DisplayMode = mode;
+            QuickGroupManager.UpdateGroup(group);
+            QuickGroupManager.Save();
+            RefreshGroupView();
+        }
+
+        /// <summary>分享快捷组卡片（item 级分享）：确保卡片已同步后弹出创建分享对话框。
+        /// 与 NativeModePanel.ShareModule_Click 逻辑一致，复用 ThemedMessageBox.ShowCreateShareDialog。</summary>
+        private async void ShareGroup_Click(QuickGroup group)
+        {
+            var panel = group.Panel;
+            var barServerId = OwnerWindowConfig?.ServerId;
+
+            // 卡片还没有 ServerId：先确保窗口已同步，再创建卡片 ServerId
+            if (string.IsNullOrEmpty(panel.ServerId))
             {
-                BitmapSource? src = null;
-                for (int attempt = 0; attempt < 6 && src == null; attempt++)
+                if (string.IsNullOrEmpty(barServerId))
                 {
-                    await System.Threading.Tasks.Task.Delay(300);
-                    src = FaviconService.LoadFileIcon(iconPath);
+                    MessageBox.Show(Framework.Lang.T("nativePanel.windowNotSynced"), Framework.Lang.T("common.notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
                 }
-                if (src == null) return;
-                Application.Current?.Dispatcher.BeginInvoke(() =>
+                var newId = await Composition.AppContainer.Resolve<CloudSyncService>().EnsureItemServerIdAsync(panel, barServerId);
+                if (string.IsNullOrEmpty(newId))
                 {
-                    btn.Content = largeIcon
-                        ? BuildLargeIconContent(item)
-                        : BuildItemContent(item, HorizontalAlignment.Left);
-                });
-            });
-        }
-
-        /// <summary>
-        /// 网址项图标自愈：缓存的 favicon 本地文件丢失（清缓存/换机/云端同步下来但文件不在本机）
-        /// 或添加时从未抓到时图标为空。后台按网址重新抓取 favicon（节流+失败负缓存），
-        /// 成功后回填 item.Icon 并持久化、预加载进内存缓存、刷新按钮内容，无需重启或重新添加。
-        /// </summary>
-        private void HealUrlIconAsync(Button btn, QuickItem item, bool largeIcon)
-        {
-            var url = item.Target;
-            System.Threading.Tasks.Task.Run(async () =>
-            {
-                string? path = null;
-                try { path = await FaviconService.FetchFaviconThrottledAsync(url); } catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", "heal fetch threw: " + ex.Message); }
-                Framework.RuntimeLog.Debug("Favicon", $"heal {url} -> {(path ?? "<null>")}");
-                if (string.IsNullOrEmpty(path)) return;
-                // 预加载进内存缓存，确保回填后按钮重建必命中，不会再次空白
-                var src = FaviconService.LoadFileIcon(path);
-                if (src == null) return;
-                Application.Current?.Dispatcher.BeginInvoke(() =>
-                {
-                    item.Icon = path;         // 回填新的本地缓存路径
-                    QuickGroupManager.Save(); // 持久化，避免每次渲染都重抓
-                    btn.Content = largeIcon
-                        ? BuildLargeIconContent(item)
-                        : BuildItemContent(item, HorizontalAlignment.Left);
-                });
-            });
-        }
-
-        /// <summary>构建按钮内容（图标 + 名称）。图标优先级：emoji 字符 > 路径图标 > 程序项自动从 Target 提取。</summary>
-        private object BuildItemContent(QuickItem item, HorizontalAlignment align = HorizontalAlignment.Center)
-        {
-            BitmapSource? imgIcon = null;
-            string? emojiIcon = null;
-            if (!string.IsNullOrEmpty(item.Icon))
-            {
-                if (FaviconService.IsPathIcon(item.Icon))
-                    imgIcon = FaviconService.LoadFileIcon(item.Icon);   // 路径图标
-                else
-                    emojiIcon = item.Icon;              // emoji 图标
+                    MessageBox.Show(Framework.Lang.T("nativePanel.moduleSyncFailedCannot"), Framework.Lang.T("common.error"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
             }
-            // 程序/窗口类项未设图标时，自动从 Target 提取应用图标
-            if (imgIcon == null && emojiIcon == null && item.Type == "program")
-                imgIcon = FaviconService.LoadFileIcon(item.Target);
 
-            var nameTb = CreateNameTextBlock(item.Name, center: false);
-
-            if (emojiIcon != null)
-            {
-                var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = align };
-                panel.Children.Add(new Emoji.Wpf.TextBlock { Text = emojiIcon, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
-                panel.Children.Add(nameTb);
-                return panel;
-            }
-            if (imgIcon != null)
-            {
-                var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = align };
-                panel.Children.Add(new Image { Source = imgIcon, Width = 14, Height = 14, Stretch = System.Windows.Media.Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
-                panel.Children.Add(nameTb);
-                return panel;
-            }
-            return nameTb;
+            ThemedMessageBox.ShowCreateShareDialog(OwnerWindow, barServerId!, panel.ServerId, Framework.Lang.T("nativePanel.shareModule"));
         }
 
-        /// <summary>减法转换器：值 - offset，上限 40（大图标宽度 = min(单元格宽 - 边距, 40)）</summary>
-        private sealed class SubtractConverter : System.Windows.Data.IValueConverter
+        /// <summary>计时结束累计到当日记录</summary>
+        private void AccumulateToDailyRecord(TimerItem timer)
         {
-            private readonly double _offset;
-            public SubtractConverter(double offset) { _offset = offset; }
-            public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
-                => value is double d ? Math.Min(40.0, Math.Max(0, d - _offset)) : 0.0;
-            public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
-                => throw new NotSupportedException();
-        }
-
-        /// <summary>构建图标预览元素：路径显示提取的图标，其余显示 emoji 文本。</summary>
-        internal static FrameworkElement BuildIconPreview(string text)
-        {
-            if (FaviconService.IsPathIcon(text))
-            {
-                var src = FaviconService.LoadFileIcon(text);
-                if (src != null)
-                    return new Image { Source = src, Width = 20, Height = 20, Stretch = System.Windows.Media.Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
-                return new TextBlock { Text = "?", FontSize = 14, Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center };
-            }
-            return new Emoji.Wpf.TextBlock { Text = text, FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
-        }
-
-        private class ItemButtonRef
-        {
-            public QuickItem Item = null!;
-            public Button Button = null!;
-            public Brush BaseBackground = Brushes.Transparent;
-            public bool IsActive;
-            public bool IsAlive;
+            var elapsed = timer.GetElapsed();
+            var today = DateTime.Now.ToString("yyyy-MM-dd");
+            if (!timer.DailyRecords.ContainsKey(today))
+                timer.DailyRecords[today] = 0;
+            timer.DailyRecords[today] += (int)elapsed.TotalSeconds;
         }
 
         #endregion

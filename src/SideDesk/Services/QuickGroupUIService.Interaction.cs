@@ -197,7 +197,7 @@ public partial class QuickGroupUIService
                 if (active == r.IsActive) continue;
                 r.IsActive = active;
                 LogDebug($"highlight: item={r.Item.Name} active={active} handle=0x{r.Item.WindowHandle.ToInt64():X} fg=0x{fg.ToInt64():X} fgTitle={GetWindowTitle(fg)}");
-                r.Button.BorderBrush = active ? ActiveHighlightBorder : Brushes.Transparent;
+                r.Button.BorderBrush = active ? Views.QuickGroupWidgetBuilder.ActiveHighlightBorder : Brushes.Transparent;
                 r.Button.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
             }
         }
