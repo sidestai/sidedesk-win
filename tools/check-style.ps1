@@ -148,7 +148,12 @@ $emojiExempt = @(
     # 与 EmojiTextBox 的调色板同性质
     'src/SideDesk/Services/ClipboardService.cs',
     # 数据轮询：emoji 出现在 RuntimeLog.Debug($"[DataPolling] ✓/✗/🧹 …") 的**日志行**里，不是界面图标
+    # （#333 按职责拆 partial 后主文件与各分文件同此豁免）
     'src/SideDesk/Services/DataPollingService.cs',
+    'src/SideDesk/Services/DataPollingService.Extension.cs',
+    'src/SideDesk/Services/DataPollingService.Api.cs',
+    'src/SideDesk/Services/DataPollingService.Browser.cs',
+    'src/SideDesk/Services/DataPollingService.AppMode.cs',
     # 云空间：CloudSpace.Icon 是**持久化字段**（内置「元桌云盘」默认 ☁️，用户可改），含编辑 VM 的默认值
     'src/SideDesk/Models/CloudSpace.cs',
     'src/SideDesk/ViewModels/CloudSpaceEditorViewModels.cs',
