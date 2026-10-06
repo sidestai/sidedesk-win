@@ -22,6 +22,10 @@ namespace SideDesk.Services;
 /// <summary>数据轮询服务 - 把分散数据源统一成数据看板卡片的定时抓取引擎；卡片只做展示，不管连接。</summary>
 public partial class DataPollingService : IDisposable
 {
+    // #334：构造注入，替代 App 壳静态定位 静态定位
+    private readonly Settings _settings;
+    private readonly ProgramRegistryManager _programRegistry;
+
     /// <summary>数据项更新事件 (itemId, newValue)</summary>
     public event Action<string, string>? DataUpdated;
 
@@ -104,17 +108,20 @@ public partial class DataPollingService : IDisposable
     /// 未登录（含 userinfo 未返回）为未归属作用域 "local"，登录后 local 数据自动晋升归属当前用户。
     /// 本地手动值按作用域隔离，防止切换登录账号后串号。
     /// </summary>
-    private static string CurrentDataScope()
+    private string CurrentDataScope()
     {
-        var settings = ((App)System.Windows.Application.Current)?.AppSettings;
+        var settings = _settings;
         if (!string.IsNullOrEmpty(settings?.AccountUserId)) return "u:" + settings.AccountUserId;
         return "local";
     }
 
     /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造即订阅后端变量变更推送，
-    /// 故登记用工厂、延迟到首次取用（与原先首次经 Instance 取用时构造同语义）。</summary>
-    internal DataPollingService()
+    /// 故登记用工厂、延迟到首次取用（与原先首次经 Instance 取用时构造同语义）。
+    /// （#334：构造注入 Settings + ProgramRegistryManager，替代 App 壳静态定位 静态定位）</summary>
+    internal DataPollingService(Settings settings, ProgramRegistryManager programRegistry)
     {
+        _settings = settings;
+        _programRegistry = programRegistry;
         // 后端推送 data_variable_value_changed（外部程序经后端接口改了变量值）→ 本地立即生效
         Composition.AppContainer.Resolve<BackendWebSocketService>().MessageReceived += OnBackendMessage;
     }

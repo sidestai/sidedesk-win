@@ -109,7 +109,10 @@ public interface IPluginMarketSeam
 /// <summary>插件市场接缝真实实现</summary>
 public sealed class PluginMarketSeam : IPluginMarketSeam
 {
-    private static Settings AppSettings => ((App)System.Windows.Application.Current).AppSettings;
+    // #334：构造注入 Settings，替代 App 壳静态定位.AppSettings 静态定位
+    private readonly Settings _settings;
+    public PluginMarketSeam(Settings settings) => _settings = settings;
+    private Settings AppSettings => _settings;
 
     public Task<PluginMarketCatalog> LoadCatalogAsync(bool forceRefresh) =>
         Composition.AppContainer.Resolve<PluginMarketService>().LoadCatalogAsync(forceRefresh);
@@ -133,7 +136,7 @@ public sealed class PluginMarketSeam : IPluginMarketSeam
         catch { }
     }
 
-    public void SetEnabled(string id, bool enabled) => new PluginAdminSeam().SetEnabled(id, enabled);
+    public void SetEnabled(string id, bool enabled) => new PluginAdminSeam(_settings).SetEnabled(id, enabled);
 
     public HashSet<string> DisabledIds() => AppSettings.DisabledPlugins;
 
@@ -153,7 +156,7 @@ public sealed class PluginMarketViewModel : ViewModelBase
 
     public PluginMarketViewModel(IPluginMarketSeam? seam = null)
     {
-        _seam = seam ?? new PluginMarketSeam();
+        _seam = seam ?? new PluginMarketSeam(Composition.AppContainer.Resolve<Settings>());
         RefreshCommand = new AsyncRelayCommand(() => RefreshAsync(true));
         InstallOrUpdateCommand = new AsyncRelayCommand(p => InstallOrUpdateAsync(p as PluginMarketRowViewModel));
         UninstallCommand = new RelayCommand(p => Uninstall(p as PluginMarketRowViewModel));

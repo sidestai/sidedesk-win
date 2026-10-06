@@ -43,6 +43,8 @@ namespace SideDesk.Services
 
         private readonly StackPanel _container;
         private readonly Dispatcher _dispatcher;
+        // #334：构造注入，替代 App 壳静态定位.ProgramRegistry 静态定位
+        private readonly Models.ProgramRegistryManager _programRegistry;
         private Border? _dragIndicator;
         private readonly HashSet<IntPtr> _quickItemHandles = new();
         private readonly List<Views.ItemButtonRef> _itemButtonRefs = new();
@@ -84,10 +86,11 @@ namespace SideDesk.Services
         StackPanel Views.IQuickGroupWidgetHost.Container => _container;
         string? Views.IQuickGroupWidgetHost.BoundGroupId => _boundGroupId;
 
-        public QuickGroupUIService(StackPanel container)
+        public QuickGroupUIService(StackPanel container, Models.ProgramRegistryManager programRegistry)
         {
             _container = container;
             _dispatcher = container.Dispatcher;
+            _programRegistry = programRegistry;
             // 构建时间戳埋点：日志里一眼确认跑的是哪个二进制（排除旧 exe 被文件锁挡住未更新的假验证）
             LogDebug($"service start: build={BuildStamp()} instance=0x{GetHashCode():X}");
         }
@@ -384,8 +387,7 @@ namespace SideDesk.Services
                     // 优先检查 ProgramRegistry 浏览器配置
                     if (!string.IsNullOrEmpty(item.BrowserId))
                     {
-                        var app = (App)Application.Current;
-                        var browser = app.ProgramRegistry.GetBrowserById(item.BrowserId);
+                        var browser = _programRegistry.GetBrowserById(item.BrowserId);
                         if (browser != null && File.Exists(browser.ExePath))
                         {
                             string args = item.Target ?? "";
@@ -393,7 +395,7 @@ namespace SideDesk.Services
 
                             if (!string.IsNullOrEmpty(item.ProfileId))
                             {
-                                var profile = app.ProgramRegistry.GetProfileById(item.BrowserId, item.ProfileId);
+                                var profile = _programRegistry.GetProfileById(item.BrowserId, item.ProfileId);
                                 if (profile != null && !string.IsNullOrEmpty(profile.Directory))
                                 {
                                     regProfileArgs = $" --user-data-dir=\"{profile.Directory}\"";

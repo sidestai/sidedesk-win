@@ -518,7 +518,7 @@ public partial class DataPollingService
     {
         if (await TryShowOpenedAppWindowAsync(item)) return;
 
-        var appSettings = ((App)Application.Current).AppSettings;
+        var appSettings = _settings;
         var isExtensionMode = string.Equals(appSettings?.DataConnectionMode, "extension", StringComparison.OrdinalIgnoreCase);
 
         // 插件模式：请扩展把已打开的匹配标签页切到前台（可能是用户自己开的页，避免重复开窗）

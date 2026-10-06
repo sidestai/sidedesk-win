@@ -1618,7 +1618,7 @@ namespace SideDesk.Controls
             // 初始化 QuickGroupUIService（同窗口存在多个快捷面板时，
             // 释放上一个面板服务的计时器，避免泄漏）
             _quickGroupUIService?.StopWatchers();
-            _quickGroupUIService = new QuickGroupUIService(_groupPanel);
+            _quickGroupUIService = new QuickGroupUIService(_groupPanel, Composition.AppContainer.Resolve<Models.ProgramRegistryManager>());
             _quickGroupUIService.OwnerWindow = _mainWindow;
             _quickGroupUIService.OwnerWindowConfig = _currentWindowConfig;
             // 绑定模式下标题栏是面板调序拖拽手柄，编辑模式时显示移动光标（与其他卡片标题栏一致）
