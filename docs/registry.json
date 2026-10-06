@@ -581,7 +581,25 @@
     {
       "name": "NoteImageService",
       "file": "src/SideDesk/Services/NoteImageService.cs",
-      "summary": "笔记图片存取（合并原 StickyNoteImageService / DeskNoteImageService 双胞胎）：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/{note-images|desk-note-images}/<noteId>/<hash>.png，正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 MarkdownPreviewHost 经 WebResourceRequested 喂图；笔记删除时回收孤儿图片。NoteImageKind 枚举区分便签/记事。",
+      "summary": "笔记图片存取（合并原 StickyNoteImageService / DeskNoteImageService 双胞胎）：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/{note-images|desk-note-images}/<noteId>/<hash>.png，正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 MarkdownFlowRenderer 反解为本地路径加载；笔记删除时回收孤儿图片。NoteImageKind 枚举区分便签/记事。",
+      "docRef": "docs/markdown-preview.md"
+    },
+    {
+      "name": "MarkdownFlowRenderer",
+      "file": "src/SideDesk/Services/MarkdownFlowRenderer.cs",
+      "summary": "Markdig AST → WPF FlowDocument（#349 便签 Markdown 原生渲染去 WebView2）：标题/列表/表格/代码/引用/图片/链接全走 WPF 矢量元素；公式委托 MathFlowRenderer；mermaid 围栏放 Tag 标记占位容器由 MermaidRenderEngine 异步填图；sd-mdview.local 图片 URL 反解本地路径",
+      "docRef": "docs/markdown-preview.md"
+    },
+    {
+      "name": "MathFlowRenderer",
+      "file": "src/SideDesk/Services/MathFlowRenderer.cs",
+      "summary": "LaTeX 公式渲染（#349 替代 KaTeX）：WpfMath（XamlMath）原生排版，行内/块级公式 → FormulaControl（InlineUIContainer/BlockUIContainer）；解析失败降级等宽源码 Run/Paragraph，不抛到调用方",
+      "docRef": "docs/markdown-preview.md"
+    },
+    {
+      "name": "MermaidRenderEngine",
+      "file": "src/SideDesk/Services/MermaidRenderEngine.cs",
+      "summary": "mermaid 图渲染引擎（#349）：懒加载单例隐藏 WebView2 跑 mermaid.js → SVG → SharpVectors → DrawingImage（按源码 SHA256 缓存）；仅含 mermaid 围栏的便签才拉起引擎，正文预览零 WebView2 成本；失败/超时降级等宽源码",
       "docRef": "docs/markdown-preview.md"
     },
     {
@@ -732,12 +750,6 @@
       "name": "McpToolRegistryService",
       "file": "src/SideDesk/Services/McpToolRegistryService.cs",
       "summary": "MCP 工具注册表服务（网页版工具配置的客户端侧）： 已登录时从服务端拉取用户工具清单，首次自动回传内置工具种子；清单变化时通知 MCP Server 重建。 未登录（隐私模式）时不使用服务端清单，MCP/AI 回退内置工具。",
-      "docRef": ""
-    },
-    {
-      "name": "MarkdownService",
-      "file": "src/SideDesk/Services/MarkdownService.cs",
-      "summary": "Markdown → HTML 纯函数（#87 便签渲染）：Markdig + GFM/数学扩展，mermaid 围栏转容器、公式转 KaTeX 占位；前端 resources/mdview 只负责画（KaTeX/Prism/mermaid 全随包离线）",
       "docRef": ""
     },
     {
@@ -1991,4 +2003,4 @@
       }
     ]
   }
-}
+}

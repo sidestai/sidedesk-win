@@ -25,7 +25,7 @@ namespace SideDesk.Controls
         private bool _isNewNote = false;
 
         // Markdown 预览：与编辑框同格叠放，默认显示预览、双击正文切回编辑
-        private MarkdownPreviewHost? _previewHost;
+        private MarkdownPreviewControl? _previewHost;
         private Button? _modeButton = null;
         private Button? _saveButton = null;
         private Emoji.Wpf.TextBlock? _timeText = null;
@@ -160,37 +160,6 @@ namespace SideDesk.Controls
 
             BuildUI(dialog);
             return dialog;
-        }
-
-        /// <summary>
-        /// 场景预热：把预览宿主的初始化提前到用户看到记事列表时。
-        /// </summary>
-        public async Task WarmupAsync(Window owner)
-        {
-            if (_dialog != null || owner == null) return;
-            try
-            {
-                _currentNote = new DeskNote { Content = "" };
-                _originalContent = "";
-                _isNewNote = false;
-                _onSaved = null;
-                _onCommitNew = null;
-                _disposed = false;
-                _previewFailed = false;
-
-                var dialog = EnsureWindow(owner, -32000, -32000, 600);
-                dialog.Show();
-                var ok = _previewHost != null && await _previewHost.EnsureReadyAsync();
-                Framework.RuntimeLog.Debug("DeskNoteMarkdown", ok ? "记事预览预热完成" : "记事预览预热失败（首次打开时将重付成本）");
-            }
-            finally
-            {
-                _currentNote = null;
-                _previewVisible = false;
-                _previewHost?.Clear();
-                if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
-                try { _dialog?.Hide(); } catch { }
-            }
         }
 
         private void BuildUI(Window dialog)
@@ -331,7 +300,7 @@ namespace SideDesk.Controls
                     _onSaved?.Invoke();
                 }
             };
-            _previewHost = new MarkdownPreviewHost();
+            _previewHost = new MarkdownPreviewControl();
             UiTokens.SetBrush(_previewHost, Border.BackgroundProperty, "bg.input");
             _previewHost.DoubleClicked += SwitchToEdit;
             _previewHost.LinkClicked += OpenExternalLink;
@@ -411,7 +380,7 @@ namespace SideDesk.Controls
 
                 _previewVisible = true;
                 box.Visibility = Visibility.Collapsed;
-                host.Render(Services.MarkdownService.ToHtml(box.Text));
+                host.Render(box.Text);
                 var painted = await host.WaitFirstRenderAsync(2000);
                 if (_disposed) return;
                 if (!painted) Framework.RuntimeLog.Debug("DeskNoteMarkdown", "首帧渲染回报超时，直接显形");

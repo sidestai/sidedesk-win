@@ -41,13 +41,6 @@ public partial class NativeModePanel
             content = stack;
         }
 
-        Services.UiWarmup.RegisterScene("desknotes.preview", () =>
-        {
-            var owner = CardCtx.MainWindow;
-            return owner != null ? GetDeskNoteFlyout().WarmupAsync(owner) : Task.CompletedTask;
-        });
-        Services.UiWarmup.TriggerScene("desknotes.preview", Dispatcher);
-
         return WrapWidget(Framework.Lang.T("common.notes"), content, item,
             CardCtx.IsEditMode ? null : () => AddDeskNote(item),
             addMenuHeader: Framework.Lang.T("notes.addNote"));
