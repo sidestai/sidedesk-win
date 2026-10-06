@@ -1369,6 +1369,12 @@
       "file": "src/SideDesk/Services/WindowUsageStats.cs",
       "summary": "窗口使用时长统计（P3 #341 Windows/ 非 UI 类型迁出）：解析 WindowLogger 日志，计算各程序使用时长/子项/活跃分钟；纯数据 WindowRecord/AppUsageItem/AppUsageSubItem 见 Models/WindowUsageData.cs。",
       "docRef": ""
+    },
+    {
+      "name": "OwnershipContext",
+      "file": "src/SideDesk/Services/MyDataSeam.cs",
+      "summary": "数据归属上下文（P3 #341 Seam 迁出）：团队名表与卡片创作者表，供我的数据页各详情行显示归属信息；随 IMyDataSeam 从 ViewModels/ 迁入 Services/。",
+      "docRef": ""
     }
   ],
   "uiTypes": [

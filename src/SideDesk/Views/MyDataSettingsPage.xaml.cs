@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using SideDesk.Controls;
 using SideDesk.ViewModels;
+using SideDesk.Services;
 
 namespace SideDesk.Views;
 

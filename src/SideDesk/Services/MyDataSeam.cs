@@ -4,9 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using SideDesk.Framework;
 using SideDesk.Models;
-using SideDesk.Services;
 
-namespace SideDesk.ViewModels;
+namespace SideDesk.Services;
 
 /// <summary>概述页六张卡片的摘要数据（都是本地可算的现成值，除每日活跃来自本地缓存）</summary>
 public sealed record MyDataSummary(

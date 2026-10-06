@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SideDesk.Models;
 
-namespace SideDesk.ViewModels;
+namespace SideDesk.Services;
 
 /// <summary>
 /// 数据看板页（设置-模块页）的宿主能力（默认实现走 AppSettings 与各服务单例；单测注入替身）。

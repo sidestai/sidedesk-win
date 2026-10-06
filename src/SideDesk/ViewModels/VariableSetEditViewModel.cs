@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SideDesk.Framework;
 using SideDesk.Models;
+using SideDesk.Services;
 
 namespace SideDesk.ViewModels;
 

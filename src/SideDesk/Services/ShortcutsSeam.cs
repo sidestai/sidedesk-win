@@ -1,6 +1,6 @@
 using SideDesk.Framework;
 
-namespace SideDesk.ViewModels;
+namespace SideDesk.Services;
 
 /// <summary>
 /// 快捷键页（设置-快捷键）的宿主能力（默认实现读写 AppSettings 并联动全局热键服务；单测注入替身）。
