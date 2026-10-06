@@ -1311,7 +1311,7 @@ namespace SideDesk.Controls
                 var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
                 if (teams == null) return;
 
-                await Dispatcher.InvokeAsync(() =>
+                await UiDispatch.RunAsync(() =>
                 {
                     foreach (var t in teams)
                         ownerCombo.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
@@ -3285,7 +3285,7 @@ namespace SideDesk.Controls
                 Action<double> onProgress = pct =>
                 {
                     double frac = (doneRef + pct / 100.0) / total;
-                    Dispatcher.BeginInvoke(new Action(() => ringRef?.SetProgress(frac)));
+                    UiDispatch.Post(new Action(() => ringRef?.SetProgress(frac)));
                 };
                 bool success = backend != null
                     ? await backend.UploadFileAsync(path, parentId, onProgress)
@@ -3413,7 +3413,7 @@ namespace SideDesk.Controls
             _clipboardService = Composition.AppContainer.Resolve<ClipboardService>();
             _clipboardService.ClipboardChanged += () =>
             {
-                Dispatcher.BeginInvoke((Action)RefreshClipboardHistoryUI,
+                UiDispatch.Post((Action)RefreshClipboardHistoryUI,
                     System.Windows.Threading.DispatcherPriority.Background);
             };
 
@@ -3473,7 +3473,7 @@ namespace SideDesk.Controls
             rebuild();
 
             // 弹窗打开期间实时刷新（剪贴板事件在非 UI 线程触发，需调度）
-            Action onChanged = () => Dispatcher.BeginInvoke(rebuild, DispatcherPriority.Background);
+            Action onChanged = () => UiDispatch.Post(rebuild, DispatcherPriority.Background);
             if (_clipboardService != null)
                 _clipboardService.ClipboardChanged += onChanged;
 
@@ -3581,7 +3581,7 @@ namespace SideDesk.Controls
             RenderPanels();
 
             // 延迟弹出添加项菜单（重绘后 _quickGroupUIService 已指向新面板）
-            Dispatcher.BeginInvoke(new Action(() =>
+            UiDispatch.Post(new Action(() =>
             {
                 _quickGroupUIService?.ShowAddShortcutMenuForGroup(menuItem, newPanel.Id);
             }), System.Windows.Threading.DispatcherPriority.Background);
@@ -4243,7 +4243,7 @@ namespace SideDesk.Controls
             try
             {
                 bool fetched = await Composition.AppContainer.Resolve<Services.DailyActivityService>().EnsureLoadedAsync(corpId, type, start, end);
-                if (fetched) await Dispatcher.InvokeAsync(RenderPanels);
+                if (fetched) await UiDispatch.RunAsync(RenderPanels);
             }
             catch { }
         }
@@ -4305,7 +4305,7 @@ namespace SideDesk.Controls
                 if (builtIn != type) AddTypeOption(builtIn, builtIn);
             if (type != "screen") AddTypeOption(type, type);
             // 异步加载作用域内其他类型（未登录/后端不可达时仅保留当前项）
-            Dispatcher.InvokeAsync(async () =>
+            UiDispatch.RunAsync(async () =>
             {
                 var types = await Composition.AppContainer.Resolve<Services.DailyActivityService>().ListTypesAsync(corpId);
                 if (types == null) return;
@@ -4624,7 +4624,7 @@ namespace SideDesk.Controls
                 var list = await Composition.AppContainer.Resolve<FriendService>().GetFriendListAsync();
                 if (list == null) return;
                 _friendListCache = list;
-                await Dispatcher.InvokeAsync(() => RenderPanels());
+                await UiDispatch.RunAsync(() => RenderPanels());
             }
             catch { /* 忽略加载失败，面板保持占位提示 */ }
         }
@@ -4949,7 +4949,7 @@ namespace SideDesk.Controls
 
         private void OnKeyCountChanged(int count)
         {
-            Dispatcher.BeginInvoke(() =>
+            UiDispatch.Post(() =>
             {
                 keyCountText.Text = KeyboardHookService.FormatCount(count);
                 keyCountText.ToolTip = FormatKeyCountTooltip(count);
@@ -4960,7 +4960,7 @@ namespace SideDesk.Controls
         {
             // 降低更新频率（每100次调用更新一次 UI）
             if (distance % 100 != 0) return;
-            Dispatcher.BeginInvoke(() =>
+            UiDispatch.Post(() =>
             {
                 mouseDistText.Text = MouseHookService.FormatDistance(distance);
                 mouseDistText.ToolTip = FormatMouseDistanceTooltip(distance);
@@ -6498,7 +6498,7 @@ namespace SideDesk.Controls
                 try
                 {
                     var teams = await Composition.AppContainer.Resolve<Services.TeamService>().ListTeamsAsync();
-                    await Dispatcher.InvokeAsync(() =>
+                    await UiDispatch.RunAsync(() =>
                     {
                         if (teamCombo.Items.Count > 1) return; // 已加载过，避免重复
                         if (teams != null)
@@ -7872,7 +7872,7 @@ namespace SideDesk.Controls
         /// <summary>浮层状态同步：手机已连接（命名处理器，Unloaded 时退订）</summary>
         private void VoiceQrPopup_OnSessionStarted(string code)
         {
-            Dispatcher.BeginInvoke(new Action(() =>
+            UiDispatch.Post(new Action(() =>
             {
                 if (_voiceQrStatusRef != null) _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voicePhoneConnected");
                 if (_voiceStatusRef != null && !_isVoiceRecording) SetVoiceStatus(_voiceStatusRef, Framework.Lang.T("nativePanel.voicePhoneConnected"));
@@ -7882,7 +7882,7 @@ namespace SideDesk.Controls
         /// <summary>浮层状态同步：手机松手会话结束 → 复位为等待连接（命名处理器，Unloaded 时退订）</summary>
         private void VoiceQrPopup_OnSessionStop()
         {
-            Dispatcher.BeginInvoke(new Action(() =>
+            UiDispatch.Post(new Action(() =>
             {
                 if (_voiceQrStatusRef != null) _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voiceWaitingPhone");
             }));
@@ -7891,7 +7891,7 @@ namespace SideDesk.Controls
         /// <summary>浮层状态同步：会话异常中止（手机断连/超时/后端断连）→ 复位为等待连接（命名处理器，Unloaded 时退订）</summary>
         private void VoiceQrPopup_OnSessionAborted()
         {
-            Dispatcher.BeginInvoke(new Action(() =>
+            UiDispatch.Post(new Action(() =>
             {
                 if (_voiceQrStatusRef != null) _voiceQrStatusRef.Text = Framework.Lang.T("nativePanel.voiceWaitingPhone");
             }));
@@ -7932,7 +7932,7 @@ namespace SideDesk.Controls
         /// <summary>鼠标离开行/浮层时延迟判定关闭：仅当两者都不再悬停时才关（避免行→浮层过渡途中闪关）</summary>
         private void CloseVoiceQrPopupIfOutside()
         {
-            Dispatcher.BeginInvoke(new Action(() =>
+            UiDispatch.Post(new Action(() =>
             {
                 if (_voiceQrPopup == null || !_voiceQrPopup.IsOpen) return;
                 bool overPopup = _voiceQrPopup.Child is FrameworkElement pc && pc.IsMouseOver;

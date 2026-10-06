@@ -1,4 +1,5 @@
-﻿using System;
+using SideDesk.Framework;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net.Http;
@@ -13,7 +14,6 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SideDesk.Models;
 using SideDesk.Services;
-
 namespace SideDesk
 {
     public class AIChatDialog
@@ -342,7 +342,7 @@ namespace SideDesk
                 if (data.vkCode == VK_ESCAPE && IsCursorOverDialog())
                 {
                     Window? dlg = _dialog;
-                    dlg?.Dispatcher.BeginInvoke(() =>
+                    UiDispatch.Post(() =>
                     {
                         try { dlg.Close(); } catch { }
                     });

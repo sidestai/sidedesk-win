@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -233,7 +234,7 @@ namespace SideDesk
 
                 bool ok = await Task.Run(() =>
                     Composition.AppContainer.Resolve<BaiduPanService>().UploadFileAsync(path, remoteDir,
-                        percent => Dispatcher.BeginInvoke(() => uploadProgress.Value = percent)));
+                        percent => UiDispatch.Post(() => uploadProgress.Value = percent)));
 
                 if (ok) successCount++;
                 else
@@ -343,7 +344,7 @@ namespace SideDesk
 
             bool ok = await Task.Run(() =>
                 Composition.AppContainer.Resolve<BaiduPanService>().DownloadFileAsync(dlink, saveDlg.FileName,
-                    percent => Dispatcher.BeginInvoke(() =>
+                    percent => UiDispatch.Post(() =>
                     {
                         uploadProgress.Value = percent;
                         uploadProgressText.Text = Framework.Lang.TF("cloudDrive.downloading", percent);

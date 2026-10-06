@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.IO;
 using System.Net.Http;
@@ -27,7 +28,7 @@ public partial class FriendsSettingsPage : UserControl
         InitializeComponent();
         _viewModel = new FriendsSettingsViewModel(
             loadAvatarAsync: LoadAvatarAsync,
-            uiInvoke: action => Dispatcher.Invoke(action));
+            uiInvoke: action => UiDispatch.Send(action));
         DataContext = _viewModel;
 
         Func<Window?> owner = () => Window.GetWindow(this);

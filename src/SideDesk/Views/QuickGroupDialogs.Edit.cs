@@ -1,4 +1,5 @@
-﻿
+
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -129,7 +130,7 @@ internal sealed partial class QuickGroupDialogs
                         var box = iconBox;
                         _ = FaviconService.LoadFileIconThrottledAsync(iconPath).ContinueWith(t =>
                         {
-                            if (t.Result != null) win.Dispatcher.BeginInvoke(() => box.Source = t.Result);
+                            if (t.Result != null) UiDispatch.Post(() => box.Source = t.Result);
                         });
                     }
                 }

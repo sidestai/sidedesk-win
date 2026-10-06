@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Threading.Tasks;
 using System.Windows;
@@ -168,7 +169,7 @@ internal sealed partial class QuickGroupDialogs
             try
             {
                 var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
-                await dialog.Dispatcher.InvokeAsync(() =>
+                await UiDispatch.RunAsync(() =>
                 {
                     if (teamCombo.Items.Count > 1) return;
                     if (teams != null)

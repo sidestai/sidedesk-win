@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Linq;
 using System.Windows;
@@ -20,8 +21,8 @@ namespace SideDesk
             Loaded += (s, e) =>
             {
                 Composition.AppContainer.Resolve<WebSocketServerService>().ClientInfoUpdated += OnClientInfoUpdated;
-                Composition.AppContainer.Resolve<WebSocketServerService>().ClientConnected += _ => Dispatcher.Invoke(RefreshList);
-                Composition.AppContainer.Resolve<WebSocketServerService>().ClientDisconnected += _ => Dispatcher.Invoke(RefreshList);
+                Composition.AppContainer.Resolve<WebSocketServerService>().ClientConnected += _ => UiDispatch.Send(RefreshList);
+                Composition.AppContainer.Resolve<WebSocketServerService>().ClientDisconnected += _ => UiDispatch.Send(RefreshList);
                 RefreshList();
             };
             Closed += (s, e) =>
@@ -32,7 +33,7 @@ namespace SideDesk
 
         private void OnClientInfoUpdated()
         {
-            Dispatcher.Invoke(RefreshList);
+            UiDispatch.Send(RefreshList);
         }
 
         private void Refresh_Click(object sender, RoutedEventArgs e)

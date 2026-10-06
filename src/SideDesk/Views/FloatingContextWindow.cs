@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -130,7 +131,7 @@ namespace SideDesk
                 {
                     var hook = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
                     if (!IsPointInsideWindow(hook.x, hook.y))
-                        Dispatcher.BeginInvoke(new Action(() => OutsideClick?.Invoke()));
+                        UiDispatch.Post(new Action(() => OutsideClick?.Invoke()));
                 }
             }
             return NativeMethods.CallNextHookEx(_outsideClickHookId, nCode, wParam, lParam);

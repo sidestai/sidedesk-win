@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -115,7 +116,7 @@ public partial class NativeModePanel
             if (remote == null) return;
             var match = remote.FirstOrDefault(r => r.Name == emp.Name);
             if (match == null) return;
-            await Dispatcher.InvokeAsync(() =>
+            await UiDispatch.RunAsync(() =>
             {
                 var color = EmployeeBoardNode.StatusColor(match.Status);
                 row.StatusDot.Fill = new SolidColorBrush(color);

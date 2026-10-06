@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -229,7 +230,7 @@ public sealed class VoiceOrbButton : IDisposable
 
     private void HideBubbleAfter(int ms) =>
         _ = System.Threading.Tasks.Task.Delay(ms).ContinueWith(
-            _ => _orb.Dispatcher.BeginInvoke(new Action(() => { if (!_recording) _bubble.IsOpen = false; })),
+            _ => UiDispatch.Post(new Action(() => { if (!_recording) _bubble.IsOpen = false; })),
             System.Threading.Tasks.TaskScheduler.Default);
 
     /// <summary>声波柱高度：随音量长高（无信号时待机脉动，避免看起来像卡死）</summary>

@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +11,6 @@ using System.Windows.Media.Imaging;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.UI.Yaml;
-
 namespace SideDesk.Views;
 
 /// <summary>
@@ -707,7 +707,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
                 src = FaviconService.LoadFileIcon(iconPath);
             }
             if (src == null) return;
-            Application.Current?.Dispatcher.BeginInvoke(() =>
+            UiDispatch.Post(() =>
             {
                 btn.Content = largeIcon ? BuildLargeIconContent(item) : BuildItemContent(item, HorizontalAlignment.Left);
             });
@@ -726,7 +726,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
             if (string.IsNullOrEmpty(path)) return;
             var src = FaviconService.LoadFileIcon(path);
             if (src == null) return;
-            Application.Current?.Dispatcher.BeginInvoke(() =>
+            UiDispatch.Post(() =>
             {
                 item.Icon = path;
                 Composition.AppContainer.Resolve<QuickGroupService>().Save();
