@@ -261,7 +261,7 @@ internal sealed class MyDataSeam : IMyDataSeam
         string screenTime;
         try
         {
-            var usage = SideDesk.Windows.WindowUsageStats.GetAppUsageSummary();
+            var usage = SideDesk.Services.WindowUsageStats.GetAppUsageSummary();
             var total = usage.Aggregate(TimeSpan.Zero, (acc, i) => acc + i.TotalDuration);
             screenTime = usage.Count == 0
                 ? Lang.T("settings.noUsageRecordsToday")

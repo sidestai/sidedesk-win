@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using SideDesk.Windows;
+using SideDesk.Models;
+using SideDesk.Services;
 
 namespace SideDesk
 {

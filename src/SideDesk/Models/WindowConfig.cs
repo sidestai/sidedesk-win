@@ -423,7 +423,7 @@ public class WindowConfigManager
         try { Composition.AppContainer.Resolve<Services.AIConfigService>().GetConfig(); } catch { }
         try { Composition.AppContainer.Resolve<Services.CloudSpaceService>().GetAll(); } catch { }
         try { DigitalEmployeeManager.Load(); } catch { }
-        try { SideDesk.Windows.TitleLockRuleManager.GetAll(); } catch { }
+        try { SideDesk.Services.TitleLockRuleManager.GetAll(); } catch { }
         return mgr;
     }
 
