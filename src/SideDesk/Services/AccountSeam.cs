@@ -2,7 +2,7 @@ using System;
 using System.Threading.Tasks;
 using SideDesk.Framework;
 
-namespace SideDesk.ViewModels;
+namespace SideDesk.Services;
 
 /// <summary>账户页读取到的一份账号/云同步状态快照（只读值，供 VM 渲染）</summary>
 public sealed record AccountState(

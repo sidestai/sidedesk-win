@@ -11,6 +11,7 @@ using SideDesk.Models;
 using SideDesk.ViewModels;
 using SideDesk.Views;
 using Xunit;
+using SideDesk.Services;
 
 namespace SideDesk.IntegrationTests;
 

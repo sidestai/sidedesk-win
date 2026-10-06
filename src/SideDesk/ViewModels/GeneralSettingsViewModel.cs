@@ -17,7 +17,7 @@ public sealed record OptionItem(string Label, string Tag);
 /// 整改前这些控件的处理器散在 <c>SettingsWindow.xaml.cs</c> 里，初值由跨全页的
 /// <c>LoadCurrentSettings()</c> 填充，停靠配置卡片靠 <c>BuildDockConfigCards</c> +
 /// <c>BuildMonitorCard</c> + <c>BuildSideBlock</c> 命令式搭建（约 220 行），零测试覆盖。
-/// 现在：设置与服务调用经 <see cref="IGeneralSeam"/> 注入替身；提示框与「语言切换后重建外观页
+/// 现在：设置与服务调用经 <see cref="Services.IGeneralSeam"/> 注入替身；提示框与「语言切换后重建外观页
 /// 配色主题下拉」经属性注入，VM 不碰 WPF 与磁盘。
 /// </para>
 /// <para>
@@ -27,7 +27,7 @@ public sealed record OptionItem(string Label, string Tag);
 /// </summary>
 public sealed class GeneralSettingsViewModel : ViewModelBase
 {
-    private readonly IGeneralSeam _seam;
+    private readonly Services.IGeneralSeam _seam;
 
     /// <summary>语言下拉的取值（与整改前的 ComboBoxItem Tag 一致）</summary>
     private static readonly string[] LanguageTags =
@@ -36,9 +36,9 @@ public sealed class GeneralSettingsViewModel : ViewModelBase
     /// <summary>AI 模式下拉的取值</summary>
     private static readonly string[] AiModeTags = { "client", "web", "auto" };
 
-    public GeneralSettingsViewModel(IGeneralSeam? seam = null)
+    public GeneralSettingsViewModel(Services.IGeneralSeam? seam = null)
     {
-        _seam = seam ?? new GeneralSeam();
+        _seam = seam ?? new Services.GeneralSeam();
 
         DownloadMcpCommand = new AsyncRelayCommand(DownloadMcpAsync);
 
@@ -136,7 +136,7 @@ public sealed class GeneralSettingsViewModel : ViewModelBase
             else
             {
                 _selectedDesktop = Guid.Empty;
-                GeneralSeam.SetSelectedDesktop(Guid.Empty);
+                Services.GeneralSeam.SetSelectedDesktop(Guid.Empty);
                 DesktopSelectorVisible = false;
             }
             LoadMonitors();
@@ -198,7 +198,7 @@ public sealed class GeneralSettingsViewModel : ViewModelBase
             var desktops = _seam.Desktops;
             if (value < 0 || value >= desktops.Count) return;
             _selectedDesktop = desktops[value].Id;
-            GeneralSeam.SetSelectedDesktop(_selectedDesktop);
+            Services.GeneralSeam.SetSelectedDesktop(_selectedDesktop);
             LoadMonitors();
         }
     }
@@ -269,7 +269,7 @@ public sealed class GeneralSettingsViewModel : ViewModelBase
         if (_seam.EnablePerVirtualDesktop && _seam.IsVirtualDesktopAvailable)
         {
             _selectedDesktop = _seam.CurrentDesktopId;
-            GeneralSeam.SetSelectedDesktop(_selectedDesktop);
+            Services.GeneralSeam.SetSelectedDesktop(_selectedDesktop);
             LoadDesktops();
         }
         else
@@ -375,7 +375,7 @@ public sealed class GeneralSettingsViewModel : ViewModelBase
             _seam.ApplyHoverWidth(card.MonitorIndex, left, w);
     }
 
-    private MonitorDockState? CurrentState(int monitorIndex)
+    private Services.MonitorDockState? CurrentState(int monitorIndex)
         => _seam.LoadMonitors().FirstOrDefault(m => m.Index == monitorIndex);
 
     private void Revert(string propertyName, bool value)
@@ -396,7 +396,7 @@ public sealed class MonitorCardViewModel : ViewModelBase
 {
     private readonly GeneralSettingsViewModel _owner;
 
-    public MonitorCardViewModel(MonitorDockState state, bool showHeader, GeneralSettingsViewModel owner)
+    public MonitorCardViewModel(Services.MonitorDockState state, bool showHeader, GeneralSettingsViewModel owner)
     {
         _owner = owner;
         MonitorIndex = state.Index;
@@ -459,7 +459,7 @@ public sealed class MonitorCardViewModel : ViewModelBase
     public DockSideViewModel Side(bool left) => left ? Left : Right;
 
     /// <summary>按状态刷新（构造时与布局切换后调用）</summary>
-    public void Apply(MonitorDockState state)
+    public void Apply(Services.MonitorDockState state)
     {
         HeaderText = Lang.TF("settings.monitorLabel", state.Index + 1,
             state.IsPrimary ? Lang.T("window.mainSuffix") : "",
@@ -531,7 +531,7 @@ public sealed class DockSideViewModel : ViewModelBase
     public RelayCommand ApplyWidthCommand { get; }
 
     /// <summary>按状态填充（直接写字段加通知，避免加载期触发写入回调）</summary>
-    public void Apply(MonitorDockState state)
+    public void Apply(Services.MonitorDockState state)
     {
         _widthText = (_isLeft ? state.LeftWidth : state.RightWidth).ToString();
         _hoverOn = _isLeft ? state.LeftHoverEnabled : state.RightHoverEnabled;

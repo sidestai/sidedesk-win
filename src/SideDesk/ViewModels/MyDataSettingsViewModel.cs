@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using SideDesk.Framework;
+using SideDesk.Services;
 
 namespace SideDesk.ViewModels;
 

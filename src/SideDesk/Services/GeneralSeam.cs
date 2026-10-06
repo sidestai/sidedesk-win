@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SideDesk.Framework;
 
-namespace SideDesk.ViewModels;
+namespace SideDesk.Services;
 
 /// <summary>一个显示器的停靠配置快照（只读值，供 VM 渲染停靠卡片）</summary>
 public sealed record MonitorDockState(

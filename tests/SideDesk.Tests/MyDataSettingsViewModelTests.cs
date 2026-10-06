@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using SideDesk.ViewModels;
 using Xunit;
+using SideDesk.Services;
 
 namespace SideDesk.Tests;
 

@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using SideDesk.Framework;
 using SideDesk.Models;
 
-namespace SideDesk.ViewModels;
+namespace SideDesk.Services;
 
 /// <summary>窗口列表的一行数据（本地或团队），供页面 VM 渲染</summary>
 public sealed record WindowRowData(

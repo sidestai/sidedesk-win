@@ -189,12 +189,12 @@ public abstract class MyDataDetailViewModelBase : ViewModelBase
 /// <summary>便签详情：列表 + 搜索过滤，点击行打开便签编辑浮窗，行内可删除</summary>
 public sealed class StickyDetailViewModel : MyDataDetailViewModelBase
 {
-    private readonly IMyDataSeam _seam;
-    private readonly Action<StickyRowData, Action> _openEditor;
-    private List<StickyRowData> _rows = new();
-    private OwnershipContext _ctx = new();
+    private readonly Services.IMyDataSeam _seam;
+    private readonly Action<Services.StickyRowData, Action> _openEditor;
+    private List<Services.StickyRowData> _rows = new();
+    private Services.OwnershipContext _ctx = new();
 
-    public StickyDetailViewModel(IMyDataSeam seam, Action<StickyRowData, Action> openEditor)
+    public StickyDetailViewModel(Services.IMyDataSeam seam, Action<Services.StickyRowData, Action> openEditor)
         : base(Lang.T("sticky.detailsTitle"))
     {
         _seam = seam;
@@ -233,7 +233,7 @@ public sealed class StickyDetailViewModel : MyDataDetailViewModelBase
             : Lang.T("settings.noStickyNotesAdd"));
     }
 
-    private MyDataRowViewModel BuildRow(StickyRowData r)
+    private MyDataRowViewModel BuildRow(Services.StickyRowData r)
     {
         string sub = Lang.TF("settings.itemUpdatedSummary", r.Location, _seam.OwnershipText(r.Panel, _ctx), r.Note.UpdatedAt);
         var actions = new List<MyDataRowAction>
@@ -249,7 +249,7 @@ public sealed class StickyDetailViewModel : MyDataDetailViewModelBase
     }
 
     /// <summary>打开便签编辑浮窗（保存后回写时间戳并刷新）</summary>
-    public void OpenEditor(StickyRowData row)
+    public void OpenEditor(Services.StickyRowData row)
         => _openEditor(row, () =>
         {
             _seam.TouchSticky(row.Note);
@@ -257,7 +257,7 @@ public sealed class StickyDetailViewModel : MyDataDetailViewModelBase
         });
 
     /// <summary>删除一条便签</summary>
-    public void Delete(StickyRowData row)
+    public void Delete(Services.StickyRowData row)
     {
         if (!Confirm(Lang.TF("sticky.deleteNoteConfirm", row.Note.Preview))) return;
         _seam.DeleteSticky(row);
@@ -272,9 +272,9 @@ public sealed class StickyDetailViewModel : MyDataDetailViewModelBase
 /// <summary>剪贴板收藏详情</summary>
 public sealed class ClipboardDetailViewModel : MyDataDetailViewModelBase
 {
-    private readonly IMyDataSeam _seam;
+    private readonly Services.IMyDataSeam _seam;
 
-    public ClipboardDetailViewModel(IMyDataSeam seam)
+    public ClipboardDetailViewModel(Services.IMyDataSeam seam)
         : base(Lang.T("clipboard.detailsTitle"))
     {
         _seam = seam;
@@ -303,9 +303,9 @@ public sealed class ClipboardDetailViewModel : MyDataDetailViewModelBase
 /// <summary>每日活跃详情（云端数据；未登录 / 后端不可达各有提示）</summary>
 public sealed class DailyActivityDetailViewModel : MyDataDetailViewModelBase
 {
-    private readonly IMyDataSeam _seam;
+    private readonly Services.IMyDataSeam _seam;
 
-    public DailyActivityDetailViewModel(IMyDataSeam seam)
+    public DailyActivityDetailViewModel(Services.IMyDataSeam seam)
         : base(Lang.T("settings.dailyActivityDetails"))
     {
         _seam = seam;
@@ -334,9 +334,9 @@ public sealed class DailyActivityDetailViewModel : MyDataDetailViewModelBase
 /// <summary>待办详情（未勾选在前，创建时间倒序）</summary>
 public sealed class TodoDetailViewModel : MyDataDetailViewModelBase
 {
-    private readonly IMyDataSeam _seam;
+    private readonly Services.IMyDataSeam _seam;
 
-    public TodoDetailViewModel(IMyDataSeam seam)
+    public TodoDetailViewModel(Services.IMyDataSeam seam)
         : base(Lang.T("todo.detailsTitle"))
     {
         _seam = seam;
@@ -366,9 +366,9 @@ public sealed class TodoDetailViewModel : MyDataDetailViewModelBase
 /// <summary>数据变量详情：本地定义 + 本地变量集（可删）+ 云端变量集（可删）</summary>
 public sealed class VariableDetailViewModel : MyDataDetailViewModelBase
 {
-    private readonly IMyDataSeam _seam;
+    private readonly Services.IMyDataSeam _seam;
 
-    public VariableDetailViewModel(IMyDataSeam seam, Func<bool> showCreateSetDialog)
+    public VariableDetailViewModel(Services.IMyDataSeam seam, Func<bool> showCreateSetDialog)
         : base(Lang.T("settings.dataVariableDetails"))
     {
         _seam = seam;
@@ -473,9 +473,9 @@ public sealed class VariableDetailViewModel : MyDataDetailViewModelBase
 /// <summary>每日屏幕时长详情：四档粒度（时 / 日 / 月 / 年），按时间桶与应用明细渲染</summary>
 public sealed class ScreenTimeDetailViewModel : MyDataDetailViewModelBase
 {
-    private readonly IMyDataSeam _seam;
+    private readonly Services.IMyDataSeam _seam;
 
-    public ScreenTimeDetailViewModel(IMyDataSeam seam)
+    public ScreenTimeDetailViewModel(Services.IMyDataSeam seam)
         : base(Lang.T("settings.dailyScreenTimeDetails"))
     {
         _seam = seam;
@@ -496,7 +496,7 @@ public sealed class ScreenTimeDetailViewModel : MyDataDetailViewModelBase
     public async Task RenderAsync(string granularity, DateTime? from, DateTime? to)
     {
         SetStatus(Lang.T("settings.calculating"));
-        List<ScreenTimeRowData> rows;
+        List<Services.ScreenTimeRowData> rows;
         try
         {
             rows = await _seam.LoadScreenTimeAsync(granularity, from, to);
