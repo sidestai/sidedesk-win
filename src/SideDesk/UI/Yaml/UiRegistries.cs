@@ -263,7 +263,7 @@ public sealed class UiRegistries
         var root = JObject.Parse(json);
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         keys = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var section in new[] { "brush", "color", "font", "radius", "constant", "other" })
+        foreach (var section in new[] { "brush", "color", "font", "radius", "constant", "style", "other" })
         {
             if (root[section] is not JObject obj) continue;
             result[section] = obj.Properties().Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
