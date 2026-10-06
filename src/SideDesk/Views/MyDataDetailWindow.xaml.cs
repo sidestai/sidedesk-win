@@ -27,6 +27,11 @@ public partial class MyDataDetailWindow : ThemedWindow
             sticky.Confirm = message => ThemedMessageBox.Confirm(this, message, Lang.T("common.notice"));
             SearchBox.KeywordChanged += keyword => sticky.ApplyFilter(keyword);
         }
+        else if (viewModel is NotesDetailViewModel notes)
+        {
+            // 笔记详情不带搜索框，仅需接删除确认框
+            notes.Confirm = message => ThemedMessageBox.Confirm(this, message, Lang.T("common.notice"));
+        }
     }
 
     /// <summary>便签行标题：按当前关键词高亮命中片段（其他详情不做处理）</summary>

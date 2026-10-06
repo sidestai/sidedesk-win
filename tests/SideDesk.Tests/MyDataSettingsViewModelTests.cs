@@ -40,13 +40,13 @@ public class MyDataSettingsViewModelTests
     }
 
     [Fact]
-    public void 构造_六张卡片_顺序与图标齐备()
+    public void 构造_七张卡片_顺序与图标齐备()
     {
         var f = new Fixture();
 
         var vm = f.Build();
 
-        Assert.Equal(new[] { "sticky", "clipboard", "daily", "variable", "todo", "screentime" },
+        Assert.Equal(new[] { "sticky", "clipboard", "daily", "variable", "todo", "screentime", "notes" },
             vm.Cards.Select(c => c.Kind).ToArray());
         Assert.All(vm.Cards, c =>
         {
@@ -55,6 +55,7 @@ public class MyDataSettingsViewModelTests
         });
         Assert.Equal(T("common.stickyNotes"), vm.Cards[0].Title);
         Assert.Equal("TODO", vm.Cards[4].Title);
+        Assert.Equal(T("common.notes"), vm.Cards[6].Title);
     }
 
     [Fact]
@@ -116,6 +117,20 @@ public class MyDataSettingsViewModelTests
     }
 
     [Fact]
+    public void 摘要_笔记_有无数据两路()
+    {
+        var f = new Fixture();
+        f.Seam.Summary = f.Seam.Summary with { NotesCount = 0 };
+        var vm = f.Build();
+        Assert.Equal(T("settings.noNotes"), vm.Cards[6].Summary);
+
+        var when = new DateTime(2026, 10, 6, 8, 0, 0);
+        f.Seam.Summary = f.Seam.Summary with { NotesCount = 3, NotesLatest = when };
+        vm.Refresh();
+        Assert.Equal(TF("settings.templatesSummary", 3, when), vm.Cards[6].Summary);
+    }
+
+    [Fact]
     public void 点击卡片_打开对应详情()
     {
         var f = new Fixture();
@@ -139,7 +154,7 @@ public class MyDataSettingsViewModelTests
     }
 
     [Fact]
-    public void CreateDetail_六种类型各自返回对应VM()
+    public void CreateDetail_七种类型各自返回对应VM()
     {
         var f = new Fixture();
         var vm = f.Build();
@@ -151,6 +166,7 @@ public class MyDataSettingsViewModelTests
         Assert.IsType<VariableDetailViewModel>(vm.CreateDetail("variable", (row, saved) => { }, CreateSet));
         Assert.IsType<TodoDetailViewModel>(vm.CreateDetail("todo", (row, saved) => { }, CreateSet));
         Assert.IsType<ScreenTimeDetailViewModel>(vm.CreateDetail("screentime", (row, saved) => { }, CreateSet));
+        Assert.IsType<NotesDetailViewModel>(vm.CreateDetail("notes", (row, saved) => { }, CreateSet));
         Assert.Throws<ArgumentOutOfRangeException>(() => vm.CreateDetail("nope", (row, saved) => { }, CreateSet));
     }
 

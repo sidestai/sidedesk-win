@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using SideDesk.Models;
@@ -15,7 +13,7 @@ namespace SideDesk.Controls;
 /// （<c>resources/ui/cards/sticky-notes.yaml</c>）+ 宿主自绘节点 <see cref="StickyBoardNode"/>。
 ///
 /// <para><b>混合形态</b>（同 signal-light / image-carousel）：行视觉与 hover 显隐在节点里；
-/// 每行的点击打开编辑器、✕ 删除、右键菜单需要浮窗与配置保存，全在宿主 —— 宿主按位置
+/// 每行的点击切换黄色桌面便签显隐、✕ 删除、右键菜单需要悬浮窗与配置保存，全在宿主 —— 宿主按位置
 /// <c>Rows[i] ↔ 排序后第 i 条便签</c> 接线（节点与宿主同走 <see cref="StickyNoteSource.Ordered"/>，
 /// 排序口径只有一份）。</para>
 ///
@@ -45,7 +43,7 @@ public partial class NativeModePanel
 
         // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ ordered[i]）
         for (var i = 0; i < board.Rows.Count && i < ordered.Count; i++)
-            WireStickyRow(item, ordered[i], board.Rows[i].Row, board.Rows[i].Delete, board.Rows[i].Pin);
+            WireStickyRow(item, ordered[i], board.Rows[i].Row, board.Rows[i].Delete);
 
         // 启动/重绘恢复钉选（issue #300）：对所有已钉选便签重开桌面悬浮窗。
         // Open 幂等（已开只刷新回调与内容），故每次 RenderPanels 无脑重放也安全。
@@ -68,8 +66,8 @@ public partial class NativeModePanel
             CardCtx.IsEditMode ? null : () => AddStickyNote(item));
     }
 
-    /// <summary>一行便签的宿主行为：点击打开编辑器、✕ 删除、钉选切换、右键菜单（删除便签 / 隐藏外框）</summary>
-    private void WireStickyRow(PanelItem item, StickyNote note, FrameworkElement row, Button delete, Button pin)
+    /// <summary>一行便签的宿主行为：点击切换黄色桌面便签显隐、✕ 删除、右键菜单（删除便签 / 隐藏外框）</summary>
+    private void WireStickyRow(PanelItem item, StickyNote note, FrameworkElement row, Button delete)
     {
         var noteMenu = new ContextMenu();
         var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("common.deleteStickyNote") };
@@ -91,22 +89,17 @@ public partial class NativeModePanel
         noteMenu.Items.Add(noteHideMi);
         row.ContextMenu = noteMenu;
 
+        // 点整行 = 切换黄色桌面便签的显隐（issue #300 交互调整：不再打开深色编辑浮窗，
+        // 编辑改在黄色便签内进行）。与 ✕ 同点：Handled 防止点删除时冒泡触发行切换
         row.MouseLeftButtonUp += (_, e) =>
         {
-            if (e.Handled) return;   // ✕ 已处理时不重复打开编辑器（旧实现同点）
-            OpenStickyCardEditor(item, note);
+            if (e.Handled) return;
+            ToggleStickyPin(note);
         };
 
         delete.Click += (_, e) =>
         {
             RemoveStickyNote(item, note);
-            e.Handled = true;
-        };
-
-        // 钉选切换（issue #300）：选中 → 桌面弹出黄色便签悬浮窗；取消 → 关闭。与 ✕ 同点：Handled 防冒泡开编辑器
-        pin.Click += (_, e) =>
-        {
-            ToggleStickyPin(note);
             e.Handled = true;
         };
     }
@@ -139,33 +132,41 @@ public partial class NativeModePanel
         RenderPanels();
     }
 
-    /// <summary>新建便签：不立即写入存储，输入内容或显式保存时才正式提交（避免留下空便签）</summary>
+    /// <summary>
+    /// 新建便签：直接以钉选态弹出黄色桌面便签（issue #300 交互调整 —— 与点击已有项同一形态，不再走深色编辑浮窗）。
+    /// 不立即入库：首次出现内容时才正式插入列表（沿用旧「空的新便签不留下」语义）；若输入后在防抖落盘前就关窗，
+    /// 由 unpinned 回调兜底补入库，避免丢字。关窗时仍为空 → 从未入库，直接丢弃。
+    /// </summary>
     private void AddStickyNote(PanelItem item)
     {
         item.StickyNotes ??= new List<StickyNote>();
         var notes = item.StickyNotes;   // 非空局部引用：闭包捕获它，避免可空解引用
-        OpenStickyCardEditor(item, new StickyNote(), onCommitNew: n => notes.Insert(0, n));
-    }
+        var note = new StickyNote { Pinned = true };
+        var committed = false;
 
-    /// <summary>打开便签编辑浮窗（贴着侧边栏弹出）；保存后整卡重绘</summary>
-    private void OpenStickyCardEditor(PanelItem item, StickyNote note, Action<StickyNote>? onCommitNew = null)
-    {
-        var owner = CardCtx.MainWindow;
-        if (owner == null) return;
+        // 入库只做一次：插入列表头（与旧 onCommitNew 的 Insert(0, n) 同位置）
+        void Commit()
+        {
+            if (committed) return;
+            committed = true;
+            notes.Insert(0, note);
+        }
 
-        // 便签浮窗贴着本侧边栏弹出（左停靠弹右侧、右停靠弹左侧），弹窗宽度 420
-        var flyout = GetStickyFlyout();
-        double noteLeft = owner.GetFlyoutLeft(420);
-
-        flyout.Show(owner,
-            noteLeft,
-            owner.Top, 300, owner.Height,
-            note, () =>
+        Services.StickyDesktopService.Open(note,
+            persist: () =>
             {
-                note.UpdatedAt = DateTime.Now;
+                // 黄色便签编辑区防抖落盘：首次有内容即入库并整卡重绘（新行入列后 Open 幂等，改由通用回调接管）
+                if (!string.IsNullOrWhiteSpace(note.Content)) { Commit(); RenderPanels(); }
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();   // 旧实现的局部 RefreshPanelStickyNotes → 整卡重绘（见类注释）
             },
-            onCommitNew);
+            unpinned: () =>
+            {
+                // 关窗兜底：有内容但防抖未触发就关窗 → 补入库并取消钉选；确为空 → 丢弃（从未入库，无需清理）
+                if (string.IsNullOrWhiteSpace(note.Content)) return;
+                Commit();
+                note.Pinned = false;
+                CardCtx.ConfigManager?.Save();
+                RenderPanels();
+            });
     }
 }

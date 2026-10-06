@@ -10,7 +10,7 @@ using SideDesk.Services;
 namespace SideDesk.Tests;
 
 /// <summary>
-/// 「我的数据」六个详情 VM、看板 VM、添加后台数据项 VM 与变量集编辑 VM 的单测
+/// 「我的数据」七个详情 VM、看板 VM、添加后台数据项 VM 与变量集编辑 VM 的单测
 /// （[UI-2] #72 Stage 4d 第十六批；共用替身见 <see cref="MyDataSpySeam"/>）。
 /// <para>
 /// 整改前这七块 UI 全是命令式搭窗（详情窗口 ×6、看板窗口、添加后台数据项对话框、
@@ -30,6 +30,9 @@ public class MyDataSubViewModelsTests
         => new() { Id = id, Type = type, Title = title, ServerId = serverId };
 
     private static StickyNote Note(string id, string content, DateTime updatedAt)
+        => new() { Id = id, Content = content, UpdatedAt = updatedAt };
+
+    private static DeskNote DNote(string id, string content, DateTime updatedAt)
         => new() { Id = id, Content = content, UpdatedAt = updatedAt };
 
     private static ClipboardSavedItem Clip(string content, string type, DateTime savedAt)
@@ -126,6 +129,72 @@ public class MyDataSubViewModelsTests
 
         saved!();
         Assert.Contains("touchSticky:n1", seam.Calls);
+    }
+
+    // ==================== 笔记详情 ====================
+
+    [Fact]
+    public async Task 笔记详情_加载渲染行并带归属与时间()
+    {
+        var seam = new MyDataSpySeam { OwnershipTextResult = "团队「甲」", PanelLocationResult = "窗口A / 笔记" };
+        var when = new DateTime(2026, 10, 6, 8, 0, 0);
+        seam.NoteRows.Add(new NoteRowData(Panel("p1", PanelType.Notes), DNote("n1", "写周报", when), "窗口A / 笔记"));
+        seam.NotePreviewText = "写周报";
+        var vm = new NotesDetailViewModel(seam, (row, saved) => { });
+
+        await vm.LoadAsync();
+
+        Assert.Single(vm.Rows);
+        Assert.False(vm.StatusVisible);
+        Assert.Equal("写周报", vm.Rows[0].Title);
+        Assert.Equal(TF("settings.itemUpdatedSummary", "窗口A / 笔记", "团队「甲」", when), vm.Rows[0].Sub);
+        Assert.True(vm.Rows[0].IsActivatable);
+        Assert.Single(vm.Rows[0].Actions);
+        Assert.Equal(T("common.delete"), vm.Rows[0].Actions[0].Text);
+    }
+
+    [Fact]
+    public async Task 笔记详情_无数据空态与删除确认()
+    {
+        var seam = new MyDataSpySeam();
+        var vm = new NotesDetailViewModel(seam, (row, saved) => { });
+        await vm.LoadAsync();
+        Assert.True(vm.StatusVisible);
+        Assert.Equal(T("settings.noNotesAdd"), vm.StatusText);
+
+        var note = DNote("n1", "内容", DateTime.Now);
+        seam.NoteRows.Add(new NoteRowData(Panel("p1", PanelType.Notes), note, "位置"));
+        await vm.LoadAsync();
+
+        vm.Confirm = _ => false;
+        vm.Delete(seam.NoteRows[0]);
+        Assert.DoesNotContain(seam.Calls, c => c.StartsWith("deleteNote"));
+
+        var asked = new List<string>();
+        vm.Confirm = msg => { asked.Add(msg); return true; };
+        vm.Delete(seam.NoteRows[0]);
+        Assert.Contains(asked, m => m.StartsWith(TF("notes.deleteNoteConfirm", note.Preview)));
+        Assert.Contains("deleteNote:n1", seam.Calls);
+        Assert.Empty(vm.Rows);
+    }
+
+    [Fact]
+    public async Task 笔记详情_编辑回调后回写时间戳()
+    {
+        var seam = new MyDataSpySeam();
+        var note = DNote("n1", "内容", DateTime.Now);
+        seam.NoteRows.Add(new NoteRowData(Panel("p1", PanelType.Notes), note, "位置"));
+        NoteRowData? opened = null;
+        Action? saved = null;
+        var vm = new NotesDetailViewModel(seam, (row, onSaved) => { opened = row; saved = onSaved; });
+        await vm.LoadAsync();
+
+        vm.OpenEditor(seam.NoteRows[0]);
+        Assert.NotNull(opened);
+        Assert.NotNull(saved);
+
+        saved!();
+        Assert.Contains("touchNote:n1", seam.Calls);
     }
 
     // ==================== 剪贴板 / 每日活跃 / 待办 ====================

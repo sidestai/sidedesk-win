@@ -20,7 +20,7 @@ namespace SideDesk.IntegrationTests;
 /// 我的数据页与其四个子窗口的加载冒烟（[UI-2] #72 Stage 4d 第十六批；集成工程，理由见
 /// <see cref="DeveloperSettingsPageSmokeTests"/> 的类注释：单元工程有「测试进程无 WPF Application」硬前提）。
 /// <para>
-/// 本批专门验证：① 概述页六张卡片的模板绑定与点击命令；② 详情窗口的行模板（标题 / 次级说明 /
+/// 本批专门验证：① 概述页七张卡片的模板绑定与点击命令；② 详情窗口的行模板（标题 / 次级说明 /
 /// 行内动作 / 待办勾选图标）与状态文本；③ 看板窗口的状态点与行内刷新 / 断开按钮；
 /// ④ 添加后台数据项窗口的四个下拉与自定义区显隐触发器；⑤ 变量集窗口的候选勾选列表与确定 / 取消。
 /// 断言前先 Measure/Arrange 让视觉树成形。
@@ -35,7 +35,7 @@ public class MyDataPageAndSubWindowsSmokeTests
         public MyDataSummary Summary { get; set; } = new(
             1, new DateTime(2026, 10, 3, 9, 0, 0), 2, new DateTime(2026, 10, 3, 8, 0, 0),
             LoggedIn: true, PomodoroToday: 3, LocalVarCount: 1, VariableSetCount: 0, BackgroundVarCount: 0,
-            TodoPending: 1, TodoDone: 0, ScreenTimeText: "今日 1 小时");
+            TodoPending: 1, TodoDone: 0, ScreenTimeText: "今日 1 小时", NotesCount: 0, NotesLatest: null);
 
         public List<StickyRowData> Stickies { get; } = new();
         public List<string> Candidates { get; } = new();
@@ -56,6 +56,11 @@ public class MyDataPageAndSubWindowsSmokeTests
         public void TouchSticky(StickyNote note) { }
         public bool StickyMatches(StickyNote note, string? keyword) => true;
         public string StickyPreview(StickyNote note) => "便签预览";
+
+        public List<NoteRowData> LoadNoteRows() => new();
+        public void DeleteNote(NoteRowData row) { }
+        public void TouchNote(DeskNote note) { }
+        public string NotePreview(DeskNote note) => "笔记预览";
 
         public List<ClipboardRowData> LoadClipboardRows() => new();
         public System.Threading.Tasks.Task<List<(string Scope, string Type, double Today, double Week, double Month)>?> LoadDailyActivityRowsAsync()
@@ -147,7 +152,7 @@ public class MyDataPageAndSubWindowsSmokeTests
         => BindingOperations.GetBinding(target, property)?.Path.Path ?? "";
 
     [Fact]
-    public void 我的数据页_能加载并挂上ViewModel与六张卡片()
+    public void 我的数据页_能加载并挂上ViewModel与七张卡片()
     {
         Sta(() =>
         {
@@ -158,7 +163,7 @@ public class MyDataPageAndSubWindowsSmokeTests
 
             Assert.NotNull(page.ViewModel);
             Assert.NotNull(page.Content);
-            Assert.Equal(6, page.ViewModel.Cards.Count);
+            Assert.Equal(7, page.ViewModel.Cards.Count);
             Assert.NotNull(page.ViewModel.OpenDashboardCommand);
         });
     }

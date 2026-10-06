@@ -7,7 +7,7 @@ using SideDesk.Models;
 
 namespace SideDesk.Services;
 
-/// <summary>概述页六张卡片的摘要数据（都是本地可算的现成值，除每日活跃来自本地缓存）</summary>
+/// <summary>概述页七张卡片的摘要数据（都是本地可算的现成值，除每日活跃来自本地缓存）</summary>
 public sealed record MyDataSummary(
     int StickyCount,
     DateTime? StickyLatest,
@@ -20,7 +20,9 @@ public sealed record MyDataSummary(
     int BackgroundVarCount,
     int TodoPending,
     int TodoDone,
-    string ScreenTimeText);
+    string ScreenTimeText,
+    int NotesCount,
+    DateTime? NotesLatest);
 
 /// <summary>归属查询上下文：团队名表（加密团队 ID → 名称）+ 卡片创作者表（卡片 ServerId → 归属信息）</summary>
 public sealed class OwnershipContext
@@ -34,6 +36,9 @@ public sealed class OwnershipContext
 
 /// <summary>便签详情的一行（含删除与打开编辑器所需的面板引用）</summary>
 public sealed record StickyRowData(PanelItem Panel, StickyNote Note, string Location);
+
+/// <summary>笔记详情的一行（含删除与打开编辑器所需的面板引用）</summary>
+public sealed record NoteRowData(PanelItem Panel, DeskNote Note, string Location);
 
 /// <summary>剪贴板详情的一行</summary>
 public sealed record ClipboardRowData(PanelItem Panel, ClipboardSavedItem Item, string Location);
@@ -106,6 +111,20 @@ public interface IMyDataSeam
 
     /// <summary>便签预览文本（供搜索命中片段判断）</summary>
     string StickyPreview(StickyNote note);
+
+    // ---------- 笔记详情 ----------
+
+    /// <summary>全部面板的笔记（含所在位置）</summary>
+    List<NoteRowData> LoadNoteRows();
+
+    /// <summary>删除一条笔记并落盘</summary>
+    void DeleteNote(NoteRowData row);
+
+    /// <summary>笔记编辑后回写时间戳并落盘</summary>
+    void TouchNote(DeskNote note);
+
+    /// <summary>笔记预览文本</summary>
+    string NotePreview(DeskNote note);
 
     // ---------- 剪贴板 / 每日活跃 / 待办 ----------
 
@@ -210,7 +229,7 @@ public interface IMyDataSeam
 public sealed record BrowserOption(string Id, string Name, IReadOnlyList<(string Id, string Name)> Profiles);
 
 /// <summary>seam 的真实实现：App 配置 + 各服务单例直通。</summary>
-internal sealed class MyDataSeam : IMyDataSeam
+internal sealed partial class MyDataSeam : IMyDataSeam
 {
     private static App? Host => System.Windows.Application.Current as App;
 
@@ -226,6 +245,8 @@ internal sealed class MyDataSeam : IMyDataSeam
         int clipCount = 0;
         DateTime? clipLatest = null;
         int todoPending = 0, todoDone = 0;
+        int notesCount = 0;
+        DateTime? notesLatest = null;
 
         WalkPanels((w, p) =>
         {
@@ -234,6 +255,12 @@ internal sealed class MyDataSeam : IMyDataSeam
                 stickyCount += p.StickyNotes.Count;
                 foreach (var n in p.StickyNotes)
                     if (stickyLatest == null || n.UpdatedAt > stickyLatest) stickyLatest = n.UpdatedAt;
+            }
+            if (p.DeskNotes != null)
+            {
+                notesCount += p.DeskNotes.Count;
+                foreach (var n in p.DeskNotes)
+                    if (notesLatest == null || n.UpdatedAt > notesLatest) notesLatest = n.UpdatedAt;
             }
             if (p.ClipboardItems != null)
             {
@@ -272,7 +299,7 @@ internal sealed class MyDataSeam : IMyDataSeam
         }
 
         return new MyDataSummary(stickyCount, stickyLatest, clipCount, clipLatest, loggedIn, pomodoro,
-            localVars, sets, bgVars, todoPending, todoDone, screenTime);
+            localVars, sets, bgVars, todoPending, todoDone, screenTime, notesCount, notesLatest);
     }
 
     public async Task<OwnershipContext> LoadOwnershipAsync(IEnumerable<string?> serverIds)
@@ -346,43 +373,7 @@ internal sealed class MyDataSeam : IMyDataSeam
 
     public string FormatNum(double v) => v == Math.Floor(v) ? v.ToString("0") : v.ToString("0.#");
 
-    public List<StickyRowData> LoadStickyRows()
-    {
-        var rows = new List<StickyRowData>();
-        WalkPanels((w, p) =>
-        {
-            if (p.StickyNotes == null) return;
-            foreach (var n in p.StickyNotes) rows.Add(new StickyRowData(p, n, PanelLocation(w, p)));
-        });
-        return rows;
-    }
-
-    public void DeleteSticky(StickyRowData row)
-    {
-        row.Panel.StickyNotes?.RemoveAll(n => n.Id == row.Note.Id);
-        Manager.Save();
-    }
-
-    public void TouchSticky(StickyNote note)
-    {
-        note.UpdatedAt = DateTime.Now;
-        Manager.Save();
-    }
-
-    public bool StickyMatches(StickyNote note, string? keyword) => StickyNoteSearch.Matches(note, keyword);
-
-    public string StickyPreview(StickyNote note) => note.Preview;
-
-    public List<ClipboardRowData> LoadClipboardRows()
-    {
-        var rows = new List<ClipboardRowData>();
-        WalkPanels((w, p) =>
-        {
-            if (p.ClipboardItems == null) return;
-            foreach (var c in p.ClipboardItems) rows.Add(new ClipboardRowData(p, c, PanelLocation(w, p)));
-        });
-        return rows;
-    }
+    // 便签 / 笔记 / 剪贴板明细的 per-panel 读取已拆至 MyDataSeam.Items.cs（ADR-0011：巨类只减不增）
 
     public async Task<List<(string Scope, string Type, double Today, double Week, double Month)>?> LoadDailyActivityRowsAsync()
     {
