@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（72 条）
+## de（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -18,6 +18,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -52,6 +54,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -79,7 +83,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（72 条）
+## es（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -95,6 +99,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -129,6 +135,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -156,7 +164,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（72 条）
+## fr（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -172,6 +180,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -206,6 +216,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -233,7 +245,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（72 条）
+## it（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -249,6 +261,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -283,6 +297,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -310,7 +326,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（72 条）
+## ja（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -326,6 +342,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -360,6 +378,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -387,7 +407,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（72 条）
+## ko（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -403,6 +423,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -437,6 +459,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -464,7 +488,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（72 条）
+## pl（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -480,6 +504,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -514,6 +540,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -541,7 +569,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（72 条）
+## pt-BR（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -557,6 +585,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -591,6 +621,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -618,7 +650,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（72 条）
+## ru（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -634,6 +666,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -668,6 +702,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -695,7 +731,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（72 条）
+## tr（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -711,6 +747,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -745,6 +783,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |
@@ -772,7 +812,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（72 条）
+## zh-TW（76 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -788,6 +828,8 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
+| `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
 | `onboarding.step2.title` | 侧栏这样用 | How the sidebar works |
 | `onboarding.step3.body` | 右键侧栏添加模块：网页、便签、待办、数据看板，或从插件市场安装扩展 | Right-click to add panels: web pages, notes, to-dos, dashboards—or install extensions from the plugin market |
@@ -822,6 +864,8 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.noNotes` | 暂无笔记 | No notes |
+| `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
 | `settings.pluginSettingsHint` | 打开该插件的 HTML 设置页 | Open this plugin's HTML settings page |
 | `settings.s3AccessKeyId` | Access Key ID | Access Key ID |

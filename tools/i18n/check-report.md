@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1863 |
-| en | 1863 |
-| de | 1863 |
-| es | 1863 |
-| fr | 1863 |
-| it | 1863 |
-| ja | 1863 |
-| ko | 1863 |
-| pl | 1863 |
-| pt-BR | 1863 |
-| ru | 1863 |
-| tr | 1863 |
-| zh-TW | 1863 |
-| keymap 语义键(唯一) | 1863 |
+| zh-CN | 1869 |
+| en | 1869 |
+| de | 1869 |
+| es | 1869 |
+| fr | 1869 |
+| it | 1869 |
+| ja | 1869 |
+| ko | 1869 |
+| pl | 1869 |
+| pt-BR | 1869 |
+| ru | 1869 |
+| tr | 1869 |
+| zh-TW | 1869 |
+| keymap 语义键(唯一) | 1869 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 136）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 145）
 
-### INFO（136）
+### INFO（145）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -42,9 +42,12 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
 - [检查4] 词典键未被静态引用（可能动态拼接）: cloudDrive.addCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.groupName
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.pin
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.properties
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.skip
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.success
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.usageAnalysis
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariableOrWildcard
@@ -75,14 +78,18 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginPackageMissingManifest
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.containsPlaceholder
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.originalChinese
+- [检查4] 词典键未被静态引用（可能动态拼接）: misc.pleaseIdentifyTheContact
+- [检查4] 词典键未被静态引用（可能动态拼接）: misc.wechatContactRecognition
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.addFile
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.addFolder
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.aiChat
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.checkInStyleIconOnly
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.checkInStyleIconTextHorizontal
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.checkInStyleIconTextVertical
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.checkInStyleTextOnly
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToOpenA
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToStart
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataDashboard
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataTemplatesLegacy
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.extensionMessageReceived
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
@@ -99,6 +106,8 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.smallIcons
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.systemInfo
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.timeoutSeconds
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.today
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen

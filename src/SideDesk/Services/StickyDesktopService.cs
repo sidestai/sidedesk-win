@@ -32,8 +32,9 @@ public static class StickyDesktopService
     private sealed class Entry
     {
         public Window Window = null!;
-        public TextBox Editor = null!;
+        public Controls.RichNoteEditor Editor = null!;
         public StickyNote Note = null!;
+        public string LastContent = "";              // 最近一次加载/保存的 Markdown，Open 刷新时据此判是否需重载
         public Action Persist = static () => { };   // 写盘（ConfigManager.Save）
         public Action Unpinned = static () => { };  // 用户关窗 → 通知宿主取消钉选
         public DispatcherTimer? SaveTimer;
@@ -60,12 +61,13 @@ public static class StickyDesktopService
             exist.Persist = persist ?? exist.Persist;
             exist.Unpinned = unpinned ?? exist.Unpinned;
             exist.Note = note;
-            // 内容可能在别处（编辑浮窗）被改：同步到已开的桌面窗（程序回填，不触发脏标记）
+            // 内容可能在别处（编辑浮窗）被改：同步到已开的桌面窗（RichNoteEditor.Load 内部抑制 TextChanged，不脏标记）
             var content = note.Content ?? "";
-            if (exist.Editor.Text != content)
+            if (content != exist.LastContent)
             {
                 exist.SuppressText = true;
-                exist.Editor.Text = content;
+                exist.Editor.Load(content, note.Id);
+                exist.LastContent = content;
                 exist.SuppressText = false;
             }
             return;
@@ -129,48 +131,66 @@ public static class StickyDesktopService
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // 顶栏（拖动 + ✕）
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 编辑区
 
-        // === 顶栏：可拖动 + 右侧 ✕（点 ✕ = 取消钉选）===
+        // === 编辑区：原生富文本（Markdown ⇄ FlowDocument 所见即所得），改动同步回便签数据 ===
+        var editor = new Controls.RichNoteEditor("BrushStickyNoteText", null);
+        editor.Load(note.Content, note.Id);
+        Grid.SetRow(editor, 1);
+
+        // === 顶栏：可拖动；右侧从右到左 ✕ / 图钉 / 工具 / 搜索 ===
         var topBar = new Grid { Height = 24, Background = Brushes.Transparent };
         topBar.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.OriginalSource is Button) return;    // 点在 ✕ 上不拖动
+            if (IsWithinButton(e.OriginalSource as DependencyObject)) return;   // 点在按钮上不拖动
             if (e.LeftButton == MouseButtonState.Pressed) { try { win.DragMove(); } catch { } }
         };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 4, 0),
+        };
+        var searchBtn = BuildIconButton("search", Framework.Lang.T("common.search"), (_, _) => editor.SearchVisible = !editor.SearchVisible);
+        var toolsBtn = BuildIconButton("tools", Framework.Lang.T("common.tools"), (_, _) => editor.ToolbarVisible = !editor.ToolbarVisible);
+        Button pinBtn = null!;   // 先声明再赋值：初始化 lambda 需引用自身切换视觉（CS0841 规避）
+        pinBtn = BuildIconButton("pin", Framework.Lang.T("common.unpin"), (_, _) =>
+        {
+            win.Topmost = !win.Topmost;                 // 图钉＝切换置顶（不关窗）；✕ 才取消钉选并关窗
+            UpdatePinVisual(pinBtn, win.Topmost);
+        });
+        UpdatePinVisual(pinBtn, win.Topmost);
         var closeBtn = BuildCloseButton();
         closeBtn.Click += (_, _) => { try { win.Close(); } catch { } };   // Closed 回调负责通知宿主取消钉选
-        topBar.Children.Add(closeBtn);
+        buttons.Children.Add(searchBtn);
+        buttons.Children.Add(toolsBtn);
+        buttons.Children.Add(pinBtn);
+        buttons.Children.Add(closeBtn);
+        topBar.Children.Add(buttons);
         Grid.SetRow(topBar, 0);
-
-        // === 编辑区：可直接改内容，改动同步回便签数据 ===
-        var editor = new TextBox
-        {
-            Text = note.Content ?? "",
-            AcceptsReturn = true,
-            AcceptsTab = true,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            BorderThickness = new Thickness(0),
-            Background = Brushes.Transparent,
-            Padding = new Thickness(10, 2, 10, 10),
-            FontSize = Framework.AppSettings.Instance.FS(14),
-        };
-        editor.SetResourceReference(Control.ForegroundProperty, "BrushStickyNoteText");
-        editor.SetResourceReference(TextBox.CaretBrushProperty, "BrushStickyNoteText");
-        Grid.SetRow(editor, 1);
 
         grid.Children.Add(topBar);
         grid.Children.Add(editor);
         root.Child = grid;
         win.Content = root;
 
-        var entry = new Entry { Window = win, Editor = editor, Note = note, Persist = persist ?? (() => { }), Unpinned = unpinned ?? (() => { }) };
+        var entry = new Entry { Window = win, Editor = editor, Note = note, LastContent = note.Content ?? "", Persist = persist ?? (() => { }), Unpinned = unpinned ?? (() => { }) };
         _open[id] = entry;
 
         editor.TextChanged += (_, _) =>
         {
             if (entry.SuppressText) return;
-            entry.Note.Content = editor.Text;   // 数据即时同步（同一对象引用）
+            entry.Note.Content = editor.GetMarkdown();   // 数据即时同步（Markdown 存储口径）
+            entry.LastContent = entry.Note.Content;
             ScheduleSave(entry);
+        };
+        win.PreviewKeyDown += (_, e) =>
+        {
+            // 全局 Ctrl+F：无论焦点在窗内何处都唤起搜索条
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && e.Key == Key.F)
+            {
+                editor.SearchVisible = true;
+                e.Handled = true;
+            }
         };
         win.LocationChanged += (_, _) => { entry.Note.PinLeft = win.Left; entry.Note.PinTop = win.Top; ScheduleSave(entry); };
         win.SizeChanged += (_, _) => { entry.Note.PinWidth = win.Width; entry.Note.PinHeight = win.Height; ScheduleSave(entry); };
@@ -183,6 +203,61 @@ public static class StickyDesktopService
         };
 
         try { win.Show(); } catch (Exception ex) { Framework.RuntimeLog.Debug("StickyDesktop", $"打开桌面便签失败: {ex.Message}"); }
+    }
+
+    /// <summary>顶栏图标按钮：透明底 + 矢量图标（覆为便签专用前景色，黄底对比），悬停微高亮；去系统按钮 chrome。</summary>
+    private static Button BuildIconButton(string iconName, string tooltip, RoutedEventHandler onClick)
+    {
+        var icon = Controls.UiIcons.Create(iconName, 14);
+        icon.SetResourceReference(System.Windows.Shapes.Path.FillProperty, "BrushStickyNoteText");   // 覆盖默认 text.main → 便签文字色
+        var btn = new Button
+        {
+            Content = icon,
+            Width = 22,
+            Height = 20,
+            Margin = new Thickness(0, 0, 2, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            Cursor = Cursors.Hand,
+            Focusable = false,
+            ToolTip = tooltip,
+        };
+        var tpl = new ControlTemplate(typeof(Button));
+        var borderF = new FrameworkElementFactory(typeof(Border));
+        borderF.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        borderF.SetValue(Border.CornerRadiusProperty, ThemeTokens.Radius(4));
+        var presenterF = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenterF.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenterF.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+        borderF.AppendChild(presenterF);
+        tpl.VisualTree = borderF;
+        btn.Template = tpl;
+
+        btn.Click += onClick;
+        btn.MouseEnter += (_, _) => btn.SetResourceReference(Control.BackgroundProperty, "BrushStickyNoteBorder");
+        btn.MouseLeave += (_, _) => btn.Background = Brushes.Transparent;
+        return btn;
+    }
+
+    /// <summary>刷新图钉按钮视觉：置顶＝实色，取消置顶＝半透明；tooltip 随之切换。</summary>
+    private static void UpdatePinVisual(Button pinBtn, bool topmost)
+    {
+        if (pinBtn.Content is System.Windows.Shapes.Path icon) icon.Opacity = topmost ? 1.0 : 0.4;
+        pinBtn.ToolTip = Framework.Lang.T(topmost ? "common.unpin" : "common.pin");
+    }
+
+    /// <summary>沿可视树上溯，判断事件源是否落在某个 Button 内（顶栏拖动时据此跳过按钮）。</summary>
+    private static bool IsWithinButton(DependencyObject? src)
+    {
+        try
+        {
+            for (var d = src; d != null; d = VisualTreeHelper.GetParent(d))
+                if (d is Button) return true;
+        }
+        catch { }
+        return false;
     }
 
     /// <summary>顶栏 ✕ 按钮：去默认外观、悬停微高亮（走主题资源键，不写死颜色）。</summary>

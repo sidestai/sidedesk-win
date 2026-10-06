@@ -206,4 +206,33 @@ public class MarkdownFlowRendererTests
                 Assert.DoesNotContain(banned, allText);
         });
     }
+
+    [Fact]
+    public void 折叠块_成带DetailsState的Section()
+    {
+        RunOnSta(() =>
+        {
+            var doc = Doc("<details>\n<summary>标题</summary>\n\n正文一行\n\n</details>\n");
+            var section = doc.Blocks.OfType<Section>().First();
+            var state = Assert.IsType<DetailsState>(section.Tag);
+            Assert.False(state.Open);                       // 无 open 属性 → 折叠态
+            Assert.NotNull(state.Summary);
+            Assert.NotEmpty(state.Hidden);                  // 折叠：正文暂存 Hidden（不在可视树）
+            Assert.Equal(2, section.BorderThickness.Left);  // 左边框 2（区别于引用块的 3）
+        });
+    }
+
+    [Fact]
+    public void 折叠块open_正文进Section而非Hidden()
+    {
+        RunOnSta(() =>
+        {
+            var doc = Doc("<details open>\n<summary>S</summary>\n\nbody\n\n</details>\n");
+            var section = doc.Blocks.OfType<Section>().First();
+            var state = (DetailsState)section.Tag;
+            Assert.True(state.Open);
+            Assert.Empty(state.Hidden);                     // 展开：正文在 Section.Blocks
+            Assert.True(section.Blocks.Count >= 2);         // 摘要段 + 正文段
+        });
+    }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -14,8 +15,12 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using MdBlock = Markdig.Syntax.Block;
 using MdInline = Markdig.Syntax.Inlines.Inline;
+using WBlock = System.Windows.Documents.Block;
 
 namespace SideDesk.Services;
+
+/// <summary>块级结构标记（挂在 <see cref="System.Windows.Documents.Block.Tag"/>）：供 <c>FlowDocumentMarkdownWriter</c> 无损回写还原标题级别 / 围栏语言 / 引用 / 分割线 / 列表有序性。渲染视觉不读它，纯元数据（对 #349 只读预览惰性无副作用）。</summary>
+internal sealed record FlowBlockMeta(string Kind, int Level = 0, string? Info = null);
 
 /// <summary>
 /// Markdig AST → WPF FlowDocument（#349 便签/记事 Markdown 预览去 WebView2）：
@@ -35,6 +40,12 @@ public static class MarkdownFlowRenderer
 
     /// <summary>mermaid 占位容器的 Tag 前缀（控制层据此找到并异步填图）</summary>
     internal const string MermaidTagPrefix = "mermaid:";
+
+    /// <summary>行内公式容器的 Tag 前缀：挂原始 TeX，供 <c>FlowDocumentMarkdownWriter</c> 回写还原 <c>$…$</c>（防存量便签公式经 WYSIWYG 编辑存盘丢失）。</summary>
+    internal const string MathTagPrefix = "math:";
+
+    /// <summary>等宽字体族（代码块 / 行内代码）；<c>FlowDocumentMarkdownWriter</c> 据此把行内代码回写为反引号。值与既有字面量一致，视觉零变。</summary>
+    internal const string MonospaceFamily = "Consolas, Courier New, monospace";
 
     private static MarkdownPipeline BuildPipeline() =>
         new MarkdownPipelineBuilder()
@@ -58,7 +69,10 @@ public static class MarkdownFlowRenderer
 
         try
         {
-            var md = Markdown.Parse(markdown, Pipeline);
+            // 折叠块 <details> 先整段抽出换成占位符（规避 Markdig 把它按空行拆成兄弟块），正文回调递归解析
+            ctx.DetailsBody = bodyMd => ParseBodyBlocks(bodyMd, ctx);
+            var preprocessed = DetailsBlock.Extract(markdown, ctx.Details);
+            var md = Markdown.Parse(preprocessed, Pipeline);
             foreach (var block in md)
                 AppendBlock(block, doc.Blocks, ctx);
         }
@@ -85,7 +99,10 @@ public static class MarkdownFlowRenderer
                 target.Add(MakeHeading(h, ctx));
                 break;
             case ParagraphBlock p:
-                target.Add(MakeParagraph(p, ctx));
+                if (TryMakeDetails(p, ctx, out var details))
+                    target.Add(details!);
+                else
+                    target.Add(MakeParagraph(p, ctx));
                 break;
             case ListBlock list:
                 target.Add(MakeList(list, ctx));
@@ -125,6 +142,7 @@ public static class MarkdownFlowRenderer
             FontWeight = level <= 3 ? FontWeights.Bold : FontWeights.SemiBold,
             Foreground = ctx.FgBrush,
             Margin = new Thickness(0, level <= 2 ? 10 : 6, 0, 4),
+            Tag = new FlowBlockMeta("h", Level: level),
         };
         AppendInlines(h.Inline, p.Inlines, ctx);
         return p;
@@ -141,6 +159,36 @@ public static class MarkdownFlowRenderer
         return para;
     }
 
+    /// <summary>段落若是 details 占位符（独占一段的单字面量）→ 构建折叠块 Section（正文递归解析）。</summary>
+    private static bool TryMakeDetails(ParagraphBlock p, RenderContext ctx, out Section? section)
+    {
+        section = null;
+        if (ctx.DetailsBody == null || ctx.Details.Count == 0) return false;
+        var container = p.Inline;
+        if (container == null) return false;
+        string? text = string.Empty;
+        for (var child = container.FirstChild; child != null; child = child.NextSibling)
+        {
+            if (child is LiteralInline li) text += li.Content.ToString();
+            else { text = null; break; }   // 含非字面量（强调 / 链接等）→ 不是占位符
+        }
+        if (!DetailsBlock.TryGetIndex(text, out var di) || di >= ctx.Details.Count) return false;
+        section = DetailsBlock.Render(ctx.Details[di], ctx, ctx.DetailsBody);
+        return true;
+    }
+
+    /// <summary>把折叠块正文 markdown 解析成 FlowDocument 块（复用同一 Pipeline 与 AppendBlock）。</summary>
+    private static List<WBlock> ParseBodyBlocks(string bodyMd, RenderContext ctx)
+    {
+        var list = new List<WBlock>();
+        if (string.IsNullOrWhiteSpace(bodyMd)) return list;
+        var scratch = new FlowDocument();
+        foreach (var b in Markdown.Parse(bodyMd, Pipeline))
+            AppendBlock(b, scratch.Blocks, ctx);
+        foreach (var b in new List<WBlock>(scratch.Blocks)) { scratch.Blocks.Remove(b); list.Add(b); }
+        return list;
+    }
+
     private static List MakeList(ListBlock list, RenderContext ctx)
     {
         var wpfList = new List
@@ -150,6 +198,7 @@ public static class MarkdownFlowRenderer
             Foreground = ctx.FgBrush,
         };
         wpfList.MarkerStyle = list.IsOrdered ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc;
+        wpfList.Tag = new FlowBlockMeta(list.IsOrdered ? "ol" : "ul");   // 回写靠此判有序性（比 MarkerStyle 引用比较稳）
         if (list.IsOrdered && int.TryParse(list.OrderedStart, out var start) && start > 1)
             wpfList.StartIndex = start;
 
@@ -173,6 +222,7 @@ public static class MarkdownFlowRenderer
             BorderThickness = new Thickness(3, 0, 0, 0),
             BorderBrush = ctx.AccentBrush ?? Brushes.Gray,
             Foreground = ctx.SecBrush,
+            Tag = new FlowBlockMeta("quote"),
         };
         foreach (var child in q)
             AppendBlock(child, section.Blocks, ctx);
@@ -182,14 +232,16 @@ public static class MarkdownFlowRenderer
     private static Paragraph MakeCodeBlock(CodeBlock code, RenderContext ctx)
     {
         var text = code.Lines.ToString();
+        var info = code is FencedCodeBlock fenced ? fenced.Info?.ToString()?.Trim() : null;
         var p = new Paragraph(new Run(text))
         {
-            FontFamily = new FontFamily("Consolas, Courier New, monospace"),
+            FontFamily = new FontFamily(MonospaceFamily),
             FontSize = ctx.FontSize * 0.88,
             Foreground = ctx.FgBrush,
             Background = ctx.CodeBgBrush,
             Padding = new Thickness(8, 6, 8, 6),
             Margin = new Thickness(0, 4, 0, 6),
+            Tag = new FlowBlockMeta("code", Info: string.IsNullOrEmpty(info) ? null : info),
         };
         return p;
     }
@@ -223,7 +275,7 @@ public static class MarkdownFlowRenderer
             Opacity = 0.5,
             Margin = new Thickness(0, 6, 0, 6),
         };
-        return new BlockUIContainer(line);
+        return new BlockUIContainer(line) { Tag = new FlowBlockMeta("hr") };
     }
 
     private static System.Windows.Documents.Table MakeTable(Markdig.Extensions.Tables.Table table, RenderContext ctx)
@@ -304,7 +356,7 @@ public static class MarkdownFlowRenderer
             case CodeInline code:
                 target.Add(new Run(code.Content)
                 {
-                    FontFamily = new FontFamily("Consolas, Courier New, monospace"),
+                    FontFamily = new FontFamily(MonospaceFamily),
                     FontSize = ctx.FontSize * 0.88,
                     Foreground = ctx.FgBrush,
                     Background = ctx.CodeBgBrush,
@@ -323,9 +375,13 @@ public static class MarkdownFlowRenderer
                 target.Add(new LineBreak());
                 break;
             case MathInline math:
-                var mathInl = MathFlowRenderer.RenderInline(math.Content.ToString(), ctx.FontSize, ctx.FgBrush);
-                target.Add(mathInl ?? MathFlowRenderer.MakeFallbackInline(math.Content.ToString(), ctx.FontSize, ctx.MutedBrush));
+            {
+                var tex = math.Content.ToString();
+                var mathInl = MathFlowRenderer.RenderInline(tex, ctx.FontSize, ctx.FgBrush);
+                if (mathInl is InlineUIContainer miuc) miuc.Tag = MathTagPrefix + tex;   // 挂 TeX 供回写还原（增量挂标签，同 FlowBlockMeta）
+                target.Add(mathInl ?? MathFlowRenderer.MakeFallbackInline(tex, ctx.FontSize, ctx.MutedBrush));
                 break;
+            }
             case HtmlInline html:
                 target.Add(new Run(html.Tag) { Foreground = ctx.MutedBrush });
                 break;
@@ -411,7 +467,11 @@ public static class MarkdownFlowRenderer
             img = null;
         }
 
-        if (img != null) target.Add(new InlineUIContainer(img) { BaselineAlignment = BaselineAlignment.Bottom });
+        if (img != null)
+        {
+            img.Tag = url;   // canonical markdown url，供 FlowDocumentMarkdownWriter 回写 ![](url)
+            target.Add(new InlineUIContainer(img) { BaselineAlignment = BaselineAlignment.Bottom });
+        }
         else if (!string.IsNullOrEmpty(alt)) target.Add(new Run(alt) { Foreground = ctx.MutedBrush });
     }
 
@@ -499,6 +559,11 @@ internal sealed class RenderContext
     public SolidColorBrush? BorderBrush;
     public SolidColorBrush? CodeBgBrush;
     public SolidColorBrush? TableHeadBrush;
+
+    /// <summary>折叠块捕获（<see cref="DetailsBlock.Extract"/> 填）；占位符段落据此还原。</summary>
+    public List<DetailsCapture> Details = new();
+    /// <summary>把折叠块正文 markdown 转成 FlowDocument 块（渲染器注入，递归解析用）。</summary>
+    public Func<string, List<WBlock>>? DetailsBody;
 
     public static RenderContext Create()
     {
