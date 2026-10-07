@@ -975,6 +975,12 @@
       "docRef": "docs/plugins.md"
     },
     {
+      "name": "PluginTheme",
+      "file": "src/SideDesk/Services/Plugins/PluginTheme.cs",
+      "summary": "DLL 插件主题契约门面：Bind/GetBrush/FontSize/Radius/Style 按 tokens.v1.json 语义 token 取宿主视觉值，Bind 走动态引用随换肤实时生效",
+      "docRef": "docs/plugins.md"
+    },
+    {
       "name": "ModelMarketCatalog",
       "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
       "summary": "模型市场目录信封（= model-market.json 同构）：条目含 TTFT/吞吐/价格/跑分；Parse/Filter/Sort 纯函数（缺失值沉底）",
@@ -1020,6 +1026,7 @@
       "name": "AgentToolMarketService",
       "file": "src/SideDesk/Services/Market/AgentToolMarketService.cs",
       "summary": "Agent 工具市场目录四层加载链（同模型市场口径，缓存/端点独立）：未过期缓存→远程 /api/agent-tool-market/list→过期缓存→随包 resources/agent-tool-market.json；探测只读 PATH（不动 EnvScanService.ToolTable），npm 安装委托 AgentCliInstaller",
+
       "docRef": "docs/plugins.md"
     },
     {
@@ -1980,6 +1987,11 @@
       "name": "ADR-0029",
       "file": "docs/decisions/0029-sticky-native-richtext.md",
       "summary": "便签渲染去 WebView2 改 WPF 原生 RichTextBox/FlowDocument 所见即所得，存储仍是 Markdown（StickyNote.Content 与 DB schema 不动）：载入 MarkdownFlowRenderer.ToFlowDocument、回写 FlowDocumentMarkdownWriter.Write，块级结构挂 Block.Tag(FlowBlockMeta)、折叠块挂 Section.Tag(DetailsState)。本期 #356 落地黄色桌面便签 StickyDesktopService（RichNoteEditor + 顶栏图钉/工具条[粗体/图片/折叠]/窗内搜索 + <details> 折叠块）；深色编辑器 StickyNotePanel 原生化与其 WebView 预览路径删除为后续项，本期未执行"
+    },
+    {
+      "name": "ADR-0030",
+      "file": "docs/decisions/0030-plugin-theme-contract.md",
+      "summary": "插件主题契约双通道：native DLL 经 PluginTheme.Bind（SetResourceReference 动态引用）/GetBrush/FontSize/Radius/Style 取宿主视觉值，HTML 经宿主注入 --sd-* CSS 变量；两侧共用 tokens.v1.json 语义词汇表，未知 token 静默回落兼容旧宿主；SystemCleaner 为参考实现（#362 native 侧落地，#364 HTML 侧落地）"
     }
   ],
   "resources": {

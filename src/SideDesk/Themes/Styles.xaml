@@ -53,6 +53,10 @@
     <SolidColorBrush x:Key="BrushCountdownRunning" Color="#FF8C00" />
     <SolidColorBrush x:Key="BrushCountdownReady" Color="#2EA043" />
     <SolidColorBrush x:Key="BrushCountdownFinished" Color="#FF4500" />
+    <!-- 通用状态成功/危险色（issue #362 插件主题契约）：进度条/结果提示等「状态良好 / 超限告警」
+         语义位。色值取 ADR-0007 的 Codex 色阶令牌 green/red，深浅主题下保持不变（常量段的既有语义）。 -->
+    <SolidColorBrush x:Key="BrushStatusSuccess" Color="#40C977" />
+    <SolidColorBrush x:Key="BrushStatusDanger" Color="#FA423E" />
 
     <CornerRadius x:Key="CornerRadiusSmall">4</CornerRadius>
     <CornerRadius x:Key="CornerRadiusMedium">6</CornerRadius>
