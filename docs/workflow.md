@@ -121,6 +121,7 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
 | 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |
 | 插件系统 | `docs/plugins.md` + `docs/html-plugin-spec.md` |
+| 统一命令总线（`Services/Commands/*`、`ModuleCommandRouter`、`HtmlPluginCommandBridge`、sd CLI `src/sd/`） | `docs/decisions/0031-command-bus.md` + `docs/plugins.md` 命令注册节 + `docs/html-plugin-spec.md` §6.6 |
 | AppBar/窗口行为（全屏让位/停靠/热键） | `docs/architecture.md`（分层）+ 如涉日志则同步 `docs/observability.md` |
 | 日志观测/埋点变化 | `docs/observability.md` |
 | UI 层写法（ViewModel / 绑定 / 对话框 / 组件化迁移） | `docs/ui-componentization.md` |

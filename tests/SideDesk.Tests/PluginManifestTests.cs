@@ -24,7 +24,7 @@ public class PluginManifestTests
     private static readonly string[] LegacyEmojiIcons = { "⏰", "👋", "🌐", "🧹" };
 
     /// <summary>宿主当前支持的权限 token（与 HtmlPluginAiBridge.HasPermission 同源，扩权时同步）</summary>
-    private static readonly string[] KnownPermissions = { "ai" };
+    private static readonly string[] KnownPermissions = { "ai", "commands" };
 
     private const int SupportedApiVersion = 1;
 

@@ -47,13 +47,14 @@ jobs:
     runs-on: [self-hosted, Windows, win-ci]
     timeout-minutes: 60
     steps:
-      # 出口自选（#115）：直连 vs 代理赛马，谁通写入 GITHUB_ENV
-      - name: 出口自选（直连 vs 代理赛马）
+      # 出口自选（#115）：直连 vs 代理赛马，谁通写入 GITHUB_ENV。
+      # HTTPS 断而 api.github.com 通时降级为警告继续（checkout 可走 API 通道），不硬杀。
+      - name: 出口自选（直连 vs 代理赛马 + API 降级）
         if: runner.environment == 'self-hosted'
         run: |
           $ErrorActionPreference = 'Continue'
-          $url = 'https://github.com/octocat/Hello-World.git'
           function Test-GitRoute([string]$label, [string]$proxyArg) {
+            $url = 'https://github.com/octocat/Hello-World.git'
             Remove-Item "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue
             if ($proxyArg) {
               $p = Start-Process git -ArgumentList '-c', "http.proxy=$proxyArg", 'ls-remote', $url, 'HEAD' -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
@@ -72,7 +73,20 @@ jobs:
           } elseif ($directOk) {
             "HTTPS_PROXY=" >> $env:GITHUB_ENV; "HTTP_PROXY=" >> $env:GITHUB_ENV; "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
           } else {
-            Write-Host '::error::直连与代理均不通'; exit 1
+            # git HTTPS 均断——探测 api.github.com（国内通常可达，checkout 可走 API 通道）
+            $apiOk = $false
+            try {
+              $r = Invoke-RestMethod -Uri 'https://api.github.com/zen' -TimeoutSec 10
+              $apiOk = $true
+              Write-Host '  api.github.com => 通'
+            } catch { Write-Host '  api.github.com => 失败' }
+            if ($apiOk) {
+              "HTTPS_PROXY=" >> $env:GITHUB_ENV; "HTTP_PROXY=" >> $env:GITHUB_ENV
+              Write-Host '::warning::git HTTPS 通道断但 api.github.com 可达——checkout 将自行尝试（可能走 API），失败请重跑本 job'
+            } else {
+              Write-Host '::error::git 与 API 均不通——本机网络完全离线'
+              exit 1
+            }
           }
 
       - uses: actions/checkout@v7

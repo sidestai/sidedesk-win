@@ -95,6 +95,9 @@ public class ModuleRuntimePoolTests : IDisposable
 
         public event Action<string, System.Text.Json.JsonElement?>? EventReceived;
         public event Action<ModuleRuntimeFault>? Faulted;
+#pragma warning disable CS0067 // 测试替身不触发命令声明（接口成员必须实现）
+        public event Action<IReadOnlyList<ModuleCommandDecl>>? CommandsDeclared;
+#pragma warning restore CS0067
 
         public Task StartAsync(int handshakeTimeoutMs = 5000)
         {
