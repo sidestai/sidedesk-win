@@ -39,6 +39,8 @@ public class RichNoteEditor : Grid
     private readonly StackPanel _toolsRow;    // 工具条容器（粗体 / 图片 / 折叠块）
     private readonly Grid _searchRow;         // 搜索条容器（b6 填充输入框与上/下一个）
     private readonly string _foregroundKey;   // 正文前景资源键：渲染文档 / 折叠块取色同源（黄便签=BrushStickyNoteText）
+    private readonly string _fieldBgKey;      // 输入字段（搜索框）背景资源键（黄便签=白）
+    private readonly string _fieldBorderKey;  // 输入字段边框 / 工具按钮悬停底资源键（黄便签=棕黄）
     private Button? _boldBtn;
     private Button? _imageBtn;
     private Button? _collapseBtn;
@@ -55,9 +57,14 @@ public class RichNoteEditor : Grid
 
     /// <param name="foregroundKey">正文 / 插入符前景的主题资源键（如 BrushStickyNoteText、BrushTextMain）</param>
     /// <param name="backgroundKey">编辑器背景的主题资源键（如 BrushStickyNoteBG、BrushInputBG）；null → 透明（由宿主底色透出）</param>
-    public RichNoteEditor(string foregroundKey, string? backgroundKey = null)
+    /// <param name="fieldBackgroundKey">输入字段（搜索框）背景资源键；null → BrushInputBG（深色编辑器）</param>
+    /// <param name="fieldBorderKey">输入字段边框与工具按钮悬停底资源键；null → BrushBorder（深色编辑器）</param>
+    public RichNoteEditor(string foregroundKey, string? backgroundKey = null,
+        string? fieldBackgroundKey = null, string? fieldBorderKey = null)
     {
         _foregroundKey = foregroundKey;
+        _fieldBgKey = fieldBackgroundKey ?? "BrushInputBG";
+        _fieldBorderKey = fieldBorderKey ?? "BrushBorder";
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                        // 工具条（默认隐藏，宿主「工具」按钮切换）
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                        // 搜索条（默认隐藏，宿主「搜索」按钮 / Ctrl+F 切换）
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });   // 编辑区
@@ -187,12 +194,15 @@ public class RichNoteEditor : Grid
         if (_imageBtn != null) _imageBtn.IsEnabled = _rtb.Document != null;
     }
 
-    /// <summary>工具条按钮：透明底 + 矢量图标，悬停微高亮（走主题资源键，不写死颜色 / 圆角 / 字号）。</summary>
-    private static Button BuildToolButton(string iconName, string tooltip, RoutedEventHandler onClick)
+    /// <summary>工具条按钮：透明底 + 矢量图标，悬停微高亮（走主题资源键，不写死颜色 / 圆角 / 字号）。
+    /// 图标填色随 <see cref="_foregroundKey"/>（黄便签=棕黄）而非主题 text.main，否则浅黄底上白图标不可见。</summary>
+    private Button BuildToolButton(string iconName, string tooltip, RoutedEventHandler onClick)
     {
+        var icon = UiIcons.Create(iconName, 16);
+        icon.SetResourceReference(System.Windows.Shapes.Path.FillProperty, _foregroundKey);
         var btn = new Button
         {
-            Content = UiIcons.Create(iconName, 16, "text.main"),
+            Content = icon,
             Width = 26,
             Height = 24,
             Margin = new Thickness(0, 0, 4, 0),
@@ -216,7 +226,7 @@ public class RichNoteEditor : Grid
         btn.Template = tpl;
 
         btn.Click += onClick;
-        btn.MouseEnter += (_, _) => btn.SetResourceReference(Control.BackgroundProperty, "BrushBorder");
+        btn.MouseEnter += (_, _) => btn.SetResourceReference(Control.BackgroundProperty, _fieldBorderKey);
         btn.MouseLeave += (_, _) => btn.Background = Brushes.Transparent;
         return btn;
     }
@@ -327,8 +337,8 @@ public class RichNoteEditor : Grid
             FontSize = UiTokens.Font("body", 12),
             ToolTip = Framework.Lang.T("common.search"),
         };
-        _searchInput.SetResourceReference(Control.BackgroundProperty, "BrushInputBG");
-        _searchInput.SetResourceReference(Control.BorderBrushProperty, "BrushBorder");
+        _searchInput.SetResourceReference(Control.BackgroundProperty, _fieldBgKey);
+        _searchInput.SetResourceReference(Control.BorderBrushProperty, _fieldBorderKey);
         _searchInput.SetResourceReference(Control.ForegroundProperty, foregroundKey);
         _searchInput.SetResourceReference(TextBox.CaretBrushProperty, foregroundKey);
         _searchInput.TextChanged += (_, _) => RunSearch();

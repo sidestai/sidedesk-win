@@ -132,7 +132,7 @@ public static class StickyDesktopService
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 编辑区
 
         // === 编辑区：原生富文本（Markdown ⇄ FlowDocument 所见即所得），改动同步回便签数据 ===
-        var editor = new Controls.RichNoteEditor("BrushStickyNoteText", null);
+        var editor = new Controls.RichNoteEditor("BrushStickyNoteText", null, "BrushStickyNoteFieldBG", "BrushStickyNoteBorder");
         editor.Load(note.Content, note.Id);
         Grid.SetRow(editor, 1);
 
