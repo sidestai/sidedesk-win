@@ -13,7 +13,7 @@
 
         <!-- 标题栏 -->
         <Border Grid.Row="0" Background="#181825" Padding="12,8">
-            <TextBlock x:Name="txtTitle" Text="{l:T market.pluginTestRun}" FontSize="14"
+            <TextBlock x:Name="txtTitle" Text="{l:T market.pluginTestRun}" FontSize="{DynamicResource FontSizeNormalPlus}"
                        Foreground="#CDD6F4" FontWeight="Bold"/>
         </Border>
 
@@ -21,7 +21,7 @@
         <Border Grid.Row="1" x:Name="pluginContainer" Margin="8"
                 Background="#1E1E2E" CornerRadius="{DynamicResource CornerRadiusLarge}">
             <TextBlock x:Name="txtPlaceholder" Text="{l:T market.loadingPlugins}"
-                       Foreground="#6C7086" FontSize="13"
+                       Foreground="#6C7086" FontSize="{DynamicResource FontSizeNormal}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
     </Grid>

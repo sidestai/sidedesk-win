@@ -10,10 +10,12 @@ namespace SideDesk.Services;
 /// <summary>
 /// agent CLI 兜底安装器（#164 / ADR-0024）：把「未找到编码工具」这条死路接上一条修路的路。
 /// <para>
-/// 三条硬边界，改动前请先读 ADR-0024：
-/// ① 只装 claude（npm 全局包 <see cref="PackageName"/>），qoder/trae 没有可脚本化的官方入口，不代为发明安装协议；
+/// 四条硬边界（①于 2026-10-07 随 #370 工具市场放宽，其余三条不变，改动前请先读 ADR-0024）：
+/// ① 只装**清单声明的 npm 包**（工具市场 agent-tool-market.json 的 install.kind=npm 条目 +
+/// <see cref="PackageName"/> 兜底场景），qoder/trae 等 GUI 安装器没有可脚本化的官方入口，不代为发明安装协议；
 /// ② 只在用户显式点击后执行——绝不静默安装、绝不在启动/开机时自动装；按钮文案与通知正文都写明将要执行的命令；
-/// ③ 不改 npm registry、不做包完整性校验（npm 自身的 integrity 就是来源保证）。
+/// ③ 不改 npm registry、不做包完整性校验（npm 自身的 integrity 就是来源保证）；
+/// ④ install.kind=pip 的包 v1 按 manual 处理（仅官网引导），不代跑 pip。
 /// </para>
 /// 失败面：回报命令与退出码，且**不改变原有兜底**（文本仍在剪贴板里，不丢）。
 /// </summary>
@@ -88,33 +90,53 @@ public static class AgentCliInstaller
         return EnvScanService.ResolveOnPath(dirs, new[] { "npm.cmd", "npm" });
     }
 
-    /// <summary>构造 npm 参数（实际执行用）</summary>
-    public static string BuildArguments() => $"install -g {PackageName}";
+    /// <summary>构造 npm 参数（实际执行用；包名参数化供工具市场复用）</summary>
+    public static string BuildArguments() => BuildArguments(PackageName);
+
+    /// <summary>构造指定包的 npm 全局安装参数</summary>
+    public static string BuildArguments(string package) => $"install -g {package}";
 
     /// <summary>
     /// 构造给人看的完整命令行。按钮文案与真实执行共用这一串，避免"说的"和"做的"漂移。
     /// </summary>
-    public static string BuildCommandLine(string npmPath) => $"\"{npmPath}\" {BuildArguments()}";
+    public static string BuildCommandLine(string npmPath) => BuildCommandLine(npmPath, BuildArguments());
+
+    /// <summary>构造给人看的完整命令行（显式参数版，工具市场展示与执行共用）</summary>
+    public static string BuildCommandLine(string npmPath, string arguments) => $"\"{npmPath}\" {arguments}";
 
     /// <summary>
-    /// 执行一次安装（不含通知）。npm 缺失时返回 <see cref="ExitCodeNoNpm"/>，命令串为空——
+    /// 执行一次 npm 全局安装（不含通知）。npm 缺失时返回 <see cref="ExitCodeNoNpm"/>，命令串为空——
     /// 因为命令无从构造，此时报"没找到 npm"比报一条拼不出来的命令更诚实。
     /// </summary>
     /// <param name="runner">进程执行接缝；默认跑真实 npm</param>
     /// <param name="pathDirs">PATH 目录；默认取进程环境变量（测试注入用）</param>
-    public static async Task<InstallResult> InstallClaudeAsync(
+    public static Task<InstallResult> InstallClaudeAsync(
+        CliRunner? runner = null,
+        IEnumerable<string>? pathDirs = null)
+        => InstallPackageAsync(PackageName, runner, pathDirs);
+
+    /// <summary>
+    /// 安装任意 npm 全局包（工具市场入口，#370）：与 claude 兜底同一套超时/日志/失败面约定，
+    /// 区别仅在包名。调用方负责"用户显式点击 + 展示真实命令"的前置确认。
+    /// </summary>
+    public static async Task<InstallResult> InstallPackageAsync(
+        string package,
         CliRunner? runner = null,
         IEnumerable<string>? pathDirs = null)
     {
+        if (string.IsNullOrWhiteSpace(package))
+            throw new ArgumentException("包名不能为空", nameof(package));
+
         runner ??= RunAsync;
         var npm = FindNpm(pathDirs);
         if (npm == null) return new InstallResult(false, ExitCodeNoNpm, "", "");
 
-        var command = BuildCommandLine(npm);
+        var arguments = BuildArguments(package);
+        var command = BuildCommandLine(npm, arguments);
         RuntimeLog.Info("AgentInstall", "start: " + command);
         try
         {
-            var outcome = await runner(npm, BuildArguments()).ConfigureAwait(false);
+            var outcome = await runner(npm, arguments).ConfigureAwait(false);
             RuntimeLog.Info("AgentInstall", $"exit={outcome.ExitCode}");
             if (!string.IsNullOrWhiteSpace(outcome.Output))
                 RuntimeLog.Debug("AgentInstall", outcome.Output);

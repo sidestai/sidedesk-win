@@ -11,7 +11,7 @@
     <!-- 报告单行的呈现规则：语义标志 → 字重/间距/前景色，集中在模板里改样式 -->
     <controls:ThemedWindow.Resources>
         <DataTemplate x:Key="ReportLineTemplate" DataType="{x:Type vm:EnvScanLine}">
-            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12">
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="{DynamicResource FontSizeSmallPlus}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />

@@ -4,6 +4,22 @@
 
 参考实现（照抄它即可）：`src/SideDesk/Views/EnvScanWindow.xaml` + `src/SideDesk/Views/EnvScanWindow.xaml.cs` + `src/SideDesk/ViewModels/EnvScanViewModel.cs`。
 
+## UI 目录职责边界（新界面落点速查，#390）
+
+四个 UI 目录各管一类界面单元，新类型按下表判定落点：
+
+| 目录 | 定位 | 典型对象 | 判定 |
+|---|---|---|---|
+| `Views/` | 与设置/业务流程绑定的界面单元 | 设置页（`XxxSettingsPage`）、对话框（`XxxDialog`）、业务子窗口（`AddWindowDialog`、`BaiduPanWindow`） | 随某条用户流程打开/关闭的页、对话框、子窗口 |
+| `Windows/` | 宿主级独立窗口 | `MarketWindow`、`NotificationCenterWindow`、`AIChatWebWindow`（WebView2 壳） | 有独立入口（托盘/热键/市场直接唤起）、不隶属任何设置流程 |
+| `UI/` | 卡片域（数据看板子系统） | `CardCatalog`、`Yaml/Cards/*Source` 声明式卡片源 | 数据看板卡片及其数据源 |
+| `Controls/` | 挂在侧栏的可复用面板控件 | `NativeModePanel`、`SidebarPanel`、`StickyNotePanel` | 嵌入 MainWindow 侧栏的模块面板 |
+
+边界判定两条：
+
+- "业务子窗口 vs 宿主窗口"拿不准时：只能从某流程内打开 → `Views/`；有独立唤起入口 → `Windows/`。
+- 巨类（App / SettingsWindow / MainWindow）改动拆 partial 留在原处（红线 8），不另开目录。
+
 ## 分工
 
 | 层 | 职责 | 不做什么 |

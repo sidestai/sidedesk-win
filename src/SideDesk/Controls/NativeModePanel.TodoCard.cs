@@ -72,7 +72,7 @@ public partial class NativeModePanel
     /// <summary>一行待办的宿主行为：勾选落库与重绘、点击开详情、右键菜单（删除 / 隐藏外框）</summary>
     private void WireTodoRow(PanelItem item, TodoItem todo, FrameworkElement row, CheckBox check, FrameworkElement textHost)
     {
-        check.Style = GetTodoCheckBoxStyle();   // 样式键留在主文件（新文件主题耦合额度为 0）
+        ApplyTodoCheckBoxStyle(check);   // 样式键留在主文件（新文件主题耦合额度为 0）
         check.Checked += (_, _) => SetTodoDone(item, todo, done: true);
         check.Unchecked += (_, _) => SetTodoDone(item, todo, done: false);
 

@@ -23,11 +23,9 @@ public partial class ExtensionEditorWindow
         var tb = new Emoji.Wpf.TextBlock
         {
             Text = Framework.Lang.T(textKey),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
             FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
             Margin = new Thickness(0, 0, 0, 12)
-        };
+        }.Res(Control.FontSizeProperty, "FontSizeSubtitle").Res(Control.ForegroundProperty, "BrushTextMain");
         var icon = UiIcons.Create(iconName, 16);
         icon.Margin = new Thickness(0, 0, 6, 0);
         tb.Inlines.InsertBefore(tb.Inlines.FirstInline, new InlineUIContainer(icon) { BaselineAlignment = BaselineAlignment.Center });
@@ -83,21 +81,17 @@ public partial class ExtensionEditorWindow
     private Emoji.Wpf.TextBlock MakeLabel(string text) => new Emoji.Wpf.TextBlock
     {
         Text = text,
-        FontSize = (double)FindResource("FontSizeNormal"),
-        Foreground = (Brush)FindResource("BrushTextMain"),
         Margin = new Thickness(0, 0, 0, 6)
-    };
+    }.Res(Control.FontSizeProperty, "FontSizeNormal").Res(Control.ForegroundProperty, "BrushTextMain");
 
     private TextBox MakeInput(string initial = "") => new TextBox
     {
         Text = initial,
-        Style = (Style)FindResource("GlobalTextBoxStyle")
-    };
+    }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
 
     private TextBox MakeMultilineInput(string initial = "", double minHeight = 80) => new TextBox
     {
         Text = initial,
-        Style = (Style)FindResource("GlobalTextBoxStyle"),
         AcceptsReturn = true,
         TextWrapping = TextWrapping.Wrap,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -105,11 +99,11 @@ public partial class ExtensionEditorWindow
         // 覆盖样式的垂直居中，多行文本从顶部开始显示；上下内边距留白避免贴边（模板把 Padding 用作内容 Margin）
         VerticalContentAlignment = VerticalAlignment.Top,
         Padding = new Thickness(6, 8, 6, 8)
-    };
+    }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
 
     private ComboBox MakeCombo(params string[] items)
     {
-        var combo = new ComboBox { Style = (Style)FindResource("GlobalComboBoxStyle") };
+        var combo = new ComboBox {  }.Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
         foreach (var item in items) combo.Items.Add(item);
         if (items.Length > 0) combo.SelectedIndex = 0;
         return combo;
@@ -118,7 +112,7 @@ public partial class ExtensionEditorWindow
     private static TextBlock MakeHint(string text) => new TextBlock
     {
         Text = text,
-        FontSize = 11,
+        FontSize = Services.ThemeTokens.FontSize(11),
         Foreground = Brushes.Gray,
         Margin = new Thickness(0, 4, 0, 0),
         TextWrapping = TextWrapping.Wrap
@@ -128,9 +122,8 @@ public partial class ExtensionEditorWindow
     {
         Content = content,
         Padding = new Thickness(10, 4, 10, 4),
-        Style = (Style)FindResource("GhostButtonStyle"),
         HorizontalAlignment = HorizontalAlignment.Left
-    };
+    }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
 
     /// <summary>按键录制输入框：只读，聚焦后按下组合键即录入，禁止普通输入与文本选择</summary>
     private TextBox MakeKeyCaptureBox(string initial = "")
@@ -213,10 +206,8 @@ public partial class ExtensionEditorWindow
         _fAppModeCheck = new CheckBox
         {
             Content = Framework.Lang.T("advanced.appMode"),
-            Foreground = (Brush)FindResource("BrushTextMain"),
-            FontSize = (double)FindResource("FontSizeNormal"),
             Margin = new Thickness(0, 2, 0, 10)
-        };
+        }.Res(Control.ForegroundProperty, "BrushTextMain").Res(Control.FontSizeProperty, "FontSizeNormal");
         urlForm.Children.Add(_fAppModeCheck);
 
         // Profile 下拉（随浏览器切换重建，可选；默认浏览器时列出已保存的通用 Profile）
@@ -267,9 +258,8 @@ public partial class ExtensionEditorWindow
         {
             Text = " ms",
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)FindResource("BrushTextSec"),
             Margin = new Thickness(6, 0, 0, 0)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextSec"));
         AddField(keysForm, "advanced.stepInterval", intervalDock);
         var delayDock = new DockPanel();
         _fDelayBox = MakeInput("100");
@@ -279,9 +269,8 @@ public partial class ExtensionEditorWindow
         {
             Text = " ms",
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)FindResource("BrushTextSec"),
             Margin = new Thickness(6, 0, 0, 0)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextSec"));
         AddField(keysForm, "advanced.triggerDelay", delayDock, "advanced.waitFocusHint");
 
         // ---------- paste ----------
@@ -306,7 +295,6 @@ public partial class ExtensionEditorWindow
         AddField(scriptForm, "advanced.runtime", _fRuntimeCombo);
         _fScriptCodeBox = new TextBox
         {
-            Style = (Style)FindResource("GlobalTextBoxStyle"),
             FontFamily = new FontFamily("Consolas"),
             AcceptsReturn = true,
             AcceptsTab = true,
@@ -314,7 +302,7 @@ public partial class ExtensionEditorWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             MinHeight = 160
-        };
+        }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
         AddField(scriptForm, "advanced.scriptCode", _fScriptCodeBox, "advanced.queryHint");
         _fOutputCombo = MakeCombo(
             Framework.Lang.T("advanced.outputNotify"),
@@ -330,9 +318,8 @@ public partial class ExtensionEditorWindow
         {
             Text = " s",
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)FindResource("BrushTextSec"),
             Margin = new Thickness(6, 0, 0, 0)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextSec"));
         AddField(scriptForm, "advanced.timeout", timeoutDock);
 
         // ---------- clipboard ----------
@@ -370,8 +357,7 @@ public partial class ExtensionEditorWindow
             Width = 28,
             Height = 28,
             Margin = new Thickness(6, 0, 0, 0),
-            Style = (Style)FindResource("GhostButtonStyle")
-        };
+        }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
         DockPanel.SetDock(delBtn, Dock.Right);
         var box = MakeKeyCaptureBox(seq);
         row.Children.Add(delBtn);
@@ -401,8 +387,7 @@ public partial class ExtensionEditorWindow
             Content = "▸ " + Framework.Lang.T("advanced.advancedOptions"),
             HorizontalAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(8, 4, 8, 4),
-            Style = (Style)FindResource("GhostButtonStyle")
-        };
+        }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
         var body = new StackPanel
         {
             Margin = new Thickness(0, 10, 0, 0),
@@ -423,10 +408,9 @@ public partial class ExtensionEditorWindow
 
         section.Children.Add(new Border
         {
-            BorderBrush = (Brush)FindResource("BrushBorder"),
             BorderThickness = new Thickness(0, 1, 0, 0),
             Margin = new Thickness(0, 8, 0, 8)
-        });
+        }.Res(Border.BorderBrushProperty, "BrushBorder"));
         section.Children.Add(header);
         section.Children.Add(body);
         return section;
@@ -442,11 +426,10 @@ public partial class ExtensionEditorWindow
         panel.Children.Add(new TextBlock
         {
             Text = Framework.Lang.T("advanced.livePreview"),
-            FontSize = (double)FindResource("FontSizeSmall"),
-            Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 0, 0, 8)
         });
-        _previewIcon = new Emoji.Wpf.TextBlock { Text = "🌐", FontSize = 20, VerticalAlignment = VerticalAlignment.Center };
+        _previewIcon = new Emoji.Wpf.TextBlock { Text = "🌐", FontSize = Services.ThemeTokens.FontSize(20), VerticalAlignment = VerticalAlignment.Center };
+
         _previewIconBg = new Border
         {
             Width = 44,
@@ -458,16 +441,12 @@ public partial class ExtensionEditorWindow
         _previewName = new Emoji.Wpf.TextBlock
         {
             Text = Framework.Lang.T("notification.openWebPage"),
-            FontSize = (double)FindResource("FontSizeNormal"),
-            Foreground = (Brush)FindResource("BrushTextMain")
-        };
+        }.Res(Control.FontSizeProperty, "FontSizeNormal").Res(Control.ForegroundProperty, "BrushTextMain");
         _previewDesc = new TextBlock
         {
             Text = "",
-            FontSize = (double)FindResource("FontSizeSmall"),
-            Foreground = (Brush)FindResource("BrushTextMuted"),
             TextWrapping = TextWrapping.Wrap
-        };
+        }.Res(Control.FontSizeProperty, "FontSizeSmall").Res(Control.ForegroundProperty, "BrushTextMuted");
         var previewText = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         previewText.Children.Add(_previewName);
         previewText.Children.Add(_previewDesc);
@@ -477,22 +456,19 @@ public partial class ExtensionEditorWindow
         previewDock.Children.Add(previewText);
         panel.Children.Add(new Border
         {
-            BorderBrush = (Brush)FindResource("BrushBorder"),
             BorderThickness = new Thickness(1),
             CornerRadius = Services.ThemeTokens.Radius(10),
             Padding = new Thickness(12),
             Margin = new Thickness(0, 0, 0, 16),
             Child = previewDock
-        });
+        }.Res(Border.BorderBrushProperty, "BrushBorder"));
 
         // 基础信息
         panel.Children.Add(new TextBlock
         {
             Text = Framework.Lang.T("advanced.basicInfo"),
-            FontSize = (double)FindResource("FontSizeSmall"),
-            Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 0, 0, 8)
-        });
+        }.Res(Control.FontSizeProperty, "FontSizeSmall").Res(Control.ForegroundProperty, "BrushTextMuted"));
         panel.Children.Add(MakeLabel(Framework.Lang.T("advanced.nameLabel")));
         _nameBox = new EmojiTextBox();
         _nameBox.TextChanged += (s, e) => UpdatePreview();
@@ -514,9 +490,8 @@ public partial class ExtensionEditorWindow
             panel.Children.Add(MakeLabel(Framework.Lang.T("common.affiliatedTeam")));
             _teamCombo = new ComboBox
             {
-                Style = (Style)FindResource("GlobalComboBoxStyle"),
                 IsEditable = false
-            };
+            }.Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
             _teamCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("common.personal"), Tag = (string?)null });
             _teamCombo.SelectedIndex = 0;
             panel.Children.Add(_teamCombo);
@@ -555,10 +530,8 @@ public partial class ExtensionEditorWindow
         panel.Children.Add(new TextBlock
         {
             Text = Framework.Lang.T("common.appearance"),
-            FontSize = (double)FindResource("FontSizeSmall"),
-            Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 0, 0, 8)
-        });
+        }.Res(Control.FontSizeProperty, "FontSizeSmall").Res(Control.ForegroundProperty, "BrushTextMuted"));
         panel.Children.Add(MakeLabel(Framework.Lang.T("common.iconLabel")));
         var iconDock = new DockPanel();
         _iconPreview = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
@@ -580,7 +553,6 @@ public partial class ExtensionEditorWindow
 
     private void InitColorPicker()
     {
-        var accentBrush = (Brush)FindResource("BrushAccent");
         foreach (var color in _presetColors)
         {
             var swatch = new Border
@@ -590,17 +562,18 @@ public partial class ExtensionEditorWindow
                 Margin = new Thickness(0, 0, 8, 8),
                 CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = (SolidColorBrush)new BrushConverter().ConvertFrom(color)!,
-                BorderBrush = color == _selectedColor ? accentBrush : Brushes.Transparent,
                 BorderThickness = new Thickness(2),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Tag = color
             };
+            if (color == _selectedColor) swatch.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
+            else swatch.BorderBrush = Brushes.Transparent;
             swatch.MouseLeftButtonUp += (s, e) =>
             {
                 _selectedColor = (string)swatch.Tag!;
                 foreach (UIElement child in _colorPanel.Children)
                     if (child is Border b) b.BorderBrush = Brushes.Transparent;
-                swatch.BorderBrush = accentBrush;
+                swatch.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
                 UpdatePreview();
             };
             _colorPanel.Children.Add(swatch);
@@ -624,7 +597,7 @@ public partial class ExtensionEditorWindow
         }
         else
         {
-            _iconPreview.Content = new Emoji.Wpf.TextBlock { Text = val, FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
+            _iconPreview.Content = new Emoji.Wpf.TextBlock { Text = val, FontSize = Services.ThemeTokens.FontSize(16), VerticalAlignment = VerticalAlignment.Center };
         }
     }
 

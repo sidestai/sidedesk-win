@@ -273,6 +273,25 @@ public class AIConfigService
         SaveConfig(cfg);
     }
 
+    /// <summary>
+    /// 应用模型市场选中的模型：切换厂商 + 按需写入模型覆盖
+    /// （modelId 为空或等于厂商默认模型时清除覆盖，否则写入 CustomModelId）。
+    /// 注意：CustomModelId 是全局单值（与厂商无关），此后手动切换厂商时残留覆盖会作用于新厂商；
+    /// 按厂商分桶是后续独立议题。返回该厂商是否已配置 API Key（false 时调用方应提示先去设置页配 Key）。
+    /// </summary>
+    public bool ApplyMarketModel(string providerId, string? modelId)
+    {
+        var provider = SupportedModels.Find(m => m.Id == providerId);
+        if (provider == null) return false;
+        SelectModel(providerId);
+        var cfg = GetConfig();
+        cfg.CustomModelId = string.IsNullOrEmpty(modelId) || modelId == provider.DefaultModelId
+            ? string.Empty
+            : modelId!;
+        SaveConfig(cfg);
+        return IsProviderConfigured(providerId);
+    }
+
     /// <summary>取指定服务商的 API Key（优先按服务商字典，回退旧版单 Key）</summary>
     public string GetApiKeyFor(string providerId)
     {

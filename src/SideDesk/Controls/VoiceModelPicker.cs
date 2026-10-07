@@ -31,7 +31,7 @@ public static class VoiceModelPicker
         var text = new TextBlock
         {
             Text = CurrentModelLabel(),
-            FontSize = 10,
+            FontSize = Services.ThemeTokens.FontSize(10),
             Opacity = 0.9,
             TextAlignment = TextAlignment.Center,
         };
@@ -120,12 +120,11 @@ public static class VoiceModelPicker
         var add = new Button
         {
             Content = Framework.Lang.T("voice.model.addCustom"),
-            Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
             Margin = new Thickness(0, 6, 0, 0),
             Padding = new Thickness(10, 5, 10, 5),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Cursor = Cursors.Hand,
-        };
+        }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
         add.Click += (_, _) =>
         {
             close();
@@ -165,12 +164,11 @@ public static class VoiceModelPicker
             var del = new Button
             {
                 Content = "✕",
-                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
                 Padding = new Thickness(4, 0, 4, 0),
                 Opacity = 0.6,
                 Cursor = Cursors.Hand,
                 ToolTip = Framework.Lang.T("common.delete"),
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             del.Click += (_, e) =>
             {
                 e.Handled = true;
@@ -187,7 +185,7 @@ public static class VoiceModelPicker
         var name = new TextBlock
         {
             Text = (selected ? "✓ " : "　") + ModelDisplay.Short(model),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -229,7 +227,7 @@ public static class VoiceModelPicker
         var t = new TextBlock
         {
             Text = Framework.Lang.T(key),
-            FontSize = 10,
+            FontSize = Services.ThemeTokens.FontSize(10),
             Opacity = 0.55,
             Margin = new Thickness(6, 2, 6, 2),
             TextWrapping = TextWrapping.Wrap,

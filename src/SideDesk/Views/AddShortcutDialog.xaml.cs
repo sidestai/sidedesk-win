@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using SideDesk.Controls;
 using SideDesk.Models;
 using SideDesk.Services;
 
@@ -88,17 +89,16 @@ public partial class AddShortcutDialog : Window
             if (src != null)
                 iconPreview.Content = new Image { Source = src, Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center };
             else
-                iconPreview.Content = new TextBlock { Text = "?", FontSize = 14, Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center };
+                iconPreview.Content = new TextBlock { Text = "?", FontSize = Services.ThemeTokens.FontSize(14), Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center };
         }
         else
         {
-            iconPreview.Content = new Emoji.Wpf.TextBlock { Text = val, FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
+            iconPreview.Content = new Emoji.Wpf.TextBlock { Text = val, FontSize = Services.ThemeTokens.FontSize(16), VerticalAlignment = VerticalAlignment.Center };
         }
     }
 
     private void InitColorPicker()
     {
-        var accentBrush = (Brush)FindResource("BrushAccent");
         foreach (var color in _presetColors)
         {
             var swatch = new Border
@@ -107,11 +107,14 @@ public partial class AddShortcutDialog : Window
                 Margin = new Thickness(0, 0, 8, 8),
                 CornerRadius = Services.ThemeTokens.Radius(6),
                 Background = (SolidColorBrush)new BrushConverter().ConvertFrom(color)!,
-                BorderBrush = color == _selectedColor ? accentBrush : Brushes.Transparent,
                 BorderThickness = new Thickness(2),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Tag = color
             };
+            if (color == _selectedColor)
+                swatch.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
+            else
+                swatch.BorderBrush = Brushes.Transparent;
             swatch.MouseLeftButtonUp += (s, e) =>
             {
                 _selectedColor = (string)swatch.Tag!;
@@ -119,7 +122,7 @@ public partial class AddShortcutDialog : Window
                 {
                     if (child is Border b) b.BorderBrush = Brushes.Transparent;
                 }
-                swatch.BorderBrush = accentBrush;
+                swatch.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
             };
             colorPickerPanel.Children.Add(swatch);
         }
@@ -264,35 +267,27 @@ public partial class AddShortcutDialog : Window
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(45) });
 
-        var textBoxStyle = (Style)FindResource("GlobalTextBoxStyle");
-
         var iconBox = new TextBox
         {
             Margin = new Thickness(0, 0, 5, 0),
-            Style = textBoxStyle,
             Height = 30,
-            FontSize = (double)FindResource("FontSizeSmallPlus"),
             MaxLength = 4
-        };
+        }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle").Res(Control.FontSizeProperty, "FontSizeSmallPlus");
         Grid.SetColumn(iconBox, 0);
 
         var nameBox = new TextBox
         {
             Margin = new Thickness(0, 0, 5, 0),
-            Style = textBoxStyle,
             Height = 30,
-            FontSize = (double)FindResource("FontSizeSmallPlus")
-        };
+        }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle").Res(Control.FontSizeProperty, "FontSizeSmallPlus");
         Grid.SetColumn(nameBox, 1);
 
         var urlBox = new TextBox
         {
             Margin = new Thickness(0, 0, 5, 0),
-            Style = textBoxStyle,
             Text = "https://",
             Height = 30,
-            FontSize = (double)FindResource("FontSizeSmallPlus")
-        };
+        }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle").Res(Control.FontSizeProperty, "FontSizeSmallPlus");
         Grid.SetColumn(urlBox, 2);
 
         var appCheck = new CheckBox
@@ -300,8 +295,7 @@ public partial class AddShortcutDialog : Window
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
             IsChecked = true,
-            Style = (Style)FindResource("RaycastSwitchStyle")
-        };
+        }.Res(FrameworkElement.StyleProperty, "RaycastSwitchStyle");
         Grid.SetColumn(appCheck, 3);
 
         nameBox.TextChanged += BatchRow_TextChanged;
