@@ -481,8 +481,7 @@ public static class MarkdownFlowRenderer
     internal static string? ResolveNoteImagePath(string url)
     {
         if (string.IsNullOrEmpty(url)) return null;
-        Uri uri;
-        if (!Uri.TryCreate(url, UriKind.Absolute, out uri)) return null;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
         if (!string.Equals(uri.Host, "sd-mdview.local", StringComparison.OrdinalIgnoreCase)) return null;
 
         var path = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
@@ -536,7 +535,9 @@ public static class MarkdownFlowRenderer
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.EndInit();
             bmp.Freeze();
-            await System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => img.Source = bmp);
+            // 宿主已在关闭（Current 为 null）时放弃回填，图片随控件一起销毁
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null) await dispatcher.InvokeAsync(() => img.Source = bmp);
         }
         catch (Exception ex)
         {

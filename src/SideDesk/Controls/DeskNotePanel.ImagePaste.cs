@@ -12,8 +12,8 @@ namespace SideDesk.Controls
     // 记事粘贴 / 拖入图片：从 DeskNotePanel 主文件拆出的 partial
     public partial class DeskNotePanel
     {
-        /// <summary>构建记事编辑框：含三连击选段与图片粘贴 / 拖入接线。</summary>
-        private void BuildEditorBox()
+        /// <summary>构建记事编辑框：含三连击选段与图片粘贴 / 拖入接线。返回所建编辑框（非空）。</summary>
+        private TextBox BuildEditorBox()
         {
             var box = new TextBox
             {
@@ -31,8 +31,9 @@ namespace SideDesk.Controls
             UiTokens.SetBrush(box, Control.ForegroundProperty, "text.main");
             UiTokens.SetBrush(box, TextBoxBase.CaretBrushProperty, "text.main");
             _contentBox = box;
-            Framework.TripleClickSelect.Enable(_contentBox);
+            Framework.TripleClickSelect.Enable(box);
             WireImagePasteHandlers();
+            return box;
         }
 
         /// <summary>编辑框构建后调用：挂粘贴 / 拖入图片处理。</summary>

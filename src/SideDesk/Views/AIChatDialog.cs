@@ -344,7 +344,7 @@ namespace SideDesk
                     Window? dlg = _dialog;
                     UiDispatch.Post(() =>
                     {
-                        try { dlg.Close(); } catch { }
+                        try { dlg?.Close(); } catch { }
                     });
                     return (IntPtr)1; // 吞掉按键，不再传给网页/应用
                 }
