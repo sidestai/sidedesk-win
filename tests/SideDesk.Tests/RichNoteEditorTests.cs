@@ -280,6 +280,7 @@ public class RichNoteEditorTests
         Assert.Equal(pOff.Height, pOn.Height);
         Assert.Equal(pOff.Margin, pOn.Margin);              // 与正文的间距也一致
         Assert.Equal(pOff.StrokeThickness, pOn.StrokeThickness);
+        Assert.Equal(System.Windows.Media.Brushes.Transparent, pOff.Fill);   // 必须透明而非 null：Shape 无 Fill 时空心处不参与命中测试 → 点击无反应
         Assert.NotEqual(pOff.Data!.ToString(), pOn.Data!.ToString());   // 但几何不同：空框 vs 框 + 勾
     });
 }

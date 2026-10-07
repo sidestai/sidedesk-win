@@ -17,8 +17,7 @@ internal sealed class TodoCheckState
 /// <summary>便签待办项勾选框（宿主自绘矢量，同 DetailsBlock 的三角）
 ///
 /// 为什么不用 ☐/☑ 文本字形：这两个码位落在不同字体回退上，度量不一致——未选中的方块偏小、带勾的偏大，
-/// 同一条笔记里两种状态看着不像同一个控件。矢量绘制后两态尺寸恒等、随主题 accent 着色，
-/// 且点击命中走元素自身（PreviewMouseLeftButtonDown），不必再用 GetPositionFromPoint 反推字形下标。</summary>
+/// 同一条笔记里两种状态看着不像同一个控件。矢量绘制后两态尺寸恒等、随主题 accent 着色。</summary>
 internal static class TodoCheckBox
 {
     private const double BoxSize = 12;    // 方框显示尺寸（两态一致）
@@ -37,6 +36,9 @@ internal static class TodoCheckBox
             Height = BoxSize,
             Margin = new Thickness(0, 0, BoxGap, 0),
             Stretch = Stretch.Uniform,
+            // Fill 必须给透明而不能留 null：Shape 在 Fill=null 时内部不参与命中测试，
+            // 只有那圈描边能点中——点空心框中间会毫无反应（DetailsBlock 的三角是实心 Fill 所以没这问题）
+            Fill = Brushes.Transparent,
             Stroke = ctx?.AccentBrush ?? Resolve("BrushAccent") ?? Brushes.Gray,
             StrokeThickness = 2,
             Data = isChecked ? BoxChecked : BoxOnly,

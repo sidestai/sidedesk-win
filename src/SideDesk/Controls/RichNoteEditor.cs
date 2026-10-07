@@ -560,11 +560,36 @@ public partial class RichNoteEditor : Grid
     private void OnTodoClick(object sender, MouseButtonEventArgs e)
     {
         if (_rtb.Document == null) return;
-        // 勾选框 Path 的 Tag 即其状态（无内层可视子元素，命中元素就是它）
-        if (e.OriginalSource is not System.Windows.Shapes.Path { Tag: TodoCheckState state }) return;
+        var state = HitTodoState(e.OriginalSource as DependencyObject) ?? HitTodoState(e.GetPosition(_rtb));
+        if (state == null) return;
 
         TodoCheckBox.Toggle(state);
         e.Handled = true;   // 不落到文本上（否则移动光标 / 产生选区）
         TextChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>从命中元素沿可视树向上找待办勾选态（勾选框 Path 的 Tag）。</summary>
+    private static TodoCheckState? HitTodoState(DependencyObject? src)
+    {
+        while (src is Visual or System.Windows.Media.Media3D.Visual3D)
+        {
+            if (src is System.Windows.Shapes.Path { Tag: TodoCheckState st }) return st;
+            src = VisualTreeHelper.GetParent(src);
+        }
+        return null;
+    }
+
+    /// <summary>兜底：按坐标在可视树里找勾选框（OriginalSource 不是它时——宿主可能把鼠标事件收在自己身上）。</summary>
+    private TodoCheckState? HitTodoState(Point pt)
+    {
+        TodoCheckState? found = null;
+        VisualTreeHelper.HitTest(_rtb, null,
+            r =>
+            {
+                if (r.VisualHit is System.Windows.Shapes.Path { Tag: TodoCheckState st }) { found = st; return HitTestResultBehavior.Stop; }
+                return HitTestResultBehavior.Continue;
+            },
+            new PointHitTestParameters(pt));
+        return found;
     }
 }
