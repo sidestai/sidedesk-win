@@ -101,7 +101,7 @@ internal sealed class BackendApiClient
         }
         catch (Exception ex)
         {
-            LogMapFailure(method, path, ex);
+            Framework.RuntimeLog.Debug($"{_logTag} {method.Method} {path} 响应映射失败（已回落）: {ex.Message}");
             return null;
         }
     }
@@ -117,7 +117,7 @@ internal sealed class BackendApiClient
         }
         catch (Exception ex)
         {
-            LogMapFailure(method, path, ex);
+            Framework.RuntimeLog.Debug($"{_logTag} {method.Method} {path} 响应映射失败（已回落）: {ex.Message}");
             return null;
         }
     }
@@ -137,13 +137,10 @@ internal sealed class BackendApiClient
         }
         catch (Exception ex)
         {
-            LogMapFailure(method, path, ex);
+            Framework.RuntimeLog.Debug($"{_logTag} {method.Method} {path} 响应映射失败（已回落）: {ex.Message}");
             return fallback;
         }
     }
-
-    private void LogMapFailure(HttpMethod method, string path, Exception ex)
-        => Framework.RuntimeLog.Debug($"{_logTag} {method.Method} {path} 响应映射失败（已回落）: {ex.Message}");
 
     /// <summary>
     /// 纯函数：HTTP 状态 + 响应体 → 信封语义。抽成静态是为了能被单测逐分支钉死 ——
