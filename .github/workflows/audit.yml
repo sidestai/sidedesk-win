@@ -8,6 +8,13 @@ on:
     - cron: '23 2 * * 1'   # 每周一 02:23 UTC（避开整点）
   workflow_dispatch: {}
 
+defaults:
+  run:
+    # 自托管池的 PowerShell 5.1 执行策略多为 Restricted：GitHub 默认模板
+    # `powershell -command ". '{0}'"` 加载临时脚本会被拦（PSSecurityException）。
+    # 进程级 Bypass 等价于放开 runner 机器策略，但不动系统配置。
+    shell: powershell -ExecutionPolicy Bypass -Command ". '{0}'"
+
 permissions:
   contents: read
   issues: write          # 审计发现缺口时自动创建 issue
@@ -22,7 +29,6 @@ jobs:
       # 存储大户 —— 实测积累 27 份 dotnet-cache 共 7.2GB，而私有仓免费存储额度只有 500MB。
       # 与 ci.yml 同一策略：断言自带 SDK 满足 global.json，不下载、不缓存。
       - name: 校验预装 SDK 满足 global.json
-        shell: powershell
         run: |
           $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
           Write-Host "global.json 要求 $want（latestFeature / allowPrerelease）"
@@ -34,7 +40,6 @@ jobs:
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
 
       - name: 飞轮健康审计（发现自动转 [AUDIT] issue，流转逻辑收敛在脚本内——本地/CI 同一份）
-        shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
