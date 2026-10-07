@@ -3,28 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:SideDesk.Framework"
              xmlns:vm="clr-namespace:SideDesk.ViewModels">
-    <!-- 插件市场页：搜索 + 刷新 + 卡片列表（安装/更新/卸载/启停） -->
+    <!-- 插件市场页：搜索 + 刷新 + 卡片列表（安装/更新/卸载/启停）。
+         MarketCard/StatusBadge/DescriptionText 样式在市场窗口资源统一定义（三页共用） -->
     <UserControl.Resources>
-        <!-- 市场卡片：输入底 + 描边 + 大圆角（与 PluginsSettingsPage.PluginCard 同形） -->
-        <Style x:Key="MarketCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
-            <Setter Property="Padding" Value="16,12"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
-        </Style>
-
-        <!-- 状态徽标 -->
-        <Style x:Key="StatusBadge" TargetType="Border">
-            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusSmall}"/>
-            <Setter Property="Padding" Value="8,2"/>
-            <Setter Property="Margin" Value="0,0,8,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Visibility" Value="Collapsed"/>
+        <!-- 插件状态徽标（基于窗口级 StatusBadge，按 State 显隐） -->
+        <Style x:Key="PluginStatusBadge" TargetType="Border" BasedOn="{StaticResource StatusBadge}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="UpdateAvailable">
                     <Setter Property="Visibility" Value="Visible"/>
@@ -44,21 +27,6 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsInstalled}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- 描述块：无描述时收起 -->
-        <Style x:Key="DescriptionText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
-            <Setter Property="Foreground" Value="{DynamicResource BrushTextSec}"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="MaxHeight" Value="40"/>
-            <Setter Property="Margin" Value="0,2,0,0"/>
-            <Setter Property="Visibility" Value="Visible"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding HasDescription}" Value="False">
-                    <Setter Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -122,7 +90,7 @@
                     </StackPanel>
 
                     <!-- 状态徽标 -->
-                    <Border Style="{StaticResource StatusBadge}" DockPanel.Dock="Right">
+                    <Border Style="{StaticResource PluginStatusBadge}" DockPanel.Dock="Right">
                         <TextBlock Text="{Binding StatusText}"
                                    FontSize="{DynamicResource FontSizeSmall}"
                                    Foreground="{DynamicResource BrushTextSec}"/>
