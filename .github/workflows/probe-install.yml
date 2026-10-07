@@ -1,0 +1,33 @@
+name: Linux 工具自装探针（临时）
+# 探测：在 Linux 自托管节点的用户目录下能否安装 gh / pwsh（不需 sudo）
+on:
+  pull_request:
+    branches: ['**']
+
+jobs:
+  probe-install:
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 5
+    steps:
+      - name: 装 gh CLI（用户目录）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          if ! command -v gh >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/gh" ]; then
+            curl -fsSL "https://github.com/cli/cli/releases/download/v2.62.0/gh_2.62.0_linux_amd64.tar.gz" | tar xz -C /tmp
+            mv /tmp/gh_2.62.0_linux_amd64/bin/gh "$HOME/.local/bin/gh"
+            echo "gh installed to $HOME/.local/bin/gh"
+          fi
+          export PATH="$HOME/.local/bin:$PATH"
+          gh --version
+
+      - name: 装 PowerShell（用户目录 tarball）
+        shell: bash
+        run: |
+          if ! command -v pwsh >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/pwsh" ]; then
+            curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v7.4.6/powershell-7.4.6-linux-x64.tar.gz" | tar xz -C /tmp/pwsh
+            ln -sf /tmp/pwsh/pwsh "$HOME/.local/bin/pwsh"
+            echo "pwsh installed"
+          fi
+          export PATH="$HOME/.local/bin:$PATH"
+          pwsh -NoProfile -Command "Write-Host 'pwsh works'"
