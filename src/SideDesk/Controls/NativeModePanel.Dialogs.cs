@@ -128,10 +128,10 @@ namespace SideDesk.Controls
 
                 // 自定义颜色输入
                 var customDock = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-                var customLabel = new TextBlock { Text = Framework.Lang.T("settings.custom"), VerticalAlignment = VerticalAlignment.Center, FontSize = 11 };
+                var customLabel = new TextBlock { Text = Framework.Lang.T("settings.custom"), VerticalAlignment = VerticalAlignment.Center, FontSize = Services.ThemeTokens.FontSize(11) };
                 DockPanel.SetDock(customLabel, Dock.Left);
                 customDock.Children.Add(customLabel);
-                var customBox = new TextBox { Width = 100, FontSize = 11, Style = textBoxStyle };
+                var customBox = new TextBox { Width = 100, FontSize = Services.ThemeTokens.FontSize(11), Style = textBoxStyle };
                 customDock.Children.Add(customBox);
                 var applyBtn = new Button
                 {
@@ -249,7 +249,7 @@ namespace SideDesk.Controls
             root.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("nativePanel.valueFormatHint"),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 Foreground = (Brush)FindResource("BrushTextMuted"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(70, 0, 0, 16)
@@ -259,7 +259,7 @@ namespace SideDesk.Controls
             root.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("nativePanel.colorSwatchHint"),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 Foreground = (Brush)FindResource("BrushTextMuted"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 16)
@@ -274,9 +274,9 @@ namespace SideDesk.Controls
                 dashItem.LabelColor = labelHexBox.Text.Trim();
                 dashItem.ValueColor = valueHexBox.Text.Trim();
                 if (double.TryParse(labelSizeBox.Text.Trim(), out double ls) && ls > 0) dashItem.LabelFontSize = ls;
-                else dashItem.LabelFontSize = 0;
+                else dashItem.LabelFontSize = Services.ThemeTokens.FontSize(0);
                 if (double.TryParse(valueSizeBox.Text.Trim(), out double vs) && vs > 0) dashItem.ValueFontSize = vs;
-                else dashItem.ValueFontSize = 0;
+                else dashItem.ValueFontSize = Services.ThemeTokens.FontSize(0);
                 dashItem.LabelBold = labelBoldCheck.IsChecked ?? false;
                 dashItem.ValueBold = valueBoldCheck.IsChecked ?? false;
                 dashItem.HorizontalAlignment = alignCombo.SelectedIndex switch
