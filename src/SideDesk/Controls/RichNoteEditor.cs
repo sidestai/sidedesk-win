@@ -45,6 +45,7 @@ public partial class RichNoteEditor : Grid
     private Button? _imageBtn;
     private Button? _collapseBtn;
     private Button? _todoBtn;
+    private Button? _linkBtn;
     private string _noteId = string.Empty;
     private bool _suppress;   // 程序回填文档时抑制 TextChanged（防误标脏）
 
@@ -116,6 +117,7 @@ public partial class RichNoteEditor : Grid
         try
         {
             _rtb.Document = MarkdownFlowRenderer.ToFlowDocument(markdown, _foregroundKey);
+            StickyLink.HookLinks(_rtb.Document);   // 文档重建后重挂超链接点击启动（issue #456）
             _rtb.ScrollToHome();
         }
         finally { _suppress = false; }
@@ -185,10 +187,12 @@ public partial class RichNoteEditor : Grid
         _imageBtn = BuildToolButton("image", Framework.Lang.T("common.image"), (_, _) => PickAndInsertImage());
         _collapseBtn = BuildToolButton("triangleRight", Framework.Lang.T("common.collapseBlock"), (_, _) => MakeCollapseBlock());
         _todoBtn = BuildToolButton("todo", Framework.Lang.T("common.todoItem"), (_, _) => InsertTodoItem());
+        _linkBtn = BuildToolButton("globe", Framework.Lang.T("common.link"), (_, _) => StickyLink.InsertOrEdit(_rtb, _foregroundKey, () => TextChanged?.Invoke(this, EventArgs.Empty)));
         bar.Children.Add(_boldBtn);
         bar.Children.Add(_imageBtn);
         bar.Children.Add(_collapseBtn);
         bar.Children.Add(_todoBtn);
+        bar.Children.Add(_linkBtn);
         return bar;
     }
 
@@ -202,6 +206,7 @@ public partial class RichNoteEditor : Grid
         if (_collapseBtn != null) _collapseBtn.IsEnabled = hasDoc;
         if (_todoBtn != null) _todoBtn.IsEnabled = hasDoc;   // 待办项无需选区，有文档即可插入
         if (_imageBtn != null) _imageBtn.IsEnabled = hasDoc;
+        if (_linkBtn != null) _linkBtn.IsEnabled = hasDoc;   // 链接：有文档即可（空选区插 URL 链接，选区包裹，链接内编辑）
     }
 
     /// <summary>工具条按钮：透明底 + 矢量图标，悬停微高亮（走主题资源键，不写死颜色 / 圆角 / 字号）。
