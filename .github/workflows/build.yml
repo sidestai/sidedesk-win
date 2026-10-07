@@ -52,12 +52,11 @@ env:
 
 jobs:
   build:
-    # 全池 self-hosted（#372，2026-10-07）：账号计费拦截冻结一切 GitHub-hosted 作业，
-    # 自托管 job 不消耗计费分钟、不受拦截。历史教训（2026-09-28 曾临时改回托管）：
-    # 池中节点出口不稳时随机选中会把 dev 主干卡住——出口自选赛马 + 公开仓探针（见该步
-    # 注释）已把该风险收窄；若再出现单节点网络性失败，由 admin 给健康节点加唯一标签后
-    # 在此引用。
-    runs-on: [self-hosted, Windows]
+    # win-ci = 实测 git 出口健康的 Windows 节点（admin 打标签，#372 待做 #5 落地）：
+    # DKY-YUWFJRRCBXG 的 mihomo 10800 拒连且直连 git 被 TLS 层重置（TCP 443 通≠git 通），
+    # 落它必红——默认平台标签（Windows）无法经 API 摘除，故以自定义标签圈定健康池。
+    # 新节点加入池后需 admin 补打 win-ci 才会接单；DKY 网络修复后同样补打即回归。
+    runs-on: [self-hosted, Windows, win-ci]
 
     # A clean build is measured at ~10m43s on the self-hosted runner (GitHub-hosted
     # is slower). Leave generous headroom so a slow-but-healthy build is never
@@ -100,7 +99,11 @@ jobs:
               Get-Content "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 6 | ForEach-Object { Write-Host "    | $_" }
               return $false
             }
-            $ok = $p.ExitCode -eq 0
+            # 判定用输出文件而非 ExitCode：PS 5.1 的 Start-Process -PassThru 即使
+            # WaitForExit 同步后 ExitCode 仍恒 null（实测：本机 ls-remote 成功拿到
+            # HEAD hash、err 为空，却因 ExitCode 空被误判失败）。ls-remote 只有成功
+            # 才写 stdout——out 非空即通；DKY 类真实断网 out 恒空，判定不变。
+            $ok = (Test-Path "$env:TEMP\egress-out.txt") -and ((Get-Item "$env:TEMP\egress-out.txt").Length -gt 0)
             Write-Host "  $label => $(if ($ok) { '通' } else { '失败 exit=' + $p.ExitCode })"
             if (-not $ok) {
               Get-Content "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 4 | ForEach-Object { Write-Host "    | $_" }

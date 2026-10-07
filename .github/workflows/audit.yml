@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   audit:
-    runs-on: [self-hosted, Windows]
+    runs-on: [self-hosted, Windows, win-ci]
     steps:
       - uses: actions/checkout@v7
 

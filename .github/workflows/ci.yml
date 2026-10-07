@@ -34,15 +34,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# runner 策略（#372）：自托管池（4 台 Windows，探针 2026-10-07 实测全部在线、github.com:443 全通）。
-# 自托管 job 不消耗 GitHub-hosted 分钟，不受账号 spending limit / 付款失败拦截——2026-10-04 起
-# 的计费拦截期（windows-latest 全部 1 秒失败零 step）由此绕开；billing 根治前这是 CI 唯一活路。
-# 代价：池内节点无 PowerShell 7（DESKTOP-ATC9AFL 的 pwsh not found），全部 shell 用 powershell(5.1)
-# ——门禁脚本本就按 5.1 兼容书写（BOM 强制），本地同款验证过。
+# runner 策略（#372）：自托管池绕开账号计费拦截（job 不消耗计费分钟）。池内 4 节：
+# 2 台 Windows 健康（win-ci 标签）接单、1 台 Windows（DKY）git 出口废不入池、
+# 1 台 Linux（平台标签隔离）。DKY 网络修复后 admin 补打 win-ci 即回归。
+# 池内节点无 PowerShell 7，shell 统一 5.1（模板见 defaults，绕策略与编码两层坑）。
 
 jobs:
   build-test:
-    runs-on: [self-hosted, Windows]
+    runs-on: [self-hosted, Windows, win-ci]
     steps:
       - uses: actions/checkout@v7
 
@@ -131,7 +130,7 @@ jobs:
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
   gates:
-    runs-on: [self-hosted, Windows]
+    runs-on: [self-hosted, Windows, win-ci]
     steps:
       - uses: actions/checkout@v7
 
