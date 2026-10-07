@@ -37,44 +37,42 @@ namespace SideDesk.Controls
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 Owner = Window.GetWindow(this)
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
             dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog);
 
             var root = new StackPanel { Margin = new Thickness(16) };
             TextBlock MakeLabel(string t) => new Emoji.Wpf.TextBlock
             {
                 Text = t,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 Margin = new Thickness(0, 0, 0, 4)
-            };
+            }.Res(TextBlock.ForegroundProperty, "BrushTextMain");
 
             // 各阶段时长
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.pomodoroMinutes")));
-            var workBox = new TextBox { Text = p.WorkMinutes.ToString(), Margin = new Thickness(0, 0, 0, 12), Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var workBox = new TextBox { Text = p.WorkMinutes.ToString(), Margin = new Thickness(0, 0, 0, 12) }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             root.Children.Add(workBox);
 
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.shortBreakMinutes")));
-            var shortBox = new TextBox { Text = p.ShortBreakMinutes.ToString(), Margin = new Thickness(0, 0, 0, 12), Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var shortBox = new TextBox { Text = p.ShortBreakMinutes.ToString(), Margin = new Thickness(0, 0, 0, 12) }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             root.Children.Add(shortBox);
 
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.longBreakMinutes")));
-            var longBox = new TextBox { Text = p.LongBreakMinutes.ToString(), Margin = new Thickness(0, 0, 0, 12), Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var longBox = new TextBox { Text = p.LongBreakMinutes.ToString(), Margin = new Thickness(0, 0, 0, 12) }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             root.Children.Add(longBox);
 
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.longBreakInterval")));
-            var intervalBox = new TextBox { Text = p.LongBreakInterval.ToString(), Margin = new Thickness(0, 0, 0, 12), Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var intervalBox = new TextBox { Text = p.LongBreakInterval.ToString(), Margin = new Thickness(0, 0, 0, 12) }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             root.Children.Add(intervalBox);
 
             // 行为选项
             root.Children.Add(MakeLabel(Framework.Lang.T("common.behavior")));
-            var autoChk = new CheckBox { Content = Framework.Lang.T("nativePanel.autoStartNextPhase"), IsChecked = p.AutoStartNext, Foreground = (Brush)FindResource("BrushTextMain"), Margin = new Thickness(0, 0, 0, 6) };
+            var autoChk = new CheckBox { Content = Framework.Lang.T("nativePanel.autoStartNextPhase"), IsChecked = p.AutoStartNext, Margin = new Thickness(0, 0, 0, 6) }.Res(Control.ForegroundProperty, "BrushTextMain");
             root.Children.Add(autoChk);
-            var flashChk = new CheckBox { Content = Framework.Lang.T("nativePanel.flashOnFinish"), IsChecked = p.RemindFlash, Foreground = (Brush)FindResource("BrushTextMain"), Margin = new Thickness(0, 0, 0, 6) };
+            var flashChk = new CheckBox { Content = Framework.Lang.T("nativePanel.flashOnFinish"), IsChecked = p.RemindFlash, Margin = new Thickness(0, 0, 0, 6) }.Res(Control.ForegroundProperty, "BrushTextMain");
             root.Children.Add(flashChk);
-            var popupChk = new CheckBox { Content = Framework.Lang.T("nativePanel.popupOnFinish"), IsChecked = p.RemindPopup, Foreground = (Brush)FindResource("BrushTextMain"), Margin = new Thickness(0, 0, 0, 16) };
+            var popupChk = new CheckBox { Content = Framework.Lang.T("nativePanel.popupOnFinish"), IsChecked = p.RemindPopup, Margin = new Thickness(0, 0, 0, 16) }.Res(Control.ForegroundProperty, "BrushTextMain");
             root.Children.Add(popupChk);
 
             // ===== 每日活跃记录说明（固定类型「番茄」，每完成一个番茄当日数值 +1）=====
@@ -82,16 +80,15 @@ namespace SideDesk.Controls
             root.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.TF("nativePanel.pomodoroAutoRecordHint", Services.DailyActivityTypes.Pomodoro),
-                Foreground = (Brush)FindResource("BrushTextSec"),
                 FontSize = FS(12),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 12)
-            });
+            }.Res(TextBlock.ForegroundProperty, "BrushTextSec"));
 
             // 按钮
             var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0), Style = (Style)Application.Current.FindResource("PrimaryButtonStyle") };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70, Style = (Style)Application.Current.FindResource("StandardButtonStyle") };
+            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0) }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70 }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             okBtn.Click += (s, e) =>
             {
                 if (!int.TryParse(workBox.Text, out int work) || work < 1) work = 25;
@@ -138,10 +135,9 @@ namespace SideDesk.Controls
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = true,
-                Topmost = true,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain")
-            };
+                Topmost = true
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
             popup.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(popup);
 
             var root = new StackPanel { Margin = new Thickness(20) };
@@ -150,21 +146,19 @@ namespace SideDesk.Controls
                 Text = wasWork ? Framework.Lang.T("nativePanel.pomodoroComplete") : Framework.Lang.T("nativePanel.breakOverEmoji"),
                 FontSize = FS(18),
                 FontWeight = FontWeights.Bold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 10)
-            });
+            }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
             root.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = wasWork
                     ? Framework.Lang.TF("nativePanel.pomodoroDayComplete", p.CompletedCount)
                     : Framework.Lang.T("nativePanel.breakComplete"),
                 FontSize = FS(13),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 16)
-            });
+            }.Res(TextBlock.ForegroundProperty, "BrushTextMuted"));
 
             // 不设固定宽高：PrimaryButtonStyle 自带 16,8 内边距，
             // 强制 Height=28 会把文字裁掉，改为由内容自适应
@@ -172,9 +166,8 @@ namespace SideDesk.Controls
             {
                 Content = Framework.Lang.T("common.gotIt"),
                 MinWidth = 80,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
-            };
+                HorizontalAlignment = HorizontalAlignment.Center
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             okBtn.Click += (s, e) => popup.Close();
             root.Children.Add(okBtn);
 
@@ -192,7 +185,7 @@ namespace SideDesk.Controls
             var p = item.Pomodoro;
             if (p == null) return;
 
-            var menu = new ContextMenu { Style = (Style)FindResource("DarkContextMenuStyle") };   // 显式主题样式：手动 IsOpen 的菜单没有逻辑父，吃不到隐式样式（旧注释保留）
+            var menu = new ContextMenu().Res(FrameworkElement.StyleProperty, "DarkContextMenuStyle");   // 显式主题样式：手动 IsOpen 的菜单没有逻辑父，吃不到隐式样式（旧注释保留）
             foreach (var mode in new[] { "Work", "ShortBreak", "LongBreak" })
             {
                 var captured = mode;

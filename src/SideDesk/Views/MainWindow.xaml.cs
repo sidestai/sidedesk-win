@@ -106,6 +106,7 @@ namespace SideDesk
             // 本地模式：按设置的背景透明度应用半透明背景色；
             // 高对比度模式强制不透明（issue #48）——半透明会稀释对比度，违背可访问性目标
             double opacity = (Framework.SystemPreferences.HighContrast ? 100 : app.AppSettings.BackgroundOpacity) / 100.0;
+            // 快照有意为之：Color 非 DP，需取分量参与半透明合成，无法用 SetResourceReference
             var bgColor = (Color)FindResource("ColorBG");
             Background = new SolidColorBrush(Color.FromArgb(
                 (byte)(opacity * 255), bgColor.R, bgColor.G, bgColor.B));
@@ -366,9 +367,7 @@ namespace SideDesk
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain")
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG").Res(Control.ForegroundProperty, "BrushTextMain");
             dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog, App.IsCurrentThemeLight());
 
             var root = new StackPanel { Margin = new Thickness(20) };
@@ -376,25 +375,23 @@ namespace SideDesk
             {
                 Text = message,
                 FontSize = Services.ThemeTokens.FontSize(13),
-                Foreground = (Brush)FindResource("BrushTextMain"),
+
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 4, 0, 20)
-            });
+            }.Res(Control.ForegroundProperty, "BrushTextMain"));
 
             bool result = false;
             var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var cancelBtn = new Button
             {
                 Content = cancelText, Width = 75, MinHeight = 30, Margin = new Thickness(0, 0, 10, 0),
-                Style = (Style)FindResource("StandardButtonStyle"),
                 IsCancel = true
-            };
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             cancelBtn.Click += (s, e) => dialog.Close();
             var okBtn = new Button
             {
                 Content = okText, Width = 75, MinHeight = 30, IsDefault = true,
-                Style = (Style)FindResource("StandardButtonStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             okBtn.Click += (s, e) => { result = true; dialog.Close(); };
             btnPanel.Children.Add(cancelBtn);
             btnPanel.Children.Add(okBtn);
@@ -564,17 +561,21 @@ namespace SideDesk
                     Padding = new Thickness(4, 2, 4, 2),
                     FontSize = Services.ThemeTokens.FontSize(11),
                     Cursor = System.Windows.Input.Cursors.Hand,
-                    Background = isActive
-                        ? (Brush)FindResource("BrushTextMain")
-                        : Brushes.Transparent,
-                    Foreground = isActive
-                        ? (Brush)FindResource("BrushBG")
-                        : (Brush)FindResource("BrushTextMain"),
                     BorderThickness = new Thickness(0)
                 };
+                if (isActive)
+                {
+                    btn.SetResourceReference(Control.BackgroundProperty, "BrushTextMain");
+                    btn.SetResourceReference(Control.ForegroundProperty, "BrushBG");
+                }
+                else
+                {
+                    btn.Background = Brushes.Transparent;
+                    btn.SetResourceReference(Control.ForegroundProperty, "BrushTextMain");
+                }
                 // 套用圆角样式：默认 Button 模板无圆角，改用带 CornerRadius 的 WindowTabButton 模板；
                 // 上面按激活态设置的 Background/Foreground 经 TemplateBinding 保留，高亮与主题色不受影响
-                btn.Style = (Style)FindResource("WindowTabButton");
+                btn.SetResourceReference(FrameworkElement.StyleProperty, "WindowTabButton");
                 btn.Click += (s, e) => WindowTab_Click(index);
 
                 // 右键菜单
@@ -1145,18 +1146,19 @@ namespace SideDesk
         /// <summary>构建单条通知 UI：主题色块 + 文字（点击触发动作）+ 悬浮关闭按钮（覆盖层，不占布局）</summary>
         private Border CreateNotificationItem(string text, Action? clickAction, Brush? background = null)
         {
+            // 快照有意为之：需取 Color 分量合成不透明悬停遮罩，无法用 SetResourceReference
             var bg = background ?? (Brush)FindResource("BrushAccent");
             var textBlock = new Emoji.Wpf.TextBlock
             {
                 Text = text,
-                Foreground = (Brush)FindResource("BrushAccentText"),
                 FontSize = Services.ThemeTokens.FontSize(11),
+
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
                 MaxHeight = 32,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 IsHitTestVisible = false // 命中测试穿透到外层色块 Border，保证整块（含 Padding）响应一致
-            };
+            }.Res(Control.ForegroundProperty, "BrushAccentText");
 
             // 关闭按钮：悬浮在右上角（与文字同一单元格、不参与布局测量），
             // 显隐只切透明度，文字始终占据全部可用宽度，布局不受任何影响。
@@ -1195,7 +1197,6 @@ namespace SideDesk
                 Height = 18,
                 Padding = new Thickness(0),
                 Background = opaqueBg,
-                Foreground = (Brush)FindResource("BrushAccentText"),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
                 Cursor = Cursors.Hand,
@@ -1207,7 +1208,7 @@ namespace SideDesk
                     TargetType = typeof(Button),
                     VisualTree = tplRoot
                 }
-            };
+            }.Res(Control.ForegroundProperty, "BrushAccentText");
 
             // 悬停/按下反馈：只切不透明背景色，始终盖得住底下文字
             closeBtn.MouseEnter += (s, e) => closeBtn.Background = hoverBrush;
@@ -1231,17 +1232,15 @@ namespace SideDesk
             // 悬停显示完整文字（绑定在整个色块上，含 Padding 区域；含 Emoji 渲染）
             item.ToolTip = new ToolTip
             {
-                Background = (Brush)FindResource("BrushDialogBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
                 MaxWidth = 420,
                 Content = new Emoji.Wpf.TextBlock
                 {
                     Text = text,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     FontSize = Services.ThemeTokens.FontSize(12),
+
                     TextWrapping = TextWrapping.Wrap
-                }
-            };
+                }.Res(Control.ForegroundProperty, "BrushTextMain")
+            }.Res(Control.BackgroundProperty, "BrushDialogBG").Res(Control.BorderBrushProperty, "BrushBorder");
             // 点击整个色块（含 Padding 区域）触发动作
             item.MouseLeftButtonUp += (s, e) =>
             {
@@ -1276,18 +1275,18 @@ namespace SideDesk
             {
                 Text = text,
                 FontSize = Services.ThemeTokens.FontSize(13),
-                Foreground = (Brush)FindResource("BrushTextMain"),
+
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 20)
-            });
+            }.Res(Control.ForegroundProperty, "BrushTextMain"));
 
             var closeBtn = new Button
             {
                 Content = Framework.Lang.T("common.close"),
                 Width = 80,
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Style = (Style)FindResource("PrimaryButtonStyle") // 高度自适应（文字+样式内边距），避免固定高度裁掉文字下部
-            };
+                // 高度自适应（文字+样式内边距），避免固定高度裁掉文字下部
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             closeBtn.Click += (s, ev) => dialog.Close();
             content.Children.Add(closeBtn);
 
@@ -1319,10 +1318,9 @@ namespace SideDesk
                 Text = Framework.Lang.TF("nativePanel.friendRequestQuoted", fromName),
                 FontSize = Services.ThemeTokens.FontSize(14),
                 FontWeight = FontWeights.Medium,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 20)
-            });
+            }.Res(Control.ForegroundProperty, "BrushTextMain"));
 
             var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
 
@@ -1331,9 +1329,9 @@ namespace SideDesk
                 Content = Framework.Lang.T("common.agree"),
                 Width = 80,
                 Margin = new Thickness(0, 0, 10, 0),
-                Style = (Style)FindResource("PrimaryButtonStyle"), // 高度自适应，避免固定高度裁掉文字下部
+                // 高度自适应，避免固定高度裁掉文字下部
                 Cursor = Cursors.Hand
-            };
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             acceptBtn.Click += async (s, ev) =>
             {
                 var (ok, msg) = await Composition.AppContainer.Resolve<Services.FriendService>().HandleRequestAsync(requestId, "accept");
@@ -1346,9 +1344,9 @@ namespace SideDesk
             {
                 Content = Framework.Lang.T("common.decline"),
                 Width = 80,
-                Style = (Style)FindResource("StandardButtonStyle"), // 高度自适应，避免固定高度裁掉文字下部
+                // 高度自适应，避免固定高度裁掉文字下部
                 Cursor = Cursors.Hand
-            };
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             rejectBtn.Click += async (s, ev) =>
             {
                 await Composition.AppContainer.Resolve<Services.FriendService>().HandleRequestAsync(requestId, "reject");
@@ -1382,11 +1380,9 @@ namespace SideDesk
 
             var root = new Border
             {
-                Background = (Brush)FindResource("BrushDialogBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = Services.ThemeTokens.Radius(10)
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG").Res(Border.BorderBrushProperty, "BrushBorder");
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -1405,10 +1401,9 @@ namespace SideDesk
                 Text = title,
                 FontSize = Services.ThemeTokens.FontSize(13),
                 FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(16, 12, 0, 12)
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
 
             var closeBtn = new Button
             {
@@ -1421,9 +1416,8 @@ namespace SideDesk
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 10, 0),
-                Style = (Style)FindResource("GhostButtonStyle"),
                 Cursor = Cursors.Hand
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             closeBtn.Click += (s, e) => dialog.Close();
 
             titleBar.Children.Add(titleText);
@@ -1664,6 +1658,7 @@ namespace SideDesk
             var holder = new RichCardHolder { Payload = n };
 
             // 颜色解析
+            // 快照有意为之：需取 Color 分量派生半透明 fgMuted，无法用 SetResourceReference
             Brush bg = ParseColor(n.BackgroundColor) ?? (Brush)FindResource("BrushAccent");
             Brush fg = ParseColor(n.TextColor) ?? (Brush)FindResource("BrushAccentText");
             var fgMuted = new SolidColorBrush(((SolidColorBrush)fg).Color) { Opacity = 0.75 };
@@ -1935,10 +1930,10 @@ namespace SideDesk
                 {
                     Text = n.Body,
                     FontSize = Services.ThemeTokens.FontSize(12),
-                    Foreground = (Brush)FindResource("BrushTextMain"),
+
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 16)
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMain"));
             }
 
             // 进度条
@@ -1970,8 +1965,7 @@ namespace SideDesk
                         Content = action.Label ?? action.Type,
                         MinWidth = 70,
                         Margin = new Thickness(8, 0, 0, 0),
-                        Style = (Style)FindResource("StandardButtonStyle")
-                    };
+                    }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
                     var capturedAction = action;
                     btn.Click += async (s, e) =>
                     {
@@ -1989,8 +1983,7 @@ namespace SideDesk
                 {
                     Content = Framework.Lang.T("common.ok"),
                     MinWidth = 70,
-                    Style = (Style)FindResource("PrimaryButtonStyle")
-                };
+                }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
                 okBtn.Click += (s, e) => dialog.Close();
                 btnPanel.Children.Add(okBtn);
             }

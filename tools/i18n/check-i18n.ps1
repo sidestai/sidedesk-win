@@ -337,6 +337,6 @@ foreach ($lvl in @('ERROR', 'WARN', 'INFO')) {
 [System.IO.File]::WriteAllText($ReportP, $md.ToString(), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("报告已写出: {0}" -f $ReportP)
 # 成功路径也必须显式 exit 0：脚本被 & 串行调用时，不 exit 会让 $LASTEXITCODE 保留上一道的值，
-# 把上一道的失败误算到本道头上（其余四道门禁本就都有显式 exit）。
+# 把上一道的失败误算到本道头上（其余各道门禁本就都有显式 exit）。
 if ($errN -gt 0 -or $warnN -gt 0) { exit 1 }
 exit 0
