@@ -264,12 +264,12 @@ public class TeamsSettingsViewModelTests
 
 
     [Fact]
-    public void 团队行_成员数头像堆叠与负边距_管理员可邀请()
+    public async Task 团队行_成员数头像堆叠与负边距_管理员可邀请()
     {
         var f = new Fixture();
         f.Teams.TeamList.Add(MakeTeam("t1", "研发组", isAdmin: true, members: 7, code: "CODE-9"));
         var vm = f.Build();
-        vm.ReloadAsync().GetAwaiter().GetResult();
+        await vm.ReloadAsync();
 
         var row = vm.Teams[0];
         Assert.Equal("研发组", row.Name);

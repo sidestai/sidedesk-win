@@ -317,15 +317,15 @@ namespace SideDesk.Controls
             Grid.SetRow(contentPanel, 1);
 
             // 编辑区（TextBox）：构建 + 图片粘贴/拖入接线见拆出的 partial StickyNotePanel.ImagePaste.cs
-            BuildEditorBox();
+            var contentBox = BuildEditorBox();
             // 新便签：首次输入内容时正式提交入库（不输入则不产生空便签）
-            _contentBox.TextChanged += (s, e) =>
+            contentBox.TextChanged += (s, e) =>
             {
-                if (_isNewNote && _currentNote != null && !string.IsNullOrWhiteSpace(_contentBox.Text))
+                if (_isNewNote && _currentNote != null && !string.IsNullOrWhiteSpace(contentBox.Text))
                 {
-                    _currentNote.Content = _contentBox.Text;
+                    _currentNote.Content = contentBox.Text;
                     CommitNewNote();
-                    _originalContent = _contentBox.Text;
+                    _originalContent = contentBox.Text;
                     _onSaved?.Invoke();
                 }
             };
@@ -340,7 +340,7 @@ namespace SideDesk.Controls
             _previewHost.Failed += OnPreviewFailed;
 
             var contentStack = new Grid();
-            contentStack.Children.Add(_contentBox);
+            contentStack.Children.Add(contentBox);
             contentStack.Children.Add(_previewHost);
             contentStack.Children.Add(BuildPreviewPlaceholder());   // 加载占位：#298——预览绘出前内容区不再是空的
             Grid.SetRow(contentStack, 0);
@@ -378,7 +378,7 @@ namespace SideDesk.Controls
             };
             copyBtn.Click += (s, e) =>
             {
-                try { Clipboard.SetText(_contentBox.Text); }
+                try { Clipboard.SetText(contentBox.Text); }
                 catch { }
             };
             DockPanel.SetDock(copyBtn, Dock.Left);

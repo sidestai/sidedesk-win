@@ -289,14 +289,14 @@ namespace SideDesk.Controls
             contentPanel.Margin = new Thickness(12);
             Grid.SetRow(contentPanel, 1);
 
-            BuildEditorBox();
-            _contentBox.TextChanged += (s, e) =>
+            var contentBox = BuildEditorBox();
+            contentBox.TextChanged += (s, e) =>
             {
-                if (_isNewNote && _currentNote != null && !string.IsNullOrWhiteSpace(_contentBox.Text))
+                if (_isNewNote && _currentNote != null && !string.IsNullOrWhiteSpace(contentBox.Text))
                 {
-                    _currentNote.Content = _contentBox.Text;
+                    _currentNote.Content = contentBox.Text;
                     CommitNewNote();
-                    _originalContent = _contentBox.Text;
+                    _originalContent = contentBox.Text;
                     _onSaved?.Invoke();
                 }
             };
@@ -307,7 +307,7 @@ namespace SideDesk.Controls
             _previewHost.Failed += OnPreviewFailed;
 
             var contentStack = new Grid();
-            contentStack.Children.Add(_contentBox);
+            contentStack.Children.Add(contentBox);
             contentStack.Children.Add(_previewHost);
             Grid.SetRow(contentStack, 0);
             contentPanel.Children.Add(contentStack);
@@ -341,7 +341,7 @@ namespace SideDesk.Controls
             };
             copyBtn.Click += (s, e) =>
             {
-                try { Clipboard.SetText(_contentBox.Text); }
+                try { Clipboard.SetText(contentBox.Text); }
                 catch { }
             };
             DockPanel.SetDock(copyBtn, Dock.Left);

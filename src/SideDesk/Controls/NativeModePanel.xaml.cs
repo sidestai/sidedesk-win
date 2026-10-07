@@ -6812,7 +6812,7 @@ namespace SideDesk.Controls
                         if (groupItems.Count == 0) groupItems = new List<DataDashboardItem> { editItem };
                         pointsPanel.SetPoints(groupItems.Select(d => new Models.TemplateSelector
                         {
-                            VarKey = d.VarKey,
+                            VarKey = d.VarKey ?? "",
                             TargetUrl = d.TargetUrl,
                             Selector = d.Selector,
                             SelectorType = d.SelectorType,

@@ -524,7 +524,7 @@ public partial class DataPollingService
         // 插件模式：请扩展把已打开的匹配标签页切到前台（可能是用户自己开的页，避免重复开窗）
         if (isExtensionMode && await RequestExtensionShowTabAsync(item.TargetUrl)) return;
 
-        var (exePath, userDataDir, _) = ResolveBrowserConfig(item, appSettings);
+        var (exePath, userDataDir, _) = ResolveBrowserConfig(item, _settings);
 
         // 未指定 Profile 时，自动检测浏览器默认 User Data 目录以复用登录态
         if (string.IsNullOrEmpty(userDataDir) && !string.IsNullOrEmpty(exePath))

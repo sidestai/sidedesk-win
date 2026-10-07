@@ -45,7 +45,7 @@ public partial class DataPollingService
         // 插件模式：不走 CDP；向已连接扩展下发取数请求（扩展按 URL 匹配已打开的标签页执行选择器后经 WS 回传）。
         // 扩展未连接/页面未打开时保留当前值——页面加载或刷新完成时扩展会按任务清单主动推送，属正常状态而非失败
         var appSettings = _settings;
-        if (string.Equals(appSettings?.DataConnectionMode, "extension", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(appSettings.DataConnectionMode, "extension", StringComparison.OrdinalIgnoreCase))
         {
             await PollViaExtensionAsync(item, appSettings, forceLaunch);
             return;
@@ -57,7 +57,7 @@ public partial class DataPollingService
         try
         {
             // 1. 获取或建立 CDP 连接
-            var conn = await GetOrCreateConnectionAsync(item, appSettings, forceLaunch);
+            var conn = await GetOrCreateConnectionAsync(item, _settings, forceLaunch);
             if (conn?.Client == null)
             {
                 Framework.RuntimeLog.Debug($"[DataPolling] ✗ cannot establish connection: {key}");

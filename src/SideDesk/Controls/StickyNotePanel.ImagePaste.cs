@@ -10,10 +10,10 @@ namespace SideDesk.Controls
     // #216 便签粘贴 / 拖入图片：从 StickyNotePanel 主文件拆出的 partial，避免主类继续膨胀（ADR-0011 只减不增）
     public partial class StickyNotePanel
     {
-        /// <summary>构建便签编辑框（从主文件拆出，避免 StickyNotePanel 主类继续膨胀）：含三连击选段与 #216 图片粘贴 / 拖入接线。</summary>
-        private void BuildEditorBox()
+        /// <summary>构建便签编辑框（从主文件拆出，避免 StickyNotePanel 主类继续膨胀）：含三连击选段与 #216 图片粘贴 / 拖入接线。返回所建编辑框（非空）。</summary>
+        private TextBox BuildEditorBox()
         {
-            _contentBox = new TextBox
+            var box = new TextBox
             {
                 Text = _currentNote?.Content ?? "",
                 AcceptsReturn = true,
@@ -28,10 +28,12 @@ namespace SideDesk.Controls
                 CaretBrush = (Brush)Application.Current.FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Stretch
             };
+            _contentBox = box;
             // 三连击选中整行（对齐浏览器 textarea 的选段习惯）
-            Framework.TripleClickSelect.Enable(_contentBox);
+            Framework.TripleClickSelect.Enable(box);
             // #216 粘贴 / 拖入图片：挂到编辑框，插入同虚拟主机的 Markdown 引用
             WireImagePasteHandlers();
+            return box;
         }
 
         /// <summary>编辑框构建后调用：挂粘贴 / 拖入图片处理，插入落在本便签目录、同源虚拟主机的 Markdown 引用。</summary>
