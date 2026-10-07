@@ -51,8 +51,18 @@ env:
 
 jobs:
   notify:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     steps:
+
+      - name: 确保 gh CLI 可用（Linux 自托管节点缺 gh，用户目录幂等安装）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          if ! command -v gh >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/gh" ]; then
+            curl -fsSL "https://github.com/cli/cli/releases/download/v2.62.0/gh_2.62.0_linux_amd64.tar.gz" | tar xz -C /tmp
+            mv /tmp/gh_2.62.0_linux_amd64/bin/gh "$HOME/.local/bin/gh"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: 判断 dev 是否已无开放 PR
         id: gate
         env:
