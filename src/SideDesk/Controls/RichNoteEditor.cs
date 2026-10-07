@@ -35,6 +35,10 @@ public partial class RichNoteEditor : Grid
     /// <summary>图片最大显示宽度（与 <c>MarkdownFlowRenderer</c> 同值；等比缩放，避免撑破窄便签。数值非门禁扫描项）。</summary>
     private const double ImageMaxWidth = 300;
 
+    /// <summary>待办项标记字形（与 <c>MarkdownFlowRenderer</c> 的 TaskList 渲染一致；回写靠此前缀识别 [ ]/[x]）。</summary>
+    private const string TodoUnchecked = "\u2610 ";
+    private const string TodoChecked = "\u2611 ";
+
     private readonly RichTextBox _rtb;
     private readonly StackPanel _toolsRow;    // 工具条容器（粗体 / 图片 / 折叠块）
     private readonly Grid _searchRow;         // 搜索条容器（b6 填充输入框与上/下一个）
@@ -44,6 +48,7 @@ public partial class RichNoteEditor : Grid
     private Button? _boldBtn;
     private Button? _imageBtn;
     private Button? _collapseBtn;
+    private Button? _todoBtn;
     private string _noteId = string.Empty;
     private bool _suppress;   // 程序回填文档时抑制 TextChanged（防误标脏）
 
@@ -98,6 +103,7 @@ public partial class RichNoteEditor : Grid
         _rtb.TextChanged += (_, _) => { if (!_suppress) TextChanged?.Invoke(this, EventArgs.Empty); };
         _rtb.SelectionChanged += (_, _) => RefreshToolState();
         _rtb.PreviewKeyDown += OnPreviewKeyDown;
+        _rtb.PreviewMouseLeftButtonDown += OnTodoClick;   // 点击 ☐/☑ 标记切换待办完成态（整行删除线）
         DataObject.AddPastingHandler(_rtb, OnPasting);
         _rtb.PreviewDragOver += OnPreviewDragOver;
         _rtb.Drop += OnDrop;
@@ -182,9 +188,11 @@ public partial class RichNoteEditor : Grid
         _boldBtn = BuildToolButton("bold", Framework.Lang.T("common.bold"), (_, _) => ToggleBold());
         _imageBtn = BuildToolButton("image", Framework.Lang.T("common.image"), (_, _) => PickAndInsertImage());
         _collapseBtn = BuildToolButton("triangleRight", Framework.Lang.T("common.collapseBlock"), (_, _) => MakeCollapseBlock());
+        _todoBtn = BuildToolButton("todo", Framework.Lang.T("common.todoItem"), (_, _) => InsertTodoItem());
         bar.Children.Add(_boldBtn);
         bar.Children.Add(_imageBtn);
         bar.Children.Add(_collapseBtn);
+        bar.Children.Add(_todoBtn);
         return bar;
     }
 
@@ -194,6 +202,7 @@ public partial class RichNoteEditor : Grid
         var hasSel = !_rtb.Selection.IsEmpty;
         if (_boldBtn != null) _boldBtn.IsEnabled = hasSel;
         if (_collapseBtn != null) _collapseBtn.IsEnabled = hasSel;
+        if (_todoBtn != null) _todoBtn.IsEnabled = _rtb.Document != null;   // 待办项无需选区，有文档即可插入
         if (_imageBtn != null) _imageBtn.IsEnabled = _rtb.Document != null;
     }
 
@@ -508,5 +517,97 @@ public partial class RichNoteEditor : Grid
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
         return ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp";
+    }
+
+    // ------------------------------------------------------------------
+    // 待办项（工具条插入 + 点击标记切换完成态）
+    // ------------------------------------------------------------------
+    /// <summary>插入待办项：在光标所在顶层块之后新建一个任务列表项（☐ 前缀），光标落到标记之后待输入。
+    /// 回写时项文本的 ☐ 前缀 → <c>- [ ] </c>，故与渲染侧载入的任务列表同一表示。</summary>
+    private void InsertTodoItem()
+    {
+        var doc = _rtb.Document;
+        if (doc == null) return;
+        try
+        {
+            // 顶层块：从光标向上找到父为 FlowDocument 的块，新待办插在其后（不打断当前行）
+            var top = _rtb.CaretPosition.Parent as Block;
+            while (top != null && top.Parent is Block parent) top = parent;
+
+            var p = new Paragraph();
+            p.Inlines.Add(new Run(TodoUnchecked));
+            var li = new ListItem();
+            li.Blocks.Add(p);
+            var list = new List
+            {
+                MarkerStyle = TextMarkerStyle.None,   // ☐ 字形即标记，不再叠项目符号
+                Padding = new Thickness(0),
+                Tag = new FlowBlockMeta("ul"),        // 回写按无序列表处理（项文本 ☐ 前缀 → "- [ ] "）
+            };
+            list.ListItems.Add(li);
+            if (top != null) doc.Blocks.InsertAfter(top, list);
+            else doc.Blocks.Add(list);
+
+            var caret = p.ContentStart.GetPositionAtOffset(TodoUnchecked.Length, LogicalDirection.Forward);
+            _rtb.CaretPosition = caret ?? p.ContentEnd;
+            _rtb.Focus();
+            TextChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("StickyMarkdown", $"便签插入待办项失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>点击待办项标记：命中 ☐/☑ 字形则切换完成态并吞掉事件（不移动光标 / 不产生选区）。</summary>
+    private void OnTodoClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_rtb.Document == null) return;
+        var pos = _rtb.GetPositionFromPoint(e.GetPosition(_rtb), true);
+        if (pos?.Parent is not Run run || string.IsNullOrEmpty(run.Text)) return;
+
+        // 点到字形本身或其右侧（字形与空格之间）都算命中，容错点击位置偏差
+        int off = run.ElementStart.GetOffsetToPosition(pos);
+        int gi = -1;
+        if (off >= 0 && off < run.Text.Length && IsTodoGlyph(run.Text[off])) gi = off;
+        else if (off > 0 && off <= run.Text.Length && IsTodoGlyph(run.Text[off - 1])) gi = off - 1;
+        if (gi < 0) return;
+
+        ToggleTodo(run, gi);
+        e.Handled = true;
+    }
+
+    private static bool IsTodoGlyph(char c) => c == '\u2610' || c == '\u2611';
+
+    /// <summary>切换待办完成态：字形 ☐↔☑，并对标记之后的整行文本施加 / 取消删除线。
+    /// 回写为 <c>- [x] ~~…~~</c> / <c>- [ ] …</c>，载入时再由渲染侧还原勾选与删除线。</summary>
+    private void ToggleTodo(Run run, int glyphIndex)
+    {
+        try
+        {
+            bool wasChecked = run.Text![glyphIndex] == '\u2611';
+            run.Text = run.Text.Substring(0, glyphIndex) + (wasChecked ? TodoUnchecked[0] : TodoChecked[0]) + run.Text.Substring(glyphIndex + 1);
+
+            // 删除线只作用于标记之后的正文（即“整行”）：逐个内联置 TextDecorations。
+            // 不用 TextRange.ApplyPropertyValue——它按区间施加会拆 Span，把字形后的分隔空格卷进删除线范围，
+            // 导致回写时项文本不再以 "☑ " 开头而丢失任务列表标记。
+            var para = run.Parent as Paragraph;
+            if (para != null)
+            {
+                bool after = false;
+                foreach (var inl in para.Inlines)
+                {
+                    if (!after) { if (ReferenceEquals(inl, run)) after = true; continue; }
+                    // 首个正文 Run 常带前导空格（Markdig 把 "[x] " 的空格留给字面量）→ 去掉，字形已提供分隔
+                    if (inl is Run r && r.Text != null && r.Text.StartsWith(' ')) r.Text = r.Text.TrimStart(' ');
+                    inl.TextDecorations = wasChecked ? null : TextDecorations.Strikethrough;
+                }
+            }
+            TextChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("StickyMarkdown", $"便签切换待办完成态失败: {ex.Message}");
+        }
     }
 }

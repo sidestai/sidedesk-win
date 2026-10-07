@@ -866,6 +866,7 @@
   "扫描本机 CLI 编码工具、运行时依赖与 AI 相关硬件": "aienv.subtitle",
   "批量模式": "shortcut.batchMode",
   "批量通知 #{0}": "settings.batchNotification",
+  "待办项": "common.todoItem",
   "折叠块": "common.collapseBlock",
   "护眼远眺": "nativePanel.presetEyeRest",
   "报告已复制": "aienv.reportCopied",

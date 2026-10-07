@@ -166,8 +166,9 @@ internal static class FlowDocumentMarkdownWriter
             var body = itemText.TrimEnd('\r', '\n');
             string marker;
             // 任务列表：项文本以 ☐/☑ 前缀（渲染侧的字形）→ [ ]/[x]
-            if (body.StartsWith("☑ ")) { marker = "- [x] "; body = body.Substring(2); }
-            else if (body.StartsWith("☐ ")) { marker = "- [ ] "; body = body.Substring(2); }
+            // 标记后的前导空格归一：Markdig 会把 "[x]" 之后的空格留给字面量，与字形自带的空格叠加成双空格
+            if (body.StartsWith("☑ ")) { marker = "- [x] "; body = body.Substring(2).TrimStart(' '); }
+            else if (body.StartsWith("☐ ")) { marker = "- [ ] "; body = body.Substring(2).TrimStart(' '); }
             else if (ordered) { marker = i + ". "; }
             else marker = "- ";
 

@@ -196,13 +196,26 @@ public static class MarkdownFlowRenderer
 
     private static List MakeList(ListBlock list, RenderContext ctx)
     {
+        // 任务列表（- [ ] / - [x]）：项首已有 ☐/☑ 字形作标记 → 去掉项目符号与缩进，呈现干净的待办行
+        bool isTask = false;
+        foreach (var it in list)
+        {
+            if (it is ListItemBlock lib)
+                foreach (var child in lib)   // 只看首项的首个块：任务项的首段落第一个内联即 TaskList
+                {
+                    if (child is ParagraphBlock pb) isTask = pb.Inline?.FirstChild is TaskList;
+                    break;
+                }
+            break;
+        }
+
         var wpfList = new List
         {
             Margin = new Thickness(0, ctx.Compact ? 1 : 2, 0, ctx.Compact ? 2 : 6),
-            Padding = new Thickness(20, 0, 0, 0),
+            Padding = isTask ? new Thickness(0) : new Thickness(20, 0, 0, 0),
             Foreground = ctx.FgBrush,
         };
-        wpfList.MarkerStyle = list.IsOrdered ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc;
+        wpfList.MarkerStyle = isTask ? TextMarkerStyle.None : (list.IsOrdered ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc);
         wpfList.Tag = new FlowBlockMeta(list.IsOrdered ? "ol" : "ul");   // 回写靠此判有序性（比 MarkerStyle 引用比较稳）
         if (list.IsOrdered && int.TryParse(list.OrderedStart, out var start) && start > 1)
             wpfList.StartIndex = start;

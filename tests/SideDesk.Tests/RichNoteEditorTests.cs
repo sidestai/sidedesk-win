@@ -194,4 +194,74 @@ public class RichNoteEditorTests
         Assert.Contains("<details>", md);
         Assert.DoesNotContain("<details open>", md);
     });
+
+    // ------------------------------------------------------------------
+    // 待办项（工具条插入 + 点击标记切换完成态）
+    // ------------------------------------------------------------------
+    private static void Invoke(object target, string name, params object?[] args)
+    {
+        var m = target.GetType().GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.NotNull(m);
+        m!.Invoke(target, args);
+    }
+
+    /// <summary>递归找到首个含指定待办字形（☐/☑）的 Run 及其字内下标。</summary>
+    private static (System.Windows.Documents.Run? Run, int Index) FindTodoRun(System.Windows.Documents.BlockCollection blocks, char glyph)
+    {
+        foreach (var b in blocks)
+        {
+            switch (b)
+            {
+                case System.Windows.Documents.Paragraph p:
+                    foreach (var i in p.Inlines)
+                        if (i is System.Windows.Documents.Run r && r.Text != null)
+                        { int k = r.Text.IndexOf(glyph); if (k >= 0) return (r, k); }
+                    break;
+                case System.Windows.Documents.List l:
+                    foreach (var li in l.ListItems) { var res = FindTodoRun(li.Blocks, glyph); if (res.Run != null) return res; }
+                    break;
+                case System.Windows.Documents.Section s:
+                { var res = FindTodoRun(s.Blocks, glyph); if (res.Run != null) return res; }
+                    break;
+            }
+        }
+        return (null, -1);
+    }
+
+    [Fact]
+    public void 插入待办项_回写为任务列表() => Sta(() =>
+    {
+        var ed = NewEditor();
+        ed.Load("正文", "n1");
+        Invoke(ed, "InsertTodoItem");
+        var md = ed.GetMarkdown();
+        Assert.Contains("正文", md);
+        Assert.Contains("- [ ]", md);   // ☐ 前缀的任务列表项（而非字面字形段落）
+    });
+
+    [Fact]
+    public void 点击待办标记_切换完成态并加删除线() => Sta(() =>
+    {
+        var ed = NewEditor();
+        ed.Load("- [ ] abc", "n1");
+        var rtb = (RichTextBox)GetField(ed, "_rtb")!;
+
+        var (run, gi) = FindTodoRun(rtb.Document.Blocks, '\u2610');
+        Assert.NotNull(run);
+        Invoke(ed, "ToggleTodo", run!, gi);   // 勾选：☑ + 整行删除线
+        Assert.Equal("- [x] ~~abc~~", ed.GetMarkdown());
+
+        var (run2, gi2) = FindTodoRun(rtb.Document.Blocks, '\u2611');
+        Assert.NotNull(run2);
+        Invoke(ed, "ToggleTodo", run2!, gi2);   // 再点：取消完成态与删除线
+        Assert.Equal("- [ ] abc", ed.GetMarkdown());
+    });
+
+    [Fact]
+    public void 已完成待办_载入回写往返一致() => Sta(() =>
+    {
+        var ed = NewEditor();
+        ed.Load("- [x] ~~abc~~", "n1");
+        Assert.Equal("- [x] ~~abc~~", ed.GetMarkdown());
+    });
 }
