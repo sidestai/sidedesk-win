@@ -1,8 +1,8 @@
 # ADR-0031：统一命令总线（跨语言横向调用 + sd CLI）
 
 - 日期：2026-10-07
-- 状态：**P1 已落地（#384：总线核心 + native 端）；P2 已落地（#389：HTML 桥 + sidecar 接入）**——P3（HTTP 端点 + sd.exe）另行建 issue
-- 关联：issue #384、#389；ADR-0018（模块 Sidecar 运行时）、ADR-0019（能力白名单——本 ADR 落地其 §3 的 `provides` 半部）、ADR-0025（组合根）、ADR-0027（模块运行时契约与池）
+- 状态：**已落地（P1 #384：总线核心 + native 端；P2 #389：HTML 桥 + sidecar 接入；P3 #399：HTTP 端点 + sd.exe CLI）**
+- 关联：issue #384、#389、#399；ADR-0018（模块 Sidecar 运行时）、ADR-0019（能力白名单——本 ADR 落地其 §3 的 `provides` 半部）、ADR-0025（组合根）、ADR-0027（模块运行时契约与池）
 
 ## 背景
 
@@ -30,7 +30,7 @@
 |---|---|---|---|
 | 进程内 API | 同语言可信插件（native C#） | `ICommandProvider` + `ICommandRegistry`（锁死前缀） | P1 ✅ |
 | IPC/HTTP + sidecar | 跨语言或需隔离（HTML/JS、TS sidecar） | 桥方法往返 / `IModuleRuntime.InvokeAsync` 下发 | P2 |
-| CLI | 编译/扫描/导出类工具型任务 | `sd.exe` → 宿主 HTTP 端点（127.0.0.1，`RuntimeConfig` 键 `bus.port`，默认 19193） | P3 |
+| CLI | 编译/扫描/导出类工具型任务 | `sd.exe`（src/sd，零项目引用）→ 宿主 `CommandBusHttpService`（HttpListener 仅绑 127.0.0.1，与 HttpServerService 同款零依赖；端口 `RuntimeConfig` 键 `bus.port`，默认 19193） | P3 ✅ |
 
 ### 3. 命令模型与防护
 

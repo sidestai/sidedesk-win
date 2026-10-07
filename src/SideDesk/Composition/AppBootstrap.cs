@@ -120,6 +120,13 @@ public static class AppBootstrap
         // AIConfigService：AI 配置/模型目录/Key（#339）—— 原 AIConfigManager 静态门面
         AppContainer.Register(() => new AIConfigService());
 
+        // CommandBusHttpService：命令总线 HTTP 端点（ADR-0031 P3，#399）——CLI/脚本的查询面。
+        // 无消费方 Resolve（服务面朝进程外），构造后立即拉起常驻；启动失败内部记日志不阻断宿主。
+        var commandBusHttp = new Services.Commands.CommandBusHttpService(
+            AppContainer.Resolve<Services.Commands.CommandBus>());
+        AppContainer.Register(commandBusHttp);
+        commandBusHttp.Start(Framework.RuntimeConfig.GetInt("bus.port", Framework.RuntimeConfig.BusPortDefault));
+
         WireUiCallbacks();
     }
 

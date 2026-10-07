@@ -27,7 +27,9 @@ public class ModuleCommandRouterTests
         public ModuleRuntimeState State { get; set; } = ModuleRuntimeState.Ready;
         public IReadOnlyList<string> DeclaredCapabilities { get; } = Array.Empty<string>();
         public ModuleApiBus? ApiBus { get; set; }
+#pragma warning disable CS0067 // 测试替身不触发事件（接口成员必须实现）
         public event Action<string, JsonElement?>? EventReceived;
+#pragma warning restore CS0067
         public event Action<IReadOnlyList<ModuleCommandDecl>>? CommandsDeclared;
         public event Action<ModuleRuntimeFault>? Faulted;
         public ConcurrentQueue<(string Method, object? Params)> Invoked { get; } = new();

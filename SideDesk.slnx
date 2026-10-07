@@ -9,4 +9,5 @@
   <Project Path="src/PomodoroSidecar/PomodoroSidecar.csproj" />
   <Project Path="src/DshSidecar/DshSidecar.csproj" />
   <Project Path="src/SideDesk/SideDesk.csproj" />
+  <Project Path="src/sd/sd.csproj" />
 </Solution>
