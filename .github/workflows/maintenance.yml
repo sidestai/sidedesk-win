@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   prune:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
@@ -45,6 +45,16 @@ jobs:
       # 兜底下限：无论多老，始终保留最近这么多次运行，避免误删掉排查中的近期记录
       KEEP_RECENT_RUNS: '30'
     steps:
+
+      - name: 确保 gh CLI 可用（Linux 自托管节点缺 gh，用户目录幂等安装）
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          if ! command -v gh >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/gh" ]; then
+            curl -fsSL "https://github.com/cli/cli/releases/download/v2.62.0/gh_2.62.0_linux_amd64.tar.gz" | tar xz -C /tmp
+            mv /tmp/gh_2.62.0_linux_amd64/bin/gh "$HOME/.local/bin/gh"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: 回收过期缓存
         run: |
           DAYS="${{ github.event.inputs.retention_days || '14' }}"
