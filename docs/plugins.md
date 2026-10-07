@@ -38,6 +38,20 @@ DLL 插件经静态门面 `SideDesk.Services.Plugins.PluginHostInfo` 查询宿�
 
 另有可选契约回调 `ISideDeskPlugin.OnHostSettingsChanged()`（默认空实现，二进制兼容）：宿主在语言/主题变更后统一广播，已调度到 UI 线程，插件可直接重建界面。
 
+### UI 主题契约（PluginTheme，issue #362 / ADR-0030）
+
+DLL 插件取颜色/字号/圆角/样式**只允许**经静态门面 `SideDesk.Services.Plugins.PluginTheme`，禁止硬编码视觉值（`#4FC3F7`、`Brushes.White`、`FontSize=13` 之类）。词汇表是与 YAML 渲染器同一份的 `resources/ui/tokens.v1.json` 语义 token，随宿主换肤统一变化：
+
+| 成员 | 用法 | 语义 |
+|---|---|---|
+| `Bind(el, prop, token)` | `PluginTheme.Bind(tb, ForegroundProperty, "text.main")` | **首选**。动态引用，换肤实时刷新；token 可带段前缀覆盖非画刷属性：`"radius:card"`、`"font:body"` |
+| `GetBrush(token)` | 自绘/DrawingContext 等非 DP 场景 | 快照，不随换肤刷新；长期持有须配合 `PluginHostInfo.Changed` 重取 |
+| `FontSize(token)` / `Radius(token)` | `"smallPlus"` / `"card"` | 快照数值，未知 token 回落传入的 fallback |
+| `Style(token)` | `"button.primary"` / `"textBox.global"` | 宿主封装样式（含 hover/pressed/disabled 三态），优先于自写 ControlTemplate |
+| `Tokens(kind)` | 列出 `brush`/`font`/`radius`/`style` 段全部合法 token | 调试与文档生成 |
+
+未知 token 一律静默回落（不抛异常），插件可借此兼容旧版宿主。参考实现：`plugins/SystemCleaner`（XAML 只留布局，视觉值全部 code-behind 经 `PluginTheme` 绑定）。
+
 ### plugin.json 多语言名称/描述
 
 `nameI18n` / `descriptionI18n` 为「语言键 → 文案」字典（如 `{ "en": "System Cleaner" }`），宿主展示时按 `Lang.Current` 解析：精确匹配 → 区域前缀匹配（`zh` 命中 `zh-CN`/`zh-TW`）→ 回落默认 `name`/`description` 字段。存量插件无 i18n 字段时行为不变。对应模型 `PluginConfig.DisplayName` / `DisplayDescription`。
