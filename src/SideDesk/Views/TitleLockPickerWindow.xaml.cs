@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using SideDesk.Models;
 using SideDesk.Services;
+using SideDesk.Controls;
 
 namespace SideDesk
 {
@@ -42,9 +43,8 @@ namespace SideDesk
                     Content = new Emoji.Wpf.TextBlock
                     {
                         Text = Framework.Lang.T("nativePanel.noTaskbarWindowsPlaceholder"),
-                        Foreground = (Brush)FindResource("BrushTextMuted"),
                         FontStyle = FontStyles.Italic
-                    },
+                    }.Res(Control.ForegroundProperty, "BrushTextMuted"),
                     IsHitTestVisible = false
                 });
                 return;
@@ -68,16 +68,15 @@ namespace SideDesk
                 {
                     Text = w.Title,
                     FontWeight = FontWeights.Bold,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxWidth = 420
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMain"));
                 textPanel.Children.Add(new Emoji.Wpf.TextBlock
                 {
                     Text = w.ProcessName,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
                     FontSize = Services.ThemeTokens.FontSize(11)
                 });
+
                 itemPanel.Children.Add(textPanel);
                 windowListBox.Items.Add(new ListBoxItem { Content = itemPanel, Tag = w });
             }
@@ -95,19 +94,18 @@ namespace SideDesk
                 {
                     Text = $"[{r.LockText}]  {r.ProcessName}",
                     FontWeight = FontWeights.Bold,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     TextTrimming = TextTrimming.CharacterEllipsis
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMain"));
                 string detail = !string.IsNullOrEmpty(r.MatchPattern)
                     ? Framework.Lang.TF("window.matchModeDetail", r.MatchMode == TitleMatchMode.Equals ? Framework.Lang.T("common.equals") : Framework.Lang.T("common.contains"), r.MatchPattern)
                     : Framework.Lang.TF("window.originalTitle", r.OriginalTitle);
                 sp.Children.Add(new Emoji.Wpf.TextBlock
                 {
                     Text = detail,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
                     FontSize = Services.ThemeTokens.FontSize(11),
+
                     TextTrimming = TextTrimming.CharacterEllipsis
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMuted"));
                 lockedListBox.Items.Add(new ListBoxItem { Content = sp, Tag = r });
             }
 
@@ -118,9 +116,8 @@ namespace SideDesk
                     Content = new Emoji.Wpf.TextBlock
                     {
                         Text = Framework.Lang.T("nativePanel.noLockRules"),
-                        Foreground = (Brush)FindResource("BrushTextMuted"),
                         FontStyle = FontStyles.Italic
-                    },
+                    }.Res(Control.ForegroundProperty, "BrushTextMuted"),
                     IsHitTestVisible = false
                 });
             }

@@ -24,10 +24,8 @@ namespace SideDesk.Controls
                 FontSize = Framework.AppSettings.Instance.FS(14),
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                CaretBrush = (Brush)Application.Current.FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Stretch
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain").Res(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "BrushTextMain");
             _contentBox = box;
             // 三连击选中整行（对齐浏览器 textarea 的选段习惯）
             Framework.TripleClickSelect.Enable(box);
