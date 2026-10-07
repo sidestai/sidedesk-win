@@ -5,7 +5,7 @@
 中文 | [English](README.en.md)
 
 Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘（S3/WebDAV/百度）+ 插件系统。
-产品介绍见 [docs/SideDesk-产品与开发者文档.md](docs/SideDesk-产品与开发者文档.md)（体验速览见其附录 A）。
+产品介绍见 [docs/product-and-developer-docs.md](docs/product-and-developer-docs.md)（体验速览见其附录 A）。
 
 ## 技术栈
 
@@ -46,7 +46,7 @@ dotnet run --project src/SideDesk
 
 ## 模块共享
 
-支持选择若干元素共享给他人/团队：输入共享码即可添加，控件全员可操作（可设只读）；一人可属多团队，任意桌面可混合放置不同团队的共享模块（产品侧说明见 [docs/SideDesk-产品与开发者文档.md](docs/SideDesk-产品与开发者文档.md) §4.3）。
+支持选择若干元素共享给他人/团队：输入共享码即可添加，控件全员可操作（可设只读）；一人可属多团队，任意桌面可混合放置不同团队的共享模块（产品侧说明见 [docs/product-and-developer-docs.md](docs/product-and-developer-docs.md) §4.3）。
 
 ## 发布
 

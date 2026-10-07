@@ -5,7 +5,7 @@
 **English** | [中文](README.md)
 
 A Windows desktop sidebar tool: AppBar-docked side panel + sticky notes / to-dos / data dashboards / AI assistant / cloud drives (S3/WebDAV/Baidu) + a plugin system.
-See [docs/SideDesk-产品与开发者文档.md](docs/SideDesk-产品与开发者文档.md) for the product introduction (Chinese; quick tour in its Appendix A).
+See [docs/product-and-developer-docs.md](docs/product-and-developer-docs.md) for the product introduction (Chinese; quick tour in its Appendix A).
 
 ## Tech Stack
 
@@ -46,7 +46,7 @@ dotnet run --project src/SideDesk
 
 ## Module Sharing
 
-Any set of elements can be shared with other people or teams: enter a share code to add them; shared controls are operable by every member (read-only mode available). One person can belong to multiple teams, and any desktop can mix shared modules from different teams (product-side details in [docs/SideDesk-产品与开发者文档.md](docs/SideDesk-产品与开发者文档.md) §4.3, Chinese).
+Any set of elements can be shared with other people or teams: enter a share code to add them; shared controls are operable by every member (read-only mode available). One person can belong to multiple teams, and any desktop can mix shared modules from different teams (product-side details in [docs/product-and-developer-docs.md](docs/product-and-developer-docs.md) §4.3, Chinese).
 
 ## Release
 

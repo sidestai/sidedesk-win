@@ -1,6 +1,6 @@
 # SideDesk User Manual
 
-> **English edition.** Source of truth: [微屏-产品使用手册.md](../微屏-产品使用手册.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
+> **English edition.** Source of truth: [user-manual.md](../user-manual.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
 
 > Version: v1.0
 > Audience: Windows desktop users
@@ -14,8 +14,8 @@ The repository has two product documents with different responsibilities; they a
 
 | Document | Audience | Question it answers | Form |
 |---|---|---|---|
-| **This manual** (`微屏-产品使用手册.md`) | End users | **How to use it** | Installation, UI layout, step-by-step operation of each module, settings, account and teams, FAQ (with screenshots) |
-| [SideDesk-产品与开发者文档](SideDesk-产品与开发者文档.md) | Product / component authors / third-party developers / operations | **What it is, how to integrate** | Product form, component data model, public APIs (local HTTP / MCP / WebSocket / backend REST / plugin bridge), plugin / backend / build conventions |
+| **This manual** (`user-manual.md`) | End users | **How to use it** | Installation, UI layout, step-by-step operation of each module, settings, account and teams, FAQ (with screenshots) |
+| [SideDesk-产品与开发者文档](product-and-developer-docs.md) | Product / component authors / third-party developers / operations | **What it is, how to integrate** | Product form, component data model, public APIs (local HTTP / MCP / WebSocket / backend REST / plugin bridge), plugin / backend / build conventions |
 
 One-line division: **For daily operation, this manual is authoritative; for integration, extension, and third-party development, the SideDesk Product and Developer Documentation is authoritative.**
 This manual only covers usage paths and does not repeat the component data model or interface details; those all defer to the developer documentation above.
