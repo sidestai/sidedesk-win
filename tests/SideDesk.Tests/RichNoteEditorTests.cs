@@ -268,6 +268,15 @@ public class RichNoteEditorTests
     });
 
     [Fact]
+    public void 历史字形待办_载入即自愈为任务列表() => Sta(() =>
+    {
+        // 真实旧数据（早期缺陷产物：字形混进正文、标记丢失）：载入归一成可点勾选框，回写就是真任务列表
+        var ed = NewEditor();
+        ed.Load("- ☐1111111111111", "n1");
+        Assert.Equal("- [ ] 1111111111111", ed.GetMarkdown());
+    });
+
+    [Fact]
     public void 勾选框_两态尺寸一致() => Sta(() =>
     {
         // 改用矢量的理由：字形 ☐/☑ 落在不同字体回退上、度量不一致（未选偏小、已选偏大）

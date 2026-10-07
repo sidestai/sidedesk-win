@@ -160,9 +160,33 @@ public static class MarkdownFlowRenderer
             Margin = new Thickness(0, 0, 0, ctx.Compact ? 2 : 6),
             Foreground = ctx.FgBrush,
         };
+        // 段首字面字形先走归一（命中则已把剩余内联渲染完）
+        if (TryAppendLegacyTodo(p.Inline, para.Inlines, ctx)) return para;
         AppendInlines(p.Inline, para.Inlines, ctx);
         return para;
     }
+
+    /// <summary>段首若是字面 ☐/☑ 前缀（早期版本写坏的任务项、或用户手打的字形）：
+    /// 吃掉前缀改插矢量勾选框，其余内联照常渲染——让它同样可点击，回写时归一回 "- [ ]"/"- [x]"（旧数据自愈）。
+    /// 前缀后没有空格也认（历史缺陷曾把 "- [ ] x" 写成 "- ☐x"）。非段首字形不处理。</summary>
+    private static bool TryAppendLegacyTodo(ContainerInline? inlines, InlineCollection target, RenderContext ctx)
+    {
+        if (inlines?.FirstChild is not LiteralInline lit) return false;
+        var text = lit.Content.ToString();
+        if (text.Length == 0 || !TodoCheckBox.IsGlyph(text[0])) return false;
+
+        target.Add(TodoCheckBox.Build(text[0] == TodoCheckBox.CheckedGlyph, ctx));
+        var rest = text.Substring(1).TrimStart(' ');
+        if (rest.Length > 0) target.Add(new Run(rest) { Foreground = ctx.FgBrush });
+        for (var child = lit.NextSibling; child != null; child = child.NextSibling) AppendInline(child, target, ctx);
+        return true;
+    }
+
+    /// <summary>项首是否字面 ☐/☑ 前缀（与 <see cref="TryAppendLegacyTodo"/> 同一判定）：是则按待办行呈现。</summary>
+    private static bool StartsLegacyTodo(ContainerInline? inlines) =>
+        inlines?.FirstChild is LiteralInline lit
+        && lit.Content.Length > 0
+        && TodoCheckBox.IsGlyph(lit.Content.ToString()[0]);
 
     /// <summary>段落若是 details 占位符（独占一段的单字面量）→ 构建折叠块 Section（正文递归解析）。</summary>
     private static bool TryMakeDetails(ParagraphBlock p, RenderContext ctx, out Section? section)
@@ -196,14 +220,14 @@ public static class MarkdownFlowRenderer
 
     private static List MakeList(ListBlock list, RenderContext ctx)
     {
-        // 任务列表（- [ ] / - [x]）：项首已有 ☐/☑ 字形作标记 → 去掉项目符号与缩进，呈现干净的待办行
+        // 任务列表（- [ ] / - [x]）与历史字形项：项首已有矢量勾选框作标记 → 去掉项目符号与缩进，呈现干净的待办行
         bool isTask = false;
         foreach (var it in list)
         {
             if (it is ListItemBlock lib)
                 foreach (var child in lib)   // 只看首项的首个块：任务项的首段落第一个内联即 TaskList
                 {
-                    if (child is ParagraphBlock pb) isTask = pb.Inline?.FirstChild is TaskList;
+                    if (child is ParagraphBlock pb) isTask = pb.Inline?.FirstChild is TaskList || StartsLegacyTodo(pb.Inline);
                     break;
                 }
             break;

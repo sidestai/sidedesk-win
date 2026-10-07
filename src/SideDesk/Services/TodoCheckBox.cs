@@ -20,6 +20,13 @@ internal sealed class TodoCheckState
 /// 同一条笔记里两种状态看着不像同一个控件。矢量绘制后两态尺寸恒等、随主题 accent 着色。</summary>
 internal static class TodoCheckBox
 {
+    /// <summary>历史字形：早期版本用文本字形承载勾选态，旧笔记里可能残留（也可能是用户手打的）。
+    /// 渲染侧遇到段首字形会改画成矢量勾选框，回写时归一回 <c>- [ ]</c>/<c>- [x]</c>（旧数据自愈）。</summary>
+    public const char UncheckedGlyph = '\u2610';   // ☐
+    public const char CheckedGlyph = '\u2611';     // ☑
+
+    public static bool IsGlyph(char c) => c == UncheckedGlyph || c == CheckedGlyph;
+
     private const double BoxSize = 12;    // 方框显示尺寸（两态一致）
     private const double BoxGap = 5;      // 方框与正文的间距
 

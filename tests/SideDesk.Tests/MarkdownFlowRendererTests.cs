@@ -189,6 +189,28 @@ public class MarkdownFlowRendererTests
         });
     }
 
+    [Fact]
+    public void 历史字形项_归一成矢量勾选框()
+    {
+        RunOnSta(() =>
+        {
+            // 早期缺陷把 "- [ ] x" 写成了 "- ☐x"（字形混进正文、任务标记丢失）：载入时应自愈成可点勾选框
+            var doc = Doc("- ☐111\n- ☑ 做完\n");
+            var list = doc.Blocks.OfType<List>().First();
+            Assert.Equal(TextMarkerStyle.None, list.MarkerStyle);   // 按待办行呈现：无项目符号
+            Assert.Equal(new Thickness(0), list.Padding);
+
+            var paras = list.ListItems.Select(li => li.Blocks.OfType<Paragraph>().First()).ToList();
+            var states = paras.Select(p => Assert.IsType<InlineUIContainer>(p.Inlines.FirstInline).Tag)
+                .Cast<TodoCheckState>().ToList();
+            Assert.False(states[0].Checked);
+            Assert.True(states[1].Checked);
+
+            var texts = paras.SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text).ToList();
+            Assert.Equal(new[] { "111", "做完" }, texts);             // 字形与其后空格都不进正文
+        });
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
