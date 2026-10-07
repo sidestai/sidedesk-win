@@ -142,6 +142,20 @@ GET {ServerBaseUrl}/api/plugin-market/list
 - `plugins[].url` 为绝对地址（`baseUrl` 已拼好）或相对文件名（`baseUrl` 为空时客户端自行拼接）；
 - 下载后强制 `sha256` 校验，不符拒装；`minHostVersion` 不满足在 UI 层直接禁用安装按钮。
 
+## 分发路径判定（新插件走哪条路，#391）
+
+`plugins/` 同一目录存在三种身份，新插件按下表判定：
+
+| 身份 | 判定条件 | 构建产物落点 | 登记处 |
+|---|---|---|---|
+| 随包插件（native） | 随主程序安装即用、深度依赖宿主 | 宿主 `src/SideDesk/bin/.../plugins/` | csproj 输出路径约定（模板：SystemCleaner） |
+| 市场样例（native） | 教学示例、演示插件能力 | `_PACK/market-samples/` | csproj 输出路径约定（DeskClock / HelloWorld） |
+| 市场插件（纯静态 HTML） | 第三方插件、无 csproj | `dist/plugins/*.zip` | `plugins/market/manifest.json` 的 `staticPlugins` |
+
+判定顺序：能纯静态（HTML）就纯静态走 manifest；确需宿主 API/性能才写 native DLL；native 里"装机即用"进宿主 bin，"可选安装"走市场样例通道。
+
+参考实现：随包 = SystemCleaner；市场样例 = DeskClock / HelloWorld；HTML = HelloWorldHtml（最小）、TavernAI（`aiChat` 桥）、DeskPet（`aiInfo` 桥）。
+
 ## 现有插件
 
 | 插件 | 模式 | 分发 | 用途 |

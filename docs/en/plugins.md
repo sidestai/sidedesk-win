@@ -131,6 +131,20 @@ GET {ServerBaseUrl}/api/plugin-market/list
 - `plugins[].url` is either absolute (`baseUrl` already joined) or a relative file name (the client joins it itself when `baseUrl` is empty);
 - Downloads enforce `sha256` verification — mismatch refuses install; unmet `minHostVersion` disables the install button at the UI layer.
 
+## Distribution-path decision (which way a new plugin goes, #391)
+
+Three identities coexist under `plugins/`; decide with this table:
+
+| Identity | Condition | Build output destination | Registry |
+|---|---|---|---|
+| Bundled plugin (native) | usable right after install, deep host dependency | host `src/SideDesk/bin/.../plugins/` | csproj output-path convention (template: SystemCleaner) |
+| Market sample (native) | teaching example, demonstrates plugin capability | `_PACK/market-samples/` | csproj output-path convention (DeskClock / HelloWorld) |
+| Market plugin (pure-static HTML) | third-party plugin, no csproj | `dist/plugins/*.zip` | `staticPlugins` in `plugins/market/manifest.json` |
+
+Decision order: if pure-static (HTML) works, go static via the manifest; write a native DLL only when host API/performance genuinely demands it; within native, "ready on install" goes to the host bin, "opt-in install" goes through the market-sample channel.
+
+Reference implementations: bundled = SystemCleaner; market samples = DeskClock / HelloWorld; HTML = HelloWorldHtml (minimal), TavernAI (`aiChat` bridge), DeskPet (`aiInfo` bridge).
+
 ## Existing Plugins
 
 | Plugin | Mode | Distribution | Purpose |
