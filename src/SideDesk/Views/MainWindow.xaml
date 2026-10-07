@@ -55,7 +55,7 @@
                 <Border x:Name="activeIndexBadge" Grid.Column="0" Visibility="Collapsed"
                         VerticalAlignment="Center" Margin="5,0,2,0"
                         Background="{DynamicResource BrushTextMain}" CornerRadius="{DynamicResource CornerRadiusSmall}" Padding="4,1">
-                    <TextBlock x:Name="activeIndexText" Text="1" FontSize="11" FontWeight="Bold"
+                    <TextBlock x:Name="activeIndexText" Text="1" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold"
                                Foreground="{DynamicResource BrushBG}"
                                VerticalAlignment="Center" HorizontalAlignment="Center"/>
                 </Border>
@@ -73,7 +73,7 @@
                     </ScrollViewer>
                     <Button x:Name="addWindowBtn" Grid.Column="1" Content="+" Click="AddWindow_Click"
                             Width="22" Height="22"
-                            FontSize="14"
+                            FontSize="{DynamicResource FontSizeNormalPlus}"
                             Background="Transparent"
                             Foreground="{DynamicResource BrushTextMain}"
                             BorderThickness="0"
@@ -85,18 +85,18 @@
                 <TextBlock x:Name="singleWindowTitle" Grid.Column="1" Text="{l:T common.metadeskScreen}"
                            VerticalAlignment="Center" HorizontalAlignment="Left" Margin="2,0,6,0"
                            TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource BrushTextMain}" FontSize="12"/>
+                           Foreground="{DynamicResource BrushTextMain}" FontSize="{DynamicResource FontSizeSmallPlus}"/>
                 <Button x:Name="moreButton" Grid.Column="2" Click="MoreButton_Click"
                         VerticalAlignment="Center"
                         Width="30" Height="30"
-                        FontSize="16" FontWeight="Bold" Padding="5,2"
+                        FontSize="{DynamicResource FontSizeLargePlus}" FontWeight="Bold" Padding="5,2"
                         Background="Transparent" Foreground="{DynamicResource BrushTextMain}"
                         BorderThickness="0" Cursor="Hand"
                         ToolTip="{l:T common.more}">
                     <!-- 未读红点叠在 ⋯ 右上角：通知中心有未读时显示（见 UpdateUnreadBadge） -->
                     <Button.Content>
                         <Grid>
-                            <TextBlock Text="⋯" FontSize="16" FontWeight="Bold"
+                            <TextBlock Text="⋯" FontSize="{DynamicResource FontSizeLargePlus}" FontWeight="Bold"
                                        Foreground="{DynamicResource BrushTextMain}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <Ellipse x:Name="moreUnreadDot" Width="7" Height="7" Fill="#EF4444"

@@ -375,7 +375,7 @@ namespace SideDesk
             root.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = message,
-                FontSize = 13,
+                FontSize = Services.ThemeTokens.FontSize(13),
                 Foreground = (Brush)FindResource("BrushTextMain"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 4, 0, 20)
@@ -562,7 +562,7 @@ namespace SideDesk
                     Tag = index,
                     Margin = new Thickness(1, 0, 1, 0),
                     Padding = new Thickness(4, 2, 4, 2),
-                    FontSize = 11,
+                    FontSize = Services.ThemeTokens.FontSize(11),
                     Cursor = System.Windows.Input.Cursors.Hand,
                     Background = isActive
                         ? (Brush)FindResource("BrushTextMain")
@@ -1150,7 +1150,7 @@ namespace SideDesk
             {
                 Text = text,
                 Foreground = (Brush)FindResource("BrushAccentText"),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
                 MaxHeight = 32,
@@ -1190,7 +1190,7 @@ namespace SideDesk
             var closeBtn = new Button
             {
                 Content = "✕",
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 Width = 18,
                 Height = 18,
                 Padding = new Thickness(0),
@@ -1238,7 +1238,7 @@ namespace SideDesk
                 {
                     Text = text,
                     Foreground = (Brush)FindResource("BrushTextMain"),
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     TextWrapping = TextWrapping.Wrap
                 }
             };
@@ -1275,7 +1275,7 @@ namespace SideDesk
             content.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = text,
-                FontSize = 13,
+                FontSize = Services.ThemeTokens.FontSize(13),
                 Foreground = (Brush)FindResource("BrushTextMain"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 20)
@@ -1317,7 +1317,7 @@ namespace SideDesk
             content.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.TF("nativePanel.friendRequestQuoted", fromName),
-                FontSize = 14,
+                FontSize = Services.ThemeTokens.FontSize(14),
                 FontWeight = FontWeights.Medium,
                 Foreground = (Brush)FindResource("BrushTextMain"),
                 TextWrapping = TextWrapping.Wrap,
@@ -1403,7 +1403,7 @@ namespace SideDesk
             var titleText = new TextBlock
             {
                 Text = title,
-                FontSize = 13,
+                FontSize = Services.ThemeTokens.FontSize(13),
                 FontWeight = FontWeights.SemiBold,
                 Foreground = (Brush)FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1415,7 +1415,7 @@ namespace SideDesk
                 Content = "✕",
                 Width = 26,
                 Height = 26,
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 // GhostButtonStyle 默认 Padding=16,10 会把 26px 按钮的内容区压没，必须置 0
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Right,
@@ -1694,7 +1694,7 @@ namespace SideDesk
             var titleText = new Emoji.Wpf.TextBlock
             {
                 Text = n.Title,
-                FontSize = 11.5,
+                FontSize = 11.5, // 字号字面量（11.5 不在 Typography 令牌档位内，有意保留）
                 FontWeight = FontWeights.Bold,
                 Foreground = fg,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1707,7 +1707,7 @@ namespace SideDesk
             var timeText = new TextBlock
             {
                 Text = n.Timestamp.ToString("HH:mm"),
-                FontSize = 9,
+                FontSize = 9, // 字号字面量（9 不在 Typography 令牌档位内，有意保留）
                 Foreground = fgMuted,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(6, 0, 0, 0),
@@ -1724,7 +1724,7 @@ namespace SideDesk
                 var bodyText = new Emoji.Wpf.TextBlock
                 {
                     Text = n.Body,
-                    FontSize = 10.5,
+                    FontSize = 10.5, // 字号字面量（10.5 不在 Typography 令牌档位内，有意保留）
                     Foreground = fgMuted,
                     TextWrapping = TextWrapping.Wrap,
                     MaxHeight = 30,
@@ -1769,7 +1769,7 @@ namespace SideDesk
                     var btn = new Button
                     {
                         Content = action.Label ?? action.Type,
-                        FontSize = 10,
+                        FontSize = Services.ThemeTokens.FontSize(10),
                         Padding = new Thickness(8, 3, 8, 3),
                         Margin = new Thickness(0, 0, 6, 0),
                         Background = new SolidColorBrush(Colors.White) { Opacity = 0.15 },
@@ -1796,7 +1796,7 @@ namespace SideDesk
                 closeBtn = new Button
                 {
                     Content = "✕",
-                    FontSize = 10,
+                    FontSize = Services.ThemeTokens.FontSize(10),
                     Width = 16,
                     Height = 16,
                     HorizontalAlignment = HorizontalAlignment.Right,
@@ -1934,7 +1934,7 @@ namespace SideDesk
                 content.Children.Add(new Emoji.Wpf.TextBlock
                 {
                     Text = n.Body,
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     Foreground = (Brush)FindResource("BrushTextMain"),
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 16)
