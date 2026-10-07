@@ -163,7 +163,7 @@ jobs:
           if (-not [string]::IsNullOrEmpty($env:MENTION_USERID)) { $headText = "${repoName}仓库${branch}分支PR已清零，<@$($env:MENTION_USERID)>请验收。" }
           $content = "$headText`n本轮合并：`n$briefs`n二进制下载地址：$($env:ARTIFACT_URL)"
           if ($content.Length -gt 680) { $content = $content.Substring(0, 680) + '…（超长截断）' }
-          $isDryRun = '${{ github.event_name == ''workflow_dispatch'' && inputs.dry_run || false }}'
+          $isDryRun = '${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}'
           Write-Host "----- 消息内容 -----`n$content`n--------------------"
           if ($isDryRun -eq 'true') { Write-Host "dry_run 开启，未实际发送"; exit 0 }
           $textObj = [ordered]@{ content = $content }
