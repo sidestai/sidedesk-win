@@ -13,7 +13,7 @@ defaults:
     # 自托管池跑 5.1：策略拦截 + UTF-8 无 BOM 乱码两层坑，模板一次绕开（#372）：
     # 「UTF8 读入 + Invoke-Expression」不触发文件加载（绕策略），编码自控（绕 GBK）；
     # Bypass 保留给 & 调用的仓库脚本（带 BOM）。节点无 PowerShell 7，故不用 pwsh。
-    shell: powershell -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 '{0}')"
+    shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
 
 permissions:
   contents: read
