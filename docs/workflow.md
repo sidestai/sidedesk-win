@@ -100,6 +100,7 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节） |
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
+| `.github/workflows/maintenance.yml` | 本文档（回收规则节）——缓存 / 运行历史 / artifact 三类周期回收 |
 | `.github/workflows/notify-pr-clear.yml` | 本表（通知环）——dev PR 清零时推企业微信验收通知，凭据存 secret `WECOM_WEBHOOK` |
 | `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节）——合并进 dev 即闭环，补 #109 缺口 |
 | `.github/dependabot.yml` | 本文档（依赖环） |
@@ -178,6 +179,9 @@ open 时留言（写明 PR 与合并提交）并关闭。
   删除零风险——commit 已在 dev。
 - **工作树**：`git worktree list` 里指向已合并分支的用 `git worktree remove` 移除（先
   `git worktree prune` 清登记）；删目录前先确认里面没有未提交内容。
+- **Actions 资源**：`.github/workflows/maintenance.yml` 每周一回收缓存、运行历史、artifact
+  三类。此前只回收前两类，artifact 无人回收——2026-10-07 盘点时积压 3.64 GB（额度 500 MB），
+  并撞上账号计费拦截（#372）。改任何 `retention-days` 或 `upload-artifact` 都要回到本表登记。
 - **孤儿分支**（无 PR 挂靠）：审计 B8 列出，确认为废弃后再删。
 - **例外 `origin/public` 不可删**：它是 `repo-to-public.yml` 的开源镜像源分支，删掉会断
   开源发布链。
