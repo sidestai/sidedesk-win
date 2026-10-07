@@ -165,8 +165,10 @@ internal static class DetailsBlock
     private static Paragraph MakeSummaryParagraph(string summary, DetailsState state, RenderContext? ctx)
     {
         var tri = MakeTriangle(state.Open, ctx);
-        // 点击三角切换：闭包捕获 state（其 Section 已在 Build 里回填），无需编辑器再布线
-        tri.MouseLeftButtonUp += (_, e) =>
+        // 点击三角切换：可编辑 RichTextBox 会在 MouseLeftButtonDown 捕获鼠标（选区/光标），
+        // 子元素的 MouseLeftButtonUp 收不到 → 改在隧道阶段 PreviewMouseLeftButtonDown 拦截并标记已处理，
+        // 既触发切换又阻止宿主捕获鼠标 / 拖动选区。闭包捕获 state（其 Section 已在 Build 里回填）。
+        tri.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (state.Section != null) Toggle(state.Section);
             e.Handled = true;
