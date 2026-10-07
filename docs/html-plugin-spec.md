@@ -192,7 +192,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 
 | 事件 | data | 触发时机 |
 |---|---|---|
-| `themeChanged` | `{ "theme": "dark" \| "light" }` | 宿主主题切换时（挂接全局 `App.ThemeChanged`），取值为 `App.FrontendThemeParam` |
+| `themeChanged` | `{ "theme": "dark" \| "light", "tokens": { "--sd-*": "…" } }` | 宿主主题切换时（挂接全局 `App.ThemeChanged`），`theme` 取值为 `App.FrontendThemeParam`；`tokens` 为当前主题全量 `--sd-*` 变量表（见 §7），**桥在分发给 `onEvent` 之前已自动应用到 `:root`** |
 | `languageChanged` | `{ "lang": "zh-CN" \| "en" \| ... }` | 宿主界面语言切换时（挂接 `Lang.Changed`），取值为 `Lang.Current` 完整语言代码 |
 
 ### 6.6 安全红线
@@ -204,7 +204,12 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 ## 7. 主题与语言
 
 - **初始主题/语言**：模块页 / 设置页导航地址附带 `?theme=dark|light&lang=<语言代码>`（主题沿用宿主 `App.FrontendThemeParam` 约定；`lang` 为 `Lang.Current`，如 `zh-CN` / `en`）。插件从 `location.search` 读取。
-- **运行中切换**：宿主切换主题/语言时分别广播 `themeChanged` / `languageChanged` 事件，插件经 `onEvent` 订阅并即时适配（示例插件以 `data-theme` 属性切换 CSS 变量）。
+- **`--sd-*` 主题变量注入（issue #364 / ADR-0030，首选）**：宿主在文档创建时把 `tokens.v1.json` 的全量语义 token 解析成 CSS 变量写到 `:root`（内联 style，优先级高于样式表），换肤时随 `themeChanged` 全量刷新——**插件零订阅即得实时换肤**。
+  - 命名：语义名的 `.` 换成 `-` 加 `--sd-` 前缀，如 `text.muted` → `--sd-text-muted`、`bg.panel` → `--sd-bg-panel`、`font.body` → `--sd-font-body`、`radius.card` → `--sd-radius-card`；
+  - 取值：brush/color → CSS 颜色（不透明 `#RRGGBB`，半透明 `rgba()`）；font → px 字号；radius → px 圆角；style 段是 WPF 样式，无 CSS 对应物，不导出；
+  - **回落写法**：引用处写 `var(--sd-text-muted, var(--muted))`——新版宿主取注入值，旧版宿主（无注入）自动回落插件自有变量，`data-theme` 明暗双主题机制保持可用作兜底；
+  - 变量清单随宿主 `tokens.v1.json` 扩充自动增长，插件不需要也不应该自造 `--sd-*`。
+- **运行中切换**：宿主切换主题/语言时分别广播 `themeChanged` / `languageChanged` 事件。`--sd-*` 变量由桥自动应用，插件 `onEvent` 只在有额外逻辑（如重绘 canvas、切换图片资源）时才需要订阅。
 - **多语言**：宿主不提供词条服务，插件自行内嵌多语言词典，按 `?lang=` / `languageChanged` 选词（可用前缀匹配回落，如 `zh` 命中 `zh-CN`/`zh-TW`）；也可经 `getConfig` 持久化用户语言偏好。
 
 ## 8. 生命周期
