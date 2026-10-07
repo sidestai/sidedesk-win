@@ -14,6 +14,10 @@ internal static class GatewayContract
     /// 边车新增 kind 时再生成本文件即可在 review 中显形。</summary>
     public static readonly string[] AgentEventKinds = { "started", "thinking", "tool", "done", "failed", "cancelled" };
 
+    /// <summary>SessionEvent.kind 全集（sessions/types.ts 的 SESSION_EVENT_KINDS，#363 交互会话）。
+    /// 与 AgentEventKinds 并列：/dispatch 一次性任务用前者，/sessions 多轮会话用后者。</summary>
+    public static readonly string[] SessionEventKinds = { "session_init", "text_delta", "thinking", "tool_call", "done", "failed", "cancelled" };
+
     /// <summary>chat 路径可用提供商（providers.ts 的 CHAT_PROVIDERS 键集）。
     /// 宿主 AIConfig.SupportedModels 的内置项应 ⊆ 此清单，否则出现"选得到但必失败"路径。</summary>
     public static readonly string[] ChatProviderIds = { "anthropic", "cohere", "deepseek", "doubao", "glm", "google", "groq", "hunyuan", "kimi", "mimo", "minimax", "mistral", "openai", "perplexity", "qwen", "spark", "tencentcloud", "together", "wenxin", "xai" };

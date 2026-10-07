@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { SessionSpec } from "./sessions/types.ts";
 
 /** 调用通道规格：kind = cli | acp | mcp；command/args 为启动形态（任务文本由适配器注入）。 */
 export interface ChannelSpec {
@@ -32,6 +33,11 @@ export interface AgentDef {
    * 已知安装目录兜底；路径清单与 C# 侧模块探测判据互为镜像，改动两处同步。
    */
   resolveDirs?: string[];
+  /**
+   * 交互会话通道（#363）：声明即表示该引擎支持 /sessions 多轮会话。
+   * 与 channels（一次性任务）并存、互不干扰；批 1 仅 claude。
+   */
+  session?: SessionSpec;
 }
 
 /**
@@ -49,6 +55,8 @@ export const AGENTS: AgentDef[] = [
     aliases: ["claude", "claude code", "克劳德"],
     cliExes: ["claude", "claude.cmd"],
     channels: [{ kind: "cli", command: "claude", args: "-p --output-format stream-json --verbose" }],
+    // 交互会话：双向 stream-json（stdin 逐轮 user 帧）；权限档同一次性通道读 tuning agent.permissionMode
+    session: { kind: "claude-stream-json", command: "claude", args: "-p --input-format stream-json --output-format stream-json --verbose" },
   },
   {
     id: "codex",

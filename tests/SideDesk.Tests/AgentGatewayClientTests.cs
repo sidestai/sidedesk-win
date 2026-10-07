@@ -120,4 +120,72 @@ public class AgentGatewayClientTests
         var (completed, _) = AgentGatewayClient.ClassifyOutcome(new AgentGatewayClient.AgentEvent("mystery", null, null, 0));
         Assert.False(completed);
     }
+
+    #region 会话事件解析（#363 /sessions）
+
+    [Theory]
+
+    [InlineData("{\"kind\":\"text_delta\",\"arg\":\"你好\"}", "text_delta", "你好")]
+
+    [InlineData("{\"kind\":\"tool_call\",\"arg\":\"Bash, Read\"}", "tool_call", "Bash, Read")]
+
+    [InlineData("{\"kind\":\"session_init\",\"arg\":\"sess-1\"}", "session_init", "sess-1")]
+
+    [InlineData("{\"kind\":\"failed\",\"arg\":\"boom\"}", "failed", "boom")]
+
+    public void 会话事件解析_kind与arg(string payload, string kind, string arg)
+
+    {
+
+        var ev = AgentGatewayClient.ParseSessionEventLine("data: " + payload);
+
+        Assert.NotNull(ev);
+
+        Assert.Equal(kind, ev.Kind);
+
+        Assert.Equal(arg, ev.Arg);
+
+    }
+
+
+
+    [Fact]
+
+    public void 会话事件解析_done带耗时与轮数()
+
+    {
+
+        var ev = AgentGatewayClient.ParseSessionEventLine("data: {\"kind\":\"done\",\"seconds\":2.5,\"turns\":3}");
+
+        Assert.NotNull(ev);
+
+        Assert.Equal(2.5, ev.Seconds);
+
+        Assert.Equal(3, ev.Turns);
+
+    }
+
+
+
+    [Theory]
+
+    [InlineData("data: {\"kind\":\"mystery\"}")]   // 未知 kind 不落白名单
+
+    [InlineData("data: not-json")]                    // 坏 JSON
+
+    [InlineData(": comment")]                         // SSE 注释行
+
+    [InlineData("")]                                  // 空行
+
+    [InlineData("event: message")]                    // 非 data 行
+
+    public void 会话事件解析_非事件行返回null(string line)
+
+    {
+
+        Assert.Null(AgentGatewayClient.ParseSessionEventLine(line));
+
+    }
+
+    #endregion
 }

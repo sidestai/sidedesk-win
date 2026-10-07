@@ -1878,5 +1878,12 @@
   "，提前{0}分钟": "nativePanel.minutesEarly",
   "，提前{0}分钟提醒": "nativePanel.remindMinutesEarly",
   "；已登录，当前优先使用账号云端清单": "settings.mcpLoggedInStatusSuffix",
-  "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix"
+  "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix",
+  "（Agent）": "aiChat.agentSuffix",
+  "正在连接 {0}…": "aiChat.agentConnecting",
+  "引擎 {0} 未安装或不支持会话": "aiChat.agentEngineUnavailable",
+  "Agent 不可用：{0}": "aiChat.agentUnavailable",
+  "Agent 会话已断开": "aiChat.agentDisconnected",
+  "工具：{0}": "aiChat.agentToolCall",
+  "Agent 出错：{0}": "aiChat.agentFailed"
 }

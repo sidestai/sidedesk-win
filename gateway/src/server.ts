@@ -11,6 +11,7 @@ import { runMcp } from "./channels/mcp.ts";
 import { assembleContext } from "./context/assembler.ts";
 import { readMaterials, recallMemory } from "./context/memory.ts";
 import { runChat, type ChatConfig } from "./chat/chat.ts";
+import { createSession, disposeSession, getSession, promptSession, sessionEngines, type Session } from "./sessions/manager.ts";
 
 /**
  * 网关 HTTP 服务（零依赖，node:http）：
@@ -128,6 +129,46 @@ function wake(job: Job): void {
   for (const w of ws) w();
 }
 
+/**
+ * 会话 SSE（#363）：与 sseJob 同泵型，两点差异——
+ * 会话是长命对象（无 done 即收束的概念），流持续到**客户端断开**或**会话被释放**（cancelled 终态帧后关流）；
+ * 游标按连接独立（session 自身不记 cursor），重连即全量回放（事件全量在 session.events）。
+ */
+function sseSession(req: IncomingMessage, res: ServerResponse, s: Session): void {
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+  });
+  let cursor = 0;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    try { res.end(); } catch { /* 已断 */ }
+  };
+  req.on("close", close);
+  const pump = () => {
+    if (closed) return;
+    while (cursor < s.events.length) {
+      const ev = s.events[cursor]!;
+      cursor++;
+      res.write(`${SSE_DATA_PREFIX}${JSON.stringify(ev)}\n\n`);
+      // 会话终态（释放/崩溃）：把最后一帧送出去再关流，不让客户端空等
+      if (ev.kind === "cancelled" || (ev.kind === "failed" && s.disposed)) {
+        close();
+        return;
+      }
+    }
+    if (s.disposed) {
+      close();
+      return;
+    }
+    s.waiters.push(pump);
+  };
+  pump();
+}
+
 function sseJob(res: ServerResponse, job: Job): void {
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
@@ -159,8 +200,55 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "GET" && url === "/health") {
-      json(res, 200, { ok: true, agents: installedAgents().map((a) => a.id) });
+      // sessionEngines（#363）：已安装且声明会话通道的引擎——宿主 Agent 模式引擎选择器的数据源
+      json(res, 200, { ok: true, agents: installedAgents().map((a) => a.id), sessionEngines: sessionEngines() });
       return;
+    }
+    // ---------- 交互会话 API（#363，与 /dispatch 并存：一次性任务链路不动） ----------
+    if (req.method === "POST" && url === "/sessions") {
+      const body = JSON.parse((await readBody(req)) || "{}") as { engine?: string; cwd?: string };
+      if (typeof body.engine !== "string" || body.engine.length === 0) {
+        json(res, 400, { error: "engine required" });
+        return;
+      }
+      const r = createSession(body.engine, body.cwd);
+      if (!r.ok) {
+        // 结构化原因码：宿主映射人话（未装引擎 ≠ 引擎不支持会话 ≠ 引擎不存在）
+        json(res, r.error === "engine_not_installed" ? 503 : 400, { error: r.error });
+        return;
+      }
+      json(res, 200, { sessionId: r.session.id, engine: r.session.engine });
+      return;
+    }
+    const sessMatch = /^\/sessions\/([\w-]+)(\/prompt|\/events)?$/.exec(url);
+    if (sessMatch !== null) {
+      const id = sessMatch[1]!;
+      const sub = sessMatch[2] ?? "";
+      if (req.method === "POST" && sub === "/prompt") {
+        const body = JSON.parse((await readBody(req)) || "{}") as { text?: string };
+        if (typeof body.text !== "string" || body.text.trim().length === 0) {
+          json(res, 400, { error: "text required" });
+          return;
+        }
+        const r = promptSession(id, body.text);
+        if (r === "not_found") json(res, 404, { error: "session not found" });
+        else if (r === "busy") json(res, 409, { error: "turn in progress" });
+        else json(res, 200, { ok: true });
+        return;
+      }
+      if (req.method === "GET" && sub === "/events") {
+        const s = getSession(id);
+        if (s === undefined) {
+          json(res, 404, { error: "session not found" });
+          return;
+        }
+        sseSession(req, res, s);
+        return;
+      }
+      if (req.method === "DELETE" && sub === "") {
+        json(res, 200, { ok: disposeSession(id) });
+        return;
+      }
     }
     if (req.method === "POST" && url === "/route") {
       const body = JSON.parse((await readBody(req)) || "{}") as { text?: string };
