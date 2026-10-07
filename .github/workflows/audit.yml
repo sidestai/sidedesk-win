@@ -10,10 +10,10 @@ on:
 
 defaults:
   run:
-    # 自托管池的 PowerShell 5.1 执行策略多为 Restricted：GitHub 默认模板
-    # `powershell -command ". '{0}'"` 加载临时脚本会被拦（PSSecurityException）。
-    # 进程级 Bypass 等价于放开 runner 机器策略，但不动系统配置。
-    shell: powershell -ExecutionPolicy Bypass -Command ". '{0}'"
+    # 自托管池跑 5.1：策略拦截 + UTF-8 无 BOM 乱码两层坑，模板一次绕开（#372）：
+    # 「UTF8 读入 + Invoke-Expression」不触发文件加载（绕策略），编码自控（绕 GBK）；
+    # Bypass 保留给 & 调用的仓库脚本（带 BOM）。节点无 PowerShell 7，故不用 pwsh。
+    shell: powershell -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 '{0}')"
 
 permissions:
   contents: read

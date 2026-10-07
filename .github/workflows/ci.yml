@@ -18,11 +18,13 @@ on:
 
 defaults:
   run:
-    # 自托管池的 PowerShell 5.1 执行策略多为 Restricted：GitHub 默认模板
-    # `powershell -command ". '{0}'"` 加载临时脚本会被拦（PSSecurityException，
-    # 见 gates 首跑日志）。进程级 Bypass 等价于放开 runner 机器策略，但不动系统配置。
+    # 自托管池跑 5.1 有两层坑，模板一次绕开（#372，2026-10-07 两轮实测）：
+    # ① 执行策略 Restricted 拦截默认模板的脚本文件加载（PSSecurityException）；
+    # ② GitHub 写的临时脚本是 UTF-8 无 BOM，5.1 按 GBK 解析中文脚本必乱码/解析失败。
+    # 改走「显式 UTF8 读入 + Invoke-Expression」：字符串执行不触发文件加载（绕①），
+    # 编码自控（绕②）；Bypass 保留给 & 调用的仓库脚本（它们带 BOM，5.1 正确读取）。
     # 池内部分节点无 PowerShell 7，故不用 pwsh——门禁脚本本按 5.1 兼容书写。
-    shell: powershell -ExecutionPolicy Bypass -Command ". '{0}'"
+    shell: powershell -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 '{0}')"
 
 permissions:
   contents: read
