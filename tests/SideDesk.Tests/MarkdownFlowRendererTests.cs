@@ -218,7 +218,13 @@ public class MarkdownFlowRendererTests
             Assert.False(state.Open);                       // 无 open 属性 → 折叠态
             Assert.NotNull(state.Summary);
             Assert.NotEmpty(state.Hidden);                  // 折叠：正文暂存 Hidden（不在可视树）
-            Assert.Equal(2, section.BorderThickness.Left);  // 左边框 2（区别于引用块的 3）
+            Assert.Equal(0, section.BorderThickness.Left);  // 折叠态：不画左侧竖线也不占边框位
+            Assert.Equal(0, section.Padding.Left);          // 摘要行与普通段落左对齐
+
+            var openDoc = Doc("<details open>\n<summary>标题</summary>\n\n正文一行\n\n</details>\n");
+            var openSection = openDoc.Blocks.OfType<Section>().First();
+            Assert.Equal(2, openSection.BorderThickness.Left);   // 展开态：左边框 2（区别于引用块的 3）
+            Assert.Equal(6, openSection.Padding.Left);           // 竖线与正文的间距
         });
     }
 

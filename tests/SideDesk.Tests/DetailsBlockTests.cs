@@ -171,15 +171,18 @@ public class DetailsBlockTests
         var body = new List<Block> { new Paragraph(new Run("正文")) };
         var section = DetailsBlock.Build("摘要", body, open: false, ctx);
         Assert.Equal(Brushes.Transparent, section.BorderBrush);            // 折叠：不显示竖线
+        Assert.Equal(new Thickness(0), section.BorderThickness);           // 且不占边框位
+        Assert.Equal(new Thickness(0), section.Padding);                   // 也不缩进：摘要行与普通段落左对齐
 
         DetailsBlock.Toggle(section);                                      // → 展开
         Assert.Same(accent, section.BorderBrush);
+        Assert.Equal(new Thickness(2, 0, 0, 0), section.BorderThickness);
+        Assert.Equal(new Thickness(6, 0, 0, 0), section.Padding);
 
         DetailsBlock.Toggle(section);                                      // → 再收起
         Assert.Equal(Brushes.Transparent, section.BorderBrush);
-
-        // 边框粗细恒定（只切画刷）：正文左边缘不因展开 / 折叠跳动
-        Assert.Equal(new Thickness(2, 0, 0, 0), section.BorderThickness);
+        Assert.Equal(new Thickness(0), section.BorderThickness);
+        Assert.Equal(new Thickness(0), section.Padding);
     });
 
     [Fact]
@@ -190,5 +193,7 @@ public class DetailsBlockTests
         ctx.AccentBrush = accent;
         var section = DetailsBlock.Build("摘要", new List<Block> { new Paragraph(new Run("正文")) }, open: true, ctx);
         Assert.Same(accent, section.BorderBrush);
+        Assert.Equal(new Thickness(2, 0, 0, 0), section.BorderThickness);   // 以展开态构建：竖线与缩进到位
+        Assert.Equal(new Thickness(6, 0, 0, 0), section.Padding);
     });
 }

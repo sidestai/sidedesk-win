@@ -56,6 +56,9 @@ internal static class DetailsBlock
     private static readonly Geometry TriRight = Geometry.Parse("M8 5l10 7-10 7z");   // ▶ 折叠态
     private static readonly Geometry TriDown = Geometry.Parse("M5 8l7 10 7-10z");    // ▼ 展开态
 
+    private const double BarWidth = 2;   // 展开态左侧竖线粗细
+    private const double BarGap = 6;     // 展开态竖线与正文的间距
+
     private static readonly Regex DetailsRe = new("<details\\b([^>]*)>(.*?)</details>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
     private static readonly Regex SummaryRe = new("<summary>(.*?)</summary>",
@@ -127,11 +130,9 @@ internal static class DetailsBlock
         {
             Tag = state,
             Margin = new Thickness(0, 3, 0, 5),
-            Padding = new Thickness(6, 0, 0, 0),
-            BorderThickness = new Thickness(2, 0, 0, 0),   // 粗细恒定：只切画刷，避免展开 / 折叠时正文左边缘跳动
         };
         state.Accent = ctx?.AccentBrush ?? Resolve("BrushAccent");
-        section.BorderBrush = BarBrush(state, open);
+        ApplyBar(section, state, open);
         state.Section = section;
 
         section.Blocks.Add(MakeSummaryParagraph(summary, state, ctx));
@@ -172,13 +173,18 @@ internal static class DetailsBlock
             state.Open = true;
         }
         if (state.Triangle != null) state.Triangle.Data = state.Open ? TriDown : TriRight;
-        section.BorderBrush = BarBrush(state, state.Open);   // 左侧竖线随展开态显隐
+        ApplyBar(section, state, state.Open);   // 左侧竖线与缩进随展开态显隐
     }
 
-    /// <summary>折叠块左侧竖线画刷：展开＝accent（提示此处有正文），折叠＝透明
-    /// （收起后只剩一行摘要，竖线失去指代对象、反而成噪声）。取不到 accent（无主题环境）时一律透明。</summary>
-    private static Brush BarBrush(DetailsState state, bool open) =>
-        open && state.Accent != null ? state.Accent : Brushes.Transparent;
+    /// <summary>折叠块左侧竖线与其缩进：展开＝accent 竖线 + 竖线与正文的间距（提示此处有展开的正文），
+    /// 折叠＝无边框无内边距（收起后只剩一行摘要，竖线与缩进都失去指代对象，摘要行与普通段落左对齐）。
+    /// 取不到 accent（无主题环境）时展开态也不着色，但缩进仍按展开态给。</summary>
+    private static void ApplyBar(Section section, DetailsState state, bool open)
+    {
+        section.BorderBrush = open && state.Accent != null ? state.Accent : Brushes.Transparent;
+        section.BorderThickness = new Thickness(open ? BarWidth : 0, 0, 0, 0);
+        section.Padding = new Thickness(open ? BarGap : 0, 0, 0, 0);
+    }
 
     /// <summary>把块从其当前父容器摘除（无父则不动）：保证块插入新容器前处于游离态。</summary>
     private static void Detach(Block b)
