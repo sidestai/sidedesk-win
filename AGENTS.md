@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门�
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册表门禁（新对象未登记即失败）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1          # UI 视觉门禁（主题键对称 + 资源键存在性）
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1         # 接线门禁（随包资源进包 + WebView2 宿主释放登记）
-powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # UI 解耦门禁（巨类冻结 + 类聚合行数 + 计数只减不增，基线 tools/ui-baseline.json）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # UI 解耦门禁（巨类冻结 + 类聚合行数 + 领域扇出 + 计数只减不增，领域清单 docs/domains.json，基线 tools/ui-baseline.json）
 powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1 # 皮肤耦合门禁（骨架↔皮肤魔法字符串/硬编码视觉值只减不增，基线 tools/theme-baseline.json）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1         # YAML 声明门禁（节点/令牌/预设白名单 + 样式聚合 lint G7，ADR-0021/0022）
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1 # 模块清单门禁（plugin.json 的能力与图标声明一致性）

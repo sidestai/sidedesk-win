@@ -21,6 +21,7 @@
 | [wechat-voice-local-flow.md](wechat-voice-local-flow.md) | 微信语音本地流程 | 微信语音相关 |
 | [wechat-voice-pipeline.md](wechat-voice-pipeline.md) | 微信语音管线设计 | 微信语音管线改动 |
 | [registry.md](registry.md) + [registry.json](registry.json) | 代码对象注册表：新对象登记流程与 AI 感知入口 | 新增 设置项/服务类/日志分类/环境资源 时 |
+| [domains.md](domains.md) + [domains.json](domains.json) | 领域清单：单一职责/耦合度量（领域扇出棘轮）的共同单源 | 被扇出门禁拦下 / 调整领域划分 / AI 职责聚类审查 |
 | [file-map.md](file-map.md) | 巨型文件导航、功能入口速查 | 找代码位置 |
 | [../CHANGELOG.md](../CHANGELOG.md) | 更新日志：按里程碑组织的版本迭代记录 | 查某个阶段做过什么、发包前补条目 |
 | [decisions/](decisions/) | ADR 架构决策记录 | 想知道"为什么这么做" |

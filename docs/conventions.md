@@ -36,6 +36,8 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 
 拆 partial **不解除** `check-ui-decoupling` 的**类聚合**棘轮（`classLines`）：按 partial 归并后的类行数同样只减不增。切分片能让「单文件冻结」好看，但类本身没变小——那叫切片，不叫拆分。
 
+行数与耦合是两道独立的棘轮（`classDomainFanout`，#385）：一个类横跨的**领域数**（清单见 `docs/domains.json`）同样只减不增——哪怕行数没涨，把别的领域的活引进来也会红。真正的拆分方向是「把该领域的活还给该领域」。
+
 ## 提交
 
 - 中文 conventional commits：`feat:` `fix:` `docs:` `refactor:` `chore:` `perf:` `test:`
