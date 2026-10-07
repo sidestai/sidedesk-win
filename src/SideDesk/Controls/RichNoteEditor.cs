@@ -45,6 +45,7 @@ public partial class RichNoteEditor : Grid
     private Button? _imageBtn;
     private Button? _collapseBtn;
     private Button? _todoBtn;
+    private Button? _linkBtn;
     private string _noteId = string.Empty;
     private bool _suppress;   // 程序回填文档时抑制 TextChanged（防误标脏）
 
@@ -116,6 +117,7 @@ public partial class RichNoteEditor : Grid
         try
         {
             _rtb.Document = MarkdownFlowRenderer.ToFlowDocument(markdown, _foregroundKey);
+            StickyLink.HookLinks(_rtb.Document);   // 文档重建后重挂超链接点击启动（issue #456）
             _rtb.ScrollToHome();
         }
         finally { _suppress = false; }
@@ -185,23 +187,19 @@ public partial class RichNoteEditor : Grid
         _imageBtn = BuildToolButton("image", Framework.Lang.T("common.image"), (_, _) => PickAndInsertImage());
         _collapseBtn = BuildToolButton("triangleRight", Framework.Lang.T("common.collapseBlock"), (_, _) => MakeCollapseBlock());
         _todoBtn = BuildToolButton("todo", Framework.Lang.T("common.todoItem"), (_, _) => InsertTodoItem());
-        bar.Children.Add(_boldBtn);
-        bar.Children.Add(_imageBtn);
-        bar.Children.Add(_collapseBtn);
-        bar.Children.Add(_todoBtn);
+        _linkBtn = BuildToolButton("globe", Framework.Lang.T("common.link"), (_, _) => StickyLink.InsertOrEdit(_rtb, _foregroundKey, () => TextChanged?.Invoke(this, EventArgs.Empty)));
+        foreach (var b in new[] { _boldBtn, _imageBtn, _collapseBtn, _todoBtn, _linkBtn }) bar.Children.Add(b!);
         return bar;
     }
 
-    /// <summary>刷新工具按钮可用性：四个按钮均恒可用（有文档即可）。
-    /// 粗体空选区作用于后续输入、折叠块空选区收光标所在当前块，故无需按选区禁用；
-    /// 且 WPF 禁用元素不触发 MouseEnter/悬停态——恒可用才能保证四个按钮悬停浮动反馈一致。</summary>
+    /// <summary>刷新工具按钮可用性：五个按钮均恒可用（有文档即可）。
+    /// 粗体空选区作用于后续输入、折叠块空选区收光标所在当前块、链接空选区插 URL 链接，故无需按选区禁用；
+    /// 且 WPF 禁用元素不触发 MouseEnter/悬停态——恒可用才能保证按钮悬停浮动反馈一致。</summary>
     private void RefreshToolState()
     {
         var hasDoc = _rtb.Document != null;
-        if (_boldBtn != null) _boldBtn.IsEnabled = hasDoc;
-        if (_collapseBtn != null) _collapseBtn.IsEnabled = hasDoc;
-        if (_todoBtn != null) _todoBtn.IsEnabled = hasDoc;   // 待办项无需选区，有文档即可插入
-        if (_imageBtn != null) _imageBtn.IsEnabled = hasDoc;
+        foreach (var b in new[] { _boldBtn, _imageBtn, _collapseBtn, _todoBtn, _linkBtn })
+            if (b != null) b.IsEnabled = hasDoc;
     }
 
     /// <summary>工具条按钮：透明底 + 矢量图标，悬停微高亮（走主题资源键，不写死颜色 / 圆角 / 字号）。

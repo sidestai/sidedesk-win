@@ -17,7 +17,7 @@ namespace SideDesk.Services
     /// 高级项（扩展）动作执行引擎：解析 QuickItem.AdvancedConfigJson 后按 ActionType 分派执行。
     /// UI 交互（搜索输入框/气泡通知）经静态回调注入（由 AppBootstrap.WireUiCallbacks 装配）。
     /// </summary>
-    public static class AdvancedActionService
+    public static partial class AdvancedActionService
     {
         /// <summary>搜索关键词输入框回调；返回 null 表示取消</summary>
         public static Func<Task<string?>>? ShowSearchInput { get; set; }

@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（120 条）
+## de（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -31,6 +31,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -127,7 +128,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（120 条）
+## es（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -156,6 +157,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -252,7 +254,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（120 条）
+## fr（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -281,6 +283,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -377,7 +380,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（120 条）
+## it（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -406,6 +409,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -502,7 +506,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（120 条）
+## ja（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -531,6 +535,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -627,7 +632,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（120 条）
+## ko（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -656,6 +661,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -752,7 +758,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（120 条）
+## pl（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -781,6 +787,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -877,7 +884,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（120 条）
+## pt-BR（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -906,6 +913,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1002,7 +1010,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（120 条）
+## ru（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1031,6 +1039,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1127,7 +1136,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（120 条）
+## tr（121 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1156,6 +1165,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1252,7 +1262,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（113 条）
+## zh-TW（114 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1274,6 +1284,7 @@
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |

@@ -353,17 +353,19 @@ public static partial class MarkdownFlowRenderer
     private static void AppendHyperlink(LinkInline link, InlineCollection target, RenderContext ctx)
     {
         var url = link.Url ?? "";
-        var h = MakeHyperlink(url, null, ctx);
+        var h = MakeHyperlink(url, null, ctx, link.Title);   // 标题里可能承载「打开方式」元数据（issue #456）
         AppendInlines(link, h.Inlines, ctx);
         target.Add(h);
     }
 
-    private static Hyperlink MakeHyperlink(string url, string? display, RenderContext ctx)
+    // title：Markdown 链接标题，可能为 sdlink=<browserId>|<profileId>，解析后挂 Hyperlink.Tag 供点击启动与回写还原。
+    private static Hyperlink MakeHyperlink(string url, string? display, RenderContext ctx, string? title = null)
     {
         var h = new Hyperlink
         {
             Foreground = ctx.AccentBrush ?? Brushes.DodgerBlue,
             NavigateUri = TryUri(url),
+            Tag = StickyLinkMeta.FromTitle(title),   // null = 普通链接（走系统默认浏览器）
         };
         h.RequestNavigate += (s, e) => { /* 点击由控制层接管，这里只占位 */ };
         if (display != null) h.Inlines.Add(new Run(display));
