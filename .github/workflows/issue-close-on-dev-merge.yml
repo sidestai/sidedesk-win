@@ -37,28 +37,8 @@ jobs:
     name: 解析关闭关键字并闭环 issue
     # 关闭不等于合并：被放弃的 PR 不关任何 issue（脚本内还有一道同判据的兜底）
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
-    runs-on: [self-hosted, Linux]
+    runs-on: [self-hosted, Windows, win-ci]
     steps:
-
-      - name: 确保 gh CLI 可用（Linux 自托管节点缺 gh，用户目录幂等安装）
-        shell: bash
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          if ! command -v gh >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/gh" ]; then
-            curl -fsSL "https://github.com/cli/cli/releases/download/v2.62.0/gh_2.62.0_linux_amd64.tar.gz" | tar xz -C /tmp
-            mv /tmp/gh_2.62.0_linux_amd64/bin/gh "$HOME/.local/bin/gh"
-          fi
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: 确保 PowerShell（pwsh）可用（Linux 自托管节点缺 pwsh，用户目录幂等安装）
-        shell: bash
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          if ! command -v pwsh >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/pwsh" ]; then
-            curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v7.4.6/powershell-7.4.6-linux-x64.tar.gz" | tar xz -C /tmp/pwsh
-            ln -sf /tmp/pwsh/pwsh "$HOME/.local/bin/pwsh"
-          fi
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: 检出仓库
         uses: actions/checkout@v4
         with:
@@ -67,13 +47,14 @@ jobs:
           fetch-depth: 1
 
       - name: 解析关闭关键字并闭环 issue
-        shell: pwsh
+        # PS5.1 包装（自托管节点无 pwsh，#416 迁移）：UTF8 读入 + Invoke-Expression 绕策略与编码坑
+        shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $pr = '${{ github.event.pull_request.number }}'
           if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $pr = '${{ inputs.pr_number }}' }
-          $scriptArgs = @('-NoProfile', '-File', './tools/close-issues-on-dev-merge.ps1', '-PrNumber', $pr)
+          $scriptArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', './tools/close-issues-on-dev-merge.ps1', '-PrNumber', $pr)
           if ('${{ inputs.dry_run }}' -eq 'true') { $scriptArgs += '-DryRun' }
-          pwsh @scriptArgs
+          & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' @scriptArgs
           exit $LASTEXITCODE
