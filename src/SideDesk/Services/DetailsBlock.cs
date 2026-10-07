@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -58,6 +59,9 @@ internal static class DetailsBlock
 
     private const double BarWidth = 2;   // 展开态左侧竖线粗细
     private const double BarGap = 6;     // 展开态竖线与正文的间距
+    private const double TriSize = 10;   // 三角视觉尺寸（在正方形命中区内居中）
+    private const double HitSize = 16;   // 三角点击命中区边长（正方形）：三角是尖角小图形、自身命中区太小易点不到，放大成整块正方形
+    private const double TriGap = 5;     // 命中区与摘要文字的间距
 
     private static readonly Regex DetailsRe = new("<details\\b([^>]*)>(.*?)</details>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
@@ -201,10 +205,22 @@ internal static class DetailsBlock
     private static Paragraph MakeSummaryParagraph(string summary, DetailsState state, RenderContext? ctx)
     {
         var tri = MakeTriangle(state.Open, ctx);
-        // 点击三角切换：可编辑 RichTextBox 会在 MouseLeftButtonDown 捕获鼠标（选区/光标），
+        // 三角本身是尖角小图形、可点区域只有那几像素：外套一个正方形透明容器承载点击，
+        // 命中区＝整个正方形（Background=Transparent 参与命中测试），三角居中显示、视觉尺寸不变。
+        var hit = new Border
+        {
+            Width = HitSize,
+            Height = HitSize,
+            Background = Brushes.Transparent,   // 透明但参与命中测试：整块正方形可点
+            Cursor = Cursors.Hand,
+            Margin = new Thickness(0, 0, TriGap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = tri,
+        };
+        // 点击正方形任意位置切换：可编辑 RichTextBox 会在 MouseLeftButtonDown 捕获鼠标（选区/光标），
         // 子元素的 MouseLeftButtonUp 收不到 → 改在隧道阶段 PreviewMouseLeftButtonDown 拦截并标记已处理，
         // 既触发切换又阻止宿主捕获鼠标 / 拖动选区。闭包捕获 state（其 Section 已在 Build 里回填）。
-        tri.PreviewMouseLeftButtonDown += (_, e) =>
+        hit.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (state.Section != null) Toggle(state.Section);
             e.Handled = true;
@@ -217,7 +233,7 @@ internal static class DetailsBlock
         };
         var fg = ctx?.FgBrush ?? Resolve("BrushTextMain");
         if (fg != null) p.Foreground = fg;
-        p.Inlines.Add(new InlineUIContainer(tri) { BaselineAlignment = BaselineAlignment.Center });
+        p.Inlines.Add(new InlineUIContainer(hit) { BaselineAlignment = BaselineAlignment.Center });
         p.Inlines.Add(new Run(summary ?? string.Empty));
         state.Summary = p;
         state.Triangle = tri;
@@ -228,11 +244,10 @@ internal static class DetailsBlock
     {
         Data = open ? TriDown : TriRight,
         Stretch = Stretch.Uniform,   // 24×24 viewBox 缩到目标尺寸
-        Width = 10,
-        Height = 10,
-        Margin = new Thickness(0, 0, 5, 0),
+        Width = TriSize,
+        Height = TriSize,
+        HorizontalAlignment = HorizontalAlignment.Center,   // 在正方形命中区内居中
         VerticalAlignment = VerticalAlignment.Center,
-        Cursor = Cursors.Hand,
         // 三角用主题主色（accent），与待办勾选框 / 展开态左侧竖线同色，随用户所选主题变化；
         // 取不到 accent（无主题环境）回落中性灰
         Fill = ctx?.AccentBrush ?? Resolve("BrushAccent") ?? Brushes.Gray,
