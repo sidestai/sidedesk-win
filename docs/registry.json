@@ -8,6 +8,12 @@
       "docRef": "docs/architecture.md"
     },
     {
+      "name": "AgentEngine",
+      "file": "src/SideDesk/Settings.cs",
+      "summary": "Agent 模式默认引擎（#363）：gateway 引擎 id（claude 等）；空 = 未选择，AI 对话框里首次选择后记住",
+      "docRef": ""
+    },
+    {
       "name": "AccountAvatar",
       "file": "src/SideDesk/Settings.cs",
       "summary": "账户头像（base64 编码的图片数据，空表示使用默认头像）",
@@ -395,7 +401,7 @@
     {
       "name": "AgentGatewayClient",
       "file": "src/SideDesk/Services/AgentGateway/AgentGatewayClient.cs",
-      "summary": "Agent 网关边车客户端（#65/#67）：拉起 gateway/（Node+TS≥7，node 原生跑 .ts，零 npm 运行时依赖）子进程，HTTP+SSE 通信；路由与 ACP/MCP/CLI 三通道的唯一事实源在边车（gateway/src/registry.ts）。本类管进程生命周期/探活/下发/SSE 事件接收与人话通知映射；语音桥 LooksLikeTask 前缀检查决定'路由下发 or 照常粘贴'；任务级 [provider] 令牌从本地密钥库（AIConfigService）取 key 经 env 临时注入子进程（不落 agent 配置）。",
+      "summary": "Agent 网关边车客户端（#65/#67）：拉起 gateway/（Node+TS≥7，node 原生跑 .ts，零 npm 运行时依赖）子进程，HTTP+SSE 通信；路由与 ACP/MCP/CLI 三通道的唯一事实源在边车（gateway/src/registry.ts）。本类管进程生命周期/探活/下发/SSE 事件接收与人话通知映射；语音桥 LooksLikeTask 前缀检查决定'路由下发 or 照常粘贴'；任务级 [provider] 令牌从本地密钥库（AIConfigService）取 key 经 env 临时注入子进程（不落 agent 配置）；#363 起含 /sessions 交互会话客户端（AgentGatewayClient.Sessions.cs：CreateSession/Prompt/SSE 订阅/释放；批 3：RespondPermission 权限应答、ListSessions 会话列表）。",
       "docRef": ""
     },
     {
@@ -2059,4 +2065,3 @@
     ]
   }
 }
-
