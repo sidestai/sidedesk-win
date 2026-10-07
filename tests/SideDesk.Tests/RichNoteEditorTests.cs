@@ -292,4 +292,34 @@ public class RichNoteEditorTests
         Assert.Equal(System.Windows.Media.Brushes.Transparent, pOff.Fill);   // 必须透明而非 null：Shape 无 Fill 时空心处不参与命中测试 → 点击无反应
         Assert.NotEqual(pOff.Data!.ToString(), pOn.Data!.ToString());   // 但几何不同：空框 vs 框 + 勾
     });
+
+    // ------------------------------------------------------------------
+    // 工具按钮可用性 / 空选区折叠
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void 工具按钮_无选区也恒可用() => Sta(() =>
+    {
+        // WPF 禁用元素不触发 MouseEnter/悬停态：恒可用才能保证四个按钮悬停浮动反馈一致
+        var ed = NewEditor();
+        ed.Load("正文", "n1");
+        Assert.True((GetField(ed, "_boldBtn") as Button)?.IsEnabled);
+        Assert.True((GetField(ed, "_collapseBtn") as Button)?.IsEnabled);
+        Assert.True((GetField(ed, "_todoBtn") as Button)?.IsEnabled);
+        Assert.True((GetField(ed, "_imageBtn") as Button)?.IsEnabled);
+    });
+
+    [Fact]
+    public void 空选区折叠_收光标所在当前块() => Sta(() =>
+    {
+        var ed = NewEditor();
+        ed.Load("甲\n\n乙", "n1");
+        var rtb = GetField(ed, "_rtb") as RichTextBox;
+        Assert.NotNull(rtb);
+        rtb!.CaretPosition = rtb.Document.Blocks.FirstBlock.ContentStart;   // 光标置于首段且无选区
+        Invoke(ed, "MakeCollapseBlock");
+        var md = ed.GetMarkdown();
+        Assert.Contains("<summary>甲</summary>", md);   // 当前段被收成折叠块摘要
+        Assert.Contains("乙", md);                       // 其余段不受影响
+    });
 }

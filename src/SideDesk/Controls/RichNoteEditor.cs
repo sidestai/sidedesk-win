@@ -192,14 +192,16 @@ public partial class RichNoteEditor : Grid
         return bar;
     }
 
-    /// <summary>按选区状态刷新工具按钮可用性：粗体 / 折叠块需非空选区；图片有光标即可（RichTextBox 恒有插入点）。</summary>
+    /// <summary>刷新工具按钮可用性：四个按钮均恒可用（有文档即可）。
+    /// 粗体空选区作用于后续输入、折叠块空选区收光标所在当前块，故无需按选区禁用；
+    /// 且 WPF 禁用元素不触发 MouseEnter/悬停态——恒可用才能保证四个按钮悬停浮动反馈一致。</summary>
     private void RefreshToolState()
     {
-        var hasSel = !_rtb.Selection.IsEmpty;
-        if (_boldBtn != null) _boldBtn.IsEnabled = hasSel;
-        if (_collapseBtn != null) _collapseBtn.IsEnabled = hasSel;
-        if (_todoBtn != null) _todoBtn.IsEnabled = _rtb.Document != null;   // 待办项无需选区，有文档即可插入
-        if (_imageBtn != null) _imageBtn.IsEnabled = _rtb.Document != null;
+        var hasDoc = _rtb.Document != null;
+        if (_boldBtn != null) _boldBtn.IsEnabled = hasDoc;
+        if (_collapseBtn != null) _collapseBtn.IsEnabled = hasDoc;
+        if (_todoBtn != null) _todoBtn.IsEnabled = hasDoc;   // 待办项无需选区，有文档即可插入
+        if (_imageBtn != null) _imageBtn.IsEnabled = hasDoc;
     }
 
     /// <summary>工具条按钮：透明底 + 矢量图标，悬停微高亮（走主题资源键，不写死颜色 / 圆角 / 字号）。
@@ -305,7 +307,15 @@ public partial class RichNoteEditor : Grid
     private void MakeCollapseBlock()
     {
         var sel = _rtb.Selection;
-        if (sel.IsEmpty) return;
+        if (sel.IsEmpty)
+        {
+            // 无选区：收光标所在的顶层块（当前段/当前块）——按钮恒可用，空选区也有明确行为而非死按钮。
+            // 用 TextPointer.Paragraph 定位（比 CaretPosition.Parent 稳，后者在边界位置可能不是 Block）再上溯顶层块。
+            Block? top = sel.Start.Paragraph;
+            while (top != null && top.Parent is Block parent) top = parent;
+            if (top == null) return;
+            sel.Select(top.ElementStart, top.ElementEnd);
+        }
         var doc = _rtb.Document;
         if (doc == null) return;
         try
