@@ -44,6 +44,9 @@ public interface IGeneralSeam
     /// <summary>AI 对话模式："web" / "client" / "auto"</summary>
     string AiChatMode { get; set; }
 
+    /// <summary>Agent 模式默认引擎 id（#363；空 = 未选择，AI 对话框首次选择后记住）</summary>
+    string AgentEngine { get; set; }
+
     /// <summary>界面语言（"auto" 或 zh-CN / en …）</summary>
     string Language { get; set; }
 
@@ -121,6 +124,12 @@ internal sealed class GeneralSeam : IGeneralSeam
     {
         get => S.AIChatMode ?? "web";
         set => S.AIChatMode = value;
+    }
+
+    public string AgentEngine
+    {
+        get => S.AgentEngine ?? "";
+        set => S.AgentEngine = value;
     }
 
     public string Language

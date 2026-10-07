@@ -56,7 +56,7 @@
                 Padding="0"
                 Style="{DynamicResource GhostButtonStyle}"
                 Click="EmojiBtn_Click">
-            <emoji:TextBlock Text="😀" FontSize="14"/>
+            <emoji:TextBlock Text="😀" FontSize="{DynamicResource FontSizeNormalPlus}"/>
         </Button>
     </Grid>
 </UserControl>

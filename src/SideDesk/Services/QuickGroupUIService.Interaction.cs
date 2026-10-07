@@ -190,7 +190,7 @@ public partial class QuickGroupUIService
                 if (alive != r.IsAlive)
                 {
                     r.IsAlive = alive;
-                    r.Button.Foreground = (Brush)Application.Current.FindResource("BrushItemButtonText");
+                    r.Button.SetResourceReference(Control.ForegroundProperty, "BrushItemButtonText");
                 }
                 bool active = alive && fg != IntPtr.Zero && r.Item.WindowHandle == fg;
                 if (active == r.IsActive) continue;

@@ -38,6 +38,20 @@ DLL 插件经静态门面 `SideDesk.Services.Plugins.PluginHostInfo` 查询宿�
 
 另有可选契约回调 `ISideDeskPlugin.OnHostSettingsChanged()`（默认空实现，二进制兼容）：宿主在语言/主题变更后统一广播，已调度到 UI 线程，插件可直接重建界面。
 
+### UI 主题契约（PluginTheme，issue #362 / ADR-0030）
+
+DLL 插件取颜色/字号/圆角/样式**只允许**经静态门面 `SideDesk.Services.Plugins.PluginTheme`，禁止硬编码视觉值（`#4FC3F7`、`Brushes.White`、`FontSize=13` 之类）。词汇表是与 YAML 渲染器同一份的 `resources/ui/tokens.v1.json` 语义 token，随宿主换肤统一变化：
+
+| 成员 | 用法 | 语义 |
+|---|---|---|
+| `Bind(el, prop, token)` | `PluginTheme.Bind(tb, ForegroundProperty, "text.main")` | **首选**。动态引用，换肤实时刷新；token 可带段前缀覆盖非画刷属性：`"radius:card"`、`"font:body"` |
+| `GetBrush(token)` | 自绘/DrawingContext 等非 DP 场景 | 快照，不随换肤刷新；长期持有须配合 `PluginHostInfo.Changed` 重取 |
+| `FontSize(token)` / `Radius(token)` | `"smallPlus"` / `"card"` | 快照数值，未知 token 回落传入的 fallback |
+| `Style(token)` | `"button.primary"` / `"textBox.global"` | 宿主封装样式（含 hover/pressed/disabled 三态），优先于自写 ControlTemplate |
+| `Tokens(kind)` | 列出 `brush`/`font`/`radius`/`style` 段全部合法 token | 调试与文档生成 |
+
+未知 token 一律静默回落（不抛异常），插件可借此兼容旧版宿主。参考实现：`plugins/SystemCleaner`（XAML 只留布局，视觉值全部 code-behind 经 `PluginTheme` 绑定）。
+
 ### plugin.json 多语言名称/描述
 
 `nameI18n` / `descriptionI18n` 为「语言键 → 文案」字典（如 `{ "en": "System Cleaner" }`），宿主展示时按 `Lang.Current` 解析：精确匹配 → 区域前缀匹配（`zh` 命中 `zh-CN`/`zh-TW`）→ 回落默认 `name`/`description` 字段。存量插件无 i18n 字段时行为不变。对应模型 `PluginConfig.DisplayName` / `DisplayDescription`。
@@ -127,6 +141,20 @@ GET {ServerBaseUrl}/api/plugin-market/list
 - 失败/超时：客户端回落本地缓存 `%LocalAppData%\SideDesk\plugin-market-cache.json`（TTL 30 分钟，见 `PluginMarketService`）；
 - `plugins[].url` 为绝对地址（`baseUrl` 已拼好）或相对文件名（`baseUrl` 为空时客户端自行拼接）；
 - 下载后强制 `sha256` 校验，不符拒装；`minHostVersion` 不满足在 UI 层直接禁用安装按钮。
+
+## 分发路径判定（新插件走哪条路，#391）
+
+`plugins/` 同一目录存在三种身份，新插件按下表判定：
+
+| 身份 | 判定条件 | 构建产物落点 | 登记处 |
+|---|---|---|---|
+| 随包插件（native） | 随主程序安装即用、深度依赖宿主 | 宿主 `src/SideDesk/bin/.../plugins/` | csproj 输出路径约定（模板：SystemCleaner） |
+| 市场样例（native） | 教学示例、演示插件能力 | `_PACK/market-samples/` | csproj 输出路径约定（DeskClock / HelloWorld） |
+| 市场插件（纯静态 HTML） | 第三方插件、无 csproj | `dist/plugins/*.zip` | `plugins/market/manifest.json` 的 `staticPlugins` |
+
+判定顺序：能纯静态（HTML）就纯静态走 manifest；确需宿主 API/性能才写 native DLL；native 里"装机即用"进宿主 bin，"可选安装"走市场样例通道。
+
+参考实现：随包 = SystemCleaner；市场样例 = DeskClock / HelloWorld；HTML = HelloWorldHtml（最小）、TavernAI（`aiChat` 桥）、DeskPet（`aiInfo` 桥）。
 
 ## 现有插件
 

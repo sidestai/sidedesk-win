@@ -62,7 +62,7 @@
         <Border Grid.Row="7" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                 CornerRadius="{DynamicResource CornerRadiusSmall}" Margin="0,24,0,0">
             <TextBox x:Name="detailsBox" IsReadOnly="True" AcceptsReturn="True"
-                     TextWrapping="NoWrap" FontFamily="Consolas, Courier New" FontSize="12"
+                     TextWrapping="NoWrap" FontFamily="Consolas, Courier New" FontSize="{DynamicResource FontSizeSmallPlus}"
                      BorderThickness="0" Padding="8"
                      Background="{DynamicResource BrushInputBG}"
                      Foreground="{DynamicResource BrushTextMain}"

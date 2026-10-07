@@ -20,7 +20,7 @@
 - [ ] 新逻辑有对应测试（`dotnet test SideDesk.slnx -c Debug` 全绿）
 - [ ] 用户可见文案走了 i18n 流程（keymap → gen-dicts → 补译，check-i18n exit 0）
 - [ ] 日志用 RuntimeLog（无新增裸 Debug.WriteLine）
-- [ ] 行为变化的文档已更新（docs/ 对应篇目）
+- [ ] 行为变化的文档已更新（docs/ 对应篇目；改了中文主题文档/ADR 时同步 `docs/en/` 英文版）
 - [ ] CI 全绿（单测 / Release / 国际版 / i18n 零容忍）
 
 ## 给仓库主人的验收提示

@@ -1,0 +1,157 @@
+# Plugin System
+
+> **English edition.** Source of truth: [plugins.md](../plugins.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
+
+SideDesk supports two plugin modes; the host implementation lives in `src/SideDesk/Services/Plugins/`.
+
+## Mode 1: native DLL plugins (C#)
+
+- Contract: implement `ISideDeskPlugin` (shipped with the host assembly)
+- Loading: `PluginLoaderService` scans the `plugins\` directory next to the exe and `%LocalAppData%\SideDesk\plugins`; hot load/unload supported
+- In-app development: `PluginBuildService` compiles plugin sources with Roslyn directly to `exe\plugin_dev` (no csproj/MSBuild involved)
+
+**Plugin project conventions** (use `plugins/SystemCleaner` as the template):
+
+```xml
+<ProjectReference Include="..\..\..\src\SideDesk\SideDesk.csproj">
+  <Private>false</Private>
+  <ExcludeAssets>runtime</ExcludeAssets>   <!-- dependencies resolve from the host at runtime; host not copied -->
+</ProjectReference>
+```
+
+- `EnableDynamicLoading=true`, `CopyLocalLockFileAssemblies=false`
+- `plugin.json` copied with the output (`<None Update="plugin.json"><CopyToOutputDirectory>Always`)
+- Output location conventions:
+  - `plugins/SystemCleaner` → host `src/SideDesk/bin/$(Configuration)/.../plugins/` (ready for development use)
+  - `plugins/DeskClock`, `plugins/HelloWorld` → `_PACK/market-samples/` (market sample packages)
+
+### Host configuration query (PluginHostInfo)
+
+DLL plugins query current host configuration through the static facade `SideDesk.Services.Plugins.PluginHostInfo` (plugins resolve dependencies from the host; static access needs zero wiring):
+
+| Member | Description |
+|---|---|
+| `Language` | Current UI language (e.g. `zh-CN`, `en`), i.e. `Lang.Current` |
+| `SupportedLanguages` | List of languages the host supports |
+| `Theme` | Front-end theme parameter: `"dark"` / `"light"` |
+| `IsLightTheme` | Whether the light theme is active |
+| `HostVersion` | Host product version (the `+` build-number suffix stripped) |
+| `Changed` | Raised on language or theme change (**may fire off the UI thread**; subscribers do their own Dispatcher marshaling) |
+
+There is also the optional contract callback `ISideDeskPlugin.OnHostSettingsChanged()` (default no-op, binary-compatible): the host broadcasts it after language/theme changes, already marshaled to the UI thread, so plugins can rebuild their UI directly.
+
+### plugin.json localized name/description
+
+`nameI18n` / `descriptionI18n` are "language key → text" dictionaries (e.g. `{ "en": "System Cleaner" }`). At display time the host resolves by `Lang.Current`: exact match → regional-prefix match (`zh` matches `zh-CN`/`zh-TW`) → fall back to the default `name`/`description` fields. Existing plugins without i18n fields behave unchanged. Corresponding model: `PluginConfig.DisplayName` / `DisplayDescription`.
+
+## Mode 2: HTML plugins (WebView2 sandbox)
+
+- Full spec: [html-plugin-spec.md](../html-plugin-spec.md) (apiVersion 1, Chinese)
+- Host: `HtmlPluginHost` (WebView2 + JS bridge) + `HtmlPluginAdapter`
+- Examples: `plugins/HelloWorldHtml` (pure static, no csproj), `plugins/TavernAI` (tavern AI game, `aiChat` bridge reference implementation)
+- `plugin.json`'s `entry`/`xaml`/`moduleHtml` are all paths relative to the plugin directory
+- Bridge methods: `getConfig` / `setConfig` / `openUrl` / `aiChat` (AI proxy — the host sends requests using its configured chat model; keys are never handed to plugins, spec §6.3) / `aiInfo` (identity metadata of the currently selected model, for "avatar follows the model" style plugins, spec §6.4); both `aiChat` and `aiInfo` require the manifest to declare `permissions:["ai"]` (deny by default)
+- Manifest icon: `icon` should be a relative path to an in-package `.svg`; host menus/lists render it as a vector that recolors with the theme (issue #200); legacy emoji render as text for compatibility — do not add new ones (red line #10)
+
+## Plugin Market
+
+`PluginMarketBridge` handles market-plugin downloads and zip installation into the plugin directory; market plugins may still call `Lang.T("中文")` with legacy Chinese keys — therefore the `langs/_legacy.json` legacy-key normalization layer is **kept permanently**.
+
+## Publishing & Distribution (pure-static HTML plugins)
+
+> Issue #196. Plugins with a csproj are produced by their own projects (host `plugins/` or `_PACK/market-samples`),
+> while **pure-static HTML plugins (no csproj) previously had no distribution path at all** — a finished plugin could not be installed.
+> This section is that missing path: `plugins/market/manifest.json` (the manifest) + `tools/pack-plugins.ps1` (the packer).
+
+### Two channels
+
+| Channel | Who uses it | Artifact destination | Network needed |
+|---|---|---|---|
+| **Bundled samples** `sample` | Built-in examples and reference implementations | `market-samples/` inside the installer (copied in at build time by the pack script) | No, **works offline** |
+| **Remote market** `market` | Third-party plugins | Plugin zips and `market-index.json` under `dist/plugins/`, uploaded by the publisher to a CDN and the backend market API | Yes |
+
+**The offline answer**: `sample`-channel plugins ship inside the installer and can be installed from the settings-page plugin market even with no network;
+the `market` channel's index `url` points at a CDN, so the market list is unavailable offline, but **installed plugins keep working** —
+the bytes are all local; at runtime only bridge calls like `aiChat`/`aiInfo` need the network (and those already depend on a host-configured model anyway).
+
+### Everything starts from the manifest
+
+`plugins/market/manifest.json` **only declares "what to publish, on which channel"**; plugin `id` / `version` / `permissions` /
+entry files are always read from each plugin directory's `plugin.json`. Single source of truth, avoiding drift between
+"the version in the manifest" and "the plugin's actual version".
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "staticPlugins": [
+    { "directory": "DeskPet", "channels": ["sample"], "note": "AI desk pet: aiChat/aiInfo bridge reference implementation" }
+  ]
+}
+```
+
+### Steps to publish a pure-static plugin
+
+1. Put the plugin directory at `plugins/<Name>/` with a `plugin.json` (`mode: "html"` + `moduleHtml`, optional `settingsHtml`/`icon`);
+2. Add an entry under `staticPlugins` in `plugins/market/manifest.json`: `directory` + `channels` (`sample` / `market`);
+3. Validate first: `powershell -ExecutionPolicy Bypass -File tools/pack-plugins.ps1 -Verify` (validate only, no artifacts);
+4. Produce artifacts: drop `-Verify` to get `dist/plugins/<id>-<version>.zip` and `market-index.json`;
+5. For the `market` channel: upload the zip to a CDN, regenerate the index with `-BaseUrl https://cdn.example.com/plugins`
+   (`url` becomes absolute), and hand `market-index.json` to the backend market API;
+6. Gate: `tools/check-wiring.ps1` [5/5] cross-validates "manifest ↔ plugin directory" — missing registrations or references to nonexistent files both go red.
+
+**Example (TavernAI / DeskPet)**: both are registered in the manifest under the `sample` channel; one command produces installable artifacts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/pack-plugins.ps1
+```
+
+The zip layout is **flat** (no plugin directory name inside), so the host's `PluginMarketBridge` finds `plugin.json` right at the root after unpacking.
+
+### Market index contract (`market-index.json`)
+
+| Field | Description |
+|---|---|
+| `schemaVersion` | Contract version, currently 1 |
+| `generatedAt` | Generation time (ISO 8601 with timezone) |
+| `baseUrl` | CDN base passed in at generation; when empty, `plugins[].url` is a relative file name |
+| `plugins[]` | `id` / `name` / `nameI18n` / `version` / `description` / `author` / `mode` / `apiVersion` / `minHostVersion` / `permissions` / `file` / `url` / `sha256` / `sizeBytes` |
+
+`sha256` lets publishers and the backend verify integrity; `permissions` is the raw capability declaration shown to the user at install time (see #214).
+
+### Client-side market REST contract (`/api/plugin-market/list`)
+
+The native market page (`PluginMarketPage`) pulls the catalog from the backend; the response body is **isomorphic** to `market-index.json` (fields above):
+
+```
+GET {ServerBaseUrl}/api/plugin-market/list
+```
+
+- Success: `200` + `PluginMarketCatalog` JSON (`schemaVersion` / `generatedAt` / `baseUrl` / `plugins[]`);
+- Failure/timeout: the client falls back to the local cache `%LocalAppData%\SideDesk\plugin-market-cache.json` (TTL 30 minutes, see `PluginMarketService`);
+- `plugins[].url` is either absolute (`baseUrl` already joined) or a relative file name (the client joins it itself when `baseUrl` is empty);
+- Downloads enforce `sha256` verification — mismatch refuses install; unmet `minHostVersion` disables the install button at the UI layer.
+
+## Distribution-path decision (which way a new plugin goes, #391)
+
+Three identities coexist under `plugins/`; decide with this table:
+
+| Identity | Condition | Build output destination | Registry |
+|---|---|---|---|
+| Bundled plugin (native) | usable right after install, deep host dependency | host `src/SideDesk/bin/.../plugins/` | csproj output-path convention (template: SystemCleaner) |
+| Market sample (native) | teaching example, demonstrates plugin capability | `_PACK/market-samples/` | csproj output-path convention (DeskClock / HelloWorld) |
+| Market plugin (pure-static HTML) | third-party plugin, no csproj | `dist/plugins/*.zip` | `staticPlugins` in `plugins/market/manifest.json` |
+
+Decision order: if pure-static (HTML) works, go static via the manifest; write a native DLL only when host API/performance genuinely demands it; within native, "ready on install" goes to the host bin, "opt-in install" goes through the market-sample channel.
+
+Reference implementations: bundled = SystemCleaner; market samples = DeskClock / HelloWorld; HTML = HelloWorldHtml (minimal), TavernAI (`aiChat` bridge), DeskPet (`aiInfo` bridge).
+
+## Existing Plugins
+
+| Plugin | Mode | Distribution | Purpose |
+|---|---|---|---|
+| SystemCleaner | native | csproj → host `plugins/` | System cleaner (for development; lands in the host run directory) |
+| DeskClock | native | csproj → `_PACK/market-samples` | Clock (market sample) |
+| HelloWorld | native | csproj → `_PACK/market-samples` | Minimal example (market sample) |
+| HelloWorldHtml | html | `manifest.json` → sample | Minimal HTML plugin example |
+| TavernAI | html | `manifest.json` → sample | Tavern AI game: scripted role-play + world-state tracking + autosave (`aiChat` bridge reference implementation) |
+| DeskPet | html | `manifest.json` → sample | AI desk pet: outfit changes with the selected LLM, chat companion (issue #188; `aiChat`/`aiInfo` bridge reference implementation) |

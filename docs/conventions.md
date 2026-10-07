@@ -20,6 +20,7 @@
 - 一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（Release 下被编译剔除 = 线上静默）
 - 级别语义与 category 命名见 `docs/observability.md`；新代码用双参形态 `RuntimeLog.Info("category", "message")`
 - 空 `catch { }` 禁止新增；存量触碰某文件时顺手补 `catch (Exception ex) { RuntimeLog.Warn(...); }`
+  - **有门禁**：`tools/check-silent-catch.ps1`（棘轮只减不增）；确需静默的在 `catch` 行写 `// 静默: <理由>`（单行可加，对冻结巨类净增 0 行）
 - 用户可见报错走 UI（ThemedMessageBox），日志是诊断面不是报错面
 
 ## 修复纪律：修机制，不补症状
