@@ -1,0 +1,26 @@
+name: Linux 节点工具链探针（临时）
+# 目的（#372 后续）：ubuntu 低频工作流拟迁 Linux 自托管节点（sidedesk-49.234），
+# 需确认其 pwsh（close-issues-on-dev-merge.ps1 用）/ gh（notify/maintenance 用）/ git 工具链。
+# 测完即删（分支 fix/372-linux-workflows）。
+on:
+  workflow_dispatch: {}
+
+jobs:
+  probe:
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 5
+    steps:
+      - name: 工具链取证
+        shell: bash
+        run: |
+          echo "RUNNER_NAME=$RUNNER_NAME"
+          uname -a
+          for t in pwsh gh git node curl; do
+            if command -v "$t" >/dev/null 2>&1; then
+              echo "  $t: $($t --version 2>&1 | head -1)"
+            else
+              echo "  $t: MISSING"
+            fi
+          done
+          echo "gh api 连通性:"
+          gh api repos/gozhhu/sidedesk-win --jq '.full_name' 2>&1 || echo "  gh api FAILED（可能无 token，正常——探针无凭据）"
