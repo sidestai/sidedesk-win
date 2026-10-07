@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hello World（HTML 模式）· 设置</title>
 <style>
+  /* 宿主向 :root 注入 --sd-* 主题变量（html-plugin-spec §7）；引用处写
+     var(--sd-x, var(--own))：新版宿主取注入值，旧版宿主自动回落下方自有主题。 */
   :root, [data-theme="dark"] {
     --bg: #16181d;
     --panel: #1e2128;
@@ -29,8 +31,8 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
   body {
-    background: var(--bg);
-    color: var(--ink);
+    background: var(--sd-bg-panel, var(--bg));
+    color: var(--sd-text-main, var(--ink));
     font-family: Georgia, "Palatino Linotype", "Songti SC", "SimSun", serif;
     display: flex; align-items: center; justify-content: center;
     transition: background .35s ease, color .35s ease;
@@ -38,8 +40,8 @@
 
   .card {
     width: min(440px, calc(100% - 48px));
-    background: var(--panel);
-    border: 1px dashed var(--line);
+    background: var(--sd-bg-dialog, var(--panel));
+    border: 1px dashed var(--sd-border, var(--line));
     border-radius: 14px;
     padding: 28px 30px 24px;
     transition: background .35s ease, border-color .35s ease;
@@ -48,35 +50,35 @@
   .kicker {
     font-family: Consolas, "Courier New", monospace;
     font-size: 10px; letter-spacing: .32em; text-transform: uppercase;
-    color: var(--muted);
+    color: var(--sd-text-muted, var(--muted));
   }
   h1 { font-size: 20px; margin: 10px 0 4px; }
-  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 18px; }
+  .hint { font-size: 12px; color: var(--sd-text-muted, var(--muted)); line-height: 1.6; margin-bottom: 18px; }
 
   label {
     display: block;
     font-family: Consolas, "Courier New", monospace;
     font-size: 10px; letter-spacing: .24em; text-transform: uppercase;
-    color: var(--muted);
+    color: var(--sd-text-muted, var(--muted));
     margin-bottom: 6px;
   }
   input[type="text"] {
     width: 100%;
     font-family: inherit; font-size: 15px;
-    color: var(--ink);
-    background: var(--input);
-    border: 1px solid var(--line);
+    color: var(--sd-text-main, var(--ink));
+    background: var(--sd-bg-input, var(--input));
+    border: 1px solid var(--sd-border, var(--line));
     border-radius: 10px;
     padding: 11px 14px;
     outline: none;
     transition: border-color .2s ease, background .35s ease;
   }
-  input[type="text"]:focus { border-color: var(--accent); }
+  input[type="text"]:focus { border-color: var(--sd-accent, var(--accent)); }
 
   .row { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
   button.save {
     font-family: inherit; font-size: 14px;
-    background: var(--accent); color: var(--accent-ink);
+    background: var(--sd-accent, var(--accent)); color: var(--sd-text-onAccent, var(--accent-ink));
     border: none; border-radius: 10px;
     padding: 10px 22px;
     cursor: pointer;
@@ -87,8 +89,8 @@
   button.save:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.22); }
   button.save:disabled { opacity: .55; cursor: default; transform: none; }
 
-  .status { font-size: 12px; color: var(--muted); min-height: 16px; }
-  .status.ok { color: var(--accent); }
+  .status { font-size: 12px; color: var(--sd-text-muted, var(--muted)); min-height: 16px; }
+  .status.ok { color: var(--sd-accent, var(--accent)); }
 </style>
 </head>
 <body>

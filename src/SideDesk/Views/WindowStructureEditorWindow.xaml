@@ -13,9 +13,9 @@
         节点右键菜单的两项动作（分享 / 删除）由本窗口 code-behind 转交 VM。
     -->
     <DockPanel Margin="16">
-        <TextBlock DockPanel.Dock="Top" Text="{Binding SummaryText}" FontSize="13"
+        <TextBlock DockPanel.Dock="Top" Text="{Binding SummaryText}" FontSize="{DynamicResource FontSizeNormal}"
                    Foreground="{DynamicResource BrushTextSec}" Margin="0,0,0,4"/>
-        <TextBlock DockPanel.Dock="Top" Text="{l:T settings.windowTreeDragTip}" FontSize="11"
+        <TextBlock DockPanel.Dock="Top" Text="{l:T settings.windowTreeDragTip}" FontSize="{DynamicResource FontSizeSmall}"
                    Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,10"/>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
                     HorizontalAlignment="Right" Margin="0,12,0,0">
@@ -54,9 +54,9 @@
             <TreeView.ItemTemplate>
                 <HierarchicalDataTemplate ItemsSource="{Binding Children}">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding HeaderText}" FontSize="13"
+                        <TextBlock Text="{Binding HeaderText}" FontSize="{DynamicResource FontSizeNormal}"
                                    Foreground="{DynamicResource BrushTextMain}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding ExtraText}" FontSize="11"
+                        <TextBlock Text="{Binding ExtraText}" FontSize="{DynamicResource FontSizeSmall}"
                                    Foreground="{DynamicResource BrushTextMuted}"
                                    VerticalAlignment="Center" Margin="6,0,0,0">
                             <TextBlock.Style>

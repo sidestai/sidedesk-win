@@ -55,6 +55,9 @@ public class StatusTokenTests
         new object[] { "countdown.running",    "BrushCountdownRunning",    "#FF8C00" },
         new object[] { "countdown.ready",      "BrushCountdownReady",      "#2EA043" },
         new object[] { "countdown.finished",   "BrushCountdownFinished",   "#FF4500" },
+        // 插件主题契约批（issue #362）：通用「状态良好 / 超限告警」语义位，色值取 ADR-0007 的 Codex 色阶令牌
+        new object[] { "status.success",       "BrushStatusSuccess",       "#40C977" },
+        new object[] { "status.danger",        "BrushStatusDanger",        "#FA423E" },
     };
 
     [Theory]

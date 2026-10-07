@@ -303,7 +303,7 @@ namespace SideDesk
                     var headerText = new System.Windows.Controls.TextBlock
                     {
                         Text = Framework.Lang.T("common.team"),
-                        FontSize = 12,
+                        FontSize = Services.ThemeTokens.FontSize(12),
                         Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMuted"),
                         VerticalAlignment = VerticalAlignment.Center
                     };

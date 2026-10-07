@@ -21,7 +21,7 @@ namespace SideDesk.Services.AgentGateway;
 /// 契约（事件 kind / SSE 前缀 / chat 提供商）：GatewayContract.cs 由 gateway/tools/gen-contract.ts
 /// 从 TS 侧生成，CI 校验漂移——本文件不再出现这些字符串字面量。
 /// </summary>
-public static class AgentGatewayClient
+public static partial class AgentGatewayClient
 {
     /// <summary>边车端口（tuning.json gateway.port）。**快照**而非逐次读取：HttpClient 基址与
     /// spawn 参数必须永远是同一个值——逐次读 Tuning 会在会话中途改配置时出现

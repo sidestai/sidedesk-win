@@ -35,7 +35,7 @@ public partial class TeamLibraryWindow : Window
         listPanel.Children.Add(new TextBlock
         {
             Text = Framework.Lang.T("team.loadingTeamList"),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 20, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center
@@ -112,7 +112,7 @@ public partial class TeamLibraryWindow : Window
         return new TextBlock
         {
             Text = text,
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 20, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -139,7 +139,7 @@ public partial class TeamLibraryWindow : Window
             Content = Framework.Lang.T("common.add"),
             Width = 56,
             MinHeight = 26,
-            FontSize = 11,
+            FontSize = Services.ThemeTokens.FontSize(11),
             Style = (Style)FindResource("PrimaryButtonStyle"),
             Tag = libItem
         };
@@ -159,7 +159,7 @@ public partial class TeamLibraryWindow : Window
         namePanel.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = string.IsNullOrEmpty(libItem.Title) ? GetTypeName(libItem.ItemType) : libItem.Title,
-            FontSize = 13,
+            FontSize = Services.ThemeTokens.FontSize(13),
             FontWeight = FontWeights.Medium,
             Foreground = (Brush)FindResource("BrushTextMain")
         });
@@ -168,7 +168,7 @@ public partial class TeamLibraryWindow : Window
             namePanel.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("common.mine"),
-                FontSize = 10,
+                FontSize = Services.ThemeTokens.FontSize(10),
                 Foreground = (Brush)FindResource("BrushAccent"),
                 VerticalAlignment = VerticalAlignment.Center
             });
@@ -188,7 +188,7 @@ public partial class TeamLibraryWindow : Window
         infoPanel.Children.Add(new TextBlock
         {
             Text = sub,
-            FontSize = 11,
+            FontSize = Services.ThemeTokens.FontSize(11),
             Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 2, 0, 0)
         });

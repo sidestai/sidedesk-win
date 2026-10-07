@@ -45,7 +45,7 @@
                         </Button>
                     </StackPanel>
                     <RadioButton Content="{l:T settings.browserExtensionMode}" GroupName="DataFetchMode"
-                                 Foreground="{DynamicResource BrushTextMain}" FontSize="13"
+                                 Foreground="{DynamicResource BrushTextMain}" FontSize="{DynamicResource FontSizeNormal}"
                                  Margin="0,0,0,6"
                                  IsChecked="{Binding IsExtensionMode, Mode=TwoWay}"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
@@ -53,18 +53,18 @@
                                 Command="{Binding UpdateExtensionCommand}"
                                 IsEnabled="{Binding UpdateExtensionEnabled}"
                                 Style="{StaticResource GhostButtonStyle}" Padding="10,5"
-                                FontSize="12" Margin="0,0,0,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding ExtensionStatusText}" FontSize="11"
+                                FontSize="{DynamicResource FontSizeSmallPlus}" Margin="0,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding ExtensionStatusText}" FontSize="{DynamicResource FontSizeSmall}"
                                    Foreground="{DynamicResource BrushTextMuted}"
                                    VerticalAlignment="Center" Margin="10,0,0,0"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <RadioButton Content="{l:T settings.cdpConnectionMode}" GroupName="DataFetchMode"
-                                     Foreground="{DynamicResource BrushTextMain}" FontSize="13"
+                                     Foreground="{DynamicResource BrushTextMain}" FontSize="{DynamicResource FontSizeNormal}"
                                      VerticalAlignment="Center"
                                      IsChecked="{Binding IsCdpMode, Mode=TwoWay}"/>
                         <Button Content="{l:T settings.testConnection}" Command="{Binding TestCdpConnectionCommand}"
-                                Padding="8,3" FontSize="11" Margin="12,0,0,0" VerticalAlignment="Center">
+                                Padding="8,3" FontSize="{DynamicResource FontSizeSmall}" Margin="12,0,0,0" VerticalAlignment="Center">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -90,8 +90,8 @@
                             </Style>
                         </StackPanel.Style>
                         <TextBlock Text="{l:T settings.debugPort}" Foreground="{DynamicResource BrushTextSec}"
-                                   FontSize="12" VerticalAlignment="Center"/>
-                        <TextBox x:Name="CdpPortBox" Width="70" FontSize="12"
+                                   FontSize="{DynamicResource FontSizeSmallPlus}" VerticalAlignment="Center"/>
+                        <TextBox x:Name="CdpPortBox" Width="70" FontSize="{DynamicResource FontSizeSmallPlus}"
                                  Style="{StaticResource GlobalTextBoxStyle}" Height="28"
                                  VerticalAlignment="Center" Margin="6,0,0,0"
                                  Text="{Binding CdpPortText, Mode=TwoWay}"
@@ -102,7 +102,7 @@
                         </TextBox>
                         <TextBlock Text="{l:T settings.remoteDebuggingPortNote}"
                                    Foreground="{DynamicResource BrushTextMuted}"
-                                   FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                   FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     </StackPanel>
                     <!-- 隐藏浏览器启动模式（仅 CDP 模式显示） -->
                     <StackPanel Orientation="Horizontal" Margin="20,8,0,0">
@@ -117,8 +117,8 @@
                             </Style>
                         </StackPanel.Style>
                         <TextBlock Text="{l:T settings.hiddenBrowser}" Foreground="{DynamicResource BrushTextSec}"
-                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox Width="110" FontSize="12"
+                                   FontSize="{DynamicResource FontSizeSmallPlus}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox Width="110" FontSize="{DynamicResource FontSizeSmallPlus}"
                                   Style="{StaticResource GlobalComboBoxStyle}" Height="28"
                                   VerticalAlignment="Center"
                                   SelectedIndex="{Binding HiddenBrowserIndex, Mode=TwoWay}">

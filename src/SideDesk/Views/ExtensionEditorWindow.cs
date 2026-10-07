@@ -226,7 +226,7 @@ public partial class ExtensionEditorWindow : Window
             var icon = new Emoji.Wpf.TextBlock
             {
                 Text = meta.Emoji,
-                FontSize = 20,
+                FontSize = Services.ThemeTokens.FontSize(20),
                 Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
