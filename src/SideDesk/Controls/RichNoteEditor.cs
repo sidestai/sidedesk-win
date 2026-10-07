@@ -236,30 +236,34 @@ public class RichNoteEditor : Grid
     // ------------------------------------------------------------------
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        // 收起态折叠块：摘要（标题）行末回车 → 折叠块之后真换行，而非拆进折叠区内部
-        if (e.Key == Key.Return && TryNewLineAfterCollapsedDetails()) { e.Handled = true; return; }
+        // 收起态折叠块恒为单行（标题头）：本行内回车一律跳到块外新行（行首→上方、其余→下方），不在块内拆行
+        if (e.Key == Key.Return && NewLineOutsideCollapsedDetails()) { e.Handled = true; return; }
         if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control) return;
         if (e.Key == Key.B) { ToggleBold(); e.Handled = true; }
         else if (e.Key == Key.I) { ToggleItalic(); e.Handled = true; }
         else if (e.Key == Key.F) { SearchVisible = true; e.Handled = true; }
     }
 
-    /// <summary>光标若停在<b>收起态</b>折叠块的摘要（标题）行末，回车应在整个折叠块<b>之后</b>新开一段（真换行），
-    /// 而非默认把新行拆进折叠区内部。命中则插入空段并移光标，返回 true 由调用方标记已处理；
-    /// 其余情况（展开态 / 非摘要行 / 非行末）返回 false 走默认编辑。</summary>
-    private bool TryNewLineAfterCollapsedDetails()
+    /// <summary>收起态折叠块只占一行（标题头）。光标在该行内按回车时，新行必须落在<b>块外</b>：
+    /// 行首→块上方、行中/行末→块下方；标题头本身保持单行不被拆行。
+    /// 光标在块的上/下行时本方法不命中，走默认编辑（即「块外操作」）。命中返回 true 由调用方标记已处理。</summary>
+    private bool NewLineOutsideCollapsedDetails()
     {
-        var para = _rtb.CaretPosition.Paragraph;
+        var caret = _rtb.CaretPosition;
+        var para = caret.Paragraph;
         if (para == null) return false;
         if (para.Parent is not Section sec || sec.Tag is not DetailsState state) return false;
-        if (state.Open || !ReferenceEquals(state.Summary, para)) return false;   // 仅收起态的摘要行
-        if (_rtb.CaretPosition.CompareTo(para.ContentEnd) != 0) return false;    // 仅行末
-
+        if (state.Open || !ReferenceEquals(state.Summary, para)) return false;   // 仅收起态的标题头行
         var blocks = (sec.Parent as FlowDocument)?.Blocks ?? (sec.Parent as Section)?.Blocks;
         if (blocks == null) return false;
-        var newPara = new Paragraph();   // 空段＝真换行；回写时空段不产出，未输入前不脏存盘
-        blocks.InsertAfter(sec, newPara);
-        try { _rtb.CaretPosition = newPara.ElementStart; }
+        // 标题头行首判定：摘要行以三角图标（InlineUIContainer）起头、不产出文字，故以「光标前无可见文字」为准，
+        // 比 CompareTo(ContentStart) 稳（后者因三角占位几乎不成立，会把行首回车误判为行中→落到块下方）。
+        bool atStart;
+        try { atStart = string.IsNullOrEmpty(new TextRange(para.ContentStart, caret).Text); }
+        catch { atStart = false; }
+        var newPara = new Paragraph();   // 空段＝块外真换行；回写时空段不产出，未输入前不脏存盘
+        if (atStart) blocks.InsertBefore(sec, newPara); else blocks.InsertAfter(sec, newPara);
+        try { _rtb.CaretPosition = newPara.ContentStart; }
         catch { }
         _rtb.Focus();
         return true;
