@@ -61,4 +61,24 @@ internal static class HtmlPluginDataStore
             File.WriteAllText(path, data.ToString(Formatting.Indented));
         }
     }
+
+    /// <summary>
+    /// 删除插件数据文件（卸载/删除插件时调用，ADR-0032 卸载删文件语义）。幂等。
+    /// S2 会把 HTML 存储迁到 per-plugin .db（届时本方法与 PluginDatabaseService.DeleteDatabase 合流）。
+    /// </summary>
+    public static void DeleteFile(string pluginId)
+    {
+        lock (_lock)
+        {
+            try
+            {
+                var path = GetFilePath(pluginId);
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Warn("PluginLoader", $"[HtmlPluginDataStore] delete failed ({pluginId}): {ex.Message}");
+            }
+        }
+    }
 }

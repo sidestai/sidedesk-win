@@ -945,6 +945,12 @@
       "docRef": "docs/plugins.md"
     },
     {
+      "name": "PluginDatabaseService",
+      "file": "src/SideDesk/Services/Plugins/PluginDatabaseService.cs",
+      "summary": "插件专属数据库（ADR-0032 S1，#406）：每插件/模块一个 SQLite 文件 plugin-data/<id>.db（KV 表，短连接+WAL+Pooling=false 保证可删）——库即命名空间（不用表前缀）、卸载删文件（DeleteDatabase 含 wal/shm）。消费方：sidecar store.* 能力族（ModuleApiBus，持久化）。HTML json 迁移与 native 接口为 S2。静态类（与 LocalDbService 同族进程级资源，ADR-0025 例外口径）。",
+      "docRef": "docs/decisions/0032-plugin-storage.md"
+    },
+    {
       "name": "PluginLoaderService",
       "file": "src/SideDesk/Services/Plugins/PluginLoaderService.cs",
       "summary": "插件加载与管理服务 扫描 plugins 目录，读取 plugin.json 配置，加载 DLL 并实例化插件",
@@ -1992,6 +1998,11 @@
       "name": "ADR-0030",
       "file": "docs/decisions/0030-plugin-theme-contract.md",
       "summary": "插件主题契约双通道：native DLL 经 PluginTheme.Bind（SetResourceReference 动态引用）/GetBrush/FontSize/Radius/Style 取宿主视觉值，HTML 经宿主注入 --sd-* CSS 变量；两侧共用 tokens.v1.json 语义词汇表，未知 token 静默回落兼容旧宿主；SystemCleaner 为参考实现（#362 native 侧落地，#364 HTML 侧落地）"
+    },
+    {
+      "name": "ADR-0032",
+      "file": "docs/decisions/0032-plugin-storage.md",
+      "summary": "插件存储隔离（#406 S1）：每插件一个 SQLite .db（库即命名空间，不用表前缀；Pooling=false 保证可删），核心 sidedesk.db/memory.db 不动；卸载即删文件（重装保留数据是延续）；store.* 能力族升级持久化并补 delete/keys；跨插件查询 ATTACH 预留（跨库写事务为禁区）；S2=HTML json 迁移+native 存储接口"
     }
   ],
   "resources": {
