@@ -130,7 +130,7 @@ public partial class RichNoteEditor
         try
         {
             foreach (var r in _highlighted)
-            { try { r.ApplyPropertyValue(TextElement.BackgroundProperty, Brushes.Transparent); } catch { } }
+            { try { r.ApplyPropertyValue(TextElement.BackgroundProperty, Brushes.Transparent); } catch { } }   // 静默: 清旧高亮，指针失效下次重算
             _highlighted.Clear();
             _currentHighlight = null;
             if (!on) return;
@@ -138,7 +138,7 @@ public partial class RichNoteEditor
             foreach (var r in _matches)
             {
                 try { r.ApplyPropertyValue(TextElement.BackgroundProperty, brush); _highlighted.Add(r); }
-                catch { /* 指针失效：下次输入重算 */ }
+                catch { }   // 静默: 指针失效，下次输入重算
             }
         }
         finally { _suppress = prev; }
@@ -232,14 +232,14 @@ public partial class RichNoteEditor
             try
             {
                 if (_currentHighlight != null)
-                { try { _currentHighlight.ApplyPropertyValue(TextElement.BackgroundProperty, MakeHighlightBrush(HighlightLight)); } catch { } }
-                try { r.ApplyPropertyValue(TextElement.BackgroundProperty, MakeHighlightBrush(HighlightStrong)); _currentHighlight = r; } catch { }
+                { try { _currentHighlight.ApplyPropertyValue(TextElement.BackgroundProperty, MakeHighlightBrush(HighlightLight)); } catch { } }   // 静默: 降淡旧命中，指针失效不影响本次定位
+                try { r.ApplyPropertyValue(TextElement.BackgroundProperty, MakeHighlightBrush(HighlightStrong)); _currentHighlight = r; } catch { }   // 静默: 指针失效，下次输入重算
             }
             finally { _suppress = prev; }
             _rtb.Selection.Select(r.Start, r.End);   // 选区同步（供复制等），视觉高亮靠背景
             ScrollMatchIntoView(r);
         }
-        catch { /* 文档已变、指针失效：下次输入会重算 */ }
+        catch { }   // 静默: 文档已变、指针失效，下次输入会重算
         UpdateSearchCount();
     }
 
@@ -253,7 +253,7 @@ public partial class RichNoteEditor
             var target = _rtbScroller.VerticalOffset + rect.Y - _rtbScroller.ViewportHeight / 2;
             _rtbScroller.ScrollToVerticalOffset(Math.Max(0, target));
         }
-        catch { }
+        catch { }   // 静默: 滚动定位失败不影响搜索结果，指针可能已失效
     }
 
     private void UpdateSearchCount()
@@ -311,7 +311,7 @@ public partial class RichNoteEditor
             foreach (var s in _searchExpanded)
             {
                 try { if (s.Tag is DetailsState st && st.Open) DetailsBlock.Toggle(s); }   // 收回
-                catch { }
+                catch { }   // 静默: 单个折叠块还原失败不中断其余块的还原
             }
         }
         finally { _suppress = prev; }
