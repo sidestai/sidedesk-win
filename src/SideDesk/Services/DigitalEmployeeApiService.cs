@@ -9,7 +9,7 @@ namespace SideDesk.Services;
 /// <summary>
 /// 数字员工后端 API 服务：从后端获取用户已选择的数字员工信息与状态。
 /// 卡片展示的员工来自"我的员工"列表（sidedesk_user_digital_employee），多处展示数据唯一。
-/// 基址、Bearer 注入、信封解包与认证失败记账统一走 <see cref="BackendApiClient"/>（#384）。
+/// 基址、Bearer 注入、信封解包、认证失败记账与响应映射统一走 <see cref="BackendApiClient"/>（#384）。
 /// </summary>
 public sealed class DigitalEmployeeApiService
 {
@@ -26,11 +26,8 @@ public sealed class DigitalEmployeeApiService
     #region 1. 获取我的数字员工列表（卡片展示数据源）
 
     /// <summary>GET /api/digital-employee/my — 返回用户已选择的员工（含团队/状态设置）</summary>
-    public async Task<List<RemoteDigitalEmployee>?> GetMyListAsync()
-    {
-        var r = await _api.SendAsync(HttpMethod.Get, "/api/digital-employee/my").ConfigureAwait(false);
-        return r.Data is JArray arr ? arr.ToObject<List<RemoteDigitalEmployee>>() ?? new List<RemoteDigitalEmployee>() : null;
-    }
+    public Task<List<RemoteDigitalEmployee>?> GetMyListAsync()
+        => _api.SendListAsync<RemoteDigitalEmployee>(HttpMethod.Get, "/api/digital-employee/my");
 
     #endregion
 

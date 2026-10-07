@@ -36,8 +36,8 @@ namespace SideDesk.Services
     #endregion
 
     /// <summary>
-    /// 好友服务：对接后端好友接口。基址、Bearer 注入、信封解包与认证失败记账统一走
-    /// <see cref="BackendApiClient"/>（#384）—— 本类只写「方法 + 路径 + 载荷 + 回落值」。
+    /// 好友服务：对接后端好友接口。基址、Bearer 注入、信封解包、认证失败记账与响应映射
+    /// 统一走 <see cref="BackendApiClient"/>（#384）—— 本类只写「方法 + 路径 + 载荷 + 回落值」。
     /// </summary>
     public sealed class FriendService
     {
@@ -57,12 +57,8 @@ namespace SideDesk.Services
         #region 1. 搜索用户
 
         /// <summary>GET /api/friend/search?keyword=xxx</summary>
-        public async Task<List<FriendUser>?> SearchUserAsync(string keyword)
-        {
-            var r = await _api.SendAsync(HttpMethod.Get,
-                $"/api/friend/search?keyword={Uri.EscapeDataString(keyword)}").ConfigureAwait(false);
-            return r.Data is JArray arr ? arr.ToObject<List<FriendUser>>() ?? new List<FriendUser>() : null;
-        }
+        public Task<List<FriendUser>?> SearchUserAsync(string keyword)
+            => _api.SendListAsync<FriendUser>(HttpMethod.Get, $"/api/friend/search?keyword={Uri.EscapeDataString(keyword)}");
 
         #endregion
 
@@ -81,11 +77,8 @@ namespace SideDesk.Services
         #region 3. 好友请求列表
 
         /// <summary>GET /api/friend/requests</summary>
-        public async Task<List<FriendRequest>?> GetRequestsAsync()
-        {
-            var r = await _api.SendAsync(HttpMethod.Get, "/api/friend/requests").ConfigureAwait(false);
-            return r.Data is JArray arr ? arr.ToObject<List<FriendRequest>>() ?? new List<FriendRequest>() : null;
-        }
+        public Task<List<FriendRequest>?> GetRequestsAsync()
+            => _api.SendListAsync<FriendRequest>(HttpMethod.Get, "/api/friend/requests");
 
         #endregion
 
@@ -104,11 +97,8 @@ namespace SideDesk.Services
         #region 5. 好友列表
 
         /// <summary>GET /api/friend/list</summary>
-        public async Task<List<FriendUser>?> GetFriendListAsync()
-        {
-            var r = await _api.SendAsync(HttpMethod.Get, "/api/friend/list").ConfigureAwait(false);
-            return r.Data is JArray arr ? arr.ToObject<List<FriendUser>>() ?? new List<FriendUser>() : null;
-        }
+        public Task<List<FriendUser>?> GetFriendListAsync()
+            => _api.SendListAsync<FriendUser>(HttpMethod.Get, "/api/friend/list");
 
         #endregion
 
@@ -126,27 +116,27 @@ namespace SideDesk.Services
 
         #region 7. 我的好友码
 
-        /// <summary>GET /api/friend/myCode，返回（好友码, 是否允许被搜索）</summary>
-        public async Task<(string? code, bool allowSearch)> GetMyCodeAsync()
-        {
-            var r = await _api.SendAsync(HttpMethod.Get, "/api/friend/myCode").ConfigureAwait(false);
-            // 取不到 data（网络失败或后端失败）时与原来一样回落 (null, true)
-            var code = r.Data?["friendCode"]?.Value<string>();
-            var allow = (r.Data?["allowFriendSearch"]?.Value<int>() ?? 1) == 1;
-            return (code, allow);
-        }
+        /// <summary>GET /api/friend/myCode，返回（好友码, 是否允许被搜索）；取不到时回落 (null, true)</summary>
+        public Task<(string? code, bool allowSearch)> GetMyCodeAsync()
+            => _api.SendMappedAsync<(string? code, bool allowSearch)>(
+                HttpMethod.Get, "/api/friend/myCode",
+                data =>
+                {
+                    var code = data?["friendCode"]?.Value<string>();
+                    var allow = (data?["allowFriendSearch"]?.Value<int>() ?? 1) == 1;
+                    return (code, allow);
+                },
+                (null, true));
 
         #endregion
 
         #region 8. 更换好友码
 
         /// <summary>POST /api/friend/refreshCode</summary>
-        public async Task<string?> RefreshCodeAsync()
-        {
+        public Task<string?> RefreshCodeAsync()
             // 空 JObject 序列化即 "{}"，与原实现的显式 "{}" 请求体等价
-            var r = await _api.SendAsync(HttpMethod.Post, "/api/friend/refreshCode", new JObject()).ConfigureAwait(false);
-            return r.Data?["friendCode"]?.Value<string>();
-        }
+            => _api.SendMappedAsync<string?>(HttpMethod.Post, "/api/friend/refreshCode",
+                data => data?["friendCode"]?.Value<string>(), null, new JObject());
 
         #endregion
 
@@ -194,10 +184,10 @@ namespace SideDesk.Services
         private async Task<OssCacheConfig?> GetOssCacheConfigAsync()
         {
             if (_ossCacheConfig != null) return _ossCacheConfig;
-            var r = await _api.SendAsync(HttpMethod.Get, "/api/friend/ossCacheConfig").ConfigureAwait(false);
-            if (r.Data is not JObject obj) return null;
-            _ossCacheConfig = obj.ToObject<OssCacheConfig>();
-            return _ossCacheConfig;
+            var cfg = await _api.SendObjectAsync<OssCacheConfig>(HttpMethod.Get, "/api/friend/ossCacheConfig").ConfigureAwait(false);
+            if (cfg == null) return null;
+            _ossCacheConfig = cfg;
+            return cfg;
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -9,7 +10,7 @@ using Newtonsoft.Json.Linq;
 namespace SideDesk.Services;
 
 /// <summary>
-/// 后端接口共用骨架（#384）：Bearer 注入 + 统一信封解包 + 认证失败记账。
+/// 后端接口共用骨架（#384）：Bearer 注入 + 统一信封解包 + 认证失败记账 + 受保护的响应映射。
 ///
 /// <para><b>为什么存在</b>：<see cref="FriendService"/> / <see cref="TeamService"/> /
 /// <see cref="DigitalEmployeeApiService"/> 各自抄了一份完全相同的「六件套」
@@ -21,14 +22,16 @@ namespace SideDesk.Services;
 /// 是 HTTP 401/403，也可能是 HTTP 200 包着 <c>code: 401/403</c> —— 后端两种形态都出现过，
 /// 故两个层面都要认。</para>
 ///
-/// <para><b>LastAuthFailed 口径</b>（三个服务统一到这一份）：HTTP 401/403 或业务 code 401/403
-/// → 置 true；HTTP 成功且业务 code 非 401/403 → 复位 false；其余（HTTP 其他错误码）→ 不改写。
-/// 语义即属性名承诺的「最近一次请求是否因认证失败」。</para>
+/// <para><b>失败必回落，异常不出边界</b>：网络、解析、**以及响应映射**三类失败都不向外抛。
+/// 前两类落成 <see cref="ApiEnvelope.TransportFailed"/>，映射失败由三个映射通道
+/// （<see cref="SendListAsync{T}"/> / <see cref="SendObjectAsync{T}"/> /
+/// <see cref="SendMappedAsync{TResult}"/>）记日志后回落。这是重写时差点丢掉的一条：
+/// 重构前各方法把 <c>ToObject</c> 包在自己的 try/catch 里，改由共用骨架承载后必须显式接住，
+/// 否则后端一个畸形字段就会把「优雅降级」变成调用方异常。</para>
 ///
-/// <para><b>不吞异常、不编造成功</b>：网络与解析异常一律落成
-/// <see cref="ApiEnvelope.TransportFailed"/> 并保留原文 <see cref="ApiEnvelope.TransportError"/>，
-/// 由调用方决定回落值 —— 各接口的回落值本来就不同（列表返回 null、操作返回 (false, 文案)、
-/// 取码返回 (null, true)），骨架不替调用方编造业务语义。</para>
+/// <para><b>LastAuthFailed 口径</b>：HTTP 401/403 或业务 code 401/403 → 置 true；
+/// HTTP 成功且业务 code 非 401/403 → 复位 false；其余（HTTP 其他错误码）→ 不改写。
+/// 语义即属性名承诺的「最近一次请求是否因认证失败」。</para>
 /// </summary>
 internal sealed class BackendApiClient
 {
@@ -85,6 +88,64 @@ internal sealed class BackendApiClient
     }
 
     /// <summary>
+    /// 取列表：data 须为 JSON 数组，映射为 <c>List&lt;T&gt;</c>；data 不是数组时回落 null。
+    /// 映射失败同样回落 null（不抛）—— 与重构前各方法把 ToObject 包在自身 try/catch 里的语义一致。
+    /// </summary>
+    internal async Task<List<T>?> SendListAsync<T>(HttpMethod method, string path, JObject? body = null)
+    {
+        var r = await SendAsync(method, path, body).ConfigureAwait(false);
+        if (r.Data is not JArray arr) return null;
+        try
+        {
+            return arr.ToObject<List<T>>() ?? new List<T>();
+        }
+        catch (Exception ex)
+        {
+            LogMapFailure(method, path, ex);
+            return null;
+        }
+    }
+
+    /// <summary>取对象：data 须为 JSON 对象，映射为 <typeparamref name="T"/>；否则回落 null（映射失败也不抛）。</summary>
+    internal async Task<T?> SendObjectAsync<T>(HttpMethod method, string path, JObject? body = null) where T : class
+    {
+        var r = await SendAsync(method, path, body).ConfigureAwait(false);
+        if (r.Data is not JObject obj) return null;
+        try
+        {
+            return obj.ToObject<T>();
+        }
+        catch (Exception ex)
+        {
+            LogMapFailure(method, path, ex);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 自定义映射的受保护通道：把「从 data 里逐字段取」这类方法特定的解包逻辑包起来，
+    /// 映射异常记日志后回落 <paramref name="fallback"/>。用于形状与上面两个通道都不吻合的少数接口
+    /// （取码、取模板详情等）。
+    /// </summary>
+    internal async Task<TResult> SendMappedAsync<TResult>(HttpMethod method, string path,
+        Func<JToken?, TResult> map, TResult fallback, JObject? body = null)
+    {
+        var r = await SendAsync(method, path, body).ConfigureAwait(false);
+        try
+        {
+            return map(r.Data);
+        }
+        catch (Exception ex)
+        {
+            LogMapFailure(method, path, ex);
+            return fallback;
+        }
+    }
+
+    private void LogMapFailure(HttpMethod method, string path, Exception ex)
+        => Framework.RuntimeLog.Debug($"{_logTag} {method.Method} {path} 响应映射失败（已回落）: {ex.Message}");
+
+    /// <summary>
     /// 纯函数：HTTP 状态 + 响应体 → 信封语义。抽成静态是为了能被单测逐分支钉死 ——
     /// 网络路径在单测里无法穷举，而全部分支判断都集中在这里。
     /// </summary>
@@ -108,15 +169,20 @@ internal sealed class BackendApiClient
         if (code == 401 || code == 403)
             return (false, msg, null, true);
 
+        // 业务非 200 必须把 data 一并丢掉：调用方（列表/对象方法）只判 data 的存在性、
+        // 不看成功标志，留着 data 会把「后端报错但捎带数据」渲染成真实数据。
+        // 这条守卫在旧三处 ParseResponseTokenAsync 里都有（`if (bizCode != 200) return null;`），
+        // 重写时丢过一次 —— 由回归测试钉住。
+        if (code != 200)
+            return (false, msg, null, false);
+
         // HTTP 成功且业务非认证失败 → 复位标记（这正是属性名承诺的语义）
-        return (code == 200, msg, root["data"], false);
+        return (true, msg, root["data"], false);
     }
 
+    /// <summary>读当前账号 token。取不到（非 WPF 宿主 / 未登录）返回空串，不抛。</summary>
     private static string GetToken()
-    {
-        var app = (SideDesk.App)System.Windows.Application.Current;
-        return app.AppSettings.AccountToken ?? "";
-    }
+        => (System.Windows.Application.Current as SideDesk.App)?.AppSettings.AccountToken ?? "";
 }
 
 /// <summary>
