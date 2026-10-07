@@ -152,7 +152,7 @@ public sealed class CommandBusHttpService
             var body = await reader.ReadToEndAsync().ConfigureAwait(false);
             args = string.IsNullOrWhiteSpace(body) ? null : JsonDocument.Parse(body).RootElement;
         }
-        catch (JsonException)
+        catch (JsonException) // 静默: 请求体非法 JSON 已以 400 回显客户端，属正常协议面错误无需日志
         {
             await WriteJsonAsync(ctx, 400, "{\"error\":\"invalid_body\"}").ConfigureAwait(false);
             return;

@@ -119,7 +119,7 @@ public sealed class HtmlPluginCommandBridge : IDisposable
             else
                 completion(false, null, new JObject { ["code"] = $"E{result.ErrorCode}", ["message"] = result.ErrorMessage });
         }
-        catch (Exception ex)
+        catch (Exception ex) // 静默: 错误已结构化回传 JS 调用方（completion 回调），属正常协议面
         {
             completion(false, null, new JObject { ["code"] = "invokeFailed", ["message"] = ex.Message });
         }
