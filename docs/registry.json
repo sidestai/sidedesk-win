@@ -395,7 +395,7 @@
     {
       "name": "AgentCliInstaller",
       "file": "src/SideDesk/Services/AgentCliInstaller.cs",
-      "summary": "agent CLI 兜底安装器（#164 / ADR-0024）：只装 claude（npm -g @anthropic-ai/claude-code），只在用户显式点击后执行（绝不静默/自动装），不改 npm registry 也不做包校验；10 分钟超时 + stdout/stderr 采集进 RuntimeLog（分类 AgentInstall），失败只回报命令与退出码且不改动原有文本兜底。",
+      "summary": "agent CLI 兜底安装器（#164 / ADR-0024）：只装清单声明的 npm 包（InstallPackageAsync 泛化，claude 走 InstallClaudeAsync 委托；pip 包 v1 按 manual 不代为执行），只在用户显式点击后执行（绝不静默/自动装），不改 npm registry 也不做包校验；10 分钟超时 + stdout/stderr 采集进 RuntimeLog（分类 AgentInstall），失败只回报命令与退出码且不改动原有文本兜底。",
       "docRef": "docs/decisions/0024-agent-cli-fallback-install.md"
     },
     {
@@ -975,6 +975,54 @@
       "docRef": "docs/plugins.md"
     },
     {
+      "name": "ModelMarketCatalog",
+      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
+      "summary": "模型市场目录信封（= model-market.json 同构）：条目含 TTFT/吞吐/价格/跑分；Parse/Filter/Sort 纯函数（缺失值沉底）",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModelMarketCatalogEntry",
+      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
+      "summary": "模型市场条目：providerId 关联内置厂商目录、TTFT/吞吐/输入输出价/跑分列表/上下文窗口等可空指标",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModelBenchmark",
+      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
+      "summary": "公开测评跑分项：名称/分数/来源（official|第三方）/出处 URL",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModelMarketService",
+      "file": "src/SideDesk/Services/Market/ModelMarketService.cs",
+      "summary": "模型市场目录四层加载链：未过期缓存(30min)→远程 /api/model-market/list→过期缓存→随包 resources/model-market.json；传输层可注入 stub 便于单测",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "AgentToolMarketCatalog",
+      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
+      "summary": "Agent 工具市场目录信封（= agent-tool-market.json 同构）：条目含厂商/探测锚点/安装声明/接入通道；Parse/Filter 纯函数",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "AgentToolMarketCatalogEntry",
+      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
+      "summary": "Agent 工具市场条目：detectExes 为本机探测锚点；channels/inGatewayRegistry 仅展示口径，与 gateway AGENTS 注册表互为镜像但不驱动路由",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "AgentToolInstall",
+      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
+      "summary": "安装声明：kind=npm（可执行，package 为 npm 全局包名）/ manual（仅官网引导，pip 包 v1 按 manual 处理）；displayCommand 与真实执行共用同一拼接来源",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "AgentToolMarketService",
+      "file": "src/SideDesk/Services/Market/AgentToolMarketService.cs",
+      "summary": "Agent 工具市场目录四层加载链（同模型市场口径，缓存/端点独立）：未过期缓存→远程 /api/agent-tool-market/list→过期缓存→随包 resources/agent-tool-market.json；探测只读 PATH（不动 EnvScanService.ToolTable），npm 安装委托 AgentCliInstaller",
+      "docRef": "docs/plugins.md"
+    },
+    {
       "name": "PluginVersion",
       "file": "src/SideDesk/Services/Plugins/PluginVersion.cs",
       "summary": "宽松语义化版本比较：按 . 分段取前 3 段数字，忽略预发布/构建后缀",
@@ -1355,7 +1403,7 @@
     {
       "name": "AIConfigService",
       "file": "src/SideDesk/Services/AIConfigService.cs",
-      "summary": "AI 配置管理服务（#339 Models 去 ActiveRecord）：原 AIConfigManager 静态门面改为实例服务，管理对话模型选中态、API Key、自定义模型目录；主存储 SQLite（local_app_state KV）回退 aiconfig.json；BuildChatCompletionsUrl 纯函数保持 static。",
+      "summary": "AI 配置管理服务（#339 Models 去 ActiveRecord）：原 AIConfigManager 静态门面改为实例服务，管理对话模型选中态、API Key、自定义模型目录；主存储 SQLite（local_app_state KV）回退 aiconfig.json；BuildChatCompletionsUrl 纯函数保持 static；ApplyMarketModel 供模型市场一键应用（切厂商 + 写 CustomModelId 覆盖）。",
       "docRef": ""
     },
     {
@@ -1732,6 +1780,7 @@
     "AdvancedAction",
     "AgentGateway",
     "AgentInstall",
+    "AgentToolMarket",
     "AppBar",
     "BackendWS",
     "BrowserExtension",
@@ -1752,6 +1801,7 @@
     "McpServer",
     "MemoryStore",
     "MobileVoice",
+    "ModelMarket",
     "Modules",
     "NativeModePanel",
     "NotificationAction",

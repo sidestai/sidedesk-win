@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（83 条）
+## de（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -12,6 +12,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -25,6 +36,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -90,7 +127,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（83 条）
+## es（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -100,6 +137,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -113,6 +161,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -178,7 +252,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（83 条）
+## fr（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -188,6 +262,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -201,6 +286,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -266,7 +377,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（83 条）
+## it（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -276,6 +387,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -289,6 +411,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -354,7 +502,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（83 条）
+## ja（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -364,6 +512,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -377,6 +536,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -442,7 +627,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（83 条）
+## ko（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -452,6 +637,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -465,6 +661,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -530,7 +752,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（83 条）
+## pl（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -540,6 +762,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -553,6 +786,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -618,7 +877,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（83 条）
+## pt-BR（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -628,6 +887,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -641,6 +911,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -706,7 +1002,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（83 条）
+## ru（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -716,6 +1012,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -729,6 +1036,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -794,7 +1127,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（83 条）
+## tr（120 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -804,6 +1137,17 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
@@ -817,6 +1161,32 @@
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -882,7 +1252,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（76 条）
+## zh-TW（113 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -892,12 +1262,49 @@
 | `agent.install.failed` | 安装失败（退出码 {0}）：{1} | Install failed (exit {0}): {1} |
 | `agent.install.noNpm` | 未找到 npm：请先安装 Node.js（npm 随附），再重试 | npm not found: install Node.js first (npm ships with it), then retry |
 | `agent.install.running` | 正在安装 {0}… | Installing {0}… |
+| `agentMarket.catalogLoadFailed` | 工具目录加载失败：{0} | Tool catalog failed to load: {0} |
+| `agentMarket.catalogLoaded` | 已加载 {0} 个工具 | Loaded {0} tools |
+| `agentMarket.confirmInstallBody` | 将执行以下命令： {0} | The following command will be run: {0} |
+| `agentMarket.confirmInstallTitle` | 确认安装 | Confirm install |
+| `agentMarket.gatewayReady` | 已接入 | Connected |
+| `agentMarket.homepage` | 官网 | Homepage |
+| `agentMarket.installSuccess` | 安装成功：{0} | Installed: {0} |
+| `agentMarket.installed` | 已安装 | Installed |
+| `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
+| `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
+| `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
+| `market.tabAgentTools` | Agent 工具 | Agent Tools |
+| `market.tabModels` | 模型 | Models |
+| `modelMarket.apply` | 使用该模型 | Use this model |
+| `modelMarket.applyNeedsApiKey` | 已切换到「{0}」，但该厂商还未配置 API Key，请先到 AI 设置中配置 | Switched to "{0}", but this provider has no API Key yet — configure it in AI settings first. |
+| `modelMarket.applySuccess` | 已切换到「{0}」 | Switched to "{0}" |
+| `modelMarket.benchmarkLabel` | 跑分 | Benchmarks |
+| `modelMarket.catalogLoadFailed` | 模型目录加载失败：{0} | Failed to load model catalog: {0} |
+| `modelMarket.catalogLoaded` | 已加载 {0} 个模型 | Loaded {0} models |
+| `modelMarket.contextLabel` | 上下文 | Context |
+| `modelMarket.filterAllProviders` | 全部厂商 | All providers |
+| `modelMarket.filterAllRegions` | 全部区域 | All regions |
+| `modelMarket.loading` | 正在加载模型目录… | Loading model catalog… |
+| `modelMarket.moreBenchmarks` | 等 {0} 项 | and {0} more |
+| `modelMarket.perMillionTokens` | 每百万 token | per 1M tokens |
+| `modelMarket.priceLabel` | 价格 | Price |
+| `modelMarket.regionCn` | 国内 | China |
+| `modelMarket.regionIntl` | 国际 | International |
+| `modelMarket.sortBenchmark` | 跑分最高 | Highest benchmark |
+| `modelMarket.sortDefault` | 默认排序 | Default order |
+| `modelMarket.sortPriceInput` | 输入价最低 | Lowest input price |
+| `modelMarket.sortPriceOutput` | 输出价最低 | Lowest output price |
+| `modelMarket.sortThroughput` | 吞吐最高 | Highest throughput |
+| `modelMarket.sortTtft` | 首 token 最快 | Fastest first token |
+| `modelMarket.throughputLabel` | 吞吐 | Speed |
+| `modelMarket.ttftLabel` | 首 token | TTFT |
+| `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
