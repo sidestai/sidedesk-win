@@ -3,12 +3,101 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:SideDesk.Framework"
         xmlns:controls="clr-namespace:SideDesk.Controls"
-        Title="{l:T market.pluginMarket}"
+        Title="{l:T common.market}"
         Width="860" Height="620" MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BrushDialogBG}"
         Foreground="{DynamicResource BrushTextMain}">
-    <!-- 插件市场窗口：原生 WPF 市场页（替代 WebView2 SPA 入口），
-         列表/安装/更新/卸载在 PluginMarketViewModel + PluginMarketPage -->
-    <ContentControl x:Name="hostContainer"/>
+    <!-- 市场窗口：插件 / 模型 / Agent 工具三 Tab 壳。
+         Tab 用 RadioButton 排他选中，激活态反色全部由 MarketTabButton 样式触发器承担（主题资源键，骨架零外观代码） -->
+    <Window.Resources>
+        <!-- 市场页签按钮：仿全局 WindowTabButton 外观（圆角/悬停/按压），激活=BrushTextMain 反色底 -->
+        <Style x:Key="MarketTabButton" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="PART_Border"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="{DynamicResource CornerRadiusSmall}"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
+                                              TextElement.FontSize="{TemplateBinding FontSize}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PART_Border" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="PART_Border" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="PART_Border" Property="Background" Value="{DynamicResource BrushTextMain}"/>
+                                <Setter TargetName="PART_Border" Property="TextElement.Foreground" Value="{DynamicResource BrushBG}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 市场卡片：输入底 + 描边 + 大圆角（三个市场页共用） -->
+        <Style x:Key="MarketCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+
+        <!-- 状态徽标基座：默认收起，各页 BasedOn 后按自身状态属性挂显隐触发器 -->
+        <Style x:Key="StatusBadge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusSmall}"/>
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+
+        <!-- 描述块：无描述时收起 -->
+        <Style x:Key="DescriptionText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSec}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="MaxHeight" Value="40"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="Visibility" Value="Visible"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasDescription}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Tab 按钮条（RadioButton 排他，选中事件驱动切页） -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,16,16,4">
+            <RadioButton x:Name="tabPlugins" GroupName="MarketTabs" Style="{StaticResource MarketTabButton}"
+                         Content="{l:T common.plugins}" Padding="14,6" Margin="0,0,6,0"
+                         Checked="Tab_Checked"/>
+            <RadioButton x:Name="tabModels" GroupName="MarketTabs" Style="{StaticResource MarketTabButton}"
+                         Content="{l:T market.tabModels}" Padding="14,6" Margin="0,0,6,0"
+                         Checked="Tab_Checked"/>
+            <RadioButton x:Name="tabAgentTools" GroupName="MarketTabs" Style="{StaticResource MarketTabButton}"
+                         Content="{l:T market.tabAgentTools}" Padding="14,6" Margin="0,0,6,0"
+                         Checked="Tab_Checked"/>
+        </StackPanel>
+
+        <ContentControl x:Name="hostContainer"/>
+    </DockPanel>
 </controls:ThemedWindow>

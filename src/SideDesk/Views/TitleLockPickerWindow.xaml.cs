@@ -76,7 +76,7 @@ namespace SideDesk
                 {
                     Text = w.ProcessName,
                     Foreground = (Brush)FindResource("BrushTextMuted"),
-                    FontSize = 11
+                    FontSize = Services.ThemeTokens.FontSize(11)
                 });
                 itemPanel.Children.Add(textPanel);
                 windowListBox.Items.Add(new ListBoxItem { Content = itemPanel, Tag = w });
@@ -105,7 +105,7 @@ namespace SideDesk
                 {
                     Text = detail,
                     Foreground = (Brush)FindResource("BrushTextMuted"),
-                    FontSize = 11,
+                    FontSize = Services.ThemeTokens.FontSize(11),
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
                 lockedListBox.Items.Add(new ListBoxItem { Content = sp, Tag = r });
