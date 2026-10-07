@@ -1927,5 +1927,7 @@
   "🧪 插件测试": "market.pluginTest",
   "🧮 变量集": "settings.variableSets",
   "🧹 清理内存": "systemCleaner.cleanMemoryButton",
-  "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "settings.windowItemsSummary"
+  "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "settings.windowItemsSummary",
+  "已取消本次回合（新消息将开启新会话）": "aiChat.agentCancelled",
+  "完成（{0}s · {1} 回合）": "aiChat.agentTurnDone"
 }

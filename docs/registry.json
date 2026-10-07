@@ -1026,7 +1026,6 @@
       "name": "AgentToolMarketService",
       "file": "src/SideDesk/Services/Market/AgentToolMarketService.cs",
       "summary": "Agent 工具市场目录四层加载链（同模型市场口径，缓存/端点独立）：未过期缓存→远程 /api/agent-tool-market/list→过期缓存→随包 resources/agent-tool-market.json；探测只读 PATH（不动 EnvScanService.ToolTable），npm 安装委托 AgentCliInstaller",
-
       "docRef": "docs/plugins.md"
     },
     {
@@ -1788,7 +1787,6 @@
     "AgentGateway",
     "AgentInstall",
     "AgentToolMarket",
-    "AIChatDialog",
     "AppBar",
     "BackendWS",
     "BrowserExtension",

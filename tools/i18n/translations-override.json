@@ -5508,5 +5508,7 @@
     "aiChat.agentSessions": "Lista sesji",
     "aiChat.agentNoSessions": "Brak wcześniejszych sesji",
     "common.decline": "Odrzuć"
-  }
+  },
+  "aiChat.agentCancelled": "已取消本次回合（新訊息將開啟新工作階段）",
+  "aiChat.agentTurnDone": "完成（{0}s · {1} 回合）"
 }

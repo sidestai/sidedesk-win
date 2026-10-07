@@ -1830,5 +1830,7 @@
   "🧩 插件编辑器": "🧩 Plugin Editor",
   "🧪 插件测试": "🧪 Plugin Test",
   "🧹 清理内存": "🧹 Clean Memory",
-  "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "🪟 {0}    {1} top-level items / {2} cards in total"
+  "🪟 {0}    共 {1} 个顶层项 / {2} 个卡片": "🪟 {0}    {1} top-level items / {2} cards in total",
+  "已取消本次回合（新消息将开启新会话）": "Turn cancelled (a new message starts a new session)",
+  "完成（{0}s · {1} 回合）": "Done ({0}s · {1} turns)"
 }
