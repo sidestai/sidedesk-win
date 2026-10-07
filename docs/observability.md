@@ -45,4 +45,4 @@ Framework.RuntimeLog.Debug($"[LegacyTag] ...");                   // 单参（�
 ## 已知边界（跟踪于 GitHub Issues，异步操作）
 
 - 60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）
-- 存量 ~320 处空 catch 未补痕（按文件触碰时渐进，见 conventions）
+- 存量 705 处无痕 catch（`tools/check-silent-catch.ps1` 棘轮只减不增；新增须补诊断或写 `// 静默: <理由>`，见 conventions 日志节）
