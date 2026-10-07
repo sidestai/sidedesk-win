@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using SideDesk.Services;
@@ -210,14 +209,13 @@ public class DetailsBlockTests
     });
 
     [Fact]
-    public void 三角命中区_为正方形透明容器() => Sta(() =>
+    public void 三角命中区_为方形布局盒() => Sta(() =>
     {
         var section = DetailsBlock.Build("摘要", new List<Block> { new Paragraph(new Run("正文")) }, open: false, ctx: null);
         var state = Assert.IsType<DetailsState>(section.Tag);
-        // 摘要首内联承载的是正方形命中区（Border），三角 Path 居中其内：点击区＝整块正方形而非尖角小三角
-        var hit = Assert.IsType<Border>(Assert.IsType<InlineUIContainer>(state.Summary!.Inlines.FirstInline).Child);
-        Assert.Equal(hit.Width, hit.Height);                          // 正方形
-        Assert.Equal(Brushes.Transparent, hit.Background);            // 透明但参与命中测试：整块可点
-        Assert.Same(state.Triangle, hit.Child);                       // 三角居中在命中区内
+        // 摘要首内联直接承载叶子三角（不往 InlineUIContainer 塞容器）；其方形布局盒即命中区（整盒可点）
+        var tri = Assert.IsType<SquareHitTriangle>(Assert.IsType<InlineUIContainer>(state.Summary!.Inlines.FirstInline).Child);
+        Assert.Same(state.Triangle, tri);
+        Assert.Equal(tri.Width, tri.Height);                          // 方形布局盒＝方形可点区
     });
 }

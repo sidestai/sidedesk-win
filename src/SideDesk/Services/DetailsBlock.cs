@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -19,13 +18,35 @@ internal sealed class DetailsState
     /// <summary>折叠时从 Section 摘出、暂存于此的正文块（不在可视树；回写时仍要产出）</summary>
     public List<Block> Hidden = new();
     /// <summary>首行三角图标（点击切换；随状态换向 ▶/▼）</summary>
-    public Path? Triangle;
+    public SquareHitTriangle? Triangle;
     /// <summary>摘要段（三角 + 首行文字）——回写时据此分离 summary 与 body</summary>
     public Paragraph? Summary;
     /// <summary>承载 Section（<see cref="DetailsBlock.Toggle"/> 用）</summary>
     public Section? Section;
     /// <summary>左侧竖线用色（accent）：展开时着色、折叠时透明——由 <see cref="DetailsBlock.Toggle"/> 随状态切换</summary>
     public Brush? Accent;
+}
+
+/// <summary>三角图标（叶子 Shape）：自绘三角几何 + 整块方形布局盒参与命中测试——三角是尖角小图形、
+/// 仅靠几何填充区太难点中；<c>Path</c> 是密封类无法覆写命中，故直接继承非密封的 <see cref="Shape"/>：
+/// <c>DefiningGeometry</c> 给三角、<c>HitTestCore</c> 让布局盒内任意点都命中（外观仍只是三角）。
+/// 保持叶子元素，不往 InlineUIContainer 里塞容器（可编辑 RichTextBox 输入/渲染时宿主容器易触发 WPF 内部异常）。</summary>
+internal sealed class SquareHitTriangle : Shape
+{
+    private Geometry _data = Geometry.Empty;
+
+    /// <summary>三角几何（切换展开态时换向）。</summary>
+    public Geometry Data
+    {
+        get => _data;
+        set { _data = value; InvalidateMeasure(); }
+    }
+
+    protected override Geometry DefiningGeometry => _data;
+
+    // 布局盒内任意点都命中＝方形可点区
+    protected override HitTestResult HitTestCore(PointHitTestParameters hitTestParameters)
+        => new PointHitTestResult(this, hitTestParameters.HitPoint);
 }
 
 /// <summary><c>&lt;details&gt;</c> 的解析捕获（预处理阶段，见 <see cref="DetailsBlock.Extract"/>）。</summary>
@@ -59,9 +80,8 @@ internal static class DetailsBlock
 
     private const double BarWidth = 2;   // 展开态左侧竖线粗细
     private const double BarGap = 6;     // 展开态竖线与正文的间距
-    private const double TriSize = 10;   // 三角视觉尺寸（在正方形命中区内居中）
-    private const double HitSize = 16;   // 三角点击命中区边长（正方形）：三角是尖角小图形、自身命中区太小易点不到，放大成整块正方形
-    private const double TriGap = 5;     // 命中区与摘要文字的间距
+    private const double TriSize = 14;   // 三角尺寸＝方形命中区边长（整盒可点，比原 10 略大更好点）
+    private const double TriGap = 5;     // 三角与摘要文字的间距
 
     private static readonly Regex DetailsRe = new("<details\\b([^>]*)>(.*?)</details>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
@@ -205,22 +225,10 @@ internal static class DetailsBlock
     private static Paragraph MakeSummaryParagraph(string summary, DetailsState state, RenderContext? ctx)
     {
         var tri = MakeTriangle(state.Open, ctx);
-        // 三角本身是尖角小图形、可点区域只有那几像素：外套一个正方形透明容器承载点击，
-        // 命中区＝整个正方形（Background=Transparent 参与命中测试），三角居中显示、视觉尺寸不变。
-        var hit = new Border
-        {
-            Width = HitSize,
-            Height = HitSize,
-            Background = Brushes.Transparent,   // 透明但参与命中测试：整块正方形可点
-            Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 0, TriGap, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = tri,
-        };
-        // 点击正方形任意位置切换：可编辑 RichTextBox 会在 MouseLeftButtonDown 捕获鼠标（选区/光标），
+        // 点击三角（整块方形命中区）切换：可编辑 RichTextBox 会在 MouseLeftButtonDown 捕获鼠标（选区/光标），
         // 子元素的 MouseLeftButtonUp 收不到 → 改在隧道阶段 PreviewMouseLeftButtonDown 拦截并标记已处理，
         // 既触发切换又阻止宿主捕获鼠标 / 拖动选区。闭包捕获 state（其 Section 已在 Build 里回填）。
-        hit.PreviewMouseLeftButtonDown += (_, e) =>
+        tri.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (state.Section != null) Toggle(state.Section);
             e.Handled = true;
@@ -233,21 +241,22 @@ internal static class DetailsBlock
         };
         var fg = ctx?.FgBrush ?? Resolve("BrushTextMain");
         if (fg != null) p.Foreground = fg;
-        p.Inlines.Add(new InlineUIContainer(hit) { BaselineAlignment = BaselineAlignment.Center });
+        p.Inlines.Add(new InlineUIContainer(tri) { BaselineAlignment = BaselineAlignment.Center });
         p.Inlines.Add(new Run(summary ?? string.Empty));
         state.Summary = p;
         state.Triangle = tri;
         return p;
     }
 
-    private static Path MakeTriangle(bool open, RenderContext? ctx) => new()
+    private static SquareHitTriangle MakeTriangle(bool open, RenderContext? ctx) => new()
     {
         Data = open ? TriDown : TriRight,
         Stretch = Stretch.Uniform,   // 24×24 viewBox 缩到目标尺寸
         Width = TriSize,
-        Height = TriSize,
-        HorizontalAlignment = HorizontalAlignment.Center,   // 在正方形命中区内居中
+        Height = TriSize,            // 方形布局盒＝命中区（SquareHitTriangle 整盒可点）
+        Margin = new Thickness(0, 0, TriGap, 0),
         VerticalAlignment = VerticalAlignment.Center,
+        Cursor = Cursors.Hand,
         // 三角用主题主色（accent），与待办勾选框 / 展开态左侧竖线同色，随用户所选主题变化；
         // 取不到 accent（无主题环境）回落中性灰
         Fill = ctx?.AccentBrush ?? Resolve("BrushAccent") ?? Brushes.Gray,
