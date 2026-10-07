@@ -196,4 +196,15 @@ public class DetailsBlockTests
         Assert.Equal(new Thickness(2, 0, 0, 0), section.BorderThickness);   // 以展开态构建：竖线与缩进到位
         Assert.Equal(new Thickness(6, 0, 0, 0), section.Padding);
     });
+
+    [Fact]
+    public void 三角图标_用主题主色accent() => Sta(() =>
+    {
+        var ctx = RenderContext.Create("BrushStickyNoteText");
+        var accent = new SolidColorBrush(Colors.Purple);
+        ctx.AccentBrush = accent;                                          // headless 无主题资源，显式注入 accent
+        var section = DetailsBlock.Build("摘要", new List<Block> { new Paragraph(new Run("正文")) }, open: false, ctx);
+        var state = Assert.IsType<DetailsState>(section.Tag);
+        Assert.Same(accent, state.Triangle?.Fill);                         // 三角与勾选框 / 左侧竖线同用主题主色
+    });
 }

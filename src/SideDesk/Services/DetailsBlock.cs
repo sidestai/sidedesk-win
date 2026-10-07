@@ -233,7 +233,9 @@ internal static class DetailsBlock
         Margin = new Thickness(0, 0, 5, 0),
         VerticalAlignment = VerticalAlignment.Center,
         Cursor = Cursors.Hand,
-        Fill = ctx?.MutedBrush ?? Resolve("BrushTextMuted") ?? Brushes.Gray,
+        // 三角用主题主色（accent），与待办勾选框 / 展开态左侧竖线同色，随用户所选主题变化；
+        // 取不到 accent（无主题环境）回落中性灰
+        Fill = ctx?.AccentBrush ?? Resolve("BrushAccent") ?? Brushes.Gray,
     };
 
     private static SolidColorBrush? Resolve(string key)
