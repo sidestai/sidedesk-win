@@ -48,14 +48,16 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ```
 ├── SideDesk.slnx              解决方案（4 源工程：SideDesk + SystemCleaner + PomodoroSidecar + DshSidecar；3 测试工程）
 ├── src/SideDesk/              主工程全部源码（csproj 在此；根仅入口+基建 ~14 文件）
-│   ├── Views/                 全部 UI 视图（128 文件：73 .cs + 55 .xaml，对话框/窗口/消息框/屏幕工具）
+│   ├── Views/                 设置页/对话框/业务子窗口（128 文件；目录职责判定见 docs/ui-componentization.md「UI 目录职责边界」）
+│   ├── UI/                    卡片域：CardCatalog + Yaml 声明式卡片源（数据看板子系统）
+│   ├── ViewModels/            MVVM ViewModel（check-registry 不扫此目录）
 │   ├── Framework/             基础设施：Lang(i18n核心) AppSettings
 │   ├── Services/              76 个服务（顶层 .cs）；Plugins/ 子目录为插件全链路
 │   ├── Models/ Controls/ Windows/ Themes/
 │   ├── langs/ resources/ data-templates/    运行时资源（CopyToOutput）
-├── plugins/                   6 个插件（SystemCleaner 进宿主 bin；DeskClock/DeskPet/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
+├── plugins/                   6 个插件（三身份分发判定见 docs/plugins.md「分发路径判定」；SystemCleaner 进宿主 bin；DeskClock/DeskPet/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
 ├── tools/i18n/                词典生成与校验脚本
-└── docs/                      领域文档（见下表）
+└── docs/                      领域文档（见下表；英文版 docs/en/，中文为单一事实源）
 ```
 
 ## 文档地图（按需读取，不要全量加载）

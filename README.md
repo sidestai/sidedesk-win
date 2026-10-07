@@ -26,7 +26,7 @@ dotnet run --project src/SideDesk
 ├── src/SideDesk/           主工程全部源码与运行时资源
 ├── plugins/                插件（native DLL ×3 + HTML ×3）
 ├── tools/i18n/             多语言词典生成/校验脚本
-├── docs/                   领域文档（入口：docs/INDEX.md）
+├── docs/                   领域文档（入口：docs/INDEX.md；英文版：docs/en/INDEX.md）
 ├── AGENTS.md               AI 编码指南（Qoder/Claude Code 等工具自动读取）
 ├── CLAUDE.md               Claude Code 入口（导入 AGENTS.md）
 └── .claude/ .qoder/        AI 工具配置与规则

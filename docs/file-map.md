@@ -1,6 +1,6 @@
 # 关键文件地图
 
-找功能入口先查这里，避免在巨文件里盲搜。
+找功能入口先查这里，避免在巨文件里盲搜。UI 目录职责边界（Views / UI / Windows / Controls 的新类型落点判定）见 `ui-componentization.md` 的「UI 目录职责边界」节（#390）。
 
 ## 巨型文件（改动先看 partial 结构）
 

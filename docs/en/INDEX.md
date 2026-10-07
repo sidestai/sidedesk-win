@@ -23,6 +23,6 @@
 | [registry.md](registry.md) + [registry.json](../registry.json) | Code object registry: how new objects get registered and become AI-visible | Adding settings / service classes / log categories / environment resources |
 | [file-map.md](file-map.md) | Giant-file navigation, feature entry points | Finding where code lives |
 | [../../CHANGELOG.md](../../CHANGELOG.md) **(zh)** | Changelog organized by milestone | What happened in a phase; entry before a release |
-| [decisions/](decisions/) | ADR architecture decision records (English versions; ADR-0030 pending its Chinese source merging to dev) | Understanding "why it is this way" |
+| [decisions/](decisions/) | ADR architecture decision records (English versions, 0001–0030 complete) | Understanding "why it is this way" |
 | [product-and-developer-docs.md](product-and-developer-docs.md) | Product + developer reference: product shape, component data models, external APIs, plugin/backend/build conventions | Product overview, integration, secondary development |
 | [user-manual.md](user-manual.md) | End-user manual: install, UI, per-module walkthrough, settings, FAQ (with screenshots) | Day-to-day usage |

@@ -6,6 +6,22 @@ The unified way to write UI code. **All new UIs follow this; when changing old U
 
 Reference implementation (just copy it): `src/SideDesk/Views/EnvScanWindow.xaml` + `src/SideDesk/Views/EnvScanWindow.xaml.cs` + `src/SideDesk/ViewModels/EnvScanViewModel.cs`.
 
+## UI directory boundaries (where new UI types go, #390)
+
+Four UI directories, each owning one kind of UI unit. Decide placement with this table:
+
+| Directory | What it is | Typical residents | Rule |
+|---|---|---|---|
+| `Views/` | UI units bound to a settings/business flow | settings pages (`XxxSettingsPage`), dialogs (`XxxDialog`), flow sub-windows (`AddWindowDialog`, `BaiduPanWindow`) | pages, dialogs, sub-windows that open/close within some user flow |
+| `Windows/` | host-level standalone windows | `MarketWindow`, `NotificationCenterWindow`, `AIChatWebWindow` (WebView2 shell) | has its own entry point (tray/hotkey/market invoked directly), belongs to no settings flow |
+| `UI/` | the card domain (data-dashboard subsystem) | `CardCatalog`, declarative card sources `Yaml/Cards/*Source` | dashboard cards and their data sources |
+| `Controls/` | reusable panel controls mounted on the sidebar | `NativeModePanel`, `SidebarPanel`, `StickyNotePanel` | module panels embedded in the MainWindow sidebar |
+
+Two boundary rules:
+
+- Unsure between "flow sub-window" and "host window"? Openable only from within some flow → `Views/`; has a standalone invocation entry → `Windows/`.
+- Changes to the giant classes (App / SettingsWindow / MainWindow) split into partials in place (red line 8) — no new directories.
+
 ## Division of labor
 
 | Layer | Responsibility | What it does not do |

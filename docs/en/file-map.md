@@ -2,7 +2,7 @@
 
 > **English edition.** Source of truth: [file-map.md](../file-map.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
 
-Look here first for feature entry points, to avoid blind searching in giant files.
+Look here first for feature entry points, to avoid blind searching in giant files. For UI directory boundaries (where new UI types go among Views / UI / Windows / Controls), see the "UI directory boundaries" section of [ui-componentization.md](ui-componentization.md) (#390).
 
 ## Giant files (check the partial structure before changing)
 
