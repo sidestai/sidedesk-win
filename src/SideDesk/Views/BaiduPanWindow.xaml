@@ -24,10 +24,10 @@
                     Style="{StaticResource GhostButtonStyle}" Padding="12,6"
                     Click="NewFolder_Click" Margin="8,0,0,0"/>
             <Button x:Name="refreshBtn" Content="🔄" DockPanel.Dock="Right"
-                    Style="{StaticResource GhostButtonStyle}" Padding="6,4" FontSize="13"
+                    Style="{StaticResource GhostButtonStyle}" Padding="6,4" FontSize="{DynamicResource FontSizeNormal}"
                     Click="Refresh_Click" Margin="8,0,0,0" ToolTip="{l:T common.refresh}"/>
             <emoji:TextBlock x:Name="quotaText" DockPanel.Dock="Right" Text=""
-                    FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
+                    FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"
                     VerticalAlignment="Center" Margin="0,0,6,0"/>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <emoji:TextBlock Text="{l:T cloudDrive.baiduPan}"
@@ -125,16 +125,16 @@
                         <ContentControl Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0"
                                         Content="{Binding TypeIconName, Converter={StaticResource IconNameToElement}, ConverterParameter=20}"/>
                         <!-- 名称 -->
-                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13"
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{DynamicResource FontSizeNormal}"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource BrushTextMain}"
                                    TextTrimming="CharacterEllipsis"/>
                         <!-- 大小 -->
-                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12"
+                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="{DynamicResource FontSizeSmallPlus}"
                                    Foreground="{DynamicResource BrushTextMuted}"
                                    VerticalAlignment="Center" Margin="16,0,0,0" MinWidth="70" TextAlignment="Right"/>
                         <!-- 类型 -->
-                        <TextBlock Grid.Column="3" Text="{Binding MetaText}" FontSize="12"
+                        <TextBlock Grid.Column="3" Text="{Binding MetaText}" FontSize="{DynamicResource FontSizeSmallPlus}"
                                    Foreground="{DynamicResource BrushTextMuted}"
                                    VerticalAlignment="Center" Margin="16,0,0,0" MinWidth="60" TextAlignment="Right"/>
                     </Grid>

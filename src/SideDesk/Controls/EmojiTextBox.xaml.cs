@@ -183,7 +183,7 @@ namespace SideDesk.Controls
                 var label = new TextBlock
                 {
                     Text = cat.Name,
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Foreground = (Brush)FindResource("BrushTextMain")
                 };
@@ -237,7 +237,7 @@ namespace SideDesk.Controls
         {
             var cell = new Button
             {
-                Content = new Emoji.Wpf.TextBlock { Text = em, FontSize = 16 },
+                Content = new Emoji.Wpf.TextBlock { Text = em, FontSize = Services.ThemeTokens.FontSize(16) },
                 Width = 30, Height = 30,
                 Padding = new Thickness(0),
                 Background = Brushes.Transparent,

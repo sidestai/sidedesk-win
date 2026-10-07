@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -182,7 +182,7 @@ namespace SideDesk.Controls
             CardCtx.ConfigManager?.Save();
         }
 
-        // ==================== 添加 / 管理弹窗 ====================
+        // ========== 添加 / 管理弹窗（Show 即弃：取色快照有意为之，不随换肤刷新，#368 豁免） ==========
 
         /// <summary>打卡管理弹窗：常用预设一键添加 + 自定义 + 现有项编辑/删除。所有改动实时落库。</summary>
         private void ShowCheckInPickerDialog(PanelItem item)
@@ -288,7 +288,7 @@ namespace SideDesk.Controls
                     var rightBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                     var editBtn = new Button
                     {
-                        Content = "✎", Width = 22, Height = 22, FontSize = 10,
+                        Content = "✎", Width = 22, Height = 22, FontSize = Services.ThemeTokens.FontSize(10),
                         Background = Brushes.Transparent, Foreground = (Brush)FindResource("BrushTextSec"),
                         BorderThickness = new Thickness(0), Padding = new Thickness(0),
                         Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0),
@@ -298,7 +298,7 @@ namespace SideDesk.Controls
                     rightBtns.Children.Add(editBtn);
                     var delBtn = new Button
                     {
-                        Content = "✕", Width = 22, Height = 22, FontSize = 10,
+                        Content = "✕", Width = 22, Height = 22, FontSize = Services.ThemeTokens.FontSize(10),
                         Background = Brushes.Transparent, Foreground = (Brush)FindResource("BrushTextMuted"),
                         BorderThickness = new Thickness(0), Padding = new Thickness(0), Cursor = Cursors.Hand,
                         ToolTip = Framework.Lang.T("common.delete")

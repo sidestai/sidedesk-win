@@ -36,6 +36,13 @@ namespace SideDesk.Controls
     /// 负责管理原生控件（分组、便签、剪贴板、系统监控等）
     /// 支持独立自定义布局：每个窗口拥有自己的 Panels 配置
     /// </summary>
+    // #368 取色快照豁免声明：下列方法构建 Show 即弃的弹窗/选择窗口/Popup，
+    // 取色快照有意为之，不随换肤刷新——ShowPanelSettingsDialog / ShowConfirmDialog /
+    // ShowClipboardHistoryPopup / ShowSignalLightEditDialog / ShowSignalLightDetailDialog /
+    // ShowTodoDetail / ShowCarouselSettingsDialog / ShowTimerEditDialog / ShowGroupNameDialog /
+    // ShowEmployeeInfoDialog / ShowFriendPickerDialog / ShowAddFriendByCodeDialog /
+    // ShowDashboardItemStyleDialog / ShowAddDashboardItemDialog / BuildCalendarPopupContent /
+    // EnsureVoiceQrPopup / TaskbarOverlayButton_Click / ShowWindowTeleportTool
     public partial class NativeModePanel : UserControl
     {
 
@@ -400,37 +407,38 @@ namespace SideDesk.Controls
                 };
 
                 // 说明文字
-                hintStack.Children.Add(new Emoji.Wpf.TextBlock
+                var hintText = new Emoji.Wpf.TextBlock
                 {
                     Text = Framework.Lang.T("nativePanel.rightClickToAdd"),
-                    Foreground = (Brush)FindResource("BrushBG"),
                     Opacity = 0.75,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = 11,
+                    FontSize = Services.ThemeTokens.FontSize(11),
                     Margin = new Thickness(0, 0, 0, 6)
-                });
+                };
+                hintText.SetResourceReference(TextBlock.ForegroundProperty, "BrushBG");
+                hintStack.Children.Add(hintText);
 
                 // 可点击文字行：打开添加卡片对话框（下划线 + 手型光标）
                 var linkText = new Emoji.Wpf.TextBlock
                 {
                     Text = Framework.Lang.T("nativePanel.clickToAddCard"),
-                    Foreground = (Brush)FindResource("BrushBG"),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     FontWeight = FontWeights.SemiBold,
                     TextDecorations = TextDecorations.Underline,
                     Cursor = System.Windows.Input.Cursors.Hand
                 };
+                linkText.SetResourceReference(TextBlock.ForegroundProperty, "BrushBG");
                 linkText.MouseLeftButtonUp += (s, ev) => ShowAddCardDialog();
                 linkText.MouseEnter += (s, ev) => linkText.Opacity = 0.8;
                 linkText.MouseLeave += (s, ev) => linkText.Opacity = 1;
                 hintStack.Children.Add(linkText);
 
-                // 反色半透明底：克隆主题画刷再调透明度，避免污染全局资源
+                // 反色半透明底：克隆主题画刷再调透明度，避免污染全局资源（快照有意为之：需可变副本）
                 var scrim = ((Brush)FindResource("BrushTextMain")).Clone();
                 scrim.Opacity = 0.8;
 
@@ -520,12 +528,12 @@ namespace SideDesk.Controls
                 _pinnedPlaceholder = new Emoji.Wpf.TextBlock
                 {
                     Text = Framework.Lang.T("nativePanel.dragToPinHint"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 4, 0, 2),
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     Opacity = 0.6
                 };
+                _pinnedPlaceholder.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
             }
             if (!pinnedContent.Children.Contains(_pinnedPlaceholder))
                 pinnedContent.Children.Add(_pinnedPlaceholder);
@@ -652,13 +660,13 @@ namespace SideDesk.Controls
             var tip = new Emoji.Wpf.TextBlock
             {
                 Text = text,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
                 Background = Brushes.Transparent, // 命中整个区域而非仅文字笔画
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 Opacity = 0.7,
                 Margin = margin ?? new Thickness(2, 2, 0, 2),
                 Cursor = Cursors.Hand
             };
+            tip.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
             tip.MouseLeftButtonUp += (s, e) => onAdd();
             return tip;
         }
@@ -779,9 +787,9 @@ namespace SideDesk.Controls
                 CornerRadius = new CornerRadius(1.5),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = (Brush)FindResource("BrushTextMuted"),
                 Opacity = emphasized ? 0.6 : 0.35
             };
+            line.SetResourceReference(Border.BackgroundProperty, "BrushTextMuted");
             grip.Child = line;
             grip.MouseEnter += (s, e) => line.Opacity = emphasized ? 1.0 : 0.8;
             grip.MouseLeave += (s, e) => line.Opacity = emphasized ? 0.6 : 0.35;
@@ -1086,12 +1094,12 @@ namespace SideDesk.Controls
                 Content = item.IsExpanded ? "▼" : "▶",
                 Width = 16, Height = 16,
                 Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
                 BorderThickness = new Thickness(0),
                 FontSize = FS(9),
                 Padding = new Thickness(0),
                 Cursor = Cursors.Hand
             };
+            arrowBtn.SetResourceReference(Control.ForegroundProperty, "BrushTextMuted");
             module.InsertHeaderLeft(arrowBtn);
 
             // 内容区（子面板）：高度完全由内部卡片撑开，分组自身不设固定高度、不加滚动条
@@ -1261,7 +1269,7 @@ namespace SideDesk.Controls
             root.Children.Add(new TextBlock
             {
                 Text = isGroup ? Framework.Lang.T("nativePanel.groupNameFull") : Framework.Lang.T("nativePanel.moduleName"),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 Foreground = (Brush)FindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 6)
             });
@@ -1277,7 +1285,7 @@ namespace SideDesk.Controls
             root.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("common.ownership"),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 Foreground = (Brush)FindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 6)
             });
@@ -1294,7 +1302,7 @@ namespace SideDesk.Controls
             var ownerHint = new TextBlock
             {
                 Text = "",
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 Foreground = (Brush)FindResource("BrushTextMuted"),
                 Margin = new Thickness(0, -10, 0, 10),
                 TextWrapping = TextWrapping.Wrap
@@ -1341,7 +1349,7 @@ namespace SideDesk.Controls
             root.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("common.backgroundColor"),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 Foreground = (Brush)FindResource("BrushTextSec"),
                 Margin = new Thickness(0, 0, 0, 6)
             });
@@ -1363,7 +1371,7 @@ namespace SideDesk.Controls
                 Cursor = Cursors.Hand,
                 Child = new TextBlock
                 {
-                    Text = Framework.Lang.T("common.default"), FontSize = 9,
+                    Text = Framework.Lang.T("common.default"), FontSize = 9, // 字号字面量（9 不在 Typography 令牌档位内，有意保留）
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     Foreground = (Brush)FindResource("BrushTextMuted")
@@ -1414,14 +1422,14 @@ namespace SideDesk.Controls
             var customDock = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
             customDock.Children.Add(new TextBlock
             {
-                Text = Framework.Lang.T("settings.custom"), VerticalAlignment = VerticalAlignment.Center, FontSize = 11,
+                Text = Framework.Lang.T("settings.custom"), VerticalAlignment = VerticalAlignment.Center, FontSize = Services.ThemeTokens.FontSize(11),
                 Foreground = (Brush)FindResource("BrushTextSec")
             });
             var customBox = new TextBox
             {
                 Text = selectedColor ?? "",
                 Style = (Style)FindResource("GlobalTextBoxStyle"),
-                FontSize = 11, Width = 100
+                FontSize = Services.ThemeTokens.FontSize(11), Width = 100
             };
             customDock.Children.Add(customBox);
             var applyColorBtn = new Button
@@ -1576,7 +1584,7 @@ namespace SideDesk.Controls
             root.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = message,
-                FontSize = 13,
+                FontSize = Services.ThemeTokens.FontSize(13),
                 Foreground = (Brush)FindResource("BrushTextMain"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 4, 0, 20)
@@ -2452,14 +2460,14 @@ namespace SideDesk.Controls
             var statusBlock = new Emoji.Wpf.TextBlock
             {
                 Text = statusText,
-                FontSize = 13,
+                FontSize = Services.ThemeTokens.FontSize(13),
                 Foreground = (Brush)FindResource("BrushTextMuted"),
                 Margin = new Thickness(0, 0, 0, 10)
             };
             root.Children.Add(statusBlock);
 
             // 标题
-            var titleHeader = new TextBlock { Text = Framework.Lang.T("common.title"), FontSize = 12, Foreground = (Brush)FindResource("BrushTextMuted"), Margin = new Thickness(0, 0, 0, 4) };
+            var titleHeader = new TextBlock { Text = Framework.Lang.T("common.title"), FontSize = Services.ThemeTokens.FontSize(12), Foreground = (Brush)FindResource("BrushTextMuted"), Margin = new Thickness(0, 0, 0, 4) };
             root.Children.Add(titleHeader);
             var titleBlock = new Emoji.Wpf.TextBlock
             {
@@ -2472,7 +2480,7 @@ namespace SideDesk.Controls
             root.Children.Add(titleBlock);
 
             // 详细内容
-            var descHeader = new TextBlock { Text = Framework.Lang.T("todo.details"), FontSize = 12, Foreground = (Brush)FindResource("BrushTextMuted"), Margin = new Thickness(0, 0, 0, 4) };
+            var descHeader = new TextBlock { Text = Framework.Lang.T("todo.details"), FontSize = Services.ThemeTokens.FontSize(12), Foreground = (Brush)FindResource("BrushTextMuted"), Margin = new Thickness(0, 0, 0, 4) };
             root.Children.Add(descHeader);
             var descScroll = new ScrollViewer
             {
@@ -2481,7 +2489,7 @@ namespace SideDesk.Controls
                 Content = new Emoji.Wpf.TextBlock
                 {
                     Text = string.IsNullOrEmpty(todo.Description) ? Framework.Lang.T("nativePanel.noDetails") : todo.Description,
-                    FontSize = 13,
+                    FontSize = Services.ThemeTokens.FontSize(13),
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = string.IsNullOrEmpty(todo.Description)
                         ? (Brush)FindResource("BrushTextMuted")
@@ -2500,7 +2508,7 @@ namespace SideDesk.Controls
                 var timeBlock = new Emoji.Wpf.TextBlock
                 {
                     Text = Framework.Lang.TF("todo.taskTimeLine", todo.DueTime.Value, remindText),
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     Foreground = (Brush)FindResource("BrushTextMuted"),
                     Margin = new Thickness(0, 14, 0, 0)
                 };
@@ -2511,7 +2519,7 @@ namespace SideDesk.Controls
             var createdBlock = new TextBlock
             {
                 Text = Framework.Lang.TF("nativePanel.created", todo.CreatedAt),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 Foreground = (Brush)FindResource("BrushTextMuted"),
                 Margin = new Thickness(0, 6, 0, 0)
             };
@@ -3192,7 +3200,7 @@ namespace SideDesk.Controls
                     }
                 }
                 // 文件已复制进目标目录，不再在文件区顶层重复列出（符合“放入文件夹”语义）。
-                // 轻量成功反馈：短暂高亮该文件夹项。
+                // 轻量成功反馈：短暂高亮该文件夹项。（快照有意为之：一次性动画反馈，非持续外观）
                 if (okCount > 0 && sender is DependencyObject dobj && TryFindResource("BrushListViewItemMouseOver") is Brush hl)
                 {
                     // sender 是文件夹项容器：图标/列表布局为 Panel(StackPanel/DockPanel)，弹出布局为 Border，统一用 DependencyProperty 设 Background
@@ -3348,7 +3356,7 @@ namespace SideDesk.Controls
                     Stroke = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128)),
                     StrokeThickness = thickness
                 });
-                // 进度弧（主题色）
+                // 进度弧（主题色）。（快照有意为之：自绘 Path，配 DodgerBlue 兜底）
                 _arc = new Path
                 {
                     Stroke = (Application.Current.TryFindResource("BrushAccent") as Brush) ?? Brushes.DodgerBlue,
@@ -4147,7 +4155,7 @@ namespace SideDesk.Controls
                 var sub = string.Join(" · ", new[] { emp.Role, emp.Department }.Where(x => !string.IsNullOrWhiteSpace(x)));
                 nameCol.Children.Add(new Emoji.Wpf.TextBlock
                 {
-                    Text = sub, FontSize = 12, Foreground = (Brush)FindResource("BrushTextMuted"),
+                    Text = sub, FontSize = Services.ThemeTokens.FontSize(12), Foreground = (Brush)FindResource("BrushTextMuted"),
                     Margin = new Thickness(0, 4, 0, 0)
                 });
             }
@@ -4160,12 +4168,12 @@ namespace SideDesk.Controls
                 var row = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
                 row.Children.Add(new TextBlock
                 {
-                    Text = label, FontSize = 11, FontWeight = FontWeights.SemiBold,
+                    Text = label, FontSize = Services.ThemeTokens.FontSize(11), FontWeight = FontWeights.SemiBold,
                     Foreground = (Brush)FindResource("BrushTextMuted"), Margin = new Thickness(0, 0, 0, 2)
                 });
                 row.Children.Add(new TextBlock
                 {
-                    Text = value, FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                    Text = value, FontSize = Services.ThemeTokens.FontSize(13), TextWrapping = TextWrapping.Wrap,
                     Foreground = (Brush)FindResource("BrushTextMain")
                 });
                 root.Children.Add(row);
@@ -4370,10 +4378,10 @@ namespace SideDesk.Controls
                 Text = today.Day.ToString(),
                 FontSize = FS(42),
                 FontWeight = FontWeights.Bold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 LineHeight = 46
             };
+            dayText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
             root.Children.Add(dayText);
 
             // 月份 + 星期
@@ -4382,11 +4390,11 @@ namespace SideDesk.Controls
             {
                 // i18n 契约（2026-09-29 修）：{0:MMMM yyyy} 期望 DateTime，旧代码传 int 月份
                 Text = Framework.Lang.TF("nativePanel.sym1613", new DateTime(today.Year, today.Month, 1), weekNames[(int)today.DayOfWeek]),
-                FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextSec"),
+                FontSize = Services.ThemeTokens.FontSize(11),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 2, 0, 0)
             };
+            subText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextSec");
             root.Children.Add(subText);
 
             // 活动小点行（预留：后续可绑定当日活动数据）
@@ -4440,7 +4448,7 @@ namespace SideDesk.Controls
             return WrapWidget(Framework.Lang.T("nativePanel.calendar"), root, item);
         }
 
-        /// <summary>添加活动小点（日历卡片用）</summary>
+        /// <summary>添加活动小点（日历卡片用）。（快照有意为之：键由调用方变量传入，随月历重建）</summary>
         private void AddActivityDot(StackPanel panel, string brushKey)
             => AddActivityDot(panel, (Brush)FindResource(brushKey));
 
@@ -4459,19 +4467,20 @@ namespace SideDesk.Controls
         /// <summary>日历导航按钮（‹ / ›）</summary>
         private Button MakeCalendarNavButton(string content)
         {
-            return new Button
+            var btn = new Button
             {
                 Content = content,
                 Width = 20,
                 Height = 20,
-                FontSize = 13,
+                FontSize = Services.ThemeTokens.FontSize(13),
                 Padding = new Thickness(0),
                 Background = Brushes.Transparent,
-                Foreground = (Brush)FindResource("BrushTextSec"),
                 BorderThickness = new Thickness(0),
                 Cursor = Cursors.Hand,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            btn.SetResourceReference(Control.ForegroundProperty, "BrushTextSec");
+            return btn;
         }
 
         /// <summary>日历星期表头（Sun~Sat，周日起）</summary>
@@ -4485,14 +4494,15 @@ namespace SideDesk.Controls
             };
             foreach (var wd in new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" })
             {
-                weekHeader.Children.Add(new TextBlock
+                var day = new TextBlock
                 {
                     Text = wd,
                     FontSize = fontSize,
                     TextAlignment = TextAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Foreground = (Brush)FindResource("BrushTextMuted")
-                });
+                    HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                day.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
+                weekHeader.Children.Add(day);
             }
             return weekHeader;
         }
@@ -4505,6 +4515,8 @@ namespace SideDesk.Controls
             int daysInMonth = DateTime.DaysInMonth(month.Year, month.Month);
             int leading = (int)first.DayOfWeek; // 周日起：前导空格数
 
+            // 快照有意为之（#368）：hover 闭包在 Enter/Leave 里本地赋值切换背景，
+            // 与资源引用表达式互斥；网格随翻月重建，换肤残留窗口有限
             var cellBG = (Brush)FindResource("BrushInputBG");
             var accent = (Brush)FindResource("BrushAccent");
             var textMain = (Brush)FindResource("BrushTextMain");
@@ -4544,7 +4556,7 @@ namespace SideDesk.Controls
 
                 if (interactive)
                 {
-                    var hoverBG = (Brush)FindResource("BrushListViewItemMouseOver");
+                    var hoverBG = (Brush)FindResource("BrushListViewItemMouseOver"); // 快照有意为之：hover 闭包本地赋值切换
                     cell.MouseEnter += (s, e) => cell.Background = hoverBG;
                     cell.MouseLeave += (s, e) => cell.Background = cellBG;
                 }
@@ -4746,7 +4758,7 @@ namespace SideDesk.Controls
             {
                 Text = Framework.Lang.T("nativePanel.checkTheFriendsTo"),
                 Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 Margin = new Thickness(0, 0, 0, 12)
             });
 
@@ -4788,7 +4800,7 @@ namespace SideDesk.Controls
                     {
                         Text = fb,
                         Foreground = Brushes.White,
-                        FontSize = 12,
+                        FontSize = Services.ThemeTokens.FontSize(12),
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center
                     };
@@ -4897,7 +4909,7 @@ namespace SideDesk.Controls
             {
                 Text = Framework.Lang.T("nativePanel.enterTheOtherParty"),
                 Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 Margin = new Thickness(0, 6, 0, 16)
             });
 
@@ -5405,7 +5417,7 @@ namespace SideDesk.Controls
                         {
                             Text = detail,
                             Foreground = (Brush)FindResource("BrushTextSec"),
-                            FontSize = 11,
+                            FontSize = Services.ThemeTokens.FontSize(11),
                             TextTrimming = TextTrimming.CharacterEllipsis
                         });
                         rowPanel.Children.Add(sp);
@@ -5719,12 +5731,12 @@ namespace SideDesk.Controls
                 {
                     Content = Framework.Lang.T("nativePanel.addDataItemButton"),
                     Background = Brushes.Transparent,
-                    Foreground = (Brush)FindResource("BrushAccent"),
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
                     HorizontalAlignment = HorizontalAlignment.Left,
                     Margin = new Thickness(0, 6, 0, 0)
                 };
+                addBtn.SetResourceReference(Control.ForegroundProperty, "BrushAccent");
                 addBtn.Click += (_, _) => AddDashItem();
                 var sp = new StackPanel();
                 sp.Children.Add(view.Element);
@@ -5838,289 +5850,6 @@ namespace SideDesk.Controls
         }
 
 
-        /// <summary>数据项样式编辑弹窗</summary>
-        private bool ShowDashboardItemStyleDialog(DataDashboardItem dashItem)
-        {
-            var dialog = new Window
-            {
-                Title = Framework.Lang.T("nativePanel.editStylePrefix") + dashItem.Label,
-                Width = 360,
-                SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain"),
-                Owner = Window.GetWindow(this)
-            };
-            dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog);
-
-            var root = new StackPanel { Margin = new Thickness(20) };
-
-            // 标题
-            root.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.T("nativePanel.editDataBlockStyle"),
-                FontWeight = FontWeights.Bold,
-                FontSize = FS(15),
-                Margin = new Thickness(0, 0, 0, 16),
-                Foreground = (Brush)FindResource("BrushTextMain")
-            });
-
-            var textBoxStyle = (Style)FindResource("GlobalTextBoxStyle");
-            var comboStyle = (Style)FindResource("GlobalComboBoxStyle");
-
-            var presetColors = new[]
-            {
-                "#FFFFFF", "#CCCCCC", "#999999", "#666666", "#333333", "#000000",
-                "#E74C3C", "#E67E22", "#F39C12", "#F1C40F", "#2ECC71", "#1ABC9C",
-                "#3498DB", "#2980B9", "#9B59B6", "#8E44AD", "#34495E", "#1A1A2E"
-            };
-
-            string? labelSelectedColor = dashItem.LabelColor;
-            string? valueSelectedColor = dashItem.ValueColor;
-
-            // 构建颜色选择器控件（色块按钮 + 弹出预设色板 + 手动输入）
-            (Border swatchBtn, TextBox hexBox) BuildColorPicker(string? currentColor)
-            {
-                // 右侧 hex 输入框（先声明，供 popup 回调使用）
-                var hexBox = new TextBox { Text = currentColor ?? "", Style = textBoxStyle, Width = 110 };
-
-                // 色块按钮（包一层容器作为 Popup PlacementTarget，避免逻辑树冲突）
-                var swatchWrapper = new Border { Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0) };
-                var swatch = new Border
-                {
-                    Width = 28, Height = 28,
-                    CornerRadius = Services.ThemeTokens.Radius(4),
-                    BorderBrush = (Brush)FindResource("BrushBorder"),
-                    BorderThickness = new Thickness(1),
-                    Cursor = Cursors.Hand
-                };
-                swatchWrapper.Child = swatch;
-
-                void UpdateSwatch()
-                {
-                    if (string.IsNullOrEmpty(currentColor))
-                        swatch.Background = (Brush)FindResource("BrushInputBG");
-                    else
-                    {
-                        try { swatch.Background = (SolidColorBrush)new BrushConverter().ConvertFrom(currentColor)!; }
-                        catch { swatch.Background = (Brush)FindResource("BrushInputBG"); }
-                    }
-                }
-                UpdateSwatch();
-
-                // 弹出色板
-                var popup = new System.Windows.Controls.Primitives.Popup
-                {
-                    PlacementTarget = swatchWrapper,
-                    Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
-                    AllowsTransparency = true,
-                    StaysOpen = false
-                };
-                var pickerPanel = new Border
-                {
-                    Background = (Brush)FindResource("BrushDialogBG"),
-                    BorderBrush = (Brush)FindResource("BrushBorder"),
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(8)
-                };
-                var pickerContent = new StackPanel();
-                var colorGrid = new WrapPanel { Width = 180 };
-                foreach (var c in presetColors)
-                {
-                    var cell = new Border
-                    {
-                        Width = 24, Height = 24,
-                        Margin = new Thickness(2),
-                        CornerRadius = Services.ThemeTokens.Radius(3),
-                        Background = (SolidColorBrush)new BrushConverter().ConvertFrom(c)!,
-                        BorderBrush = Brushes.Transparent,
-                        BorderThickness = new Thickness(2),
-                        Cursor = Cursors.Hand
-                    };
-                    cell.MouseLeftButtonUp += (s, e) =>
-                    {
-                        currentColor = c;
-                        hexBox.Text = c;
-                        UpdateSwatch();
-                        popup.IsOpen = false;
-                    };
-                    colorGrid.Children.Add(cell);
-                }
-                pickerContent.Children.Add(colorGrid);
-
-                // 自定义颜色输入
-                var customDock = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-                var customLabel = new TextBlock { Text = Framework.Lang.T("settings.custom"), VerticalAlignment = VerticalAlignment.Center, FontSize = 11 };
-                DockPanel.SetDock(customLabel, Dock.Left);
-                customDock.Children.Add(customLabel);
-                var customBox = new TextBox { Width = 100, FontSize = 11, Style = textBoxStyle };
-                customDock.Children.Add(customBox);
-                var applyBtn = new Button
-                {
-                    Content = Framework.Lang.T("common.apps"), FontSize = FS(10), Padding = new Thickness(6, 2, 6, 2),
-                    Margin = new Thickness(4, 0, 0, 0),
-                    Style = (Style)FindResource("GhostButtonStyle")
-                };
-                applyBtn.Click += (s, e) =>
-                {
-                    var txt = customBox.Text.Trim();
-                    if (!string.IsNullOrEmpty(txt))
-                    {
-                        currentColor = txt;
-                        hexBox.Text = txt;
-                        UpdateSwatch();
-                    }
-                };
-                DockPanel.SetDock(applyBtn, Dock.Right);
-                customDock.Children.Add(applyBtn);
-                pickerContent.Children.Add(customDock);
-                pickerPanel.Child = pickerContent;
-
-                popup.Child = pickerPanel;
-
-                swatch.MouseLeftButtonUp += (s, e) => { popup.IsOpen = !popup.IsOpen; };
-
-                hexBox.TextChanged += (s, e) =>
-                {
-                    currentColor = hexBox.Text.Trim();
-                    UpdateSwatch();
-                };
-
-                // 不添加到任何父容器，由调用方负责布局
-                return (swatchWrapper, hexBox);
-            }
-
-            // 标题（颜色 + 字号 + 粗体 同一行）
-            var labelRow = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var labelRowLabel = new TextBlock { Text = Framework.Lang.T("common.titleLabel"), Width = 50, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(labelRowLabel, Dock.Left);
-            labelRow.Children.Add(labelRowLabel);
-            var (labelSwatch, labelHexBox) = BuildColorPicker(labelSelectedColor);
-            labelRow.Children.Add(labelSwatch);
-            labelRow.Children.Add(labelHexBox);
-            var labelSizeBox = new TextBox
-            {
-                Text = dashItem.LabelFontSize > 0 ? dashItem.LabelFontSize.ToString() : "12",
-                Style = textBoxStyle, Width = 70, Margin = new Thickness(8, 0, 0, 0)
-            };
-            DockPanel.SetDock(labelSizeBox, Dock.Right);
-            labelRow.Children.Add(labelSizeBox);
-            var labelBoldCheck = new CheckBox
-            {
-                Content = Framework.Lang.T("common.bold"), IsChecked = dashItem.LabelBold,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
-                Style = (Style)FindResource("DarkCheckBoxStyle"),
-                ToolTip = Framework.Lang.T("nativePanel.titleTextBold")
-            };
-            DockPanel.SetDock(labelBoldCheck, Dock.Right);
-            labelRow.Children.Add(labelBoldCheck);
-            root.Children.Add(labelRow);
-
-            // 数据（颜色 + 字号 + 粗体 同一行）
-            var valueRow = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var valueRowLabel = new TextBlock { Text = Framework.Lang.T("common.data"), Width = 50, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(valueRowLabel, Dock.Left);
-            valueRow.Children.Add(valueRowLabel);
-            var (valueSwatch, valueHexBox) = BuildColorPicker(valueSelectedColor);
-            valueRow.Children.Add(valueSwatch);
-            valueRow.Children.Add(valueHexBox);
-            var valueSizeBox = new TextBox
-            {
-                Text = dashItem.ValueFontSize > 0 ? dashItem.ValueFontSize.ToString() : "16",
-                Style = textBoxStyle, Width = 70, Margin = new Thickness(8, 0, 0, 0)
-            };
-            DockPanel.SetDock(valueSizeBox, Dock.Right);
-            valueRow.Children.Add(valueSizeBox);
-            var valueBoldCheck = new CheckBox
-            {
-                Content = Framework.Lang.T("common.bold"), IsChecked = dashItem.ValueBold,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
-                Style = (Style)FindResource("DarkCheckBoxStyle"),
-                ToolTip = Framework.Lang.T("nativePanel.valueTextBold")
-            };
-            DockPanel.SetDock(valueBoldCheck, Dock.Right);
-            valueRow.Children.Add(valueBoldCheck);
-            root.Children.Add(valueRow);
-
-            // 水平对齐
-            var alignDock = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var alignLabel = new TextBlock { Text = Framework.Lang.T("nativePanel.horizontalAlignmentLabel"), Width = 70, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(alignLabel, Dock.Left);
-            alignDock.Children.Add(alignLabel);
-            var alignCombo = new ComboBox { Style = comboStyle };
-            alignCombo.Items.Add(Framework.Lang.T("nativePanel.alignLeft"));
-            alignCombo.Items.Add(Framework.Lang.T("nativePanel.center"));
-            alignCombo.Items.Add(Framework.Lang.T("nativePanel.alignRight"));
-            alignCombo.SelectedIndex = dashItem.HorizontalAlignment switch
-            {
-                "Center" => 1,
-                "Right" => 2,
-                _ => 0
-            };
-            alignDock.Children.Add(alignCombo);
-            root.Children.Add(alignDock);
-
-            // 值格式（可选）：{0} 或「变量」代表值，如 你好：{0}
-            var fmtDock = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var fmtLabel = new TextBlock { Text = Framework.Lang.T("cloudDrive.formatLabel"), Width = 70, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(fmtLabel, Dock.Left);
-            fmtDock.Children.Add(fmtLabel);
-            var fmtBox = new TextBox { Text = dashItem.ValueFormat ?? "", Style = textBoxStyle };
-            fmtDock.Children.Add(fmtBox);
-            root.Children.Add(fmtDock);
-            root.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.T("nativePanel.valueFormatHint"),
-                FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(70, 0, 0, 16)
-            });
-
-            // 提示
-            root.Children.Add(new TextBlock
-            {
-                Text = Framework.Lang.T("nativePanel.colorSwatchHint"),
-                FontSize = 11,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 16)
-            });
-
-            // 按钮
-            var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0), Style = (Style)FindResource("PrimaryButtonStyle") };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70, Style = (Style)FindResource("StandardButtonStyle") };
-            okBtn.Click += (s, e) =>
-            {
-                dashItem.LabelColor = labelHexBox.Text.Trim();
-                dashItem.ValueColor = valueHexBox.Text.Trim();
-                if (double.TryParse(labelSizeBox.Text.Trim(), out double ls) && ls > 0) dashItem.LabelFontSize = ls;
-                else dashItem.LabelFontSize = 0;
-                if (double.TryParse(valueSizeBox.Text.Trim(), out double vs) && vs > 0) dashItem.ValueFontSize = vs;
-                else dashItem.ValueFontSize = 0;
-                dashItem.LabelBold = labelBoldCheck.IsChecked ?? false;
-                dashItem.ValueBold = valueBoldCheck.IsChecked ?? false;
-                dashItem.HorizontalAlignment = alignCombo.SelectedIndex switch
-                {
-                    1 => "Center",
-                    2 => "Right",
-                    _ => ""
-                };
-                dashItem.ValueFormat = fmtBox.Text.Trim();
-                _configManager?.Save();
-                dialog.DialogResult = true;
-            };
-            cancelBtn.Click += (s, e) => dialog.Close();
-            btnPanel.Children.Add(okBtn);
-            btnPanel.Children.Add(cancelBtn);
-            root.Children.Add(btnPanel);
-
-            dialog.Content = root;
-            return dialog.ShowDialog() == true;
-        }
 
         #endregion
 
@@ -7822,7 +7551,7 @@ namespace SideDesk.Controls
             var hint = new TextBlock
             {
                 Text = Framework.Lang.T("nativePanel.voiceQrHint"),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 TextAlignment = TextAlignment.Center,
                 Foreground = (Brush)FindResource("BrushTextMuted"),
                 Margin = new Thickness(0, 0, 0, 4)
@@ -7830,7 +7559,7 @@ namespace SideDesk.Controls
             var status = new TextBlock
             {
                 Text = Framework.Lang.T("nativePanel.voiceWaitingPhone"),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 TextAlignment = TextAlignment.Center,
                 Foreground = (Brush)FindResource("BrushTextSec")
             };
@@ -8011,7 +7740,7 @@ namespace SideDesk.Controls
                 var headerText = new Emoji.Wpf.TextBlock
                 {
                     Text = Framework.Lang.T("nativePanel.teleportHint"),
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     Foreground = (Brush)FindResource("BrushTextMuted"),
                     Margin = new Thickness(0, 0, 0, 15),
                     TextWrapping = TextWrapping.Wrap
@@ -8057,7 +7786,7 @@ namespace SideDesk.Controls
                     infoPanel.Children.Add(new Emoji.Wpf.TextBlock
                     {
                         Text = Framework.Lang.TF("window.processLabel", win.ProcessName),
-                        FontSize = 11,
+                        FontSize = Services.ThemeTokens.FontSize(11),
                         Margin = new Thickness(0, 3, 0, 0),
                         Foreground = (Brush)FindResource("BrushTextMuted")
                     });
@@ -8355,11 +8084,11 @@ namespace SideDesk.Controls
                     {
                         Text = window.Title,
                         FontWeight = FontWeights.Normal,
-                        FontSize = 12,
-                        Foreground = (Brush)FindResource("BrushTextMain"),
+                        FontSize = Services.ThemeTokens.FontSize(12),
                         VerticalAlignment = VerticalAlignment.Center,
                         TextTrimming = TextTrimming.CharacterEllipsis
                     };
+                    titleText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
                     itemPanel.Children.Add(titleText);
 
                     // ✅ 使整个项可点击并带到前台
@@ -8392,10 +8121,10 @@ namespace SideDesk.Controls
                 Margin = new Thickness(0, 0, 0, 6),
                 Padding = new Thickness(3),
                 CornerRadius = Services.ThemeTokens.Radius(6),
-                Background = (Brush)FindResource("BrushInputBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1)
             };
+            border.SetResourceReference(Border.BackgroundProperty, "BrushInputBG");
+            border.SetResourceReference(Border.BorderBrushProperty, "BrushBorder");
 
             var stack = new StackPanel();
 
@@ -8404,10 +8133,10 @@ namespace SideDesk.Controls
             var titleText = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("nativePanel.teleportWindow"),
-                FontSize = 13,
-                Foreground = (Brush)FindResource("BrushTextMain"),
+                FontSize = Services.ThemeTokens.FontSize(13),
                 VerticalAlignment = VerticalAlignment.Center
             };
+            titleText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
 
             var headerStack = new StackPanel { Orientation = Orientation.Horizontal };
             headerStack.Children.Add(titleText);

@@ -41,7 +41,7 @@ public partial class AddCardDialog : Window
             {
                 Text = category.Label,
                 Foreground = (Brush)FindResource("BrushTextMuted"),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(4, i == 0 ? 0 : 14, 0, 4)
             });
@@ -65,7 +65,7 @@ public partial class AddCardDialog : Window
         content.Children.Add(new TextBlock
         {
             Text = entry.Name,
-            FontSize = 13,
+            FontSize = Services.ThemeTokens.FontSize(13),
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = (Brush)FindResource("BrushTextMain")
         });

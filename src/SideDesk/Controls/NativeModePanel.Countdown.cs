@@ -1,4 +1,5 @@
-﻿using System;
+﻿// 本文件全部为倒计时编辑/详情弹窗（Show 即弃）：取色快照有意为之，不随换肤刷新（#368 批 A 豁免口径）
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;

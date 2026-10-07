@@ -78,6 +78,38 @@ public class AgentCliInstallerTests
     }
 
     [Fact]
+    public async Task 安装指定包_命令行如实拼传入包名()
+    {
+        var dir = MakeNpmDir();
+        string? seenArgs = null;
+        try
+        {
+            AgentCliInstaller.CliRunner runner = (_, args) =>
+            {
+                seenArgs = args;
+                return Task.FromResult(Ok());
+            };
+
+            var r = await AgentCliInstaller.InstallPackageAsync("@google/gemini-cli", runner, new[] { dir });
+
+            Assert.True(r.Ok);
+            Assert.Equal("install -g @google/gemini-cli", seenArgs);
+            Assert.Contains("@google/gemini-cli", r.Command);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task 安装指定包_空包名抛参数异常()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            AgentCliInstaller.InstallPackageAsync(" "));
+    }
+
+    [Fact]
     public async Task 安装_没有npm_返回哨兵且不执行命令()
     {
         var ran = false;

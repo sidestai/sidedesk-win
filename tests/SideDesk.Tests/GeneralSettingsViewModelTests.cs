@@ -26,6 +26,7 @@ public class GeneralSettingsViewModelTests
         public bool PerVirtualDesktop { get; set; }
         public bool SoftwareRender { get; set; }
         public string AiMode { get; set; } = "web";
+        public string AgentEngineId { get; set; } = "";
         public string Lang { get; set; } = "auto";
         public bool Floating { get; set; }
         public bool VdAvailable { get; set; }
@@ -52,6 +53,12 @@ public class GeneralSettingsViewModelTests
         {
             get => AiMode;
             set { Calls.Add("aiMode:" + value); AiMode = value; }
+        }
+
+        public string AgentEngine
+        {
+            get => AgentEngineId;
+            set { Calls.Add("agentEngine:" + value); AgentEngineId = value; }
         }
 
         public string Language
