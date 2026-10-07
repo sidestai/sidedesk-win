@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   audit:
-    runs-on: windows-latest
+    runs-on: self-hosted
     steps:
       - uses: actions/checkout@v7
 
@@ -22,13 +22,13 @@ jobs:
       # 存储大户 —— 实测积累 27 份 dotnet-cache 共 7.2GB，而私有仓免费存储额度只有 500MB。
       # 与 ci.yml 同一策略：断言自带 SDK 满足 global.json，不下载、不缓存。
       - name: 校验预装 SDK 满足 global.json
-        shell: pwsh
+        shell: powershell
         run: |
           $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
           Write-Host "global.json 要求 $want（latestFeature / allowPrerelease）"
           $sdks = @(& dotnet --list-sdks)
           if (-not ($sdks -match '^10\.0\.')) {
-            Write-Host '::error::镜像未提供 .NET 10 SDK，需恢复 actions/setup-dotnet@v6'
+            Write-Host '::error::节点未装 .NET 10 SDK（自托管池），需在该节点安装或恢复 actions/setup-dotnet'
             exit 1
           }
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"

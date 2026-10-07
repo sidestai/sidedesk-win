@@ -50,7 +50,7 @@ jobs:
     # 拒连、直连也挂死），"出口自选"那步直接红 —— 与提交内容无关，却把整个 dev 主干卡住。
     # 本机 WangYi-8700K 的出口是好的，但要固定到它需要一个唯一标签，而加标签要仓库 admin。
     # 坏节点恢复（或标签到位）后，把下面一行改回 `sidedesk-win` 即可。
-    runs-on: windows-latest
+    runs-on: self-hosted
 
     # A clean build is measured at ~10m43s on the self-hosted runner (GitHub-hosted
     # is slower). Leave generous headroom so a slow-but-healthy build is never
@@ -71,7 +71,7 @@ jobs:
       # 托管机本身出网正常、也不需要挑出口，跳过即可。
       - name: 出口自选（直连 vs 代理赛马）
         if: runner.environment == 'self-hosted'
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Continue'
           $url = 'https://github.com/gozhhu/sidedesk-win.git'
@@ -132,14 +132,14 @@ jobs:
       # SDK 10.0.401, so no setup-dotnet step -- that would add a network
       # dependency for no benefit on a pinned machine.
       - name: Report toolchain
-        shell: pwsh
+        shell: powershell
         run: |
           dotnet --version
           dotnet --list-sdks
           git --version
 
       - name: Restore
-        shell: pwsh
+        shell: powershell
         run: |
           $params = @($env:PROJECT)
           if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
@@ -147,7 +147,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish
-        shell: pwsh
+        shell: powershell
         run: |
           # 增量编译的配套动作：dotnet publish -o 不会清理输出目录，若沿用上一轮的 publish/，
           # 已从本项目移除的文件会作为陈旧内容被打进产物。必须先清空（与 Checkout clean:false 成对）。
@@ -161,7 +161,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package
-        shell: pwsh
+        shell: powershell
         run: |
           $label = "$env:GITHUB_SHA".Substring(0, 7)
           $name = "SideDesk-$label-win-x64"
