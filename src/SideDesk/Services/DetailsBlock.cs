@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace SideDesk.Services;
+
+/// <summary>折叠块（<c>&lt;details&gt;</c>）的运行期状态：挂在承载它的 <see cref="Section"/>.Tag 上，
+/// <see cref="DetailsBlock"/> 与 <c>FlowDocumentMarkdownWriter</c> 据此还原展开态与正文。</summary>
+internal sealed class DetailsState
+{
+    /// <summary>展开？（对应 <c>&lt;details open&gt;</c>）</summary>
+    public bool Open;
+    /// <summary>折叠时从 Section 摘出、暂存于此的正文块（不在可视树；回写时仍要产出）</summary>
+    public List<Block> Hidden = new();
+    /// <summary>首行三角图标（点击切换；随状态换向 ▶/▼）</summary>
+    public Path? Triangle;
+    /// <summary>摘要段（三角 + 首行文字）——回写时据此分离 summary 与 body</summary>
+    public Paragraph? Summary;
+    /// <summary>承载 Section（<see cref="DetailsBlock.Toggle"/> 用）</summary>
+    public Section? Section;
+}
+
+/// <summary><c>&lt;details&gt;</c> 的解析捕获（预处理阶段，见 <see cref="DetailsBlock.Extract"/>）。</summary>
+internal sealed class DetailsCapture
+{
+    public bool Open;
+    public string Summary = string.Empty;
+    public string BodyRaw = string.Empty;
+}
+
+/// <summary>
+/// 折叠块（<c>&lt;details&gt;/&lt;summary&gt;</c>）在原生 FlowDocument 里的承载与交互（issue #356）：
+/// 一个 <see cref="Section"/>（Tag=<see cref="DetailsState"/>）＝「三角图标 + 首行文字」的摘要段 ＋ 若干正文块。
+/// 折叠＝把正文块从 Section 摘出暂存到 <see cref="DetailsState.Hidden"/>，展开＝再插回；三角随之换向。
+///
+/// <para><b>全用可编辑块承载</b>（非只读控件）：折叠内容仍可直接编辑，选区 / 光标 / 回写都按普通 FlowDocument 走。</para>
+///
+/// <para><b>解析</b>：Markdig 把 <c>&lt;details&gt;</c> 当 HTML 块，且正文含空行时会被拆成多个兄弟块——故先在
+/// <see cref="Extract"/> 里用正则整段抽出、换成占位符段落，正文再由渲染器回调 <c>bodyConverter</c> 递归解析成块，
+/// 规避「跨兄弟块重组」的脆弱。占位符用不可见分隔符 U+2063 包裹，实际内容不可能撞上。</para>
+///
+/// <para>internal：非公有 API，故不进 registry.json（沿 <c>FlowDocumentMarkdownWriter</c> 先例）。</para>
+/// </summary>
+internal static class DetailsBlock
+{
+    private const string TokenPrefix = "\u2063sddetails:";
+    private const string TokenSuffix = "\u2063";
+
+    private static readonly Geometry TriRight = Geometry.Parse("M8 5l10 7-10 7z");   // ▶ 折叠态
+    private static readonly Geometry TriDown = Geometry.Parse("M5 8l7 10 7-10z");    // ▼ 展开态
+
+    private static readonly Regex DetailsRe = new("<details\\b([^>]*)>(.*?)</details>",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
+    private static readonly Regex SummaryRe = new("<summary>(.*?)</summary>",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
+
+    static DetailsBlock()
+    {
+        TriRight.Freeze();
+        TriDown.Freeze();
+    }
+
+    // ------------------------------------------------------------------
+    // 解析：抽出 <details> → 占位符（渲染前预处理）
+    // ------------------------------------------------------------------
+    /// <summary>把 markdown 里的每个 <c>&lt;details&gt;…&lt;/details&gt;</c> 抽成 <see cref="DetailsCapture"/> 追加进
+    /// <paramref name="captures"/>，原位替换为独占一段的占位符；无 details 时原样返回（不新建对象）。</summary>
+    public static string Extract(string markdown, List<DetailsCapture> captures)
+    {
+        if (string.IsNullOrEmpty(markdown) ||
+            markdown.IndexOf("<details", StringComparison.OrdinalIgnoreCase) < 0)
+            return markdown;
+
+        return DetailsRe.Replace(markdown, m =>
+        {
+            var attrs = m.Groups[1].Value;
+            var inner = m.Groups[2].Value;
+            var sm = SummaryRe.Match(inner);
+            var summary = sm.Success ? sm.Groups[1].Value.Trim() : string.Empty;
+            var body = sm.Success ? inner.Remove(sm.Index, sm.Length) : inner;
+            captures.Add(new DetailsCapture
+            {
+                Open = attrs.IndexOf("open", StringComparison.OrdinalIgnoreCase) >= 0,
+                Summary = summary,
+                BodyRaw = body.Trim(),
+            });
+            return "\n\n" + TokenPrefix + (captures.Count - 1) + TokenSuffix + "\n\n";
+        });
+    }
+
+    /// <summary>段落文本是否是 details 占位符；是则给出其在 captures 里的下标。</summary>
+    public static bool TryGetIndex(string? paraText, out int index)
+    {
+        index = -1;
+        if (string.IsNullOrEmpty(paraText)) return false;
+        var t = paraText.Trim();
+        if (!t.StartsWith(TokenPrefix, StringComparison.Ordinal) || !t.EndsWith(TokenSuffix, StringComparison.Ordinal))
+            return false;
+        if (t.Length <= TokenPrefix.Length + TokenSuffix.Length) return false;
+        var num = t.Substring(TokenPrefix.Length, t.Length - TokenPrefix.Length - TokenSuffix.Length);
+        return int.TryParse(num, out index);
+    }
+
+    // ------------------------------------------------------------------
+    // 渲染 / 构建
+    // ------------------------------------------------------------------
+    /// <summary>由解析捕获构建可折叠 Section；正文用 <paramref name="bodyConverter"/> 递归解析成块。</summary>
+    public static Section Render(DetailsCapture cap, RenderContext? ctx, Func<string, List<Block>> bodyConverter)
+    {
+        var body = string.IsNullOrWhiteSpace(cap.BodyRaw) ? new List<Block>() : bodyConverter(cap.BodyRaw);
+        return Build(cap.Summary, body, cap.Open, ctx);
+    }
+
+    /// <summary>构建折叠块 Section：摘要段（三角 + 首行）＋ 正文（展开入 Section、折叠入 <see cref="DetailsState.Hidden"/>）。
+    /// 供渲染（<see cref="Render"/>）与编辑器「选中→折叠」共用。</summary>
+    public static Section Build(string summary, IEnumerable<Block> body, bool open, RenderContext? ctx)
+    {
+        var state = new DetailsState { Open = open };
+        var section = new Section
+        {
+            Tag = state,
+            Margin = new Thickness(0, 3, 0, 5),
+            Padding = new Thickness(6, 0, 0, 0),
+            BorderThickness = new Thickness(2, 0, 0, 0),
+        };
+        var accent = ctx?.AccentBrush ?? Resolve("BrushAccent");
+        if (accent != null) section.BorderBrush = accent;
+        state.Section = section;
+
+        section.Blocks.Add(MakeSummaryParagraph(summary, state, ctx));
+        foreach (var b in body)
+        {
+            if (open) section.Blocks.Add(b);
+            else state.Hidden.Add(b);
+        }
+        return section;
+    }
+
+    /// <summary>切换展开 / 折叠：摘出或插回正文块，并把三角换向。</summary>
+    public static void Toggle(Section section)
+    {
+        if (section.Tag is not DetailsState state) return;
+        if (state.Open)
+        {
+            var toHide = new List<Block>();
+            foreach (var b in section.Blocks)
+                if (!ReferenceEquals(b, state.Summary)) toHide.Add(b);
+            foreach (var b in toHide) { section.Blocks.Remove(b); state.Hidden.Add(b); }
+            state.Open = false;
+        }
+        else
+        {
+            foreach (var b in state.Hidden) section.Blocks.Add(b);
+            state.Hidden.Clear();
+            state.Open = true;
+        }
+        if (state.Triangle != null) state.Triangle.Data = state.Open ? TriDown : TriRight;
+    }
+
+    private static Paragraph MakeSummaryParagraph(string summary, DetailsState state, RenderContext? ctx)
+    {
+        var tri = MakeTriangle(state.Open, ctx);
+        // 点击三角切换：可编辑 RichTextBox 会在 MouseLeftButtonDown 捕获鼠标（选区/光标），
+        // 子元素的 MouseLeftButtonUp 收不到 → 改在隧道阶段 PreviewMouseLeftButtonDown 拦截并标记已处理，
+        // 既触发切换又阻止宿主捕获鼠标 / 拖动选区。闭包捕获 state（其 Section 已在 Build 里回填）。
+        tri.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (state.Section != null) Toggle(state.Section);
+            e.Handled = true;
+        };
+
+        var p = new Paragraph
+        {
+            Margin = new Thickness(0, 0, 0, 2),
+            FontWeight = FontWeights.SemiBold,   // 摘要略粗，示意可展开
+        };
+        var fg = ctx?.FgBrush ?? Resolve("BrushTextMain");
+        if (fg != null) p.Foreground = fg;
+        p.Inlines.Add(new InlineUIContainer(tri) { BaselineAlignment = BaselineAlignment.Center });
+        p.Inlines.Add(new Run(summary ?? string.Empty));
+        state.Summary = p;
+        state.Triangle = tri;
+        return p;
+    }
+
+    private static Path MakeTriangle(bool open, RenderContext? ctx) => new()
+    {
+        Data = open ? TriDown : TriRight,
+        Stretch = Stretch.Uniform,   // 24×24 viewBox 缩到目标尺寸
+        Width = 10,
+        Height = 10,
+        Margin = new Thickness(0, 0, 5, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Cursor = Cursors.Hand,
+        Fill = ctx?.MutedBrush ?? Resolve("BrushTextMuted") ?? Brushes.Gray,
+    };
+
+    private static SolidColorBrush? Resolve(string key)
+    {
+        try { return Application.Current?.TryFindResource(key) as SolidColorBrush; }
+        catch { return null; }
+    }
+}

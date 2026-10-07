@@ -1919,6 +1919,11 @@
       "name": "ADR-0028",
       "file": "docs/decisions/0028-untrusted-egress-whitelist.md",
       "summary": "不可信层的出网白名单：把 ADR-0026 §1「碰不到任何东西」从文档变成机制——按信任层取值，沙箱侧 http.* 需安装期逐主机授权（默认全拒/2009），可信层不变，SSRF 黑名单两层仍生效"
+    },
+    {
+      "name": "ADR-0029",
+      "file": "docs/decisions/0029-sticky-native-richtext.md",
+      "summary": "便签渲染去 WebView2 改 WPF 原生 RichTextBox/FlowDocument 所见即所得，存储仍是 Markdown（StickyNote.Content 与 DB schema 不动）：载入 MarkdownFlowRenderer.ToFlowDocument、回写 FlowDocumentMarkdownWriter.Write，块级结构挂 Block.Tag(FlowBlockMeta)、折叠块挂 Section.Tag(DetailsState)。本期 #356 落地黄色桌面便签 StickyDesktopService（RichNoteEditor + 顶栏图钉/工具条[粗体/图片/折叠]/窗内搜索 + <details> 折叠块）；深色编辑器 StickyNotePanel 原生化与其 WebView 预览路径删除为后续项，本期未执行"
     }
   ],
   "resources": {
@@ -2003,4 +2008,5 @@
       }
     ]
   }
-}
+}
+

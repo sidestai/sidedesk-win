@@ -325,5 +325,11 @@
   "正在下载「{0}」… {1}%": {"key": "market.downloading", "en": "Downloading \"{0}\"… {1}%"},
   "卸载确认": {"key": "market.uninstallConfirmTitle", "en": "Uninstall confirmation"},
   "确定卸载插件「{0}」吗？": {"key": "market.uninstallConfirmBody", "en": "Uninstall plugin \"{0}\"?"},
-  "已卸载「{0}」": {"key": "market.uninstallSuccess", "en": "Uninstalled \"{0}\""}
+  "已卸载「{0}」": {"key": "market.uninstallSuccess", "en": "Uninstalled \"{0}\""},
+  "折叠块": { "key": "common.collapseBlock", "en": "Collapse block" },
+  "上一个": { "key": "common.findPrevious", "en": "Previous match" },
+  "下一个": { "key": "common.findNext", "en": "Next match" },
+  "无匹配": { "key": "common.noMatches", "en": "No matches" },
+  "置顶": { "key": "common.pin", "en": "Pin" },
+  "取消置顶": { "key": "common.unpin", "en": "Unpin" }
 }

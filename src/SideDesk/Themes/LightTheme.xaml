@@ -44,4 +44,6 @@
     <SolidColorBrush x:Key="BrushStickyNoteBG" Color="#FFFFF9C4"/>
     <SolidColorBrush x:Key="BrushStickyNoteBorder" Color="#FFE0C862"/>
     <SolidColorBrush x:Key="BrushStickyNoteText" Color="#FF4A3B00"/>
+    <!-- 便签内输入字段底（搜索框）：白，不随深浅色主题 -->
+    <SolidColorBrush x:Key="BrushStickyNoteFieldBG" Color="#FFFFFFFF"/>
 </ResourceDictionary>
