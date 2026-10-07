@@ -36,9 +36,9 @@ dotnet run --project src/SideDesk
 
 | Topic | Document |
 |---|---|
-| Development loop / PR workflow | [docs/workflow.md](docs/workflow.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
-| Build & release | [docs/build.md](docs/build.md) |
-| Internationalization (i18n) | [docs/i18n.md](docs/i18n.md) |
+| Development loop / PR workflow | [docs/workflow.md](docs/en/workflow.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Build & release | [docs/build.md](docs/en/build.md) |
+| Internationalization (i18n) | [docs/i18n.md](docs/en/i18n.md) |
 | Plugin system | [docs/plugins.md](docs/plugins.md) ([en](docs/en/plugins.md)), [docs/html-plugin-spec.md](docs/html-plugin-spec.md) |
 | Architecture | [docs/architecture.md](docs/architecture.md) ([en](docs/en/architecture.md)) |
 | Code conventions | [docs/conventions.md](docs/conventions.md) |

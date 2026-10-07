@@ -5,11 +5,11 @@
 | Document | Topic | When to read |
 |---|---|---|
 | [architecture.md](architecture.md) | Layering, data flow, plugin pipeline, i18n pipeline | Changing architecture, clarifying module boundaries |
-| [build.md](../build.md) **(zh)** | Build commands, ApiRegion switch, plugin builds, vpk packaging | Build failures, releases |
-| [i18n.md](../i18n.md) **(zh)** | Full i18n flow: key naming / dictionary generation / validation / fallback chain | Touching any user-visible text |
+| [build.md](build.md) | Build commands, ApiRegion switch, plugin builds, vpk packaging | Build failures, releases |
+| [i18n.md](i18n.md) | Full i18n flow: key naming / dictionary generation / validation / fallback chain | Touching any user-visible text |
 | [plugins.md](plugins.md) | Plugin system: native DLL + HTML dual mode, project conventions | Writing plugins, changing the plugin host |
 | [html-plugin-spec.md](../html-plugin-spec.md) **(zh)** | HTML plugin spec (apiVersion 1) | Developing HTML plugins |
-| [workflow.md](../workflow.md) **(zh)** | Development loop: issue→branch→tests→CI→merge, PR self-check list | Before starting any work |
+| [workflow.md](workflow.md) | Development loop: issue→branch→tests→CI→merge, PR self-check list | Before starting any work |
 | [conventions.md](../conventions.md) **(zh)** | Code style, naming, logging, commit conventions | Before writing any code |
 | [ui-componentization.md](../ui-componentization.md) **(zh)** | UI componentization: ViewModel/XAML split, code placement, dialogs, bindings & i18n patterns | Before writing or changing any UI |
 | [markdown-preview.md](../markdown-preview.md) **(zh)** | Sticky-note Markdown rendering pipeline, bundled front-end libraries (mermaid/KaTeX/Prism) | Changing note preview / Markdown rendering |
