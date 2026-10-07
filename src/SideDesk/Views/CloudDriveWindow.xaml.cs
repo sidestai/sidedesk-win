@@ -189,7 +189,7 @@ namespace SideDesk
                 Content = new Emoji.Wpf.TextBlock { Text = text },
                 Style = (Style)FindResource("GhostButtonStyle"),
                 Padding = new Thickness(6, 2, 6, 2),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal,
                 IsEnabled = !isCurrent
             };
@@ -345,7 +345,7 @@ namespace SideDesk
             panel.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("cloudDrive.folderName"), Foreground = (Brush)FindResource("BrushTextMain"),
-                FontSize = 12, Margin = new Thickness(0, 0, 0, 6)
+                FontSize = Services.ThemeTokens.FontSize(12), Margin = new Thickness(0, 0, 0, 6)
             });
             var nameBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle") };
             panel.Children.Add(nameBox);

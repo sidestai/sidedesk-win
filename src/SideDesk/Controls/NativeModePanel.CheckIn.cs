@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -288,7 +288,7 @@ namespace SideDesk.Controls
                     var rightBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                     var editBtn = new Button
                     {
-                        Content = "✎", Width = 22, Height = 22, FontSize = 10,
+                        Content = "✎", Width = 22, Height = 22, FontSize = Services.ThemeTokens.FontSize(10),
                         Background = Brushes.Transparent, Foreground = (Brush)FindResource("BrushTextSec"),
                         BorderThickness = new Thickness(0), Padding = new Thickness(0),
                         Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0),
@@ -298,7 +298,7 @@ namespace SideDesk.Controls
                     rightBtns.Children.Add(editBtn);
                     var delBtn = new Button
                     {
-                        Content = "✕", Width = 22, Height = 22, FontSize = 10,
+                        Content = "✕", Width = 22, Height = 22, FontSize = Services.ThemeTokens.FontSize(10),
                         Background = Brushes.Transparent, Foreground = (Brush)FindResource("BrushTextMuted"),
                         BorderThickness = new Thickness(0), Padding = new Thickness(0), Cursor = Cursors.Hand,
                         ToolTip = Framework.Lang.T("common.delete")

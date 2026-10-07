@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -69,7 +69,7 @@ public static class ThemedMessageBox
         titleBar.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = 13,
+            FontSize = Services.ThemeTokens.FontSize(13),
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)GetResource(owner, "BrushTextMain"),
             VerticalAlignment = VerticalAlignment.Center,
@@ -78,7 +78,7 @@ public static class ThemedMessageBox
         var closeBtn = new Button
         {
             Content = "\u2715",
-            Width = 26, Height = 26, FontSize = 11,
+            Width = 26, Height = 26, FontSize = Services.ThemeTokens.FontSize(11),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 10, 0),
@@ -93,7 +93,7 @@ public static class ThemedMessageBox
         var hint = new TextBlock
         {
             Text = Framework.Lang.T("messageBox.shareCreatedHint"),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             Foreground = (Brush)GetResource(owner, "BrushTextSec"), // 键名笔误修复：原 BrushTextSub 全仓不存在，解析为 null → 颜色不跟随主题（check-style 门禁抓出）
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(16, 4, 16, 12)
@@ -111,7 +111,7 @@ public static class ThemedMessageBox
             var lbl = new TextBlock
             {
                 Text = label,
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = FontWeights.SemiBold,
                 Foreground = (Brush)GetResource(owner, "BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -122,7 +122,7 @@ public static class ThemedMessageBox
             var tb = new TextBox
             {
                 Text = value,
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 IsReadOnly = true,
                 BorderThickness = new Thickness(1),
                 BorderBrush = (Brush)GetResource(owner, "BrushBorder"),
@@ -221,7 +221,7 @@ public static class ThemedMessageBox
         panel.Children.Add(new TextBlock
         {
             Text = Framework.Lang.T("settings.chooseASharingMode"),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             Foreground = (Brush)GetResource(owner, "BrushTextSec"),
             Margin = new Thickness(0, 0, 0, 10)
         });
@@ -234,7 +234,7 @@ public static class ThemedMessageBox
         var permLabel = new TextBlock
         {
             Text = Framework.Lang.T("settings.importerPermissions"),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             Foreground = (Brush)GetResource(owner, "BrushTextSec"),
             Margin = new Thickness(0, 0, 0, 8)
         };
@@ -368,7 +368,7 @@ public static class ThemedMessageBox
         titleBar.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = 13,
+            FontSize = Services.ThemeTokens.FontSize(13),
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)GetResource(owner, "BrushTextMain"),
             VerticalAlignment = VerticalAlignment.Center,
@@ -380,7 +380,7 @@ public static class ThemedMessageBox
             Content = "✕",
             Width = 26,
             Height = 26,
-            FontSize = 11,
+            FontSize = Services.ThemeTokens.FontSize(11),
             // GhostButtonStyle 默认 Padding=16,10 会把 26px 按钮的内容区压没，必须置 0
             Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -397,7 +397,7 @@ public static class ThemedMessageBox
         var messageBlock = new TextBlock
         {
             Text = message,
-            FontSize = 13,
+            FontSize = Services.ThemeTokens.FontSize(13),
             Foreground = (Brush)GetResource(owner, "BrushTextMain"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(16, 4, 16, 20)

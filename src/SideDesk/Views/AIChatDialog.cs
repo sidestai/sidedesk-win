@@ -100,7 +100,7 @@ namespace SideDesk
             var titleText = new Emoji.Wpf.TextBlock
             {
                 Text = "AI Chat",
-                FontSize = 13, FontWeight = FontWeights.SemiBold,
+                FontSize = Services.ThemeTokens.FontSize(13), FontWeight = FontWeights.SemiBold,
                 Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 8, 0, 2)   // 图标由下方 Inlines 内联（红线 10 / issue #252）
             };
@@ -236,7 +236,7 @@ namespace SideDesk
             _inputBox = new TextBox
             {
                 Height = 34,
-                FontSize = 14,
+                FontSize = Services.ThemeTokens.FontSize(14),
                 Padding = new Thickness(5, 3, 5, 3),
                 VerticalContentAlignment = VerticalAlignment.Center,
                 Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")

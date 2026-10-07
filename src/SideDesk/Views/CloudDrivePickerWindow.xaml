@@ -128,10 +128,10 @@
                                   Checked="Selection_Changed" Unchecked="Selection_Changed"/>
                         <ContentControl VerticalAlignment="Center" Content="{Binding IconName, Converter={StaticResource IconNameToElement}, ConverterParameter=16}"
                                    Margin="0,0,8,0"/>
-                        <emoji:TextBlock Text="{Binding DisplayName}" FontSize="13" VerticalAlignment="Center"
+                        <emoji:TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource FontSizeNormal}" VerticalAlignment="Center"
                                    Foreground="{DynamicResource BrushTextMain}"
                                    TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding SizeText}" FontSize="12"
+                        <TextBlock Text="{Binding SizeText}" FontSize="{DynamicResource FontSizeSmallPlus}"
                                    Foreground="{DynamicResource BrushTextMuted}"
                                    VerticalAlignment="Center" Margin="10,0,0,0"/>
                     </StackPanel>

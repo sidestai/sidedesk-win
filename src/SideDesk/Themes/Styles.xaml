@@ -596,7 +596,7 @@
                 <ControlTemplate TargetType="CalendarItem">
                     <ControlTemplate.Resources>
                         <DataTemplate x:Key="{x:Static CalendarItem.DayTitleTemplateResourceKey}">
-                            <TextBlock Text="{Binding}" FontWeight="SemiBold" FontSize="11"
+                            <TextBlock Text="{Binding}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}"
                                        Foreground="{DynamicResource BrushTextMuted}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4" />
                         </DataTemplate>

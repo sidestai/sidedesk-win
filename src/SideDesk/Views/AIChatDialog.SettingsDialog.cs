@@ -36,7 +36,7 @@ public partial class AIChatDialog
         mainPanel.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = Framework.Lang.T("aiChat.aiChatConfiguration"),
-            FontSize = 18,
+            FontSize = Services.ThemeTokens.FontSize(18),
             FontWeight = FontWeights.Bold,
             Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
             Margin = new Thickness(0, 0, 0, 15)
@@ -54,7 +54,7 @@ public partial class AIChatDialog
         {
             Text = Framework.Lang.T("aiChat.chooseProviderHint"),
             Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
         });
@@ -86,7 +86,7 @@ public partial class AIChatDialog
         {
             Text = Framework.Lang.T("aiChat.apiKeyHelp"),
             Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
         });
@@ -120,7 +120,7 @@ public partial class AIChatDialog
         {
             Text = Framework.Lang.T("aiChat.customModelIdHint"),
             Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
         });
