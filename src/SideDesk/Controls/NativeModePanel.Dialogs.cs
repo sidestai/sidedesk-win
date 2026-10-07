@@ -81,7 +81,7 @@ namespace SideDesk.Controls
                     else
                     {
                         try { swatch.Background = (SolidColorBrush)new BrushConverter().ConvertFrom(currentColor)!; }
-                        catch { swatch.Background = (Brush)FindResource("BrushInputBG"); }
+                        catch { swatch.Background = (Brush)FindResource("BrushInputBG"); } // 静默: 色值解析失败即回落到字段底色
                     }
                 }
                 UpdateSwatch();

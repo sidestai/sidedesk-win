@@ -138,7 +138,7 @@ public static partial class AgentGatewayClient
             }
             return true;
         }
-        catch (OperationCanceledException) { return true; } // 对话框关闭即取消订阅，正常路径
+        catch (OperationCanceledException) { return true; } // 静默: 对话框关闭即取消订阅，正常路径
         catch (Exception ex)
         {
             Framework.RuntimeLog.Info("[AgentGateway] 会话事件流中断: " + ex.Message);
@@ -225,7 +225,7 @@ public static partial class AgentGatewayClient
                 ParsePermissionOptions(e),
                 e.TryGetProperty("requestId", out var rid) ? rid.GetString() : null);
         }
-        catch { return null; }
+        catch { return null; } // 静默: 非 permission_request 或字段缺失，返回 null 由调用方降级
     }
 
     /// <summary>解析 permission_request 的 options[] 清单；非数组/缺失返回 null。</summary>
