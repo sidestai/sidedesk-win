@@ -23,6 +23,8 @@ internal sealed class DetailsState
     public Paragraph? Summary;
     /// <summary>承载 Section（<see cref="DetailsBlock.Toggle"/> 用）</summary>
     public Section? Section;
+    /// <summary>左侧竖线用色（accent）：展开时着色、折叠时透明——由 <see cref="DetailsBlock.Toggle"/> 随状态切换</summary>
+    public Brush? Accent;
 }
 
 /// <summary><c>&lt;details&gt;</c> 的解析捕获（预处理阶段，见 <see cref="DetailsBlock.Extract"/>）。</summary>
@@ -126,10 +128,10 @@ internal static class DetailsBlock
             Tag = state,
             Margin = new Thickness(0, 3, 0, 5),
             Padding = new Thickness(6, 0, 0, 0),
-            BorderThickness = new Thickness(2, 0, 0, 0),
+            BorderThickness = new Thickness(2, 0, 0, 0),   // 粗细恒定：只切画刷，避免展开 / 折叠时正文左边缘跳动
         };
-        var accent = ctx?.AccentBrush ?? Resolve("BrushAccent");
-        if (accent != null) section.BorderBrush = accent;
+        state.Accent = ctx?.AccentBrush ?? Resolve("BrushAccent");
+        section.BorderBrush = BarBrush(state, open);
         state.Section = section;
 
         section.Blocks.Add(MakeSummaryParagraph(summary, state, ctx));
@@ -170,7 +172,13 @@ internal static class DetailsBlock
             state.Open = true;
         }
         if (state.Triangle != null) state.Triangle.Data = state.Open ? TriDown : TriRight;
+        section.BorderBrush = BarBrush(state, state.Open);   // 左侧竖线随展开态显隐
     }
+
+    /// <summary>折叠块左侧竖线画刷：展开＝accent（提示此处有正文），折叠＝透明
+    /// （收起后只剩一行摘要，竖线失去指代对象、反而成噪声）。取不到 accent（无主题环境）时一律透明。</summary>
+    private static Brush BarBrush(DetailsState state, bool open) =>
+        open && state.Accent != null ? state.Accent : Brushes.Transparent;
 
     /// <summary>把块从其当前父容器摘除（无父则不动）：保证块插入新容器前处于游离态。</summary>
     private static void Detach(Block b)

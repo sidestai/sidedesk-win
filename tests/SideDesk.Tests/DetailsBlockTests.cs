@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Windows;
 using System.Windows.Documents;
+using System.Windows.Media;
 using SideDesk.Services;
 using Xunit;
 
@@ -155,5 +157,38 @@ public class DetailsBlockTests
         DetailsBlock.Toggle(section);                                      // 不抛、不改
         Assert.Single(section.Blocks);
         Assert.Null(section.Tag);
+    });
+
+    // ---------------- 左侧彩色竖线：仅展开态显示 ----------------
+
+    [Fact]
+    public void 左侧竖线_仅展开态着色折叠态透明() => Sta(() =>
+    {
+        var ctx = RenderContext.Create("BrushStickyNoteText");
+        var accent = new SolidColorBrush(Colors.Red);
+        ctx.AccentBrush = accent;                                          // headless 无主题资源，显式注入 accent
+
+        var body = new List<Block> { new Paragraph(new Run("正文")) };
+        var section = DetailsBlock.Build("摘要", body, open: false, ctx);
+        Assert.Equal(Brushes.Transparent, section.BorderBrush);            // 折叠：不显示竖线
+
+        DetailsBlock.Toggle(section);                                      // → 展开
+        Assert.Same(accent, section.BorderBrush);
+
+        DetailsBlock.Toggle(section);                                      // → 再收起
+        Assert.Equal(Brushes.Transparent, section.BorderBrush);
+
+        // 边框粗细恒定（只切画刷）：正文左边缘不因展开 / 折叠跳动
+        Assert.Equal(new Thickness(2, 0, 0, 0), section.BorderThickness);
+    });
+
+    [Fact]
+    public void 左侧竖线_以展开态构建即着色() => Sta(() =>
+    {
+        var ctx = RenderContext.Create("BrushStickyNoteText");
+        var accent = new SolidColorBrush(Colors.Blue);
+        ctx.AccentBrush = accent;
+        var section = DetailsBlock.Build("摘要", new List<Block> { new Paragraph(new Run("正文")) }, open: true, ctx);
+        Assert.Same(accent, section.BorderBrush);
     });
 }
