@@ -861,6 +861,24 @@
       "docRef": "docs/decisions/0031-command-bus.md"
     },
     {
+      "name": "ModuleCommandRouter",
+      "file": "src/SideDesk/Services/Modules/ModuleCommandRouter.cs",
+      "summary": "模块命令路由器（ADR-0031 P2，#389）：IModuleRuntime.CommandsDeclared（sidecar 通知帧 commands.declare）→ CommandBus 注册；横向调用经 command.invoke 下发运行时，ModuleReply 业务错误经 flatten 透传错误码。池 Acquire/Release 一处接线/摘除（ModuleRuntimePool.CommandRouter）；WASM 不可信层恒不接线（ABI v1 无上行通道）。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "HtmlPluginCommandBridge",
+      "file": "src/SideDesk/Services/Plugins/HtmlPluginCommandBridge.cs",
+      "summary": "HTML 插件命令桥（ADR-0031 P2，#389）：window.sideDesk.registerCommand 声明 → CommandBus（需 plugin.json permissions 含 commands，默认拒绝）；横向调用经 ExecuteScriptAsync 下行 __sdCommandCall、回包 command.respond 完成 pending；导航 Reset（可复用）/Dispose（终态）摘除 provider。WebView 往返以委托注入（纯逻辑可单测）。",
+      "docRef": "docs/html-plugin-spec.md"
+    },
+    {
+      "name": "CommandBusHttpService",
+      "file": "src/SideDesk/Services/Commands/CommandBusHttpService.cs",
+      "summary": "命令总线 HTTP 端点（ADR-0031 P3，#399）：HttpListener 仅绑 127.0.0.1（与 HttpServerService 同款零依赖），端口 RuntimeConfig bus.port（env SIDESK_BUS_PORT > 文件 > 默认 19193）。路由 GET /commands、GET /commands/{name}、POST /commands/{name}/invoke（callerId=cli）。管理查询面，与 McpServerService（MCP 协议面）分立。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
       "name": "ModuleFault",
       "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
       "summary": "边界失败统一投影（ADR-0027 §2.2）：SidecarFailureKind 与 WasmFailureKind 收敛成一条轴一 ModuleFaultKind；轴二 Recoverable 按后端如实分布不拉平；Detail 保留 stderr 尾 / trap 码取证——跨后端调用方只依赖本类。",
