@@ -1,20 +1,16 @@
 ﻿name: CI
 
+# #427 合并：build.yml 的 build job（出口赛马/publish/打包/上传）并入本工作流，
+# 与 build-test / gates 三 job 并行。触发器完全相同（push: dev,main + PR），无理由分两个文件。
+
 on:
-  # 门禁主战场在 PR：覆盖所有目标分支，合并前必绿。
-  # push 保留主干（main + dev）——特性分支 push 不再触发，
-  # 避免与已开 PR 的 synchronize 双跑（windows runner 私有仓 2 倍计费）。
-  #
-  # 为何必须带上 dev（#103）：dev 是实际集成分支，合并后不复验会漏。
-  # 实测教训：某 PR 单独看 CI 全绿，与另一 PR 叠加后才越过冻结基线（#101），
-  # 而 dev 上没有门禁，没人发现 —— 主干复验是「单 PR 绿 ≠ 合并后绿」的唯一兜底。
-  # 纯文档变更（*.md / docs/）跳过：十道门禁均不消费 markdown。
   push:
     branches: [main, dev]
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
     branches: ['**']
     paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
 
 defaults:
   run:
@@ -34,12 +30,86 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PROJECT: src/SideDesk/SideDesk.csproj
+  CONFIGURATION: Release
+  RUNNER_HTTPS_PROXY: ${{ vars.RUNNER_HTTPS_PROXY }}
+  SELF_CONTAINED: 'false'
+
 # runner 策略（#372）：自托管池绕开账号计费拦截（job 不消耗计费分钟）。池内 4 节：
 # 2 台 Windows 健康（win-ci 标签）接单、1 台 Windows（DKY）git 出口废不入池、
 # 1 台 Linux（平台标签隔离）。DKY 网络修复后 admin 补打 win-ci 即回归。
 # 池内节点无 PowerShell 7，shell 统一 5.1（模板见 defaults，绕策略与编码两层坑）。
 
 jobs:
+  # ---- 从 build.yml 并入（#427）：可发布性验证 + 主干产物 ----
+  build:
+    runs-on: [self-hosted, Windows, win-ci]
+    timeout-minutes: 60
+    steps:
+      # 出口自选（#115）：直连 vs 代理赛马，谁通写入 GITHUB_ENV
+      - name: 出口自选（直连 vs 代理赛马）
+        if: runner.environment == 'self-hosted'
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $url = 'https://github.com/octocat/Hello-World.git'
+          function Test-GitRoute([string]$label, [string]$proxyArg) {
+            Remove-Item "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue
+            if ($proxyArg) {
+              $p = Start-Process git -ArgumentList '-c', "http.proxy=$proxyArg", 'ls-remote', $url, 'HEAD' -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
+            } else {
+              $p = Start-Process git -ArgumentList '-c', 'http.proxy=', 'ls-remote', $url, 'HEAD' -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
+            }
+            if (-not $p.WaitForExit(15000)) { try { $p.Kill() } catch { }; return $false }
+            $ok = (Test-Path "$env:TEMP\egress-out.txt") -and ((Get-Item "$env:TEMP\egress-out.txt").Length -gt 0)
+            Write-Host "  $label => $(if ($ok) { '通' } else { '失败' })"
+            return $ok
+          }
+          $proxyOk = Test-GitRoute 'git 经代理' 'http://127.0.0.1:10800'
+          $directOk = Test-GitRoute 'git 直连' ''
+          if ($proxyOk) {
+            "HTTPS_PROXY=$env:RUNNER_HTTPS_PROXY" >> $env:GITHUB_ENV; "HTTP_PROXY=$env:RUNNER_HTTPS_PROXY" >> $env:GITHUB_ENV; "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
+          } elseif ($directOk) {
+            "HTTPS_PROXY=" >> $env:GITHUB_ENV; "HTTP_PROXY=" >> $env:GITHUB_ENV; "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
+          } else {
+            Write-Host '::error::直连与代理均不通'; exit 1
+          }
+
+      - uses: actions/checkout@v7
+
+      - name: Report toolchain
+        run: |
+          dotnet --version; dotnet --list-sdks; git --version
+
+      - name: Restore
+        run: |
+          $params = @($env:PROJECT); if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
+          dotnet restore @params; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish
+        run: |
+          Remove-Item publish -Recurse -Force -ErrorAction SilentlyContinue
+          $params = @($env:PROJECT, '-c', $env:CONFIGURATION, '-o', 'publish', '--no-restore')
+          if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64', '--self-contained', 'true') }
+          dotnet publish @params; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        run: |
+          $label = "$env:GITHUB_SHA".Substring(0, 7); $name = "SideDesk-$label-win-x64"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path publish).Path, (Join-Path (Get-Location).Path "$name.zip"), [System.IO.Compression.CompressionLevel]::Optimal, $false)
+          if (-not (Test-Path "$name.zip") -or (Get-Item "$name.zip").Length -eq 0) { Write-Host '::error::打包产物为空'; exit 1 }
+          "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
+
+      - name: Upload artifact
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
   build-test:
     runs-on: [self-hosted, Windows, win-ci]
     steps:

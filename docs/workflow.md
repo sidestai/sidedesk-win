@@ -97,16 +97,13 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
-| `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节） |
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令 |
-| `.github/workflows/build.yml` | `docs/build.md`（构建节）+ 本文档（CI 环——dev/main 构建与 PR 构建检查，产物即通知环引用的验收包） |
-| `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
-| `.github/workflows/maintenance.yml` | 本文档（回收规则节）——缓存 / 运行历史 / artifact 三类周期回收 |
-| `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / `-Api` 实际占用） |
-| `.github/workflows/notify-pr-clear.yml` | 本表（通知环）——dev PR 清零时推企业微信验收通知，凭据存 secret `WECOM_WEBHOOK` |
-| `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节）——合并进 dev 即闭环，补 #109 缺口 |
-| `.github/dependabot.yml` | 本文档（依赖环） |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传） |
+| `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节 + 通知环）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`） |
+| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史） |
+| `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
 | `.github/workflows/dependabot-pr-body.yml` | 本文档（依赖环）——给 Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
+| `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
+| `.github/dependabot.yml` | 本文档（依赖环） |
 | `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
@@ -133,13 +130,13 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 
 > 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
 
-## 工作流生命周期（新开与回收，#418）
+## 工作流生命周期（新开与回收，#418/#427）
 
 #372 事故（托管作业被计费拦截全部「未启动」+ 存储超配额 7 倍）暴露的不只是回收缺失，
 而是**工作流没有任何生命周期管理**：新开没有门槛（托管 runner 随手用）、存续没有登记
 （映射表漏了 build.yml / dependabot-pr-body.yml 两个存量）、废弃没有判定（repo-to-public.yml
-挂了 0 次运行直到人工盘点才发现）。本节是机制层的补法，强制点在 `tools/check-cost.ps1`
-（十道门禁的第十道，判据 [4]/[5]）。
+挂了 0 次运行直到人工盘点才发现）。#427 进一步收敛：三组同触发器工作流合并（8→5），
+并加总数棘轮 + 同触发器检测。强制点在 `tools/check-cost.ps1`（判据 [4]~[6]）。
 
 ### 新开一个工作流的清单
 
@@ -148,12 +145,14 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
    直接 ERROR；确需新增须显式上调基线并在 PR 里附 issue 论证——diff 可见，评审能拦。
 2. **登记映射表**：`.github/workflows/<name>.yml` 的完整路径必须出现在上方「能力 ↔ 文档 映射」表
    （check-cost [5] 强制，未登记即红）。没有登记就没有回收入口。
-3. **产物设 `retention-days` ≤ 7**（check-cost [1]/[2]；缺省即继承仓库默认 90 天）。
-4. **低频错峰**：cron 避开整点、与其他周期工作流错开（audit 02:23 / maintenance 03:17 既定）。
-5. **脚本用 Windows PowerShell 5.1**：自托管节点无 pwsh、无 bash；shell 包装模板见
-   `build.yml` 的 `defaults.run.shell`（UTF8 读入 + Invoke-Expression，一次绕开策略与编码两层坑），
+3. **先查同触发器**：已有工作流触发器相同时**先合并再开新**（check-cost [6] 检测，同触发器即 ERROR）。
+   工作流总数也有棘轮（`maxWorkflows`）。
+4. **产物设 `retention-days` ≤ 7**（check-cost [1]/[2]；缺省即继承仓库默认 90 天）。
+5. **低频错峰**：cron 避开整点、与其他周期工作流错开（weekly 02:23 既定）。
+6. **脚本用 Windows PowerShell 5.1**：自托管节点无 pwsh、无 bash；shell 包装模板见
+   `ci.yml` 的 `defaults.run.shell`（UTF8 读入 + Invoke-Expression，一次绕开策略与编码两层坑），
    内联脚本保持 ASCII。
-6. **探针 / 一次性工作流用后即删**：这类最容易变成 0 运行的僵尸——探针分支也随用随清。
+7. **探针 / 一次性工作流用后即删**：这类最容易变成 0 运行的僵尸——探针分支也随用随清。
 
 ### 回收（删）一个工作流
 
@@ -180,7 +179,7 @@ public 分支 09-24 的推送是手工所为，工作流从未跑过。已随本
 | B5 | 已合并未删分支 / 无 PR 挂靠孤儿分支 | 即时 |
 | B6 | 飞轮断链：open issue 无任何 PR 引用（僵尸候选） | 超 7 天 |
 
-⚠️ 生效前提：audit.yml 的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
+⚠️ 生效前提：weekly.yml 的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
 需手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
 
@@ -192,7 +191,7 @@ issue，而本仓库日常合并走 `dev`——关键字全是空转。实测（
 积下**看不见的遗留**：工作早已在 dev 里、issue 却还开着（2026-10-01 复核到的
 #185/#187/#188/#189 即此类）。
 
-**机制**：`.github/workflows/issue-close-on-dev-merge.yml` → `tools/close-issues-on-dev-merge.ps1`。
+**机制**：`.github/workflows/pr-merge.yml` → `tools/close-issues-on-dev-merge.ps1`。
 PR 合入 dev 的**那一刻**，取 PR 正文 + 全部 commit message 里的关闭关键字，对应 issue 仍
 open 时留言（写明 PR 与合并提交）并关闭。
 
@@ -220,7 +219,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
   删除零风险——commit 已在 dev。
 - **工作树**：`git worktree list` 里指向已合并分支的用 `git worktree remove` 移除（先
   `git worktree prune` 清登记）；删目录前先确认里面没有未提交内容。
-- **Actions 资源**：`.github/workflows/maintenance.yml` 每周一回收缓存、运行历史、artifact
+- **Actions 资源**：`.github/workflows/weekly.yml` 每周一回收缓存、运行历史、artifact
   三类。此前只回收前两类，artifact 无人回收——2026-10-07 盘点时积压 3.64 GB（额度 500 MB），
   并撞上账号计费拦截（#372）。改任何 `retention-days` 或 `upload-artifact` 都要回到本表登记。
 - **孤儿分支**（无 PR 挂靠）：审计 B8 列出，确认为废弃后再删。
@@ -259,9 +258,9 @@ open 时留言（写明 PR 与合并提交）并关闭。
 4. 下个批次要改进什么？（创建改进 issue）
 ```
 
-自动化：周期审计（audit.yml）检测到完结里程碑无回顾 issue → 自动创建。
+自动化：周期审计（weekly.yml）检测到完结里程碑无回顾 issue → 自动创建。
 
-### 周期审计覆盖（audit.yml → audit-flywheel.ps1，每周一 02:23 UTC；发现缺口自动转 P2 issue）
+### 周期审计覆盖（weekly.yml → audit-flywheel.ps1，每周一 02:23 UTC；发现缺口自动转 P2 issue）
 
 - 磁盘一致性（复用 registry / i18n 门禁）+ GitHub 内容健康（issue 里程碑与标签、里程碑回顾、PR 年龄、Environments）
 - **PR CI 红灯检测**：open PR 存在失败/未完成 check → finding（[FLY-6] 教训：#53/#55 红灯 9 小时无感知——门禁全部正常，断的是"红灯 → 注意力"的信号链）

@@ -34,6 +34,9 @@
 #                                                              是退路不是默认（#418）
 #   [5] 工作流登记：.github/workflows/** 的每个文件路径必须   ← 新开工作流不登记 = 没有回收入口，
 #       出现在 docs/workflow.md 映射表                        文档同步与回收判定都断链（#418）
+#   [6] 工作流总数棘轮 + 同触发器检测（#427）                ← 总数超基线 ERROR、低于基线 WARN 提示
+#                                                              下调；同一触发器模式的两个工作流 = 合并
+#                                                              候选，出现即 ERROR（先合并再开新）
 #
 # -Api 模式：供 audit-flywheel.ps1 的周期审计调用，查**实际占用**并与额度比对。
 #   阈值与静态判据同源放在本文件，避免「两处口径各算各的」。
@@ -169,6 +172,54 @@ function Test-WorkflowRegistered {
     foreach ($f in $WfFiles) {
         if ($DocText -notmatch [regex]::Escape($f.Rel)) {
             [void]$Errs.Add(("{0} 未登记 docs/workflow.md 映射表——新开工作流必须同步登记（文档联动与回收判定都以该表为入口，#418）" -f $f.Rel))
+        }
+    }
+}
+
+# ---------- [6] 工作流总数棘轮 + 同触发器检测 ----------
+function Get-TriggerSignature {
+    # 提取工作流触发器签名（on: 的键列表），用于检测同触发器重复
+    param([string]$Text)
+    $lines = $Text -split "`r?`n"
+    $inOn = $false; $keys = @()
+    foreach ($line in $lines) {
+        if ($line -match '^on:\s*$') { $inOn = $true; continue }
+        if ($inOn) {
+            if ($line -match '^\S') { break }  # 遇到下一个顶层键即停
+            if ($line -match '^\s{2}([a-z_]+):') { $keys += $Matches[1] }
+        }
+    }
+    return ($keys | Sort-Object) -join '+'
+}
+
+function Test-WorkflowCountRatchet {
+    param(
+        [int]$Count,
+        [int]$Baseline,
+        [System.Collections.Generic.List[string]]$Errs,
+        [System.Collections.Generic.List[string]]$Warns
+    )
+    if ($Baseline -lt 0) { return }
+    if ($Count -gt $Baseline) {
+        [void]$Errs.Add(("工作流总数 {0} 超过基线 {1}（tools/cost-baseline.json maxWorkflows）——工作流越多维护成本越高，且同触发器重复意味着应合并而非新增（#427）" -f $Count, $Baseline))
+    } elseif ($Count -lt $Baseline) {
+        [void]$Warns.Add(("工作流总数已降到 {0}（基线 {1}）——请把 tools/cost-baseline.json 的 maxWorkflows 下调到 {0}（#427）" -f $Count, $Baseline))
+    }
+}
+
+function Test-DuplicateTriggers {
+    param(
+        [object[]]$Files,
+        [System.Collections.Generic.List[string]]$Errs
+    )
+    $sigMap = @{}
+    foreach ($f in $Files) {
+        $sig = Get-TriggerSignature $f.Text
+        if ([string]::IsNullOrEmpty($sig)) { continue }
+        if ($sigMap.ContainsKey($sig)) {
+            [void]$Errs.Add(("{0} 与 {1} 触发器相同（{2}）——同一触发器模式不得并存多个工作流，先合并再开新（#427）" -f $f.Rel, $sigMap[$sig], $sig))
+        } else {
+            $sigMap[$sig] = $f.Rel
         }
     }
 }
@@ -355,6 +406,33 @@ if ($SelfTest) {
         }
     }
 
+    # [6] 工作流总数棘轮夹具
+    $e6 = New-Object System.Collections.Generic.List[string]
+    $w6 = New-Object System.Collections.Generic.List[string]
+    Test-WorkflowCountRatchet 6 5 $e6 $w6
+    if ($e6.Count -eq 1 -and $w6.Count -eq 0) { Write-Host '  [绿] 总数棘轮：6 > 基线 5 → ERROR' -ForegroundColor Green }
+    else { Write-Host ("  [漏] 总数棘轮超基线：期望 1 ERROR，实得 {0}" -f $e6.Count) -ForegroundColor Red; $bad++ }
+    $e6.Clear(); $w6.Clear()
+    Test-WorkflowCountRatchet 3 5 $e6 $w6
+    if ($e6.Count -eq 0 -and $w6.Count -eq 1) { Write-Host '  [绿] 总数棘轮：3 < 基线 5 → WARN 提示下调' -ForegroundColor Green }
+    else { Write-Host ("  [漏] 总数棘轮低于基线：期望 1 WARN，实得 {0}" -f $w6.Count) -ForegroundColor Red; $bad++ }
+
+    # [6] 同触发器夹具
+    $dupFiles = New-Object System.Collections.Generic.List[object]
+    $dupFiles.Add([pscustomobject]@{ Rel = 'a.yml'; Text = "on:`n  push:`n    branches: [dev]`n  pull_request:" })
+    $dupFiles.Add([pscustomobject]@{ Rel = 'b.yml'; Text = "on:`n  push:`n    branches: [main]`n  pull_request:" })
+    $e7 = New-Object System.Collections.Generic.List[string]
+    Test-DuplicateTriggers $dupFiles $e7
+    if ($e7.Count -eq 1) { Write-Host '  [绿] 同触发器：a.yml 与 b.yml → ERROR' -ForegroundColor Green }
+    else { Write-Host ("  [漏] 同触发器：期望 1 ERROR，实得 {0}" -f $e7.Count) -ForegroundColor Red; $bad++ }
+    $uniqFiles = New-Object System.Collections.Generic.List[object]
+    $uniqFiles.Add([pscustomobject]@{ Rel = 'x.yml'; Text = "on:`n  push:" })
+    $uniqFiles.Add([pscustomobject]@{ Rel = 'y.yml'; Text = "on:`n  schedule:`n    - cron: '0 0 * * *'" })
+    $e8 = New-Object System.Collections.Generic.List[string]
+    Test-DuplicateTriggers $uniqFiles $e8
+    if ($e8.Count -eq 0) { Write-Host '  [绿] 不同触发器：x.yml 与 y.yml → 静默' -ForegroundColor Green }
+    else { Write-Host ("  [漏] 不同触发器：期望 0 ERROR，实得 {0}" -f $e8.Count) -ForegroundColor Red; $bad++ }
+
     if ($bad -gt 0) { Write-Host "阳性对照失败：$bad 项" -ForegroundColor Red; exit 1 }
     Write-Host '阳性对照通过（所有夹具如期变红，合法样例无误报）' -ForegroundColor Green
     exit 0
@@ -475,6 +553,21 @@ if (Test-Path $baselinePath) {
 Write-Host ''
 Write-Host '[3/3] 工作流登记（docs/workflow.md 映射表）'
 Test-WorkflowRegistered $wfFiles (Read-Utf8 (Join-Path $Root 'docs\workflow.md')) $errors
+
+# [6] 工作流总数棘轮 + 同触发器检测
+$maxWfBaseline = -1
+$baselinePath = Join-Path $Root 'tools\cost-baseline.json'
+if (Test-Path $baselinePath) {
+    try {
+        $bl = ConvertFrom-Json (Read-Utf8 $baselinePath)
+        if ($bl.PSObject.Properties['maxWorkflows']) { $maxWfBaseline = [int]$bl.maxWorkflows }
+    } catch { }
+}
+Write-Host ''
+Write-Host '[4/4] 工作流总数与触发器重叠'
+Write-Host ("    工作流总数：{0}（基线 maxWorkflows={1}）" -f $wfFiles.Count, $maxWfBaseline)
+Test-WorkflowCountRatchet $wfFiles.Count $maxWfBaseline $errors $warns
+Test-DuplicateTriggers $wfFiles $errors
 
 Write-Host ''
 Write-Host '=== 问题摘要 ==='
