@@ -282,8 +282,9 @@ public partial class RichNoteEditor : Grid
     private void ToggleBold()
     {
         var sel = _rtb.Selection;
-        var cur = sel.GetPropertyValue(TextElement.FontWeightProperty);
-        var target = cur is FontWeight fw && fw == FontWeights.Bold ? FontWeights.Normal : FontWeights.Bold;
+        // 选区已全粗 → 一次点击即取消；混合/全非粗 → 施加粗体
+        var target = SelectionPropertyIsAll(TextElement.FontWeightProperty, FontWeights.Bold)
+            ? FontWeights.Normal : FontWeights.Bold;
         sel.ApplyPropertyValue(TextElement.FontWeightProperty, target);
         _rtb.Focus();
         TextChanged?.Invoke(this, EventArgs.Empty);
@@ -292,11 +293,38 @@ public partial class RichNoteEditor : Grid
     private void ToggleItalic()
     {
         var sel = _rtb.Selection;
-        var cur = sel.GetPropertyValue(TextElement.FontStyleProperty);
-        var target = cur is FontStyle fs && fs == FontStyles.Italic ? FontStyles.Normal : FontStyles.Italic;
+        var target = SelectionPropertyIsAll(TextElement.FontStyleProperty, FontStyles.Italic)
+            ? FontStyles.Normal : FontStyles.Italic;
         sel.ApplyPropertyValue(TextElement.FontStyleProperty, target);
         _rtb.Focus();
         TextChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// 选区内指定可继承文本属性是否<b>全</b>等于 <paramref name="value">（取生效值，含祖先 Span/Paragraph 继承）。
+    /// 不用 <c>Selection.GetPropertyValue</c>：它只认选区内文本元素的局部值，Markdown <c>**粗体**</c> 渲染出的
+    /// 祖先 Span 继承粗会返回 UnsetValue → 切换误判「非粗」先施加一次（用户要点两下才取消）。逐文本 run 走生效值才准。
+    /// 空选区（光标）看相邻文本元素（优先 Forward，行末回退 Backward），保持光标处切换语义不变。
+    /// </summary>
+    private bool SelectionPropertyIsAll(DependencyProperty prop, object value)
+    {
+        var sel = _rtb.Selection;
+        var start = sel.Start;
+        var end = sel.End;
+        if (start.CompareTo(end) == 0)
+        {
+            var el = start.GetAdjacentElement(LogicalDirection.Forward)
+                  ?? start.GetAdjacentElement(LogicalDirection.Backward);
+            return el is TextElement t && Equals(t.GetValue(prop), value);
+        }
+        var seenText = false;
+        for (var pos = start; pos != null && pos.CompareTo(end) < 0; pos = pos.GetNextContextPosition(LogicalDirection.Forward))
+        {
+            if (pos.GetPointerContext(LogicalDirection.Forward) != TextPointerContext.Text) continue;
+            seenText = true;
+            if (pos.Parent is not TextElement te || !Equals(te.GetValue(prop), value)) return false;
+        }
+        return seenText;
     }
 
     // ------------------------------------------------------------------
