@@ -182,7 +182,7 @@ namespace SideDesk.Controls
             CardCtx.ConfigManager?.Save();
         }
 
-        // ==================== 添加 / 管理弹窗 ====================
+        // ========== 添加 / 管理弹窗（Show 即弃：取色快照有意为之，不随换肤刷新，#368 豁免） ==========
 
         /// <summary>打卡管理弹窗：常用预设一键添加 + 自定义 + 现有项编辑/删除。所有改动实时落库。</summary>
         private void ShowCheckInPickerDialog(PanelItem item)
