@@ -16,6 +16,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using SideDesk.Controls;
 using SideDesk.Models;
 using SideDesk.Services;
 using System.Text;
@@ -304,18 +305,16 @@ namespace SideDesk
                     {
                         Text = Framework.Lang.T("common.team"),
                         FontSize = 12,
-                        Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMuted"),
                         VerticalAlignment = VerticalAlignment.Center
-                    };
+                    }.Res(Control.ForegroundProperty, "BrushTextMuted");
                     System.Windows.Controls.DockPanel.SetDock(headerText, System.Windows.Controls.Dock.Left);
                     headerPanel.Children.Add(headerText);
                     headerPanel.Children.Add(new System.Windows.Shapes.Rectangle
                     {
                         Height = 1,
-                        Fill = (System.Windows.Media.Brush)FindResource("BrushBorder"),
                         VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(8, 0, 0, 0)
-                    });
+                    }.Res(System.Windows.Shapes.Shape.FillProperty, "BrushBorder"));
                     corpSelectorCombo.Items.Add(new ComboBoxItem { Content = headerPanel, IsEnabled = false, Tag = "__group_header__" });
                 }
 
@@ -374,11 +373,11 @@ namespace SideDesk
                 Width = size,
                 Height = size,
                 CornerRadius = new CornerRadius(size / 2),
-                BorderBrush = (Brush)FindResource("BrushInputBG"), // 与面板背景同色，堆叠时形成间隔
+                // 与面板背景同色，堆叠时形成间隔
                 BorderThickness = new Thickness(1.5),
                 ClipToBounds = true,
                 VerticalAlignment = VerticalAlignment.Center
-            };
+            }.Res(Border.BorderBrushProperty, "BrushInputBG");
 
             // 占位内容：首字（或 +N）
             var placeholder = new TextBlock
@@ -390,9 +389,8 @@ namespace SideDesk
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            border.Background = isMore
-                ? (Brush)FindResource("BrushTextMuted")
-                : new SolidColorBrush(HashToColor(name));
+            if (isMore) border.SetResourceReference(Control.BackgroundProperty, "BrushTextMuted");
+            else border.Background = new SolidColorBrush(HashToColor(name));
             border.Child = placeholder;
 
             // 有头像 URL 时后台下载，成功后切回 UI 线程替换为图片

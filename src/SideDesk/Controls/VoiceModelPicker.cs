@@ -120,12 +120,11 @@ public static class VoiceModelPicker
         var add = new Button
         {
             Content = Framework.Lang.T("voice.model.addCustom"),
-            Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
             Margin = new Thickness(0, 6, 0, 0),
             Padding = new Thickness(10, 5, 10, 5),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Cursor = Cursors.Hand,
-        };
+        }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
         add.Click += (_, _) =>
         {
             close();
@@ -165,12 +164,11 @@ public static class VoiceModelPicker
             var del = new Button
             {
                 Content = "✕",
-                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
                 Padding = new Thickness(4, 0, 4, 0),
                 Opacity = 0.6,
                 Cursor = Cursors.Hand,
                 ToolTip = Framework.Lang.T("common.delete"),
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             del.Click += (_, e) =>
             {
                 e.Handled = true;

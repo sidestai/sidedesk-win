@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using SideDesk.Models;
 using SideDesk.Services;
+using SideDesk.Controls;
 
 namespace SideDesk.Windows;
 
@@ -36,10 +37,9 @@ public partial class TeamLibraryWindow : Window
         {
             Text = Framework.Lang.T("team.loadingTeamList"),
             FontSize = 12,
-            Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 20, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextMuted"));
 
         var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync();
         if (teams == null || teams.Count == 0)
@@ -113,12 +113,11 @@ public partial class TeamLibraryWindow : Window
         {
             Text = text,
             FontSize = 12,
-            Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 20, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center
-        };
+        }.Res(Control.ForegroundProperty, "BrushTextMuted");
     }
 
     private UIElement BuildItemRow(TeamLibraryItem libItem, bool showTeam)
@@ -126,10 +125,9 @@ public partial class TeamLibraryWindow : Window
         var border = new Border
         {
             CornerRadius = Services.ThemeTokens.Radius(6),
-            Background = (Brush)FindResource("BrushInputBG"),
             Padding = new Thickness(10, 8, 10, 8),
             Margin = new Thickness(0, 0, 0, 8)
-        };
+        }.Res(Control.BackgroundProperty, "BrushInputBG");
 
         var dock = new DockPanel();
 
@@ -140,9 +138,8 @@ public partial class TeamLibraryWindow : Window
             Width = 56,
             MinHeight = 26,
             FontSize = 11,
-            Style = (Style)FindResource("PrimaryButtonStyle"),
             Tag = libItem
-        };
+        }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
         addBtn.Click += AddBtn_Click;
         DockPanel.SetDock(addBtn, Dock.Right);
         dock.Children.Add(addBtn);
@@ -161,17 +158,15 @@ public partial class TeamLibraryWindow : Window
             Text = string.IsNullOrEmpty(libItem.Title) ? GetTypeName(libItem.ItemType) : libItem.Title,
             FontSize = 13,
             FontWeight = FontWeights.Medium,
-            Foreground = (Brush)FindResource("BrushTextMain")
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextMain"));
         if (libItem.IsMine)
         {
             namePanel.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("common.mine"),
                 FontSize = 10,
-                Foreground = (Brush)FindResource("BrushAccent"),
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            }.Res(Control.ForegroundProperty, "BrushAccent"));
         }
         infoPanel.Children.Add(namePanel);
 
@@ -189,9 +184,8 @@ public partial class TeamLibraryWindow : Window
         {
             Text = sub,
             FontSize = 11,
-            Foreground = (Brush)FindResource("BrushTextMuted"),
             Margin = new Thickness(0, 2, 0, 0)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextMuted"));
 
         dock.Children.Add(infoPanel);
         border.Child = dock;

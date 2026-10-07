@@ -40,11 +40,10 @@ public partial class AddCardDialog : Window
             cardSections.Children.Add(new TextBlock
             {
                 Text = category.Label,
-                Foreground = (Brush)FindResource("BrushTextMuted"),
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(4, i == 0 ? 0 : 14, 0, 4)
-            });
+            }.Res(Control.ForegroundProperty, "BrushTextMuted"));
 
             var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
             foreach (var entry in category.Entries) wrap.Children.Add(BuildCardButton(entry));
@@ -55,7 +54,7 @@ public partial class AddCardDialog : Window
     /// <summary>单个卡片类型按钮：矢量图标 + 名称（样式共用 CardButtonStyle）</summary>
     private Button BuildCardButton(CardEntry entry)
     {
-        var btn = new Button { Style = (Style)FindResource("CardButtonStyle") };
+        var btn = new Button().Res(FrameworkElement.StyleProperty, "CardButtonStyle");
 
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         // 图标是语义名 → UiIcons 取矢量图（红线 10：图标一律 SVG；原为彩色 emoji，见 issue #252）
@@ -67,8 +66,7 @@ public partial class AddCardDialog : Window
             Text = entry.Name,
             FontSize = 13,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)FindResource("BrushTextMain")
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextMain"));
         btn.Click += (_, _) =>
         {
             entry.OnClick();
