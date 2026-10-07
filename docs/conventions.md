@@ -20,6 +20,7 @@
 - 一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（Release 下被编译剔除 = 线上静默）
 - 级别语义与 category 命名见 `docs/observability.md`；新代码用双参形态 `RuntimeLog.Info("category", "message")`
 - 空 `catch { }` 禁止新增；存量触碰某文件时顺手补 `catch (Exception ex) { RuntimeLog.Warn(...); }`
+  - **有门禁**：`tools/check-silent-catch.ps1`（棘轮只减不增）；确需静默的在 `catch` 行写 `// 静默: <理由>`（单行可加，对冻结巨类净增 0 行）
 - 用户可见报错走 UI（ThemedMessageBox），日志是诊断面不是报错面
 
 ## 修复纪律：修机制，不补症状
@@ -33,6 +34,8 @@
 ## 巨型文件策略
 
 App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.cs（~110KB）已按功能拆出 partial（如 `SettingsWindow.MyData.cs`）；像设置页这种「整页」级改动，则新建 `Views/XxxSettingsPage.xaml` + `ViewModels/XxxSettingsViewModel.cs`（[UI-2] #72）。**在这些类上新增功能时，新建 partial 文件**而不是写回主文件；partial 命名：`<类>.<功能域>.cs`。
+
+拆 partial **不解除** `check-ui-decoupling` 的**类聚合**棘轮（`classLines`）：按 partial 归并后的类行数同样只减不增。切分片能让「单文件冻结」好看，但类本身没变小——那叫切片，不叫拆分。
 
 ## 提交
 

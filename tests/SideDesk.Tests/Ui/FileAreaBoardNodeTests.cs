@@ -127,7 +127,7 @@ public class FileAreaBoardNodeTests
             Assert.NotNull(plain.Rows[0].DeleteButton);
             Assert.Equal(Visibility.Collapsed, plain.Rows[0].DeleteButton!.Visibility);
             Raise(plain.Rows[0].Element, UIElement.MouseEnterEvent);
-            Assert.Equal(Visibility.Collapsed, plain.Rows[0].DeleteButton.Visibility);
+            Assert.Equal(Visibility.Collapsed, plain.Rows[0].DeleteButton!.Visibility);
             Assert.Equal(Visibility.Visible, plain.Rows[0].OpenButton!.Visibility);   // 只显打开钮
         });
     }
@@ -180,9 +180,9 @@ public class FileAreaBoardNodeTests
 
             // 悬停显形、离开隐藏
             Raise(node.Rows[0].Element, UIElement.MouseEnterEvent);
-            Assert.Equal(Visibility.Visible, node.Rows[0].DeleteButton.Visibility);
+            Assert.Equal(Visibility.Visible, node.Rows[0].DeleteButton!.Visibility);
             Raise(node.Rows[0].Element, UIElement.MouseLeaveEvent);
-            Assert.Equal(Visibility.Collapsed, node.Rows[0].DeleteButton.Visibility);
+            Assert.Equal(Visibility.Collapsed, node.Rows[0].DeleteButton!.Visibility);
             Assert.Equal("✕", node.Rows[0].DeleteButton!.Content);
             Assert.Null(node.Rows[0].OpenButton);              // 图标布局没有打开钮
 

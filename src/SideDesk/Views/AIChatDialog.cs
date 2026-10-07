@@ -14,9 +14,10 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SideDesk.Models;
 using SideDesk.Services;
+using SideDesk.Controls;
 namespace SideDesk
 {
-    public class AIChatDialog
+    public partial class AIChatDialog
     {
         private Window? _dialog;   // 以下 UI 控件引用由 Show() 构建、对话框 Closed 时释放回 null，各使用点先判空
         private StackPanel? _chatStack;
@@ -72,14 +73,13 @@ namespace SideDesk
             _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
             _dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(_dialog, App.IsCurrentThemeLight());
 
-            _dialog.Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain");
+            _dialog.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextMain");
 
             // 根容器：自绘边框 + 背景（跟随主窗口主题）
             var root = new System.Windows.Controls.Border
             {
-                BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1)
-            };
+            }.Res(Border.BorderBrushProperty, "BrushBorder");
             root.SetBinding(System.Windows.Controls.Border.BackgroundProperty,
                 new System.Windows.Data.Binding("Background") { Source = owner });
 
@@ -100,10 +100,10 @@ namespace SideDesk
             var titleText = new Emoji.Wpf.TextBlock
             {
                 Text = "AI Chat",
-                FontSize = 13, FontWeight = FontWeights.SemiBold,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
+                FontSize = Services.ThemeTokens.FontSize(13), FontWeight = FontWeights.SemiBold,
+
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 8, 0, 2)   // 图标由下方 Inlines 内联（红线 10 / issue #252）
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
             var titleIcon = SideDesk.Controls.UiIcons.Create("robot", 13); titleIcon.Margin = new Thickness(0, 0, 6, 0);
             titleText.Inlines.InsertBefore(titleText.Inlines.FirstInline, new System.Windows.Documents.InlineUIContainer(titleIcon) { BaselineAlignment = System.Windows.BaselineAlignment.Center });
             var closeBtn = new Button
@@ -114,21 +114,19 @@ namespace SideDesk
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 8, 0),
-                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
                 Cursor = Cursors.Hand,
                 ToolTip = Framework.Lang.T("common.close"),
                 // 用矢量 Path 画 ✕，不依赖字体字形渲染
                 Content = new System.Windows.Shapes.Path
                 {
                     Data = System.Windows.Media.Geometry.Parse("M0,0 L8,8 M8,0 L0,8"),
-                    Stroke = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
                     StrokeThickness = 1.4,
                     StrokeStartLineCap = System.Windows.Media.PenLineCap.Round,
                     StrokeEndLineCap = System.Windows.Media.PenLineCap.Round,
                     Width = 8,
                     Height = 8
-                }
-            };
+                }.Res(System.Windows.Shapes.Shape.StrokeProperty, "BrushTextMain")
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             closeBtn.Click += (s, e) => _dialog.Close();
             titleBar.Children.Add(titleText);
             titleBar.Children.Add(closeBtn);
@@ -144,8 +142,7 @@ namespace SideDesk
                 Height = 26,
                 Margin = new Thickness(0, 0, 8, 0),
                 VerticalContentAlignment = VerticalAlignment.Center,
-                Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
             // 下拉仅显示已配置的服务商 + 网页版，未配置的隐藏
             bool startInWebMode = RefreshModelCombo(null);
 
@@ -153,7 +150,12 @@ namespace SideDesk
             {
                 var selected = _modelCombo.SelectedItem as ComboBoxItem;
                 if (selected == null) return;
-                if (Equals(selected.Tag, WebModeTag))
+                if (selected.Tag is string tag && IsAgentTag(tag))
+                {
+                    // Agent 模式（#363）：可插拔引擎会话，与网页版/本地服务商并列在下拉里
+                    SwitchToAgentMode(AgentEngineFromTag(tag));
+                }
+                else if (Equals(selected.Tag, WebModeTag))
                 {
                     SwitchToWebMode();
                 }
@@ -176,8 +178,7 @@ namespace SideDesk
                 // StandardButtonStyle 默认 Padding=16,8，窄按钮下会把文字裁掉，这里局部覆盖
                 Padding = new Thickness(8, 4, 8, 4),
                 Margin = new Thickness(0, 0, 0, 0),
-                Style = (Style)Application.Current.FindResource("StandardButtonStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             settingsBtn.Click += (s, ev) => ShowSettingsDialog();
             DockPanel.SetDock(settingsBtn, Dock.Right);
             headerPanel.Children.Add(settingsBtn);
@@ -186,9 +187,8 @@ namespace SideDesk
             {
                 Text = Framework.Lang.T("common.ready"),
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
                 Margin = new Thickness(8, 0, 0, 0)
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextSec");
             headerPanel.Children.Add(_statusText);
 
             Grid.SetRow(headerPanel, 1);
@@ -199,8 +199,7 @@ namespace SideDesk
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Padding = new Thickness(10),
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain")
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
             _chatStack = new StackPanel();
             _chatScrollViewer.Content = _chatStack;
 
@@ -222,8 +221,7 @@ namespace SideDesk
                 Width = 60,
                 MinHeight = 34,
                 Margin = new Thickness(5, 0, 0, 0),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             _sendBtn = sendBtn;
             DockPanel.SetDock(sendBtn, Dock.Right);
             inputPanel.Children.Add(sendBtn);
@@ -231,11 +229,10 @@ namespace SideDesk
             _inputBox = new TextBox
             {
                 Height = 34,
-                FontSize = 14,
+                FontSize = Services.ThemeTokens.FontSize(14),
                 Padding = new Thickness(5, 3, 5, 3),
                 VerticalContentAlignment = VerticalAlignment.Center,
-                Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             inputPanel.Children.Add(_inputBox);
             Grid.SetRow(inputPanel, 3);
             grid.Children.Add(inputPanel);
@@ -270,6 +267,7 @@ namespace SideDesk
             _dialog.Closed += (s, ev) =>
             {
                 UninstallEscapeHook();
+                CleanupAgentSession();   // Agent 会话随对话框终结（引擎进程由边车回收）
                 // 释放控件引用（含 WebView2），字段回到未构建状态
                 _dialog = null; _chatStack = null; _chatScrollViewer = null;
                 _inputBox = null; _modelCombo = null; _statusText = null;
@@ -280,6 +278,7 @@ namespace SideDesk
             _dialog.Show();
             InstallEscapeHook();
             if (startInWebMode) SwitchToWebMode();
+            _ = RefreshAgentEnginesAsync();   // Agent 引擎项异步追加进下拉（探测不阻塞打开）
 
             // 外部提交内容：打开后直接作为用户消息发送（网页版无法注入，忽略）
             if (!startInWebMode && !string.IsNullOrWhiteSpace(submitText))
@@ -344,7 +343,7 @@ namespace SideDesk
                     Window? dlg = _dialog;
                     UiDispatch.Post(() =>
                     {
-                        try { dlg.Close(); } catch { }
+                        try { dlg?.Close(); } catch { }
                     });
                     return (IntPtr)1; // 吞掉按键，不再传给网页/应用
                 }
@@ -372,6 +371,10 @@ namespace SideDesk
             string text = inputBox.Text.Trim();
             if (string.IsNullOrEmpty(text) || _isProcessing)
                 return false;
+
+            // Agent 模式（#363）：走 gateway 会话，不碰本地 LLM 配置与 _messages
+            if (_agentEngine != null)
+                return await AgentSendCoreAsync(text);
 
             var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
             if (string.IsNullOrEmpty(Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel().Id)))
@@ -466,47 +469,46 @@ namespace SideDesk
 
             var container = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
 
-            System.Windows.Media.Brush bgBrush;
-            System.Windows.Media.Brush fgBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain");
             HorizontalAlignment hAlign;
             string prefix = "";
+            bool onAccent;   // 强调底白字 vs 输入底主色字
 
             switch (role)
             {
                 case "user":
-                    bgBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushAccent");
-                    fgBrush = System.Windows.Media.Brushes.White;
+                    onAccent = true;
                     hAlign = HorizontalAlignment.Right;
                     prefix = Framework.Lang.T("aiChat.youPrefix");
                     break;
                 case "assistant":
-                    bgBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushInputBG");
+                    onAccent = false;
                     hAlign = HorizontalAlignment.Left;
                     prefix = "AI: ";
                     break;
                 default:
-                    bgBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushAccent");
-                    fgBrush = System.Windows.Media.Brushes.White;
+                    onAccent = true;
                     hAlign = HorizontalAlignment.Center;
                     break;
             }
 
             var msgBorder = new System.Windows.Controls.Border
             {
-                Background = bgBrush,
                 CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(10),
                 Margin = new Thickness(0),
                 HorizontalAlignment = hAlign,
                 MaxWidth = 380
             };
+            if (onAccent) msgBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BrushAccent");
+            else msgBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BrushInputBG");
 
             var msgText = new Emoji.Wpf.TextBlock
             {
                 Text = string.IsNullOrEmpty(message) ? "" : (prefix + message),
-                Foreground = fgBrush,
                 TextWrapping = TextWrapping.Wrap
             };
+            if (onAccent) msgText.Foreground = System.Windows.Media.Brushes.White;   // 强调底白字，有意字面量
+            else msgText.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextMain");
 
             msgBorder.Child = msgText;
             container.Children.Add(msgBorder);
@@ -723,6 +725,7 @@ namespace SideDesk
         {
             // 对话框未构建（控件引用已释放）时不做事
             if (_webView is not { } webView || _chatScrollViewer is not { } chatScroll) return;
+            if (_agentEngine != null) { CleanupAgentSession(); _agentEngine = null; }
             chatScroll.Visibility = Visibility.Collapsed;
             if (_inputPanel != null) _inputPanel.Visibility = Visibility.Collapsed;
             webView.Visibility = Visibility.Visible;
@@ -753,185 +756,14 @@ namespace SideDesk
         private void SwitchToClientMode()
         {
             if (_webView is not { } webView) return;
+            if (_agentEngine != null) { CleanupAgentSession(); _agentEngine = null; }
             webView.Visibility = Visibility.Collapsed;
             if (_chatScrollViewer != null) _chatScrollViewer.Visibility = Visibility.Visible;
             if (_inputPanel != null) _inputPanel.Visibility = Visibility.Visible;
             if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
         }
 
-        private void ShowSettingsDialog()
-        {
-            var dialog = new Window
-            {
-                Title = Framework.Lang.T("aiChat.aiSettings"),
-                Width = 460,
-                Height = 420,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                ResizeMode = ResizeMode.NoResize,
-                Owner = _dialog ?? _owner,
-                Background = (System.Windows.Media.Brush)Application.Current.FindResource("BrushDialogBG"),
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain")
-            };
-            dialog.Loaded += (s, e) => HideFromTaskbar(dialog);
-            dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog, App.IsCurrentThemeLight());
 
-            var scrollViewer = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            var mainPanel = new StackPanel { Margin = new Thickness(20) };
-
-            var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
-
-            mainPanel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("aiChat.aiChatConfiguration"),
-                FontSize = 18,
-                FontWeight = FontWeights.Bold,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 0, 0, 15)
-            });
-
-            // Model Selection
-            mainPanel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("aiChat.stepChooseProvider"),
-                FontWeight = FontWeights.Bold,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 10, 0, 5)
-            });
-            mainPanel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("aiChat.chooseProviderHint"),
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 8)
-            });
-
-            var modelCombo = new ComboBox { Height = 30, Margin = new Thickness(0, 0, 0, 15), Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle") };
-            foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().SupportedModels)
-            {
-                modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
-            }
-            for (int i = 0; i < modelCombo.Items.Count; i++)
-            {
-                if (((ComboBoxItem)modelCombo.Items[i]).Tag.ToString() == cfg.SelectedModelId)
-                {
-                    modelCombo.SelectedIndex = i;
-                    break;
-                }
-            }
-            mainPanel.Children.Add(modelCombo);
-
-            // API Key
-            mainPanel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("aiChat.stepEnterApiKey"),
-                FontWeight = FontWeights.Bold,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 10, 0, 5)
-            });
-            mainPanel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("aiChat.apiKeyHelp"),
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 8)
-            });
-
-            var keyBox = new TextBox
-            {
-                Height = 30,
-                Text = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(cfg.SelectedModelId ?? "deepseek"),
-                Margin = new Thickness(0, 0, 0, 15),
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
-            };
-            mainPanel.Children.Add(keyBox);
-
-            // 切换服务商时加载该服务商已配置的 Key（未配置显示空）
-            modelCombo.SelectionChanged += (s, e) =>
-            {
-                var sel = modelCombo.SelectedItem as ComboBoxItem;
-                if (sel != null) keyBox.Text = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(sel.Tag?.ToString() ?? string.Empty);
-            };
-
-            // Custom Model ID
-            mainPanel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("aiChat.stepCustomModelId"),
-                FontWeight = FontWeights.Bold,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 10, 0, 5)
-            });
-            mainPanel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("aiChat.customModelIdHint"),
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 8)
-            });
-
-            var customBox = new TextBox
-            {
-                Height = 30,
-                Text = cfg.CustomModelId ?? "",
-                Margin = new Thickness(0, 0, 0, 20),
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
-            };
-            mainPanel.Children.Add(customBox);
-
-            // Buttons
-            var btnPanel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 10, 0, 0)
-            };
-            var saveBtn = new Button { Content = Framework.Lang.T("common.save"), Width = 80, MinHeight = 32, Margin = new Thickness(0, 0, 10, 0), Style = (Style)Application.Current.FindResource("PrimaryButtonStyle") };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 80, MinHeight = 32, Style = (Style)Application.Current.FindResource("StandardButtonStyle") };
-            btnPanel.Children.Add(saveBtn);
-            btnPanel.Children.Add(cancelBtn);
-            mainPanel.Children.Add(btnPanel);
-
-            scrollViewer.Content = mainPanel;
-            dialog.Content = scrollViewer;
-
-            saveBtn.Click += (s, ev) =>
-            {
-                var selected = modelCombo.SelectedItem as ComboBoxItem;
-                cfg.SelectedModelId = selected?.Tag?.ToString() ?? "deepseek";
-                // Key 按服务商保存；清空视为未配置，主下拉中隐藏
-                if (cfg.ApiKeys == null) cfg.ApiKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                string newKey = keyBox.Text.Trim();
-                if (string.IsNullOrEmpty(newKey))
-                    cfg.ApiKeys.Remove(cfg.SelectedModelId);
-                else
-                    cfg.ApiKeys[cfg.SelectedModelId] = newKey;
-                cfg.ApiKey = newKey; // 同步旧版单 Key 字段
-                cfg.CustomModelId = customBox.Text.Trim();
-                Composition.AppContainer.Resolve<AIConfigService>().SaveConfig(cfg);
-
-                // 重建主下拉并切换到对应模式
-                if (RefreshModelCombo(cfg.SelectedModelId))
-                    SwitchToWebMode();
-                else
-                    SwitchToClientMode();
-
-                dialog.Close();
-            };
-
-            cancelBtn.Click += (s, ev) => dialog.Close();
-
-            dialog.KeyDown += (s, ev) =>
-            {
-                if (ev.Key == Key.Escape)
-                    dialog.Close();
-            };
-
-            dialog.ShowDialog();
-        }
 
         /// <summary>截断过长的错误信息用于UI显示</summary>
         private static string TruncateForDisplay(string text, int maxLen = 200)

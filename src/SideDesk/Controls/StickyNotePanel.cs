@@ -187,7 +187,7 @@ namespace SideDesk.Controls
             var outerBorder = new Border
             {
                 CornerRadius = new CornerRadius(12),
-                Background = (Brush)Application.Current.FindResource("BrushInputBG"), // 深灰色背景
+                // 深灰色背景
                 Effect = new System.Windows.Media.Effects.DropShadowEffect
                 {
                     Color = Colors.Black,
@@ -197,7 +197,7 @@ namespace SideDesk.Controls
                     Opacity = 0.5
                 },
                 Margin = new Thickness(10) // 为阴影留出空间
-            };
+            }.Res(Control.BackgroundProperty, "BrushInputBG");
 
             var mainGrid = new Grid();
             mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 标题栏
@@ -208,7 +208,7 @@ namespace SideDesk.Controls
             // === 标题栏区域 ===
             var titleBar = new DockPanel();
             titleBar.LastChildFill = false; // 关闭填充：让关闭按钮的 Dock.Right 生效，停靠到右上角
-            titleBar.Background = (Brush)Application.Current.FindResource("BrushBG");
+            titleBar.SetResourceReference(Control.BackgroundProperty, "BrushBG");
             titleBar.Margin = new Thickness(0);
             Grid.SetRow(titleBar, 0);
 
@@ -217,10 +217,9 @@ namespace SideDesk.Controls
             {
                 Text = _currentNote?.CreatedAt.ToString("MM-dd HH:mm") ?? "",
                 FontSize = Framework.AppSettings.Instance.FS(11),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMuted"),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(10, 0, 0, 0)
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMuted");
             DockPanel.SetDock(_timeText, Dock.Left);
             titleBar.Children.Add(_timeText);
 
@@ -228,12 +227,11 @@ namespace SideDesk.Controls
             var titleLabel = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("common.stickyNotes"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
                 FontSize = Framework.AppSettings.Instance.FS(14),
                 FontWeight = FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 8, 0, 8)
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
             DockPanel.SetDock(titleLabel, Dock.Left);
             titleBar.Children.Add(titleLabel);
 
@@ -248,11 +246,10 @@ namespace SideDesk.Controls
                 Margin = new Thickness(0, 0, 8, 0),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
                 FontSize = Framework.AppSettings.Instance.FS(16),
                 Cursor = Cursors.Hand,
                 Padding = new Thickness(0)
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
             // 自定义模板：去掉默认按钮外观，但保证 Content(✕) 正常渲染，
             // 并让 Background 绑定生效以支持悬停变色（Template=null 会导致按钮完全不显示）
             var closeTemplate = new ControlTemplate(typeof(Button));
@@ -289,11 +286,10 @@ namespace SideDesk.Controls
                 Padding = new Thickness(10, 0, 10, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 4, 0),
-                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
                 Cursor = Cursors.Hand,
                 Visibility = Visibility.Collapsed,   // 编辑态的初始值由 ShowPreview/SwitchToEdit 决定
                 ToolTip = Framework.Lang.T("sticky.switchToEdit")
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             _modeButton.Click += (s, e) =>
             {
                 if (_previewVisible) SwitchToEdit();
@@ -317,15 +313,15 @@ namespace SideDesk.Controls
             Grid.SetRow(contentPanel, 1);
 
             // 编辑区（TextBox）：构建 + 图片粘贴/拖入接线见拆出的 partial StickyNotePanel.ImagePaste.cs
-            BuildEditorBox();
+            var contentBox = BuildEditorBox();
             // 新便签：首次输入内容时正式提交入库（不输入则不产生空便签）
-            _contentBox.TextChanged += (s, e) =>
+            contentBox.TextChanged += (s, e) =>
             {
-                if (_isNewNote && _currentNote != null && !string.IsNullOrWhiteSpace(_contentBox.Text))
+                if (_isNewNote && _currentNote != null && !string.IsNullOrWhiteSpace(contentBox.Text))
                 {
-                    _currentNote.Content = _contentBox.Text;
+                    _currentNote.Content = contentBox.Text;
                     CommitNewNote();
-                    _originalContent = _contentBox.Text;
+                    _originalContent = contentBox.Text;
                     _onSaved?.Invoke();
                 }
             };
@@ -333,14 +329,14 @@ namespace SideDesk.Controls
             // 布局/外边距/窗口尺寸全不动，且 _contentBox.Text 仍是内容唯一真源（保存路径零改动）
             _previewHost = new MarkdownPreviewControl
             {
-                Background = (Brush)Application.Current.FindResource("BrushInputBG"), // 与面板同底，避免首帧白闪
-            };
+                // 与面板同底，避免首帧白闪
+            }.Res(Control.BackgroundProperty, "BrushInputBG");
             _previewHost.DoubleClicked += SwitchToEdit;                       // 页内双击
             _previewHost.LinkClicked += OpenExternalLink;
             _previewHost.Failed += OnPreviewFailed;
 
             var contentStack = new Grid();
-            contentStack.Children.Add(_contentBox);
+            contentStack.Children.Add(contentBox);
             contentStack.Children.Add(_previewHost);
             contentStack.Children.Add(BuildPreviewPlaceholder());   // 加载占位：#298——预览绘出前内容区不再是空的
             Grid.SetRow(contentStack, 0);
@@ -358,11 +354,10 @@ namespace SideDesk.Controls
             {
                 Content = Framework.Lang.T("common.save"),
                 Margin = new Thickness(0, 0, 8, 0),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle"),
                 // 出生即收起：只有真正进编辑态才显示（用户反馈"不点编辑不该有保存按钮"）。
                 // 默认 Visible 会让它在任何时序缝隙里先冒出来一下
                 Visibility = Visibility.Collapsed
-            };
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             _saveButton = saveBtn;   // 渲染态下隐藏：不在编辑态时"保存"没有意义
             saveBtn.Click += (s, e) =>
             {
@@ -374,11 +369,10 @@ namespace SideDesk.Controls
             var copyBtn = new Button
             {
                 Content = Framework.Lang.T("sticky.copyAllText"),
-                Style = (Style)Application.Current.FindResource("StandardButtonStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             copyBtn.Click += (s, e) =>
             {
-                try { Clipboard.SetText(_contentBox.Text); }
+                try { Clipboard.SetText(contentBox.Text); }
                 catch { }
             };
             DockPanel.SetDock(copyBtn, Dock.Left);

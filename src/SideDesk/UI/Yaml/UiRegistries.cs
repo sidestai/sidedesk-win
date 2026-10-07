@@ -178,6 +178,7 @@ public sealed class UiRegistries
         UiNode skeleton, Dictionary<string, NodeSpec> nodes,
         Dictionary<string, Dictionary<string, string>> tokenKeys)
     {
+        [System.Diagnostics.CodeAnalysis.DoesNotReturn]
         void Fail(string msg) => throw new InvalidOperationException($"预设 {preset} 骨架违约：{msg}");
 
         void Walk(UiNode n)

@@ -472,5 +472,32 @@ namespace SideDesk.Services
             catch { /* 无 Application（单测/设计器）回落字面量 */ }
             return new CornerRadius(literal);
         }
+
+        /// <summary>按字面量档位取字号：10/11/12/13/14/15/16/18/20/24/32→对应 Typography 键，其余原样返回</summary>
+        public static double FontSize(double literal)
+        {
+            var key = literal switch
+            {
+                10 => "FontSizeTiny",
+                11 => "FontSizeSmall",
+                12 => "FontSizeSmallPlus",
+                13 => "FontSizeNormal",
+                14 => "FontSizeNormalPlus",
+                15 => "FontSizeLarge",
+                16 => "FontSizeLargePlus",
+                18 => "FontSizeSubtitle",
+                20 => "FontSizeTitle",
+                24 => "FontSizeHeader",
+                32 => "FontSizeHero",
+                _ => null,
+            };
+            if (key == null) return literal;
+            try
+            {
+                if (System.Windows.Application.Current?.Resources[key] is double d) return d;
+            }
+            catch { /* 无 Application（单测/设计器）回落字面量 */ }
+            return literal;
+        }
     }
 }

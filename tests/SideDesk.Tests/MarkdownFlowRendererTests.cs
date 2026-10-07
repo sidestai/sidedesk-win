@@ -17,7 +17,7 @@ namespace SideDesk.Tests;
 /// </summary>
 public class MarkdownFlowRendererTests
 {
-    private static FlowDocument Doc(string md) => MarkdownFlowRenderer.ToFlowDocument(md);
+    private static FlowDocument Doc(string? md) => MarkdownFlowRenderer.ToFlowDocument(md);
 
     /// <summary>
     /// UIElement（TextBlock/Rectangle 等）构造函数要求 STA 线程，而 xUnit 默认跑 MTA。

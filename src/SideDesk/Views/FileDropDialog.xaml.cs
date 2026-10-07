@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using SideDesk.Controls;
 
 namespace SideDesk;
 
@@ -23,9 +24,7 @@ public partial class FileDropDialog : Window
                     Text = file,
                     Margin = new Thickness(0, 2, 0, 2),
                     TextTrimming = System.Windows.TextTrimming.CharacterEllipsis,
-                    Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMain"),
-                    FontSize = (double)FindResource("FontSizeNormal")
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMain").Res(Control.FontSizeProperty, "FontSizeNormal"));
             }
         }
     }

@@ -90,6 +90,10 @@ public static class AppBootstrap
         AppContainer.Register(() => new DigitalEmployeeApiService());
         // PluginMarketService：插件市场目录/安装服务（构造无副作用，按延迟构造登记）
         AppContainer.Register(() => new Services.Plugins.PluginMarketService());
+        // ModelMarketService：模型市场目录服务（四层加载链：缓存→远程→旧缓存→随包）
+        AppContainer.Register(() => new Services.Market.ModelMarketService());
+        // AgentToolMarketService：Agent 工具市场目录服务（同构四层加载链；探测/安装为静态方法不经容器）
+        AppContainer.Register(() => new Services.Market.AgentToolMarketService());
         // ModuleRuntimePool：模块运行时池（ADR-0027）—— 可信 Sidecar 与不可信 WASM 的**唯一**在飞记账处
         // （配额 + 审计 + 统一释放）。进程级独占资源，与 ModuleApiBus.Default 同性质；未登记时
         // 消费方回落 ModuleRuntimePool.Active（测试宿主不装配容器）。

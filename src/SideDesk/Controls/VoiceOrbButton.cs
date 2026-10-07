@@ -85,7 +85,7 @@ public sealed class VoiceOrbButton : IDisposable
         _centerLabel = new TextBlock
         {
             Text = Framework.Lang.T("voice.orb.tapToTalk"),
-            FontSize = 10,
+            FontSize = Services.ThemeTokens.FontSize(10),
             FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -119,7 +119,7 @@ public sealed class VoiceOrbButton : IDisposable
         // ---- 状态气泡（右侧弹出 + 左指尾巴）----
         _bubbleText = new TextBlock
         {
-            FontSize = 11,
+            FontSize = Services.ThemeTokens.FontSize(11),
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 200,
         };

@@ -34,7 +34,9 @@ public class PlannedNodesTests
     private sealed class Src : IUiDataSource
     {
         public readonly Dictionary<string, object?> Values = new(StringComparer.Ordinal);
+#pragma warning disable CS0067 // 夹具数据静态，事件按契约要求声明但永不触发
         public event Action? Changed;
+#pragma warning restore CS0067
         public bool TryGet(string path, out object? value) => Values.TryGetValue(path, out value);
     }
 

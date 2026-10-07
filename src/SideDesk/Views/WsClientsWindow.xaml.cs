@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using SideDesk.Models;
 using SideDesk.Services;
+using SideDesk.Controls;
 
 namespace SideDesk
 {
@@ -53,11 +54,11 @@ namespace SideDesk
                 clientListPanel.Children.Add(new TextBlock
                 {
                     Text = Framework.Lang.T("nativePanel.noConnectedClients"),
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
-                    FontSize = 13,
+                    FontSize = Services.ThemeTokens.FontSize(13),
+
                     Margin = new Thickness(0, 20, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMuted"));
                 return;
             }
 
@@ -68,13 +69,11 @@ namespace SideDesk
             {
                 var card = new Border
                 {
-                    Background = (Brush)FindResource("BrushInputBG"),
-                    BorderBrush = (Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
                     CornerRadius = Services.ThemeTokens.Radius(6),
                     Padding = new Thickness(12),
                     Margin = new Thickness(0, 0, 0, 8)
-                };
+                }.Res(Control.BackgroundProperty, "BrushInputBG").Res(Border.BorderBrushProperty, "BrushBorder");
 
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -88,12 +87,11 @@ namespace SideDesk
                 var titleText = new Emoji.Wpf.TextBlock
                 {
                     Text = string.IsNullOrEmpty(client.Title) ? Framework.Lang.T("nativePanel.unregisteredTitle") : client.Title,
-                    FontSize = 14,
+                    FontSize = Services.ThemeTokens.FontSize(14),
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = (Brush)FindResource("BrushTextMain"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxWidth = 350
-                };
+                }.Res(Control.ForegroundProperty, "BrushTextMain");
                 titleRow.Children.Add(titleText);
 
                 // 关联状态标签
@@ -109,9 +107,9 @@ namespace SideDesk
                         Child = new TextBlock
                         {
                             Text = matchedDashboard,
-                            FontSize = 11,
-                            Foreground = (Brush)FindResource("BrushAccentText")
+                            FontSize = Services.ThemeTokens.FontSize(11),
                         }
+
                     };
                     titleRow.Children.Add(tag);
                 }
@@ -126,9 +124,9 @@ namespace SideDesk
                         Child = new TextBlock
                         {
                             Text = Framework.Lang.T("nativePanel.notLinked"),
-                            FontSize = 11,
-                            Foreground = (Brush)FindResource("BrushAccentText")
+                            FontSize = Services.ThemeTokens.FontSize(11),
                         }
+
                     };
                     titleRow.Children.Add(tag);
                 }
@@ -139,23 +137,23 @@ namespace SideDesk
                 infoPanel.Children.Add(new TextBlock
                 {
                     Text = client.Url,
-                    FontSize = 12,
-                    Foreground = (Brush)FindResource("BrushTextSec"),
+                    FontSize = Services.ThemeTokens.FontSize(12),
+
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxWidth = 450,
                     Margin = new Thickness(0, 4, 0, 0),
                     ToolTip = client.Url
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextSec"));
 
                 // 元数据行
                 var metaText = $"UniqID: {client.UniqId}  |  Tab ID: {(client.TabId?.ToString() ?? "N/A")}  |  {Framework.Lang.T("common.connectedAt")}: {client.ConnectedAt:HH:mm:ss}";
                 infoPanel.Children.Add(new TextBlock
                 {
                     Text = metaText,
-                    FontSize = 11,
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
+                    FontSize = Services.ThemeTokens.FontSize(11),
+
                     Margin = new Thickness(0, 4, 0, 0)
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMuted"));
 
                 Grid.SetColumn(infoPanel, 0);
                 grid.Children.Add(infoPanel);
@@ -168,11 +166,10 @@ namespace SideDesk
                     var closeBtn = new Button
                     {
                         Content = Framework.Lang.T("nativePanel.closeTab"),
-                        Style = (Style)FindResource("GhostButtonStyle"),
                         Padding = new Thickness(10, 5, 10, 5),
-                        FontSize = 12,
+                        FontSize = Services.ThemeTokens.FontSize(12),
                         Tag = client.Id
-                    };
+                    }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
                     closeBtn.Click += CloseTab_Click;
                     actionPanel.Children.Add(closeBtn);
                 }
@@ -181,7 +178,7 @@ namespace SideDesk
                     actionPanel.Children.Add(new TextBlock
                     {
                         Text = Framework.Lang.T("nativePanel.linked"),
-                        FontSize = 11,
+                        FontSize = Services.ThemeTokens.FontSize(11),
                         Foreground = new SolidColorBrush(Color.FromRgb(34, 197, 94)),
                         HorizontalAlignment = HorizontalAlignment.Right
                     });
