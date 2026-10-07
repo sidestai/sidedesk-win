@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { buildPermissionRequestEvent, parseAcpSessionUpdate } from "../src/sessions/acp.ts";
 import { buildUserFrame, parseClaudeSessionLine } from "../src/sessions/claude.ts";
 import {
   buildOpencodePromptBody,
@@ -79,6 +80,13 @@ test("注册表：批 2 引擎 pi / opencode 声明会话通道", () => {
   const oc = findAgent("opencode")!;
   assert.equal(oc.session?.kind, "opencode-http");
   assert.ok(oc.session!.args.includes("serve"));
+});
+
+test("注册表：批 3 引擎 dsh 声明 ACP 会话通道（promptBlocks=true）", () => {
+  const dsh = findAgent("dsh")!;
+  assert.equal(dsh.session?.kind, "acp");
+  assert.equal(dsh.session!.promptBlocks, true);
+  assert.ok(dsh.session!.args.includes("--profile acp"));
 });
 
 test("pi 事件解析：text_delta/thinking_delta 增量直上抛，噪声行返 null", () => {
@@ -199,14 +207,45 @@ test("opencode listen 端口解析 + prompt_async 请求体契约（parts 数组
   assert.equal(body.parts[0]!.text, "你好");
 });
 
-test("会话事件 kind 名单：七形态齐备（契约生成源）", () => {
+test("会话事件 kind 名单：八形态齐备（契约生成源，批 3 含 permission_request）", () => {
   assert.deepEqual([...SESSION_EVENT_KINDS], [
     "session_init",
     "text_delta",
     "thinking",
     "tool_call",
+    "permission_request",
     "done",
     "failed",
     "cancelled",
   ]);
+});
+
+test("ACP 会话事件解析：message_chunk→text_delta；thought_chunk→thinking；tool_call 显形", () => {
+  assert.deepEqual(
+    parseAcpSessionUpdate({ update: { sessionUpdate: "agent_message_chunk", content: { text: "你好" } } }),
+    { kind: "text_delta", arg: "你好" },
+  );
+  assert.deepEqual(
+    parseAcpSessionUpdate({ update: { sessionUpdate: "agent_thought_chunk", content: { text: "想想" } } }),
+    { kind: "thinking", arg: "想想" },
+  );
+  assert.deepEqual(
+    parseAcpSessionUpdate({ update: { sessionUpdate: "tool_call", title: "bash" } }),
+    { kind: "tool_call", arg: "bash" },
+  );
+  assert.equal(parseAcpSessionUpdate({ update: { sessionUpdate: "plan" } }), null);
+  assert.equal(parseAcpSessionUpdate({}), null);
+});
+
+test("ACP 权限请求事件构造：requestId + options 透传；缺 title 回落 toolCallId", () => {
+  const ev = buildPermissionRequestEvent("perm-1", {
+    toolCall: { title: "bash" },
+    options: [{ optionId: "allow-once", kind: "allow_once", name: "Allow once" }],
+  });
+  assert.equal(ev.kind, "permission_request");
+  assert.equal(ev.arg, "bash");
+  assert.equal(ev.requestId, "perm-1");
+  assert.equal(ev.options?.[0]?.optionId, "allow-once");
+  const fallback = buildPermissionRequestEvent("perm-2", { toolCall: { toolCallId: "tc-9" }, options: [] });
+  assert.equal(fallback.arg, "tc-9");
 });

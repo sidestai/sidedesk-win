@@ -143,6 +143,8 @@ export const AGENTS: AgentDef[] = [
     // command 用 dsh.cmd：通道解析只探 ch.command 一个名字（cliExes 的其余名字仅用于 isInstalled），
     // Windows 侧真实文件名带扩展名——写 dsh 会在 resolveDirs 里探 bin\dsh 落空退回裸 spawn（ENOENT 实测）
     channels: [{ kind: "acp", command: "dsh.cmd", args: "--profile acp", permission: "allow", promptBlocks: true }],
+    // 批 3：会话模式走前端权限确认（permission 字段只在 ChannelSpec，会话适配器上抛 permission_request 事件）
+    session: { kind: "acp", command: "dsh.cmd", args: "--profile acp", promptBlocks: true },
   },
 ];
 

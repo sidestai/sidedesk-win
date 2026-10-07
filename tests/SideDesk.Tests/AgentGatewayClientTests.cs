@@ -165,6 +165,50 @@ public class AgentGatewayClientTests
 
     }
 
+    [Fact]
+
+    public void 会话事件解析_permission_request带选项与requestId()
+
+    {
+
+        var payload = "{\"kind\":\"permission_request\",\"arg\":\"bash\",\"requestId\":\"perm-1\",\"options\":[{\"optionId\":\"allow-once\",\"kind\":\"allow_once\",\"name\":\"Allow once\"},{\"optionId\":\"allow-session\",\"kind\":\"allow_session\",\"name\":\"Allow session\"}]}";
+
+        var ev = AgentGatewayClient.ParseSessionEventLine("data: " + payload);
+
+        Assert.NotNull(ev);
+
+        Assert.Equal("permission_request", ev.Kind);
+
+        Assert.Equal("bash", ev.Arg);
+
+        Assert.Equal("perm-1", ev.RequestId);
+
+        Assert.NotNull(ev.Options);
+
+        Assert.Equal(2, ev.Options!.Count);
+
+        Assert.Equal("allow-once", ev.Options[0].OptionId);
+
+        Assert.Equal("Allow once", ev.Options[0].Name);
+
+    }
+
+    [Fact]
+
+    public void 会话事件解析_permission_request无选项时Options为null()
+
+    {
+
+        var ev = AgentGatewayClient.ParseSessionEventLine("data: {\"kind\":\"permission_request\",\"arg\":\"tool\",\"requestId\":\"r1\"}");
+
+        Assert.NotNull(ev);
+
+        Assert.Null(ev.Options);
+
+        Assert.Equal("r1", ev.RequestId);
+
+    }
+
 
 
     [Theory]

@@ -6,6 +6,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { AGENTS, findAgent, isInstalled } from "../registry.ts";
+import { createAcpSession } from "./acp.ts";
 import { createClaudeSession } from "./claude.ts";
 import { createOpencodeSession } from "./opencode.ts";
 import { createPiSession } from "./pi.ts";
@@ -30,7 +31,7 @@ export type CreateResult =
 
 const sessions = new Map<string, Session>();
 
-/** 适配器工厂表：SessionSpec.kind → 构造器（#363 批 2 挂 pi-rpc / opencode-http）。 */
+/** 适配器工厂表：SessionSpec.kind → 构造器（#363 批 2 挂 pi-rpc / opencode-http；批 3 挂 acp）。 */
 function createAdapter(spec: SessionSpec, cwd?: string): SessionAdapter {
   switch (spec.kind) {
     case "claude-stream-json":
@@ -39,6 +40,8 @@ function createAdapter(spec: SessionSpec, cwd?: string): SessionAdapter {
       return createPiSession(spec, cwd);
     case "opencode-http":
       return createOpencodeSession(spec, cwd);
+    case "acp":
+      return createAcpSession(spec, cwd);
   }
 }
 
@@ -85,6 +88,23 @@ export function disposeSession(id: string): boolean {
   s.adapter.dispose();
   wake(s);
   return true;
+}
+
+/** 应答权限请求（批 3 权限确认交互）：会话不存在返回 false（调用方映 404）。 */
+export function respondPermission(id: string, requestId: string, optionId: string | null): boolean {
+  const s = getSession(id);
+  if (s === undefined) return false;
+  s.adapter.respondPermission(requestId, optionId);
+  return true;
+}
+
+/** 列出全部存活会话（GET /sessions 用，会话列表/恢复 UI 数据源）。 */
+export function listSessions(): Array<{
+  id: string; engine: string; engineSessionId?: string; createdAt: number; busy: boolean;
+}> {
+  return [...sessions.values()]
+    .filter((s) => !s.disposed)
+    .map((s) => ({ id: s.id, engine: s.engine, engineSessionId: s.engineSessionId, createdAt: s.createdAt, busy: s.busy }));
 }
 
 function pushEvent(s: Session, ev: SessionEvent): void {

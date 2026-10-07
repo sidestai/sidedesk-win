@@ -175,6 +175,7 @@ export function createPiSession(spec: SessionSpec, cwd?: string): SessionAdapter
         finishTurn({ kind: "failed", arg: `stdin 写入失败：${String(err)}` });
       }
     },
+    respondPermission() { /* pi 权限走 --mode rpc 扩展自动应答，无会话内权限请求 */ },
     dispose() {
       if (disposed) return;
       onEvent({ kind: "cancelled" }); // 先上抛终态再落闩（emit 会拦 disposed 后的事件）

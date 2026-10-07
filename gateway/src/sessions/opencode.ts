@@ -213,6 +213,7 @@ export function createOpencodeSession(spec: SessionSpec, cwd?: string): SessionA
         }
       })();
     },
+    respondPermission() { /* opencode 权限走 serve 会话自身策略，无会话内权限请求 */ },
     dispose() {
       if (disposed) return;
       onEvent({ kind: "cancelled" }); // 先上抛终态再落闩

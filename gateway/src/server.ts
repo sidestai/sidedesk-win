@@ -11,7 +11,7 @@ import { runMcp } from "./channels/mcp.ts";
 import { assembleContext } from "./context/assembler.ts";
 import { readMaterials, recallMemory } from "./context/memory.ts";
 import { runChat, type ChatConfig } from "./chat/chat.ts";
-import { createSession, disposeSession, getSession, promptSession, sessionEngines, type Session } from "./sessions/manager.ts";
+import { createSession, disposeSession, getSession, listSessions, promptSession, respondPermission, sessionEngines, type Session } from "./sessions/manager.ts";
 
 /**
  * 网关 HTTP 服务（零依赖，node:http）：
@@ -205,6 +205,11 @@ const server = createServer(async (req, res) => {
       return;
     }
     // ---------- 交互会话 API（#363，与 /dispatch 并存：一次性任务链路不动） ----------
+    if (req.method === "GET" && url === "/sessions") {
+      // 会话列表（批 3）：会话持久化/恢复 UI 数据源
+      json(res, 200, { sessions: listSessions() });
+      return;
+    }
     if (req.method === "POST" && url === "/sessions") {
       const body = JSON.parse((await readBody(req)) || "{}") as { engine?: string; cwd?: string };
       if (typeof body.engine !== "string" || body.engine.length === 0) {
@@ -220,7 +225,7 @@ const server = createServer(async (req, res) => {
       json(res, 200, { sessionId: r.session.id, engine: r.session.engine });
       return;
     }
-    const sessMatch = /^\/sessions\/([\w-]+)(\/prompt|\/events)?$/.exec(url);
+    const sessMatch = /^\/sessions\/([\w-]+)(\/prompt|\/events|\/permission)?$/.exec(url);
     if (sessMatch !== null) {
       const id = sessMatch[1]!;
       const sub = sessMatch[2] ?? "";
@@ -233,6 +238,18 @@ const server = createServer(async (req, res) => {
         const r = promptSession(id, body.text);
         if (r === "not_found") json(res, 404, { error: "session not found" });
         else if (r === "busy") json(res, 409, { error: "turn in progress" });
+        else json(res, 200, { ok: true });
+        return;
+      }
+      if (req.method === "POST" && sub === "/permission") {
+        // 权限确认应答（批 3）：{ requestId, optionId|null }——null = 用户取消
+        const body = JSON.parse((await readBody(req)) || "{}") as { requestId?: string; optionId?: string | null };
+        if (typeof body.requestId !== "string" || body.requestId.length === 0) {
+          json(res, 400, { error: "requestId required" });
+          return;
+        }
+        const ok = respondPermission(id, body.requestId, body.optionId ?? null);
+        if (!ok) json(res, 404, { error: "session not found" });
         else json(res, 200, { ok: true });
         return;
       }

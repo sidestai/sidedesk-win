@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1876 |
-| en | 1876 |
-| de | 1876 |
-| es | 1876 |
-| fr | 1876 |
-| it | 1876 |
-| ja | 1876 |
-| ko | 1876 |
-| pl | 1876 |
-| pt-BR | 1876 |
-| ru | 1876 |
-| tr | 1876 |
-| zh-TW | 1876 |
-| keymap 语义键(唯一) | 1876 |
+| zh-CN | 1880 |
+| en | 1880 |
+| de | 1880 |
+| es | 1880 |
+| fr | 1880 |
+| it | 1880 |
+| ja | 1880 |
+| ko | 1880 |
+| pl | 1880 |
+| pt-BR | 1880 |
+| ru | 1880 |
+| tr | 1880 |
+| zh-TW | 1880 |
+| keymap 语义键(唯一) | 1880 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 145）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 147）
 
-### INFO（145）
+### INFO（147）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -35,6 +35,8 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeKeys
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typePaste
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeScript
+- [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentNoSessions
+- [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentSessions
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep

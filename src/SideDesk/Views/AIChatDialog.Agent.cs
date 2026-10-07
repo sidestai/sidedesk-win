@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using SideDesk.Services.AgentGateway;
 
 namespace SideDesk;
@@ -150,6 +151,12 @@ public partial class AIChatDialog
                 _agentStreamText = "";
                 AddMessage("system", Framework.Lang.TF("aiChat.agentToolCall", ev.Arg ?? "tool"));
                 break;
+            case "permission_request":
+                // 权限确认条（批 3）：展示工具名 + 选项按钮，用户点击后应答
+                _agentStreamMsg = null;
+                _agentStreamText = "";
+                ShowPermissionRequest(ev);
+                break;
             case "done":
                 // 引擎只给最终结果而未流式时兜底成一条完整气泡
                 if (_agentStreamMsg == null && !string.IsNullOrEmpty(ev.Arg))
@@ -175,6 +182,57 @@ public partial class AIChatDialog
         if (_agentStreamMsg == null) return;   // 对话框已关闭
         _agentStreamText += delta;
         UpdateMessage(_agentStreamMsg, _agentStreamText);
+    }
+
+    /// <summary>权限确认条（批 3）：工具名 + 选项按钮（含拒绝），点击后应答并移除该条。</summary>
+    private void ShowPermissionRequest(AgentGatewayClient.SessionEvent ev)
+    {
+        if (_chatStack is not { } chatStack || _agentSessionId is not { } sid) return;
+        var toolName = ev.Arg ?? "tool";
+        var requestId = ev.RequestId ?? "";
+        if (requestId.Length == 0) return;
+
+        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 4), HorizontalAlignment = HorizontalAlignment.Center };
+        panel.Children.Add(new TextBlock
+        {
+            Text = Framework.Lang.TF("aiChat.agentPermissionTitle", toolName),
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 360,
+        });
+        var btnRow = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
+
+        // 引擎选项（optionId 非空的才可点击）
+        var options = ev.Options ?? new System.Collections.Generic.List<AgentGatewayClient.PermissionOptionInfo>();
+        foreach (var opt in options)
+        {
+            if (opt.OptionId is not { Length: > 0 } optionId) continue;
+            var label = string.IsNullOrEmpty(opt.Name) ? optionId : opt.Name!;
+            var btn = new Button { Content = label, Margin = new Thickness(4, 0, 0, 0), MinWidth = 80 };
+            btn.Click += async (_, _) =>
+            {
+                btnRow.IsEnabled = false;
+                await AgentGatewayClient.RespondPermissionAsync(sid, requestId, optionId);
+                chatStack.Children.Remove(panel);
+            };
+            btnRow.Children.Add(btn);
+        }
+        // 拒绝按钮（optionId = null → 引擎侧 cancelled）
+        var rejectBtn = new Button
+        {
+            Content = Framework.Lang.T("aiChat.agentPermissionReject"),
+            Margin = new Thickness(4, 0, 0, 0),
+            MinWidth = 80,
+        };
+        rejectBtn.Click += async (_, _) =>
+        {
+            btnRow.IsEnabled = false;
+            await AgentGatewayClient.RespondPermissionAsync(sid, requestId, null);
+            chatStack.Children.Remove(panel);
+        };
+        btnRow.Children.Add(rejectBtn);
+        panel.Children.Add(btnRow);
+        chatStack.Children.Add(panel);
+        _chatScrollViewer?.ScrollToBottom();
     }
 
     /// <summary>回合终态复位输入区（与 SendMessageCore 的 finally 同一形状）。</summary>

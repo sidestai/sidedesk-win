@@ -19,13 +19,20 @@ namespace SideDesk.Services.AgentGateway;
 public static partial class AgentGatewayClient
 {
     /// <summary>会话事件（与 gateway/src/sessions/types.ts 的 SessionEvent 一一对应）。</summary>
-    public sealed record SessionEvent(string Kind, string? Arg, double? Seconds, int Turns = 0);
+    public sealed record SessionEvent(string Kind, string? Arg, double? Seconds, int Turns = 0,
+        List<PermissionOptionInfo>? Options = null, string? RequestId = null);
+
+    /// <summary>权限选项（permission_request 事件的 Options 清单元素）。</summary>
+    public sealed record PermissionOptionInfo(string? OptionId, string? Kind, string? Name);
 
     /// <summary>会话创建结果：失败时 Error 为边车结构化原因码（unknown_engine / no_session_support / engine_not_installed）。</summary>
     public sealed record CreateSessionResult(bool Ok, string? SessionId, string? Error);
 
     /// <summary>支持交互会话的引擎（/health 的 sessionEngines 字段，引擎选择器数据源）。</summary>
     public sealed record SessionEngineInfo(string Id, string DisplayName);
+
+    /// <summary>会话列表条目（GET /sessions，批 3 会话恢复 UI 数据源）。</summary>
+    public sealed record SessionListInfo(string Id, string Engine, string? EngineSessionId, long CreatedAt, bool Busy);
 
     /// <summary>探测已安装且支持会话的引擎；边车不可用返回 null（与 EnsureSidecarAsync 分工：只读探测不拉起）。</summary>
     public static async Task<List<SessionEngineInfo>?> GetSessionEnginesAsync(CancellationToken ct = default)
@@ -152,6 +159,55 @@ public static partial class AgentGatewayClient
         }
     }
 
+    /// <summary>应答权限请求（批 3 权限确认交互）；optionId=null 表示用户取消。失败仅记日志（信任适配器侧幂等）。</summary>
+    public static async Task RespondPermissionAsync(string sessionId, string requestId, string? optionId)
+    {
+        try
+        {
+            using var content = new StringContent(
+                JsonSerializer.Serialize(new Dictionary<string, object?> { ["requestId"] = requestId, ["optionId"] = optionId }),
+                Encoding.UTF8, "application/json");
+            using var resp = await Http.PostAsync($"/sessions/{sessionId}/permission", content);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Info("[AgentGateway] 权限应答失败（忽略）: " + ex.Message);
+        }
+    }
+
+    /// <summary>获取会话列表（批 3 会话恢复 UI）；边车不可用返回 null。</summary>
+    public static async Task<List<SessionListInfo>?> ListSessionsAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            if (!await EnsureSidecarAsync()) return null;
+            using var resp = await Http.GetAsync("/sessions", ct);
+            resp.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+            var list = new List<SessionListInfo>();
+            if (doc.RootElement.TryGetProperty("sessions", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var e in arr.EnumerateArray())
+                {
+                    if (e.ValueKind != JsonValueKind.Object) continue;
+                    var id = e.TryGetProperty("id", out var idProp) ? idProp.GetString() : null;
+                    var engine = e.TryGetProperty("engine", out var engProp) ? engProp.GetString() : null;
+                    if (id == null || engine == null) continue;
+                    list.Add(new SessionListInfo(id, engine,
+                        e.TryGetProperty("engineSessionId", out var es) ? es.GetString() : null,
+                        e.TryGetProperty("createdAt", out var ca) && ca.TryGetInt64(out var cat) ? cat : 0,
+                        e.TryGetProperty("busy", out var b) && b.GetBoolean()));
+                }
+            }
+            return list;
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Info("[AgentGateway] 会话列表查询失败: " + ex.Message);
+            return null;
+        }
+    }
+
     /// <summary>SSE 行 → 会话事件（internal 供单测；非事件行/未知 kind 返回 null）。</summary>
     internal static SessionEvent? ParseSessionEventLine(string line)
     {
@@ -165,8 +221,26 @@ public static partial class AgentGatewayClient
             return new SessionEvent(kind,
                 e.TryGetProperty("arg", out var a) ? a.GetString() : null,
                 e.TryGetProperty("seconds", out var s) && s.TryGetDouble(out var sec) ? sec : null,
-                e.TryGetProperty("turns", out var t) && t.TryGetInt32(out var tn) ? tn : 0);
+                e.TryGetProperty("turns", out var t) && t.TryGetInt32(out var tn) ? tn : 0,
+                ParsePermissionOptions(e),
+                e.TryGetProperty("requestId", out var rid) ? rid.GetString() : null);
         }
         catch { return null; }
+    }
+
+    /// <summary>解析 permission_request 的 options[] 清单；非数组/缺失返回 null。</summary>
+    private static List<PermissionOptionInfo>? ParsePermissionOptions(JsonElement e)
+    {
+        if (!e.TryGetProperty("options", out var arr) || arr.ValueKind != JsonValueKind.Array) return null;
+        var list = new List<PermissionOptionInfo>();
+        foreach (var o in arr.EnumerateArray())
+        {
+            if (o.ValueKind != JsonValueKind.Object) continue;
+            list.Add(new PermissionOptionInfo(
+                o.TryGetProperty("optionId", out var oid) ? oid.GetString() : null,
+                o.TryGetProperty("kind", out var knd) ? knd.GetString() : null,
+                o.TryGetProperty("name", out var nm) ? nm.GetString() : null));
+        }
+        return list.Count > 0 ? list : null;
     }
 }
