@@ -138,8 +138,8 @@ public static partial class MarkdownFlowRenderer
             FontSize = size,
             FontWeight = level <= 3 ? FontWeights.Bold : FontWeights.SemiBold,
             Foreground = ctx.FgBrush,
-            // 紧凑面（编辑器）收紧标题上下边距，与正文行距一致（issue #356「行距再近 20%」）
-            Margin = new Thickness(0, level <= 2 ? (ctx.Compact ? 6 : 10) : (ctx.Compact ? 3 : 6), 0, ctx.Compact ? 2 : 4),
+            // 标题上下边距收紧，与正文行距一致（issue #356「行距再近 20%」；预览/编辑已同口径，不再区分）
+            Margin = new Thickness(0, level <= 2 ? 6 : 3, 0, 2),
             Tag = new FlowBlockMeta("h", Level: level),
         };
         AppendInlines(h.Inline, p.Inlines, ctx);
@@ -150,9 +150,10 @@ public static partial class MarkdownFlowRenderer
     {
         var para = new Paragraph
         {
-            // 紧凑面（编辑器/黄便签）段落下边距 6→2：中文字体自然行距（ascent+descent≈1.32em，无 lineGap）
+            // 段落下边距 2：中文字体自然行距（ascent+descent≈1.32em，无 lineGap）
             // 已无法再压（压小会裁字），故走「收紧段间距」这条安全路径实现行间更近（issue #356）。
-            Margin = new Thickness(0, 0, 0, ctx.Compact ? 2 : 6),
+            // 预览/编辑同为编辑面后全口径统一紧凑（2026-10 用户定稿），不再保留旧预览松散值 6。
+            Margin = new Thickness(0, 0, 0, 2),
             Foreground = ctx.FgBrush,
         };
         // 段首字面字形先走归一（命中则已把剩余内联渲染完）
@@ -230,7 +231,7 @@ public static partial class MarkdownFlowRenderer
 
         var wpfList = new List
         {
-            Margin = new Thickness(0, ctx.Compact ? 1 : 2, 0, ctx.Compact ? 2 : 6),
+            Margin = new Thickness(0, 1, 0, 2),
             Padding = isTask ? new Thickness(0) : new Thickness(20, 0, 0, 0),
             Foreground = ctx.FgBrush,
         };
@@ -242,7 +243,7 @@ public static partial class MarkdownFlowRenderer
         foreach (var item in list)
         {
             if (item is not ContainerBlock itemContainer) continue;
-            var li = new ListItem { Margin = new Thickness(0, ctx.Compact ? 0 : 1, 0, ctx.Compact ? 0 : 1) };
+            var li = new ListItem { Margin = new Thickness(0) };
             foreach (var child in itemContainer)
                 AppendBlock(child, li.Blocks, ctx);
             wpfList.ListItems.Add(li);
@@ -387,9 +388,8 @@ internal sealed class RenderContext
     public SolidColorBrush? CodeBgBrush;
     public SolidColorBrush? TableHeadBrush;
 
-    /// <summary>紧凑排版（宿主自定面，如黄便签编辑器）：块间距收紧（issue #356「行距再近 20%」）。
-    /// 仅编辑器路径为 true，#349 只读预览（foregroundKey=null）保持原松散行距。</summary>
-    public bool Compact;
+    // 行距口径全局面统一紧凑（issue #356 起编辑器先行，2026-10 用户定稿预览/编辑同为编辑面不再区分），
+    // 故不再设 Compact 标志：块间距只有一份紧凑值（见 MakeParagraph / MakeHeading / MakeList）。
 
     /// <summary>折叠块捕获（<see cref="DetailsBlock.Extract"/> 填）；占位符段落据此还原。</summary>
     public List<DetailsCapture> Details = new();
@@ -411,7 +411,6 @@ internal sealed class RenderContext
             MutedBrush = custom ? fg : Resolve("BrushTextMuted"),
             AccentBrush = Resolve("BrushAccent"),
             BorderBrush = Resolve("BrushBorder"),
-            Compact = custom,   // 宿主自定面（编辑器）走紧凑行距；只读预览不受影响
         };
         if (custom) return ctx;   // 宿主自定面：代码块/表头不铺主题底色，避免浅面深底
         // 代码块/表头底色按底色混出来（与旧 --sd-code-bg / --sd-table-head 同算式）

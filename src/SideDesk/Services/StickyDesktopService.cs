@@ -39,6 +39,7 @@ public static class StickyDesktopService
         public Action Unpinned = static () => { };  // 用户关窗 → 通知宿主取消钉选
         public DispatcherTimer? SaveTimer;
         public bool SuppressText;                    // 程序回填文本时抑制 TextChanged（防误标脏）
+        public TextBlock? Title;                     // 顶栏左侧实时标题（取正文第一行）
     }
 
     private static readonly Dictionary<string, Entry> _open = new();
@@ -69,6 +70,7 @@ public static class StickyDesktopService
                 exist.Editor.Load(content, note.Id);
                 exist.LastContent = content;
                 exist.SuppressText = false;
+                UpdateTitle(exist);          // 内容在他处被改 → 同步刷新顶栏标题
             }
             return;
         }
@@ -146,6 +148,17 @@ public static class StickyDesktopService
             if (IsWithinButton(e.OriginalSource as DependencyObject)) return;   // 点在按钮上不拖动
             if (e.LeftButton == MouseButtonState.Pressed) { try { win.DragMove(); } catch { } }
         };
+        // === 顶栏左侧：实时标题（取正文第一行；随编辑更新，右侧留白避开按钮组）===
+        var titleText = new TextBlock
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 108, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            FontSize = Framework.AppSettings.Instance.FS(12),
+        };
+        titleText.SetResourceReference(TextBlock.ForegroundProperty, "BrushStickyNoteText");
+        topBar.Children.Add(titleText);
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -176,14 +189,16 @@ public static class StickyDesktopService
         root.Child = grid;
         win.Content = root;
 
-        var entry = new Entry { Window = win, Editor = editor, Note = note, LastContent = note.Content ?? "", Persist = persist ?? (() => { }), Unpinned = unpinned ?? (() => { }) };
+        var entry = new Entry { Window = win, Editor = editor, Note = note, LastContent = note.Content ?? "", Persist = persist ?? (() => { }), Unpinned = unpinned ?? (() => { }), Title = titleText };
         _open[id] = entry;
+        UpdateTitle(entry);          // 初始标题
 
         editor.TextChanged += (_, _) =>
         {
             if (entry.SuppressText) return;
             entry.Note.Content = editor.GetMarkdown();   // 数据即时同步（Markdown 存储口径）
             entry.LastContent = entry.Note.Content;
+            UpdateTitle(entry);                          // 正文改动 → 标题实时跟随
             ScheduleSave(entry);
         };
         win.PreviewKeyDown += (_, e) =>
@@ -242,6 +257,28 @@ public static class StickyDesktopService
         btn.MouseEnter += (_, _) => btn.SetResourceReference(Control.BackgroundProperty, "BrushStickyNoteBorder");
         btn.MouseLeave += (_, _) => btn.Background = Brushes.Transparent;
         return btn;
+    }
+
+    /// <summary>刷新顶栏标题：取正文纯文本第一行（剥离 Markdown 块前缀与强调符号）；空则回退为「便签」。</summary>
+    private static void UpdateTitle(Entry e)
+    {
+        if (e.Title == null) return;
+        try { e.Title.Text = ExtractTitle(e.Editor.PlainText); } catch { }   // 静默: 标题刷新失败不影响编辑主流程，下次输入会重试
+    }
+
+    /// <summary>从纯文本提取标题：取第一行并清理常见 Markdown 语法标记（纯函数，可单测）。</summary>
+    internal static string ExtractTitle(string? plain)
+    {
+        string fallback = Framework.Lang.T("common.stickyNotes");
+        if (string.IsNullOrWhiteSpace(plain)) return fallback;
+
+        // FlowDocument 段落分隔可能是 \r\n / \u2028 / \u2029，统一按第一行取
+        var line = plain.Split(new[] { '\r', '\n', '\u2028', '\u2029' }, StringSplitOptions.None)[0].Trim();
+        // 剥离块前缀：# 标题、> 引用、- * + 无序、1. / 1) 有序、[ ] / [x] 任务列表
+        line = System.Text.RegularExpressions.Regex.Replace(line, @"^(#{1,6}\s*|>\s*|[-*+]\s+|\d+[.)]\s+|\[[ xX]\]\s*)", "");
+        // 去掉首尾残留的强调符号（** * __ _ ~~）
+        line = line.Trim().Trim('*', '_', '~').Trim();
+        return string.IsNullOrWhiteSpace(line) ? fallback : line;
     }
 
     /// <summary>刷新图钉按钮视觉：置顶＝实色，取消置顶＝半透明；tooltip 随之切换。</summary>
