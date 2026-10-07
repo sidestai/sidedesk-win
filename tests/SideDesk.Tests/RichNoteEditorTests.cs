@@ -181,8 +181,14 @@ public class RichNoteEditorTests
         Assert.NotNull(expanded);
         Assert.Single(expanded!);
 
-        // 关闭搜索 → 还原收起态，且内容不丢 / 不误存为 open
+        // 命中项高亮已施加（_highlighted 与命中同数）
+        var highlighted = GetField(ed, "_highlighted") as IList;
+        Assert.NotNull(highlighted);
+        Assert.Single(highlighted!);
+
+        // 关闭搜索 → 还原收起态，且内容不丢 / 不误存为 open；高亮清除
         ed.SearchVisible = false;
+        Assert.Empty((System.Collections.IEnumerable)GetField(ed, "_highlighted")!);
         var md = ed.GetMarkdown();
         Assert.Contains("隐藏正文XYZ", md);
         Assert.Contains("<details>", md);

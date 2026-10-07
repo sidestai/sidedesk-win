@@ -30,7 +30,7 @@ namespace SideDesk.Controls;
 /// （黄便签传 BrushStickyNoteText/BG，深色编辑器传 BrushTextMain/BrushInputBG）；字号走 <see cref="UiTokens.Font"/>、
 /// 圆角走 <see cref="ThemeTokens.Radius"/>、图标走 <see cref="UiIcons"/>（矢量，红线 10 禁 emoji）。本文件不写死颜色 / 字号 / 圆角字面量。</para>
 /// </summary>
-public class RichNoteEditor : Grid
+public partial class RichNoteEditor : Grid
 {
     /// <summary>图片最大显示宽度（与 <c>MarkdownFlowRenderer</c> 同值；等比缩放，避免撑破窄便签。数值非门禁扫描项）。</summary>
     private const double ImageMaxWidth = 300;
@@ -44,12 +44,6 @@ public class RichNoteEditor : Grid
     private Button? _boldBtn;
     private Button? _imageBtn;
     private Button? _collapseBtn;
-    private TextBox? _searchInput;
-    private TextBlock? _searchCount;
-    private ScrollViewer? _rtbScroller;
-    private readonly List<TextRange> _matches = new();   // 当前查询命中的区间（选区定位用，不改文档）
-    private int _matchIndex = -1;                         // 当前定位到第几个命中
-    private readonly List<Section> _searchExpanded = new();   // 为搜索而展开的折叠块（搜索结束还原，不污染原展开态 / 不落盘）
     private string _noteId = string.Empty;
     private bool _suppress;   // 程序回填文档时抑制 TextChanged（防误标脏）
 
@@ -128,6 +122,7 @@ public class RichNoteEditor : Grid
         if (_searchInput != null && _searchInput.Text.Length > 0) _searchInput.Text = string.Empty;
         _matches.Clear();
         _matchIndex = -1;
+        _highlighted.Clear();   // 旧文档的命中区间已失效，直接弃（不对其施加清除）
         _searchExpanded.Clear();
         UpdateSearchCount();
         RefreshToolState();
@@ -170,7 +165,7 @@ public class RichNoteEditor : Grid
         {
             _searchRow.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             if (value) { _searchInput?.Focus(); _searchInput?.SelectAll(); }
-            else { _matches.Clear(); _matchIndex = -1; RestoreCollapsedSearchBlocks(); UpdateSearchCount(); }
+            else { _matches.Clear(); _matchIndex = -1; SetHighlights(false); RestoreCollapsedSearchBlocks(); UpdateSearchCount(); }
         }
     }
 
@@ -352,260 +347,8 @@ public class RichNoteEditor : Grid
         }
     }
 
-    // ------------------------------------------------------------------
-    // 窗内搜索（Ctrl+F）：输入框 + 上/下一个，选区定位到命中处（不改文档，纯选区高亮）
-    // ------------------------------------------------------------------
-    private Grid BuildSearchRow(string foregroundKey)
-    {
-        var row = new Grid { Margin = new Thickness(6, 2, 6, 2), Visibility = Visibility.Collapsed };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });   // 输入框
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                        // 计数 n/m
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                        // 上一个
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                        // 下一个
-
-        _searchInput = new TextBox
-        {
-            Height = 22,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(4, 0, 4, 0),
-            FontSize = UiTokens.Font("body", 12),
-            ToolTip = Framework.Lang.T("common.search"),
-        };
-        _searchInput.SetResourceReference(Control.BackgroundProperty, _fieldBgKey);
-        _searchInput.SetResourceReference(Control.BorderBrushProperty, _fieldBorderKey);
-        _searchInput.SetResourceReference(Control.ForegroundProperty, foregroundKey);
-        _searchInput.SetResourceReference(TextBox.CaretBrushProperty, foregroundKey);
-        _searchInput.TextChanged += (_, _) => RunSearch();
-        _searchInput.PreviewKeyDown += OnSearchKeyDown;
-        Grid.SetColumn(_searchInput, 0);
-        row.Children.Add(_searchInput);
-
-        _searchCount = new TextBlock
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(6, 0, 4, 0),
-            FontSize = UiTokens.Font("caption", 11),
-        };
-        _searchCount.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
-        Grid.SetColumn(_searchCount, 1);
-        row.Children.Add(_searchCount);
-
-        var prev = BuildToolButton("triangleUp", Framework.Lang.T("common.findPrevious"), (_, _) => FindPrev());
-        Grid.SetColumn(prev, 2);
-        row.Children.Add(prev);
-        var next = BuildToolButton("triangleDown", Framework.Lang.T("common.findNext"), (_, _) => FindNext());
-        Grid.SetColumn(next, 3);
-        row.Children.Add(next);
-        return row;
-    }
-
-    private void OnSearchKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift) FindPrev(); else FindNext();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape) { SearchVisible = false; FocusEditor(); e.Handled = true; }
-    }
-
-    /// <summary>重算当前查询的全部命中（大小写不敏感）并定位到第一个；查询为空则清空。
-    /// 支持折叠块内搜索：搜索期间展开全部折叠块（否则其正文已摘出可视树、扫不到也无法选中 / 滚动定位），
-    /// 命中所在块保持展开并高亮；查询清空 / 关闭搜索时还原展开态。</summary>
-    private void RunSearch()
-    {
-        _matches.Clear();
-        _matchIndex = -1;
-        var q = _searchInput?.Text ?? string.Empty;
-        if (q.Length == 0)
-        {
-            RestoreCollapsedSearchBlocks();   // 清空查询：还原为搜索而展开的折叠块
-        }
-        else
-        {
-            EnsureAllDetailsExpanded();       // 幂等：仅展开当前收起的，避免逐键闪烁
-            _matches.AddRange(FindMatches(q));
-        }
-        UpdateSearchCount();
-        if (_matches.Count > 0) { _matchIndex = 0; SelectMatch(); }
-    }
-
-    /// <summary>在文档里查找 <paramref name="q"/> 的全部命中（大小写不敏感、不重叠），返回选区区间（不改文档）。</summary>
-    private List<TextRange> FindMatches(string q)
-    {
-        var result = new List<TextRange>();
-        if (string.IsNullOrEmpty(q) || _rtb.Document == null) return result;
-        var (text, starts) = FlattenDocument();
-        int from = 0;
-        while (from <= text.Length - q.Length)
-        {
-            int idx = text.IndexOf(q, from, StringComparison.OrdinalIgnoreCase);
-            if (idx < 0) break;
-            var start = starts[idx];
-            var end = idx + q.Length < starts.Count ? starts[idx + q.Length] : _rtb.Document.ContentEnd;
-            result.Add(new TextRange(start, end));
-            from = idx + q.Length;   // 不重叠命中
-        }
-        return result;
-    }
-
-    /// <summary>搜索期间展开全部折叠块（含嵌套，迭代到稳定）。幂等：只展开当前收起的，已展开的不再触碰（避免逐键闪烁）。
-    /// 展开是结构变更→抑制 TextChanged（搜索不应标脏 / 触发落盘）；本次展开的块记入 <see cref="_searchExpanded"/> 供搜索结束时还原。</summary>
-    private void EnsureAllDetailsExpanded()
-    {
-        var doc = _rtb.Document;
-        if (doc == null) return;
-        var prev = _suppress; _suppress = true;
-        try
-        {
-            var changed = true;
-            while (changed)
-            {
-                changed = false;
-                var visible = new List<Section>();
-                CollectDetailsSections(doc.Blocks, visible);
-                foreach (var s in visible)
-                {
-                    if (s.Tag is DetailsState st && !st.Open)
-                    {
-                        DetailsBlock.Toggle(s);   // 展开：把 Hidden 正文插回 Section
-                        if (!_searchExpanded.Contains(s)) _searchExpanded.Add(s);
-                        changed = true;
-                    }
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Warn("StickyMarkdown", $"搜索展开折叠块失败: {ex.Message}");
-        }
-        finally { _suppress = prev; }
-    }
-
-    /// <summary>把为搜索而展开的折叠块收回（还原搜索前的展开态）；抑制 TextChanged。</summary>
-    private void RestoreCollapsedSearchBlocks()
-    {
-        if (_searchExpanded.Count == 0) return;
-        var prev = _suppress; _suppress = true;
-        try
-        {
-            foreach (var s in _searchExpanded)
-            {
-                try { if (s.Tag is DetailsState st && st.Open) DetailsBlock.Toggle(s); }   // 收回
-                catch { }
-            }
-        }
-        finally { _suppress = prev; }
-        _searchExpanded.Clear();
-    }
-
-    /// <summary>递归收集文档中全部折叠块 Section（含列表 / 表格 / 嵌套 Section 内的）。</summary>
-    private static void CollectDetailsSections(BlockCollection blocks, List<Section> result)
-    {
-        foreach (var b in blocks)
-        {
-            switch (b)
-            {
-                case Section sec:
-                    if (sec.Tag is DetailsState) result.Add(sec);
-                    CollectDetailsSections(sec.Blocks, result);   // 展开后可见子块（含嵌套 details）
-                    break;
-                case System.Windows.Documents.List list:
-                    foreach (var li in list.ListItems) CollectDetailsSections(li.Blocks, result);
-                    break;
-                case System.Windows.Documents.Table table:
-                    foreach (var rg in table.RowGroups)
-                        foreach (var row in rg.Rows)
-                            foreach (var cell in row.Cells)
-                                CollectDetailsSections(cell.Blocks, result);
-                    break;
-            }
-        }
-    }
-
-    /// <summary>把文档展平为「纯文本 + 每字符起始 TextPointer」，供精确回映命中区间（跳过图片等非文本元素，段落标记不计入）。</summary>
-    private (string Text, List<TextPointer> Starts) FlattenDocument()
-    {
-        var sb = new StringBuilder();
-        var starts = new List<TextPointer>();
-        var doc = _rtb.Document;
-        var end = doc.ContentEnd;
-        var pos = doc.ContentStart;
-        while (pos != null && pos.CompareTo(end) < 0)
-        {
-            var run = pos.GetTextInRun(LogicalDirection.Forward);
-            if (!string.IsNullOrEmpty(run))
-            {
-                for (int i = 0; i < run.Length; i++)
-                {
-                    var p = pos.GetPositionAtOffset(i, LogicalDirection.Forward);
-                    if (p == null) break;
-                    sb.Append(run[i]);
-                    starts.Add(p);
-                }
-                var adv = pos.GetPositionAtOffset(run.Length, LogicalDirection.Forward);
-                if (adv == null) break;
-                pos = adv;
-            }
-            else
-            {
-                var next = pos.GetNextContextPosition(LogicalDirection.Forward);
-                if (next == null) break;
-                pos = next;
-            }
-        }
-        return (sb.ToString(), starts);
-    }
-
-    private void FindNext()
-    {
-        if (_matches.Count == 0) return;
-        _matchIndex = (_matchIndex + 1) % _matches.Count;
-        SelectMatch();
-    }
-
-    private void FindPrev()
-    {
-        if (_matches.Count == 0) return;
-        _matchIndex = (_matchIndex - 1 + _matches.Count) % _matches.Count;
-        SelectMatch();
-    }
-
-    private void SelectMatch()
-    {
-        if (_matchIndex < 0 || _matchIndex >= _matches.Count) { UpdateSearchCount(); return; }
-        try
-        {
-            var r = _matches[_matchIndex];
-            _rtb.Selection.Select(r.Start, r.End);   // 选区即高亮（不夺输入框焦点，故为非活动灰底）
-            ScrollMatchIntoView(r);
-        }
-        catch { /* 文档已变、指针失效：下次输入会重算 */ }
-        UpdateSearchCount();
-    }
-
-    private void ScrollMatchIntoView(TextRange range)
-    {
-        try
-        {
-            if (_rtbScroller == null) _rtbScroller = _rtb.Template?.FindName("PART_ContentHost", _rtb) as ScrollViewer;
-            if (_rtbScroller == null) return;
-            var rect = range.Start.GetCharacterRect(LogicalDirection.Forward);
-            var target = _rtbScroller.VerticalOffset + rect.Y - _rtbScroller.ViewportHeight / 2;
-            _rtbScroller.ScrollToVerticalOffset(Math.Max(0, target));
-        }
-        catch { }
-    }
-
-    private void UpdateSearchCount()
-    {
-        if (_searchCount == null) return;
-        var q = _searchInput?.Text ?? string.Empty;
-        _searchCount.Text = q.Length == 0 ? string.Empty
-            : _matches.Count == 0 ? Framework.Lang.T("common.noMatches")
-            : (_matchIndex + 1) + "/" + _matches.Count;
-    }
+    // 窗内搜索（Ctrl+F）：搜索条构建 / 查询 / 命中高亮 / 跳转 / 折叠块展开还原，
+    // 均在 partial 分片 RichNoteEditor.Search.cs（控单文件体量，UI 解耦门禁）。
 
     // ------------------------------------------------------------------
     // 图片：工具条选取 / 粘贴 / 拖入 → 落盘 + 插入 Image 容器
