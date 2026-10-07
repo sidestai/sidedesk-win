@@ -141,7 +141,10 @@ internal static class DetailsBlock
         return section;
     }
 
-    /// <summary>切换展开 / 折叠：摘出或插回正文块，并把三角换向。</summary>
+    /// <summary>切换展开 / 折叠：摘出或插回正文块，并把三角换向。
+    /// 正文在「Section（展开）」与 <see cref="DetailsState.Hidden"/>（折叠）两处<b>互斥且各仅一份</b>；
+    /// 搜索自动展开/还原、三角点击、宿主重载（Open 刷新再 Load）等多路交错曾让同一批块残留在两处
+    /// （正文逐次复制）或先 Clear 后插回失败（正文丢失），故这里做成自愈：换容器前先清空目标并防御性摘除旧父。</summary>
     public static void Toggle(Section section)
     {
         if (section.Tag is not DetailsState state) return;
@@ -150,16 +153,35 @@ internal static class DetailsBlock
             var toHide = new List<Block>();
             foreach (var b in section.Blocks)
                 if (!ReferenceEquals(b, state.Summary)) toHide.Add(b);
-            foreach (var b in toHide) { section.Blocks.Remove(b); state.Hidden.Add(b); }
+            foreach (var b in toHide) section.Blocks.Remove(b);
+            state.Hidden.Clear();          // 先清空：避免历史残留与本次正文叠加成多份
+            state.Hidden.AddRange(toHide);
             state.Open = false;
         }
         else
         {
-            foreach (var b in state.Hidden) section.Blocks.Add(b);
-            state.Hidden.Clear();
+            var toShow = state.Hidden.ToList();
+            state.Hidden.Clear();          // 先摘账再插回：即便插回中途异常也不至于两处都持有/都丢失
+            foreach (var b in toShow)
+            {
+                Detach(b);                 // 防御：块若仍挂在别处（历史脏状态）先摘除，否则 Add 抛异常丢正文
+                section.Blocks.Add(b);
+            }
             state.Open = true;
         }
         if (state.Triangle != null) state.Triangle.Data = state.Open ? TriDown : TriRight;
+    }
+
+    /// <summary>把块从其当前父容器摘除（无父则不动）：保证块插入新容器前处于游离态。</summary>
+    private static void Detach(Block b)
+    {
+        switch (b.Parent)
+        {
+            case Section ps: ps.Blocks.Remove(b); break;
+            case FlowDocument pd: pd.Blocks.Remove(b); break;
+            case ListItem li: li.Blocks.Remove(b); break;
+            case TableCell tc: tc.Blocks.Remove(b); break;
+        }
     }
 
     private static Paragraph MakeSummaryParagraph(string summary, DetailsState state, RenderContext? ctx)

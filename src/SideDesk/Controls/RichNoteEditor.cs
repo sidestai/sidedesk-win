@@ -123,6 +123,13 @@ public class RichNoteEditor : Grid
             _rtb.ScrollToHome();
         }
         finally { _suppress = false; }
+        // 重载后旧文档的折叠块 Section 已游离：清空搜索态（命中/为搜索展开的记录/查询框），
+        // 避免还原/展开误操作旧块把正文搞出多份或弄丢（宿主 Open 刷新会反复 Load）
+        if (_searchInput != null && _searchInput.Text.Length > 0) _searchInput.Text = string.Empty;
+        _matches.Clear();
+        _matchIndex = -1;
+        _searchExpanded.Clear();
+        UpdateSearchCount();
         RefreshToolState();
     }
 

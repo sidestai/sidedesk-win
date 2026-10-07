@@ -99,6 +99,66 @@ public class RichNoteEditorTests
     });
 
     [Fact]
+    public void 折叠块多轮加载回写_内容不增殖() => Sta(() =>
+    {
+        // 模拟「反复开窗」：Load → GetMarkdown → 再 Load → …，折叠块正文不应逐轮复制
+        foreach (var seed in new[]
+        {
+            "<details>\n<summary>S</summary>\n\nB1\n\nB2\n\n</details>",
+            "<details open>\n<summary>S</summary>\n\nB1\n\nB2\n\n</details>",
+        })
+        {
+            var md = seed;
+            var ed = NewEditor();
+            for (int i = 0; i < 3; i++)
+            {
+                ed.Load(md, "n1");
+                var next = ed.GetMarkdown();
+                Assert.Equal(md, next);   // 往返稳定：不增殖不丢失
+                md = next;
+            }
+            Assert.Equal(1, CountOccurrences(md, "B1"));   // 正文只应出现一份
+        }
+    });
+
+    private static int CountOccurrences(string hay, string needle)
+    {
+        int n = 0, i = 0;
+        while ((i = hay.IndexOf(needle, i, StringComparison.Ordinal)) >= 0) { n++; i += needle.Length; }
+        return n;
+    }
+
+    [Fact]
+    public void 折叠块脏状态自愈_正文不重复不丢失() => Sta(() =>
+    {
+        // 历史脏状态：同一批正文块残留在 Section 与 Hidden 两处（曾致逐次复制/丢失）→ 回写去重 + Toggle 自愈
+        var ed = NewEditor();
+        ed.Load("<details>\n<summary>S</summary>\n\nB1\n\n</details>", "n1");
+        var rtb = (System.Windows.Controls.RichTextBox)GetField(ed, "_rtb")!;
+        var sec = FindSec(rtb.Document.Blocks)!;
+        var state = (SideDesk.Services.DetailsState)sec.Tag!;
+        SideDesk.Services.DetailsBlock.Toggle(sec);   // 展开：正文入 Section
+        var bodyBlocks = new System.Collections.Generic.List<System.Windows.Documents.Block>();
+        foreach (var b in sec.Blocks) if (!ReferenceEquals(b, state.Summary)) bodyBlocks.Add(b);
+        foreach (var b in bodyBlocks) state.Hidden.Add(b);   // 人为制造「两处同持」脏状态
+        Assert.Equal(1, CountOccurrences(ed.GetMarkdown(), "B1"));   // 回写按引用去重：仍一份
+        SideDesk.Services.DetailsBlock.Toggle(sec);   // 收起：自愈为 Hidden 单份
+        Assert.Equal(1, CountOccurrences(ed.GetMarkdown(), "B1"));
+        SideDesk.Services.DetailsBlock.Toggle(sec);   // 再展开：Section 单份
+        Assert.Equal(1, CountOccurrences(ed.GetMarkdown(), "B1"));
+    });
+
+    private static System.Windows.Documents.Section? FindSec(System.Windows.Documents.BlockCollection blocks)
+    {
+        foreach (var b in blocks)
+        {
+            if (b is System.Windows.Documents.Section sec && sec.Tag is SideDesk.Services.DetailsState) return sec;
+            if (b is System.Windows.Documents.Section gs) { var r = FindSec(gs.Blocks); if (r != null) return r; }
+        }
+        return null;
+    }
+
+    [Fact]
     public void 搜索命中折叠块内文本_自动展开并在关闭后还原() => Sta(() =>
     {
         var ed = NewEditor();

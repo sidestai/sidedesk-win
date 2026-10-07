@@ -131,10 +131,12 @@ internal static class FlowDocumentMarkdownWriter
           .Append("<summary>").Append(summary).Append("</summary>\n\n");
 
         var inner = new StringBuilder();
+        // 正文在 Section（展开）与 Hidden（折叠）两处互斥；历史脏状态可能同一批块残留在两处 → 按引用去重，保证只写一份
+        var written = new HashSet<Block>(ReferenceEqualityComparer.Instance);
         foreach (var b in sec.Blocks)
-            if (!ReferenceEquals(b, state.Summary)) WriteBlock(inner, b);
+            if (!ReferenceEquals(b, state.Summary) && written.Add(b)) WriteBlock(inner, b);
         foreach (var b in state.Hidden)
-            WriteBlock(inner, b);
+            if (written.Add(b)) WriteBlock(inner, b);
         var body = inner.ToString().TrimEnd('\r', '\n');
         if (body.Length > 0) sb.Append(body).Append("\n\n");
 
