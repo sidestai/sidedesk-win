@@ -90,7 +90,7 @@ public sealed class CommandBus
     {
         if (!_providers.TryRemove(providerId, out var entry)) return;
         foreach (var (_, cts) in entry.PendingCts)
-            try { cts.Cancel(); } catch { /* 已释放/已取消：忽略 */ }
+            try { cts.Cancel(); } catch { // 静默: CTS 已释放/已取消，Cancel 幂等无需上报 }
         RuntimeLog.Info("Commands", $"[bus] 注销 provider={providerId}（命令 {entry.Commands.Count} 条，在飞 {entry.PendingCts.Count} 已取消）");
     }
 
@@ -166,7 +166,7 @@ public sealed class CommandBus
             {
                 // 超时：尽力通知 handler 退出（cts 构造已带时限，此处 Cancel 是对不读 token 的兜底重申）；
                 // handlerTask 仍在飞——挂观察器消费其异常，避免 UnobservedTaskException
-                try { cts.Cancel(); } catch { /* ignore */ }
+                try { cts.Cancel(); } catch { // 静默: 清理类操作幂等，失败无需上报 }
                 _ = handlerTask.ContinueWith(
                     t => RuntimeLog.Info("Commands", $"[bus] 超时后 handler 仍在跑 {command}：{t.Exception?.GetBaseException().Message}"),
                     CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);

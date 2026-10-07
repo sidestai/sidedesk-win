@@ -75,8 +75,8 @@ public sealed class CommandBusHttpService
     {
         _running = false;
         CurrentPort = 0;
-        try { _cts?.Cancel(); } catch { /* ignore */ }
-        try { _listener?.Stop(); } catch { /* ignore */ }
+        try { _cts?.Cancel(); } catch { // 静默: 清理类操作幂等，失败无需上报 }
+        try { _listener?.Stop(); } catch { // 静默: 清理类操作幂等，失败无需上报 }
         _cts?.Dispose();
         _cts = null;
         _listener = null;
@@ -89,7 +89,7 @@ public sealed class CommandBusHttpService
         {
             HttpListenerContext ctx;
             try { ctx = await listener.GetContextAsync().ConfigureAwait(false); }
-            catch (Exception) { break; }   // Stop() 关闭监听：退出循环
+            catch (Exception) { break; // 静默: Stop() 关闭监听触发的 GetContextAsync 异常，正常退出路径 }
 
             _ = Task.Run(() => HandleAsync(ctx), CancellationToken.None);
         }
@@ -139,7 +139,7 @@ public sealed class CommandBusHttpService
         {
             Framework.RuntimeLog.Warn("Commands", $"[bus-http] request error: {ex.Message}");
             try { await WriteJsonAsync(ctx, 500, "{\"error\":\"internal\"}").ConfigureAwait(false); }
-            catch { /* 客户端已断 */ }
+            catch { // 静默: 客户端已断连，写出响应失败无需上报 }
         }
     }
 
