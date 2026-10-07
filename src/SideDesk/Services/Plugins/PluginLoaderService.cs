@@ -265,6 +265,11 @@ public class PluginLoaderService
                 return null;
             }
 
+            // 存储注入（ADR-0032 S2）：可选接口，句柄锁死 pluginId（无法替他人读写）；
+            // OnLoaded 前注入——插件初始化即可用
+            if (instance is IPluginStorageUser storageUser)
+                storageUser.Storage = new PluginStorage(config.Id);
+
             instance.OnLoaded();
 
             return new LoadedPlugin
@@ -355,7 +360,9 @@ public class PluginLoaderService
         // 1. 从可视化树移除插件创建的所有 UI 元素
         DetachPluginUI(plugin);
 
-        // 2. 通知插件卸载
+        // 2. 通知插件卸载（先收回存储句柄——ADR-0032 S2）
+        if (plugin.Instance is IPluginStorageUser storageUser)
+            storageUser.Storage = null;
         try { plugin.Instance.OnUnloaded(); }
         catch { /* ignore */ }
 
@@ -398,6 +405,8 @@ public class PluginLoaderService
     {
         foreach (var plugin in _plugins)
         {
+            if (plugin.Instance is IPluginStorageUser storageUser)
+                storageUser.Storage = null;
             try { plugin.Instance.OnUnloaded(); }
             catch { /* ignore */ }
             plugin.LoadContext?.Unload();

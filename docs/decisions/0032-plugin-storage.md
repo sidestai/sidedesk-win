@@ -1,8 +1,8 @@
 # ADR-0032：插件存储隔离（per-plugin SQLite .db）
 
 - 日期：2026-10-07
-- 状态：**S1 已落地（#406：sidecar store.* 持久化 + 卸载清理）**——S2（HTML json→db 迁移、native 存储接口）另期
-- 关联：issue #406；ADR-0018（模块 Sidecar 运行时）、ADR-0025（组合根——本 ADR 沿用其「进程级独占资源」静态例外）、ADR-0031（命令总线——通信分层，与存储分层互补）
+- 状态：**S1 已落地（#406：sidecar store.* 持久化 + 卸载清理）；S2 已落地（#414：HTML json→.db 迁移 + native IPluginStorage）——存储隔离全部完成**
+- 关联：issue #406、#414；ADR-0018（模块 Sidecar 运行时）、ADR-0025（组合根——本 ADR 沿用其「进程级独占资源」静态例外）、ADR-0031（命令总线——通信分层，与存储分层互补）
 
 ## 背景
 
@@ -39,10 +39,10 @@
 
 需要跨插件只读查询时经 `ATTACH DATABASE`（WAL 下跨库**读**安全；**跨库写事务不做**——SQLite 跨库事务非原子，是明确禁区）。无消费场景前不建 API；届时挂 ModuleApiBus 新能力族（如 `db.attach`），授权闸复用 ModuleAuthorizationStore。
 
-### 5. S2 范围（另期）
+### 5. S2（#414）：HTML 迁移与 native 存储接口
 
-- HTML 插件 JSON → .db 迁移（含存量数据一次性导入；getConfig/setConfig 桥形状不变）
-- native 插件存储接口（可选接口模式，同 ICommandProvider 先例）
+- **HTML**：HtmlPluginDataStore 底层换 per-plugin .db（整份 JObject 存固定键 `html.config`，与 sidecar store.* 裸键同库不同键空间）；桥形状（getConfig/setConfig）零变化；旧 `<id>.json` 首次读入一次性导入 .db 后删除（数据不丢、不留双份）
+- **native**：可选接口 `IPluginStorageUser`（同 ICommandProvider 先例，ISideDeskPlugin 契约零破坏）——宿主 OnLoaded 前注入锁死 pluginId 的 `IPluginStorage`（Get/Set/Delete/Keys），卸载时收回句柄
 
 ## 后果
 

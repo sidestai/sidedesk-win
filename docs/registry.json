@@ -2002,7 +2002,7 @@
     {
       "name": "ADR-0032",
       "file": "docs/decisions/0032-plugin-storage.md",
-      "summary": "插件存储隔离（#406 S1）：每插件一个 SQLite .db（库即命名空间，不用表前缀；Pooling=false 保证可删），核心 sidedesk.db/memory.db 不动；卸载即删文件（重装保留数据是延续）；store.* 能力族升级持久化并补 delete/keys；跨插件查询 ATTACH 预留（跨库写事务为禁区）；S2=HTML json 迁移+native 存储接口"
+      "summary": "插件存储隔离（#406 S1 + #414 S2 全落地）：每插件一个 SQLite .db（库即命名空间，不用表前缀；Pooling=false 保证可删），核心 sidedesk.db/memory.db 不动；卸载即删文件（重装保留数据是延续）；store.* 能力族持久化并补 delete/keys；HTML 整份配置存 html.config 键（旧 json 一次性迁移）、native 经 IPluginStorageUser 注入锁死 id 句柄；跨插件查询 ATTACH 预留（跨库写事务为禁区）"
     }
   ],
   "resources": {
