@@ -27,6 +27,9 @@ public static class AppBootstrap
     {
         // ---- 无状态服务：构造无副作用，直接给实例 ----
         AppContainer.Register(new DialogService());
+        // CommandBus：统一命令总线（ADR-0031，#384）——注册中心本身，构造无副作用；
+        // PluginLoaderService / （后续 P2 的 HtmlPluginHost 与 ModuleRuntimePool）经它接线
+        AppContainer.Register(new Services.Commands.CommandBus());
 
         // ---- 有状态服务：注册工厂，延迟到首次取用才构造 ----
         // SystemMetricsService：构造即起 2 秒采样的定时器（进程级，随进程退出结束）
@@ -51,7 +54,8 @@ public static class AppBootstrap
         // TeamService：团队/协作后端接口
         AppContainer.Register(() => new TeamService());
         // PluginLoaderService：构造探测插件目录并订阅宿主配置变更（有副作用），按延迟构造登记
-        AppContainer.Register(() => new PluginLoaderService());
+        // （#384：构造注入 CommandBus——native 插件 ICommandProvider 的注册/注销接线）
+        AppContainer.Register(() => new PluginLoaderService(AppContainer.Resolve<Services.Commands.CommandBus>()));
         // BackendWebSocketService：后端 WS 长连接（登录态 / 访客态各自 Start，自动重连 + 心跳）；
         // 构造本身不建连接，按延迟构造登记 —— 与既有 12 个服务同形
         AppContainer.Register(() => new BackendWebSocketService());
