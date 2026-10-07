@@ -38,6 +38,7 @@ public class RichNoteEditor : Grid
     private readonly RichTextBox _rtb;
     private readonly StackPanel _toolsRow;    // 工具条容器（粗体 / 图片 / 折叠块）
     private readonly Grid _searchRow;         // 搜索条容器（b6 填充输入框与上/下一个）
+    private readonly string _foregroundKey;   // 正文前景资源键：渲染文档 / 折叠块取色同源（黄便签=BrushStickyNoteText）
     private Button? _boldBtn;
     private Button? _imageBtn;
     private Button? _collapseBtn;
@@ -56,6 +57,7 @@ public class RichNoteEditor : Grid
     /// <param name="backgroundKey">编辑器背景的主题资源键（如 BrushStickyNoteBG、BrushInputBG）；null → 透明（由宿主底色透出）</param>
     public RichNoteEditor(string foregroundKey, string? backgroundKey = null)
     {
+        _foregroundKey = foregroundKey;
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                        // 工具条（默认隐藏，宿主「工具」按钮切换）
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                        // 搜索条（默认隐藏，宿主「搜索」按钮 / Ctrl+F 切换）
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });   // 编辑区
@@ -73,7 +75,7 @@ public class RichNoteEditor : Grid
             Background = Brushes.Transparent,
             Padding = new Thickness(10, 6, 10, 10),
             FontSize = UiTokens.Font("body", 14),
-            Document = MarkdownFlowRenderer.ToFlowDocument(null),
+            Document = MarkdownFlowRenderer.ToFlowDocument(null, foregroundKey),
             AllowDrop = true,
         };
         _rtb.SetResourceReference(Control.ForegroundProperty, foregroundKey);
@@ -109,7 +111,7 @@ public class RichNoteEditor : Grid
         _suppress = true;
         try
         {
-            _rtb.Document = MarkdownFlowRenderer.ToFlowDocument(markdown);
+            _rtb.Document = MarkdownFlowRenderer.ToFlowDocument(markdown, _foregroundKey);
             _rtb.ScrollToHome();
         }
         finally { _suppress = false; }
@@ -292,7 +294,7 @@ public class RichNoteEditor : Grid
             var anchor = last + 1 < blocks.Count ? blocks[last + 1] : null;   // 被删区间之后的块，用于原位插回
             foreach (var b in removed) doc.Blocks.Remove(b);
 
-            var section = DetailsBlock.Build(summary, body, open: false, ctx: null);
+            var section = DetailsBlock.Build(summary, body, open: false, RenderContext.Create(_foregroundKey));
             if (anchor != null) doc.Blocks.InsertBefore(anchor, section);
             else doc.Blocks.Add(section);
 

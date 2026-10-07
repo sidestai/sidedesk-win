@@ -53,10 +53,12 @@ public static class MarkdownFlowRenderer
             .UseSoftlineBreakAsHardlineBreak()
             .Build();
 
-    /// <summary>Markdown 原文 → FlowDocument（null/空白返回空文档，不抛）。</summary>
-    public static FlowDocument ToFlowDocument(string? markdown)
+    /// <summary>Markdown 原文 → FlowDocument（null/空白返回空文档，不抛）。
+    /// <paramref name="foregroundKey"/> 非空时按宿主自定面取色（如恒为浅黄的便签传 BrushStickyNoteText），
+    /// 否则沿用应用主题（深色编辑器 / #349 只读预览）。</summary>
+    public static FlowDocument ToFlowDocument(string? markdown, string? foregroundKey = null)
     {
-        var ctx = RenderContext.Create();
+        var ctx = RenderContext.Create(foregroundKey);
         var doc = new FlowDocument
         {
             FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI, system-ui, sans-serif"),
@@ -565,23 +567,29 @@ internal sealed class RenderContext
     /// <summary>把折叠块正文 markdown 转成 FlowDocument 块（渲染器注入，递归解析用）。</summary>
     public Func<string, List<WBlock>>? DetailsBody;
 
-    public static RenderContext Create()
+    /// <param name="foregroundKey">宿主自定面的前景资源键（如黄便签 BrushStickyNoteText）；null＝沿用应用主题 BrushTextMain。</param>
+    public static RenderContext Create(string? foregroundKey = null)
     {
+        // 宿主自定面（foregroundKey 非空，如恒为浅黄的便签）：主/次/弱文字统一取该键，代码底/表头底留空（透明）——
+        // 否则拿深色主题的浅色字或深色底盖在浅色宿主面上会看不清（issue #356 白字回归）。
+        var custom = foregroundKey != null;
+        var fg = Resolve(foregroundKey ?? "BrushTextMain");
         var ctx = new RenderContext
         {
             FontSize = Math.Max(10, Framework.AppSettings.Instance.FS(14)),
-            FgBrush = Resolve("BrushTextMain"),
-            SecBrush = Resolve("BrushTextSec"),
-            MutedBrush = Resolve("BrushTextMuted"),
+            FgBrush = fg,
+            SecBrush = custom ? fg : Resolve("BrushTextSec"),
+            MutedBrush = custom ? fg : Resolve("BrushTextMuted"),
             AccentBrush = Resolve("BrushAccent"),
             BorderBrush = Resolve("BrushBorder"),
         };
+        if (custom) return ctx;   // 宿主自定面：代码块/表头不铺主题底色，避免浅面深底
         // 代码块/表头底色按底色混出来（与旧 --sd-code-bg / --sd-table-head 同算式）
         var bg = Resolve("BrushInputBG") ?? Brushes.DimGray;
-        var fg = ctx.FgBrush ?? Brushes.White;
+        var fgMix = ctx.FgBrush ?? Brushes.White;
         var isDark = App.FrontendThemeParam == "dark";
-        ctx.CodeBgBrush = Mix(bg, fg, isDark ? 0.10 : 0.05);
-        ctx.TableHeadBrush = Mix(bg, fg, isDark ? 0.14 : 0.04);
+        ctx.CodeBgBrush = Mix(bg, fgMix, isDark ? 0.10 : 0.05);
+        ctx.TableHeadBrush = Mix(bg, fgMix, isDark ? 0.14 : 0.04);
         return ctx;
     }
 
