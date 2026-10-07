@@ -1,0 +1,24 @@
+{
+  "_readme": "check-registry.ps1 [9] 孤儿服务豁免基线：只减不增（与 ui-baseline 同哲学，#459）。键 = registry.services 里的类名，值 = 消费状态指针。零引用且不在本表 = ERROR（新孤儿）；接线或删除后从本表移除（门禁会提示）。本表不是垃圾场：每条都要么挂 issue 要么写明处置方向，处置完即删。",
+  "orphans": {
+    "MemoryStoreService": "真孤儿：无入库来源、无召回消费、无管理 UI（#430 跟踪）",
+    "AgentToolInstall": "存量未消费：待接线或删除（#459 基线）",
+    "BaiduPanQuota": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "BaiduTokenResponse": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "DailyActivityValue": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "DataVariableInfo": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "JsonTheme": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "JsonThemeColor": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "JsonThemeFont": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "JsonThemeLayout": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "ModelBenchmark": "存量未消费：待接线或删除（#459 基线）",
+    "ModuleRowChanges": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "PluginBuildError": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "PluginBuildResult": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "RemoteDigitalEmployee": "存量未消费：待接线或删除（#459 基线）",
+    "RowChange": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "StatRow": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "TeamTemplateInfo": "存量未消费 DTO：待接线或删除（#459 基线）",
+    "WsClientInfo": "存量未消费 DTO：待接线或删除（#459 基线）"
+  }
+}
