@@ -131,6 +131,10 @@
     <Content Include="resources\model-market.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- Agent 工具市场随包清单（同上兜底） -->
+    <Content Include="resources\agent-tool-market.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <!-- 宿主能力注册表（ADR-0019 §1 唯一判据源）：运行期 CapabilityRegistry 与
          静态门禁 check-module-manifest.ps1 读同一份 -->
     <Content Include="resources\capabilities.v1.json">

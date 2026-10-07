@@ -8,7 +8,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BrushDialogBG}"
         Foreground="{DynamicResource BrushTextMain}">
-    <!-- 市场窗口：插件 / 模型 双 Tab 壳（后续加 Agent 工具页）。
+    <!-- 市场窗口：插件 / 模型 / Agent 工具三 Tab 壳。
          Tab 用 RadioButton 排他选中，激活态反色全部由 MarketTabButton 样式触发器承担（主题资源键，骨架零外观代码） -->
     <Window.Resources>
         <!-- 市场页签按钮：仿全局 WindowTabButton 外观（圆角/悬停/按压），激活=BrushTextMain 反色底 -->
@@ -92,6 +92,9 @@
                          Checked="Tab_Checked"/>
             <RadioButton x:Name="tabModels" GroupName="MarketTabs" Style="{StaticResource MarketTabButton}"
                          Content="{l:T market.tabModels}" Padding="14,6" Margin="0,0,6,0"
+                         Checked="Tab_Checked"/>
+            <RadioButton x:Name="tabAgentTools" GroupName="MarketTabs" Style="{StaticResource MarketTabButton}"
+                         Content="{l:T market.tabAgentTools}" Padding="14,6" Margin="0,0,6,0"
                          Checked="Tab_Checked"/>
         </StackPanel>
 

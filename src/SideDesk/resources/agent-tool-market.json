@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-07",
+  "tools": [
+    {
+      "id": "claude",
+      "name": "Claude Code",
+      "nameI18n": {},
+      "description": "Anthropic 官方终端编码代理：会话式改码、工具链编排、MCP 扩展",
+      "descriptionI18n": {
+        "en": "Anthropic's official terminal coding agent: conversational edits, tool orchestration, MCP extensions"
+      },
+      "vendor": "Anthropic",
+      "homepage": "https://claude.com/product/claude-code",
+      "github": "https://github.com/anthropics/claude-code",
+      "detectExes": [ "claude", "claude.cmd" ],
+      "install": {
+        "kind": "npm",
+        "package": "@anthropic-ai/claude-code",
+        "displayCommand": "npm install -g @anthropic-ai/claude-code"
+      },
+      "channels": [ "cli" ],
+      "inGatewayRegistry": true,
+      "tags": [ "coding", "官方" ]
+    },
+    {
+      "id": "codex",
+      "name": "Codex CLI",
+      "nameI18n": {},
+      "description": "OpenAI 官方开源编码代理，本地终端运行，支持 ACP 适配",
+      "descriptionI18n": {
+        "en": "OpenAI's official open-source coding agent, runs locally in the terminal, ACP adapter available"
+      },
+      "vendor": "OpenAI",
+      "homepage": "https://developers.openai.com/codex/cli",
+      "github": "https://github.com/openai/codex",
+      "detectExes": [ "codex", "codex.cmd" ],
+      "install": {
+        "kind": "npm",
+        "package": "@openai/codex",
+        "displayCommand": "npm install -g @openai/codex"
+      },
+      "channels": [ "acp", "cli" ],
+      "inGatewayRegistry": true,
+      "tags": [ "coding", "开源" ]
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini CLI",
+      "nameI18n": {},
+      "description": "Google 官方 Gemini 终端代理，原生 ACP 支持，免费额度充足",
+      "descriptionI18n": {
+        "en": "Google's official Gemini terminal agent with native ACP support and generous free tier"
+      },
+      "vendor": "Google",
+      "homepage": "https://github.com/google-gemini/gemini-cli",
+      "github": "https://github.com/google-gemini/gemini-cli",
+      "detectExes": [ "gemini", "gemini.cmd" ],
+      "install": {
+        "kind": "npm",
+        "package": "@google/gemini-cli",
+        "displayCommand": "npm install -g @google/gemini-cli"
+      },
+      "channels": [ "acp", "cli" ],
+      "inGatewayRegistry": true,
+      "tags": [ "coding", "开源" ]
+    },
+    {
+      "id": "opencode",
+      "name": "opencode",
+      "nameI18n": {},
+      "description": "开源终端编码代理，多模型可换（对宿主网关暂未接入，仅展示引导）",
+      "descriptionI18n": {
+        "en": "Open-source terminal coding agent with pluggable models (not wired into the host gateway yet)"
+      },
+      "vendor": "SST",
+      "homepage": "https://opencode.ai",
+      "github": "https://github.com/sst/opencode",
+      "detectExes": [ "opencode", "opencode.cmd" ],
+      "install": {
+        "kind": "npm",
+        "package": "opencode-ai",
+        "displayCommand": "npm install -g opencode-ai"
+      },
+      "channels": [ "cli" ],
+      "inGatewayRegistry": false,
+      "tags": [ "coding", "开源" ]
+    },
+    {
+      "id": "qoder",
+      "name": "Qoder",
+      "nameI18n": {},
+      "description": "阿里出品的 agentic 编码 IDE，自带命令行（qodercli）支持 ACP",
+      "descriptionI18n": {
+        "en": "Alibaba's agentic coding IDE; ships qodercli with ACP support"
+      },
+      "vendor": "Alibaba",
+      "homepage": "https://qoder.com",
+      "github": "",
+      "detectExes": [ "qoder", "qoder.cmd", "qodercli" ],
+      "install": { "kind": "manual" },
+      "channels": [ "acp", "cli" ],
+      "inGatewayRegistry": true,
+      "tags": [ "IDE" ]
+    },
+    {
+      "id": "trae",
+      "name": "Trae",
+      "nameI18n": {},
+      "description": "字节跳动出品的 AI IDE（国内版 trae.cn），自带命令行（traecli）支持 ACP",
+      "descriptionI18n": {
+        "en": "ByteDance's AI IDE (China edition at trae.cn); ships traecli with ACP support"
+      },
+      "vendor": "ByteDance",
+      "homepage": "https://trae.cn",
+      "github": "",
+      "detectExes": [ "trae", "trae.cmd", "traecli" ],
+      "install": { "kind": "manual" },
+      "channels": [ "acp", "cli" ],
+      "inGatewayRegistry": true,
+      "tags": [ "IDE" ]
+    },
+    {
+      "id": "doubao",
+      "name": "豆包 CLI",
+      "nameI18n": {},
+      "description": "火山引擎豆包编码助手命令行（doubao），随 Volcengine 工具链安装",
+      "descriptionI18n": {
+        "en": "Volcengine Doubao coding assistant CLI, installed with the Volcengine toolchain"
+      },
+      "vendor": "Volcengine",
+      "homepage": "https://www.volcengine.com/product/doubao",
+      "github": "",
+      "detectExes": [ "doubao", "doubao.cmd" ],
+      "install": { "kind": "manual" },
+      "channels": [ "cli" ],
+      "inGatewayRegistry": true,
+      "tags": [ "coding" ]
+    },
+    {
+      "id": "workbuddy",
+      "name": "WorkBuddy",
+      "nameI18n": {},
+      "description": "WorkBuddy 命令行助手（wbuddy）",
+      "descriptionI18n": {
+        "en": "WorkBuddy command-line assistant (wbuddy)"
+      },
+      "vendor": "",
+      "homepage": "",
+      "github": "",
+      "detectExes": [ "workbuddy", "wbuddy" ],
+      "install": { "kind": "manual" },
+      "channels": [ "cli" ],
+      "inGatewayRegistry": true,
+      "tags": []
+    },
+    {
+      "id": "dsh",
+      "name": "DeepSeek DSH",
+      "nameI18n": {},
+      "description": "DeepSeek 官方 agent harness 桌面版：ACP v1 服务器（nightly 通道），安装器不保证入 PATH",
+      "descriptionI18n": {
+        "en": "DeepSeek's official agent harness desktop build: ACP v1 server (nightly channel); installer does not always add PATH"
+      },
+      "vendor": "DeepSeek",
+      "homepage": "https://dsh.deepseek.com",
+      "github": "",
+      "detectExes": [ "dsh", "dsh.cmd" ],
+      "install": { "kind": "manual" },
+      "channels": [ "acp" ],
+      "inGatewayRegistry": true,
+      "tags": [ "官方" ]
+    },
+    {
+      "id": "pi",
+      "name": "pi",
+      "nameI18n": {},
+      "description": "轻量极简的终端编码代理（badlogic/pi-mono），对宿主网关暂未接入，仅展示引导",
+      "descriptionI18n": {
+        "en": "A minimalist terminal coding agent (badlogic/pi-mono); not wired into the host gateway yet"
+      },
+      "vendor": "Mario Zechner",
+      "homepage": "https://github.com/badlogic/pi-mono",
+      "github": "https://github.com/badlogic/pi-mono",
+      "detectExes": [ "pi", "pi.cmd" ],
+      "install": { "kind": "manual" },
+      "channels": [ "cli" ],
+      "inGatewayRegistry": false,
+      "tags": [ "coding", "开源" ]
+    },
+    {
+      "id": "aider",
+      "name": "aider",
+      "nameI18n": {},
+      "description": "经典终端 AI 结对编程工具（pip 安装，v1 仅官网引导）",
+      "descriptionI18n": {
+        "en": "The classic terminal AI pair programmer (pip install; v1 homepage guidance only)"
+      },
+      "vendor": "Paul Gauthier",
+      "homepage": "https://aider.chat",
+      "github": "https://github.com/Aider-AI/aider",
+      "detectExes": [ "aider" ],
+      "install": { "kind": "manual" },
+      "channels": [ "cli" ],
+      "inGatewayRegistry": false,
+      "tags": [ "coding", "开源" ]
+    }
+  ]
+}
