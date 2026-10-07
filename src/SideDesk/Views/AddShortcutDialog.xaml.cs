@@ -89,11 +89,11 @@ public partial class AddShortcutDialog : Window
             if (src != null)
                 iconPreview.Content = new Image { Source = src, Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center };
             else
-                iconPreview.Content = new TextBlock { Text = "?", FontSize = 14, Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center };
+                iconPreview.Content = new TextBlock { Text = "?", FontSize = Services.ThemeTokens.FontSize(14), Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center };
         }
         else
         {
-            iconPreview.Content = new Emoji.Wpf.TextBlock { Text = val, FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
+            iconPreview.Content = new Emoji.Wpf.TextBlock { Text = val, FontSize = Services.ThemeTokens.FontSize(16), VerticalAlignment = VerticalAlignment.Center };
         }
     }
 

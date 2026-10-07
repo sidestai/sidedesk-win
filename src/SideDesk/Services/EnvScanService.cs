@@ -59,6 +59,7 @@ public static class EnvScanService
         new("gemini",  "Gemini CLI",   "agent",   new[] { "gemini", "gemini.cmd" }),
         new("aider",   "Aider",        "agent",   new[] { "aider" }),
         new("opencode","OpenCode",     "agent",   new[] { "opencode", "opencode.cmd" }),
+        new("pi",      "Pi",           "agent",   new[] { "pi", "pi.cmd" }),
         new("qoder",   "Qoder",        "agent",   new[] { "qoder", "qoder.cmd" },
             new[] { "Qoder" }, new[] { @"%LocalAppData%\Programs\Qoder\Qoder.exe" }),
         new("workbuddy","WorkBuddy",   "agent",   new[] { "workbuddy", "wbuddy" },

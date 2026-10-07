@@ -27,7 +27,7 @@
                     Click="Close_Click" IsCancel="True"
                     Style="{StaticResource StandardButtonStyle}"/>
             <TextBlock x:Name="statusText" Text="" VerticalAlignment="Center"
-                       Foreground="{DynamicResource BrushTextMuted}" FontSize="11"
+                       Foreground="{DynamicResource BrushTextMuted}" FontSize="{DynamicResource FontSizeSmall}"
                        TextTrimming="CharacterEllipsis"/>
         </DockPanel>
     </Grid>

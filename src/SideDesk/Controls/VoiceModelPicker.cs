@@ -31,7 +31,7 @@ public static class VoiceModelPicker
         var text = new TextBlock
         {
             Text = CurrentModelLabel(),
-            FontSize = 10,
+            FontSize = Services.ThemeTokens.FontSize(10),
             Opacity = 0.9,
             TextAlignment = TextAlignment.Center,
         };
@@ -185,7 +185,7 @@ public static class VoiceModelPicker
         var name = new TextBlock
         {
             Text = (selected ? "✓ " : "　") + ModelDisplay.Short(model),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -227,7 +227,7 @@ public static class VoiceModelPicker
         var t = new TextBlock
         {
             Text = Framework.Lang.T(key),
-            FontSize = 10,
+            FontSize = Services.ThemeTokens.FontSize(10),
             Opacity = 0.55,
             Margin = new Thickness(6, 2, 6, 2),
             TextWrapping = TextWrapping.Wrap,

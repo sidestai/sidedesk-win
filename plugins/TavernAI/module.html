@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>酒馆 AI 游戏</title>
 <style>
-  /* 主题令牌：宿主经 ?theme= 与 themeChanged 事件下发，页面据此切换深浅色 */
+  /* 主题令牌：宿主经 ?theme= 与 themeChanged 事件下发，页面据此切换深浅色。
+     宿主同时向 :root 注入 --sd-* 变量（html-plugin-spec §7）；引用处写
+     var(--sd-x, var(--own))：新版宿主取注入值，旧版宿主自动回落下方自有主题。 */
   :root, [data-theme="dark"] {
     --bg: #14120e;
     --panel: #1d1913;
@@ -36,8 +38,8 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
   body {
-    background: var(--bg);
-    color: var(--ink);
+    background: var(--sd-bg-panel, var(--bg));
+    color: var(--sd-text-main, var(--ink));
     font-family: Georgia, "Palatino Linotype", "Songti SC", "SimSun", serif;
     font-size: 14px;
     overflow: hidden;
@@ -45,7 +47,7 @@
   }
   button { font-family: inherit; cursor: pointer; }
   ::-webkit-scrollbar { width: 8px; }
-  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb { background: var(--sd-border, var(--line)); border-radius: 4px; }
 
   .app { height: 100%; display: flex; flex-direction: column; }
 
@@ -55,13 +57,13 @@
     align-items: center; gap: 8px;
     padding: 8px 14px;
     background: rgba(217, 164, 65, .12);
-    border-bottom: 1px solid var(--line);
-    color: var(--accent);
+    border-bottom: 1px solid var(--sd-border, var(--line));
+    color: var(--sd-accent, var(--accent));
     font-size: 12px; line-height: 1.5;
   }
   .banner.show { display: block; }
   .banner button {
-    background: none; border: none; color: var(--accent);
+    background: none; border: none; color: var(--sd-accent, var(--accent));
     text-decoration: underline; font-size: 12px; padding: 0;
   }
 
@@ -69,23 +71,23 @@
   .topbar {
     display: flex; align-items: center; gap: 10px;
     padding: 10px 14px;
-    border-bottom: 1px solid var(--line);
-    background: var(--panel);
+    border-bottom: 1px solid var(--sd-border, var(--line));
+    background: var(--sd-bg-dialog, var(--panel));
     flex: none;
   }
   .topbar .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .topbar .brand img { width: 20px; height: 20px; color: var(--accent); flex: none; }
+  .topbar .brand img { width: 20px; height: 20px; color: var(--sd-accent, var(--accent)); flex: none; }
   .topbar .title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .topbar .sub { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .topbar .sub { font-size: 11px; color: var(--sd-text-muted, var(--muted)); white-space: nowrap; }
   .topbar .spacer { flex: 1; }
   .icon-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 30px; height: 30px; flex: none;
-    background: none; border: 1px solid var(--line); border-radius: 8px;
-    color: var(--muted);
+    background: none; border: 1px solid var(--sd-border, var(--line)); border-radius: 8px;
+    color: var(--sd-text-muted, var(--muted));
     transition: color .2s ease, border-color .2s ease;
   }
-  .icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .icon-btn:hover { color: var(--sd-accent, var(--accent)); border-color: var(--sd-accent, var(--accent)); }
   .icon-btn svg { width: 15px; height: 15px; }
 
   /* ---------- 选剧本视图 ---------- */
@@ -96,29 +98,29 @@
   .picker .kicker {
     font-family: Consolas, "Courier New", monospace;
     font-size: 10px; letter-spacing: .32em; text-transform: uppercase;
-    color: var(--muted); text-align: center;
+    color: var(--sd-text-muted, var(--muted)); text-align: center;
   }
   .picker h1 { text-align: center; font-size: 22px; margin: 10px 0 4px; }
-  .picker .hint { text-align: center; font-size: 12px; color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
-  .picker .hint em { font-style: normal; color: var(--accent); }
+  .picker .hint { text-align: center; font-size: 12px; color: var(--sd-text-muted, var(--muted)); margin-bottom: 20px; line-height: 1.6; }
+  .picker .hint em { font-style: normal; color: var(--sd-accent, var(--accent)); }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; margin: 0 auto; }
   .card {
     text-align: left;
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: var(--sd-bg-dialog, var(--panel));
+    border: 1px solid var(--sd-border, var(--line));
     border-radius: 14px;
     padding: 16px;
-    color: var(--ink);
+    color: var(--sd-text-main, var(--ink));
     transition: border-color .2s ease, transform .15s ease, background .35s ease;
   }
-  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card:hover { border-color: var(--sd-accent, var(--accent)); transform: translateY(-2px); }
   .card .glyph { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px;
     border-radius: 10px; background: var(--panel-2); margin-bottom: 10px; }
-  .card .glyph svg { width: 22px; height: 22px; color: var(--accent); }
+  .card .glyph svg { width: 22px; height: 22px; color: var(--sd-accent, var(--accent)); }
   .card h3 { font-size: 15px; margin-bottom: 4px; }
-  .card p { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .card p { font-size: 12px; color: var(--sd-text-muted, var(--muted)); line-height: 1.55; }
   .card .resume {
-    margin-top: 10px; font-size: 11px; color: var(--accent);
+    margin-top: 10px; font-size: 11px; color: var(--sd-accent, var(--accent));
     font-family: Consolas, "Courier New", monospace; letter-spacing: .08em;
   }
   @media (max-width: 420px) { .cards { grid-template-columns: 1fr; } }
@@ -135,15 +137,15 @@
   .msg { max-width: 92%; }
   .msg.narrator {
     align-self: flex-start;
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: var(--sd-bg-dialog, var(--panel));
+    border: 1px solid var(--sd-border, var(--line));
     border-radius: 4px 14px 14px 14px;
     padding: 12px 14px;
     line-height: 1.75;
     white-space: pre-wrap;
     word-break: break-word;
   }
-  .msg.narrator strong { color: var(--accent); font-weight: 700; }
+  .msg.narrator strong { color: var(--sd-accent, var(--accent)); font-weight: 700; }
   .msg.player {
     align-self: flex-end;
     background: var(--user-bubble);
@@ -157,11 +159,11 @@
     align-self: center;
     max-width: 96%;
     text-align: center;
-    font-size: 11px; color: var(--muted);
+    font-size: 11px; color: var(--sd-text-muted, var(--muted));
     font-family: Consolas, "Courier New", monospace; letter-spacing: .06em;
   }
-  .msg.system.error { color: var(--danger); }
-  .msg.typing { align-self: flex-start; color: var(--muted); font-size: 12px; padding: 4px 2px; }
+  .msg.system.error { color: var(--sd-status-danger, var(--danger)); }
+  .msg.typing { align-self: flex-start; color: var(--sd-text-muted, var(--muted)); font-size: 12px; padding: 4px 2px; }
   .msg.typing .dots::after { content: "…"; animation: breath 1.2s ease-in-out infinite; }
   @keyframes breath { 50% { opacity: .3; } }
 
@@ -170,28 +172,28 @@
     flex: none;
     display: flex; align-items: center; gap: 6px;
     padding: 8px 14px;
-    border-top: 1px solid var(--line);
-    background: var(--panel);
+    border-top: 1px solid var(--sd-border, var(--line));
+    background: var(--sd-bg-dialog, var(--panel));
     overflow-x: auto;
   }
   .statebar .label {
     flex: none;
     font-family: Consolas, "Courier New", monospace;
     font-size: 9px; letter-spacing: .2em; text-transform: uppercase;
-    color: var(--muted);
+    color: var(--sd-text-muted, var(--muted));
   }
   .chip {
     flex: none;
     display: inline-flex; align-items: baseline; gap: 5px;
     background: var(--panel-2);
-    border: 1px solid var(--line);
+    border: 1px solid var(--sd-border, var(--line));
     border-radius: 999px;
     padding: 3px 10px;
     font-size: 11px; line-height: 1.5;
     max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .chip b { color: var(--accent); font-weight: 700; }
-  .chip .empty { color: var(--muted); }
+  .chip b { color: var(--sd-accent, var(--accent)); font-weight: 700; }
+  .chip .empty { color: var(--sd-text-muted, var(--muted)); }
 
   /* ---------- 快捷行动 + 输入区 ---------- */
   .actions {
@@ -203,14 +205,14 @@
   .actions button {
     flex: none;
     background: none;
-    border: 1px dashed var(--line);
+    border: 1px dashed var(--sd-border, var(--line));
     border-radius: 999px;
-    color: var(--muted);
+    color: var(--sd-text-muted, var(--muted));
     font-size: 12px;
     padding: 5px 12px;
     transition: color .2s ease, border-color .2s ease;
   }
-  .actions button:hover { color: var(--accent); border-color: var(--accent); border-style: solid; }
+  .actions button:hover { color: var(--sd-accent, var(--accent)); border-color: var(--sd-accent, var(--accent)); border-style: solid; }
 
   .composer {
     flex: none;
@@ -219,21 +221,21 @@
   }
   .composer textarea {
     flex: 1; resize: none;
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: var(--sd-bg-dialog, var(--panel));
+    border: 1px solid var(--sd-border, var(--line));
     border-radius: 12px;
-    color: var(--ink);
+    color: var(--sd-text-main, var(--ink));
     font-family: inherit; font-size: 14px; line-height: 1.5;
     padding: 10px 13px;
     height: 44px;
     outline: none;
     transition: border-color .2s ease, background .35s ease;
   }
-  .composer textarea:focus { border-color: var(--accent); }
+  .composer textarea:focus { border-color: var(--sd-accent, var(--accent)); }
   .composer textarea:disabled { opacity: .55; }
   .composer .send {
     flex: none;
-    background: var(--accent); color: var(--accent-ink);
+    background: var(--sd-accent, var(--accent)); color: var(--sd-text-onAccent, var(--accent-ink));
     border: none; border-radius: 12px;
     padding: 0 18px;
     font-size: 14px;

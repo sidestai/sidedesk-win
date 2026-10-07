@@ -96,6 +96,12 @@ public class HtmlPluginHost : UserControl, IDisposable
             // 注入 window.sideDesk 桥（每个文档创建时执行）
             await core.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript);
 
+            // 启动注入当前主题的 --sd-* 变量表（issue #364）：脚本按添加顺序执行，
+            // 桥先定义 sideDeskApplyThemeTokens，这里随即应用首屏变量，避免主题闪烁
+            var initialTokens = JsonConvert.SerializeObject(HtmlThemeTokens.BuildMap(), Formatting.None);
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                $"window.sideDeskApplyThemeTokens({initialTokens});");
+
             core.WebMessageReceived += Core_WebMessageReceived;
 
             // 导航到模块/设置页（主题参数沿用 App.FrontendThemeParam 约定；lang 为宿主当前界面语言）
@@ -210,6 +216,10 @@ public class HtmlPluginHost : UserControl, IDisposable
     /// <summary>
     /// window.sideDesk 桥脚本（Promise 化）：
     /// call(method, params) → Promise；onEvent(cb) 订阅宿主事件（如 themeChanged）。
+    ///
+    /// 主题变量通道（issue #364 / ADR-0030）：sideDeskApplyThemeTokens 把宿主下发的
+    /// --sd-* 变量表写到 :root；themeChanged 事件在分发给插件 onEvent 之前自动应用
+    /// data.tokens —— 插件零订阅即随宿主换肤，onEvent 只用于需要额外逻辑的插件。
     /// </summary>
     private const string BridgeScript = @"
 (function () {
@@ -217,10 +227,20 @@ public class HtmlPluginHost : UserControl, IDisposable
   var pending = {};
   var seq = 0;
   var eventHandlers = [];
+  window.sideDeskApplyThemeTokens = function (tokens) {
+    if (!tokens) return;
+    var root = document.documentElement;
+    for (var k in tokens) {
+      if (Object.prototype.hasOwnProperty.call(tokens, k)) root.style.setProperty(k, tokens[k]);
+    }
+  };
   window.chrome.webview.addEventListener('message', function (e) {
     var msg = e.data || {};
     if (msg.v !== 1) return;
     if (msg.event) {
+      if (msg.event === 'themeChanged' && msg.data && msg.data.tokens) {
+        try { window.sideDeskApplyThemeTokens(msg.data.tokens); } catch (_) { }
+      }
       for (var i = 0; i < eventHandlers.length; i++) {
         try { eventHandlers[i](msg.data, msg.event); } catch (_) { }
       }
@@ -417,7 +437,12 @@ public class HtmlPluginHost : UserControl, IDisposable
             {
                 ["v"] = 1,
                 ["event"] = "themeChanged",
-                ["data"] = new JObject { ["theme"] = App.FrontendThemeParam }
+                // data.tokens 为当前主题全量 --sd-* 变量表，桥在分发前自动应用（issue #364）
+                ["data"] = new JObject
+                {
+                    ["theme"] = App.FrontendThemeParam,
+                    ["tokens"] = JObject.FromObject(HtmlThemeTokens.BuildMap())
+                }
             };
             try { _webView.CoreWebView2.PostWebMessageAsJson(evt.ToString(Formatting.None)); }
             catch (Exception ex) { Framework.RuntimeLog.Debug($"[HtmlPluginHost] broadcast theme failed: {ex.Message}"); }

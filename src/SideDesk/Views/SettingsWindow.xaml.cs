@@ -304,7 +304,8 @@ namespace SideDesk
                     var headerText = new System.Windows.Controls.TextBlock
                     {
                         Text = Framework.Lang.T("common.team"),
-                        FontSize = 12,
+                        FontSize = Services.ThemeTokens.FontSize(12),
+
                         VerticalAlignment = VerticalAlignment.Center
                     }.Res(Control.ForegroundProperty, "BrushTextMuted");
                     System.Windows.Controls.DockPanel.SetDock(headerText, System.Windows.Controls.Dock.Left);

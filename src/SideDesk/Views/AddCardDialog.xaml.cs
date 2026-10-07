@@ -40,7 +40,8 @@ public partial class AddCardDialog : Window
             cardSections.Children.Add(new TextBlock
             {
                 Text = category.Label,
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
+
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(4, i == 0 ? 0 : 14, 0, 4)
             }.Res(Control.ForegroundProperty, "BrushTextMuted"));
@@ -64,7 +65,7 @@ public partial class AddCardDialog : Window
         content.Children.Add(new TextBlock
         {
             Text = entry.Name,
-            FontSize = 13,
+            FontSize = Services.ThemeTokens.FontSize(13),
             VerticalAlignment = VerticalAlignment.Center,
         }.Res(Control.ForegroundProperty, "BrushTextMain"));
         btn.Click += (_, _) =>

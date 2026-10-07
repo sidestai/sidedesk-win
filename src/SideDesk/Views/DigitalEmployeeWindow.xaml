@@ -45,16 +45,16 @@
                                         Background="{DynamicResource BrushAccent}"
                                         Margin="0,0,10,0">
                                     <TextBlock Text="{Binding AvatarFallback}"
-                                               Foreground="White" FontSize="14"
+                                               Foreground="White" FontSize="{DynamicResource FontSizeNormalPlus}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Name}"
                                                Foreground="{DynamicResource BrushTextMain}"
-                                               FontSize="13" FontWeight="SemiBold"/>
+                                               FontSize="{DynamicResource FontSizeNormal}" FontWeight="SemiBold"/>
                                     <TextBlock Text="{Binding Role}"
                                                Foreground="{DynamicResource BrushTextMuted}"
-                                               FontSize="11"/>
+                                               FontSize="{DynamicResource FontSizeSmall}"/>
                                 </StackPanel>
                             </StackPanel>
                         </DataTemplate>

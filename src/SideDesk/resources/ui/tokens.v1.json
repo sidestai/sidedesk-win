@@ -79,7 +79,9 @@
     "timer.stopped": "BrushTimerStopped",
     "countdown.running": "BrushCountdownRunning",
     "countdown.ready": "BrushCountdownReady",
-    "countdown.finished": "BrushCountdownFinished"
+    "countdown.finished": "BrushCountdownFinished",
+    "status.success": "BrushStatusSuccess",
+    "status.danger": "BrushStatusDanger"
   },
   "style": {
     "button.standard": "StandardButtonStyle",

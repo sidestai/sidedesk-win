@@ -112,7 +112,7 @@ public partial class ExtensionEditorWindow
     private static TextBlock MakeHint(string text) => new TextBlock
     {
         Text = text,
-        FontSize = 11,
+        FontSize = Services.ThemeTokens.FontSize(11),
         Foreground = Brushes.Gray,
         Margin = new Thickness(0, 4, 0, 0),
         TextWrapping = TextWrapping.Wrap
@@ -427,8 +427,9 @@ public partial class ExtensionEditorWindow
         {
             Text = Framework.Lang.T("advanced.livePreview"),
             Margin = new Thickness(0, 0, 0, 8)
-        }.Res(Control.FontSizeProperty, "FontSizeSmall").Res(Control.ForegroundProperty, "BrushTextMuted"));
-        _previewIcon = new Emoji.Wpf.TextBlock { Text = "🌐", FontSize = 20, VerticalAlignment = VerticalAlignment.Center };
+        });
+        _previewIcon = new Emoji.Wpf.TextBlock { Text = "🌐", FontSize = Services.ThemeTokens.FontSize(20), VerticalAlignment = VerticalAlignment.Center };
+
         _previewIconBg = new Border
         {
             Width = 44,
@@ -596,7 +597,7 @@ public partial class ExtensionEditorWindow
         }
         else
         {
-            _iconPreview.Content = new Emoji.Wpf.TextBlock { Text = val, FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
+            _iconPreview.Content = new Emoji.Wpf.TextBlock { Text = val, FontSize = Services.ThemeTokens.FontSize(16), VerticalAlignment = VerticalAlignment.Center };
         }
     }
 

@@ -188,7 +188,7 @@ namespace SideDesk
             {
                 Content = new Emoji.Wpf.TextBlock { Text = text }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle"),
                 Padding = new Thickness(6, 2, 6, 2),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal,
                 IsEnabled = !isCurrent
             };
@@ -342,10 +342,11 @@ namespace SideDesk
             var panel = new StackPanel { Margin = new Thickness(16) };
             panel.Children.Add(new TextBlock
             {
-                Text = Framework.Lang.T("cloudDrive.folderName"),
-                FontSize = 12, Margin = new Thickness(0, 0, 0, 6)
-            }.Res(Control.ForegroundProperty, "BrushTextMain"));
-            var nameBox = new TextBox().Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
+                Text = Framework.Lang.T("cloudDrive.folderName"), Foreground = (Brush)FindResource("BrushTextMain"),
+                FontSize = Services.ThemeTokens.FontSize(12), Margin = new Thickness(0, 0, 0, 6)
+            });
+            var nameBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle") };
+
             panel.Children.Add(nameBox);
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
             var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 64, Padding = new Thickness(0, 6, 0, 6), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");

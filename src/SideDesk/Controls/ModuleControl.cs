@@ -238,7 +238,7 @@ namespace SideDesk.Controls
             _menuBtn = new Button
             {
                 Content = "\u25BE",
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 Padding = new Thickness(4, 0, 4, 0),
                 Background = Brushes.Transparent,
                 Foreground = GetBrush("BrushTextMuted"),

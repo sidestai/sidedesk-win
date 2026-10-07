@@ -1,4 +1,5 @@
-﻿using System;
+﻿// 本文件几乎全部为番茄设置/弹层与菜单（Show 即弃或短存）：取色快照有意为之，不随换肤刷新（#368 批 A 豁免口径）
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;

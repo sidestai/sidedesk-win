@@ -74,8 +74,9 @@ namespace SideDesk
                 textPanel.Children.Add(new Emoji.Wpf.TextBlock
                 {
                     Text = w.ProcessName,
-                    FontSize = 11
-                }.Res(Control.ForegroundProperty, "BrushTextMuted"));
+                    FontSize = Services.ThemeTokens.FontSize(11)
+                });
+
                 itemPanel.Children.Add(textPanel);
                 windowListBox.Items.Add(new ListBoxItem { Content = itemPanel, Tag = w });
             }
@@ -101,7 +102,8 @@ namespace SideDesk
                 sp.Children.Add(new Emoji.Wpf.TextBlock
                 {
                     Text = detail,
-                    FontSize = 11,
+                    FontSize = Services.ThemeTokens.FontSize(11),
+
                     TextTrimming = TextTrimming.CharacterEllipsis
                 }.Res(Control.ForegroundProperty, "BrushTextMuted"));
                 lockedListBox.Items.Add(new ListBoxItem { Content = sp, Tag = r });
