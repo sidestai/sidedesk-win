@@ -7,11 +7,11 @@
 | 文档 | 主题 | 何时读 |
 |---|---|---|
 | [architecture.md](architecture.md)（[en](en/architecture.md)） | 分层结构、数据流、插件管线、i18n 管线 | 改架构、理清模块边界 |
-| [build.md](build.md) | 构建命令、ApiRegion 开关、插件构建、vpk 打包 | 构建失败、发版 |
-| [i18n.md](i18n.md) | 多语言全流程：键命名/词典生成/校验/回退链 | 改任何用户可见文案 |
+| [build.md](build.md)（[en](en/build.md)） | 构建命令、ApiRegion 开关、插件构建、vpk 打包 | 构建失败、发版 |
+| [i18n.md](i18n.md)（[en](en/i18n.md)） | 多语言全流程：键命名/词典生成/校验/回退链 | 改任何用户可见文案 |
 | [plugins.md](plugins.md)（[en](en/plugins.md)） | 插件系统：native DLL + HTML 双模式、工程规范 | 写插件、改插件宿主 |
 | [html-plugin-spec.md](html-plugin-spec.md) | HTML 插件规范全文（apiVersion 1） | 开发 HTML 插件 |
-| [workflow.md](workflow.md) | 开发飞轮：issue→分支→测试→CI→合并全流程与 PR 自查单 | 开始任何工作之前 |
+| [workflow.md](workflow.md)（[en](en/workflow.md)） | 开发飞轮：issue→分支→测试→CI→合并全流程与 PR 自查单 | 开始任何工作之前 |
 | [conventions.md](conventions.md) | 代码风格、命名、日志、提交规范 | 写任何代码之前 |
 | [ui-componentization.md](ui-componentization.md) | UI 组件化：ViewModel/XAML 分工、代码落点、对话框、绑定与 i18n 写法 | 写或改任何界面之前 |
 | [markdown-preview.md](markdown-preview.md) | 便签 Markdown 渲染管线、随包前端库（mermaid/KaTeX/Prism）取用与契约 | 改便签预览 / Markdown 渲染 |
