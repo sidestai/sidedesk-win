@@ -12,7 +12,7 @@ using Xunit;
 namespace SideDesk.Tests;
 
 /// <summary>
-/// BackendApiClient 单测（#384）：信封语义与响应映射的逐分支钉死。
+/// BackendApiClient 单测：信封语义与响应映射的逐分支钉死。
 /// 分两层 —— <see cref="BackendApiClient.ParseEnvelope"/> 是纯函数，穷举状态码 × 业务码；
 /// Send* 三个通道用注入的 <see cref="HttpMessageHandler"/> 走通真实调用链（含映射失败回落）。
 ///

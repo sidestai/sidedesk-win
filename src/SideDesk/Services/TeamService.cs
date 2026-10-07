@@ -90,7 +90,7 @@ namespace SideDesk.Services
 
     /// <summary>
     /// 团队服务：对接后端团队接口。基址、Bearer 注入、信封解包、认证失败记账与响应映射
-    /// 统一走 <see cref="BackendApiClient"/>（#384）—— 本类只写「方法 + 路径 + 载荷 + 回落值」。
+    /// 统一走 <see cref="BackendApiClient"/>—— 本类只写「方法 + 路径 + 载荷 + 回落值」。
     /// 后端接口尚未实现，前端按约定契约开发，失败时返回 null 由 UI 优雅降级。
     /// </summary>
     public sealed class TeamService
