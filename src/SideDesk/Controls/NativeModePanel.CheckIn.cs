@@ -196,11 +196,10 @@ namespace SideDesk.Controls
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = Window.GetWindow(this),
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
             dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog, App.IsCurrentThemeLight());
 
             var root = new StackPanel { Margin = new Thickness(20) };
@@ -221,16 +220,15 @@ namespace SideDesk.Controls
                 var chip = new Border
                 {
                     CornerRadius = new CornerRadius(14),
-                    Background = (Brush)FindResource("BrushInputBG"),
-                    BorderBrush = (Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(10, 5, 10, 5),
                     Margin = new Thickness(0, 0, 6, 6),
                     Cursor = Cursors.Hand
-                };
+                }.Res(Border.BackgroundProperty, "BrushInputBG")
+                 .Res(Border.BorderBrushProperty, "BrushBorder");
                 var chipContent = new StackPanel { Orientation = Orientation.Horizontal };
                 chipContent.Children.Add(new Emoji.Wpf.TextBlock { Text = icon, FontSize = FS(14), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
-                chipContent.Children.Add(new TextBlock { Text = label, FontSize = FS(12), VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("BrushTextMain") });
+                chipContent.Children.Add(new TextBlock { Text = label, FontSize = FS(12), VerticalAlignment = VerticalAlignment.Center }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
                 chip.Child = chipContent;
                 string capturedIcon = icon;
                 chip.MouseLeftButtonUp += (s, e) =>
@@ -246,11 +244,10 @@ namespace SideDesk.Controls
             var customBtn = new Button
             {
                 Content = Framework.Lang.T("nativePanel.customCheckIn"),
-                Style = (Style)FindResource("StandardButtonStyle"),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Padding = new Thickness(12, 4, 12, 4),
                 Margin = new Thickness(0, 0, 0, 12)
-            };
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             customBtn.Click += (s, e) => { ShowCheckInEditor(item, null, dialog); RenderList(); };
             root.Children.Add(customBtn);
 
@@ -270,9 +267,8 @@ namespace SideDesk.Controls
                     {
                         Text = Framework.Lang.T("nativePanel.checkInPresets"),
                         FontSize = FS(11),
-                        Opacity = 0.5,
-                        Foreground = (Brush)FindResource("BrushTextMuted")
-                    });
+                        Opacity = 0.5
+                    }.Res(TextBlock.ForegroundProperty, "BrushTextMuted"));
                     return;
                 }
                 for (int i = 0; i < item.CheckInItems.Count; i++)
@@ -289,20 +285,20 @@ namespace SideDesk.Controls
                     var editBtn = new Button
                     {
                         Content = "✎", Width = 22, Height = 22, FontSize = 10,
-                        Background = Brushes.Transparent, Foreground = (Brush)FindResource("BrushTextSec"),
+                        Background = Brushes.Transparent,
                         BorderThickness = new Thickness(0), Padding = new Thickness(0),
                         Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0),
                         ToolTip = Framework.Lang.T("common.edit")
-                    };
+                    }.Res(Control.ForegroundProperty, "BrushTextSec");
                     editBtn.Click += (s, e) => { ShowCheckInEditor(item, ci, dialog); RenderList(); };
                     rightBtns.Children.Add(editBtn);
                     var delBtn = new Button
                     {
                         Content = "✕", Width = 22, Height = 22, FontSize = 10,
-                        Background = Brushes.Transparent, Foreground = (Brush)FindResource("BrushTextMuted"),
+                        Background = Brushes.Transparent,
                         BorderThickness = new Thickness(0), Padding = new Thickness(0), Cursor = Cursors.Hand,
                         ToolTip = Framework.Lang.T("common.delete")
-                    };
+                    }.Res(Control.ForegroundProperty, "BrushTextMuted");
                     delBtn.Click += (s, e) =>
                     {
                         item.CheckInItems.RemoveAt(idx);
@@ -329,9 +325,8 @@ namespace SideDesk.Controls
                     }
                     row.Children.Add(new TextBlock
                     {
-                        Text = ci.Text, VerticalAlignment = VerticalAlignment.Center,
-                        Foreground = (Brush)FindResource("BrushTextMain")
-                    });
+                        Text = ci.Text, VerticalAlignment = VerticalAlignment.Center
+                    }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
 
                     listStack.Children.Add(row);
                 }
@@ -343,9 +338,8 @@ namespace SideDesk.Controls
             var doneBtn = new Button
             {
                 Content = Framework.Lang.T("common.ok"), Width = 70,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Style = (Style)FindResource("PrimaryButtonStyle")
-            };
+                HorizontalAlignment = HorizontalAlignment.Right
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             doneBtn.Click += (s, e) => dialog.Close();
             root.Children.Add(doneBtn);
 
@@ -386,15 +380,13 @@ namespace SideDesk.Controls
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = owner ?? Window.GetWindow(this),
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
             dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog, App.IsCurrentThemeLight());
 
             var root = new StackPanel { Margin = new Thickness(20) };
-            var textBoxStyle = (Style)FindResource("GlobalTextBoxStyle");
 
             string curColor = existing?.Color ?? CheckInPalette[panel.CheckInItems.Count % CheckInPalette.Length];
 
@@ -403,7 +395,7 @@ namespace SideDesk.Controls
             var textLabel = new TextBlock { Text = Framework.Lang.T("nativePanel.checkInContent"), Width = 72, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(textLabel, Dock.Left);
             textRow.Children.Add(textLabel);
-            var textBox = new TextBox { Text = existing?.Text ?? "", Style = textBoxStyle };
+            var textBox = new TextBox { Text = existing?.Text ?? "" }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             textRow.Children.Add(textBox);
             root.Children.Add(textRow);
 
@@ -415,7 +407,7 @@ namespace SideDesk.Controls
             var iconPreview = new Emoji.Wpf.TextBlock { Text = existing?.Icon ?? "", FontSize = FS(18), Width = 30, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(iconPreview, Dock.Right);
             iconRow.Children.Add(iconPreview);
-            var iconBox = new TextBox { Text = existing?.Icon ?? "", Style = textBoxStyle };
+            var iconBox = new TextBox { Text = existing?.Icon ?? "" }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             iconBox.TextChanged += (s, e) => iconPreview.Text = iconBox.Text;
             iconRow.Children.Add(iconBox);
             root.Children.Add(iconRow);
@@ -429,10 +421,9 @@ namespace SideDesk.Controls
                     Content = new Emoji.Wpf.TextBlock { Text = em, FontSize = FS(15) },
                     Width = 28, Height = 28, Margin = new Thickness(0, 0, 4, 4),
                     Background = Brushes.Transparent,
-                    BorderBrush = (Brush)FindResource("BrushBorder"),
                     BorderThickness = new Thickness(1),
                     Cursor = Cursors.Hand, Padding = new Thickness(0)
-                };
+                }.Res(Control.BorderBrushProperty, "BrushBorder");
                 string captured = em;
                 eb.Click += (s, e) => iconBox.Text = captured;
                 emojiPanel.Children.Add(eb);
@@ -445,14 +436,14 @@ namespace SideDesk.Controls
             DockPanel.SetDock(colorLabel, Dock.Left);
             colorRow.Children.Add(colorLabel);
 
-            var hexBox = new TextBox { Text = curColor, Style = textBoxStyle, Width = 110, VerticalAlignment = VerticalAlignment.Center };
+            var hexBox = new TextBox { Text = curColor, Width = 110, VerticalAlignment = VerticalAlignment.Center }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             var swatchWrapper = new Border { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
             var swatch = new Border
             {
                 Width = 28, Height = 28, CornerRadius = Services.ThemeTokens.Radius(4),
-                BorderBrush = (Brush)FindResource("BrushBorder"), BorderThickness = new Thickness(1),
+                BorderThickness = new Thickness(1),
                 Background = new SolidColorBrush(TryParseCheckInColor(curColor)), Cursor = Cursors.Hand
-            };
+            }.Res(Border.BorderBrushProperty, "BrushBorder");
             swatchWrapper.Child = swatch;
 
             var popup = new System.Windows.Controls.Primitives.Popup
@@ -464,11 +455,10 @@ namespace SideDesk.Controls
             };
             var pickerPanel = new Border
             {
-                Background = (Brush)FindResource("BrushDialogBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(8)
-            };
+            }.Res(Border.BackgroundProperty, "BrushDialogBG")
+             .Res(Border.BorderBrushProperty, "BrushBorder");
             var colorGrid = new WrapPanel { Width = 180 };
             foreach (var c in CheckInPalette.Concat(new[] { "#FFFFFF", "#CCCCCC", "#666666", "#333333", "#34495E", "#1A1A2E" }))
             {
@@ -503,8 +493,8 @@ namespace SideDesk.Controls
 
             // 确定 / 取消
             var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0), Style = (Style)FindResource("PrimaryButtonStyle") };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70, Style = (Style)FindResource("StandardButtonStyle") };
+            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0) }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70 }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             okBtn.Click += (s, e) =>
             {
                 string text = textBox.Text.Trim();
