@@ -52,11 +52,11 @@ env:
 
 jobs:
   build:
-    # 临时改用 GitHub 托管（2026-09-28）。自托管池里有多个节点都挂着 `sidedesk-win`，
-    # GitHub 随机挑；这次挑中的 DKY-YUWFJRRCBXG 出口已失效（其 mihomo 127.0.0.1:10800
-    # 拒连、直连也挂死），"出口自选"那步直接红 —— 与提交内容无关，却把整个 dev 主干卡住。
-    # 本机 WangYi-8700K 的出口是好的，但要固定到它需要一个唯一标签，而加标签要仓库 admin。
-    # 坏节点恢复（或标签到位）后，把下面一行改回 `sidedesk-win` 即可。
+    # 全池 self-hosted（#372，2026-10-07）：账号计费拦截冻结一切 GitHub-hosted 作业，
+    # 自托管 job 不消耗计费分钟、不受拦截。历史教训（2026-09-28 曾临时改回托管）：
+    # 池中节点出口不稳时随机选中会把 dev 主干卡住——出口自选赛马 + 公开仓探针（见该步
+    # 注释）已把该风险收窄；若再出现单节点网络性失败，由 admin 给健康节点加唯一标签后
+    # 在此引用。
     runs-on: self-hosted
 
     # A clean build is measured at ~10m43s on the self-hosted runner (GitHub-hosted
@@ -72,15 +72,16 @@ jobs:
       #   直连胜出 → 写空的 HTTP_PROXY/HTTPS_PROXY（显式清空，不继承任何残留）
       # 都不通 → 快速失败，报错信息直指本机网络，不烧 10 分钟构建才知道。
       #
-      # **只在自托管上跑**（2026-09-28）：它探的是私有仓库的 git ls-remote，需要凭据，而本步骤
-      # 跑在 actions/checkout **之前** —— 自托管机上凭据是预先配好的，GitHub 托管机上没有，于是
-      # 直连会以 "could not read Username" 假失败（是认证问题，不是网络），把健康的托管机误判成断网。
-      # 托管机本身出网正常、也不需要挑出口，跳过即可。
+      # 赛马用**公开仓** URL（2026-10-07 修正）：原用本私有仓库的 ls-remote，但那会触发
+      # git-credential-manager——GCM 在 runner 服务会话（无交互桌面）下挂起，赛马 15s 强杀
+      # 双双"失败"，把网络正常的节点误判成断网（git 追踪实证：挂在 credential-manager get，
+      # 非网络层）。公开仓同样走 github.com 的真实 git-over-TLS，才是纯网络探针；
+      # 真正的私有仓凭据由后续 checkout 步骤处理（runner 内置 token，不经 GCM 交互）。
       - name: 出口自选（直连 vs 代理赛马）
         if: runner.environment == 'self-hosted'
         run: |
           $ErrorActionPreference = 'Continue'
-          $url = 'https://github.com/gozhhu/sidedesk-win.git'
+          $url = 'https://github.com/octocat/Hello-World.git'
           $env:GIT_CURL_VERBOSE = '1'
           $env:GIT_TRACE = '1'
           function Test-GitRoute([string]$label, [string]$proxyArg) {
