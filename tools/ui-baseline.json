@@ -12,7 +12,7 @@
                       "src/SideDesk/Controls/ModuleControl.cs":  669,
                       "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  558,
                       "src/SideDesk/Controls/NativeModePanel.xaml.cs":  8167,
-                      "src/SideDesk/Controls/RichNoteEditor.cs":  606,
+                      "src/SideDesk/Controls/RichNoteEditor.cs":  634,
                       "src/SideDesk/Controls/StickyNotePanel.cs":  533,
                       "src/SideDesk/Controls/WindowUsagePanel.cs":  898,
                       "src/SideDesk/Framework/AppSettings.cs":  764,
