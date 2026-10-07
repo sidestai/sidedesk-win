@@ -19,6 +19,13 @@ on:
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
+defaults:
+  run:
+    # 自托管池跑 5.1：策略拦截 + UTF-8 无 BOM 乱码两层坑，模板一次绕开（#372）：
+    # 「UTF8 读入 + Invoke-Expression」不触发文件加载（绕策略），编码自控（绕 GBK）；
+    # Bypass 保留给 & 调用的仓库脚本（带 BOM）。节点无 PowerShell 7，故不用 pwsh。
+    shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
+
 permissions:
   contents: read
 
@@ -45,12 +52,11 @@ env:
 
 jobs:
   build:
-    # 临时改用 GitHub 托管（2026-09-28）。自托管池里有多个节点都挂着 `sidedesk-win`，
-    # GitHub 随机挑；这次挑中的 DKY-YUWFJRRCBXG 出口已失效（其 mihomo 127.0.0.1:10800
-    # 拒连、直连也挂死），"出口自选"那步直接红 —— 与提交内容无关，却把整个 dev 主干卡住。
-    # 本机 WangYi-8700K 的出口是好的，但要固定到它需要一个唯一标签，而加标签要仓库 admin。
-    # 坏节点恢复（或标签到位）后，把下面一行改回 `sidedesk-win` 即可。
-    runs-on: windows-latest
+    # win-ci = 实测 git 出口健康的 Windows 节点（admin 打标签，#372 待做 #5 落地）：
+    # DKY-YUWFJRRCBXG 的 mihomo 10800 拒连且直连 git 被 TLS 层重置（TCP 443 通≠git 通），
+    # 落它必红——默认平台标签（Windows）无法经 API 摘除，故以自定义标签圈定健康池。
+    # 新节点加入池后需 admin 补打 win-ci 才会接单；DKY 网络修复后同样补打即回归。
+    runs-on: [self-hosted, Windows, win-ci]
 
     # A clean build is measured at ~10m43s on the self-hosted runner (GitHub-hosted
     # is slower). Leave generous headroom so a slow-but-healthy build is never
@@ -65,16 +71,16 @@ jobs:
       #   直连胜出 → 写空的 HTTP_PROXY/HTTPS_PROXY（显式清空，不继承任何残留）
       # 都不通 → 快速失败，报错信息直指本机网络，不烧 10 分钟构建才知道。
       #
-      # **只在自托管上跑**（2026-09-28）：它探的是私有仓库的 git ls-remote，需要凭据，而本步骤
-      # 跑在 actions/checkout **之前** —— 自托管机上凭据是预先配好的，GitHub 托管机上没有，于是
-      # 直连会以 "could not read Username" 假失败（是认证问题，不是网络），把健康的托管机误判成断网。
-      # 托管机本身出网正常、也不需要挑出口，跳过即可。
+      # 赛马用**公开仓** URL（2026-10-07 修正）：原用本私有仓库的 ls-remote，但那会触发
+      # git-credential-manager——GCM 在 runner 服务会话（无交互桌面）下挂起，赛马 15s 强杀
+      # 双双"失败"，把网络正常的节点误判成断网（git 追踪实证：挂在 credential-manager get，
+      # 非网络层）。公开仓同样走 github.com 的真实 git-over-TLS，才是纯网络探针；
+      # 真正的私有仓凭据由后续 checkout 步骤处理（runner 内置 token，不经 GCM 交互）。
       - name: 出口自选（直连 vs 代理赛马）
         if: runner.environment == 'self-hosted'
-        shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          $url = 'https://github.com/gozhhu/sidedesk-win.git'
+          $url = 'https://github.com/octocat/Hello-World.git'
           $env:GIT_CURL_VERBOSE = '1'
           $env:GIT_TRACE = '1'
           function Test-GitRoute([string]$label, [string]$proxyArg) {
@@ -93,7 +99,11 @@ jobs:
               Get-Content "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 6 | ForEach-Object { Write-Host "    | $_" }
               return $false
             }
-            $ok = $p.ExitCode -eq 0
+            # 判定用输出文件而非 ExitCode：PS 5.1 的 Start-Process -PassThru 即使
+            # WaitForExit 同步后 ExitCode 仍恒 null（实测：本机 ls-remote 成功拿到
+            # HEAD hash、err 为空，却因 ExitCode 空被误判失败）。ls-remote 只有成功
+            # 才写 stdout——out 非空即通；DKY 类真实断网 out 恒空，判定不变。
+            $ok = (Test-Path "$env:TEMP\egress-out.txt") -and ((Get-Item "$env:TEMP\egress-out.txt").Length -gt 0)
             Write-Host "  $label => $(if ($ok) { '通' } else { '失败 exit=' + $p.ExitCode })"
             if (-not $ok) {
               Get-Content "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 4 | ForEach-Object { Write-Host "    | $_" }
@@ -132,14 +142,12 @@ jobs:
       # SDK 10.0.401, so no setup-dotnet step -- that would add a network
       # dependency for no benefit on a pinned machine.
       - name: Report toolchain
-        shell: pwsh
         run: |
           dotnet --version
           dotnet --list-sdks
           git --version
 
       - name: Restore
-        shell: pwsh
         run: |
           $params = @($env:PROJECT)
           if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
@@ -147,7 +155,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish
-        shell: pwsh
         run: |
           # 增量编译的配套动作：dotnet publish -o 不会清理输出目录，若沿用上一轮的 publish/，
           # 已从本项目移除的文件会作为陈旧内容被打进产物。必须先清空（与 Checkout clean:false 成对）。
@@ -161,7 +168,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package
-        shell: pwsh
         run: |
           $label = "$env:GITHUB_SHA".Substring(0, 7)
           $name = "SideDesk-$label-win-x64"
@@ -194,5 +200,12 @@ jobs:
           name: ${{ env.ARCHIVE_NAME }}
           path: ${{ env.ARCHIVE_NAME }}.zip
           if-no-files-found: error
-          # 30 → 14 天（#103）：主干留两周足够回溯，配合「只对主干上传」把占用压回配额内
-          retention-days: 14
+          # 14 → 1 天（#372）。判据是配额算术，不是偏好：
+          #   · 单包实测 36 MB；dev 单日合并 5~17 次（10-03~10-06 实测）→ 单日新增 0.2~0.6 GB
+          #   · 私有仓 Free 的共享存储额度 500 MB，缓存另占约 30 MB
+          #   → 只有 ≤1 天能压进额度；14 天的理论峰值约 5 GB，实测已积压 3.64 GB。
+          # 代价：notify-pr-clear.yml 推给验收人的「二进制下载地址」指向本产物，链接存活期
+          # 因此缩到 24 小时。该通知本就只在 dev 开放 PR 清零时发，验收通常当天完成。
+          # 若需要更长窗口，正确做法是改上传策略（例如只对 main 上传、通知改发运行页），
+          # 而不是把这个数字调回去：36 MB × 每日十次合并，没有留给保留期的余量。
+          retention-days: 1

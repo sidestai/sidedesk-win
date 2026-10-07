@@ -41,7 +41,9 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1  # 一致性�
 | **staging（内测）** | `git tag v1.0.626-beta && git push origin v1.0.626-beta`（或 Actions 手动触发） | 不签 | prerelease Release + artifact（名称带 staging） |
 | **production** | `git tag v1.0.626 && git push origin v1.0.626` | `VPK_SIGN_PARAMS`（未配则警告出未签名包） | 正式 Release（自动 changelog） |
 
-流程：Release 构建 → 读 exe FileVersion 前三段作 packVersion → `vpk pack` → artifact（90 天）+ GitHub Release（永久，staging 标 Pre-release）。
+流程：Release 构建 → 读 exe FileVersion 前三段作 packVersion → `vpk pack` → artifact（**1 天**，仅作打包到发布之间的中转）+ GitHub Release（永久，staging 标 Pre-release）。
+
+> artifact 保留期原为默认 90 天（无 `retention-days` 即继承仓库默认），2026-10-07 因私有仓存储超配额改为 1 天（#372）。留档职责在 GitHub Release，artifact 不再承担。
 
 - Environments 审批门（production 需主人批准后才能跑）：**待管理员**在 settings→Environments 建 `staging`/`production` 后，取消 release.yml 中 `environment:` 行注释
 - 已知边界：beta 包为**手动安装内测**——应用内更新源单一（Constants.cs 指向生产 CDN），beta 自动更新通道切换需应用侧改造（后续 issue）

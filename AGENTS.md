@@ -27,13 +27,14 @@ powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1 # 皮肤
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1         # YAML 声明门禁（节点/令牌/预设白名单 + 样式聚合 lint G7，ADR-0021/0022）
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1 # 模块清单门禁（plugin.json 的能力与图标声明一致性）
 powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # 无痕 catch 门禁（无诊断的 catch 只减不增，基线 tools/catch-baseline.json）
+powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # 成本审计门禁（artifact 保留期 / Git LFS / runner 计费面；-Api 查实际占用）
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1   # 测试后回收残留进程（MSBuild 节点/构建产物实例；TestKit 进程已由作业内核兜底）
 ```
 
 ## 红线（违反即返工）
 
 1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
-2. 提交前必须过 CI `gates` 作业的**九道**脚本门禁（清单与用法见「常用命令」，2026-10-02 从「两道」的旧表述修正——旧表述会让新会话漏跑后六道）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为八段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`——任一 ERROR 即失败。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
+2. 提交前必须过 CI `gates` 作业的**十道**脚本门禁（清单与用法见「常用命令」；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），合流为十道）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为八段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）——任一 ERROR 即失败。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
 3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
 4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
