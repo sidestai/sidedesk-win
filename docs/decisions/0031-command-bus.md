@@ -1,8 +1,8 @@
 # ADR-0031：统一命令总线（跨语言横向调用 + sd CLI）
 
 - 日期：2026-10-07
-- 状态：**P1 已落地（#384：总线核心 + native 端）**——P2（HTML 桥 + sidecar）与 P3（HTTP 端点 + sd.exe）分期推进，各自建 issue
-- 关联：issue #384；ADR-0018（模块 Sidecar 运行时）、ADR-0019（能力白名单——本 ADR 落地其 §3 的 `provides` 半部）、ADR-0025（组合根）、ADR-0027（模块运行时契约与池）
+- 状态：**P1 已落地（#384：总线核心 + native 端）；P2 已落地（#389：HTML 桥 + sidecar 接入）**——P3（HTTP 端点 + sd.exe）另行建 issue
+- 关联：issue #384、#389；ADR-0018（模块 Sidecar 运行时）、ADR-0019（能力白名单——本 ADR 落地其 §3 的 `provides` 半部）、ADR-0025（组合根）、ADR-0027（模块运行时契约与池）
 
 ## 背景
 

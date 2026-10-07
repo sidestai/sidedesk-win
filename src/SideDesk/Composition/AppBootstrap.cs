@@ -101,7 +101,11 @@ public static class AppBootstrap
         // ModuleRuntimePool：模块运行时池（ADR-0027）—— 可信 Sidecar 与不可信 WASM 的**唯一**在飞记账处
         // （配额 + 审计 + 统一释放）。进程级独占资源，与 ModuleApiBus.Default 同性质；未登记时
         // 消费方回落 ModuleRuntimePool.Active（测试宿主不装配容器）。
-        AppContainer.Register(() => new ModuleRuntimePool());
+        // （#389：构造注入 ModuleCommandRouter —— 模块 commands.declare → CommandBus 的接线/摘除随池走）
+        AppContainer.Register(() => new ModuleRuntimePool
+        {
+            CommandRouter = new ModuleCommandRouter(AppContainer.Resolve<Services.Commands.CommandBus>()),
+        });
         // QuickGroupService：快捷分组门面（#335 Models 去 ActiveRecord）—— 原 QuickGroupManager
         // 静态门面改为实例服务；WindowConfigManager 为可变引用，经 Init 注入
         AppContainer.Register(() => new QuickGroupService());
