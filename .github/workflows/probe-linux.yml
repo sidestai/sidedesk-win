@@ -4,6 +4,8 @@ name: Linux 节点工具链探针（临时）
 # 测完即删（分支 fix/372-linux-workflows）。
 on:
   workflow_dispatch: {}
+  pull_request:
+    branches: ['**']
 
 jobs:
   probe:
