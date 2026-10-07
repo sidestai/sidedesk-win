@@ -9,72 +9,27 @@ namespace SideDesk.Services;
 /// <summary>
 /// 数字员工后端 API 服务：从后端获取用户已选择的数字员工信息与状态。
 /// 卡片展示的员工来自"我的员工"列表（sidedesk_user_digital_employee），多处展示数据唯一。
+/// 基址、Bearer 注入、信封解包与认证失败记账统一走 <see cref="BackendApiClient"/>（#384）。
 /// </summary>
 public sealed class DigitalEmployeeApiService
 {
     // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
     // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 第 7 批）
 
-    private const string BaseUrl = Constants.URLs.ServerBaseUrl;
-
-    private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private readonly BackendApiClient _api = new("[DigitalEmployee]", TimeSpan.FromSeconds(15));
 
     internal DigitalEmployeeApiService() { }
 
     /// <summary>最近一次请求是否因认证失败（401/403）</summary>
-    public bool LastAuthFailed { get; private set; } = false;
-
-    private static string GetToken()
-    {
-        var app = (SideDesk.App)System.Windows.Application.Current;
-        return app.AppSettings.AccountToken ?? "";
-    }
-
-    private static HttpRequestMessage CreateRequest(HttpMethod method, string url)
-    {
-        var req = new HttpRequestMessage(method, url);
-        req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + GetToken());
-        return req;
-    }
-
-    /// <summary>解析通用响应 { code: 200, msg, data }，返回 data 的 JToken；失败返回 null</summary>
-    private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp)
-    {
-        string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-        Framework.RuntimeLog.Debug($"[DigitalEmployee] {(int)resp.StatusCode}: {json}");
-        if (!resp.IsSuccessStatusCode)
-        {
-            if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized || resp.StatusCode == System.Net.HttpStatusCode.Forbidden)
-                Composition.AppContainer.Resolve<DigitalEmployeeApiService>().LastAuthFailed = true;
-            return null;
-        }
-
-        var root = JObject.Parse(json);
-        int bizCode = root["code"]?.Value<int>() ?? 0;
-        if (bizCode == 401 || bizCode == 403)
-            Composition.AppContainer.Resolve<DigitalEmployeeApiService>().LastAuthFailed = true;
-        if (bizCode != 200) return null;
-        return root["data"];
-    }
+    public bool LastAuthFailed => _api.LastAuthFailed;
 
     #region 1. 获取我的数字员工列表（卡片展示数据源）
 
     /// <summary>GET /api/digital-employee/my — 返回用户已选择的员工（含团队/状态设置）</summary>
     public async Task<List<RemoteDigitalEmployee>?> GetMyListAsync()
     {
-        try
-        {
-            using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/digital-employee/my");
-            using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-            var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
-            if (data is not JArray arr) return null;
-            return arr.ToObject<List<RemoteDigitalEmployee>>() ?? new List<RemoteDigitalEmployee>();
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Debug($"[DigitalEmployee] failed to get my digital employee list: {ex.Message}");
-            return null;
-        }
+        var r = await _api.SendAsync(HttpMethod.Get, "/api/digital-employee/my").ConfigureAwait(false);
+        return r.Data is JArray arr ? arr.ToObject<List<RemoteDigitalEmployee>>() ?? new List<RemoteDigitalEmployee>() : null;
     }
 
     #endregion
@@ -84,25 +39,13 @@ public sealed class DigitalEmployeeApiService
     /// <summary>POST /api/digital-employee/updateMySetting — Body: { id, status?, teamName?, remark? }</summary>
     public async Task<(bool ok, string msg)> UpdateMySettingAsync(int id, string? status = null, string? teamName = null)
     {
-        try
-        {
-            using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/digital-employee/updateMySetting");
-            var body = new JObject { ["id"] = id };
-            if (status != null) body["status"] = status;
-            if (teamName != null) body["teamName"] = teamName;
-            req.Content = new StringContent(body.ToString(), System.Text.Encoding.UTF8, "application/json");
-            using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-            string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            var root = JObject.Parse(json);
-            int bizCode = root["code"]?.Value<int>() ?? 0;
-            string msg = root["msg"]?.Value<string>() ?? "";
-            return (bizCode == 200, msg);
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Debug($"[DigitalEmployee] failed to update employee settings: {ex.Message}");
-            return (false, ex.Message);
-        }
+        var body = new JObject { ["id"] = id };
+        if (status != null) body["status"] = status;
+        if (teamName != null) body["teamName"] = teamName;
+
+        var r = await _api.SendAsync(HttpMethod.Post, "/api/digital-employee/updateMySetting", body).ConfigureAwait(false);
+        // 网络层失败沿用原实现：回落异常原文（原来 catch 里返回的就是 ex.Message）
+        return (r.Ok, r.TransportFailed ? r.TransportError ?? "" : r.Msg);
     }
 
     #endregion

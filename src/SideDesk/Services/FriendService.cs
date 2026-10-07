@@ -36,95 +36,32 @@ namespace SideDesk.Services
     #endregion
 
     /// <summary>
-    /// 好友服务：对接后端好友接口（基址见 Constants.URLs.ServerBaseUrl，与团队服务同一鉴权与响应格式）。
+    /// 好友服务：对接后端好友接口。基址、Bearer 注入、信封解包与认证失败记账统一走
+    /// <see cref="BackendApiClient"/>（#384）—— 本类只写「方法 + 路径 + 载荷 + 回落值」。
     /// </summary>
     public sealed class FriendService
     {
         // 单例身份交由组合根（ADR-0025）：本类不再自持静态实例；构造放宽到 internal 供
         // Composition/AppBootstrap 登记，消费方经 AppContainer.Resolve 取用（#270 批次 6）
 
-        private const string BaseUrl = Constants.URLs.ServerBaseUrl;
-
-        private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
+        private readonly BackendApiClient _api = new("[Friend]", TimeSpan.FromSeconds(30));
 
         internal FriendService() { }
 
         /// <summary>最近一次请求是否因认证失败（401/403）</summary>
-        public bool LastAuthFailed { get; private set; } = false;
+        public bool LastAuthFailed => _api.LastAuthFailed;
 
-        private static string GetToken()
-        {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            return app.AppSettings.AccountToken ?? "";
-        }
-
-        private static HttpRequestMessage CreateRequest(HttpMethod method, string url)
-        {
-            var req = new HttpRequestMessage(method, url);
-            req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + GetToken());
-            return req;
-        }
-
-        /// <summary>解析通用响应 { code: 200, msg, data }，返回 data 的 JToken；失败返回 null</summary>
-        private static async Task<JToken?> ParseResponseTokenAsync(HttpResponseMessage resp)
-        {
-            string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            Framework.RuntimeLog.Debug($"[Friend] {(int)resp.StatusCode}: {json}");
-            if (!resp.IsSuccessStatusCode)
-            {
-                if ((int)resp.StatusCode == 401 || (int)resp.StatusCode == 403)
-                    Composition.AppContainer.Resolve<FriendService>().LastAuthFailed = true;
-                return null;
-            }
-
-            var root = JObject.Parse(json);
-            int bizCode = root["code"]?.Value<int>() ?? 0;
-
-            if (bizCode == 401 || bizCode == 403)
-            {
-                Composition.AppContainer.Resolve<FriendService>().LastAuthFailed = true;
-                return null;
-            }
-            Composition.AppContainer.Resolve<FriendService>().LastAuthFailed = false;
-
-            if (bizCode != 200) return null;
-            return root["data"];
-        }
-
-        /// <summary>解析响应并返回业务错误消息（用于 add/handle/remove 等操作）</summary>
-        private static async Task<(bool ok, string msg)> ParseResultAsync(HttpResponseMessage resp)
-        {
-            string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            Framework.RuntimeLog.Debug($"[Friend] {(int)resp.StatusCode}: {json}");
-
-            var root = JObject.Parse(json);
-            int bizCode = root["code"]?.Value<int>() ?? 0;
-            string msg = root["msg"]?.Value<string>() ?? "";
-
-            if (bizCode == 401 || bizCode == 403)
-                Composition.AppContainer.Resolve<FriendService>().LastAuthFailed = true;
-
-            return (bizCode == 200, msg);
-        }
+        /// <summary>网络层失败的统一回落文案（业务失败时仍用后端返回的 msg）</summary>
+        private static string NetError => Framework.Lang.T("common.networkError");
 
         #region 1. 搜索用户
 
         /// <summary>GET /api/friend/search?keyword=xxx</summary>
         public async Task<List<FriendUser>?> SearchUserAsync(string keyword)
         {
-            try
-            {
-                using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/search?keyword={Uri.EscapeDataString(keyword)}");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
-                if (data is not JArray arr) return null;
-                return arr.ToObject<List<FriendUser>>() ?? new List<FriendUser>();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to search users: {ex.Message}");
-                return null;
-            }
+            var r = await _api.SendAsync(HttpMethod.Get,
+                $"/api/friend/search?keyword={Uri.EscapeDataString(keyword)}").ConfigureAwait(false);
+            return r.Data is JArray arr ? arr.ToObject<List<FriendUser>>() ?? new List<FriendUser>() : null;
         }
 
         #endregion
@@ -134,19 +71,9 @@ namespace SideDesk.Services
         /// <summary>POST /api/friend/add — Body: { friendUserId(加密串) }</summary>
         public async Task<(bool ok, string msg)> AddFriendAsync(string friendUserId)
         {
-            try
-            {
-                var body = new JObject { ["friendUserId"] = friendUserId };
-                using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/friend/add");
-                req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                return await ParseResultAsync(resp).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to send friend request: {ex.Message}");
-                return (false, Framework.Lang.T("common.networkError"));
-            }
+            var r = await _api.SendAsync(HttpMethod.Post, "/api/friend/add",
+                new JObject { ["friendUserId"] = friendUserId }).ConfigureAwait(false);
+            return (r.Ok, r.TransportFailed ? NetError : r.Msg);
         }
 
         #endregion
@@ -156,19 +83,8 @@ namespace SideDesk.Services
         /// <summary>GET /api/friend/requests</summary>
         public async Task<List<FriendRequest>?> GetRequestsAsync()
         {
-            try
-            {
-                using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/requests");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
-                if (data is not JArray arr) return null;
-                return arr.ToObject<List<FriendRequest>>() ?? new List<FriendRequest>();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to get friend requests: {ex.Message}");
-                return null;
-            }
+            var r = await _api.SendAsync(HttpMethod.Get, "/api/friend/requests").ConfigureAwait(false);
+            return r.Data is JArray arr ? arr.ToObject<List<FriendRequest>>() ?? new List<FriendRequest>() : null;
         }
 
         #endregion
@@ -178,19 +94,9 @@ namespace SideDesk.Services
         /// <summary>POST /api/friend/handle — Body: { requestId(加密串), action }</summary>
         public async Task<(bool ok, string msg)> HandleRequestAsync(string requestId, string action)
         {
-            try
-            {
-                var body = new JObject { ["requestId"] = requestId, ["action"] = action };
-                using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/friend/handle");
-                req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                return await ParseResultAsync(resp).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to handle friend request: {ex.Message}");
-                return (false, Framework.Lang.T("common.networkError"));
-            }
+            var r = await _api.SendAsync(HttpMethod.Post, "/api/friend/handle",
+                new JObject { ["requestId"] = requestId, ["action"] = action }).ConfigureAwait(false);
+            return (r.Ok, r.TransportFailed ? NetError : r.Msg);
         }
 
         #endregion
@@ -200,19 +106,8 @@ namespace SideDesk.Services
         /// <summary>GET /api/friend/list</summary>
         public async Task<List<FriendUser>?> GetFriendListAsync()
         {
-            try
-            {
-                using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/list");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
-                if (data is not JArray arr) return null;
-                return arr.ToObject<List<FriendUser>>() ?? new List<FriendUser>();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to get friend list: {ex.Message}");
-                return null;
-            }
+            var r = await _api.SendAsync(HttpMethod.Get, "/api/friend/list").ConfigureAwait(false);
+            return r.Data is JArray arr ? arr.ToObject<List<FriendUser>>() ?? new List<FriendUser>() : null;
         }
 
         #endregion
@@ -222,19 +117,9 @@ namespace SideDesk.Services
         /// <summary>DELETE /api/friend/remove — Body: { friendUserId(加密串) }</summary>
         public async Task<(bool ok, string msg)> RemoveFriendAsync(string friendUserId)
         {
-            try
-            {
-                var body = new JObject { ["friendUserId"] = friendUserId };
-                using var req = CreateRequest(HttpMethod.Delete, $"{BaseUrl}/api/friend/remove");
-                req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                return await ParseResultAsync(resp).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to delete friend: {ex.Message}");
-                return (false, Framework.Lang.T("common.networkError"));
-            }
+            var r = await _api.SendAsync(HttpMethod.Delete, "/api/friend/remove",
+                new JObject { ["friendUserId"] = friendUserId }).ConfigureAwait(false);
+            return (r.Ok, r.TransportFailed ? NetError : r.Msg);
         }
 
         #endregion
@@ -244,20 +129,11 @@ namespace SideDesk.Services
         /// <summary>GET /api/friend/myCode，返回（好友码, 是否允许被搜索）</summary>
         public async Task<(string? code, bool allowSearch)> GetMyCodeAsync()
         {
-            try
-            {
-                using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/myCode");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
-                var code = data?["friendCode"]?.Value<string>();
-                var allow = (data?["allowFriendSearch"]?.Value<int>() ?? 1) == 1;
-                return (code, allow);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to get friend code: {ex.Message}");
-                return (null, true);
-            }
+            var r = await _api.SendAsync(HttpMethod.Get, "/api/friend/myCode").ConfigureAwait(false);
+            // 取不到 data（网络失败或后端失败）时与原来一样回落 (null, true)
+            var code = r.Data?["friendCode"]?.Value<string>();
+            var allow = (r.Data?["allowFriendSearch"]?.Value<int>() ?? 1) == 1;
+            return (code, allow);
         }
 
         #endregion
@@ -267,19 +143,9 @@ namespace SideDesk.Services
         /// <summary>POST /api/friend/refreshCode</summary>
         public async Task<string?> RefreshCodeAsync()
         {
-            try
-            {
-                using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/friend/refreshCode");
-                req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
-                return data?["friendCode"]?.Value<string>();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to rotate friend code: {ex.Message}");
-                return null;
-            }
+            // 空 JObject 序列化即 "{}"，与原实现的显式 "{}" 请求体等价
+            var r = await _api.SendAsync(HttpMethod.Post, "/api/friend/refreshCode", new JObject()).ConfigureAwait(false);
+            return r.Data?["friendCode"]?.Value<string>();
         }
 
         #endregion
@@ -289,19 +155,9 @@ namespace SideDesk.Services
         /// <summary>POST /api/friend/setSearchable</summary>
         public async Task<(bool ok, string msg)> SetSearchableAsync(bool allow)
         {
-            try
-            {
-                var body = new JObject { ["allow"] = allow ? 1 : 0 };
-                using var req = CreateRequest(HttpMethod.Post, $"{BaseUrl}/api/friend/setSearchable");
-                req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                return await ParseResultAsync(resp).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to set searchable state: {ex.Message}");
-                return (false, Framework.Lang.T("common.networkError"));
-            }
+            var r = await _api.SendAsync(HttpMethod.Post, "/api/friend/setSearchable",
+                new JObject { ["allow"] = allow ? 1 : 0 }).ConfigureAwait(false);
+            return (r.Ok, r.TransportFailed ? NetError : r.Msg);
         }
 
         #endregion
@@ -311,21 +167,12 @@ namespace SideDesk.Services
         /// <summary>PUT /api/friend/profile — Body: { nickName?, avatar? }，无权限要求，变更后后端实时通知好友</summary>
         public async Task<(bool ok, string msg)> UpdateMyProfileAsync(string? nickName, string? avatar)
         {
-            try
-            {
-                var body = new JObject();
-                if (nickName != null) body["nickName"] = nickName;
-                if (avatar != null) body["avatar"] = avatar;
-                using var req = CreateRequest(HttpMethod.Put, $"{BaseUrl}/api/friend/profile");
-                req.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                return await ParseResultAsync(resp).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to update my profile: {ex.Message}");
-                return (false, Framework.Lang.T("common.networkError"));
-            }
+            var body = new JObject();
+            if (nickName != null) body["nickName"] = nickName;
+            if (avatar != null) body["avatar"] = avatar;
+
+            var r = await _api.SendAsync(HttpMethod.Put, "/api/friend/profile", body).ConfigureAwait(false);
+            return (r.Ok, r.TransportFailed ? NetError : r.Msg);
         }
 
         #endregion
@@ -344,23 +191,13 @@ namespace SideDesk.Services
         private static OssCacheConfig? _ossCacheConfig;
 
         /// <summary>GET /api/friend/ossCacheConfig（结果缓存）</summary>
-        private static async Task<OssCacheConfig?> GetOssCacheConfigAsync()
+        private async Task<OssCacheConfig?> GetOssCacheConfigAsync()
         {
             if (_ossCacheConfig != null) return _ossCacheConfig;
-            try
-            {
-                using var req = CreateRequest(HttpMethod.Get, $"{BaseUrl}/api/friend/ossCacheConfig");
-                using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
-                var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
-                if (data is not JObject obj) return null;
-                _ossCacheConfig = obj.ToObject<OssCacheConfig>();
-                return _ossCacheConfig;
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Friend] failed to get cloud drive cache config: {ex.Message}");
-                return null;
-            }
+            var r = await _api.SendAsync(HttpMethod.Get, "/api/friend/ossCacheConfig").ConfigureAwait(false);
+            if (r.Data is not JObject obj) return null;
+            _ossCacheConfig = obj.ToObject<OssCacheConfig>();
+            return _ossCacheConfig;
         }
 
         /// <summary>
@@ -392,13 +229,13 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Framework.RuntimeLog.Debug($"[Friend] avatar cache upload failed: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] 头像缓存上传失败: {ex.Message}");
                 return null;
             }
         }
 
         /// <summary>OSS V1 签名直传（字节数组版，可指定 Content-Type；publicRead=true 时对象 ACL 设为公读）</summary>
-        private static async Task<bool> PutBytesToOssAsync(StsTokenResult sts, string bucket, string region, string ossKey, byte[] data, string contentType, bool publicRead = false)
+        private async Task<bool> PutBytesToOssAsync(StsTokenResult sts, string bucket, string region, string ossKey, byte[] data, string contentType, bool publicRead = false)
         {
             try
             {
@@ -423,11 +260,12 @@ namespace SideDesk.Services
                 if (publicRead) req.Headers.TryAddWithoutValidation("x-oss-object-acl", "public-read");
                 req.Headers.TryAddWithoutValidation("x-oss-security-token", sts.SecurityToken);
 
-                using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+                // OSS 直传不走统一信封（第三方协议），故用裸客户端
+                using var resp = await _api.Http.SendAsync(req).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
                     string errBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    Framework.RuntimeLog.Debug($"[Friend] avatar OSS upload failed: HTTP {(int)resp.StatusCode} - {errBody}");
+                    Framework.RuntimeLog.Debug($"[Friend] 头像 OSS 上传失败: HTTP {(int)resp.StatusCode} - {errBody}");
                     return false;
                 }
                 await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
@@ -435,7 +273,7 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Framework.RuntimeLog.Debug($"[Friend] avatar OSS upload error: {ex.Message}");
+                Framework.RuntimeLog.Debug($"[Friend] 头像 OSS 上传异常: {ex.Message}");
                 return false;
             }
         }
