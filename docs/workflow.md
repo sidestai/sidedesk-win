@@ -14,7 +14,7 @@
 │                    ↓                                           │
 │ ⑥ 提交信息带 fixes #N → push → PR                              │
 │                    ↓                                           │
-│ ⑦ CI 门禁（ci.yml）：单测全量 / Release / 国际版构建 / 九道门禁 │
+│ ⑦ CI 门禁（ci.yml）：单测全量 / Release / 国际版构建 / 十道门禁 │
 │                    ↓ CI 跑完且全绿（不是 pending、不是红灯）   │
 │ ⑧ 仓库主人 review ──打回返工──→ 回到 ③ 原分支继续提交 → 再 push   │
 │                    ↓ 合并（前置：CI 已跑完且全绿）             │
@@ -321,7 +321,7 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 �
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（八段双向孤儿检测，2026-10-02 起含 UI 层与 ADR 索引）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 才算过（接线：随包资源进包 + WebView2 宿主释放登记）
-powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 计数只减不增）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 类聚合行数 + 计数只减不增）
 powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1  # exit 0 才算过（皮肤耦合：骨架↔皮肤硬编码视觉值只减不增）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 才算过（YAML 声明：节点/令牌/预设白名单 + 样式聚合 lint G7）
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 才算过（模块清单：plugin.json 能力与图标声明一致性）
