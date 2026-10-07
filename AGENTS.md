@@ -38,7 +38,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
 6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / **`src/SideDesk/UI/` 下的公有 class/record/struct** / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制，该门禁 2026-10-02 起含 UI 层与 ADR 索引八段检测）；注册表只登记身份与指针，不登记体量等必腐状态。各节口径差异见 `docs/registry.md`。
 7. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。
-8. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
+8. 巨型类改动按**领域×职责聚类审查**（方法见 `docs/domains.md` 聚类审查法）：拆的是职责不是切片——新建 partial 只解决文件大小，跨领域的活要还给该领域（扇出棘轮 `check-ui-decoupling [6/6]`）；不要继续膨胀主文件。
 9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。
 10. **图标一律 SVG（Path/Geometry），禁止 emoji 作图标**（2026-09-30 定）：品牌图标进 `Controls/BrandIcons.cs`（矢量 path，随主题填色）；存量 emoji 图标（番茄 🍅 状态行等）随触批迁移，不新增。
 
@@ -69,6 +69,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 | 代码风格/命名/提交规范 | `docs/conventions.md` |
 | 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |
 | 找功能入口、巨文件导航 | `docs/file-map.md` |
+| 审巨类 / 拆类 / 职责聚类审查 | `docs/domains.md`（领域清单 + 聚类审查法，不按行数排序） |
 | 理解整体分层与数据流 | `docs/architecture.md` |
 | 历史决策 | `docs/decisions/`（ADR） |
 | 开发飞轮/PR 流程 | `docs/workflow.md`（issue→分支→测试→CI→合并） |
