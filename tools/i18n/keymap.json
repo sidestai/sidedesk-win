@@ -1903,5 +1903,17 @@
   "上下文": "modelMarket.contextLabel",
   "数据更新于 {0}": "modelMarket.updatedAt",
   "每百万 token": "modelMarket.perMillionTokens",
-  "等 {0} 项": "modelMarket.moreBenchmarks"
+  "等 {0} 项": "modelMarket.moreBenchmarks",
+  "Agent 工具": "market.tabAgentTools",
+  "正在加载工具目录…": "agentMarket.loading",
+  "已加载 {0} 个工具": "agentMarket.catalogLoaded",
+  "工具目录加载失败：{0}": "agentMarket.catalogLoadFailed",
+  "已安装": "agentMarket.installed",
+  "查看官网": "agentMarket.openHomepage",
+  "官网": "agentMarket.homepage",
+  "确认安装": "agentMarket.confirmInstallTitle",
+  "将执行以下命令：\n{0}": "agentMarket.confirmInstallBody",
+  "安装成功：{0}": "agentMarket.installSuccess",
+  "未找到 npm，请先安装 Node.js": "agentMarket.noNpm",
+  "已接入": "agentMarket.gatewayReady"
 }

@@ -1807,5 +1807,18 @@
   "上下文": "Context",
   "数据更新于 {0}": "Data updated {0}",
   "每百万 token": "per 1M tokens",
-  "等 {0} 项": "and {0} more"
+  "等 {0} 项": "and {0} more",
+  "Agent 工具": "Agent Tools",
+  "正在加载工具目录…": "Loading tool catalog…",
+  "已加载 {0} 个工具": "Loaded {0} tools",
+  "工具目录加载失败：{0}": "Tool catalog failed to load: {0}",
+  "已安装": "Installed",
+  "查看官网": "Visit homepage",
+  "官网": "Homepage",
+  "确认安装": "Confirm install",
+  "将执行以下命令：\n{0}": "The following command will be run:\n{0}",
+  "安装成功：{0}": "Installed: {0}",
+  "安装失败（退出码 {0}）：{1}": "Install failed (exit code {0}): {1}",
+  "未找到 npm，请先安装 Node.js": "npm not found; please install Node.js first",
+  "已接入": "Connected"
 }

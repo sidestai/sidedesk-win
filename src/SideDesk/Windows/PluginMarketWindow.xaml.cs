@@ -12,19 +12,22 @@ public enum MarketTab
     /// <summary>插件市场</summary>
     Plugins,
     /// <summary>模型市场</summary>
-    Models
+    Models,
+    /// <summary>Agent 工具市场</summary>
+    AgentTools
 }
 
 /// <summary>
-/// 市场窗口：插件 / 模型 双 Tab 壳（原生 WPF 市场页，替代旧 WebView2 SPA 入口；
+/// 市场窗口：插件 / 模型 / Agent 工具三 Tab 壳（原生 WPF 市场页，替代旧 WebView2 SPA 入口；
 /// MarketWindow + PluginMarketBridge 协议桥保留给 app-market 等）。
-/// 各页（PluginMarketPage / ModelMarketPage）自带动词流程与 ViewModel，本壳只负责页签切换。
+/// 各页（PluginMarketPage / ModelMarketPage / AgentToolMarketPage）自带动词流程与 ViewModel，本壳只负责页签切换。
 /// </summary>
 public partial class PluginMarketWindow : ThemedWindow
 {
     private readonly PluginMarketViewModel? _pluginViewModel;
     private PluginMarketPage? _pluginsPage;
     private ModelMarketPage? _modelsPage;
+    private AgentToolMarketPage? _agentToolsPage;
 
     /// <summary>创建市场窗口（页面自带 ViewModel 与接线）</summary>
     public PluginMarketWindow(MarketTab initialTab = MarketTab.Plugins)
@@ -53,13 +56,19 @@ public partial class PluginMarketWindow : ThemedWindow
     {
         tabPlugins.IsChecked = tab == MarketTab.Plugins;
         tabModels.IsChecked = tab == MarketTab.Models;
+        tabAgentTools.IsChecked = tab == MarketTab.AgentTools;
     }
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
         // XAML 解析期 hostContainer 尚未就绪，此时忽略（初始勾选由构造函数事后补发）
         if (hostContainer is null) return;
-        SwitchTab(sender == tabModels ? MarketTab.Models : MarketTab.Plugins);
+        SwitchTab(sender switch
+        {
+            _ when ReferenceEquals(sender, tabModels) => MarketTab.Models,
+            _ when ReferenceEquals(sender, tabAgentTools) => MarketTab.AgentTools,
+            _ => MarketTab.Plugins,
+        });
     }
 
     private void SwitchTab(MarketTab tab)
@@ -67,6 +76,7 @@ public partial class PluginMarketWindow : ThemedWindow
         hostContainer.Content = tab switch
         {
             MarketTab.Models => _modelsPage ??= new ModelMarketPage(),
+            MarketTab.AgentTools => _agentToolsPage ??= new AgentToolMarketPage(),
             _ => _pluginsPage ??= _pluginViewModel != null
                 ? new PluginMarketPage(_pluginViewModel)
                 : new PluginMarketPage(),
