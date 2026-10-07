@@ -8,7 +8,7 @@
 4. **Tests land with the code** in `tests/` (new logic must ship tests; pure functions preferred).
 5. **Docs updated with the code** (behavior changes sync the corresponding `docs/` page).
 6. **Commit message carries `fixes #N`** → push → PR.
-7. **CI gates** (ci.yml): full unit tests / Release / international build / the eight script gates.
+7. **CI gates** (ci.yml): full unit tests / Release / international build / the ten script gates.
 8. CI **finished and all green** (not pending, not red) → **repo owner review** — a rejection means rework: back to step 3 on the same branch, commit again, push again.
 9. **Merge = the repo owner's final confirmation** → issue closes automatically → next issue. (Precondition: CI has finished and is all green.)
 
@@ -87,10 +87,14 @@ When you change a capability in the left column, you **must** sync the doc on th
 |---|---|
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | This document (flywheel auto-upgrade section) |
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit) + `AGENTS.md` common commands |
+| `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
+| `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
+| `tools/check-cost.ps1` / `tools/cost-baseline.json` | This document (CI ring + workflow lifecycle section) — single source of billing-surface criteria (artifact retention / Git LFS / hosted-job ratchet / workflow registration / `-Api` actual usage) |
 | `.github/workflows/notify-pr-clear.yml` | This table (notification ring) — pushes a WeCom acceptance notification when dev PRs hit zero; credentials in secret `WECOM_WEBHOOK` |
 | `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | This document (issue close-loop & recycling section) — merging into dev closes the loop; closes the #109 gap |
 | `.github/dependabot.yml` | This document (dependencies ring) |
+| `.github/workflows/dependabot-pr-body.yml` | This document (dependencies ring) — machine-writes a "relates to #N" body anchor for Dependabot PRs (#201), preventing spurious gates failures |
 | `.github/CODEOWNERS` / PR template / ISSUE_TEMPLATE / repo labels / milestones | This document (incl. the capability quick reference below) |
 | Favicon fetching/rendering (incl. anti-scraping fallback) | `docs/decisions/0009-favicon-cdp-fallback.md` (degradation chain & CDP forensics) |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
@@ -115,6 +119,30 @@ When you change a capability in the left column, you **must** sync the doc on th
 > so 8 issues wouldn't auto-close on merge. Root cause: the per-ring tables didn't require "PR body must list close keywords" + "assign the milestone at creation". Fixing the rules fixed the mechanism.
 
 > Historical lesson (2026-09-20): after release.yml moved from "manual vpk" to "tag-triggered CI release", `docs/build.md`'s release section stayed in the manual era — the mapping table didn't exist then, so capability changes had no entry pointing at the owning doc. Patching the content and patching this table had to go together.
+
+## Workflow lifecycle (opening & recycling, #418)
+
+The #372 incident (billing interdiction froze every hosted job as "not started" + storage overshot quota 7×) exposed more than missing recycling — it exposed **no workflow lifecycle management at all**: opening had no gate (hosted runners used casually), active workflows weren't registered (the mapping table was missing build.yml / dependabot-pr-body.yml), and deprecated workflows had no determination criteria (repo-to-public.yml sat at 0 runs until a manual audit found it). This section is the mechanism-layer fix; the enforcement points live in `tools/check-cost.ps1` (the tenth gate, criteria [4]/[5]).
+
+### Checklist for opening a new workflow
+
+1. **Self-hosted by default**: `runs-on: [self-hosted, Windows, win-ci]` — free, unaffected by account billing interdiction. Hosted labels (`windows*` / `ubuntu*` / `macos*`) are the **exception**: hosted job count exceeding the baseline (`tools/cost-baseline.json`) is a hard ERROR; genuinely needing one requires an explicit baseline bump justified by an issue in the PR — visible in the diff, so review can catch it.
+2. **Register in the mapping table**: the full path `.github/workflows/<name>.yml` must appear in the "Capability ↔ documentation mapping" table above (check-cost [5] enforces; unregistered = red). No registration = no recycling entry point.
+3. **Artifacts must set `retention-days` ≤ 7** (check-cost [1]/[2]; omitting it inherits the repo default of 90 days).
+4. **Low-frequency and off-peak**: cron jobs avoid the top of the hour and stay offset from other periodic workflows (audit 02:23 / maintenance 03:17 are the established ones).
+5. **Scripts use Windows PowerShell 5.1**: self-hosted nodes have no pwsh, no bash; the shell wrapper template is in `build.yml`'s `defaults.run.shell` (UTF8 read-in + Invoke-Expression, bypassing both policy and encoding pitfalls in one go); inline scripts stay ASCII.
+6. **Probe / one-shot workflows are deleted after use**: these are the likeliest to become 0-run zombies — probe branches are also cleaned up as you go.
+
+### Recycling (deleting) a workflow
+
+Evidence for "no longer needed" (periodic audit + manual cross-check — either is sufficient):
+
+- 0 runs in the last 90 days (`total_count` from `gh api repos/<repo>/actions/workflows/<id>/runs`);
+- Function explicitly superseded (e.g. after #416's self-hosted migration, the old hosted chain is superseded).
+
+Four-part cleanup: delete `.github/workflows/<name>.yml` + delete the mapping-table row + **lower** `tools/cost-baseline.json` if it ran hosted jobs (the ratchet only tightens, never rebounds) + grep the whole repo for dangling path references (check both Chinese and English `docs/`, plus audit scripts).
+
+**First case**: `repo-to-public.yml` (dev→public open-source mirror). A run-history check on 2026-10-07 showed 0 executions — the 09-24 push to the public branch was manual; the workflow never ran. Deleted in this batch; the `public` branch is retained (historical open-source snapshot; disposal is the owner's call).
 
 ## GitHub resource lifecycle (audit-flywheel.ps1 group B, completed 2026-09-20)
 
@@ -164,7 +192,7 @@ when dev lingers without promotion to main (users don't get the fix). That measu
 - **Branches**: delete on merge (remote `git push origin --delete` + local `git branch -d`). Deleting merged branches is zero-risk — the commits are already in dev.
 - **Worktrees**: entries in `git worktree list` pointing at merged branches get `git worktree remove` (prune registrations first); confirm no uncommitted content before deleting the directory.
 - **Orphan branches** (no PR attached): listed by audit B8; delete only after confirming abandonment.
-- **Exception — `origin/public` must not be deleted**: it is the open-source mirror source branch for `repo-to-public.yml`; deleting it breaks the open-source release chain.
+- **Exception — `origin/public` is kept for now**: it was the mirror target of the now-recycled `repo-to-public.yml` (0 runs, deleted in #418) and holds a historical open-source snapshot; disposal is the owner's call (see the workflow lifecycle section).
 
 ### Audit backstop
 
@@ -274,7 +302,7 @@ Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visi
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | Eight script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
+| CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
 | Dependencies | Dependabot weekly checks nuget/actions; update PRs pass the same CI gates | `.github/dependabot.yml` |
@@ -302,6 +330,8 @@ powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0
 powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1  # exit 0 to pass (skin coupling: skeleton↔skin hardcoded visual values only decrease)
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 to pass (YAML declaration: node/token/preset whitelists + style aggregation lint G7)
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 to pass (module manifest: plugin.json capability & icon declaration consistency)
+powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # exit 0 to pass (silent catch: catch without diagnostics only decreases; baseline tools/catch-baseline.json)
+powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # exit 0 to pass (cost audit: artifact retention / Git LFS / hosted-job ratchet tools/cost-baseline.json / workflow registration; -Api for actual usage)
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # optional: reap leftover processes after tests (MSBuild nodes / built-artifact instances)
 ```
 

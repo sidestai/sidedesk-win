@@ -99,7 +99,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     foreach ($pr in @(gh pr list -R $Repo --state open --json headRefName -q '.[].headRefName' 2>$null)) {
         $openHeads[$pr] = $true
     }
-    $protected = @('main', 'dev', 'public')  # public 为 repo-to-public.yml 开源镜像源，不可删（见 workflow.md 回收规则节）
+    $protected = @('main', 'dev', 'public')  # public 为历史开源镜像分支（repo-to-public.yml 已回收，#418），去留归 owner（见 workflow.md 工作流生命周期节）
     $staleBranches = @(); $orphanBranches = @()
     $remoteBranches = @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })
     $localBranches = @(git branch --format '%(refname:short)' 2>$null)

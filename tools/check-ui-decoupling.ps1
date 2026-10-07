@@ -14,6 +14,9 @@
 #   [5] 卡片分片不得直取宿主私有状态（批 3：只准经 PanelCardContext）
 #   [6] `(App)Application.Current` / `(App)System.Windows.Application.Current` 计数只减不增
 #       （#334：Service/ViewModel 禁止静态服务定位 App 壳，改构造注入或窄接口回调）
+#   [7] 类**聚合**行数只减不增（#382）：partial 分片按文件名归并后 ≥ 1000 行的类进基线。
+#       补 [1] 的洞 —— 只看单文件时，"把巨类切成若干 ≤800 行的 partial" 能无限增长而全绿，
+#       门禁反而奖励了表面切分；而 conventions.md 的「巨型文件策略」本意是拆职责，不是切片
 #
 # 基线：tools/ui-baseline.json，**由本脚本 -UpdateBaseline 生成**（不手抄——手抄必腐）。
 # 更新基线是有意识的动作，会出现在 diff 里供 review，这正是想要的那点摩擦。
@@ -34,6 +37,7 @@ $BaselinePath = Join-Path $PSScriptRoot 'ui-baseline.json'
 
 $FreezeThreshold = 500   # 基线登记门槛：≥ 该行数的文件进"冻结名单"
 $NewFileCeiling = 800    # 不在基线里的新文件上限
+$ClassFreezeThreshold = 1000  # 类聚合冻结节（#382）：按 partial 归并后的行数门槛
 
 function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
 function Rel([string]$full) { $full.Substring($Root.Length + 1).Replace('\', '/') }
@@ -46,6 +50,17 @@ foreach ($f in $csFiles) {
     # 注意括号：`Read-Utf8 $f.FullName -split "\`n"` 会把 -split 当成函数参数传进去（静默失效，
     # 行数全变成 1，冻结名单为空——首版就是这么翻车的）
     $lineCounts[(Rel $f.FullName)] = @((Read-Utf8 $f.FullName) -split "`n").Count
+}
+
+# 类聚合行数（#382）：partial 分片按"文件名首个 `.` 之前"的部分归并（`Foo.Bar.cs` → `Foo`）。
+# 为什么按文件名而不是解析 C#：partial 的命名约定（`<类>.<功能域>.cs`，见 conventions.md
+# 「巨型文件策略」）已是既成事实，按名字归并零解析成本且与直觉一致。代价：两个不同类恰好
+# 同名前缀会误并 —— 当前不存在，真出现时该改的是命名。
+$classLines = @{}
+foreach ($k in $lineCounts.Keys) {
+    $base = [System.IO.Path]::GetFileName($k).Split('.')[0]
+    if ($classLines.ContainsKey($base)) { $classLines[$base] += $lineCounts[$k] }
+    else { $classLines[$base] = $lineCounts[$k] }
 }
 
 $uiFiles = @($csFiles | Where-Object { $_.FullName -match '\\(Views|Controls)\\' })
@@ -77,7 +92,9 @@ $current = [ordered]@{
     'generatedAt' = (Get-Date -Format 'yyyy-MM-dd')
     'freezeThreshold' = $FreezeThreshold
     'newFileCeiling' = $NewFileCeiling
+    'classFreezeThreshold' = $ClassFreezeThreshold
     'fileLines' = ([ordered]@{})
+    'classLines' = ([ordered]@{})
     'uiCounters' = [ordered]@{
         uiInstance = $uiInstance
         uiMessageBox = $uiMessageBox
@@ -91,10 +108,14 @@ $current = [ordered]@{
 foreach ($k in ($lineCounts.Keys | Sort-Object)) {
     if ($lineCounts[$k] -ge $FreezeThreshold) { $current['fileLines'][$k] = $lineCounts[$k] }
 }
+# 类冻结名单同理：只登记 ≥ 类冻结节的对象
+foreach ($k in ($classLines.Keys | Sort-Object)) {
+    if ($classLines[$k] -ge $ClassFreezeThreshold) { $current['classLines'][$k] = $classLines[$k] }
+}
 
 if ($UpdateBaseline) {
     ($current | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $BaselinePath -Encoding UTF8
-    Write-Host ("基线已更新：{0}（冻结 {1} 个文件；计数器 {2}）" -f (Rel $BaselinePath), $current['fileLines'].Count, ($current['uiCounters'] | ConvertTo-Json -Compress))
+    Write-Host ("基线已更新：{0}（冻结 {1} 个文件 / {2} 个类；计数器 {3}）" -f (Rel $BaselinePath), $current['fileLines'].Count, $current['classLines'].Count, ($current['uiCounters'] | ConvertTo-Json -Compress))
     exit 0
 }
 
@@ -108,7 +129,7 @@ $baseline = (Read-Utf8 $BaselinePath) | ConvertFrom-Json
 $errors = New-Object System.Collections.Generic.List[string]
 $improved = New-Object System.Collections.Generic.List[string]
 
-Write-Host '[1/4] 巨类冻结（只减不增）...'
+Write-Host '[1/5] 巨类冻结（只减不增）...'
 $grown = 0
 foreach ($p in $baseline.fileLines.PSObject.Properties) {
     $path = $p.Name; $base = [int]$p.Value
@@ -123,7 +144,7 @@ foreach ($p in $baseline.fileLines.PSObject.Properties) {
 }
 Write-Host ("    冻结 {0} 个文件；增长 {1}；下降 {2}" -f @($baseline.fileLines.PSObject.Properties).Count, $grown, $improved.Count)
 
-Write-Host '[2/4] 新文件上限...'
+Write-Host '[2/5] 新文件上限...'
 $tooBig = 0
 foreach ($k in ($lineCounts.Keys | Sort-Object)) {
     if ($baseline.fileLines.PSObject.Properties.Name -contains $k) { continue }
@@ -134,7 +155,7 @@ foreach ($k in ($lineCounts.Keys | Sort-Object)) {
 }
 Write-Host ("    非基线文件 {0} 个；超限 {1}" -f ($lineCounts.Count - @($baseline.fileLines.PSObject.Properties).Count), $tooBig)
 
-Write-Host '[3/4] UI 层计数（只减不增）...'
+Write-Host '[3/5] UI 层计数（只减不增）...'
 foreach ($name in @('uiInstance', 'uiMessageBox', 'uiBareDialog', 'bareWindowSubclass', 'appShellAccess', 'dispatcherInvoke')) {
     $base = [int]$baseline.uiCounters.$name
     $now = [int]$current['uiCounters'][$name]
@@ -144,6 +165,39 @@ foreach ($name in @('uiInstance', 'uiMessageBox', 'uiBareDialog', 'bareWindowSub
         $errors.Add("UI 层计数增长：$name $base → $now（ADR-0011 要求只减不增）")
     }
 }
+
+Write-Host '[4/5] 类聚合行数（只减不增，#382）...'
+# 比 [1] 更贴近意图：冻结的对象是"类"，不是"文件"。切 partial 能让 [1] 好看，
+# 但类本身没变小 —— 这里把它显形。
+$hasClassBaseline = $null -ne $baseline.classLines
+$classGrown = 0
+$classNew = 0
+$classFrozen = 0
+if (-not $hasClassBaseline) {
+    # 旧基线（本口径上线前生成的）没有 classLines 键。此时**不能**把存量巨类当新增：
+    # 那会让「冻结名单缺失」表现为「9 个类突然超标」，错误信息与实际完全相反 ——
+    # 读到的人会去查那 9 个类做了什么改动，而它们什么都没做。
+    # 自愈：跑一次 -UpdateBaseline 生出 classLines 后本段自动生效。
+    Write-Host "    跳过：基线无 classLines 键（该口径上线前的旧基线）—— 跑一次 -UpdateBaseline 后本段生效" -ForegroundColor Yellow
+} else {
+    foreach ($k in ($classLines.Keys | Sort-Object)) {
+        $now = $classLines[$k]
+        if ($baseline.classLines.PSObject.Properties.Name -contains $k) {
+            $was = [int]$baseline.classLines.$k
+            if ($now -gt $was) {
+                $classGrown++
+                $errors.Add("类又长了：$k $was → $now（+$($now - $was) 行）——拆成 partial 不算拆，先拆职责再加")
+            } elseif ($now -lt $was) {
+                $improved.Add("类 $k $was → $now")
+            }
+        } elseif ($now -gt $ClassFreezeThreshold) {
+            $classNew++
+            $errors.Add("新类超过 $ClassFreezeThreshold 行聚合上限：$k（$now 行）——不要用 partial 造新巨类")
+        }
+    }
+    $classFrozen = @($baseline.classLines.PSObject.Properties).Count
+}
+Write-Host ("    冻结 {0} 个类；增长 {1}；新超限 {2}" -f $classFrozen, $classGrown, $classNew)
 
 Write-Host '[5/5] 卡片分片不得直取宿主私有状态...'
 # 批 3（ADR-0011 Stage 4e 前置）：四张卡片分片只准经 PanelCardContext 取共享状态，

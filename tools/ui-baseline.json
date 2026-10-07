@@ -3,6 +3,7 @@
     "generatedAt":  "2026-10-07",
     "freezeThreshold":  500,
     "newFileCeiling":  800,
+    "classFreezeThreshold":  1000,
     "fileLines":  {
                       "src/SideDesk/App.xaml.cs":  2911,
                       "src/SideDesk/AppBarWindow.cs":  535,
@@ -59,6 +60,18 @@
                       "src/SideDesk/Views/SettingsWindow.xaml.cs":  536,
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
+    "classLines":  {
+                       "AIChatDialog":  1224,
+                       "App":  4159,
+                       "CloudSyncService":  3080,
+                       "DataPollingService":  2446,
+                       "ExtensionEditorWindow":  1348,
+                       "LocalDbService":  1739,
+                       "MainWindow":  2937,
+                       "NativeModePanel":  12603,
+                       "QuickGroupDialogs":  1429,
+                       "QuickGroupUIService":  1181
+                   },
     "uiCounters":  {
                        "uiInstance":  31,
                        "uiMessageBox":  64,
