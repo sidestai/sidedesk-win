@@ -170,14 +170,45 @@ public class MarkdownFlowRendererTests
     }
 
     [Fact]
-    public void 任务列表_成复选标记Run()
+    public void 任务列表_成矢量勾选框()
     {
-        var doc = Doc("- [x] 做完\n- [ ] 没做\n");
-        var list = doc.Blocks.OfType<List>().First();
-        var texts = list.ListItems.SelectMany(li => li.Blocks.OfType<Paragraph>())
-            .SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text).ToList();
-        Assert.Contains(texts, t => t.Contains("☑"));
-        Assert.Contains(texts, t => t.Contains("☐"));
+        RunOnSta(() =>
+        {
+            var doc = Doc("- [x] 做完\n- [ ] 没做\n");
+            var list = doc.Blocks.OfType<List>().First();
+            var paras = list.ListItems.Select(li => li.Blocks.OfType<Paragraph>().First()).ToList();
+
+            // 勾选态挂在容器上（不再用 ☐/☑ 字形：两态度量不一致）
+            var states = paras.Select(p => Assert.IsType<InlineUIContainer>(p.Inlines.FirstInline).Tag)
+                .Cast<TodoCheckState>().ToList();
+            Assert.True(states[0].Checked);
+            Assert.False(states[1].Checked);
+
+            var texts = paras.SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text).ToList();
+            Assert.Equal(new[] { "做完", "没做" }, texts);   // 标记后的空格交给勾选框右边距，不进正文
+        });
+    }
+
+    [Fact]
+    public void 历史字形项_归一成矢量勾选框()
+    {
+        RunOnSta(() =>
+        {
+            // 早期缺陷把 "- [ ] x" 写成了 "- ☐x"（字形混进正文、任务标记丢失）：载入时应自愈成可点勾选框
+            var doc = Doc("- ☐111\n- ☑ 做完\n");
+            var list = doc.Blocks.OfType<List>().First();
+            Assert.Equal(TextMarkerStyle.None, list.MarkerStyle);   // 按待办行呈现：无项目符号
+            Assert.Equal(new Thickness(0), list.Padding);
+
+            var paras = list.ListItems.Select(li => li.Blocks.OfType<Paragraph>().First()).ToList();
+            var states = paras.Select(p => Assert.IsType<InlineUIContainer>(p.Inlines.FirstInline).Tag)
+                .Cast<TodoCheckState>().ToList();
+            Assert.False(states[0].Checked);
+            Assert.True(states[1].Checked);
+
+            var texts = paras.SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text).ToList();
+            Assert.Equal(new[] { "111", "做完" }, texts);             // 字形与其后空格都不进正文
+        });
     }
 
     [Theory]
@@ -218,7 +249,13 @@ public class MarkdownFlowRendererTests
             Assert.False(state.Open);                       // 无 open 属性 → 折叠态
             Assert.NotNull(state.Summary);
             Assert.NotEmpty(state.Hidden);                  // 折叠：正文暂存 Hidden（不在可视树）
-            Assert.Equal(2, section.BorderThickness.Left);  // 左边框 2（区别于引用块的 3）
+            Assert.Equal(0, section.BorderThickness.Left);  // 折叠态：不画左侧竖线也不占边框位
+            Assert.Equal(0, section.Padding.Left);          // 摘要行与普通段落左对齐
+
+            var openDoc = Doc("<details open>\n<summary>标题</summary>\n\n正文一行\n\n</details>\n");
+            var openSection = openDoc.Blocks.OfType<Section>().First();
+            Assert.Equal(2, openSection.BorderThickness.Left);   // 展开态：左边框 2（区别于引用块的 3）
+            Assert.Equal(6, openSection.Padding.Left);           // 竖线与正文的间距
         });
     }
 

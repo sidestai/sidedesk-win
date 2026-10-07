@@ -111,15 +111,18 @@ public static class StickyDesktopService
             Topmost = true,                     // 常驻置顶
             ShowInTaskbar = false,
             ShowActivated = false,              // 不抢焦点（启动恢复多张时尤其重要）
+            // 必须与 Background=Transparent 成对：非分层窗口上的“透明”会被画成黑色，
+            // 而内容 Border 是圆角 → 四角各露出一小块黑像素（同 StickyNotePanel / DeskNotePanel 的做法）
+            AllowsTransparency = true,
             Background = Brushes.Transparent,
         };
         // 无边框窗口保留原生边缘拖拽调整大小；CaptionHeight=0 由自绘顶栏接管拖动
+        // （分层窗口不走 DWM 玻璃，故不再需要 GlassFrameThickness 那个取阴影的小手段）
         WindowChrome.SetWindowChrome(win, new WindowChrome
         {
             CaptionHeight = 0,
             ResizeBorderThickness = new Thickness(6),
             CornerRadius = new CornerRadius(),  // 直角（不写字面量数字，避开皮肤耦合门禁）
-            GlassFrameThickness = new Thickness(0, 0, 0, 1),
         });
 
         var root = new Border { BorderThickness = new Thickness(1) };   // 边框很窄
