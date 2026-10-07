@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 namespace SideDesk.Services;
 
 /// <summary>
-/// 后端接口共用骨架：Bearer 注入 + 统一信封解包 + 认证失败记账 + 受保护的响应映射。
+/// 后端接口共用骨架（#402）：Bearer 注入 + 统一信封解包 + 认证失败记账 + 受保护的响应映射。
 ///
 /// <para><b>为什么存在</b>：<see cref="FriendService"/> / <see cref="TeamService"/> /
 /// <see cref="DigitalEmployeeApiService"/> 各自抄了一份完全相同的「六件套」

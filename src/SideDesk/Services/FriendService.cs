@@ -37,7 +37,7 @@ namespace SideDesk.Services
 
     /// <summary>
     /// 好友服务：对接后端好友接口。基址、Bearer 注入、信封解包、认证失败记账与响应映射
-    /// 统一走 <see cref="BackendApiClient"/>—— 本类只写「方法 + 路径 + 载荷 + 回落值」。
+    /// 统一走 <see cref="BackendApiClient"/>（#402）—— 本类只写「方法 + 路径 + 载荷 + 回落值」。
     /// </summary>
     public sealed class FriendService
     {

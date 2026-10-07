@@ -9,7 +9,7 @@ namespace SideDesk.Services;
 /// <summary>
 /// 数字员工后端 API 服务：从后端获取用户已选择的数字员工信息与状态。
 /// 卡片展示的员工来自"我的员工"列表（sidedesk_user_digital_employee），多处展示数据唯一。
-/// 基址、Bearer 注入、信封解包、认证失败记账与响应映射统一走 <see cref="BackendApiClient"/>。
+/// 基址、Bearer 注入、信封解包、认证失败记账与响应映射统一走 <see cref="BackendApiClient"/>（#402）。
 /// </summary>
 public sealed class DigitalEmployeeApiService
 {
