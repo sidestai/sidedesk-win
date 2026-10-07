@@ -100,7 +100,7 @@ namespace SideDesk.Controls
             var bannerText = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("window.usageStatisticsDisabledWarning"),
-                FontSize = 13,
+                FontSize = Services.ThemeTokens.FontSize(13),
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap
             };
@@ -141,7 +141,7 @@ namespace SideDesk.Controls
             var titleText = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("window.todayUsage"),
-                FontSize = 16,
+                FontSize = Services.ThemeTokens.FontSize(16),
                 FontWeight = FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -163,7 +163,7 @@ namespace SideDesk.Controls
             _totalTimeText = new Emoji.Wpf.TextBlock
             {
                 Text = "",
-                FontSize = 13,
+                FontSize = Services.ThemeTokens.FontSize(13),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 0, 0, 0)
             };
@@ -229,7 +229,7 @@ namespace SideDesk.Controls
             var tb = new Emoji.Wpf.TextBlock
             {
                 Text = headerText,
-                FontSize = 14,
+                FontSize = Services.ThemeTokens.FontSize(14),
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -492,7 +492,7 @@ namespace SideDesk.Controls
                 var text = new Emoji.Wpf.TextBlock
                 {
                     Text = label,
-                    FontSize = 11,
+                    FontSize = Services.ThemeTokens.FontSize(11),
                     VerticalAlignment = VerticalAlignment.Center
                 };
                 text.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "BrushTextMain");
@@ -560,7 +560,7 @@ namespace SideDesk.Controls
             var durationText = new Emoji.Wpf.TextBlock
             {
                 Text = WindowUsageStats.FormatDuration(item.TotalDuration),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 Width = 70,
                 TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
@@ -576,7 +576,7 @@ namespace SideDesk.Controls
                 {
                     Width = 48,
                     Height = 22,
-                    FontSize = 11,
+                    FontSize = Services.ThemeTokens.FontSize(11),
                     Padding = new Thickness(2, 0, 2, 0),
                     Margin = new Thickness(0, 0, 6, 0),
                     VerticalAlignment = VerticalAlignment.Center,
@@ -596,7 +596,7 @@ namespace SideDesk.Controls
                     Content = initiallyExpanded ? "▼" : "▶",
                     Width = 22,
                     Height = 22,
-                    FontSize = 10,
+                    FontSize = Services.ThemeTokens.FontSize(10),
                     Padding = new Thickness(0),
                     Margin = new Thickness(0, 0, 4, 0),
                     VerticalAlignment = VerticalAlignment.Center,
@@ -609,7 +609,7 @@ namespace SideDesk.Controls
                 var nameTextSub = new Emoji.Wpf.TextBlock
                 {
                     Text = item.ProcessName,
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     FontWeight = FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis
@@ -648,7 +648,7 @@ namespace SideDesk.Controls
             var nameText = new Emoji.Wpf.TextBlock
             {
                 Text = item.ProcessName,
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
@@ -668,7 +668,7 @@ namespace SideDesk.Controls
             var durText = new Emoji.Wpf.TextBlock
             {
                 Text = WindowUsageStats.FormatDuration(sub.TotalDuration),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 Width = 70,
                 TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
@@ -682,7 +682,7 @@ namespace SideDesk.Controls
             {
                 Width = 42,
                 Height = 20,
-                FontSize = 10,
+                FontSize = Services.ThemeTokens.FontSize(10),
                 Padding = new Thickness(2, 0, 2, 0),
                 Margin = new Thickness(0, 0, 4, 0),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -699,7 +699,7 @@ namespace SideDesk.Controls
             var nameText = new Emoji.Wpf.TextBlock
             {
                 Text = sub.Name,
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
@@ -803,7 +803,7 @@ namespace SideDesk.Controls
             var timeText = new Emoji.Wpf.TextBlock
             {
                 Text = record.Timestamp.ToString("HH:mm:ss"),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 Width = 60,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -814,7 +814,7 @@ namespace SideDesk.Controls
             var durText = new Emoji.Wpf.TextBlock
             {
                 Text = WindowUsageStats.FormatDuration(record.Duration),
-                FontSize = 11,
+                FontSize = Services.ThemeTokens.FontSize(11),
                 Width = 60,
                 TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
@@ -826,7 +826,7 @@ namespace SideDesk.Controls
             var procText = new Emoji.Wpf.TextBlock
             {
                 Text = record.ProcessName,
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = FontWeights.Medium,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
@@ -843,7 +843,7 @@ namespace SideDesk.Controls
                 var titleText = new Emoji.Wpf.TextBlock
                 {
                     Text = secondLine,
-                    FontSize = 11,
+                    FontSize = Services.ThemeTokens.FontSize(11),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     Margin = new Thickness(60, 0, 60, 0)
                 };

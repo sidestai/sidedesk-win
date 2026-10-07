@@ -26,7 +26,7 @@
                        FontSize="{DynamicResource FontSizeNormal}" Foreground="{DynamicResource BrushTextMain}"/>
             <TextBox x:Name="apiKeyBox" Style="{StaticResource GlobalTextBoxStyle}"/>
         </DockPanel>
-        <TextBlock x:Name="statusText" Foreground="{DynamicResource BrushTextMuted}" FontSize="11"
+        <TextBlock x:Name="statusText" Foreground="{DynamicResource BrushTextMuted}" FontSize="{DynamicResource FontSizeSmall}"
                    Margin="0,8,0,0" TextWrapping="Wrap"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <Button Content="{l:T common.ok}" Width="75" Margin="0,0,10,0" Click="Ok_Click"

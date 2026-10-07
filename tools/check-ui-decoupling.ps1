@@ -265,23 +265,31 @@ Write-Host '[4/6] 类聚合行数（只减不增，#382）...'
 $hasClassBaseline = $null -ne $baseline.classLines
 $classGrown = 0
 $classNew = 0
-foreach ($k in ($classLines.Keys | Sort-Object)) {
-    $now = $classLines[$k]
-    if ($hasClassBaseline -and ($baseline.classLines.PSObject.Properties.Name -contains $k)) {
-        $was = [int]$baseline.classLines.$k
-        if ($now -gt $was) {
-            $classGrown++
-            $errors.Add("类又长了：$k $was → $now（+$($now - $was) 行）——拆成 partial 不算拆，先拆职责再加")
-        } elseif ($now -lt $was) {
-            $improved.Add("类 $k $was → $now")
-        }
-    } elseif ($now -gt $ClassFreezeThreshold) {
-        $classNew++
-        $errors.Add("新类超过 $ClassFreezeThreshold 行聚合上限：$k（$now 行）——不要用 partial 造新巨类")
-    }
-}
 $classFrozen = 0
-if ($hasClassBaseline) { $classFrozen = @($baseline.classLines.PSObject.Properties).Count }
+if (-not $hasClassBaseline) {
+    # 旧基线（本口径上线前生成的）没有 classLines 键。此时**不能**把存量巨类当新增：
+    # 那会让「冻结名单缺失」表现为「9 个类突然超标」，错误信息与实际完全相反 ——
+    # 读到的人会去查那 9 个类做了什么改动，而它们什么都没做。
+    # 自愈：跑一次 -UpdateBaseline 生出 classLines 后本段自动生效。
+    Write-Host "    跳过：基线无 classLines 键（该口径上线前的旧基线）—— 跑一次 -UpdateBaseline 后本段生效" -ForegroundColor Yellow
+} else {
+    foreach ($k in ($classLines.Keys | Sort-Object)) {
+        $now = $classLines[$k]
+        if ($baseline.classLines.PSObject.Properties.Name -contains $k) {
+            $was = [int]$baseline.classLines.$k
+            if ($now -gt $was) {
+                $classGrown++
+                $errors.Add("类又长了：$k $was → $now（+$($now - $was) 行）——拆成 partial 不算拆，先拆职责再加")
+            } elseif ($now -lt $was) {
+                $improved.Add("类 $k $was → $now")
+            }
+        } elseif ($now -gt $ClassFreezeThreshold) {
+            $classNew++
+            $errors.Add("新类超过 $ClassFreezeThreshold 行聚合上限：$k（$now 行）——不要用 partial 造新巨类")
+        }
+    }
+    $classFrozen = @($baseline.classLines.PSObject.Properties).Count
+}
 Write-Host ("    冻结 {0} 个类；增长 {1}；新超限 {2}" -f $classFrozen, $classGrown, $classNew)
 
 Write-Host '[5/6] 卡片分片不得直取宿主私有状态...'

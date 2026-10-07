@@ -27,7 +27,7 @@
                            TextTrimming="CharacterEllipsis"/>
                 <Button x:Name="closeBtn" Grid.Column="1" Content="✕"
                         Click="CloseBtn_Click"
-                        Width="18" Height="18" FontSize="10" Padding="0"
+                        Width="18" Height="18" FontSize="{DynamicResource FontSizeTiny}" Padding="0"
                         Background="Transparent"
                         Foreground="{DynamicResource BrushTextMuted}"
                         BorderThickness="0" Cursor="Hand"

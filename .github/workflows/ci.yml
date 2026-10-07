@@ -1,20 +1,26 @@
 ﻿name: CI
 
+# #427 合并：build.yml 的 build job（出口赛马/publish/打包/上传）并入本工作流，
+# 与 build-test / gates 三 job 并行。触发器完全相同（push: dev,main + PR），无理由分两个文件。
+
 on:
-  # 门禁主战场在 PR：覆盖所有目标分支，合并前必绿。
-  # push 保留主干（main + dev）——特性分支 push 不再触发，
-  # 避免与已开 PR 的 synchronize 双跑（windows runner 私有仓 2 倍计费）。
-  #
-  # 为何必须带上 dev（#103）：dev 是实际集成分支，合并后不复验会漏。
-  # 实测教训：某 PR 单独看 CI 全绿，与另一 PR 叠加后才越过冻结基线（#101），
-  # 而 dev 上没有门禁，没人发现 —— 主干复验是「单 PR 绿 ≠ 合并后绿」的唯一兜底。
-  # 纯文档变更（*.md / docs/）跳过：八道门禁均不消费 markdown。
   push:
     branches: [main, dev]
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
     branches: ['**']
     paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+defaults:
+  run:
+    # 自托管池跑 5.1 有两层坑，模板一次绕开（#372，2026-10-07 两轮实测）：
+    # ① 执行策略 Restricted 拦截默认模板的脚本文件加载（PSSecurityException）；
+    # ② GitHub 写的临时脚本是 UTF-8 无 BOM，5.1 按 GBK 解析中文脚本必乱码/解析失败。
+    # 改走「显式 UTF8 读入 + Invoke-Expression」：字符串执行不触发文件加载（绕①），
+    # 编码自控（绕②）；Bypass 保留给 & 调用的仓库脚本（它们带 BOM，5.1 正确读取）。
+    # 池内部分节点无 PowerShell 7，故不用 pwsh——门禁脚本本按 5.1 兼容书写。
+    shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
 
 permissions:
   contents: read
@@ -24,25 +30,102 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PROJECT: src/SideDesk/SideDesk.csproj
+  CONFIGURATION: Release
+  RUNNER_HTTPS_PROXY: ${{ vars.RUNNER_HTTPS_PROXY }}
+  SELF_CONTAINED: 'false'
+
+# runner 策略（#372）：自托管池绕开账号计费拦截（job 不消耗计费分钟）。池内 4 节：
+# 2 台 Windows 健康（win-ci 标签）接单、1 台 Windows（DKY）git 出口废不入池、
+# 1 台 Linux（平台标签隔离）。DKY 网络修复后 admin 补打 win-ci 即回归。
+# 池内节点无 PowerShell 7，shell 统一 5.1（模板见 defaults，绕策略与编码两层坑）。
+
 jobs:
+  # ---- 从 build.yml 并入（#427）：可发布性验证 + 主干产物 ----
+  build:
+    runs-on: [self-hosted, Windows, win-ci]
+    timeout-minutes: 60
+    steps:
+      # 出口自选（#115）：直连 vs 代理赛马，谁通写入 GITHUB_ENV
+      - name: 出口自选（直连 vs 代理赛马）
+        if: runner.environment == 'self-hosted'
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $url = 'https://github.com/octocat/Hello-World.git'
+          function Test-GitRoute([string]$label, [string]$proxyArg) {
+            Remove-Item "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue
+            if ($proxyArg) {
+              $p = Start-Process git -ArgumentList '-c', "http.proxy=$proxyArg", 'ls-remote', $url, 'HEAD' -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
+            } else {
+              $p = Start-Process git -ArgumentList '-c', 'http.proxy=', 'ls-remote', $url, 'HEAD' -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
+            }
+            if (-not $p.WaitForExit(15000)) { try { $p.Kill() } catch { }; return $false }
+            $ok = (Test-Path "$env:TEMP\egress-out.txt") -and ((Get-Item "$env:TEMP\egress-out.txt").Length -gt 0)
+            Write-Host "  $label => $(if ($ok) { '通' } else { '失败' })"
+            return $ok
+          }
+          $proxyOk = Test-GitRoute 'git 经代理' 'http://127.0.0.1:10800'
+          $directOk = Test-GitRoute 'git 直连' ''
+          if ($proxyOk) {
+            "HTTPS_PROXY=$env:RUNNER_HTTPS_PROXY" >> $env:GITHUB_ENV; "HTTP_PROXY=$env:RUNNER_HTTPS_PROXY" >> $env:GITHUB_ENV; "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
+          } elseif ($directOk) {
+            "HTTPS_PROXY=" >> $env:GITHUB_ENV; "HTTP_PROXY=" >> $env:GITHUB_ENV; "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
+          } else {
+            Write-Host '::error::直连与代理均不通'; exit 1
+          }
+
+      - uses: actions/checkout@v7
+
+      - name: Report toolchain
+        run: |
+          dotnet --version; dotnet --list-sdks; git --version
+
+      - name: Restore
+        run: |
+          $params = @($env:PROJECT); if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
+          dotnet restore @params; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish
+        run: |
+          Remove-Item publish -Recurse -Force -ErrorAction SilentlyContinue
+          $params = @($env:PROJECT, '-c', $env:CONFIGURATION, '-o', 'publish', '--no-restore')
+          if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64', '--self-contained', 'true') }
+          dotnet publish @params; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        run: |
+          $label = "$env:GITHUB_SHA".Substring(0, 7); $name = "SideDesk-$label-win-x64"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path publish).Path, (Join-Path (Get-Location).Path "$name.zip"), [System.IO.Compression.CompressionLevel]::Optimal, $false)
+          if (-not (Test-Path "$name.zip") -or (Get-Item "$name.zip").Length -eq 0) { Write-Host '::error::打包产物为空'; exit 1 }
+          "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
+
+      - name: Upload artifact
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
   build-test:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows, win-ci]
     steps:
       - uses: actions/checkout@v7
 
-      # windows-latest 镜像已预装 .NET 10 SDK，而 global.json 锁的是 10.0.100-rc.2
-      # （rollForward:latestFeature + allowPrerelease）——同 major.minor 内向前滚动即可命中自带 SDK。
-      # 原 actions/setup-dotnet 实测 57s（大头是 SDK 下载，不是缓存还原），故移除；
-      # 但把「镜像仍带 .NET 10」变成一条显式断言，免得将来镜像变更时以难懂的方式失败。
+      # 各自托管节点已装 .NET 10 SDK，global.json 锁 10.0.100-rc.2（rollForward:latestFeature +
+      # allowPrerelease）——同 major.minor 内向前滚动即可命中。不 setup-dotnet（下载 57s 是大头）；
+      # 这条显式断言在节点池时代更有价值：4 台里谁没装 SDK 会立刻以可读的方式失败。
       - name: 校验预装 SDK 满足 global.json
-        shell: pwsh
         run: |
           $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
           Write-Host "global.json 要求 $want（latestFeature / allowPrerelease）"
           $sdks = @(& dotnet --list-sdks)
           $sdks | ForEach-Object { Write-Host "  已装: $_" }
           if (-not ($sdks -match '^10\.0\.')) {
-            Write-Host '::error::镜像未提供 .NET 10 SDK，需恢复 actions/setup-dotnet@v4'
+            Write-Host '::error::节点未装 .NET 10 SDK（自托管池），需在该节点安装或恢复 actions/setup-dotnet'
             exit 1
           }
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
@@ -101,34 +184,31 @@ jobs:
       # 只杀本仓库路径下的实例——不碰用户安装实例（#54）。
       - name: 收尾清扫（残留测试进程）
         if: always()
-        shell: pwsh
         run: tools/tests/cleanup-test-processes.ps1
 
       # 契约漂移检查（ADR-0020 §3）：生成物与 contracts/ 源不一致即拒绝——
       # 手改 gen/*.g.cs 会在这一步显形。每个模块各一道（#176 起 dsh 加入）
       - name: 契约漂移检查（gen vs contracts 源）
         if: steps.code.outputs.hasCode == 'true'
-        shell: pwsh
         run: tools/gen-module-contract.ps1 -Check
 
       - name: 契约漂移检查（dsh 模块）
         if: steps.code.outputs.hasCode == 'true'
-        shell: pwsh
         run: tools/gen-module-contract.ps1 -Check -Module dsh
 
   # 作业二：门禁与边车检查（#94）。与作业一**并行**跑，故不需要 .NET SDK，
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
   gates:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows, win-ci]
     steps:
       - uses: actions/checkout@v7
 
-      # 六道门禁合并为一个 pwsh 步骤（#127 新增皮肤耦合门禁）。原先每道是「shell: powershell 里再起一个 powershell -File」，
-      # 一道两个进程，冷启动实测 1.17s/次 —— 5 道白扔约 11s；同宿主内 & 串行则零额外启动。
+      # 九道门禁合并为一个 powershell(5.1) 步骤（#127 起合并；#372 起从 pwsh 降级——
+      # 自托管池部分节点无 PowerShell 7）。原先每道单独起进程，冷启动实测 1.17s/次 ——
+      # 5 道白扔约 11s；同宿主内 & 串行则零额外启动。
       # ::group:: 保留逐道日志分区；$LASTEXITCODE 每次显式归零，防止上一道的退出码串到下一道。
-      - name: 门禁八项（i18n / 注册表 / 视觉 / 接线 / 解耦 / 皮肤耦合 / YAML 声明 / 模块清单）
-        shell: pwsh
+      - name: 门禁十项（i18n / 注册表 / 视觉 / 接线 / 解耦 / 皮肤耦合 / YAML 声明 / 模块清单 / 空 catch / 成本审计）
         run: |
           $gates = @(
             'tools/i18n/check-i18n.ps1',
@@ -138,7 +218,9 @@ jobs:
             'tools/check-ui-decoupling.ps1',
             'tools/check-theme-coupling.ps1',
             'tools/check-ui-yaml.ps1',
-            'tools/check-module-manifest.ps1'
+            'tools/check-module-manifest.ps1',
+            'tools/check-silent-catch.ps1',
+            'tools/check-cost.ps1'
           )
           $failed = @()
           foreach ($g in $gates) {
@@ -158,7 +240,7 @@ jobs:
             Write-Host "门禁失败: $($failed -join ', ')"
             exit 1
           }
-          Write-Host '八道脚本门禁全部通过'
+          Write-Host '十道脚本门禁全部通过'
 
       - name: 安装 Node（TS 边车检查用；边车靠 node 原生 type-stripping 直跑 .ts）
         uses: actions/setup-node@v7
@@ -181,9 +263,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        shell: pwsh
         run: ./tools/check-pr.ps1 ${{ github.event.number }}
 
       - name: '闭环脚本自检（关闭关键字正则写坏会静默失效——"没有要关的 issue"与"匹配不到"外观相同）'
-        shell: pwsh
         run: ./tools/close-issues-on-dev-merge.ps1 -SelfTest

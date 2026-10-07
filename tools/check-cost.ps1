@@ -1,0 +1,580 @@
+﻿# =============================================================================
+# check-cost.ps1 — GitHub 计费面门禁（#374，承接 #372 的 3.64 GB 超配额事故）
+#
+# 为什么需要它：2026-10-07 盘点发现仓库积压 104 个 artifact / 3.64 GB，而私有仓
+# GitHub Free 的共享存储额度只有 500 MB —— 超 7 倍；同日账号 Actions 被计费拦截，
+# 自 10-04 起所有作业一律「未启动」（annotation: recent account payments have failed）。
+#
+# 复盘结论是「没有生命周期」，但更根本的一层是：**没有任何门禁看这件事**。
+# 原有八道门的扫描面全都不含 CI 自身（本脚本补的就是这第十道；第九道 check-silent-catch
+# 同样不看 .github/）：
+#   · check-i18n 看 *.cs / *.xaml        · check-registry 看 *.cs / *.md
+#   · 解耦 / 接线 / 皮肤耦合只看 *.cs     · check-ui-yaml 看 resources/ui 与 plugins
+# 于是 `.github/workflows/**` 与 `.gitattributes` 是**全部门禁的盲区** ——
+# 把 retention-days 删掉、或引入 Git LFS，都不会有红灯。本脚本补这个洞。
+#
+# ⚠️ 能力边界（诚实声明，照 check-ui-yaml.ps1 的规矩写，不要跳过）：
+#   这是**词法扫描，不是 YAML 解析**。仓库既定立场是「不要用 PowerShell 写 YAML 解析器」
+#   （ADR-0017 §快道）。本脚本按行扫 workflow 文本，能可靠回答「这个 upload-artifact 块里
+#   有没有 retention-days」这类**局部**问题，但不理解 YAML 语义（嵌套、锚点、多文档）。
+#   因此块边界按**列表项**判定：从 uses: 行往下，遇到下一条 `- ` 列表项即停（YAML 里一步
+#   就是一个列表项）。第一版用固定「向下 12 行」，结果被 build.yml 里 9 行注释顶出窗口，
+#   对**自己刚改过的文件**误报 —— 误报比漏报危险，门禁被绕过都是从误报开始积累的。
+#
+# 判据：
+#   [1] 每个 upload-artifact 必须**显式**设 retention-days   ← 缺了就继承仓库默认（90 天），
+#                                                              release.yml 正是这样白占 90 天
+#   [2] retention-days 不得 > 7 天                          ← 单包 36 MB × dev 每日十次合并
+#                                                              = 每日 0.4 GB，额度只有 500 MB
+#   [3] 不得配置 Git LFS                                    ← 本仓全历史无 LFS，引入即多一个计费面
+#   [4] 托管 runner 作业数棘轮（基线 tools/cost-baseline.json）← 只减不增：超基线 ERROR、低于
+#                                                              基线 WARN 提示下调。自托管池免费
+#                                                              且不受账号计费拦截影响（#372 实证
+#                                                              拦截期托管作业全部「未启动」），托管
+#                                                              是退路不是默认（#418）
+#   [5] 工作流登记：.github/workflows/** 的每个文件路径必须   ← 新开工作流不登记 = 没有回收入口，
+#       出现在 docs/workflow.md 映射表                        文档同步与回收判定都断链（#418）
+#   [6] 工作流总数棘轮 + 同触发器检测（#427）                ← 总数超基线 ERROR、低于基线 WARN 提示
+#                                                              下调；同一触发器模式的两个工作流 = 合并
+#                                                              候选，出现即 ERROR（先合并再开新）
+#
+# -Api 模式：供 audit-flywheel.ps1 的周期审计调用，查**实际占用**并与额度比对。
+#   阈值与静态判据同源放在本文件，避免「两处口径各算各的」。
+#
+# 阳性对照：powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1 -SelfTest
+# 退出码：ERROR>0 → 1（WARN 不失败）
+# =============================================================================
+param([switch]$SelfTest, [switch]$Api)
+
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+$Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
+function Rel([string]$full) { $full.Substring($Root.Length + 1).Replace('\', '/') }
+
+# ---------- 判据（集中在此，便于评审） ----------
+# 保留期上限：仓库的真实约束是额度算术（500 MB ÷ 36 MB ≈ 13 个包），
+# 7 天是「明显过量」的判据线，不是精确配额计算——精确值由 build.yml / release.yml
+# 各自的注释承载（那里能写清代价与取舍，这里只留一条线）。
+$MaxRetentionDays = 7
+
+# 共享存储额度（私有仓 GitHub Free）：artifact 与 cache **合计**计入。
+$StorageQuotaMB = 500
+$StorageWarnMB  = 400   # 80% 即告警：留出一次合并潮的余量（dev 单日实测 17 次合并）
+
+$RxUploadArtifact = 'uses:\s*actions/upload-artifact'
+$RxRetention      = 'retention-days:\s*(\d+)'
+# runs-on 有两种写法：单标签（ubuntu-latest）与列表（[self-hosted, Windows, win-ci]，#416 起
+# 自托管的既定写法）。捕获整行原始值，分类交给 Get-RunnerClass——第一版只认单标签，
+# 自托管计数恒 0，棘轮若建在那个数上会把 0 当真值。
+$RxRunOn          = '^\s*runs-on:\s*(.+?)\s*$'
+$RxLfs            = 'filter\s*=\s*lfs'
+
+# ---------- [1][2] artifact 保留期 ----------
+function Test-ArtifactRetention {
+    param(
+        [string]$Rel,
+        [string[]]$Lines,
+        [System.Collections.Generic.List[string]]$Errs
+    )
+    for ($i = 0; $i -lt $Lines.Count; $i++) {
+        if ($Lines[$i] -notmatch $RxUploadArtifact) { continue }
+        # 块边界：下一条列表项即下一步（YAML 的 step 就是一个序列项）。
+        # 不用固定行数——注释行数会让窗口失效，且失效方向是**误报**。
+        $end = $Lines.Count - 1
+        for ($j = $i + 1; $j -lt $Lines.Count; $j++) {
+            if ($Lines[$j] -match '^\s*-\s') { $end = $j - 1; break }
+        }
+        $found = $null
+        for ($j = $i; $j -le $end; $j++) {
+            $m = [regex]::Match($Lines[$j], $RxRetention)
+            if ($m.Success) { $found = [int]$m.Groups[1].Value; break }
+        }
+        if ($null -eq $found) {
+            [void]$Errs.Add("$Rel`:$($i + 1) upload-artifact 未设 retention-days —— 会继承仓库默认（90 天），这正是 #372 事故的直接成因")
+        } elseif ($found -gt $MaxRetentionDays) {
+            [void]$Errs.Add("$Rel`:$($i + 1) retention-days = $found 天，超过上限 $MaxRetentionDays 天（单包 36 MB × dev 每日约十次合并，额度只有 $StorageQuotaMB MB）")
+        }
+    }
+}
+
+# ---------- [3] Git LFS ----------
+function Test-NoLfs {
+    param(
+        [string]$Rel,
+        [string]$Text,
+        [System.Collections.Generic.List[string]]$Errs
+    )
+    if ([string]::IsNullOrWhiteSpace($Text)) { return }
+    $lines = $Text -split "`r?`n"
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match $RxLfs) {
+            [void]$Errs.Add("$Rel`:$($i + 1) 出现 LFS 规则（filter=lfs）—— 本仓全历史不用 LFS，引入即多一个按存储与流量计费的计费面；确需大文件请先建 issue 讨论")
+        }
+    }
+}
+
+# ---------- [4] runner 计费面：清点 + 分类 + 棘轮 ----------
+function Get-RunnerCensus {
+    param([System.Collections.Generic.List[object]]$Files)
+    $rows = @()
+    foreach ($f in $Files) {
+        $lines = $f.Text -split "`r?`n"
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $m = [regex]::Match($lines[$i], $RxRunOn)
+            if ($m.Success) {
+                $rows += [pscustomobject]@{ Rel = $f.Rel; Line = $i + 1; Runner = $m.Groups[1].Value }
+            }
+        }
+    }
+    return $rows
+}
+
+function Get-RunnerClass {
+    # GitHub 保留标签 self-hosted 即自托管池（免费）；windows*/ubuntu*/macos* 是托管计费类；
+    # 其余自定义标签（如 win-ci）只能来自自建池，同样免费。三种之外的值按免费类处理
+    # （漏报免费不亏钱，把托管误判成免费才亏——宁可保守）。
+    param([string]$Runner)
+    $tokens = @((($Runner -replace '^\[', '') -replace '\]$', '') -split ',') | ForEach-Object { $_.Trim() }
+    if ($tokens -contains 'self-hosted') { return 'self' }
+    foreach ($t in $tokens) {
+        if ($t -match '^(windows|ubuntu|macos)-') { return 'hosted' }
+    }
+    return 'self'
+}
+
+function Test-HostedRatchet {
+    param(
+        [object[]]$HostedRows,
+        [int]$Baseline,
+        [System.Collections.Generic.List[string]]$Errs,
+        [System.Collections.Generic.List[string]]$Warns
+    )
+    if ($Baseline -lt 0) { return }   # 基线文件缺失/损坏已另行报错
+    if ($HostedRows.Count -gt $Baseline) {
+        [void]$Errs.Add(("托管 runner 作业 {0} 个，超过基线 {1} 个（tools/cost-baseline.json）——私有仓托管按分钟计费（Windows 2 倍）且受账号计费拦截影响；自托管池免费。迁移参照 docs/workflow.md 工作流生命周期节；确需新增托管作业须显式上调基线并附 issue 论证（#418）" -f $HostedRows.Count, $Baseline))
+        foreach ($r in $HostedRows) {
+            [void]$Errs.Add(("    {0}:{1}  {2}" -f $r.Rel, $r.Line, $r.Runner))
+        }
+    } elseif ($HostedRows.Count -lt $Baseline) {
+        [void]$Warns.Add(("托管作业已降到 {0} 个（基线 {1}）——请把 tools/cost-baseline.json 的 hostedJobs 下调到 {0}，棘轮只收紧不回弹（#418）" -f $HostedRows.Count, $Baseline))
+    }
+}
+
+# ---------- [5] 工作流登记 ----------
+function Test-WorkflowRegistered {
+    param(
+        [object[]]$WfFiles,
+        [string]$DocText,
+        [System.Collections.Generic.List[string]]$Errs
+    )
+    foreach ($f in $WfFiles) {
+        if ($DocText -notmatch [regex]::Escape($f.Rel)) {
+            [void]$Errs.Add(("{0} 未登记 docs/workflow.md 映射表——新开工作流必须同步登记（文档联动与回收判定都以该表为入口，#418）" -f $f.Rel))
+        }
+    }
+}
+
+# ---------- [6] 工作流总数棘轮 + 同触发器检测 ----------
+function Get-TriggerSignature {
+    # 提取工作流触发器签名（on: 的键列表），用于检测同触发器重复
+    param([string]$Text)
+    $lines = $Text -split "`r?`n"
+    $inOn = $false; $keys = @()
+    foreach ($line in $lines) {
+        if ($line -match '^on:\s*$') { $inOn = $true; continue }
+        if ($inOn) {
+            if ($line -match '^\S') { break }  # 遇到下一个顶层键即停
+            if ($line -match '^\s{2}([a-z_]+):') { $keys += $Matches[1] }
+        }
+    }
+    return ($keys | Sort-Object) -join '+'
+}
+
+function Test-WorkflowCountRatchet {
+    param(
+        [int]$Count,
+        [int]$Baseline,
+        [System.Collections.Generic.List[string]]$Errs,
+        [System.Collections.Generic.List[string]]$Warns
+    )
+    if ($Baseline -lt 0) { return }
+    if ($Count -gt $Baseline) {
+        [void]$Errs.Add(("工作流总数 {0} 超过基线 {1}（tools/cost-baseline.json maxWorkflows）——工作流越多维护成本越高，且同触发器重复意味着应合并而非新增（#427）" -f $Count, $Baseline))
+    } elseif ($Count -lt $Baseline) {
+        [void]$Warns.Add(("工作流总数已降到 {0}（基线 {1}）——请把 tools/cost-baseline.json 的 maxWorkflows 下调到 {0}（#427）" -f $Count, $Baseline))
+    }
+}
+
+function Test-DuplicateTriggers {
+    param(
+        [object[]]$Files,
+        [System.Collections.Generic.List[string]]$Errs
+    )
+    $sigMap = @{}
+    foreach ($f in $Files) {
+        $sig = Get-TriggerSignature $f.Text
+        if ([string]::IsNullOrEmpty($sig)) { continue }
+        if ($sigMap.ContainsKey($sig)) {
+            [void]$Errs.Add(("{0} 与 {1} 触发器相同（{2}）——同一触发器模式不得并存多个工作流，先合并再开新（#427）" -f $f.Rel, $sigMap[$sig], $sig))
+        } else {
+            $sigMap[$sig] = $f.Rel
+        }
+    }
+}
+
+# =============================================================================
+# 阳性对照
+# =============================================================================
+if ($SelfTest) {
+    Write-Host '=== 阳性对照（每条规则各必须变红，合法样例必须无误报）==='
+    $bad = 0
+
+    function New-Fixture { param($name, $lines, $lfs)
+        [pscustomobject]@{ Name = $name; Lines = $lines; Lfs = $lfs }
+    }
+    # 注意：夹具用**单引号数组**，不插值不转义，可以原样放 YAML 片段。
+    $fixtures = @(
+        @{ name = 'upload-artifact 缺 retention-days'; lines = @(
+              '- name: Upload artifact',
+              '  uses: actions/upload-artifact@v7',
+              '  with:',
+              '    name: pkg',
+              '    path: pkg.zip'
+          ); expectErr = $true },
+        @{ name = 'retention-days 超上限（90 天）'; lines = @(
+              '      - uses: actions/upload-artifact@v4',
+              '        with:',
+              '          name: rel',
+              '          retention-days: 90'
+          ); expectErr = $true },
+        @{ name = 'retention-days 合法（1 天）'; lines = @(
+              '      - uses: actions/upload-artifact@v7',
+              '        with:',
+              '          name: pkg',
+              '          retention-days: 1'
+          ); expectErr = $false },
+        @{ name = 'retention-days 上方压了 9 行注释（本次误报的复现）'; lines = @(
+              '      - name: Upload artifact',
+              '        uses: actions/upload-artifact@v7',
+              '        with:',
+              '          name: pkg',
+              '          path: pkg.zip',
+              '          if-no-files-found: error',
+              '          # 注释 1',
+              '          # 注释 2',
+              '          # 注释 3',
+              '          # 注释 4',
+              '          # 注释 5',
+              '          # 注释 6',
+              '          # 注释 7',
+              '          # 注释 8',
+              '          # 注释 9',
+              '          retention-days: 1',
+              '      - name: 下一条步骤',
+              '        run: echo hi'
+          ); expectErr = $false },
+        @{ name = '块边界：retention-days 属于下一步骤，不得算到本步骤头上'; lines = @(
+              '      - uses: actions/upload-artifact@v7',
+              '        with:',
+              '          name: a',
+              '      - name: other',
+              '        uses: actions/upload-artifact@v4',
+              '        with:',
+              '          retention-days: 1'
+          ); expectErr = $true },
+        @{ name = '无 upload-artifact 的工作流'; lines = @(
+              'jobs:',
+              '  build:',
+              '    runs-on: windows-latest'
+          ); expectErr = $false }
+    )
+
+    foreach ($f in $fixtures) {
+        $e = New-Object System.Collections.Generic.List[string]
+        Test-ArtifactRetention 'fixture.yml' $f.lines $e
+        $gotErr = $e.Count -gt 0
+        if ($gotErr -eq $f.expectErr) {
+            $tag = if ($gotErr) { '红' } else { '绿' }
+            Write-Host ("  [$tag] {0}" -f $f.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望 {1}，实得 {2}" -f $f.name, $f.expectErr, $gotErr) -ForegroundColor Red
+            $bad++
+        }
+    }
+
+    # LFS 夹具
+    $lfsCases = @(
+        @{ name = '未配置 LFS'; text = "*.png text`n*.cs text eol=crlf"; expectErr = $false },
+        @{ name = '配置了 LFS'; text = "*.psd filter=lfs diff=lfs merge=lfs -text"; expectErr = $true }
+    )
+    foreach ($c in $lfsCases) {
+        $e = New-Object System.Collections.Generic.List[string]
+        Test-NoLfs '.gitattributes' $c.text $e
+        $gotErr = $e.Count -gt 0
+        if ($gotErr -eq $c.expectErr) {
+            $tag = if ($gotErr) { '红' } else { '绿' }
+            Write-Host ("  [$tag] {0}" -f $c.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望 {1}，实得 {2}" -f $c.name, $c.expectErr, $gotErr) -ForegroundColor Red
+            $bad++
+        }
+    }
+
+    # runner 清点夹具：必须数出 4 条（含列表形式），防"看着有输出其实数错"
+    $censusFiles = New-Object System.Collections.Generic.List[object]
+    $censusFiles.Add([pscustomobject]@{ Rel = 'fixture.yml'; Text = "jobs:`n  a:`n    runs-on: windows-latest`n  b:`n    runs-on: ubuntu-latest`n  c:`n    runs-on: windows-latest`n  d:`n    runs-on: [self-hosted, Windows, win-ci]" })
+    $rows = Get-RunnerCensus $censusFiles
+    # 计数先提变量：Where-Object 单匹配时返回标量，`.Count` 直接接在管道结果上
+    # 在 PS5.1 表达式模式里不可靠——旧夹具恰好两个匹配（数组）才一直没炸。
+    $nWin  = @($rows | Where-Object { $_.Runner -eq 'windows-latest' }).Count
+    $nList = @($rows | Where-Object { $_.Runner -eq '[self-hosted, Windows, win-ci]' }).Count
+    if (@($rows).Count -eq 4 -and $nWin -eq 2 -and $nList -eq 1) {
+        Write-Host '  [绿] runner 清点（4 条，含列表形式）' -ForegroundColor Green
+    } else {
+        Write-Host ("  [漏] runner 清点错误：实得 {0} 条 / win {1} / list {2}" -f @($rows).Count, $nWin, $nList) -ForegroundColor Red
+        $bad++
+    }
+
+    # 分类夹具：列表形式必须归自托管（第一版正则只认单标签，自托管恒 0——
+    # 棘轮建在这个数上会把 0 当真值）
+    $classCases = @(
+        @{ name = '列表 [self-hosted, Windows, win-ci] 归自托管'; runner = '[self-hosted, Windows, win-ci]'; want = 'self' },
+        @{ name = 'windows-latest 归托管'; runner = 'windows-latest'; want = 'hosted' },
+        @{ name = 'ubuntu-latest 归托管'; runner = 'ubuntu-latest'; want = 'hosted' },
+        @{ name = '裸 win-ci（无 self-hosted 令牌）归自托管'; runner = 'win-ci'; want = 'self' },
+        @{ name = 'ubuntu-24.04（带版本号）归托管'; runner = 'ubuntu-24.04'; want = 'hosted' }
+    )
+    foreach ($c in $classCases) {
+        $got = Get-RunnerClass $c.runner
+        if ($got -eq $c.want) {
+            Write-Host ("  [绿] {0}" -f $c.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望 {1}，实得 {2}" -f $c.name, $c.want, $got) -ForegroundColor Red
+            $bad++
+        }
+    }
+
+    # 棘轮夹具：超基线必须 ERROR、低于基线必须 WARN 而非 ERROR、持平必须两无
+    $ratchetRows = @(
+        [pscustomobject]@{ Rel = 'a.yml'; Line = 1; Runner = 'windows-latest' },
+        [pscustomobject]@{ Rel = 'b.yml'; Line = 2; Runner = 'ubuntu-latest' }
+    )
+    $e2 = New-Object System.Collections.Generic.List[string]
+    $w2 = New-Object System.Collections.Generic.List[string]
+    Test-HostedRatchet $ratchetRows 1 $e2 $w2
+    # 期望 1 条主 ERROR + 每个超基线作业 1 条明细 = 3
+    if ($e2.Count -eq 3 -and $w2.Count -eq 0) {
+        Write-Host '  [绿] 棘轮：2 托管 > 基线 1 → ERROR（主检 + 2 明细）' -ForegroundColor Green
+    } else {
+        Write-Host ("  [漏] 棘轮超基线：期望 3 ERROR，实得 {0} ERROR / {1} WARN" -f $e2.Count, $w2.Count) -ForegroundColor Red
+        $bad++
+    }
+    $e2.Clear(); $w2.Clear()
+    Test-HostedRatchet @($ratchetRows[0]) 2 $e2 $w2
+    if ($e2.Count -eq 0 -and $w2.Count -eq 1) {
+        Write-Host '  [绿] 棘轮：1 托管 < 基线 2 → WARN 提示下调' -ForegroundColor Green
+    } else {
+        Write-Host ("  [漏] 棘轮低于基线：期望 1 WARN，实得 {0} ERROR / {1} WARN" -f $e2.Count, $w2.Count) -ForegroundColor Red
+        $bad++
+    }
+    $e2.Clear(); $w2.Clear()
+    Test-HostedRatchet $ratchetRows 2 $e2 $w2
+    if ($e2.Count -eq 0 -and $w2.Count -eq 0) {
+        Write-Host '  [绿] 棘轮：2 托管 = 基线 2 → 静默通过' -ForegroundColor Green
+    } else {
+        Write-Host ("  [漏] 棘轮持平：期望全静默，实得 {0} ERROR / {1} WARN" -f $e2.Count, $w2.Count) -ForegroundColor Red
+        $bad++
+    }
+
+    # 登记夹具：路径在文档文本中出现才算登记（Escape，路径里的点不当通配符）
+    $regCases = @(
+        @{ name = '已登记（路径出现在文档中）'; rel = '.github/workflows/notify-pr-clear.yml'; doc = '见 .github/workflows/notify-pr-clear.yml 一行'; wantErr = $false },
+        @{ name = '未登记'; rel = '.github/workflows/new-thing.yml'; doc = '文档里没有它'; wantErr = $true },
+        @{ name = '前缀相似不算登记（new-thing2 ≠ new-thing）'; rel = '.github/workflows/new-thing.yml'; doc = '登记的是 .github/workflows/new-thing2.yml'; wantErr = $true }
+    )
+    foreach ($c in $regCases) {
+        $e3 = New-Object System.Collections.Generic.List[string]
+        Test-WorkflowRegistered @([pscustomobject]@{ Rel = $c.rel }) $c.doc $e3
+        $gotErr = $e3.Count -gt 0
+        if ($gotErr -eq $c.wantErr) {
+            Write-Host ("  [绿] {0}" -f $c.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望 {1}，实得 {2}" -f $c.name, $c.wantErr, $gotErr) -ForegroundColor Red
+            $bad++
+        }
+    }
+
+    # [6] 工作流总数棘轮夹具
+    $e6 = New-Object System.Collections.Generic.List[string]
+    $w6 = New-Object System.Collections.Generic.List[string]
+    Test-WorkflowCountRatchet 6 5 $e6 $w6
+    if ($e6.Count -eq 1 -and $w6.Count -eq 0) { Write-Host '  [绿] 总数棘轮：6 > 基线 5 → ERROR' -ForegroundColor Green }
+    else { Write-Host ("  [漏] 总数棘轮超基线：期望 1 ERROR，实得 {0}" -f $e6.Count) -ForegroundColor Red; $bad++ }
+    $e6.Clear(); $w6.Clear()
+    Test-WorkflowCountRatchet 3 5 $e6 $w6
+    if ($e6.Count -eq 0 -and $w6.Count -eq 1) { Write-Host '  [绿] 总数棘轮：3 < 基线 5 → WARN 提示下调' -ForegroundColor Green }
+    else { Write-Host ("  [漏] 总数棘轮低于基线：期望 1 WARN，实得 {0}" -f $w6.Count) -ForegroundColor Red; $bad++ }
+
+    # [6] 同触发器夹具
+    $dupFiles = New-Object System.Collections.Generic.List[object]
+    $dupFiles.Add([pscustomobject]@{ Rel = 'a.yml'; Text = "on:`n  push:`n    branches: [dev]`n  pull_request:" })
+    $dupFiles.Add([pscustomobject]@{ Rel = 'b.yml'; Text = "on:`n  push:`n    branches: [main]`n  pull_request:" })
+    $e7 = New-Object System.Collections.Generic.List[string]
+    Test-DuplicateTriggers $dupFiles $e7
+    if ($e7.Count -eq 1) { Write-Host '  [绿] 同触发器：a.yml 与 b.yml → ERROR' -ForegroundColor Green }
+    else { Write-Host ("  [漏] 同触发器：期望 1 ERROR，实得 {0}" -f $e7.Count) -ForegroundColor Red; $bad++ }
+    $uniqFiles = New-Object System.Collections.Generic.List[object]
+    $uniqFiles.Add([pscustomobject]@{ Rel = 'x.yml'; Text = "on:`n  push:" })
+    $uniqFiles.Add([pscustomobject]@{ Rel = 'y.yml'; Text = "on:`n  schedule:`n    - cron: '0 0 * * *'" })
+    $e8 = New-Object System.Collections.Generic.List[string]
+    Test-DuplicateTriggers $uniqFiles $e8
+    if ($e8.Count -eq 0) { Write-Host '  [绿] 不同触发器：x.yml 与 y.yml → 静默' -ForegroundColor Green }
+    else { Write-Host ("  [漏] 不同触发器：期望 0 ERROR，实得 {0}" -f $e8.Count) -ForegroundColor Red; $bad++ }
+
+    if ($bad -gt 0) { Write-Host "阳性对照失败：$bad 项" -ForegroundColor Red; exit 1 }
+    Write-Host '阳性对照通过（所有夹具如期变红，合法样例无误报）' -ForegroundColor Green
+    exit 0
+}
+
+# =============================================================================
+# -Api 模式：实际占用（供 audit-flywheel.ps1 的周期审计调用）
+# =============================================================================
+if ($Api) {
+    $repo = $env:GITHUB_REPOSITORY
+    if ([string]::IsNullOrWhiteSpace($repo)) { $repo = 'gozhhu/sidedesk-win' }
+    Write-Host "=== [Api] 实际占用清点（$repo）==="
+
+    $errs = New-Object System.Collections.Generic.List[string]
+
+    # 分页取全：单页上限 100，而积压时条数远超此数（#372 实测 104 个）
+    function Get-Artifacts {
+        $all = @()
+        for ($p = 1; $p -le 20; $p++) {
+            # 刻意不用 jq 字符串插值（'.artifacts[] | "\(.x)"'）：PowerShell 5.1 把内嵌双引号
+            # 传给原生命令时会弄坏整条表达式（实测 "failed to parse jq expression"）。
+            # 纯字段路径没这个坑，gh 会把每个值单独打一行。
+            $chunk = gh api "repos/$repo/actions/artifacts?per_page=100&page=$p" --jq '.artifacts[].size_in_bytes' 2>$null
+            if (-not $chunk) { break }
+            $all += @($chunk)
+            if (@($chunk).Count -lt 100) { break }
+        }
+        return $all
+    }
+
+    $artSizes = @(Get-Artifacts)
+    $artMB = 0
+    foreach ($s in $artSizes) { $artMB += [long]$s }
+    $artMB = [math]::Round($artMB / 1MB, 1)
+
+    $cacheSizes = @(gh api "repos/$repo/actions/caches" --jq '.actions_caches[].size_in_bytes' 2>$null)
+    $cacheMB = 0
+    foreach ($s in $cacheSizes) { $cacheMB += [long]$s }
+    $cacheMB = [math]::Round($cacheMB / 1MB, 1)
+
+    $runs = gh api "repos/$repo/actions/runs?per_page=1" --jq '.total_count' 2>$null
+
+    $totalMB = [math]::Round($artMB + $cacheMB, 1)
+    Write-Host ("    artifact {0} 个 / {1} MB" -f $artSizes.Count, $artMB)
+    Write-Host ("    cache    {0} 个 / {1} MB" -f $cacheSizes.Count, $cacheMB)
+    Write-Host ("    合计     {0} MB（额度 {1} MB）" -f $totalMB, $StorageQuotaMB)
+    Write-Host ("    运行历史 {0} 次" -f $runs)
+
+    if ($totalMB -gt $StorageWarnMB) {
+        [void]$errs.Add("Actions 存储占用 $totalMB MB，已达额度 $StorageQuotaMB MB 的 $([math]::Round(100 * $totalMB / $StorageQuotaMB))%（告警线 $StorageWarnMB MB）——超额度会直接产生费用并在极端情况下冻结全部作业（#372）")
+    }
+
+    Write-Host ''
+    Write-Host '=== 问题摘要 ==='
+    Write-Host ("    ERROR: {0}" -f $errs.Count)
+    foreach ($e in $errs) { Write-Host ("    - " + $e) -ForegroundColor Red }
+    if ($errs.Count -gt 0) { exit 1 }
+    exit 0
+}
+
+# =============================================================================
+# 主流程
+# =============================================================================
+$errors = New-Object System.Collections.Generic.List[string]
+$warns  = New-Object System.Collections.Generic.List[string]
+
+$wfDir = Join-Path $Root '.github\workflows'
+$wfFiles = New-Object System.Collections.Generic.List[object]
+foreach ($f in (Get-ChildItem -Path $wfDir -Include '*.yml', '*.yaml' -File -Recurse)) {
+    $wfFiles.Add([pscustomobject]@{ Rel = Rel $f.FullName; Text = (Read-Utf8 $f.FullName) })
+}
+
+Write-Host ("[1/3] 计费判据（{0} 个工作流）..." -f $wfFiles.Count)
+
+# [1][2] + [3]（workflow 文本里也不该出现 LFS 过滤器）
+foreach ($f in $wfFiles) {
+    $lines = $f.Text -split "`r?`n"
+    Test-ArtifactRetention $f.Rel $lines $errors
+    Test-NoLfs $f.Rel $f.Text $errors
+}
+
+# [3] .gitattributes（唯一合法的 LFS 落点）
+$gaPath = Join-Path $Root '.gitattributes'
+if (Test-Path $gaPath) {
+    Test-NoLfs '.gitattributes' (Read-Utf8 $gaPath) $errors
+} else {
+    Write-Host '    .gitattributes 不存在 —— 无 LFS 规则（正常）'
+}
+
+# [4] 托管作业棘轮 + [5] 登记检查。
+# 旧版 [4] 只清点不失败，理由是「托管 Windows 是自托管出口失效时的退路」（build.yml 注释）。
+# #418 起改棘轮：退路仍然成立，但「有没有增长」必须由门禁回答——只减不增，
+# 上调要过评审（显式改基线文件，diff 可见）。
+$census = Get-RunnerCensus $wfFiles
+$hostedRows = @($census | Where-Object { (Get-RunnerClass $_.Runner) -eq 'hosted' })
+$selfCount  = @($census | Where-Object { (Get-RunnerClass $_.Runner) -eq 'self' }).Count
+
+Write-Host ''
+Write-Host '[2/3] runner 计费面（私有仓：Windows 2 倍 / Ubuntu 1 倍 / 自托管免费）'
+Write-Host ("    托管   {0} 个作业（棘轮基线 tools/cost-baseline.json）" -f $hostedRows.Count)
+foreach ($r in $hostedRows) {
+    Write-Host ("      {0}:{1}  {2}" -f $r.Rel, $r.Line, $r.Runner) -ForegroundColor DarkGray
+}
+Write-Host ("    自托管 {0} 个作业" -f $selfCount)
+
+$baselinePath = Join-Path $Root 'tools\cost-baseline.json'
+if (Test-Path $baselinePath) {
+    try {
+        $baseline = [int](ConvertFrom-Json (Read-Utf8 $baselinePath)).hostedJobs
+        Test-HostedRatchet $hostedRows $baseline $errors $warns
+    } catch {
+        [void]$errors.Add("tools/cost-baseline.json 解析失败：$($_.Exception.Message)——棘轮没有可用锚点（#418）")
+    }
+} else {
+    [void]$errors.Add("tools/cost-baseline.json 不存在——托管作业棘轮没有锚点（请新建 { `"hostedJobs`": $($hostedRows.Count) }，#418）")
+}
+
+Write-Host ''
+Write-Host '[3/3] 工作流登记（docs/workflow.md 映射表）'
+Test-WorkflowRegistered $wfFiles (Read-Utf8 (Join-Path $Root 'docs\workflow.md')) $errors
+
+# [6] 工作流总数棘轮 + 同触发器检测
+$maxWfBaseline = -1
+$baselinePath = Join-Path $Root 'tools\cost-baseline.json'
+if (Test-Path $baselinePath) {
+    try {
+        $bl = ConvertFrom-Json (Read-Utf8 $baselinePath)
+        if ($bl.PSObject.Properties['maxWorkflows']) { $maxWfBaseline = [int]$bl.maxWorkflows }
+    } catch { }
+}
+Write-Host ''
+Write-Host '[4/4] 工作流总数与触发器重叠'
+Write-Host ("    工作流总数：{0}（基线 maxWorkflows={1}）" -f $wfFiles.Count, $maxWfBaseline)
+Test-WorkflowCountRatchet $wfFiles.Count $maxWfBaseline $errors $warns
+Test-DuplicateTriggers $wfFiles $errors
+
+Write-Host ''
+Write-Host '=== 问题摘要 ==='
+Write-Host ("    ERROR: {0}" -f $errors.Count)
+foreach ($e in $errors) { Write-Host ("    - " + $e) -ForegroundColor Red }
+Write-Host ("    WARN:  {0}" -f $warns.Count)
+foreach ($w in $warns) { Write-Host ("    - " + $w) -ForegroundColor Yellow }
+
+if ($errors.Count -gt 0) { exit 1 }
+exit 0

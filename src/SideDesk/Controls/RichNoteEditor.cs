@@ -30,7 +30,7 @@ namespace SideDesk.Controls;
 /// （黄便签传 BrushStickyNoteText/BG，深色编辑器传 BrushTextMain/BrushInputBG）；字号走 <see cref="UiTokens.Font"/>、
 /// 圆角走 <see cref="ThemeTokens.Radius"/>、图标走 <see cref="UiIcons"/>（矢量，红线 10 禁 emoji）。本文件不写死颜色 / 字号 / 圆角字面量。</para>
 /// </summary>
-public class RichNoteEditor : Grid
+public partial class RichNoteEditor : Grid
 {
     /// <summary>图片最大显示宽度（与 <c>MarkdownFlowRenderer</c> 同值；等比缩放，避免撑破窄便签。数值非门禁扫描项）。</summary>
     private const double ImageMaxWidth = 300;
@@ -44,11 +44,7 @@ public class RichNoteEditor : Grid
     private Button? _boldBtn;
     private Button? _imageBtn;
     private Button? _collapseBtn;
-    private TextBox? _searchInput;
-    private TextBlock? _searchCount;
-    private ScrollViewer? _rtbScroller;
-    private readonly List<TextRange> _matches = new();   // 当前查询命中的区间（选区定位用，不改文档）
-    private int _matchIndex = -1;                         // 当前定位到第几个命中
+    private Button? _todoBtn;
     private string _noteId = string.Empty;
     private bool _suppress;   // 程序回填文档时抑制 TextChanged（防误标脏）
 
@@ -103,6 +99,7 @@ public class RichNoteEditor : Grid
         _rtb.TextChanged += (_, _) => { if (!_suppress) TextChanged?.Invoke(this, EventArgs.Empty); };
         _rtb.SelectionChanged += (_, _) => RefreshToolState();
         _rtb.PreviewKeyDown += OnPreviewKeyDown;
+        _rtb.PreviewMouseLeftButtonDown += OnTodoClick;   // 点击矢量勾选框切换待办完成态（整行删除线）
         DataObject.AddPastingHandler(_rtb, OnPasting);
         _rtb.PreviewDragOver += OnPreviewDragOver;
         _rtb.Drop += OnDrop;
@@ -122,6 +119,14 @@ public class RichNoteEditor : Grid
             _rtb.ScrollToHome();
         }
         finally { _suppress = false; }
+        // 重载后旧文档的折叠块 Section 已游离：清空搜索态（命中/为搜索展开的记录/查询框），
+        // 避免还原/展开误操作旧块把正文搞出多份或弄丢（宿主 Open 刷新会反复 Load）
+        if (_searchInput != null && _searchInput.Text.Length > 0) _searchInput.Text = string.Empty;
+        _matches.Clear();
+        _matchIndex = -1;
+        _highlighted.Clear();   // 旧文档的命中区间已失效，直接弃（不对其施加清除）
+        _searchExpanded.Clear();
+        UpdateSearchCount();
         RefreshToolState();
     }
 
@@ -162,7 +167,7 @@ public class RichNoteEditor : Grid
         {
             _searchRow.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             if (value) { _searchInput?.Focus(); _searchInput?.SelectAll(); }
-            else { _matches.Clear(); _matchIndex = -1; UpdateSearchCount(); }
+            else { _matches.Clear(); _matchIndex = -1; SetHighlights(false); RestoreCollapsedSearchBlocks(); UpdateSearchCount(); }
         }
     }
 
@@ -179,19 +184,24 @@ public class RichNoteEditor : Grid
         _boldBtn = BuildToolButton("bold", Framework.Lang.T("common.bold"), (_, _) => ToggleBold());
         _imageBtn = BuildToolButton("image", Framework.Lang.T("common.image"), (_, _) => PickAndInsertImage());
         _collapseBtn = BuildToolButton("triangleRight", Framework.Lang.T("common.collapseBlock"), (_, _) => MakeCollapseBlock());
+        _todoBtn = BuildToolButton("todo", Framework.Lang.T("common.todoItem"), (_, _) => InsertTodoItem());
         bar.Children.Add(_boldBtn);
         bar.Children.Add(_imageBtn);
         bar.Children.Add(_collapseBtn);
+        bar.Children.Add(_todoBtn);
         return bar;
     }
 
-    /// <summary>按选区状态刷新工具按钮可用性：粗体 / 折叠块需非空选区；图片有光标即可（RichTextBox 恒有插入点）。</summary>
+    /// <summary>刷新工具按钮可用性：四个按钮均恒可用（有文档即可）。
+    /// 粗体空选区作用于后续输入、折叠块空选区收光标所在当前块，故无需按选区禁用；
+    /// 且 WPF 禁用元素不触发 MouseEnter/悬停态——恒可用才能保证四个按钮悬停浮动反馈一致。</summary>
     private void RefreshToolState()
     {
-        var hasSel = !_rtb.Selection.IsEmpty;
-        if (_boldBtn != null) _boldBtn.IsEnabled = hasSel;
-        if (_collapseBtn != null) _collapseBtn.IsEnabled = hasSel;
-        if (_imageBtn != null) _imageBtn.IsEnabled = _rtb.Document != null;
+        var hasDoc = _rtb.Document != null;
+        if (_boldBtn != null) _boldBtn.IsEnabled = hasDoc;
+        if (_collapseBtn != null) _collapseBtn.IsEnabled = hasDoc;
+        if (_todoBtn != null) _todoBtn.IsEnabled = hasDoc;   // 待办项无需选区，有文档即可插入
+        if (_imageBtn != null) _imageBtn.IsEnabled = hasDoc;
     }
 
     /// <summary>工具条按钮：透明底 + 矢量图标，悬停微高亮（走主题资源键，不写死颜色 / 圆角 / 字号）。
@@ -236,10 +246,37 @@ public class RichNoteEditor : Grid
     // ------------------------------------------------------------------
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // 收起态折叠块恒为单行（标题头）：本行内回车一律跳到块外新行（行首→上方、其余→下方），不在块内拆行
+        if (e.Key == Key.Return && NewLineOutsideCollapsedDetails()) { e.Handled = true; return; }
         if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control) return;
         if (e.Key == Key.B) { ToggleBold(); e.Handled = true; }
         else if (e.Key == Key.I) { ToggleItalic(); e.Handled = true; }
         else if (e.Key == Key.F) { SearchVisible = true; e.Handled = true; }
+    }
+
+    /// <summary>收起态折叠块只占一行（标题头）。光标在该行内按回车时，新行必须落在<b>块外</b>：
+    /// 行首→块上方、行中/行末→块下方；标题头本身保持单行不被拆行。
+    /// 光标在块的上/下行时本方法不命中，走默认编辑（即「块外操作」）。命中返回 true 由调用方标记已处理。</summary>
+    private bool NewLineOutsideCollapsedDetails()
+    {
+        var caret = _rtb.CaretPosition;
+        var para = caret.Paragraph;
+        if (para == null) return false;
+        if (para.Parent is not Section sec || sec.Tag is not DetailsState state) return false;
+        if (state.Open || !ReferenceEquals(state.Summary, para)) return false;   // 仅收起态的标题头行
+        var blocks = (sec.Parent as FlowDocument)?.Blocks ?? (sec.Parent as Section)?.Blocks;
+        if (blocks == null) return false;
+        // 标题头行首判定：摘要行以三角图标（InlineUIContainer）起头、不产出文字，故以「光标前无可见文字」为准，
+        // 比 CompareTo(ContentStart) 稳（后者因三角占位几乎不成立，会把行首回车误判为行中→落到块下方）。
+        bool atStart;
+        try { atStart = string.IsNullOrEmpty(new TextRange(para.ContentStart, caret).Text); }
+        catch { atStart = false; }
+        var newPara = new Paragraph();   // 空段＝块外真换行；回写时空段不产出，未输入前不脏存盘
+        if (atStart) blocks.InsertBefore(sec, newPara); else blocks.InsertAfter(sec, newPara);
+        try { _rtb.CaretPosition = newPara.ContentStart; }
+        catch { }
+        _rtb.Focus();
+        return true;
     }
 
     private void ToggleBold()
@@ -270,7 +307,15 @@ public class RichNoteEditor : Grid
     private void MakeCollapseBlock()
     {
         var sel = _rtb.Selection;
-        if (sel.IsEmpty) return;
+        if (sel.IsEmpty)
+        {
+            // 无选区：收光标所在的顶层块（当前段/当前块）——按钮恒可用，空选区也有明确行为而非死按钮。
+            // 用 TextPointer.Paragraph 定位（比 CaretPosition.Parent 稳，后者在边界位置可能不是 Block）再上溯顶层块。
+            Block? top = sel.Start.Paragraph;
+            while (top != null && top.Parent is Block parent) top = parent;
+            if (top == null) return;
+            sel.Select(top.ElementStart, top.ElementEnd);
+        }
         var doc = _rtb.Document;
         if (doc == null) return;
         try
@@ -317,170 +362,8 @@ public class RichNoteEditor : Grid
         }
     }
 
-    // ------------------------------------------------------------------
-    // 窗内搜索（Ctrl+F）：输入框 + 上/下一个，选区定位到命中处（不改文档，纯选区高亮）
-    // ------------------------------------------------------------------
-    private Grid BuildSearchRow(string foregroundKey)
-    {
-        var row = new Grid { Margin = new Thickness(6, 2, 6, 2), Visibility = Visibility.Collapsed };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });   // 输入框
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                        // 计数 n/m
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                        // 上一个
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                        // 下一个
-
-        _searchInput = new TextBox
-        {
-            Height = 22,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(4, 0, 4, 0),
-            FontSize = UiTokens.Font("body", 12),
-            ToolTip = Framework.Lang.T("common.search"),
-        };
-        _searchInput.SetResourceReference(Control.BackgroundProperty, _fieldBgKey);
-        _searchInput.SetResourceReference(Control.BorderBrushProperty, _fieldBorderKey);
-        _searchInput.SetResourceReference(Control.ForegroundProperty, foregroundKey);
-        _searchInput.SetResourceReference(TextBox.CaretBrushProperty, foregroundKey);
-        _searchInput.TextChanged += (_, _) => RunSearch();
-        _searchInput.PreviewKeyDown += OnSearchKeyDown;
-        Grid.SetColumn(_searchInput, 0);
-        row.Children.Add(_searchInput);
-
-        _searchCount = new TextBlock
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(6, 0, 4, 0),
-            FontSize = UiTokens.Font("caption", 11),
-        };
-        _searchCount.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
-        Grid.SetColumn(_searchCount, 1);
-        row.Children.Add(_searchCount);
-
-        var prev = BuildToolButton("triangleUp", Framework.Lang.T("common.findPrevious"), (_, _) => FindPrev());
-        Grid.SetColumn(prev, 2);
-        row.Children.Add(prev);
-        var next = BuildToolButton("triangleDown", Framework.Lang.T("common.findNext"), (_, _) => FindNext());
-        Grid.SetColumn(next, 3);
-        row.Children.Add(next);
-        return row;
-    }
-
-    private void OnSearchKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift) FindPrev(); else FindNext();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape) { SearchVisible = false; FocusEditor(); e.Handled = true; }
-    }
-
-    /// <summary>重算当前查询的全部命中（大小写不敏感）并定位到第一个；查询为空则清空。</summary>
-    private void RunSearch()
-    {
-        _matches.Clear();
-        _matchIndex = -1;
-        var q = _searchInput?.Text ?? string.Empty;
-        if (q.Length > 0)
-        {
-            var (text, starts) = FlattenDocument();
-            int from = 0;
-            while (from <= text.Length - q.Length)
-            {
-                int idx = text.IndexOf(q, from, StringComparison.OrdinalIgnoreCase);
-                if (idx < 0) break;
-                var start = starts[idx];
-                var end = idx + q.Length < starts.Count ? starts[idx + q.Length] : _rtb.Document.ContentEnd;
-                _matches.Add(new TextRange(start, end));
-                from = idx + q.Length;   // 不重叠命中
-            }
-        }
-        UpdateSearchCount();
-        if (_matches.Count > 0) { _matchIndex = 0; SelectMatch(); }
-    }
-
-    /// <summary>把文档展平为「纯文本 + 每字符起始 TextPointer」，供精确回映命中区间（跳过图片等非文本元素，段落标记不计入）。</summary>
-    private (string Text, List<TextPointer> Starts) FlattenDocument()
-    {
-        var sb = new StringBuilder();
-        var starts = new List<TextPointer>();
-        var doc = _rtb.Document;
-        var end = doc.ContentEnd;
-        var pos = doc.ContentStart;
-        while (pos != null && pos.CompareTo(end) < 0)
-        {
-            var run = pos.GetTextInRun(LogicalDirection.Forward);
-            if (!string.IsNullOrEmpty(run))
-            {
-                for (int i = 0; i < run.Length; i++)
-                {
-                    var p = pos.GetPositionAtOffset(i, LogicalDirection.Forward);
-                    if (p == null) break;
-                    sb.Append(run[i]);
-                    starts.Add(p);
-                }
-                var adv = pos.GetPositionAtOffset(run.Length, LogicalDirection.Forward);
-                if (adv == null) break;
-                pos = adv;
-            }
-            else
-            {
-                var next = pos.GetNextContextPosition(LogicalDirection.Forward);
-                if (next == null) break;
-                pos = next;
-            }
-        }
-        return (sb.ToString(), starts);
-    }
-
-    private void FindNext()
-    {
-        if (_matches.Count == 0) return;
-        _matchIndex = (_matchIndex + 1) % _matches.Count;
-        SelectMatch();
-    }
-
-    private void FindPrev()
-    {
-        if (_matches.Count == 0) return;
-        _matchIndex = (_matchIndex - 1 + _matches.Count) % _matches.Count;
-        SelectMatch();
-    }
-
-    private void SelectMatch()
-    {
-        if (_matchIndex < 0 || _matchIndex >= _matches.Count) { UpdateSearchCount(); return; }
-        try
-        {
-            var r = _matches[_matchIndex];
-            _rtb.Selection.Select(r.Start, r.End);   // 选区即高亮（不夺输入框焦点，故为非活动灰底）
-            ScrollMatchIntoView(r);
-        }
-        catch { /* 文档已变、指针失效：下次输入会重算 */ }
-        UpdateSearchCount();
-    }
-
-    private void ScrollMatchIntoView(TextRange range)
-    {
-        try
-        {
-            if (_rtbScroller == null) _rtbScroller = _rtb.Template?.FindName("PART_ContentHost", _rtb) as ScrollViewer;
-            if (_rtbScroller == null) return;
-            var rect = range.Start.GetCharacterRect(LogicalDirection.Forward);
-            var target = _rtbScroller.VerticalOffset + rect.Y - _rtbScroller.ViewportHeight / 2;
-            _rtbScroller.ScrollToVerticalOffset(Math.Max(0, target));
-        }
-        catch { }
-    }
-
-    private void UpdateSearchCount()
-    {
-        if (_searchCount == null) return;
-        var q = _searchInput?.Text ?? string.Empty;
-        _searchCount.Text = q.Length == 0 ? string.Empty
-            : _matches.Count == 0 ? Framework.Lang.T("common.noMatches")
-            : (_matchIndex + 1) + "/" + _matches.Count;
-    }
+    // 窗内搜索（Ctrl+F）：搜索条构建 / 查询 / 命中高亮 / 跳转 / 折叠块展开还原，
+    // 均在 partial 分片 RichNoteEditor.Search.cs（控单文件体量，UI 解耦门禁）。
 
     // ------------------------------------------------------------------
     // 图片：工具条选取 / 粘贴 / 拖入 → 落盘 + 插入 Image 容器
@@ -640,5 +523,83 @@ public class RichNoteEditor : Grid
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
         return ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp";
+    }
+
+    // ------------------------------------------------------------------
+    // 待办项（工具条插入 + 点击勾选框切换完成态）
+    // ------------------------------------------------------------------
+    /// <summary>插入待办项：在光标所在顶层块之后新建一个任务列表项（首内联为 <see cref="TodoCheckBox"/> 矢量勾选框），
+    /// 光标落到勾选框之后待输入。回写时首内联的勾选态 → <c>- [ ] </c>，与渲染侧载入的任务列表同一表示。</summary>
+    private void InsertTodoItem()
+    {
+        var doc = _rtb.Document;
+        if (doc == null) return;
+        try
+        {
+            // 顶层块：从光标向上找到父为 FlowDocument 的块，新待办插在其后（不打断当前行）
+            var top = _rtb.CaretPosition.Parent as Block;
+            while (top != null && top.Parent is Block parent) top = parent;
+
+            var p = new Paragraph();
+            p.Inlines.Add(TodoCheckBox.Build(isChecked: false, RenderContext.Create(_foregroundKey)));
+            var li = new ListItem();
+            li.Blocks.Add(p);
+            var list = new List
+            {
+                MarkerStyle = TextMarkerStyle.None,   // 勾选框即标记，不再叠项目符号
+                Padding = new Thickness(0),
+                Tag = new FlowBlockMeta("ul"),        // 回写按无序列表处理（首内联是勾选框 → "- [ ] "）
+            };
+            list.ListItems.Add(li);
+            if (top != null) doc.Blocks.InsertAfter(top, list);
+            else doc.Blocks.Add(list);
+
+            var caret = p.ContentStart.GetPositionAtOffset(1, LogicalDirection.Forward);   // 勾选框容器计 1 个符号位
+            _rtb.CaretPosition = caret ?? p.ContentEnd;
+            _rtb.Focus();
+            TextChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("StickyMarkdown", $"便签插入待办项失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>点击待办勾选框：由编辑面切换（切完才能标脏保存），并吞掉事件。
+    /// Preview 事件先到编辑面、再到勾选框自身：不吞掉会被 <see cref="TodoCheckBox"/> 再切一次而回到原态。</summary>
+    private void OnTodoClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_rtb.Document == null) return;
+        var state = HitTodoState(e.OriginalSource as DependencyObject) ?? HitTodoState(e.GetPosition(_rtb));
+        if (state == null) return;
+
+        TodoCheckBox.Toggle(state);
+        e.Handled = true;   // 不落到文本上（否则移动光标 / 产生选区）
+        TextChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>从命中元素沿可视树向上找待办勾选态（勾选框 Path 的 Tag）。</summary>
+    private static TodoCheckState? HitTodoState(DependencyObject? src)
+    {
+        while (src is Visual or System.Windows.Media.Media3D.Visual3D)
+        {
+            if (src is System.Windows.Shapes.Path { Tag: TodoCheckState st }) return st;
+            src = VisualTreeHelper.GetParent(src);
+        }
+        return null;
+    }
+
+    /// <summary>兜底：按坐标在可视树里找勾选框（OriginalSource 不是它时——宿主可能把鼠标事件收在自己身上）。</summary>
+    private TodoCheckState? HitTodoState(Point pt)
+    {
+        TodoCheckState? found = null;
+        VisualTreeHelper.HitTest(_rtb, null,
+            r =>
+            {
+                if (r.VisualHit is System.Windows.Shapes.Path { Tag: TodoCheckState st }) { found = st; return HitTestResultBehavior.Stop; }
+                return HitTestResultBehavior.Continue;
+            },
+            new PointHitTestParameters(pt));
+        return found;
     }
 }
