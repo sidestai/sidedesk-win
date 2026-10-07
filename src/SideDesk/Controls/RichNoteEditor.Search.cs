@@ -77,10 +77,14 @@ public partial class RichNoteEditor
         Grid.SetColumn(_searchCount, 1);
         row.Children.Add(_searchCount);
 
-        var prev = BuildToolButton("triangleUp", Framework.Lang.T("common.findPrevious"), (_, _) => FindPrev());
+        // 上/下一个按钮由 BuildToolButton 造成 Focusable=false（点击不夺焦，为的是保住正文选区），
+        // 于是焦点仍留在搜索框——而焦点在搜索框时 RichTextBox 选区不渲染，用户看不到跳转、光标也没进正文。
+        // 故点击导航后显式把焦点交给正文（FocusEditor），让命中选区可见、光标落到内容框；
+        // 回车翻页（OnSearchKeyDown）不在此列：焦点须留在搜索框才能连续按 Enter 循环。
+        var prev = BuildToolButton("triangleUp", Framework.Lang.T("common.findPrevious"), (_, _) => { FindPrev(); FocusEditor(); });
         Grid.SetColumn(prev, 2);
         row.Children.Add(prev);
-        var next = BuildToolButton("triangleDown", Framework.Lang.T("common.findNext"), (_, _) => FindNext());
+        var next = BuildToolButton("triangleDown", Framework.Lang.T("common.findNext"), (_, _) => { FindNext(); FocusEditor(); });
         Grid.SetColumn(next, 3);
         row.Children.Add(next);
         return row;
