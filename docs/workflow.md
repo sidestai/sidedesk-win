@@ -99,12 +99,14 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 |---|---|
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节） |
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令 |
+| `.github/workflows/build.yml` | `docs/build.md`（构建节）+ 本文档（CI 环——dev/main 构建与 PR 构建检查，产物即通知环引用的验收包） |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/workflows/maintenance.yml` | 本文档（回收规则节）——缓存 / 运行历史 / artifact 三类周期回收 |
-| `tools/check-cost.ps1` | 本表（CI 环）——GitHub 计费面判据单源（artifact 保留期 / LFS / runner 计费 / `-Api` 实际占用） |
+| `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / `-Api` 实际占用） |
 | `.github/workflows/notify-pr-clear.yml` | 本表（通知环）——dev PR 清零时推企业微信验收通知，凭据存 secret `WECOM_WEBHOOK` |
 | `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节）——合并进 dev 即闭环，补 #109 缺口 |
 | `.github/dependabot.yml` | 本文档（依赖环） |
+| `.github/workflows/dependabot-pr-body.yml` | 本文档（依赖环）——给 Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
 | `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
@@ -130,6 +132,43 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 > 导致 8 个 issue 合并时不会自动关。根因：各环表没规定"PR 正文必须列关闭关键字"+"创建时归里程碑"。补规则后修的是机制。
 
 > 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
+
+## 工作流生命周期（新开与回收，#418）
+
+#372 事故（托管作业被计费拦截全部「未启动」+ 存储超配额 7 倍）暴露的不只是回收缺失，
+而是**工作流没有任何生命周期管理**：新开没有门槛（托管 runner 随手用）、存续没有登记
+（映射表漏了 build.yml / dependabot-pr-body.yml 两个存量）、废弃没有判定（repo-to-public.yml
+挂了 0 次运行直到人工盘点才发现）。本节是机制层的补法，强制点在 `tools/check-cost.ps1`
+（十道门禁的第十道，判据 [4]/[5]）。
+
+### 新开一个工作流的清单
+
+1. **默认自托管**：`runs-on: [self-hosted, Windows, win-ci]`——免费、不受账号计费拦截影响。
+   托管标签（`windows*` / `ubuntu*` / `macos*`）是**例外**：托管作业数超基线（`tools/cost-baseline.json`）
+   直接 ERROR；确需新增须显式上调基线并在 PR 里附 issue 论证——diff 可见，评审能拦。
+2. **登记映射表**：`.github/workflows/<name>.yml` 的完整路径必须出现在上方「能力 ↔ 文档 映射」表
+   （check-cost [5] 强制，未登记即红）。没有登记就没有回收入口。
+3. **产物设 `retention-days` ≤ 7**（check-cost [1]/[2]；缺省即继承仓库默认 90 天）。
+4. **低频错峰**：cron 避开整点、与其他周期工作流错开（audit 02:23 / maintenance 03:17 既定）。
+5. **脚本用 Windows PowerShell 5.1**：自托管节点无 pwsh、无 bash；shell 包装模板见
+   `build.yml` 的 `defaults.run.shell`（UTF8 读入 + Invoke-Expression，一次绕开策略与编码两层坑），
+   内联脚本保持 ASCII。
+6. **探针 / 一次性工作流用后即删**：这类最容易变成 0 运行的僵尸——探针分支也随用随清。
+
+### 回收（删）一个工作流
+
+判定「不用了」的证据（周期审计 + 人工核对，二者取其一）：
+
+- 连续 90 天 0 次运行（`gh api repos/<repo>/actions/workflows/<id>/runs` 的 `total_count`）；
+- 职能被明确替代（如 #416 自托管迁移后，旧托管链即被替代）。
+
+回收动作四件套：删 `.github/workflows/<name>.yml` 文件 + 删映射表对应行 + 若它跑托管作业则
+**下调** `tools/cost-baseline.json`（棘轮只收紧不回弹）+ 全库 grep 路径清引用（防悬空，本仓
+`docs/` 中英文与审计脚本都要查）。
+
+**首个实例**：`repo-to-public.yml`（dev→public 开源镜像）。2026-10-07 查运行历史 0 次执行——
+public 分支 09-24 的推送是手工所为，工作流从未跑过。已随本批删除；`public` 分支保留（历史
+开源快照，去留归 owner）。
 
 ## GitHub 资源生命周期（audit-flywheel.ps1 B 组，2026-09-20 补齐）
 
@@ -185,8 +224,8 @@ open 时留言（写明 PR 与合并提交）并关闭。
   三类。此前只回收前两类，artifact 无人回收——2026-10-07 盘点时积压 3.64 GB（额度 500 MB），
   并撞上账号计费拦截（#372）。改任何 `retention-days` 或 `upload-artifact` 都要回到本表登记。
 - **孤儿分支**（无 PR 挂靠）：审计 B8 列出，确认为废弃后再删。
-- **例外 `origin/public` 不可删**：它是 `repo-to-public.yml` 的开源镜像源分支，删掉会断
-  开源发布链。
+- **例外 `origin/public` 暂不删**：它是已回收的 `repo-to-public.yml`（0 次运行，#418 删除）的
+  镜像目标分支，承载历史开源快照；去留归 owner 决定。
 
 ### 审计兜底
 

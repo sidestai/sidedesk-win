@@ -1,0 +1,4 @@
+﻿{
+    "_readme": "check-cost.ps1 判据[4]的托管 runner 棘轮基线：仓库内 runs-on 为 GitHub 托管标签（windows*/ubuntu*/macos*）的作业数上限。只减不增——实际数超基线即 ERROR；低于基线时 WARN 提示下调（棘轮只收紧）。上调须显式改本文件并在 PR 里附 issue 论证：托管作业按分钟计费且受账号计费拦截影响，自托管池免费（#372/#418）。",
+    "hostedJobs": 5
+}

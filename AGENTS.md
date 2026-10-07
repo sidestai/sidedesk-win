@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1 # 皮肤
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1         # YAML 声明门禁（节点/令牌/预设白名单 + 样式聚合 lint G7，ADR-0021/0022）
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1 # 模块清单门禁（plugin.json 的能力与图标声明一致性）
 powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # 无痕 catch 门禁（无诊断的 catch 只减不增，基线 tools/catch-baseline.json）
-powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # 成本审计门禁（artifact 保留期 / Git LFS / runner 计费面；-Api 查实际占用）
+powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # 成本审计门禁（artifact 保留期 / Git LFS / 托管作业棘轮 tools/cost-baseline.json / 工作流登记；-Api 查实际占用）
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1   # 测试后回收残留进程（MSBuild 节点/构建产物实例；TestKit 进程已由作业内核兜底）
 ```
 
@@ -43,6 +43,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 8. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
 9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。改中文主题文档/ADR 时同步 `docs/en/` 对应英文版（中文为单一事实源，见 #392）。
 10. **图标一律 SVG（Path/Geometry），禁止 emoji 作图标**（2026-09-30 定）：品牌图标进 `Controls/BrandIcons.cs`（矢量 path，随主题填色）；存量 emoji 图标（番茄 🍅 状态行等）随触批迁移，不新增。
+11. **工作流有生命周期**（#418，机制见 `docs/workflow.md` 工作流生命周期节）：新开 `.github/workflows/*` 必须登记 `docs/workflow.md` 映射表（check-cost [5] 强制）+ 默认自托管（托管作业数棘轮 `tools/cost-baseline.json`，只减不增）+ 产物设 `retention-days` ≤ 7；废弃工作流按 90 天 0 运行或职能替代判定后四件套回收（删文件 + 删映射行 + 下调基线 + 清全库路径引用）。探针/一次性工作流用后即删。
 
 ## 目录速览
 
