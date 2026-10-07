@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using SideDesk.Controls;
 using SideDesk.Models;
 using SideDesk.Services;
 
@@ -118,10 +119,9 @@ namespace SideDesk
                 breadcrumbPanel.Children.Add(new TextBlock
                 {
                     Text = "›",
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(6, 0, 6, 0)
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMuted"));
                 breadcrumbPanel.Children.Add(CreateCrumbButton(_pathStack[i].Name, i));
             }
         }
@@ -132,12 +132,11 @@ namespace SideDesk
             var btn = new Button
             {
                 Content = text,
-                Style = (Style)FindResource("GhostButtonStyle"),
                 Padding = new Thickness(6, 2, 6, 2),
                 FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal,
                 IsEnabled = !isCurrent
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             int targetLevel = level;
             btn.Click += async (_, _) =>
             {
@@ -272,8 +271,7 @@ namespace SideDesk
                 SizeToContent = SizeToContent.Height, // 高度随内容自适应，避免固定高度裁切底部按钮
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this, ResizeMode = ResizeMode.NoResize,
-                Background = (Brush)FindResource("BrushBG")
-            };
+            }.Res(Control.BackgroundProperty, "BrushBG");
             inputDialog.SourceInitialized += (s, ev) => App.UpdateWindowDwmTheme(inputDialog);
             var panel = new StackPanel { Margin = new Thickness(16) };
             panel.Children.Add(new TextBlock
@@ -282,10 +280,11 @@ namespace SideDesk
                 FontSize = Services.ThemeTokens.FontSize(12), Margin = new Thickness(0, 0, 0, 6)
             });
             var nameBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle") };
+
             panel.Children.Add(nameBox);
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 64, IsDefault = true, Style = (Style)FindResource("PrimaryButtonStyle"), Margin = new Thickness(0, 0, 8, 0) };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 64, IsCancel = true, Style = (Style)FindResource("StandardButtonStyle") };
+            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 64, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 64, IsCancel = true }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             btnRow.Children.Add(okBtn);
             btnRow.Children.Add(cancelBtn);
             panel.Children.Add(btnRow);

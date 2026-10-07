@@ -14,6 +14,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SideDesk.Models;
 using SideDesk.Services;
+using SideDesk.Controls;
 namespace SideDesk
 {
     public partial class AIChatDialog
@@ -72,14 +73,13 @@ namespace SideDesk
             _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
             _dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(_dialog, App.IsCurrentThemeLight());
 
-            _dialog.Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain");
+            _dialog.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextMain");
 
             // 根容器：自绘边框 + 背景（跟随主窗口主题）
             var root = new System.Windows.Controls.Border
             {
-                BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1)
-            };
+            }.Res(Border.BorderBrushProperty, "BrushBorder");
             root.SetBinding(System.Windows.Controls.Border.BackgroundProperty,
                 new System.Windows.Data.Binding("Background") { Source = owner });
 
@@ -101,9 +101,9 @@ namespace SideDesk
             {
                 Text = "AI Chat",
                 FontSize = Services.ThemeTokens.FontSize(13), FontWeight = FontWeights.SemiBold,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
+
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 8, 0, 2)   // 图标由下方 Inlines 内联（红线 10 / issue #252）
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
             var titleIcon = SideDesk.Controls.UiIcons.Create("robot", 13); titleIcon.Margin = new Thickness(0, 0, 6, 0);
             titleText.Inlines.InsertBefore(titleText.Inlines.FirstInline, new System.Windows.Documents.InlineUIContainer(titleIcon) { BaselineAlignment = System.Windows.BaselineAlignment.Center });
             var closeBtn = new Button
@@ -114,21 +114,19 @@ namespace SideDesk
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 8, 0),
-                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
                 Cursor = Cursors.Hand,
                 ToolTip = Framework.Lang.T("common.close"),
                 // 用矢量 Path 画 ✕，不依赖字体字形渲染
                 Content = new System.Windows.Shapes.Path
                 {
                     Data = System.Windows.Media.Geometry.Parse("M0,0 L8,8 M8,0 L0,8"),
-                    Stroke = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
                     StrokeThickness = 1.4,
                     StrokeStartLineCap = System.Windows.Media.PenLineCap.Round,
                     StrokeEndLineCap = System.Windows.Media.PenLineCap.Round,
                     Width = 8,
                     Height = 8
-                }
-            };
+                }.Res(System.Windows.Shapes.Shape.StrokeProperty, "BrushTextMain")
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             closeBtn.Click += (s, e) => _dialog.Close();
             titleBar.Children.Add(titleText);
             titleBar.Children.Add(closeBtn);
@@ -144,8 +142,7 @@ namespace SideDesk
                 Height = 26,
                 Margin = new Thickness(0, 0, 8, 0),
                 VerticalContentAlignment = VerticalAlignment.Center,
-                Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
             // 下拉仅显示已配置的服务商 + 网页版，未配置的隐藏
             bool startInWebMode = RefreshModelCombo(null);
 
@@ -181,8 +178,7 @@ namespace SideDesk
                 // StandardButtonStyle 默认 Padding=16,8，窄按钮下会把文字裁掉，这里局部覆盖
                 Padding = new Thickness(8, 4, 8, 4),
                 Margin = new Thickness(0, 0, 0, 0),
-                Style = (Style)Application.Current.FindResource("StandardButtonStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             settingsBtn.Click += (s, ev) => ShowSettingsDialog();
             DockPanel.SetDock(settingsBtn, Dock.Right);
             headerPanel.Children.Add(settingsBtn);
@@ -191,9 +187,8 @@ namespace SideDesk
             {
                 Text = Framework.Lang.T("common.ready"),
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
                 Margin = new Thickness(8, 0, 0, 0)
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextSec");
             headerPanel.Children.Add(_statusText);
 
             Grid.SetRow(headerPanel, 1);
@@ -204,8 +199,7 @@ namespace SideDesk
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Padding = new Thickness(10),
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain")
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
             _chatStack = new StackPanel();
             _chatScrollViewer.Content = _chatStack;
 
@@ -227,8 +221,7 @@ namespace SideDesk
                 Width = 60,
                 MinHeight = 34,
                 Margin = new Thickness(5, 0, 0, 0),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             _sendBtn = sendBtn;
             DockPanel.SetDock(sendBtn, Dock.Right);
             inputPanel.Children.Add(sendBtn);
@@ -239,8 +232,7 @@ namespace SideDesk
                 FontSize = Services.ThemeTokens.FontSize(14),
                 Padding = new Thickness(5, 3, 5, 3),
                 VerticalContentAlignment = VerticalAlignment.Center,
-                Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             inputPanel.Children.Add(_inputBox);
             Grid.SetRow(inputPanel, 3);
             grid.Children.Add(inputPanel);
@@ -477,47 +469,46 @@ namespace SideDesk
 
             var container = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
 
-            System.Windows.Media.Brush bgBrush;
-            System.Windows.Media.Brush fgBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain");
             HorizontalAlignment hAlign;
             string prefix = "";
+            bool onAccent;   // 强调底白字 vs 输入底主色字
 
             switch (role)
             {
                 case "user":
-                    bgBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushAccent");
-                    fgBrush = System.Windows.Media.Brushes.White;
+                    onAccent = true;
                     hAlign = HorizontalAlignment.Right;
                     prefix = Framework.Lang.T("aiChat.youPrefix");
                     break;
                 case "assistant":
-                    bgBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushInputBG");
+                    onAccent = false;
                     hAlign = HorizontalAlignment.Left;
                     prefix = "AI: ";
                     break;
                 default:
-                    bgBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BrushAccent");
-                    fgBrush = System.Windows.Media.Brushes.White;
+                    onAccent = true;
                     hAlign = HorizontalAlignment.Center;
                     break;
             }
 
             var msgBorder = new System.Windows.Controls.Border
             {
-                Background = bgBrush,
                 CornerRadius = Services.ThemeTokens.Radius(8),
                 Padding = new Thickness(10),
                 Margin = new Thickness(0),
                 HorizontalAlignment = hAlign,
                 MaxWidth = 380
             };
+            if (onAccent) msgBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BrushAccent");
+            else msgBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BrushInputBG");
 
             var msgText = new Emoji.Wpf.TextBlock
             {
                 Text = string.IsNullOrEmpty(message) ? "" : (prefix + message),
-                Foreground = fgBrush,
                 TextWrapping = TextWrapping.Wrap
             };
+            if (onAccent) msgText.Foreground = System.Windows.Media.Brushes.White;   // 强调底白字，有意字面量
+            else msgText.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextMain");
 
             msgBorder.Child = msgText;
             container.Children.Add(msgBorder);
@@ -771,6 +762,7 @@ namespace SideDesk
             if (_inputPanel != null) _inputPanel.Visibility = Visibility.Visible;
             if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
         }
+
 
 
         /// <summary>截断过长的错误信息用于UI显示</summary>

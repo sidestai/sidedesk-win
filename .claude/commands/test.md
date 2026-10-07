@@ -1,5 +1,5 @@
 ﻿---
-description: 跑单测 + CI 同款四道门禁
+description: 跑单测 + CI 同款九道门禁
 ---
 
 依次执行并汇总（任何一步失败即报出，不再继续）：
@@ -13,6 +13,10 @@ powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1
+powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1
+powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1
+powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1
+powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1
 ```
 
 全绿 = 与 `.github/workflows/ci.yml` 等价的本地门禁。流程说明见 docs/workflow.md。

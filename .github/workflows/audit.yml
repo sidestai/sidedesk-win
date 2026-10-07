@@ -8,13 +8,20 @@ on:
     - cron: '23 2 * * 1'   # 每周一 02:23 UTC（避开整点）
   workflow_dispatch: {}
 
+defaults:
+  run:
+    # 自托管池跑 5.1：策略拦截 + UTF-8 无 BOM 乱码两层坑，模板一次绕开（#372）：
+    # 「UTF8 读入 + Invoke-Expression」不触发文件加载（绕策略），编码自控（绕 GBK）；
+    # Bypass 保留给 & 调用的仓库脚本（带 BOM）。节点无 PowerShell 7，故不用 pwsh。
+    shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
+
 permissions:
   contents: read
   issues: write          # 审计发现缺口时自动创建 issue
 
 jobs:
   audit:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows, win-ci]
     steps:
       - uses: actions/checkout@v7
 
@@ -22,19 +29,17 @@ jobs:
       # 存储大户 —— 实测积累 27 份 dotnet-cache 共 7.2GB，而私有仓免费存储额度只有 500MB。
       # 与 ci.yml 同一策略：断言自带 SDK 满足 global.json，不下载、不缓存。
       - name: 校验预装 SDK 满足 global.json
-        shell: pwsh
         run: |
           $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
           Write-Host "global.json 要求 $want（latestFeature / allowPrerelease）"
           $sdks = @(& dotnet --list-sdks)
           if (-not ($sdks -match '^10\.0\.')) {
-            Write-Host '::error::镜像未提供 .NET 10 SDK，需恢复 actions/setup-dotnet@v6'
+            Write-Host '::error::节点未装 .NET 10 SDK（自托管池），需在该节点安装或恢复 actions/setup-dotnet'
             exit 1
           }
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
 
       - name: 飞轮健康审计（发现自动转 [AUDIT] issue，流转逻辑收敛在脚本内——本地/CI 同一份）
-        shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

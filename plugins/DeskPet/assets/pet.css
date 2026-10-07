@@ -1,5 +1,7 @@
 /* DeskPet 桌宠插件样式：主题令牌（宿主 ?theme= / themeChanged 下发）+ 宠物动画。
-   视觉全部为 SVG/CSS（红线 #10），配色经 CSS 变量由 skins.js 注入。 */
+   视觉全部为 SVG/CSS（红线 #10），配色经 CSS 变量由 skins.js 注入。
+   宿主同时向 :root 注入 --sd-* 变量（html-plugin-spec §7）；引用处写
+   var(--sd-x, var(--own))：新版宿主取注入值，旧版宿主自动回落下方自有主题。 */
 
 :root, [data-theme="dark"] {
   --bg: #16181d;
@@ -38,8 +40,8 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
 body {
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--sd-bg-panel, var(--bg));
+  color: var(--sd-text-main, var(--ink));
   font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
   display: flex;
   flex-direction: column;
@@ -73,7 +75,7 @@ body {
   max-width: 92%;
   background: var(--bubble);
   color: var(--bubble-ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--sd-border, var(--line));
   border-radius: 12px;
   padding: 8px 12px;
   font-size: 12.5px;
@@ -93,7 +95,7 @@ body {
 .bubble .dots { display: inline-flex; gap: 4px; align-items: center; height: 14px; }
 .bubble .dots i {
   width: 5px; height: 5px; border-radius: 50%;
-  background: var(--muted);
+  background: var(--sd-text-muted, var(--muted));
   animation: dotjump 1s ease-in-out infinite;
 }
 .bubble .dots i:nth-child(2) { animation-delay: .16s; }
@@ -109,17 +111,17 @@ body {
   align-items: center;
   gap: 5px;
   max-width: 76%;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: var(--sd-bg-dialog, var(--panel));
+  border: 1px solid var(--sd-border, var(--line));
   border-radius: 999px;
   padding: 3px 10px;
   font-size: 10.5px;
-  color: var(--muted);
+  color: var(--sd-text-muted, var(--muted));
   white-space: nowrap;
   overflow: hidden;
 }
 .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pet-body2); flex: none; transition: background .4s ease; }
-.badge b { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.badge b { color: var(--sd-text-main, var(--ink)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- 聊天条 ---------- */
 .chatbar {
@@ -127,31 +129,31 @@ body {
   display: flex;
   gap: 8px;
   padding: 8px;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
+  border-top: 1px solid var(--sd-border, var(--line));
+  background: var(--sd-bg-dialog, var(--panel));
 }
 #chat-input {
   flex: 1;
   min-width: 0;
   font: inherit;
   font-size: 13px;
-  color: var(--ink);
-  background: var(--input);
-  border: 1px solid var(--line);
+  color: var(--sd-text-main, var(--ink));
+  background: var(--sd-bg-input, var(--input));
+  border: 1px solid var(--sd-border, var(--line));
   border-radius: 10px;
   padding: 8px 12px;
   outline: none;
   transition: border-color .2s ease;
 }
-#chat-input:focus { border-color: var(--accent); }
-#chat-input::placeholder { color: var(--muted); }
+#chat-input:focus { border-color: var(--sd-accent, var(--accent)); }
+#chat-input::placeholder { color: var(--sd-text-muted, var(--muted)); }
 #chat-send {
   flex: none;
   width: 36px;
   border: none;
   border-radius: 10px;
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--sd-accent, var(--accent));
+  color: var(--sd-bg-panel, var(--bg));
   cursor: pointer;
   display: flex;
   align-items: center;

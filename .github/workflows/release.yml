@@ -105,6 +105,11 @@ jobs:
           name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
           path: src/SideDesk/bin/updates/**
           if-no-files-found: error
+          # 1 天（#372）。本步骤此前**不设 retention-days**，继承仓库默认 90 天
+          # （docs/build.md 如实记为「artifact（90 天）」）——而包本身已由下一步的
+          # GitHub Release 永久留档，artifact 只是打包与发布之间的中转。
+          # 一个几 MB~几十 MB 的更新包在私有仓 500 MB 额度里白占 90 天，纯属浪费。
+          retention-days: 1
 
       - name: 发布 GitHub Release（staging=prerelease；production=正式条目）
         if: github.ref_type == 'tag'

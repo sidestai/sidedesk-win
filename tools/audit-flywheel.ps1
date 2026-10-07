@@ -339,6 +339,25 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
 }
 
 # ---------------------------------------------------------------------------
+Write-Host "=== [E] 成本审计（#375） ==="
+# 判据单源：占用阈值与静态判据都写在 tools/check-cost.ps1 里，这里只负责**周期性地跑一次**。
+# 为什么不能只靠 CI 门禁：#375 的静态判据看的是「文件写对没有」，而 3.64 GB 是**跑出来的状态**。
+# #372 实测正是这样——每个 workflow 文件单看都没写错（门禁全绿），产物照样涨到超配额 7 倍。
+# 只有周期性查实际占用才拦得住这一类；两者是同一件事的两半，缺一不可。
+$costScript = Join-Path $Root 'tools\check-cost.ps1'
+if (Test-Path $costScript) {
+    $costOut = & $costScript -Api 2>&1
+    $costRc = $LASTEXITCODE
+    $costOut | ForEach-Object { Write-Host "    $_" }
+    if ($costRc -ne 0) {
+        $findings.Add("Actions 存储占用越过告警线——超额度会直接产生费用，极端情况下冻结全部作业（#372 的成因）")
+        $suggestions.Add("看明细：powershell -File tools/check-cost.ps1 -Api；回收入口：手动触发 maintenance.yml")
+    }
+} else {
+    Write-Host "    tools/check-cost.ps1 不存在，跳过（它应在 tools/ 下，见 #375）"
+}
+
+# ---------------------------------------------------------------------------
 Write-Host ''
 Write-Host '=========================================='
 Write-Host "飞轮健康审计报告"
