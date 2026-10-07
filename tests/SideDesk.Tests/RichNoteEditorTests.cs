@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Controls;
 using SideDesk.Controls;
+using SideDesk.Services;
 using Xunit;
 
 namespace SideDesk.Tests;
@@ -196,7 +197,7 @@ public class RichNoteEditorTests
     });
 
     // ------------------------------------------------------------------
-    // 待办项（工具条插入 + 点击标记切换完成态）
+    // 待办项（工具条插入 + 点击矢量勾选框切换完成态）
     // ------------------------------------------------------------------
     private static void Invoke(object target, string name, params object?[] args)
     {
@@ -205,8 +206,8 @@ public class RichNoteEditorTests
         m!.Invoke(target, args);
     }
 
-    /// <summary>递归找到首个含指定待办字形（☐/☑）的 Run 及其字内下标。</summary>
-    private static (System.Windows.Documents.Run? Run, int Index) FindTodoRun(System.Windows.Documents.BlockCollection blocks, char glyph)
+    /// <summary>递归找到首个待办勾选框的状态（宿主自绘矢量，挂在 InlineUIContainer.Tag 上）。</summary>
+    private static TodoCheckState? FindTodoState(System.Windows.Documents.BlockCollection blocks)
     {
         foreach (var b in blocks)
         {
@@ -214,18 +215,17 @@ public class RichNoteEditorTests
             {
                 case System.Windows.Documents.Paragraph p:
                     foreach (var i in p.Inlines)
-                        if (i is System.Windows.Documents.Run r && r.Text != null)
-                        { int k = r.Text.IndexOf(glyph); if (k >= 0) return (r, k); }
+                        if (i is System.Windows.Documents.InlineUIContainer { Tag: TodoCheckState st }) return st;
                     break;
                 case System.Windows.Documents.List l:
-                    foreach (var li in l.ListItems) { var res = FindTodoRun(li.Blocks, glyph); if (res.Run != null) return res; }
+                    foreach (var li in l.ListItems) { var res = FindTodoState(li.Blocks); if (res != null) return res; }
                     break;
                 case System.Windows.Documents.Section s:
-                { var res = FindTodoRun(s.Blocks, glyph); if (res.Run != null) return res; }
+                { var res = FindTodoState(s.Blocks); if (res != null) return res; }
                     break;
             }
         }
-        return (null, -1);
+        return null;
     }
 
     [Fact]
@@ -236,24 +236,26 @@ public class RichNoteEditorTests
         Invoke(ed, "InsertTodoItem");
         var md = ed.GetMarkdown();
         Assert.Contains("正文", md);
-        Assert.Contains("- [ ]", md);   // ☐ 前缀的任务列表项（而非字面字形段落）
+        Assert.Contains("- [ ]", md);                       // 空待办回写成任务列表项（而非普通段落）
+        Assert.DoesNotContain("- [ ] \n", md);              // 空待办不留行尾空格
+        Assert.DoesNotContain("\u2610", md);                 // 也不再往文档里写字形
     });
 
     [Fact]
-    public void 点击待办标记_切换完成态并加删除线() => Sta(() =>
+    public void 点击勾选框_整行加撤删除线() => Sta(() =>
     {
         var ed = NewEditor();
         ed.Load("- [ ] abc", "n1");
         var rtb = (RichTextBox)GetField(ed, "_rtb")!;
 
-        var (run, gi) = FindTodoRun(rtb.Document.Blocks, '\u2610');
-        Assert.NotNull(run);
-        Invoke(ed, "ToggleTodo", run!, gi);   // 勾选：☑ + 整行删除线
+        var state = FindTodoState(rtb.Document.Blocks);
+        Assert.NotNull(state);
+        TodoCheckBox.Toggle(state!);                        // 勾选：框内出勾 + 整行删除线
+        Assert.True(state!.Checked);
         Assert.Equal("- [x] ~~abc~~", ed.GetMarkdown());
 
-        var (run2, gi2) = FindTodoRun(rtb.Document.Blocks, '\u2611');
-        Assert.NotNull(run2);
-        Invoke(ed, "ToggleTodo", run2!, gi2);   // 再点：取消完成态与删除线
+        TodoCheckBox.Toggle(state);                         // 再点：取消完成态与删除线
+        Assert.False(state.Checked);
         Assert.Equal("- [ ] abc", ed.GetMarkdown());
     });
 
@@ -263,5 +265,21 @@ public class RichNoteEditorTests
         var ed = NewEditor();
         ed.Load("- [x] ~~abc~~", "n1");
         Assert.Equal("- [x] ~~abc~~", ed.GetMarkdown());
+    });
+
+    [Fact]
+    public void 勾选框_两态尺寸一致() => Sta(() =>
+    {
+        // 改用矢量的理由：字形 ☐/☑ 落在不同字体回退上、度量不一致（未选偏小、已选偏大）
+        var off = TodoCheckBox.Build(isChecked: false, ctx: null);
+        var on = TodoCheckBox.Build(isChecked: true, ctx: null);
+        var pOff = Assert.IsType<System.Windows.Shapes.Path>(off.Child);
+        var pOn = Assert.IsType<System.Windows.Shapes.Path>(on.Child);
+
+        Assert.Equal(pOff.Width, pOn.Width);                // 两态同尺寸
+        Assert.Equal(pOff.Height, pOn.Height);
+        Assert.Equal(pOff.Margin, pOn.Margin);              // 与正文的间距也一致
+        Assert.Equal(pOff.StrokeThickness, pOn.StrokeThickness);
+        Assert.NotEqual(pOff.Data!.ToString(), pOn.Data!.ToString());   // 但几何不同：空框 vs 框 + 勾
     });
 }

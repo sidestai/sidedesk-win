@@ -170,14 +170,23 @@ public class MarkdownFlowRendererTests
     }
 
     [Fact]
-    public void 任务列表_成复选标记Run()
+    public void 任务列表_成矢量勾选框()
     {
-        var doc = Doc("- [x] 做完\n- [ ] 没做\n");
-        var list = doc.Blocks.OfType<List>().First();
-        var texts = list.ListItems.SelectMany(li => li.Blocks.OfType<Paragraph>())
-            .SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text).ToList();
-        Assert.Contains(texts, t => t.Contains("☑"));
-        Assert.Contains(texts, t => t.Contains("☐"));
+        RunOnSta(() =>
+        {
+            var doc = Doc("- [x] 做完\n- [ ] 没做\n");
+            var list = doc.Blocks.OfType<List>().First();
+            var paras = list.ListItems.Select(li => li.Blocks.OfType<Paragraph>().First()).ToList();
+
+            // 勾选态挂在容器上（不再用 ☐/☑ 字形：两态度量不一致）
+            var states = paras.Select(p => Assert.IsType<InlineUIContainer>(p.Inlines.FirstInline).Tag)
+                .Cast<TodoCheckState>().ToList();
+            Assert.True(states[0].Checked);
+            Assert.False(states[1].Checked);
+
+            var texts = paras.SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text).ToList();
+            Assert.Equal(new[] { "做完", "没做" }, texts);   // 标记后的空格交给勾选框右边距，不进正文
+        });
     }
 
     [Theory]

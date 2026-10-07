@@ -369,8 +369,13 @@ public static class MarkdownFlowRenderer
         switch (inline)
         {
             case LiteralInline lit:
-                target.Add(new Run(lit.Content.ToString()) { Foreground = ctx.FgBrush });
+            {
+                var text = lit.Content.ToString();
+                // 任务列表标记后的空格由勾选框的右边距给：Markdig 把 "[x] " 的空格留在字面量里，直渲染会多一格
+                if (lit.PreviousSibling is TaskList && text.StartsWith(' ')) text = text.TrimStart(' ');
+                if (text.Length > 0) target.Add(new Run(text) { Foreground = ctx.FgBrush });
                 break;
+            }
             case CodeInline code:
                 target.Add(new Run(code.Content)
                 {
@@ -407,7 +412,8 @@ public static class MarkdownFlowRenderer
                 target.Add(MakeHyperlink(auto.Url, auto.Url, ctx));
                 break;
             case TaskList task:
-                target.Add(new Run(task.Checked ? "☑ " : "☐ ") { Foreground = ctx.FgBrush });
+                // 矢量勾选框（宿主自绘，两态尺寸恒等）；回写靠容器上的 TodoCheckState
+                target.Add(TodoCheckBox.Build(task.Checked, ctx));
                 break;
             case ContainerInline container:
                 AppendInlines(container, target, ctx);

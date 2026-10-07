@@ -153,21 +153,30 @@ internal static class FlowDocumentMarkdownWriter
             string itemText = string.Empty;
             var nested = new List<Block>();
             bool tookFirst = false;
+            Paragraph? firstPara = null;
             foreach (var b in item.Blocks)
             {
                 if (!tookFirst && b is Paragraph fp)
                 {
                     itemText = InlineMarkdown(fp.Inlines);   // 首段落 = 项文本
                     tookFirst = true;
+                    firstPara = fp;
                 }
                 else nested.Add(b);                          // 其余（嵌套列表 / 多段）随后处理
             }
 
             var body = itemText.TrimEnd('\r', '\n');
             string marker;
-            // 任务列表：项文本以 ☐/☑ 前缀（渲染侧的字形）→ [ ]/[x]
-            // 标记后的前导空格归一：Markdig 会把 "[x]" 之后的空格留给字面量，与字形自带的空格叠加成双空格
-            if (body.StartsWith("☑ ")) { marker = "- [x] "; body = body.Substring(2).TrimStart(' '); }
+            // 待办项：首内联是宿主自绘的勾选框（容器上的 TodoCheckState 给勾选态）→ [ ]/[x]
+            var todo = firstPara != null ? TaskStateOf(firstPara) : null;
+            if (todo != null)
+            {
+                marker = todo.Checked ? "- [x] " : "- [ ] ";
+                body = body.TrimStart(' ');   // 勾选框不产出文本；旧数据里残留的前导空格归一
+                if (body.Length == 0) marker = marker.TrimEnd(' ');   // 刚插入的空待办：不留行尾空格
+            }
+            // 旧写法：项文本以 ☐/☑ 文本字形前缀（用户手打的）→ [ ]/[x]，同样归一标记后的前导空格
+            else if (body.StartsWith("☑ ")) { marker = "- [x] "; body = body.Substring(2).TrimStart(' '); }
             else if (body.StartsWith("☐ ")) { marker = "- [ ] "; body = body.Substring(2).TrimStart(' '); }
             else if (ordered) { marker = i + ". "; }
             else marker = "- ";
@@ -182,6 +191,10 @@ internal static class FlowDocumentMarkdownWriter
         }
         if (indent == 0) sb.Append('\n');   // 顶层列表结束补空行，与后续块分隔
     }
+
+    /// <summary>项首的待办勾选态（宿主自绘矢量框）；不是待办项则 null。只看首个内联。</summary>
+    private static TodoCheckState? TaskStateOf(Paragraph p) =>
+        p.Inlines.FirstInline is InlineUIContainer { Tag: TodoCheckState st } ? st : null;
 
     private static void WriteTable(StringBuilder sb, Table table)
     {

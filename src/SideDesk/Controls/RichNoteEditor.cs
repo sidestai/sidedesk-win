@@ -35,10 +35,6 @@ public partial class RichNoteEditor : Grid
     /// <summary>图片最大显示宽度（与 <c>MarkdownFlowRenderer</c> 同值；等比缩放，避免撑破窄便签。数值非门禁扫描项）。</summary>
     private const double ImageMaxWidth = 300;
 
-    /// <summary>待办项标记字形（与 <c>MarkdownFlowRenderer</c> 的 TaskList 渲染一致；回写靠此前缀识别 [ ]/[x]）。</summary>
-    private const string TodoUnchecked = "\u2610 ";
-    private const string TodoChecked = "\u2611 ";
-
     private readonly RichTextBox _rtb;
     private readonly StackPanel _toolsRow;    // 工具条容器（粗体 / 图片 / 折叠块）
     private readonly Grid _searchRow;         // 搜索条容器（b6 填充输入框与上/下一个）
@@ -103,7 +99,7 @@ public partial class RichNoteEditor : Grid
         _rtb.TextChanged += (_, _) => { if (!_suppress) TextChanged?.Invoke(this, EventArgs.Empty); };
         _rtb.SelectionChanged += (_, _) => RefreshToolState();
         _rtb.PreviewKeyDown += OnPreviewKeyDown;
-        _rtb.PreviewMouseLeftButtonDown += OnTodoClick;   // 点击 ☐/☑ 标记切换待办完成态（整行删除线）
+        _rtb.PreviewMouseLeftButtonDown += OnTodoClick;   // 点击矢量勾选框切换待办完成态（整行删除线）
         DataObject.AddPastingHandler(_rtb, OnPasting);
         _rtb.PreviewDragOver += OnPreviewDragOver;
         _rtb.Drop += OnDrop;
@@ -520,10 +516,10 @@ public partial class RichNoteEditor : Grid
     }
 
     // ------------------------------------------------------------------
-    // 待办项（工具条插入 + 点击标记切换完成态）
+    // 待办项（工具条插入 + 点击勾选框切换完成态）
     // ------------------------------------------------------------------
-    /// <summary>插入待办项：在光标所在顶层块之后新建一个任务列表项（☐ 前缀），光标落到标记之后待输入。
-    /// 回写时项文本的 ☐ 前缀 → <c>- [ ] </c>，故与渲染侧载入的任务列表同一表示。</summary>
+    /// <summary>插入待办项：在光标所在顶层块之后新建一个任务列表项（首内联为 <see cref="TodoCheckBox"/> 矢量勾选框），
+    /// 光标落到勾选框之后待输入。回写时首内联的勾选态 → <c>- [ ] </c>，与渲染侧载入的任务列表同一表示。</summary>
     private void InsertTodoItem()
     {
         var doc = _rtb.Document;
@@ -535,20 +531,20 @@ public partial class RichNoteEditor : Grid
             while (top != null && top.Parent is Block parent) top = parent;
 
             var p = new Paragraph();
-            p.Inlines.Add(new Run(TodoUnchecked));
+            p.Inlines.Add(TodoCheckBox.Build(isChecked: false, RenderContext.Create(_foregroundKey)));
             var li = new ListItem();
             li.Blocks.Add(p);
             var list = new List
             {
-                MarkerStyle = TextMarkerStyle.None,   // ☐ 字形即标记，不再叠项目符号
+                MarkerStyle = TextMarkerStyle.None,   // 勾选框即标记，不再叠项目符号
                 Padding = new Thickness(0),
-                Tag = new FlowBlockMeta("ul"),        // 回写按无序列表处理（项文本 ☐ 前缀 → "- [ ] "）
+                Tag = new FlowBlockMeta("ul"),        // 回写按无序列表处理（首内联是勾选框 → "- [ ] "）
             };
             list.ListItems.Add(li);
             if (top != null) doc.Blocks.InsertAfter(top, list);
             else doc.Blocks.Add(list);
 
-            var caret = p.ContentStart.GetPositionAtOffset(TodoUnchecked.Length, LogicalDirection.Forward);
+            var caret = p.ContentStart.GetPositionAtOffset(1, LogicalDirection.Forward);   // 勾选框容器计 1 个符号位
             _rtb.CaretPosition = caret ?? p.ContentEnd;
             _rtb.Focus();
             TextChanged?.Invoke(this, EventArgs.Empty);
@@ -559,55 +555,16 @@ public partial class RichNoteEditor : Grid
         }
     }
 
-    /// <summary>点击待办项标记：命中 ☐/☑ 字形则切换完成态并吞掉事件（不移动光标 / 不产生选区）。</summary>
+    /// <summary>点击待办勾选框：由编辑面切换（切完才能标脏保存），并吞掉事件。
+    /// Preview 事件先到编辑面、再到勾选框自身：不吞掉会被 <see cref="TodoCheckBox"/> 再切一次而回到原态。</summary>
     private void OnTodoClick(object sender, MouseButtonEventArgs e)
     {
         if (_rtb.Document == null) return;
-        var pos = _rtb.GetPositionFromPoint(e.GetPosition(_rtb), true);
-        if (pos?.Parent is not Run run || string.IsNullOrEmpty(run.Text)) return;
+        // 勾选框 Path 的 Tag 即其状态（无内层可视子元素，命中元素就是它）
+        if (e.OriginalSource is not System.Windows.Shapes.Path { Tag: TodoCheckState state }) return;
 
-        // 点到字形本身或其右侧（字形与空格之间）都算命中，容错点击位置偏差
-        int off = run.ElementStart.GetOffsetToPosition(pos);
-        int gi = -1;
-        if (off >= 0 && off < run.Text.Length && IsTodoGlyph(run.Text[off])) gi = off;
-        else if (off > 0 && off <= run.Text.Length && IsTodoGlyph(run.Text[off - 1])) gi = off - 1;
-        if (gi < 0) return;
-
-        ToggleTodo(run, gi);
-        e.Handled = true;
-    }
-
-    private static bool IsTodoGlyph(char c) => c == '\u2610' || c == '\u2611';
-
-    /// <summary>切换待办完成态：字形 ☐↔☑，并对标记之后的整行文本施加 / 取消删除线。
-    /// 回写为 <c>- [x] ~~…~~</c> / <c>- [ ] …</c>，载入时再由渲染侧还原勾选与删除线。</summary>
-    private void ToggleTodo(Run run, int glyphIndex)
-    {
-        try
-        {
-            bool wasChecked = run.Text![glyphIndex] == '\u2611';
-            run.Text = run.Text.Substring(0, glyphIndex) + (wasChecked ? TodoUnchecked[0] : TodoChecked[0]) + run.Text.Substring(glyphIndex + 1);
-
-            // 删除线只作用于标记之后的正文（即“整行”）：逐个内联置 TextDecorations。
-            // 不用 TextRange.ApplyPropertyValue——它按区间施加会拆 Span，把字形后的分隔空格卷进删除线范围，
-            // 导致回写时项文本不再以 "☑ " 开头而丢失任务列表标记。
-            var para = run.Parent as Paragraph;
-            if (para != null)
-            {
-                bool after = false;
-                foreach (var inl in para.Inlines)
-                {
-                    if (!after) { if (ReferenceEquals(inl, run)) after = true; continue; }
-                    // 首个正文 Run 常带前导空格（Markdig 把 "[x] " 的空格留给字面量）→ 去掉，字形已提供分隔
-                    if (inl is Run r && r.Text != null && r.Text.StartsWith(' ')) r.Text = r.Text.TrimStart(' ');
-                    inl.TextDecorations = wasChecked ? null : TextDecorations.Strikethrough;
-                }
-            }
-            TextChanged?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Warn("StickyMarkdown", $"便签切换待办完成态失败: {ex.Message}");
-        }
+        TodoCheckBox.Toggle(state);
+        e.Handled = true;   // 不落到文本上（否则移动光标 / 产生选区）
+        TextChanged?.Invoke(this, EventArgs.Empty);
     }
 }

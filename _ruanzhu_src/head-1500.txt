@@ -1,0 +1,1500 @@
+﻿// ---- FILE: Program.cs ----
+using System;
+using System.IO;
+using System.Windows;
+using Velopack;
+namespace SideDesk
+{
+    /// <summary>
+    /// 自定义程序入口：Velopack 要求 VelopackApp.Run() 位于 Main() 第一行，
+    /// 因此不再使用 WPF 从 App.xaml 自动生成的 Main（csproj 中 StartupObject 指向本类）。
+    /// </summary>
+    internal static class Program
+    {
+        /// <summary>
+        /// 静态构造函数在 Main() 之前执行：先把 CWD 切到临时目录，
+        /// 避免安装/更新/卸载钩子删除应用目录时被进程 CWD 锁定。
+        /// </summary>
+        static Program()
+        {
+            try { Directory.SetCurrentDirectory(Path.GetTempPath()); } catch { }
+            // 最早设置 Per-Monitor DPI Aware V2（早于任何窗口/DPI 查询）：
+            // manifest 的 dpiAwareness 可能被系统兼容性设置/shim 忽略（实测副屏150%仍报 dpi=96），
+            // 代码兜底确保异 DPI 多屏（主100%+副150%）下 GetMonitorInfo/GetDpiForMonitor/SHAppBarMessage
+            // 返回真实物理值；否则副屏 DPI 被虚拟化为 96，AppBar 注册宽度与真实区域错位（bar 超限定区压最大化窗口）
+            try { SetProcessDpiAwarenessContext((IntPtr)DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } catch { }
+        }
+        private const int DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4;
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+        [STAThread]
+        private static void Main()
+        {
+            // Velopack 必须最先执行，拦截安装/更新/卸载命令行钩子（钩子场景下 Run() 内部直接退出进程）
+            VelopackApp.Build().Run();
+            var app = new App();
+            app.InitializeComponent();
+            app.Run();
+        }
+    }
+}
+// ---- FILE: App.xaml.cs ----
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using SideDesk.Models;
+using SideDesk.Services;
+namespace SideDesk
+{
+    public partial class App : Application
+    {
+        public LayoutMode CurrentLayout => AppSettings.GetCurrentMonitor(0, GetCurrentDesktopId()).Layout;
+        public Settings AppSettings { get; private set; } = new();
+        public WindowConfigManager WindowConfigs { get; private set; } = new();
+        public ProgramRegistryManager ProgramRegistry { get; private set; } = new();
+        public Services.VirtualDesktopService? VirtualDesktop { get; private set; }
+        /// <summary>启动时 Token 验证失败的提示信息（非空表示登录已过期，设置页显示提示）</summary>
+        public static string? AccountTokenExpiredMessage { get; set; }
+        /// <summary>运行时离线标记：auth 接口请求失败、无法确认登录态，账户页视为未登录（不清本地 Token，恢复后重新验证）</summary>
+        public static bool AccountOffline { get; private set; }
+        /// <summary>本次会话登录态是否已经接口确认（启动校验 bizCode=200 或登录窗口成功）；未确认前账户页不得仅凭 Token 宣称已登录</summary>
+        public static bool AccountVerified { get; private set; }
+        /// <summary>标记登录态已经接口确认</summary>
+        public static void MarkAccountVerified() => AccountVerified = true;
+        /// <summary>设置离线标记并同步 UI：离线→账户页视为未登录 + 橙色离线通知；恢复→关闭通知并刷新账户页</summary>
+        public static void MarkAccountOffline(bool offline)
+        {
+            if (AccountOffline == offline) return;
+            AccountOffline = offline;
+            var app = Current as App;
+            if (app == null) return;
+            if (offline) app.ShowLoggedOutNotification();
+            else app.DismissLoggedOutNotification();
+            app.Dispatcher.Invoke(() =>
+            {
+                foreach (Window w in Current.Windows)
+                    if (w is SettingsWindow sw) sw.RefreshAccountPage();
+            });
+        }
+        /// <summary>
+        /// 账号作用域变更后在进程内切换窗口数据（登录/登出/登录态失效均走此路径，不再要求重启）：
+        /// 按新作用域重新加载 WindowConfigManager 并重新注入各主窗口，面板与标签栏随即呈现目标作用域的数据。
+        /// 调用前提：作用域晋升（AdoptScope）已落库 —— 否则新作用域加载会缺刚晋升的数据，
+        /// 随后一次保存会把它们当作「已删除」打墓碑上报服务端。
+        /// 重载后 mgr.LoadedScope 与 CurrentScope 一致，SaveManager / 结构上传的作用域守卫随之放行。
+        /// </summary>
+        public void ReloadWindowConfigsForNewScope()
+        {
+            void Reload()
+            {
+                WindowConfigs = WindowConfigManager.Load();
+                WindowConfigs.EnsureDefault();
+                WindowConfigs.EnsureAtLeastOneBar();
+                foreach (var mw in _windows)
+                {
+                    // 已加载：重设 mgr 并重切活动窗口（面板渲染依赖当前窗口实例，仅重绘不够）；
+                    // 未加载：只注入 mgr，其 MainWindow_Loaded 会自行按新 dock 切换活动窗口
+                    if (mw.IsLoaded) mw.ReloadForScopeSwitch(WindowConfigs);
+                    else mw.SetWindowConfigManager(WindowConfigs);
+                }
+                foreach (Window w in Current.Windows)
+                    if (w is SettingsWindow sw) sw.RefreshAfterScopeSwitch();
+            }
+            var dispatcher = Current?.Dispatcher;
+            if (dispatcher == null) return;
+            if (dispatcher.CheckAccess()) Reload(); else dispatcher.Invoke(Reload);
+            // 作用域已对齐：补一次云同步对账。登录瞬间那次 Start() 因 MustRejectStructureUpload
+            // （持 Token 但内存仍属 local）被拦下，此刻内存已属新作用域，才是与服务端对齐的正确时机。
+            // 登出/登录态失效路径已清 Token 并关闭云同步，条件为假不会误触发。
+            if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
+            {
+                try { _ = Services.CloudSyncService.Instance.ReconcileAsync(pushLocal: true); } catch { }
+            }
+        }
+        /// <summary>
+        /// 内存结构发生「bar 增删」级变更后免重启重绑定 UI：仅重绘（RefreshAllMainWindows）不够 ——
+        /// 面板 _currentWindowConfig 与 MainWindow._dockState 仍指向被删除的旧 bar 实例
+        /// （典型：云同步上传前折叠把正在显示的离线 bar 并入已同步 bar 后删除），
+        /// 必须像 ReloadWindowConfigsForNewScope 那样对已加载主窗口重设 mgr + 重切活动窗口。
+        /// </summary>
+        public void ReloadAllWindowsUiFromCurrentConfigs()
+        {
+            void Reload()
+            {
+                foreach (var mw in _windows)
+                {
+                    if (mw.IsLoaded) mw.ReloadForScopeSwitch(WindowConfigs);
+                    else mw.SetWindowConfigManager(WindowConfigs);
+                }
+            }
+            var dispatcher = Current?.Dispatcher;
+            if (dispatcher == null) return;
+            if (dispatcher.CheckAccess()) Reload(); else dispatcher.Invoke(Reload);
+        }
+        private readonly System.Collections.Generic.List<MainWindow> _windows = new();
+        private System.Windows.Forms.NotifyIcon? _notifyIcon;
+        /// <summary>主题变更事件</summary>
+        public static event Action? ThemeChanged;
+        /// <summary>fetchResult 回调注册表：requestId → 回调委托</summary>
+        private readonly ConcurrentDictionary<string, Action<bool, string, string>> _fetchCallbacks = new();
+        /// <summary>
+        /// 注册一个一次性 fetchResult 回调，匹配指定 requestId。
+        /// 回调参数：(success, value, error)
+        /// </summary>
+        public void RegisterFetchCallback(string requestId, Action<bool, string, string> callback)
+        {
+            _fetchCallbacks[requestId] = callback;
+        }
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            // 注册全局异常处理（Velopack 钩子已在 Program.Main 第一行拦截，不会走到这里）
+            AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
+            DispatcherUnhandledException += App_DispatcherUnhandledException;
+            TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
+            base.OnStartup(e);
+            // 清理残留 AppBar：杀掉其他 SideDesk 进程
+            CleanupStaleAppBar();
+            // 加载上次保存的设置
+            AppSettings = Settings.Load();
+            // 渲染管线回退：必须在任何窗口创建前设置（支持 --software-rendering 启动参数、设置项、虚拟/远程主显示自动检测）
+            ApplyRenderingModeFallback(e.Args);
+            // 开机自启：按设置同步注册表 Run 项（每次启动同步，可自动修正 exe 路径变化）
+            Services.AutoStartService.Apply(Framework.AppSettings.Instance.RunAtStartup);
+            // 多语言：按已保存的语言偏好初始化（auto/zh-CN/en）
+            Framework.Lang.Init(AppSettings.Language ?? Framework.Lang.Auto);
+            // 旧日志文件迁移到统一的 Logs 目录（需在各类日志器写入前执行）
+            MigrateLogsToLogsFolder();
+            // 每次启动清空上一次运行留下的调试日志（日志已改为固定名、不再按天分文件）
+            // 例外：windowlog_*.txt 是「使用时长/屏幕时长」功能的历史数据，保留不清
+            ClearDebugLogsOnStartup();
+            // 窗口使用时长原始日志 windowlog_*.txt 仅保留最近 7 天，清理更早的（数据已聚合入库，与开关状态无关）
+            Services.ScreenTimeHourlyService.PruneOldWindowLogs();
+            // 网络请求日志开关（默认开启；日志写入 %LocalAppData%\SideDesk\Logs\http.log）
+            Services.HttpLog.Enabled = AppSettings.HttpLogEnabled;
+            // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动
+            _ = Task.Run(() => { var _ = Services.DeviceIdService.DeviceId; });
+            // 加载窗口配置
+            WindowConfigs = WindowConfigManager.Load();
+            WindowConfigs.EnsureDefault();
+            // 兜底：老用户曾删光所有 bar（EnsureDefault 已置标不再播种）或数据异常为空时补一个空 bar，避免侧边栏空白且右键失效
+            WindowConfigs.EnsureAtLeastOneBar();
+            // 初始化数据轮询服务（中央数据源）
+            Services.DataPollingService.Instance.SyncFromConfigs(WindowConfigs);
+            // 初始化变量集服务（多变量聚合生成本地新变量，依赖中央数据源的运行中变量）
+            Services.VariableSetService.Instance.Init(WindowConfigs);
+            // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过
+            _ = Services.VariableSetService.Instance.PullRemoteAsync();
+            // 加载程序注册表
+            ProgramRegistry = ProgramRegistryManager.Load();
+            // 加载外部插件
+            try
+            {
+                Services.Plugins.PluginLoaderService.Instance.LoadAllPlugins(AppSettings.DisabledPlugins);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[PluginLoader] startup loading error: {ex.Message}");
+            }
+            // 应用主题
+            ApplyTheme(AppSettings.ThemeMode);
+            // 恢复用户上次选择的 JSON 自定义主题（若配置了且文件有效）
+            if (!string.IsNullOrWhiteSpace(Framework.AppSettings.Instance.CurrentTheme))
+            {
+                Services.ThemeManager.RestoreFromName(Framework.AppSettings.Instance.CurrentTheme);
+            }
+            // 首次启动（无任何显示器配置）：默认主显示器左侧停靠，保持旧默认行为
+            if (AppSettings.Monitors.Count == 0)
+                AppSettings.GetMonitor(0).Layout = LayoutMode.Left;
+            // 初始化虚拟桌面服务
+            try
+            {
+                VirtualDesktop = new Services.VirtualDesktopService();
+                if (VirtualDesktop.IsAvailable)
+                    VirtualDesktop.DesktopSwitched += OnVirtualDesktopSwitched;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[VirtualDesktop] init error: {ex.Message}");
+            }
+            ApplyLayout(save: false);
+            // 监听系统显示设置变化（分辨率/缩放/显示器增删），防抖后重新布局 AppBar
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            // 初始化系统托盘图标
+            InitNotifyIcon();
+            // 启动本地 WebSocket 服务端 (127.0.0.1:19191)，无条件启动：
+            // 除浏览器插件外，插件市场 / 插件编辑器也依赖此桥与宿主通信
+            try
+            {
+                WebSocketServerService.Instance.MessageReceived += OnWebSocketMessageReceived;
+                WebSocketServerService.Instance.Start();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[WebSocketServer] start error: {ex.Message}");
+            }
+            // 订阅后端 WebSocket 消息（好友请求等通知），无论哪条登录路径都生效
+            try
+            {
+                Services.BackendWebSocketService.Instance.MessageReceived -= OnBackendWsMessage;
+                Services.BackendWebSocketService.Instance.MessageReceived += OnBackendWsMessage;
+                // 连接建立（登录 / 断线重连）后补拉待处理的团队申请与邀请，离线期间错过的也能进通知中心
+                Services.BackendWebSocketService.Instance.Connected -= OnBackendWsConnected;
+                Services.BackendWebSocketService.Instance.Connected += OnBackendWsConnected;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[BackendWS] message subscription error: {ex.Message}");
+            }
+            // 订阅通知服务事件：队列就绪的通知转发到所有已加载的主窗口渲染
+            try
+            {
+                Services.NotificationService.Instance.NotificationReady -= OnNotificationReady;
+                Services.NotificationService.Instance.NotificationReady += OnNotificationReady;
+                Services.NotificationService.Instance.NotificationUpdated -= OnNotificationUpdated;
+                Services.NotificationService.Instance.NotificationUpdated += OnNotificationUpdated;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Notification] notification service subscription error: {ex.Message}");
+            }
+            // 启动 MCP Server (127.0.0.1:19192)，仅在开启时
+            try
+            {
+                if (AppSettings.EnableMcpServer)
+                    Services.McpServerService.Instance.Start();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[McpServer] start error: {ex.Message}");
+            }
+            // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具）
+            try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); }
+            catch { }
+            // 启动内置 HTTP Server (127.0.0.1:HttpServerPort)，默认开启
+            try
+            {
+                if (AppSettings.EnableHttpServer)
+                    Services.HttpServerService.Instance.Start(AppSettings.HttpServerPort);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[HttpServer] start error: {ex.Message}");
+            }
+            // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装）
+            try
+            {
+                GlobalHotkeyService.RefreshState();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[GlobalHotkey] start error: {ex.Message}");
+            }
+            // 启动窗口使用时长采集（仅在开启“使用时长分析”时）
+            try
+            {
+                if (SideDesk.Framework.AppSettings.Instance.ShowUsageStats)
+                    Services.WindowUsageService.Instance.Start();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[WindowUsage] start error: {ex.Message}");
+            }
+            // 启动时恢复上次保存的标题锁定规则（仅在功能开启时）
+            try
+            {
+                if (AppSettings.EnableTitleLock)
+                {
+                    int restored = TaskbarOverlayManager.RestoreLocksFromRules();
+                    System.Diagnostics.Debug.WriteLine($"[TitleLock] restored lock rules on startup, matched {restored} windows");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[TitleLock] failed to restore lock rules on startup: {ex.Message}");
+            }
+            // 启动云同步（仅在已登录且已开启时；未开启时不做任何行级/结构同步）
+            try
+            {
+                if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
+                    Services.CloudSyncService.Instance.Start();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[CloudSync] start error: {ex.Message}");
+            }
+            // 启动时验证 Token 有效性（延迟 2 秒，避免阻塞启动流程）
+            _ = ValidateTokenOnStartupAsync();
+            // 启动 5 秒后静默检查并后台下载更新（尊重设置里的「自动更新」开关）。
+            // 注意：静默流程只检查 + 下载，绝不自动应用/重启（2026-06-09 曾因自动重启禁用，
+            // 现恢复为“下载完成后通知条提示，由用户在设置→关于里手动重启更新”）。
+            Services.VelopackUpdateService.Instance.UpdateReadyChanged += OnUpdateReadyNotify;
+            _ = Task.Delay(5000).ContinueWith(async _ =>
+            {
+                try
+                {
+                    await Services.VelopackUpdateService.Instance.StartSilentUpdateCheckAndDownloadAsync();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Silent update check error: {ex.Message}");
+                }
+            }, TaskScheduler.Default);
+        }
+        /// <summary>静默下载完成后触发：在主窗口通知条提示新版本就绪，点击打开设置→关于页手动应用重启</summary>
+        private void OnUpdateReadyNotify()
+        {
+            var version = Services.VelopackUpdateService.Instance.ReadyUpdateInfo?.TargetFullRelease.Version.ToString() ?? "";
+            Dispatcher.Invoke(() => ShowUpdateReadyNotification(version));
+        }
+        /// <summary>在所有主窗口上显示蓝色更新就绪通知，点击后打开设置→关于页（内含「应用更新并重启」按钮）</summary>
+        private void ShowUpdateReadyNotification(string version)
+        {
+            var blue = new System.Windows.Media.SolidColorBrush(
+                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#2980B9"));
+            blue.Freeze();
+            foreach (var mw in _windows)
+            {
+                if (mw.IsLoaded)
+                {
+                    mw.DismissNotificationByTag("update-ready"); // 先清旧条目，避免重复检查时堆叠
+                    mw.ShowNotification(Framework.Lang.TF("update.readyNotification", version), blue, () =>
+                        OpenSettings(sw => sw.SwitchToAboutPage()), "update-ready");
+                }
+            }
+        }
+        /// <summary>启动时验证 Token 有效性：延迟 2 秒后执行实际验证，避免阻塞启动流程</summary>
+        private async Task ValidateTokenOnStartupAsync()
+        {
+            // 延迟 2 秒，避免与其他启动任务争抢网络
+            await Task.Delay(2000);
+            await ValidateAccountTokenAsync();
+        }
+        /// <summary>
+        /// 立即验证本地 Token（调用后端 /auth/userinfo）：有效→清除离线标记恢复登录态；
+        /// 明确无效(401/403)→清除本地 Token；不可达→标记离线（不清 Token）。
+        /// 供账户页离线状态下点击「登录」手动重连复用。
+        /// </summary>
+        public async Task ValidateAccountTokenAsync()
+        {
+            try
+            {
+                var token = AppSettings.AccountToken;
+                if (string.IsNullOrEmpty(token))
+                {
+                    // 无 token 但曾经登录过（会员用户掉线状态）→ 显示橙色登录提示
+                    if (AppSettings.HasLoggedInBefore)
+                        ShowLoggedOutNotification();
+                    // 未登录 → 以访客（设备）身份建立后端 WebSocket 连接，使本设备可接收“按设备/未登录用户”维度的通知
+                    try { Services.BackendWebSocketService.Instance.Start(null); }
+                    catch (Exception wsEx) { System.Diagnostics.Debug.WriteLine($"[BackendWS] guest start error: {wsEx.Message}"); }
+                    return;
+                }
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+                using var req = new System.Net.Http.HttpRequestMessage(
+                    System.Net.Http.HttpMethod.Get, Constants.URLs.ServerBaseUrl + "/api/auth/userinfo");
+                req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
+                using var resp = await Services.HttpLog.SendAsync(http, req);
+                string body = await resp.Content.ReadAsStringAsync();
+                System.Diagnostics.Debug.WriteLine($"[Auth] token verification response ({(int)resp.StatusCode}): {body}");
+                // HTTP 层失败（502/504/证书错误等）→ 视为离线，不清 Token
+                if (!resp.IsSuccessStatusCode)
+                {
+                    MarkAccountOffline(true);
+                    return;
+                }
+                // 后端统一返回 HTTP 200，真实状态码在 JSON 的 code 字段中
+                int bizCode = 0;
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(body);
+                    bizCode = doc.RootElement.TryGetProperty("code", out var c) ? c.GetInt32() : 0;
+                }
+                catch { /* JSON 解析失败时 bizCode 保持 0 */ }
+                if (bizCode == 200)
+                {
+                    // Token 有效，清除过期提示，更新最后登录时间
+                    AccountTokenExpiredMessage = null;
+                    MarkAccountVerified(); // 先置已确认，再触发 UI 刷新
+                    MarkAccountOffline(false);
+                    AppSettings.AccountLoginTime = DateTime.Now;
+                    AppSettings.HasLoggedInBefore = true; // 确认会员身份
+                    // 登录态有效：默认开启云同步（除非用户主动关闭过 CloudSyncUserOptOut）
+                    bool justEnabledCloudSync = false;
+                    if (!AppSettings.CloudSyncUserOptOut && !AppSettings.EnableCloudSync)
+                    {
+                        AppSettings.EnableCloudSync = true;
+                        justEnabledCloudSync = true;
+                    }
+                    AppSettings.Save();
+                    // 拉取用户详情（昵称、头像等）
+                    await FetchAndSaveUserInfoAsync(token);
+                    // Token 有效 → 启动后端 WebSocket 长连接（消息订阅已在 OnStartup 统一建立）
+                    try { Services.BackendWebSocketService.Instance.Start(token); }
+                    catch (Exception wsEx) { System.Diagnostics.Debug.WriteLine($"[BackendWS] start error: {wsEx.Message}"); }
+                    // 登录态有效 → 同步服务端 MCP 工具注册表
+                    try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
+                    // 本次刚默认开启云同步 → 立即对账一次（OnStartup 时尚未开启、未触发同步；已开启时不重复启动）
+                    if (justEnabledCloudSync)
+                    {
+                        try { Services.CloudSyncService.Instance.Start(); } catch { }
+                    }
+                    return;
+                }
+                // code=401/403 表示 Token 明确无效（过期/被踢）
+                if (bizCode == 401 || bizCode == 403)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[Auth] token verification failed (code={bizCode}), clearing local login state");
+                    AccountTokenExpiredMessage = Framework.Lang.T("settings.loginExpired");
+                    // 作用域即将从 u:A 回退到未归属 local：先记录是否曾登录（首次启动就失效时无需提示重启）
+                    bool wasLoggedIn = !string.IsNullOrEmpty(AppSettings.AccountUserId);
+                    // 清除本地登录状态
+                    AppSettings.AccountToken = null;
+                    AppSettings.AccountUserId = null;
+                    AppSettings.AccountName = null;
+                    AppSettings.AccountLoginTime = null;
+                    AppSettings.EnableCloudSync = false;
+                    AppSettings.SelectedCorpId = null;
+                    AppSettings.SelectedCorpName = null;
+                    AppSettings.Save();
+                    // 停止云同步
+                    try { Services.CloudSyncService.Instance.Stop(); } catch { }
+                    // 登录态失效 → 注册表回退内置工具（隐私模式）
+                    try { _ = Services.McpToolRegistryService.Instance.SyncAsync(); } catch { }
+                    // 后端 WebSocket 降级为访客连接（设备仍未登录，保持可接收设备维度通知）
+                    try { Services.BackendWebSocketService.Instance.Start(null); } catch { }
+                    // 显示橙色掉线通知
+                    ShowLoggedOutNotification();
+                    // 作用域已回退：进程内切换到未登录（本地）数据，无需重启打断用户
+                    if (wasLoggedIn)
+                        ReloadWindowConfigsForNewScope();
+                    // 401/403 是服务器的明确应答（Token 无效），网络可达 → 不算离线，直接结束
+                    return;
+                }
+                // 其他 code（如 500、0=解析失败）：服务器未确认登录态 → 视为离线（不清 Token，避免临时故障误清除）
+                MarkAccountOffline(true);
+            }
+            catch (Exception ex)
+            {
+                // 网络不可达等异常：视为离线，账户页显示未登录 + 离线通知
+                System.Diagnostics.Debug.WriteLine($"[Auth] token verification skipped on startup: {ex.Message}");
+                if (!string.IsNullOrEmpty(AppSettings.AccountToken))
+                    MarkAccountOffline(true);
+            }
+        }
+        /// <summary>在所有主窗口上显示橙色掉线通知，点击后打开设置→账户页登录</summary>
+        private void ShowLoggedOutNotification()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                var orange = new System.Windows.Media.SolidColorBrush(
+                    (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E67E22"));
+                orange.Freeze();
+                foreach (var mw in _windows)
+                {
+                    if (mw.IsLoaded)
+                        mw.ShowNotification(Framework.Lang.T("nativePanel.offlineLoginHint"), orange, () =>
+                            OpenSettings(sw => sw.SwitchToAccountPage()), "logged-out");
+                }
+            });
+        }
+        /// <summary>
+        /// 登录成功后的核心持久化（与具体 UI 无关，可供任意登录入口调用）：
+        /// 保存 token/账户信息、登录后默认开启云同步（除非用户主动关闭过）、启动长连接与云同步对账。
+        /// token 为空时回退读取 <see cref="LoginWindow.LastToken"/>（WebView2 内嵌登录兜底路径拦截到的 token）。
+        /// 幂等：token 为空或已应用过则直接返回 false，避免多入口重复启动。
+        /// </summary>
+        public bool ApplyLoginSuccessCore(string? token = null)
+        {
+            token ??= LoginWindow.LastToken;
+            if (string.IsNullOrEmpty(token)) return false;
+            var s = AppSettings;
+            if (s.AccountToken == token) return false; // 已应用过（如多个入口同时订阅登录成功事件），不重复处理
+            s.AccountToken = token;
+            s.AccountName = LoginWindow.LastUserName;
+            s.AccountLoginTime = DateTime.Now;
+            s.HasLoggedInBefore = true; // 记录会员身份：曾经登录过
+            // 团队选择为空则默认切到"个人"(corpId='')
+            if (string.IsNullOrWhiteSpace(s.SelectedCorpId))
+            {
+                s.SelectedCorpId = null;
+                s.SelectedCorpName = null;
+            }
+            // 登录后默认开启云同步（除非用户曾主动关闭过 → CloudSyncUserOptOut）
+            if (!s.CloudSyncUserOptOut)
+                s.EnableCloudSync = true;
+            s.Save();
+            AccountTokenExpiredMessage = null; // 清除过期提示
+            MarkAccountVerified();             // 登录接口本身即接口确认
+            MarkAccountOffline(false);         // 清除离线标记（内部亦会关闭掉线通知）
+            DismissLoggedOutNotification();    // 关闭主窗口上的掉线登录提示
+            try { Services.BackendWebSocketService.Instance.Start(token!); } catch { } // 启动后端 WebSocket 长连接
+            _ = Services.McpToolRegistryService.Instance.SyncAsync(); // 立即拉取服务端 MCP 工具注册表
+            // 云同步已开启 → 立即对账一次（上传本地结构并回写 ServerId，分享等入口随之可用）
+            if (s.EnableCloudSync)
+            {
+                try { Services.CloudSyncService.Instance.Start(); } catch { }
+            }
+            return true;
+        }
+        /// <summary>WebView2 兜底登录窗的一次性「登录成功」回调（由 <see cref="StartLoginAsync"/> 统一管理，避免重复订阅）</summary>
+        private Action? _loginSucceededHandler;
+        /// <summary>
+        /// 统一登录入口：默认打开 WebView2 内嵌登录窗（保留原有一次性 LoginSucceeded 回调）。
+        /// 系统浏览器 OAuth2 登录改由登录页「用浏览器打开」入口触发（LoginWindow.OnWebMessageReceived），
+        /// 其成功后同样经 LoginSucceeded 回到本入口回调，完成核心持久化。
+        /// 登录核心持久化（保存 token、默认开启云同步、启动长连接与对账）在回调内完成；
+        /// <paramref name="onSuccess"/> 于登录成功、核心持久化之后在 UI 线程回调，供各入口刷新自身账户 UI / 拉取用户详情。
+        /// </summary>
+        public Task StartLoginAsync(Action? onSuccess = null)
+        {
+            if (_loginSucceededHandler != null) LoginWindow.LoginSucceeded -= _loginSucceededHandler;
+            _loginSucceededHandler = () =>
+            {
+                LoginWindow.LoginSucceeded -= _loginSucceededHandler;
+                _loginSucceededHandler = null;
+                ApplyLoginSuccessCore();
+                onSuccess?.Invoke();
+            };
+            LoginWindow.LoginSucceeded += _loginSucceededHandler;
+            LoginWindow.Open();
+            return Task.CompletedTask;
+        }
+        /// <summary>关闭所有主窗口上的掉线登录提示（登录成功后调用）</summary>
+        public void DismissLoggedOutNotification()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                foreach (var mw in _windows)
+                {
+                    if (mw.IsLoaded)
+                        mw.DismissNotificationByTag("logged-out");
+                }
+            });
+        }
+        /// <summary>调用后端 /auth/userinfo 接口获取用户详情（昵称、头像等）并保存到本地配置</summary>
+        public async Task FetchAndSaveUserInfoAsync(string token)
+        {
+            try
+            {
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+                using var req = new System.Net.Http.HttpRequestMessage(
+                    System.Net.Http.HttpMethod.Get, Constants.URLs.ServerBaseUrl + "/api/auth/userinfo");
+                req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
+                using var resp = await Services.HttpLog.SendAsync(http, req);
+                string body = await resp.Content.ReadAsStringAsync();
+                using var doc = System.Text.Json.JsonDocument.Parse(body);
+                var root = doc.RootElement;
+                int code = root.TryGetProperty("code", out var c) ? c.GetInt32() : 0;
+                if (code != 200) return;
+                if (!root.TryGetProperty("data", out var data)) return;
+                bool changed = false;
+                // 用户 ID（encrypt2 密文）：本地数据按账号隔离的作用域 + 加密同步密钥派生 salt
+                string? userIdEnc = data.TryGetProperty("userId", out var uid) ? uid.GetString() : null;
+                // 作用域变更即需重载窗口数据，包含「登出后重新登录」（旧值为空）这一档：
+                // 内存里的 WindowConfigs 属于加载时的作用域，作用域一旦翻转就与当前账号脱节
+                // （登出后只剩 EnsureAtLeastOneBar 兜底建出的空窗口）。旧逻辑只在「旧值非空」时处理，
+                // 漏掉的 空→有值 这一档会让内存配置永久停留在 local 作用域，随后任意一次保存或结构上传
+                // 就会把该账号本地与服务端的全部窗口清空。
+                bool scopeChanged = !string.IsNullOrWhiteSpace(userIdEnc) && userIdEnc != AppSettings.AccountUserId;
+                if (scopeChanged)
+                {
+                    AppSettings.AccountUserId = userIdEnc;
+                    changed = true;
+                }
+                // 昵称
+                string? nickName = data.TryGetProperty("nickName", out var n) ? n.GetString() : null;
+                if (!string.IsNullOrWhiteSpace(nickName) && nickName != AppSettings.AccountName)
+                {
+                    AppSettings.AccountName = nickName;
+                    changed = true;
+                }
+                // 头像（URL → 下载转 base64；base64 → 直接使用）
+                string? avatarUrl = data.TryGetProperty("avatar", out var a) ? a.GetString() : null;
+                if (!string.IsNullOrWhiteSpace(avatarUrl))
+                {
+                    if (avatarUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            var imgBytes = await http.GetByteArrayAsync(avatarUrl);
+                            if (imgBytes.Length > 0)
+                            {
+                                AppSettings.AccountAvatar = Convert.ToBase64String(imgBytes);
+                                changed = true;
+                            }
+                        }
+                        catch (Exception avatarEx)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[Auth] avatar download failed: {avatarEx.Message}");
+                        }
+                    }
+                    else
+                    {
+                        // 兼容 base64 直存的头像
+                        AppSettings.AccountAvatar = avatarUrl;
+                        changed = true;
+                    }
+                }
+                if (changed) AppSettings.Save();
+                // 登录/切换账号后：把未归属（local）的本地变量数据晋升到当前用户并补传服务器（无残留时空查询，幂等）
+                Task? adoptTask = null;
+                if (!string.IsNullOrWhiteSpace(userIdEnc))
+                {
+                    adoptTask = Task.Run(() =>
+                    {
+                        try { Services.DataPollingService.Instance.AdoptPendingLocalData(); }
+                        catch (Exception adoptEx) { System.Diagnostics.Debug.WriteLine($"[Auth] orphaned data promotion error: {adoptEx.Message}"); }
+                    });
+                }
+                // 作用域变更：进程内重载窗口数据到新作用域（登录/切换账号后直接呈现该账号状态，无需重启）。
+                // 须等晋升落库完成再重载 —— 否则新作用域加载会缺刚晋升进来的数据，
+                // 随后一次保存就会把它们当作「已删除」打墓碑上报
+                if (scopeChanged)
+                {
+                    if (adoptTask != null)
+                    {
+                        try { await adoptTask.ConfigureAwait(false); } catch { }
+                    }
+                    ReloadWindowConfigsForNewScope();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Auth] failed to get user details: {ex.Message}");
+            }
+        }
+        /// <summary>
+        /// 全局布局切换（菜单入口）：作用于主显示器（下标 0）。
+        /// </summary>
+        public void SwitchLayout(LayoutMode mode)
+        {
+            var desktopId = GetCurrentDesktopId();
+            AppSettings.GetCurrentMonitor(0, desktopId).Layout = mode;
+            ApplyLayout(save: true);
+        }
+        /// <summary>
+        /// 指定显示器的布局切换（供单个窗口菜单使用）。
+        /// </summary>
+        public void SwitchLayoutForMonitor(int monitorIndex, LayoutMode mode)
+        {
+            var desktopId = GetCurrentDesktopId();
+            AppSettings.GetCurrentMonitor(monitorIndex, desktopId).Layout = mode;
+            ApplyLayout(save: true);
+        }
+        /// <summary>
+        /// 获取当前活动虚拟桌面 ID（未启用或未可用时返回 Guid.Empty）
+        /// </summary>
+        public Guid GetCurrentDesktopId()
+        {
+            if (!AppSettings.EnablePerVirtualDesktop || VirtualDesktop == null || !VirtualDesktop.IsAvailable)
+                return Guid.Empty;
+            return VirtualDesktop.GetCurrentDesktopId();
+        }
+        /// <summary>
+        /// 根据每个显示器的停靠配置重建所有停靠窗口。
+        /// 支持按当前虚拟桌面选择对应的停靠配置。
+        /// </summary>
+        public void ApplyLayout(bool save)
+        {
+            var desktopId = GetCurrentDesktopId();
+            // 关闭并释放现有窗口
+            foreach (var w in _windows.ToList())
+                CloseWindow(w);
+            _windows.Clear();
+            int monitorCount = MonitorEnumerator.GetMonitorsPrimaryFirst().Count;
+            if (monitorCount <= 0) monitorCount = 1;
+            _lastMonitorCount = monitorCount;
+            for (int i = 0; i < monitorCount; i++)
+            {
+                var cfg = AppSettings.GetCurrentMonitor(i, desktopId);
+                switch (cfg.Layout)
+                {
+                    case LayoutMode.Left:
+                        _windows.Add(CreatePanel(DockEdge.Left, i, desktopId));
+                        break;
+                    case LayoutMode.Right:
+                        _windows.Add(CreatePanel(DockEdge.Right, i, desktopId));
+                        break;
+                    case LayoutMode.Both:
+                        _windows.Add(CreatePanel(DockEdge.Left, i, desktopId));
+                        _windows.Add(CreatePanel(DockEdge.Right, i, desktopId));
+                        break;
+                    case LayoutMode.None:
+                    default:
+                        break;
+                }
+            }
+            if (save) SaveState();
+        }
+        /// <summary>
+        /// 记录上一次布局对应的显示器数量，用于显示设置变化时判断显示器拓扑是否改变。
+        /// </summary>
+        private int _lastMonitorCount;
+        private System.Windows.Threading.DispatcherTimer? _displayChangeDebounceTimer;
+        /// <summary>
+        /// 系统显示设置变化回调（分辨率、缩放、显示器增删等）。
+        /// 事件可能在非 UI 线程触发，且分辨率切换过程中可能连续触发多次，
+        /// 统一调度到 Dispatcher 并用定时器防抖后再刷新布局。
+        /// </summary>
+        private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (_displayChangeDebounceTimer == null)
+                {
+                    _displayChangeDebounceTimer = new System.Windows.Threading.DispatcherTimer
+                    {
+                        Interval = TimeSpan.FromMilliseconds(500)
+                    };
+                    _displayChangeDebounceTimer.Tick += (_, _) =>
+                    {
+                        _displayChangeDebounceTimer.Stop();
+                        RefreshAppBarLayoutOnDisplayChange();
+                    };
+                }
+                _displayChangeDebounceTimer.Stop();
+                _displayChangeDebounceTimer.Start();
+            });
+        }
+        /// <summary>
+        /// 显示设置变化后重新布局 AppBar：
+        /// 显示器数量变化（插拔屏幕）→ 按新拓扑重建停靠窗口；
+        /// 仅分辨率/缩放变化 → 现有窗口各自重读显示器信息并重新定位。
+        /// </summary>
+        private void RefreshAppBarLayoutOnDisplayChange()
+        {
+            int monitorCount = MonitorEnumerator.GetMonitorsPrimaryFirst().Count;
+            if (monitorCount <= 0) monitorCount = 1;
+            System.Diagnostics.Debug.WriteLine($"[App] display settings changed, monitors={monitorCount} (last={_lastMonitorCount})");
+            if (monitorCount != _lastMonitorCount)
+                ApplyLayout(save: false);
+            else
+                ApplyPanelWidths();
+        }
+        /// <summary>
+        /// 虚拟桌面切换回调：重新应用当前桌面的停靠布局。
+        /// 仅在开启"虚拟桌面独立配置"时才调整窗口，否则保持现有窗口不变。
+        /// </summary>
+        private void OnVirtualDesktopSwitched(Guid newDesktopId)
+        {
+            if (!AppSettings.EnablePerVirtualDesktop) return;
+            Dispatcher.Invoke(() =>
+            {
+                System.Diagnostics.Debug.WriteLine($"[App] virtual desktop switched, reapplying layout: {newDesktopId}");
+                ApplyLayout(save: false);
+            });
+        }
+        /// <summary>
+        /// 保存当前状态
+        /// </summary>
+        public void SaveState()
+        {
+            AppSettings.Save();
+        }
+        /// <summary>重新渲染所有停靠窗口的原生面板（数据变更后调用）。</summary>
+        public void RefreshAllNativePanels()
+        {
+            foreach (var w in _windows)
+                w.RefreshNativePanels();
+        }
+        public void CloseAll()
+        {
+            SaveState();
+            WindowConfigs.Save();
+            DisposeAllWebView2(); // 先释放 WebView2，避免其事件循环阻止进程退出
+            foreach (var w in _windows.ToList())
+                CloseWindow(w);
+            _windows.Clear();
+            Shutdown();
+        }
+        /// <summary>释放所有打开窗口中的 WebView2 控件（必须在退出前调用，否则 WebView2 运行时会阻止进程结束）</summary>
+        private void DisposeAllWebView2()
+        {
+            try
+            {
+                foreach (Window w in Windows)
+                    DisposeWebView2InVisualTree(w);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[App] WebView2 dispose error: {ex.Message}");
+            }
+        }
+        private void DisposeWebView2InVisualTree(System.Windows.DependencyObject parent)
+        {
+            int count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                if (child is Microsoft.Web.WebView2.Wpf.WebView2 wv2)
+                {
+                    try { wv2.Dispose(); } catch { }
+                }
+                DisposeWebView2InVisualTree(child);
+            }
+        }
+        protected override void OnExit(ExitEventArgs e)
+        {
+            // 兜底：确保所有 AppBar 窗口注销（正常路径 CloseAll 已处理，此处防御非正常退出路径）
+            try
+            {
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+                foreach (var w in _windows.ToList())
+                    w.UnregisterAppBar();
+                _windows.Clear();
+            }
+            catch { }
+            // 释放托盘图标
+            try { _notifyIcon?.Dispose(); } catch { }
+            // 停止后端 WebSocket 客户端连接
+            try { Services.BackendWebSocketService.Instance.Stop(); } catch { }
+            // 停止本地 WebSocket 服务端
+            try
+            {
+                WebSocketServerService.Instance.MessageReceived -= OnWebSocketMessageReceived;
+                WebSocketServerService.Instance.Stop();
+            }
+            catch { }
+            // 停止 MCP Server
+            try { Services.McpServerService.Instance.Stop(); } catch { }
+            // 停止内置 HTTP Server
+            try { Services.HttpServerService.Instance.Stop(); } catch { }
+            // 停止全局窗口切换热键
+            try { GlobalHotkeyService.Instance.Stop(); } catch { }
+            // 停止窗口使用时长采集
+            try { Services.WindowUsageService.Instance.Stop(); } catch { }
+            // 释放数据轮询服务：关闭看板打开的浏览器窗口/进程，避免退出后残留
+            try { Services.DataPollingService.Instance.Dispose(); } catch { }
+            // 停止虚拟桌面服务
+            try { VirtualDesktop?.Dispose(); } catch { }
+            // 退出前执行一次云同步备份（仅在开启且已登录时；放到线程池避免阻塞 UI 线程）
+            try
+            {
+                if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken))
+                {
+                    System.Threading.Tasks.Task.Run(() =>
+                        Services.CloudSyncService.Instance.SyncNowAsync(silent: true))
+                        .Wait(TimeSpan.FromSeconds(8));
+                }
+            }
+            catch { }
+            // 【已禁用】CDP浏览器服务 - 2026-06-09 禁用，解决重复启动问题
+            // try { Services.CdpBrowserService.Instance.Dispose(); } catch { }
+            // 退出前恢复工作区：ABM_REMOVE 后 shell 的 WM_SETTINGCHANGE 广播是异步的，
+            // 下方 Environment.Exit 会硬杀进程导致广播未完成，需显式刷新工作区
+            try { RestoreWorkAreaOnExit(); } catch { }
+            base.OnExit(e);
+            // 将本次运行中缺失的翻译键追加写入日志（%LocalAppData%\SideDesk\Logs\lang-missing.log）
+            try { Framework.Lang.DumpMissingKeys(); } catch { }
+            // 强制结束进程：防止残留的前台线程 / WebView2 原生事件循环导致“僵尸进程”无法退出
+            Environment.Exit(0);
+        }
+        /// <summary>
+        /// 系统关机/注销时清理 AppBar，避免残留区域
+        /// </summary>
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+        {
+            try
+            {
+                foreach (var w in _windows.ToList())
+                    w.UnregisterAppBar();
+                _windows.Clear();
+                RestoreWorkAreaOnExit();
+                // 系统关机/注销时同样清理看板拉起的浏览器窗口/进程
+                try { Services.DataPollingService.Instance.Dispose(); } catch { }
+            }
+            catch { }
+            base.OnSessionEnding(e);
+        }
+        /// <summary>
+        /// 收到浏览器扩展通过 WebSocket 回传的消息。
+        /// fetchResult 类型通过回调更新数据看板 UI，register 类型更新客户端元数据，其他类型弹窗提示。
+        /// </summary>
+        private void OnWebSocketMessageReceived(Guid clientId, string message)
+        {
+            System.Diagnostics.Debug.WriteLine($"[App] ★★★ WS message received [{clientId}]: {message}");
+            Dispatcher.Invoke(() =>
+            {
+                try
+                {
+                    var obj = Newtonsoft.Json.Linq.JObject.Parse(message);
+                    var msgType = (string?)obj["type"];
+                    if (msgType == "fetchResult")
+                    {
+                        var success = (bool?)obj["success"] ?? false;
+                        var label = (string?)obj["label"] ?? "";
+                        var value = (string?)obj["value"] ?? "";
+                        var url = (string?)obj["url"] ?? "";
+                        var requestId = (string?)obj["requestId"] ?? "";
+                        var error = (string?)obj["error"] ?? "";
+                        System.Diagnostics.Debug.WriteLine($"[App] fetchResult: success={success}, label={label}, value={value}, requestId={requestId}");
+                        // 回调给注册的 UI 组件（更新数据看板值）
+                        if (!string.IsNullOrEmpty(requestId) && _fetchCallbacks.TryRemove(requestId, out var cb))
+                        {
+                            try { cb(success, value, error); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[App] fetchCallback error: {ex.Message}"); }
+                        }
+                        else
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[App] no callback found for requestId: {requestId}");
+                        }
+                        return; // fetchResult 不弹窗，由回调更新UI
+                    }
+                    if (msgType == "register")
+                    {
+                        var uniqId = (string?)obj["uniqid"] ?? "";
+                        var title = (string?)obj["title"] ?? "";
+                        var url = (string?)obj["url"] ?? "";
+                        int? tabId = obj["tabId"] != null ? (int?)obj["tabId"] : null;
+                        Services.WebSocketServerService.Instance.UpdateClientInfo(clientId, uniqId, title, url, tabId);
+                        System.Diagnostics.Debug.WriteLine($"[App] register: uniqid={uniqId}, title={title}, url={url}, tabId={tabId}");
+                        return; // register 不弹窗
+                    }
+                    // ========== 插件编辑器桥接消息 ==========
+                    if (msgType == "pluginBuild")
+                    {
+                        HandlePluginBuild(clientId, obj);
+                        return;
+                    }
+                    if (msgType == "pluginList")
+                    {
+                        HandlePluginList(clientId);
+                        return;
+                    }
+                    if (msgType == "pluginLoad")
+                    {
+                        HandlePluginLoad(clientId, obj);
+                        return;
+                    }
+                    if (msgType == "pluginUnload")
+                    {
+                        HandlePluginUnload(clientId, obj);
+                        return;
+                    }
+                    if (msgType == "pluginTest")
+                    {
+                        HandlePluginTest(obj);
+                        return;
+                    }
+                    if (msgType == "pluginSave")
+                    {
+                        HandlePluginSave(clientId, obj);
+                        return;
+                    }
+                    if (msgType == "pluginDevList")
+                    {
+                        HandlePluginDevList(clientId);
+                        return;
+                    }
+                    if (msgType == "pluginDevLoad")
+                    {
+                        HandlePluginDevLoad(clientId, obj);
+                        return;
+                    }
+                }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[App] WS message parse error: {ex.Message}"); }
+                // 非 fetchResult/register 消息弹窗提示
+                MessageBox.Show(message, Framework.Lang.T("nativePanel.extensionMessageReceived"), MessageBoxButton.OK, MessageBoxImage.Information);
+            });
+        }
+        /// <summary>
+        /// 收到后端 WebSocket 推送的消息（好友请求、系统通知等）
+        /// </summary>
+        private void OnBackendWsMessage(string message)
+        {
+            System.Diagnostics.Debug.WriteLine($"[App] backend WS message: {message}");
+            try
+            {
+                var obj = Newtonsoft.Json.Linq.JObject.Parse(message);
+                var evt = (string?)obj["event"];
+                var data = obj["data"] as Newtonsoft.Json.Linq.JObject;
+                if (evt == "friend_request" && data != null)
+                {
+                    var fromName = (string?)data["fromName"] ?? Framework.Lang.T("nativePanel.unknownUser");
+                    var requestId = (string?)data["requestId"] ?? "";
+                    // 同步写一条进通知中心（参与服务端已读状态与红点，气泡只是瞬时提示）
+                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("friend_request", data);
+                    Dispatcher.Invoke(() =>
+                    {
+                        // 逐窗口隔离：某个停靠栏面板构建通知 UI 失败时不影响其它面板与设置页刷新
+                        bool anyShown = false;
+                        foreach (var mw in _windows)
+                        {
+                            if (!mw.IsLoaded) continue;
+                            try
+                            {
+                                mw.ShowFriendRequestNotification(fromName, requestId);
+                                anyShown = true;
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to show friend request notification on main window: {ex}");
+                                // 降级为简单气泡通知（不走富通知卡的模板/ToolTip 构建路径）
+                                try { mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.friendRequestEmoji", fromName)); anyShown = true; } catch { }
+                            }
+                        }
+                        // 设置窗口打开时同步刷新好友请求列表（避免只弹主窗口通知、设置页看不到的问题）
+                        foreach (Window w in Windows)
+                        {
+                            try
+                            {
+                                if (w is SettingsWindow sw && sw.IsLoaded)
+                                    sw.OnFriendRequestReceived();
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh friend requests on settings window: {ex}");
+                            }
+                        }
+                        System.Diagnostics.Debug.WriteLine($"[BackendWS] friend_request notification handled, anyShown={anyShown}");
+                    });
+                }
+                else if (evt == "friend_request_result" && data != null)
+                {
+                    // 好友请求审批结果（发起方收到）：通过/拒绝气泡；通过后好友关系变化需刷新好友列表
+                    bool accepted = data["accepted"]?.ToObject<bool>() == true;
+                    var friendName = (string?)data["friendName"] ?? Framework.Lang.T("nativePanel.unknownUser");
+                    // 同步写进通知中心（未读亮红点，点过即已读并回传服务端）
+                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("friend_request_result", data);
+                    Dispatcher.Invoke(() =>
+                    {
+                        foreach (var mw in _windows)
+                        {
+                            if (!mw.IsLoaded) continue;
+                            try
+                            {
+                                mw.ShowBubbleNotification(accepted
+                                    ? Framework.Lang.TF("nativePanel.friendRequestApproved", friendName)
+                                    : Framework.Lang.TF("nativePanel.friendRequestDeclined", friendName));
+                            }
+                            catch { }
+                        }
+                        // 设置窗口打开时刷新好友页（通过后新好友入列表；拒绝后请求列表移除该条）
+                        foreach (Window w in Windows)
+                        {
+                            try
+                            {
+                                if (w is SettingsWindow sw && sw.IsLoaded)
+                                    sw.OnFriendStatusChanged();
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh friends on settings window: {ex}");
+                            }
+                        }
+                    });
+                }
+                else if (evt == "friend_online" && data != null)
+                {
+                    var userId = (string?)data["userId"] ?? "";
+                    var userName = (string?)data["userName"] ?? Framework.Lang.T("common.friends");
+                    Dispatcher.Invoke(() =>
+                    {
+                        foreach (var mw in _windows)
+                        {
+                            if (!mw.IsLoaded) continue;
+                            // 更新好友模块在线状态（按 encrypt2 密文匹配缓存项）
+                            if (!string.IsNullOrEmpty(userId))
+                                mw.UpdateFriendOnlineStatus(userId, true);
+                            mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.isOnline", userName));
+                        }
+                        // 设置窗口打开时同步刷新好友页的在线状态点
+                        foreach (Window w in Windows)
+                        {
+                            try
+                            {
+                                if (w is SettingsWindow sw && sw.IsLoaded)
+                                    sw.OnFriendStatusChanged();
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
+                            }
+                        }
+                    });
+                }
+                else if (evt == "friend_offline" && data != null)
+                {
+                    var userId = (string?)data["userId"] ?? "";
+                    var userName = (string?)data["userName"] ?? Framework.Lang.T("common.friends");
+                    Dispatcher.Invoke(() =>
+                    {
+                        foreach (var mw in _windows)
+                        {
+                            if (!mw.IsLoaded) continue;
+                            if (!string.IsNullOrEmpty(userId))
+                                mw.UpdateFriendOnlineStatus(userId, false);
+                            mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.wentOffline", userName));
+                        }
+                        foreach (Window w in Windows)
+                        {
+                            try
+                            {
+                                if (w is SettingsWindow sw && sw.IsLoaded)
+                                    sw.OnFriendStatusChanged();
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
+                            }
+                        }
+                    });
+                }
+                else if (evt == "friend_profile_updated" && data != null)
+                {
+                    // 好友修改了资料/头像：更新本地好友缓存中的昵称与头像并刷新好友组件
+                    var userId = (string?)data["userId"] ?? "";
+                    var nickName = (string?)data["nickName"];
+                    var avatar = (string?)data["avatar"];
+                    if (!string.IsNullOrEmpty(userId))
+                    {
+                        Dispatcher.Invoke(() =>
+                        {
+                            foreach (var mw in _windows)
+                            {
+                                if (mw.IsLoaded)
+                                    mw.UpdateFriendProfile(userId, nickName, avatar);
+                            }
+                        });
+                    }
+                }
+                else if (evt == "notification" && data != null)
+                {
+                    // 富通知推送：解析载荷并入队（NotificationService 负责限流/分组/显示）
+                    var payload = Models.NotificationPayload.FromJson(data);
+                    Services.NotificationService.Instance.Enqueue(payload);
+                }
+                else if (evt == "notification_progress" && data != null)
+                {
+                    // 进度更新快捷事件: { group_id, progress, body? }
+                    var groupId = (string?)data["group_id"] ?? "";
+                    var progress = (int?)data["progress"];
+                    var body = (string?)data["body"];
+                    Services.NotificationService.Instance.UpdateProgress(groupId, progress, body);
+                }
+                else if (evt == "team_row_updated" && data != null)
+                {
+                    // 团队模块行数据更新通知：拉取受影响模块的最新行并刷新 UI
+                    var itemServerId = (string?)data["itemServerId"];
+                    bool forceFull = data["forceFull"]?.ToObject<bool>() == true;
+                    if (!string.IsNullOrEmpty(itemServerId))
+                        _ = HandleTeamRowUpdatedAsync(itemServerId!, forceFull);
+                }
+                else if (evt == "share_cancelled" && data != null)
+                {
+                    // 属主取消分享：移除本地导入的组件（item 级）或导入的窗口（bar 级）
+                    HandleShareCancelled(data);
+                }
+                else if (evt == "structure_changed")
+                {
+                    // 窗口/模块结构变更（同账号其他设备的新建/删除等操作）：拉取对账补齐本地；
+                    // pushLocal=false 只拉不推，避免多设备间循环触发
+                    _ = Services.CloudSyncService.Instance.ReconcileAsync(pushLocal: false);
+                }
+                else if (evt == "share_item_meta_updated" && data != null)
+                {
+                    // reference 分享：源模块元数据变更（title/itemData/type/groupId）
+                    var itemServerId = (string?)data["itemServerId"];
+                    if (!string.IsNullOrEmpty(itemServerId))
+                        _ = HandleShareItemMetaUpdatedAsync(itemServerId!);
+                }
+                else if (evt == "share_source_bar_updated" && data != null)
+                {
+                    // bar 级 reference 分享：源窗口结构变更（模块增删/窗口消失）
+                    var sourceBarId = (string?)data["sourceBarId"];
+                    var action = (string?)data["action"] ?? "items_changed";
+                    if (!string.IsNullOrEmpty(sourceBarId))
+                        _ = HandleShareSourceBarUpdatedAsync(sourceBarId!, action);
+                }
+                else if (evt == "team_join_request" && data != null)
+                {
+                    // 团队加入申请（管理员收到）：写入通知中心（未读红点 + 卡片上直接同意/拒绝，点击主体跳设置团队页）
+                    Services.TeamNotificationService.Instance.EnqueueJoinRequest(data);
+                    Dispatcher.Invoke(() => NotifySettingsTeamChanged(membershipChanged: false));
+                }
+                else if (evt == "team_application_result" && data != null)
+                {
+                    // 加入申请审批结果（申请人收到）：通过/拒绝气泡；通过时成员关系变化需刷新团队切换下拉
+                    bool accepted = data["accepted"]?.ToObject<bool>() == true;
+                    var teamName = (string?)data["teamName"] ?? "";
+                    // 同步写进通知中心（未读亮红点，点过即已读并回传服务端）
+                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("team_application_result", data);
+                    Dispatcher.Invoke(() =>
+                    {
+                        foreach (var mw in _windows)
+                        {
+                            if (!mw.IsLoaded) continue;
+                            try
+                            {
+                                mw.ShowBubbleNotification(accepted
+                                    ? Framework.Lang.TF("nativePanel.teamJoinApproved", teamName)
+                                    : Framework.Lang.TF("nativePanel.teamJoinDeclined", teamName));
+                            }
+                            catch { }
+                        }
+                        NotifySettingsTeamChanged(membershipChanged: accepted);
+                    });
+                }
+                else if (evt == "team_invite" && data != null)
+                {
+                    // 团队邀请（被邀请人收到）：同样进通知中心，卡片上可直接接受/拒绝
+                    Services.TeamNotificationService.Instance.EnqueueInvitation(data);
+                    Dispatcher.Invoke(() => NotifySettingsTeamChanged(membershipChanged: false));
+                }
+                else if (evt == "team_member_joined" && data != null)
+                {
+                    // 成员入团通知（管理员/邀请人收到）
+                    var memberName = (string?)data["memberName"] ?? Framework.Lang.T("team.newMember");
+                    var teamName = (string?)data["teamName"] ?? "";
+                    // 同步写进通知中心（参与已读状态与红点）
+                    Services.NotificationSyncService.Instance.EnqueueLiveSilent("team_member_joined", data);
+                    Dispatcher.Invoke(() =>
+                    {
+                        foreach (var mw in _windows)
+                        {
+                            if (!mw.IsLoaded) continue;
+                            try { mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.joinedTeam", memberName, teamName)); } catch { }
+                        }
+                        NotifySettingsTeamChanged(membershipChanged: false);
+                    });
+                }
+                else if (evt == "bar_meta_updated" && data != null)
+                {
+                    // Web 端修改微屏元数据（当前为改名）：按 ServerId 回写本地窗口名、落盘并刷新顶部标签栏
+                    var barServerId = (string?)data["barServerId"];
+                    var title = (string?)data["title"];
+                    if (!string.IsNullOrEmpty(barServerId) && !string.IsNullOrEmpty(title))
+                    {
+                        Dispatcher.Invoke(() =>
+                        {
+                            WindowConfig? target = null;
+                            foreach (var w in WindowConfigs.Windows)
+                                if (w.ServerId == barServerId) { target = w; break; }
+                            if (target == null || target.Name == title) return;
+                            target.Name = title!;
+                            WindowConfigs.Save();
+                            RefreshAllWindowTabs();
+                        });
+                    }
+                }
+                else if (evt == "team_membership_revoked" && data != null)
+                {
+                    // 被移出团队/退出团队/团队解散：即时清除该团队全部本地数据（窗口/卡片/云盘源/变量集/数据项）
+                    var corpId = (string?)data["corpId"];
+                    if (!string.IsNullOrEmpty(corpId))
+                        Dispatcher.Invoke(() => PurgeTeamDataLocal(corpId!));
+                }
+                else if (evt == "team_item_removed" && data != null)
+                {
+                    // 团队卡片被作者删除或改归属其他团队：成员端即时从 bar 移除该卡片
+                    var itemServerId = (string?)data["itemServerId"];
+                    if (!string.IsNullOrEmpty(itemServerId))
+                        Dispatcher.Invoke(() => RemoveTeamItemLocal(itemServerId!));
+                }
+                else if (evt == "team_bar_removed" && data != null)
+                {
+                    // 团队窗口被删除：成员端即时移除本地对应团队窗口
+                    var teamBarServerId = (string?)data["barServerId"];
+                    if (!string.IsNullOrEmpty(teamBarServerId))
+                        Dispatcher.Invoke(() => RemoveTeamWindowLocal(teamBarServerId!));
+                }
+                else if (data != null && (evt == "team_membership_notice" || evt == "team_item_notice" || evt == "share_revoked_notice"))
+                {
+                    // 团队/分享类用户通知：成员操作告知 + 「内容被移除」告知
+                    HandleTeamNotice(evt!, data);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[App] backend WS message parse error: {ex.Message}");
+            }
+        }
+        /// <summary>
+        /// 团队/分享类用户通知，写入通知中心（未读红点、可回溯、点过即已读并回传服务端）+ 弹一次气泡。
+        /// 同一入口承载两类语义，措辞差异由 BuildTeamNoticeText 按事件与 reason 区分：
+        /// - 成员操作（新增/改名/内容修改/移动/恢复/加入团队/行数据变更）：只客观陈述「谁做了什么」；
+        /// - 内容被移除（被移出团队/团队解散、卡片·微屏被作者删除或改归属、引用分享被取消）：本地数据已由配套指令
+        ///   （team_membership_revoked / team_item_removed / team_bar_removed / share_cancelled）即时清除，文案说明「为什么没了」。
+        /// 实时气泡与通知中心条目共用同一份文案，保证重启后从列表同步回来的文字一致。
+        /// </summary>
+        private void HandleTeamNotice(string evt, Newtonsoft.Json.Linq.JObject data)
+        {
+            try
+            {
+                var text = Services.NotificationSyncService.BuildTeamNoticeText(evt, data);
+                if (string.IsNullOrEmpty(text)) return;
+                Services.NotificationSyncService.Instance.EnqueueLiveSilent(evt, data);
+                Dispatcher.Invoke(() =>
+                {
+                    foreach (var mw in _windows)
+                    {
+                        if (!mw.IsLoaded) continue;
+                        try { mw.ShowBubbleNotification(text!); } catch { }
+                    }
+                });
+                System.Diagnostics.Debug.WriteLine($"[App] team notice shown: {evt} :: {text}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[App] failed to handle team notice {evt}: {ex.Message}");
+            }
+        }
+        /// <summary>后端 WS 连接建立：拉取服务端通知列表同步已读状态（服务端为权威源，重启后红点自动恢复；接口不可用时降级为只补团队待办）；
+        /// 并对账一次团队身份，补上离线期间错过的 team_membership_revoked 推送</summary>
+        private void OnBackendWsConnected()
+        {
+            _ = Services.NotificationSyncService.Instance.SyncAsync();
+            _ = ReconcileTeamMembershipAsync();
+        }
+        /// <summary>
+        /// 团队身份兜底对账：成员被移出时客户端可能离线/正在重启，错过 team_membership_revoked 推送后
+        /// 本地团队数据会永久残留（拉取对账只补缺、不删多余），因此每次 WS 连接建立（含重连）按服务端
+        /// 团队列表清理本机已无身份的团队数据。仅在列表成功取回时执行 —— 接口失败/未登录返回 null，
+        /// 此时宁可保留数据也绝不误删。
+        /// </summary>
+        private async System.Threading.Tasks.Task ReconcileTeamMembershipAsync()
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(AppSettings.AccountToken)) return;
+                var teams = await Services.TeamService.Instance.ListTeamsAsync().ConfigureAwait(false);
+                if (teams == null) return;
+                var joined = new System.Collections.Generic.HashSet<string>(
+                    teams.Where(t => !string.IsNullOrEmpty(t.Id)).Select(t => t.Id), StringComparer.Ordinal);
+                // 本机带团队归属的全部 corpId：团队窗口 / 团队卡片 / 后台数据项 / 变量集 / 云盘源 / 当前选中团队
+                var local = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    foreach (var w in WindowConfigs.Windows)
+                    {
+                        if (w.OwnerType == "team" && !string.IsNullOrEmpty(w.CorpId)) local.Add(w.CorpId!);
+                        foreach (var p in w.Panels) CollectPanelTeamIds(p, local);
+                    }
+                    foreach (var d in WindowConfigs.BackgroundDashboardItems)
+                        if (!string.IsNullOrEmpty(d.TeamId)) local.Add(d.TeamId!);
+                    foreach (var v in WindowConfigs.VariableSets)
+                        if (!string.IsNullOrEmpty(v.TeamId)) local.Add(v.TeamId!);
+                    foreach (var s in S3SourceManager.GetAll())
+                        if (!string.IsNullOrEmpty(s.CorpId)) local.Add(s.CorpId!);
+                    foreach (var s in WebDavSourceManager.GetAll())
+                        if (!string.IsNullOrEmpty(s.CorpId)) local.Add(s.CorpId!);
+                    if (!string.IsNullOrEmpty(AppSettings.SelectedCorpId)) local.Add(AppSettings.SelectedCorpId!);
+                });
+                foreach (var corpId in local.Where(id => !joined.Contains(id)).ToList())
+                {
+                    System.Diagnostics.Debug.WriteLine($"[App] team membership lost (offline reconcile), purging corp={corpId}");
+                    await Dispatcher.InvokeAsync(() => PurgeTeamDataLocal(corpId));
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[App] team membership reconcile failed: {ex.Message}");
+            }
+        }
+        /// <summary>递归收集面板树中归属团队的 corpId（团队卡片可能嵌在个人窗口的分组里）</summary>
+        private static void CollectPanelTeamIds(Models.PanelItem p, System.Collections.Generic.HashSet<string> sink)
+        {
+            if (p.OwnerType == "team" && !string.IsNullOrEmpty(p.TeamId)) sink.Add(p.TeamId!);
+            if (p.ChildPanels == null) return;
+            foreach (var c in p.ChildPanels) CollectPanelTeamIds(c, sink);
+        }
+        /// <summary>团队相关事件发生时刷新设置窗口（若打开）的团队页</summary>
+        internal void NotifySettingsTeamChanged(bool membershipChanged)
+        {
+            foreach (Window w in Windows)
+            {
+                try
+                {
+                    if (w is SettingsWindow sw && sw.IsLoaded)
+                        sw.OnTeamEventReceived(membershipChanged);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[BackendWS] failed to refresh team page on settings window: {ex}");
+                }
+            }
+        }
+        /// <summary>
+        /// 向指定 WebSocket 客户端发送关闭标签页命令
+        /// </summary>
+        public async void CloseWsClientTab(Guid clientId)
+        {
+            var payload = Newtonsoft.Json.JsonConvert.SerializeObject(new { type = "closeTab" });
+            await Services.WebSocketServerService.Instance.SendAsync(clientId, payload);
+        }
+        /// <summary>
+        /// 处理团队行更新通知：拉取受影响模块的最新行数据并刷新 UI。
+        /// forceFull=true（如分享取消）：全量拉取并整体替换本地行，让不可见的行从本地消失。
+        /// </summary>
+        private async System.Threading.Tasks.Task HandleTeamRowUpdatedAsync(string itemServerId, bool forceFull = false)
+        {
+            try
+            {
+                var settings = AppSettings;
+                if (string.IsNullOrEmpty(settings.AccountToken)) return;
+                // 找到本地引用该 serverId 的模块
+                Models.PanelItem? target = null;
+                foreach (var win in WindowConfigs.Windows)
+                {
+                    target = FindPanelByServerId(win.Panels, itemServerId);
+                    if (target != null) break;
+                }
+                if (target == null) return;
+                // 强制全量：走 CloudSyncService 的全量拉取（整体替换本地行）后刷新 UI
+                if (forceFull)
+                {
+                    bool changed = await Services.CloudSyncService.Instance.PullItemFullAsync(target);
+                    System.Diagnostics.Debug.WriteLine($"[App] forced full refresh {(changed ? "changed" : "no change")}: {target.Type}");
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        foreach (var mw in _windows)
+                        {
+                            if (mw.IsLoaded)
+                                mw.RefreshNativePanels();
+                        }
+                    });
+                    return;
+                }
+                // 合并语义全量拉取：只增改、通过墓碑删除，不会整体删除未返回的本地行；
+                // 绑定同一 ServerId 的其他视图由 CloudSyncService 内部镜像同步
+                bool mergeChanged = await Services.CloudSyncService.Instance.PullItemMergeFullAsync(target);
+                System.Diagnostics.Debug.WriteLine($"[App] team row update applied: {target.Type}, {(mergeChanged ? "changed" : "no change")}");
+                if (mergeChanged)
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        foreach (var mw in _windows)
+                        {
+                            if (mw.IsLoaded)
+                                mw.RefreshNativePanels();
+                        }
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[App] failed to handle team row update: {ex.Message}");
+            }
+        }
+        /// <summary>刷新所有已加载主窗口的面板渲染（数据同步后调用）</summary>
+        public void RefreshAllMainWindows()
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                foreach (var mw in _windows)
+                {
+                    if (mw.IsLoaded)
+                        mw.RefreshNativePanels();
+                }
+            }));
+        }
+        /// <summary>
+        /// 处理源模块元数据变更通知（reference 分享）：拉取最新元数据 + 行数据，刷新本地面板。
+        /// 触发场景：属主修改模块 title/itemData，或导入者（allowEdit）修改后属主与其他导入者同步。
+        /// </summary>
+        private async System.Threading.Tasks.Task HandleShareItemMetaUpdatedAsync(string itemServerId)
+        {
+            try
+            {
