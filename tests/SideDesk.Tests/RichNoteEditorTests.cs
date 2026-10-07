@@ -1,5 +1,8 @@
 using System;
+using System.Collections;
+using System.Reflection;
 using System.Threading;
+using System.Windows.Controls;
 using SideDesk.Controls;
 using Xunit;
 
@@ -28,6 +31,9 @@ public class RichNoteEditorTests
     }
 
     private static RichNoteEditor NewEditor() => new("BrushTextMain", "BrushInputBG");
+
+    private static object? GetField(object target, string name) =>
+        target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(target);
 
     [Theory]
     [InlineData(null)]
@@ -90,5 +96,36 @@ public class RichNoteEditorTests
         Assert.Contains("正文", md);
         Assert.Contains("</details>", md);
         Assert.False(ed.IsEmpty);   // 折叠块让便签非空
+    });
+
+    [Fact]
+    public void 搜索命中折叠块内文本_自动展开并在关闭后还原() => Sta(() =>
+    {
+        var ed = NewEditor();
+        ed.Load("<details>\n<summary>标题</summary>\n\n隐藏正文XYZ\n\n</details>", "n1");
+        // 基线：收起态也能往返出隐藏正文（正文存于 DetailsState.Hidden）
+        Assert.Contains("隐藏正文XYZ", ed.GetMarkdown());
+
+        // 触发搜索：_searchInput.Text 变更 → RunSearch → 展开全部折叠块
+        var input = GetField(ed, "_searchInput") as TextBox;
+        Assert.NotNull(input);
+        input!.Text = "XYZ";
+
+        // 命中收起态折叠块内的文本（原本已摘出可视树、扫不到）
+        var matches = GetField(ed, "_matches") as IList;
+        Assert.NotNull(matches);
+        Assert.Single(matches!);
+
+        // 命中所在的折叠块已被搜索展开（记入 _searchExpanded 供还原）
+        var expanded = GetField(ed, "_searchExpanded") as IList;
+        Assert.NotNull(expanded);
+        Assert.Single(expanded!);
+
+        // 关闭搜索 → 还原收起态，且内容不丢 / 不误存为 open
+        ed.SearchVisible = false;
+        var md = ed.GetMarkdown();
+        Assert.Contains("隐藏正文XYZ", md);
+        Assert.Contains("<details>", md);
+        Assert.DoesNotContain("<details open>", md);
     });
 }
