@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   build-test:
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows]
     steps:
       - uses: actions/checkout@v7
 
@@ -131,7 +131,7 @@ jobs:
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
   gates:
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows]
     steps:
       - uses: actions/checkout@v7
 
