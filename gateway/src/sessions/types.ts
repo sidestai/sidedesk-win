@@ -26,13 +26,13 @@ export interface SessionEvent {
 
 /** 会话通道声明（registry.ts AgentDef.session）：kind 决定适配器工厂，command/args 为启动形态。 */
 export interface SessionSpec {
-  kind: "claude-stream-json";
+  kind: "claude-stream-json" | "pi-rpc" | "opencode-http";
   command: string;
   args: string;
 }
 
 /**
- * 会话适配器：每种引擎一个实现（批 1 仅 claude-stream-json）。
+ * 会话适配器：每种引擎一个实现（#363 批 1 claude-stream-json；批 2 pi-rpc / opencode-http）。
  * 纪律（与 ADR-0018 硬规则同族）：
  * - 每次 prompt 恰好一个终态事件（done/failed/cancelled）——管理器据此复位 busy；
  * - 启动失败（ENOENT 等）也必须落成 failed 事件，绝不让会话无声挂死；

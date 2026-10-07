@@ -113,6 +113,24 @@ export const AGENTS: AgentDef[] = [
     channels: [{ kind: "cli", command: "workbuddy", args: "" }],
   },
   {
+    // pi coding agent（#363 批 2）：RPC 模式 JSONL 双向会话；cliExes 含 pi/pi.cmd 双名（npm 垫片）
+    id: "pi",
+    displayName: "Pi",
+    aliases: ["pi"],
+    cliExes: ["pi", "pi.cmd"],
+    channels: [{ kind: "cli", command: "pi", args: "--mode json" }],
+    session: { kind: "pi-rpc", command: "pi", args: "--mode rpc --no-session" },
+  },
+  {
+    // opencode（#363 批 2）：serve 模式 HTTP + SSE 会话；cliExes 含 opencode/opencode.cmd
+    id: "opencode",
+    displayName: "OpenCode",
+    aliases: ["opencode", "open code"],
+    cliExes: ["opencode", "opencode.cmd"],
+    channels: [{ kind: "cli", command: "opencode", args: "run" }],
+    session: { kind: "opencode-http", command: "opencode", args: "serve --hostname 127.0.0.1" },
+  },
+  {
     // DeepSeek DSH 桌面版（#175）：官方 agent harness 的 ACP v1 服务器（nightly 通道，
     // 协议演进中——升级 DSH 后先跑 test/acp.test.ts 再发版）。启动器是 Electron-as-node 的
     // dsh.cmd，无需外部 node；免鉴权（共享 ~/.dsh 匿名凭据），prompt 走标准 ContentBlock[]。

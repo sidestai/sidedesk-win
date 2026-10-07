@@ -7,6 +7,8 @@
 import { randomUUID } from "node:crypto";
 import { AGENTS, findAgent, isInstalled } from "../registry.ts";
 import { createClaudeSession } from "./claude.ts";
+import { createOpencodeSession } from "./opencode.ts";
+import { createPiSession } from "./pi.ts";
 import type { SessionAdapter, SessionEvent, SessionSpec } from "./types.ts";
 
 export interface Session {
@@ -28,11 +30,15 @@ export type CreateResult =
 
 const sessions = new Map<string, Session>();
 
-/** 适配器工厂表：SessionSpec.kind → 构造器。批 1 仅 claude-stream-json；批 2 挂 pi-rpc / opencode-http。 */
+/** 适配器工厂表：SessionSpec.kind → 构造器（#363 批 2 挂 pi-rpc / opencode-http）。 */
 function createAdapter(spec: SessionSpec, cwd?: string): SessionAdapter {
   switch (spec.kind) {
     case "claude-stream-json":
       return createClaudeSession(spec, cwd);
+    case "pi-rpc":
+      return createPiSession(spec, cwd);
+    case "opencode-http":
+      return createOpencodeSession(spec, cwd);
   }
 }
 
