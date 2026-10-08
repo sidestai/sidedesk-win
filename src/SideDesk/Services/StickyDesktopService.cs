@@ -68,6 +68,15 @@ public static partial class StickyDesktopService
         try { ActiveChanged?.Invoke(); } catch { }   // 静默: 侧栏选中圈刷新失败不影响窗口主流程
     }
 
+    /// <summary>某便签钉选态被窗口内图钉按钮切换时触发（noteId, 新 Pinned）；供侧栏便签行即时刷新高亮（在 UI 线程，#482）。</summary>
+    public static event Action<string, bool>? PinnedChanged;
+
+    // 通知侧栏刷新钉选高亮（在 UI 线程调用；节点局部重绘，不走整卡重绘）
+    private static void NotifyPinnedChanged(string id, bool pinned)
+    {
+        try { PinnedChanged?.Invoke(id, pinned); } catch { }   // 静默: 侧栏高亮刷新失败不影响窗口主流程
+    }
+
     /// <summary>
     /// 打开（或刷新）某条便签的桌面悬浮窗。幂等：已开则更新回调并同步内容，不重建窗口。
     /// </summary>
@@ -193,12 +202,14 @@ public static partial class StickyDesktopService
         var searchBtn = BuildIconButton("search", Framework.Lang.T("common.search"), (_, _) => editor.SearchVisible = !editor.SearchVisible);
         var toolsBtn = BuildIconButton("tools", Framework.Lang.T("common.tools"), (_, _) => editor.ToolbarVisible = !editor.ToolbarVisible);
         Button pinBtn = null!;   // 先声明再赋值：初始化 lambda 需引用自身切换视觉（CS0841 规避）
-        pinBtn = BuildIconButton("pin", Framework.Lang.T("common.unpin"), (_, _) =>
+        pinBtn = BuildIconButton("pin", Framework.Lang.T(note.Pinned ? "common.unpin" : "common.pin"), (_, _) =>
         {
-            win.Topmost = !win.Topmost;                 // 图钉＝切换置顶（不关窗）；✕ 才取消钉选并关窗
-            UpdatePinVisual(pinBtn, win.Topmost);
+            note.Pinned = !note.Pinned;                 // 图钉＝真正切换钉选态（#482）：落盘 + 决定侧栏高亮与重启恢复；✕ 才关窗
+            UpdatePinVisual(pinBtn, note.Pinned);
+            try { persist?.Invoke(); } catch { }        // 静默: 落盘失败不打断交互，下次编辑/关窗会重试
+            NotifyPinnedChanged(id, note.Pinned);       // 通知侧栏即时刷新高亮（不整卡重绘）
         });
-        UpdatePinVisual(pinBtn, win.Topmost);
+        UpdatePinVisual(pinBtn, note.Pinned);
         var closeBtn = BuildCloseButton();
         closeBtn.Click += (_, _) => { try { win.Close(); } catch { } };   // Closed 回调负责通知宿主取消钉选
         buttons.Children.Add(searchBtn);
@@ -310,11 +321,11 @@ public static partial class StickyDesktopService
         return string.IsNullOrWhiteSpace(line) ? fallback : line;
     }
 
-    /// <summary>刷新图钉按钮视觉：置顶＝实色，取消置顶＝半透明；tooltip 随之切换。</summary>
-    private static void UpdatePinVisual(Button pinBtn, bool topmost)
+    /// <summary>刷新图钉按钮视觉：已钉选＝实色，未钉选＝半透明；tooltip 随之切换（#482 图钉＝钉选开关）。</summary>
+    private static void UpdatePinVisual(Button pinBtn, bool pinned)
     {
-        if (pinBtn.Content is System.Windows.Shapes.Path icon) icon.Opacity = topmost ? 1.0 : 0.4;
-        pinBtn.ToolTip = Framework.Lang.T(topmost ? "common.unpin" : "common.pin");
+        if (pinBtn.Content is System.Windows.Shapes.Path icon) icon.Opacity = pinned ? 1.0 : 0.4;
+        pinBtn.ToolTip = Framework.Lang.T(pinned ? "common.unpin" : "common.pin");
     }
 
     /// <summary>沿可视树上溯，判断事件源是否落在某个 Button 内（顶栏拖动时据此跳过按钮）。</summary>

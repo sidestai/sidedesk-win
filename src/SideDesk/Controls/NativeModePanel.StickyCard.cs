@@ -94,7 +94,7 @@ public partial class NativeModePanel
         row.MouseLeftButtonUp += (_, e) =>
         {
             if (e.Handled) return;
-            ToggleStickyPin(note);
+            ToggleStickyWindow(note);
         };
 
         delete.Click += (_, e) =>
@@ -104,14 +104,13 @@ public partial class NativeModePanel
         };
     }
 
-    /// <summary>切换某便签的钉选态：开/关桌面悬浮窗并落盘，整卡重绘以刷新切换按钮视觉。</summary>
-    private void ToggleStickyPin(StickyNote note)
+    /// <summary>点击侧栏便签项：只显隐黄色桌面窗口，**不改钉选态**（#482，钉选改由窗口内图钉按钮切换）。</summary>
+    private void ToggleStickyWindow(StickyNote note)
     {
-        note.Pinned = !note.Pinned;
-        if (note.Pinned)
-            Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(note), activate: true);   // 点开即置为当前焦点便签（#480 侧栏画选中圈）
+        if (Services.StickyDesktopService.IsOpen(note.Id))
+            Services.StickyDesktopService.Close(note.Id);   // 已开 → 关闭显示（钉选态保持不变）
         else
-            Services.StickyDesktopService.Close(note.Id);
+            Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(note), activate: true);   // 没开 → 弹出并置为当前焦点便签（#480）
         CardCtx.ConfigManager?.Save();
         RenderPanels();
     }
