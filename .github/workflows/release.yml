@@ -104,9 +104,11 @@ jobs:
           & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer @signArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # 出口抖动吸收（#488）：upload-artifact 自身无重试，补两道同参重试步骤
+      # 出口抖动吸收（#488/#492）：三道上传 + continue-on-error（if:failure() 的重试
+      # 即使成功也洗不掉 job 红），三道全败由判定步骤显式红灯
       - name: 上传更新包 artifact
         id: upload1
+        continue-on-error: true
         uses: actions/upload-artifact@v7   # v4 系 node20 已废弃（#484），对齐 ci.yml 的 v7
         with:
           name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
@@ -120,7 +122,8 @@ jobs:
 
       - name: 上传更新包 artifact（重试 1）
         id: upload2
-        if: failure() && steps.upload1.outcome == 'failure'
+        if: steps.upload1.outcome == 'failure'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
@@ -129,13 +132,25 @@ jobs:
           retention-days: 1
 
       - name: 上传更新包 artifact（重试 2）
-        if: failure() && steps.upload1.outcome == 'failure' && steps.upload2.outcome == 'failure'
+        id: upload3
+        if: steps.upload1.outcome == 'failure' && steps.upload2.outcome == 'failure'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
           path: src/SideDesk/bin/updates/**
           if-no-files-found: error
           retention-days: 1
+
+      # 三道全败才红（出口持续故障非秒级抖动，须人工排查出口/代理）
+      - name: 上传最终判定（三道全败才红）
+        if: >-
+          steps.upload1.outcome != 'success' &&
+          steps.upload2.outcome != 'success' &&
+          steps.upload3.outcome != 'success'
+        run: |
+          Write-Host '::error::更新包上传三道均失败——出口持续故障（非秒级抖动），排查出口/代理后重跑'
+          exit 1
 
       - name: 发布 GitHub Release（staging=prerelease；production=正式条目）
         if: github.ref_type == 'tag'
