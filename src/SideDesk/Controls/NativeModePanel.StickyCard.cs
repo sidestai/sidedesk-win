@@ -45,11 +45,11 @@ public partial class NativeModePanel
         for (var i = 0; i < board.Rows.Count && i < ordered.Count; i++)
             WireStickyRow(item, ordered[i], board.Rows[i].Row, board.Rows[i].Delete);
 
-        // 启动/重绘恢复钉选（issue #300）：对所有已钉选便签重开桌面悬浮窗。
-        // Open 幂等（已开只刷新回调与内容），故每次 RenderPanels 无脑重放也安全。
+        // 开机/重绘恢复钉选（issue #300 + #486）：仅恢复「仍钉选且未被用户关闭」的便签——DeskClosed 由 ✕/侧栏收起置位并落盘，
+        // 故重绘不会把用户关掉的便签弹回；Open 幂等（已开只刷新回调与内容），每次 RenderPanels 重放安全。
         foreach (var n in ordered)
-            if (n.Pinned)
-                Services.StickyDesktopService.Open(n, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(n));
+            if (n.Pinned && !n.DeskClosed)
+                Services.StickyDesktopService.Open(n, () => CardCtx.ConfigManager?.Save(), () => CloseStickyDesk(n));
 
         // 空态：点击提示直接新建（与旧实现同点 —— 编辑模式下也可点）
         UIElement content = view.Element;
@@ -94,7 +94,7 @@ public partial class NativeModePanel
         row.MouseLeftButtonUp += (_, e) =>
         {
             if (e.Handled) return;
-            ToggleStickyPin(note);
+            ToggleStickyWindow(note);
         };
 
         delete.Click += (_, e) =>
@@ -104,24 +104,21 @@ public partial class NativeModePanel
         };
     }
 
-    /// <summary>切换某便签的钉选态：开/关桌面悬浮窗并落盘，整卡重绘以刷新切换按钮视觉。</summary>
-    private void ToggleStickyPin(StickyNote note)
+    /// <summary>点击侧栏便签项：只显隐黄色桌面窗口，不改钉选态（#482）；开/关同时清/置 DeskClosed（#486），高亮/焦点圈走事件刷新不整卡重绘（去闪）。</summary>
+    private void ToggleStickyWindow(StickyNote note)
     {
-        note.Pinned = !note.Pinned;
-        if (note.Pinned)
-            Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(note), activate: true);   // 点开即置为当前焦点便签（#480 侧栏画选中圈）
+        if (Services.StickyDesktopService.IsOpen(note.Id))
+        { Services.StickyDesktopService.Close(note.Id); note.DeskClosed = true; }   // 静默关窗：钉选态不变，记录已关闭→抑制开机恢复（#486）
         else
-            Services.StickyDesktopService.Close(note.Id);
+        { Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => CloseStickyDesk(note), activate: true); note.DeskClosed = false; }   // 弹出并置为焦点便签（#480），恢复自动弹回资格
         CardCtx.ConfigManager?.Save();
-        RenderPanels();
     }
 
-    /// <summary>用户在桌面悬浮窗内点 ✕ 关窗的回调：取消钉选、落盘、整卡重绘（同步切换按钮视觉）。</summary>
-    private void UnpinSticky(StickyNote note)
+    /// <summary>用户在桌面悬浮窗内点 ✕ 关窗的回调：**不改钉选态**（#486），只记录 DeskClosed 并落盘；焦点圈由 ActiveChanged 事件自动撤除，无需整卡重绘。</summary>
+    private void CloseStickyDesk(StickyNote note)
     {
-        note.Pinned = false;
+        note.DeskClosed = true;
         CardCtx.ConfigManager?.Save();
-        RenderPanels();
     }
 
     private void RemoveStickyNote(PanelItem item, StickyNote note)
@@ -133,7 +130,7 @@ public partial class NativeModePanel
     }
 
     /// <summary>
-    /// 新建便签：直接以钉选态弹出黄色桌面便签（issue #300 交互调整 —— 与点击已有项同一形态，不再走深色编辑浮窗）。
+    /// 新建便签：直接弹出黄色桌面便签供编辑（默认**不钉选**，#486 —— 要常驻/高亮需自己点图钉；与点击已有项同一形态，不再走深色编辑浮窗）。
     /// 不立即入库：首次出现内容时才正式插入列表（沿用旧「空的新便签不留下」语义）；若输入后在防抖落盘前就关窗，
     /// 由 unpinned 回调兜底补入库，避免丢字。关窗时仍为空 → 从未入库，直接丢弃。
     /// </summary>
@@ -141,7 +138,7 @@ public partial class NativeModePanel
     {
         item.StickyNotes ??= new List<StickyNote>();
         var notes = item.StickyNotes;   // 非空局部引用：闭包捕获它，避免可空解引用
-        var note = new StickyNote { Pinned = true };
+        var note = new StickyNote();   // 新建默认不 pin（#486）：仅临时弹出供编辑，要常驻/高亮需自己点图钉
         var committed = false;
 
         // 入库只做一次：插入列表头（与旧 onCommitNew 的 Insert(0, n) 同位置）
@@ -161,10 +158,10 @@ public partial class NativeModePanel
             },
             unpinned: () =>
             {
-                // 关窗兜底：有内容但防抖未触发就关窗 → 补入库并取消钉选；确为空 → 丢弃（从未入库，无需清理）
+                // 关窗兜底：有内容但防抖未触发就关窗 → 补入库并记录已关窗；确为空 → 丢弃（从未入库，无需清理）
                 if (string.IsNullOrWhiteSpace(note.Content)) return;
                 Commit();
-                note.Pinned = false;
+                note.DeskClosed = true;   // 关窗即记录不被开机恢复（#486）；新建本就未 pin
                 CardCtx.ConfigManager?.Save();
                 RenderPanels();
             });

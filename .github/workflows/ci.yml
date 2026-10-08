@@ -115,14 +115,54 @@ jobs:
           if (-not (Test-Path "$name.zip") -or (Get-Item "$name.zip").Length -eq 0) { Write-Host '::error::打包产物为空'; exit 1 }
           "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
 
+      # 出口抖动吸收（#488/#492）：upload-artifact 的 CreateArtifact 内部调用不带重试，
+      # ECONNRESET 一次即红且连坐 pr-merge 的清零通知。三道上传 + continue-on-error
+      # （#492 实测：if:failure() 的重试即使成功也洗不掉 job 红，必须 continue-on-error），
+      # 三道全败由末尾判定步骤显式红灯——持久出口故障可见，秒级抖动被吸收。
       - name: Upload artifact
+        id: upload1
         if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARCHIVE_NAME }}
           path: ${{ env.ARCHIVE_NAME }}.zip
           if-no-files-found: error
           retention-days: 1
+
+      - name: Upload artifact（重试 1）
+        id: upload2
+        if: steps.upload1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload artifact（重试 2）
+        id: upload3
+        if: steps.upload1.outcome == 'failure' && steps.upload2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      # 判定：upload1 被跳过（非 dev/main）或任一道成功 → 本步跳过、job 绿；
+      # 三道全败 → 显式红灯（出口持续故障非秒级抖动，须人工排查出口/代理）
+      - name: 上传最终判定（三道全败才红）
+        if: >-
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+          steps.upload1.outcome != 'success' &&
+          steps.upload2.outcome != 'success' &&
+          steps.upload3.outcome != 'success'
+        run: |
+          Write-Host '::error::产物上传三道均失败——出口持续故障（非秒级抖动），排查出口/代理后重跑'
+          exit 1
 
   build-test:
     runs-on: [self-hosted, Windows, win-ci]
@@ -154,26 +194,37 @@ jobs:
 
       # 变更文件清单走 API（浅克隆下 git diff 不可靠）。原实现用两次 gh CLI 调用实测 19s
       # （进程冷启动 + 两趟往返）；github-script 跑在 node 里、单趟分页取全，且是一线 action。
+      # API 调用带重试（#484：出口秒级抖动一次即红，TLS 断开属可吸收瞬态）。
       - name: 检测代码变更（src/tests 是否有改动）
         id: code
         uses: actions/github-script@v9
         with:
           script: |
             const names = []
+            async function withRetry(label, fn, attempts = 3) {
+              for (let i = 1; ; i++) {
+                try { return await fn() }
+                catch (e) {
+                  if (i >= attempts) throw e
+                  core.info(`${label} 第 ${i}/${attempts} 次失败（${e}），${3 * i}s 后重试`)
+                  await new Promise(r => setTimeout(r, 3000 * i))
+                }
+              }
+            }
             if (context.eventName === 'pull_request') {
-              const files = await github.paginate(github.rest.pulls.listFiles, {
+              const files = await withRetry('列出 PR 文件', () => github.paginate(github.rest.pulls.listFiles, {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 pull_number: context.issue.number,
                 per_page: 100,
-              })
+              }))
               for (const f of files) names.push(f.filename)
             } else {
-              const res = await github.rest.repos.getCommit({
+              const res = await withRetry('取提交文件清单', () => github.rest.repos.getCommit({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 ref: context.sha,
-              })
+              }))
               for (const f of res.data.files ?? []) names.push(f.filename)
             }
             const hasCode = names.some(n => /^(src|tests)\//.test(n))

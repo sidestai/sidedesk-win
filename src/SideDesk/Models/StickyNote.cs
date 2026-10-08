@@ -22,6 +22,12 @@ namespace SideDesk.Models
         public double PinWidth { get; set; }
         /// <summary>悬浮窗高；&lt;=0 = 尚未调整过尺寸。</summary>
         public double PinHeight { get; set; }
+        /// <summary>
+        /// 桌面悬浮窗是否被用户关闭（✕ 或侧栏收起）：抑制 pin 的开机自动恢复（#486）——
+        /// 关掉后重启也不弹回，直到用户再点侧栏该项（届时清回 false）。默认 false：旧数据无此字段时
+        /// 按「未关闭」处理，已钉选便签照常恢复（向后兼容）。仅当 <see cref="Pinned"/> 为真时才参与恢复判定。
+        /// </summary>
+        public bool DeskClosed { get; set; }
 
         public StickyNote()
         {
