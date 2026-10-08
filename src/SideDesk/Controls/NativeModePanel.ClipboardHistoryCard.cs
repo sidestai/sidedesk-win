@@ -73,9 +73,10 @@ public partial class NativeModePanel
     private void WireClipboardHistoryRow(ClipboardEntry entry,
         (FrameworkElement Row, Button Copy, ClipboardEntry Entry) row)
     {
-        // 右键菜单：从历史删除该条记录（服务是单例，不触碰宿主私有字段）
+        // 右键菜单：删除该条记录（服务是单例，不触碰宿主私有字段）。
+        // 单业务项是刻意的（#470）：本行宿主复用于卡片与侧边弹窗，弹窗场景无卡片视觉快捷可挂
         var histMenu = new ContextMenu();
-        var histDelItem = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteFromHistory") };
+        var histDelItem = new MenuItem { Header = Framework.Lang.T("common.delete") };
         histDelItem.Click += (_, _) => RemoveClipboardHistoryEntry(entry);
         histMenu.Items.Add(histDelItem);
         row.Row.ContextMenu = histMenu;

@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1921 |
-| en | 1921 |
-| de | 1921 |
-| es | 1921 |
-| fr | 1921 |
-| it | 1921 |
-| ja | 1921 |
-| ko | 1921 |
-| pl | 1921 |
-| pt-BR | 1921 |
-| ru | 1921 |
-| tr | 1921 |
-| zh-TW | 1921 |
-| keymap 语义键(唯一) | 1921 |
+| zh-CN | 1917 |
+| en | 1917 |
+| de | 1917 |
+| es | 1917 |
+| fr | 1917 |
+| it | 1917 |
+| ja | 1917 |
+| ko | 1917 |
+| pl | 1917 |
+| pt-BR | 1917 |
+| ru | 1917 |
+| tr | 1917 |
+| zh-TW | 1917 |
+| keymap 语义键(唯一) | 1917 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 148）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 149）
 
-### INFO（148）
+### INFO（149）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -52,6 +52,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.properties
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.skip
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.success
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.unpin
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.usageAnalysis
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariableOrWildcard
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariablesToAggregate

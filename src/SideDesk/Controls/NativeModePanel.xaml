@@ -59,7 +59,7 @@
             </MenuItem>
             <Separator />
             <MenuItem Header="{l:T common.appearance}">
-                <MenuItem x:Name="hideModuleFrameMenu" Header="{l:T common.hideModuleFrame}" IsCheckable="True" Click="ToggleHideModuleFrame_Click"/>
+                <MenuItem x:Name="hideModuleFrameMenu" Header="{l:T common.hideAllModuleFrames}" IsCheckable="True" Click="ToggleHideModuleFrame_Click"/>
             </MenuItem>
         </ContextMenu>
     </UserControl.ContextMenu>

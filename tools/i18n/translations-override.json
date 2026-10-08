@@ -5541,5 +5541,6 @@
     "aiChat.agentSessions": "Lista sesji",
     "aiChat.agentNoSessions": "Brak wcześniejszych sesji",
     "common.decline": "Odrzuć"
-  }
+  },
+  "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }

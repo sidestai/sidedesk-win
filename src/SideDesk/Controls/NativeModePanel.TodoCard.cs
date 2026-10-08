@@ -88,19 +88,10 @@ public partial class NativeModePanel
         };
         menu.Items.Add(del);
 
-        var hideMi = new MenuItem
-        {
-            Header = Framework.Lang.T("common.hideModuleFrame"),
-            IsCheckable = true,
-            IsChecked = item.HideFrame
-        };
-        hideMi.Click += (_, _) =>
-        {
-            item.HideFrame = hideMi.IsChecked;
-            CardCtx.ConfigManager?.Save();
-            RenderPanels();
-        };
-        menu.Items.Add(hideMi);
+        // ― + 卡片视觉快捷（#470 统一形状）
+        menu.Items.Add(new Separator());
+        menu.Items.Add(BuildHideFrameMenuItem(item));
+        menu.Items.Add(BuildPinMenuItem(item));
         row.ContextMenu = menu;
     }
 
