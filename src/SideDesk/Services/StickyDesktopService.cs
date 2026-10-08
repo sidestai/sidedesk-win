@@ -90,9 +90,6 @@ public static partial class StickyDesktopService
     public static void CloseAll()
     {
         foreach (var id in new List<string>(_open.Keys)) Close(id);
-        HideGuides();                              // 收起磁吸参考线覆盖层
-        try { _guideWin?.Close(); } catch { }      // 静默: 退出兼底，覆盖窗关闭失败不影响主流程
-        _guideWin = null; _guideCanvas = null;
     }
 
     // ------------------------------------------------------------------
