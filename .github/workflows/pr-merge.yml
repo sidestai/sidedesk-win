@@ -67,7 +67,12 @@ jobs:
   notify:
     name: PR 清零通知（企业微信）
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
-    runs-on: [self-hosted, Windows, win-ci]
+    # 迁至 Linux 节点（#495 基建故障背景）：本作业纯 gh API 调用 + 企业微信推送，零 Windows 依赖；
+    # 长轮询（1..30 × 60s）原占住稀缺 Windows 节点最长 30 分钟。Linux 节点（腾讯云）已装 pwsh + gh。
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # 覆盖工作流级 Windows PS 5.1 模板（Linux 节点用 pwsh）
     steps:
       - name: 判断 dev 是否已无开放 PR
         id: gate
