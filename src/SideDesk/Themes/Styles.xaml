@@ -851,6 +851,13 @@
                             </Track.DecreaseRepeatButton>
                         </Track>
                     </Grid>
+                    <!-- #462：IsDirectionReversed=true 仅对垂直滚动条正确（WPF 默认水平模板为 False），
+                         水平方向不复位则拇指拖拽/轨道翻页方向与内容滚动相反（窗口标题锁定器等水平溢出界面方向错乱） -->
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

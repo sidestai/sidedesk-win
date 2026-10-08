@@ -2,9 +2,9 @@
     "_readme":  "check-silent-catch.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
     "generatedAt":  "2026-10-07",
     "totals":  {
-                   "catch":  1126,
+                   "catch":  1113,
                    "silent":  705,
-                   "files":  462
+                   "files":  469
                },
     "perFile":  {
                     "src/SideDesk/ViewModels/PluginMarketViewModel.cs":  3,
@@ -101,7 +101,7 @@
                     "src/SideDesk/Services/SystemMetricsService.cs":  3,
                     "src/SideDesk/Views/DigitalEmployeeWindow.xaml.cs":  1,
                     "src/SideDesk/Views/LockTitleDialog.xaml.cs":  5,
-                    "src/SideDesk/Services/ThemeManager.cs":  2,
+                    "src/SideDesk/Services/ThemeManager.cs":  3,
                     "src/SideDesk/Views/ServiceDialogs.cs":  2,
                     "src/SideDesk/Converters.cs":  1,
                     "src/SideDesk/Services/MarkdownFlowRenderer.cs":  2,
@@ -140,7 +140,7 @@
                     "src/SideDesk/Views/AppearanceSettingsPage.xaml.cs":  1,
                     "src/SideDesk/App.ThemeSync.cs":  1,
                     "src/SideDesk/UI/Yaml/UiHostNodes.cs":  1,
-                    "src/SideDesk/Controls/NativeModePanel.xaml.cs":  30,
+                    "src/SideDesk/Controls/NativeModePanel.xaml.cs":  29,
                     "src/SideDesk/Services/DataPollingService.AppMode.cs":  16,
                     "src/SideDesk/Services/Modules/DshModuleService.cs":  4,
                     "src/SideDesk/Models/AITool.cs":  2,

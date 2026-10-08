@@ -855,6 +855,30 @@
       "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
     },
     {
+      "name": "CommandBus",
+      "file": "src/SideDesk/Services/Commands/CommandBus.cs",
+      "summary": "统一命令总线（ADR-0031，#384）：任意提供方（native 插件/HTML 插件/sidecar 模块/宿主）注册命令到统一目录，任意调用方按全名 provider.command 横向调用——跨语言无需代码引用。防护：hop 深度>4（互调环）+ per-provider 在飞≤16 + 超时双保险 + 全量审计（分类 Commands）+ provider 注销在飞调用 4104 终态。与 ModuleApiBus 共存零迁移。同文件域的接口（ICommandProvider/ICommandRegistry）与目录形状（CommandDescriptor/CommandProviderKind）见 ADR-0031 与源码注释。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "ModuleCommandRouter",
+      "file": "src/SideDesk/Services/Modules/ModuleCommandRouter.cs",
+      "summary": "模块命令路由器（ADR-0031 P2，#389）：IModuleRuntime.CommandsDeclared（sidecar 通知帧 commands.declare）→ CommandBus 注册；横向调用经 command.invoke 下发运行时，ModuleReply 业务错误经 flatten 透传错误码。池 Acquire/Release 一处接线/摘除（ModuleRuntimePool.CommandRouter）；WASM 不可信层恒不接线（ABI v1 无上行通道）。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "HtmlPluginCommandBridge",
+      "file": "src/SideDesk/Services/Plugins/HtmlPluginCommandBridge.cs",
+      "summary": "HTML 插件命令桥（ADR-0031 P2，#389）：window.sideDesk.registerCommand 声明 → CommandBus（需 plugin.json permissions 含 commands，默认拒绝）；横向调用经 ExecuteScriptAsync 下行 __sdCommandCall、回包 command.respond 完成 pending；导航 Reset（可复用）/Dispose（终态）摘除 provider。WebView 往返以委托注入（纯逻辑可单测）。",
+      "docRef": "docs/html-plugin-spec.md"
+    },
+    {
+      "name": "CommandBusHttpService",
+      "file": "src/SideDesk/Services/Commands/CommandBusHttpService.cs",
+      "summary": "命令总线 HTTP 端点（ADR-0031 P3，#399）：HttpListener 仅绑 127.0.0.1（与 HttpServerService 同款零依赖），端口 RuntimeConfig bus.port（env SIDESK_BUS_PORT > 文件 > 默认 19193）。路由 GET /commands、GET /commands/{name}、POST /commands/{name}/invoke（callerId=cli）。管理查询面，与 McpServerService（MCP 协议面）分立。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
       "name": "ModuleFault",
       "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
       "summary": "边界失败统一投影（ADR-0027 §2.2）：SidecarFailureKind 与 WasmFailureKind 收敛成一条轴一 ModuleFaultKind；轴二 Recoverable 按后端如实分布不拉平；Detail 保留 stderr 尾 / trap 码取证——跨后端调用方只依赖本类。",
@@ -939,16 +963,16 @@
       "docRef": "docs/plugins.md"
     },
     {
-      "name": "PluginHostInfo",
-      "file": "src/SideDesk/Services/Plugins/PluginHostInfo.cs",
-      "summary": "插件宿主配置查询门面 供 DLL 插件静态查询当前语言/主题/宿主版本并订阅变更事件",
-      "docRef": "docs/plugins.md"
-    },
-    {
       "name": "PluginDatabaseService",
       "file": "src/SideDesk/Services/Plugins/PluginDatabaseService.cs",
       "summary": "插件专属数据库（ADR-0032 S1，#406）：每插件/模块一个 SQLite 文件 plugin-data/<id>.db（KV 表，短连接+WAL+Pooling=false 保证可删）——库即命名空间（不用表前缀）、卸载删文件（DeleteDatabase 含 wal/shm）。消费方：sidecar store.* 能力族（ModuleApiBus，持久化）。HTML json 迁移与 native 接口为 S2。静态类（与 LocalDbService 同族进程级资源，ADR-0025 例外口径）。",
       "docRef": "docs/decisions/0032-plugin-storage.md"
+    },
+    {
+      "name": "PluginHostInfo",
+      "file": "src/SideDesk/Services/Plugins/PluginHostInfo.cs",
+      "summary": "插件宿主配置查询门面 供 DLL 插件静态查询当前语言/主题/宿主版本并订阅变更事件",
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "PluginLoaderService",
@@ -1794,6 +1818,7 @@
     "AgentGateway",
     "AgentInstall",
     "AgentToolMarket",
+    "AIChatDialog",
     "AppBar",
     "BackendWS",
     "BrowserExtension",
@@ -1815,6 +1840,7 @@
     "MemoryStore",
     "MobileVoice",
     "ModelMarket",
+    "Commands",
     "Modules",
     "NativeModePanel",
     "NotificationAction",
@@ -2000,9 +2026,14 @@
       "summary": "插件主题契约双通道：native DLL 经 PluginTheme.Bind（SetResourceReference 动态引用）/GetBrush/FontSize/Radius/Style 取宿主视觉值，HTML 经宿主注入 --sd-* CSS 变量；两侧共用 tokens.v1.json 语义词汇表，未知 token 静默回落兼容旧宿主；SystemCleaner 为参考实现（#362 native 侧落地，#364 HTML 侧落地）"
     },
     {
+      "name": "ADR-0031",
+      "file": "docs/decisions/0031-command-bus.md",
+      "summary": "统一命令总线（#384）：CommandBus 统一注册目录 + 全名 provider.command 横向调用，跨语言（C# native/HTML JS/sidecar TS）无需代码引用。与 ModuleApiBus 共存零迁移（落地 ADR-0019 §3 provides 半部而非推翻）。通信分层：同语言进程内 API（P1 native ICommandProvider）/跨语言桥+运行时下发（P2）/CLI sd.exe 连宿主 HTTP 端点（P3）。防护：hop 深度+在飞上限+超时双保险+审计分类 Commands+注销 4104 终态。含 CLI i18n 豁免与前后端拆分终态演进记录"
+    },
+    {
       "name": "ADR-0032",
       "file": "docs/decisions/0032-plugin-storage.md",
-      "summary": "插件存储隔离（#406 S1 + #414 S2 全落地）：每插件一个 SQLite .db（库即命名空间，不用表前缀；Pooling=false 保证可删），核心 sidedesk.db/memory.db 不动；卸载即删文件（重装保留数据是延续）；store.* 能力族持久化并补 delete/keys；HTML 整份配置存 html.config 键（旧 json 一次性迁移）、native 经 IPluginStorageUser 注入锁死 id 句柄；跨插件查询 ATTACH 预留（跨库写事务为禁区）"
+      "summary": "插件存储隔离（#406 S1）：每插件一个 SQLite .db（库即命名空间，不用表前缀；Pooling=false 保证可删），核心 sidedesk.db/memory.db 不动；卸载即删文件（重装保留数据是延续）；store.* 能力族升级持久化并补 delete/keys；跨插件查询 ATTACH 预留（跨库写事务为禁区）；S2=HTML json 迁移+native 存储接口"
     }
   ],
   "resources": {

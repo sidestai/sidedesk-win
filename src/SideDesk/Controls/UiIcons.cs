@@ -79,6 +79,7 @@ internal static class UiIcons
         ["pin"] = new[] { "M8 3h8l-1.5 7h-5z M11 10h2v4l-1 7-1-7z" },
         ["tools"] = new[] { "M14.7 6.3a4.6 4.6 0 1 0-6.4 6.4L3 18l3 3 5.3-5.3a4.6 4.6 0 1 0 6.4-6.4l-2.9 2.9-2.5-.7-.7-2.5z" },
         ["triangleRight"] = new[] { "M8 5l10 7-10 7z" },
+        ["todo"] = new[] { "M9.2 16.4L4.8 12l-1.7 1.7 6.1 6.1L20.9 8.1l-1.7-1.7z" },   // 待办项（对勾）
         ["triangleDown"] = new[] { "M5 8l7 10 7-10z" },
         ["triangleUp"] = new[] { "M5 16l7-10 7 10z" },
     };

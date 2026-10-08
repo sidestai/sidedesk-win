@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Newtonsoft.Json.Linq;
+using SideDesk.Controls;
 using SideDesk.Services;
 
 namespace SideDesk;
@@ -21,10 +22,10 @@ public partial class AIChatDialog
             Height = 420,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize,
-            Owner = _dialog ?? _owner,
-            Background = (System.Windows.Media.Brush)Application.Current.FindResource("BrushDialogBG"),
-            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain")
+            Owner = _dialog ?? _owner
         };
+        dialog.SetResourceReference(Window.BackgroundProperty, "BrushDialogBG");
+        dialog.SetResourceReference(Window.ForegroundProperty, "BrushTextMain");
         dialog.Loaded += (s, e) => HideFromTaskbar(dialog);
         dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog, App.IsCurrentThemeLight());
 
@@ -38,28 +39,26 @@ public partial class AIChatDialog
             Text = Framework.Lang.T("aiChat.aiChatConfiguration"),
             FontSize = Services.ThemeTokens.FontSize(18),
             FontWeight = FontWeights.Bold,
-            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
             Margin = new Thickness(0, 0, 0, 15)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextMain"));
 
         // Model Selection
         mainPanel.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = Framework.Lang.T("aiChat.stepChooseProvider"),
             FontWeight = FontWeights.Bold,
-            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
             Margin = new Thickness(0, 10, 0, 5)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextMain"));
         mainPanel.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = Framework.Lang.T("aiChat.chooseProviderHint"),
-            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
             FontSize = Services.ThemeTokens.FontSize(12),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextSec"));
 
-        var modelCombo = new ComboBox { Height = 30, Margin = new Thickness(0, 0, 0, 15), Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle") };
+        var modelCombo = new ComboBox { Height = 30, Margin = new Thickness(0, 0, 0, 15) }
+            .Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
         foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().SupportedModels)
         {
             modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
@@ -79,26 +78,23 @@ public partial class AIChatDialog
         {
             Text = Framework.Lang.T("aiChat.stepEnterApiKey"),
             FontWeight = FontWeights.Bold,
-            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
             Margin = new Thickness(0, 10, 0, 5)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextMain"));
         mainPanel.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = Framework.Lang.T("aiChat.apiKeyHelp"),
-            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
             FontSize = Services.ThemeTokens.FontSize(12),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextSec"));
 
         var keyBox = new TextBox
         {
             Height = 30,
             Text = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(cfg.SelectedModelId ?? "deepseek"),
             Margin = new Thickness(0, 0, 0, 15),
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
-        };
+            VerticalContentAlignment = VerticalAlignment.Center
+        }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
         mainPanel.Children.Add(keyBox);
 
         // 切换服务商时加载该服务商已配置的 Key（未配置显示空）
@@ -113,26 +109,23 @@ public partial class AIChatDialog
         {
             Text = Framework.Lang.T("aiChat.stepCustomModelId"),
             FontWeight = FontWeights.Bold,
-            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
             Margin = new Thickness(0, 10, 0, 5)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextMain"));
         mainPanel.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = Framework.Lang.T("aiChat.customModelIdHint"),
-            Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextSec"),
             FontSize = Services.ThemeTokens.FontSize(12),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
-        });
+        }.Res(Control.ForegroundProperty, "BrushTextSec"));
 
         var customBox = new TextBox
         {
             Height = 30,
             Text = cfg.CustomModelId ?? "",
             Margin = new Thickness(0, 0, 0, 20),
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
-        };
+            VerticalContentAlignment = VerticalAlignment.Center
+        }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
         mainPanel.Children.Add(customBox);
 
         // Buttons
@@ -142,8 +135,10 @@ public partial class AIChatDialog
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 10, 0, 0)
         };
-        var saveBtn = new Button { Content = Framework.Lang.T("common.save"), Width = 80, MinHeight = 32, Margin = new Thickness(0, 0, 10, 0), Style = (Style)Application.Current.FindResource("PrimaryButtonStyle") };
-        var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 80, MinHeight = 32, Style = (Style)Application.Current.FindResource("StandardButtonStyle") };
+        var saveBtn = new Button { Content = Framework.Lang.T("common.save"), Width = 80, MinHeight = 32, Margin = new Thickness(0, 0, 10, 0) }
+            .Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+        var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 80, MinHeight = 32 }
+            .Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
         btnPanel.Children.Add(saveBtn);
         btnPanel.Children.Add(cancelBtn);
         mainPanel.Children.Add(btnPanel);

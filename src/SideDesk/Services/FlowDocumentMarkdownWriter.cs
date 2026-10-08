@@ -131,10 +131,12 @@ internal static class FlowDocumentMarkdownWriter
           .Append("<summary>").Append(summary).Append("</summary>\n\n");
 
         var inner = new StringBuilder();
+        // 正文在 Section（展开）与 Hidden（折叠）两处互斥；历史脏状态可能同一批块残留在两处 → 按引用去重，保证只写一份
+        var written = new HashSet<Block>(ReferenceEqualityComparer.Instance);
         foreach (var b in sec.Blocks)
-            if (!ReferenceEquals(b, state.Summary)) WriteBlock(inner, b);
+            if (!ReferenceEquals(b, state.Summary) && written.Add(b)) WriteBlock(inner, b);
         foreach (var b in state.Hidden)
-            WriteBlock(inner, b);
+            if (written.Add(b)) WriteBlock(inner, b);
         var body = inner.ToString().TrimEnd('\r', '\n');
         if (body.Length > 0) sb.Append(body).Append("\n\n");
 
@@ -151,21 +153,31 @@ internal static class FlowDocumentMarkdownWriter
             string itemText = string.Empty;
             var nested = new List<Block>();
             bool tookFirst = false;
+            Paragraph? firstPara = null;
             foreach (var b in item.Blocks)
             {
                 if (!tookFirst && b is Paragraph fp)
                 {
                     itemText = InlineMarkdown(fp.Inlines);   // 首段落 = 项文本
                     tookFirst = true;
+                    firstPara = fp;
                 }
                 else nested.Add(b);                          // 其余（嵌套列表 / 多段）随后处理
             }
 
             var body = itemText.TrimEnd('\r', '\n');
             string marker;
-            // 任务列表：项文本以 ☐/☑ 前缀（渲染侧的字形）→ [ ]/[x]
-            if (body.StartsWith("☑ ")) { marker = "- [x] "; body = body.Substring(2); }
-            else if (body.StartsWith("☐ ")) { marker = "- [ ] "; body = body.Substring(2); }
+            // 待办项：首内联是宿主自绘的勾选框（容器上的 TodoCheckState 给勾选态）→ [ ]/[x]
+            var todo = firstPara != null ? TaskStateOf(firstPara) : null;
+            if (todo != null)
+            {
+                marker = todo.Checked ? "- [x] " : "- [ ] ";
+                body = body.TrimStart(' ');   // 勾选框不产出文本；旧数据里残留的前导空格归一
+                if (body.Length == 0) marker = marker.TrimEnd(' ');   // 刚插入的空待办：不留行尾空格
+            }
+            // 旧写法：项文本以 ☐/☑ 文本字形前缀（用户手打的）→ [ ]/[x]，同样归一标记后的前导空格
+            else if (body.StartsWith("☑ ")) { marker = "- [x] "; body = body.Substring(2).TrimStart(' '); }
+            else if (body.StartsWith("☐ ")) { marker = "- [ ] "; body = body.Substring(2).TrimStart(' '); }
             else if (ordered) { marker = i + ". "; }
             else marker = "- ";
 
@@ -179,6 +191,10 @@ internal static class FlowDocumentMarkdownWriter
         }
         if (indent == 0) sb.Append('\n');   // 顶层列表结束补空行，与后续块分隔
     }
+
+    /// <summary>项首的待办勾选态（宿主自绘矢量框）；不是待办项则 null。只看首个内联。</summary>
+    private static TodoCheckState? TaskStateOf(Paragraph p) =>
+        p.Inlines.FirstInline is InlineUIContainer { Tag: TodoCheckState st } ? st : null;
 
     private static void WriteTable(StringBuilder sb, Table table)
     {
@@ -247,7 +263,11 @@ internal static class FlowDocumentMarkdownWriter
             case Hyperlink hl:   // Hyperlink : AnchoredBlock : Span，必须先于 Span 匹配
             {
                 var url = hl.NavigateUri?.OriginalString ?? string.Empty;
-                sb.Append('[').Append(InlineMarkdown(hl.Inlines, suppressEmphasis)).Append("](").Append(url).Append(')');
+                sb.Append('[').Append(InlineMarkdown(hl.Inlines, suppressEmphasis)).Append("](").Append(url);
+                // 还原「打开方式」标题（sdlink=<browserId>|<profileId>）；普通链接无 Tag，不写标题（向后兼容）
+                var linkTitle = (hl.Tag as StickyLinkMeta)?.ToTitle();
+                if (!string.IsNullOrEmpty(linkTitle)) sb.Append(" \"").Append(linkTitle).Append('\"');
+                sb.Append(')');
                 break;
             }
             case InlineUIContainer iuc when iuc.Child is Image img:

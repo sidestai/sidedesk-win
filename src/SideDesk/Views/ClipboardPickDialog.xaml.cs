@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using SideDesk.Models;
+using SideDesk.Controls;
 
 namespace SideDesk;
 
@@ -30,10 +31,9 @@ public partial class ClipboardPickDialog : Window
             listPanel.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("clipboard.nothingToFavorite"),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
                 Margin = new Thickness(4, 24, 4, 24),
                 HorizontalAlignment = HorizontalAlignment.Center
-            });
+            }.Res(Control.ForegroundProperty, "BrushTextMuted"));
             return;
         }
 
@@ -59,9 +59,8 @@ public partial class ClipboardPickDialog : Window
                 Text = preview,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 ToolTip = item.Content.Length > 300 ? item.Content.Substring(0, 300) + "..." : item.Content
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
 
             // 图标 + 文本的水平面板（原来是拼进文本的前缀；图标改为矢量，随主题填色）
             var content = new StackPanel { Orientation = Orientation.Horizontal };

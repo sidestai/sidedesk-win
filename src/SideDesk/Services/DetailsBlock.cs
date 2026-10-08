@@ -18,11 +18,35 @@ internal sealed class DetailsState
     /// <summary>折叠时从 Section 摘出、暂存于此的正文块（不在可视树；回写时仍要产出）</summary>
     public List<Block> Hidden = new();
     /// <summary>首行三角图标（点击切换；随状态换向 ▶/▼）</summary>
-    public Path? Triangle;
+    public SquareHitTriangle? Triangle;
     /// <summary>摘要段（三角 + 首行文字）——回写时据此分离 summary 与 body</summary>
     public Paragraph? Summary;
     /// <summary>承载 Section（<see cref="DetailsBlock.Toggle"/> 用）</summary>
     public Section? Section;
+    /// <summary>左侧竖线用色（accent）：展开时着色、折叠时透明——由 <see cref="DetailsBlock.Toggle"/> 随状态切换</summary>
+    public Brush? Accent;
+}
+
+/// <summary>三角图标（叶子 Shape）：自绘三角几何 + 整块方形布局盒参与命中测试——三角是尖角小图形、
+/// 仅靠几何填充区太难点中；<c>Path</c> 是密封类无法覆写命中，故直接继承非密封的 <see cref="Shape"/>：
+/// <c>DefiningGeometry</c> 给三角、<c>HitTestCore</c> 让布局盒内任意点都命中（外观仍只是三角）。
+/// 保持叶子元素，不往 InlineUIContainer 里塞容器（可编辑 RichTextBox 输入/渲染时宿主容器易触发 WPF 内部异常）。</summary>
+internal sealed class SquareHitTriangle : Shape
+{
+    private Geometry _data = Geometry.Empty;
+
+    /// <summary>三角几何（切换展开态时换向）。</summary>
+    public Geometry Data
+    {
+        get => _data;
+        set { _data = value; InvalidateMeasure(); }
+    }
+
+    protected override Geometry DefiningGeometry => _data;
+
+    // 布局盒内任意点都命中＝方形可点区
+    protected override HitTestResult HitTestCore(PointHitTestParameters hitTestParameters)
+        => new PointHitTestResult(this, hitTestParameters.HitPoint);
 }
 
 /// <summary><c>&lt;details&gt;</c> 的解析捕获（预处理阶段，见 <see cref="DetailsBlock.Extract"/>）。</summary>
@@ -53,6 +77,11 @@ internal static class DetailsBlock
 
     private static readonly Geometry TriRight = Geometry.Parse("M8 5l10 7-10 7z");   // ▶ 折叠态
     private static readonly Geometry TriDown = Geometry.Parse("M5 8l7 10 7-10z");    // ▼ 展开态
+
+    private const double BarWidth = 2;   // 展开态左侧竖线粗细
+    private const double BarGap = 6;     // 展开态竖线与正文的间距
+    private const double TriSize = 14;   // 三角尺寸＝方形命中区边长（整盒可点，比原 10 略大更好点）
+    private const double TriGap = 5;     // 三角与摘要文字的间距
 
     private static readonly Regex DetailsRe = new("<details\\b([^>]*)>(.*?)</details>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
@@ -125,11 +154,9 @@ internal static class DetailsBlock
         {
             Tag = state,
             Margin = new Thickness(0, 3, 0, 5),
-            Padding = new Thickness(6, 0, 0, 0),
-            BorderThickness = new Thickness(2, 0, 0, 0),
         };
-        var accent = ctx?.AccentBrush ?? Resolve("BrushAccent");
-        if (accent != null) section.BorderBrush = accent;
+        state.Accent = ctx?.AccentBrush ?? Resolve("BrushAccent");
+        ApplyBar(section, state, open);
         state.Section = section;
 
         section.Blocks.Add(MakeSummaryParagraph(summary, state, ctx));
@@ -141,7 +168,10 @@ internal static class DetailsBlock
         return section;
     }
 
-    /// <summary>切换展开 / 折叠：摘出或插回正文块，并把三角换向。</summary>
+    /// <summary>切换展开 / 折叠：摘出或插回正文块，并把三角换向。
+    /// 正文在「Section（展开）」与 <see cref="DetailsState.Hidden"/>（折叠）两处<b>互斥且各仅一份</b>；
+    /// 搜索自动展开/还原、三角点击、宿主重载（Open 刷新再 Load）等多路交错曾让同一批块残留在两处
+    /// （正文逐次复制）或先 Clear 后插回失败（正文丢失），故这里做成自愈：换容器前先清空目标并防御性摘除旧父。</summary>
     public static void Toggle(Section section)
     {
         if (section.Tag is not DetailsState state) return;
@@ -150,22 +180,52 @@ internal static class DetailsBlock
             var toHide = new List<Block>();
             foreach (var b in section.Blocks)
                 if (!ReferenceEquals(b, state.Summary)) toHide.Add(b);
-            foreach (var b in toHide) { section.Blocks.Remove(b); state.Hidden.Add(b); }
+            foreach (var b in toHide) section.Blocks.Remove(b);
+            state.Hidden.Clear();          // 先清空：避免历史残留与本次正文叠加成多份
+            state.Hidden.AddRange(toHide);
             state.Open = false;
         }
         else
         {
-            foreach (var b in state.Hidden) section.Blocks.Add(b);
-            state.Hidden.Clear();
+            var toShow = state.Hidden.ToList();
+            state.Hidden.Clear();          // 先摘账再插回：即便插回中途异常也不至于两处都持有/都丢失
+            foreach (var b in toShow)
+            {
+                Detach(b);                 // 防御：块若仍挂在别处（历史脏状态）先摘除，否则 Add 抛异常丢正文
+                section.Blocks.Add(b);
+            }
             state.Open = true;
         }
         if (state.Triangle != null) state.Triangle.Data = state.Open ? TriDown : TriRight;
+        ApplyBar(section, state, state.Open);   // 左侧竖线与缩进随展开态显隐
+    }
+
+    /// <summary>折叠块左侧竖线与其缩进：展开＝accent 竖线 + 竖线与正文的间距（提示此处有展开的正文），
+    /// 折叠＝无边框无内边距（收起后只剩一行摘要，竖线与缩进都失去指代对象，摘要行与普通段落左对齐）。
+    /// 取不到 accent（无主题环境）时展开态也不着色，但缩进仍按展开态给。</summary>
+    private static void ApplyBar(Section section, DetailsState state, bool open)
+    {
+        section.BorderBrush = open && state.Accent != null ? state.Accent : Brushes.Transparent;
+        section.BorderThickness = new Thickness(open ? BarWidth : 0, 0, 0, 0);
+        section.Padding = new Thickness(open ? BarGap : 0, 0, 0, 0);
+    }
+
+    /// <summary>把块从其当前父容器摘除（无父则不动）：保证块插入新容器前处于游离态。</summary>
+    private static void Detach(Block b)
+    {
+        switch (b.Parent)
+        {
+            case Section ps: ps.Blocks.Remove(b); break;
+            case FlowDocument pd: pd.Blocks.Remove(b); break;
+            case ListItem li: li.Blocks.Remove(b); break;
+            case TableCell tc: tc.Blocks.Remove(b); break;
+        }
     }
 
     private static Paragraph MakeSummaryParagraph(string summary, DetailsState state, RenderContext? ctx)
     {
         var tri = MakeTriangle(state.Open, ctx);
-        // 点击三角切换：可编辑 RichTextBox 会在 MouseLeftButtonDown 捕获鼠标（选区/光标），
+        // 点击三角（整块方形命中区）切换：可编辑 RichTextBox 会在 MouseLeftButtonDown 捕获鼠标（选区/光标），
         // 子元素的 MouseLeftButtonUp 收不到 → 改在隧道阶段 PreviewMouseLeftButtonDown 拦截并标记已处理，
         // 既触发切换又阻止宿主捕获鼠标 / 拖动选区。闭包捕获 state（其 Section 已在 Build 里回填）。
         tri.PreviewMouseLeftButtonDown += (_, e) =>
@@ -188,16 +248,18 @@ internal static class DetailsBlock
         return p;
     }
 
-    private static Path MakeTriangle(bool open, RenderContext? ctx) => new()
+    private static SquareHitTriangle MakeTriangle(bool open, RenderContext? ctx) => new()
     {
         Data = open ? TriDown : TriRight,
         Stretch = Stretch.Uniform,   // 24×24 viewBox 缩到目标尺寸
-        Width = 10,
-        Height = 10,
-        Margin = new Thickness(0, 0, 5, 0),
+        Width = TriSize,
+        Height = TriSize,            // 方形布局盒＝命中区（SquareHitTriangle 整盒可点）
+        Margin = new Thickness(0, 0, TriGap, 0),
         VerticalAlignment = VerticalAlignment.Center,
         Cursor = Cursors.Hand,
-        Fill = ctx?.MutedBrush ?? Resolve("BrushTextMuted") ?? Brushes.Gray,
+        // 三角用主题主色（accent），与待办勾选框 / 展开态左侧竖线同色，随用户所选主题变化；
+        // 取不到 accent（无主题环境）回落中性灰
+        Fill = ctx?.AccentBrush ?? Resolve("BrushAccent") ?? Brushes.Gray,
     };
 
     private static SolidColorBrush? Resolve(string key)

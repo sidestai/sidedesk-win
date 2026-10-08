@@ -84,6 +84,13 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
     /// </summary>
     public event Action<string, System.Text.Json.JsonElement?>? EventReceived;
 
+    /// <summary>
+    /// 模块命令声明（ADR-0031 P2）：通知帧 <c>commands.declare</c>（无 id，params.commands 数组）。
+    /// **后台线程触发**（帧泵）；订阅方（ModuleCommandRouter）负责登记命令总线。
+    /// 整集语义：每次声明替换该模块的全部命令（与 CommandBus.Declare 同口径）。
+    /// </summary>
+    public event Action<IReadOnlyList<ModuleCommandDecl>>? CommandsDeclared;
+
     /// <summary>已订阅的 topic（空集 = 全量透传）。调用 <see cref="SubscribeTopic"/>/<see cref="UnsubscribeTopic"/> 变更。</summary>
     private readonly HashSet<string> _subscribedTopics = new(StringComparer.Ordinal);
 
@@ -337,6 +344,25 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         // 无 id = 通知（事件，ADR-0018 §1：event(topic,payload)）。ApiBus 批次在此扩能力。
         if (!(root.TryGetProperty("id", out var idEl) && idEl.ValueKind == System.Text.Json.JsonValueKind.String))
         {
+            // 命令声明（ADR-0031 P2）：commands.declare → CommandsDeclared 事件（Router 接总线）
+            if (method == "commands.declare")
+            {
+                var decls = ParseCommandDecls(root);
+                if (decls is { Count: > 0 })
+                {
+                    try { CommandsDeclared?.Invoke(decls); }
+                    catch (Exception ex)
+                    {
+                        SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] CommandsDeclared 订阅者异常（不炸泵）：{ex.Message}");
+                    }
+                }
+                else
+                {
+                    SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] commands.declare 无有效声明（忽略）");
+                }
+                return;
+            }
+
             if (root.TryGetProperty("params", out var np) && np.ValueKind == System.Text.Json.JsonValueKind.Object
                 && np.TryGetProperty("topic", out var tp) && tp.ValueKind == System.Text.Json.JsonValueKind.String)
             {
@@ -425,6 +451,32 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         catch { }
     }
 
+    /// <summary>
+    /// 解析 commands.declare 通知帧：params.commands = [{name, description?, paramsSchema?}]。
+    /// 坏条目跳过（缺 name / 非法形态），全坏返回 null —— 声明校验的终判在 CommandBus.Declare（name_invalid 只记审计）。
+    /// </summary>
+    private static List<ModuleCommandDecl>? ParseCommandDecls(System.Text.Json.JsonElement root)
+    {
+        if (!root.TryGetProperty("params", out var p) || p.ValueKind != System.Text.Json.JsonValueKind.Object
+            || !p.TryGetProperty("commands", out var cmds) || cmds.ValueKind != System.Text.Json.JsonValueKind.Array)
+            return null;
+        List<ModuleCommandDecl>? decls = null;
+        foreach (var c in cmds.EnumerateArray())
+        {
+            if (c.ValueKind != System.Text.Json.JsonValueKind.Object
+                || !c.TryGetProperty("name", out var n) || n.ValueKind != System.Text.Json.JsonValueKind.String)
+                continue;
+            decls ??= new List<ModuleCommandDecl>();
+            decls.Add(new ModuleCommandDecl(
+                n.GetString()!,
+                c.TryGetProperty("description", out var d) && d.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? d.GetString()! : "",
+                c.TryGetProperty("paramsSchema", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Object
+                    ? s.Clone() : null));
+        }
+        return decls;
+    }
+
     private void WriteFrameAsync(object frame)
     {
         var line = System.Text.Json.JsonSerializer.Serialize(frame);
@@ -476,7 +528,13 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
     {
         if (_disposed) return;
         _disposed = true;
+        // 宿主主动释放也是「进程退出」：显式走一次终态广播（pending 兜底 + Faulted/Exited）。
+        // 不依赖 Process.Exited —— Kill 后紧跟 Dispose 可能吞掉待发事件，观察者（池/命令路由）
+        // 必须确定收到摘除信号（ADR-0031 P2：provider_gone 终态是硬规则）。
+        // 失败路径（StartAsync catch）已单独 RaiseFault，且彼时非 Ready，不会重复广播。
+        var wasReady = State == ModuleRuntimeState.Ready;
         KillProc();
+        if (wasReady) OnExited(0);
         _reaper.Dispose();
     }
 

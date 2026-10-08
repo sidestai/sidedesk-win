@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Windows;
 using System.Windows.Documents;
+using System.Windows.Media;
 using SideDesk.Services;
 using Xunit;
 
@@ -155,5 +157,65 @@ public class DetailsBlockTests
         DetailsBlock.Toggle(section);                                      // 不抛、不改
         Assert.Single(section.Blocks);
         Assert.Null(section.Tag);
+    });
+
+    // ---------------- 左侧彩色竖线：仅展开态显示 ----------------
+
+    [Fact]
+    public void 左侧竖线_仅展开态着色折叠态透明() => Sta(() =>
+    {
+        var ctx = RenderContext.Create("BrushStickyNoteText");
+        var accent = new SolidColorBrush(Colors.Red);
+        ctx.AccentBrush = accent;                                          // headless 无主题资源，显式注入 accent
+
+        var body = new List<Block> { new Paragraph(new Run("正文")) };
+        var section = DetailsBlock.Build("摘要", body, open: false, ctx);
+        Assert.Equal(Brushes.Transparent, section.BorderBrush);            // 折叠：不显示竖线
+        Assert.Equal(new Thickness(0), section.BorderThickness);           // 且不占边框位
+        Assert.Equal(new Thickness(0), section.Padding);                   // 也不缩进：摘要行与普通段落左对齐
+
+        DetailsBlock.Toggle(section);                                      // → 展开
+        Assert.Same(accent, section.BorderBrush);
+        Assert.Equal(new Thickness(2, 0, 0, 0), section.BorderThickness);
+        Assert.Equal(new Thickness(6, 0, 0, 0), section.Padding);
+
+        DetailsBlock.Toggle(section);                                      // → 再收起
+        Assert.Equal(Brushes.Transparent, section.BorderBrush);
+        Assert.Equal(new Thickness(0), section.BorderThickness);
+        Assert.Equal(new Thickness(0), section.Padding);
+    });
+
+    [Fact]
+    public void 左侧竖线_以展开态构建即着色() => Sta(() =>
+    {
+        var ctx = RenderContext.Create("BrushStickyNoteText");
+        var accent = new SolidColorBrush(Colors.Blue);
+        ctx.AccentBrush = accent;
+        var section = DetailsBlock.Build("摘要", new List<Block> { new Paragraph(new Run("正文")) }, open: true, ctx);
+        Assert.Same(accent, section.BorderBrush);
+        Assert.Equal(new Thickness(2, 0, 0, 0), section.BorderThickness);   // 以展开态构建：竖线与缩进到位
+        Assert.Equal(new Thickness(6, 0, 0, 0), section.Padding);
+    });
+
+    [Fact]
+    public void 三角图标_用主题主色accent() => Sta(() =>
+    {
+        var ctx = RenderContext.Create("BrushStickyNoteText");
+        var accent = new SolidColorBrush(Colors.Purple);
+        ctx.AccentBrush = accent;                                          // headless 无主题资源，显式注入 accent
+        var section = DetailsBlock.Build("摘要", new List<Block> { new Paragraph(new Run("正文")) }, open: false, ctx);
+        var state = Assert.IsType<DetailsState>(section.Tag);
+        Assert.Same(accent, state.Triangle?.Fill);                         // 三角与勾选框 / 左侧竖线同用主题主色
+    });
+
+    [Fact]
+    public void 三角命中区_为方形布局盒() => Sta(() =>
+    {
+        var section = DetailsBlock.Build("摘要", new List<Block> { new Paragraph(new Run("正文")) }, open: false, ctx: null);
+        var state = Assert.IsType<DetailsState>(section.Tag);
+        // 摘要首内联直接承载叶子三角（不往 InlineUIContainer 塞容器）；其方形布局盒即命中区（整盒可点）
+        var tri = Assert.IsType<SquareHitTriangle>(Assert.IsType<InlineUIContainer>(state.Summary!.Inlines.FirstInline).Child);
+        Assert.Same(state.Triangle, tri);
+        Assert.Equal(tri.Width, tri.Height);                          // 方形布局盒＝方形可点区
     });
 }

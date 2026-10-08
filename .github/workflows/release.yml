@@ -16,22 +16,31 @@ permissions:
 
 jobs:
   pack:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows, win-ci]
     # Environments 审批门槛（发布=主人最终确认的延伸）：
     #   管理员在 settings → Environments 建好 staging / production 后，取消下一行注释启用；
     #   引用不存在的 environment 会导致 job 失败，故默认注释。
     # environment: ${{ (github.ref_type == 'tag' && !contains(github.ref_name, 'beta')) && 'production' || 'staging' }}
+    defaults:
+      run:
+        # 自托管池 PS5.1（#416 迁移）：UTF8 读入 + Invoke-Expression 一次绕开策略与 GBK 编码两层坑；
+        # 内联脚本刻意保持 ASCII（wrapper 读入已是 UTF8，不依赖临时 ps1 的 BOM）。
+        shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装 .NET SDK（global.json 锁定）
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-quality: ga
+      - name: SDK 断言（global.json 锁定，自托管节点已装 SDK）
+        run: |
+          $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          $sdks = @(& dotnet --list-sdks)
+          if (-not ($sdks -match '^10\.0\.')) {
+            Write-Host "::error::自托管节点缺 .NET 10 SDK（global.json 要求 $want）；已有: $($sdks -join ', ')"
+            exit 1
+          }
+          Write-Host "SDK OK: $want"
 
       - name: 识别发布通道
         id: ch
-        shell: pwsh
         run: |
           # 内联脚本保持 ASCII——GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文
           $isTag = "${{ github.ref_type }}" -eq 'tag'
@@ -45,7 +54,6 @@ jobs:
         run: dotnet build src/SideDesk/SideDesk.csproj -c Release --nologo
 
       - name: 预置 Whisper 模型（随包分发，issue #44）
-        shell: pwsh
         run: |
           # ASCII inline (PS5.1 no-BOM encoding pitfall)
           # Download whisper-tiny into packDir/models so the installer ships offline-ready ASR
@@ -54,7 +62,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 预置 SenseVoice 模型（首选引擎，ADR-0014）
-        shell: pwsh
         run: |
           # ASCII inline (PS5.1 no-BOM encoding pitfall)
           # SenseVoice is the factory's FIRST choice (see VoiceEngineFactory). Without this step the
@@ -71,7 +78,6 @@ jobs:
 
       - name: 计算 packVersion（exe FileVersion 前三段）
         id: ver
-        shell: pwsh
         run: |
           $exe = "src/SideDesk/bin/Release/net10.0-windows10.0.19041/SideDesk.exe"
           $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe))
@@ -80,7 +86,6 @@ jobs:
           Write-Host "packVersion = $packVer"
 
       - name: vpk 打包（仅 production 且配置了签名 secret 才签名）
-        shell: pwsh
         env:
           VPK_SIGN_PARAMS: ${{ secrets.VPK_SIGN_PARAMS }}
         run: |
@@ -105,12 +110,16 @@ jobs:
           name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
           path: src/SideDesk/bin/updates/**
           if-no-files-found: error
+          # 1 天（#372）。本步骤此前**不设 retention-days**，继承仓库默认 90 天
+          # （docs/build.md 如实记为「artifact（90 天）」）——而包本身已由下一步的
+          # GitHub Release 永久留档，artifact 只是打包与发布之间的中转。
+          # 一个几 MB~几十 MB 的更新包在私有仓 500 MB 额度里白占 90 天，纯属浪费。
+          retention-days: 1
 
       - name: 发布 GitHub Release（staging=prerelease；production=正式条目）
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
           # 内联脚本保持 ASCII（同上）；整参数组一次 splat，避免内联 @splat 歧义
           $tag = "${{ github.ref_name }}"
