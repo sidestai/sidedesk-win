@@ -93,6 +93,10 @@ public class PluginSettingsViewModelTests
             return DeleteResult;
         }
 
+        public List<string> DeletedDataIds { get; } = new();
+
+        public void DeletePluginData(string id) => DeletedDataIds.Add(id);
+
         public void InstallFromZip(string path) => InstalledZips.Add(path);
 
         public bool HasSettingsPage(PluginConfig config) => SettingsPages.Contains(config.Id);
