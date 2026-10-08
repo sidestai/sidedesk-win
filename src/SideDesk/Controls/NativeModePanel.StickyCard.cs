@@ -109,7 +109,7 @@ public partial class NativeModePanel
     {
         note.Pinned = !note.Pinned;
         if (note.Pinned)
-            Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(note));
+            Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(note), activate: true);   // 点开即置为当前焦点便签（#480 侧栏画选中圈）
         else
             Services.StickyDesktopService.Close(note.Id);
         CardCtx.ConfigManager?.Save();

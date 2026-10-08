@@ -48,13 +48,34 @@ public static partial class StickyDesktopService
     /// <summary>该便签的桌面悬浮窗是否已打开。</summary>
     public static bool IsOpen(string noteId) => _open.ContainsKey(noteId);
 
+    /// <summary>当前获得焦点的桌面便签悬浮窗对应的便签 Id（无焦点便签窗时为 null）。侧栏据此给对应行画「选中/焦点」圈（#480）。</summary>
+    public static string? ActiveNoteId { get; private set; }
+
+    /// <summary>当前焦点便签窗切换（获得/失去焦点、开/关）时触发；供侧栏便签行刷新选中圈（在 UI 线程）。</summary>
+    public static event Action? ActiveChanged;
+
+    /// <summary>把某便签的桌面悬浮窗激活到前台（用户从侧栏点开时用，使其成为「当前焦点便签」）。</summary>
+    public static void Activate(string noteId)
+    {
+        if (_open.TryGetValue(noteId, out var e)) { try { e.Window.Activate(); } catch { } }   // 静默: 激活失败不影响打开主流程，用户仍可手动点窗
+    }
+
+    // 记录当前焦点便签，变化时通知侧栏刷新选中圈（在 UI 线程调用）
+    private static void SetActive(string? id)
+    {
+        if (ActiveNoteId == id) return;
+        ActiveNoteId = id;
+        try { ActiveChanged?.Invoke(); } catch { }   // 静默: 侧栏选中圈刷新失败不影响窗口主流程
+    }
+
     /// <summary>
     /// 打开（或刷新）某条便签的桌面悬浮窗。幂等：已开则更新回调并同步内容，不重建窗口。
     /// </summary>
     /// <param name="note">目标便签（其 <see cref="StickyNote.Pinned"/>/几何字段由本服务读写）</param>
     /// <param name="persist">落盘回调（内容/几何变化后调用，宿主负责 ConfigManager.Save）</param>
     /// <param name="unpinned">用户在窗内点 ✕ 关窗时回调（宿主据此把 Pinned 置回 false 并刷新卡片）</param>
-    public static void Open(StickyNote note, Action persist, Action unpinned)
+    /// <param name="activate">是否把该窗激活到前台成为「当前焦点便签」（用户从侧栏点开为 true；启动恢复批量重放为 false，不抢焦点）</param>
+    public static void Open(StickyNote note, Action persist, Action unpinned, bool activate = false)
     {
         if (note == null) return;
         if (_open.TryGetValue(note.Id, out var exist))
@@ -72,9 +93,11 @@ public static partial class StickyDesktopService
                 exist.SuppressText = false;
                 UpdateTitle(exist);          // 内容在他处被改 → 同步刷新顶栏标题
             }
+            if (activate) Activate(note.Id);   // 已开着也把它带到前台，成为当前焦点便签
             return;
         }
         Build(note, persist, unpinned);
+        if (activate) Activate(note.Id);
     }
 
     /// <summary>静默关闭某便签的桌面悬浮窗（宿主主动取消钉选时用；不回调 <c>unpinned</c>，状态由宿主自己维护）。</summary>
@@ -83,6 +106,7 @@ public static partial class StickyDesktopService
         if (!_open.TryGetValue(noteId, out var e)) return;
         e.SaveTimer?.Stop();
         _open.Remove(noteId);          // 先摘除：Closed 回调据此判定为「静默关闭」，不再回通知宿主
+        if (ActiveNoteId == noteId) SetActive(null);   // 关窗即失去焦点：清当前焦点便签（侧栏撤选中圈）
         try { e.Window.Close(); } catch { }
     }
 
@@ -213,11 +237,15 @@ public static partial class StickyDesktopService
         };
         win.LocationChanged += (_, _) => { entry.Note.PinLeft = win.Left; entry.Note.PinTop = win.Top; ScheduleSave(entry); };
         win.SizeChanged += (_, _) => { entry.Note.PinWidth = win.Width; entry.Note.PinHeight = win.Height; ScheduleSave(entry); };
+        // 当前焦点便签（#480）：本窗获得焦点 → 记为活动便签（侧栏对应行画选中圈）；失去焦点 → 若正是它则清空
+        win.Activated += (_, _) => SetActive(id);
+        win.Deactivated += (_, _) => { if (ActiveNoteId == id) SetActive(null); };
         win.Closed += (_, _) =>
         {
             if (!_open.TryGetValue(id, out var e2)) return;   // 已被 Close() 静默摘除 → 宿主已知晓，不重复通知
             e2.SaveTimer?.Stop();
             _open.Remove(id);
+            if (ActiveNoteId == id) SetActive(null);          // 用户点 ✕ / Alt+F4 关窗 → 清当前焦点便签
             try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 → 取消钉选
         };
 

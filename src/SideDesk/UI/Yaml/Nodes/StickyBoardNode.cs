@@ -28,6 +28,8 @@ namespace SideDesk.UI.Yaml.Nodes;
 public sealed class StickyBoardNode
 {
     private readonly List<(FrameworkElement Row, Button Delete)> _rows = new();
+    private readonly List<string> _ids = new();   // 每行对应的便签 Id（与 _rows 同序），供焦点圈匹配（#480）
+    private bool _tracking;                        // 是否已订阅 StickyDesktopService.ActiveChanged（挂/摘幂等）
 
     private StickyBoardNode() { }
 
@@ -42,6 +44,10 @@ public sealed class StickyBoardNode
         foreach (var note in notes)
             panel.Children.Add(node.BuildRow(note, editMode));
         panel.Tag = node;   // 宿主 Wire 阶段取回实例（Rows 的位置对应）
+        // 「当前焦点便签」选中圈（#480）：节点自持订阅活动便签变化，随面板 Loaded/Unloaded 挂/摘
+        // （静态事件不退订会泄漏节点；挂/摘幂等，整卡重绘时旧面板 Unloaded 自动退订）
+        panel.Loaded += (_, _) => node.AttachActiveTracking();
+        panel.Unloaded += (_, _) => node.DetachActiveTracking();
         return panel;
     }
 
@@ -61,7 +67,10 @@ public sealed class StickyBoardNode
             Cursor = System.Windows.Input.Cursors.Hand,
             Height = 22,
             CornerRadius = Services.ThemeTokens.Radius(4),
-            Background = System.Windows.Media.Brushes.Transparent   // 常态透明：仍给一个画刷，保证空白处也能命中点击
+            Background = System.Windows.Media.Brushes.Transparent,   // 常态透明：仍给一个画刷，保证空白处也能命中点击
+            // 选中圈（#480）恒占 1px 边框位（默认透明），焦点命中时只换 BorderBrush → 不引起行内布局跳动
+            BorderThickness = new Thickness(1),
+            BorderBrush = System.Windows.Media.Brushes.Transparent,
         };
 
         var inner = new DockPanel();
@@ -114,7 +123,42 @@ public sealed class StickyBoardNode
 
         row.Child = inner;
         _rows.Add((row, delBtn));
+        _ids.Add(note.Id);
         return row;
+    }
+
+    /// <summary>订阅「当前焦点便签」变化并立即应用一次选中圈（面板 Loaded 时；幂等）。</summary>
+    private void AttachActiveTracking()
+    {
+        if (_tracking) return;
+        _tracking = true;
+        Services.StickyDesktopService.ActiveChanged += OnActiveChanged;
+        OnActiveChanged();
+    }
+
+    /// <summary>退订「当前焦点便签」变化（面板 Unloaded / 整卡重绘时；幂等，避免静态事件泄漏节点）。</summary>
+    private void DetachActiveTracking()
+    {
+        if (!_tracking) return;
+        _tracking = false;
+        Services.StickyDesktopService.ActiveChanged -= OnActiveChanged;
+    }
+
+    private void OnActiveChanged() => ApplyActive(Services.StickyDesktopService.ActiveNoteId);
+
+    // 把选中圈画到「当前焦点便签」对应行（#480）：命中行加一圈 onAccent 边框，其余清除。
+    // 焦点便签必为已钉选行（accent 底），故圈用 onAccent（与 accent 底天然对比、随换肤自适应）——
+    // 若用 selection.border（accent@40%）会与 accent 底同色而看不见。圈走边框、钉选高亮走背景，互不干扰。
+    private void ApplyActive(string? activeNoteId)
+    {
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Row is not Border row) continue;
+            if (activeNoteId != null && i < _ids.Count && _ids[i] == activeNoteId)
+                UiTokens.SetBrush(row, Border.BorderBrushProperty, "text.onAccent");
+            else
+                row.BorderBrush = System.Windows.Media.Brushes.Transparent;
+        }
     }
 
 }
