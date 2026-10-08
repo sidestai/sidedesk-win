@@ -54,8 +54,9 @@ public static class StickyDesktopService
     /// <param name="note">目标便签（其 <see cref="StickyNote.Pinned"/>/几何字段由本服务读写）</param>
     /// <param name="persist">落盘回调（内容/几何变化后调用，宿主负责 ConfigManager.Save）</param>
     /// <param name="unpinned">用户在窗内点 ✕ 关窗时回调（宿主据此把 Pinned 置回 false 并刷新卡片）</param>
-    public static void Open(StickyNote note, Action persist, Action unpinned)
+    public static void Open(StickyNote note, Action persist, Action unpinned, Window? owner = null)
     {
+        if (note == null) return;
         if (note == null) return;
         if (_open.TryGetValue(note.Id, out var exist))
         {
@@ -95,10 +96,11 @@ public static class StickyDesktopService
     // ------------------------------------------------------------------
     // 构建
     // ------------------------------------------------------------------
-    private static void Build(StickyNote note, Action persist, Action unpinned)
+    private static void Build(StickyNote note, Action persist, Action unpinned, Window? owner = null)
     {
         var id = note.Id;
-        var geo = ResolveGeometry(note, SystemParameters.WorkArea, _cascade++);
+        // #464：跟触发侧栏所在屏（原 SystemParameters.WorkArea 只返主屏，副屏钉便签落错屏）
+        var geo = ResolveGeometry(note, ScreenGeometry.WorkAreaOf(owner), _cascade++);
 
         var win = new Window
         {

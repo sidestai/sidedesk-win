@@ -333,8 +333,8 @@ public partial class QuickGroupUIService
                 // 给窗口从最大化/最小化恢复到正常状态留出短暂时间，确保后续尺寸调整可靠生效。
                 await Task.Delay(200);
 
-                // 获取主屏幕工作区
-                var workingArea = SystemParameters.WorkArea;
+                // 光标所在屏工作区（物理像素，#464/#465：原 SystemParameters.WorkArea 是主屏 DIP）
+                var workingArea = ScreenGeometry.WorkAreaPhysicalAtCursor();
                 int windowCount = windowHandles.Count;
                 int cols = (int)Math.Ceiling(Math.Sqrt(windowCount));
                 int rows = (int)Math.Ceiling((double)windowCount / cols);

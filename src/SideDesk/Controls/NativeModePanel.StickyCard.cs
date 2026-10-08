@@ -49,7 +49,7 @@ public partial class NativeModePanel
         // Open 幂等（已开只刷新回调与内容），故每次 RenderPanels 无脑重放也安全。
         foreach (var n in ordered)
             if (n.Pinned)
-                Services.StickyDesktopService.Open(n, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(n));
+                Services.StickyDesktopService.Open(n, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(n), OwnerWindow());
 
         // 空态：点击提示直接新建（与旧实现同点 —— 编辑模式下也可点）
         UIElement content = view.Element;
@@ -105,11 +105,14 @@ public partial class NativeModePanel
     }
 
     /// <summary>切换某便签的钉选态：开/关桌面悬浮窗并落盘，整卡重绘以刷新切换按钮视觉。</summary>
+    /// <summary>宿主侧栏窗口（便签钉出落位用，#464）。</summary>
+    private Window? OwnerWindow() => CardCtx.MainWindow ?? Window.GetWindow(this);
+
     private void ToggleStickyPin(StickyNote note)
     {
         note.Pinned = !note.Pinned;
         if (note.Pinned)
-            Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(note));
+            Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => UnpinSticky(note), OwnerWindow());
         else
             Services.StickyDesktopService.Close(note.Id);
         CardCtx.ConfigManager?.Save();
@@ -167,6 +170,7 @@ public partial class NativeModePanel
                 note.Pinned = false;
                 CardCtx.ConfigManager?.Save();
                 RenderPanels();
-            });
+            },
+            owner: OwnerWindow());
     }
 }

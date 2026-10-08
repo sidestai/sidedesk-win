@@ -333,7 +333,7 @@ namespace SideDesk
                     return;
                 }
             }
-            new NotificationCenterWindow().Show();
+            new NotificationCenterWindow { Owner = this }.Show();   // #464：CenterOwner 跟侧栏所在屏
         }
 
         /// <summary>通知中心数据变更（可能来自 WS 等非 UI 线程）：切回 UI 线程刷新未读红点</summary>
