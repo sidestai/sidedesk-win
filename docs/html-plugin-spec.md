@@ -160,8 +160,8 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 
 ### 6.1 getConfig / setConfig（插件私有存储）
 
-- 存储位置：`%LocalAppData%\SideDesk\plugin-data\<pluginId>.json`（按插件命名空间，文件名经清洗）。
-- 读写一律经桥（`HtmlPluginDataStore`），插件无法触及其他插件或宿主数据。
+- 存储位置：`%LocalAppData%\SideDesk\plugin-data\<pluginId>.db`（插件专属 SQLite，ADR-0032；整份配置存固定键，API 语义不变）。旧版 `.json` 文件首次读入时自动迁移进 .db 并清理——插件无感知。
+- 读写一律经桥（`HtmlPluginDataStore`），插件无法触及其他插件或宿主数据；**卸载/删除插件即删文件**（重装同 ID 保留数据）。
 - `setConfig` 为**整体覆盖**语义：请先 `getConfig` 合并再写回（示例插件即此模式）。
 - 值必须是可 JSON 序列化的对象；建议保持小体积（偏好/状态类数据）。
 

@@ -43,9 +43,27 @@ public static class PluginDatabaseService
 
     /// <summary>写入/更新一个键（value 为字符串；结构化数据由调用方自行 JSON 序列化）。</summary>
     public static void Set(string pluginId, string key, string value)
+        => Set(pluginId, key, value, null);
+
+    /// <summary>读一个键；不存在返回 null。</summary>
+    public static string? Get(string pluginId, string key)
+        => Get(pluginId, key, null);
+
+    /// <summary>列出该插件全部键（按字典序）。</summary>
+    public static IReadOnlyList<string> Keys(string pluginId)
+        => Keys(pluginId, null);
+
+    /// <summary>删除一个键；键不存在返回 false。</summary>
+    public static bool Delete(string pluginId, string key)
+        => Delete(pluginId, key, null);
+
+    // ---------- 显式目录重载（internal：HtmlPluginDataStore 沿用自己的 DataDirectoryProvider 缝隙，
+    // 不与全局 DirOverride 竞态；S2，ADR-0032） ----------
+
+    internal static void Set(string pluginId, string key, string value, string? dir)
     {
         Validate(pluginId, key);
-        using var conn = Open(pluginId);
+        using var conn = Open(pluginId, dir);
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT INTO plugin_kv(key, value, updated_at) VALUES($k, $v, $t)
@@ -57,23 +75,21 @@ public static class PluginDatabaseService
         cmd.ExecuteNonQuery();
     }
 
-    /// <summary>读一个键；不存在返回 null。</summary>
-    public static string? Get(string pluginId, string key)
+    internal static string? Get(string pluginId, string key, string? dir)
     {
         Validate(pluginId, key);
-        using var conn = Open(pluginId);
+        using var conn = Open(pluginId, dir);
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT value FROM plugin_kv WHERE key=$k";
         cmd.Parameters.AddWithValue("$k", key);
         return cmd.ExecuteScalar() as string;
     }
 
-    /// <summary>列出该插件全部键（按字典序）。</summary>
-    public static IReadOnlyList<string> Keys(string pluginId)
+    internal static IReadOnlyList<string> Keys(string pluginId, string? dir)
     {
         ValidateId(pluginId);
         var result = new List<string>();
-        using var conn = Open(pluginId);
+        using var conn = Open(pluginId, dir);
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT key FROM plugin_kv ORDER BY key";
         using var reader = cmd.ExecuteReader();
@@ -81,11 +97,10 @@ public static class PluginDatabaseService
         return result;
     }
 
-    /// <summary>删除一个键；键不存在返回 false。</summary>
-    public static bool Delete(string pluginId, string key)
+    internal static bool Delete(string pluginId, string key, string? dir)
     {
         Validate(pluginId, key);
-        using var conn = Open(pluginId);
+        using var conn = Open(pluginId, dir);
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "DELETE FROM plugin_kv WHERE key=$k; SELECT changes()";
         cmd.Parameters.AddWithValue("$k", key);
@@ -124,13 +139,14 @@ public static class PluginDatabaseService
             throw new ArgumentException($"插件 id 非法（拒路径穿越形态）：{pluginId}");
     }
 
-    /// <summary>打开插件库（建目录/建表/WAL，短连接——仿 LocalDbService.Open）。</summary>
-    private static SqliteConnection Open(string pluginId)
+    /// <summary>打开插件库（建目录/建表/WAL，短连接——仿 LocalDbService.Open；dir 覆盖根目录缝隙）。</summary>
+    private static SqliteConnection Open(string pluginId, string? dir = null)
     {
-        if (!Directory.Exists(Dir)) Directory.CreateDirectory(Dir);
+        var root = dir ?? Dir;
+        if (!Directory.Exists(root)) Directory.CreateDirectory(root);
         var conn = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = DbPathFor(pluginId),
+            DataSource = Path.Combine(root, pluginId + ".db"),
             Mode = SqliteOpenMode.ReadWriteCreate,
             Cache = SqliteCacheMode.Shared,
             // 关池：默认连接池会持有文件句柄，Windows 下卸载删文件会失败（ADR-0032 卸载语义依赖可删）
