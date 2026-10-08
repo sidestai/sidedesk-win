@@ -68,13 +68,13 @@ public static partial class StickyDesktopService
         try { ActiveChanged?.Invoke(); } catch { }   // 静默: 侧栏选中圈刷新失败不影响窗口主流程
     }
 
-    /// <summary>某便签钉选态被窗口内图钉按钮切换时触发（noteId, 新 Pinned）；供侧栏便签行即时刷新高亮（在 UI 线程，#482）。</summary>
-    public static event Action<string, bool>? PinnedChanged;
+    /// <summary>某便签桌面悬浮窗显示/隐藏时触发（noteId, 是否显示）；供侧栏便签行即时刷新高亮背景（在 UI 线程，#490：高亮＝窗口是否显示，与 Pinned 解耦）。</summary>
+    public static event Action<string, bool>? ShownChanged;
 
-    // 通知侧栏刷新钉选高亮（在 UI 线程调用；节点局部重绘，不走整卡重绘）
-    private static void NotifyPinnedChanged(string id, bool pinned)
+    // 通知侧栏刷新高亮背景（在 UI 线程调用；节点局部重绘，不走整卡重绘）
+    private static void NotifyShown(string id, bool shown)
     {
-        try { PinnedChanged?.Invoke(id, pinned); } catch { }   // 静默: 侧栏高亮刷新失败不影响窗口主流程
+        try { ShownChanged?.Invoke(id, shown); } catch { }   // 静默: 侧栏高亮刷新失败不影响窗口主流程
     }
 
     /// <summary>
@@ -106,6 +106,7 @@ public static partial class StickyDesktopService
             return;
         }
         Build(note, persist, unpinned);
+        NotifyShown(note.Id, true);    // 新窗口已显示 → 侧栏点亮该行高亮（#490：高亮＝显示态）
         if (activate) Activate(note.Id);
     }
 
@@ -116,6 +117,7 @@ public static partial class StickyDesktopService
         e.SaveTimer?.Stop();
         _open.Remove(noteId);          // 先摘除：Closed 回调据此判定为「静默关闭」，不再回通知宿主
         if (ActiveNoteId == noteId) SetActive(null);   // 关窗即失去焦点：清当前焦点便签（侧栏撤选中圈）
+        NotifyShown(noteId, false);   // 窗口已隐藏 → 侧栏撤掉该行高亮（#490）
         try { e.Window.Close(); } catch { }
     }
 
@@ -204,10 +206,9 @@ public static partial class StickyDesktopService
         Button pinBtn = null!;   // 先声明再赋值：初始化 lambda 需引用自身切换视觉（CS0841 规避）
         pinBtn = BuildIconButton("pin", Framework.Lang.T(note.Pinned ? "common.unpin" : "common.pin"), (_, _) =>
         {
-            note.Pinned = !note.Pinned;                 // 图钉＝真正切换钉选态（#482）：落盘 + 决定侧栏高亮与重启恢复；✕ 才关窗
+            note.Pinned = !note.Pinned;                 // 图钉＝切换钉选态（#482/#486）：落盘 + 决定重启恢复；不改窗口显隐，故不动侧栏高亮（高亮＝显示态，#490）
             UpdatePinVisual(pinBtn, note.Pinned);
             try { persist?.Invoke(); } catch { }        // 静默: 落盘失败不打断交互，下次编辑/关窗会重试
-            NotifyPinnedChanged(id, note.Pinned);       // 通知侧栏即时刷新高亮（不整卡重绘）
         });
         UpdatePinVisual(pinBtn, note.Pinned);
         var closeBtn = BuildCloseButton();
@@ -257,7 +258,8 @@ public static partial class StickyDesktopService
             e2.SaveTimer?.Stop();
             _open.Remove(id);
             if (ActiveNoteId == id) SetActive(null);          // 用户点 ✕ / Alt+F4 关窗 → 清当前焦点便签
-            try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 → 取消钉选
+            NotifyShown(id, false);                           // 窗口已隐藏 → 侧栏撤掉该行高亮（#490）
+            try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 关窗 → 通知宿主（记 DeskClosed、不改钉选态，#486）
         };
 
         try { win.Show(); } catch (Exception ex) { Framework.RuntimeLog.Debug("StickyDesktop", $"打开桌面便签失败: {ex.Message}"); }
