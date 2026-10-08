@@ -86,9 +86,14 @@ public sealed class BubbleWindow : Window
     {
         if (Owner is not AppBarWindow bar) return;
         // 基准取侧栏**收缩态**内缘（#466）：按实时 Width 算会在悬停展开期间偏出 (ExpandedWidth − AppBarWidth)
-        Left = bar.DockSide == DockEdge.Left
+        double preferredLeft = bar.DockSide == DockEdge.Left
             ? bar.CollapsedInnerEdge + EdgeMargin
             : bar.CollapsedInnerEdge - Width - EdgeMargin;
+        // 同栏共存的 AI 推荐浮窗横向让位（#471）：推荐窗叠侧栏向内延伸（宽 180 > 侧栏条），
+        // 与内缘外侧起的气泡投影重叠；气泡短命、推荐窗长命，气泡避让
+        var fc = FloatingContextWindow.VisibleOf(Owner!);
+        Left = FlyoutAnchor.BubbleLeftAvoiding(bar.DockSide, preferredLeft, Width, EdgeMargin,
+            fc != null, fc?.Left ?? 0, fc?.Width ?? 0);
         double maxTop = Math.Max(0, bar.Height - ActualHeight);
         Top = bar.Top + Math.Min(TopOffset, maxTop);
     }
