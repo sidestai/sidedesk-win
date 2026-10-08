@@ -115,8 +115,31 @@ jobs:
           if (-not (Test-Path "$name.zip") -or (Get-Item "$name.zip").Length -eq 0) { Write-Host '::error::打包产物为空'; exit 1 }
           "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
 
+      # 出口抖动吸收（#488）：upload-artifact 的 CreateArtifact 内部调用不带重试，
+      # ECONNRESET 一次即红且连坐 pr-merge 的清零通知——补两道同参重试步骤
+      # （CreateArtifact 失败时 artifact 尚未创建，同名重试无冲突；持续失败仍红，可见不静默）
       - name: Upload artifact
+        id: upload1
         if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload artifact（重试 1）
+        id: upload2
+        if: failure() && steps.upload1.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload artifact（重试 2）
+        if: failure() && steps.upload1.outcome == 'failure' && steps.upload2.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARCHIVE_NAME }}

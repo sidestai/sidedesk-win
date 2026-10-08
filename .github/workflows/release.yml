@@ -104,7 +104,9 @@ jobs:
           & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer @signArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # 出口抖动吸收（#488）：upload-artifact 自身无重试，补两道同参重试步骤
       - name: 上传更新包 artifact
+        id: upload1
         uses: actions/upload-artifact@v7   # v4 系 node20 已废弃（#484），对齐 ci.yml 的 v7
         with:
           name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
@@ -114,6 +116,25 @@ jobs:
           # （docs/build.md 如实记为「artifact（90 天）」）——而包本身已由下一步的
           # GitHub Release 永久留档，artifact 只是打包与发布之间的中转。
           # 一个几 MB~几十 MB 的更新包在私有仓 500 MB 额度里白占 90 天，纯属浪费。
+          retention-days: 1
+
+      - name: 上传更新包 artifact（重试 1）
+        id: upload2
+        if: failure() && steps.upload1.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
+          path: src/SideDesk/bin/updates/**
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: 上传更新包 artifact（重试 2）
+        if: failure() && steps.upload1.outcome == 'failure' && steps.upload2.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
+          path: src/SideDesk/bin/updates/**
+          if-no-files-found: error
           retention-days: 1
 
       - name: 发布 GitHub Release（staging=prerelease；production=正式条目）
