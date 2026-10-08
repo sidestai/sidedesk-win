@@ -28,8 +28,10 @@ namespace SideDesk.UI.Yaml.Nodes;
 public sealed class StickyBoardNode
 {
     private readonly List<(FrameworkElement Row, Button Delete)> _rows = new();
-    private readonly List<string> _ids = new();   // 每行对应的便签 Id（与 _rows 同序），供焦点圈匹配（#480）
-    private bool _tracking;                        // 是否已订阅 StickyDesktopService.ActiveChanged（挂/摘幂等）
+    private readonly List<string> _ids = new();                  // 每行对应的便签 Id（与 _rows 同序），供焦点圈/钉选刷新匹配（#480/#482）
+    private readonly List<Emoji.Wpf.TextBlock> _texts = new();   // 每行预览文本（与 _rows 同序），供钉选高亮局部刷新（#482）
+    private readonly List<bool> _pinned = new();                 // 每行钉选态（与 _rows 同序），供焦点圈按底选色（#482）
+    private bool _tracking;                        // 是否已订阅 StickyDesktopService 的 ActiveChanged/PinnedChanged（挂/摘幂等）
 
     private StickyBoardNode() { }
 
@@ -88,8 +90,7 @@ public sealed class StickyBoardNode
             Visibility = Visibility.Collapsed,
             FontSize = UiTokens.Font("tiny")   // 旧实现 FS(10)；token tiny=10，缩放语义一致
         };
-        // ✕ 文字色随按压态走：按下态在 accent 底上用 onAccent，常态用弱化色（token 取色，随换肤生效）
-        UiTokens.SetBrush(delBtn, Control.ForegroundProperty, note.Pinned ? "text.onAccent" : "text.muted");
+        // ✕ 文字色随钉选态走，统一在 ApplyPinnedVisual 里设（#482）
         DockPanel.SetDock(delBtn, Dock.Right);
         inner.Children.Add(delBtn);
 
@@ -109,56 +110,84 @@ public sealed class StickyBoardNode
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = note.Content?.Length > 200 ? note.Content.Substring(0, 200) + "..." : note.Content
         };
-        // 按下态（已钉选）：accent 底 + onAccent 文字；常态：透明底 + 主文字色
-        if (note.Pinned)
-        {
-            UiTokens.SetBrush(row, Border.BackgroundProperty, "accent");
-            UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.onAccent");
-        }
-        else
-        {
-            UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
-        }
-        inner.Children.Add(text);
+        inner.Children.Add(text);   // 钉选高亮（row 背景 + text/✕ 前景）统一在 ApplyPinnedVisual 里设（#482）
 
         row.Child = inner;
+        var i = _rows.Count;
         _rows.Add((row, delBtn));
         _ids.Add(note.Id);
+        _texts.Add(text);
+        _pinned.Add(note.Pinned);
+        ApplyPinnedVisual(i, note.Pinned);
         return row;
     }
 
-    /// <summary>订阅「当前焦点便签」变化并立即应用一次选中圈（面板 Loaded 时；幂等）。</summary>
+    /// <summary>订阅「当前焦点便签」与「钉选态」变化并立即应用一次视觉（面板 Loaded 时；幂等）。</summary>
     private void AttachActiveTracking()
     {
         if (_tracking) return;
         _tracking = true;
         Services.StickyDesktopService.ActiveChanged += OnActiveChanged;
+        Services.StickyDesktopService.PinnedChanged += OnPinnedChanged;
         OnActiveChanged();
     }
 
-    /// <summary>退订「当前焦点便签」变化（面板 Unloaded / 整卡重绘时；幂等，避免静态事件泄漏节点）。</summary>
+    /// <summary>退订（面板 Unloaded / 整卡重绘时；幂等，避免静态事件泄漏节点）。</summary>
     private void DetachActiveTracking()
     {
         if (!_tracking) return;
         _tracking = false;
         Services.StickyDesktopService.ActiveChanged -= OnActiveChanged;
+        Services.StickyDesktopService.PinnedChanged -= OnPinnedChanged;
     }
 
-    private void OnActiveChanged() => ApplyActive(Services.StickyDesktopService.ActiveNoteId);
-
-    // 把选中圈画到「当前焦点便签」对应行（#480）：命中行加一圈 onAccent 边框，其余清除。
-    // 焦点便签必为已钉选行（accent 底），故圈用 onAccent（与 accent 底天然对比、随换肤自适应）——
-    // 若用 selection.border（accent@40%）会与 accent 底同色而看不见。圈走边框、钉选高亮走背景，互不干扰。
-    private void ApplyActive(string? activeNoteId)
+    // 「当前焦点便签」变化（#480）：重画所有行的焦点圈（命中行画、其余清）
+    private void OnActiveChanged()
     {
-        for (var i = 0; i < _rows.Count; i++)
+        for (var i = 0; i < _rows.Count; i++) ApplyActiveRing(i);
+    }
+
+    // 图钉切换钉选态（#482）：局部刷新对应行高亮，不整卡重绘
+    private void OnPinnedChanged(string id, bool pinned)
+    {
+        for (var i = 0; i < _ids.Count; i++)
+            if (_ids[i] == id) { ApplyPinnedVisual(i, pinned); break; }
+    }
+
+    // 按钉选态应用一行的按下高亮（#482 抽出一处，供 BuildRow 初始化与图钉切换局部刷新共用）：
+    // 已钉选＝accent 底 + onAccent 文字/✕；未钉选＝透明底 + 主文字色 + 弱化 ✕。随后重画焦点圈（其颜色依赖底色）。
+    private void ApplyPinnedVisual(int i, bool pinned)
+    {
+        if (i < 0 || i >= _rows.Count || _rows[i].Row is not Border row) return;
+        var text = i < _texts.Count ? _texts[i] : null;
+        var del = _rows[i].Delete;
+        if (pinned)
         {
-            if (_rows[i].Row is not Border row) continue;
-            if (activeNoteId != null && i < _ids.Count && _ids[i] == activeNoteId)
-                UiTokens.SetBrush(row, Border.BorderBrushProperty, "text.onAccent");
-            else
-                row.BorderBrush = System.Windows.Media.Brushes.Transparent;
+            UiTokens.SetBrush(row, Border.BackgroundProperty, "accent");
+            if (text != null) UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.onAccent");
+            UiTokens.SetBrush(del, Control.ForegroundProperty, "text.onAccent");
         }
+        else
+        {
+            row.Background = System.Windows.Media.Brushes.Transparent;
+            if (text != null) UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
+            UiTokens.SetBrush(del, Control.ForegroundProperty, "text.muted");
+        }
+        if (i < _pinned.Count) _pinned[i] = pinned;
+        ApplyActiveRing(i);
+    }
+
+    // 画/清单行焦点圈（#480）：仅「当前焦点便签」命中行画，颜色按该行钉选态选——
+    // 钉选行是 accent 底 → 圈用 onAccent；未钉选行是透明/浅底 → 圈用 accent（#482 解耦后未钉选也能开窗成焦点）。
+    // 圈走边框、钉选高亮走背景，互不干扰。
+    private void ApplyActiveRing(int i)
+    {
+        if (i < 0 || i >= _rows.Count || _rows[i].Row is not Border row) return;
+        var activeId = Services.StickyDesktopService.ActiveNoteId;
+        var isActive = activeId != null && i < _ids.Count && _ids[i] == activeId;
+        if (!isActive) { row.BorderBrush = System.Windows.Media.Brushes.Transparent; return; }
+        var pinned = i < _pinned.Count && _pinned[i];
+        UiTokens.SetBrush(row, Border.BorderBrushProperty, pinned ? "text.onAccent" : "accent");
     }
 
 }
