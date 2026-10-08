@@ -22,7 +22,7 @@ namespace SideDesk.Services;
 /// <para><b>幂等</b>：以 <c>note.Id</c> 为键。<see cref="Open"/> 对已开的便签只刷新回调与内容，不重复建窗——
 /// 于是宿主每次 <c>RenderPanels</c>（含启动恢复）都可无脑对所有钉选便签调用 <see cref="Open"/>。</para>
 /// </summary>
-public static class StickyDesktopService
+public static partial class StickyDesktopService
 {
     private const double DefaultW = 240;
     private const double DefaultH = 240;
@@ -118,12 +118,12 @@ public static class StickyDesktopService
             AllowsTransparency = true,
             Background = Brushes.Transparent,
         };
-        // 无边框窗口保留原生边缘拖拽调整大小；CaptionHeight=0 由自绘顶栏接管拖动
-        // （分层窗口不走 DWM 玻璃，故不再需要 GlassFrameThickness 那个取阴影的小手段）
+        // CaptionHeight=0：拖动由自绘顶栏接管；ResizeBorderThickness=0：关掉原生边缘缩放，
+        // 改由自绘 8 向手柄处理（原生缩放循环不透明，无法在缩放途中插入磁吸，见 .Snap 分片）
         WindowChrome.SetWindowChrome(win, new WindowChrome
         {
             CaptionHeight = 0,
-            ResizeBorderThickness = new Thickness(6),
+            ResizeBorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(),  // 直角（不写字面量数字，避开皮肤耦合门禁）
         });
 
@@ -146,7 +146,7 @@ public static class StickyDesktopService
         topBar.MouseLeftButtonDown += (_, e) =>
         {
             if (IsWithinButton(e.OriginalSource as DependencyObject)) return;   // 点在按钮上不拖动
-            if (e.LeftButton == MouseButtonState.Pressed) { try { win.DragMove(); } catch { } }
+            if (e.LeftButton == MouseButtonState.Pressed) BeginDrag(win, topBar, e, id);   // 自绘拖动：支持实时磁吸对齐（见 .Snap 分片）
         };
         // === 顶栏左侧：实时标题（取正文第一行；随编辑更新，右侧留白避开按钮组）===
         var titleText = new TextBlock
@@ -188,6 +188,7 @@ public static class StickyDesktopService
         grid.Children.Add(editor);
         root.Child = grid;
         win.Content = root;
+        InstallResizeGrips(win, grid, id);   // 自绘 8 向缩放手柄（取代原生边缘缩放，以支持实时大小磁吸）
 
         var entry = new Entry { Window = win, Editor = editor, Note = note, LastContent = note.Content ?? "", Persist = persist ?? (() => { }), Unpinned = unpinned ?? (() => { }), Title = titleText };
         _open[id] = entry;
