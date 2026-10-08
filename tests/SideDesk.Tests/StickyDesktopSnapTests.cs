@@ -151,4 +151,83 @@ public class StickyDesktopSnapTests
         var loose = StickyDesktopService.SnapResize(proposed, others, StickyDesktopService.SnapEdges.Right, 12);
         Assert.Equal(310, loose.Right);
     }
+
+    // ---------- 屏幕边 / 侧栏边（工作区）磁吸 ----------
+
+    [Fact]
+    public void 移动_左边吸附屏幕左边()
+    {
+        var screen = new Rect(0, 0, 1920, 1080);
+        var moving = new Rect(5, 400, 200, 200);   // Left=5，距屏幕左 5 ≤ 8
+        var r = StickyDesktopService.SnapMove(moving, None, screen: screen);
+
+        Assert.Equal(0, r.Left);                  // 吸到屏幕左边
+        Assert.Equal(400, r.Top);                 // Y 方向远离上下边，不动
+    }
+
+    [Fact]
+    public void 移动_右边吸附侧栏内边()
+    {
+        // 侧栏在右：工作区 Right=1600（侧栏内边），便签右边接近即吸附
+        var screen = new Rect(0, 0, 1600, 1080);
+        var moving = new Rect(1300, 300, 296, 200);   // Right=1596，距 1600 为 4 ≤ 8
+        var r = StickyDesktopService.SnapMove(moving, None, screen: screen);
+
+        Assert.Equal(1600, r.Right);              // 右边贴齐侧栏内边
+        Assert.Equal(1304, r.Left);               // 整体右移 4
+    }
+
+    [Fact]
+    public void 移动_不吸附屏幕正中()
+    {
+        var screen = new Rect(0, 0, 1000, 1000);
+        var moving = new Rect(300, 300, 200, 200);   // CX=400，屏幕 CX=500，相距远；各边也远
+        var r = StickyDesktopService.SnapMove(moving, None, screen: screen);
+
+        Assert.Equal(moving, r);                  // 仅边对边，不做中线吸附 → 原样返回
+    }
+
+    [Fact]
+    public void 移动_超阈值不吸附屏幕边()
+    {
+        var screen = new Rect(0, 0, 1920, 1080);
+        var moving = new Rect(30, 400, 200, 200);   // Left=30 > 8
+        var r = StickyDesktopService.SnapMove(moving, None, screen: screen);
+
+        Assert.Equal(30, r.Left);
+    }
+
+    [Fact]
+    public void 移动_他窗比屏幕边更近取他窗()
+    {
+        var screen = new Rect(0, 0, 1920, 1080);   // 屏幕左边 0
+        var moving = new Rect(6, 400, 200, 200);   // Left=6：距屏幕左 6
+        var others = new[] { new Rect(8, 300, 100, 100) };   // 他窗 Left=8，距 2（更近）
+        var r = StickyDesktopService.SnapMove(moving, others, screen: screen);
+
+        Assert.Equal(8, r.Left);                  // 取更近的他窗左对齐，而非屏幕边
+    }
+
+    [Fact]
+    public void 缩放_右边吸附屏幕右边()
+    {
+        var screen = new Rect(0, 0, 1000, 1000);
+        var proposed = new Rect(100, 100, 895, 200);   // Right=995，距屏幕右 1000 为 5 ≤ 8
+        var r = StickyDesktopService.SnapResize(proposed, None, StickyDesktopService.SnapEdges.Right, screen: screen);
+
+        Assert.Equal(100, r.Left);                // 左边固定
+        Assert.Equal(1000, r.Right);
+        Assert.Equal(900, r.Width);
+    }
+
+    [Fact]
+    public void 缩放_底边吸附工作区下边()
+    {
+        var screen = new Rect(0, 0, 1920, 1040);   // 下边=任务栏上沿
+        var proposed = new Rect(100, 100, 200, 936);   // Bottom=1036，距 1040 为 4
+        var r = StickyDesktopService.SnapResize(proposed, None, StickyDesktopService.SnapEdges.Bottom, screen: screen);
+
+        Assert.Equal(100, r.Top);
+        Assert.Equal(1040, r.Bottom);
+    }
 }
