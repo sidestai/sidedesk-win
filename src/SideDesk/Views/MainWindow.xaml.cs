@@ -29,7 +29,6 @@ namespace SideDesk
         private WindowConfigManager? _configManager;
         private DockWindowState? _dockState;
         private DispatcherTimer? _hoverTimer;
-        private SettingsWindow? _settingsWindow;
 
         /// <summary>标题栏是否处于鼠标悬停态（多窗口时悬停展开切换按钮，平时仅显示当前序号+产品名）</summary>
         private bool _isTitleBarHovered = false;
@@ -427,22 +426,15 @@ namespace SideDesk
         /// <summary>主菜单"关于"：打开设置窗口并直达关于页（固定索引导航，不经页面名映射，杜绝错位）</summary>
         private void About_Click(object sender, RoutedEventArgs e)
         {
-            OpenSettingsWindow(null);
-            _settingsWindow?.SwitchToAboutPage();
+            SettingsWindow.Open(afterOpen: w => w.SwitchToAboutPage());
         }
 
-        /// <summary>打开（或激活）设置窗口；page 非空时定位到指定设置页（如 "account"）。</summary>
+        /// <summary>打开（或激活）设置窗口；page 非空时定位到指定设置页（如 "account"）。
+        /// 全进程单例（#467）：与托盘/通知动作等全部入口统一走 SettingsWindow.Open 去重——
+        /// 原实例字段路径与 App 遍历路径互不感知，两条路径可各开一个（Both 布局双侧栏同）。</summary>
         private void OpenSettingsWindow(string? page)
         {
-            if (_settingsWindow == null || !_settingsWindow.IsVisible)
-            {
-                _settingsWindow = new SettingsWindow();
-                _settingsWindow.Closed += (s, ev) => _settingsWindow = null;
-            }
-            _settingsWindow.Show();
-            _settingsWindow.Activate();
-            if (!string.IsNullOrEmpty(page))
-                _settingsWindow.NavigateToPage(page!);
+            SettingsWindow.Open(page);
         }
 
         private void CloseWindow_Click(object sender, RoutedEventArgs e)
