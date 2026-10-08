@@ -122,7 +122,7 @@ internal sealed class GeneralSeam : IGeneralSeam
 
     public string AiChatMode
     {
-        get => S.AIChatMode ?? "web";
+        get => S.AIChatMode ?? "dsh";
         set => S.AIChatMode = value;
     }
 

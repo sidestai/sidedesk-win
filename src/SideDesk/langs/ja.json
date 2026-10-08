@@ -1851,6 +1851,8 @@
   "update.updateReady": "アップデート準備完了: {0}。再起動後に有効になります",
   "voice.model.addCustom": "カスタムモデルを追加",
   "voice.model.customList": "追加済みカスタムモデル",
+  "voice.model.gatewayLoading": "ゲートウェイモデル読み込み中…",
+  "voice.model.gatewayStale": "ゲートウェイモデル一覧の取得に失敗しました。前回の結果を表示します",
   "voice.model.needAllFields": "Base URL・モデル ID・API キーを入力してください",
   "voice.model.noBuiltin": "設定済みの組み込みモデルはありません",
   "voice.model.noCustom": "カスタムモデルはありません",

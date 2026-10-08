@@ -123,4 +123,42 @@ public class DshModuleServiceTests : IDisposable
             ResetSeams();
         }
     }
+
+    [Fact]
+    public async Task OpenWithState_注入态回传落点状态()
+    {
+        Environment.SetEnvironmentVariable("DSH_SIDECAR_INJECT",
+            """{"state":"not_installed","detail":"注入"}""");
+        PointAtFakeModule("ok");
+        var svc = new DshModuleService();
+        try
+        {
+            var state = await svc.OpenWithStateAsync();
+            Assert.Equal("not_installed", state);   // dsh.open 的 result 投影（#494 按钮按此提示）
+        }
+        finally
+        {
+            svc.Dispose();
+            ResetSeams();
+        }
+    }
+
+    [Fact]
+    public async Task OpenWithState_边车失败回null而非误报未安装()
+    {
+        DshModuleService.ExePathProvider = () => Path.Combine(Path.GetTempPath(), "no-such", "DshSidecar.exe");
+        var svc = new DshModuleService();
+        try
+        {
+            var state = await svc.OpenWithStateAsync();
+            Assert.Null(state);   // 状态未知≠未安装（快照默认态是 not_installed，不能直接读它）
+            Assert.False(svc.Snapshot.Ready);
+            Assert.NotNull(svc.Snapshot.Failure);
+        }
+        finally
+        {
+            svc.Dispose();
+            ResetSeams();
+        }
+    }
 }
