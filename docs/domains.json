@@ -49,7 +49,7 @@
       "pathPatterns": ["Services/Notification*.cs", "Services/OnboardingService.cs"]
     },
     "Notes": {
-      "pathPatterns": ["Services/DeskNote*.cs", "Services/StickyNoteService.cs", "Services/StickyDesktopService.cs", "Services/NoteImage*.cs", "Services/FlowDocument*.cs", "Services/Markdown*.cs", "Services/Mermaid*.cs", "Services/MathFlow*.cs"]
+      "pathPatterns": ["Services/DeskNote*.cs", "Services/StickyNoteService.cs", "Services/StickyDesktopService*.cs", "Services/NoteImage*.cs", "Services/FlowDocument*.cs", "Services/Markdown*.cs", "Services/Mermaid*.cs", "Services/MathFlow*.cs"]
     },
     "Update": {
       "pathPatterns": ["Services/VelopackUpdateService.cs", "Services/AgentCliInstaller.cs"]
