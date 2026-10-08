@@ -27,7 +27,7 @@ jobs:
         # 内联脚本刻意保持 ASCII（wrapper 读入已是 UTF8，不依赖临时 ps1 的 BOM）。
         shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7   # v4 系 node20 已废弃（#484），对齐其余 workflow 的 v7
 
       - name: SDK 断言（global.json 锁定，自托管节点已装 SDK）
         run: |
@@ -105,7 +105,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 上传更新包 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7   # v4 系 node20 已废弃（#484），对齐 ci.yml 的 v7
         with:
           name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
           path: src/SideDesk/bin/updates/**

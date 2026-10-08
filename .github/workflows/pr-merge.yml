@@ -48,7 +48,7 @@ jobs:
     runs-on: [self-hosted, Windows, win-ci]
     steps:
       - name: 检出仓库
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7   # v4 系 node20 已废弃（#484），对齐其余 workflow 的 v7
         with:
           ref: dev
           fetch-depth: 1

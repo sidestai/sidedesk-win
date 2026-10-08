@@ -201,6 +201,10 @@ open 时留言（写明 PR 与合并提交）并关闭。
 - **唯一例外**：PR 未合并（被放弃而关闭）时不关任何 issue——**关闭 ≠ 合并**。
 - **判据只写一份**：脚本的 `-SelfTest`（10 个固定用例、不联网）由 ci.yml 的 gates 作业每次
   执行。这条正则是"写坏看不出来"的一类——少一个字符的表现恰好是"今天没有要关的 issue"。
+- **gh 调用带重试**（#484，2026-10-08 批 5 连红）：出口对 api.github.com 的秒级抖动
+  （EOF / TLS 握手断开）由 `tools/gh-invoke.ps1` 统一吸收——3 次退避重试，且调用期局部
+  降 EAP 绕开 PS 5.1 下 `2>&1` + EAP=Stop 把 gh stderr 升级为终止性错误的陷阱。
+  瞬态不再一次即红；重试耗尽的持久失败仍红（可见，不静默）。
 
 ### 四种状态：遗留到底在哪
 
@@ -336,7 +340,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 issue-close-on-dev-merge.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件） | `.github/workflows/ci.yml`（README 徽章） |
+| CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484） | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |

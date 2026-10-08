@@ -154,26 +154,37 @@ jobs:
 
       # 变更文件清单走 API（浅克隆下 git diff 不可靠）。原实现用两次 gh CLI 调用实测 19s
       # （进程冷启动 + 两趟往返）；github-script 跑在 node 里、单趟分页取全，且是一线 action。
+      # API 调用带重试（#484：出口秒级抖动一次即红，TLS 断开属可吸收瞬态）。
       - name: 检测代码变更（src/tests 是否有改动）
         id: code
         uses: actions/github-script@v9
         with:
           script: |
             const names = []
+            async function withRetry(label, fn, attempts = 3) {
+              for (let i = 1; ; i++) {
+                try { return await fn() }
+                catch (e) {
+                  if (i >= attempts) throw e
+                  core.info(`${label} 第 ${i}/${attempts} 次失败（${e}），${3 * i}s 后重试`)
+                  await new Promise(r => setTimeout(r, 3000 * i))
+                }
+              }
+            }
             if (context.eventName === 'pull_request') {
-              const files = await github.paginate(github.rest.pulls.listFiles, {
+              const files = await withRetry('列出 PR 文件', () => github.paginate(github.rest.pulls.listFiles, {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 pull_number: context.issue.number,
                 per_page: 100,
-              })
+              }))
               for (const f of files) names.push(f.filename)
             } else {
-              const res = await github.rest.repos.getCommit({
+              const res = await withRetry('取提交文件清单', () => github.rest.repos.getCommit({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 ref: context.sha,
-              })
+              }))
               for (const f of res.data.files ?? []) names.push(f.filename)
             }
             const hasCode = names.some(n => /^(src|tests)\//.test(n))
