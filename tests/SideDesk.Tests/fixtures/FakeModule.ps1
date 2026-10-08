@@ -85,6 +85,14 @@ if ($Mode -eq 'usebus') {
         step = 'ssrf'; rejected = $ssrfRejected } } }
 }
 
+# ---- 命令总线（#389 / ADR-0031 P2）：commands 模式握手后声明命令集 ----
+if ($Mode -eq 'commands') {
+    Send-Frame @{ jsonrpc = '2.0'; method = 'commands.declare'; params = @{ commands = @(
+        @{ name = 'echo-cmd'; description = 'echo args back' }
+        @{ name = 'fail-cmd'; description = 'always fails with 1500' }
+    ) } }
+}
+
 # ---- 握手后的调用循环 ----
 while ($true) {
     $line = [Console]::In.ReadLine()
@@ -96,6 +104,14 @@ while ($true) {
             # G6 的靶子：收到 invoke 后半路死亡，绝不应答 —— 宿主必须以 Exited 边界失败完成调用
             Send-Diag 'about to die on invoke'
             exit 3
+        }
+        'commands' {
+            # 命令总线靶子（#389）：fail-cmd 回业务错误码 1500（Router 透传），其余回显参数
+            if ($req.method -eq 'command.invoke' -and $req.params.name -eq 'fail-cmd') {
+                Send-Frame @{ jsonrpc = '2.0'; id = $req.id; error = @{ code = 1500; message = 'command failed sample' } }
+            } else {
+                Send-Frame @{ jsonrpc = '2.0'; id = $req.id; result = @{ echoed = $req.params.args; name = $req.params.name } }
+            }
         }
         'bizerror' {
             # 业务失败（轴一右侧）：JSON-RPC error，data 三约定（kind/retryable/userMessage=@key）

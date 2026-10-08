@@ -28,7 +28,11 @@ jobs:
     # 只处理 dependabot 自己开的 PR；gh pr edit 的作者是 github-actions[bot]，
     # 不会再次命中本条件，因此无自触发循环。
     if: github.actor == 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, win-ci]
+    defaults:
+      run:
+        # 自托管池 PS5.1：UTF8 读入 + Invoke-Expression 绕策略与编码两坑（#372）；节点无 pwsh
+        shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
     steps:
       - name: 补写正文（幂等）
         env:
@@ -36,16 +40,16 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          set -euo pipefail
-          body="$(gh pr view "$PR" --repo "$REPO" --json body -q '.body')"
-          if printf '%s' "$body" | grep -q '关联 #201'; then
-            echo "正文已含关联锚点，跳过"
+          # UTF8 显式写临时文件，避免 PS5.1 缺省编码弄坏中文正文
+          $body = gh pr view $env:PR --repo $env:REPO --json body --jq '.body'
+          if ($body -match '关联 #201') {
+            Write-Host "正文已含关联锚点，跳过"
             exit 0
-          fi
-          {
-            printf '%s\n\n' "$body"
-            printf -- '---\n\n'
-            printf '关联 #201（依赖升级 PR 的关联锚点：门禁 tools/check-pr.ps1 要求每个 PR 声明 issue 关联，本类 PR 由 workflow 代写，来由见 #201）\n'
-          } > /tmp/new-body.md
-          gh pr edit "$PR" --repo "$REPO" --body-file /tmp/new-body.md
-          echo "已补全 PR #$PR 正文"
+          }
+          $newBody = $body + "`n`n---`n`n关联 #201（依赖升级 PR 的关联锚点：门禁 tools/check-pr.ps1 要求每个 PR 声明 issue 关联，本类 PR 由 workflow 代写，来由见 #201）"
+          $tmp = Join-Path $env:TEMP ('pr-body-' + $env:PR + '.md')
+          [System.IO.File]::WriteAllText($tmp, $newBody, [System.Text.UTF8Encoding]::new($false))
+          gh pr edit $env:PR --repo $env:REPO --body-file $tmp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item $tmp -ErrorAction SilentlyContinue
+          Write-Host "已补全 PR #$($env:PR) 正文"

@@ -19,6 +19,7 @@ public class PluginLoaderService
 
     private readonly List<LoadedPlugin> _plugins = new();
     private readonly Dictionary<string, LoadedPlugin> _pluginMap = new();
+    private readonly Services.Commands.CommandBus? _commandBus;
 
     /// <summary>所有已成功加载的插件</summary>
     public IReadOnlyList<LoadedPlugin> Plugins => _plugins;
@@ -28,10 +29,13 @@ public class PluginLoaderService
 
     /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造探测插件目录并订阅宿主配置变更，
 
-    /// 故登记用工厂、延迟到首次取用（与原先首次经 Instance 取用时构造同语义）。</summary>
+    /// 故登记用工厂、延迟到首次取用（与原先首次经 Instance 取用时构造同语义）。
+    /// <paramref name="commandBus"/>：统一命令总线（ADR-0031）——null = 未装配容器（测试宿主），
+    /// 此时实现 ICommandProvider 的插件跳过命令注册（记日志），插件加载本身不受影响。</summary>
 
-    internal PluginLoaderService()
+    internal PluginLoaderService(Services.Commands.CommandBus? commandBus = null)
     {
+        _commandBus = commandBus;
         // 插件目录：优先使用 exe 同级 plugins，其次 AppData
         var exeDir = AppDomain.CurrentDomain.BaseDirectory;
         PluginsDirectory = Path.Combine(exeDir, "plugins");
@@ -267,6 +271,29 @@ public class PluginLoaderService
 
             instance.OnLoaded();
 
+            // 命令总线接线（ADR-0031 P1）：可选接口，坏声明/非法 providerId 不阻断插件加载
+            if (instance is Services.Commands.ICommandProvider commandProvider)
+            {
+                if (_commandBus != null)
+                {
+                    try
+                    {
+                        commandProvider.RegisterCommands(_commandBus.CreateRegistry(
+                            config.Id, Services.Commands.CommandProviderKind.Native,
+                            Services.Modules.ModuleTrustTier.Trusted));
+                    }
+                    catch (Exception ex)
+                    {
+                        Framework.RuntimeLog.Warn("PluginLoader",
+                            $"command provider wiring failed: {config.Id}: {ex.Message}");
+                    }
+                }
+                else
+                {
+                    Framework.RuntimeLog.Debug($"[PluginLoader] command bus unavailable, skip ICommandProvider: {config.Id}");
+                }
+            }
+
             return new LoadedPlugin
             {
                 Config = config,
@@ -355,11 +382,14 @@ public class PluginLoaderService
         // 1. 从可视化树移除插件创建的所有 UI 元素
         DetachPluginUI(plugin);
 
-        // 2. 通知插件卸载
+        // 2. 命令总线批量注销（ADR-0031）：在飞调用以 provider_gone 终态完成
+        _commandBus?.RemoveProvider(pluginId);
+
+        // 3. 通知插件卸载
         try { plugin.Instance.OnUnloaded(); }
         catch { /* ignore */ }
 
-        // 3. 卸载程序集加载上下文
+        // 4. 卸载程序集加载上下文
         plugin.LoadContext?.Unload();
 
         _plugins.Remove(plugin);
@@ -398,6 +428,7 @@ public class PluginLoaderService
     {
         foreach (var plugin in _plugins)
         {
+            _commandBus?.RemoveProvider(plugin.Config.Id);
             try { plugin.Instance.OnUnloaded(); }
             catch { /* ignore */ }
             plugin.LoadContext?.Unload();

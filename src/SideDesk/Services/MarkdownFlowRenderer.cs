@@ -1,15 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Markdig;
 using Markdig.Extensions.Mathematics;
-using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -34,7 +29,7 @@ internal sealed record FlowBlockMeta(string Kind, int Level = 0, string? Info = 
 /// 其余 http(s) 外链异步加载、失败显 alt 文本。不等同旧 CSP 的 <c>img-src 'self'</c>——
 /// 原生 WPF 不受浏览器同源策略约束，但加载失败必须降级而非空白。</para>
 /// </summary>
-public static class MarkdownFlowRenderer
+public static partial class MarkdownFlowRenderer
 {
     private static readonly MarkdownPipeline Pipeline = BuildPipeline();
 
@@ -143,7 +138,8 @@ public static class MarkdownFlowRenderer
             FontSize = size,
             FontWeight = level <= 3 ? FontWeights.Bold : FontWeights.SemiBold,
             Foreground = ctx.FgBrush,
-            Margin = new Thickness(0, level <= 2 ? 10 : 6, 0, 4),
+            // 标题上下边距收紧，与正文行距一致（issue #356「行距再近 20%」；预览/编辑已同口径，不再区分）
+            Margin = new Thickness(0, level <= 2 ? 6 : 3, 0, 2),
             Tag = new FlowBlockMeta("h", Level: level),
         };
         AppendInlines(h.Inline, p.Inlines, ctx);
@@ -154,12 +150,39 @@ public static class MarkdownFlowRenderer
     {
         var para = new Paragraph
         {
-            Margin = new Thickness(0, 0, 0, 6),
+            // 段落下边距 2：中文字体自然行距（ascent+descent≈1.32em，无 lineGap）
+            // 已无法再压（压小会裁字），故走「收紧段间距」这条安全路径实现行间更近（issue #356）。
+            // 预览/编辑同为编辑面后全口径统一紧凑（2026-10 用户定稿），不再保留旧预览松散值 6。
+            Margin = new Thickness(0, 0, 0, 2),
             Foreground = ctx.FgBrush,
         };
+        // 段首字面字形先走归一（命中则已把剩余内联渲染完）
+        if (TryAppendLegacyTodo(p.Inline, para.Inlines, ctx)) return para;
         AppendInlines(p.Inline, para.Inlines, ctx);
         return para;
     }
+
+    /// <summary>段首若是字面 ☐/☑ 前缀（早期版本写坏的任务项、或用户手打的字形）：
+    /// 吃掉前缀改插矢量勾选框，其余内联照常渲染——让它同样可点击，回写时归一回 "- [ ]"/"- [x]"（旧数据自愈）。
+    /// 前缀后没有空格也认（历史缺陷曾把 "- [ ] x" 写成 "- ☐x"）。非段首字形不处理。</summary>
+    private static bool TryAppendLegacyTodo(ContainerInline? inlines, InlineCollection target, RenderContext ctx)
+    {
+        if (inlines?.FirstChild is not LiteralInline lit) return false;
+        var text = lit.Content.ToString();
+        if (text.Length == 0 || !TodoCheckBox.IsGlyph(text[0])) return false;
+
+        target.Add(TodoCheckBox.Build(text[0] == TodoCheckBox.CheckedGlyph, ctx));
+        var rest = text.Substring(1).TrimStart(' ');
+        if (rest.Length > 0) target.Add(new Run(rest) { Foreground = ctx.FgBrush });
+        for (var child = lit.NextSibling; child != null; child = child.NextSibling) AppendInline(child, target, ctx);
+        return true;
+    }
+
+    /// <summary>项首是否字面 ☐/☑ 前缀（与 <see cref="TryAppendLegacyTodo"/> 同一判定）：是则按待办行呈现。</summary>
+    private static bool StartsLegacyTodo(ContainerInline? inlines) =>
+        inlines?.FirstChild is LiteralInline lit
+        && lit.Content.Length > 0
+        && TodoCheckBox.IsGlyph(lit.Content.ToString()[0]);
 
     /// <summary>段落若是 details 占位符（独占一段的单字面量）→ 构建折叠块 Section（正文递归解析）。</summary>
     private static bool TryMakeDetails(ParagraphBlock p, RenderContext ctx, out Section? section)
@@ -193,13 +216,26 @@ public static class MarkdownFlowRenderer
 
     private static List MakeList(ListBlock list, RenderContext ctx)
     {
+        // 任务列表（- [ ] / - [x]）与历史字形项：项首已有矢量勾选框作标记 → 去掉项目符号与缩进，呈现干净的待办行
+        bool isTask = false;
+        foreach (var it in list)
+        {
+            if (it is ListItemBlock lib)
+                foreach (var child in lib)   // 只看首项的首个块：任务项的首段落第一个内联即 TaskList
+                {
+                    if (child is ParagraphBlock pb) isTask = pb.Inline?.FirstChild is TaskList || StartsLegacyTodo(pb.Inline);
+                    break;
+                }
+            break;
+        }
+
         var wpfList = new List
         {
-            Margin = new Thickness(0, 2, 0, 6),
-            Padding = new Thickness(20, 0, 0, 0),
+            Margin = new Thickness(0, 1, 0, 2),
+            Padding = isTask ? new Thickness(0) : new Thickness(20, 0, 0, 0),
             Foreground = ctx.FgBrush,
         };
-        wpfList.MarkerStyle = list.IsOrdered ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc;
+        wpfList.MarkerStyle = isTask ? TextMarkerStyle.None : (list.IsOrdered ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc);
         wpfList.Tag = new FlowBlockMeta(list.IsOrdered ? "ol" : "ul");   // 回写靠此判有序性（比 MarkerStyle 引用比较稳）
         if (list.IsOrdered && int.TryParse(list.OrderedStart, out var start) && start > 1)
             wpfList.StartIndex = start;
@@ -207,7 +243,7 @@ public static class MarkdownFlowRenderer
         foreach (var item in list)
         {
             if (item is not ContainerBlock itemContainer) continue;
-            var li = new ListItem { Margin = new Thickness(0, 1, 0, 1) };
+            var li = new ListItem { Margin = new Thickness(0) };
             foreach (var child in itemContainer)
                 AppendBlock(child, li.Blocks, ctx);
             wpfList.ListItems.Add(li);
@@ -230,115 +266,7 @@ public static class MarkdownFlowRenderer
             AppendBlock(child, section.Blocks, ctx);
         return section;
     }
-
-    private static Paragraph MakeCodeBlock(CodeBlock code, RenderContext ctx)
-    {
-        var text = code.Lines.ToString();
-        var info = code is FencedCodeBlock fenced ? fenced.Info?.ToString()?.Trim() : null;
-        var p = new Paragraph(new Run(text))
-        {
-            FontFamily = new FontFamily(MonospaceFamily),
-            FontSize = ctx.FontSize * 0.88,
-            Foreground = ctx.FgBrush,
-            Background = ctx.CodeBgBrush,
-            Padding = new Thickness(8, 6, 8, 6),
-            Margin = new Thickness(0, 4, 0, 6),
-            Tag = new FlowBlockMeta("code", Info: string.IsNullOrEmpty(info) ? null : info),
-        };
-        return p;
-    }
-
-    /// <summary>mermaid 占位：源码进 Tag，等 <see cref="MermaidRenderEngine"/> 异步填图。</summary>
-    private static BlockUIContainer MakeMermaidPlaceholder(FencedCodeBlock fenced, RenderContext ctx)
-    {
-        var source = fenced.Lines.ToString();
-        var placeholder = new TextBlock
-        {
-            Text = source,
-            FontFamily = new FontFamily("Consolas, Courier New, monospace"),
-            FontSize = ctx.FontSize * 0.85,
-            Foreground = ctx.MutedBrush,
-            TextWrapping = TextWrapping.Wrap,
-        };
-        var container = new BlockUIContainer(placeholder)
-        {
-            Tag = MermaidTagPrefix + source,
-            Margin = new Thickness(0, 4, 0, 6),
-        };
-        return container;
-    }
-
-    private static BlockUIContainer MakeThematicBreak(RenderContext ctx)
-    {
-        var line = new System.Windows.Shapes.Rectangle
-        {
-            Height = 1,
-            Fill = ctx.BorderBrush ?? Brushes.Gray,
-            Opacity = 0.5,
-            Margin = new Thickness(0, 6, 0, 6),
-        };
-        return new BlockUIContainer(line) { Tag = new FlowBlockMeta("hr") };
-    }
-
-    private static System.Windows.Documents.Table MakeTable(Markdig.Extensions.Tables.Table table, RenderContext ctx)
-    {
-        var wpfTable = new System.Windows.Documents.Table
-        {
-            CellSpacing = 0,
-            Margin = new Thickness(0, 4, 0, 8),
-            BorderThickness = new Thickness(1),
-            BorderBrush = ctx.BorderBrush ?? Brushes.Gray,
-        };
-        if (table.ColumnDefinitions.Count > 0)
-        {
-            for (var i = 0; i < table.ColumnDefinitions.Count; i++)
-                wpfTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-        }
-
-        var group = new TableRowGroup();
-        foreach (var row in table)
-        {
-            if (row is not Markdig.Extensions.Tables.TableRow mdRow) continue;
-            var wpfRow = new System.Windows.Documents.TableRow();
-            foreach (var cellBlock in mdRow)
-            {
-                if (cellBlock is not Markdig.Extensions.Tables.TableCell cell) continue;
-                var wpfCell = new System.Windows.Documents.TableCell
-                {
-                    Padding = new Thickness(6, 4, 6, 4),
-                    BorderThickness = new Thickness(0, 0, 1, 1),
-                    BorderBrush = ctx.BorderBrush ?? Brushes.Gray,
-                    Foreground = ctx.FgBrush,
-                };
-                if (mdRow.IsHeader)
-                {
-                    wpfCell.FontWeight = FontWeights.Bold;
-                    wpfCell.Background = ctx.TableHeadBrush ?? Brushes.Transparent;
-                }
-                foreach (var child in cell)
-                    AppendBlock(child, wpfCell.Blocks, ctx);
-                wpfRow.Cells.Add(wpfCell);
-            }
-            group.Rows.Add(wpfRow);
-        }
-        wpfTable.RowGroups.Add(group);
-        return wpfTable;
-    }
-
-    /// <summary>HTML 块：原生渲染无浏览器环境，降级为等宽纯文本（安全兜底，不解析/执行标签）。</summary>
-    private static Paragraph MakeHtmlFallback(HtmlBlock html, RenderContext ctx)
-    {
-        return new Paragraph(new Run(html.Lines.ToString()))
-        {
-            FontFamily = new FontFamily("Consolas, Courier New, monospace"),
-            FontSize = ctx.FontSize * 0.85,
-            Foreground = ctx.MutedBrush,
-            Background = ctx.CodeBgBrush,
-            Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 2, 0, 4),
-        };
-    }
-
+    
     // ============================== 行内 ==============================
 
     private static void AppendInlines(ContainerInline? inlines, InlineCollection target, RenderContext ctx)
@@ -353,8 +281,13 @@ public static class MarkdownFlowRenderer
         switch (inline)
         {
             case LiteralInline lit:
-                target.Add(new Run(lit.Content.ToString()) { Foreground = ctx.FgBrush });
+            {
+                var text = lit.Content.ToString();
+                // 任务列表标记后的空格由勾选框的右边距给：Markdig 把 "[x] " 的空格留在字面量里，直渲染会多一格
+                if (lit.PreviousSibling is TaskList && text.StartsWith(' ')) text = text.TrimStart(' ');
+                if (text.Length > 0) target.Add(new Run(text) { Foreground = ctx.FgBrush });
                 break;
+            }
             case CodeInline code:
                 target.Add(new Run(code.Content)
                 {
@@ -391,7 +324,8 @@ public static class MarkdownFlowRenderer
                 target.Add(MakeHyperlink(auto.Url, auto.Url, ctx));
                 break;
             case TaskList task:
-                target.Add(new Run(task.Checked ? "☑ " : "☐ ") { Foreground = ctx.FgBrush });
+                // 矢量勾选框（宿主自绘，两态尺寸恒等）；回写靠容器上的 TodoCheckState
+                target.Add(TodoCheckBox.Build(task.Checked, ctx));
                 break;
             case ContainerInline container:
                 AppendInlines(container, target, ctx);
@@ -419,17 +353,19 @@ public static class MarkdownFlowRenderer
     private static void AppendHyperlink(LinkInline link, InlineCollection target, RenderContext ctx)
     {
         var url = link.Url ?? "";
-        var h = MakeHyperlink(url, null, ctx);
+        var h = MakeHyperlink(url, null, ctx, link.Title);   // 标题里可能承载「打开方式」元数据（issue #456）
         AppendInlines(link, h.Inlines, ctx);
         target.Add(h);
     }
 
-    private static Hyperlink MakeHyperlink(string url, string? display, RenderContext ctx)
+    // title：Markdown 链接标题，可能为 sdlink=<browserId>|<profileId>，解析后挂 Hyperlink.Tag 供点击启动与回写还原。
+    private static Hyperlink MakeHyperlink(string url, string? display, RenderContext ctx, string? title = null)
     {
         var h = new Hyperlink
         {
             Foreground = ctx.AccentBrush ?? Brushes.DodgerBlue,
             NavigateUri = TryUri(url),
+            Tag = StickyLinkMeta.FromTitle(title),   // null = 普通链接（走系统默认浏览器）
         };
         h.RequestNavigate += (s, e) => { /* 点击由控制层接管，这里只占位 */ };
         if (display != null) h.Inlines.Add(new Run(display));
@@ -439,116 +375,7 @@ public static class MarkdownFlowRenderer
     private static Uri? TryUri(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) ? u : null;
 
-    private static void AppendImage(LinkInline link, InlineCollection target, RenderContext ctx)
-    {
-        var url = link.Url ?? "";
-        var alt = link.FirstChild is LiteralInline lit ? lit.Content.ToString() : "";
-
-        // 本地便签图：sd-mdview.local → 反解物理路径
-        var localPath = ResolveNoteImagePath(url);
-        var img = new Image
-        {
-            Stretch = Stretch.Uniform,
-            MaxWidth = Math.Max(120, ctx.FontSize * 28),
-            Margin = new Thickness(0, 2, 0, 2),
-        };
-        if (localPath != null)
-        {
-            var src = LoadBitmap(localPath);
-            if (src != null) img.Source = src;
-            else img = null;
-        }
-        else if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-        {
-            // 外链异步加载：失败降级 alt 文本
-            img.Source = null;
-            _ = LoadExternalImageAsync(url, img);
-        }
-        else
-        {
-            img = null;
-        }
-
-        if (img != null)
-        {
-            img.Tag = url;   // canonical markdown url，供 FlowDocumentMarkdownWriter 回写 ![](url)
-            target.Add(new InlineUIContainer(img) { BaselineAlignment = BaselineAlignment.Bottom });
-        }
-        else if (!string.IsNullOrEmpty(alt)) target.Add(new Run(alt) { Foreground = ctx.MutedBrush });
-    }
-
-    /// <summary>sd-mdview.local/{note-images|desk-note-images}/… → 本地文件路径（不存在返回 null）。</summary>
-    internal static string? ResolveNoteImagePath(string url)
-    {
-        if (string.IsNullOrEmpty(url)) return null;
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
-        if (!string.Equals(uri.Host, "sd-mdview.local", StringComparison.OrdinalIgnoreCase)) return null;
-
-        var path = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
-        string kindPrefix;
-        NoteImageKind kind;
-        if (path.StartsWith("note-images/", StringComparison.OrdinalIgnoreCase))
-        {
-            kindPrefix = "note-images/";
-            kind = NoteImageKind.StickyNote;
-        }
-        else if (path.StartsWith("desk-note-images/", StringComparison.OrdinalIgnoreCase))
-        {
-            kindPrefix = "desk-note-images/";
-            kind = NoteImageKind.DeskNote;
-        }
-        else return null;
-
-        var rel = path.Substring(kindPrefix.Length);
-        var full = Path.GetFullPath(Path.Combine(NoteImageService.GetImagesRoot(kind), rel));
-        var root = Path.GetFullPath(NoteImageService.GetImagesRoot(kind));
-        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            return null;
-        return File.Exists(full) ? full : null;
-    }
-
-    private static BitmapImage? LoadBitmap(string path)
-    {
-        try
-        {
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.UriSource = new Uri(path, UriKind.Absolute);
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.EndInit();
-            bmp.Freeze();
-            return bmp;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static async System.Threading.Tasks.Task LoadExternalImageAsync(string url, Image img)
-    {
-        try
-        {
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.UriSource = new Uri(url, UriKind.Absolute);
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.EndInit();
-            bmp.Freeze();
-            // 宿主已在关闭（Current 为 null）时放弃回填，图片随控件一起销毁
-            var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher != null) await dispatcher.InvokeAsync(() => img.Source = bmp);
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Debug("StickyMarkdown", $"外链图片加载失败: {ex.Message}");
-        }
-    }
-
     // ============================== 工具 ==============================
-
-    private static bool IsMermaid(FencedCodeBlock fenced) =>
-        (fenced.Info?.ToString()?.Trim() ?? string.Empty).Equals("mermaid", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>渲染主题上下文：进一次 ToFlowDocument 取一次，不缓存（换肤后下一次渲染生效）。</summary>
@@ -562,6 +389,9 @@ internal sealed class RenderContext
     public SolidColorBrush? BorderBrush;
     public SolidColorBrush? CodeBgBrush;
     public SolidColorBrush? TableHeadBrush;
+
+    // 行距口径全局面统一紧凑（issue #356 起编辑器先行，2026-10 用户定稿预览/编辑同为编辑面不再区分），
+    // 故不再设 Compact 标志：块间距只有一份紧凑值（见 MakeParagraph / MakeHeading / MakeList）。
 
     /// <summary>折叠块捕获（<see cref="DetailsBlock.Extract"/> 填）；占位符段落据此还原。</summary>
     public List<DetailsCapture> Details = new();

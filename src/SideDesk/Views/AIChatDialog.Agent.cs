@@ -127,7 +127,7 @@ public partial class AIChatDialog
             if (d == null || d.CheckAccess()) action();
             else d.Invoke(action);
         }
-        catch { /* 对话框已关闭：事件到达晚于释放是正常竞态 */ }
+        catch { } // 静默: 对话框已关闭，事件到达晚于释放是正常竞态
     }
 
     private void ApplyAgentEvent(AgentGatewayClient.SessionEvent ev)
@@ -250,7 +250,7 @@ public partial class AIChatDialog
     {
         var sid = Interlocked.Exchange(ref _agentSessionId, null);
         var cts = Interlocked.Exchange(ref _agentCts, null);
-        if (cts != null) { try { cts.Cancel(); } catch { } cts.Dispose(); }
+        if (cts != null) { try { cts.Cancel(); } catch (Exception ex) { Framework.RuntimeLog.Debug("[AIChatDialog] 取消订阅令牌时抛错（会话可能已释放）: " + ex.Message); } cts.Dispose(); }
         if (sid != null) _ = AgentGatewayClient.DisposeSessionAsync(sid);
         _agentStreamMsg = null;
         _agentStreamText = "";

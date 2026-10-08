@@ -51,6 +51,49 @@ DLL 插件取颜色/字号/圆角/样式**只允许**经静态门面 `SideDesk.S
 | `Tokens(kind)` | 列出 `brush`/`font`/`radius`/`style` 段全部合法 token | 调试与文档生成 |
 
 未知 token 一律静默回落（不抛异常），插件可借此兼容旧版宿主。参考实现：`plugins/SystemCleaner`（XAML 只留布局，视觉值全部 code-behind 经 `PluginTheme` 绑定）。
+### 命令注册（ICommandProvider，ADR-0031）
+
+插件在 `ISideDeskPlugin` 之外**可选**实现 `SideDesk.Services.Commands.ICommandProvider`，把自己的能力注册进统一命令总线，供宿主与其他插件横向调用（跨语言，无需代码引用）：
+
+```csharp
+public class MyPlugin : ISideDeskPlugin, ICommandProvider
+{
+    private ICommandRegistry? _registry; // 可留存：运行期再 Declare 即动态增删
+
+    public void RegisterCommands(ICommandRegistry registry)
+    {
+        _registry = registry;
+        registry.Declare(new[]
+        {
+            new CommandDeclaration(
+                "clean-temp",                       // 短名（kebab）；全名自动拼为 <插件id>.clean-temp
+                "清理临时文件",                       // 一句话描述（目录展示用）
+                async (args, token) => DoClean(args, token),
+                ParamsSchema: null),                 // 可选：JSON Schema 子集
+        });
+    }
+}
+```
+
+要点（语义详见 `docs/decisions/0031-command-bus.md`）：
+
+- **全名 = `provider.command`**（如 `systemcleaner.clean-temp`）；前缀由宿主拼——插件无法替他人注册
+- `Declare` 幂等整集替换；短名非法只记审计不抛（不阻断插件加载）
+- 调用：`registry.InvokeAsync("其他插件.命令", args)`；互调环深度 >4 拒（4102）、per-provider 在飞 ≤16（4103）、超时默认 10s（4101）
+- **卸载即摘除**：`OnUnloaded` 前宿主自动批量注销，在飞调用以 `provider_gone`（4104）终态完成
+- handler 必须尊重 `CancellationToken`（注销/超时靠它尽快退出）
+- 宿主侧调用（AI/MCP）与 HTML 插件、sidecar 模块注册（P2）为后续分期
+
+**CLI 查询面**（P3 已落地）：宿主运行时 `sd.exe`（src/sd，开发者工具不随包分发）可查询与调用任意已注册命令——
+
+```powershell
+sd list                                    # 全部命令（全名 provider.command）
+sd list --provider systemcleaner           # 按提供方过滤
+sd describe systemcleaner.clean-temp       # 单条元数据
+sd invoke systemcleaner.clean-temp --params '{"deep":true}' --timeout 5000
+```
+
+端口：env `SIDESK_BUS_PORT` > runtime-config.json `bus.port` > 默认 19193（仅绑 127.0.0.1）。
 
 ### plugin.json 多语言名称/描述
 

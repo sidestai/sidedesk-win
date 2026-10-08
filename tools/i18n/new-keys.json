@@ -331,5 +331,8 @@
   "下一个": { "key": "common.findNext", "en": "Next match" },
   "无匹配": { "key": "common.noMatches", "en": "No matches" },
   "置顶": { "key": "common.pin", "en": "Pin" },
-  "取消置顶": { "key": "common.unpin", "en": "Unpin" }
+  "取消置顶": { "key": "common.unpin", "en": "Unpin" },
+  "链接": { "key": "common.link", "en": "Link" },
+  "用户配置": { "key": "common.profile", "en": "Profile" },
+  "插入链接": { "key": "sticky.insertLink", "en": "Insert link" }
 }
