@@ -85,9 +85,10 @@ public sealed class BubbleWindow : Window
     private void Place()
     {
         if (Owner is not AppBarWindow bar) return;
+        // 基准取侧栏**收缩态**内缘（#466）：按实时 Width 算会在悬停展开期间偏出 (ExpandedWidth − AppBarWidth)
         Left = bar.DockSide == DockEdge.Left
-            ? bar.Left + bar.Width + EdgeMargin
-            : bar.Left - Width - EdgeMargin;
+            ? bar.CollapsedInnerEdge + EdgeMargin
+            : bar.CollapsedInnerEdge - Width - EdgeMargin;
         double maxTop = Math.Max(0, bar.Height - ActualHeight);
         Top = bar.Top + Math.Min(TopOffset, maxTop);
     }
