@@ -1,6 +1,8 @@
 {
   "_readme": "调参数据层（#78）：改本文件即生效，无需编译/重启（边车按 mtime 热加载；C# 侧 Tuning.cs 经 FileSystemWatcher 热加载）。仅放参数与文案，不放逻辑。",
   "classify": {
+    "_readme.jevEndpoints": "分类链顶两级决策端点（#433）：jev/openjev 各填一个 HTTP 端点（如 http://127.0.0.1:8080/jev）；空=不启用（边车不注入该环境变量，分类链跳过这两级）。宿主拉起边车时读取并注入 JEV_ENDPOINT/OPENJEV_ENDPOINT，改后需边车重启生效。",
+    "jevEndpoints": { "jev": "", "openjev": "" },
     "timeoutMs": 3000,
     "cacheTtlMs": 60000,
     "cacheMax": 128,
