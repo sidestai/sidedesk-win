@@ -22,20 +22,23 @@ public class PluginMarketService
     private readonly Func<string, Task<string?>>? _fetchCatalogJson;
     private readonly Func<string, string, Task<string>>? _downloadToFile;
     private readonly string _cachePath;
+    private readonly string _samplesDir;
     private string _lastBaseUrl = "";
 
     /// <summary>生产构造：走真实 HTTP</summary>
     public PluginMarketService() : this(null, null) { }
 
-    /// <summary>测试构造：注入 stub 传输层与独立缓存路径</summary>
+    /// <summary>测试构造：注入 stub 传输层与独立缓存路径（samplesDir 可指向假样例目录）</summary>
     public PluginMarketService(
         Func<string, Task<string?>>? fetchCatalogJson,
         Func<string, string, Task<string>>? downloadToFile,
-        string? cachePath = null)
+        string? cachePath = null,
+        string? samplesDir = null)
     {
         _fetchCatalogJson = fetchCatalogJson;
         _downloadToFile = downloadToFile;
         _cachePath = cachePath ?? Path.Combine(DefaultCacheDir, "plugin-market-cache.json");
+        _samplesDir = samplesDir ?? Path.Combine(AppContext.BaseDirectory, "market-samples");
     }
 
     // ==================== 目录加载 ====================
@@ -45,6 +48,14 @@ public class PluginMarketService
     /// 缓存路径：%LocalAppData%\SideDesk\plugin-market-cache.json
     /// </summary>
     public async Task<PluginMarketCatalog> LoadCatalogAsync(bool forceRefresh = false)
+    {
+        var cat = await LoadCatalogCoreAsync(forceRefresh).ConfigureAwait(false);
+        // #436：随包样例并入（remote 优先去重——Merge 既有语义）；断网/空目录时样例仍可见可装
+        cat.Plugins = PluginMarketCatalog.Merge(cat.Plugins, LoadSampleEntries());
+        return cat;
+    }
+
+    private async Task<PluginMarketCatalog> LoadCatalogCoreAsync(bool forceRefresh)
     {
         if (!forceRefresh && TryLoadCache(out var cached))
         {
@@ -95,6 +106,69 @@ public class PluginMarketService
         return await resp.Content.ReadAsStringAsync();
     }
 
+    /// <summary>扫描随包样例目录（&lt;exe&gt;/market-samples/&lt;id&gt;/plugin.json）构目录条目（#436）。</summary>
+    private List<PluginMarketCatalogEntry> LoadSampleEntries()
+    {
+        var entries = new List<PluginMarketCatalogEntry>();
+        try
+        {
+            if (!Directory.Exists(_samplesDir)) return entries;
+            foreach (var dir in Directory.EnumerateDirectories(_samplesDir))
+            {
+                var manifest = Path.Combine(dir, "plugin.json");
+                if (!File.Exists(manifest)) continue;
+                try
+                {
+                    var json = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(manifest));
+                    var e = new PluginMarketCatalogEntry
+                    {
+                        Id = json.Value<string>("id") ?? Path.GetFileName(dir),
+                        Name = json.Value<string>("name") ?? "",
+                        Version = json.Value<string>("version") ?? "0.0.0",
+                        Description = json.Value<string>("description") ?? "",
+                        Author = json.Value<string>("author") ?? "",
+                        Mode = json.Value<string>("mode") ?? "native",
+                        Source = "Sample",
+                    };
+                    if (json["nameI18n"] is Newtonsoft.Json.Linq.JObject ni) e.NameI18n = ni.ToObject<Dictionary<string, string>>();
+                    if (json["descriptionI18n"] is Newtonsoft.Json.Linq.JObject di) e.DescriptionI18n = di.ToObject<Dictionary<string, string>>();
+                    if (json["permissions"] is Newtonsoft.Json.Linq.JArray pa) e.Permissions = pa.ToObject<List<string>>() ?? new();
+                    if (!string.IsNullOrEmpty(e.Id)) entries.Add(e);
+                }
+                catch (Exception ex)
+                {
+                    Framework.RuntimeLog.Warn($"[PluginMarket] sample manifest parse failed ({dir}): {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn($"[PluginMarket] sample scan failed: {ex.Message}");
+        }
+        return entries;
+    }
+
+    /// <summary>样例目录直装：压成临时 zip 复用既有安装管线（门禁/落位/通知全同款）。</summary>
+    private static async Task<PluginMarketInstallResult> InstallFromSampleDirectoryAsync(string sampleDir)
+    {
+        var tempZip = Path.Combine(Path.GetTempPath(), $"sd_sample_{Guid.NewGuid():N}.zip");
+        try
+        {
+            System.IO.Compression.ZipFile.CreateFromDirectory(sampleDir, tempZip);
+            var result = await PluginInstallPipeline.InstallFromZipAsync(tempZip).ConfigureAwait(false);
+            return new PluginMarketInstallResult(result.Ok, result.Config, result.ErrorKey, result.ErrorDetail);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn($"[PluginMarket] sample install failed: {ex.Message}");
+            return new PluginMarketInstallResult(false, null, "market.pluginInstallFailed", ex.Message);
+        }
+        finally
+        {
+            try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { }
+        }
+    }
+
     private bool TryLoadCache(out PluginMarketCatalog? catalog)
     {
         catalog = null;
@@ -137,6 +211,12 @@ public class PluginMarketService
     {
         if (entry == null || string.IsNullOrEmpty(entry.Id))
             return new PluginMarketInstallResult(false, null, "market.pluginManifestMissingId");
+
+        // 随包样例（#436）：market-samples 内有该 id 的目录 → 本地直装（安装包分发渠道自身保障完整性，
+        // 不走下载与 sha256；权限确认仍由 ViewModel 层统一弹出）
+        var sampleDir = Path.Combine(_samplesDir, entry.Id);
+        if (Directory.Exists(sampleDir) && File.Exists(Path.Combine(sampleDir, "plugin.json")))
+            return await InstallFromSampleDirectoryAsync(sampleDir).ConfigureAwait(false);
 
         // sha256 强制：市场条目必须带 hash，缺失直接拒装（不下载）
         if (string.IsNullOrWhiteSpace(entry.Sha256))
