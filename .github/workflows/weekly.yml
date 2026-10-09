@@ -30,12 +30,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: 校验预装 SDK 满足 global.json
+      # 同 ci.yml 的 build-test（#540）：只探测不阻断，缺 SDK 由下一步补装——
+      # 审计作业同样不该因「抽到没装 SDK 的节点」而红。
+      - name: 校验预装 SDK 满足 global.json（缺失不判死，交下一步补装）
+        id: sdk
+        continue-on-error: true
         run: |
           $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
           $sdks = @(& dotnet --list-sdks)
-          if (-not ($sdks -match '^10\.0\.')) { Write-Host "::error::节点未装 .NET 10 SDK"; exit 1 }
+          if (-not ($sdks -match '^10\.0\.')) { Write-Host "::error::节点未装 .NET 10 SDK，改由下一步 setup-dotnet 补装（#540）"; exit 1 }
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
+
+      - name: 补装 .NET 10 SDK（仅当节点缺失）
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
 
       - name: 飞轮健康审计
         env:
