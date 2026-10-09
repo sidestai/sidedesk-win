@@ -225,6 +225,12 @@ public static partial class AgentGatewayClient
             };
             // 数据层目录注入（#78）：边车与宿主读同一份 prompts/tuning.json，两侧参数保持一致
             psi.Environment["SD_RESOURCES_DIR"] = Framework.Tuning.ResourcesDir;
+            // 分类链顶两级端点（#433）：此前仅边车进程环境变量可达，宿主从不注入——分类链 ①②级对终端用户实际不可用。
+            // tuning.json 配置（热改），空值不注入=维持现状；注入后边车 jev.ts/openjev.ts 自行启用。
+            var jev = Framework.Tuning.String("classify", "jevEndpoints.jev", "");
+            if (!string.IsNullOrWhiteSpace(jev)) psi.Environment["JEV_ENDPOINT"] = jev;
+            var openjev = Framework.Tuning.String("classify", "jevEndpoints.openjev", "");
+            if (!string.IsNullOrWhiteSpace(openjev)) psi.Environment["OPENJEV_ENDPOINT"] = openjev;
             // 双保险之一：kill-on-close 作业兜底（宿主崩溃/被杀时内核回收边车及其子进程）；
             // 之二是 OnExit 的显式 Shutdown
             _sidecar = Process.Start(psi) ?? throw new InvalidOperationException("node 进程启动失败");
@@ -376,7 +382,7 @@ public static partial class AgentGatewayClient
                 catch { /* 非事件行忽略 */ }
                 if (ev == null) continue;
                 onEvent?.Invoke(ev);
-                NotifyEvent(ev);
+                NotifyEvent(ev, jobId);
                 if (ev.Kind is "done" or "failed" or "cancelled") terminal = ev;
             }
 
@@ -416,15 +422,16 @@ public static partial class AgentGatewayClient
     };
 
     /// <summary>事件 → 人话通知：routed/started 简报；thinking/tool 折叠为进度更新（GroupId 复用同一条）；done/failed/cancelled 终态。</summary>
-    private static void NotifyEvent(AgentEvent ev)
+    private static void NotifyEvent(AgentEvent ev, string jobId)
     {
         switch (ev.Kind)
         {
+            // 运行期通知（started/tool）挂「取消任务」按钮（#435）：点击 → 宿主 DELETE /jobs/:id → 边车杀通道
             case "started":
-                Notify(Framework.Lang.T("agent.task.started"), "task");
+                Notify(Framework.Lang.T("agent.task.started"), "task", jobId);
                 break;
             case "tool":
-                Notify(Framework.Lang.TF("agent.task.tool", ev.Arg ?? ""), "task");
+                Notify(Framework.Lang.TF("agent.task.tool", ev.Arg ?? ""), "task", jobId);
                 break;
             case "thinking":
                 // 文本块只在无更具体信息时有价值：v1 折叠不弹（避免刷屏），进 onEvent 由调用方决定展示
@@ -471,7 +478,7 @@ public static partial class AgentGatewayClient
         catch { /* 通知层异常不影响任务执行 */ }
     }
 
-    private static void Notify(string title, string? groupId)
+    private static void Notify(string title, string? groupId, string? cancelJobId = null)
     {
         try
         {
@@ -480,8 +487,33 @@ public static partial class AgentGatewayClient
                 Title = title,
                 GroupId = groupId,
                 Timeout = groupId == null ? 8 : 15,
+                Buttons = cancelJobId == null ? null : new System.Collections.Generic.List<Models.NotificationAction>
+                {
+                    new()
+                    {
+                        Type = "cancel_job",
+                        Label = Framework.Lang.T("agent.task.cancel"),
+                        Payload = new System.Collections.Generic.Dictionary<string, object> { ["jobId"] = cancelJobId },
+                    },
+                },
             });
         }
         catch { /* 通知层异常不影响任务执行 */ }
+    }
+
+    /// <summary>取消一次性任务（#435）：DELETE /jobs/:id → 边车中止通道子进程并推 cancelled 终帧。</summary>
+    public static async Task<bool> CancelAsync(string jobId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(jobId)) return false;
+        try
+        {
+            using var resp = await Http.DeleteAsync($"/jobs/{jobId}", ct).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("AgentGateway", $"[#435] 取消任务失败: {ex.Message}");
+            return false;
+        }
     }
 }
