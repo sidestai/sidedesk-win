@@ -253,5 +253,21 @@
             </StackPanel.Style>
             <controls:NotificationTestPanel DataContext="{Binding NotificationTest}"/>
         </StackPanel>
+        <!-- AI 记忆（#430）：便签入库的存量统计 + 清空 -->
+        <Border Style="{StaticResource DevCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DevCardTitle}" Text="{l:T settings.memory.title}"/>
+                <TextBlock Style="{StaticResource DevCardHint}" Text="{l:T settings.memory.introHint}"/>
+                <TextBlock Text="{Binding MemoryStatsText}"
+                           Foreground="{DynamicResource BrushTextMuted}"
+                           FontSize="{DynamicResource FontSizeSmall}"
+                           Margin="0,10,0,0"/>
+                <Button Content="{l:T settings.memory.clear}"
+                        Command="{Binding ClearMemoryCommand}"
+                        Style="{StaticResource GhostButtonStyle}"
+                        Padding="12,6" Margin="0,10,0,0"
+                        HorizontalAlignment="Left" Cursor="Hand"/>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>
