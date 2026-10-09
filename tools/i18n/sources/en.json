@@ -1835,5 +1835,8 @@
   "notes.maximize": "Maximize",
   "notes.restore": "Restore",
   "agent.task.cancel": "Cancel task",
-  "agent.chatAnswerTitle": "Voice Q&A answer"
+  "cloudDrive.unauthorize": "Revoke authorization",
+  "cloudDrive.unauthorizeHint": "Clear the local token and return to unauthorized state",
+  "cloudDrive.unauthorizeConfirm": "This clears the local token; you will need to authorize again to access Baidu Pan. Revoke now?",
+  "语音问答回答": "Voice Q&A answer"
 }

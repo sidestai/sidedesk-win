@@ -1932,5 +1932,8 @@
   "notes.maximize": "最大化",
   "notes.restore": "还原",
   "agent.task.cancel": "取消任务",
-  "agent.chatAnswerTitle": "语音问答回答"
+  "cloudDrive.unauthorize": "解除授权",
+  "cloudDrive.unauthorizeHint": "清除本地授权令牌，回未授权状态",
+  "cloudDrive.unauthorizeConfirm": "解除后将清除本地授权令牌，重新访问百度网盘需再次授权。确定解除？",
+  "语音问答回答": "agent.chatAnswerTitle"
 }
