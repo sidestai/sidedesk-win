@@ -165,7 +165,7 @@ public class PluginMarketService
         }
         finally
         {
-            try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { }
+            try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { } // 静默: 临时 zip 清理失败不影响安装结果
         }
     }
 
