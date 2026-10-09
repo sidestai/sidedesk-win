@@ -5501,16 +5501,15 @@ namespace SideDesk.Controls
             // 工具显示开关（按窗口配置）：勾选 = 底部工具栏显示对应工具按钮
             if (_currentWindowConfig != null)
             {
-                var toolDisplays = new (string Key, string Header, Action Action)[]
+                var toolDisplays = new (string Key, string Header)[]
                 {
-                    ("ClipboardHistory", Framework.Lang.T("nativePanel.clipboardHistory"), ShowClipboardHistoryTool),
-                    ("AIChat",           Framework.Lang.T("nativePanel.aiAssistant"),    ShowAIChatTool),
-                    ("VoiceInput",       Framework.Lang.T("nativePanel.voiceInput"),  ShowVoiceInputTool)
+                    ("ClipboardHistory", Framework.Lang.T("nativePanel.clipboardHistory")),
+                    ("AIChat",           Framework.Lang.T("nativePanel.aiAssistant")),
+                    ("VoiceInput",       Framework.Lang.T("nativePanel.voiceInput"))
                 };
-                foreach (var (key, header, action) in toolDisplays)
+                foreach (var (key, header) in toolDisplays)
                 {
                     string k = key;
-                    Action act = action;
                     var mi = new MenuItem
                     {
                         Header = header,
@@ -5518,7 +5517,7 @@ namespace SideDesk.Controls
                         IsChecked = _currentWindowConfig.EnabledTools.Contains(k),
                         Tag = k
                     };
-                    mi.Click += (s, ev) => ToggleTool(k, mi.IsChecked, act);
+                    mi.Click += (s, ev) => ToggleTool(k, mi.IsChecked);
                     menu.Items.Add(mi);
                 }
 
@@ -7093,9 +7092,10 @@ namespace SideDesk.Controls
         }
 
         /// <summary>
-        /// 切换工具显示状态
+        /// 切换工具显示状态。勾选只把按钮加进工具栏，不立即触发工具本身——
+        /// 否则启用「AI 助手」会当场呼出 DSH（#511 备注：首次启用即弹窗很突兀）。
         /// </summary>
-        private void ToggleTool(string key, bool isChecked, Action showAction)
+        private void ToggleTool(string key, bool isChecked)
         {
             if (_currentWindowConfig == null || _configManager == null) return;
 
@@ -7106,8 +7106,6 @@ namespace SideDesk.Controls
                 {
                     _currentWindowConfig.EnabledTools.Add(key);
                 }
-                // 立即显示工具
-                showAction();
             }
             else
             {
@@ -7271,14 +7269,6 @@ namespace SideDesk.Controls
             }
 
             return btn;
-        }
-
-        /// <summary>
-        /// 显示剪贴板历史工具：弹出侧边 popup 列出最近 50 条（不再在底部内联展示）
-        /// </summary>
-        private void ShowClipboardHistoryTool()
-        {
-            ShowClipboardHistoryPopup(toolsBar);
         }
 
         /// <summary>

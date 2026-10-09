@@ -1136,7 +1136,7 @@ FROM local_bar WHERE deleted_at IS NULL AND user_id=$scope ORDER BY id";
                     CorpId = rd.IsDBNull(10) ? null : rd.GetString(10),
                     ShareMode = rd.IsDBNull(11) ? null : rd.GetString(11),
                     SourceBarId = rd.IsDBNull(12) ? null : rd.GetString(12),
-                    EnabledTools = SafeDeserializeList<string>(rd.IsDBNull(13) ? null : rd.GetString(13)) ?? new(),
+                    EnabledTools = SafeDeserializeList<string>(rd.IsDBNull(13) ? null : rd.GetString(13)) ?? new() { "AIChat" },   // 历史空行（未存过开关）按新默认：AI 助手可见（#511）
                     KeyMouseRecorderEnabled = rd.GetInt64(14) != 0,
                 };
                 DateTime created = DateTime.Now;
