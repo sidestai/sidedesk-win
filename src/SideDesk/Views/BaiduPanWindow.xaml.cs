@@ -151,6 +151,25 @@ namespace SideDesk
 
         #region 事件处理
 
+        /// <summary>解除授权（#444）：清 token 回未授权态——此前 ClearAuth 全库零调用，授权后无解绑入口只能手改配置</summary>
+        private async void Unauthorize_Click(object sender, RoutedEventArgs e)
+        {
+            if (!ThemedMessageBox.Confirm(this,
+                    Framework.Lang.T("cloudDrive.unauthorizeConfirm"),
+                    Framework.Lang.T("cloudDrive.unauthorize")))
+                return;
+
+            uploadBtn.IsEnabled = false;
+            await Task.Run(() => Composition.AppContainer.Resolve<BaiduPanService>().ClearAuth());
+            fileListView.ItemsSource = null;
+            _pathStack.Clear();
+            quotaText.Text = "";
+            breadcrumbPanel.Children.Clear();
+            statusText.Text = "";
+            ShowPanel(notAuthPanel);
+            uploadBtn.IsEnabled = true;
+        }
+
         /// <summary>授权登录</summary>
         private async void Authorize_Click(object sender, RoutedEventArgs e)
         {

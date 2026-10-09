@@ -268,7 +268,7 @@
     {
       "name": "PanelWidth",
       "file": "src/SideDesk/Settings.cs",
-      "summary": "",
+      "summary": "旧版单宽度配置：仅迁移回填 Left/RightPanelWidth，无其它读写（#441）",
       "docRef": ""
     },
     {
@@ -327,12 +327,6 @@
     },
     {
       "name": "ThemeMode",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
-      "name": "ThemeName",
       "file": "src/SideDesk/Settings.cs",
       "summary": "",
       "docRef": ""
@@ -2064,6 +2058,11 @@
       "name": "ADR-0032",
       "file": "docs/decisions/0032-plugin-storage.md",
       "summary": "插件存储隔离（#406 S1）：每插件一个 SQLite .db（库即命名空间，不用表前缀；Pooling=false 保证可删），核心 sidedesk.db/memory.db 不动；卸载即删文件（重装保留数据是延续）；store.* 能力族升级持久化并补 delete/keys；跨插件查询 ATTACH 预留（跨库写事务为禁区）；S2=HTML json 迁移+native 存储接口"
+    },
+    {
+      "name": "ADR-0033",
+      "file": "docs/decisions/0033-instance-lifecycle-contract.md",
+      "summary": "实例生命周期契约（#532）：渲染恢复自重启以 --render-recovery-pid 握手，新实例先等旧实例自行退出（保留其退出码 0）再判残留——修掉启动期无条件 Process.Kill() 造成的 0xffffffff 退出码；环回保护改双层窗口（突发 60s/3 次 + 绝对 600s/6 次），使任意失败间隔的重启链都收敛；标记格式升级为 windowStart|windowCount|lastUnix|burstCount 并兼容旧两段格式；等待与重启判定外置为可测纯函数 RenderRecoveryPolicy / StaleInstancePolicy"
     }
   ],
   "resources": {

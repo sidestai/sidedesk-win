@@ -69,3 +69,27 @@ The repo's baseline blobs for C# / dictionary JSON etc. are **CRLF**, while the 
 **Not required to be Chinese** (technical identifiers, where English is the convention): branch names, code identifiers (class/method/variable), file names, log messages (RuntimeLog output; a mixed state is acceptable—logs face diagnostics, not collaboration review).
 
 Audit enforcement: audit-flywheel.ps1 B7 detects recent issue/PR titles that are not Chinese (including auto-generated content) and lists them in the [AUDIT] report when found. AI collaborators note: default output is often English; self-check before generating any of the above content.
+
+## AI collaboration disclosure (established 2026-10-09)
+
+**Every issue body must state the model and the AI coding tool that produced it** — write 无 (none) for purely manual work. Canonical format (the issue templates carry this section; the audit matches the field names mechanically):
+
+    ## AI 协作声明
+
+    - 模型：
+    - AI 工具：
+
+| Field | What to write | Examples |
+|---|---|---|
+| 模型 (model) | The large model that produced/edited the content; name the primary one when several were involved | `Claude Fable 5.1`, `GPT-5`, `Qwen3-Coder` |
+| AI 工具 (AI tool) | The coding agent / IDE plugin that hosted it | `Claude Code`, `Qoder`, `Cursor`, `Copilot`, `无（人工编写）` |
+
+**Why**: the issue is the attribution entry point for gaps. Without model/tool, questions like "is this class of miss specific to one tool?" or "did those misses drop after switching models?" can never be asked — attribution would rely on memory, and memory is not auditable.
+
+**Scope**:
+
+- New issues; auto-created ones (scripts/CI) are equally in scope — they state the generating script and model (e.g. "模型：无（脚本生成）／AI 工具：audit-flywheel.ps1")
+- Existing issues are not retroactively enforced; add the section when you next edit one or link it from a PR
+- Issues only; the PR side is covered by the `Co-Authored-By` trailer at the end of commits
+
+**Audit**: the "B13 AI 协作声明" check in `tools/audit-flywheel.ps1` flags open issues created on or after the rule's effective date (2026-10-09) that lack the fields.
