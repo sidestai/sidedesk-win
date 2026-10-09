@@ -40,17 +40,41 @@ public static partial class StickyDesktopService
     /// <paramref name="others"/> 的对应三线（|距离| ≤ threshold 中取最近者），返回调整后的矩形
     /// （#478：不再输出参考线坐标——吸附只落位、不画提示线）。
     /// </summary>
-    internal static Rect SnapMove(Rect moving, IReadOnlyList<Rect> others, double threshold = SnapThreshold)
+    internal static Rect SnapMove(Rect moving, IReadOnlyList<Rect> others, double threshold = SnapThreshold, Rect? screen = null)
     {
         double left = moving.Left, top = moving.Top;
+        double? bx = null, by = null;
         if (others is { Count: > 0 })
         {
-            var bx = BestAxisSnap(new[] { moving.Left, moving.Left + moving.Width / 2, moving.Right }, others, threshold, true);
-            if (bx != null) left = moving.Left + bx.Value;
-            var by = BestAxisSnap(new[] { moving.Top, moving.Top + moving.Height / 2, moving.Bottom }, others, threshold, false);
-            if (by != null) top = moving.Top + by.Value;
+            bx = BestAxisSnap(new[] { moving.Left, moving.Left + moving.Width / 2, moving.Right }, others, threshold, true);
+            by = BestAxisSnap(new[] { moving.Top, moving.Top + moving.Height / 2, moving.Bottom }, others, threshold, false);
         }
+        // 屏幕边 / 侧栏边：仅「边对边」吸附（左↔左、右↔右 / 上↔上、下↔下），不吸中线（避免误吸到屏幕正中）。
+        // screen 传工作区（SystemParameters.WorkArea）——它已扣除任务栏与 AppBar 侧栏，故其四边即「屏幕边 + 侧栏内边」磁吸线。
+        if (screen is Rect sc)
+        {
+            bx = Nearer(bx, PickNearest(sc.Left - moving.Left, sc.Right - moving.Right, threshold));
+            by = Nearer(by, PickNearest(sc.Top - moving.Top, sc.Bottom - moving.Bottom, threshold));
+        }
+        if (bx != null) left = moving.Left + bx.Value;
+        if (by != null) top = moving.Top + by.Value;
         return new Rect(left, top, moving.Width, moving.Height);
+    }
+
+    // 两候选位移中取 |delta| 最小且 ≤ threshold 者（都超阈值返回 null）。
+    private static double? PickNearest(double a, double b, double threshold)
+    {
+        double? best = null; double bestAbs = double.MaxValue;
+        foreach (var d in new[] { a, b }) { double abs = Math.Abs(d); if (abs <= threshold && abs < bestAbs) { bestAbs = abs; best = d; } }
+        return best;
+    }
+
+    // 两个可空位移取更接近 0 者（null 安全）：他窗吸附与屏幕/侧栏边吸附谁更近用谁。
+    private static double? Nearer(double? a, double? b)
+    {
+        if (a == null) return b;
+        if (b == null) return a;
+        return Math.Abs(a.Value) <= Math.Abs(b.Value) ? a : b;
     }
 
     // 单轴就近吸附：moving 三锚点 vs 每个 other 三锚点，取 |delta| 最小且 ≤ threshold 者。
@@ -79,31 +103,38 @@ public static partial class StickyDesktopService
     /// 大小磁吸：缩放时把被拖动的边（<paramref name="edges"/>）就近吸附到其它便签的对应边，
     /// 或吸附到「宽/高与他窗相等」的位置（对边固定不动，仅改被拖动边）。
     /// </summary>
-    internal static Rect SnapResize(Rect proposed, IReadOnlyList<Rect> others, SnapEdges edges, double threshold = SnapThreshold)
+    internal static Rect SnapResize(Rect proposed, IReadOnlyList<Rect> others, SnapEdges edges, double threshold = SnapThreshold, Rect? screen = null)
     {
         double left = proposed.Left, top = proposed.Top, right = proposed.Right, bottom = proposed.Bottom;
-        if (others is { Count: > 0 })
+        bool hasOthers = others is { Count: > 0 };
+        // 被拖动的边除了吸他窗，还可吸屏幕/侧栏边（工作区对应边）；无他窗时仅屏幕边也生效。
+        if ((edges & SnapEdges.Right) != 0)
         {
-            if ((edges & SnapEdges.Right) != 0)
-            {
-                var at = BestEdgeSnap(right, BuildTargets(others, left, true, false, true), threshold);
-                if (at != null) right = at.Value;
-            }
-            if ((edges & SnapEdges.Left) != 0)
-            {
-                var at = BestEdgeSnap(left, BuildTargets(others, right, true, true, true), threshold);
-                if (at != null) left = at.Value;
-            }
-            if ((edges & SnapEdges.Bottom) != 0)
-            {
-                var at = BestEdgeSnap(bottom, BuildTargets(others, top, false, false, true), threshold);
-                if (at != null) bottom = at.Value;
-            }
-            if ((edges & SnapEdges.Top) != 0)
-            {
-                var at = BestEdgeSnap(top, BuildTargets(others, bottom, false, true, true), threshold);
-                if (at != null) top = at.Value;
-            }
+            var t = hasOthers ? BuildTargets(others, left, true, false, true) : new List<double>();
+            if (screen is Rect sc) t.Add(sc.Right);
+            var at = BestEdgeSnap(right, t, threshold);
+            if (at != null) right = at.Value;
+        }
+        if ((edges & SnapEdges.Left) != 0)
+        {
+            var t = hasOthers ? BuildTargets(others, right, true, true, true) : new List<double>();
+            if (screen is Rect sc) t.Add(sc.Left);
+            var at = BestEdgeSnap(left, t, threshold);
+            if (at != null) left = at.Value;
+        }
+        if ((edges & SnapEdges.Bottom) != 0)
+        {
+            var t = hasOthers ? BuildTargets(others, top, false, false, true) : new List<double>();
+            if (screen is Rect sc) t.Add(sc.Bottom);
+            var at = BestEdgeSnap(bottom, t, threshold);
+            if (at != null) bottom = at.Value;
+        }
+        if ((edges & SnapEdges.Top) != 0)
+        {
+            var t = hasOthers ? BuildTargets(others, bottom, false, true, true) : new List<double>();
+            if (screen is Rect sc) t.Add(sc.Top);
+            var at = BestEdgeSnap(top, t, threshold);
+            if (at != null) top = at.Value;
         }
         double w = Math.Max(MinSize, right - left);
         double h = Math.Max(MinSize, bottom - top);
@@ -140,6 +171,7 @@ public static partial class StickyDesktopService
     {
         var startCursor = CursorScreenDiu(handle, e.GetPosition(handle));
         double startLeft = win.Left, startTop = win.Top, w = win.Width, h = win.Height;
+        var workArea = SystemParameters.WorkArea;   // 屏幕/侧栏磁吸边（工作区已扣除任务栏与 AppBar 侧栏）；拖动开始取一次，避免逐帧原生调用
 
         MouseEventHandler onMove = null!; MouseButtonEventHandler onUp = null!; MouseEventHandler onLost = null!;
         void Cleanup() { handle.MouseMove -= onMove; handle.MouseLeftButtonUp -= onUp; handle.LostMouseCapture -= onLost; }
@@ -149,7 +181,7 @@ public static partial class StickyDesktopService
             double left = startLeft + (cur.X - startCursor.X);
             double top = startTop + (cur.Y - startCursor.Y);
             if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) { win.Left = left; win.Top = top; return; }   // Alt 临时跳过磁吸
-            var snap = SnapMove(new Rect(left, top, w, h), OtherRects(selfId));
+            var snap = SnapMove(new Rect(left, top, w, h), OtherRects(selfId), SnapThreshold, workArea);
             win.Left = snap.Left; win.Top = snap.Top;
         };
         onUp = (_, _) => { Cleanup(); try { handle.ReleaseMouseCapture(); } catch { } };  // 静默: 释放鼠标捕获失败无副作用（窗口已随拖动落位）
@@ -193,6 +225,7 @@ public static partial class StickyDesktopService
     {
         var startCursor = CursorScreenDiu(grip, e.GetPosition(grip));
         double L0 = win.Left, T0 = win.Top, R0 = win.Left + win.Width, B0 = win.Top + win.Height;
+        var workArea = SystemParameters.WorkArea;   // 屏幕/侧栏磁吸边（同 BeginDrag）；缩放开始取一次
 
         MouseEventHandler onMove = null!; MouseButtonEventHandler onUp = null!; MouseEventHandler onLost = null!;
         void Cleanup() { grip.MouseMove -= onMove; grip.MouseLeftButtonUp -= onUp; grip.LostMouseCapture -= onLost; }
@@ -210,7 +243,7 @@ public static partial class StickyDesktopService
             if (bottom - top < MinSize) { if ((edges & SnapEdges.Top) != 0) top = bottom - MinSize; else bottom = top + MinSize; }
             var proposed = new Rect(left, top, right - left, bottom - top);
             if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) { ApplyRect(win, proposed); return; }
-            ApplyRect(win, SnapResize(proposed, OtherRects(selfId), edges));
+            ApplyRect(win, SnapResize(proposed, OtherRects(selfId), edges, SnapThreshold, workArea));
         };
         onUp = (_, _) => { Cleanup(); try { grip.ReleaseMouseCapture(); } catch { } };  // 静默: 释放鼠标捕获失败无副作用（窗口已随缩放落位）
         onLost = (_, _) => Cleanup();

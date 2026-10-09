@@ -55,7 +55,7 @@ jobs:
     steps:
       # 出口自选（#115）：Linux 版——先测直连（腾讯云节点通常直通），失败再试代理。
       # 直连优先，避免 Windows 版硬编码本地代理地址在 Linux 上无效。
-      - name: 出口自选（直连优先，失败再试代理）
+      - name: 出口自选（直连优先，失败再试代理；整机三巡 #501）
         if: runner.environment == 'self-hosted'
         run: |
           $ErrorActionPreference = 'Continue'
@@ -71,24 +71,23 @@ jobs:
             Write-Host "  $label => $(if ($ok) { '通' } else { '失败' })"
             return $ok
           }
-          $directOk = Test-GitRoute 'git 直连' ''
-          if ($directOk) {
-            "HTTPS_PROXY=" >> $env:GITHUB_ENV; "HTTP_PROXY=" >> $env:GITHUB_ENV
-          } else {
-            $proxyUrl = $env:RUNNER_HTTPS_PROXY
-            if ($proxyUrl) {
-              $proxyOk = Test-GitRoute 'git 经代理' $proxyUrl
-              if ($proxyOk) {
-                "HTTPS_PROXY=$proxyUrl" >> $env:GITHUB_ENV; "HTTP_PROXY=$proxyUrl" >> $env:GITHUB_ENV
-              } else {
-                Write-Host '::error::git 直连与代理均不通——本机网络完全离线'
-                exit 1
-              }
-            } else {
-              Write-Host '::error::git 直连不通且未配置 RUNNER_HTTPS_PROXY'
-              exit 1
-            }
+          # #501：出口抖动呈秒~分级瞬态（并发 build 时代理过载最典型）。原版一次探测定生死，
+          # 一次失败 = 整个 build 红 + 人工 rerun。整机三巡（直连→代理×每巡，间隔 30s）吸收瞬态；
+          # 三巡全败仍显式红灯（持久出口故障须人工排查，不静默吞）。
+          $proxyUrl = $env:RUNNER_HTTPS_PROXY
+          $resolved = $null
+          foreach ($round in 1..3) {
+            Write-Host "== 第 $round/3 巡 =="
+            if (Test-GitRoute 'git 直连' '') { $resolved = ''; break }
+            if ($proxyUrl -and (Test-GitRoute 'git 经代理' $proxyUrl)) { $resolved = $proxyUrl; break }
+            if ($round -lt 3) { Write-Host "两路均不通，30s 后重巡（#501 瞬态吸收）"; Start-Sleep -Seconds 30 }
           }
+          if ($null -eq $resolved) {
+            Write-Host '::error::三巡后 git 直连与代理均不通——本机出口持续故障（非秒级抖动），排查出口/代理'
+            exit 1
+          }
+          "HTTPS_PROXY=$resolved" >> $env:GITHUB_ENV
+          "HTTP_PROXY=$resolved" >> $env:GITHUB_ENV
 
       - uses: actions/checkout@v7
 
