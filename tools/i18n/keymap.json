@@ -1930,5 +1930,6 @@
   "网关模型加载中…": "voice.model.gatewayLoading",
   "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale",
   "notes.maximize": "最大化",
-  "notes.restore": "还原"
+  "notes.restore": "还原",
+  "settings.pluginPermissions": "权限：{0}"
 }

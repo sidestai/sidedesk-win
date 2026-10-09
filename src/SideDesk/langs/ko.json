@@ -1592,6 +1592,7 @@
   "settings.pleaseSelectAData": "데이터 템플릿을 선택하세요",
   "settings.pluginDirEmpty": "플러그인 디렉터리에 플러그인이 없습니다",
   "settings.pluginManageHint": "플러그인 디렉터리의 플러그인을 관리합니다. 비활성화한 플러그인은 로드되지 않습니다",
+  "settings.pluginPermissions": "권한: {0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "이 플러그인 폴더를 제거하고 삭제",

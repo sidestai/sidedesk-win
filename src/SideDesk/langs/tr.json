@@ -1592,6 +1592,7 @@
   "settings.pleaseSelectAData": "Lütfen bir veri şablonu seçin",
   "settings.pluginDirEmpty": "Eklenti dizininde eklenti yok",
   "settings.pluginManageHint": "Eklenti dizinindeki eklentileri yönetin; kapatılanlar artık yüklenmez",
+  "settings.pluginPermissions": "İzinler: {0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "Bu eklenti klasörünü kaldır ve sil",

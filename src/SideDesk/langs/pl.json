@@ -1592,6 +1592,7 @@
   "settings.pleaseSelectAData": "Wybierz szablon danych",
   "settings.pluginDirEmpty": "Brak wtyczek w katalogu wtyczek",
   "settings.pluginManageHint": "Zarządzaj wtyczkami w katalogu wtyczek; wyłączone nie są ładowane",
+  "settings.pluginPermissions": "Uprawnienia: {0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "Odinstaluj i usuń folder tej wtyczki",

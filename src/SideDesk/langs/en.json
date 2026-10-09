@@ -1592,6 +1592,7 @@
   "settings.pleaseSelectAData": "Please select a data template",
   "settings.pluginDirEmpty": "No plugins in the plugin directory",
   "settings.pluginManageHint": "Manage plugins in the plugin directory; disabled ones are not loaded",
+  "settings.pluginPermissions": "Permissions: {0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "Uninstall and delete this plugin folder",

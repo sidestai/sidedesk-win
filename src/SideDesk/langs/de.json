@@ -1592,6 +1592,7 @@
   "settings.pleaseSelectAData": "Bitte eine Datenvorlage auswählen",
   "settings.pluginDirEmpty": "Keine Plugins im Plugin-Verzeichnis",
   "settings.pluginManageHint": "Plugins im Plugin-Verzeichnis verwalten; deaktivierte werden nicht geladen",
+  "settings.pluginPermissions": "Berechtigungen: {0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "Diesen Plugin-Ordner deinstallieren und löschen",

@@ -1592,6 +1592,7 @@
   "settings.pleaseSelectAData": "請選擇資料範本",
   "settings.pluginDirEmpty": "外掛目錄下沒有外掛",
   "settings.pluginManageHint": "管理外掛目錄下的外掛，關閉後不再載入",
+  "settings.pluginPermissions": "權限：{0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "解除安裝並刪此外掛資料夾",

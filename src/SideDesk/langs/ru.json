@@ -1592,6 +1592,7 @@
   "settings.pleaseSelectAData": "Выберите шаблон данных",
   "settings.pluginDirEmpty": "В каталоге плагинов нет плагинов",
   "settings.pluginManageHint": "Управляйте плагинами в каталоге плагинов; отключённые не загружаются",
+  "settings.pluginPermissions": "Разрешения: {0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "Удалить плагин и его папку",

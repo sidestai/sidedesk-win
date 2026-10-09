@@ -1592,6 +1592,7 @@
   "settings.pleaseSelectAData": "Seleccione una plantilla de datos",
   "settings.pluginDirEmpty": "No hay complementos en el directorio de complementos",
   "settings.pluginManageHint": "Gestione los plugins del directorio de plugins; los desactivados no se cargan",
+  "settings.pluginPermissions": "Permisos: {0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "Desinstalar y eliminar esta carpeta de complemento",
