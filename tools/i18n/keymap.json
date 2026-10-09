@@ -1928,5 +1928,7 @@
   "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix",
   "全部隐藏卡片外框": "common.hideAllModuleFrames",
   "网关模型加载中…": "voice.model.gatewayLoading",
-  "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale"
+  "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale",
+  "notes.maximize": "最大化",
+  "notes.restore": "还原"
 }

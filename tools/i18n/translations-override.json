@@ -503,7 +503,9 @@
     "aiChat.agentNoSessions": "이전 세션이 없습니다",
     "common.decline": "거절",
     "voice.model.gatewayLoading": "게이트웨이 모델 로드 중…",
-    "voice.model.gatewayStale": "게이트웨이 모델 목록을 가져오지 못했습니다. 마지막 결과를 표시합니다"
+    "voice.model.gatewayStale": "게이트웨이 모델 목록을 가져오지 못했습니다. 마지막 결과를 표시합니다",
+    "notes.maximize": "최대화",
+    "notes.restore": "복원"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1009,7 +1011,9 @@
     "aiChat.agentNoSessions": "Önceki oturum yok",
     "common.decline": "Reddet",
     "voice.model.gatewayLoading": "Ağ geçidi modelleri yükleniyor…",
-    "voice.model.gatewayStale": "Ağ geçidi model listesi alınamadı, son sonuç gösteriliyor"
+    "voice.model.gatewayStale": "Ağ geçidi model listesi alınamadı, son sonuç gösteriliyor",
+    "notes.maximize": "Büyüt",
+    "notes.restore": "Geri yükle"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1515,7 +1519,9 @@
     "aiChat.agentNoSessions": "Keine vorherigen Sitzungen",
     "common.decline": "Ablehnen",
     "voice.model.gatewayLoading": "Gateway-Modelle werden geladen…",
-    "voice.model.gatewayStale": "Gateway-Modellliste konnte nicht abgerufen werden, letztes Ergebnis wird angezeigt"
+    "voice.model.gatewayStale": "Gateway-Modellliste konnte nicht abgerufen werden, letztes Ergebnis wird angezeigt",
+    "notes.maximize": "Maximieren",
+    "notes.restore": "Wiederherstellen"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2021,7 +2027,9 @@
     "aiChat.agentNoSessions": "Нет предыдущих сессий",
     "common.decline": "Отклонить",
     "voice.model.gatewayLoading": "Загрузка моделей шлюза…",
-    "voice.model.gatewayStale": "Не удалось получить список моделей шлюза, показан последний результат"
+    "voice.model.gatewayStale": "Не удалось получить список моделей шлюза, показан последний результат",
+    "notes.maximize": "Развернуть",
+    "notes.restore": "Восстановить"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2527,7 +2535,9 @@
     "aiChat.agentNoSessions": "Nessuna sessione precedente",
     "common.decline": "Rifiuta",
     "voice.model.gatewayLoading": "Caricamento modelli del gateway…",
-    "voice.model.gatewayStale": "Impossibile ottenere l'elenco dei modelli del gateway, viene mostrato l'ultimo risultato"
+    "voice.model.gatewayStale": "Impossibile ottenere l'elenco dei modelli del gateway, viene mostrato l'ultimo risultato",
+    "notes.maximize": "Ingrandisci",
+    "notes.restore": "Ripristina"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3032,7 +3042,9 @@
     "aiChat.agentNoSessions": "無歷史工作階段",
     "common.decline": "謝絕",
     "voice.model.gatewayLoading": "網關模型載入中…",
-    "voice.model.gatewayStale": "網關模型清單取得失敗，顯示上次結果"
+    "voice.model.gatewayStale": "網關模型清單取得失敗，顯示上次結果",
+    "notes.maximize": "最大化",
+    "notes.restore": "還原"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3538,7 +3550,9 @@
     "aiChat.agentNoSessions": "過去のセッションはありません",
     "common.decline": "辞退",
     "voice.model.gatewayLoading": "ゲートウェイモデル読み込み中…",
-    "voice.model.gatewayStale": "ゲートウェイモデル一覧の取得に失敗しました。前回の結果を表示します"
+    "voice.model.gatewayStale": "ゲートウェイモデル一覧の取得に失敗しました。前回の結果を表示します",
+    "notes.maximize": "最大化",
+    "notes.restore": "元に戻す"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4044,7 +4058,9 @@
     "aiChat.agentNoSessions": "Sem sessões anteriores",
     "common.decline": "Recusar",
     "voice.model.gatewayLoading": "Carregando modelos do gateway…",
-    "voice.model.gatewayStale": "Falha ao obter a lista de modelos do gateway, exibindo o último resultado"
+    "voice.model.gatewayStale": "Falha ao obter a lista de modelos do gateway, exibindo o último resultado",
+    "notes.maximize": "Maximizar",
+    "notes.restore": "Restaurar"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4550,7 +4566,9 @@
     "aiChat.agentNoSessions": "Aucune session précédente",
     "common.decline": "Refuser",
     "voice.model.gatewayLoading": "Chargement des modèles de la passerelle…",
-    "voice.model.gatewayStale": "Échec de la récupération de la liste des modèles de la passerelle, dernier résultat affiché"
+    "voice.model.gatewayStale": "Échec de la récupération de la liste des modèles de la passerelle, dernier résultat affiché",
+    "notes.maximize": "Agrandir",
+    "notes.restore": "Restaurer"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5056,7 +5074,9 @@
     "aiChat.agentNoSessions": "Sin sesiones anteriores",
     "common.decline": "Rechazar",
     "voice.model.gatewayLoading": "Cargando modelos de la pasarela…",
-    "voice.model.gatewayStale": "No se pudo obtener la lista de modelos de la pasarela, se muestra el último resultado"
+    "voice.model.gatewayStale": "No se pudo obtener la lista de modelos de la pasarela, se muestra el último resultado",
+    "notes.maximize": "Maximizar",
+    "notes.restore": "Restaurar"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5562,7 +5582,9 @@
     "aiChat.agentNoSessions": "Brak wcześniejszych sesji",
     "common.decline": "Odrzuć",
     "voice.model.gatewayLoading": "Ładowanie modeli bramki…",
-    "voice.model.gatewayStale": "Nie udało się pobrać listy modeli bramki, pokazuję ostatni wynik"
+    "voice.model.gatewayStale": "Nie udało się pobrać listy modeli bramki, pokazuję ostatni wynik",
+    "notes.maximize": "Maksymalizuj",
+    "notes.restore": "Przywróć"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }
