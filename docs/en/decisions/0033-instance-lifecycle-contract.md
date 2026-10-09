@@ -10,7 +10,7 @@ On `dev`, the sidebar would appear and vanish again, and within about five minut
 exit code `4294967295 (0xffffffff)`. That value is `TerminateProcess(-1)` — the product of `Process.Kill()`,
 not a crash code (.NET unhandled exceptions report `0xE0434352`; access violations report `0xC0000005`).
 The only path in the codebase that kills `SideDesk.exe` itself is startup reclaim in
-`src/SideDesk/App.InstanceCleanup.cs`: every launch reclaims other processes with the same name.
+`src/SideDesk/StaleInstanceReclaimer.cs`: every launch reclaims other processes with the same name.
 
 The race needs two individually reasonable mechanisms to collide:
 
@@ -32,7 +32,7 @@ The race needs two individually reasonable mechanisms to collide:
 
 When render recovery launches a new instance it passes the old instance's PID:
 `--render-recovery-pid=<pid>` (`src/SideDesk/App.RenderRecovery.cs`). Startup reclaim branches on it
-(`src/SideDesk/App.InstanceCleanup.cs`):
+(`src/SideDesk/StaleInstanceReclaimer.cs`):
 
 - handshake PID matches → wait for it to exit on its own (up to 5s), and on success **keep its exit code 0**;
 - any other instance → grant a 2s graceful-exit window, and only terminate after that.
@@ -79,4 +79,4 @@ live inside untestable IO procedures.
 - When render failures persist, the chain converges within 600s/6 restarts and leaves ERROR-level evidence
   instead of looping forever.
 - Giant-class budget: splitting this block out of `src/SideDesk/App.xaml.cs` reduces the main file's line
-  count (ADR-0011, shrink-only).
+  count, but keeping this block as an `App` partial still counts toward the class-aggregate ratchet (#382: a partial is not a split) — so the reclaim duty lives outside the `App` class in `StaleInstanceReclaimer`, which is why it is not an `App.*.cs` shard (ADR-0011, shrink-only).

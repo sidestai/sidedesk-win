@@ -161,7 +161,7 @@ namespace SideDesk
             // 清理残留 AppBar：回收其他 SideDesk 实例（test-mode 跳过——可能误杀真实实例）。
             // 渲染恢复自重启链经 --render-recovery-pid 传入旧实例 PID，先等其自行退出再判残留（#532）
             if (!Framework.RuntimeMode.IsTestMode)
-                CleanupStaleAppBar(ParseRenderRecoveryPid(e.Args));
+                StaleInstanceReclaimer.Reclaim(StaleInstanceReclaimer.ParseRenderRecoveryPid(e.Args), () => ResetWorkArea());
 
             // 加载上次保存的设置
             AppSettings = Settings.Load();

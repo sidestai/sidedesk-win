@@ -9,7 +9,7 @@
 dev 上出现「侧栏刚出现又消失、约 5 分钟内进程以退出码 `4294967295 (0xffffffff)` 结束」。该退出码是
 `TerminateProcess(-1)` 的值，即 `Process.Kill()` 的产物——不是崩溃码（.NET 未处理异常为 `0xE0434352`，
 访问违例为 `0xC0000005`）。全库对 `SideDesk.exe` 自身唯一的 Kill 路径是启动期的
-`src/SideDesk/App.InstanceCleanup.cs`：每次启动都会回收其他同名进程。
+`src/SideDesk/StaleInstanceReclaimer.cs`：每次启动都会回收其他同名进程。
 
 两个各自合理的机制相撞才产生该竞态：
 
@@ -28,7 +28,7 @@ dev 上出现「侧栏刚出现又消失、约 5 分钟内进程以退出码 `42
 
 渲染恢复拉起新实例时，命令行带上旧实例 PID：`--render-recovery-pid=<pid>`
 （`src/SideDesk/App.RenderRecovery.cs`）。启动期回收据此分流
-（`src/SideDesk/App.InstanceCleanup.cs`）：
+（`src/SideDesk/StaleInstanceReclaimer.cs`）：
 
 - 命中握手 PID → 等待其自行退出（上限 5s），成功则**保留其退出码 0**；
 - 其余实例 → 给 2s 优雅退出宽限，超时才判定为残留并终止。
@@ -67,4 +67,4 @@ dev 上出现「侧栏刚出现又消失、约 5 分钟内进程以退出码 `42
 
 - 渲染恢复重启链中旧实例以退出码 0 结束；手工/自启重复拉起不再瞬间杀死运行中的实例。
 - 渲染持续失败时，重启链在 600s/6 次内收敛并留下 ERROR 级证据，不死循环。
-- 巨类口径：本块自 `src/SideDesk/App.xaml.cs` 拆出后主文件行数下降（ADR-0011 只减不增）。
+- 巨类口径：本块自 `src/SideDesk/App.xaml.cs` 拆出后主文件行数下降，但把它做成 `App` 的 partial 仍计入「类聚合行数」棘轮（#382 明示「拆成 partial 不算拆」）——故回收职责落在 `App` 类之外的 `StaleInstanceReclaimer`，这也解释了它为何不是 `App.*.cs` 分片。

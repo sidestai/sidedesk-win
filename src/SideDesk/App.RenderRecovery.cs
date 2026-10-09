@@ -88,7 +88,7 @@ public partial class App
                 "render thread failure (UCEERR_RENDERTHREADFAILURE) — WPF render thread unrecoverable in-process; restarting to restore sidebar");
 
             // 先注销 AppBar + 恢复工作区（渲染线程已死，勿触碰 WPF 窗口对象，仅走 Win32 注销），
-            // 避免退出后工作区残留 band；新进程启动时的 CleanupStaleAppBar 再兜底一次。
+            // 避免退出后工作区残留 band；新进程启动时的 StaleInstanceReclaimer 再兜底一次。
             try
             {
                 Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
