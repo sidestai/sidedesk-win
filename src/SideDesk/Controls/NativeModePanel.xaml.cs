@@ -705,23 +705,7 @@ namespace SideDesk.Controls
             return module;
         }
 
-        /// <summary>构建「置顶显示」可勾选菜单项：勾选后卡片固定渲染在滚动区上方的置顶区，压缩滚动区高度</summary>
-        private MenuItem BuildPinMenuItem(PanelItem item)
-        {
-            var mi = new MenuItem
-            {
-                Header = Framework.Lang.T("nativePanel.pinOnTop"),
-                IsCheckable = true,
-                IsChecked = item.IsPinned
-            };
-            mi.Click += (s, e) =>
-            {
-                item.IsPinned = mi.IsChecked;
-                _configManager?.Save();
-                RenderPanels();
-            };
-            return mi;
-        }
+
 
         /// <summary>
         /// 将卡片内容包入可约束高度的 ScrollViewer：
@@ -1500,13 +1484,7 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        /// <summary>构建“卡片设置”菜单项</summary>
-        private MenuItem BuildSettingsMenuItem(PanelItem item, string defaultTitle)
-        {
-            var mi = new MenuItem { Header = Framework.Lang.T("common.moduleSettings") };
-            mi.Click += (s, e) => ShowPanelSettingsDialog(item, defaultTitle);
-            return mi;
-        }
+
 
         /// <summary>复制分组：深拷贝分组及其子面板，插入到原分组后方</summary>
         private void DuplicateGroup(PanelItem item)
@@ -1956,7 +1934,6 @@ namespace SideDesk.Controls
                 RenderPanels();
             };
             lightMenu.Items.Add(delLightMi);
-            lightMenu.Items.Add(new Separator());
             var editMi = new MenuItem { Header = Framework.Lang.T("nativePanel.setSignalLight") };
             editMi.Click += (_, _) =>
             {
@@ -1964,6 +1941,13 @@ namespace SideDesk.Controls
                 if (owner != null) ShowSignalLightEditDialog(owner);
             };
             lightMenu.Items.Add(editMi);
+            // ― + 卡片视觉快捷（#470 统一形状）
+            lightMenu.Items.Add(new Separator());
+            if (FindSignalLightOwner(light) is { } lightOwner)
+            {
+                lightMenu.Items.Add(BuildHideFrameMenuItem(lightOwner));
+                lightMenu.Items.Add(BuildPinMenuItem(lightOwner));
+            }
             shape.ContextMenu = lightMenu;
         }
 

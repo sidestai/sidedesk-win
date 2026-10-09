@@ -70,23 +70,13 @@ public partial class NativeModePanel
     private void WireStickyRow(PanelItem item, StickyNote note, FrameworkElement row, Button delete)
     {
         var noteMenu = new ContextMenu();
-        var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("common.deleteStickyNote") };
+        var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("common.delete") };
         deleteNoteItem.Click += (_, _) => RemoveStickyNote(item, note);
         noteMenu.Items.Add(deleteNoteItem);
-
-        var noteHideMi = new MenuItem
-        {
-            Header = Framework.Lang.T("common.hideModuleFrame"),
-            IsCheckable = true,
-            IsChecked = item.HideFrame
-        };
-        noteHideMi.Click += (_, _) =>
-        {
-            item.HideFrame = noteHideMi.IsChecked;
-            CardCtx.ConfigManager?.Save();
-            RenderPanels();
-        };
-        noteMenu.Items.Add(noteHideMi);
+        // ― + 卡片视觉快捷（#470 统一形状）
+        noteMenu.Items.Add(new Separator());
+        noteMenu.Items.Add(BuildHideFrameMenuItem(item));
+        noteMenu.Items.Add(BuildPinMenuItem(item));
         row.ContextMenu = noteMenu;
 
         // 点整行 = 切换黄色桌面便签的显隐（issue #300 交互调整：不再打开深色编辑浮窗，

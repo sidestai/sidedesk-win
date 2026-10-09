@@ -5563,5 +5563,6 @@
     "common.decline": "Odrzuć",
     "voice.model.gatewayLoading": "Ładowanie modeli bramki…",
     "voice.model.gatewayStale": "Nie udało się pobrać listy modeli bramki, pokazuję ostatni wynik"
-  }
+  },
+  "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }
