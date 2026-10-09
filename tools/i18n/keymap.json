@@ -1929,14 +1929,14 @@
   "全部隐藏卡片外框": "common.hideAllModuleFrames",
   "网关模型加载中…": "voice.model.gatewayLoading",
   "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale",
-  "notes.maximize": "最大化",
-  "notes.restore": "还原",
-  "agent.task.cancel": "取消任务",
-  "cloudDrive.unauthorize": "解除授权",
-  "cloudDrive.unauthorizeHint": "清除本地授权令牌，回未授权状态",
-  "cloudDrive.unauthorizeConfirm": "解除后将清除本地授权令牌，重新访问百度网盘需再次授权。确定解除？",
   "自动拉起隐藏浏览器": "settings.autoLaunchHiddenBrowser",
   "网络请求日志": "settings.diagnosticsHttpLog",
   "记录 HTTP 请求/响应到 http.log，便于排查（默认开启）": "settings.diagnosticsHttpLogHint",
-  "WebSocket 客户端": "settings.diagnosticsWsClients"
+  "WebSocket 客户端": "settings.diagnosticsWsClients",
+  "最大化": "notes.maximize",
+  "还原": "notes.restore",
+  "取消任务": "agent.task.cancel",
+  "解除授权": "cloudDrive.unauthorize",
+  "清除本地授权令牌，回未授权状态": "cloudDrive.unauthorizeHint",
+  "解除后将清除本地授权令牌，重新访问百度网盘需再次授权。确定解除？": "cloudDrive.unauthorizeConfirm"
 }
