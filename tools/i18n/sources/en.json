@@ -1837,5 +1837,11 @@
   "agent.task.cancel": "Cancel task",
   "cloudDrive.unauthorize": "Revoke authorization",
   "cloudDrive.unauthorizeHint": "Clear the local token and return to unauthorized state",
-  "cloudDrive.unauthorizeConfirm": "This clears the local token; you will need to authorize again to access Baidu Pan. Revoke now?"
+  "cloudDrive.unauthorizeConfirm": "This clears the local token; you will need to authorize again to access Baidu Pan. Revoke now?",
+  "清空记忆": "Clear memory",
+  "将删除全部本地 AI 记忆（不可撤销）。确定清空？": "This deletes all local AI memory (irreversible). Clear now?",
+  "已清空 {0} 条记忆文档": "Cleared {0} memory documents",
+  "便签内容会自动沉淀进本地记忆库（memory.db），供 AI 对话与语音问答召回。": "Sticky note content is ingested into the local memory store (memory.db) and recalled by AI chat and voice Q&A.",
+  "文档 {0} · 分块 {1}": "{0} documents · {1} chunks",
+  "AI 记忆": "AI memory"
 }
