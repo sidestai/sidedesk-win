@@ -30,11 +30,11 @@ export function parsePiEvent(line: string): SessionEvent | null {
     const ev = root["assistantMessageEvent"] as Record<string, unknown> | undefined;
     const evType = ev?.["type"];
     if (evType === "text_delta") {
-      const delta = ev["delta"];
+      const delta = ev?.["delta"];
       return typeof delta === "string" && delta.length > 0 ? { kind: "text_delta", arg: delta } : null;
     }
     if (evType === "thinking_delta") {
-      const delta = ev["delta"];
+      const delta = ev?.["delta"];
       return typeof delta === "string" && delta.length > 0 ? { kind: "thinking", arg: delta } : null;
     }
     return null;
