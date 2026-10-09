@@ -1929,7 +1929,6 @@
   "全部隐藏卡片外框": "common.hideAllModuleFrames",
   "网关模型加载中…": "voice.model.gatewayLoading",
   "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale",
-  "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale",
   "已取消本次回合（新消息将开启新会话）": "aiChat.agentCancelled",
   "完成（{0}s · {1} 回合）": "aiChat.agentTurnDone"
 }
