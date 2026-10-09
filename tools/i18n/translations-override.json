@@ -501,7 +501,9 @@
     "aiChat.agentPermissionReject": "거부",
     "aiChat.agentSessions": "세션 목록",
     "aiChat.agentNoSessions": "이전 세션이 없습니다",
-    "common.decline": "거절"
+    "common.decline": "거절",
+    "voice.model.gatewayLoading": "게이트웨이 모델 로드 중…",
+    "voice.model.gatewayStale": "게이트웨이 모델 목록을 가져오지 못했습니다. 마지막 결과를 표시합니다"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1005,7 +1007,9 @@
     "aiChat.agentPermissionReject": "Reddet",
     "aiChat.agentSessions": "Oturum listesi",
     "aiChat.agentNoSessions": "Önceki oturum yok",
-    "common.decline": "Reddet"
+    "common.decline": "Reddet",
+    "voice.model.gatewayLoading": "Ağ geçidi modelleri yükleniyor…",
+    "voice.model.gatewayStale": "Ağ geçidi model listesi alınamadı, son sonuç gösteriliyor"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1509,7 +1513,9 @@
     "aiChat.agentPermissionReject": "Ablehnen",
     "aiChat.agentSessions": "Sitzungsliste",
     "aiChat.agentNoSessions": "Keine vorherigen Sitzungen",
-    "common.decline": "Ablehnen"
+    "common.decline": "Ablehnen",
+    "voice.model.gatewayLoading": "Gateway-Modelle werden geladen…",
+    "voice.model.gatewayStale": "Gateway-Modellliste konnte nicht abgerufen werden, letztes Ergebnis wird angezeigt"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2013,7 +2019,9 @@
     "aiChat.agentPermissionReject": "Отклонить",
     "aiChat.agentSessions": "Список сессий",
     "aiChat.agentNoSessions": "Нет предыдущих сессий",
-    "common.decline": "Отклонить"
+    "common.decline": "Отклонить",
+    "voice.model.gatewayLoading": "Загрузка моделей шлюза…",
+    "voice.model.gatewayStale": "Не удалось получить список моделей шлюза, показан последний результат"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2517,7 +2525,9 @@
     "aiChat.agentPermissionReject": "Rifiuta",
     "aiChat.agentSessions": "Elenco sessioni",
     "aiChat.agentNoSessions": "Nessuna sessione precedente",
-    "common.decline": "Rifiuta"
+    "common.decline": "Rifiuta",
+    "voice.model.gatewayLoading": "Caricamento modelli del gateway…",
+    "voice.model.gatewayStale": "Impossibile ottenere l'elenco dei modelli del gateway, viene mostrato l'ultimo risultato"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3020,7 +3030,9 @@
     "aiChat.agentPermissionReject": "拒絕",
     "aiChat.agentSessions": "工作階段列表",
     "aiChat.agentNoSessions": "無歷史工作階段",
-    "common.decline": "謝絕"
+    "common.decline": "謝絕",
+    "voice.model.gatewayLoading": "網關模型載入中…",
+    "voice.model.gatewayStale": "網關模型清單取得失敗，顯示上次結果"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3524,7 +3536,9 @@
     "aiChat.agentPermissionReject": "拒否",
     "aiChat.agentSessions": "セッション一覧",
     "aiChat.agentNoSessions": "過去のセッションはありません",
-    "common.decline": "辞退"
+    "common.decline": "辞退",
+    "voice.model.gatewayLoading": "ゲートウェイモデル読み込み中…",
+    "voice.model.gatewayStale": "ゲートウェイモデル一覧の取得に失敗しました。前回の結果を表示します"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4028,7 +4042,9 @@
     "aiChat.agentPermissionReject": "Rejeitar",
     "aiChat.agentSessions": "Lista de sessões",
     "aiChat.agentNoSessions": "Sem sessões anteriores",
-    "common.decline": "Recusar"
+    "common.decline": "Recusar",
+    "voice.model.gatewayLoading": "Carregando modelos do gateway…",
+    "voice.model.gatewayStale": "Falha ao obter a lista de modelos do gateway, exibindo o último resultado"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4532,7 +4548,9 @@
     "aiChat.agentPermissionReject": "Refuser",
     "aiChat.agentSessions": "Liste des sessions",
     "aiChat.agentNoSessions": "Aucune session précédente",
-    "common.decline": "Refuser"
+    "common.decline": "Refuser",
+    "voice.model.gatewayLoading": "Chargement des modèles de la passerelle…",
+    "voice.model.gatewayStale": "Échec de la récupération de la liste des modèles de la passerelle, dernier résultat affiché"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5036,7 +5054,9 @@
     "aiChat.agentPermissionReject": "Rechazar",
     "aiChat.agentSessions": "Lista de sesiones",
     "aiChat.agentNoSessions": "Sin sesiones anteriores",
-    "common.decline": "Rechazar"
+    "common.decline": "Rechazar",
+    "voice.model.gatewayLoading": "Cargando modelos de la pasarela…",
+    "voice.model.gatewayStale": "No se pudo obtener la lista de modelos de la pasarela, se muestra el último resultado"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5540,6 +5560,8 @@
     "aiChat.agentPermissionReject": "Odrzuć",
     "aiChat.agentSessions": "Lista sesji",
     "aiChat.agentNoSessions": "Brak wcześniejszych sesji",
-    "common.decline": "Odrzuć"
+    "common.decline": "Odrzuć",
+    "voice.model.gatewayLoading": "Ładowanie modeli bramki…",
+    "voice.model.gatewayStale": "Nie udało się pobrać listy modeli bramki, pokazuję ostatni wynik"
   }
 }

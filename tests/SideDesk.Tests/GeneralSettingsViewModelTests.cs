@@ -200,6 +200,34 @@ public class GeneralSettingsViewModelTests
     }
 
     [Fact]
+    public void AI模式_含dsh选项且切换落盘()
+    {
+        var f = new Fixture();
+        var vm = f.Build();
+
+        // #494：第四项「DeepSeek 助手」（复用 nativePanel.dsh 文案），前三项次序不变
+        var dsh = Assert.Single(vm.AiModeOptions, o => o.Tag == "dsh");
+        Assert.Equal(T("nativePanel.dsh"), dsh.Label);
+        Assert.Equal(3, vm.AiModeOptions.IndexOf(dsh));
+
+        vm.AiModeIndex = 3;                          // dsh
+
+        Assert.Contains("aiMode:dsh", f.Seam.Calls);
+        Assert.Contains("save", f.Seam.Calls);
+    }
+
+    [Fact]
+    public void AI模式_dsh初值映射到下拉()
+    {
+        var f = new Fixture();
+        f.Seam.AiMode = "dsh";
+        var vm = f.Build();
+
+        Assert.Equal(3, vm.AiModeIndex);
+        Assert.Equal("dsh", vm.AiModeOptions[vm.AiModeIndex].Tag);
+    }
+
+    [Fact]
     public void 虚拟桌面开关_不可用时拦回并提示()
     {
         var f = new Fixture();

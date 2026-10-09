@@ -5189,9 +5189,9 @@ namespace SideDesk.Controls
         private void AIChatButton_Click(object sender, RoutedEventArgs e)
         {
             var app = (App)Application.Current;
-            var mode = app.AppSettings.AIChatMode ?? "web";
+            var mode = app.AppSettings.AIChatMode ?? "dsh";
+            if (SideDesk.Services.Modules.DshAiChatLauncher.TryTakeOver(mode)) return;   // dsh 模式（#494）：AI 按钮接管为呼出 DeepSeek DSH
             bool loggedIn = !string.IsNullOrEmpty(app.AppSettings.AccountToken);
-
             // 默认网页版（未登录/未注册也直接打开）；auto：已登录用网页版，未登录用本地化；也可手动强制指定本地化（保护隐私）
             bool useWeb = mode == "web" || (mode == "auto" && loggedIn);
 

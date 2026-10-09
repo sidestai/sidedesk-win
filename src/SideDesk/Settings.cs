@@ -132,8 +132,8 @@ namespace SideDesk
         /// <summary>是否开启 MCP Server（HTTP/SSE，端口 19192）</summary>
         public bool EnableMcpServer { get; set; } = false;
 
-        /// <summary>AI 对话模式："web" = 网页版（默认，未登录也可打开），"client" = 本地化（完全本机运行保护隐私），"auto" = 已登录用网页版/未登录用本地化</summary>
-        public string AIChatMode { get; set; } = "web";
+        /// <summary>AI 对话模式："dsh" = DeepSeek DSH 桌面版（默认，#494：AI 助手按钮经深链呼出/聚焦，未装时提示），"web" = 网页版（未登录也可打开），"client" = 本地化（完全本机运行保护隐私），"auto" = 已登录用网页版/未登录用本地化</summary>
+        public string AIChatMode { get; set; } = "dsh";
 
         /// <summary>Agent 模式默认引擎（#363）：gateway 引擎 id（claude 等）；空 = 未选择，对话框里首次选择后记住</summary>
         public string AgentEngine { get; set; } = "";

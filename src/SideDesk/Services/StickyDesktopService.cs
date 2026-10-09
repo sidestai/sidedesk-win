@@ -48,13 +48,43 @@ public static partial class StickyDesktopService
     /// <summary>该便签的桌面悬浮窗是否已打开。</summary>
     public static bool IsOpen(string noteId) => _open.ContainsKey(noteId);
 
+    /// <summary>当前获得焦点的桌面便签悬浮窗对应的便签 Id（无焦点便签窗时为 null）。侧栏据此给对应行画「选中/焦点」圈（#480）。</summary>
+    public static string? ActiveNoteId { get; private set; }
+
+    /// <summary>当前焦点便签窗切换（获得/失去焦点、开/关）时触发；供侧栏便签行刷新选中圈（在 UI 线程）。</summary>
+    public static event Action? ActiveChanged;
+
+    /// <summary>把某便签的桌面悬浮窗激活到前台（用户从侧栏点开时用，使其成为「当前焦点便签」）。</summary>
+    public static void Activate(string noteId)
+    {
+        if (_open.TryGetValue(noteId, out var e)) { try { e.Window.Activate(); } catch { } }   // 静默: 激活失败不影响打开主流程，用户仍可手动点窗
+    }
+
+    // 记录当前焦点便签，变化时通知侧栏刷新选中圈（在 UI 线程调用）
+    private static void SetActive(string? id)
+    {
+        if (ActiveNoteId == id) return;
+        ActiveNoteId = id;
+        try { ActiveChanged?.Invoke(); } catch { }   // 静默: 侧栏选中圈刷新失败不影响窗口主流程
+    }
+
+    /// <summary>某便签桌面悬浮窗显示/隐藏时触发（noteId, 是否显示）；供侧栏便签行即时刷新高亮背景（在 UI 线程，#490：高亮＝窗口是否显示，与 Pinned 解耦）。</summary>
+    public static event Action<string, bool>? ShownChanged;
+
+    // 通知侧栏刷新高亮背景（在 UI 线程调用；节点局部重绘，不走整卡重绘）
+    private static void NotifyShown(string id, bool shown)
+    {
+        try { ShownChanged?.Invoke(id, shown); } catch { }   // 静默: 侧栏高亮刷新失败不影响窗口主流程
+    }
+
     /// <summary>
     /// 打开（或刷新）某条便签的桌面悬浮窗。幂等：已开则更新回调并同步内容，不重建窗口。
     /// </summary>
     /// <param name="note">目标便签（其 <see cref="StickyNote.Pinned"/>/几何字段由本服务读写）</param>
     /// <param name="persist">落盘回调（内容/几何变化后调用，宿主负责 ConfigManager.Save）</param>
     /// <param name="unpinned">用户在窗内点 ✕ 关窗时回调（宿主据此把 Pinned 置回 false 并刷新卡片）</param>
-    public static void Open(StickyNote note, Action persist, Action unpinned)
+    /// <param name="activate">是否把该窗激活到前台成为「当前焦点便签」（用户从侧栏点开为 true；启动恢复批量重放为 false，不抢焦点）</param>
+    public static void Open(StickyNote note, Action persist, Action unpinned, bool activate = false)
     {
         if (note == null) return;
         if (_open.TryGetValue(note.Id, out var exist))
@@ -72,9 +102,12 @@ public static partial class StickyDesktopService
                 exist.SuppressText = false;
                 UpdateTitle(exist);          // 内容在他处被改 → 同步刷新顶栏标题
             }
+            if (activate) Activate(note.Id);   // 已开着也把它带到前台，成为当前焦点便签
             return;
         }
         Build(note, persist, unpinned);
+        NotifyShown(note.Id, true);    // 新窗口已显示 → 侧栏点亮该行高亮（#490：高亮＝显示态）
+        if (activate) Activate(note.Id);
     }
 
     /// <summary>静默关闭某便签的桌面悬浮窗（宿主主动取消钉选时用；不回调 <c>unpinned</c>，状态由宿主自己维护）。</summary>
@@ -83,6 +116,8 @@ public static partial class StickyDesktopService
         if (!_open.TryGetValue(noteId, out var e)) return;
         e.SaveTimer?.Stop();
         _open.Remove(noteId);          // 先摘除：Closed 回调据此判定为「静默关闭」，不再回通知宿主
+        if (ActiveNoteId == noteId) SetActive(null);   // 关窗即失去焦点：清当前焦点便签（侧栏撤选中圈）
+        NotifyShown(noteId, false);   // 窗口已隐藏 → 侧栏撤掉该行高亮（#490）
         try { e.Window.Close(); } catch { }
     }
 
@@ -90,9 +125,6 @@ public static partial class StickyDesktopService
     public static void CloseAll()
     {
         foreach (var id in new List<string>(_open.Keys)) Close(id);
-        HideGuides();                              // 收起磁吸参考线覆盖层
-        try { _guideWin?.Close(); } catch { }      // 静默: 退出兼底，覆盖窗关闭失败不影响主流程
-        _guideWin = null; _guideCanvas = null;
     }
 
     // ------------------------------------------------------------------
@@ -172,12 +204,13 @@ public static partial class StickyDesktopService
         var searchBtn = BuildIconButton("search", Framework.Lang.T("common.search"), (_, _) => editor.SearchVisible = !editor.SearchVisible);
         var toolsBtn = BuildIconButton("tools", Framework.Lang.T("common.tools"), (_, _) => editor.ToolbarVisible = !editor.ToolbarVisible);
         Button pinBtn = null!;   // 先声明再赋值：初始化 lambda 需引用自身切换视觉（CS0841 规避）
-        pinBtn = BuildIconButton("pin", Framework.Lang.T("common.unpin"), (_, _) =>
+        pinBtn = BuildIconButton("pin", Framework.Lang.T(note.Pinned ? "common.unpin" : "common.pin"), (_, _) =>
         {
-            win.Topmost = !win.Topmost;                 // 图钉＝切换置顶（不关窗）；✕ 才取消钉选并关窗
-            UpdatePinVisual(pinBtn, win.Topmost);
+            note.Pinned = !note.Pinned;                 // 图钉＝切换钉选态（#482/#486）：落盘 + 决定重启恢复；不改窗口显隐，故不动侧栏高亮（高亮＝显示态，#490）
+            UpdatePinVisual(pinBtn, note.Pinned);
+            try { persist?.Invoke(); } catch { }        // 静默: 落盘失败不打断交互，下次编辑/关窗会重试
         });
-        UpdatePinVisual(pinBtn, win.Topmost);
+        UpdatePinVisual(pinBtn, note.Pinned);
         var closeBtn = BuildCloseButton();
         closeBtn.Click += (_, _) => { try { win.Close(); } catch { } };   // Closed 回调负责通知宿主取消钉选
         buttons.Children.Add(searchBtn);
@@ -216,12 +249,17 @@ public static partial class StickyDesktopService
         };
         win.LocationChanged += (_, _) => { entry.Note.PinLeft = win.Left; entry.Note.PinTop = win.Top; ScheduleSave(entry); };
         win.SizeChanged += (_, _) => { entry.Note.PinWidth = win.Width; entry.Note.PinHeight = win.Height; ScheduleSave(entry); };
+        // 当前焦点便签（#480）：本窗获得焦点 → 记为活动便签（侧栏对应行画选中圈）；失去焦点 → 若正是它则清空
+        win.Activated += (_, _) => SetActive(id);
+        win.Deactivated += (_, _) => { if (ActiveNoteId == id) SetActive(null); };
         win.Closed += (_, _) =>
         {
             if (!_open.TryGetValue(id, out var e2)) return;   // 已被 Close() 静默摘除 → 宿主已知晓，不重复通知
             e2.SaveTimer?.Stop();
             _open.Remove(id);
-            try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 → 取消钉选
+            if (ActiveNoteId == id) SetActive(null);          // 用户点 ✕ / Alt+F4 关窗 → 清当前焦点便签
+            NotifyShown(id, false);                           // 窗口已隐藏 → 侧栏撤掉该行高亮（#490）
+            try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 关窗 → 通知宿主（记 DeskClosed、不改钉选态，#486）
         };
 
         try { win.Show(); } catch (Exception ex) { Framework.RuntimeLog.Debug("StickyDesktop", $"打开桌面便签失败: {ex.Message}"); }
@@ -285,11 +323,11 @@ public static partial class StickyDesktopService
         return string.IsNullOrWhiteSpace(line) ? fallback : line;
     }
 
-    /// <summary>刷新图钉按钮视觉：置顶＝实色，取消置顶＝半透明；tooltip 随之切换。</summary>
-    private static void UpdatePinVisual(Button pinBtn, bool topmost)
+    /// <summary>刷新图钉按钮视觉：已钉选＝实色，未钉选＝半透明；tooltip 随之切换（#482 图钉＝钉选开关）。</summary>
+    private static void UpdatePinVisual(Button pinBtn, bool pinned)
     {
-        if (pinBtn.Content is System.Windows.Shapes.Path icon) icon.Opacity = topmost ? 1.0 : 0.4;
-        pinBtn.ToolTip = Framework.Lang.T(topmost ? "common.unpin" : "common.pin");
+        if (pinBtn.Content is System.Windows.Shapes.Path icon) icon.Opacity = pinned ? 1.0 : 0.4;
+        pinBtn.ToolTip = Framework.Lang.T(pinned ? "common.unpin" : "common.pin");
     }
 
     /// <summary>沿可视树上溯，判断事件源是否落在某个 Button 内（顶栏拖动时据此跳过按钮）。</summary>

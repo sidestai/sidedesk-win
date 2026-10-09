@@ -1930,5 +1930,7 @@
   "，提前{0}分钟": "nativePanel.minutesEarly",
   "，提前{0}分钟提醒": "nativePanel.remindMinutesEarly",
   "；已登录，当前优先使用账号云端清单": "settings.mcpLoggedInStatusSuffix",
-  "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix"
+  "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix",
+  "网关模型加载中…": "voice.model.gatewayLoading",
+  "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale"
 }

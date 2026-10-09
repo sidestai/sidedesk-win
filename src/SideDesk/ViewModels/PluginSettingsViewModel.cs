@@ -95,6 +95,12 @@ public interface IPluginAdminSeam
     /// <summary>从禁用表移除（删除插件时顺带清理）</summary>
     void ForgetDisabled(string id);
 
+    /// <summary>
+    /// 删除插件全部数据（ADR-0032 卸载删文件语义）：per-plugin .db + 旧 JSON 数据文件。
+    /// 只在「删除插件」时调用——重装同 ID（PluginInstallPipeline）保留数据是 feature。
+    /// </summary>
+    void DeletePluginData(string id);
+
     /// <summary>删除插件目录；失败时返回错误消息供提示</summary>
     (bool Ok, string? Error) DeleteFolder(string directory);
 
@@ -140,6 +146,12 @@ public sealed class PluginAdminSeam : IPluginAdminSeam
     {
         if (!AppSettings.DisabledPlugins.Remove(id)) return;
         AppSettings.Save();
+    }
+
+    public void DeletePluginData(string id)
+    {
+        PluginDatabaseService.DeleteDatabase(id);
+        HtmlPluginDataStore.DeleteFile(id);
     }
 
     public (bool Ok, string? Error) DeleteFolder(string directory)
@@ -290,6 +302,8 @@ public sealed class PluginSettingsViewModel : ViewModelBase
 
         _seam.Unload(row.Id);
         _seam.ForgetDisabled(row.Id);
+        // ADR-0032：卸载删文件——数据随插件目录一起消失（此前只删目录，数据残留）
+        _seam.DeletePluginData(row.Id);
 
         var directory = row.Config.SourceDirectory;
         if (!string.IsNullOrEmpty(directory))
