@@ -276,7 +276,7 @@ const server = createServer(async (req, res) => {
       const body = JSON.parse((await readBody(req)) || "{}") as {
         text?: string;
         env?: Record<string, string>;
-        context?: { memory?: string; materials?: string; skills?: string };
+        context?: { memory?: string; materials?: string };
         chat?: { provider: string; apiKey: string; model?: string; baseUrl?: string };
       };
       const installed = installedAgents().map((a) => a.id);
@@ -305,7 +305,6 @@ const server = createServer(async (req, res) => {
               // 记忆与物料由边车直读 md + sqlite（记忆层存储即事实源，不经宿主中转）
               memory: body.context?.memory ?? recallMemory(taskText) ?? undefined,
               materials: body.context?.materials ?? readMaterials() ?? undefined,
-              skillCatalog: body.context?.skills,
             })
           : mode === "agent"
             ? { prompt: taskText, sections: ["task/user"] }

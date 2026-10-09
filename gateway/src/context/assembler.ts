@@ -3,7 +3,7 @@ import { readPrompt } from "../config/resources.ts";
 
 /**
  * 上下文装配器（#69）：按固定顺序分层拼装派发给 agent 的完整提示词。
- * 固定七段（键与顺序见 registry.SECTION_ORDER）——各段 renderer 纯函数，段间统一分隔。
+ * 固定五段（键与顺序见 registry.SECTION_ORDER）——各段 renderer 纯函数，段间统一分隔。
  * 融合两套参考实现：
  * - opencode V2：来源合并而非覆盖、顺序即契约、渲染确定性（同输入同输出）
  * - dsh：装配瀑布（extraSources 作干预点，对应 system-prompt/assemble；插件可追加段/覆写段）、
@@ -17,12 +17,8 @@ export interface AssembleInput {
   memory?: string;
   /** 工程物料摘要（宿主供料；v1 预留） */
   materials?: string;
-  /** 技能目录：名称 + 一句话（正文按需读取，不前置塞入） */
-  skillCatalog?: string;
   /** 运行环境信息（缺省由当前进程推断） */
   environment?: { os?: string; cwd?: string; now?: string };
-  /** 可用通道/工具描述（由 dispatch 侧按注册表生成） */
-  tools?: string;
 }
 
 /**
@@ -65,7 +61,7 @@ export interface AssembledContext {
 }
 
 /**
- * 装配完整提示词：内置七段 → 合并 extraSources（瀑布干预）→ 校验/排序/截断 → 渲染 → 连接。
+ * 装配完整提示词：内置五段 → 合并 extraSources（瀑布干预）→ 校验/排序/截断 → 渲染 → 连接。
  * extraSources 中与内置段同键者覆写内置段（后写胜出）。
  */
 export function assembleContext(input: AssembleInput, options?: AssembleOptions): AssembledContext {
@@ -79,8 +75,6 @@ export function assembleContext(input: AssembleInput, options?: AssembleOptions)
   const builtin: ContextSource[] = [
     { key: "core/base", content: readPrompt("chat-base", BASE_PROMPT_FALLBACK) },
     { key: "core/environment", content: envParts.join("\n") },
-    { key: "core/tools", content: input.tools ?? "" },
-    { key: "skill/catalog", content: input.skillCatalog ?? "" },
     { key: "memory/recall", content: input.memory ?? "" },
     { key: "project/materials", content: input.materials ?? "" },
     { key: "task/user", content: input.task },

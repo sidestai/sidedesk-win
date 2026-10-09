@@ -10,8 +10,6 @@
     "budgets": {
       "core/base": 600,
       "core/environment": 300,
-      "core/tools": 300,
-      "skill/catalog": 600,
       "memory/recall": 1500,
       "project/materials": 2500,
       "task/user": 1500
