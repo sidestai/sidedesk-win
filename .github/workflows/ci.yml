@@ -61,6 +61,20 @@ jobs:
           bash .github/scripts/run-wine.sh --version
           echo "global.json 要求 $(grep -o '"version":[^,]*' global.json | head -1)"
 
+      # ⚠️ 临时诊断（确认 build-test 在 runner 上卡住的原因后即删）
+      - name: 环境诊断（临时）
+        if: always()
+        run: |
+          echo "══════ env ══════"
+          env | sort | sed 's/^/  /'
+          echo "══════ pty ══════"
+          script -qec 'echo pty-ok' /dev/null || echo "  pty 不可用"
+          echo "══════ Wine 自检 ══════"
+          bash .github/scripts/run-wine.sh --version || echo "  Wine 自检失败"
+          echo "══════ 图形/显示环境 ══════"
+          echo "  DISPLAY=${DISPLAY:-<未设>}  WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-<未设>}  XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<未设>}"
+          ls -d /tmp/.X11-unix /run/user/$(id -u) 2>&1 | sed 's/^/  /'
+
       - name: 构建 + 单测（Debug）
         # ⚠️ 排除两个**类**（共 6 个用例），它们交给下面那档 Windows job 跑 ——
         # 不是丢弃覆盖，是换台机器跑。原因（实测，非推测）：
