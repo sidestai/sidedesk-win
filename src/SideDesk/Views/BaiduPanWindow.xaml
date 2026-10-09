@@ -26,6 +26,9 @@
             <Button x:Name="refreshBtn" Content="🔄" DockPanel.Dock="Right"
                     Style="{StaticResource GhostButtonStyle}" Padding="6,4" FontSize="{DynamicResource FontSizeNormal}"
                     Click="Refresh_Click" Margin="8,0,0,0" ToolTip="{l:T common.refresh}"/>
+            <Button Content="{l:T cloudDrive.unauthorize}" DockPanel.Dock="Right"
+                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
+                    Click="Unauthorize_Click" Margin="8,0,0,0" ToolTip="{l:T cloudDrive.unauthorizeHint}"/>
             <emoji:TextBlock x:Name="quotaText" DockPanel.Dock="Right" Text=""
                     FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"
                     VerticalAlignment="Center" Margin="0,0,6,0"/>

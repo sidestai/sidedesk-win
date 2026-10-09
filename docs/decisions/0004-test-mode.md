@@ -23,7 +23,7 @@ E2E 测试需要启动真实 `SideDesk.exe` 验证进程级行为（启动耗时
 |---|---|
 | GUI | ApplyLayout（侧栏窗口）、InitNotifyIcon（托盘）、ApplyRenderingModeFallback |
 | 系统钩子 | GlobalHotkeyService（键盘）、VirtualDesktopService（COM）、DisplaySettingsChanged |
-| 注册表/文件破坏性 | AutoStartService.Apply、CleanupStaleAppBar（杀进程）、MigrateLogs/ClearDebugLogs/PruneOldWindowLogs |
+| 注册表/文件破坏性 | AutoStartService.Apply、StaleInstanceReclaimer.Reclaim（回收残留实例）、MigrateLogs/ClearDebugLogs/PruneOldWindowLogs |
 | 外部窗口操作 | TaskbarOverlayManager.RestoreLocksFromRules、TitleLock 自动开启 |
 | 网络 | CloudSyncService、ValidateTokenAsync、Velopack 静默更新、McpToolRegistry 同步、PullRemoteAsync、DeviceIdService（WMI） |
 
