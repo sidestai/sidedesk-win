@@ -79,6 +79,22 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+                        <!-- 权限徽标（#438）：声明了 permissions 才显示，明细列在卡片上 -->
+                        <TextBlock Text="{Binding PermissionsLine}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasPermissions}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </DockPanel>
             </Border>

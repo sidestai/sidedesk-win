@@ -97,13 +97,13 @@ public partial class NativeModePanel
     /// <summary>宿主侧栏窗口（便签钉出落位用，#464）。</summary>
     private Window? OwnerWindow() => CardCtx.MainWindow ?? Window.GetWindow(this);
 
-    /// <summary>点击侧栏便签项：只显隐黄色桌面窗口，不改钉选态（#482）；开/关同时清/置 DeskClosed（#486），高亮/焦点圈走事件刷新不整卡重绘（去闪）。</summary>
+    /// <summary>点击侧栏便签项：钉选项＝切换显隐（#490，收起即撤高亮）；非钉选项＝只弹窗不收起（peek，再点仅置前）、且永不高亮（#490 后续）。均不改钉选态。</summary>
     private void ToggleStickyWindow(StickyNote note)
     {
-        if (Services.StickyDesktopService.IsOpen(note.Id))
-        { Services.StickyDesktopService.Close(note.Id); note.DeskClosed = true; }   // 静默关窗：钉选态不变，记录已关闭→抑制开机恢复（#486）
-        else
-        { Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => CloseStickyDesk(note), OwnerWindow(), activate: true); note.DeskClosed = false; }   // 弹出并置为焦点便签（#480），恢复自动弹回资格
+        var open = Services.StickyDesktopService.IsOpen(note.Id);
+        if (open && note.Pinned) { Services.StickyDesktopService.Close(note.Id); note.DeskClosed = true; }   // 钉选且显示中：收起（记录已关闭→抑制开机恢复，#486）
+        else if (open) Services.StickyDesktopService.Activate(note.Id);   // 非钉选但显示中（peek）：再点仅置前不收起（无高亮时收起会让侧栏无从判断状态）
+        else { Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => CloseStickyDesk(note), OwnerWindow(), activate: true); note.DeskClosed = false; }   // 未显示：弹出并置为焦点便签（#480）
         CardCtx.ConfigManager?.Save();
     }
 
@@ -158,6 +158,6 @@ public partial class NativeModePanel
                 CardCtx.ConfigManager?.Save();
                 RenderPanels();
             },
-            owner: OwnerWindow());
+            owner: OwnerWindow(), activate: true);   // 新建窗未钉选（不置顶），须 Activate 置前，否则 ShowActivated=false 会开在前景窗后面
     }
 }

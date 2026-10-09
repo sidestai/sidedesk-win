@@ -3417,6 +3417,19 @@ namespace SideDesk.Controls
             };
             rebuild();
 
+            // 清空入口（#445：ClipboardService.ClearHistory 此前全库零调用——隐私清理接进弹层，
+            // 点击后 ClipboardChanged 事件驱动上方 rebuild 自动回到空态，无需手动刷新）
+            var clearBtn = new Button
+            {
+                Content = Framework.Lang.T("clipboard.clearHistory"),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 6, 0, 0),
+                Cursor = Cursors.Hand
+            };
+            clearBtn.SetResourceReference(FrameworkElement.StyleProperty, "GhostButtonStyle");   // 皮肤耦合门禁：走 SetResourceReference，不写 TryFindResource 字面量
+            clearBtn.Click += (s, e) => _clipboardService?.ClearHistory();
+            listPanel.Children.Add(clearBtn);
+
             // 弹窗打开期间实时刷新（剪贴板事件在非 UI 线程触发，需调度）
             Action onChanged = () => UiDispatch.Post(rebuild, DispatcherPriority.Background);
             if (_clipboardService != null)
@@ -5169,6 +5182,24 @@ namespace SideDesk.Controls
         #endregion
 
         #region 事件处理
+
+        /// <summary>浮动上下文「问AI」入口（#475 实例合一）：复用侧栏 AI 按钮的同一 _aiChatDialog，
+        /// 消除 _fcAiDialog 与 _aiChatDialog 双实例并存（状态不共享、Agent 会话各自建的根因）。</summary>
+        internal void ShowAiChatFromFloatingContext(string content)
+        {
+            try
+            {
+                if (_aiChatDialog == null)
+                    _aiChatDialog = new AIChatDialog();
+                if (_aiChatDialog.IsOpen) { _ = _aiChatDialog.SubmitText(content); return; }
+                if (_mainWindow != null)
+                    _aiChatDialog.Show(_mainWindow, _mainWindow.GetFlyoutLeft(500), _mainWindow.Top, 400, _mainWindow.Height, content);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[FloatingContext] Ask AI failed: {ex.Message}");
+            }
+        }
 
         private void AIChatButton_Click(object sender, RoutedEventArgs e)
         {

@@ -26,6 +26,7 @@ public partial class PluginsSettingsPage : UserControl
 
         Func<Window?> owner = () => Window.GetWindow(this);
         _viewModel.ConfirmDelete = (message, title) => ThemedMessageBox.Confirm(owner(), message, title);
+        _viewModel.ConfirmImport = (message, title) => ThemedMessageBox.Confirm(owner(), message, title);   // #438 导入权限确认
         _viewModel.ShowMessage = (title, message) => ThemedMessageBox.Show(owner(), message, title);
         _viewModel.PickZipFile = () =>
         {

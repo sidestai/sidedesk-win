@@ -162,6 +162,20 @@ _dialogs.ShowDialog(new RenameDialog(title, current));   // owner 自动补
 _dialogs.ShowMessage(...);  _dialogs.Confirm(...);       // 转 ThemedMessageBox
 ```
 
+### 键盘语义（Esc / Enter，2026-10-09 成文 #473）
+
+**Esc —— 分层回退**。窗口有几个语义层，Esc 一律只退一层，退到最外层才是关闭：
+
+| 形态 | 行为 | 参照实现 |
+|---|---|---|
+| 单态对话框 | Esc = 取消关闭（`ThemedWindow.CloseOnEscape="True"`） | `TodoDialog` |
+| 预览/编辑两态 | 预览态 Esc 先回编辑，编辑态 Esc 才关闭 | 便签 `StickyNote`、记事 `DeskNotePanel` |
+| 全屏/沉浸交互 | 独立钩子全局 Esc（挂起期间吞键防漏） | `AIChatDialog`（Agent 会话） |
+
+新对话框默认挂 `CloseOnEscape="True"`（单态）；两态窗口自管分层，不吞最外层之外的键。
+
+**Enter —— 分域提交**：对话输入框 Enter = 发送（`AIChatDialog`）；表单 Enter = 确认（`ServiceDialogs`、`TodoDialog` 时间框回车提交同理）；多行文本编辑 Ctrl+Enter = 保存（便签/记事 `Ctrl+Enter` 显式保存）。**多行编辑域禁裸 Enter 提交**（会与换行冲突）。
+
 ## i18n
 
 - C#：`Lang.T("键")` / `Lang.TF("键", args...)`；XAML：`{l:T 键}`

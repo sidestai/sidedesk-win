@@ -504,7 +504,7 @@ namespace SideDesk.Services
 
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, $"{TeamLibraryEndpoint}?corpId={settings.SelectedCorpId}");
+                using var req = new HttpRequestMessage(HttpMethod.Get, $"{TeamLibraryEndpoint}?corpId={Uri.EscapeDataString(settings.SelectedCorpId)}");
                 req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + settings.AccountToken);
 
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);

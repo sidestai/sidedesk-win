@@ -30,6 +30,8 @@ public sealed class DeveloperSettingsViewModel : ViewModelBase
     private readonly Func<string?> _accountToken;
     private readonly Action<string> _copyToClipboard;
     private readonly Func<TimeSpan, Task> _delay;
+    private readonly Func<(int Docs, int Chunks)> _memoryStats;
+    private readonly Func<int> _clearMemory;
 
     private bool _isLoading;
     private bool _isLoggedIn;
@@ -54,7 +56,9 @@ public sealed class DeveloperSettingsViewModel : ViewModelBase
         Func<int, Task<(bool ok, string msg)>>? deleteKey = null,
         Func<string?>? accountToken = null,
         Action<string>? copyToClipboard = null,
-        Func<TimeSpan, Task>? delay = null)
+        Func<TimeSpan, Task>? delay = null,
+        Func<(int Docs, int Chunks)>? memoryStats = null,
+        Func<int>? clearMemory = null)
     {
         // 默认实现经组合根取用（ADR-0025）：解析写在 ?? 右侧 —— 用例总是显式传替身，
         // 短路后不会碰容器（测试环境没有启动装配，无条件解析会抛错）
@@ -64,6 +68,8 @@ public sealed class DeveloperSettingsViewModel : ViewModelBase
         _accountToken = accountToken ?? (() => (Application.Current as App)?.AppSettings?.AccountToken);
         _copyToClipboard = copyToClipboard ?? DefaultCopy;
         _delay = delay ?? Task.Delay;
+        _memoryStats = memoryStats ?? (() => MemoryStoreService.Stats());
+        _clearMemory = clearMemory ?? (() => MemoryStoreService.ClearAll());
         _emptyText = Lang.T("settings.apiKey.noKeysHint");
 
         NotificationTest = new NotificationTestViewModel();
@@ -75,6 +81,7 @@ public sealed class DeveloperSettingsViewModel : ViewModelBase
             p => p is ApiKeyRowViewModel { HasCorpCode: true });
         CopyCreatedKeyCommand = new AsyncRelayCommand(CopyCreatedKeyAsync, () => HasCreatedKey);
         OpenEnvScanCommand = new RelayCommand(() => OpenEnvScan?.Invoke());
+        ClearMemoryCommand = new RelayCommand(ClearMemory);
     }
 
     /// <summary>密钥列表（列表空态由 <see cref="HasEmptyText"/> 另判）</summary>
@@ -125,6 +132,47 @@ public sealed class DeveloperSettingsViewModel : ViewModelBase
         private set => SetProperty(ref _hasEmptyText, value);
     }
 
+    private string _memoryStatsText = "";
+    /// <summary>记忆库存量文案（#430）：文档 N · 分块 M</summary>
+    public string MemoryStatsText
+    {
+        get => _memoryStatsText;
+        private set => SetProperty(ref _memoryStatsText, value);
+    }
+
+    /// <summary>清空记忆（#430）：二次确认 → 清库 → 提示 → 刷新存量</summary>
+    public RelayCommand ClearMemoryCommand { get; }
+
+    /// <summary>刷新记忆存量（进入本页时调用；失败清空文案不抛）</summary>
+    public void RefreshMemory()
+    {
+        try
+        {
+            var (docs, chunks) = _memoryStats();
+            MemoryStatsText = Lang.TF("settings.memory.stats", docs, chunks);
+        }
+        catch (Exception ex)
+        {
+            MemoryStatsText = "";
+            RuntimeLog.Info("[MemoryStore] stats failed: " + ex.Message);
+        }
+    }
+
+    private void ClearMemory()
+    {
+        if (ConfirmClearMemory?.Invoke(Lang.T("settings.memory.clearConfirm"), Lang.T("settings.memory.title")) != true) return;
+        try
+        {
+            var removed = _clearMemory();
+            ShowMessage?.Invoke(Lang.T("settings.memory.title"), Lang.TF("settings.memory.cleared", removed));
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Warn("Settings", "[MemoryStore] clear failed: " + ex.Message);
+        }
+        RefreshMemory();
+    }
+
     /// <summary>本页当前是否可见（由页面 code-behind 在 IsVisibleChanged 时同步；F12 计数以此为条件）</summary>
     public bool IsPageVisible
     {
@@ -144,6 +192,9 @@ public sealed class DeveloperSettingsViewModel : ViewModelBase
 
     /// <summary>删除前确认（正文, 标题）→ 是否确认；由页面 code-behind 注入</summary>
     public Func<string, string, bool>? ConfirmDelete { get; set; }
+
+    /// <summary>清空记忆的二次确认（#430）；未注入时视为已确认（与 <see cref="ConfirmDelete"/> 同口径）</summary>
+    public Func<string, string, bool>? ConfirmClearMemory { get; set; }
 
     /// <summary>弹「新建密钥」对话框取备注名与归属；用户取消返回 null；由页面 code-behind 注入</summary>
     public Func<Task<ApiKeyDraft?>>? PickKeyDraft { get; set; }
@@ -169,6 +220,7 @@ public sealed class DeveloperSettingsViewModel : ViewModelBase
     /// <summary>切到本页时调用：未登录只显示提示，已登录拉取密钥列表</summary>
     public void OnPageShown()
     {
+        RefreshMemory();   // #430：记忆存量与登录态无关，进页即刷新
         if (string.IsNullOrEmpty(_accountToken()))
         {
             IsLoggedIn = false;

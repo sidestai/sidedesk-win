@@ -125,6 +125,11 @@
                             <ComboBoxItem Content="{l:T settings.headlessMode}"/>
                             <ComboBoxItem Content="{l:T common.hiddenWindow}"/>
                         </ComboBox>
+                        <!-- 自动拉起开关（与模式同域：仅 CDP 模式相关，随父容器显隐；#439 补 UI） -->
+                        <TextBlock Text="{l:T settings.autoLaunchHiddenBrowser}" Foreground="{DynamicResource BrushTextSec}"
+                                   FontSize="{DynamicResource FontSizeSmallPlus}" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                        <CheckBox Style="{StaticResource RaycastSwitchStyle}" VerticalAlignment="Center"
+                                  IsChecked="{Binding AutoLaunchHiddenBrowser, Mode=TwoWay}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

@@ -100,6 +100,17 @@ public class PluginSettingsViewModelTests
         public void InstallFromZip(string path) => InstalledZips.Add(path);
 
         public bool HasSettingsPage(PluginConfig config) => SettingsPages.Contains(config.Id);
+
+        /// <summary>zip 窥探返回的权限（#438）</summary>
+        public List<string> ZipPermissions { get; set; } = new();
+
+        public List<string> PeekedZips { get; } = new();
+
+        public List<string> PeekZipPermissions(string path)
+        {
+            PeekedZips.Add(path);
+            return ZipPermissions;
+        }
     }
 
     [Fact]
@@ -304,4 +315,36 @@ public class PluginSettingsViewModelTests
         Assert.Equal(1, market);
         Assert.Equal(1, auth);
     }
+
+    [Fact]
+    public void 导入_有权限声明_未确认则不安装()
+    {
+        var seam = new SpySeam();
+        seam.ZipPermissions.Add("ai");
+        var vm = new PluginSettingsViewModel(seam);
+        vm.PickZipFile = () => @"C:\plugins\hello.zip";
+        bool confirmed = false;
+        vm.ConfirmImport = (_, _) => { confirmed = true; return false; };
+
+        vm.Import();
+
+        Assert.True(confirmed);             // 弹了确认
+        Assert.Empty(seam.InstalledZips);   // 未确认 → 不安装（#438）
+    }
+
+    [Fact]
+    public void 导入_无权限声明_不弹确认直接安装()
+    {
+        var seam = new SpySeam();
+        var vm = new PluginSettingsViewModel(seam);
+        vm.PickZipFile = () => @"C:\plugins\hello.zip";
+        bool confirmed = false;
+        vm.ConfirmImport = (_, _) => { confirmed = true; return true; };
+
+        vm.Import();
+
+        Assert.False(confirmed);            // 无声明不打扰
+        Assert.Single(seam.InstalledZips);
+    }
 }
+

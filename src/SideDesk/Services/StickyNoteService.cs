@@ -75,6 +75,20 @@ public class StickyNoteService
         return new List<StickyNote>();
     }
 
+    /// <summary>把便签内容同步进 AI 记忆（#430）：入库幂等（内容未变则跳过）；失败不影响便签存储。</summary>
+    private static void SyncToMemory(StickyNote note)
+    {
+        try
+        {
+            var content = (note.Content ?? "").Trim();
+            if (content.Length == 0) return;
+            var title = content.Split('\n')[0].Trim();
+            if (title.Length > 40) title = title[..40];
+            MemoryStoreService.Ingest("sticky:" + note.Id, title, content);
+        }
+        catch (Exception ex) { SideDesk.Framework.RuntimeLog.Info("[MemoryStore] sticky ingest skipped: " + ex.Message); }
+    }
+
     public void Save()
     {
         lock (_lock)
@@ -109,6 +123,7 @@ public class StickyNoteService
         {
             EnsureLoaded();
             _notes.Add(note);
+            SyncToMemory(note);
         }
         Save();
     }
@@ -123,6 +138,7 @@ public class StickyNoteService
             {
                 existing.Content = note.Content;
                 existing.UpdatedAt = DateTime.Now;
+                SyncToMemory(existing);
             }
         }
         Save();
