@@ -55,6 +55,7 @@
   "advanced.typeKeys": "키 시뮬레이션",
   "advanced.typePaste": "텍스트 붙여넣기",
   "advanced.typeScript": "스크립트 실행",
+  "agent.chatAnswerTitle": "음성 질문 답변",
   "agent.install.body": "Will run: {0}",
   "agent.install.claude": "Install Claude Code (npm -g)",
   "agent.install.done": "Installed — send the task again to use it",

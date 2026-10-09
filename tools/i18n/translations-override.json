@@ -520,7 +520,8 @@
     "settings.diagnosticsHttpLog": "네트워크 요청 로그",
     "settings.diagnosticsHttpLogHint": "문제 해결을 위해 HTTP 요청/응답을 http.log에 기록 (기본 켜짐)",
     "settings.diagnosticsWsClients": "WebSocket 클라이언트",
-    "clipboard.clearHistory": "기록 지우기"
+    "clipboard.clearHistory": "기록 지우기",
+    "agent.chatAnswerTitle": "음성 질문 답변"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1043,7 +1044,8 @@
     "settings.diagnosticsHttpLog": "Ağ isteği günlüğü",
     "settings.diagnosticsHttpLogHint": "Sorun giderme için HTTP istek/yanıtlarını http.log'a kaydet (varsayılan olarak açık)",
     "settings.diagnosticsWsClients": "WebSocket istemcileri",
-    "clipboard.clearHistory": "Geçmişi temizle"
+    "clipboard.clearHistory": "Geçmişi temizle",
+    "agent.chatAnswerTitle": "Sesli cevap"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1566,7 +1568,8 @@
     "settings.diagnosticsHttpLog": "Netzwerk-Anforderungsprotokoll",
     "settings.diagnosticsHttpLogHint": "HTTP-Anforderungen/-Antworten zur Fehlerbehebung in http.log protokollieren (standardmäßig aktiviert)",
     "settings.diagnosticsWsClients": "WebSocket-Clients",
-    "clipboard.clearHistory": "Verlauf leeren"
+    "clipboard.clearHistory": "Verlauf leeren",
+    "agent.chatAnswerTitle": "Sprachantwort"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2089,7 +2092,8 @@
     "settings.diagnosticsHttpLog": "Журнал сетевых запросов",
     "settings.diagnosticsHttpLogHint": "Записывать HTTP-запросы/ответы в http.log для диагностики (включено по умолчанию)",
     "settings.diagnosticsWsClients": "Клиенты WebSocket",
-    "clipboard.clearHistory": "Очистить историю"
+    "clipboard.clearHistory": "Очистить историю",
+    "agent.chatAnswerTitle": "Голосовой ответ"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2612,7 +2616,8 @@
     "settings.diagnosticsHttpLog": "Log delle richieste di rete",
     "settings.diagnosticsHttpLogHint": "Registra richieste/risposte HTTP in http.log per la diagnostica (attivo per impostazione predefinita)",
     "settings.diagnosticsWsClients": "Client WebSocket",
-    "clipboard.clearHistory": "Svuota cronologia"
+    "clipboard.clearHistory": "Svuota cronologia",
+    "agent.chatAnswerTitle": "Risposta vocale"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3134,7 +3139,8 @@
     "settings.diagnosticsHttpLog": "網路請求日誌",
     "settings.diagnosticsHttpLogHint": "記錄 HTTP 請求/回應到 http.log，便於排查（預設開啟）",
     "settings.diagnosticsWsClients": "WebSocket 用戶端",
-    "clipboard.clearHistory": "清空歷史"
+    "clipboard.clearHistory": "清空歷史",
+    "agent.chatAnswerTitle": "語音問答回答"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3657,7 +3663,8 @@
     "settings.diagnosticsHttpLog": "ネットワークリクエストログ",
     "settings.diagnosticsHttpLogHint": "HTTP リクエスト/レスポンスを http.log に記録し、トラブルシュートに活用（デフォルトで有効）",
     "settings.diagnosticsWsClients": "WebSocketクライアント",
-    "clipboard.clearHistory": "履歴を消去"
+    "clipboard.clearHistory": "履歴を消去",
+    "agent.chatAnswerTitle": "音声質問の回答"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4180,7 +4187,8 @@
     "settings.diagnosticsHttpLog": "Registro de requisições de rede",
     "settings.diagnosticsHttpLogHint": "Registrar requisições/respostas HTTP em http.log para diagnóstico (ativado por padrão)",
     "settings.diagnosticsWsClients": "Clientes WebSocket",
-    "clipboard.clearHistory": "Limpar histórico"
+    "clipboard.clearHistory": "Limpar histórico",
+    "agent.chatAnswerTitle": "Resposta por voz"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4703,7 +4711,8 @@
     "settings.diagnosticsHttpLog": "Journal des requêtes réseau",
     "settings.diagnosticsHttpLogHint": "Journaliser les requêtes/réponses HTTP dans http.log pour le dépannage (activé par défaut)",
     "settings.diagnosticsWsClients": "Clients WebSocket",
-    "clipboard.clearHistory": "Vider l'historique"
+    "clipboard.clearHistory": "Vider l'historique",
+    "agent.chatAnswerTitle": "Réponse vocale"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5226,7 +5235,8 @@
     "settings.diagnosticsHttpLog": "Registro de solicitudes de red",
     "settings.diagnosticsHttpLogHint": "Registrar solicitudes/respuestas HTTP en http.log para diagnóstico (activado por defecto)",
     "settings.diagnosticsWsClients": "Clientes WebSocket",
-    "clipboard.clearHistory": "Borrar historial"
+    "clipboard.clearHistory": "Borrar historial",
+    "agent.chatAnswerTitle": "Respuesta de voz"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5749,7 +5759,8 @@
     "settings.diagnosticsHttpLog": "Dziennik żądań sieciowych",
     "settings.diagnosticsHttpLogHint": "Zapisuj żądania/odpowiedzi HTTP do http.log w celach diagnostycznych (domyślnie włączone)",
     "settings.diagnosticsWsClients": "Klienci WebSocket",
-    "clipboard.clearHistory": "Wyczyść historię"
+    "clipboard.clearHistory": "Wyczyść historię",
+    "agent.chatAnswerTitle": "Odpowiedź głosowa"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }

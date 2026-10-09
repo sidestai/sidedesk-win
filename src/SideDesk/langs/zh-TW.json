@@ -55,6 +55,7 @@
   "advanced.typeKeys": "模擬按鍵",
   "advanced.typePaste": "貼上文字",
   "advanced.typeScript": "執行指令碼",
+  "agent.chatAnswerTitle": "語音問答回答",
   "agent.install.body": "Will run: {0}",
   "agent.install.claude": "Install Claude Code (npm -g)",
   "agent.install.done": "Installed — send the task again to use it",

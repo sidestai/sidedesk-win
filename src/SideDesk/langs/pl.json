@@ -55,6 +55,7 @@
   "advanced.typeKeys": "Symuluj klawisze",
   "advanced.typePaste": "Wklej tekst",
   "advanced.typeScript": "Uruchom skrypt",
+  "agent.chatAnswerTitle": "Odpowiedź głosowa",
   "agent.install.body": "Will run: {0}",
   "agent.install.claude": "Install Claude Code (npm -g)",
   "agent.install.done": "Installed — send the task again to use it",

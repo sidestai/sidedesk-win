@@ -55,6 +55,7 @@
   "advanced.typeKeys": "模拟按键",
   "advanced.typePaste": "粘贴文本",
   "advanced.typeScript": "运行脚本",
+  "agent.chatAnswerTitle": "语音问答回答",
   "agent.install.body": "将执行：{0}",
   "agent.install.claude": "安装 Claude Code（npm -g）",
   "agent.install.done": "安装完成，重发一次任务即可使用",
