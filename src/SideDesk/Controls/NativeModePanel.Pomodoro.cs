@@ -127,12 +127,14 @@ namespace SideDesk.Controls
         /// <summary>阶段结束弹窗提醒</summary>
         private void ShowPomodoroPopup(bool wasWork, PomodoroSettings p)
         {
+            var owner = CardCtx.MainWindow ?? Window.GetWindow(this);   // #464：跟触发侧栏所在屏
             var popup = new Window
             {
                 Title = wasWork ? Framework.Lang.T("nativePanel.pomodoroCompleted") : Framework.Lang.T("nativePanel.breakOver"),
                 Width = 300,
                 SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                Owner = owner,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = true,
                 Topmost = true

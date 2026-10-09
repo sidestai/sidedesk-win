@@ -131,6 +131,14 @@ public class MyPlugin : ISideDeskPlugin, IPluginStorageUser
 - 桥方法：`getConfig` / `setConfig` / `openUrl` / `aiChat`（AI 代理，宿主用已配置的对话模型代发请求，密钥绝不下发插件，见规范 §6.3）/ `aiInfo`（当前选中模型的身份元数据，供「形象随模型切换」类插件，见规范 §6.4）；`aiChat` / `aiInfo` 均需 manifest 声明 `permissions:["ai"]`（默认拒绝）
 - manifest 图标：`icon` 推荐写包内 `.svg` 相对路径，宿主菜单/列表矢量渲染随主题换色（issue #200）；存量 emoji 按文本渲染兼容，不新增（红线 #10）
 
+## plugin.json 能力字段适用边界（#437，2026-10-09 标注）
+
+`capabilities` / `provides` / `methods` / `events` / `i18nDomain` 五个能力声明字段**仅对 sidecar 模块生效**（ADR-0019 能力网关的对象）：
+
+- **native DLL 插件（模式一）与 HTML 插件（模式二）不消费这五字段**——宿主 `PluginConfig` 不读取（声明了不生效），授权窗/插件卡片也不呈现。「看着能声明、实则无效」即指此：写这些字段不会改变行为，也不要为它们补声明。
+- **例外是 `permissions`**：安装期权限确认读它（市场安装链路展示；本地 zip 导入的确认弹窗见 #438 补齐项），属**用户授权语义**，与能力网关（宿主↔sidecar 的调用面）是两回事。
+- 门禁 `check-module-manifest.ps1` 对仓库内清单**仍校验**这五字段（声明了就必须合法：能力 ∈ 注册表、方法/事件带前缀、i18n 域合规）。存量 6 插件零声明，校验当前为空转——**首个 sidecar 插件落地时自然生效**。
+
 ## 插件市场
 
 `PluginMarketBridge` 负责市场插件下载、zip 解包安装到插件目录；市场插件可能仍以中文旧键调用 `Lang.T("中文")`——因此 `langs/_legacy.json` 旧键归一化层**永久保留**。

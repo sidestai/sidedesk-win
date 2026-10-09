@@ -78,6 +78,7 @@ Only fixing the mechanism (adding a rule / a check item / a mapping / a gate) sy
 | Stale PR body (14 new commits after creation not reflected) | Patch the body once | workflow rule "update the PR body after each push" + template reminder + small-short-lived PR constraint |
 | PR-splitting guidance existed only in conversation | Correct practice in chat can't reach the next session | workflow.md PR-splitting section added (self-referential — recording this rule was itself a mechanism fix) |
 | Merges didn't wait for CI (7 days: 6 red / 8 unfinished / 7 no record) | Verbal emphasis "green before merge" | Flywheel diagram makes CI completion a precondition arrow + "Pre-merge condition" section + audit B11 mergedAt cross-check + owner branch protection |
+| Issues don't state model / AI tool (gaps can't be attributed to a tool; raised 2026-10-09) | Verbal reminder | New "AI collaboration disclosure" section in `docs/conventions.md` + issue templates carry it + audit B13 |
 
 ## Capability ↔ documentation mapping (reverse-lookup table)
 
@@ -234,6 +235,7 @@ Automation: the periodic audit (audit.yml) detects completed milestones without 
 - **PR red-light detection**: an open PR with failed/incomplete checks → finding ([FLY-6] lesson: #53/#55 red for 9 hours unnoticed — all gates were fine; what broke was the "red light → attention" signal chain)
 - **Test-command consistency**: AGENTS.md ↔ `/test` skill dotnet test filter parameters (drift once let integration tests run on the desktop undeclared)
 - **Issue close-loop reconciliation (B12)**: `fixes #N` declared by the last 30 dev-merged PRs whose issues are still open → finding (silent close-loop failure or historical miss)
+- **AI collaboration disclosure (B13)**: open issues created on or after the rule's effective date (2026-10-09) that miss the model / AI-tool fields → finding (without them a gap cannot be attributed to a tool)
 - **E2E smoke (CI environments only)**: explicitly runs `Category=Integration` against suite rot — "explicit run" rots without a periodic execution point; after #32 (test-mode + CI hookup) landed, regular CI took over
 
 ## GitHub capability quick reference (labels / milestones / merge methods)
@@ -295,7 +297,7 @@ Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visi
 
 | Ring | Standard | Location |
 |---|---|---|
-| Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **assign the current milestone at creation** (batch visibility) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
+| Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **assign the current milestone at creation** (batch visibility); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
 | Branch | `feat/#N-xxx` / `fix/#N-xxx`, cut from dev (daily work merges into dev; once stable, a dev→main PR is final acceptance) | — |
 | Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
 | Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` data isolation + `--test-with-bars` window-level, see ADR-0004) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |

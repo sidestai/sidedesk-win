@@ -50,23 +50,13 @@ public partial class NativeModePanel
     private void WireDeskNoteRow(PanelItem item, DeskNote note, FrameworkElement row, Button delete)
     {
         var noteMenu = new ContextMenu();
-        var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("notes.deleteNote") };
+        var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("common.delete") };
         deleteNoteItem.Click += (_, _) => RemoveDeskNote(item, note);
         noteMenu.Items.Add(deleteNoteItem);
-
-        var noteHideMi = new MenuItem
-        {
-            Header = Framework.Lang.T("common.hideModuleFrame"),
-            IsCheckable = true,
-            IsChecked = item.HideFrame
-        };
-        noteHideMi.Click += (_, _) =>
-        {
-            item.HideFrame = noteHideMi.IsChecked;
-            CardCtx.ConfigManager?.Save();
-            RenderPanels();
-        };
-        noteMenu.Items.Add(noteHideMi);
+        // ― + 卡片视觉快捷（#470 统一形状）
+        noteMenu.Items.Add(new Separator());
+        noteMenu.Items.Add(BuildHideFrameMenuItem(item));
+        noteMenu.Items.Add(BuildPinMenuItem(item));
         row.ContextMenu = noteMenu;
 
         row.MouseLeftButtonUp += (_, e) =>

@@ -186,4 +186,80 @@ public class PluginMarketServiceTests
 
         Assert.Equal("https://cdn.example.com/plugins/x-1.0.0.zip", capturedUrl);
     }
+
+    // ── 随包样例（#436）：market-samples 并入生产目录 ─────────────────
+
+    private static string TempSamplesDir(params (string id, string version, string name)[] plugins)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "sd-samples-" + Guid.NewGuid().ToString("N"));
+        foreach (var (id, version, name) in plugins)
+        {
+            var p = Path.Combine(dir, id);
+            Directory.CreateDirectory(p);
+            File.WriteAllText(Path.Combine(p, "plugin.json"),
+                $$"""{"id":"{{id}}","name":"{{name}}","version":"{{version}}","mode":"html","permissions":["ai"]}""");
+        }
+        return dir;
+    }
+
+    [Fact]
+    public async Task 随包样例_断网空目录_样例并入可见()
+    {
+        var samples = TempSamplesDir(("hello-world", "1.0.0", "你好世界"));
+        try
+        {
+            var svc = new PluginMarketService(
+                fetchCatalogJson: _ => Task.FromResult<string?>(null),
+                downloadToFile: null,
+                cachePath: TempCachePath(),
+                samplesDir: samples);
+
+            var cat = await svc.LoadCatalogAsync(forceRefresh: true);
+
+            var sample = Assert.Single(cat.Plugins);
+            Assert.Equal("hello-world", sample.Id);
+            Assert.Equal("Sample", sample.Source);
+            Assert.Contains("ai", sample.Permissions);   // 权限声明带出 → 安装确认弹窗可用（与市场链路一致）
+        }
+        finally { try { Directory.Delete(samples, true); } catch { } }
+    }
+
+    [Fact]
+    public async Task 随包样例_远程同id_远程优先去重()
+    {
+        var samples = TempSamplesDir(("desk-pet", "0.9.0", "旧版本样例"));
+        try
+        {
+            var svc = new PluginMarketService(
+                fetchCatalogJson: _ => Task.FromResult<string?>(CatalogJson),   // 含 desk-pet
+                downloadToFile: null,
+                cachePath: TempCachePath(),
+                samplesDir: samples);
+
+            var cat = await svc.LoadCatalogAsync(forceRefresh: true);
+
+            Assert.Single(cat.Plugins);
+            Assert.Equal("Remote", cat.Plugins[0].Source);   // Merge 既有语义：remote 优先
+        }
+        finally { try { Directory.Delete(samples, true); } catch { } }
+    }
+
+    [Fact]
+    public async Task 随包样例_目录无清单_静默跳过()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "sd-samples-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "not-a-plugin"));   // 无 plugin.json
+        try
+        {
+            var svc = new PluginMarketService(
+                fetchCatalogJson: _ => Task.FromResult<string?>(null),
+                downloadToFile: null,
+                cachePath: TempCachePath(),
+                samplesDir: dir);
+
+            var cat = await svc.LoadCatalogAsync(forceRefresh: true);
+            Assert.Empty(cat.Plugins);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
 }
