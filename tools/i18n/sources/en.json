@@ -1833,5 +1833,11 @@
   "网关模型加载中…": "Loading gateway models…",
   "网关模型列表获取失败，展示上次结果": "Failed to fetch gateway model list, showing last result",
   "notes.maximize": "Maximize",
-  "notes.restore": "Restore"
+  "notes.restore": "Restore",
+  "settings.memory.title": "AI memory",
+  "settings.memory.introHint": "Sticky note content is ingested into the local memory store (memory.db) and recalled by AI chat and voice Q&A.",
+  "settings.memory.stats": "{0} documents · {1} chunks",
+  "settings.memory.clear": "Clear memory",
+  "settings.memory.clearConfirm": "This deletes all local AI memory (irreversible). Clear now?",
+  "settings.memory.cleared": "Cleared {0} memory documents"
 }
