@@ -1851,6 +1851,8 @@
   "update.updateReady": "Actualización lista: {0}. Se aplicará tras reiniciar",
   "voice.model.addCustom": "Añadir modelo personalizado",
   "voice.model.customList": "Modelos personalizados",
+  "voice.model.gatewayLoading": "Cargando modelos de la pasarela…",
+  "voice.model.gatewayStale": "No se pudo obtener la lista de modelos de la pasarela, se muestra el último resultado",
   "voice.model.needAllFields": "Complete Base URL, ID de modelo y clave API",
   "voice.model.noBuiltin": "Ningún modelo integrado configurado",
   "voice.model.noCustom": "Aún no hay modelos personalizados",

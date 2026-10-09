@@ -1,10 +1,10 @@
-﻿{
+{
   "_readme": "代码对象注册表：AI 感知入口 + CI 一致性基线（tools/check-registry.ps1 双向孤儿检测）。格式与注册流程见 docs/registry.md。只登记身份与指针，不登记状态（体量/版本等必腐数据不入表）。",
   "settings": [
     {
       "name": "AIChatMode",
       "file": "src/SideDesk/Settings.cs",
-      "summary": "AI 对话模式：\"web\" = 网页版（默认，未登录也可打开），\"client\" = 本地化（完全本机运行保护隐私），\"auto\" = 已登录用网页版/未登录用本地化",
+      "summary": "AI 对话模式：\"dsh\" = DeepSeek DSH 桌面版（默认，#494：AI 助手按钮经 DshAiChatLauncher 深链呼出/聚焦，未装时提示），\"web\" = 网页版（未登录也可打开），\"client\" = 本地化（完全本机运行保护隐私），\"auto\" = 已登录用网页版/未登录用本地化",
       "docRef": "docs/architecture.md"
     },
     {
@@ -639,6 +639,18 @@
       "docRef": ""
     },
     {
+      "name": "GatewayModelEntry",
+      "file": "src/SideDesk/Services/GatewayModelCatalogService.cs",
+      "summary": "网关模型目录条目（modelId + 展示名），语音模型选择器模型级展示的数据形状。",
+      "docRef": ""
+    },
+    {
+      "name": "GatewayModelCatalogService",
+      "file": "src/SideDesk/Services/GatewayModelCatalogService.cs",
+      "summary": "网关模型目录服务（#507）：对已配置的自定义网关（Region=custom）拉 OpenAI 兼容 GET {base}/models，过滤 embedding/rerank 类后返回模型级清单；内存缓存（成功即写、失败回落、空不覆盖）；HttpFactory 传输缝隙可注 stub；任何失败返回空列表不阻塞 UI（增强不依赖纪律）。",
+      "docRef": ""
+    },
+    {
       "name": "FriendUser",
       "file": "src/SideDesk/Services/FriendService.cs",
       "summary": "好友用户信息",
@@ -816,6 +828,12 @@
       "name": "DshSnapshot",
       "file": "src/SideDesk/Services/Modules/DshSnapshot.cs",
       "summary": "DSH 模块状态快照（contracts/dsh/v1 dshState 投影：not_installed/stopped/running + Ready/Failure 连接态）；可变对象，服务就地更新，UI 每 Changed 重读。",
+      "docRef": "contracts/dsh/v1/README.md"
+    },
+    {
+      "name": "DshAiChatLauncher",
+      "file": "src/SideDesk/Services/Modules/DshAiChatLauncher.cs",
+      "summary": "AI 助手按钮的 DSH 接管分流器（#494）：AIChatMode=dsh 时按钮点击经 DshModuleService 下发 dsh.open 深链呼出/聚焦 DeepSeek DSH 桌面版；模块明确答 not_installed 才提示（边车失败状态未知不提示）。独立文件而非面板分片——巨类聚合行数冻结零余量；DSH 自升级免重实现（探测/深链不随版本漂移）。",
       "docRef": "contracts/dsh/v1/README.md"
     },
     {
@@ -1816,6 +1834,7 @@
     "AddShortcut",
     "AdvancedAction",
     "AgentGateway",
+    "AIConfig",
     "AgentInstall",
     "AgentToolMarket",
     "AIChatDialog",

@@ -1851,6 +1851,8 @@
   "update.updateReady": "Обновление готово: {0}. Вступит в силу после перезапуска",
   "voice.model.addCustom": "Добавить свою модель",
   "voice.model.customList": "Свои модели",
+  "voice.model.gatewayLoading": "Загрузка моделей шлюза…",
+  "voice.model.gatewayStale": "Не удалось получить список моделей шлюза, показан последний результат",
   "voice.model.needAllFields": "Заполните Base URL, ID модели и API-ключ",
   "voice.model.noBuiltin": "Нет настроенных встроенных моделей",
   "voice.model.noCustom": "Своих моделей пока нет",

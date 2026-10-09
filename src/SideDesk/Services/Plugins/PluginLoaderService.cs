@@ -269,6 +269,11 @@ public class PluginLoaderService
                 return null;
             }
 
+            // 存储注入（ADR-0032 S2）：可选接口，句柄锁死 pluginId（无法替他人读写）；
+            // OnLoaded 前注入——插件初始化即可用
+            if (instance is IPluginStorageUser storageUser)
+                storageUser.Storage = new PluginStorage(config.Id);
+
             instance.OnLoaded();
 
             // 命令总线接线（ADR-0031 P1）：可选接口，坏声明/非法 providerId 不阻断插件加载
@@ -382,14 +387,18 @@ public class PluginLoaderService
         // 1. 从可视化树移除插件创建的所有 UI 元素
         DetachPluginUI(plugin);
 
-        // 2. 命令总线批量注销（ADR-0031）：在飞调用以 provider_gone 终态完成
+        // 2. 收回存储句柄（ADR-0032 S2）
+        if (plugin.Instance is IPluginStorageUser storageUser)
+            storageUser.Storage = null;
+
+        // 3. 命令总线批量注销（ADR-0031）：在飞调用以 provider_gone 终态完成
         _commandBus?.RemoveProvider(pluginId);
 
-        // 3. 通知插件卸载
+        // 4. 通知插件卸载
         try { plugin.Instance.OnUnloaded(); }
         catch { /* ignore */ }
 
-        // 4. 卸载程序集加载上下文
+        // 5. 卸载程序集加载上下文
         plugin.LoadContext?.Unload();
 
         _plugins.Remove(plugin);
@@ -428,6 +437,8 @@ public class PluginLoaderService
     {
         foreach (var plugin in _plugins)
         {
+            if (plugin.Instance is IPluginStorageUser storageUser)
+                storageUser.Storage = null;
             _commandBus?.RemoveProvider(plugin.Config.Id);
             try { plugin.Instance.OnUnloaded(); }
             catch { /* ignore */ }
