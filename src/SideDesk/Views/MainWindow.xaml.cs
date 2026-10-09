@@ -281,8 +281,22 @@ namespace SideDesk
 
             // 账户项：已登录（在线且持有 Token）显示账户名（点击进设置-账户页），未登录/掉线显示“登录”（点击弹登录窗）
             // 掉线（AccountOffline）时本地 Token 仍保留但登录态未经服务器确认，按未登录处理，与设置-账户页口径一致
+            ApplyAccountHeader(accountMenu);
+        }
+
+        /// <summary>标题栏右键菜单展开：账户项 Header 动态化（#468——三入口统一：已登录显账户名，未登录显「登录」）。</summary>
+        private void TitleContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            if (sender is ContextMenu menu && menu.Items.Contains(titleAccountMenu))
+                ApplyAccountHeader(titleAccountMenu);
+        }
+
+        /// <summary>账户项 Header 统一刷新：已登录（在线且持有 Token）显账户名（无昵称回落「账户」），否则「登录」。</summary>
+        private void ApplyAccountHeader(MenuItem item)
+        {
+            var app = (App)Application.Current;
             bool loggedIn = !string.IsNullOrEmpty(app.AppSettings.AccountToken) && !App.AccountOffline;
-            accountMenu.Header = loggedIn
+            item.Header = loggedIn
                 ? (string.IsNullOrWhiteSpace(app.AppSettings.AccountName)
                     ? Framework.Lang.T("common.account")
                     : app.AppSettings.AccountName!)
@@ -457,8 +471,6 @@ namespace SideDesk
 
         #region 布局切换菜单
 
-        private void Login_Click(object sender, RoutedEventArgs e) => OpenLoginWindow();
-
         /// <summary>登录入口：统一走 App.StartLoginAsync（默认弹出 WebView2 内嵌登录窗；OAuth2 浏览器登录由窗内“用浏览器打开”触发）。
         /// 核心持久化由入口内部完成，这里仅在成功后拉取昵称/头像供账户项显示。</summary>
         private void OpenLoginWindow()
@@ -573,10 +585,11 @@ namespace SideDesk
                 // 右键菜单
                 var ctx = new ContextMenu();
                 
-                // 登录选项
+                // 登录选项（#468：三入口统一——与更多菜单账户项同语义，Header 动态化）
                 var loginItem = new MenuItem { Header = Framework.Lang.T("common.logIn") };
-                loginItem.Click += (s, e) => Login_Click(s, e);
+                loginItem.Click += (s, e) => AccountMenu_Click(s, e);
                 ctx.Items.Add(loginItem);
+                ctx.Opened += (s, e) => ApplyAccountHeader(loginItem);
                 
                 ctx.Items.Add(new Separator());
 
