@@ -29,15 +29,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7   # v4 系 node20 已废弃（#484），对齐其余 workflow 的 v7
 
-      - name: SDK 断言（global.json 锁定，自托管节点已装 SDK）
+      # 只探测不阻断（#540，与 ci.yml / weekly.yml 同款）：发布是关键路径，更不该因
+      # 「抽到没装 SDK 的节点」而红。缺则交下一步按 outcome 补装；::error:: 注解照常打印，
+      # 「哪台节点缺 SDK」仍以 step 注解显形，不会静默。
+      - name: SDK 断言（global.json 锁定，缺失不判死，交下一步补装）
+        id: sdk
+        continue-on-error: true
         run: |
           $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
           $sdks = @(& dotnet --list-sdks)
           if (-not ($sdks -match '^10\.0\.')) {
-            Write-Host "::error::自托管节点缺 .NET 10 SDK（global.json 要求 $want）；已有: $($sdks -join ', ')"
+            Write-Host "::error::自托管节点缺 .NET 10 SDK（global.json 要求 $want）；已有: $($sdks -join ', ')；改由下一步 setup-dotnet 补装（#540）"
             exit 1
           }
           Write-Host "SDK OK: $want"
+
+      - name: 补装 .NET 10 SDK（仅当节点缺失）
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
 
       - name: 识别发布通道
         id: ch

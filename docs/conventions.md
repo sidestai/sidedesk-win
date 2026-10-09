@@ -74,3 +74,27 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 
 审计强制：audit-flywheel.ps1 B7 检测最近 issue/PR 标题非中文（含自动生成内容），
 发现即列入 [AUDIT] 报告。AI 协作者注意：默认输出常是英文，生成任何上述场景内容前自查。
+
+## AI 协作声明（2026-10-09 立）
+
+**每个 issue 的正文必须写明产出它的模型与 AI coding 工具**——纯人工编写的填「无」。统一格式（issue 模板已带此节，审计按字段名机械匹配）：
+
+    ## AI 协作声明
+
+    - 模型：
+    - AI 工具：
+
+| 字段 | 写什么 | 例 |
+|---|---|---|
+| 模型 | 产出/修改内容所用的大模型；多模型协作时写主要那个 | `Claude Fable 5.1`、`GPT-5`、`Qwen3-Coder` |
+| AI 工具 | 承载它的 coding agent / IDE 插件 | `Claude Code`、`Qoder`、`Cursor`、`Copilot`、`无（人工编写）` |
+
+**为什么**：issue 是缺口的归因入口。不写模型/工具，「这类漏是不是某个工具特有的」「换了模型之后这类漏少了没有」就永远问不出来——归因只能靠回忆，而回忆不可审计。
+
+**适用范围**：
+
+- 新建 issue；脚本/CI 自动创建的同样适用，写生成它的脚本与模型（如「模型：无（脚本生成）／AI 工具：audit-flywheel.ps1」）
+- 存量 issue 不追认；被再次编辑或关联新 PR 时顺手补上
+- 只约束 issue；PR 侧的产出信息由 commit 尾部的 `Co-Authored-By` trailer 承载
+
+**审计**：`tools/audit-flywheel.ps1` 的「B13 AI 协作声明」检测规则生效日（2026-10-09）之后新建的 open issue，缺字段即 finding。
