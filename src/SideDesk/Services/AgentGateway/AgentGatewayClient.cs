@@ -164,6 +164,29 @@ public static partial class AgentGatewayClient
         return (task, env, chat);
     }
 
+    /// <summary>最近一次 /dispatch 的分类来源摘要（#432 诊断面）：如 "jev(conf=0.82,jev)"。</summary>
+    public static string? LastClassify { get; private set; }
+
+    /// <summary>最近一次 /dispatch 实际入段的键清单（逗号分隔，#432 诊断面）。</summary>
+    public static string? LastSections { get; private set; }
+
+    /// <summary>网关 LLM 调用观测（#432）：GET /llm-calls?n= → 原始 JSON（含提供商/用量/延迟）。
+    /// 仅做客户端封装，UI 呈现留待诊断页（issue 明示「至少先接进 C# 客户端」）。</summary>
+    public static async Task<string?> FetchLlmCallsAsync(int n = 20, CancellationToken ct = default)
+    {
+        try
+        {
+            using var resp = await Http.GetAsync($"/llm-calls?n={n}", ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("AgentGateway", $"[#432] 拉取 llm-calls 失败: {ex.Message}");
+            return null;
+        }
+    }
+
     private static async Task<bool> HealthAsync(int timeoutMs = 600)
     {
         try
@@ -300,6 +323,17 @@ public static partial class AgentGatewayClient
                         d.GetProperty("agentId").GetString() ?? "",
                         d.GetProperty("displayName").GetString() ?? "",
                         d.GetProperty("channelKind").GetString() ?? "");
+                // #432：classify/sections 此前被整体丢弃（与 #69 可观测意图脱节）——留存供诊断面消费并入日志
+                if (root.TryGetProperty("classify", out var cls) && cls.ValueKind == JsonValueKind.Object)
+                {
+                    var src = cls.TryGetProperty("source", out var sv) ? sv.GetString() ?? "?" : "?";
+                    var conf = cls.TryGetProperty("confidence", out var cv) && cv.TryGetDouble(out var cd) ? cd.ToString("0.00") : "?";
+                    var gated = cls.TryGetProperty("jevGated", out var gv) && gv.ValueKind == JsonValueKind.True;
+                    LastClassify = $"{src}(conf={conf}{(gated ? ",jev" : "")})";
+                }
+                if (root.TryGetProperty("sections", out var secs) && secs.ValueKind == JsonValueKind.Array)
+                    LastSections = string.Join(",", secs.EnumerateArray().Select(x => x.GetString()));
+                Framework.RuntimeLog.Info("AgentGateway", $"dispatch: mode={mode} classify={LastClassify ?? "-"} sections=[{LastSections ?? ""}]");
             }
             // 普通听写（#80 三分类）：不订阅、不通知——宿主拿到 "paste" 后照常粘贴/复制
             if (mode == "paste") return "paste";
