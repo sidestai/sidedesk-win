@@ -521,7 +521,8 @@
     "settings.diagnosticsHttpLogHint": "문제 해결을 위해 HTTP 요청/응답을 http.log에 기록 (기본 켜짐)",
     "settings.diagnosticsWsClients": "WebSocket 클라이언트",
     "clipboard.clearHistory": "기록 지우기",
-    "agent.chatAnswerTitle": "음성 질문 답변"
+    "agent.chatAnswerTitle": "음성 질문 답변",
+    "settings.pluginPermissions": "권한: {0}"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1045,7 +1046,8 @@
     "settings.diagnosticsHttpLogHint": "Sorun giderme için HTTP istek/yanıtlarını http.log'a kaydet (varsayılan olarak açık)",
     "settings.diagnosticsWsClients": "WebSocket istemcileri",
     "clipboard.clearHistory": "Geçmişi temizle",
-    "agent.chatAnswerTitle": "Sesli cevap"
+    "agent.chatAnswerTitle": "Sesli cevap",
+    "settings.pluginPermissions": "İzinler: {0}"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1569,7 +1571,8 @@
     "settings.diagnosticsHttpLogHint": "HTTP-Anforderungen/-Antworten zur Fehlerbehebung in http.log protokollieren (standardmäßig aktiviert)",
     "settings.diagnosticsWsClients": "WebSocket-Clients",
     "clipboard.clearHistory": "Verlauf leeren",
-    "agent.chatAnswerTitle": "Sprachantwort"
+    "agent.chatAnswerTitle": "Sprachantwort",
+    "settings.pluginPermissions": "Berechtigungen: {0}"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2093,7 +2096,8 @@
     "settings.diagnosticsHttpLogHint": "Записывать HTTP-запросы/ответы в http.log для диагностики (включено по умолчанию)",
     "settings.diagnosticsWsClients": "Клиенты WebSocket",
     "clipboard.clearHistory": "Очистить историю",
-    "agent.chatAnswerTitle": "Голосовой ответ"
+    "agent.chatAnswerTitle": "Голосовой ответ",
+    "settings.pluginPermissions": "Разрешения: {0}"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2617,7 +2621,8 @@
     "settings.diagnosticsHttpLogHint": "Registra richieste/risposte HTTP in http.log per la diagnostica (attivo per impostazione predefinita)",
     "settings.diagnosticsWsClients": "Client WebSocket",
     "clipboard.clearHistory": "Svuota cronologia",
-    "agent.chatAnswerTitle": "Risposta vocale"
+    "agent.chatAnswerTitle": "Risposta vocale",
+    "settings.pluginPermissions": "Autorizzazioni: {0}"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3140,7 +3145,8 @@
     "settings.diagnosticsHttpLogHint": "記錄 HTTP 請求/回應到 http.log，便於排查（預設開啟）",
     "settings.diagnosticsWsClients": "WebSocket 用戶端",
     "clipboard.clearHistory": "清空歷史",
-    "agent.chatAnswerTitle": "語音問答回答"
+    "agent.chatAnswerTitle": "語音問答回答",
+    "settings.pluginPermissions": "權限：{0}"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3664,7 +3670,8 @@
     "settings.diagnosticsHttpLogHint": "HTTP リクエスト/レスポンスを http.log に記録し、トラブルシュートに活用（デフォルトで有効）",
     "settings.diagnosticsWsClients": "WebSocketクライアント",
     "clipboard.clearHistory": "履歴を消去",
-    "agent.chatAnswerTitle": "音声質問の回答"
+    "agent.chatAnswerTitle": "音声質問の回答",
+    "settings.pluginPermissions": "権限：{0}"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4188,7 +4195,8 @@
     "settings.diagnosticsHttpLogHint": "Registrar requisições/respostas HTTP em http.log para diagnóstico (ativado por padrão)",
     "settings.diagnosticsWsClients": "Clientes WebSocket",
     "clipboard.clearHistory": "Limpar histórico",
-    "agent.chatAnswerTitle": "Resposta por voz"
+    "agent.chatAnswerTitle": "Resposta por voz",
+    "settings.pluginPermissions": "Permissões: {0}"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4712,7 +4720,8 @@
     "settings.diagnosticsHttpLogHint": "Journaliser les requêtes/réponses HTTP dans http.log pour le dépannage (activé par défaut)",
     "settings.diagnosticsWsClients": "Clients WebSocket",
     "clipboard.clearHistory": "Vider l'historique",
-    "agent.chatAnswerTitle": "Réponse vocale"
+    "agent.chatAnswerTitle": "Réponse vocale",
+    "settings.pluginPermissions": "Autorisations : {0}"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5236,7 +5245,8 @@
     "settings.diagnosticsHttpLogHint": "Registrar solicitudes/respuestas HTTP en http.log para diagnóstico (activado por defecto)",
     "settings.diagnosticsWsClients": "Clientes WebSocket",
     "clipboard.clearHistory": "Borrar historial",
-    "agent.chatAnswerTitle": "Respuesta de voz"
+    "agent.chatAnswerTitle": "Respuesta de voz",
+    "settings.pluginPermissions": "Permisos: {0}"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5760,7 +5770,8 @@
     "settings.diagnosticsHttpLogHint": "Zapisuj żądania/odpowiedzi HTTP do http.log w celach diagnostycznych (domyślnie włączone)",
     "settings.diagnosticsWsClients": "Klienci WebSocket",
     "clipboard.clearHistory": "Wyczyść historię",
-    "agent.chatAnswerTitle": "Odpowiedź głosowa"
+    "agent.chatAnswerTitle": "Odpowiedź głosowa",
+    "settings.pluginPermissions": "Uprawnienia: {0}"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }

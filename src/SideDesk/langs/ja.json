@@ -1608,6 +1608,7 @@
   "settings.pleaseSelectAData": "データテンプレートを選択してください",
   "settings.pluginDirEmpty": "プラグインディレクトリにプラグインがありません",
   "settings.pluginManageHint": "プラグインディレクトリのプラグインを管理。無効化したものは読み込まれません",
+  "settings.pluginPermissions": "権限：{0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "このプラグインをアンインストールしてフォルダを削除",

@@ -182,6 +182,40 @@ internal static class PluginInstallPipeline
     private const long MaxZipTotalBytes = 200L * 1024 * 1024; // 200MB
 
     /// <summary>安全解压 zip：拒绝越界条目（zip slip 防护），并限制条目数与累计字节（防 zip bomb）</summary>
+    /// <summary>
+    /// 窥探本地 zip 的清单（#438：导入前读权限用，不安装）。取 zip 内**最浅层**的 plugin.json
+    /// （兼容带/不带根文件夹的包）；失败返回 null（调用方按「无权限声明」处理）。
+    /// </summary>
+    internal static PluginConfig? PeekManifest(string zipPath)
+    {
+        try
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(zipPath);
+            System.IO.Compression.ZipArchiveEntry? best = null;
+            int bestDepth = int.MaxValue;
+            foreach (var e in zip.Entries)
+            {
+                var norm = e.FullName.Replace('\\', '/');
+                if (!norm.EndsWith("plugin.json", StringComparison.OrdinalIgnoreCase)) continue;
+                int depth = norm.Split('/').Length - 1;
+                if (depth < bestDepth) { bestDepth = depth; best = e; }
+            }
+            if (best == null) return null;
+            using var stream = best.Open();
+            using var reader = new System.IO.StreamReader(stream);
+            return Newtonsoft.Json.JsonConvert.DeserializeObject<PluginConfig>(reader.ReadToEnd());
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn($"[PluginInstall] 窥探 zip 清单失败: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>窥探本地 zip 声明的权限集合（#438）；无法读取时返回空集。</summary>
+    internal static System.Collections.Generic.List<string> PeekPermissions(string zipPath)
+        => PeekManifest(zipPath)?.Permissions ?? new System.Collections.Generic.List<string>();
+
     internal static void SafeExtractZip(string zipPath, string destDir)
     {
         Directory.CreateDirectory(destDir);

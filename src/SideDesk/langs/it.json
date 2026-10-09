@@ -1608,6 +1608,7 @@
   "settings.pleaseSelectAData": "Seleziona un modello dati",
   "settings.pluginDirEmpty": "Nessun plugin nella cartella dei plugin",
   "settings.pluginManageHint": "Gestisci i plugin nella directory dei plugin; quelli disattivati non vengono caricati",
+  "settings.pluginPermissions": "Autorizzazioni: {0}",
   "settings.pluginSettings": "Plugin Settings",
   "settings.pluginSettingsHint": "Open this plugin's HTML settings page",
   "settings.pluginUninstallHint": "Disinstalla ed elimina questa cartella del plugin",

@@ -1849,5 +1849,6 @@
   "记录 HTTP 请求/响应到 http.log，便于排查（默认开启）": "Log HTTP requests/responses to http.log for troubleshooting (on by default)",
   "WebSocket 客户端": "WebSocket clients",
   "清空历史": "Clear history",
-  "语音问答回答": "Voice Q&A answer"
+  "语音问答回答": "Voice Q&A answer",
+  "权限：{0}": "Permissions: {0}"
 }
