@@ -480,6 +480,6 @@ public static partial class AgentGatewayClient
                 Timeout = 15,
             });
         }
-        catch { /* 通知层异常不影响任务执行（与 Notify 同款容错） */ }
+        catch { } // 静默: 通知层异常不影响任务执行（与 Notify 同款容错，#431）
     }
 }
