@@ -122,12 +122,6 @@ public static partial class StickyDesktopService
         try { e.Window.Close(); } catch { }
     }
 
-    /// <summary>关闭全部桌面悬浮窗（退出兜底用；应用关停时 WPF 也会关闭这些顶层窗口）。</summary>
-    public static void CloseAll()
-    {
-        foreach (var id in new List<string>(_open.Keys)) Close(id);
-    }
-
     // ------------------------------------------------------------------
     // 构建
     // ------------------------------------------------------------------

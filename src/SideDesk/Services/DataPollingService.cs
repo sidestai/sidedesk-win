@@ -486,13 +486,6 @@ public partial class DataPollingService : IDisposable
         await PollItemAsync(item, true);
     }
 
-    /// <summary>立即刷新所有数据项（手动触发：允许再试一次自动启动浏览器）</summary>
-    public async Task RefreshAllAsync()
-    {
-        var items = GetAllItems();
-        foreach (var item in items)
-            await PollItemAsync(item, true);
-    }
 
     /// <summary>重建所有定时器（每个去重后的数据源一个轮询实例）</summary>
     private void RebuildTimers()
