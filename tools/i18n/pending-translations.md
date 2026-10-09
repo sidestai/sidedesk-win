@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（121 条）
+## de（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -31,6 +31,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -128,7 +129,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（121 条）
+## es（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -157,6 +158,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -254,7 +256,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（121 条）
+## fr（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -283,6 +285,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -380,7 +383,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（121 条）
+## it（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -409,6 +412,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -506,7 +510,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（121 条）
+## ja（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -535,6 +539,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -632,7 +637,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（121 条）
+## ko（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -661,6 +666,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -758,7 +764,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（121 条）
+## pl（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -787,6 +793,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -884,7 +891,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（121 条）
+## pt-BR（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -913,6 +920,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -1010,7 +1018,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（121 条）
+## ru（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1039,6 +1047,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -1136,7 +1145,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（121 条）
+## tr（122 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1165,6 +1174,7 @@
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
@@ -1262,7 +1272,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（114 条）
+## zh-TW（115 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1284,6 +1294,7 @@
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
+| `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |

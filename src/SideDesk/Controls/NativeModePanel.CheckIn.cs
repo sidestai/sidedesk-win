@@ -147,21 +147,8 @@ namespace SideDesk.Controls
                 e.Handled = true;
             };
 
-            // 右键：编辑 / 删除
-            var menu = new ContextMenu();
-            var editMi = new MenuItem { Header = Framework.Lang.T("common.edit") };
-            editMi.Click += (_, _) => ShowCheckInEditor(panel, ci);
-            menu.Items.Add(editMi);
-            var delMi = new MenuItem { Header = Framework.Lang.T("common.delete") };
-            delMi.Click += (_, _) =>
-            {
-                panel.CheckInItems?.Remove(ci);
-                ReindexCheckIn(panel);
-                CardCtx.ConfigManager?.Save();
-                RenderPanels();
-            };
-            menu.Items.Add(delMi);
-            row.Overlay.ContextMenu = menu;
+            // 右键：编辑 / 删除 + 卡片视觉快捷（构建在 RowMenus 分片，#470）
+            row.Overlay.ContextMenu = BuildCheckInRowMenu(panel, ci);
         }
 
         /// <summary>构建单个打卡按钮卡片：图标 + 文字 + 右上角计数徽标；左键打卡、右键编辑/删除。</summary>

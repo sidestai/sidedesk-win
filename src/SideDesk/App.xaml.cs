@@ -2827,21 +2827,7 @@ namespace SideDesk
         /// <param name="afterOpen">窗口显示后执行的回调（如导航到指定页面）</param>
         public void OpenSettings(Action<SettingsWindow>? afterOpen = null)
         {
-            foreach (Window w in Windows)
-            {
-                if (w is SettingsWindow existing)
-                {
-                    existing.Show();
-                    existing.Activate();
-                    afterOpen?.Invoke(existing);
-                    return;
-                }
-            }
-
-            var settings = new SettingsWindow();
-            settings.Show();
-            settings.Activate();
-            afterOpen?.Invoke(settings);
+            SettingsWindow.Open(afterOpen: afterOpen);   // 全进程单例（#467）：去重收敛到 SettingsWindow.Open
         }
 
         #region 系统托盘图标

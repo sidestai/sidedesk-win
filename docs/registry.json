@@ -1120,6 +1120,12 @@
       "docRef": ""
     },
     {
+      "name": "ScreenGeometry",
+      "file": "src/SideDesk/Services/ScreenGeometry.cs",
+      "summary": "屏幕几何工具（#464/#465）：以触发窗口/光标所在屏取工作区，DIP 与物理像素双口径（单位换算唯一发生地），替代只返主屏的 SystemParameters.WorkArea。",
+      "docRef": ""
+    },
+    {
       "name": "ScreenTimeHourlyService",
       "file": "src/SideDesk/Services/ScreenTimeHourlyService.cs",
       "summary": "屏幕时长按「每小时 × 每应用」落库： 把 WindowLogger 产生的每日窗口日志聚合成 local_screen_time_hourly 记录 （date + hour + process + seconds），支撑小时 / 日 /",

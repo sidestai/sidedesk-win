@@ -49,7 +49,7 @@ public partial class NativeModePanel
         // 故重绘不会把用户关掉的便签弹回；Open 幂等（已开只刷新回调与内容），每次 RenderPanels 重放安全。
         foreach (var n in ordered)
             if (n.Pinned && !n.DeskClosed)
-                Services.StickyDesktopService.Open(n, () => CardCtx.ConfigManager?.Save(), () => CloseStickyDesk(n));
+                Services.StickyDesktopService.Open(n, () => CardCtx.ConfigManager?.Save(), () => CloseStickyDesk(n), OwnerWindow());
 
         // 空态：点击提示直接新建（与旧实现同点 —— 编辑模式下也可点）
         UIElement content = view.Element;
@@ -70,23 +70,13 @@ public partial class NativeModePanel
     private void WireStickyRow(PanelItem item, StickyNote note, FrameworkElement row, Button delete)
     {
         var noteMenu = new ContextMenu();
-        var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("common.deleteStickyNote") };
+        var deleteNoteItem = new MenuItem { Header = Framework.Lang.T("common.delete") };
         deleteNoteItem.Click += (_, _) => RemoveStickyNote(item, note);
         noteMenu.Items.Add(deleteNoteItem);
-
-        var noteHideMi = new MenuItem
-        {
-            Header = Framework.Lang.T("common.hideModuleFrame"),
-            IsCheckable = true,
-            IsChecked = item.HideFrame
-        };
-        noteHideMi.Click += (_, _) =>
-        {
-            item.HideFrame = noteHideMi.IsChecked;
-            CardCtx.ConfigManager?.Save();
-            RenderPanels();
-        };
-        noteMenu.Items.Add(noteHideMi);
+        // ― + 卡片视觉快捷（#470 统一形状）
+        noteMenu.Items.Add(new Separator());
+        noteMenu.Items.Add(BuildHideFrameMenuItem(item));
+        noteMenu.Items.Add(BuildPinMenuItem(item));
         row.ContextMenu = noteMenu;
 
         // 点整行 = 切换黄色桌面便签的显隐（issue #300 交互调整：不再打开深色编辑浮窗，
@@ -104,13 +94,16 @@ public partial class NativeModePanel
         };
     }
 
+    /// <summary>宿主侧栏窗口（便签钉出落位用，#464）。</summary>
+    private Window? OwnerWindow() => CardCtx.MainWindow ?? Window.GetWindow(this);
+
     /// <summary>点击侧栏便签项：只显隐黄色桌面窗口，不改钉选态（#482）；开/关同时清/置 DeskClosed（#486），高亮/焦点圈走事件刷新不整卡重绘（去闪）。</summary>
     private void ToggleStickyWindow(StickyNote note)
     {
         if (Services.StickyDesktopService.IsOpen(note.Id))
         { Services.StickyDesktopService.Close(note.Id); note.DeskClosed = true; }   // 静默关窗：钉选态不变，记录已关闭→抑制开机恢复（#486）
         else
-        { Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => CloseStickyDesk(note), activate: true); note.DeskClosed = false; }   // 弹出并置为焦点便签（#480），恢复自动弹回资格
+        { Services.StickyDesktopService.Open(note, () => CardCtx.ConfigManager?.Save(), () => CloseStickyDesk(note), OwnerWindow(), activate: true); note.DeskClosed = false; }   // 弹出并置为焦点便签（#480），恢复自动弹回资格
         CardCtx.ConfigManager?.Save();
     }
 
@@ -164,6 +157,7 @@ public partial class NativeModePanel
                 note.DeskClosed = true;   // 关窗即记录不被开机恢复（#486）；新建本就未 pin
                 CardCtx.ConfigManager?.Save();
                 RenderPanels();
-            });
+            },
+            owner: OwnerWindow());
     }
 }
