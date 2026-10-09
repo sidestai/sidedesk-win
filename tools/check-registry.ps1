@@ -158,7 +158,8 @@ Write-Host "[6/9] docPaths：文档中的 src/ 路径引用存在性 ..."
 # 扫描全部 .md 文件中的 src/ tools/ tests/ plugins/ 路径引用，验证文件存在
 # 防文档引用了已移动/删除的文件（映射表纪律的自动化兜底）
 $mdFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.md' -File |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj|\.git|node_modules|_PACK)\\' -and $_.Name -ne 'MY-NOTES.md' })
+    Where-Object { $_.FullName -notmatch '\\(bin|obj|\.git|node_modules|_PACK|\.claude)\\' -and $_.Name -ne 'MY-NOTES.md' })
+# \.claude 排除：worktree 副本（gitignored）是旧提交快照，其路径引用对主仓库无意义，误扫必红
 $rxSrcPath = [regex]'(?:src|tools|tests|plugins)/[\w\-./]+\.(?:csproj|xaml|ps1|py|json|cs)'
 $docPathCount = 0
 foreach ($f in $mdFiles) {

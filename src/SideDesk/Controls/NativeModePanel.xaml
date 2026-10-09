@@ -12,42 +12,10 @@
         <ContextMenu Opened="ContextMenu_Opened">
             <MenuItem x:Name="editModeMenu" Header="{l:T nativePanel.editMode}" IsCheckable="True" IsChecked="False" Click="ToggleEditMode_Click"/>
             <Separator />
-            <MenuItem x:Name="addModuleMenu" Header="{l:T common.addModule}">
-                <MenuItem Header="{l:T common.group}" Click="AddGroupPanel_Click"/>
-                <Separator/>
-                <MenuItem Header="{l:T common.shortcut}" Click="AddQuickGroupPanel_Click"/>
-                <MenuItem Header="{l:T common.stickyNotes}" Click="AddStickyNotesPanel_Click"/>
-                <MenuItem Header="{l:T common.notes}" Click="AddNotesPanel_Click"/>
-                <MenuItem Header="{l:T common.todayTodos}" Click="AddTodoPanel_Click"/>
-                <MenuItem Header="{l:T common.clipboardFavorites}" Click="AddClipboardPanel_Click"/>
-                <MenuItem Header="{l:T common.systemInfo}" Click="AddSystemMonitorPanel_Click"/>
-                <!-- 暂时隐藏「使用统计」入口（需要时取消注释恢复）
-                <MenuItem Header="{l:T common.usageStatistics}" Click="AddUsageStatsPanel_Click"/> -->
-                <MenuItem Header="{l:T common.screenTime}" Click="AddScreenTimePanel_Click"/>
-                <!-- 暂时隐藏「AI 对话」入口（需要时取消注释恢复）
-                <MenuItem Header="{l:T common.aiChat}" Click="AddAIChatPanel_Click"/> -->
-                <MenuItem Header="{l:T common.fileArea}" Click="AddFileAreaPanel_Click"/>
-                <MenuItem Header="{l:T common.dataDashboard}" Click="AddDataDashboard_Click"/>
-                <MenuItem Header="{l:T common.timer}" Click="AddTimerPanel_Click"/>
-                <MenuItem Header="{l:T common.countdown}" Click="AddCountdownPanel_Click"/>
-                <MenuItem Header="{l:T common.pomodoroAlarm}" Click="AddPomodoroPanel_Click"/>
-                <MenuItem Header="{l:T common.signalLight}" Click="AddSignalLightPanel_Click"/>
-                <MenuItem Header="{l:T common.checkIn}" Click="AddCheckInPanel_Click"/>
-                <MenuItem Header="{l:T common.imageCarousel}" Click="AddImageCarouselPanel_Click"/>
-                <MenuItem Header="{l:T common.dailyActivity}" Click="AddDailyActivityPanel_Click"/>
-                <MenuItem Header="{l:T common.calendar}" Click="AddCalendarPanel_Click"/>
-                <!-- 暂时隐藏「数字员工」入口（需要时取消注释恢复）
-                <MenuItem Header="{l:T common.digitalEmployees}" Click="AddDigitalEmployeePanel_Click"/> -->
-                <MenuItem Header="{l:T common.friends}" Click="AddFriendPanel_Click"/>
-                <Separator/>
-                <MenuItem x:Name="addDataBlockMenu" Header="{l:T nativePanel.addDataBlock}" SubmenuOpened="AddDataBlockMenu_SubmenuOpened">
-                    <MenuItem Header="{l:T nativePanel.loading}" IsEnabled="False"/>
-                </MenuItem>
-                <MenuItem x:Name="addPluginMenu" Header="{l:T common.plugins}" SubmenuOpened="AddPluginMenu_SubmenuOpened">
-                    <MenuItem Header="{l:T nativePanel.loading}" IsEnabled="False"/>
-                </MenuItem>
-                <Separator/>
-                <MenuItem x:Name="addTeamLibraryMenu" Header="{l:T nativePanel.addFromTeamComponent}" Click="AddFromTeamLibrary_Click"/>
+            <!-- 卡片类型清单走单一事实源目录（#469）：展开时 PopulateAddModuleMenu 填充，
+                 与窗口右上角菜单/分组菜单/添加对话框同源（原静态清单与另两处已发散：缺 dsh/baiduSearch） -->
+            <MenuItem x:Name="addModuleMenu" Header="{l:T common.addModule}" SubmenuOpened="AddModuleMenu_SubmenuOpened">
+                <MenuItem Header="{l:T nativePanel.loading}" IsEnabled="False"/>
             </MenuItem>
             <Separator />
             <MenuItem Header="{l:T common.tools}" x:Name="ToolsMenu" SubmenuOpened="ToolsMenu_SubmenuOpened">
@@ -59,7 +27,7 @@
             </MenuItem>
             <Separator />
             <MenuItem Header="{l:T common.appearance}">
-                <MenuItem x:Name="hideModuleFrameMenu" Header="{l:T common.hideModuleFrame}" IsCheckable="True" Click="ToggleHideModuleFrame_Click"/>
+                <MenuItem x:Name="hideModuleFrameMenu" Header="{l:T common.hideAllModuleFrames}" IsCheckable="True" Click="ToggleHideModuleFrame_Click"/>
             </MenuItem>
         </ContextMenu>
     </UserControl.ContextMenu>

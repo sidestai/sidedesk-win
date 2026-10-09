@@ -705,23 +705,7 @@ namespace SideDesk.Controls
             return module;
         }
 
-        /// <summary>构建「置顶显示」可勾选菜单项：勾选后卡片固定渲染在滚动区上方的置顶区，压缩滚动区高度</summary>
-        private MenuItem BuildPinMenuItem(PanelItem item)
-        {
-            var mi = new MenuItem
-            {
-                Header = Framework.Lang.T("nativePanel.pinOnTop"),
-                IsCheckable = true,
-                IsChecked = item.IsPinned
-            };
-            mi.Click += (s, e) =>
-            {
-                item.IsPinned = mi.IsChecked;
-                _configManager?.Save();
-                RenderPanels();
-            };
-            return mi;
-        }
+
 
         /// <summary>
         /// 将卡片内容包入可约束高度的 ScrollViewer：
@@ -1134,34 +1118,12 @@ namespace SideDesk.Controls
                 }
             };
             var addSubMenu = new MenuItem { Header = Framework.Lang.T("common.addModule") };
-            foreach (var (header, type) in new (string, PanelType)[]
+            // 单一事实源目录（#469）：与 PopulateAddModuleMenu/添加对话框同源；
+            // screenTime 等条目顺序随菜单线性序统一（原此清单自成一序已发散）
+            foreach (var card in BuildAddableCards().Where(c => !c.Hidden))
             {
-                (Framework.Lang.T("common.shortcut"), PanelType.QuickGroup),
-                (Framework.Lang.T("common.stickyNotes"), PanelType.StickyNotes),
-                (Framework.Lang.T("common.notes"), PanelType.Notes),
-                (Framework.Lang.T("common.todayTodos"), PanelType.TodoList),
-                (Framework.Lang.T("common.clipboardFavorites"), PanelType.Clipboard),
-                (Framework.Lang.T("common.systemInfo"), PanelType.SystemMonitor),
-                // 暂时隐藏「使用统计」入口（需要时取消注释恢复）
-                // (Framework.Lang.T("common.usageStatistics"), PanelType.UsageStats),
-                (Framework.Lang.T("common.fileArea"), PanelType.FileArea),
-                (Framework.Lang.T("common.dataDashboard"), PanelType.DataDashboard),
-                (Framework.Lang.T("common.timer"), PanelType.Timer),
-                (Framework.Lang.T("common.countdown"), PanelType.Countdown),
-                (Framework.Lang.T("common.pomodoroAlarm"), PanelType.Pomodoro),
-                (Framework.Lang.T("nativePanel.dsh"), PanelType.Dsh),
-                (Framework.Lang.T("common.signalLight"), PanelType.SignalLight),
-                (Framework.Lang.T("common.checkIn"), PanelType.CheckIn),
-                (Framework.Lang.T("common.imageCarousel"), PanelType.ImageCarousel),
-                (Framework.Lang.T("common.dailyActivity"), PanelType.DailyActivity),
-                (Framework.Lang.T("common.calendar"), PanelType.Calendar),
-                (Framework.Lang.T("common.friends"), PanelType.Friend),
-                (Framework.Lang.T("common.screenTime"), PanelType.ScreenTime),
-                (Framework.Lang.T("settings.baiduSearch"), PanelType.WebBaidu)
-            })
-            {
-                var mi = new MenuItem { Header = header };
-                var panelType = type;
+                var mi = new MenuItem { Header = Framework.Lang.T(card.Key) };
+                var panelType = card.Type;
                 mi.Click += (s, ev) => AddModuleToGroup(item, panelType, pendingGroupInsertIdx);
                 addSubMenu.Items.Add(mi);
             }
@@ -1522,13 +1484,7 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        /// <summary>构建“卡片设置”菜单项</summary>
-        private MenuItem BuildSettingsMenuItem(PanelItem item, string defaultTitle)
-        {
-            var mi = new MenuItem { Header = Framework.Lang.T("common.moduleSettings") };
-            mi.Click += (s, e) => ShowPanelSettingsDialog(item, defaultTitle);
-            return mi;
-        }
+
 
         /// <summary>复制分组：深拷贝分组及其子面板，插入到原分组后方</summary>
         private void DuplicateGroup(PanelItem item)
@@ -1978,7 +1934,6 @@ namespace SideDesk.Controls
                 RenderPanels();
             };
             lightMenu.Items.Add(delLightMi);
-            lightMenu.Items.Add(new Separator());
             var editMi = new MenuItem { Header = Framework.Lang.T("nativePanel.setSignalLight") };
             editMi.Click += (_, _) =>
             {
@@ -1986,6 +1941,13 @@ namespace SideDesk.Controls
                 if (owner != null) ShowSignalLightEditDialog(owner);
             };
             lightMenu.Items.Add(editMi);
+            // ― + 卡片视觉快捷（#470 统一形状）
+            lightMenu.Items.Add(new Separator());
+            if (FindSignalLightOwner(light) is { } lightOwner)
+            {
+                lightMenu.Items.Add(BuildHideFrameMenuItem(lightOwner));
+                lightMenu.Items.Add(BuildPinMenuItem(lightOwner));
+            }
             shape.ContextMenu = lightMenu;
         }
 
@@ -7085,6 +7047,13 @@ namespace SideDesk.Controls
         /// 填充"添加卡片"菜单项（窗口右上角菜单使用，与空白处右键的 addModuleMenu 保持一致；
         /// 复用同一组 Click 处理函数，新卡片添加到当前窗口顶层）。
         /// </summary>
+        /// <summary>空白右键「添加卡片」子菜单展开时填充（与窗口右上角菜单同源，#469 单一事实源；
+        /// 每次展开重建，跟随语言切换）。</summary>
+        private void AddModuleMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem m) PopulateAddModuleMenu(m);
+        }
+
         public void PopulateAddModuleMenu(MenuItem menu)
         {
             menu.Items.Clear();
@@ -7096,33 +7065,15 @@ namespace SideDesk.Controls
                 return mi;
             }
 
+            // 结构项：分组（创建分组流程，非 PanelType 卡片）独占首段
             menu.Items.Add(Make(Framework.Lang.T("common.group"), AddGroupPanel_Click));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Make(Framework.Lang.T("common.shortcut"), AddQuickGroupPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.stickyNotes"), AddStickyNotesPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.notes"), AddNotesPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.todayTodos"), AddTodoPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.clipboardFavorites"), AddClipboardPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.systemInfo"), AddSystemMonitorPanel_Click));
-            // 暂时隐藏「使用统计」入口（需要时取消注释恢复）
-            // menu.Items.Add(Make(Framework.Lang.T("common.usageStatistics"), AddUsageStatsPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.screenTime"), AddScreenTimePanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.fileArea"), AddFileAreaPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.dataDashboard"), AddDataDashboard_Click));
 
-            menu.Items.Add(Make(Framework.Lang.T("common.timer"), AddTimerPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.countdown"), AddCountdownPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.pomodoroAlarm"), AddPomodoroPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("nativePanel.dsh"), AddDshPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.signalLight"), AddSignalLightPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.checkIn"), AddCheckInPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.imageCarousel"), AddImageCarouselPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.dailyActivity"), AddDailyActivityPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.calendar"), AddCalendarPanel_Click));
-            // 暂时隐藏「数字员工」入口（需要时取消注释恢复）
-            // menu.Items.Add(Make(Framework.Lang.T("common.digitalEmployees"), AddDigitalEmployeePanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("common.friends"), AddFriendPanel_Click));
-            menu.Items.Add(Make(Framework.Lang.T("settings.baiduSearch"), AddWebBaiduPanel_Click));
+            // 卡片类型：单一事实源目录（#469）——与空白右键菜单/分组菜单/添加对话框同源，
+            // 入口收敛项（usageStats/AIChat/数字员工）在目录里以 Hidden 表达
+            foreach (var card in BuildAddableCards().Where(c => !c.Hidden))
+                menu.Items.Add(Make(Framework.Lang.T(card.Key), card.Add));
+
             menu.Items.Add(new Separator());
 
             // 添加数据块：子菜单展开时动态加载（与右键菜单共用 AddDataBlockMenu_SubmenuOpened）
