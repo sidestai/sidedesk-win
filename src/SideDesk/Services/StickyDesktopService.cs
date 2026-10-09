@@ -68,6 +68,15 @@ public static partial class StickyDesktopService
         try { ActiveChanged?.Invoke(); } catch { }   // 静默: 侧栏选中圈刷新失败不影响窗口主流程
     }
 
+    /// <summary>某便签桌面悬浮窗显示/隐藏时触发（noteId, 是否显示）；供侧栏便签行即时刷新高亮背景（在 UI 线程，#490：高亮＝窗口是否显示，与 Pinned 解耦）。</summary>
+    public static event Action<string, bool>? ShownChanged;
+
+    // 通知侧栏刷新高亮背景（在 UI 线程调用；节点局部重绘，不走整卡重绘）
+    private static void NotifyShown(string id, bool shown)
+    {
+        try { ShownChanged?.Invoke(id, shown); } catch { }   // 静默: 侧栏高亮刷新失败不影响窗口主流程
+    }
+
     /// <summary>
     /// 打开（或刷新）某条便签的桌面悬浮窗。幂等：已开则更新回调并同步内容，不重建窗口。
     /// </summary>
@@ -97,6 +106,7 @@ public static partial class StickyDesktopService
             return;
         }
         Build(note, persist, unpinned);
+        NotifyShown(note.Id, true);    // 新窗口已显示 → 侧栏点亮该行高亮（#490：高亮＝显示态）
         if (activate) Activate(note.Id);
     }
 
@@ -107,6 +117,7 @@ public static partial class StickyDesktopService
         e.SaveTimer?.Stop();
         _open.Remove(noteId);          // 先摘除：Closed 回调据此判定为「静默关闭」，不再回通知宿主
         if (ActiveNoteId == noteId) SetActive(null);   // 关窗即失去焦点：清当前焦点便签（侧栏撤选中圈）
+        NotifyShown(noteId, false);   // 窗口已隐藏 → 侧栏撤掉该行高亮（#490）
         try { e.Window.Close(); } catch { }
     }
 
@@ -193,12 +204,13 @@ public static partial class StickyDesktopService
         var searchBtn = BuildIconButton("search", Framework.Lang.T("common.search"), (_, _) => editor.SearchVisible = !editor.SearchVisible);
         var toolsBtn = BuildIconButton("tools", Framework.Lang.T("common.tools"), (_, _) => editor.ToolbarVisible = !editor.ToolbarVisible);
         Button pinBtn = null!;   // 先声明再赋值：初始化 lambda 需引用自身切换视觉（CS0841 规避）
-        pinBtn = BuildIconButton("pin", Framework.Lang.T("common.unpin"), (_, _) =>
+        pinBtn = BuildIconButton("pin", Framework.Lang.T(note.Pinned ? "common.unpin" : "common.pin"), (_, _) =>
         {
-            win.Topmost = !win.Topmost;                 // 图钉＝切换置顶（不关窗）；✕ 才取消钉选并关窗
-            UpdatePinVisual(pinBtn, win.Topmost);
+            note.Pinned = !note.Pinned;                 // 图钉＝切换钉选态（#482/#486）：落盘 + 决定重启恢复；不改窗口显隐，故不动侧栏高亮（高亮＝显示态，#490）
+            UpdatePinVisual(pinBtn, note.Pinned);
+            try { persist?.Invoke(); } catch { }        // 静默: 落盘失败不打断交互，下次编辑/关窗会重试
         });
-        UpdatePinVisual(pinBtn, win.Topmost);
+        UpdatePinVisual(pinBtn, note.Pinned);
         var closeBtn = BuildCloseButton();
         closeBtn.Click += (_, _) => { try { win.Close(); } catch { } };   // Closed 回调负责通知宿主取消钉选
         buttons.Children.Add(searchBtn);
@@ -246,7 +258,8 @@ public static partial class StickyDesktopService
             e2.SaveTimer?.Stop();
             _open.Remove(id);
             if (ActiveNoteId == id) SetActive(null);          // 用户点 ✕ / Alt+F4 关窗 → 清当前焦点便签
-            try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 → 取消钉选
+            NotifyShown(id, false);                           // 窗口已隐藏 → 侧栏撤掉该行高亮（#490）
+            try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 关窗 → 通知宿主（记 DeskClosed、不改钉选态，#486）
         };
 
         try { win.Show(); } catch (Exception ex) { Framework.RuntimeLog.Debug("StickyDesktop", $"打开桌面便签失败: {ex.Message}"); }
@@ -310,11 +323,11 @@ public static partial class StickyDesktopService
         return string.IsNullOrWhiteSpace(line) ? fallback : line;
     }
 
-    /// <summary>刷新图钉按钮视觉：置顶＝实色，取消置顶＝半透明；tooltip 随之切换。</summary>
-    private static void UpdatePinVisual(Button pinBtn, bool topmost)
+    /// <summary>刷新图钉按钮视觉：已钉选＝实色，未钉选＝半透明；tooltip 随之切换（#482 图钉＝钉选开关）。</summary>
+    private static void UpdatePinVisual(Button pinBtn, bool pinned)
     {
-        if (pinBtn.Content is System.Windows.Shapes.Path icon) icon.Opacity = topmost ? 1.0 : 0.4;
-        pinBtn.ToolTip = Framework.Lang.T(topmost ? "common.unpin" : "common.pin");
+        if (pinBtn.Content is System.Windows.Shapes.Path icon) icon.Opacity = pinned ? 1.0 : 0.4;
+        pinBtn.ToolTip = Framework.Lang.T(pinned ? "common.unpin" : "common.pin");
     }
 
     /// <summary>沿可视树上溯，判断事件源是否落在某个 Button 内（顶栏拖动时据此跳过按钮）。</summary>

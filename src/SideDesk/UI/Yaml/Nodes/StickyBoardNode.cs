@@ -28,8 +28,10 @@ namespace SideDesk.UI.Yaml.Nodes;
 public sealed class StickyBoardNode
 {
     private readonly List<(FrameworkElement Row, Button Delete)> _rows = new();
-    private readonly List<string> _ids = new();   // 每行对应的便签 Id（与 _rows 同序），供焦点圈匹配（#480）
-    private bool _tracking;                        // 是否已订阅 StickyDesktopService.ActiveChanged（挂/摘幂等）
+    private readonly List<string> _ids = new();                  // 每行对应的便签 Id（与 _rows 同序），供焦点圈/高亮刷新匹配（#480/#490）
+    private readonly List<Emoji.Wpf.TextBlock> _texts = new();   // 每行预览文本（与 _rows 同序），供高亮局部刷新（#490）
+    private readonly List<bool> _shown = new();                  // 每行「桌面窗是否显示」（与 _rows 同序），决定高亮背景与焦点圈配色（#490）
+    private bool _tracking;                        // 是否已订阅 StickyDesktopService 的 ActiveChanged/ShownChanged（挂/摘幂等）
 
     private StickyBoardNode() { }
 
@@ -57,9 +59,9 @@ public sealed class StickyBoardNode
     private UIElement BuildRow(StickyNote note, bool editMode)
     {
         // 整行做成一枚「按压开关」（issue #300 交互调整）：点整行 = 切换黄色桌面便签的显隐
-        // （宿主 Wire 挂 ToggleStickyPin，不再打开深色编辑浮窗；编辑改在黄色便签内进行）。
-        // 已钉选（黄色便签正在桌面显示）= 按下态：accent 底 + onAccent 文字；未钉选 = 常态：透明底 + 主文字色。
-        // 状态取自 note.Pinned —— 宿主切换后走 RenderPanels 整卡重绘，节点据最新数据重建视觉，不做实时翻转。
+        // （宿主 Wire 挂 ToggleStickyWindow，不再打开深色编辑浮窗；编辑改在黄色便签内进行）。
+        // 高亮背景 = 桌面窗此刻是否显示（#490，与 Pinned 解耦）：显示中 = accent 底 + onAccent 文字；未显示 = 透明底 + 主文字色。
+        // 初值见下方 shown；之后的开/关由 StickyDesktopService.ShownChanged 事件局部刷新（不整卡重绘、无闪烁）。
         var row = new Border
         {
             Margin = new Thickness(2, 1, 2, 1),
@@ -88,8 +90,7 @@ public sealed class StickyBoardNode
             Visibility = Visibility.Collapsed,
             FontSize = UiTokens.Font("tiny")   // 旧实现 FS(10)；token tiny=10，缩放语义一致
         };
-        // ✕ 文字色随按压态走：按下态在 accent 底上用 onAccent，常态用弱化色（token 取色，随换肤生效）
-        UiTokens.SetBrush(delBtn, Control.ForegroundProperty, note.Pinned ? "text.onAccent" : "text.muted");
+        // ✕ 文字色随高亮态走，统一在 ApplyHighlightVisual 里设（#490）
         DockPanel.SetDock(delBtn, Dock.Right);
         inner.Children.Add(delBtn);
 
@@ -109,56 +110,86 @@ public sealed class StickyBoardNode
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = note.Content?.Length > 200 ? note.Content.Substring(0, 200) + "..." : note.Content
         };
-        // 按下态（已钉选）：accent 底 + onAccent 文字；常态：透明底 + 主文字色
-        if (note.Pinned)
-        {
-            UiTokens.SetBrush(row, Border.BackgroundProperty, "accent");
-            UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.onAccent");
-        }
-        else
-        {
-            UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
-        }
-        inner.Children.Add(text);
+        inner.Children.Add(text);   // 高亮（row 背景 + text/✕ 前景）统一在 ApplyHighlightVisual 里设（#490）
 
         row.Child = inner;
+        var i = _rows.Count;
         _rows.Add((row, delBtn));
         _ids.Add(note.Id);
+        _texts.Add(text);
+        // 建行初值＝「已开 或 将被开机恢复(Pinned&&!DeskClosed)」：恢复循环可能在建行之后才 Open，用后者兜住显示态（#490）
+        var shown = Services.StickyDesktopService.IsOpen(note.Id) || (note.Pinned && !note.DeskClosed);
+        _shown.Add(shown);
+        ApplyHighlightVisual(i, shown);
         return row;
     }
 
-    /// <summary>订阅「当前焦点便签」变化并立即应用一次选中圈（面板 Loaded 时；幂等）。</summary>
+    /// <summary>订阅「当前焦点便签」与「窗口显示态」变化并立即应用一次视觉（面板 Loaded 时；幂等）。</summary>
     private void AttachActiveTracking()
     {
         if (_tracking) return;
         _tracking = true;
         Services.StickyDesktopService.ActiveChanged += OnActiveChanged;
+        Services.StickyDesktopService.ShownChanged += OnShownChanged;
         OnActiveChanged();
     }
 
-    /// <summary>退订「当前焦点便签」变化（面板 Unloaded / 整卡重绘时；幂等，避免静态事件泄漏节点）。</summary>
+    /// <summary>退订（面板 Unloaded / 整卡重绘时；幂等，避免静态事件泄漏节点）。</summary>
     private void DetachActiveTracking()
     {
         if (!_tracking) return;
         _tracking = false;
         Services.StickyDesktopService.ActiveChanged -= OnActiveChanged;
+        Services.StickyDesktopService.ShownChanged -= OnShownChanged;
     }
 
-    private void OnActiveChanged() => ApplyActive(Services.StickyDesktopService.ActiveNoteId);
-
-    // 把选中圈画到「当前焦点便签」对应行（#480）：命中行加一圈 onAccent 边框，其余清除。
-    // 焦点便签必为已钉选行（accent 底），故圈用 onAccent（与 accent 底天然对比、随换肤自适应）——
-    // 若用 selection.border（accent@40%）会与 accent 底同色而看不见。圈走边框、钉选高亮走背景，互不干扰。
-    private void ApplyActive(string? activeNoteId)
+    // 「当前焦点便签」变化（#480）：重画所有行的焦点圈（命中行画、其余清）
+    private void OnActiveChanged()
     {
-        for (var i = 0; i < _rows.Count; i++)
+        for (var i = 0; i < _rows.Count; i++) ApplyActiveRing(i);
+    }
+
+    // 桌面窗显示/隐藏（#490）：局部刷新对应行高亮背景，不整卡重绘
+    private void OnShownChanged(string id, bool shown)
+    {
+        for (var i = 0; i < _ids.Count; i++)
+            if (_ids[i] == id) { ApplyHighlightVisual(i, shown); break; }
+    }
+
+    // 按「桌面窗是否显示」应用一行的高亮背景（#490 抽出一处，供 BuildRow 初始化与 ShownChanged 局部刷新共用）：
+    // 显示中＝accent 底 + onAccent 文字/✕；未显示＝透明底 + 主文字色 + 弱化 ✕。随后重画焦点圈（其颜色依赖底色）。
+    private void ApplyHighlightVisual(int i, bool shown)
+    {
+        if (i < 0 || i >= _rows.Count || _rows[i].Row is not Border row) return;
+        var text = i < _texts.Count ? _texts[i] : null;
+        var del = _rows[i].Delete;
+        if (shown)
         {
-            if (_rows[i].Row is not Border row) continue;
-            if (activeNoteId != null && i < _ids.Count && _ids[i] == activeNoteId)
-                UiTokens.SetBrush(row, Border.BorderBrushProperty, "text.onAccent");
-            else
-                row.BorderBrush = System.Windows.Media.Brushes.Transparent;
+            UiTokens.SetBrush(row, Border.BackgroundProperty, "accent");
+            if (text != null) UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.onAccent");
+            UiTokens.SetBrush(del, Control.ForegroundProperty, "text.onAccent");
         }
+        else
+        {
+            row.Background = System.Windows.Media.Brushes.Transparent;
+            if (text != null) UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
+            UiTokens.SetBrush(del, Control.ForegroundProperty, "text.muted");
+        }
+        if (i < _shown.Count) _shown[i] = shown;
+        ApplyActiveRing(i);
+    }
+
+    // 画/清单行焦点圈（#480）：仅「当前焦点便签」命中行画，颜色按该行是否显示（accent 底）选——
+    // 显示中的行是 accent 底 → 圈用 onAccent；未显示的行是透明底 → 圈用 accent。
+    // 圈走边框、高亮走背景，互不干扰。
+    private void ApplyActiveRing(int i)
+    {
+        if (i < 0 || i >= _rows.Count || _rows[i].Row is not Border row) return;
+        var activeId = Services.StickyDesktopService.ActiveNoteId;
+        var isActive = activeId != null && i < _ids.Count && _ids[i] == activeId;
+        if (!isActive) { row.BorderBrush = System.Windows.Media.Brushes.Transparent; return; }
+        var shown = i < _shown.Count && _shown[i];
+        UiTokens.SetBrush(row, Border.BorderBrushProperty, shown ? "text.onAccent" : "accent");
     }
 
 }
