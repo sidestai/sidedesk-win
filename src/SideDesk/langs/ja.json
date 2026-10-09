@@ -55,6 +55,7 @@
   "advanced.typeKeys": "キーをシミュレート",
   "advanced.typePaste": "テキストを貼り付け",
   "advanced.typeScript": "スクリプトを実行",
+  "agent.chatAnswerTitle": "音声質問の回答",
   "agent.install.body": "Will run: {0}",
   "agent.install.claude": "Install Claude Code (npm -g)",
   "agent.install.done": "Installed — send the task again to use it",

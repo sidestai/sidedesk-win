@@ -55,6 +55,7 @@
   "advanced.typeKeys": "Tuşları simüle et",
   "advanced.typePaste": "Metni yapıştır",
   "advanced.typeScript": "Betiği çalıştır",
+  "agent.chatAnswerTitle": "Sesli cevap",
   "agent.install.body": "Will run: {0}",
   "agent.install.claude": "Install Claude Code (npm -g)",
   "agent.install.done": "Installed — send the task again to use it",

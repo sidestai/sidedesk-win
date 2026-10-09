@@ -318,6 +318,7 @@ public static partial class AgentGatewayClient
 
             // SSE 订阅：帧前缀与事件 kind 名单都来自 GatewayContract（TS 侧生成，ADR-0013）
             AgentEvent? terminal = null;   // 终态记账（ADR-0018 缺口②/§7）
+            string? endPayload = null;     // 终帧 event:end 的 result JSON（chat 答案全文，#431）
             using var sse = await Http.GetAsync($"/jobs/{jobId}", HttpCompletionOption.ResponseHeadersRead, ct);
             using var stream = await sse.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -333,6 +334,7 @@ public static partial class AgentGatewayClient
                 {
                     var e = JsonDocument.Parse(payload).RootElement;
                     var kind = e.TryGetProperty("kind", out var k) ? k.GetString() : null;
+                    if (kind == null) endPayload = payload;   // 终帧 result 无 kind（#431：此前被丢弃）
                     if (kind != null && GatewayContract.AgentEventKinds.Contains(kind))
                         ev = new AgentEvent(kind,
                             e.TryGetProperty("arg", out var a) ? a.GetString() : null,
@@ -344,6 +346,21 @@ public static partial class AgentGatewayClient
                 onEvent?.Invoke(ev);
                 NotifyEvent(ev);
                 if (ev.Kind is "done" or "failed" or "cancelled") terminal = ev;
+            }
+
+            // chat 答案可见面（#431）：语音提问经分类链走 LLM 后，答案全文在终帧 result——
+            // 此前只报「任务完成 (Xs)」，用户永远看不到答案。此处接进通知正文（截长防刷屏）。
+            if (terminal?.Kind == "done" && mode == "chat" && endPayload != null)
+            {
+                try
+                {
+                    var r = JsonDocument.Parse(endPayload).RootElement;
+                    if (r.TryGetProperty("ok", out var okEl) && okEl.GetBoolean()
+                        && r.TryGetProperty("result", out var ansEl) && ansEl.GetString() is { Length: > 0 } answer)
+                        NotifyBody(Framework.Lang.T("agent.chatAnswerTitle"),
+                            answer.Length > 300 ? answer[..300] + "…" : answer);
+                }
+                catch { } // 静默: 终帧非预期形状时答案缺位但不影响任务记账（done 通知已发，同 Notify 容错口径）
             }
 
             // 终态记账（ADR-0018 缺口②/§7 收口）：未达终态 = 边车半路死亡/流被掐 ——
@@ -449,5 +466,20 @@ public static partial class AgentGatewayClient
             });
         }
         catch { /* 通知层异常不影响任务执行 */ }
+    }
+
+    /// <summary>带正文通知（chat 答案可见面，#431）：Title+Body 双行，Timeout 同 route/task 档。</summary>
+    private static void NotifyBody(string title, string body)
+    {
+        try
+        {
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(new Models.NotificationPayload
+            {
+                Title = title,
+                Body = body,
+                Timeout = 15,
+            });
+        }
+        catch { /* 通知层异常不影响任务执行（与 Notify 同款容错） */ }
     }
 }

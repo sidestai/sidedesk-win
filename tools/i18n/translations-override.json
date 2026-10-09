@@ -505,7 +505,8 @@
     "voice.model.gatewayLoading": "게이트웨이 모델 로드 중…",
     "voice.model.gatewayStale": "게이트웨이 모델 목록을 가져오지 못했습니다. 마지막 결과를 표시합니다",
     "notes.maximize": "최대화",
-    "notes.restore": "복원"
+    "notes.restore": "복원",
+    "agent.chatAnswerTitle": "음성 질문 답변"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1013,7 +1014,8 @@
     "voice.model.gatewayLoading": "Ağ geçidi modelleri yükleniyor…",
     "voice.model.gatewayStale": "Ağ geçidi model listesi alınamadı, son sonuç gösteriliyor",
     "notes.maximize": "Büyüt",
-    "notes.restore": "Geri yükle"
+    "notes.restore": "Geri yükle",
+    "agent.chatAnswerTitle": "Sesli cevap"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1521,7 +1523,8 @@
     "voice.model.gatewayLoading": "Gateway-Modelle werden geladen…",
     "voice.model.gatewayStale": "Gateway-Modellliste konnte nicht abgerufen werden, letztes Ergebnis wird angezeigt",
     "notes.maximize": "Maximieren",
-    "notes.restore": "Wiederherstellen"
+    "notes.restore": "Wiederherstellen",
+    "agent.chatAnswerTitle": "Sprachantwort"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2029,7 +2032,8 @@
     "voice.model.gatewayLoading": "Загрузка моделей шлюза…",
     "voice.model.gatewayStale": "Не удалось получить список моделей шлюза, показан последний результат",
     "notes.maximize": "Развернуть",
-    "notes.restore": "Восстановить"
+    "notes.restore": "Восстановить",
+    "agent.chatAnswerTitle": "Голосовой ответ"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2537,7 +2541,8 @@
     "voice.model.gatewayLoading": "Caricamento modelli del gateway…",
     "voice.model.gatewayStale": "Impossibile ottenere l'elenco dei modelli del gateway, viene mostrato l'ultimo risultato",
     "notes.maximize": "Ingrandisci",
-    "notes.restore": "Ripristina"
+    "notes.restore": "Ripristina",
+    "agent.chatAnswerTitle": "Risposta vocale"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3044,7 +3049,8 @@
     "voice.model.gatewayLoading": "網關模型載入中…",
     "voice.model.gatewayStale": "網關模型清單取得失敗，顯示上次結果",
     "notes.maximize": "最大化",
-    "notes.restore": "還原"
+    "notes.restore": "還原",
+    "agent.chatAnswerTitle": "語音問答回答"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3552,7 +3558,8 @@
     "voice.model.gatewayLoading": "ゲートウェイモデル読み込み中…",
     "voice.model.gatewayStale": "ゲートウェイモデル一覧の取得に失敗しました。前回の結果を表示します",
     "notes.maximize": "最大化",
-    "notes.restore": "元に戻す"
+    "notes.restore": "元に戻す",
+    "agent.chatAnswerTitle": "音声質問の回答"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4060,7 +4067,8 @@
     "voice.model.gatewayLoading": "Carregando modelos do gateway…",
     "voice.model.gatewayStale": "Falha ao obter a lista de modelos do gateway, exibindo o último resultado",
     "notes.maximize": "Maximizar",
-    "notes.restore": "Restaurar"
+    "notes.restore": "Restaurar",
+    "agent.chatAnswerTitle": "Resposta por voz"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4568,7 +4576,8 @@
     "voice.model.gatewayLoading": "Chargement des modèles de la passerelle…",
     "voice.model.gatewayStale": "Échec de la récupération de la liste des modèles de la passerelle, dernier résultat affiché",
     "notes.maximize": "Agrandir",
-    "notes.restore": "Restaurer"
+    "notes.restore": "Restaurer",
+    "agent.chatAnswerTitle": "Réponse vocale"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5076,7 +5085,8 @@
     "voice.model.gatewayLoading": "Cargando modelos de la pasarela…",
     "voice.model.gatewayStale": "No se pudo obtener la lista de modelos de la pasarela, se muestra el último resultado",
     "notes.maximize": "Maximizar",
-    "notes.restore": "Restaurar"
+    "notes.restore": "Restaurar",
+    "agent.chatAnswerTitle": "Respuesta de voz"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5584,7 +5594,8 @@
     "voice.model.gatewayLoading": "Ładowanie modeli bramki…",
     "voice.model.gatewayStale": "Nie udało się pobrać listy modeli bramki, pokazuję ostatni wynik",
     "notes.maximize": "Maksymalizuj",
-    "notes.restore": "Przywróć"
+    "notes.restore": "Przywróć",
+    "agent.chatAnswerTitle": "Odpowiedź głosowa"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }
