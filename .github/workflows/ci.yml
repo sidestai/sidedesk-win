@@ -41,7 +41,11 @@ jobs:
   #   入口脚本 `.github/scripts/run-wine.sh` 里记着三个不能省的细节
   #   （pty / NUGET_PACKAGES / WINEFSYNC）。
   build-test:
-    runs-on: [self-hosted, Linux]
+    # 只点名带 `wine-ci` 标签的那一台 —— 该标签**只加在本机 runner 上**（id 25）。
+    # 不加这个标签的话 `[self-hosted, Linux]` 会同时匹配本机与 VPS
+    # （`sidedesk-49.234.4.190`），GitHub 随机挑；VPS 上没有 Wine 环境，
+    # 实测两轮里有一轮就落到那里、环境自检直接红。
+    runs-on: [self-hosted, Linux, wine-ci]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -133,7 +137,8 @@ jobs:
   # 装 node/打 Wine 补丁就能从 112 失败修到 2 个）。
   # 故这一档留在 Windows 自托管跑，与作业一并行。
   build-test-integration:
-    runs-on: [self-hosted, Windows]
+    # `win-ci` 是仓库既有的 Windows 池约定（那三台都带它）。
+    runs-on: [self-hosted, Windows, win-ci]
     steps:
       - uses: actions/checkout@v7
 
@@ -167,9 +172,15 @@ jobs:
   # 与作业一**并行**跑，故不需要 .NET SDK，墙钟取两者较大。
   # 注意：本档不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
   gates:
-    runs-on: [self-hosted, Windows]
+    # 8 道门禁脚本 + PR 联动审计 + 闭环自检 —— **全是平台中立内容**，
+    # 在 Linux 上原生跑（本轮已修掉它们的反斜杠路径正则；实测 8/8 通过、
+    # check-pr.ps1 也验证可用）。放 Linux 的好处：Windows 池离线/排队时，
+    # 门禁仍能立刻给出反馈 —— 原先整档挤在 Windows 上，池一忙就一起等。
+    runs-on: [self-hosted, Linux]
     steps:
       - uses: actions/checkout@v7
+        with:
+          set-safe-directory: false
 
       # 八道门禁合并为一个 pwsh 步骤（#127 新增皮肤耦合门禁）。原先每道是「shell: powershell
       # 里再起一个 powershell -File」，一道两个进程，冷启动实测 1.17s/次 —— 白白多花时间；
@@ -214,22 +225,6 @@ jobs:
           }
           Write-Host '八道门禁全部通过'
 
-      - name: 安装 Node（TS 边车检查用；边车靠 node 原生 type-stripping 直跑 .ts）
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          # npm 走缓存：gateway/package-lock.json 未变时免去 npm ci 的下载
-          cache: npm
-          cache-dependency-path: gateway/package-lock.json
-
-      - name: TS 边车类型检查 + 单测 + 契约漂移
-        working-directory: gateway
-        run: |
-          npm ci
-          npm run check
-          npm test
-          node tools/gen-contract.ts --check
-
       - name: PR 联动审计（GitHub 内容纳入 CI：正文关键字 + Framework 须 ADR）
         if: github.event_name == 'pull_request'
         env:
@@ -241,3 +236,30 @@ jobs:
       - name: '闭环脚本自检（关闭关键字正则写坏会静默失效——"没有要关的 issue"与"匹配不到"外观相同）'
         shell: pwsh
         run: ./tools/close-issues-on-dev-merge.ps1 -SelfTest
+
+  # ── 作业四：TS 边车（自托管 Windows）────────────────────────────────────
+  # 为什么单独立档且留在 Windows：边车是 Windows 目标组件 ——
+  # `src/channels/cli.ts` 在 Windows 上用 `spawn("cmd.exe", ["/c", ...])` 包一层，
+  # 且 `test/env.test.ts` 明确写着「用 cmd /c echo 回显注入变量（本仓库仅面向 Windows）」，
+  # 在 Linux 上那条必然失败（实测：`cmd.exe` 不存在）。搬到 Linux 就得改测试去跳过
+  # Windows 专有行为 —— 为省几秒丢覆盖不划算。
+  # 拆出来是为了不拖累上面那档：8 道门禁在 Linux 上照常立刻反馈。
+  gates-sidecar:
+    runs-on: [self-hosted, Windows, win-ci]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 安装 Node（边车靠 node 原生 type-stripping 直跑 .ts，需 24+）
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: gateway/package-lock.json
+
+      - name: TS 边车类型检查 + 单测 + 契约漂移
+        working-directory: gateway
+        run: |
+          npm ci
+          npm run check
+          npm test
+          node tools/gen-contract.ts --check
