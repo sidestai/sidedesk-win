@@ -169,20 +169,35 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # 各自托管节点已装 .NET 10 SDK，global.json 锁 10.0.100-rc.2（rollForward:latestFeature +
-      # allowPrerelease）——同 major.minor 内向前滚动即可命中。不 setup-dotnet（下载 57s 是大头）；
-      # 这条显式断言在节点池时代更有价值：4 台里谁没装 SDK 会立刻以可读的方式失败。
-      - name: 校验预装 SDK 满足 global.json
+      # 预装 SDK 快路径：各自托管节点已装 .NET 10 SDK，global.json 锁 10.0.100-rc.2（rollForward:latestFeature +
+      # allowPrerelease）——同 major.minor 内向前滚动即可命中。SDK 就位时**不下载**（下载 57s 是大头，#94）。
+      #
+      # 但「4 台里谁没装 SDK 就立刻失败」在节点池里会退化成抽签：作业落到缺 SDK 的节点即红，
+      # 与代码内容无关，还得人肉查出是哪台（#501 / #540）。故本步改为**只探测、不阻断**：
+      # continue-on-error 让失败不再判死作业（::error:: 注解照常打印，定位不丢），
+      # 紧随其后的 setup-dotnet 按该步 outcome 补装。快路径零新增耗时，缺 SDK 的节点也能跑完。
+      - name: 校验预装 SDK 满足 global.json（缺失不判死，交下一步补装）
+        id: sdk
+        continue-on-error: true
         run: |
           $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
           Write-Host "global.json 要求 $want（latestFeature / allowPrerelease）"
           $sdks = @(& dotnet --list-sdks)
           $sdks | ForEach-Object { Write-Host "  已装: $_" }
           if (-not ($sdks -match '^10\.0\.')) {
-            Write-Host '::error::节点未装 .NET 10 SDK（自托管池），需在该节点安装或恢复 actions/setup-dotnet'
+            Write-Host '::error::节点未装 .NET 10 SDK（自托管池），改由下一步 setup-dotnet 补装（#540）'
             exit 1
           }
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
+
+      # 预装缺失时补装（#540）：dotnet-version 与 global.json 的 major.minor 对齐，rollForward 自行前滚。
+      # 刻意不用 steps.*.outputs 传标志——本作业跑在 Windows PowerShell 5.1 下，
+      # `>> $env:GITHUB_OUTPUT` 会写 UTF-16 破坏解析；用 outcome 判断既无编码陷阱，守卫脚本也不必改。
+      - name: 补装 .NET 10 SDK（仅当节点缺失）
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
 
       # 刻意**不缓存** NuGet 包（#103）：
       #   ① 速度上打平 —— 实测命中时解压 21s、只省约 23s 还原（冷 1s+120s vs 热 21s+97s）
