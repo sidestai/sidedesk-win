@@ -23,7 +23,7 @@ namespace SideDesk.ViewModels;
 /// ② 模板行的来源标签颜色由行的两个布尔（团队 / 市场）驱动，而非命令式 SetResourceReference。
 /// </para>
 /// </summary>
-public sealed class ModulesSettingsViewModel : ViewModelBase
+public sealed partial class ModulesSettingsViewModel : ViewModelBase
 {
     private readonly Services.IModulesSeam _seam;
 
@@ -129,19 +129,6 @@ public sealed class ModulesSettingsViewModel : ViewModelBase
         {
             if (!SetProperty(ref _hiddenBrowserIndex, value) || _suppress) return;
             _seam.HiddenBrowserMode = value == 1 ? "hidden" : "headless";
-            _seam.Save();
-        }
-    }
-
-    private bool _autoLaunchHiddenBrowser;
-    /// <summary>自动拉起隐藏浏览器（找不到匹配 tab 时；此前有运行时效果但无 UI，#439 补齐）</summary>
-    public bool AutoLaunchHiddenBrowser
-    {
-        get => _autoLaunchHiddenBrowser;
-        set
-        {
-            if (!SetProperty(ref _autoLaunchHiddenBrowser, value) || _suppress) return;
-            _seam.EnableAutoLaunchHiddenBrowser = value;
             _seam.Save();
         }
     }
