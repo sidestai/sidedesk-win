@@ -61,6 +61,7 @@
   "agent.install.failed": "安装失败（退出码 {0}）：{1}",
   "agent.install.noNpm": "未找到 npm：请先安装 Node.js（npm 随附），再重试",
   "agent.install.running": "正在安装 {0}…",
+  "agent.task.cancel": "取消任务",
   "agent.task.cancelled": "任务已取消",
   "agent.task.done": "任务完成（{0} 秒）",
   "agent.task.failed": "任务失败：{0}",

@@ -1834,6 +1834,7 @@
   "网关模型列表获取失败，展示上次结果": "Failed to fetch gateway model list, showing last result",
   "notes.maximize": "Maximize",
   "notes.restore": "Restore",
+  "agent.task.cancel": "Cancel task",
   "settings.memory.title": "AI memory",
   "settings.memory.introHint": "Sticky note content is ingested into the local memory store (memory.db) and recalled by AI chat and voice Q&A.",
   "settings.memory.stats": "{0} documents · {1} chunks",

@@ -74,6 +74,7 @@ namespace SideDesk
     public class Settings
     {
         public LayoutMode Layout { get; set; } = LayoutMode.Left;
+        /// <summary>旧版单宽度配置（#441）：仅由 <see cref="Load"/> 一次性迁移回填 Left/RightPanelWidth，无其它读写；勿删（老配置文件兼容锚点）</summary>
         public int PanelWidth { get; set; } = 105;
 
         // 左侧停靠宽度与浮动配置
@@ -86,7 +87,6 @@ namespace SideDesk
         public bool RightHoverEnabled { get; set; } = false;
         public int RightHoverWidth { get; set; } = 200;
 
-        public string ThemeName { get; set; } = "";
         public string ThemeMode { get; set; } = "Dark"; // 支持 "Dark", "Light", "System"
         /// <summary>界面语言偏好：auto（跟随系统）/ zh-CN / en</summary>
         public string Language { get; set; } = "auto";
