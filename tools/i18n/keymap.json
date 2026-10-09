@@ -1932,5 +1932,9 @@
   "；已登录，当前优先使用账号云端清单": "settings.mcpLoggedInStatusSuffix",
   "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix",
   "网关模型加载中…": "voice.model.gatewayLoading",
-  "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale"
+  "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale",
+  "自动拉起隐藏浏览器": "settings.autoLaunchHiddenBrowser",
+  "网络请求日志": "settings.diagnosticsHttpLog",
+  "记录 HTTP 请求/响应到 http.log，便于排查（默认开启）": "settings.diagnosticsHttpLogHint",
+  "WebSocket 客户端": "settings.diagnosticsWsClients"
 }

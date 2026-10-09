@@ -133,6 +133,19 @@ public sealed class ModulesSettingsViewModel : ViewModelBase
         }
     }
 
+    private bool _autoLaunchHiddenBrowser;
+    /// <summary>自动拉起隐藏浏览器（找不到匹配 tab 时；此前有运行时效果但无 UI，#439 补齐）</summary>
+    public bool AutoLaunchHiddenBrowser
+    {
+        get => _autoLaunchHiddenBrowser;
+        set
+        {
+            if (!SetProperty(ref _autoLaunchHiddenBrowser, value) || _suppress) return;
+            _seam.EnableAutoLaunchHiddenBrowser = value;
+            _seam.Save();
+        }
+    }
+
     private string _extensionStatusText = "";
     /// <summary>扩展安装状态文本（版本号 / 未安装）</summary>
     public string ExtensionStatusText
@@ -215,6 +228,7 @@ public sealed class ModulesSettingsViewModel : ViewModelBase
         IsExtensionMode = mode != "cdp";
         IsCdpMode = mode == "cdp";
         HiddenBrowserIndex = _seam.HiddenBrowserMode == "hidden" ? 1 : 0;
+        AutoLaunchHiddenBrowser = _seam.EnableAutoLaunchHiddenBrowser;
         _suppress = false;
 
         CdpSectionVisible = mode == "cdp";

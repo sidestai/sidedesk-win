@@ -30,6 +30,9 @@ public interface IModulesSeam
     /// <summary>隐藏浏览器启动模式："headless" 或 "hidden"</summary>
     string HiddenBrowserMode { get; set; }
 
+    /// <summary>是否自动拉起隐藏浏览器（找不到匹配 tab 时；默认开）</summary>
+    bool EnableAutoLaunchHiddenBrowser { get; set; }
+
     /// <summary>落盘当前设置</summary>
     void Save();
 
@@ -127,6 +130,12 @@ internal sealed class ModulesSeam : IModulesSeam
     {
         get => S.HiddenBrowserMode;
         set => S.HiddenBrowserMode = value;
+    }
+
+    public bool EnableAutoLaunchHiddenBrowser
+    {
+        get => S.EnableAutoLaunchHiddenBrowser;
+        set => S.EnableAutoLaunchHiddenBrowser = value;
     }
 
     public void Save() => S.Save();
