@@ -33,7 +33,7 @@ namespace SideDesk.Controls
             new AddableCard("monitor", "common.systemInfo", AddSystemMonitorPanel_Click, SideDesk.Models.PanelType.SystemMonitor, "addCard.catData"),
             new AddableCard("stats", "common.usageStatistics", AddUsageStatsPanel_Click, SideDesk.Models.PanelType.UsageStats, "addCard.catData", Hidden: true),   // 入口收敛（原三处注释残迹之一）
             new AddableCard("stats", "common.screenTime", AddScreenTimePanel_Click, SideDesk.Models.PanelType.ScreenTime, "addCard.catData"),
-            new AddableCard("chat", "common.aiChat", AddAIChatPanel_Click, SideDesk.Models.PanelType.AIChat, "addCard.catEfficiency", Hidden: true),   // 入口收敛：侧栏 AI 胶囊已是主入口
+            new AddableCard("chat", "common.aiChat", AddAIChatPanel_Click, SideDesk.Models.PanelType.AIChat, "addCard.catEfficiency"),   // 接回入口（#512）：胶囊默认走 DSH（#494），内置对话卡片是退路，须可达
             new AddableCard("folder", "common.fileArea", AddFileAreaPanel_Click, SideDesk.Models.PanelType.FileArea, "addCard.catBasic"),
             new AddableCard("trend", "common.dataDashboard", AddDataDashboard_Click, SideDesk.Models.PanelType.DataDashboard, "addCard.catData"),
             new AddableCard("timer", "common.timer", AddTimerPanel_Click, SideDesk.Models.PanelType.Timer, "addCard.catTime"),

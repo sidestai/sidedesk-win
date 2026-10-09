@@ -280,6 +280,33 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         }
     }
 
+    # B13: AI 协作声明——新建 issue 正文必须写明「模型 / AI 工具」（conventions.md AI 协作声明节，2026-10-09 立）
+    #
+    # 存量豁免：只查规则生效日之后创建的 issue（搜索限定 created:>=），生效日之前的不追认——
+    # 否则上线当天三十多条历史 issue 全变 finding，真信号会被噪声淹掉。
+    # 判据是"两个字段名都在"（模型/工具，中英文冒号都收），不解析值：值写「无」也算过。
+    $aiSince = '2026-10-09'
+    $rawNew = gh issue list -R $Repo --state open --search "created:>=$aiSince" --limit 100 --json number,body 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        # 同 B11/B12：取不到数据必须报出来，不能静默跳过
+        $findings.Add("B13 取新建 issue 失败（gh issue list --search created:>= 无输出）——AI 协作声明审计本次未生效")
+    } else {
+        $newIssues = @()
+        if (-not [string]::IsNullOrWhiteSpace($rawNew)) { $newIssues = @($rawNew | ConvertFrom-Json) }
+        $noDecl = @()
+        foreach ($iss in $newIssues) {
+            $body = [string]$iss.body
+            if ($body -match '(模型|Model)\s*[:：]' -and $body -match '(工具|Tool)\s*[:：]') { continue }
+            $noDecl += "#$($iss.number)"
+        }
+        if ($noDecl.Count -gt 0) {
+            $findings.Add("$($noDecl.Count) 个新建 issue 缺「模型 / AI 工具」声明（$($noDecl -join ', ')）——issue 是缺口归因入口（conventions.md AI 协作声明节）")
+            $suggestions.Add("按模板补「## AI 协作声明」节：- 模型：… / - AI 工具：…（纯人工编写填「无」）")
+        } else {
+            Write-Host "    B13: 生效日（$aiSince）后新建的 issue 均已声明模型与 AI 工具"
+        }
+    }
+
 } else {
     Write-Host "    gh CLI 不可用，跳过 GitHub 内容检查"
 }
@@ -294,7 +321,8 @@ $rules = @(
     @{ DocRule = '新对象登记 registry'; CICheck = 'check-registry.ps1 [1-3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '文档路径引用有效'; CICheck = 'check-registry.ps1 [5]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'issue-close-on-dev-merge.yml（自检在 ci.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\issue-close-on-dev-merge.yml')) },
-    @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
+    @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = 'issue 正文声明模型与 AI 工具'; CICheck = 'audit-flywheel.ps1 B13'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {
     if (-not $r.ScriptExists) {

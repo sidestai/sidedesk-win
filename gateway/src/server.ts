@@ -12,6 +12,7 @@ import { assembleContext } from "./context/assembler.ts";
 import { readMaterials, recallMemory } from "./context/memory.ts";
 import { runChat, type ChatConfig } from "./chat/chat.ts";
 import { createSession, disposeSession, getSession, listSessions, promptSession, respondPermission, sessionEngines, type Session } from "./sessions/manager.ts";
+import { cancelJob, complete, newJob, pushEvent, type Job } from "./jobs.ts";
 
 /**
  * 网关 HTTP 服务（零依赖，node:http）：
@@ -19,17 +20,9 @@ import { createSession, disposeSession, getSession, listSessions, promptSession,
  *   POST /route   {text}      → { decision | null }（纯路由，不执行）
  *   POST /dispatch {text}     → { jobId }（异步执行，通道按注册表优先级逐级回退）
  *   GET  /jobs/:id            → SSE 事件流（回放 + 实时，data: {AgentEvent JSON}）
+ *   DELETE /jobs/:id          → 取消任务（杀通道子进程 + cancelled 终帧，#435）
  * 端口：--port 参数，默认 19701。
  */
-
-interface Job {
-  id: string;
-  events: AgentEvent[];
-  cursor: number; // 已广播到的事件数（SSE 游标）
-  done: boolean;
-  result: { ok: boolean; result: string; seconds: number } | null;
-  waiters: Array<() => void>;
-}
 
 const jobs = new Map<string, Job>();
 
@@ -69,7 +62,7 @@ async function runJob(
       return;
     }
     const r = await runChat(chatCfg, assembled ?? text, (ev) => pushEvent(job, ev));
-    complete(job, r);
+    if (!job.cancelled) complete(job, r); // 取消时终态已落定（#435）
     return;
   }
   const decision = decisionPre ?? route(text, installedAgents().map((a) => a.id));
@@ -83,9 +76,11 @@ async function runJob(
     complete(job, { ok: false, result: "", seconds: 0 });
     return;
   }
-  // 通道逐级回退：注册表顺序（ACP > CLI）；任一通道启动失败换下一个
+  // 通道逐级回退：注册表顺序（ACP > CLI）；任一通道启动失败换下一个。
+  // 信号用 job 级（#435）：DELETE /jobs/:id 取消时中止当前通道，且取消态短路回退（不打下一级）
   for (const ch of agent.channels) {
-    const ac = new AbortController();
+    if (job.cancelled) return;
+    const signal = job.abort!.signal;
     try {
       const onEvent = (ev: AgentEvent) => pushEvent(job, ev);
       // 送通道的是装配后的完整提示词（含记忆召回等段）；决策里的裸任务文本仅用于路由
@@ -93,10 +88,11 @@ async function runJob(
       // acp 通道先做双路解析（PATH + resolveDirs，#175）；cli/mcp 仍由适配器自解析
       const result =
         ch.kind === "acp"
-          ? await runAcp(ch, prompt, onEvent, ac.signal, env, resolveExe([ch.command], agent.resolveDirs))
+          ? await runAcp(ch, prompt, onEvent, signal, env, resolveExe([ch.command], agent.resolveDirs))
           : ch.kind === "mcp"
-            ? await runMcp(ch.command, ch.args, prompt, onEvent, ac.signal, env)
-            : await runCli(ch, prompt, onEvent, ac.signal, env);
+            ? await runMcp(ch.command, ch.args, prompt, onEvent, signal, env)
+            : await runCli(ch, prompt, onEvent, signal, env);
+      if (job.cancelled) return; // 被取消：终态已由 cancelJob 落定，不回退不覆盖
       if (result.ok || ch === agent.channels[agent.channels.length - 1]) {
         complete(job, result);
         return;
@@ -110,23 +106,6 @@ async function runJob(
       }
     }
   }
-}
-
-function pushEvent(job: Job, ev: AgentEvent): void {
-  job.events.push(ev);
-  wake(job);
-}
-
-function complete(job: Job, result: { ok: boolean; result: string; seconds: number }): void {
-  job.result = result;
-  job.done = true;
-  wake(job);
-}
-
-function wake(job: Job): void {
-  const ws = job.waiters;
-  job.waiters = [];
-  for (const w of ws) w();
 }
 
 /**
@@ -291,7 +270,7 @@ const server = createServer(async (req, res) => {
       );
       const mode = cls.mode;
       const decision = mode === "agent" ? route(text, installed) : null;
-      const job: Job = { id: crypto.randomUUID(), events: [], cursor: 0, done: false, result: null, waiters: [] };
+      const job = newJob(crypto.randomUUID());
       jobs.set(job.id, job);
       // 上下文装配（#69）：固定七段分层拼装完整提示词（段清单随响应回带，便于调试观测）
       const agentDef = decision === null ? undefined : findAgent(decision.agentId);
@@ -328,14 +307,21 @@ const server = createServer(async (req, res) => {
       return;
     }
     const jobMatch = /^\/jobs\/([\w-]+)$/.exec(url);
-    if (req.method === "GET" && jobMatch !== null) {
+    if (jobMatch !== null) {
       const job = jobs.get(jobMatch[1]!);
       if (job === undefined) {
         json(res, 404, { error: "job not found" });
         return;
       }
-      sseJob(res, job);
-      return;
+      if (req.method === "GET") {
+        sseJob(res, job);
+        return;
+      }
+      // 取消一次性任务（#435）：杀通道子进程（abort 信号）+ cancelled 终帧；已完成/已取消幂等回 false
+      if (req.method === "DELETE") {
+        json(res, 200, { ok: cancelJob(job) });
+        return;
+      }
     }
     json(res, 404, { error: "not found" });
   } catch (err) {

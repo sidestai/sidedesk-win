@@ -5170,6 +5170,24 @@ namespace SideDesk.Controls
 
         #region 事件处理
 
+        /// <summary>浮动上下文「问AI」入口（#475 实例合一）：复用侧栏 AI 按钮的同一 _aiChatDialog，
+        /// 消除 _fcAiDialog 与 _aiChatDialog 双实例并存（状态不共享、Agent 会话各自建的根因）。</summary>
+        internal void ShowAiChatFromFloatingContext(string content)
+        {
+            try
+            {
+                if (_aiChatDialog == null)
+                    _aiChatDialog = new AIChatDialog();
+                if (_aiChatDialog.IsOpen) { _ = _aiChatDialog.SubmitText(content); return; }
+                if (_mainWindow != null)
+                    _aiChatDialog.Show(_mainWindow, _mainWindow.GetFlyoutLeft(500), _mainWindow.Top, 400, _mainWindow.Height, content);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[FloatingContext] Ask AI failed: {ex.Message}");
+            }
+        }
+
         private void AIChatButton_Click(object sender, RoutedEventArgs e)
         {
             var app = (App)Application.Current;
@@ -5501,16 +5519,15 @@ namespace SideDesk.Controls
             // 工具显示开关（按窗口配置）：勾选 = 底部工具栏显示对应工具按钮
             if (_currentWindowConfig != null)
             {
-                var toolDisplays = new (string Key, string Header, Action Action)[]
+                var toolDisplays = new (string Key, string Header)[]
                 {
-                    ("ClipboardHistory", Framework.Lang.T("nativePanel.clipboardHistory"), ShowClipboardHistoryTool),
-                    ("AIChat",           Framework.Lang.T("nativePanel.aiAssistant"),    ShowAIChatTool),
-                    ("VoiceInput",       Framework.Lang.T("nativePanel.voiceInput"),  ShowVoiceInputTool)
+                    ("ClipboardHistory", Framework.Lang.T("nativePanel.clipboardHistory")),
+                    ("AIChat",           Framework.Lang.T("nativePanel.aiAssistant")),
+                    ("VoiceInput",       Framework.Lang.T("nativePanel.voiceInput"))
                 };
-                foreach (var (key, header, action) in toolDisplays)
+                foreach (var (key, header) in toolDisplays)
                 {
                     string k = key;
-                    Action act = action;
                     var mi = new MenuItem
                     {
                         Header = header,
@@ -5518,7 +5535,7 @@ namespace SideDesk.Controls
                         IsChecked = _currentWindowConfig.EnabledTools.Contains(k),
                         Tag = k
                     };
-                    mi.Click += (s, ev) => ToggleTool(k, mi.IsChecked, act);
+                    mi.Click += (s, ev) => ToggleTool(k, mi.IsChecked);
                     menu.Items.Add(mi);
                 }
 
@@ -7093,9 +7110,10 @@ namespace SideDesk.Controls
         }
 
         /// <summary>
-        /// 切换工具显示状态
+        /// 切换工具显示状态。勾选只把按钮加进工具栏，不立即触发工具本身——
+        /// 否则启用「AI 助手」会当场呼出 DSH（#511 备注：首次启用即弹窗很突兀）。
         /// </summary>
-        private void ToggleTool(string key, bool isChecked, Action showAction)
+        private void ToggleTool(string key, bool isChecked)
         {
             if (_currentWindowConfig == null || _configManager == null) return;
 
@@ -7106,8 +7124,6 @@ namespace SideDesk.Controls
                 {
                     _currentWindowConfig.EnabledTools.Add(key);
                 }
-                // 立即显示工具
-                showAction();
             }
             else
             {
@@ -7271,14 +7287,6 @@ namespace SideDesk.Controls
             }
 
             return btn;
-        }
-
-        /// <summary>
-        /// 显示剪贴板历史工具：弹出侧边 popup 列出最近 50 条（不再在底部内联展示）
-        /// </summary>
-        private void ShowClipboardHistoryTool()
-        {
-            ShowClipboardHistoryPopup(toolsBar);
         }
 
         /// <summary>
@@ -7755,8 +7763,9 @@ namespace SideDesk.Controls
                 // ✅ 2. 先从任务栏隐藏窗口（在移动之前）
                 HideWindowFromTaskbar(hwnd);
 
-                // 3. 获取主屏幕工作区
-                var workingArea = SystemParameters.WorkArea;
+                // 3. 光标所在屏工作区（物理像素，#464/#465：原 SystemParameters.WorkArea 是
+                //    主屏 DIP——副屏触发落错屏且 >100% 缩放错位；SetWindowPos 吃物理像素）
+                var workingArea = Services.ScreenGeometry.WorkAreaPhysicalAtCursor();
 
                 // 4. 计算左侧区域位置（左侧 1/3 宽度）
                 int dockWidth = (int)(workingArea.Width / 3);

@@ -1,4 +1,4 @@
-﻿// 本文件全部为倒计时编辑/详情弹窗（Show 即弃）：取色快照有意为之，不随换肤刷新（#368 批 A 豁免口径）
+// 本文件全部为倒计时编辑/详情弹窗（Show 即弃）：取色快照有意为之，不随换肤刷新（#368 批 A 豁免口径）
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -113,7 +113,9 @@ namespace SideDesk.Controls
                 Title = Framework.Lang.T("nativePanel.countdownEnded"),
                 Width = 300,
                 SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                // #464：跟触发侧栏所在屏（原 CenterScreen 无 Owner 恒落主屏，副屏倒计时到期弹错屏）
+                Owner = owner,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false,   // #474：与其他弹窗归一（不进任务栏）
                 Topmost = true

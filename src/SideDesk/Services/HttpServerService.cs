@@ -167,12 +167,8 @@ namespace SideDesk.Services
                     return;
                 }
 
-                // ═══════════ 测试端点（test-mode 专用，#150 尾巴） ═══════════
-                if (path == "/test/lang")
-                {
-                    await HandleTestLangAsync(context, method);
-                    return;
-                }
+                // ═══════════ 测试端点（test-mode 专用，#150 尾巴）分发在 TestEndpoints 分片 ═══════════
+                if (path.StartsWith("/test/")) { await HandleTestRouteAsync(context, method, path); return; }
 
                 WriteJson(resp, 404, new JObject { ["error"] = "not found", ["path"] = path }.ToString());
             }
