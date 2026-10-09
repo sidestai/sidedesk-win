@@ -95,6 +95,29 @@ sd invoke systemcleaner.clean-temp --params '{"deep":true}' --timeout 5000
 
 端口：env `SIDESK_BUS_PORT` > runtime-config.json `bus.port` > 默认 19193（仅绑 127.0.0.1）。
 
+### 插件专属存储（IPluginStorageUser，ADR-0032 S2）
+
+插件在 `ISideDeskPlugin` 之外**可选**实现 `SideDesk.Services.Plugins.IPluginStorageUser`，宿主在 `OnLoaded()` **前**注入锁死本插件 id 的 `Storage` 句柄（卸载时收回）：
+
+```csharp
+public class MyPlugin : ISideDeskPlugin, IPluginStorageUser
+{
+    public IPluginStorage? Storage { get; set; }   // 宿主注入；OnLoaded 起非空
+
+    public void OnLoaded()
+    {
+        Storage?.Set("theme", "dark");
+        var theme = Storage?.Get("theme");         // 不存在返回 null
+        var keys  = Storage?.Keys();               // 全部键（字典序）
+        Storage?.Delete("theme");
+    }
+}
+```
+
+- 底层是插件专属 SQLite（`plugin-data/<插件id>.db`，ADR-0032）：**卸载/删除插件即删文件**（重装保留数据）；句柄锁死 id——无法读写其他插件的数据
+- value 为字符串；结构化数据由插件自行 JSON 序列化
+- 与 HTML 插件（getConfig/setConfig）和 sidecar 模块（store.* 能力族）同库不同键空间，三端语义一致
+
 ### plugin.json 多语言名称/描述
 
 `nameI18n` / `descriptionI18n` 为「语言键 → 文案」字典（如 `{ "en": "System Cleaner" }`），宿主展示时按 `Lang.Current` 解析：精确匹配 → 区域前缀匹配（`zh` 命中 `zh-CN`/`zh-TW`）→ 回落默认 `name`/`description` 字段。存量插件无 i18n 字段时行为不变。对应模型 `PluginConfig.DisplayName` / `DisplayDescription`。

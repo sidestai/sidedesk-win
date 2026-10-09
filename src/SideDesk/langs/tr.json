@@ -1851,6 +1851,8 @@
   "update.updateReady": "Güncelleme hazır: {0}. Yeniden başlatıldıktan sonra etkili olur",
   "voice.model.addCustom": "Özel model ekle",
   "voice.model.customList": "Özel modeller",
+  "voice.model.gatewayLoading": "Ağ geçidi modelleri yükleniyor…",
+  "voice.model.gatewayStale": "Ağ geçidi model listesi alınamadı, son sonuç gösteriliyor",
   "voice.model.needAllFields": "Base URL, model kimliği ve API anahtarını doldurun",
   "voice.model.noBuiltin": "Yapılandırılmış yerleşik model yok",
   "voice.model.noCustom": "Henüz özel model yok",

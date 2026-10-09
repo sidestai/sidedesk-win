@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1921 |
-| en | 1921 |
-| de | 1921 |
-| es | 1921 |
-| fr | 1921 |
-| it | 1921 |
-| ja | 1921 |
-| ko | 1921 |
-| pl | 1921 |
-| pt-BR | 1921 |
-| ru | 1921 |
-| tr | 1921 |
-| zh-TW | 1921 |
-| keymap 语义键(唯一) | 1921 |
+| zh-CN | 1923 |
+| en | 1923 |
+| de | 1923 |
+| es | 1923 |
+| fr | 1923 |
+| it | 1923 |
+| ja | 1923 |
+| ko | 1923 |
+| pl | 1923 |
+| pt-BR | 1923 |
+| ru | 1923 |
+| tr | 1923 |
+| zh-TW | 1923 |
+| keymap 语义键(唯一) | 1923 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 148）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 150）
 
-### INFO（148）
+### INFO（150）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -52,6 +52,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.properties
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.skip
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.success
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.unpin
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.usageAnalysis
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariableOrWildcard
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariablesToAggregate
@@ -157,6 +158,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.customList
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.gatewayStale
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noBuiltin
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noCustom
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.providedApi

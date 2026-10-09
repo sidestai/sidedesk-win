@@ -13,6 +13,10 @@ param([int]$PrNumber)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
+# gh 调用统一走带重试的入口（#484：出口秒级抖动不该一次即红；顺带绕开
+# PS 5.1 下 2>&1 + EAP=Stop 把 gh stderr 升级为终止性错误的陷阱）
+. "$PSScriptRoot/gh-invoke.ps1"
+
 if ($PrNumber -le 0) { Write-Host "非 PR 事件，跳过"; exit 0 }
 
 $Repo = $env:GITHUB_REPOSITORY
@@ -22,7 +26,8 @@ $errors = New-Object System.Collections.Generic.List[string]
 
 # ---------------------------------------------------------------------------
 Write-Host "[1/4] PR 正文 issue 关联检查 ..."
-$body = (gh pr view $PrNumber --repo $Repo --json body -q '.body' 2>$null) -join "`n"
+$body = Invoke-Gh @('pr','view',"$PrNumber",'--repo',$Repo,'--json','body','-q','.body')
+if ($null -eq $body) { Write-Host '::error::读取 PR 正文失败（gh 三次重试后仍失败）——网络问题而非 PR 内容问题'; exit 1 }
 if (-not $body) { $body = "" }
 $hasKeyword = $body -match '(?i)(fixes|closes|resolves|关联)\s+#\d+'
 if (-not $hasKeyword) {
@@ -34,7 +39,9 @@ if (-not $hasKeyword) {
 
 # ---------------------------------------------------------------------------
 Write-Host "[2/4] Framework 变更须有 ADR ..."
-$files = @(gh pr view $PrNumber --repo $Repo --json files -q '.files[].filename' 2>$null)
+$filesRaw = Invoke-Gh @('pr','view',"$PrNumber",'--repo',$Repo,'--json','files','-q','.files[].filename')
+if ($null -eq $filesRaw) { Write-Host '::error::读取 PR 文件清单失败（gh 三次重试后仍失败）'; exit 1 }
+$files = @($filesRaw -split "`n" | Where-Object { $_ })
 $touchesFramework = @($files | Where-Object { $_ -match '^src/SideDesk/Framework/' })
 $addsADR = @($files | Where-Object { $_ -match '^docs/decisions/' })
 if ($touchesFramework.Count -gt 0 -and $addsADR.Count -eq 0) {
@@ -52,7 +59,9 @@ Write-Host "[3/4] commit 里的 fixes #N 必须同步到 PR 正文 ..."
 # 取 PR 全部 commit message，提取每个 fixes/closes #N，验证出现在 PR 正文中
 # 用完整 message 而非 messageHeadline：GitHub 把标题按 ~72 字节截断，中文标题（每字 3 字节）
 # 会把尾部的 fixes #N 连字截丢（PR #212 实测：标题带 4 个 fixes 只被读到 2 个 → 误报虚报）。
-$commitMsgs = @(gh pr view $PrNumber --repo $Repo --json commits -q '.commits[].message' 2>$null)
+$commitsRaw = Invoke-Gh @('pr','view',"$PrNumber",'--repo',$Repo,'--json','commits','-q','.commits[].message')
+if ($null -eq $commitsRaw) { Write-Host '::error::读取 PR commit 清单失败（gh 三次重试后仍失败）'; exit 1 }
+$commitMsgs = @($commitsRaw -split "`n" | Where-Object { $_ })
 $commitFixNums = New-Object 'System.Collections.Generic.HashSet[int]'
 foreach ($msg in $commitMsgs) {
     foreach ($m in [regex]::Matches($msg, '(?i)(?:fixes|closes|resolves)\s+#(\d+)')) {

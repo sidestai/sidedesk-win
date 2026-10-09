@@ -1,10 +1,10 @@
-﻿{
+{
   "_readme": "代码对象注册表：AI 感知入口 + CI 一致性基线（tools/check-registry.ps1 双向孤儿检测）。格式与注册流程见 docs/registry.md。只登记身份与指针，不登记状态（体量/版本等必腐数据不入表）。",
   "settings": [
     {
       "name": "AIChatMode",
       "file": "src/SideDesk/Settings.cs",
-      "summary": "AI 对话模式：\"web\" = 网页版（默认，未登录也可打开），\"client\" = 本地化（完全本机运行保护隐私），\"auto\" = 已登录用网页版/未登录用本地化",
+      "summary": "AI 对话模式：\"dsh\" = DeepSeek DSH 桌面版（默认，#494：AI 助手按钮经 DshAiChatLauncher 深链呼出/聚焦，未装时提示），\"web\" = 网页版（未登录也可打开），\"client\" = 本地化（完全本机运行保护隐私），\"auto\" = 已登录用网页版/未登录用本地化",
       "docRef": "docs/architecture.md"
     },
     {
@@ -639,6 +639,18 @@
       "docRef": ""
     },
     {
+      "name": "GatewayModelEntry",
+      "file": "src/SideDesk/Services/GatewayModelCatalogService.cs",
+      "summary": "网关模型目录条目（modelId + 展示名），语音模型选择器模型级展示的数据形状。",
+      "docRef": ""
+    },
+    {
+      "name": "GatewayModelCatalogService",
+      "file": "src/SideDesk/Services/GatewayModelCatalogService.cs",
+      "summary": "网关模型目录服务（#507）：对已配置的自定义网关（Region=custom）拉 OpenAI 兼容 GET {base}/models，过滤 embedding/rerank 类后返回模型级清单；内存缓存（成功即写、失败回落、空不覆盖）；HttpFactory 传输缝隙可注 stub；任何失败返回空列表不阻塞 UI（增强不依赖纪律）。",
+      "docRef": ""
+    },
+    {
       "name": "FriendUser",
       "file": "src/SideDesk/Services/FriendService.cs",
       "summary": "好友用户信息",
@@ -819,6 +831,12 @@
       "docRef": "contracts/dsh/v1/README.md"
     },
     {
+      "name": "DshAiChatLauncher",
+      "file": "src/SideDesk/Services/Modules/DshAiChatLauncher.cs",
+      "summary": "AI 助手按钮的 DSH 接管分流器（#494）：AIChatMode=dsh 时按钮点击经 DshModuleService 下发 dsh.open 深链呼出/聚焦 DeepSeek DSH 桌面版；模块明确答 not_installed 才提示（边车失败状态未知不提示）。独立文件而非面板分片——巨类聚合行数冻结零余量；DSH 自升级免重实现（探测/深链不随版本漂移）。",
+      "docRef": "contracts/dsh/v1/README.md"
+    },
+    {
       "name": "CapabilityRegistry",
       "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
       "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",
@@ -963,6 +981,12 @@
       "docRef": "docs/plugins.md"
     },
     {
+      "name": "PluginDatabaseService",
+      "file": "src/SideDesk/Services/Plugins/PluginDatabaseService.cs",
+      "summary": "插件专属数据库（ADR-0032 S1，#406）：每插件/模块一个 SQLite 文件 plugin-data/<id>.db（KV 表，短连接+WAL+Pooling=false 保证可删）——库即命名空间（不用表前缀）、卸载删文件（DeleteDatabase 含 wal/shm）。消费方：sidecar store.* 能力族（ModuleApiBus，持久化）。HTML json 迁移与 native 接口为 S2。静态类（与 LocalDbService 同族进程级资源，ADR-0025 例外口径）。",
+      "docRef": "docs/decisions/0032-plugin-storage.md"
+    },
+    {
       "name": "PluginHostInfo",
       "file": "src/SideDesk/Services/Plugins/PluginHostInfo.cs",
       "summary": "插件宿主配置查询门面 供 DLL 插件静态查询当前语言/主题/宿主版本并订阅变更事件",
@@ -1050,6 +1074,7 @@
       "name": "AgentToolMarketService",
       "file": "src/SideDesk/Services/Market/AgentToolMarketService.cs",
       "summary": "Agent 工具市场目录四层加载链（同模型市场口径，缓存/端点独立）：未过期缓存→远程 /api/agent-tool-market/list→过期缓存→随包 resources/agent-tool-market.json；探测只读 PATH（不动 EnvScanService.ToolTable），npm 安装委托 AgentCliInstaller",
+
       "docRef": "docs/plugins.md"
     },
     {
@@ -1815,6 +1840,7 @@
     "AddShortcut",
     "AdvancedAction",
     "AgentGateway",
+    "AIConfig",
     "AgentInstall",
     "AgentToolMarket",
     "AIChatDialog",
@@ -2028,6 +2054,11 @@
       "name": "ADR-0031",
       "file": "docs/decisions/0031-command-bus.md",
       "summary": "统一命令总线（#384）：CommandBus 统一注册目录 + 全名 provider.command 横向调用，跨语言（C# native/HTML JS/sidecar TS）无需代码引用。与 ModuleApiBus 共存零迁移（落地 ADR-0019 §3 provides 半部而非推翻）。通信分层：同语言进程内 API（P1 native ICommandProvider）/跨语言桥+运行时下发（P2）/CLI sd.exe 连宿主 HTTP 端点（P3）。防护：hop 深度+在飞上限+超时双保险+审计分类 Commands+注销 4104 终态。含 CLI i18n 豁免与前后端拆分终态演进记录"
+    },
+    {
+      "name": "ADR-0032",
+      "file": "docs/decisions/0032-plugin-storage.md",
+      "summary": "插件存储隔离（#406 S1）：每插件一个 SQLite .db（库即命名空间，不用表前缀；Pooling=false 保证可删），核心 sidedesk.db/memory.db 不动；卸载即删文件（重装保留数据是延续）；store.* 能力族升级持久化并补 delete/keys；跨插件查询 ATTACH 预留（跨库写事务为禁区）；S2=HTML json 迁移+native 存储接口"
     }
   ],
   "resources": {
