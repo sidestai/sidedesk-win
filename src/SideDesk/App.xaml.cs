@@ -158,9 +158,10 @@ namespace SideDesk
             // 启动耗时度量：从 OnStartup 入口到首个侧栏窗口 ApplyLayout 完成
             var bootWatch = System.Diagnostics.Stopwatch.StartNew();
 
-            // 清理残留 AppBar：杀掉其他 SideDesk 进程（test-mode 跳过——可能误杀真实实例）
+            // 清理残留 AppBar：回收其他 SideDesk 实例（test-mode 跳过——可能误杀真实实例）。
+            // 渲染恢复自重启链经 --render-recovery-pid 传入旧实例 PID，先等其自行退出再判残留（#532）
             if (!Framework.RuntimeMode.IsTestMode)
-                CleanupStaleAppBar();
+                CleanupStaleAppBar(ParseRenderRecoveryPid(e.Args));
 
             // 加载上次保存的设置
             AppSettings = Settings.Load();
@@ -2065,41 +2066,6 @@ namespace SideDesk
             {
                 window.UnregisterAppBar();
                 window.Close();
-            }
-        }
-
-        /// <summary>
-        /// 清理崩溃残留的 AppBar 区域：终止其他同名进程 + 重置工作区
-        /// </summary>
-        private static void CleanupStaleAppBar()
-        {
-            try
-            {
-                var currentPid = System.Diagnostics.Process.GetCurrentProcess().Id;
-                var staleProcesses = System.Diagnostics.Process.GetProcessesByName("SideDesk")
-                    .Where(p => p.Id != currentPid)
-                    .ToList();
-
-                if (staleProcesses.Count > 0)
-                {
-                    Framework.RuntimeLog.Debug($"[AppBar] found {staleProcesses.Count} stale SideDesk processes, cleaning up...");
-                    foreach (var p in staleProcesses)
-                    {
-                        try { p.Kill(); p.WaitForExit(3000); }
-                        catch { }
-                        finally { p.Dispose(); }
-                    }
-
-                    // 等待系统释放 AppBar 区域
-                    System.Threading.Thread.Sleep(500);
-
-                    // 重置所有显示器的工作区为完整区域
-                    ResetWorkArea();
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[AppBar] failed to clean stale processes: {ex.Message}");
             }
         }
 
