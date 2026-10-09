@@ -159,6 +159,20 @@ _dialogs.ShowDialog(new RenameDialog(title, current));   // owner added automati
 _dialogs.ShowMessage(...);  _dialogs.Confirm(...);       // forwarded to ThemedMessageBox
 ```
 
+### Keyboard semantics (Esc / Enter, codified 2026-10-09, #473)
+
+**Esc — layered retreat.** Every window has semantic layers; Esc always retreats exactly one layer, and only closing at the outermost one:
+
+| Shape | Behavior | Reference |
+|---|---|---|
+| Single-state dialog | Esc = cancel & close (`ThemedWindow.CloseOnEscape="True"`) | `TodoDialog` |
+| Preview/edit two-state | Esc in preview returns to edit first; only Esc in edit closes | Sticky note `StickyNote`, note `DeskNotePanel` |
+| Full-screen / immersive | Dedicated global Esc hook (swallows the key while armed) | `AIChatDialog` (agent session) |
+
+New single-state dialogs default to `CloseOnEscape="True"`; two-state windows manage their own layering.
+
+**Enter — per-domain submit**: Enter in a chat input = send (`AIChatDialog`); Enter in a form = confirm (`ServiceDialogs`, `TodoDialog` time box); Ctrl+Enter in a multi-line editor = save (sticky note / note explicit save). **Never bind bare Enter to submit inside multi-line editors** (conflicts with line breaks).
+
 ## i18n
 
 - C#: `Lang.T("key")` / `Lang.TF("key", args...)`; XAML: `{l:T key}`
