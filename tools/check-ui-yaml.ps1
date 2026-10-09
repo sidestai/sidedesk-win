@@ -148,7 +148,7 @@ $yamlFiles = @()
 foreach ($p in $patterns) {
     if (Test-Path $p) {
         $yamlFiles += @(Get-ChildItem -Path $p -Recurse -Include '*.yaml', '*.yml' -File |
-            Where-Object { $_.FullName -notmatch '\\(bin|obj|node_modules)\\' })
+            Where-Object { $_.FullName -notmatch '[\\/](bin|obj|node_modules)[\\/]' })
     }
 }
 

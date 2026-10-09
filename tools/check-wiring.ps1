@@ -94,10 +94,10 @@ Write-Host '[1b/3] csproj Include 模式必须真匹配到文件（防"模式在
 # 两套候选集：csproj 里的模式以**项目目录**为基准；`..\..\` 开头的以**仓库根**为基准
 $projPrefix = 'src/SideDesk/'
 $projFiles = @(Get-ChildItem -Path $SrcDir -Recurse -File |
-    Where-Object { $_.FullName -notmatch '\\(\.git|node_modules|bin|obj)\\' } |
+    Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|bin|obj)[\\/]' } |
     ForEach-Object { (Rel $_.FullName).Substring($projPrefix.Length) })
 $rootFiles = @(Get-ChildItem -Path $Root -Recurse -File |
-    Where-Object { $_.FullName -notmatch '\\(\.git|node_modules|bin|obj)\\' } |
+    Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|bin|obj)[\\/]' } |
     ForEach-Object { Rel $_.FullName })
 function Test-PatternMatches([string]$pattern, [string[]]$files) {
     $rx = ConvertTo-Regex $pattern
@@ -148,9 +148,9 @@ foreach ($n in $needAttr) {
 # ---------------------------------------------------------------------------
 Write-Host '[3/4] WebView2 宿主的释放登记 ...'
 $wvTypes = @('WebView2', 'WebView2CompositionControl')
-$csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+$csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
 # App 是 partial 组（红线 8：巨类拆分）——释放名单可能落在任一分片，全组都要认
-$appText = (@(Get-ChildItem -Path $SrcDir -Filter 'App*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) |
+$appText = (@(Get-ChildItem -Path $SrcDir -Filter 'App*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }) |
     ForEach-Object { Read-Utf8 $_.FullName }) -join "`n"
 $instantiated = @{}   # 类型 → 文件列表
 foreach ($f in $csFiles) {
@@ -194,7 +194,7 @@ $formatAllow = @(
 )
 
 $voiceCs = @(Get-ChildItem -Path $voiceDir -Recurse -Include '*.cs' -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+    Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
 
 # 规则 A：采样率实参必须是 VoiceFormat.*（或变量），不许是裸数字
 $rateCtors = 'new\s+WaveFormat\s*\(|new\s+SpeechAudioFormatInfo\s*\(|CreateIeeeFloatWaveFormat\s*\('
@@ -270,7 +270,7 @@ $declaredMissing = 0
 $pluginsPrefixLen = 'plugins/'.Length
 if (Test-Path $pluginsDir) {
     $pluginJsons = @(Get-ChildItem -Path $pluginsDir -Recurse -Filter 'plugin.json' -File |
-        Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+        Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
     foreach ($pj in $pluginJsons) {
         $pdir = $pj.Directory
         $relDir = (Rel $pdir.FullName).Substring($pluginsPrefixLen)

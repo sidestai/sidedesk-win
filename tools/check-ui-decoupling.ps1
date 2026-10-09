@@ -38,7 +38,7 @@ function Rel([string]$full) { $full.Substring($Root.Length + 1).Replace('\', '/'
 function Count-Matches([string]$text, [string]$pattern) { ([regex]::Matches($text, $pattern)).Count }
 
 # ---------- 采集现状 ----------
-$csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+$csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
 $lineCounts = @{}
 foreach ($f in $csFiles) {
     # 注意括号：`Read-Utf8 $f.FullName -split "\`n"` 会把 -split 当成函数参数传进去（静默失效，
@@ -46,7 +46,7 @@ foreach ($f in $csFiles) {
     $lineCounts[(Rel $f.FullName)] = @((Read-Utf8 $f.FullName) -split "`n").Count
 }
 
-$uiFiles = @($csFiles | Where-Object { $_.FullName -match '\\(Views|Controls)\\' })
+$uiFiles = @($csFiles | Where-Object { $_.FullName -match '[\\/](Views|Controls)[\\/]' })
 $uiInstance = 0; $uiMessageBox = 0; $uiBareDialog = 0
 foreach ($f in $uiFiles) {
     $t = Read-Utf8 $f.FullName

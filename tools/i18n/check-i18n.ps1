@@ -183,8 +183,8 @@ foreach ($x in $phIssues) {
 
 # ---------------------------------------------------------------------------
 Write-Host "[4/5] 代码字面量键 ↔ 词典键 双向孤儿检测 ..."
-$csFiles  = @(Get-ChildItem -Path $Root -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })   # tests 为单测夹具，非用户可见产品代码
-$xamlFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.xaml' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })   # tests 为单测夹具，非用户可见产品代码
+$csFiles  = @(Get-ChildItem -Path $Root -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|tests)[\\/]' })   # tests 为单测夹具，非用户可见产品代码
+$xamlFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.xaml' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|tests)[\\/]' })   # tests 为单测夹具，非用户可见产品代码
 
 $usedSem = New-Object System.Collections.Generic.HashSet[string]
 $litNotFound = New-Object System.Collections.Generic.List[object]   # 代码字面量无法映射到词典
@@ -246,7 +246,7 @@ $languageSelfNames = @('简体中文', '繁體中文', 'English', '日本語', '
 function Test-Whitelisted([string]$line) {
     if ($line -match '(?i)\b(Log|Logger|Debug\.WriteLine|Trace\.|Console\.(Write|Error)|AppendLog|AddLog|NotifyLog)\s*\(') { return $true }
     if ($line -match '(?i)(https?://|\.md|\.txt|protocol|agreement|privacy|terms|license|\.csproj|\.sln)') { return $true }
-    if ($line -match '[A-Za-z]:\\\\|\\\\\\\\') { return $true }   # 文件路径字符串
+    if ($line -match '[A-Za-z]:\\\\|\\\\\\[\\/]') { return $true }   # 文件路径字符串
     return $false
 }
 $hardcoded = New-Object System.Collections.Generic.List[object]

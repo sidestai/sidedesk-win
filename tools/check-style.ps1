@@ -61,7 +61,7 @@ $rxCall = [regex]'\w*[Rr]esource\w*\s*\('
 $rxPascalStr = [regex]'"([A-Z][A-Za-z0-9]*)"'   # 资源键一律 PascalCase 无空格，借此区别于普通文案
 $refs = @{}
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
-    if ($f.FullName -match '\\(bin|obj)\\') { continue }
+    if ($f.FullName -match '[\\/](bin|obj)[\\/]') { continue }
     $text = Read-Utf8 $f.FullName
     foreach ($line in ($text -split "`n")) {
         if ($line.TrimStart().StartsWith('//')) { continue }   # 注释里的示例不算引用
@@ -83,7 +83,7 @@ Write-Host '[3/4] C# 构造文本元素的前景色（WARN 级）...'
 $rxCtor = [regex]'new\s+(?:Emoji\.Wpf\.|System\.Windows\.Controls\.)?TextBlock\s*[\{\r]'
 $warnCount = 0
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
-    if ($f.FullName -match '\\(bin|obj)\\') { continue }
+    if ($f.FullName -match '[\\/](bin|obj)[\\/]') { continue }
     $lines = (Read-Utf8 $f.FullName) -split "`n"
     for ($i = 0; $i -lt $lines.Count; $i++) {
         if (-not $rxCtor.IsMatch($lines[$i])) { continue }
@@ -168,7 +168,7 @@ $emojiExempt = @(
 )
 $emojiCounts = [ordered]@{}
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
-    if ($f.FullName -match '\\(bin|obj)\\') { continue }
+    if ($f.FullName -match '[\\/](bin|obj)[\\/]') { continue }
     if ($emojiExempt -contains (Rel $f.FullName)) { continue }
     $c = Get-EmojiCount (Read-Utf8 $f.FullName)
     if ($c -gt 0) { $emojiCounts[(Rel $f.FullName)] = $c }
