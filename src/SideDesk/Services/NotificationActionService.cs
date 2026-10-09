@@ -25,6 +25,10 @@ namespace SideDesk.Services
 
         /// <summary>快速输入框回调：(contextTitle, placeholder, onSend)</summary>
         public static Action<string?, string, Action<string>>? ShowInputReplyDialog { get; set; }
+
+        /// <summary>取消一次性 agent 任务回调（#435）：参数 jobId → 边车 DELETE /jobs/:id。
+        /// <see cref="NotificationActionType.CancelJob"/> 经此转出，避免通知域直呼 AgentGateway 域（扇出棘轮）。</summary>
+        public static Func<string, Task<bool>>? CancelJob { get; set; }
         /// <summary>
         /// 异步执行通知动作。
         /// </summary>
@@ -98,9 +102,10 @@ namespace SideDesk.Services
                         await AgentCliInstaller.InstallAndNotifyAsync();
                         break;
 
-                    // 取消一次性 agent 任务（#435）：payload jobId → 边车 DELETE /jobs/:id
+                    // 取消一次性 agent 任务（#435）：payload jobId → 经接缝转出（组合根注入）。
+                    // 不在通知域直呼 AgentGateway 域——避免领域扇出增长（#534 gates：6→7）
                     case NotificationActionType.CancelJob:
-                        await AgentGateway.AgentGatewayClient.CancelAsync(action.GetPayloadString("jobId"));
+                        if (CancelJob != null) await CancelJob(action.GetPayloadString("jobId"));
                         break;
 
                     case NotificationActionType.Dismiss:

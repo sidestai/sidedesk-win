@@ -172,6 +172,8 @@ public static class AppBootstrap
             Views.ServiceDialogs.ShowCustomMessage(title, message, buttons, context, executeAsync);
         NotificationActionService.ShowInputReplyDialog = (contextTitle, placeholder, onSend) =>
             Views.ServiceDialogs.ShowInputReplyDialog(contextTitle, placeholder, onSend);
+        NotificationActionService.CancelJob = jobId =>
+            AgentGateway.AgentGatewayClient.CancelAsync(jobId);   // #435：取消一次性任务（跨域经接缝，不直呼）
 
         // ---- AdvancedActionService UI 回调 ----
         AdvancedActionService.ShowSearchInput = () => Views.ServiceDialogs.ShowSearchInputDialog();
