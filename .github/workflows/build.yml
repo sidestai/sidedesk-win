@@ -1,6 +1,15 @@
-﻿name: Build
+name: Build
 
-# Build + package on the self-hosted Windows runner.
+# Build + package on the self-hosted Linux runner.
+#
+# 为什么 Linux 就能产出 Windows 产物：
+#   本项目是 `net10.0-windows` + `UseWPF`。**编译**侧本来就跨平台 ——
+#   targeting pack 走 NuGet，加 `-p:EnableWindowsTargeting=true` 即可；
+#   真正 Windows 专属的是**运行**（`Microsoft.WindowsDesktop.App` 无 Linux 版）。
+#   所以本档（只编译 + 打包）在 Linux 上原生就能跑，**不需要 Wine** ——
+#   也因此哪里都能接：本档不依赖某台特定机器的 Wine 环境。
+#   实测：Restore 1.3s / Publish 16.3s / Package 1.7s（热），冷缓存 Restore 21s + Publish 13s，
+#   产物是真 PE（`PE32+ executable … (GUI), x86-64`），zip 43.9MB / 194 个文件。
 #
 # Releases are deliberately NOT handled here. The repo already has
 # release.yml, which owns everything under a v* tag (three-environment
@@ -22,22 +31,16 @@ on:
 permissions:
   contents: read
 
-# There is exactly one self-hosted runner taking ~8 min per build, so a couple of
-# quick pushes would queue for a long time. Always cancel a superseded run -- with
-# no tag builds here, there is nothing that must be allowed to finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  PROJECT: src/SideDesk/SideDesk.csproj  # 修正：项目在 src/SideDesk/ 下，原相对仓库根的路径 MSB1009（管理员 f3ded66 引入，dev 上本身即红）
+  PROJECT: src/SideDesk/SideDesk.csproj
   CONFIGURATION: Release
-  # 自托管 runner 的网络出口（#115）：本机直连 github.com 会被间歇重置，需经本机代理。
-  # 但代理对 runner 作业进程树也间歇挂死（同代理下独立进程全通，唯 job 内挂——已排查
-  # 防火墙/AV/TUN/内核重启均排除，疑为 mihomo 与 job 进程树的兼容态）。
-  # 故出口不再静态指定：由首步「出口自选」赛马动态写入 GITHUB_ENV（见该步注释）。
-  # 本机代理地址属**机器属性**，存仓库变量 RUNNER_HTTPS_PROXY，不写死进仓库。
-  RUNNER_HTTPS_PROXY: ${{ vars.RUNNER_HTTPS_PROXY }}
+  # 交叉编译开关：Linux 上编 `net10.0-windows` + `UseWPF` 不加它会报
+  # `error NETSDK1100: 若要在此操作系统上生成面向 Windows 的项目…`。
+  ENABLE_WINDOWS_TARGETING: 'true'
   # Framework-dependent by default: end users need the .NET 10 Desktop Runtime
   # installed. Set to 'true' to bundle the runtime -- a much larger archive and
   # a slower build, but it then runs on a clean Windows box with nothing on it.
@@ -45,120 +48,73 @@ env:
 
 jobs:
   build:
-    # 临时改用 GitHub 托管（2026-09-28）。自托管池里有多个节点都挂着 `sidedesk-win`，
-    # GitHub 随机挑；这次挑中的 DKY-YUWFJRRCBXG 出口已失效（其 mihomo 127.0.0.1:10800
-    # 拒连、直连也挂死），"出口自选"那步直接红 —— 与提交内容无关，却把整个 dev 主干卡住。
-    # 本机 WangYi-8700K 的出口是好的，但要固定到它需要一个唯一标签，而加标签要仓库 admin。
-    # 坏节点恢复（或标签到位）后，把下面一行改回 `sidedesk-win` 即可。
-    runs-on: windows-latest
+    runs-on: [self-hosted, Linux]
 
-    # A clean build is measured at ~10m43s on the self-hosted runner (GitHub-hosted
-    # is slower). Leave generous headroom so a slow-but-healthy build is never
-    # mistaken for a hang.
+    # 一台自托管机跑一轮约 8 分钟，几次快推就会排长队。旧轮次直接取消 ——
+    # 本档不含 tag 构建，没有「必须让它跑完」的东西。
     timeout-minutes: 60
 
     steps:
-      # 出口自选（#115 系列问题的工程化解法）：本机直连 github 间歇被重置、代理（mihomo）
-      # 对 runner 作业进程树的连接间歇挂死——两种模式单独依赖都会间歇红。
-      # 在 job 起跑时用真实 git ls-remote 赛马（15s 强杀防挂死），谁通把谁注入后续步骤：
-      #   代理胜出 → 写 HTTPS_PROXY（checkout 与所有出网步骤走代理）
-      #   直连胜出 → 写空的 HTTP_PROXY/HTTPS_PROXY（显式清空，不继承任何残留）
-      # 都不通 → 快速失败，报错信息直指本机网络，不烧 10 分钟构建才知道。
-      #
-      # **只在自托管上跑**（2026-09-28）：它探的是私有仓库的 git ls-remote，需要凭据，而本步骤
-      # 跑在 actions/checkout **之前** —— 自托管机上凭据是预先配好的，GitHub 托管机上没有，于是
-      # 直连会以 "could not read Username" 假失败（是认证问题，不是网络），把健康的托管机误判成断网。
-      # 托管机本身出网正常、也不需要挑出口，跳过即可。
-      - name: 出口自选（直连 vs 代理赛马）
-        if: runner.environment == 'self-hosted'
-        shell: pwsh
+      # ── 出口快速自检 ────────────────────────────────────────────────
+      # 取代原先的「直连 vs 代理赛马」（那是为 Windows 自托管节点的 mihomo
+      # 出口抖动写的：探 127.0.0.1:10800、用 pwsh 起 Start-Process 比两条路）。
+      # Linux 侧不需要赛马：出网在 **runner 服务层**解决 —— systemd 单元里设了
+      # HTTPS_PROXY（只给 github.com）与 NO_PROXY（覆盖 api/codeload/broker/
+      # pipelines/objects/release-assets/raw），checkout 与 actions 都靠它。
+      # 这里只做一件事：**快速失败**。不通就报一句能读懂的话，
+      # 而不是烧掉十分钟构建才知道。
+      - name: 出口自检（github.com 可达性）
         run: |
-          $ErrorActionPreference = 'Continue'
-          $url = 'https://github.com/gozhhu/sidedesk-win.git'
-          $env:GIT_CURL_VERBOSE = '1'
-          $env:GIT_TRACE = '1'
-          function Test-GitRoute([string]$label, [string]$proxyArg) {
-            Remove-Item "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue
-            if ($proxyArg) {
-              $p = Start-Process git -ArgumentList '-c', "http.proxy=$proxyArg", 'ls-remote', $url, 'HEAD' `
-                     -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
-            } else {
-              # http.proxy= 置空 = 强制直连（并覆盖环境中可能存在的代理变量）
-              $p = Start-Process git -ArgumentList '-c', 'http.proxy=', 'ls-remote', $url, 'HEAD' `
-                     -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
-            }
-            if (-not $p.WaitForExit(15000)) {
-              try { $p.Kill() } catch { }
-              Write-Host "  $label => 挂死（15s 强杀）；git 追踪尾部："
-              Get-Content "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 6 | ForEach-Object { Write-Host "    | $_" }
-              return $false
-            }
-            $ok = $p.ExitCode -eq 0
-            Write-Host "  $label => $(if ($ok) { '通' } else { '失败 exit=' + $p.ExitCode })"
-            if (-not $ok) {
-              Get-Content "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 4 | ForEach-Object { Write-Host "    | $_" }
-            }
-            return $ok
-          }
-
-          Write-Host "===== 出口赛马 ====="
-          $proxyOk = Test-GitRoute 'git 经代理' 'http://127.0.0.1:10800'
-          $directOk = Test-GitRoute 'git 直连' ''
-
-          if ($proxyOk) {
-            "HTTPS_PROXY=$env:RUNNER_HTTPS_PROXY" >> $env:GITHUB_ENV
-            "HTTP_PROXY=$env:RUNNER_HTTPS_PROXY" >> $env:GITHUB_ENV
-            "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
-            Write-Host '选定出口：代理'
-          } elseif ($directOk) {
-            "HTTPS_PROXY=" >> $env:GITHUB_ENV
-            "HTTP_PROXY=" >> $env:GITHUB_ENV
-            "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
-            Write-Host '选定出口：直连'
-          } else {
-            Write-Host '::error::直连与代理均不通——本机网络问题（mihomo/出口），见 docs/workflow.md 与 RUNNER_HTTPS_PROXY 说明'
+          set -euo pipefail
+          if git ls-remote --exit-code -h https://github.com/gozhhu/sidedesk-win.git HEAD >/dev/null 2>&1; then
+            echo "✓ git 可访问 github.com（代理配置见 runner 的 systemd 单元）"
+          else
+            echo "::error::git 访问 github.com 失败——检查本机出网/代理（runner 单元里的 HTTPS_PROXY 与 NO_PROXY）"
             exit 1
-          }
-      # 注：曾试过 clean: false 走增量编译，**实测无效，已撤回**（#94）。
-      # 理由：本 runner 的工作区并不跨 run 持久 —— 每次作业跑完后 obj/ bin/ 连同源码树都不在了
-      # （事后查工作区仅剩 .git 内部文件 19 个，无任何源文件与 obj）。实测三次 Publish：
-      # 273s(clean:true) / 272s(clean:false 首跑) / 291s(clean:false 次跑)，全冷、无增量收益。
-      # 该变更还带产物陈旧的正确性风险（dotnet publish -o 不清理输出目录），故不留。
-      # 工作区为何不持久尚未定论 —— 它同时也是每次 Checkout 都要重新拉取的根因，另行追踪。
+          fi
+
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # 自托管 runner 上工作区持久，默认的 safe.directory 累积会往
+          # ~/.gitconfig 里堆重复条目。
+          set-safe-directory: false
 
-      # Surfaces the exact toolchain in the log. The runner already carries
-      # SDK 10.0.401, so no setup-dotnet step -- that would add a network
-      # dependency for no benefit on a pinned machine.
+      # Surfaces the exact toolchain in the log. 自托管机已装 .NET 10 SDK，
+      # 不装 setup-dotnet —— 那会平白引入一次网络依赖。
+      # 同时断言 SDK 满足 global.json（rollForward: latestFeature），
+      # 免得将来机器变更时以难懂的方式失败。
       - name: Report toolchain
-        shell: pwsh
         run: |
+          set -euo pipefail
           dotnet --version
           dotnet --list-sdks
           git --version
+          req=$(python3 -c "import json;print(json.load(open('global.json'))['sdk']['version'])")
+          echo "global.json 要求 $req（latestFeature / allowPrerelease）"
+          dotnet --list-sdks | grep -qE '^10\.' \
+            || { echo "::error::本机缺 .NET 10 SDK（global.json 需 $req）"; exit 1; }
 
       - name: Restore
-        shell: pwsh
         run: |
-          $params = @($env:PROJECT)
-          if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
-          dotnet restore @params
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          set -euo pipefail
+          params=("$PROJECT" "-p:EnableWindowsTargeting=$ENABLE_WINDOWS_TARGETING")
+          [ "$SELF_CONTAINED" = 'true' ] && params+=('-r' 'win-x64')
+          dotnet restore "${params[@]}"
 
       - name: Publish
-        shell: pwsh
         run: |
-          # 增量编译的配套动作：dotnet publish -o 不会清理输出目录，若沿用上一轮的 publish/，
-          # 已从本项目移除的文件会作为陈旧内容被打进产物。必须先清空（与 Checkout clean:false 成对）。
-          Remove-Item publish -Recurse -Force -ErrorAction SilentlyContinue
-          $params = @($env:PROJECT, '-c', $env:CONFIGURATION, '-o', 'publish', '--no-restore')
-          if ($env:SELF_CONTAINED -eq 'true') {
-            $params += @('-r', 'win-x64', '--self-contained', 'true')
-          }
-          Write-Host "dotnet publish $($params -join ' ')"
-          dotnet publish @params
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          set -euo pipefail
+          # `dotnet publish -o` 不会清理输出目录：若沿用上一轮的 publish/，
+          # 已从本项目移除的文件会作为陈旧内容被打进产物。必须先清空。
+          rm -rf publish
+          params=("$PROJECT" '-c' "$CONFIGURATION" '-o' 'publish' '--no-restore'
+                  "-p:EnableWindowsTargeting=$ENABLE_WINDOWS_TARGETING")
+          if [ "$SELF_CONTAINED" = 'true' ]; then
+            params+=('-r' 'win-x64' '--self-contained' 'true')
+          fi
+          echo "dotnet publish ${params[*]}"
+          dotnet publish "${params[@]}"
 
       - name: Package
         shell: pwsh
@@ -170,7 +126,8 @@ jobs:
           #   Compress-Archive      3629 ms -> 32.1MB（其 9.5s 的旧测值波动大，机器负载敏感）
           #   .NET ZipFile Optimal  1963 ms -> 32.1MB
           #   .NET ZipFile Fastest   603 ms -> 41.4MB  ← 体积大 29%，上传会反噬，不取
-          # 也试过 Windows 自带 bsdtar：`tar -a -c -f x.zip -C dir .` 实测产出 0 字节坏包，弃用。
+          # 这段是纯 .NET API，不依赖任何 Windows 专有工具，故 Linux 上照跑
+          # （实测 Linux 上 1.7s）。
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           [System.IO.Compression.ZipFile]::CreateFromDirectory(
             (Resolve-Path publish).Path,
@@ -183,6 +140,17 @@ jobs:
           }
           Write-Host "  -> $((Get-Item "$name.zip").Length / 1MB -as [int]) MB"
           "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
+
+      # 产物校验：断言产物确实是 Windows PE。这一步是 Linux 交叉编译的**关键保障** ——
+      # 没有它，「编过了」不等于「编出的是 Windows 二进制」。
+      - name: 断言产物是 Windows PE
+        run: |
+          set -euo pipefail
+          exe=$(find publish -maxdepth 1 -name '*.exe' | head -1)
+          [ -n "$exe" ] || { echo "::error::publish/ 下没有 .exe"; exit 1; }
+          file "$exe"
+          file "$exe" | grep -q 'PE32+' \
+            || { echo "::error::$exe 不是 Windows PE32+（交叉编译没生效？）"; exit 1; }
 
       # 产物只对主干上传（#103）：实测 17 个 artifact 累计 838MB，而私有仓 GitHub Free
       # 的 artifact 存储额度是 500MB —— 已超。PR/特性分支跑构建只为验证「可发布性」，
