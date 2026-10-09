@@ -172,7 +172,7 @@ namespace SideDesk.Services
         public Task<List<TeamLibraryItem>?> GetTeamLibraryAsync(string? corpId = null)
             => _api.SendListAsync<TeamLibraryItem>(HttpMethod.Get, string.IsNullOrEmpty(corpId)
                 ? "/api/sidebar/item/team-library"
-                : $"/api/sidebar/item/team-library?corpId={corpId}");
+                : $"/api/sidebar/item/team-library?corpId={Uri.EscapeDataString(corpId)}");
 
         /// <summary>GET /api/sidebar/item/creators?ids=... — 批量查询模块创建者与归属（供「我的数据」展示）</summary>
         public Task<Dictionary<string, ItemOwnerInfo>?> GetItemCreatorsAsync(IEnumerable<string> serverIds)
