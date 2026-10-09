@@ -61,6 +61,7 @@
   "agent.install.failed": "Install failed (exit {0}): {1}",
   "agent.install.noNpm": "npm not found: install Node.js first (npm ships with it), then retry",
   "agent.install.running": "Installing {0}…",
+  "agent.task.cancel": "작업 취소",
   "agent.task.cancelled": "작업이 취소되었습니다",
   "agent.task.done": "작업 완료({0}초)",
   "agent.task.failed": "작업 실패: {0}",

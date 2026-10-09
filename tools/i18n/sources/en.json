@@ -1833,5 +1833,6 @@
   "网关模型加载中…": "Loading gateway models…",
   "网关模型列表获取失败，展示上次结果": "Failed to fetch gateway model list, showing last result",
   "notes.maximize": "Maximize",
-  "notes.restore": "Restore"
+  "notes.restore": "Restore",
+  "agent.task.cancel": "Cancel task"
 }

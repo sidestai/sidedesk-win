@@ -342,7 +342,7 @@ public static partial class AgentGatewayClient
                 catch { /* 非事件行忽略 */ }
                 if (ev == null) continue;
                 onEvent?.Invoke(ev);
-                NotifyEvent(ev);
+                NotifyEvent(ev, jobId);
                 if (ev.Kind is "done" or "failed" or "cancelled") terminal = ev;
             }
 
@@ -382,15 +382,16 @@ public static partial class AgentGatewayClient
     };
 
     /// <summary>事件 → 人话通知：routed/started 简报；thinking/tool 折叠为进度更新（GroupId 复用同一条）；done/failed/cancelled 终态。</summary>
-    private static void NotifyEvent(AgentEvent ev)
+    private static void NotifyEvent(AgentEvent ev, string jobId)
     {
         switch (ev.Kind)
         {
+            // 运行期通知（started/tool）挂「取消任务」按钮（#435）：点击 → 宿主 DELETE /jobs/:id → 边车杀通道
             case "started":
-                Notify(Framework.Lang.T("agent.task.started"), "task");
+                Notify(Framework.Lang.T("agent.task.started"), "task", jobId);
                 break;
             case "tool":
-                Notify(Framework.Lang.TF("agent.task.tool", ev.Arg ?? ""), "task");
+                Notify(Framework.Lang.TF("agent.task.tool", ev.Arg ?? ""), "task", jobId);
                 break;
             case "thinking":
                 // 文本块只在无更具体信息时有价值：v1 折叠不弹（避免刷屏），进 onEvent 由调用方决定展示
@@ -437,7 +438,7 @@ public static partial class AgentGatewayClient
         catch { /* 通知层异常不影响任务执行 */ }
     }
 
-    private static void Notify(string title, string? groupId)
+    private static void Notify(string title, string? groupId, string? cancelJobId = null)
     {
         try
         {
@@ -446,8 +447,33 @@ public static partial class AgentGatewayClient
                 Title = title,
                 GroupId = groupId,
                 Timeout = groupId == null ? 8 : 15,
+                Buttons = cancelJobId == null ? null : new System.Collections.Generic.List<Models.NotificationAction>
+                {
+                    new()
+                    {
+                        Type = "cancel_job",
+                        Label = Framework.Lang.T("agent.task.cancel"),
+                        Payload = new System.Collections.Generic.Dictionary<string, object> { ["jobId"] = cancelJobId },
+                    },
+                },
             });
         }
         catch { /* 通知层异常不影响任务执行 */ }
+    }
+
+    /// <summary>取消一次性任务（#435）：DELETE /jobs/:id → 边车中止通道子进程并推 cancelled 终帧。</summary>
+    public static async Task<bool> CancelAsync(string jobId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(jobId)) return false;
+        try
+        {
+            using var resp = await Http.DeleteAsync($"/jobs/{jobId}", ct).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("AgentGateway", $"[#435] 取消任务失败: {ex.Message}");
+            return false;
+        }
     }
 }

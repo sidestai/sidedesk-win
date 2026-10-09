@@ -98,6 +98,11 @@ namespace SideDesk.Services
                         await AgentCliInstaller.InstallAndNotifyAsync();
                         break;
 
+                    // 取消一次性 agent 任务（#435）：payload jobId → 边车 DELETE /jobs/:id
+                    case NotificationActionType.CancelJob:
+                        await AgentGateway.AgentGatewayClient.CancelAsync(action.GetPayloadString("jobId"));
+                        break;
+
                     case NotificationActionType.Dismiss:
                         // 关闭通知由 UI 层处理，此处无需额外操作
                         break;
