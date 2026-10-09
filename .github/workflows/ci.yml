@@ -61,14 +61,26 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $url = 'https://github.com/octocat/Hello-World.git'
           function Test-GitRoute([string]$label, [string]$proxyArg) {
-            $tmpOut = Join-Path $env:RUNNER_TEMP 'egress-out.txt'
-            $tmpErr = Join-Path $env:RUNNER_TEMP 'egress-err.txt'
-            Remove-Item $tmpOut, $tmpErr -ErrorAction SilentlyContinue
-            $gitArgs = @('-c', "http.proxy=$proxyArg", 'ls-remote', $url, 'HEAD')
-            $p = Start-Process git -ArgumentList $gitArgs -NoNewWindow -PassThru -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr
-            if (-not $p.WaitForExit(30000)) { try { $p.Kill() } catch { }; return $false }   # #532 复盘：并发下 15s 易假阴性（probe 超时≠出口不通）
-            $ok = (Test-Path $tmpOut) -and ((Get-Item $tmpOut).Length -gt 0)
-            Write-Host "  $label => $(if ($ok) { '通' } else { '失败' })"
+            # #532 复盘二：原实现用 Start-Process -RedirectStandardError，超时 Kill 后异步 stderr
+            # 处理器仍会向已释放的 StreamWriter 写入 → pwsh 未处理异常退出码 134（整 job 崩，
+            # 不是"探针失败"而是"探针自己炸"）。改用 Start-Job + Wait-Job -Timeout：无异步流处理器。
+            $sb = {
+              param($proxyArg)
+              $ErrorActionPreference = 'Continue'
+              git -c "http.proxy=$proxyArg" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 `
+                  ls-remote https://github.com/octocat/Hello-World.git HEAD *> $null
+              return ($LASTEXITCODE -eq 0)
+            }
+            $j = Start-Job -ScriptBlock $sb -ArgumentList $proxyArg
+            if (-not (Wait-Job $j -Timeout 30)) {
+              Stop-Job $j -ErrorAction SilentlyContinue
+              Remove-Job $j -Force -ErrorAction SilentlyContinue
+              Write-Host "  $label => timeout"
+              return $false
+            }
+            $ok = [bool](Receive-Job $j)
+            Remove-Job $j -Force -ErrorAction SilentlyContinue
+            Write-Host "  $label => $(if ($ok) { 'OK' } else { 'failed' })"
             return $ok
           }
           # #501：出口抖动呈秒~分级瞬态。整机三巡（直连→代理×每巡，间隔 30s）吸收瞬态。
