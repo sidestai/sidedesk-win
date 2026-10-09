@@ -136,7 +136,7 @@ namespace SideDesk.Controls
                 Owner = owner,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = true,
+                ShowInTaskbar = false,   // #474：与其他弹窗归一（不进任务栏）
                 Topmost = true
             }.Res(Control.BackgroundProperty, "BrushDialogBG")
              .Res(Control.ForegroundProperty, "BrushTextMain");
