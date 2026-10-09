@@ -1847,6 +1847,8 @@
   "update.updateReady": "更新已就绪: {0}，重启后生效",
   "voice.model.addCustom": "添加自定义模型",
   "voice.model.customList": "已添加自定义模型",
+  "voice.model.gatewayLoading": "网关模型加载中…",
+  "voice.model.gatewayStale": "网关模型列表获取失败，展示上次结果",
   "voice.model.needAllFields": "请填写 Base URL、模型 ID 与 API Key",
   "voice.model.noBuiltin": "暂无已配置的内置模型",
   "voice.model.noCustom": "暂无自定义模型",

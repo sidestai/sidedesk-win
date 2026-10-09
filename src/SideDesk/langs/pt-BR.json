@@ -1847,6 +1847,8 @@
   "update.updateReady": "Atualização pronta: {0}. Entra em vigor após reiniciar",
   "voice.model.addCustom": "Adicionar modelo personalizado",
   "voice.model.customList": "Modelos personalizados",
+  "voice.model.gatewayLoading": "Carregando modelos do gateway…",
+  "voice.model.gatewayStale": "Falha ao obter a lista de modelos do gateway, exibindo o último resultado",
   "voice.model.needAllFields": "Preencha Base URL, ID do modelo e chave de API",
   "voice.model.noBuiltin": "Nenhum modelo integrado configurado",
   "voice.model.noCustom": "Nenhum modelo personalizado ainda",

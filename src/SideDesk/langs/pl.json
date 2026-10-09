@@ -1847,6 +1847,8 @@
   "update.updateReady": "Aktualizacja gotowa: {0}. Zacznie obowiązywać po ponownym uruchomieniu",
   "voice.model.addCustom": "Dodaj własny model",
   "voice.model.customList": "Własne modele",
+  "voice.model.gatewayLoading": "Ładowanie modeli bramki…",
+  "voice.model.gatewayStale": "Nie udało się pobrać listy modeli bramki, pokazuję ostatni wynik",
   "voice.model.needAllFields": "Podaj Base URL, ID modelu i klucz API",
   "voice.model.noBuiltin": "Brak skonfigurowanego modelu wbudowanego",
   "voice.model.noCustom": "Brak własnych modeli",

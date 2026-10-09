@@ -1847,6 +1847,8 @@
   "update.updateReady": "Update bereit: {0}. Wird nach dem Neustart wirksam",
   "voice.model.addCustom": "Eigenes Modell hinzufügen",
   "voice.model.customList": "Eigene Modelle",
+  "voice.model.gatewayLoading": "Gateway-Modelle werden geladen…",
+  "voice.model.gatewayStale": "Gateway-Modellliste konnte nicht abgerufen werden, letztes Ergebnis wird angezeigt",
   "voice.model.needAllFields": "Bitte Base URL, Modell-ID und API-Key ausfüllen",
   "voice.model.noBuiltin": "Kein integriertes Modell konfiguriert",
   "voice.model.noCustom": "Noch kein eigenes Modell",

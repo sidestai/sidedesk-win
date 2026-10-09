@@ -265,12 +265,38 @@ public class AIConfigService
     /// <summary>内置（微屏提供的 API）：SupportedModels 中除自定义外的预设。</summary>
     public List<AIModelInfo> GetBuiltinModels() => SupportedModels.FindAll(m => m.Region != "custom" && m.Id != "custom");
 
-    /// <summary>设置当前选中的模型（持久化；供语音面板上拉选择器调用）。</summary>
+    /// <summary>设置当前选中的模型（持久化；供语音面板上拉选择器调用）。
+    /// 同时清空 <see cref="AIConfig.CustomModelId"/>：厂商级选择 = 回到该厂商默认款，
+    /// 也治愈「市场选过具体模型后切厂商，残留覆盖作用于新厂商」的旧疾（ApplyMarketModel 注释记录过）。
+    /// 要选中网关下的具体模型用 <see cref="SelectCustomModel"/>（#507）。</summary>
     public void SelectModel(string id)
     {
         var cfg = GetConfig();
         cfg.SelectedModelId = id;
+        cfg.CustomModelId = string.Empty;
         SaveConfig(cfg);
+    }
+
+    /// <summary>
+    /// 选中自定义网关下的**具体模型**（#507 模型级选择）：SelectedModelId 切到该网关条目，
+    /// CustomModelId 写入具体模型 ID——全部 chat 路径（AI 对话 / 语音问答 / 整理文字 / HTML 插件桥）
+    /// 均按「CustomModelId 非空优先于厂商默认」下发，该全局覆盖与本方法语义天然一致
+    /// （用户此刻在语音面板选的就是他要的模型）。
+    /// </summary>
+    public void SelectCustomModel(AIModelInfo gateway, string modelId)
+    {
+        if (gateway == null || string.IsNullOrEmpty(modelId)) return;
+        var cfg = GetConfig();
+        cfg.SelectedModelId = gateway.Id;
+        cfg.CustomModelId = modelId;
+        SaveConfig(cfg);
+    }
+
+    /// <summary>当前生效的具体模型 ID（CustomModelId 非空优先；供展示与请求下发统一取值）。</summary>
+    public string GetEffectiveModelId(AIModelInfo model)
+    {
+        var cfg = GetConfig();
+        return string.IsNullOrEmpty(cfg.CustomModelId) ? (model?.DefaultModelId ?? string.Empty) : cfg.CustomModelId;
     }
 
     /// <summary>

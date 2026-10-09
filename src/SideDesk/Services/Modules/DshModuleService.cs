@@ -205,6 +205,35 @@ public sealed class DshModuleService : IDisposable
     /// <summary>启动/聚焦 DSH 桌面版（深链 dsh://open，GUI 单实例幂等）。</summary>
     public Task OpenAsync() => InvokeAsync(DshContract.Methods.DshOpen);
 
+    /// <summary>
+    /// dsh.open 并回传落点状态（#494 AI 助手按钮接管用）：宿主按 <c>not_installed</c> 提示用户。
+    /// 边车失败/降级时回 <c>null</c>（状态未知）——快照默认态恰为 not_installed，直接读会
+    /// 把「边车起不来」误报成「DSH 未安装」，故失败路径显式区分，不提示不误导。
+    /// </summary>
+    public async Task<string?> OpenWithStateAsync()
+    {
+        if (!_snap.Ready)
+        {
+            try { await EnsureStartedAsync().ConfigureAwait(false); }
+            catch { return null; }   // 静默: 失败原因已进 Snapshot.Failure，launcher 侧统一记 Warn
+        }
+        var host = _host;
+        if (host == null || !_snap.Ready) return null;
+        try
+        {
+            var reply = await host.InvokeAsync(DshContract.Methods.DshOpen, null).ConfigureAwait(false);
+            // dsh.open 的 result = { state }（契约 dsh.methods.schema）；事件帧随后的快照跃迁与之同值
+            return reply.Result is { ValueKind: System.Text.Json.JsonValueKind.Object } r
+                && r.TryGetProperty("state", out var s)
+                ? s.GetString() ?? _snap.State
+                : _snap.State;
+        }
+        catch (ModuleSidecarException)
+        {
+            return null;   // 静默: 边界失败经 Exited/超时路径显形，此处不重复留痕
+        }
+    }
+
     private async Task InvokeAsync(string method)
     {
         // 交互瞬恢复：模块自撤退后首个动作先重放 spawn。

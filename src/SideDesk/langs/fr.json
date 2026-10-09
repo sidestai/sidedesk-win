@@ -1847,6 +1847,8 @@
   "update.updateReady": "Mise à jour prête : {0}. Elle prendra effet après redémarrage",
   "voice.model.addCustom": "Ajouter un modèle personnalisé",
   "voice.model.customList": "Modèles personnalisés",
+  "voice.model.gatewayLoading": "Chargement des modèles de la passerelle…",
+  "voice.model.gatewayStale": "Échec de la récupération de la liste des modèles de la passerelle, dernier résultat affiché",
   "voice.model.needAllFields": "Veuillez renseigner Base URL, ID du modèle et clé API",
   "voice.model.noBuiltin": "Aucun modèle intégré configuré",
   "voice.model.noCustom": "Aucun modèle personnalisé",

@@ -1518,6 +1518,8 @@
   "编辑计时器": "nativePanel.editTimer",
   "编辑项目": "nativePanel.editItem",
   "网关不可用（需要 Node ≥ 22.6）": "agent.task.gatewayUnavailable",
+  "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale",
+  "网关模型加载中…": "voice.model.gatewayLoading",
   "网址": "common.url",
   "网址/路径": "shortcut.urlPath",
   "网址：": "shortcut.url",

@@ -1829,5 +1829,7 @@
   "，提前{0}分钟提醒": ", remind {0} minutes early",
   "；已登录，当前优先使用账号云端清单": "; Logged in - your account's cloud list takes priority",
   "；未登录，当前已生效": "; Not logged in - currently active",
-  "全部隐藏卡片外框": "Hide all card frames"
+  "全部隐藏卡片外框": "Hide all card frames",
+  "网关模型加载中…": "Loading gateway models…",
+  "网关模型列表获取失败，展示上次结果": "Failed to fetch gateway model list, showing last result"
 }
