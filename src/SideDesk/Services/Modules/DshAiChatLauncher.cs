@@ -27,6 +27,12 @@ public static class DshAiChatLauncher
     /// <summary>最近一次接管的后台飞行任务（测试等待用；生产不读——按钮是 fire-and-forget 语义）。</summary>
     internal static Task? LastFlightForTest;
 
+    /// <summary>最近一次接管的落点状态（"running"/"not_installed"/null=边车未就绪）。E2E 断言用（/test/dsh 路由读取），生产不读。</summary>
+    internal static volatile string? LastStateForTest;
+
+    /// <summary>接管以来「未安装」提示弹出次数。E2E 场景 C 断言「静默不误报」用。</summary>
+    internal static int PromptCountForTest;
+
     /// <summary>
     /// dsh 模式分流入口（<see cref="Controls.NativeModePanel"/> 的 AI 按钮点击处调用）：
     /// 非 dsh 返回 false，调用方继续原 web/client 逻辑；dsh 时异步拉起/聚焦 DSH 并消费本次
@@ -40,9 +46,13 @@ public static class DshAiChatLauncher
         LastFlightForTest = Task.Run(async () =>
         {
             var state = await svc.OpenWithStateAsync().ConfigureAwait(false);
+            LastStateForTest = state;
             if (state == "not_installed")
+            {
+                System.Threading.Interlocked.Increment(ref PromptCountForTest);
                 PromptSeam(SideDesk.Framework.Lang.T("dsh.notInstalled"),
                     SideDesk.Framework.Lang.T("common.notice"));
+            }
             else if (state == null)
                 SideDesk.Framework.RuntimeLog.Warn("Modules",
                     "[dsh] AI 按钮呼出失败：边车未就绪（状态未知，不提示未安装）");
@@ -56,6 +66,8 @@ public static class DshAiChatLauncher
         _svc?.Dispose();
         _svc = null;
         LastFlightForTest = null;
+        LastStateForTest = null;
+        PromptCountForTest = 0;
         PromptSeam = DefaultPrompt;
     }
 

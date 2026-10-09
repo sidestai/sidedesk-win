@@ -506,6 +506,7 @@
     "voice.model.gatewayStale": "게이트웨이 모델 목록을 가져오지 못했습니다. 마지막 결과를 표시합니다",
     "notes.maximize": "최대화",
     "notes.restore": "복원",
+    "agent.task.cancel": "작업 취소",
     "agent.chatAnswerTitle": "음성 질문 답변"
   },
   "tr": {
@@ -1015,6 +1016,7 @@
     "voice.model.gatewayStale": "Ağ geçidi model listesi alınamadı, son sonuç gösteriliyor",
     "notes.maximize": "Büyüt",
     "notes.restore": "Geri yükle",
+    "agent.task.cancel": "Görevi iptal et",
     "agent.chatAnswerTitle": "Sesli cevap"
   },
   "de": {
@@ -1524,6 +1526,7 @@
     "voice.model.gatewayStale": "Gateway-Modellliste konnte nicht abgerufen werden, letztes Ergebnis wird angezeigt",
     "notes.maximize": "Maximieren",
     "notes.restore": "Wiederherstellen",
+    "agent.task.cancel": "Aufgabe abbrechen",
     "agent.chatAnswerTitle": "Sprachantwort"
   },
   "ru": {
@@ -2033,6 +2036,7 @@
     "voice.model.gatewayStale": "Не удалось получить список моделей шлюза, показан последний результат",
     "notes.maximize": "Развернуть",
     "notes.restore": "Восстановить",
+    "agent.task.cancel": "Отменить задачу",
     "agent.chatAnswerTitle": "Голосовой ответ"
   },
   "it": {
@@ -2542,6 +2546,7 @@
     "voice.model.gatewayStale": "Impossibile ottenere l'elenco dei modelli del gateway, viene mostrato l'ultimo risultato",
     "notes.maximize": "Ingrandisci",
     "notes.restore": "Ripristina",
+    "agent.task.cancel": "Annulla attività",
     "agent.chatAnswerTitle": "Risposta vocale"
   },
   "zh-TW": {
@@ -3050,6 +3055,7 @@
     "voice.model.gatewayStale": "網關模型清單取得失敗，顯示上次結果",
     "notes.maximize": "最大化",
     "notes.restore": "還原",
+    "agent.task.cancel": "取消任務",
     "agent.chatAnswerTitle": "語音問答回答"
   },
   "ja": {
@@ -3559,6 +3565,7 @@
     "voice.model.gatewayStale": "ゲートウェイモデル一覧の取得に失敗しました。前回の結果を表示します",
     "notes.maximize": "最大化",
     "notes.restore": "元に戻す",
+    "agent.task.cancel": "タスクをキャンセル",
     "agent.chatAnswerTitle": "音声質問の回答"
   },
   "pt-BR": {
@@ -4068,6 +4075,7 @@
     "voice.model.gatewayStale": "Falha ao obter a lista de modelos do gateway, exibindo o último resultado",
     "notes.maximize": "Maximizar",
     "notes.restore": "Restaurar",
+    "agent.task.cancel": "Cancelar tarefa",
     "agent.chatAnswerTitle": "Resposta por voz"
   },
   "fr": {
@@ -4577,6 +4585,7 @@
     "voice.model.gatewayStale": "Échec de la récupération de la liste des modèles de la passerelle, dernier résultat affiché",
     "notes.maximize": "Agrandir",
     "notes.restore": "Restaurer",
+    "agent.task.cancel": "Annuler la tâche",
     "agent.chatAnswerTitle": "Réponse vocale"
   },
   "es": {
@@ -5086,6 +5095,7 @@
     "voice.model.gatewayStale": "No se pudo obtener la lista de modelos de la pasarela, se muestra el último resultado",
     "notes.maximize": "Maximizar",
     "notes.restore": "Restaurar",
+    "agent.task.cancel": "Cancelar tarea",
     "agent.chatAnswerTitle": "Respuesta de voz"
   },
   "pl": {
@@ -5595,6 +5605,7 @@
     "voice.model.gatewayStale": "Nie udało się pobrać listy modeli bramki, pokazuję ostatni wynik",
     "notes.maximize": "Maksymalizuj",
     "notes.restore": "Przywróć",
+    "agent.task.cancel": "Anuluj zadanie",
     "agent.chatAnswerTitle": "Odpowiedź głosowa"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"

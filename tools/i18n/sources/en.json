@@ -1834,5 +1834,6 @@
   "网关模型列表获取失败，展示上次结果": "Failed to fetch gateway model list, showing last result",
   "notes.maximize": "Maximize",
   "notes.restore": "Restore",
+  "agent.task.cancel": "Cancel task",
   "agent.chatAnswerTitle": "Voice Q&A answer"
 }

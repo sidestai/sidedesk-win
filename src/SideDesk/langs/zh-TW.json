@@ -62,6 +62,7 @@
   "agent.install.failed": "Install failed (exit {0}): {1}",
   "agent.install.noNpm": "npm not found: install Node.js first (npm ships with it), then retry",
   "agent.install.running": "Installing {0}…",
+  "agent.task.cancel": "取消任務",
   "agent.task.cancelled": "任務已取消",
   "agent.task.done": "任務完成（{0} 秒）",
   "agent.task.failed": "任務失敗：{0}",

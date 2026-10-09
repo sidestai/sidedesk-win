@@ -1931,5 +1931,6 @@
   "网关模型列表获取失败，展示上次结果": "voice.model.gatewayStale",
   "notes.maximize": "最大化",
   "notes.restore": "还原",
+  "agent.task.cancel": "取消任务",
   "agent.chatAnswerTitle": "语音问答回答"
 }

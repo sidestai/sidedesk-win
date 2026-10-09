@@ -33,7 +33,6 @@ namespace SideDesk
         /// <summary>内容显示的最大长度</summary>
         private const int FcMaxContentLength = 4000;
         /// <summary>“问AI”使用的内置对话窗实例（复用，支持向已打开窗口追加提交）</summary>
-        private AIChatDialog? _fcAiDialog;
 
         /// <summary>初始化浮动上下文窗口（窗口加载时调用，幂等）</summary>
         private void InitFloatingContext()
@@ -75,25 +74,9 @@ namespace SideDesk
             FloatingContext_UserInteracted();
             if (string.IsNullOrWhiteSpace(content)) return;
 
-            try
-            {
-                if (_fcAiDialog == null)
-                    _fcAiDialog = new AIChatDialog();
-
-                if (_fcAiDialog.IsOpen)
-                {
-                    _ = _fcAiDialog.SubmitText(content);
-                    return;
-                }
-
-                // 内置模式支持程序化提交，固定走本地对话窗（贴着本侧边栏弹出：左停靠弹右侧、右停靠弹左侧）
-                _fcAiDialog.Show(this,
-                    GetFlyoutLeft(500), Top, 400, Height, content);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[FloatingContext] Ask AI failed: {ex.Message}");
-            }
+            // #475 实例合一：复用侧栏 AI 按钮的同一对话窗（NativeModePanel._aiChatDialog），
+            // 不再另建 _fcAiDialog——双实例并存导致状态不共享、Agent 会话双开泄漏
+            sidebarPanel?.nativePanel.ShowAiChatFromFloatingContext(content);
         }
 
         /// <summary>启动上下文来源（剪贴板监听 + 输入框焦点检测），幂等</summary>
