@@ -53,6 +53,14 @@ There is also the optional contract callback `ISideDeskPlugin.OnHostSettingsChan
 - Bridge methods: `getConfig` / `setConfig` / `openUrl` / `aiChat` (AI proxy — the host sends requests using its configured chat model; keys are never handed to plugins, spec §6.3) / `aiInfo` (identity metadata of the currently selected model, for "avatar follows the model" style plugins, spec §6.4); both `aiChat` and `aiInfo` require the manifest to declare `permissions:["ai"]` (deny by default)
 - Manifest icon: `icon` should be a relative path to an in-package `.svg`; host menus/lists render it as a vector that recolors with the theme (issue #200); legacy emoji render as text for compatibility — do not add new ones (red line #10)
 
+## plugin.json capability fields: applicability boundary (#437, noted 2026-10-09)
+
+The five capability declaration fields — `capabilities` / `provides` / `methods` / `events` / `i18nDomain` — **apply to sidecar modules only** (the subjects of the ADR-0019 capability gate):
+
+- **Native DLL plugins (mode 1) and HTML plugins (mode 2) do not consume these five fields** — the host's `PluginConfig` never reads them (declaring them changes nothing), and neither the authorization window nor plugin cards render them. "Looks declarable, actually inert" refers exactly to this: do not add these fields expecting behavior.
+- **The exception is `permissions`**: the install-time permission confirmation reads it (shown by the market install flow; the local zip import confirmation is tracked in #438). It is a *user authorization* concern, distinct from the capability gate (the host↔sidecar call surface).
+- The gate `check-module-manifest.ps1` **still validates** these five fields on in-repo manifests (anything declared must be legal: capabilities ∈ registry, method/event prefixes, i18n domain compliance). Existing plugins declare none, so the check is currently a no-op — it activates naturally when the first sidecar plugin lands.
+
 ## Plugin Market
 
 `PluginMarketBridge` handles market-plugin downloads and zip installation into the plugin directory; market plugins may still call `Lang.T("中文")` with legacy Chinese keys — therefore the `langs/_legacy.json` legacy-key normalization layer is **kept permanently**.
