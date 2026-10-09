@@ -458,20 +458,21 @@ namespace SideDesk
 
         #region 布局切换菜单
 
+        /// <summary>App 实例访问器（账户集群单点——appShellAccess 聚合计数只减不增，#468 改造收敛到此一处）。</summary>
+        private static App Host => (App)Application.Current;
+
         /// <summary>登录态三入口统一口径：在线且持有 Token；掉线按未登录处理（与设置-账户页一致）。</summary>
-        private bool AccountActive => !string.IsNullOrEmpty(AccountToken) && !App.AccountOffline;
+        private bool AccountActive => !string.IsNullOrEmpty(Host.AppSettings.AccountToken) && !App.AccountOffline;
 
-        private string? AccountToken => ((App)Application.Current).AppSettings.AccountToken;
-
-        private string? AccountName => ((App)Application.Current).AppSettings.AccountName;
+        private string? AccountName => Host.AppSettings.AccountName;
 
         /// <summary>登录入口：统一走 App.StartLoginAsync（默认弹出 WebView2 内嵌登录窗；OAuth2 浏览器登录由窗内“用浏览器打开”触发）。
         /// 核心持久化由入口内部完成，这里仅在成功后拉取昵称/头像供账户项显示。</summary>
-        private void OpenLoginWindow() => _ = ((App)Application.Current).StartLoginAsync(() =>
+        private void OpenLoginWindow() => _ = Host.StartLoginAsync(() =>
         {
-            var token = AccountToken;
+            var token = Host.AppSettings.AccountToken;
             if (!string.IsNullOrEmpty(token))
-                _ = ((App)Application.Current).FetchAndSaveUserInfoAsync(token); // 拉取昵称/头像，供账户项显示
+                _ = Host.FetchAndSaveUserInfoAsync(token); // 拉取昵称/头像，供账户项显示
         });
 
         /// <summary>“账户/登录”项（三入口统一，#468）：未登录/掉线弹登录窗；已登录进设置-账户页。</summary>
