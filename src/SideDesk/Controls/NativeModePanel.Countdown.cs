@@ -113,7 +113,9 @@ namespace SideDesk.Controls
                 Title = Framework.Lang.T("nativePanel.countdownEnded"),
                 Width = 300,
                 SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                // #464：跟触发侧栏所在屏（原 CenterScreen 无 Owner 恒落主屏，副屏倒计时到期弹错屏）
+                Owner = owner,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = true,
                 Topmost = true

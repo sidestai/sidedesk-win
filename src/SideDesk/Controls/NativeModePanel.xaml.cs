@@ -7755,8 +7755,9 @@ namespace SideDesk.Controls
                 // ✅ 2. 先从任务栏隐藏窗口（在移动之前）
                 HideWindowFromTaskbar(hwnd);
 
-                // 3. 获取主屏幕工作区
-                var workingArea = SystemParameters.WorkArea;
+                // 3. 光标所在屏工作区（物理像素，#464/#465：原 SystemParameters.WorkArea 是
+                //    主屏 DIP——副屏触发落错屏且 >100% 缩放错位；SetWindowPos 吃物理像素）
+                var workingArea = Services.ScreenGeometry.WorkAreaPhysicalAtCursor();
 
                 // 4. 计算左侧区域位置（左侧 1/3 宽度）
                 int dockWidth = (int)(workingArea.Width / 3);
