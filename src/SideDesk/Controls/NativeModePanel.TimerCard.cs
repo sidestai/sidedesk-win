@@ -81,33 +81,18 @@ public partial class NativeModePanel
     {
         var timer = row.Timer;
 
-        // 右键菜单：计时器级 + 卡片级操作
+        // 右键菜单：条目业务项 + ― + 卡片视觉快捷（#470 统一形状）。
+        // 卡片设置/删除卡片归标题栏模块菜单（ModuleControl），行菜单不再重复
         var cardMenu = new ContextMenu();
         var editMenuItem = new MenuItem { Header = Framework.Lang.T("common.edit") };
         editMenuItem.Click += (_, _) => ShowTimerEditDialog(timer, item);
         cardMenu.Items.Add(editMenuItem);
-        var deleteMenuItem = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteTimer") };
+        var deleteMenuItem = new MenuItem { Header = Framework.Lang.T("common.delete") };
         deleteMenuItem.Click += (_, _) => DeleteTimer(timer, item);
         cardMenu.Items.Add(deleteMenuItem);
         cardMenu.Items.Add(new Separator());
-        cardMenu.Items.Add(BuildSettingsMenuItem(item, Framework.Lang.T("nativePanel.timer")));
-        var cardHideMi = new MenuItem
-        {
-            Header = Framework.Lang.T("common.hideModuleFrame"),
-            IsCheckable = true,
-            IsChecked = item.HideFrame
-        };
-        cardHideMi.Click += (_, _) =>
-        {
-            item.HideFrame = cardHideMi.IsChecked;
-            CardCtx.ConfigManager?.Save();
-            RenderPanels();
-        };
-        cardMenu.Items.Add(cardHideMi);
+        cardMenu.Items.Add(BuildHideFrameMenuItem(item));
         cardMenu.Items.Add(BuildPinMenuItem(item));
-        var cardDelModuleMi = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteModule") };
-        cardDelModuleMi.Click += (_, _) => RemovePanel(item);
-        cardMenu.Items.Add(cardDelModuleMi);
         row.Card.ContextMenu = cardMenu;
 
         // 已在运行：启动每秒刷新（控件卸载时自动停）

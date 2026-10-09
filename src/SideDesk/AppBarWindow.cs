@@ -186,14 +186,14 @@ namespace SideDesk
             _isHoverExpanded = expanded;
         }
 
-        /// <summary>
-        /// 计算“贴着本侧边栏弹出”的浮窗左边缘 X 坐标（DIP）：
-        /// 左停靠 → 浮窗在侧边栏右侧；右停靠 → 浮窗在侧边栏左侧（减去浮窗宽度）。
-        /// 保证浮窗始终落在被点击侧边栏所在的显示器，而不是弹到相邻显示器/屏幕外。
-        /// </summary>
-        /// <param name="flyoutWidth">浮窗自身宽度（DIP），右停靠时用于向左偏移</param>
+        /// <summary>计算“贴着本侧边栏弹出”的浮窗左边缘 X 坐标（DIP，保证落在侧栏所在显示器）。
+        /// 基准是收缩态占位宽（#466），几何细节见 FlyoutAnchor。</summary>
         public double GetFlyoutLeft(double flyoutWidth)
-            => DockSide == DockEdge.Left ? Left + Width : Left - flyoutWidth;
+            => FlyoutAnchor.FlyoutLeft(DockSide, Left, Width, AppBarWidth, flyoutWidth);
+
+        /// <summary>侧栏收缩态朝向屏幕内侧的边缘（DIP，悬停展开不改变它，#466）。</summary>
+        public double CollapsedInnerEdge
+            => FlyoutAnchor.CollapsedInnerEdge(DockSide, Left, Width, AppBarWidth);
 
         #endregion
 

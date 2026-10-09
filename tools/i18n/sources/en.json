@@ -263,7 +263,6 @@
   "从他人处获取的网络文件ID或分享链接": "Network file ID or share link received from someone else",
   "从列表": "From list",
   "从列表移除": "Remove from list",
-  "从历史删除": "Delete from history",
   "从后台数据选择": "Choose from background data",
   "从团队卡片库添加...": "Add from team card library...",
   "从对应服务商官网获取 API Key 并粘贴到下方：\n  DeepSeek: https://platform.deepseek.com/api_keys\n  OpenAI: https://platform.openai.com/api-keys\n  通义千问: https://dashscope.console.aliyun.com/apiKey": "Get the API Key from the provider's website and paste it below:\n  DeepSeek: https://platform.deepseek.com/api_keys\n  OpenAI: https://platform.openai.com/api-keys\n  Tongyi Qianwen: https://dashscope.console.aliyun.com/apiKey",
@@ -398,8 +397,6 @@
   "创建网页窗口失败，请稍后重试": "Failed to create the web window. Please try again later",
   "删除": "Delete",
   "删除 {0} 条": "{0} deleted",
-  "删除便签": "Delete sticky note",
-  "删除倒计时": "Delete countdown",
   "删除分组": "Delete group",
   "删除卡片": "Delete card",
   "删除后该密钥立即失效，使用它的外部程序将无法再调用接口。确定删除？": "Once deleted, this key is revoked immediately and external programs using it can no longer call the API. Delete it?",
@@ -416,8 +413,6 @@
   "删除此窗口": "Delete this window",
   "删除确认": "Confirm Deletion",
   "删除规则": "Delete rule",
-  "删除计时器": "Delete timer",
-  "删除记事": "Delete note",
   "删除该员工": "Delete this employee",
   "别名": "Alias",
   "到时: ": "At: ",
@@ -1834,6 +1829,7 @@
   "，提前{0}分钟提醒": ", remind {0} minutes early",
   "；已登录，当前优先使用账号云端清单": "; Logged in - your account's cloud list takes priority",
   "；未登录，当前已生效": "; Not logged in - currently active",
+  "全部隐藏卡片外框": "Hide all card frames",
   "网关模型加载中…": "Loading gateway models…",
   "网关模型列表获取失败，展示上次结果": "Failed to fetch gateway model list, showing last result"
 }
