@@ -194,7 +194,7 @@ namespace SideDesk
         /// <summary>运行时日志级别（app.log 文件写入门槛：Debug/Info/Warn/Error，默认 Info——Debug 级仅调试器可见不落盘）。环境变量 SIDESK_LOG_LEVEL 优先于此设置</summary>
         public string LogLevel { get; set; } = "Info";
 
-        /// <summary>是否写 keyboard.log 键盘事件日志（VK 键名，非输入内容；钩子本身按侧栏的鼠键记录器开关启用，此项是额外的隐私闸门，默认开）。UI 入口待诊断区迭代</summary>
+        /// <summary>是否写 keyboard.log 键盘事件日志（VK 键名，非输入内容；钩子本身按侧栏的鼠键记录器开关启用，此项是额外的隐私闸门，默认开）</summary>
         public bool KeyboardLogEnabled { get; set; } = true;
 
         /// <summary>强制软件渲染（禁用 WPF GPU 硬件加速）。显卡驱动与 DirectX 握手失败导致弹窗内容空白时可开启，重启应用后生效</summary>

@@ -52,8 +52,13 @@ internal static class ServiceDialogs
             AllowsTransparency = true,
             Background = Brushes.Transparent,
             ShowInTaskbar = false,
+            ShowActivated = false,   // 通知类不抢焦（#474：与 BubbleWindow/FloatingContext 同口径）
             Topmost = true
         };
+        // Topmost 生命周期（#474）：展示期置顶保证可见；失活即撤——不再压用户切去的窗口，
+        // 重新激活再置顶。替代此前「压一切窗口且无还原」的静态置顶。
+        dialog.Deactivated += (s, e) => dialog.Topmost = false;
+        dialog.Activated += (s, e) => dialog.Topmost = true;
 
         var root = new Border
         {
@@ -133,8 +138,13 @@ internal static class ServiceDialogs
             AllowsTransparency = true,
             Background = Brushes.Transparent,
             ShowInTaskbar = false,
+            ShowActivated = false,   // 通知类不抢焦（#474：与 BubbleWindow/FloatingContext 同口径）
             Topmost = true
         };
+        // Topmost 生命周期（#474）：展示期置顶保证可见；失活即撤——不再压用户切去的窗口，
+        // 重新激活再置顶。替代此前「压一切窗口且无还原」的静态置顶。
+        dialog.Deactivated += (s, e) => dialog.Topmost = false;
+        dialog.Activated += (s, e) => dialog.Topmost = true;
 
         var root = new Border
         {

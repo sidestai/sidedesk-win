@@ -4,7 +4,7 @@ using SideDesk.Models;
 
 namespace SideDesk;
 
-public partial class TodoDialog : Window
+public partial class TodoDialog : Controls.ThemedWindow
 {
     /// <summary>提醒选项对应的提前分钟数（索引与 ComboBox 一致）</summary>
     private static readonly int[] RemindMinutes = { 0, 5, 10, 15, 30, 60 };
@@ -14,8 +14,7 @@ public partial class TodoDialog : Window
 
     public TodoDialog(TodoItem? existing = null)
     {
-        InitializeComponent();
-        SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(this);
+        InitializeComponent();   // DWM 标题栏深浅色/主题同步/Esc 关闭由 ThemedWindow 基类统一处理
 
         // 提醒下拉项
         remindCombo.Items.Add(Framework.Lang.T("todo.remindOnTime"));
