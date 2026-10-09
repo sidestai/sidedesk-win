@@ -10,7 +10,7 @@ namespace SideDesk.Services
     /// <summary>
     /// 低级键盘钩子服务：全局按键计数，支持持久化
     /// </summary>
-    public class KeyboardHookService
+    public partial class KeyboardHookService
     {
         private IntPtr _keyboardHookId = IntPtr.Zero;
         private NativeMethods.LowLevelKeyboardProc? _keyboardProc;
@@ -90,15 +90,13 @@ namespace SideDesk.Services
         /// <summary>启动键盘钩子</summary>
         public void Start()
         {
-            LoadKeyCount();
-            InstallHook();
+            LoadKeyCount(); InstallHook(); StartLogFlusher();   // 刷新器先起（#472：钩子回调零 I/O）
         }
 
         /// <summary>停止键盘钩子并保存数据</summary>
         public void Stop()
         {
-            UninstallHook();
-            SaveKeyCount();
+            StopLogFlusher(); UninstallHook(); SaveKeyCount();   // 先停刷新器并收尾落盘（#472）
         }
 
         private void InstallHook()
@@ -141,13 +139,13 @@ namespace SideDesk.Services
                     string logLine = $"[{timestamp}] {sysMark}{keyName} {action} (vkCode=0x{hookStruct.vkCode:X2})";
                     
                     // 写入日志
-                    WriteLog(logLine);
+                    EnqueueLog(logLine);
                     
                     // 特别记录ALT+TAB
                     if (hookStruct.vkCode == 0x09 && (NativeMethods.GetKeyState(0x12) & 0x8000) != 0)
                     {
                         string altTabLog = $"[{timestamp}] *** ALT+TAB DETECTED ***";
-                        WriteLog(altTabLog);
+                        EnqueueLog(altTabLog);
                         Framework.RuntimeLog.Debug(altTabLog);
                     }
                     
@@ -157,7 +155,7 @@ namespace SideDesk.Services
                         if ((NativeMethods.GetKeyState(0x12) & 0x8000) != 0) // Alt+F4
                         {
                             string altF4Log = Framework.Lang.TF("nativePanel.altF4Detected", timestamp);
-                            WriteLog(altF4Log);
+                            EnqueueLog(altF4Log);
                             Framework.RuntimeLog.Debug(altF4Log);
                         }
                     }
@@ -166,7 +164,7 @@ namespace SideDesk.Services
                     string currentDate = DateTime.Now.ToString("yyyy-MM-dd");
                     if (currentDate != _todayKeyCountDate)
                     {
-                        SaveKeyCount();
+                        _pendingCountSave = 1;   // #472：回调内不落盘，交刷新器
                         _todayKeyCountDate = currentDate;
                         _todayKeyCount = 0;
                     }
@@ -246,33 +244,6 @@ namespace SideDesk.Services
             };
         }
         
-        /// <summary>
-        /// 写入日志文件
-        /// </summary>
-        private void WriteLog(string message)
-        {
-            // 隐私闸门（Settings.KeyboardLogEnabled，默认开）：关闭后不落盘；
-            // 计数链路（_todayKeyCount → SaveKeyCount）在本方法之外，不受影响
-            if (((SideDesk.App)System.Windows.Application.Current)?.AppSettings?.KeyboardLogEnabled != true)
-                return;
-
-            try
-            {
-                string logDir = Path.GetDirectoryName(_logFilePath)!;
-                if (!Directory.Exists(logDir))
-                {
-                    Directory.CreateDirectory(logDir);
-                }
-                
-                // 统一写固定文件 keyboard.log（不再按天分文件）；上次运行的记录由 App 启动时 ClearDebugLogsOnStartup 清空
-                File.AppendAllText(_logFilePath, message + Environment.NewLine);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[KeyboardHook] failed to write log: {ex.Message}");
-            }
-        }
-
         private void LoadKeyCount()
         {
             try

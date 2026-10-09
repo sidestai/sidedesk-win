@@ -177,11 +177,7 @@ namespace SideDesk.Services
                     // ctrlDown 用入口计算的实时态（上提值，见 HookCallback 顶部）
                     if (ctrlDown)
                     {
-                        int index = -1;
-                        if (data.vkCode >= 0x31 && data.vkCode <= 0x39) index = (int)(data.vkCode - 0x31);       // 主键盘 1~9
-                        else if (data.vkCode >= 0x61 && data.vkCode <= 0x69) index = (int)(data.vkCode - 0x61);  // 小键盘 1~9
-
-                        if (index >= 0)
+                        if (TryWindowSwitchIndex(data.vkCode, out int index))
                         {
                             int idx = index;
                             if (firstDown) // 按住 Ctrl+1~9 连发防抖（#82）
@@ -223,6 +219,19 @@ namespace SideDesk.Services
                 return Process.GetProcessById((int)pid).ProcessName;
             }
             catch { return "?"; }
+        }
+
+        /// <summary>
+        /// 窗口切换热键的**键位映射单一实现**（#472）：主键盘 1~9（0x31-0x39）与小键盘 1~9
+        /// （0x61-0x69）→ 0 基下标。全局钩子（本类）与窗口级处理器（MainWindow.PreviewKeyDown）
+        /// 共用此映射——消除两处各自解析键位的双实现。
+        /// </summary>
+        public static bool TryWindowSwitchIndex(uint vkCode, out int index)
+        {
+            if (vkCode >= 0x31 && vkCode <= 0x39) { index = (int)(vkCode - 0x31); return true; }
+            if (vkCode >= 0x61 && vkCode <= 0x69) { index = (int)(vkCode - 0x61); return true; }
+            index = -1;
+            return false;
         }
 
         /// <summary>
