@@ -12,6 +12,11 @@ $ErrorActionPreference = 'Continue'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Repo = if ($env:GITHUB_REPOSITORY) { $env:GITHUB_REPOSITORY } else { 'gozhhu/sidedesk-win' }
 
+# 用哪个 PowerShell 起子进程：Windows 上优先 Windows PowerShell（池里部分节点没有 pwsh），
+# 其它平台（Linux/macOS 自托管 runner）回落 pwsh —— 两者对本仓库门禁脚本行为一致。
+# 原先硬编码 `powershell`，在非 Windows 上是 "not recognized as a name of a cmdlet"。
+$PSExe = if (Get-Command powershell -ErrorAction SilentlyContinue) { 'powershell' } else { 'pwsh' }
+
 $findings = New-Object System.Collections.Generic.List[string]
 $suggestions = New-Object System.Collections.Generic.List[string]
 
@@ -19,8 +24,8 @@ function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System
 
 # ---------------------------------------------------------------------------
 Write-Host "=== [A] 磁盘一致性（复用现有门禁） ==="
-$regResult = & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-registry.ps1') 2>&1
-$i18nResult = & powershell -ExecutionPolicy Bypass -File (Join-Path $Root 'tools\i18n\check-i18n.ps1') 2>&1
+$regResult = & $PSExe -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-registry.ps1') 2>&1
+$i18nResult = & $PSExe -ExecutionPolicy Bypass -File (Join-Path $Root 'tools/i18n/check-i18n.ps1') 2>&1
 $regErr = ($regResult | Select-String 'ERROR: (\d+)').Matches[0].Groups[1].Value
 $i18nErr = ($i18nResult | Select-String 'ERROR: (\d+)').Matches[0].Groups[1].Value
 Write-Host "    registry ERROR=$regErr / i18n ERROR=$i18nErr"

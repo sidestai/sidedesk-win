@@ -51,7 +51,7 @@ env:
 
 jobs:
   notify:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     steps:
       - name: 判断 dev 是否已无开放 PR
         id: gate

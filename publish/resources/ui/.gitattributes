@@ -1,0 +1,17 @@
+# 声明式 UI 的注册表与卡片声明是**文本契约**，不是随包二进制资产。
+#
+# 父目录 src/SideDesk/resources/.gitattributes 的 `* -text -diff` 会把它们当二进制 ——
+# diff 在评审里**完全看不见**。实测（P1，2026-09-28）：把一张卡片的 size 改一行，
+# git diff 只输出 "Binary files ... differ"，--stat 是 "Bin 1085 -> 1070 bytes"，
+# **0 插入 0 删除**。评审看到的等于什么都没看到。
+#
+# 注册表（nodes/tokens）与卡片 YAML 是这一层的核心契约，看不懂 diff 是真实代价，
+# 所以在这里覆盖掉父目录的规则。ADR-0017 §后果 2 早已记下这件事并承诺"需要时单独给它们
+# 一条更具体的 attributes 规则" —— P1 有了真卡片，这就是那个时候。
+#
+# 用 `text` 而不写 `eol`：与仓库其余文本一致（core.autocrlf=true → 索引 LF、工作树 CRLF）。
+# 两处解析方都对 CRLF 安全（check-ui-yaml.ps1 按 \r?\n 切行；YamlDotNet 与 File.ReadAllText 亦然）。
+# 更深层的 .gitattributes 优先，所以这条只影响本目录，同目录下的字体/图标不受影响
+# （先例：src/SideDesk/resources/mdview/.gitattributes 也是这样覆盖父目录的）。
+*.yaml text diff
+*.json text diff

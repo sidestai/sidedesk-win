@@ -1,0 +1,20 @@
+schema: sideui/v1
+id: web-baidu
+title: "@nativePanel.baiduSearch"
+category: interactive
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# Stage 4e batch (issue 72): implements the node that was pre-planned in
+# nodes.v1.json as "WebView" (ADR-0017 s6: shipping a node = changing the
+# registry and UiRenderer.RenderableTypes together; the name therefore leaves
+# reserved.planned in the same commit).
+#
+# The node is a self-drawn host node (ADR-0017 s5): a WebView2 filling the card
+# content area. Its url comes from the source as a BINDING -- a URL is neither an
+# i18n key nor translatable, so the text-slot rule (ADR-0017 s3) leaves binding as
+# the only conforming form. Init/dispose lifecycle is self-contained; the host
+# disposes it right before a full repaint, same point as the old _panelWebViews list.
+body:
+  type: WebView
+  props:
+    url: "{wb.url}"

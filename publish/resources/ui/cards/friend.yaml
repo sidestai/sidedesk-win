@@ -1,0 +1,21 @@
+schema: sideui/v1
+id: friend
+title: "@common.friends"
+category: interactive
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# Stage 4e batch (issue 72): self-drawn host node (ADR-0017 s5). Row visuals -- a
+# 30px circular avatar with a bottom-right status dot, nickname and status text --
+# plus the 46px round-plus placeholder for "no friend selected" live in
+# FriendBoardNode. The async avatar download/decode (network + base64) and the
+# placeholder's click stay host-side and are wired by position:
+# Rows[i].Avatar <-> items[i], Placeholder for the empty state.
+#
+# The status colours come from the status.friend* constant tokens added in the
+# previous batch, which is what unblocked this card.
+#
+# items is a TYPED binding: rows carry FriendUser objects (avatar, online state).
+body:
+  type: FriendBoard
+  props:
+    items: "{fr.items}"

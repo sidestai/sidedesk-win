@@ -1,0 +1,31 @@
+schema: sideui/v1
+id: system-monitor
+title: "@nativePanel.systemInfo"
+category: data
+# NOTE: YAML files must contain NO CJK at all -- including comments.
+# tools/check-ui-yaml.ps1 G1 rejects CJK outright (ADR-0017 s3), comments included,
+# so comments here are ASCII-only by necessity. Chinese explanations live in the ADR
+# and in the renderer/data-source sources instead.
+#
+# Data comes from UI/Yaml/Cards/SystemMetricsSource.cs (see its Paths property).
+# The declaration only names binding paths; who provides them is the host's business.
+body:
+  type: Stack
+  children:
+    - type: MetricCard
+      props:
+        text: "{metrics.cpuText}"
+        tip: "{metrics.cpuTip}"
+        color: accent
+    - type: MetricCard
+      props:
+        text: "{metrics.memText}"
+        tip: "{metrics.memTip}"
+        color: accent
+    - type: MetricCard
+      props:
+        text: "{metrics.netText}"
+        tip: "{metrics.netTip}"
+        color: accent
+      events:
+        click: system-monitor.netToggle

@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   audit:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Linux]
     steps:
       - uses: actions/checkout@v7
 
@@ -34,11 +34,12 @@ jobs:
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
 
       - name: 飞轮健康审计（发现自动转 [AUDIT] issue，流转逻辑收敛在脚本内——本地/CI 同一份）
-        shell: powershell
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          powershell -ExecutionPolicy Bypass -File tools/audit-flywheel.ps1 -CreateIssue
+          # Linux 上 pwsh 不受 ExecutionPolicy 约束，无需 -ExecutionPolicy Bypass
+          pwsh -File tools/audit-flywheel.ps1 -CreateIssue
           # 脚本退出码 1=有发现（已建/已跳过 issue，不阻断 workflow）
           exit 0
