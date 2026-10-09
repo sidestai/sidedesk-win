@@ -40,6 +40,7 @@ public static partial class StickyDesktopService
         public DispatcherTimer? SaveTimer;
         public bool SuppressText;                    // 程序回填文本时抑制 TextChanged（防误标脏）
         public TextBlock? Title;                     // 顶栏左侧实时标题（取正文第一行）
+        public bool UserClosed;                      // 用户主动关窗（✕ / Alt+F4）置 true；应用退出的批量关窗保持 false → win.Closed 据此决定是否通知宿主记 DeskClosed（#490 后续）
     }
 
     private static readonly Dictionary<string, Entry> _open = new();
@@ -68,13 +69,13 @@ public static partial class StickyDesktopService
         try { ActiveChanged?.Invoke(); } catch { }   // 静默: 侧栏选中圈刷新失败不影响窗口主流程
     }
 
-    /// <summary>某便签桌面悬浮窗显示/隐藏时触发（noteId, 是否显示）；供侧栏便签行即时刷新高亮背景（在 UI 线程，#490：高亮＝窗口是否显示，与 Pinned 解耦）。</summary>
-    public static event Action<string, bool>? ShownChanged;
+    /// <summary>某便签侧栏行高亮态变化时触发（noteId, 是否高亮）；高亮＝「已钉选 且 桌面窗显示中」，非钉选的 peek 弹窗永不高亮（在 UI 线程，#490 后续）。</summary>
+    public static event Action<string, bool>? HighlightChanged;
 
     // 通知侧栏刷新高亮背景（在 UI 线程调用；节点局部重绘，不走整卡重绘）
-    private static void NotifyShown(string id, bool shown)
+    private static void NotifyHighlight(string id, bool highlight)
     {
-        try { ShownChanged?.Invoke(id, shown); } catch { }   // 静默: 侧栏高亮刷新失败不影响窗口主流程
+        try { HighlightChanged?.Invoke(id, highlight); } catch { }   // 静默: 侧栏高亮刷新失败不影响窗口主流程
     }
 
     /// <summary>
@@ -84,7 +85,7 @@ public static partial class StickyDesktopService
     /// <param name="persist">落盘回调（内容/几何变化后调用，宿主负责 ConfigManager.Save）</param>
     /// <param name="unpinned">用户在窗内点 ✕ 关窗时回调（宿主据此把 Pinned 置回 false 并刷新卡片）</param>
     /// <param name="activate">是否把该窗激活到前台成为「当前焦点便签」（用户从侧栏点开为 true；启动恢复批量重放为 false，不抢焦点）</param>
-    public static void Open(StickyNote note, Action persist, Action unpinned, bool activate = false)
+    public static void Open(StickyNote note, Action persist, Action unpinned, Window? owner = null, bool activate = false)
     {
         if (note == null) return;
         if (_open.TryGetValue(note.Id, out var exist))
@@ -105,8 +106,8 @@ public static partial class StickyDesktopService
             if (activate) Activate(note.Id);   // 已开着也把它带到前台，成为当前焦点便签
             return;
         }
-        Build(note, persist, unpinned);
-        NotifyShown(note.Id, true);    // 新窗口已显示 → 侧栏点亮该行高亮（#490：高亮＝显示态）
+        Build(note, persist, unpinned, owner);
+        NotifyHighlight(note.Id, note.Pinned);   // 新窗口已显示 → 高亮＝钉选态（非钉选的 peek 弹窗不点亮侧栏，#490 后续）
         if (activate) Activate(note.Id);
     }
 
@@ -117,23 +118,17 @@ public static partial class StickyDesktopService
         e.SaveTimer?.Stop();
         _open.Remove(noteId);          // 先摘除：Closed 回调据此判定为「静默关闭」，不再回通知宿主
         if (ActiveNoteId == noteId) SetActive(null);   // 关窗即失去焦点：清当前焦点便签（侧栏撤选中圈）
-        NotifyShown(noteId, false);   // 窗口已隐藏 → 侧栏撤掉该行高亮（#490）
+        NotifyHighlight(noteId, false);   // 窗口已隐藏 → 侧栏撤掉该行高亮
         try { e.Window.Close(); } catch { }
-    }
-
-    /// <summary>关闭全部桌面悬浮窗（退出兜底用；应用关停时 WPF 也会关闭这些顶层窗口）。</summary>
-    public static void CloseAll()
-    {
-        foreach (var id in new List<string>(_open.Keys)) Close(id);
     }
 
     // ------------------------------------------------------------------
     // 构建
     // ------------------------------------------------------------------
-    private static void Build(StickyNote note, Action persist, Action unpinned)
+    private static void Build(StickyNote note, Action persist, Action unpinned, Window? owner = null)
     {
         var id = note.Id;
-        var geo = ResolveGeometry(note, SystemParameters.WorkArea, _cascade++);
+        var geo = ResolveGeometry(note, ScreenGeometry.WorkAreaOf(owner), _cascade++);   // owner 所在屏工作区（#464），不再绑主屏
 
         var win = new Window
         {
@@ -145,7 +140,7 @@ public static partial class StickyDesktopService
             WindowStartupLocation = WindowStartupLocation.Manual,
             WindowStyle = WindowStyle.None,     // 无标题栏 → 无最大化/最小化按钮
             ResizeMode = ResizeMode.CanResize,  // 可调整尺寸（边缘拖拽由 WindowChrome 提供）
-            Topmost = true,                     // 常驻置顶
+            Topmost = note.Pinned,              // 置顶＝钉选：钉选常驻置顶；取消钉选（peek）为普通窗口，点别窗即落到后面
             ShowInTaskbar = false,
             ShowActivated = false,              // 不抢焦点（启动恢复多张时尤其重要）
             // 必须与 Background=Transparent 成对：非分层窗口上的“透明”会被画成黑色，
@@ -206,13 +201,15 @@ public static partial class StickyDesktopService
         Button pinBtn = null!;   // 先声明再赋值：初始化 lambda 需引用自身切换视觉（CS0841 规避）
         pinBtn = BuildIconButton("pin", Framework.Lang.T(note.Pinned ? "common.unpin" : "common.pin"), (_, _) =>
         {
-            note.Pinned = !note.Pinned;                 // 图钉＝切换钉选态（#482/#486）：落盘 + 决定重启恢复；不改窗口显隐，故不动侧栏高亮（高亮＝显示态，#490）
+            note.Pinned = !note.Pinned;                 // 图钉＝切换钉选态（#482/#486）：落盘 + 决定重启恢复；不改窗口显隐
+            win.Topmost = note.Pinned;                  // 置顶跟随钉选：取消钉选后降为普通窗口，点别窗即落到后面（不再常驻置顶）
             UpdatePinVisual(pinBtn, note.Pinned);
+            NotifyHighlight(id, note.Pinned);           // 窗显示中 → 高亮＝钉选态：钉上点亮侧栏、取消即撤（#490 后续）
             try { persist?.Invoke(); } catch { }        // 静默: 落盘失败不打断交互，下次编辑/关窗会重试
         });
         UpdatePinVisual(pinBtn, note.Pinned);
         var closeBtn = BuildCloseButton();
-        closeBtn.Click += (_, _) => { try { win.Close(); } catch { } };   // Closed 回调负责通知宿主取消钉选
+        closeBtn.Click += (_, _) => { if (_open.TryGetValue(id, out var ec)) ec.UserClosed = true; try { win.Close(); } catch { } };   // 用户点 ✕＝主动关窗：标记 UserClosed（Closed 回调据此记 DeskClosed）；应用退出批量关窗不走此处→不标记→不记，保留下次启动恢复
         buttons.Children.Add(searchBtn);
         buttons.Children.Add(toolsBtn);
         buttons.Children.Add(pinBtn);
@@ -246,6 +243,10 @@ public static partial class StickyDesktopService
                 editor.SearchVisible = true;
                 e.Handled = true;
             }
+            else if (e.Key == Key.System && e.SystemKey == Key.F4 && (Keyboard.Modifiers & ModifierKeys.Alt) == ModifierKeys.Alt)
+            {
+                entry.UserClosed = true;   // Alt+F4 也是用户主动关窗：等同 ✕（记 DeskClosed、不自动恢复），不拦截关闭本身
+            }
         };
         win.LocationChanged += (_, _) => { entry.Note.PinLeft = win.Left; entry.Note.PinTop = win.Top; ScheduleSave(entry); };
         win.SizeChanged += (_, _) => { entry.Note.PinWidth = win.Width; entry.Note.PinHeight = win.Height; ScheduleSave(entry); };
@@ -258,8 +259,8 @@ public static partial class StickyDesktopService
             e2.SaveTimer?.Stop();
             _open.Remove(id);
             if (ActiveNoteId == id) SetActive(null);          // 用户点 ✕ / Alt+F4 关窗 → 清当前焦点便签
-            NotifyShown(id, false);                           // 窗口已隐藏 → 侧栏撤掉该行高亮（#490）
-            try { e2.Unpinned(); } catch { }                  // 用户点 ✕ / Alt+F4 关窗 → 通知宿主（记 DeskClosed、不改钉选态，#486）
+            NotifyHighlight(id, false);                       // 窗口已隐藏 → 侧栏撤掉该行高亮
+            if (e2.UserClosed) { try { e2.Unpinned(); } catch { } }   // 仅用户主动关窗（✕/Alt+F4）才通知宿主记 DeskClosed（不改钉选态，#486）；应用退出的批量关窗不记 → 钉选且显示中的便签下次启动仍自动恢复（#490 后续）
         };
 
         try { win.Show(); } catch (Exception ex) { Framework.RuntimeLog.Debug("StickyDesktop", $"打开桌面便签失败: {ex.Message}"); }

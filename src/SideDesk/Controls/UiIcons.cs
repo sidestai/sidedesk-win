@@ -80,6 +80,8 @@ internal static class UiIcons
         ["tools"] = new[] { "M14.7 6.3a4.6 4.6 0 1 0-6.4 6.4L3 18l3 3 5.3-5.3a4.6 4.6 0 1 0 6.4-6.4l-2.9 2.9-2.5-.7-.7-2.5z" },
         ["triangleRight"] = new[] { "M8 5l10 7-10 7z" },
         ["todo"] = new[] { "M9.2 16.4L4.8 12l-1.7 1.7 6.1 6.1L20.9 8.1l-1.7-1.7z" },   // 待办项（对勾）
+        ["maximize"] = new[] { "M4 4h16v16H4z M6 6h12v12H6z" },
+        ["restore"] = new[] { "M9 9h11v11H9z M11 11h7v7h-7z M4 4h14v3.4H7.4V15H4z" },
         ["triangleDown"] = new[] { "M5 8l7 10 7-10z" },
         ["triangleUp"] = new[] { "M5 16l7-10 7 10z" },
     };

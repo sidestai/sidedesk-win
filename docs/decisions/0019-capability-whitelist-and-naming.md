@@ -6,6 +6,8 @@
 - 关联：issue #136、#214；ADR-0017（声明式 UI）、ADR-0018（模块 Sidecar 运行时）
 - **修订** ADR-0011「插件兼容面已核实极小」—— 不可信层会终止"插件引用宿主程序集"的现状，属**计划内的破坏性变更**（见「后果」）
 
+> **适用边界补注（2026-10-09，#437）**：本 ADR 的清单字段（`capabilities`/`provides`/`methods`/`events`/`i18nDomain`）约束 **sidecar 模块**；native DLL 与 HTML 插件不消费这些字段（宿主 `PluginConfig` 不读取、UI 不呈现），详见 `docs/plugins.md`「plugin.json 能力字段适用边界」节。`permissions` 是独立的用户授权语义，不属能力网关。
+
 ## 背景
 
 ### 能力白名单不是从零开始：字段已存在，只是没人读

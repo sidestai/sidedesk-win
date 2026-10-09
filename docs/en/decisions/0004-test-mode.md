@@ -25,7 +25,7 @@ and that directory is cleared at process startup to guarantee determinism. The r
 |---|---|
 | GUI | ApplyLayout (sidebar window), InitNotifyIcon (tray), ApplyRenderingModeFallback |
 | System hooks | GlobalHotkeyService (keyboard), VirtualDesktopService (COM), DisplaySettingsChanged |
-| Registry / destructive file ops | AutoStartService.Apply, CleanupStaleAppBar (kills processes), MigrateLogs/ClearDebugLogs/PruneOldWindowLogs |
+| Registry / destructive file ops | AutoStartService.Apply, StaleInstanceReclaimer.Reclaim (reclaims stale instances), MigrateLogs/ClearDebugLogs/PruneOldWindowLogs |
 | External window operations | TaskbarOverlayManager.RestoreLocksFromRules, TitleLock auto-enable |
 | Network | CloudSyncService, ValidateTokenAsync, Velopack silent update, McpToolRegistry sync, PullRemoteAsync, DeviceIdService (WMI) |
 

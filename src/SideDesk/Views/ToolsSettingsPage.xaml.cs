@@ -22,6 +22,9 @@ public partial class ToolsSettingsPage : UserControl
 
         _viewModel.OpenTitleLockPicker = () =>
             new TitleLockPickerWindow { Owner = Window.GetWindow(this) }.ShowDialog();
+
+        // WebSocket 客户端查看窗（#440 接回：2026-08-12 起无入口，浏览器扩展连接诊断用）
+        _viewModel.OpenWsClientsRequested = () => new WsClientsWindow().Show();
     }
 
     /// <summary>供宿主设置窗口调用（导航到本页时重读设置与服务状态）</summary>

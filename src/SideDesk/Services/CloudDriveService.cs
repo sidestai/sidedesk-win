@@ -150,7 +150,7 @@ namespace SideDesk.Services
         {
             try
             {
-                string url = $"{BaseUrl}/api/common/upload/request-sts-token?corpid={CorpId}";
+                string url = $"{BaseUrl}/api/common/upload/request-sts-token?corpid={Uri.EscapeDataString(CorpId)}";
                 if (!string.IsNullOrEmpty(AgentId)) url += $"&agentid={AgentId}";
 
                 string token = GetToken();
@@ -286,7 +286,7 @@ namespace SideDesk.Services
         {
             try
             {
-                string url = $"{BaseUrl}/api/cloud-drive/list?parentId={parentId}&corpId={CorpId}";
+                string url = $"{BaseUrl}/api/cloud-drive/list?parentId={parentId}&corpId={Uri.EscapeDataString(CorpId)}";
                 using var req = CreateRequest(HttpMethod.Get, url);
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var data = await ParseResponseTokenAsync(resp).ConfigureAwait(false);
