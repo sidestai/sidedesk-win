@@ -160,6 +160,23 @@ public class StickyBoardTests
     }
 
     [Fact]
+    public void tooltip清洗_去图片网址与折叠标签与多余空行()
+    {
+        // 图片 ![alt](url) → 仅留 alt 文字；无 alt 则整段移除（不露网址）
+        Assert.Equal("哈哈", StickyBoardNode.BuildTooltip("哈哈![](https://x/y.png)"));
+        Assert.Equal("图注", StickyBoardNode.BuildTooltip("![图注](https://x/y.png)"));
+
+        // 折叠块标记 <details>/<summary> 移除、summary 内文字保留
+        Assert.Equal("d\n正文", StickyBoardNode.BuildTooltip("<details open>\n<summary>d</summary>\n正文\n</details>"));
+
+        // 多余空行折叠为单换行、首尾空白去除
+        Assert.Equal("a\nb", StickyBoardNode.BuildTooltip("a\n\n\nb\n\n"));
+
+        // 空/纯空白内容 → 无 tooltip
+        Assert.Null(StickyBoardNode.BuildTooltip("   "));
+    }
+
+    [Fact]
     public void 真卡片声明_通过校验并渲染出节点与标题()
     {
         Sta(() =>
