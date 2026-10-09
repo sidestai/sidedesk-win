@@ -1935,8 +1935,8 @@
   "cloudDrive.unauthorize": "解除授权",
   "cloudDrive.unauthorizeHint": "清除本地授权令牌，回未授权状态",
   "cloudDrive.unauthorizeConfirm": "解除后将清除本地授权令牌，重新访问百度网盘需再次授权。确定解除？",
-},
   "自动拉起隐藏浏览器": "settings.autoLaunchHiddenBrowser",
   "网络请求日志": "settings.diagnosticsHttpLog",
   "记录 HTTP 请求/响应到 http.log，便于排查（默认开启）": "settings.diagnosticsHttpLogHint",
   "WebSocket 客户端": "settings.diagnosticsWsClients"
+}

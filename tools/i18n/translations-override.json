@@ -504,19 +504,16 @@
     "common.decline": "거절",
     "voice.model.gatewayLoading": "게이트웨이 모델 로드 중…",
     "voice.model.gatewayStale": "게이트웨이 모델 목록을 가져오지 못했습니다. 마지막 결과를 표시합니다",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "숨김 브라우저 자동 실행",
-    "settings.diagnosticsHttpLog": "네트워크 요청 로그",
-    "settings.diagnosticsHttpLogHint": "문제 해결을 위해 HTTP 요청/응답을 http.log에 기록 (기본 켜짐)",
-    "settings.diagnosticsWsClients": "WebSocket 클라이언트"
-=======
     "notes.maximize": "최대화",
     "notes.restore": "복원",
     "agent.task.cancel": "작업 취소",
     "cloudDrive.unauthorize": "인증 해제",
     "cloudDrive.unauthorizeHint": "로컬 토큰을 지우고 미인증 상태로 돌아갑니다",
-    "cloudDrive.unauthorizeConfirm": "로컬 토큰이 삭제되며 바이두 클라우드에 다시 접근하려면 재인증이 필요합니다. 해제할까요?"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "로컬 토큰이 삭제되며 바이두 클라우드에 다시 접근하려면 재인증이 필요합니다. 해제할까요?",
+    "settings.autoLaunchHiddenBrowser": "숨김 브라우저 자동 실행",
+    "settings.diagnosticsHttpLog": "네트워크 요청 로그",
+    "settings.diagnosticsHttpLogHint": "문제 해결을 위해 HTTP 요청/응답을 http.log에 기록 (기본 켜짐)",
+    "settings.diagnosticsWsClients": "WebSocket 클라이언트"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1023,19 +1020,16 @@
     "common.decline": "Reddet",
     "voice.model.gatewayLoading": "Ağ geçidi modelleri yükleniyor…",
     "voice.model.gatewayStale": "Ağ geçidi model listesi alınamadı, son sonuç gösteriliyor",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "Gizli tarayıcıyı otomatik başlat",
-    "settings.diagnosticsHttpLog": "Ağ isteği günlüğü",
-    "settings.diagnosticsHttpLogHint": "Sorun giderme için HTTP istek/yanıtlarını http.log'a kaydet (varsayılan olarak açık)",
-    "settings.diagnosticsWsClients": "WebSocket istemcileri"
-=======
     "notes.maximize": "Büyüt",
     "notes.restore": "Geri yükle",
     "agent.task.cancel": "Görevi iptal et",
     "cloudDrive.unauthorize": "Yetkilendirmeyi kaldır",
     "cloudDrive.unauthorizeHint": "Yerel belirteci siler ve yetkilendirilmemiş duruma döner",
-    "cloudDrive.unauthorizeConfirm": "Yerel belirteç silinecek; Baidu Pan'a tekrar erişmek için yeniden yetkilendirme gerekecek. Şimdi kaldırılsın mı?"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "Yerel belirteç silinecek; Baidu Pan'a tekrar erişmek için yeniden yetkilendirme gerekecek. Şimdi kaldırılsın mı?",
+    "settings.autoLaunchHiddenBrowser": "Gizli tarayıcıyı otomatik başlat",
+    "settings.diagnosticsHttpLog": "Ağ isteği günlüğü",
+    "settings.diagnosticsHttpLogHint": "Sorun giderme için HTTP istek/yanıtlarını http.log'a kaydet (varsayılan olarak açık)",
+    "settings.diagnosticsWsClients": "WebSocket istemcileri"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1542,19 +1536,16 @@
     "common.decline": "Ablehnen",
     "voice.model.gatewayLoading": "Gateway-Modelle werden geladen…",
     "voice.model.gatewayStale": "Gateway-Modellliste konnte nicht abgerufen werden, letztes Ergebnis wird angezeigt",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "Versteckten Browser automatisch starten",
-    "settings.diagnosticsHttpLog": "Netzwerk-Anforderungsprotokoll",
-    "settings.diagnosticsHttpLogHint": "HTTP-Anforderungen/-Antworten zur Fehlerbehebung in http.log protokollieren (standardmäßig aktiviert)",
-    "settings.diagnosticsWsClients": "WebSocket-Clients"
-=======
     "notes.maximize": "Maximieren",
     "notes.restore": "Wiederherstellen",
     "agent.task.cancel": "Aufgabe abbrechen",
     "cloudDrive.unauthorize": "Autorisierung widerrufen",
     "cloudDrive.unauthorizeHint": "Lokales Token löschen und zum nicht autorisierten Zustand zurückkehren",
-    "cloudDrive.unauthorizeConfirm": "Dadurch wird das lokale Token gelöscht; für den Zugriff auf Baidu Pan ist eine erneute Autorisierung nötig. Jetzt widerrufen?"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "Dadurch wird das lokale Token gelöscht; für den Zugriff auf Baidu Pan ist eine erneute Autorisierung nötig. Jetzt widerrufen?",
+    "settings.autoLaunchHiddenBrowser": "Versteckten Browser automatisch starten",
+    "settings.diagnosticsHttpLog": "Netzwerk-Anforderungsprotokoll",
+    "settings.diagnosticsHttpLogHint": "HTTP-Anforderungen/-Antworten zur Fehlerbehebung in http.log protokollieren (standardmäßig aktiviert)",
+    "settings.diagnosticsWsClients": "WebSocket-Clients"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2061,19 +2052,16 @@
     "common.decline": "Отклонить",
     "voice.model.gatewayLoading": "Загрузка моделей шлюза…",
     "voice.model.gatewayStale": "Не удалось получить список моделей шлюза, показан последний результат",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "Автозапуск скрытого браузера",
-    "settings.diagnosticsHttpLog": "Журнал сетевых запросов",
-    "settings.diagnosticsHttpLogHint": "Записывать HTTP-запросы/ответы в http.log для диагностики (включено по умолчанию)",
-    "settings.diagnosticsWsClients": "Клиенты WebSocket"
-=======
     "notes.maximize": "Развернуть",
     "notes.restore": "Восстановить",
     "agent.task.cancel": "Отменить задачу",
     "cloudDrive.unauthorize": "Отозвать авторизацию",
     "cloudDrive.unauthorizeHint": "Удаляет локальный токен и возвращает в состояние без авторизации",
-    "cloudDrive.unauthorizeConfirm": "Локальный токен будет удалён; для доступа к Baidu Pan потребуется повторная авторизация. Отозвать сейчас?"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "Локальный токен будет удалён; для доступа к Baidu Pan потребуется повторная авторизация. Отозвать сейчас?",
+    "settings.autoLaunchHiddenBrowser": "Автозапуск скрытого браузера",
+    "settings.diagnosticsHttpLog": "Журнал сетевых запросов",
+    "settings.diagnosticsHttpLogHint": "Записывать HTTP-запросы/ответы в http.log для диагностики (включено по умолчанию)",
+    "settings.diagnosticsWsClients": "Клиенты WebSocket"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2580,19 +2568,16 @@
     "common.decline": "Rifiuta",
     "voice.model.gatewayLoading": "Caricamento modelli del gateway…",
     "voice.model.gatewayStale": "Impossibile ottenere l'elenco dei modelli del gateway, viene mostrato l'ultimo risultato",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "Avvia automaticamente il browser nascosto",
-    "settings.diagnosticsHttpLog": "Log delle richieste di rete",
-    "settings.diagnosticsHttpLogHint": "Registra richieste/risposte HTTP in http.log per la diagnostica (attivo per impostazione predefinita)",
-    "settings.diagnosticsWsClients": "Client WebSocket"
-=======
     "notes.maximize": "Ingrandisci",
     "notes.restore": "Ripristina",
     "agent.task.cancel": "Annulla attività",
     "cloudDrive.unauthorize": "Revoca autorizzazione",
     "cloudDrive.unauthorizeHint": "Cancella il token locale e torna allo stato non autorizzato",
-    "cloudDrive.unauthorizeConfirm": "Il token locale verrà cancellato; dovrai autorizzare di nuovo per accedere a Baidu Pan. Revocare ora?"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "Il token locale verrà cancellato; dovrai autorizzare di nuovo per accedere a Baidu Pan. Revocare ora?",
+    "settings.autoLaunchHiddenBrowser": "Avvia automaticamente il browser nascosto",
+    "settings.diagnosticsHttpLog": "Log delle richieste di rete",
+    "settings.diagnosticsHttpLogHint": "Registra richieste/risposte HTTP in http.log per la diagnostica (attivo per impostazione predefinita)",
+    "settings.diagnosticsWsClients": "Client WebSocket"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3098,19 +3083,16 @@
     "common.decline": "謝絕",
     "voice.model.gatewayLoading": "網關模型載入中…",
     "voice.model.gatewayStale": "網關模型清單取得失敗，顯示上次結果",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "自動拉起隱藏瀏覽器",
-    "settings.diagnosticsHttpLog": "網路請求日誌",
-    "settings.diagnosticsHttpLogHint": "記錄 HTTP 請求/回應到 http.log，便於排查（預設開啟）",
-    "settings.diagnosticsWsClients": "WebSocket 用戶端"
-=======
     "notes.maximize": "最大化",
     "notes.restore": "還原",
     "agent.task.cancel": "取消任務",
     "cloudDrive.unauthorize": "解除授權",
     "cloudDrive.unauthorizeHint": "清除本地授權權杖，回未授權狀態",
-    "cloudDrive.unauthorizeConfirm": "解除後將清除本地授權權杖，重新存取百度網盤需再次授權。確定解除？"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "解除後將清除本地授權權杖，重新存取百度網盤需再次授權。確定解除？",
+    "settings.autoLaunchHiddenBrowser": "自動拉起隱藏瀏覽器",
+    "settings.diagnosticsHttpLog": "網路請求日誌",
+    "settings.diagnosticsHttpLogHint": "記錄 HTTP 請求/回應到 http.log，便於排查（預設開啟）",
+    "settings.diagnosticsWsClients": "WebSocket 用戶端"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3617,19 +3599,16 @@
     "common.decline": "辞退",
     "voice.model.gatewayLoading": "ゲートウェイモデル読み込み中…",
     "voice.model.gatewayStale": "ゲートウェイモデル一覧の取得に失敗しました。前回の結果を表示します",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "非表示ブラウザーを自動起動",
-    "settings.diagnosticsHttpLog": "ネットワークリクエストログ",
-    "settings.diagnosticsHttpLogHint": "HTTP リクエスト/レスポンスを http.log に記録し、トラブルシュートに活用（デフォルトで有効）",
-    "settings.diagnosticsWsClients": "WebSocketクライアント"
-=======
     "notes.maximize": "最大化",
     "notes.restore": "元に戻す",
     "agent.task.cancel": "タスクをキャンセル",
     "cloudDrive.unauthorize": "認可を解除",
     "cloudDrive.unauthorizeHint": "ローカルトークンを消去し未認可状態に戻します",
-    "cloudDrive.unauthorizeConfirm": "ローカルトークンが消去され、百度ネットディスクへの再アクセスには再認可が必要です。解除しますか？"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "ローカルトークンが消去され、百度ネットディスクへの再アクセスには再認可が必要です。解除しますか？",
+    "settings.autoLaunchHiddenBrowser": "非表示ブラウザーを自動起動",
+    "settings.diagnosticsHttpLog": "ネットワークリクエストログ",
+    "settings.diagnosticsHttpLogHint": "HTTP リクエスト/レスポンスを http.log に記録し、トラブルシュートに活用（デフォルトで有効）",
+    "settings.diagnosticsWsClients": "WebSocketクライアント"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4136,19 +4115,16 @@
     "common.decline": "Recusar",
     "voice.model.gatewayLoading": "Carregando modelos do gateway…",
     "voice.model.gatewayStale": "Falha ao obter a lista de modelos do gateway, exibindo o último resultado",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "Iniciar navegador oculto automaticamente",
-    "settings.diagnosticsHttpLog": "Registro de requisições de rede",
-    "settings.diagnosticsHttpLogHint": "Registrar requisições/respostas HTTP em http.log para diagnóstico (ativado por padrão)",
-    "settings.diagnosticsWsClients": "Clientes WebSocket"
-=======
     "notes.maximize": "Maximizar",
     "notes.restore": "Restaurar",
     "agent.task.cancel": "Cancelar tarefa",
     "cloudDrive.unauthorize": "Revogar autorização",
     "cloudDrive.unauthorizeHint": "Apaga o token local e volta ao estado não autorizado",
-    "cloudDrive.unauthorizeConfirm": "O token local será apagado; será necessário autorizar novamente para acessar o Baidu Pan. Revogar agora?"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "O token local será apagado; será necessário autorizar novamente para acessar o Baidu Pan. Revogar agora?",
+    "settings.autoLaunchHiddenBrowser": "Iniciar navegador oculto automaticamente",
+    "settings.diagnosticsHttpLog": "Registro de requisições de rede",
+    "settings.diagnosticsHttpLogHint": "Registrar requisições/respostas HTTP em http.log para diagnóstico (ativado por padrão)",
+    "settings.diagnosticsWsClients": "Clientes WebSocket"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4655,19 +4631,16 @@
     "common.decline": "Refuser",
     "voice.model.gatewayLoading": "Chargement des modèles de la passerelle…",
     "voice.model.gatewayStale": "Échec de la récupération de la liste des modèles de la passerelle, dernier résultat affiché",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "Lancer automatiquement le navigateur masqué",
-    "settings.diagnosticsHttpLog": "Journal des requêtes réseau",
-    "settings.diagnosticsHttpLogHint": "Journaliser les requêtes/réponses HTTP dans http.log pour le dépannage (activé par défaut)",
-    "settings.diagnosticsWsClients": "Clients WebSocket"
-=======
     "notes.maximize": "Agrandir",
     "notes.restore": "Restaurer",
     "agent.task.cancel": "Annuler la tâche",
     "cloudDrive.unauthorize": "Révoquer l'autorisation",
     "cloudDrive.unauthorizeHint": "Efface le jeton local et revient à l'état non autorisé",
-    "cloudDrive.unauthorizeConfirm": "Le jeton local sera effacé ; une nouvelle autorisation sera nécessaire pour accéder à Baidu Pan. Révoquer maintenant ?"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "Le jeton local sera effacé ; une nouvelle autorisation sera nécessaire pour accéder à Baidu Pan. Révoquer maintenant ?",
+    "settings.autoLaunchHiddenBrowser": "Lancer automatiquement le navigateur masqué",
+    "settings.diagnosticsHttpLog": "Journal des requêtes réseau",
+    "settings.diagnosticsHttpLogHint": "Journaliser les requêtes/réponses HTTP dans http.log pour le dépannage (activé par défaut)",
+    "settings.diagnosticsWsClients": "Clients WebSocket"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5174,19 +5147,16 @@
     "common.decline": "Rechazar",
     "voice.model.gatewayLoading": "Cargando modelos de la pasarela…",
     "voice.model.gatewayStale": "No se pudo obtener la lista de modelos de la pasarela, se muestra el último resultado",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "Iniciar navegador oculto automáticamente",
-    "settings.diagnosticsHttpLog": "Registro de solicitudes de red",
-    "settings.diagnosticsHttpLogHint": "Registrar solicitudes/respuestas HTTP en http.log para diagnóstico (activado por defecto)",
-    "settings.diagnosticsWsClients": "Clientes WebSocket"
-=======
     "notes.maximize": "Maximizar",
     "notes.restore": "Restaurar",
     "agent.task.cancel": "Cancelar tarea",
     "cloudDrive.unauthorize": "Revocar autorización",
     "cloudDrive.unauthorizeHint": "Borra el token local y vuelve al estado no autorizado",
-    "cloudDrive.unauthorizeConfirm": "Se borrará el token local; tendrás que autorizar de nuevo para acceder a Baidu Pan. ¿Revocar ahora?"
->>>>>>> origin/dev
+    "cloudDrive.unauthorizeConfirm": "Se borrará el token local; tendrás que autorizar de nuevo para acceder a Baidu Pan. ¿Revocar ahora?",
+    "settings.autoLaunchHiddenBrowser": "Iniciar navegador oculto automáticamente",
+    "settings.diagnosticsHttpLog": "Registro de solicitudes de red",
+    "settings.diagnosticsHttpLogHint": "Registrar solicitudes/respuestas HTTP en http.log para diagnóstico (activado por defecto)",
+    "settings.diagnosticsWsClients": "Clientes WebSocket"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5693,21 +5663,16 @@
     "common.decline": "Odrzuć",
     "voice.model.gatewayLoading": "Ładowanie modeli bramki…",
     "voice.model.gatewayStale": "Nie udało się pobrać listy modeli bramki, pokazuję ostatni wynik",
-<<<<<<< HEAD
-    "settings.autoLaunchHiddenBrowser": "Automatycznie uruchamiaj ukrytą przeglądarkę",
-    "settings.diagnosticsHttpLog": "Dziennik żądań sieciowych",
-    "settings.diagnosticsHttpLogHint": "Zapisuj żądania/odpowiedzi HTTP do http.log w celach diagnostycznych (domyślnie włączone)",
-    "settings.diagnosticsWsClients": "Klienci WebSocket"
-  }
-}
-=======
     "notes.maximize": "Maksymalizuj",
     "notes.restore": "Przywróć",
     "agent.task.cancel": "Anuluj zadanie",
     "cloudDrive.unauthorize": "Cofnij autoryzację",
     "cloudDrive.unauthorizeHint": "Usuwa lokalny token i wraca do stanu nieautoryzowanego",
-    "cloudDrive.unauthorizeConfirm": "Lokalny token zostanie usunięty; aby ponownie korzystać z Baidu Pan, konieczna będzie ponowna autoryzacja. Cofnąć teraz?"
+    "cloudDrive.unauthorizeConfirm": "Lokalny token zostanie usunięty; aby ponownie korzystać z Baidu Pan, konieczna będzie ponowna autoryzacja. Cofnąć teraz?",
+    "settings.autoLaunchHiddenBrowser": "Automatycznie uruchamiaj ukrytą przeglądarkę",
+    "settings.diagnosticsHttpLog": "Dziennik żądań sieciowych",
+    "settings.diagnosticsHttpLogHint": "Zapisuj żądania/odpowiedzi HTTP do http.log w celach diagnostycznych (domyślnie włączone)",
+    "settings.diagnosticsWsClients": "Klienci WebSocket"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }
->>>>>>> origin/dev
