@@ -350,5 +350,42 @@ public static class MemoryStoreService
 
     private static string EscapeLike(string s) => s.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
 
+    /// <summary>记忆库存量统计（#430 管理 UI）：文档数 / 分块数。</summary>
+    public static (int Docs, int Chunks) Stats()
+    {
+        EnsureInit();
+        lock (_gate)
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT (SELECT COUNT(*) FROM memory_doc), (SELECT COUNT(*) FROM memory_chunk)";
+            using var r = cmd.ExecuteReader();
+            if (!r.Read()) return (0, 0);
+            return (Convert.ToInt32(r.GetValue(0)), Convert.ToInt32(r.GetValue(1)));
+        }
+    }
+
+    /// <summary>清空全部记忆（#430 管理 UI）：删分块与文档，返回删除的文档数。不可撤销。</summary>
+    public static int ClearAll()
+    {
+        EnsureInit();
+        lock (_gate)
+        {
+            using var conn = Open();
+            using (var count = conn.CreateCommand())
+            {
+                count.CommandText = "SELECT COUNT(*) FROM memory_doc";
+                var docs = Convert.ToInt32(count.ExecuteScalar() ?? 0);
+                using (var del = conn.CreateCommand())
+                {
+                    del.CommandText = "DELETE FROM memory_chunk; DELETE FROM memory_doc;";
+                    del.ExecuteNonQuery();
+                }
+                Framework.RuntimeLog.Info("[MemoryStore] clear all docs=" + docs);
+                return docs;
+            }
+        }
+    }
+
     #endregion
 }

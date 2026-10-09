@@ -743,11 +743,8 @@ namespace SideDesk
 
             if (Keyboard.Modifiers != ModifierKeys.Control) return;
 
-            int index = -1;
-            if (e.Key >= Key.D1 && e.Key <= Key.D9) index = e.Key - Key.D1;
-            else if (e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9) index = e.Key - Key.NumPad1;
-            if (index < 0) return;
-
+            // #472：键位映射走单一实现（与全局钩子共用 TryWindowSwitchIndex），此处只负责焦点在 WPF 时的等价触发
+            if (!Services.GlobalHotkeyService.TryWindowSwitchIndex((uint)KeyInterop.VirtualKeyFromKey(e.Key), out int index)) return;
             if (_dockState == null || index >= _dockState.WindowIds.Count) return;
 
             WindowTab_Click(index);
