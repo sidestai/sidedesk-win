@@ -202,6 +202,12 @@ public static partial class AgentGatewayClient
             };
             // 数据层目录注入（#78）：边车与宿主读同一份 prompts/tuning.json，两侧参数保持一致
             psi.Environment["SD_RESOURCES_DIR"] = Framework.Tuning.ResourcesDir;
+            // 分类链顶两级端点（#433）：此前仅边车进程环境变量可达，宿主从不注入——分类链 ①②级对终端用户实际不可用。
+            // tuning.json 配置（热改），空值不注入=维持现状；注入后边车 jev.ts/openjev.ts 自行启用。
+            var jev = Framework.Tuning.String("classify", "jevEndpoints.jev", "");
+            if (!string.IsNullOrWhiteSpace(jev)) psi.Environment["JEV_ENDPOINT"] = jev;
+            var openjev = Framework.Tuning.String("classify", "jevEndpoints.openjev", "");
+            if (!string.IsNullOrWhiteSpace(openjev)) psi.Environment["OPENJEV_ENDPOINT"] = openjev;
             // 双保险之一：kill-on-close 作业兜底（宿主崩溃/被杀时内核回收边车及其子进程）；
             // 之二是 OnExit 的显式 Shutdown
             _sidecar = Process.Start(psi) ?? throw new InvalidOperationException("node 进程启动失败");
