@@ -66,7 +66,10 @@ jobs:
       - name: 出口自检（github.com 可达性）
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code -h https://github.com/gozhhu/sidedesk-win.git HEAD >/dev/null 2>&1; then
+          # 注意别用 `git ls-remote --exit-code -h <url> HEAD` —— `-h` 只列 refs/heads/*，
+          # 而 HEAD 不是 head，`--exit-code` 会因「无匹配 ref」返回 2，把正常的网络判成不通。
+          # 这里用「输出非空」作为判据。实测：经代理 exit 0；绕过代理直连 exit 128。
+          if [ -n "$(git ls-remote https://github.com/gozhhu/sidedesk-win.git HEAD 2>/dev/null)" ]; then
             echo "✓ git 可访问 github.com（代理配置见 runner 的 systemd 单元）"
           else
             echo "::error::git 访问 github.com 失败——检查本机出网/代理（runner 单元里的 HTTPS_PROXY 与 NO_PROXY）"
