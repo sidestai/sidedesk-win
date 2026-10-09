@@ -14,22 +14,29 @@
 # **不适用** `Category=Integration` —— 那批要真 WPF 运行时语义（Dispatcher/STA/
 # 绑定/全局键盘钩子），Wine 下 118/143，故单独放在 Windows 自托管 job。
 #
-# ── 三个必须保留的细节（少一个都会以极难反查的方式失败）──────────────
+# ── 四个必须保留的细节（少一个都会以极难反查的方式失败）──────────────
 # 1. **必须在 pty 下运行**：PowerShell 的 ConsoleHost 需要控制台。纯管道下
 #    `ConsoleHost.CreateSingletonInstance()` 抛 HostException、被 PowerShell 自己
 #    catch 掉，随后解引用 null → FailFast；症状是「侧车子进程莫名 Exited」。
 #    故用 `script -qec` 给一个伪终端。测试里用 `powershell.exe` 当假侧车，缺了这条必挂。
-# 2. **NUGET_PACKAGES 指向宿主机的 Linux 缓存**（经 Wine 的 Z: 映射）：包跨平台，
-#    省掉约 1.8GB 重复下载。自托管 runner 的本地缓存本来就持久，不该再用 actions/cache。
-# 3. **WINEFSYNC/WINEESYNC=1**：实测全量重编 40s → 29s（−28%）。
+# 2. **输出重定向到文件、事后再回显**：`script` 的 pty 会丢尾部的输出，而 vstest 的
+#    汇总行（`已通过! - 失败: N …`）恰好在最后 —— 实测在 CI 上就是这样丢的：
+#    编译完成后**一行测试输出都没有**，只剩 `Process completed with exit code 1`，
+#    完全无法判断是挂了还是测试真失败。落盘后即使 pty 丢尾也不影响取证。
+#    （pty 仍是必须的：控制台来自「控制终端」，与 stdout 指向哪里无关 —— 已实测。）
+# 3. **清掉宿主环境里的 .NET 变量**：runner 的 systemd 环境带着
+#    `DOTNET_ROOT=/home/wangyi/.dotnet`（**Linux** 路径）。它会被 Wine 里的
+#    `dotnet.exe` 读到，去解析一个不存在的运行时 —— 实测同一套测试从 7s 拖到 27s。
+# 4. **WINEFSYNC/WINEESYNC=1**：实测全量重编 40s → 29s（−28%）。
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$PWD}"
 WINEPREFIX="${CI_WINEPREFIX:-/home/wangyi/.wine-ci}"
 WINE="${CI_WINE:-/home/wangyi/wine-mr11700/bin/wine}"
 NUGET_HOST_DIR="${NUGET_HOST_DIR:-$HOME/.nuget/packages}"
+DOTNET_LOG="${CI_DOTNET_LOG:-/tmp/wine-ci-dotnet.log}"
 
-[ -x "$WINE" ] || { echo "::error::找不到打过补丁的 Wine：$WINE（见 docs 的 Wine 环境搭建）"; exit 1; }
+[ -x "$WINE" ] || { echo "::error::找不到打过补丁的 Wine：$WINE"; exit 1; }
 [ -d "$WINEPREFIX/drive_c" ] || { echo "::error::找不到 Wine prefix：$WINEPREFIX"; exit 1; }
 [ $# -ge 1 ] || { echo "用法: $0 <dotnet 子命令与参数…>"; exit 2; }
 
@@ -53,11 +60,25 @@ inner=$(mktemp); trap 'rm -f "$inner"' EXIT
   echo 'export WINEFSYNC=1 WINEESYNC=1'
   echo "export NUGET_PACKAGES='$NUGET_WIN'"
   echo 'unset WINEDLLOVERRIDES'
-  printf "exec '%s' 'C:\\Program Files\\dotnet\\dotnet.exe'" "$WINE"
+  echo 'unset DOTNET_ROOT DOTNET_HOST_PATH'   # 见细节 3
+  printf "exec '%s' 'C:\\\\Program Files\\\\dotnet\\\\dotnet.exe'" "$WINE"
   for a in "${win_args[@]}"; do printf ' %q' "$a"; done
-  echo
+  printf " > '%s' 2>&1\n" "$DOTNET_LOG"      # 见细节 2
 } > "$inner"
 chmod +x "$inner"
 
-# 用 `script` 给出伪终端（见上面细节 1）
-exec script -qec "$inner" /dev/null
+# 用 `script` 给出伪终端（见细节 1）；参数已逐个 %q 转义（--filter 的值常含 `|`/`&`）
+set +e
+script -qec "$inner" /dev/null
+rc=$?
+set -e
+
+# 回显落盘的输出（见细节 2）
+if [ -f "$DOTNET_LOG" ]; then
+  echo "──── dotnet 输出（来自 $DOTNET_LOG）────"
+  cat "$DOTNET_LOG"
+  echo "──── 输出结束 ────"
+else
+  echo "::warning::没有拿到 dotnet 输出文件（$DOTNET_LOG）——pty 可能异常退出"
+fi
+exit $rc
