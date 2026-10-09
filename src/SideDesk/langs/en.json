@@ -140,6 +140,7 @@
   "category.social": "Social",
   "category.uncategorized": "Uncategorized",
   "category.work": "Work",
+  "clipboard.clearHistory": "Clear history",
   "clipboard.detailsTitle": "Clipboard · Details",
   "clipboard.favoriteClipboardContent": "Favorite clipboard content",
   "clipboard.imageX": "Image ({0}x{1})",

@@ -3417,6 +3417,19 @@ namespace SideDesk.Controls
             };
             rebuild();
 
+            // 清空入口（#445：ClipboardService.ClearHistory 此前全库零调用——隐私清理接进弹层，
+            // 点击后 ClipboardChanged 事件驱动上方 rebuild 自动回到空态，无需手动刷新）
+            var clearBtn = new Button
+            {
+                Content = Framework.Lang.T("clipboard.clearHistory"),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 6, 0, 0),
+                Cursor = Cursors.Hand
+            };
+            clearBtn.SetResourceReference(FrameworkElement.StyleProperty, "GhostButtonStyle");   // 皮肤耦合门禁：走 SetResourceReference，不写 TryFindResource 字面量
+            clearBtn.Click += (s, e) => _clipboardService?.ClearHistory();
+            listPanel.Children.Add(clearBtn);
+
             // 弹窗打开期间实时刷新（剪贴板事件在非 UI 线程触发，需调度）
             Action onChanged = () => UiDispatch.Post(rebuild, DispatcherPriority.Background);
             if (_clipboardService != null)

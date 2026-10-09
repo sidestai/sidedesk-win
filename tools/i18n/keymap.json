@@ -1948,5 +1948,6 @@
   "自动拉起隐藏浏览器": "settings.autoLaunchHiddenBrowser",
   "网络请求日志": "settings.diagnosticsHttpLog",
   "记录 HTTP 请求/响应到 http.log，便于排查（默认开启）": "settings.diagnosticsHttpLogHint",
-  "WebSocket 客户端": "settings.diagnosticsWsClients"
+  "WebSocket 客户端": "settings.diagnosticsWsClients",
+  "清空历史": "clipboard.clearHistory"
 }

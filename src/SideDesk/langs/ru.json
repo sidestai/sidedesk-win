@@ -140,6 +140,7 @@
   "category.social": "Общение",
   "category.uncategorized": "Без категории",
   "category.work": "Работа",
+  "clipboard.clearHistory": "Очистить историю",
   "clipboard.detailsTitle": "Буфер обмена · Подробности",
   "clipboard.favoriteClipboardContent": "Добавить содержимое буфера в избранное",
   "clipboard.imageX": "Изображение ({0}x{1})",

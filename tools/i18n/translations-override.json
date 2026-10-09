@@ -519,7 +519,8 @@
     "settings.autoLaunchHiddenBrowser": "숨김 브라우저 자동 실행",
     "settings.diagnosticsHttpLog": "네트워크 요청 로그",
     "settings.diagnosticsHttpLogHint": "문제 해결을 위해 HTTP 요청/응답을 http.log에 기록 (기본 켜짐)",
-    "settings.diagnosticsWsClients": "WebSocket 클라이언트"
+    "settings.diagnosticsWsClients": "WebSocket 클라이언트",
+    "clipboard.clearHistory": "기록 지우기"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1041,7 +1042,8 @@
     "settings.autoLaunchHiddenBrowser": "Gizli tarayıcıyı otomatik başlat",
     "settings.diagnosticsHttpLog": "Ağ isteği günlüğü",
     "settings.diagnosticsHttpLogHint": "Sorun giderme için HTTP istek/yanıtlarını http.log'a kaydet (varsayılan olarak açık)",
-    "settings.diagnosticsWsClients": "WebSocket istemcileri"
+    "settings.diagnosticsWsClients": "WebSocket istemcileri",
+    "clipboard.clearHistory": "Geçmişi temizle"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1563,7 +1565,8 @@
     "settings.autoLaunchHiddenBrowser": "Versteckten Browser automatisch starten",
     "settings.diagnosticsHttpLog": "Netzwerk-Anforderungsprotokoll",
     "settings.diagnosticsHttpLogHint": "HTTP-Anforderungen/-Antworten zur Fehlerbehebung in http.log protokollieren (standardmäßig aktiviert)",
-    "settings.diagnosticsWsClients": "WebSocket-Clients"
+    "settings.diagnosticsWsClients": "WebSocket-Clients",
+    "clipboard.clearHistory": "Verlauf leeren"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2085,7 +2088,8 @@
     "settings.autoLaunchHiddenBrowser": "Автозапуск скрытого браузера",
     "settings.diagnosticsHttpLog": "Журнал сетевых запросов",
     "settings.diagnosticsHttpLogHint": "Записывать HTTP-запросы/ответы в http.log для диагностики (включено по умолчанию)",
-    "settings.diagnosticsWsClients": "Клиенты WebSocket"
+    "settings.diagnosticsWsClients": "Клиенты WebSocket",
+    "clipboard.clearHistory": "Очистить историю"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2607,7 +2611,8 @@
     "settings.autoLaunchHiddenBrowser": "Avvia automaticamente il browser nascosto",
     "settings.diagnosticsHttpLog": "Log delle richieste di rete",
     "settings.diagnosticsHttpLogHint": "Registra richieste/risposte HTTP in http.log per la diagnostica (attivo per impostazione predefinita)",
-    "settings.diagnosticsWsClients": "Client WebSocket"
+    "settings.diagnosticsWsClients": "Client WebSocket",
+    "clipboard.clearHistory": "Svuota cronologia"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3128,7 +3133,8 @@
     "settings.autoLaunchHiddenBrowser": "自動拉起隱藏瀏覽器",
     "settings.diagnosticsHttpLog": "網路請求日誌",
     "settings.diagnosticsHttpLogHint": "記錄 HTTP 請求/回應到 http.log，便於排查（預設開啟）",
-    "settings.diagnosticsWsClients": "WebSocket 用戶端"
+    "settings.diagnosticsWsClients": "WebSocket 用戶端",
+    "clipboard.clearHistory": "清空歷史"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3650,7 +3656,8 @@
     "settings.autoLaunchHiddenBrowser": "非表示ブラウザーを自動起動",
     "settings.diagnosticsHttpLog": "ネットワークリクエストログ",
     "settings.diagnosticsHttpLogHint": "HTTP リクエスト/レスポンスを http.log に記録し、トラブルシュートに活用（デフォルトで有効）",
-    "settings.diagnosticsWsClients": "WebSocketクライアント"
+    "settings.diagnosticsWsClients": "WebSocketクライアント",
+    "clipboard.clearHistory": "履歴を消去"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4172,7 +4179,8 @@
     "settings.autoLaunchHiddenBrowser": "Iniciar navegador oculto automaticamente",
     "settings.diagnosticsHttpLog": "Registro de requisições de rede",
     "settings.diagnosticsHttpLogHint": "Registrar requisições/respostas HTTP em http.log para diagnóstico (ativado por padrão)",
-    "settings.diagnosticsWsClients": "Clientes WebSocket"
+    "settings.diagnosticsWsClients": "Clientes WebSocket",
+    "clipboard.clearHistory": "Limpar histórico"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4694,7 +4702,8 @@
     "settings.autoLaunchHiddenBrowser": "Lancer automatiquement le navigateur masqué",
     "settings.diagnosticsHttpLog": "Journal des requêtes réseau",
     "settings.diagnosticsHttpLogHint": "Journaliser les requêtes/réponses HTTP dans http.log pour le dépannage (activé par défaut)",
-    "settings.diagnosticsWsClients": "Clients WebSocket"
+    "settings.diagnosticsWsClients": "Clients WebSocket",
+    "clipboard.clearHistory": "Vider l'historique"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5216,7 +5225,8 @@
     "settings.autoLaunchHiddenBrowser": "Iniciar navegador oculto automáticamente",
     "settings.diagnosticsHttpLog": "Registro de solicitudes de red",
     "settings.diagnosticsHttpLogHint": "Registrar solicitudes/respuestas HTTP en http.log para diagnóstico (activado por defecto)",
-    "settings.diagnosticsWsClients": "Clientes WebSocket"
+    "settings.diagnosticsWsClients": "Clientes WebSocket",
+    "clipboard.clearHistory": "Borrar historial"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5738,7 +5748,8 @@
     "settings.autoLaunchHiddenBrowser": "Automatycznie uruchamiaj ukrytą przeglądarkę",
     "settings.diagnosticsHttpLog": "Dziennik żądań sieciowych",
     "settings.diagnosticsHttpLogHint": "Zapisuj żądania/odpowiedzi HTTP do http.log w celach diagnostycznych (domyślnie włączone)",
-    "settings.diagnosticsWsClients": "Klienci WebSocket"
+    "settings.diagnosticsWsClients": "Klienci WebSocket",
+    "clipboard.clearHistory": "Wyczyść historię"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }
