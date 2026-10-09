@@ -1939,5 +1939,11 @@
   "解除授权": "cloudDrive.unauthorize",
   "清除本地授权令牌，回未授权状态": "cloudDrive.unauthorizeHint",
   "解除后将清除本地授权令牌，重新访问百度网盘需再次授权。确定解除？": "cloudDrive.unauthorizeConfirm",
+  "清空记忆": "settings.memory.clear",
+  "将删除全部本地 AI 记忆（不可撤销）。确定清空？": "settings.memory.clearConfirm",
+  "已清空 {0} 条记忆文档": "settings.memory.cleared",
+  "便签内容会自动沉淀进本地记忆库（memory.db），供 AI 对话与语音问答召回。": "settings.memory.introHint",
+  "文档 {0} · 分块 {1}": "settings.memory.stats",
+  "AI 记忆": "settings.memory.title",
   "清空历史": "clipboard.clearHistory"
 }
