@@ -3422,11 +3422,11 @@ namespace SideDesk.Controls
             var clearBtn = new Button
             {
                 Content = Framework.Lang.T("clipboard.clearHistory"),
-                Style = Application.Current?.TryFindResource("GhostButtonStyle") as Style,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(0, 6, 0, 0),
                 Cursor = Cursors.Hand
             };
+            clearBtn.SetResourceReference(FrameworkElement.StyleProperty, "GhostButtonStyle");   // 皮肤耦合门禁：走 SetResourceReference，不写 TryFindResource 字面量
             clearBtn.Click += (s, e) => _clipboardService?.ClearHistory();
             listPanel.Children.Add(clearBtn);
 
