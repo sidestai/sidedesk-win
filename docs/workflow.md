@@ -90,6 +90,7 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 | PR 正文过时（创建后新增 14 提交未反映） | 手动补一次正文 | workflow 规则"push 后更新 PR 正文" + 模板提醒 + PR 小而短命约束 |
 | PR 拆分指引只在对话中说了没落档 | 对话里的正确做法无法传递给下次会话 | workflow.md 新增 PR 拆分指引节（本行自指——落这条的机制也是修机制） |
 | 合并没等 CI 跑完（近 7 天：6 带红灯 / 8 未跑完 / 7 无记录） | 口头强调"绿灯再合" | 飞轮图把 CI 完成写成合并的前置箭头 + 「合并前置条件」节 + audit B11 按 mergedAt 反查 + owner 上分支保护 |
+| issue 不写模型/AI 工具（缺口无法按工具归因，2026-10-09 提出） | 口头提醒 | `docs/conventions.md` 新增「AI 协作声明」节 + issue 模板带该节 + 审计 B13 |
 
 ## 能力 ↔ 文档 映射（入口反查表）
 
@@ -271,6 +272,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
 - **PR CI 红灯检测**：open PR 存在失败/未完成 check → finding（[FLY-6] 教训：#53/#55 红灯 9 小时无感知——门禁全部正常，断的是"红灯 → 注意力"的信号链）
 - **测试命令一致性**：AGENTS.md ↔ `/test` 技能的 dotnet test 过滤参数（漂移曾致集成测试未经声明跑上桌面）
 - **issue 闭环对账（B12）**：近 30 个已合入 dev 的 PR 声明的 `fixes #N`，对应 issue 仍开着 → finding（自动闭环静默失效或历史漏关）
+- **AI 协作声明（B13）**：规则生效日（2026-10-09）之后新建的 open issue 缺「模型 / AI 工具」声明 → finding（缺了它，缺口无法按工具归因）
 - **测试命令一致性**：AGENTS.md ↔ `/test` 技能的 dotnet test 过滤参数（漂移曾致集成测试未经声明跑上桌面）
 - **E2E 冒烟（仅 CI 环境）**：显式执行 `Category=Integration` 防套件腐烂——"显式跑"若无周期执行点必然腐烂；#32（test-mode + CI 接入）合入后由常规 CI 接管
 
@@ -333,7 +335,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
 
 | 环 | 规范 | 落点 |
 |---|---|---|
-| issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准；**创建时归入当前里程碑**（批次可视） | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
+| issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准；**创建时归入当前里程碑**（批次可视）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带） | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
 | 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 dev 切（日常开发合入 dev，稳定后 dev→main PR 最终验收） | — |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 数据隔离+`--test-with-bars` 窗口级，见 ADR-0004）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
