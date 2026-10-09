@@ -41,6 +41,8 @@ namespace SideDesk.Models
         TeamApplyHandle,
         /// <summary>兜底安装 agent CLI（#164 / ADR-0024）：点击即视为确认，执行 npm 全局安装 claude</summary>
         InstallAgentCli,
+        /// <summary>取消一次性 agent 任务（#435）：payload jobId，点击 → DELETE /jobs/:id</summary>
+        CancelJob,
         Unknown
     }
 
@@ -75,6 +77,7 @@ namespace SideDesk.Models
                 "dismiss" => NotificationActionType.Dismiss,
                 "team_apply_handle" => NotificationActionType.TeamApplyHandle,
                 "install_agent_cli" => NotificationActionType.InstallAgentCli,
+                "cancel_job" => NotificationActionType.CancelJob,
                 _ => NotificationActionType.Unknown
             };
         }
