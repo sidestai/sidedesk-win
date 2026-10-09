@@ -1951,5 +1951,7 @@
   "WebSocket 客户端": "settings.diagnosticsWsClients",
   "清空历史": "clipboard.clearHistory",
   "语音问答回答": "agent.chatAnswerTitle",
-  "权限：{0}": "settings.pluginPermissions"
+  "权限：{0}": "settings.pluginPermissions",
+  "已取消本次回合（新消息将开启新会话）": "aiChat.agentCancelled",
+  "完成（{0}s · {1} 回合）": "aiChat.agentTurnDone"
 }

@@ -2,7 +2,8 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（122 条）
+## de（122 条）,
+## de（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -23,12 +24,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -129,7 +132,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（122 条）
+## es（122 条）,
+## es（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -150,12 +154,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -256,7 +262,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（122 条）
+## fr（122 条）,
+## fr（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -277,12 +284,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -383,7 +392,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（122 条）
+## it（122 条）,
+## it（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -404,12 +414,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -510,7 +522,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（122 条）
+## ja（122 条）,
+## ja（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -531,12 +544,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -637,7 +652,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（122 条）
+## ko（122 条）,
+## ko（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -658,12 +674,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -764,7 +782,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（122 条）
+## pl（122 条）,
+## pl（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -785,12 +804,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -891,7 +912,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（122 条）
+## pt-BR（122 条）,
+## pt-BR（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -912,12 +934,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -1018,7 +1042,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（122 条）
+## ru（122 条）,
+## ru（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1039,12 +1064,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -1145,7 +1172,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（122 条）
+## tr（122 条）,
+## tr（123 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1166,12 +1194,14 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -1272,7 +1302,8 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（115 条）
+## zh-TW（115 条）,
+## zh-TW（116 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1293,6 +1324,8 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
+| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
+| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |

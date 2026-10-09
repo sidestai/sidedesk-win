@@ -29,6 +29,7 @@ namespace SideDesk
         private UIElement? _inputPanel;
         private Button? _sendBtn;
         private bool _webModeReady = false;
+        private bool _startInWebMode;   // BuildContent 里 RefreshModelCombo 的结果，Show 尾部用（E2E 抽取改字段）
         private const string WebModeTag = "__web__";
         private IntPtr _escHookId = IntPtr.Zero;
         private NativeMethods.LowLevelKeyboardProc? _escHookProc;
@@ -39,49 +40,20 @@ namespace SideDesk
 
         public bool IsOpen => _dialog != null && _dialog.IsLoaded;
 
-        public void Show(Window owner, double left, double top, double width, double height, string? submitText = null)
+        /// <summary>构建对话框内容树（标题栏/模型下拉/消息区/输入区，含输入事件挂接）。
+        /// 从 Show 抽出（#363 E2E 基建）：集成测试离屏构建内容并驱动 Agent 模式逻辑，
+        /// 不创建可见窗口、不抢焦点；Show 自己只负责窗口壳、快捷键与显示。</summary>
+        internal System.Windows.Controls.Border BuildContent()
         {
-            if (_dialog is { IsLoaded: true } openDialog)
-            {
-                openDialog.Activate();
-                return;
-            }
-
-            _owner = owner;
-            _messages.Clear();
-
-            _dialog = new Window
-            {
-                Title = "AI Chat",
-                Width = 500,
-                Height = height,
-                Left = left,  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
-                Top = top,
-                WindowStartupLocation = WindowStartupLocation.Manual,
-                ResizeMode = ResizeMode.CanResize,
-                WindowStyle = WindowStyle.None,   // 自定义标题栏（支持彩色 emoji）
-                Owner = owner
-            };
-            // 无边框窗口保留原生边缘拖拽调整大小；CaptionHeight=0 由自定义标题栏自行接管拖动
-            WindowChrome.SetWindowChrome(_dialog, new WindowChrome
-            {
-                CaptionHeight = 0,
-                ResizeBorderThickness = new Thickness(5),
-                CornerRadius = new CornerRadius(0),
-                GlassFrameThickness = new Thickness(0, 0, 0, 1)
-            });
-            _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
-            _dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(_dialog, App.IsCurrentThemeLight());
-
-            _dialog.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextMain");
-
+            var dialog = _dialog ?? throw new InvalidOperationException(
+                "BuildContent 需先有宿主窗口（Show 建窗口壳或测试 AttachHostForTest 注入）");
             // 根容器：自绘边框 + 背景（跟随主窗口主题）
             var root = new System.Windows.Controls.Border
             {
                 BorderThickness = new Thickness(1)
             }.Res(Border.BorderBrushProperty, "BrushBorder");
             root.SetBinding(System.Windows.Controls.Border.BackgroundProperty,
-                new System.Windows.Data.Binding("Background") { Source = owner });
+                new System.Windows.Data.Binding("Background") { Source = _owner });
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 标题栏
@@ -95,7 +67,7 @@ namespace SideDesk
             {
                 if (e.OriginalSource is Button) return; // 点在关闭按钮上时不拖动
                 if (e.ClickCount == 2) return;
-                if (e.LeftButton == MouseButtonState.Pressed) _dialog.DragMove();
+                if (e.LeftButton == MouseButtonState.Pressed) dialog.DragMove();
             };
             var titleText = new Emoji.Wpf.TextBlock
             {
@@ -127,7 +99,7 @@ namespace SideDesk
                     Height = 8
                 }.Res(System.Windows.Shapes.Shape.StrokeProperty, "BrushTextMain")
             }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
-            closeBtn.Click += (s, e) => _dialog.Close();
+            closeBtn.Click += (s, e) => dialog.Close();
             titleBar.Children.Add(titleText);
             titleBar.Children.Add(closeBtn);
             Grid.SetRow(titleBar, 0);
@@ -144,7 +116,7 @@ namespace SideDesk
                 VerticalContentAlignment = VerticalAlignment.Center,
             }.Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
             // 下拉仅显示已配置的服务商 + 网页版，未配置的隐藏
-            bool startInWebMode = RefreshModelCombo(null);
+            _startInWebMode = RefreshModelCombo(null);
 
             _modelCombo.SelectionChanged += (s, ev) =>
             {
@@ -155,16 +127,22 @@ namespace SideDesk
                     // Agent 模式（#363）：可插拔引擎会话，与网页版/本地服务商并列在下拉里
                     SwitchToAgentMode(AgentEngineFromTag(tag));
                 }
-                else if (Equals(selected.Tag, WebModeTag))
-                {
-                    SwitchToWebMode();
-                }
                 else
                 {
-                    var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
+                    // 显式切离 Agent 模式（到网页版或本地服务商）：清除引擎记忆（回选只认显式选择）。
+                    // 程序性选择（构建期 fallback）不触发本事件——SelectionChanged 在构建之后才挂接
+                    ClearAgentEngineMemory();
+                    if (Equals(selected.Tag, WebModeTag))
+                    {
+                        SwitchToWebMode();
+                    }
+                    else
+                    {
+                        var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
                     cfg.SelectedModelId = selected.Tag.ToString();
-                    Composition.AppContainer.Resolve<AIConfigService>().SaveConfig(cfg);
-                    SwitchToClientMode();
+                        Composition.AppContainer.Resolve<AIConfigService>().SaveConfig(cfg);
+                        SwitchToClientMode();
+                    }
                 }
             };
             DockPanel.SetDock(_modelCombo, Dock.Left);
@@ -238,12 +216,17 @@ namespace SideDesk
             grid.Children.Add(inputPanel);
 
             root.Child = grid;
-            _dialog.Content = root;
+            dialog.Content = root;
 
             // Send message handler
             Action sendMessage = async () => await SendMessageCore();
 
-            sendBtn.Click += (s, ev) => sendMessage();
+            sendBtn.Click += (s, ev) =>
+            {
+                // Agent 回合进行中发送钮即取消钮（#363 批 1）
+                if (_agentEngine != null && _isProcessing) { CancelAgentTurn(); return; }
+                sendMessage();
+            };
             _inputBox.KeyDown += (s, ev) =>
             {
                 if (ev.Key == Key.Enter)
@@ -254,6 +237,46 @@ namespace SideDesk
                 // ESC 由窗口级 PreviewKeyDown 统一处理（关闭对话框）
             };
 
+            return root;
+        }
+
+        public void Show(Window owner, double left, double top, double width, double height, string? submitText = null)
+        {
+            if (_dialog is { IsLoaded: true } openDialog)
+            {
+                openDialog.Activate();
+                return;
+            }
+
+            _owner = owner;
+            _messages.Clear();
+
+            _dialog = new Window
+            {
+                Title = "AI Chat",
+                Width = 500,
+                Height = height,
+                Left = left,  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
+                Top = top,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                ResizeMode = ResizeMode.CanResize,
+                WindowStyle = WindowStyle.None,   // 自定义标题栏（支持彩色 emoji）
+                Owner = owner
+            };
+            // 无边框窗口保留原生边缘拖拽调整大小；CaptionHeight=0 由自定义标题栏自行接管拖动
+            WindowChrome.SetWindowChrome(_dialog, new WindowChrome
+            {
+                CaptionHeight = 0,
+                ResizeBorderThickness = new Thickness(5),
+                CornerRadius = new CornerRadius(0),
+                GlassFrameThickness = new Thickness(0, 0, 0, 1)
+            });
+            _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
+            _dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(_dialog, App.IsCurrentThemeLight());
+
+            _dialog.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextMain");
+
+            BuildContent();   // 内容树构建 + 挂接（E2E 基建抽取，含 dialog.Content 赋值）
             // ESC：无论焦点在输入框还是其它控件，统一关闭对话框（网页版焦点在 WebView2 内时由 AcceleratorKeyPressed 兜底）
             _dialog.PreviewKeyDown += (s, ev) =>
             {
@@ -277,13 +300,13 @@ namespace SideDesk
 
             _dialog.Show();
             InstallEscapeHook();
-            if (startInWebMode) SwitchToWebMode();
+            if (_startInWebMode) SwitchToWebMode();
             _ = RefreshAgentEnginesAsync();   // Agent 引擎项异步追加进下拉（探测不阻塞打开）
 
             // 外部提交内容：打开后直接作为用户消息发送（网页版无法注入，忽略）
-            if (!startInWebMode && !string.IsNullOrWhiteSpace(submitText))
+            if (!_startInWebMode && !string.IsNullOrWhiteSpace(submitText) && _inputBox is { } box)
             {
-                _inputBox.Text = submitText;
+                box.Text = submitText;
                 _ = SendMessageCore();
             }
         }
@@ -706,6 +729,7 @@ namespace SideDesk
             foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().GetConfiguredModels())
                 _modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
             _modelCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("aiChat.webVersionEmoji"), Tag = WebModeTag });
+            AppendAgentEngineItems(_modelCombo);   // 引擎项重挂（探测缓存命中时幂等补挂，agent 项恒在 web 项之后）
 
             for (int i = 0; i < _modelCombo.Items.Count; i++)
             {
@@ -715,8 +739,11 @@ namespace SideDesk
                     return preferTag == WebModeTag;
                 }
             }
-            // 偏好项不在列表（未配置过）→ 回退网页版
-            _modelCombo.SelectedIndex = _modelCombo.Items.Count - 1;
+            // 偏好项不在列表（未配置过）→ 回退网页版（agent 项排在最后，不能取末位，须定位 web 项）
+            for (int i = 0; i < _modelCombo.Items.Count; i++)
+            {
+                if (Equals(((ComboBoxItem)_modelCombo.Items[i]).Tag, WebModeTag)) { _modelCombo.SelectedIndex = i; break; }
+            }
             return true;
         }
 

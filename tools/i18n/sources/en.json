@@ -1850,5 +1850,7 @@
   "WebSocket 客户端": "WebSocket clients",
   "清空历史": "Clear history",
   "语音问答回答": "Voice Q&A answer",
-  "权限：{0}": "Permissions: {0}"
+  "权限：{0}": "Permissions: {0}",
+  "已取消本次回合（新消息将开启新会话）": "Turn cancelled (a new message starts a new session)",
+  "完成（{0}s · {1} 回合）": "Done ({0}s · {1} turns)"
 }

@@ -4,20 +4,20 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1923 |
-| en | 1923 |
-| de | 1923 |
-| es | 1923 |
-| fr | 1923 |
-| it | 1923 |
-| ja | 1923 |
-| ko | 1923 |
-| pl | 1923 |
-| pt-BR | 1923 |
-| ru | 1923 |
-| tr | 1923 |
-| zh-TW | 1923 |
-| keymap 语义键(唯一) | 1923 |
+| zh-CN | 1925 |
+| en | 1925 |
+| de | 1925 |
+| es | 1925 |
+| fr | 1925 |
+| it | 1925 |
+| ja | 1925 |
+| ko | 1925 |
+| pl | 1925 |
+| pt-BR | 1925 |
+| ru | 1925 |
+| tr | 1925 |
+| zh-TW | 1925 |
+| keymap 语义键(唯一) | 1925 |
 
 ## 问题汇总（ERROR 0 / WARN 0 / INFO 150）
 
@@ -36,6 +36,8 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typePaste
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeScript
 - [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentNoSessions
+- [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentPermissionReject
+- [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentPermissionTitle
 - [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentSessions
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
@@ -48,11 +50,9 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.pin
-- [检查4] 词典键未被静态引用（可能动态拼接）: common.profile
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.properties
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.skip
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.success
-- [检查4] 词典键未被静态引用（可能动态拼接）: common.unpin
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.usageAnalysis
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariableOrWildcard
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariablesToAggregate

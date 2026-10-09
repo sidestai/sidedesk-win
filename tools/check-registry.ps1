@@ -5,6 +5,8 @@
 #   [2] services：Services/ 下公有类 ↔ registry.services（双向）
 #   [3] logCategories：代码实际使用的 RuntimeLog 分类 ↔ registry.logCategories（双向）
 #   [4] docRef：注册表条目引用的文档必须存在（指向已删/改名文档 = ERROR）
+#   [9] 孤儿服务：registry.services 类全库零外部引用 = ERROR（新增服务必须接线；
+#       存量豁免在 tools/wiring-baseline.json 棘轮，只减不增——#459）
 # 原则：注册表只登记身份与指针（id/文件/文档锚点），不登记状态（体量等必腐数据）。
 # 输出：控制台摘要；任一 ERROR 则 exit 1（CI 第五道门禁）。
 # 用法：powershell -ExecutionPolicy Bypass -File tools\check-registry.ps1
@@ -25,7 +27,7 @@ if (-not (Test-Path $RegistryP)) { Write-Error "registry.json 不存在"; exit 1
 $reg = (Read-Utf8 $RegistryP) | ConvertFrom-Json
 
 # ---------------------------------------------------------------------------
-Write-Host "[1/8] settings：Settings.cs 公有属性 ↔ 注册表 ..."
+Write-Host "[1/9] settings：Settings.cs 公有属性 ↔ 注册表 ..."
 $settingsCode = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($m in [regex]::Matches((Read-Utf8 (Join-Path $SrcDir 'Settings.cs')),
         '(?m)^\s*public\s+[\w<>?\[\],\. ]+?\s+(\w+)\s*\{\s*get;')) {
@@ -38,7 +40,7 @@ foreach ($n in $settingsReg) { if (-not $settingsCode.Contains($n)) { $errors.Ad
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $settingsCode.Count, $settingsReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[2/8] services：Services/ 公有类 ↔ 注册表 ..."
+Write-Host "[2/9] services：Services/ 公有类 ↔ 注册表 ..."
 $svcCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $svcFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'Services') -Recurse -Include '*.cs' |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
@@ -55,7 +57,7 @@ foreach ($n in $svcReg) { if (-not $svcCode.Contains($n)) { $errors.Add("[servic
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $svcCode.Count, $svcReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[3/8] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
+Write-Host "[3/9] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
 $catsCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })
 $allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
@@ -77,7 +79,7 @@ foreach ($n in $catsReg) { if (-not $catsCode.Contains($n)) { $errors.Add("[logC
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $catsCode.Count, $catsReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[4/8] uiTypes：UI/ 公有类型 ↔ 注册表 ..."
+Write-Host "[4/9] uiTypes：UI/ 公有类型 ↔ 注册表 ..."
 # 口径与 services 段不同是**有意的**（见 docs/registry.md「各节的口径差异」）：
 # services 收 class；UI 层是 ADR-0017 引入的声明式 UI 层，其契约面大量由 record 承载
 # （NodeSpec/PresetSpec/PropSpec/UiNode/CardEntry），只收 class 会让 AI 感知入口在整层缺角。
@@ -98,7 +100,7 @@ foreach ($n in $uiReg) { if (-not $uiCode.Contains($n)) { $errors.Add("[uiTypes]
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $uiCode.Count, $uiReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[5/8] docRef：注册表引用的文档存在性 ..."
+Write-Host "[5/9] docRef：注册表引用的文档存在性 ..."
 $docRefCount = 0
 foreach ($s in @($reg.settings) + @($reg.services)) {
     if ($s.PSObject.Properties['docRef'] -and $s.docRef) {
@@ -152,7 +154,7 @@ foreach ($a in @($reg.resources.assets) + @($reg.resources.contracts)) {
 Write-Host ("    校验 docRef/source {0} 条" -f $docRefCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[6/8] docPaths：文档中的 src/ 路径引用存在性 ..."
+Write-Host "[6/9] docPaths：文档中的 src/ 路径引用存在性 ..."
 # 扫描全部 .md 文件中的 src/ tools/ tests/ plugins/ 路径引用，验证文件存在
 # 防文档引用了已移动/删除的文件（映射表纪律的自动化兜底）
 $mdFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.md' -File |
@@ -176,7 +178,7 @@ foreach ($f in $mdFiles) {
 Write-Host ("    校验路径引用 {0} 条" -f $docPathCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[7/8] 插件引用红线：ProjectReference 必须 Private=false + ExcludeAssets=runtime ..."
+Write-Host "[7/9] 插件引用红线：ProjectReference 必须 Private=false + ExcludeAssets=runtime ..."
 $pluginCsprojs = @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter '*.csproj' |
     Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
 $pluginRefCount = 0
@@ -196,7 +198,7 @@ foreach ($f in $pluginCsprojs) {
 Write-Host ("    检查 {0} 个插件工程 {1} 处引用" -f $pluginCsprojs.Count, $pluginRefCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[8/8] 裸 Debug.WriteLine 红线：Release 下被剔除的日志禁止作为唯一日志 ..."
+Write-Host "[8/9] 裸 Debug.WriteLine 红线：Release 下被剔除的日志禁止作为唯一日志 ..."
 $bareDbgCount = 0
 $scanFiles = @($allCs)
 foreach ($f in $scanFiles) {
@@ -216,6 +218,58 @@ foreach ($f in $scanFiles) {
 }
 if ($bareDbgCount -eq 0) { Write-Host "    全库零裸 Debug.WriteLine" }
 else { Write-Host "    发现 $bareDbgCount 处裸 Debug.WriteLine" }
+
+# ---------------------------------------------------------------------------
+Write-Host "[9/9] 孤儿服务：services 零外部引用检测（wiring-baseline 棘轮，#459）..."
+# 接线闭环第一层（#459）：登记了身份但没有消费方的服务 = 接线缺口。
+# 判定口径：src + plugins 全库 .cs（排除 bin/obj、排除自身声明文件）零类名引用 → 孤儿。
+# 局限（有意）：只抓零引用真孤儿；「有服务间引用但无用户可达入口」的半接线（#431/#432 形态）
+# 机械不可判，归 docs/workflow.md「功能接线闭环」规范层。
+$wiringBaselineP = Join-Path $PSScriptRoot 'wiring-baseline.json'
+$orphanBase = @{}
+if (Test-Path $wiringBaselineP) {
+    $wb = (Read-Utf8 $wiringBaselineP) | ConvertFrom-Json
+    if ($wb.orphans) {
+        foreach ($p in $wb.orphans.PSObject.Properties) { $orphanBase[$p.Name] = $true }
+    }
+}
+$wireFiles = @()
+foreach ($b in @('src', 'plugins')) {
+    $wireFiles += @(Get-ChildItem -Path (Join-Path $Root $b) -Recurse -Include '*.cs' -File |
+        Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+}
+$svcNameList = @($svcReg)
+$alt = '(?:\b(?:' + (($svcNameList | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\b)'
+$rxSvc = [regex]$alt
+$hitFiles = @{}
+foreach ($f in $wireFiles) {
+    $rel = $f.FullName.Substring($Root.Length + 1).ToLower()
+    foreach ($m in $rxSvc.Matches((Read-Utf8 $f.FullName))) {
+        if (-not $hitFiles.ContainsKey($m.Value)) { $hitFiles[$m.Value] = New-Object 'System.Collections.Generic.HashSet[string]' }
+        [void]$hitFiles[$m.Value].Add($rel)
+    }
+}
+$newOrphanCount = 0; $baseOrphanCount = 0; $ratchetCount = 0
+foreach ($s in $reg.services) {
+    $n = $s.name
+    $ownRel = if ($s.file) { ($s.file -replace '/', '\').ToLower() } else { '' }
+    $hits = $hitFiles[$n]
+    $hasExternal = $false
+    if ($hits) {
+        foreach ($h in $hits) { if ($h -ne $ownRel -or $ownRel -eq '') { $hasExternal = $true; break } }
+    }
+    if (-not $hasExternal) {
+        if ($orphanBase.ContainsKey($n)) { $baseOrphanCount++ }
+        else {
+            $errors.Add("[孤儿服务] $n 登记后全库零外部引用——新增服务必须接线（UI 入口/MCP 工具/宿主生命周期消费），确属后台类则登记 tools/wiring-baseline.json 豁免")
+            $newOrphanCount++
+        }
+    } elseif ($orphanBase.ContainsKey($n)) {
+        Write-Host "    棘轮下降：$n 已有外部引用，可从 wiring-baseline.json 移除"
+        $ratchetCount++
+    }
+}
+Write-Host ("    服务 {0} 个 / 基线豁免仍在孤儿态 {1} / 新孤儿 {2} / 可下降 {3}" -f $svcNameList.Count, $baseOrphanCount, $newOrphanCount, $ratchetCount)
 
 # ---------------------------------------------------------------------------
 Write-Host ''
