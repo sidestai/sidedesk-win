@@ -14,6 +14,92 @@ namespace SideDesk.Services;
 /// </summary>
 public sealed partial class HttpServerService
 {
+    /// <summary>/test/* 总分发（#514 起多路由：lang / dsh）。生产（非 test-mode）一律 404。</summary>
+    private static async Task HandleTestRouteAsync(HttpListenerContext context, string method, string path)
+    {
+        switch (path)
+        {
+            case "/test/lang":
+                await HandleTestLangAsync(context, method);
+                return;
+            case "/test/dsh/sidecar":
+            case "/test/dsh/ai-button":
+            case "/test/dsh/lastoutcome":
+                await HandleTestDshAsync(context, method, path);
+                return;
+            default:
+                WriteJson(context.Response, 404, new JObject { ["error"] = $"unknown test endpoint: {path}" }.ToString());
+                return;
+        }
+    }
+
+    /// <summary>
+    /// DSH AI 按钮接管链路 E2E 驱动面（#514 场景 C——此前 SidecarState 未就绪分支只有单测、
+    /// E2E 无法构造）：真实应用进程里武装边车故障 / 触发接管 / 读回落点状态与提示计数。
+    /// </summary>
+    private static async Task HandleTestDshAsync(HttpListenerContext context, string method, string path)
+    {
+        var resp = context.Response;
+        if (!Framework.RuntimeMode.IsTestMode)
+        {
+            WriteJson(resp, 404, new JObject { ["error"] = "test endpoints only in test-mode" }.ToString());
+            return;
+        }
+
+        // GET /test/dsh/lastoutcome → { state, prompts }
+        if (method == "GET" && path == "/test/dsh/lastoutcome")
+        {
+            WriteJson(resp, 200, new JObject
+            {
+                ["state"] = Modules.DshAiChatLauncher.LastStateForTest,
+                ["prompts"] = Modules.DshAiChatLauncher.PromptCountForTest,
+            }.ToString());
+            return;
+        }
+
+        // POST /test/dsh/sidecar {"ready": false|true} → 武装/解除边车故障（产物路径指到不存在路径 → EnsureStartedAsync 快速失败）
+        if (method == "POST" && path == "/test/dsh/sidecar")
+        {
+            bool ready = true;
+            using (var reader = new StreamReader(context.Request.InputStream, context.Request.ContentEncoding ?? Encoding.UTF8))
+            {
+                try { ready = JObject.Parse(reader.ReadToEnd()).Value<bool?>("ready") ?? true; }
+                catch { /* 缺省 ready=true */ }
+            }
+            Modules.DshModuleService.ExePathProvider = ready
+                ? () => Modules.DshModuleService.ExePath
+                : () => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sidedesk-test", "no-such-DshSidecar.exe");
+            Modules.DshAiChatLauncher.ResetForTest();
+            WriteJson(resp, 200, new JObject { ["ready"] = ready }.ToString());
+            return;
+        }
+
+        // POST /test/dsh/ai-button {"mode":"dsh"} → 直接触发接管并等飞行任务落地（等价按钮点击的后端路径）
+        if (method == "POST" && path == "/test/dsh/ai-button")
+        {
+            string mode = "dsh";
+            using (var reader = new StreamReader(context.Request.InputStream, context.Request.ContentEncoding ?? Encoding.UTF8))
+            {
+                try { mode = JObject.Parse(reader.ReadToEnd()).Value<string>("mode") ?? mode; }
+                catch { }
+            }
+            if (!Modules.DshAiChatLauncher.TryTakeOver(mode))
+            {
+                WriteJson(resp, 400, new JObject { ["error"] = $"mode not taken over: {mode}" }.ToString());
+                return;
+            }
+            await (Modules.DshAiChatLauncher.LastFlightForTest ?? Task.CompletedTask);
+            WriteJson(resp, 200, new JObject
+            {
+                ["state"] = Modules.DshAiChatLauncher.LastStateForTest,
+                ["prompts"] = Modules.DshAiChatLauncher.PromptCountForTest,
+            }.ToString());
+            return;
+        }
+
+        WriteJson(resp, 405, new JObject { ["error"] = "method not allowed" }.ToString());
+    }
+
     /// <summary>语言切换 E2E：真实应用进程里驱动 Lang.Apply（#157 刷新链路的入口）。</summary>
     private static async Task HandleTestLangAsync(HttpListenerContext context, string method)
     {
