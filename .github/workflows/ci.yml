@@ -58,9 +58,19 @@ jobs:
           echo "global.json 要求 $(grep -o '"version":[^,]*' global.json | head -1)"
 
       - name: 构建 + 单测（Debug）
+        # ⚠️ 排除两个**类**（共 6 个用例），它们交给下面那档 Windows job 跑 ——
+        # 不是丢弃覆盖，是换台机器跑。原因（实测，非推测）：
+        #   ProcessReaperTests      —— 断言 Job Object 的 kill-on-close 已挂上；
+        #                              Wine 的 Job Object 语义不完整
+        #   WindowsFrozenFixtureTests —— 序列化往返后 `.Windows[0].EnabledTools[0]` 值被改写
+        #                              （试过 LC_ALL=en_US.UTF-8，不是区域设置问题）
+        # 这两个类里其余 4 个用例在 Wine 下是**通过**的，一起挪到 Windows 只为
+        # 让过滤条件保持在「类」这一级 —— 用带中文的用例全名做精确排除在 filter
+        # 字符串里太脆。
         run: |
           bash .github/scripts/run-wine.sh test SideDesk.slnx \
-            -c Debug --nologo --filter "Category!=Integration"
+            -c Debug --nologo \
+            --filter "Category!=Integration&FullyQualifiedName!~ProcessReaperTests&FullyQualifiedName!~WindowsFrozenFixtureTests"
 
       # 变更文件清单走 API（浅克隆下 git diff 不可靠）。原实现用两次 gh CLI 调用实测 19s
       # （进程冷启动 + 两趟往返）；github-script 跑在 node 里、单趟分页取全，且是一线 action。
@@ -128,8 +138,14 @@ jobs:
       - uses: actions/checkout@v7
 
       # 集成测试（--test-mode 真实进程，串行）
-      - name: 集成测试
-        run: dotnet test tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj -c Debug --nologo --filter "Category=Integration"
+      #
+      # 这里**额外**含两个在 Wine 下跑不了的类（见上面 build-test 档的说明）——
+      # 它们依赖 Wine 缺失的 Job Object 语义 / 与 Wine 下不同的序列化往返行为，
+      # 在真 Windows 上正常。放在这一档是为了不丢覆盖。
+      - name: 集成测试 + Wine 下跑不了的两类
+        run: |
+          dotnet test tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj -c Debug --nologo --filter "Category=Integration"
+          dotnet test tests/SideDesk.Tests/SideDesk.Tests.csproj -c Debug --nologo --filter "FullyQualifiedName~ProcessReaperTests|FullyQualifiedName~WindowsFrozenFixtureTests"
 
       # 收尾清扫（飞轮的 E2E 收尾环）：失败/崩溃路径也要回收残留（testhost 被 kill 时
       # Reaper 作业兜底，但脚本级双保险覆盖"作业生效前的历史残留"）。脚本永远 exit 0，
