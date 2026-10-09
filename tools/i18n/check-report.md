@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1844 |
-| en | 1844 |
-| de | 1844 |
-| es | 1844 |
-| fr | 1844 |
-| it | 1844 |
-| ja | 1844 |
-| ko | 1844 |
-| pl | 1844 |
-| pt-BR | 1844 |
-| ru | 1844 |
-| tr | 1844 |
-| zh-TW | 1844 |
-| keymap 语义键(唯一) | 1844 |
+| zh-CN | 1842 |
+| en | 1842 |
+| de | 1842 |
+| es | 1842 |
+| fr | 1842 |
+| it | 1842 |
+| ja | 1842 |
+| ko | 1842 |
+| pl | 1842 |
+| pt-BR | 1842 |
+| ru | 1842 |
+| tr | 1842 |
+| zh-TW | 1842 |
+| keymap 语义键(唯一) | 1842 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 132）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 130）
 
-### INFO（132）
+### INFO（130）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -134,9 +134,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.variableSets
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.variablesRegisteredByOther
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.voiceHotkeyDuplicate
-- [检查4] 词典键未被静态引用（可能动态拼接）: sticky.pinToDesktop
 - [检查4] 词典键未被静态引用（可能动态拼接）: sticky.switchToPreview
-- [检查4] 词典键未被静态引用（可能动态拼接）: sticky.unpinFromDesktop
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
