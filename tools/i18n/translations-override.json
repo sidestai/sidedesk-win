@@ -509,8 +509,7 @@
     "agent.task.cancel": "작업 취소",
     "cloudDrive.unauthorize": "인증 해제",
     "cloudDrive.unauthorizeHint": "로컬 토큰을 지우고 미인증 상태로 돌아갑니다",
-    "cloudDrive.unauthorizeConfirm": "로컬 토큰이 삭제되며 바이두 클라우드에 다시 접근하려면 재인증이 필요합니다. 해제할까요?",
-    "agent.chatAnswerTitle": "음성 질문 답변"
+    "cloudDrive.unauthorizeConfirm": "로컬 토큰이 삭제되며 바이두 클라우드에 다시 접근하려면 재인증이 필요합니다. 해제할까요?"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1022,8 +1021,7 @@
     "agent.task.cancel": "Görevi iptal et",
     "cloudDrive.unauthorize": "Yetkilendirmeyi kaldır",
     "cloudDrive.unauthorizeHint": "Yerel belirteci siler ve yetkilendirilmemiş duruma döner",
-    "cloudDrive.unauthorizeConfirm": "Yerel belirteç silinecek; Baidu Pan'a tekrar erişmek için yeniden yetkilendirme gerekecek. Şimdi kaldırılsın mı?",
-    "agent.chatAnswerTitle": "Sesli cevap"
+    "cloudDrive.unauthorizeConfirm": "Yerel belirteç silinecek; Baidu Pan'a tekrar erişmek için yeniden yetkilendirme gerekecek. Şimdi kaldırılsın mı?"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1535,8 +1533,7 @@
     "agent.task.cancel": "Aufgabe abbrechen",
     "cloudDrive.unauthorize": "Autorisierung widerrufen",
     "cloudDrive.unauthorizeHint": "Lokales Token löschen und zum nicht autorisierten Zustand zurückkehren",
-    "cloudDrive.unauthorizeConfirm": "Dadurch wird das lokale Token gelöscht; für den Zugriff auf Baidu Pan ist eine erneute Autorisierung nötig. Jetzt widerrufen?",
-    "agent.chatAnswerTitle": "Sprachantwort"
+    "cloudDrive.unauthorizeConfirm": "Dadurch wird das lokale Token gelöscht; für den Zugriff auf Baidu Pan ist eine erneute Autorisierung nötig. Jetzt widerrufen?"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2048,8 +2045,7 @@
     "agent.task.cancel": "Отменить задачу",
     "cloudDrive.unauthorize": "Отозвать авторизацию",
     "cloudDrive.unauthorizeHint": "Удаляет локальный токен и возвращает в состояние без авторизации",
-    "cloudDrive.unauthorizeConfirm": "Локальный токен будет удалён; для доступа к Baidu Pan потребуется повторная авторизация. Отозвать сейчас?",
-    "agent.chatAnswerTitle": "Голосовой ответ"
+    "cloudDrive.unauthorizeConfirm": "Локальный токен будет удалён; для доступа к Baidu Pan потребуется повторная авторизация. Отозвать сейчас?"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2561,8 +2557,7 @@
     "agent.task.cancel": "Annulla attività",
     "cloudDrive.unauthorize": "Revoca autorizzazione",
     "cloudDrive.unauthorizeHint": "Cancella il token locale e torna allo stato non autorizzato",
-    "cloudDrive.unauthorizeConfirm": "Il token locale verrà cancellato; dovrai autorizzare di nuovo per accedere a Baidu Pan. Revocare ora?",
-    "agent.chatAnswerTitle": "Risposta vocale"
+    "cloudDrive.unauthorizeConfirm": "Il token locale verrà cancellato; dovrai autorizzare di nuovo per accedere a Baidu Pan. Revocare ora?"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3073,8 +3068,7 @@
     "agent.task.cancel": "取消任務",
     "cloudDrive.unauthorize": "解除授權",
     "cloudDrive.unauthorizeHint": "清除本地授權權杖，回未授權狀態",
-    "cloudDrive.unauthorizeConfirm": "解除後將清除本地授權權杖，重新存取百度網盤需再次授權。確定解除？",
-    "agent.chatAnswerTitle": "語音問答回答"
+    "cloudDrive.unauthorizeConfirm": "解除後將清除本地授權權杖，重新存取百度網盤需再次授權。確定解除？"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3586,8 +3580,7 @@
     "agent.task.cancel": "タスクをキャンセル",
     "cloudDrive.unauthorize": "認可を解除",
     "cloudDrive.unauthorizeHint": "ローカルトークンを消去し未認可状態に戻します",
-    "cloudDrive.unauthorizeConfirm": "ローカルトークンが消去され、百度ネットディスクへの再アクセスには再認可が必要です。解除しますか？",
-    "agent.chatAnswerTitle": "音声質問の回答"
+    "cloudDrive.unauthorizeConfirm": "ローカルトークンが消去され、百度ネットディスクへの再アクセスには再認可が必要です。解除しますか？"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4099,8 +4092,7 @@
     "agent.task.cancel": "Cancelar tarefa",
     "cloudDrive.unauthorize": "Revogar autorização",
     "cloudDrive.unauthorizeHint": "Apaga o token local e volta ao estado não autorizado",
-    "cloudDrive.unauthorizeConfirm": "O token local será apagado; será necessário autorizar novamente para acessar o Baidu Pan. Revogar agora?",
-    "agent.chatAnswerTitle": "Resposta por voz"
+    "cloudDrive.unauthorizeConfirm": "O token local será apagado; será necessário autorizar novamente para acessar o Baidu Pan. Revogar agora?"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4612,8 +4604,7 @@
     "agent.task.cancel": "Annuler la tâche",
     "cloudDrive.unauthorize": "Révoquer l'autorisation",
     "cloudDrive.unauthorizeHint": "Efface le jeton local et revient à l'état non autorisé",
-    "cloudDrive.unauthorizeConfirm": "Le jeton local sera effacé ; une nouvelle autorisation sera nécessaire pour accéder à Baidu Pan. Révoquer maintenant ?",
-    "agent.chatAnswerTitle": "Réponse vocale"
+    "cloudDrive.unauthorizeConfirm": "Le jeton local sera effacé ; une nouvelle autorisation sera nécessaire pour accéder à Baidu Pan. Révoquer maintenant ?"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5125,8 +5116,7 @@
     "agent.task.cancel": "Cancelar tarea",
     "cloudDrive.unauthorize": "Revocar autorización",
     "cloudDrive.unauthorizeHint": "Borra el token local y vuelve al estado no autorizado",
-    "cloudDrive.unauthorizeConfirm": "Se borrará el token local; tendrás que autorizar de nuevo para acceder a Baidu Pan. ¿Revocar ahora?",
-    "agent.chatAnswerTitle": "Respuesta de voz"
+    "cloudDrive.unauthorizeConfirm": "Se borrará el token local; tendrás que autorizar de nuevo para acceder a Baidu Pan. ¿Revocar ahora?"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5638,8 +5628,7 @@
     "agent.task.cancel": "Anuluj zadanie",
     "cloudDrive.unauthorize": "Cofnij autoryzację",
     "cloudDrive.unauthorizeHint": "Usuwa lokalny token i wraca do stanu nieautoryzowanego",
-    "cloudDrive.unauthorizeConfirm": "Lokalny token zostanie usunięty; aby ponownie korzystać z Baidu Pan, konieczna będzie ponowna autoryzacja. Cofnąć teraz?",
-    "agent.chatAnswerTitle": "Odpowiedź głosowa"
+    "cloudDrive.unauthorizeConfirm": "Lokalny token zostanie usunięty; aby ponownie korzystać z Baidu Pan, konieczna będzie ponowna autoryzacja. Cofnąć teraz?"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }
