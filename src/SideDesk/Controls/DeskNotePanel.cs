@@ -256,25 +256,9 @@ namespace SideDesk.Controls
             DockPanel.SetDock(closeButton, Dock.Right);
             titleBar.Children.Add(closeButton);
 
-            _modeButton = new Button
-            {
-                Content = Framework.Lang.T("sticky.switchToEdit"),
-                Height = 24,
-                Padding = new Thickness(10, 0, 10, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0),
-                Style = Application.Current?.TryFindResource(GhostButtonStyleKey) as Style,
-                Cursor = Cursors.Hand,
-                Visibility = Visibility.Collapsed,
-                ToolTip = Framework.Lang.T("sticky.switchToEdit")
-            };
-            _modeButton.Click += (s, e) =>
-            {
-                if (_previewVisible) SwitchToEdit();
-                else ShowPreview();
-            };
-            DockPanel.SetDock(_modeButton, Dock.Right);
-            titleBar.Children.Add(_modeButton);
+            titleBar.Children.Add(BuildMaximizeButton(closeTemplate, dialog));   // #461：构造在 TitleBar 分片
+
+            titleBar.Children.Add(BuildModeButton());
 
             titleBar.MouseLeftButtonDown += (s, e) =>
             {

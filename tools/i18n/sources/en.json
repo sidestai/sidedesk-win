@@ -1832,5 +1832,11 @@
   "全部隐藏卡片外框": "Hide all card frames",
   "网关模型加载中…": "Loading gateway models…",
   "网关模型列表获取失败，展示上次结果": "Failed to fetch gateway model list, showing last result",
+  "notes.maximize": "Maximize",
+  "notes.restore": "Restore",
+  "agent.task.cancel": "Cancel task",
+  "cloudDrive.unauthorize": "Revoke authorization",
+  "cloudDrive.unauthorizeHint": "Clear the local token and return to unauthorized state",
+  "cloudDrive.unauthorizeConfirm": "This clears the local token; you will need to authorize again to access Baidu Pan. Revoke now?",
   "clipboard.clearHistory": "Clear history"
 }
