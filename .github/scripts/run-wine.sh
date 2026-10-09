@@ -14,7 +14,7 @@
 # **不适用** `Category=Integration` —— 那批要真 WPF 运行时语义（Dispatcher/STA/
 # 绑定/全局键盘钩子），Wine 下 118/143，故单独放在 Windows 自托管 job。
 #
-# ── 四个必须保留的细节（少一个都会以极难反查的方式失败）──────────────
+# ── 五个必须保留的细节（少一个都会以极难反查的方式失败）──────────────
 # 1. **必须在 pty 下运行**：PowerShell 的 ConsoleHost 需要控制台。纯管道下
 #    `ConsoleHost.CreateSingletonInstance()` 抛 HostException、被 PowerShell 自己
 #    catch 掉，随后解引用 null → FailFast；症状是「侧车子进程莫名 Exited」。
@@ -40,6 +40,33 @@ DOTNET_LOG="${CI_DOTNET_LOG:-/tmp/wine-ci-dotnet.log}"
 [ -d "$WINEPREFIX/drive_c" ] || { echo "::error::找不到 Wine prefix：$WINEPREFIX"; exit 1; }
 [ $# -ge 1 ] || { echo "用法: $0 <dotnet 子命令与参数…>"; exit 2; }
 
+# ── 细节 5：必须有显示，否则用 Xvfb 兜底 ─────────────────────────────
+# Wine 拿不到显示驱动时，**创建窗口**会直接失败：
+#     err:winediag:nodrv_CreateWindow Application tried to create a window,
+#     but no driver could be loaded.
+# 后果不是「某个测试红」而是**成片红、且 testhost 可能被一起打崩** ——
+# 实测 CI 上测试跑到 351 个就「测试主机进程崩溃」，
+# 本地清掉 DISPLAY 复现出 91 个失败（全是需要建窗口的 WPF 用例）。
+# 本机桌面会话里 DISPLAY=:0 是在的，所以本地看不出问题；runner 是 systemd
+# 系统服务，没有 DISPLAY。故用 Xvfb 起一块虚拟显示，CI 因此不依赖
+# 「当前是否有人登录着桌面」。
+XVFB_PID=""
+if [ -z "${DISPLAY:-}" ]; then
+  for d in 99 98 97 96 95; do
+    if [ ! -e "/tmp/.X11-unix/X$d" ]; then
+      Xvfb ":$d" -screen 0 1920x1080x24 -nolisten tcp >/dev/null 2>&1 &
+      XVFB_PID=$!
+      export DISPLAY=":$d"
+      sleep 1
+      echo "没有现成的 DISPLAY —— 已用 Xvfb 起虚拟显示 :$d（pid $XVFB_PID）"
+      break
+    fi
+  done
+  [ -n "$XVFB_PID" ] || { echo "::error::无法启动 Xvfb（:95~:99 都被占用？）"; exit 1; }
+fi
+cleanup() { [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true; }
+trap 'rm -f "${inner:-}"; cleanup' EXIT
+
 REPO_WIN="Z:$(printf '%s' "$REPO_DIR" | tr '/' '\\')"
 NUGET_WIN="Z:$(printf '%s' "$NUGET_HOST_DIR" | tr '/' '\\')"
 
@@ -52,7 +79,7 @@ for a in "$@"; do
   esac
 done
 
-inner=$(mktemp); trap 'rm -f "$inner"' EXIT
+inner=$(mktemp)   # 清理由上面的 cleanup trap 统一负责（含 Xvfb）
 {
   echo '#!/usr/bin/env bash'
   echo "export WINEPREFIX='$WINEPREFIX'"
