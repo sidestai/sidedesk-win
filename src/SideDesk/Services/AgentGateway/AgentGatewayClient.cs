@@ -164,6 +164,29 @@ public static partial class AgentGatewayClient
         return (task, env, chat);
     }
 
+    /// <summary>最近一次 /dispatch 的分类来源摘要（#432 诊断面）：如 "jev(conf=0.82,jev)"。</summary>
+    public static string? LastClassify { get; private set; }
+
+    /// <summary>最近一次 /dispatch 实际入段的键清单（逗号分隔，#432 诊断面）。</summary>
+    public static string? LastSections { get; private set; }
+
+    /// <summary>网关 LLM 调用观测（#432）：GET /llm-calls?n= → 原始 JSON（含提供商/用量/延迟）。
+    /// 仅做客户端封装，UI 呈现留待诊断页（issue 明示「至少先接进 C# 客户端」）。</summary>
+    public static async Task<string?> FetchLlmCallsAsync(int n = 20, CancellationToken ct = default)
+    {
+        try
+        {
+            using var resp = await Http.GetAsync($"/llm-calls?n={n}", ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("AgentGateway", $"[#432] 拉取 llm-calls 失败: {ex.Message}");
+            return null;
+        }
+    }
+
     private static async Task<bool> HealthAsync(int timeoutMs = 600)
     {
         try
@@ -300,6 +323,17 @@ public static partial class AgentGatewayClient
                         d.GetProperty("agentId").GetString() ?? "",
                         d.GetProperty("displayName").GetString() ?? "",
                         d.GetProperty("channelKind").GetString() ?? "");
+                // #432：classify/sections 此前被整体丢弃（与 #69 可观测意图脱节）——留存供诊断面消费并入日志
+                if (root.TryGetProperty("classify", out var cls) && cls.ValueKind == JsonValueKind.Object)
+                {
+                    var src = cls.TryGetProperty("source", out var sv) ? sv.GetString() ?? "?" : "?";
+                    var conf = cls.TryGetProperty("confidence", out var cv) && cv.TryGetDouble(out var cd) ? cd.ToString("0.00") : "?";
+                    var gated = cls.TryGetProperty("jevGated", out var gv) && gv.ValueKind == JsonValueKind.True;
+                    LastClassify = $"{src}(conf={conf}{(gated ? ",jev" : "")})";
+                }
+                if (root.TryGetProperty("sections", out var secs) && secs.ValueKind == JsonValueKind.Array)
+                    LastSections = string.Join(",", secs.EnumerateArray().Select(x => x.GetString()));
+                Framework.RuntimeLog.Info("AgentGateway", $"dispatch: mode={mode} classify={LastClassify ?? "-"} sections=[{LastSections ?? ""}]");
             }
             // 普通听写（#80 三分类）：不订阅、不通知——宿主拿到 "paste" 后照常粘贴/复制
             if (mode == "paste") return "paste";
@@ -324,6 +358,7 @@ public static partial class AgentGatewayClient
 
             // SSE 订阅：帧前缀与事件 kind 名单都来自 GatewayContract（TS 侧生成，ADR-0013）
             AgentEvent? terminal = null;   // 终态记账（ADR-0018 缺口②/§7）
+            string? endPayload = null;     // 终帧 event:end 的 result JSON（chat 答案全文，#431）
             using var sse = await Http.GetAsync($"/jobs/{jobId}", HttpCompletionOption.ResponseHeadersRead, ct);
             using var stream = await sse.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -339,6 +374,7 @@ public static partial class AgentGatewayClient
                 {
                     var e = JsonDocument.Parse(payload).RootElement;
                     var kind = e.TryGetProperty("kind", out var k) ? k.GetString() : null;
+                    if (kind == null) endPayload = payload;   // 终帧 result 无 kind（#431：此前被丢弃）
                     if (kind != null && GatewayContract.AgentEventKinds.Contains(kind))
                         ev = new AgentEvent(kind,
                             e.TryGetProperty("arg", out var a) ? a.GetString() : null,
@@ -350,6 +386,21 @@ public static partial class AgentGatewayClient
                 onEvent?.Invoke(ev);
                 NotifyEvent(ev, jobId);
                 if (ev.Kind is "done" or "failed" or "cancelled") terminal = ev;
+            }
+
+            // chat 答案可见面（#431）：语音提问经分类链走 LLM 后，答案全文在终帧 result——
+            // 此前只报「任务完成 (Xs)」，用户永远看不到答案。此处接进通知正文（截长防刷屏）。
+            if (terminal?.Kind == "done" && mode == "chat" && endPayload != null)
+            {
+                try
+                {
+                    var r = JsonDocument.Parse(endPayload).RootElement;
+                    if (r.TryGetProperty("ok", out var okEl) && okEl.GetBoolean()
+                        && r.TryGetProperty("result", out var ansEl) && ansEl.GetString() is { Length: > 0 } answer)
+                        NotifyBody(Framework.Lang.T("agent.chatAnswerTitle"),
+                            answer.Length > 300 ? answer[..300] + "…" : answer);
+                }
+                catch { } // 静默: 终帧非预期形状时答案缺位但不影响任务记账（done 通知已发，同 Notify 容错口径）
             }
 
             // 终态记账（ADR-0018 缺口②/§7 收口）：未达终态 = 边车半路死亡/流被掐 ——
@@ -465,6 +516,21 @@ public static partial class AgentGatewayClient
             });
         }
         catch { /* 通知层异常不影响任务执行 */ }
+    }
+
+    /// <summary>带正文通知（chat 答案可见面，#431）：Title+Body 双行，Timeout 同 route/task 档。</summary>
+    private static void NotifyBody(string title, string body)
+    {
+        try
+        {
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(new Models.NotificationPayload
+            {
+                Title = title,
+                Body = body,
+                Timeout = 15,
+            });
+        }
+        catch { } // 静默: 通知层异常不影响任务执行（与 Notify 同款容错，#431）
     }
 
     /// <summary>取消一次性任务（#435）：DELETE /jobs/:id → 边车中止通道子进程并推 cancelled 终帧。</summary>

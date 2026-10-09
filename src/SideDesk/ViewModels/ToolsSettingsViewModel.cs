@@ -33,13 +33,16 @@ public interface IToolsSettingsSeam
     (bool Enabled, bool Running, int Port) HttpServerStatus { get; }
 
     /// <summary>诊断区当前状态：(日志级别, 是否记录键盘事件)</summary>
-    (string Level, bool KeyboardLog) Diagnostics { get; }
+    (string Level, bool KeyboardLog, bool HttpLog) Diagnostics { get; }
 
     /// <summary>落盘日志级别并立即生效（环境变量优先），返回「实际生效级别」</summary>
     string ApplyLogLevel(string level);
 
     /// <summary>键盘事件日志开关（只写设置，由 KeyboardHookService 落盘前读取）</summary>
     void SetKeyboardLog(bool enabled);
+
+    /// <summary>网络请求日志开关（http.log 总开关，默认开）</summary>
+    void SetHttpLog(bool enabled);
 
     /// <summary>打开日志目录</summary>
     void OpenLogFolder();
@@ -180,8 +183,17 @@ internal sealed class ToolsSettingsSeam : IToolsSettingsSeam
         }
     }
 
-    public (string Level, bool KeyboardLog) Diagnostics
-        => (RuntimeLog.ParseLevel(Settings.LogLevel).ToString(), Settings.KeyboardLogEnabled);
+    public (string Level, bool KeyboardLog, bool HttpLog) Diagnostics
+        => (RuntimeLog.ParseLevel(Settings.LogLevel).ToString(), Settings.KeyboardLogEnabled, Settings.HttpLogEnabled);
+
+    public void SetHttpLog(bool enabled)
+    {
+        if (Settings.HttpLogEnabled == enabled) return;
+        Settings.HttpLogEnabled = enabled;
+        Settings.Save();
+        Services.HttpLog.Enabled = Framework.RuntimeMode.IsDev || enabled;   // 与启动装配同式：开发模式强制开（App.xaml.cs）
+        RuntimeLog.Info("Diagnostics", $"网络请求日志（http.log）已{(enabled ? "开启" : "关闭")}");
+    }
 
     public string ApplyLogLevel(string level)
     {
@@ -230,6 +242,7 @@ public sealed class ToolsSettingsViewModel : ViewModelBase
         ApplyHttpPortCommand = new RelayCommand(ApplyHttpPort);
         ExportDiagnosticsCommand = new AsyncRelayCommand(ExportDiagnosticsAsync);
         OpenLogFolderCommand = new RelayCommand(OpenLogFolder);
+        OpenWsClientsCommand = new RelayCommand(() => OpenWsClientsRequested?.Invoke());
         OpenTitleLockPickerCommand = new RelayCommand(() => OpenTitleLockPicker?.Invoke());
 
         Load();
@@ -373,6 +386,18 @@ public sealed class ToolsSettingsViewModel : ViewModelBase
         }
     }
 
+    private bool _httpLogEnabled;
+    /// <summary>网络请求日志（http.log；此前默认开启但无 UI 可关，#439 补齐）</summary>
+    public bool HttpLogEnabled
+    {
+        get => _httpLogEnabled;
+        set
+        {
+            if (!SetProperty(ref _httpLogEnabled, value) || _suppress) return;
+            _seam.SetHttpLog(value);
+        }
+    }
+
     private string _diagnosticsStatusText = "";
     /// <summary>诊断区状态行（导出结果 / 失败原因 / 日志级别已生效）</summary>
     public string DiagnosticsStatusText
@@ -394,6 +419,11 @@ public sealed class ToolsSettingsViewModel : ViewModelBase
 
     /// <summary>打开日志目录</summary>
     public RelayCommand OpenLogFolderCommand { get; }
+
+    /// <summary>打开 WebSocket 客户端查看窗（接线在 ToolsSettingsPage 代码后置，#440）</summary>
+    public RelayCommand OpenWsClientsCommand { get; }
+
+    public Action? OpenWsClientsRequested;
 
     /// <summary>打开日志目录（目录不存在则先建，避免点了没反应）</summary>
     public void OpenLogFolder()
@@ -449,9 +479,10 @@ public sealed class ToolsSettingsViewModel : ViewModelBase
             UsageStatsEnabled = _seam.UsageStatsEnabled;
             AutoStartEnabled = _seam.AutoStartEnabled;
 
-            var (level, keyboardLog) = _seam.Diagnostics;
+            var (level, keyboardLog, httpLog) = _seam.Diagnostics;
             LogLevel = NormalizeLevel(level);
             KeyboardLogEnabled = keyboardLog;
+            HttpLogEnabled = httpLog;
         }
         finally
         {
