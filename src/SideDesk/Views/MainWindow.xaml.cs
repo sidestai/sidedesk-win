@@ -39,7 +39,6 @@ namespace SideDesk
         internal WindowConfigManager? ConfigManager => _configManager;
         internal DockWindowState? DockState => _dockState;
 
-
         public MainWindow(DockEdge side, int monitorIndex)
         {
             InitializeComponent();
@@ -284,24 +283,13 @@ namespace SideDesk
             ApplyAccountHeader(accountMenu);
         }
 
-        /// <summary>标题栏右键菜单展开：账户项 Header 动态化（#468——三入口统一：已登录显账户名，未登录显「登录」）。</summary>
-        private void TitleContextMenu_Opened(object sender, RoutedEventArgs e)
-        {
-            if (sender is ContextMenu menu && menu.Items.Contains(titleAccountMenu))
-                ApplyAccountHeader(titleAccountMenu);
-        }
+        /// <summary>标题栏右键菜单展开：账户项 Header 动态化（#468）。</summary>
+        private void TitleContextMenu_Opened(object sender, RoutedEventArgs e) => ApplyAccountHeader(titleAccountMenu);
 
-        /// <summary>账户项 Header 统一刷新：已登录（在线且持有 Token）显账户名（无昵称回落「账户」），否则「登录」。</summary>
-        private void ApplyAccountHeader(MenuItem item)
-        {
-            var app = (App)Application.Current;
-            bool loggedIn = !string.IsNullOrEmpty(app.AppSettings.AccountToken) && !App.AccountOffline;
-            item.Header = loggedIn
-                ? (string.IsNullOrWhiteSpace(app.AppSettings.AccountName)
-                    ? Framework.Lang.T("common.account")
-                    : app.AppSettings.AccountName!)
-                : Framework.Lang.T("common.logIn");
-        }
+        /// <summary>账户项 Header 统一口径：已登录显账户名（无昵称回落「账户」），未登录/掉线显「登录」。</summary>
+        private void ApplyAccountHeader(MenuItem item) => item.Header = AccountActive
+            ? (string.IsNullOrWhiteSpace(AccountName) ? Framework.Lang.T("common.account") : AccountName!)
+            : Framework.Lang.T("common.logIn");
 
         /// <summary>
         /// "工具"子菜单展开时动态填充：与底部右键菜单共用同一份工具列表（NativeModePanel.PopulateToolsMenu）
@@ -468,31 +456,29 @@ namespace SideDesk
             ((App)Application.Current).CloseAll();
         }
 
-
         #region 布局切换菜单
+
+        /// <summary>登录态三入口统一口径：在线且持有 Token；掉线按未登录处理（与设置-账户页一致）。</summary>
+        private bool AccountActive => !string.IsNullOrEmpty(AccountToken) && !App.AccountOffline;
+
+        private string? AccountToken => ((App)Application.Current).AppSettings.AccountToken;
+
+        private string? AccountName => ((App)Application.Current).AppSettings.AccountName;
 
         /// <summary>登录入口：统一走 App.StartLoginAsync（默认弹出 WebView2 内嵌登录窗；OAuth2 浏览器登录由窗内“用浏览器打开”触发）。
         /// 核心持久化由入口内部完成，这里仅在成功后拉取昵称/头像供账户项显示。</summary>
-        private void OpenLoginWindow()
+        private void OpenLoginWindow() => _ = ((App)Application.Current).StartLoginAsync(() =>
         {
-            var app = (App)Application.Current;
-            _ = app.StartLoginAsync(() =>
-            {
-                if (!string.IsNullOrEmpty(app.AppSettings.AccountToken))
-                    _ = app.FetchAndSaveUserInfoAsync(app.AppSettings.AccountToken!); // 拉取昵称/头像，供账户项显示
-            });
-        }
+            var token = AccountToken;
+            if (!string.IsNullOrEmpty(token))
+                _ = ((App)Application.Current).FetchAndSaveUserInfoAsync(token); // 拉取昵称/头像，供账户项显示
+        });
 
-        /// <summary>更多菜单“账户/登录”项：未登录或掉线弹登录窗；已登录（在线且持有 Token）进入设置-账户页。</summary>
+        /// <summary>“账户/登录”项（三入口统一，#468）：未登录/掉线弹登录窗；已登录进设置-账户页。</summary>
         private void AccountMenu_Click(object sender, RoutedEventArgs e)
         {
-            var app = (App)Application.Current;
-            // 与 MoreMenu_Opened 的账户项口径一致：掉线时按未登录处理，点击重新登录
-            bool loggedIn = !string.IsNullOrEmpty(app.AppSettings.AccountToken) && !App.AccountOffline;
-            if (!loggedIn)
-                OpenLoginWindow();             // 未登录/掉线：弹出登录窗口
-            else
-                OpenSettingsWindow("account"); // 已登录：打开设置并定位到账户页
+            if (AccountActive) OpenSettingsWindow("account");
+            else OpenLoginWindow();
         }
 
         private void Layout_Left(object sender, RoutedEventArgs e)
