@@ -5170,6 +5170,24 @@ namespace SideDesk.Controls
 
         #region 事件处理
 
+        /// <summary>浮动上下文「问AI」入口（#475 实例合一）：复用侧栏 AI 按钮的同一 _aiChatDialog，
+        /// 消除 _fcAiDialog 与 _aiChatDialog 双实例并存（状态不共享、Agent 会话各自建的根因）。</summary>
+        internal void ShowAiChatFromFloatingContext(string content)
+        {
+            try
+            {
+                if (_aiChatDialog == null)
+                    _aiChatDialog = new AIChatDialog();
+                if (_aiChatDialog.IsOpen) { _ = _aiChatDialog.SubmitText(content); return; }
+                if (_mainWindow != null)
+                    _aiChatDialog.Show(_mainWindow, _mainWindow.GetFlyoutLeft(500), _mainWindow.Top, 400, _mainWindow.Height, content);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[FloatingContext] Ask AI failed: {ex.Message}");
+            }
+        }
+
         private void AIChatButton_Click(object sender, RoutedEventArgs e)
         {
             var app = (App)Application.Current;
