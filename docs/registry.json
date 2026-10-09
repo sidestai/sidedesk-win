@@ -268,7 +268,7 @@
     {
       "name": "PanelWidth",
       "file": "src/SideDesk/Settings.cs",
-      "summary": "",
+      "summary": "旧版单宽度配置：仅迁移回填 Left/RightPanelWidth，无其它读写（#441）",
       "docRef": ""
     },
     {
@@ -327,12 +327,6 @@
     },
     {
       "name": "ThemeMode",
-      "file": "src/SideDesk/Settings.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
-      "name": "ThemeName",
       "file": "src/SideDesk/Settings.cs",
       "summary": "",
       "docRef": ""
