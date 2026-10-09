@@ -43,36 +43,51 @@ env:
 
 jobs:
   # ---- 从 build.yml 并入（#427）：可发布性验证 + 主干产物 ----
+  # 迁至 Linux 节点（#506）：编译验证 + zip 产物 + 上传，零 Windows 运行时依赖；
+  # 交叉编译已由探针验证（EnableWindowsTargeting，129M 完整产物）。Windows 双节点
+  # 由此解放给 build-test/gates/close-issues（真正需要 Windows 运行时的作业）。
   build:
-    runs-on: [self-hosted, Windows, win-ci]
+    runs-on: [self-hosted, Linux]
     timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh   # 覆盖工作流级 Windows PS 5.1 模板（Linux 节点用 pwsh）
     steps:
-      # 出口自选（#115）：直连 vs 代理赛马，谁通写入 GITHUB_ENV
-      - name: 出口自选（直连 vs 代理赛马）
+      # 出口自选（#115）：Linux 版——先测直连（腾讯云节点通常直通），失败再试代理。
+      # 直连优先，避免 Windows 版硬编码本地代理地址在 Linux 上无效。
+      - name: 出口自选（直连优先，失败再试代理）
         if: runner.environment == 'self-hosted'
         run: |
           $ErrorActionPreference = 'Continue'
           $url = 'https://github.com/octocat/Hello-World.git'
           function Test-GitRoute([string]$label, [string]$proxyArg) {
-            Remove-Item "$env:TEMP\egress-err.txt" -ErrorAction SilentlyContinue
-            if ($proxyArg) {
-              $p = Start-Process git -ArgumentList '-c', "http.proxy=$proxyArg", 'ls-remote', $url, 'HEAD' -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
-            } else {
-              $p = Start-Process git -ArgumentList '-c', 'http.proxy=', 'ls-remote', $url, 'HEAD' -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\egress-out.txt" -RedirectStandardError "$env:TEMP\egress-err.txt"
-            }
+            $tmpOut = Join-Path $env:RUNNER_TEMP 'egress-out.txt'
+            $tmpErr = Join-Path $env:RUNNER_TEMP 'egress-err.txt'
+            Remove-Item $tmpOut, $tmpErr -ErrorAction SilentlyContinue
+            $gitArgs = @('-c', "http.proxy=$proxyArg", 'ls-remote', $url, 'HEAD')
+            $p = Start-Process git -ArgumentList $gitArgs -NoNewWindow -PassThru -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr
             if (-not $p.WaitForExit(15000)) { try { $p.Kill() } catch { }; return $false }
-            $ok = (Test-Path "$env:TEMP\egress-out.txt") -and ((Get-Item "$env:TEMP\egress-out.txt").Length -gt 0)
+            $ok = (Test-Path $tmpOut) -and ((Get-Item $tmpOut).Length -gt 0)
             Write-Host "  $label => $(if ($ok) { '通' } else { '失败' })"
             return $ok
           }
-          $proxyOk = Test-GitRoute 'git 经代理' 'http://127.0.0.1:10800'
           $directOk = Test-GitRoute 'git 直连' ''
-          if ($proxyOk) {
-            "HTTPS_PROXY=$env:RUNNER_HTTPS_PROXY" >> $env:GITHUB_ENV; "HTTP_PROXY=$env:RUNNER_HTTPS_PROXY" >> $env:GITHUB_ENV; "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
-          } elseif ($directOk) {
-            "HTTPS_PROXY=" >> $env:GITHUB_ENV; "HTTP_PROXY=" >> $env:GITHUB_ENV; "NO_PROXY=localhost,127.0.0.1,::1" >> $env:GITHUB_ENV
+          if ($directOk) {
+            "HTTPS_PROXY=" >> $env:GITHUB_ENV; "HTTP_PROXY=" >> $env:GITHUB_ENV
           } else {
-            Write-Host '::error::直连与代理均不通'; exit 1
+            $proxyUrl = $env:RUNNER_HTTPS_PROXY
+            if ($proxyUrl) {
+              $proxyOk = Test-GitRoute 'git 经代理' $proxyUrl
+              if ($proxyOk) {
+                "HTTPS_PROXY=$proxyUrl" >> $env:GITHUB_ENV; "HTTP_PROXY=$proxyUrl" >> $env:GITHUB_ENV
+              } else {
+                Write-Host '::error::git 直连与代理均不通——本机网络完全离线'
+                exit 1
+              }
+            } else {
+              Write-Host '::error::git 直连不通且未配置 RUNNER_HTTPS_PROXY'
+              exit 1
+            }
           }
 
       - uses: actions/checkout@v7
@@ -83,13 +98,13 @@ jobs:
 
       - name: Restore
         run: |
-          $params = @($env:PROJECT); if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
+          $params = @($env:PROJECT, '-p:EnableWindowsTargeting=true'); if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
           dotnet restore @params; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish
         run: |
           Remove-Item publish -Recurse -Force -ErrorAction SilentlyContinue
-          $params = @($env:PROJECT, '-c', $env:CONFIGURATION, '-o', 'publish', '--no-restore')
+          $params = @($env:PROJECT, '-c', $env:CONFIGURATION, '-o', 'publish', '--no-restore', '-p:EnableWindowsTargeting=true')
           if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64', '--self-contained', 'true') }
           dotnet publish @params; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -101,14 +116,54 @@ jobs:
           if (-not (Test-Path "$name.zip") -or (Get-Item "$name.zip").Length -eq 0) { Write-Host '::error::打包产物为空'; exit 1 }
           "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
 
+      # 出口抖动吸收（#488/#492）：upload-artifact 的 CreateArtifact 内部调用不带重试，
+      # ECONNRESET 一次即红且连坐 pr-merge 的清零通知。三道上传 + continue-on-error
+      # （#492 实测：if:failure() 的重试即使成功也洗不掉 job 红，必须 continue-on-error），
+      # 三道全败由末尾判定步骤显式红灯——持久出口故障可见，秒级抖动被吸收。
       - name: Upload artifact
+        id: upload1
         if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARCHIVE_NAME }}
           path: ${{ env.ARCHIVE_NAME }}.zip
           if-no-files-found: error
           retention-days: 1
+
+      - name: Upload artifact（重试 1）
+        id: upload2
+        if: steps.upload1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload artifact（重试 2）
+        id: upload3
+        if: steps.upload1.outcome == 'failure' && steps.upload2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      # 判定：upload1 被跳过（非 dev/main）或任一道成功 → 本步跳过、job 绿；
+      # 三道全败 → 显式红灯（出口持续故障非秒级抖动，须人工排查出口/代理）
+      - name: 上传最终判定（三道全败才红）
+        if: >-
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+          steps.upload1.outcome != 'success' &&
+          steps.upload2.outcome != 'success' &&
+          steps.upload3.outcome != 'success'
+        run: |
+          Write-Host '::error::产物上传三道均失败——出口持续故障（非秒级抖动），排查出口/代理后重跑'
+          exit 1
 
   build-test:
     runs-on: [self-hosted, Windows, win-ci]
@@ -140,26 +195,37 @@ jobs:
 
       # 变更文件清单走 API（浅克隆下 git diff 不可靠）。原实现用两次 gh CLI 调用实测 19s
       # （进程冷启动 + 两趟往返）；github-script 跑在 node 里、单趟分页取全，且是一线 action。
+      # API 调用带重试（#484：出口秒级抖动一次即红，TLS 断开属可吸收瞬态）。
       - name: 检测代码变更（src/tests 是否有改动）
         id: code
         uses: actions/github-script@v9
         with:
           script: |
             const names = []
+            async function withRetry(label, fn, attempts = 3) {
+              for (let i = 1; ; i++) {
+                try { return await fn() }
+                catch (e) {
+                  if (i >= attempts) throw e
+                  core.info(`${label} 第 ${i}/${attempts} 次失败（${e}），${3 * i}s 后重试`)
+                  await new Promise(r => setTimeout(r, 3000 * i))
+                }
+              }
+            }
             if (context.eventName === 'pull_request') {
-              const files = await github.paginate(github.rest.pulls.listFiles, {
+              const files = await withRetry('列出 PR 文件', () => github.paginate(github.rest.pulls.listFiles, {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 pull_number: context.issue.number,
                 per_page: 100,
-              })
+              }))
               for (const f of files) names.push(f.filename)
             } else {
-              const res = await github.rest.repos.getCommit({
+              const res = await withRetry('取提交文件清单', () => github.rest.repos.getCommit({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 ref: context.sha,
-              })
+              }))
               for (const f of res.data.files ?? []) names.push(f.filename)
             }
             const hasCode = names.some(n => /^(src|tests)\//.test(n))

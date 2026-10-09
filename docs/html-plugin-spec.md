@@ -18,7 +18,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 
 1. **manifest 声明**：`plugin.json` ↔ `manifest.json`。安装、启用、版本、入口全部由 manifest 声明，宿主按声明加载。
 2. **受控运行环境**：插件页面不在任意 `file://` 或公网域运行，而是运行在宿主分配的专属虚拟主机 `https://sd-plugin-<id>.local/` 上，与本机其他插件、宿主自身页面相互隔离（独立 origin，独立存储）。
-3. **最小能力暴露**：插件只能通过 `window.sideDesk` 桥调用宿主白名单内的方法（当前为 `getConfig` / `setConfig` / `openUrl` / `aiChat` / `aiInfo`）。未注册方法一律结构化拒绝；`aiChat` / `aiInfo` 额外要求 manifest 声明 `permissions:["ai"]`（默认拒绝）。
+3. **最小能力暴露**：插件只能通过 `window.sideDesk` 桥调用宿主白名单内的方法（当前为 `getConfig` / `setConfig` / `openUrl` / `aiChat` / `aiInfo` / 命令总线三方法）。未注册方法一律结构化拒绝；`aiChat` / `aiInfo` 额外要求 manifest 声明 `permissions:["ai"]`、命令注册要求 `permissions:["commands"]`（默认拒绝）。
 4. **消息桥而非直接互访**：插件与宿主之间仅通过版本化的 JSON 消息信封通信（postMessage 进程内通道，类比 `chrome.runtime.sendMessage`），宿主内部状态（账号、凭据、其他插件数据）对插件完全不可见。
 5. **复用现有生命周期**：HTML 插件经 `HtmlPluginAdapter` 适配为 `ISideDeskPlugin`，安装 / 市场 / 挂载 / 启停 / 卸载全部复用现有 DLL 插件链路，不引入平行体系。
 
@@ -52,7 +52,7 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | `mode` | string | 否 | **新增**：`"native"`（默认）或 `"html"` |
 | `moduleHtml` | string | html 模式必需 | **新增**：模块页 HTML 文件（相对插件目录）。安装与加载时强制校验存在 |
 | `settingsHtml` | string | 否 | **新增**：设置页 HTML 文件。文件存在时设置页出现「插件设置」按钮 |
-| `permissions` | string[] | 否 | 声明式权限列表。**`aiChat` / `aiInfo` 已强制执行**：须含 `"ai"` 才能调用（issue #187 / #188）；其余值当前仅作声明，为未来能力预留 |
+| `permissions` | string[] | 否 | 声明式权限列表。**已强制执行**：`aiChat` / `aiInfo` 须含 `"ai"`（issue #187 / #188）、命令注册须含 `"commands"`（ADR-0031）；其余值当前仅作声明，为未来能力预留 |
 | `apiVersion` | int | 否 | **新增**：依赖的宿主 API 版本，默认 `1`。大于宿主支持版本时拒绝加载 |
 
 原生模式字段（`entry` / `pluginClass` / `xaml`）html 模式不使用。
@@ -160,8 +160,8 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 
 ### 6.1 getConfig / setConfig（插件私有存储）
 
-- 存储位置：`%LocalAppData%\SideDesk\plugin-data\<pluginId>.json`（按插件命名空间，文件名经清洗）。
-- 读写一律经桥（`HtmlPluginDataStore`），插件无法触及其他插件或宿主数据。
+- 存储位置：`%LocalAppData%\SideDesk\plugin-data\<pluginId>.db`（插件专属 SQLite，ADR-0032；整份配置存固定键，API 语义不变）。旧版 `.json` 文件首次读入时自动迁移进 .db 并清理——插件无感知。
+- 读写一律经桥（`HtmlPluginDataStore`），插件无法触及其他插件或宿主数据；**卸载/删除插件即删文件**（重装同 ID 保留数据）。
 - `setConfig` 为**整体覆盖**语义：请先 `getConfig` 合并再写回（示例插件即此模式）。
 - 值必须是可 JSON 序列化的对象；建议保持小体积（偏好/状态类数据）。
 
@@ -195,7 +195,30 @@ SideDesk 插件体系支持两种加载模式，由 `plugin.json` 的 `mode` 字
 | `themeChanged` | `{ "theme": "dark" \| "light", "tokens": { "--sd-*": "…" } }` | 宿主主题切换时（挂接全局 `App.ThemeChanged`），`theme` 取值为 `App.FrontendThemeParam`；`tokens` 为当前主题全量 `--sd-*` 变量表（见 §7），**桥在分发给 `onEvent` 之前已自动应用到 `:root`** |
 | `languageChanged` | `{ "lang": "zh-CN" \| "en" \| ... }` | 宿主界面语言切换时（挂接 `Lang.Changed`），取值为 `Lang.Current` 完整语言代码 |
 
-### 6.6 安全红线
+### 6.6 命令总线（ADR-0031 P2，issue #389）
+
+HTML 插件可把能力注册进宿主统一命令总线，供宿主、native 插件、sidecar 模块与其他 HTML 插件**横向调用**（全名 `provider.command`，本插件前缀自动绑定）。
+
+**授权门禁**：manifest `permissions` 必须含 `"commands"`（与 `ai` 同款默认拒绝），否则 `command.declare` 返回 `permissionDenied`。
+
+```js
+// 注册：handler(args) 返回 Promise；返回注销函数
+var off = sideDesk.registerCommand('echo', function (args) {
+  return Promise.resolve({ echoed: args });
+}, { description: '回显参数', paramsSchema: null });
+off(); // 注销（内部全量重声明）
+
+// 横向调用任意命令（全名 provider.command）
+sideDesk.invokeCommand('systemcleaner.clean-temp', { deep: true })
+  .then(function (result) { /* ... */ });
+```
+
+- **声明语义**：`registerCommand`/注销都会把**当前全部命令**元数据重新上报（`command.declare`，整集替换）；短名非法只记宿主审计，不报错打断插件。
+- **下行调用**：他人调用本插件命令时，宿主经 `__sdCommandCall` 下行（插件代码勿手动调用），handler 的 resolve/reject 结果经 `command.respond` 回宿主。
+- **页面生命周期**：任何导航（含同主机刷新）销毁 JS 上下文——命令表清空、在飞调用全部终态；页面重新加载后需重新 `registerCommand`。
+- **防护**（与 native 端同一套，ADR-0031）：互调环深度 >4 拒（4102）、per-provider 在飞 ≤16（4103）、超时默认 10s（4101）、provider 摘除后 4104 终态；错误码以 `E<code>` 字符串回 JS。
+
+### 6.7 安全红线
 
 - **桥绝不透传 `AccountToken` 或任何凭据**。导航 URL、消息信封、注入脚本中均不含宿主登录态；插件页面所在虚拟主机域与宿主前端域不同源，也无法读取宿主 Cookie / 存储。`aiChat` 亦不透传 API 密钥——密钥只存在于宿主进程内的请求头里；`aiInfo` 不回传 ApiBaseUrl——中转地址可能与内网拓扑相关，与密钥同等对待。
 - 未注册消息类型 / 未知 `method` 一律返回结构化错误，不做任何副作用。

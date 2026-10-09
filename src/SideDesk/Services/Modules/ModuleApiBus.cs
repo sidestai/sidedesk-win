@@ -29,6 +29,15 @@ public sealed class ModuleApiBus
     private static JsonElement ArgsOrEmpty(JsonElement? args)
         => args ?? JsonDocument.Parse("{}").RootElement;
 
+    /// <summary>取字符串参数（存在且为 string 才 true；store.* 等参数校验共用）。</summary>
+    private static bool TryGetString(JsonElement args, string name, out string value)
+    {
+        value = "";
+        if (!args.TryGetProperty(name, out var el) || el.ValueKind != JsonValueKind.String) return false;
+        value = el.GetString() ?? "";
+        return true;
+    }
+
     /// <summary>
     /// 从 <c>args.url</c> 取主机名（缺失 / 非绝对 URL → null）。出网闸（ADR-0028）的判据输入。
     /// null 与空串都落到"拒"——**不回退成放行**（ADR-0018 §6 硬规则 3 的同一个态度）。
@@ -149,23 +158,33 @@ public sealed class ModuleApiBus
 
         bus.RegisterSync("test.echo", (moduleId, a0) => BusResult.Success(new { echo = ArgsOrEmpty(a0).Clone() }));
 
-        // store.*：v1 = 进程内每模块命名空间（宿主重启即失——持久化另批）
-        var store = new Dictionary<string, string>(StringComparer.Ordinal);
+        // store.*（ADR-0032 S1，#406）：per-plugin SQLite 持久化（PluginDatabaseService，
+        // plugin-data/<moduleId>.db）——库即命名空间，key 不再拼前缀；宿主重启数据仍在；
+        // 卸载即删文件。参数缺失/非法回 3001（不抛——handler 异常会炸帧泵）。
         bus.RegisterSync("store.set", (moduleId, a0) =>
         {
             var args = ArgsOrEmpty(a0);
-            var key = $"{moduleId}/{args.GetProperty("key").GetString()}";
-            store[key] = args.GetProperty("value").GetString() ?? "";
+            if (!TryGetString(args, "key", out var key) || !TryGetString(args, "value", out var value))
+                return BusResult.Fail(3001, "store.set 需要 { key, value }（字符串）");
+            Services.Plugins.PluginDatabaseService.Set(moduleId, key, value);
             return BusResult.Success(new { saved = true });
         });
         bus.RegisterSync("store.get", (moduleId, a0) =>
         {
             var args = ArgsOrEmpty(a0);
-            var key = $"{moduleId}/{args.GetProperty("key").GetString()}";
-            return store.TryGetValue(key, out var v)
-                ? BusResult.Success(new { value = v })
-                : BusResult.Success(new { value = (string?)null });
+            if (!TryGetString(args, "key", out var key))
+                return BusResult.Fail(3001, "store.get 需要 { key }");
+            return BusResult.Success(new { value = Services.Plugins.PluginDatabaseService.Get(moduleId, key) });
         });
+        bus.RegisterSync("store.delete", (moduleId, a0) =>
+        {
+            var args = ArgsOrEmpty(a0);
+            if (!TryGetString(args, "key", out var key))
+                return BusResult.Fail(3001, "store.delete 需要 { key }");
+            return BusResult.Success(new { deleted = Services.Plugins.PluginDatabaseService.Delete(moduleId, key) });
+        });
+        bus.RegisterSync("store.keys", (moduleId, a0)
+            => BusResult.Success(new { keys = Services.Plugins.PluginDatabaseService.Keys(moduleId) }));
 
         // http.*（ADR-0023）：受限出站——SSRF 黑名单 + 硬上限 + 审计；授权闸在 InvokeAsync 前置
         bus.Register("http.fetch", HttpFetchAsync);

@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1920 |
-| en | 1920 |
-| de | 1920 |
-| es | 1920 |
-| fr | 1920 |
-| it | 1920 |
-| ja | 1920 |
-| ko | 1920 |
-| pl | 1920 |
-| pt-BR | 1920 |
-| ru | 1920 |
-| tr | 1920 |
-| zh-TW | 1920 |
-| keymap 语义键(唯一) | 1920 |
+| zh-CN | 1925 |
+| en | 1925 |
+| de | 1925 |
+| es | 1925 |
+| fr | 1925 |
+| it | 1925 |
+| ja | 1925 |
+| ko | 1925 |
+| pl | 1925 |
+| pt-BR | 1925 |
+| ru | 1925 |
+| tr | 1925 |
+| zh-TW | 1925 |
+| keymap 语义键(唯一) | 1925 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 149）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 150）
 
-### INFO（149）
+### INFO（150）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -158,6 +158,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.customList
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.gatewayStale
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noBuiltin
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noCustom
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.providedApi

@@ -28,6 +28,7 @@ public class HtmlPluginHost : UserControl, IDisposable
     private readonly string _htmlFile;
     private readonly string _virtualHost;
     private readonly Microsoft.Web.WebView2.Wpf.WebView2 _webView;
+    private readonly HtmlPluginCommandBridge? _commandBridge;
     private bool _initialized;
     private bool _disposed;
 
@@ -47,9 +48,24 @@ public class HtmlPluginHost : UserControl, IDisposable
         _webView = new Microsoft.Web.WebView2.Wpf.WebView2();
         Content = _webView;
 
+        // 命令桥（ADR-0031 P2）：容器未装配（测试宿主）时降级为 null，declare 回 bridgeUnavailable
+        if (Composition.AppContainer.TryResolve<Services.Commands.CommandBus>(out var bus) && bus is not null)
+        {
+            _commandBridge = new HtmlPluginCommandBridge(config.Id, bus, DispatchScriptAsync);
+        }
+
         Loaded += HtmlPluginHost_Loaded;
         App.ThemeChanged += OnAppThemeChanged;
         Framework.Lang.Changed += OnAppLanguageChanged;
+    }
+
+    /// <summary>在 WebView 执行脚本（UI 线程调度；WebView 未就绪/已释放时抛 InvalidOperationException）。</summary>
+    private Task DispatchScriptAsync(string script)
+    {
+        var core = _webView.CoreWebView2;
+        if (core == null) return Task.FromException(new InvalidOperationException("WebView2 未初始化"));
+        if (Dispatcher.CheckAccess()) return core.ExecuteScriptAsync(script);
+        return Dispatcher.InvokeAsync(() => core.ExecuteScriptAsync(script)).Task.Unwrap();
     }
 
     /// <summary>插件专属虚拟主机名（id 中非法字符替换为连字符，保证可作为主机名）</summary>
@@ -177,6 +193,10 @@ public class HtmlPluginHost : UserControl, IDisposable
 
     private void Core_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        // 导航（含同主机二次导航）= JS 上下文将销毁：命令表与在飞调用全部终态、provider 摘除，
+        // 插件页面重新加载后重新 registerCommand（桥 Reset 后可复用；首次导航为空集，幂等）。
+        _commandBridge?.Reset();
+
         try
         {
             var uri = new Uri(e.Uri);
@@ -260,6 +280,16 @@ public class HtmlPluginHost : UserControl, IDisposable
       window.chrome.webview.postMessage({ v: 1, id: id, method: method, params: params == null ? null : params });
     });
   }
+  // ---- 命令总线（ADR-0031 P2）：注册声明 + 横向调用 + 宿主下行调用入口 ----
+  var commandHandlers = {};
+  function declareCommandsToHost() {
+    var metas = [];
+    for (var k in commandHandlers) {
+      var h = commandHandlers[k];
+      metas.push({ name: k, description: h.description, paramsSchema: h.paramsSchema || null });
+    }
+    call('command.declare', { commands: metas });
+  }
   window.sideDesk = {
     apiVersion: 1,
     call: call,
@@ -268,6 +298,29 @@ public class HtmlPluginHost : UserControl, IDisposable
     openUrl: function (url) { return call('openUrl', { url: url }); },
     aiChat: function (params) { return call('aiChat', params); },
     aiInfo: function () { return call('aiInfo'); },
+    // 注册命令（需 plugin.json permissions 含 commands）：handler(args) 返回 Promise；返回注销函数
+    registerCommand: function (name, handler, opts) {
+      commandHandlers[name] = { handler: handler, description: (opts && opts.description) || '', paramsSchema: (opts && opts.paramsSchema) || null };
+      declareCommandsToHost();
+      return function () { delete commandHandlers[name]; declareCommandsToHost(); };
+    },
+    // 横向调用任意已注册命令（全名 provider.command）
+    invokeCommand: function (command, args) {
+      return call('command.invoke', { command: command, args: args == null ? null : args });
+    },
+    // 宿主下行调用入口（宿主 ExecuteScript 调用；勿手动调用）
+    __sdCommandCall: function (callId, name, args) {
+      var h = commandHandlers[name];
+      var run = h
+        ? Promise.resolve().then(function () { return h.handler(args); })
+        : Promise.reject({ code: 'noHandler', message: 'no handler registered: ' + name });
+      run.then(
+        function (result) { call('command.respond', { callId: callId, ok: true, result: result === undefined ? null : result }); },
+        function (err) {
+          var msg = (err && err.message) ? err.message : String(err);
+          call('command.respond', { callId: callId, ok: false, error: { message: msg } });
+        }).catch(function () { });
+    },
     onEvent: function (cb) {
       eventHandlers.push(cb);
       return function () {
@@ -376,6 +429,46 @@ public class HtmlPluginHost : UserControl, IDisposable
                     break;
                 }
 
+                // ---- 命令总线（ADR-0031 P2）：declare / invoke / respond ----
+                case "command.declare":
+                {
+                    if (_commandBridge == null)
+                    {
+                        Respond(id, false, null, new JObject { ["code"] = "bridgeUnavailable", ["message"] = "命令总线未装配（测试宿主）" });
+                        break;
+                    }
+                    if (!_commandBridge.HandleDeclare(_config, parameters))
+                    {
+                        Respond(id, false, null, new JObject
+                        {
+                            ["code"] = "permissionDenied",
+                            ["message"] = "命令注册需要 plugin.json 声明 permissions:[\"commands\"]",
+                        });
+                        break;
+                    }
+                    Respond(id, true, null, null);
+                    break;
+                }
+
+                case "command.invoke":
+                {
+                    if (_commandBridge == null)
+                    {
+                        Respond(id, false, null, new JObject { ["code"] = "bridgeUnavailable", ["message"] = "命令总线未装配（测试宿主）" });
+                        break;
+                    }
+                    _commandBridge.HandleInvoke(parameters, (ok, data, error) => Respond(id, ok, data, error));
+                    break;
+                }
+
+                case "command.respond":
+                {
+                    // JS handler 回包：完成宿主侧 pending（迟到/未知 callId 由桥内丢弃）
+                    _commandBridge?.HandleRespond(parameters);
+                    Respond(id, true, null, null);
+                    break;
+                }
+
                 default:
                     // 未注册 method：结构化拒绝
                     Respond(id, false, null, new JObject { ["code"] = "unknownMethod", ["message"] = $"未知方法: {method}" });
@@ -477,6 +570,7 @@ public class HtmlPluginHost : UserControl, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _commandBridge?.Dispose();
         App.ThemeChanged -= OnAppThemeChanged;
         Framework.Lang.Changed -= OnAppLanguageChanged;
         try

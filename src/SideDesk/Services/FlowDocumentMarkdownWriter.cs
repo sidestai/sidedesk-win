@@ -263,7 +263,11 @@ internal static class FlowDocumentMarkdownWriter
             case Hyperlink hl:   // Hyperlink : AnchoredBlock : Span，必须先于 Span 匹配
             {
                 var url = hl.NavigateUri?.OriginalString ?? string.Empty;
-                sb.Append('[').Append(InlineMarkdown(hl.Inlines, suppressEmphasis)).Append("](").Append(url).Append(')');
+                sb.Append('[').Append(InlineMarkdown(hl.Inlines, suppressEmphasis)).Append("](").Append(url);
+                // 还原「打开方式」标题（sdlink=<browserId>|<profileId>）；普通链接无 Tag，不写标题（向后兼容）
+                var linkTitle = (hl.Tag as StickyLinkMeta)?.ToTitle();
+                if (!string.IsNullOrEmpty(linkTitle)) sb.Append(" \"").Append(linkTitle).Append('\"');
+                sb.Append(')');
                 break;
             }
             case InlineUIContainer iuc when iuc.Child is Image img:

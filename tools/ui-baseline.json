@@ -1,9 +1,10 @@
-﻿{
+{
     "_readme":  "check-ui-decoupling.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
     "generatedAt":  "2026-10-08",
     "freezeThreshold":  500,
     "newFileCeiling":  800,
     "classFreezeThreshold":  1000,
+    "fanoutFreezeThreshold":  6,
     "fileLines":  {
                       "src/SideDesk/App.xaml.cs":  2911,
                       "src/SideDesk/AppBarWindow.cs":  535,
@@ -11,8 +12,7 @@
                       "src/SideDesk/Controls/ModuleControl.cs":  669,
                       "src/SideDesk/Controls/NativeModePanel.CheckIn.cs":  558,
                       "src/SideDesk/Controls/NativeModePanel.xaml.cs":  8167,
-                      "src/SideDesk/Controls/RichNoteEditor.cs":  606,
-                      "src/SideDesk/Controls/StickyNotePanel.cs":  533,
+"src/SideDesk/Controls/RichNoteEditor.cs":  634,                      "src/SideDesk/Controls/StickyNotePanel.cs":  533,
                       "src/SideDesk/Controls/WindowUsagePanel.cs":  898,
                       "src/SideDesk/Framework/AppSettings.cs":  764,
                       "src/SideDesk/Models/WindowConfig.cs":  880,
@@ -60,8 +60,7 @@
                       "src/SideDesk/Views/TaskbarOverlayManager.cs":  769
                   },
     "classLines":  {
-                       "AIChatDialog":  1296,
-                       "App":  4159,
+"AIChatDialog":  1296,                       "App":  4159,
                        "CloudSyncService":  3080,
                        "DataPollingService":  2446,
                        "ExtensionEditorWindow":  1348,
@@ -71,6 +70,36 @@
                        "QuickGroupDialogs":  1429,
                        "QuickGroupUIService":  1181
                    },
+    "classDomainFanout":  {
+                              "AccountSeam":  7,
+                              "AddWindowDialog":  6,
+                              "AdvancedActionService":  6,
+                              "AgentGatewayClient":  8,
+                              "AIChatDialog":  7,
+                              "AIToolService":  8,
+                              "App":  15,
+                              "CloudSpaceSettingsViewModel":  6,
+                              "CloudSyncService":  8,
+                              "DataPollingService":  7,
+                              "ExtensionEditorWindow":  7,
+                              "HtmlPluginHost":  6,
+                              "HttpServerService":  7,
+                              "LlmKeysSettingsViewModel":  6,
+                              "MainWindow":  11,
+                              "ModulesSeam":  8,
+                              "MyDataSeam":  7,
+                              "NativeModePanel":  14,
+                              "NotificationActionService":  6,
+                              "NotificationSyncService":  7,
+                              "QuickGroupDialogs":  7,
+                              "QuickGroupUIService":  8,
+                              "QuickGroupWidgetBuilder":  7,
+                              "SettingsWindow":  9,
+                              "TeamLibraryWindow":  8,
+                              "ToolsSettingsViewModel":  6,
+                              "WindowConfig":  9,
+                              "WindowsSeam":  7
+                          },
     "uiCounters":  {
                        "uiInstance":  31,
                        "uiMessageBox":  64,

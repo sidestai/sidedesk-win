@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
 
@@ -101,6 +102,20 @@ public interface IModuleRuntime : IDisposable
     event Action<string, JsonElement?>? EventReceived;
 
     /// <summary>
+    /// 模块声明自己提供的命令集（ADR-0031 P2：通知帧 <c>commands.declare</c>，握手后任意时刻可整集重声明）。
+    /// **后台线程触发**（帧泵）；订阅方（ModuleCommandRouter）负责登记命令总线。
+    ///
+    /// <para><b>默认实现是空事件</b>：无上行通道的后端（WASM，ABI v1）零成本满足契约——
+    /// 「永不触发」与 <see cref="EventReceived"/> 的沙箱缺口同性质，缺口记录在案而非各处补样板。
+    /// 有上行通道的后端（Sidecar）以自有 public event 覆盖。</para>
+    /// </summary>
+    event Action<IReadOnlyList<ModuleCommandDecl>>? CommandsDeclared
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
     /// 边界失败的**统一投影**（轴一：<see cref="ModuleRuntimeFault.Kind"/>；轴二：<see cref="ModuleRuntimeFault.Recoverable"/>）。
     /// 与 <see cref="InvokeAsync"/> 抛的异常是同一个事实的两种消费方式：异常给调用点，
     /// 本事件给**关心所有运行时**的观察者（池的审计、降级态渲染）。
@@ -108,6 +123,12 @@ public interface IModuleRuntime : IDisposable
     /// </summary>
     event Action<ModuleRuntimeFault>? Faulted;
 }
+
+/// <summary>
+/// 一条模块命令声明（ADR-0031 P2，commands.declare 通知帧的解析形状）：
+/// Name 为短名（总线拼全名 moduleId.name）、ParamsSchema 为 JSON Schema 子集（可空）。
+/// </summary>
+public sealed record ModuleCommandDecl(string Name, string Description, JsonElement? ParamsSchema = null);
 
 /// <summary>
 /// 启动一个模块运行时所需的**全部声明**（ADR-0027 §分层可组合环境）：

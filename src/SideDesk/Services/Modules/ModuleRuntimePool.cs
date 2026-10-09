@@ -72,6 +72,12 @@ public sealed class ModuleRuntimePool : IDisposable
     public ModuleApiBus ApiBus { get; set; } = ModuleApiBus.Default;
 
     /// <summary>
+    /// 命令路由器（ADR-0031 P2）：非 null 时 <c>Acquire</c>/<c>Release</c> 自动接线/摘除
+    /// 模块命令（commands.declare → CommandBus）。null = 未装配容器（测试宿主），跳过。
+    /// </summary>
+    public ModuleCommandRouter? CommandRouter { get; set; }
+
+    /// <summary>
     /// 池上观察到的边界失败（实例 id + 统一轴投影）。**后台线程触发**（可能来自任意运行时的调用线程）。
     /// 与运行时自身的 <see cref="IModuleRuntime.Faulted"/> 是同一事实的两种范围：那个给"关心我自己"的，
     /// 这个给"关心全部"的（降级态看板、诊断面板、CI 夹具）。
@@ -152,6 +158,7 @@ public sealed class ModuleRuntimePool : IDisposable
         }
 
         _live[instanceId] = new Entry(instanceId, spec, runtime);
+        CommandRouter?.Wire(runtime);
         SideDesk.Framework.RuntimeLog.Debug("Modules",
             $"[pool] +{instanceId}（层={spec.Tier}，在飞 可信 {_trustedLive}/不可信 {_untrustedLive}）");
         return runtime;
@@ -185,6 +192,7 @@ public sealed class ModuleRuntimePool : IDisposable
 
         ref int counter = ref (entry.Spec.Tier == ModuleTrustTier.Untrusted ? ref _untrustedLive : ref _trustedLive);
         Interlocked.Decrement(ref counter);
+        CommandRouter?.Unwire(runtime);   // 命令摘除先于 Dispose：在飞调用尽早拿 4104 终态
         try { runtime.Dispose(); } catch (Exception ex)
         {
             SideDesk.Framework.RuntimeLog.Warn("Modules", $"[pool] -{hit.Key} 释放异常：{ex.GetType().Name}: {ex.Message}");
@@ -243,6 +251,7 @@ public sealed class ModuleRuntimePool : IDisposable
         {
             if (_live.TryRemove(kv.Key, out var entry))
             {
+                CommandRouter?.Unwire(entry.Runtime);
                 try { entry.Runtime.Dispose(); } catch { /* 收尾不抛 */ }
             }
         }

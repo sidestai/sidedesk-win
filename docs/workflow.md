@@ -121,6 +121,7 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 | csproj / ApiRegion / global.json / SDK | `docs/build.md` |
 | 目录结构 / 新模块 | `AGENTS.md` 目录速览 + `docs/architecture.md` + `docs/file-map.md` |
 | 插件系统 | `docs/plugins.md` + `docs/html-plugin-spec.md` |
+| 统一命令总线（`Services/Commands/*`、`ModuleCommandRouter`、`HtmlPluginCommandBridge`、sd CLI `src/sd/`） | `docs/decisions/0031-command-bus.md` + `docs/plugins.md` 命令注册节 + `docs/html-plugin-spec.md` §6.6 |
 | AppBar/窗口行为（全屏让位/停靠/热键） | `docs/architecture.md`（分层）+ 如涉日志则同步 `docs/observability.md` |
 | 日志观测/埋点变化 | `docs/observability.md` |
 | UI 层写法（ViewModel / 绑定 / 对话框 / 组件化迁移） | `docs/ui-componentization.md` |
@@ -200,6 +201,10 @@ open 时留言（写明 PR 与合并提交）并关闭。
 - **唯一例外**：PR 未合并（被放弃而关闭）时不关任何 issue——**关闭 ≠ 合并**。
 - **判据只写一份**：脚本的 `-SelfTest`（10 个固定用例、不联网）由 ci.yml 的 gates 作业每次
   执行。这条正则是"写坏看不出来"的一类——少一个字符的表现恰好是"今天没有要关的 issue"。
+- **gh 调用带重试**（#484，2026-10-08 批 5 连红）：出口对 api.github.com 的秒级抖动
+  （EOF / TLS 握手断开）由 `tools/gh-invoke.ps1` 统一吸收——3 次退避重试，且调用期局部
+  降 EAP 绕开 PS 5.1 下 `2>&1` + EAP=Stop 把 gh stderr 升级为终止性错误的陷阱。
+  瞬态不再一次即红；重试耗尽的持久失败仍红（可见，不静默）。
 
 ### 四种状态：遗留到底在哪
 
@@ -335,7 +340,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 issue-close-on-dev-merge.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件） | `.github/workflows/ci.yml`（README 徽章） |
+| CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
@@ -372,7 +377,7 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 �
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（八段双向孤儿检测，2026-10-02 起含 UI 层与 ADR 索引）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 才算过（接线：随包资源进包 + WebView2 宿主释放登记）
-powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 类聚合行数 + 计数只减不增）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 类聚合行数 + 领域扇出 + 计数只减不增，领域清单 docs/domains.json）
 powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1  # exit 0 才算过（皮肤耦合：骨架↔皮肤硬编码视觉值只减不增）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 才算过（YAML 声明：节点/令牌/预设白名单 + 样式聚合 lint G7）
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 才算过（模块清单：plugin.json 能力与图标声明一致性）

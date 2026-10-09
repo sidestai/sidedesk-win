@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门�
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册表门禁（新对象未登记即失败）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1          # UI 视觉门禁（主题键对称 + 资源键存在性）
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1         # 接线门禁（随包资源进包 + WebView2 宿主释放登记）
-powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # UI 解耦门禁（巨类冻结 + 类聚合行数 + 计数只减不增，基线 tools/ui-baseline.json）
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # UI 解耦门禁（巨类冻结 + 类聚合行数 + 领域扇出 + 计数只减不增，领域清单 docs/domains.json，基线 tools/ui-baseline.json）
 powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1 # 皮肤耦合门禁（骨架↔皮肤魔法字符串/硬编码视觉值只减不增，基线 tools/theme-baseline.json）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1         # YAML 声明门禁（节点/令牌/预设白名单 + 样式聚合 lint G7，ADR-0021/0022）
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1 # 模块清单门禁（plugin.json 的能力与图标声明一致性）
@@ -40,7 +40,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
 6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / **`src/SideDesk/UI/` 下的公有 class/record/struct** / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制，该门禁 2026-10-02 起含 UI 层与 ADR 索引检测、2026-10-08 起含孤儿服务检测共九段）；注册表只登记身份与指针，不登记体量等必腐状态。各节口径差异见 `docs/registry.md`。
 7. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。
-8. 巨型类（App / SettingsWindow / MainWindow）改动优先拆 partial 文件，不要继续膨胀主文件。
+8. 巨型类改动按**领域×职责聚类审查**（方法见 `docs/domains.md` 聚类审查法）：拆的是职责不是切片——新建 partial 只解决文件大小，跨领域的活要还给该领域（扇出棘轮 `check-ui-decoupling [6/6]`）；不要继续膨胀主文件。
 9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。改中文主题文档/ADR 时同步 `docs/en/` 对应英文版（中文为单一事实源，见 #392）。
 10. **图标一律 SVG（Path/Geometry），禁止 emoji 作图标**（2026-09-30 定）：品牌图标进 `Controls/BrandIcons.cs`（矢量 path，随主题填色）；存量 emoji 图标（番茄 🍅 状态行等）随触批迁移，不新增。
 11. **工作流有生命周期**（#418，机制见 `docs/workflow.md` 工作流生命周期节）：新开 `.github/workflows/*` 必须登记 `docs/workflow.md` 映射表（check-cost [5] 强制）+ 默认自托管（托管作业数棘轮 `tools/cost-baseline.json`，只减不增）+ 产物设 `retention-days` ≤ 7；废弃工作流按 90 天 0 运行或职能替代判定后四件套回收（删文件 + 删映射行 + 下调基线 + 清全库路径引用）。探针/一次性工作流用后即删。
@@ -74,6 +74,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 | 代码风格/命名/提交规范 | `docs/conventions.md` |
 | 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |
 | 找功能入口、巨文件导航 | `docs/file-map.md` |
+| 审巨类 / 拆类 / 职责聚类审查 | `docs/domains.md`（领域清单 + 聚类审查法，不按行数排序） |
 | 理解整体分层与数据流 | `docs/architecture.md` |
 | 历史决策 | `docs/decisions/`（ADR） |
 | 开发飞轮/PR 流程 | `docs/workflow.md`（issue→分支→测试→CI→合并） |

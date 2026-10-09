@@ -16,7 +16,7 @@
 | 归属 | 内容 |
 |---|---|
 | **模块（sidecar 进程）** | DSH 探测（安装目录/PATH 双路，判据与网关 registry 的 resolveDirs 互为镜像）、运行态检测（按进程名）、激活（深链 `dsh://open`，UseShellExecute） |
-| **宿主** | 卡片生命周期（懒激活/重试/降级态）、状态渲染（DshSource 词表）、扫描/打开动作下发 |
+| **宿主** | 卡片生命周期（懒激活/重试/降级态）、状态渲染（DshSource 词表）、扫描/打开动作下发；AI 助手按钮接管（#494：`DshAiChatLauncher` 按 `AIChatMode=dsh` 分流，同样经 `dsh.open` 呼出/聚焦——模块明确答 `not_installed` 才提示，边车失败状态未知不误报；DSH 自升级不影响探测/深链，本链路免随版重实现） |
 
 模块**不持久化任何状态**：DSH 的真实状态在文件系统与进程表里，每次 scan 现查。
 DSH 自身（GUI/CLI/会话）完全不被本模块管理——那是 DSH 应用与网关 dsh 通道（issue 175）的领域。

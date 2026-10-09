@@ -322,4 +322,23 @@ public class RichNoteEditorTests
         Assert.Contains("<summary>甲</summary>", md);   // 当前段被收成折叠块摘要
         Assert.Contains("乙", md);                       // 其余段不受影响
     });
+
+    [Fact]
+    public void 选区全粗_一次切换即取消() => Sta(() =>
+    {
+        // **abc** 的粗来自祖先 Span 的 FontWeight（Run 无局部值）：旧判定走 Selection.GetPropertyValue
+        // 只认局部值 → 误判「非粗」先施加一次（用户点两下才取消）。现逐 run 取生效值，一次点击即取消且回写不留 **
+        var ed = NewEditor();
+        ed.Load("**abc** def", "n1");
+        var rtb = (RichTextBox)GetField(ed, "_rtb")!;
+        var para = (System.Windows.Documents.Paragraph)rtb.Document.Blocks.FirstBlock;
+        var span = Assert.IsType<System.Windows.Documents.Span>(para.Inlines.FirstInline);
+        rtb.Selection.Select(span.ContentStart, span.ContentEnd);   // 恰选粗体区间
+
+        Invoke(ed, "ToggleBold");
+        Assert.Equal("abc def", ed.GetMarkdown());                  // 一次取消粗体，回写不带 **
+
+        Invoke(ed, "ToggleBold");
+        Assert.Equal("**abc** def", ed.GetMarkdown());              // 再点施加回粗体（全非粗 → 施加）
+    });
 }
