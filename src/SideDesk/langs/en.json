@@ -1851,6 +1851,8 @@
   "update.updateReady": "Update ready: {0}. It takes effect after restart",
   "voice.model.addCustom": "Add custom model",
   "voice.model.customList": "Custom models",
+  "voice.model.gatewayLoading": "Loading gateway models…",
+  "voice.model.gatewayStale": "Failed to fetch gateway model list, showing last result",
   "voice.model.needAllFields": "Please fill in Base URL, model ID and API key",
   "voice.model.noBuiltin": "No built-in model configured",
   "voice.model.noCustom": "No custom model yet",
