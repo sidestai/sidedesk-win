@@ -1843,5 +1843,9 @@
   "已清空 {0} 条记忆文档": "Cleared {0} memory documents",
   "便签内容会自动沉淀进本地记忆库（memory.db），供 AI 对话与语音问答召回。": "Sticky note content is ingested into the local memory store (memory.db) and recalled by AI chat and voice Q&A.",
   "文档 {0} · 分块 {1}": "{0} documents · {1} chunks",
-  "AI 记忆": "AI memory"
+  "AI 记忆": "AI memory",
+  "自动拉起隐藏浏览器": "Auto-launch hidden browser",
+  "网络请求日志": "Network request log",
+  "记录 HTTP 请求/响应到 http.log，便于排查（默认开启）": "Log HTTP requests/responses to http.log for troubleshooting (on by default)",
+  "WebSocket 客户端": "WebSocket clients"
 }

@@ -515,7 +515,11 @@
     "settings.memory.cleared": "메모리 문서 {0}개를 비웠습니다",
     "settings.memory.introHint": "메모 내용이 로컬 메모리(memory.db)에 저장되어 AI 대화와 음성 질문에서 검색됩니다.",
     "settings.memory.stats": "문서 {0} · 청크 {1}",
-    "settings.memory.title": "AI 메모리"
+    "settings.memory.title": "AI 메모리",
+    "settings.autoLaunchHiddenBrowser": "숨김 브라우저 자동 실행",
+    "settings.diagnosticsHttpLog": "네트워크 요청 로그",
+    "settings.diagnosticsHttpLogHint": "문제 해결을 위해 HTTP 요청/응답을 http.log에 기록 (기본 켜짐)",
+    "settings.diagnosticsWsClients": "WebSocket 클라이언트"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1033,7 +1037,11 @@
     "settings.memory.cleared": "{0} bellek belgesi temizlendi",
     "settings.memory.introHint": "Not içerikleri yerel belleğe (memory.db) kaydedilir ve yapay zekâ sohbeti ile sesli sorularda geri çağrılır.",
     "settings.memory.stats": "{0} belge · {1} parça",
-    "settings.memory.title": "Yapay zekâ belleği"
+    "settings.memory.title": "Yapay zekâ belleği",
+    "settings.autoLaunchHiddenBrowser": "Gizli tarayıcıyı otomatik başlat",
+    "settings.diagnosticsHttpLog": "Ağ isteği günlüğü",
+    "settings.diagnosticsHttpLogHint": "Sorun giderme için HTTP istek/yanıtlarını http.log'a kaydet (varsayılan olarak açık)",
+    "settings.diagnosticsWsClients": "WebSocket istemcileri"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1551,7 +1559,11 @@
     "settings.memory.cleared": "{0} Gedächtnisdokumente geleert",
     "settings.memory.introHint": "Notizinhalte werden in den lokalen Speicher (memory.db) aufgenommen und von KI-Chat und Sprach-Q&A abgerufen.",
     "settings.memory.stats": "{0} Dokumente · {1} Abschnitte",
-    "settings.memory.title": "KI-Gedächtnis"
+    "settings.memory.title": "KI-Gedächtnis",
+    "settings.autoLaunchHiddenBrowser": "Versteckten Browser automatisch starten",
+    "settings.diagnosticsHttpLog": "Netzwerk-Anforderungsprotokoll",
+    "settings.diagnosticsHttpLogHint": "HTTP-Anforderungen/-Antworten zur Fehlerbehebung in http.log protokollieren (standardmäßig aktiviert)",
+    "settings.diagnosticsWsClients": "WebSocket-Clients"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2069,7 +2081,11 @@
     "settings.memory.cleared": "Очищено документов памяти: {0}",
     "settings.memory.introHint": "Содержимое заметок попадает в локальную память (memory.db) и используется ИИ-чатом и голосовыми вопросами.",
     "settings.memory.stats": "Документов: {0} · Фрагментов: {1}",
-    "settings.memory.title": "Память ИИ"
+    "settings.memory.title": "Память ИИ",
+    "settings.autoLaunchHiddenBrowser": "Автозапуск скрытого браузера",
+    "settings.diagnosticsHttpLog": "Журнал сетевых запросов",
+    "settings.diagnosticsHttpLogHint": "Записывать HTTP-запросы/ответы в http.log для диагностики (включено по умолчанию)",
+    "settings.diagnosticsWsClients": "Клиенты WebSocket"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2587,7 +2603,11 @@
     "settings.memory.cleared": "Cancellati {0} documenti di memoria",
     "settings.memory.introHint": "Il contenuto delle note confluisce nella memoria locale (memory.db) ed è richiamato dalla chat IA e dalle domande vocali.",
     "settings.memory.stats": "{0} documenti · {1} blocchi",
-    "settings.memory.title": "Memoria IA"
+    "settings.memory.title": "Memoria IA",
+    "settings.autoLaunchHiddenBrowser": "Avvia automaticamente il browser nascosto",
+    "settings.diagnosticsHttpLog": "Log delle richieste di rete",
+    "settings.diagnosticsHttpLogHint": "Registra richieste/risposte HTTP in http.log per la diagnostica (attivo per impostazione predefinita)",
+    "settings.diagnosticsWsClients": "Client WebSocket"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3104,7 +3124,11 @@
     "settings.memory.cleared": "已清空 {0} 條記憶文件",
     "settings.memory.introHint": "便籤內容會自動沉澱進本機記憶庫（memory.db），供 AI 對話與語音問答召回。",
     "settings.memory.stats": "文件 {0} · 分塊 {1}",
-    "settings.memory.title": "AI 記憶"
+    "settings.memory.title": "AI 記憶",
+    "settings.autoLaunchHiddenBrowser": "自動拉起隱藏瀏覽器",
+    "settings.diagnosticsHttpLog": "網路請求日誌",
+    "settings.diagnosticsHttpLogHint": "記錄 HTTP 請求/回應到 http.log，便於排查（預設開啟）",
+    "settings.diagnosticsWsClients": "WebSocket 用戶端"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3622,7 +3646,11 @@
     "settings.memory.cleared": "メモリ文書 {0} 件を消去しました",
     "settings.memory.introHint": "付箋の内容はローカルメモリ（memory.db）に取り込まれ、AIチャットと音声Q&Aの想起に使われます。",
     "settings.memory.stats": "文書 {0} · チャンク {1}",
-    "settings.memory.title": "AIメモリ"
+    "settings.memory.title": "AIメモリ",
+    "settings.autoLaunchHiddenBrowser": "非表示ブラウザーを自動起動",
+    "settings.diagnosticsHttpLog": "ネットワークリクエストログ",
+    "settings.diagnosticsHttpLogHint": "HTTP リクエスト/レスポンスを http.log に記録し、トラブルシュートに活用（デフォルトで有効）",
+    "settings.diagnosticsWsClients": "WebSocketクライアント"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4140,7 +4168,11 @@
     "settings.memory.cleared": "{0} documentos de memória apagados",
     "settings.memory.introHint": "O conteúdo das notas é gravado na memória local (memory.db) e recuperado no chat de IA e nas perguntas por voz.",
     "settings.memory.stats": "{0} documentos · {1} blocos",
-    "settings.memory.title": "Memória de IA"
+    "settings.memory.title": "Memória de IA",
+    "settings.autoLaunchHiddenBrowser": "Iniciar navegador oculto automaticamente",
+    "settings.diagnosticsHttpLog": "Registro de requisições de rede",
+    "settings.diagnosticsHttpLogHint": "Registrar requisições/respostas HTTP em http.log para diagnóstico (ativado por padrão)",
+    "settings.diagnosticsWsClients": "Clientes WebSocket"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4658,7 +4690,11 @@
     "settings.memory.cleared": "{0} documents de mémoire effacés",
     "settings.memory.introHint": "Le contenu des notes est versé dans la mémoire locale (memory.db) et rappelé par le chat IA et les questions vocales.",
     "settings.memory.stats": "{0} documents · {1} segments",
-    "settings.memory.title": "Mémoire IA"
+    "settings.memory.title": "Mémoire IA",
+    "settings.autoLaunchHiddenBrowser": "Lancer automatiquement le navigateur masqué",
+    "settings.diagnosticsHttpLog": "Journal des requêtes réseau",
+    "settings.diagnosticsHttpLogHint": "Journaliser les requêtes/réponses HTTP dans http.log pour le dépannage (activé par défaut)",
+    "settings.diagnosticsWsClients": "Clients WebSocket"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5176,7 +5212,11 @@
     "settings.memory.cleared": "Se borraron {0} documentos de memoria",
     "settings.memory.introHint": "El contenido de las notas se guarda en la memoria local (memory.db) y se recupera en el chat de IA y las preguntas por voz.",
     "settings.memory.stats": "{0} documentos · {1} fragmentos",
-    "settings.memory.title": "Memoria de IA"
+    "settings.memory.title": "Memoria de IA",
+    "settings.autoLaunchHiddenBrowser": "Iniciar navegador oculto automáticamente",
+    "settings.diagnosticsHttpLog": "Registro de solicitudes de red",
+    "settings.diagnosticsHttpLogHint": "Registrar solicitudes/respuestas HTTP en http.log para diagnóstico (activado por defecto)",
+    "settings.diagnosticsWsClients": "Clientes WebSocket"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5694,7 +5734,11 @@
     "settings.memory.cleared": "Wyczyszczono dokumenty pamięci: {0}",
     "settings.memory.introHint": "Treść notatek trafia do lokalnej pamięci (memory.db) i jest przywoływana w czacie AI oraz pytaniach głosowych.",
     "settings.memory.stats": "Dokumenty: {0} · Fragmenty: {1}",
-    "settings.memory.title": "Pamięć AI"
+    "settings.memory.title": "Pamięć AI",
+    "settings.autoLaunchHiddenBrowser": "Automatycznie uruchamiaj ukrytą przeglądarkę",
+    "settings.diagnosticsHttpLog": "Dziennik żądań sieciowych",
+    "settings.diagnosticsHttpLogHint": "Zapisuj żądania/odpowiedzi HTTP do http.log w celach diagnostycznych (domyślnie włączone)",
+    "settings.diagnosticsWsClients": "Klienci WebSocket"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }

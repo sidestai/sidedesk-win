@@ -23,7 +23,7 @@ namespace SideDesk.ViewModels;
 /// ② 模板行的来源标签颜色由行的两个布尔（团队 / 市场）驱动，而非命令式 SetResourceReference。
 /// </para>
 /// </summary>
-public sealed class ModulesSettingsViewModel : ViewModelBase
+public sealed partial class ModulesSettingsViewModel : ViewModelBase
 {
     private readonly Services.IModulesSeam _seam;
 
@@ -215,6 +215,7 @@ public sealed class ModulesSettingsViewModel : ViewModelBase
         IsExtensionMode = mode != "cdp";
         IsCdpMode = mode == "cdp";
         HiddenBrowserIndex = _seam.HiddenBrowserMode == "hidden" ? 1 : 0;
+        AutoLaunchHiddenBrowser = _seam.EnableAutoLaunchHiddenBrowser;
         _suppress = false;
 
         CdpSectionVisible = mode == "cdp";
