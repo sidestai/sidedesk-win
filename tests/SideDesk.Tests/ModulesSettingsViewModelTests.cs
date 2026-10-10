@@ -26,8 +26,6 @@ public class ModulesSettingsViewModelTests
     /// <summary>数据看板页宿主替身：内存设置 + 模板表 + 调用记录</summary>
     private sealed class SpySeam : IModulesSeam
     {
-        /// <summary>隐藏浏览器自动拉起开关（接口既有成员，替身此前漏实现导致整工程编译不过，#595）。</summary>
-        public bool EnableAutoLaunchHiddenBrowser { get; set; }
         public string Mode { get; set; } = "extension";
         public bool ModeChosen { get; set; }
         public int Port { get; set; } = 9222;
