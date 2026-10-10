@@ -1,10 +1,15 @@
 ﻿# =============================================================================
 # audit-flywheel.ps1 — 飞轮健康审计（[FLY-5] 周期层）
 # 检查飞轮各环节的健康度，发现缺口输出报告；供 CI 周期任务或手动执行。
-# 输出：控制台报告 + 建议创建的 issue 清单
-# 退出码：0=健康 / 1=有缺口（不阻断 CI，仅报告——缺口由人或定时任务转 issue）
+# 输出：控制台报告；带 -CreateIssue 时把缺口转成 [AUDIT] issue
+#       （仅 CI 环境真建；已有 open 的 [AUDIT] issue 则追加评论，不新建，避免刷屏）
+# 退出码：0=健康 / 1=有缺口（audit.yml 那步显式 exit 0，故不阻断 workflow）
+#
+# ⚠️ `-CreateIssue` 曾被**静默忽略**很久（issue #537）：audit.yml 一直在传这个开关，
+#    而本脚本 param() 是空的、全文也没有任何建 issue 的代码 —— 于是「自动转 issue」只是
+#    日志里的一句「建议创建的 issue 清单」。现补上真实实现与显式门控。
 # =============================================================================
-param()
+param([switch]$CreateIssue)
 
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -313,6 +318,43 @@ Write-Host ("建议: {0} 项" -f $suggestions.Count)
 foreach ($s in $suggestions) { Write-Host "  → $s" -ForegroundColor Cyan }
 if ($findings.Count -eq 0) { Write-Host "  ✅ 全部健康" -ForegroundColor Green }
 Write-Host "=========================================="
+
+# ---------------------------------------------------------------------------
+# [E] 缺口转 issue（仅 -CreateIssue；只有 CI 环境会真发，本地一律不发）
+# 口径刻意保守：已有 open 的 [AUDIT] issue 就追加评论，不新建（否则每周攒一个、很快刷屏）。
+# 本地验证：AUDIT_CREATE_DRY=1 只打印将要执行的动作，不触网。
+if ($CreateIssue) {
+    Write-Host ''
+    Write-Host '=== [E] 缺口转 issue ==='
+    if ($findings.Count -eq 0) {
+        Write-Host '    无缺口，无需转 issue'
+    } else {
+        $title = "[AUDIT] 飞轮健康审计发现 $($findings.Count) 项缺口（$(Get-Date -Format 'yyyy-MM-dd')）"
+        $bodyLines = @('由工具 tools/audit-flywheel.ps1 每周自动审计生成（workflow: audit.yml）。', '', '## 发现')
+        foreach ($f in $findings) { $bodyLines += "- $f" }
+        if ($suggestions.Count -gt 0) {
+            $bodyLines += ''
+            $bodyLines += '## 建议'
+            foreach ($s in $suggestions) { $bodyLines += "- $s" }
+        }
+        $bodyText = ($bodyLines -join "`n")
+        $existing = gh issue list -R $Repo --state open --search '[AUDIT] in:title' --json number -q '.[0].number' 2>$null
+        $action = if ($existing) { "评论到既有 issue #$existing" } else { '新建 issue' }
+        if ($env:AUDIT_CREATE_DRY -eq '1') {
+            Write-Host "    [dry-run] 将$action：$title（正文 $($bodyLines.Count) 行）"
+        } elseif ($env:GITHUB_ACTIONS -eq 'true') {
+            if ($existing) {
+                $bodyText | gh issue comment $existing -R $Repo --body-file - | Out-Null
+                Write-Host "    已把本轮发现追加到既有 issue #$existing"
+            } else {
+                $url = $bodyText | gh issue create -R $Repo --title $title --body-file - 2>&1
+                Write-Host "    已建 issue：$url"
+            }
+        } else {
+            Write-Host '    非 CI 环境 —— 不转 issue（避免本地误发外发动作；用 AUDIT_CREATE_DRY=1 可看将做什么）'
+        }
+    }
+}
 
 if ($findings.Count -gt 0) { exit 1 }
 exit 0

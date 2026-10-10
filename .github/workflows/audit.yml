@@ -33,13 +33,15 @@ jobs:
           }
           Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
 
-      - name: 飞轮健康审计（发现自动转 [AUDIT] issue，流转逻辑收敛在脚本内——本地/CI 同一份）
+      - name: 飞轮健康审计（发现自动转 [AUDIT] issue——已有 open 的则追加评论，不新建）
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           # Linux 上 pwsh 不受 ExecutionPolicy 约束，无需 -ExecutionPolicy Bypass
+          # -CreateIssue 现在是真的被脚本消费了（此前被静默忽略：脚本 param() 是空的、
+          # 也没有建 issue 的代码，见 issue #537 与本脚本头部注释）。
           pwsh -File tools/audit-flywheel.ps1 -CreateIssue
-          # 脚本退出码 1=有发现（已建/已跳过 issue，不阻断 workflow）
+          # 脚本退出码 1=有发现（已转/已追加 issue，不阻断 workflow）
           exit 0
