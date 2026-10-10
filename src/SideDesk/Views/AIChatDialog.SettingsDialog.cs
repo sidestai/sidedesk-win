@@ -61,7 +61,7 @@ public partial class AIChatDialog
             .Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
         foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().SupportedModels)
         {
-            modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
+            modelCombo.Items.Add(new ComboBoxItem { Content = AIChatApi.GetModelDisplayContent(model), Tag = model.Id });
         }
         for (int i = 0; i < modelCombo.Items.Count; i++)
         {
