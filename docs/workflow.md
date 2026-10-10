@@ -99,13 +99,13 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 | 能力（改动触发点） | 归属文档 |
 |---|---|
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传） |
-| `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节 + 通知环）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`） |
-| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史） |
+| `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` / `tools/check-issue-template.ps1` | 本文档（issue 闭环与回收节 + 通知环 + issue 模板与标签规范节）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`）+ issue 模板校验（#582，issue-guard 作业） |
+| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + issue 模板与标签规范节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 标签对账与同步（#582，labels 作业） |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
 | `.github/workflows/dependabot-pr-body.yml` | 本文档（依赖环）——给 Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
-| `.github/CODEOWNERS` / PR 模板 / ISSUE_TEMPLATE / 仓库标签 / 里程碑 | 本文档（含下方能力速查） |
+| `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + 含下方能力速查） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper） | 本文档（测试环） |
@@ -276,16 +276,87 @@ open 时留言（写明 PR 与合并提交）并关闭。
 - **测试命令一致性**：AGENTS.md ↔ `/test` 技能的 dotnet test 过滤参数（漂移曾致集成测试未经声明跑上桌面）
 - **E2E 冒烟（仅 CI 环境）**：显式执行 `Category=Integration` 防套件腐烂——"显式跑"若无周期执行点必然腐烂；#32（test-mode + CI 接入）合入后由常规 CI 接管
 
+## issue 模板与标签规范（#582，2026-10-10）
+
+issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆着"（正文写成什么样都没人红）、
+标签没有事实源（改标签靠人在 UI 上点）、「`deferred` 必须注明解锁条件」只是文档里的一句话。
+本节是这三件事的规范与机制。
+
+### 模板与「必须选择模板」
+
+| 模板 | 类型标签 | 必需小节（模板 frontmatter 的 `required`） |
+|---|---|---|
+| 缺陷报告 `bug.md` | `bug` | 要解决的问题 / 复现步骤 / 期望行为 / 实际行为 / 环境 / AI 协作声明 |
+| 功能需求 `feature.md` | `enhancement` | 要解决的问题 / 方案设想 / 验收标准 / AI 协作声明 |
+| 重构与结构改进 `refactor.md` | `refactor` | 要解决的问题 / 重构范围 / 行为不变的证据 / AI 协作声明 |
+| 文档与规范缺口 `doc-gap.md` | `documentation` | 缺口在哪 / 影响 / 修正方案 / AI 协作声明 |
+
+两条建 issue 的路径，两套强制机制——缺第二套就等于没有强制：
+
+| 路径 | 机制 | 强制力 |
+|---|---|---|
+| Web（网页新建） | `.github/ISSUE_TEMPLATE/config.yml` 的 `blank_issues_enabled: false` | 只剩模板可选，没模板就建不出 issue |
+| API/CLI（`gh issue create --body`——**AI 会话的主路径**） | `pr-merge.yml` 的 `issue-guard` 作业 → `tools/check-issue-template.ps1` | 正文未命中任何模板 → 打 `needs-template` 标签 + 留言指出缺哪几节 + **红灯**；补齐后自动撤标签并更新留言 |
+
+为什么第二套必须存在：gh 的 `--template` 与 `--body`/`--body-file` **互斥**（实测 create.go：
+`--template is not supported when using --body or --body-file`），而本仓 issue 绝大多数由 AI
+会话以 `--body` 建——模板选择器一次都没走到过。也刻意**不用 issue forms**：form 的必填校验只
+存在于 Web 提交那一刻，命令行路径同样吃不到，而 guard 要的"小节齐 + 有实质内容"反而能做得更严。
+
+判据三条：
+
+1. 正文含**某个模板**的全部必需小节（标题文本包含即可，级别不限：`## 复现步骤` 与 `### 复现步骤` 等价）；
+2. 每个必需小节有**实质内容**——整行占位符 `（…）`、空复选框 `- [ ]`、空序号 `1.`、以冒号结尾
+   没有值的行（`- 版本：`）、模板自带的 HTML 注释都不算填（"标题还在、底下全是空壳"是最常见的绕过形态）；
+3. 命中模板后类型标签应齐全（一个都没有时自动补——`gh --body` 路径不会自动带标签；与模板冲突时留言提醒）。
+
+- **判据只写一份**：必需小节写在模板 frontmatter 里，guard 读模板本身——模板加一节，判据自动跟。
+- **自检进 CI**：`tools/check-issue-template.ps1 -SelfTest`（7 个正文用例 + 模板清单 + 选优函数）
+  随 ci.yml 的 gates 作业执行。判据写坏的典型表现恰好是"今天没有不合规的 issue"，与真合规外观相同。
+- **豁免**：机器人作者（`*[bot]`，自动化建的 issue 有自己的结构）；生效日（2026-10-10）之前
+  创建的存量 issue 不追认（与 B13「AI 协作声明」同一条纪律，免得一次补跑把历史 issue 全打成 needs-template）。
+- **建 issue 前自检**：`pwsh tools/check-issue-template.ps1 -BodyFile <草稿.md>`（只判不写，不联网）。
+- **别指望 `gh issue create --template`**：它与 `--body` 互斥（见上）。按上方小节写正文即可。
+- ⚠️ **生效时机**：`issues` 事件的工作流文件由**默认分支（main）**读取（`schedule` 事件同理；
+  `push`/`pull_request` 才用分支自己的文件）。所以本校验与每周的标签同步都要等 dev→main 晋升
+  之后才开始自动跑；在那之前手工用：
+  `gh workflow run pr-merge.yml --ref dev -f issue_number=<N>`（或直接
+  `pwsh tools/check-issue-template.ps1 -IssueNumber <N>`）、`pwsh tools/sync-labels.ps1 -Apply`。
+
+### 标签体系
+
+**单一事实源是 `.github/labels.json`**（分组 / 名称 / 颜色 / 描述 / 来源）。改标签**改文件**再同步，
+不要在 UI 上点——UI 上点出来的标签没有任何东西认它。
+
+| 组 | 标签 | 规则 |
+|---|---|---|
+| 类型 | `bug` / `enhancement` / `refactor` / `documentation` | 每个 issue **恰好一个**；由模板自带，guard 缺则自动补 |
+| 优先级 | `P0` 致命 / `P1` 重要 / `P2` 改进 / `P3` 低 | 每个 issue **恰好一个**，建时定；缺了 guard 会留言提醒 |
+| 状态 | `deferred`（显式延后：正文必须注明解锁条件）/ `needs-template`（机器自动打） | `deferred` 不注明解锁条件 → guard 留言；`needs-template` 补齐模板后自动撤 |
+| 来源 | `dependencies` | Dependabot 与其替代流程的依赖升级 PR 专用 |
+| GitHub 默认 | `duplicate` / `invalid` / `wontfix` / `question` / `good first issue` / `help wanted` | 本仓流程**不使用**，保留占位（登记在清单里，免得每次对账都报"多余"） |
+
+机制：
+
+- **同步与对账**：`tools/sync-labels.ps1 -Check`（对账：清单有仓库无 / 颜色或描述漂移 / 仓库有清单无，
+  三类都 ERROR）、`-Apply`（幂等收敛：`gh label create --force`）。**清单外标签一律不自动删除**
+  ——删标签会从所有 issue/PR 上消失，属不可逆动作，由人决定登记还是删除。
+- **消费方两处**：`weekly.yml` 的 `labels` 作业每周 `-Check` → `-Apply` 收敛；`audit-flywheel.ps1` 的
+  **B14** 只报"清单外标签"这一类（自动收敛不了、必须人看一眼的）。B14 的判断向 sync-labels 要
+  `-Json`，不自己再写一份比对——**判据漂移都是从"第二份实现"开始的**。
+- **与 dependabot.yml 的交叉校验**：依赖配置里 `labels: [...]` 引用的标签必须都登记在清单里。
+  这条针对的正是本规范诞生时的真实漂移：三处引用的 `dependencies` 在仓库里**根本不存在**
+  （2026-10-10 实测 15 个标签中无此项），依赖 PR 一个标签都没打上，而"无标签"类检查只看 issue
+  ——**看不见 PR**。清单已补建该标签并同步到位。
+- **自检进 CI**：`tools/sync-labels.ps1 -SelfTest`（清单不变量 + 6 个坏清单用例 + 比对函数 +
+  dependabot 交叉校验，不联网）随 ci.yml 的 gates 作业执行。
+
 ## GitHub 能力速查（标签 / 里程碑 / 合并方式）
 
 ### 标签体系
 
-| 标签 | 含义 |
-|---|---|
-| `P0` ~ `P3` | 优先级：P0 致命 / P1 重要 / P2 改进 / P3 低 |
-| `deferred` | 显式延后，必须注明解锁条件 |
-| `bug` / `enhancement` | issue 模板自动打 |
-| `dependencies` | Dependabot 依赖更新 PR 专用 |
+见上方「issue 模板与标签规范」节——单一事实源 `.github/labels.json`，`tools/sync-labels.ps1`
+负责同步与对账（**改标签改文件，别在 UI 上点**）。
 
 ### 里程碑
 
@@ -335,14 +406,14 @@ open 时留言（写明 PR 与合并提交）并关闭。
 
 | 环 | 规范 | 落点 |
 |---|---|---|
-| issue | 异步单独操作，禁止与代码提交捆绑；模板含验收标准；**创建时归入当前里程碑**（批次可视）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带） | `.github/ISSUE_TEMPLATE/`（+config.yml 禁空白） |
+| issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：小节齐 + 有实质内容，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建时归入当前里程碑**（批次可视）+ 打一个优先级标签（P0~P3）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规） | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` |
 | 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 dev 切（日常开发合入 dev，稳定后 dev→main PR 最终验收） | — |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 数据隔离+`--test-with-bars` 窗口级，见 ADR-0004）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 issue-close-on-dev-merge.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/ci.yml`（README 徽章） |
+| CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488）/ **判据自检**（close-issues / check-issue-template / sync-labels 三个 `-SelfTest`，不联网） | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
@@ -384,6 +455,8 @@ powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1  # exit 
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 才算过（YAML 声明：节点/令牌/预设白名单 + 样式聚合 lint G7）
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 才算过（模块清单：plugin.json 能力与图标声明一致性）
 powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # exit 0 才算过（无痕 catch：无诊断的 catch 只减不增，基线 tools/catch-baseline.json）
+powershell -ExecutionPolicy Bypass -File tools/check-issue-template.ps1 -BodyFile <草稿.md>  # 建 issue 前自检：正文是否按模板填（-SelfTest 不联网自检判据）
+powershell -ExecutionPolicy Bypass -File tools/sync-labels.ps1 -Check    # 标签清单对账（-Apply 同步，-SelfTest 自检清单不变量）
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # 可选：测试后回收残留进程（MSBuild 节点/构建产物实例）
 ```
 

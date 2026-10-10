@@ -423,3 +423,11 @@ jobs:
 
       - name: '闭环脚本自检（关闭关键字正则写坏会静默失效——"没有要关的 issue"与"匹配不到"外观相同）'
         run: ./tools/close-issues-on-dev-merge.ps1 -SelfTest
+
+      # 同 close-issues 自检的理由：判据写坏的表现恰好是"今天没有不合规的 issue"，
+      # 与真的合规外观相同——只能靠固定用例守着（#582）
+      - name: 'issue 模板判据自检（模板小节解析写坏 → 校验静默放行）'
+        run: ./tools/check-issue-template.ps1 -SelfTest
+
+      - name: '标签清单自检（清单不变量 + 与 dependabot.yml 的交叉校验，不联网）'
+        run: ./tools/sync-labels.ps1 -SelfTest

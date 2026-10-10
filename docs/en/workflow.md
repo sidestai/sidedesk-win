@@ -238,16 +238,102 @@ Automation: the periodic audit (audit.yml) detects completed milestones without 
 - **AI collaboration disclosure (B13)**: open issues created on or after the rule's effective date (2026-10-09) that miss the model / AI-tool fields → finding (without them a gap cannot be attributed to a tool)
 - **E2E smoke (CI environments only)**: explicitly runs `Category=Integration` against suite rot — "explicit run" rots without a periodic execution point; after #32 (test-mode + CI hookup) landed, regular CI took over
 
+## Issue templates & label system (#582, 2026-10-10)
+
+The issue is the flywheel's entry point, and that entry had no mechanism guarding it: templates merely
+"sat there" (however the body was written, nothing went red), labels had no source of truth (changing
+them meant clicking the UI), and "`deferred` must state the unlock condition" was just a sentence in a doc.
+
+### Templates and "you must pick a template"
+
+| Template | Type label | Required sections (frontmatter `required`) |
+|---|---|---|
+| Bug report `bug.md` | `bug` | 要解决的问题 / 复现步骤 / 期望行为 / 实际行为 / 环境 / AI 协作声明 |
+| Feature request `feature.md` | `enhancement` | 要解决的问题 / 方案设想 / 验收标准 / AI 协作声明 |
+| Refactor & structural improvement `refactor.md` | `refactor` | 要解决的问题 / 重构范围 / 行为不变的证据 / AI 协作声明 |
+| Doc & rule gap `doc-gap.md` | `documentation` | 缺口在哪 / 影响 / 修正方案 / AI 协作声明 |
+
+Two creation paths, two enforcement mechanisms — without the second one there is no enforcement at all:
+
+| Path | Mechanism | Force |
+|---|---|---|
+| Web (new issue page) | `blank_issues_enabled: false` in `.github/ISSUE_TEMPLATE/config.yml` | Only templates are offered; no template, no issue |
+| API/CLI (`gh issue create --body` — **the main path for AI sessions**) | `issue-guard` job in `pr-merge.yml` → `tools/check-issue-template.ps1` | Body matches no template → `needs-template` label + a comment naming the missing sections + **red run**; label removed automatically once fixed |
+
+Why the second mechanism is mandatory: gh's `--template` and `--body`/`--body-file` are **mutually
+exclusive** (create.go: `--template is not supported when using --body or --body-file`), and nearly
+every issue here is created by an AI session via `--body` — the template picker was never reached.
+Issue forms were deliberately **not** used either: their required-field validation exists only at Web
+submit time, equally unreachable from the CLI, while the guard's "all sections present + substantive"
+check can be stricter than a form.
+
+Three criteria:
+
+1. The body contains **all required sections of one template** (heading text containment, any level:
+   `## 复现步骤` equals `### 复现步骤`);
+2. every required section has **substantive content** — a full-line placeholder `（…）`, an empty
+   checkbox `- [ ]`, an empty ordinal `1.`, a line ending in a colon with no value (`- 版本：`), and
+   template-shipped HTML comments all count as unfilled ("heading still there, everything under it
+   hollow" is the most common bypass);
+3. once a template matches, type labels should be complete (auto-added when none exists — the
+   `gh --body` path carries no labels; a conflicting type label triggers a comment).
+
+- **One source of judgement**: the required sections live in template frontmatter and the guard reads
+  the templates themselves — add a section to a template and the criteria follow.
+- **Self-test in CI**: `tools/check-issue-template.ps1 -SelfTest` (7 body cases + template inventory +
+  best-match selection) runs in ci.yml's gates job. A broken criterion looks exactly like "no
+  non-compliant issue today", identical to genuine compliance.
+- **Exemptions**: bot authors (`*[bot]` — automation-created issues have their own structure); issues
+  created before the rule's effective date (2026-10-10) are not retroactively judged (same discipline
+  as B13 "AI 协作声明", so one backfill run doesn't flag every historical issue).
+- **Check before creating**: `pwsh tools/check-issue-template.ps1 -BodyFile <draft.md>` (judges only,
+  writes nothing, no network).
+- **Don't count on `gh issue create --template`**: it is mutually exclusive with `--body` (see above).
+- ⚠️ **When it takes effect**: GitHub reads the workflow file for `issues` events from the **default
+  branch (main)** (`schedule` events too; only `push`/`pull_request` use the branch's own file). So
+  this check — and the weekly label sync — only start running automatically once the change is
+  promoted dev→main. Until then, run it by hand:
+  `gh workflow run pr-merge.yml --ref dev -f issue_number=<N>` (or directly
+  `pwsh tools/check-issue-template.ps1 -IssueNumber <N>`), `pwsh tools/sync-labels.ps1 -Apply`.
+
+### Label system
+
+**The single source of truth is `.github/labels.json`** (groups / names / colors / descriptions /
+origins). Change a label by **editing the file**, never by clicking the UI — a label created in the UI
+is an orphan nothing recognizes.
+
+| Group | Labels | Rule |
+|---|---|---|
+| Type | `bug` / `enhancement` / `refactor` / `documentation` | **Exactly one** per issue; carried by the template, auto-added by the guard when missing |
+| Priority | `P0` critical / `P1` important / `P2` improvement / `P3` low | **Exactly one** per issue, set at creation; the guard comments when missing |
+| State | `deferred` (must state the unlock condition) / `needs-template` (machine-added) | `deferred` without an unlock condition → guard comments; `needs-template` is removed once the template is filled |
+| Origin | `dependencies` | Dependency-update PRs from Dependabot and its replacement flow |
+| GitHub defaults | `duplicate` / `invalid` / `wontfix` / `question` / `good first issue` / `help wanted` | **Not used** by this repo's flow; kept as registered placeholders (so drift reports don't call them "extra" every time) |
+
+Mechanisms:
+
+- **Sync & reconcile**: `tools/sync-labels.ps1 -Check` (drift — in the manifest but not in the repo /
+  color or description drift / in the repo but not the manifest — all three are ERRORs) and `-Apply`
+  (idempotent convergence via `gh label create --force`). **Labels absent from the manifest are never
+  deleted automatically** — deleting a label removes it from every issue/PR and is irreversible, so
+  that decision is a human's.
+- **Two consumers**: the `labels` job in `weekly.yml` runs `-Check` → `-Apply` weekly; **B14** in
+  `audit-flywheel.ps1` reports only the "label outside the manifest" class (the one auto-convergence
+  cannot fix). B14 asks sync-labels for `-Json` instead of re-implementing the comparison — **criteria
+  drift always starts with a second implementation**.
+- **Cross-check against dependabot.yml**: every label referenced by `labels: [...]` there must be
+  registered in the manifest. This targets the real drift present when the system was built: the
+  `dependencies` label referenced in three places **did not exist** (15 labels in the repo, 2026-10-10),
+  so dependency PRs carried no label at all — and "no label" checks only looked at issues, **never at PRs**.
+- **Self-test in CI**: `tools/sync-labels.ps1 -SelfTest` (manifest invariants + 6 bad-manifest cases +
+  comparison function + dependabot cross-check, offline) runs in ci.yml's gates job.
+
 ## GitHub capability quick reference (labels / milestones / merge methods)
 
 ### Label system
 
-| Label | Meaning |
-|---|---|
-| `P0` ~ `P3` | Priority: P0 critical / P1 important / P2 improvement / P3 low |
-| `deferred` | Explicitly deferred; must state the unlock condition |
-| `bug` / `enhancement` | Auto-applied by issue templates |
-| `dependencies` | Dependabot dependency-update PRs only |
+See "Issue templates & label system" above — single source of truth `.github/labels.json`,
+`tools/sync-labels.ps1` handles sync and reconciliation (**edit the file, don't click the UI**).
 
 ### Milestones
 
@@ -297,14 +383,14 @@ Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visi
 
 | Ring | Standard | Location |
 |---|---|---|
-| Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **assign the current milestone at creation** (batch visibility); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
+| Issue | Asynchronous standalone action, never bundled with code commits; **must follow a template** (see "Issue templates & label system": all sections present + substantive, otherwise issue-guard applies `needs-template` and comments on the missing sections); **assign the current milestone at creation** (batch visibility) + one priority label (P0~P3); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates; missing = non-compliant) | `.github/ISSUE_TEMPLATE/` (+ config.yml blocks blanks) + `tools/check-issue-template.ps1` |
 | Branch | `feat/#N-xxx` / `fix/#N-xxx`, cut from dev (daily work merges into dev; once stable, a dev→main PR is final acceptance) | — |
 | Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
 | Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` data isolation + `--test-with-bars` window-level, see ADR-0004) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
+| CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) / **criteria self-tests** (the `-SelfTest` of close-issues / check-issue-template / sync-labels, offline) | `.github/workflows/ci.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
 | Dependencies | Dependabot weekly checks nuget/actions; update PRs pass the same CI gates | `.github/dependabot.yml` |
@@ -334,6 +420,8 @@ powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 t
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 to pass (module manifest: plugin.json capability & icon declaration consistency)
 powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # exit 0 to pass (silent catch: catch without diagnostics only decreases; baseline tools/catch-baseline.json)
 powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # exit 0 to pass (cost audit: artifact retention / Git LFS / hosted-job ratchet tools/cost-baseline.json / workflow registration; -Api for actual usage)
+powershell -ExecutionPolicy Bypass -File tools/check-issue-template.ps1 -BodyFile <draft.md>  # pre-create check: does the body follow a template? (-SelfTest = offline criteria self-test)
+powershell -ExecutionPolicy Bypass -File tools/sync-labels.ps1 -Check    # label-manifest reconciliation (-Apply to sync, -SelfTest for offline invariants)
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # optional: reap leftover processes after tests (MSBuild nodes / built-artifact instances)
 ```
 
