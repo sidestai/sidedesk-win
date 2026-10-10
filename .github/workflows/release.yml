@@ -197,11 +197,18 @@ jobs:
           printf '%s\n' "$CDN_SSH_KEY" > "$key"; chmod 600 "$key"
           ssh_cmd="ssh -i $key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
           src=src/SideDesk/bin/updates
-          # ⚠️ **两步顺序不能颠倒**：先把包（nupkg / Setup / Portable）传上去，**最后**才传 RELEASES。
-          # 客户端拉的是固定名 RELEASES；若先传它，中间那个窗口里客户端会读到「指向还不存在的包」
-          # 的 feed → 更新失败。这是 CDN 更新源最容易踩的一处。
-          rsync -az --chmod=F644 -e "$ssh_cmd" --exclude 'RELEASES' "$src/" "root@$CDN_HOST:$CDN_TARGET_DIR"
-          rsync -az --chmod=F644 -e "$ssh_cmd" "$src/RELEASES" "root@$CDN_HOST:$CDN_TARGET_DIR"
+          # ⚠️ **两步顺序不能颠倒**：先把包（nupkg / Setup / Portable）传上去，**最后**才传索引 ——
+          # `RELEASES`、`releases.*.json`、`assets.*.json` 都是客户端会读的固定名文件；
+          # 若先传它们，中间那个窗口里客户端会读到「指向还不存在的包」的索引 → 更新失败。
+          # 这是 CDN 更新源最容易踩的一处。
+          rsync -az --chmod=F644 -e "$ssh_cmd" \
+            --exclude 'RELEASES' --exclude 'releases.*.json' --exclude 'assets.*.json' \
+            "$src/" "root@$CDN_HOST:$CDN_TARGET_DIR"
+          for f in "$src"/RELEASES "$src"/releases.*.json "$src"/assets.*.json; do
+            if [ -f "$f" ]; then
+              rsync -az --chmod=F644 -e "$ssh_cmd" "$f" "root@$CDN_HOST:$CDN_TARGET_DIR"
+            fi
+          done
           echo "已推送到更新源：$CDN_HOST:$CDN_TARGET_DIR"
 
       # 不信「rsync 说成功了」—— 回读公网 feed 核对版本号。CDN 缓存、权限、路径写错
