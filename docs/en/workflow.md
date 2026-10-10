@@ -143,7 +143,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | This document (issue close-loop & recycling section) — merging into dev closes the loop; closes the #109 gap |
 | `.github/dependabot.yml` | This document (dependencies ring) |
 | `.github/workflows/dependabot-pr-body.yml` | This document (dependencies ring) — machine-writes a "relates to #N" body anchor for Dependabot PRs (#201), preventing spurious gates failures |
-| `.github/CODEOWNERS` / PR template / ISSUE_TEMPLATE / repo labels / milestones | This document (GitHub usage conventions; the label manifest and template guard land with #582) |
+| `.github/CODEOWNERS` / PR template / `.github/ISSUE_TEMPLATE/` (+ `tools/check-issue-template.ps1`) / `.github/labels.json` (+ `tools/sync-labels.ps1`) / milestones | This document (the "Issue templates & label system" and "GitHub usage conventions" sections) |
 | Favicon fetching/rendering (incl. anti-scraping fallback) | `docs/decisions/0009-favicon-cdp-fallback.md` (degradation chain & CDP forensics) |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tests/` test infrastructure behavior (TestKit: TempEnv/ProcessHost/ProcessReaper) | This document (testing ring) |

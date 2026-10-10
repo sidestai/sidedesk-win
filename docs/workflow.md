@@ -154,14 +154,15 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 |---|---|
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传）；#574 起含收尾作业 `reclaim`（PR 转绿即回收失败 run）；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点），两者分别见「绿灯即回收」与「分支落点与 PR 生命周期」节 |
 | `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` / `tools/check-issue-template.ps1` | 本文档（issue 闭环与回收节 + 通知环 + issue 模板与标签规范节）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`）+ issue 模板校验（#582，issue-guard 作业） |
-| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + issue 模板与标签规范节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 标签对账与同步（#582，labels 作业） |
+| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + 依赖升级环节 + issue 模板与标签规范节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 依赖升级检测与滚动 PR（#426，deps 作业）+ 标签对账与同步（#582，labels 作业） |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
 | `tools/dep-upgrade.ps1`（依赖升级检测与滚动 PR） | 本文档（依赖升级环节）+ `.github/dependabot.yml` |
 | `.github/workflows/dependabot-pr-body.yml` | 本文档（依赖环）——给 Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/workflows/issue-dedup.yml` | `docs/issue-dedup.md`（issue 查重：事件层自动评论；#583） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
-| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + 依赖升级环节 + issue 模板与标签规范节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 依赖升级检测与滚动 PR（#426，deps 作业）+ 标签对账与同步（#582，labels 作业） || 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
+| `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + GitHub 使用规范节） |
+| 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper） | 本文档（测试环） |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
