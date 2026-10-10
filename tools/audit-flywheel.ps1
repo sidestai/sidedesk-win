@@ -4,7 +4,11 @@
 # 输出：控制台报告 + 建议创建的 issue 清单
 # 退出码：0=健康 / 1=有缺口（不阻断 CI，仅报告——缺口由人或定时任务转 issue）
 # =============================================================================
-param()
+param(
+    # #537：weekly.yml 传 -CreateIssue，但本脚本 param() 一直没有该开关（2026-09-22 合并丢参），
+    # 传参即报「找不到参数」→ 自动建 issue 路径静默失效。补回并实现。
+    [switch]$CreateIssue
+)
 
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -396,6 +400,23 @@ Write-Host ("建议: {0} 项" -f $suggestions.Count)
 foreach ($s in $suggestions) { Write-Host "  → $s" -ForegroundColor Cyan }
 if ($findings.Count -eq 0) { Write-Host "  ✅ 全部健康" -ForegroundColor Green }
 Write-Host "=========================================="
+
+# 自动建 issue（#537）：weekly.yml 以 -CreateIssue 调用；同标题已开着则跳过（避免每周重复开单）
+if ($CreateIssue -and $findings.Count -gt 0) {
+    $title = "飞轮健康审计：$($findings.Count) 项缺口（weekly 自动）"
+    $existing = @(gh issue list --repo $Repo --state open --json title,number 2>$null | ConvertFrom-Json | Where-Object { $_.title -eq $title } | ForEach-Object { $_.number })
+    if ($existing.Count -gt 0) {
+        Write-Host ("    已有开着的审计 issue #{0}，跳过创建" -f $existing[0]) -ForegroundColor DarkGray
+    } else {
+        $bodyLines = @("weekly 自动审计发现 $($findings.Count) 项缺口。", "", "## 发现")
+        $findings | ForEach-Object { $bodyLines += "- $_" }
+        $bodyLines += @("", "## 建议")
+        $suggestions | ForEach-Object { $bodyLines += "- $_" }
+        $bodyLines += @("", "## AI 协作声明", "由 tools/audit-flywheel.ps1 -CreateIssue 脚本自动创建（未使用 AI 模型生成正文；见 docs/conventions.md 语言/声明规范）")
+        $body = $bodyLines -join "`n"
+        gh issue create --repo $Repo --title $title --body $body 2>&1 | ForEach-Object { Write-Host "    $_" }
+    }
+}
 
 if ($findings.Count -gt 0) { exit 1 }
 exit 0
