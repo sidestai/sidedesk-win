@@ -1277,7 +1277,7 @@
     {
       "name": "WsClientInfo",
       "file": "src/SideDesk/Services/WebSocketServerService.cs",
-      "summary": "本地 WebSocket 服务端：程序启动时监听 127.0.0.1:19191， 供浏览器扩展 / 外部程序与 SideDesk 双向通信。 基于 HttpListener + System.Net.WebSockets 实现，无需额外依",
+      "summary": "本地 WebSocket 服务端：程序启动时监听 127.0.0.1:19191， 供浏览器扩展 / 外部程序与 SideDesk 双向通信。 传输层为原始 TcpListener + 自实现 RFC 6455（WsProtocol/WsConnection），不走 http.sys（Wine 下可用，且无需 URL ACL）。",
       "docRef": ""
     },
     {

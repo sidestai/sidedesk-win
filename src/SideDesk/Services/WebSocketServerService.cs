@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.IO;
 using System.Net;
-using System.Net.WebSockets;
-using System.Text;
+using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -13,7 +11,11 @@ namespace SideDesk.Services
     /// <summary>
     /// 本地 WebSocket 服务端：程序启动时监听 127.0.0.1:19191，
     /// 供浏览器扩展 / 外部程序与 SideDesk 双向通信。
-    /// 基于 HttpListener + System.Net.WebSockets 实现，无需额外依赖。
+    /// <para>
+    /// 传输层是原始 <see cref="TcpListener"/> + 自实现 RFC 6455（见 <see cref="WsProtocol"/>），
+    /// 不走 <c>HttpListener.AcceptWebSocketAsync</c>：后者依赖 Windows http.sys 的升级 API，
+    /// Wine 未实现（#584），且 Windows 上还要求 URL ACL（非管理员会拒绝监听）。
+    /// </para>
     /// </summary>
     /// <summary>
     /// WebSocket 客户端元数据
@@ -37,11 +39,9 @@ namespace SideDesk.Services
         /// <summary>监听端口：RuntimeConfig 读取（环境变量 SIDESK_WS_PORT > runtime-config.json ws.port > 默认 19191，issue #39）</summary>
         public static readonly int Port = Framework.RuntimeConfig.GetInt("ws.port", Framework.RuntimeConfig.WebSocketPortDefault);
 
-        private string Prefix => $"http://{Host}:{Port}/";
-
-        private HttpListener? _listener;
+        private TcpListener? _listener;
         private CancellationTokenSource? _cts;
-        private readonly ConcurrentDictionary<Guid, WebSocket> _clients = new();
+        private readonly ConcurrentDictionary<Guid, WsConnection> _clients = new();
         private readonly ConcurrentDictionary<Guid, WsClientInfo> _clientInfo = new();
         private volatile bool _running;
 
@@ -69,12 +69,11 @@ namespace SideDesk.Services
             if (_running) return;
             try
             {
-                _listener = new HttpListener();
-                _listener.Prefixes.Add(Prefix);
+                _listener = new TcpListener(IPAddress.Loopback, Port);
                 _listener.Start();
                 _cts = new CancellationTokenSource();
                 _running = true;
-                Framework.RuntimeLog.Debug($"[WebSocketServer] started, listening on {Prefix}");
+                Framework.RuntimeLog.Debug($"[WebSocketServer] started, listening on ws://{Host}:{Port}/");
                 _ = AcceptLoopAsync(_cts.Token);
             }
             catch (Exception ex)
@@ -100,7 +99,7 @@ namespace SideDesk.Services
             }
             _clients.Clear();
 
-            try { _listener?.Stop(); _listener?.Close(); } catch { }
+            try { _listener?.Stop(); } catch { }
             _listener = null;
 
             try { _cts?.Dispose(); } catch { }
@@ -116,93 +115,48 @@ namespace SideDesk.Services
         {
             while (!token.IsCancellationRequested && _listener != null)
             {
-                HttpListenerContext context;
+                TcpClient client;
                 try
                 {
-                    context = await _listener.GetContextAsync().ConfigureAwait(false);
+                    client = await _listener.AcceptTcpClientAsync(token).ConfigureAwait(false);
                 }
-                catch (Exception) when (token.IsCancellationRequested)
-                {
-                    break;
-                }
+                catch (OperationCanceledException) { break; }
+                catch (ObjectDisposedException) { break; }
                 catch (Exception ex)
                 {
                     Framework.RuntimeLog.Debug($"[WebSocketServer] accept connection error: {ex.Message}");
                     continue;
                 }
 
-                if (context.Request.IsWebSocketRequest)
-                {
-                    _ = HandleWebSocketAsync(context, token);
-                }
-                else
-                {
-                    // 非 WebSocket 请求：返回 400
-                    try
-                    {
-                        context.Response.StatusCode = 400;
-                        context.Response.Close();
-                    }
-                    catch { }
-                }
+                _ = HandleClientAsync(client, token);
             }
         }
 
         /// <summary>
-        /// 处理单个 WebSocket 连接的生命周期
+        /// 处理单个客户端连接的生命周期：握手（非升级请求由 <see cref="WsConnection.AcceptAsync"/>
+        /// 回 400）→ 收消息 → 断开清理。
         /// </summary>
-        private async Task HandleWebSocketAsync(HttpListenerContext context, CancellationToken token)
+        private async Task HandleClientAsync(TcpClient client, CancellationToken token)
         {
             var id = Guid.NewGuid();
-            WebSocket socket;
+            WsConnection? conn = null;
             try
             {
-                var wsContext = await context.AcceptWebSocketAsync(null).ConfigureAwait(false);
-                socket = wsContext.WebSocket;
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[WebSocketServer] handshake failed: {ex.Message}");
-                try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
-                return;
-            }
-
-            _clients[id] = socket;
-            _clientInfo[id] = new WsClientInfo { Id = id };
-            ClientConnected?.Invoke(id);
-            Framework.RuntimeLog.Debug($"[WebSocketServer] client connected: {id} (current {_clients.Count})");
-
-            var buffer = new byte[8192];
-            try
-            {
-                while (socket.State == WebSocketState.Open && !token.IsCancellationRequested)
+                client.NoDelay = true;
+                conn = await WsConnection.AcceptAsync(id, client, text => OnMessage(id, text), token).ConfigureAwait(false);
+                if (conn == null)
                 {
-                    using var ms = new MemoryStream();
-                    WebSocketReceiveResult result;
-                    do
-                    {
-                        result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
-                        if (result.MessageType == WebSocketMessageType.Close)
-                        {
-                            await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "closing",
-                                CancellationToken.None).ConfigureAwait(false);
-                            break;
-                        }
-                        ms.Write(buffer, 0, result.Count);
-                    }
-                    while (!result.EndOfMessage);
-
-                    if (result.MessageType == WebSocketMessageType.Close) break;
-
-                    if (ms.Length > 0 && result.MessageType == WebSocketMessageType.Text)
-                    {
-                        var text = Encoding.UTF8.GetString(ms.ToArray());
-                        Framework.RuntimeLog.Debug($"[WebSocketServer] message received [{id}]: {text}");
-                        MessageReceived?.Invoke(id, text);
-                    }
+                    try { client.Close(); } catch { }
+                    return;
                 }
+
+                _clients[id] = conn;
+                _clientInfo[id] = new WsClientInfo { Id = id };
+                ClientConnected?.Invoke(id);
+                Framework.RuntimeLog.Debug($"[WebSocketServer] client connected: {id} (current {_clients.Count})");
+
+                await conn.RunAsync(token).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) { /* 服务停止，正常退出 */ }
             catch (Exception ex)
             {
                 Framework.RuntimeLog.Debug($"[WebSocketServer] connection handling error [{id}]: {ex.Message}");
@@ -211,10 +165,16 @@ namespace SideDesk.Services
             {
                 _clients.TryRemove(id, out _);
                 _clientInfo.TryRemove(id, out _);
-                try { socket.Dispose(); } catch { }
+                conn?.Dispose();
                 ClientDisconnected?.Invoke(id);
                 Framework.RuntimeLog.Debug($"[WebSocketServer] client disconnected: {id} (current {_clients.Count})");
             }
+        }
+
+        private void OnMessage(Guid id, string text)
+        {
+            Framework.RuntimeLog.Debug($"[WebSocketServer] message received [{id}]: {text}");
+            MessageReceived?.Invoke(id, text);
         }
 
         /// <summary>
@@ -222,14 +182,12 @@ namespace SideDesk.Services
         /// </summary>
         public async Task SendAsync(Guid clientId, string message)
         {
-            if (_clients.TryGetValue(clientId, out var socket) && socket.State == WebSocketState.Open)
+            if (_clients.TryGetValue(clientId, out var conn))
             {
                 try
                 {
                     Framework.RuntimeLog.Debug($"[WebSocketServer] sending message [{clientId}]: {message}");
-                    var bytes = Encoding.UTF8.GetBytes(message);
-                    await socket.SendAsync(new ArraySegment<byte>(bytes),
-                        WebSocketMessageType.Text, true, CancellationToken.None).ConfigureAwait(false);
+                    await conn.SendTextAsync(message).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -238,7 +196,7 @@ namespace SideDesk.Services
             }
             else
             {
-                Framework.RuntimeLog.Debug($"[WebSocketServer] send skipped [{clientId}]: socket missing or not Open (current={socket?.State})");
+                Framework.RuntimeLog.Debug($"[WebSocketServer] send skipped [{clientId}]: socket missing (current={_clients.Count})");
             }
         }
 
@@ -274,19 +232,12 @@ namespace SideDesk.Services
         public async Task BroadcastAsync(string message)
         {
             Framework.RuntimeLog.Debug($"[WebSocketServer] broadcasting, current client count={_clients.Count}");
-            var bytes = Encoding.UTF8.GetBytes(message);
             foreach (var kv in _clients)
             {
-                if (kv.Value.State != WebSocketState.Open)
-                {
-                    Framework.RuntimeLog.Debug($"[WebSocketServer] broadcast skipped client [{kv.Key}]: state={kv.Value.State}");
-                    continue;
-                }
                 try
                 {
                     Framework.RuntimeLog.Debug($"[WebSocketServer] broadcast to client [{kv.Key}]: {message}");
-                    await kv.Value.SendAsync(new ArraySegment<byte>(bytes),
-                        WebSocketMessageType.Text, true, CancellationToken.None).ConfigureAwait(false);
+                    await kv.Value.SendTextAsync(message).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {

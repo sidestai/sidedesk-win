@@ -213,8 +213,8 @@ if ($SelfTest) {
 
 # ---------- 采集现状 ----------
 $csFiles = @(
-    Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
-    Get-ChildItem -Path $PluginDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
+    Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }
+    Get-ChildItem -Path $PluginDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }
 )
 
 $perFile = @{}

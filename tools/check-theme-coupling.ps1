@@ -48,7 +48,9 @@ $Metrics = [ordered]@{
     hardcodedColor      = '\bColors\.[A-Z][A-Za-z]*|\bColor\.FromRgb\('
 }
 
-$csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notlike '*\bin\*' -and $_.FullName -notlike '*\obj\*' })
+# 排除用 [\\/] 字符类而非硬编码反斜杠：Linux 下路径分隔符是 /，写 '\bin\' 会恒不匹配，
+# bin/obj 下的生成物被当产品代码扫描（refs #561）。
+$csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
 
 
 $counts = @{}

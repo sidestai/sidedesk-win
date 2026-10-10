@@ -63,6 +63,11 @@ public class VoiceHotkeyHookE2ETests : IDisposable
     }
 
     [Fact]
+    // Linux/Wine 上跑不了：钩子本身是通的（取证：注入后回调确实收到 vk=162 与 vk=66
+    // 两个事件），卡在修饰键状态 —— Wine 在 VK_LCONTROL 按下那一刻报 ctrl=False
+    // （Windows 报 True），应用的热键状态机据此认为 Ctrl 没按下，VoiceStartRequested
+    // 始终不触发。
+    [Trait("Category", "RequiresWindows")]
     public async Task CtrlB注入_触发VoiceStart_且取证日志落盘()
     {
         var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
