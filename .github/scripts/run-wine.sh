@@ -14,11 +14,12 @@
 #   · 单测档 build-test：`-c Debug` 全量，过滤 `Category!=Integration&Category!=RequiresWindows`
 #   · 集成档 build-test-integration：`Category=Integration&Category!=RequiresWindows`，
 #     且**构建与运行分成两次调用**（见细节 6）
-# 被 `RequiresWindows` 精确排除的共 8 条（集成档 7 + 单测档 1），逐条原因写在各自测试源码的注释里：
-#   集成档：WS 桥的 http.sys 升级 ×1 / AppBar 的 ABN_FULLSCREENAPP 通知 ×2 /
-#           LL 钩子的修饰键状态 ×1 / 便签类与兄弟测试类抢 Application.Current ×2
-#           （这条是**测试基建缺陷**，不是 Wine 缺口）/ Wine 里没有 WebView2 运行时 ×1
+# 被 `RequiresWindows` 精确排除的共 7 条（集成档 6 + 单测档 1），逐条原因写在各自测试源码的注释里：
+#   集成档：AppBar 的 ABN_FULLSCREENAPP 通知 ×2 / LL 钩子的修饰键状态 ×1 /
+#           便签类与兄弟测试类抢 Application.Current ×2（这条是**测试基建缺陷**，
+#           不是 Wine 缺口）/ Wine 里没有 WebView2 运行时 ×1
 #   单测档：Job Object 的 kill-on-close 标志 ×1
+# （原第 8 条「WS 桥的 http.sys 升级 ×1」已随 #614 摘除——传输层不再走 http.sys，覆盖恢复）
 # 一律按 trait 排除、**不整类排除** —— 整类排除会连带丢掉同类里本来能跑的用例。
 #
 # ── 六个必须保留的细节（少一个都会以极难反查的方式失败）──────────────

@@ -357,9 +357,10 @@ jobs:
 
   # ── 作业二：集成测试（自托管 Linux + Wine + Xvfb，#553 起）──────────────
   # 这批用 `--test-mode` 起**真实的 SideDesk.exe**（AppBar、全局键盘钩子、ProcessReaper、
-  # WPF 绑定/Dispatcher）。实测 Wine + Xvfb 下 130/137；剩余 7 条按 `RequiresWindows` trait
+  # WPF 绑定/Dispatcher）。实测 Wine + Xvfb 下 131/137 —— 剩余 6 条按 `RequiresWindows` trait
   # **精确排除（不整类排除）**，逐条原因写在测试源码注释里（Wine 缺 WebView2 运行时、
-  # http.sys 升级、ABN_FULLSCREENAPP 通知、LL 钩子的修饰键状态，另 2 条是测试基建缺陷）。
+  # ABN_FULLSCREENAPP 通知、LL 钩子的修饰键状态，另 2 条是测试基建缺陷）。
+  # （WS 桥那条已随 #614 摘除：传输层不再走 http.sys。）
   # 注意 Xvfb 是必须的：run-wine.sh 在无 DISPLAY 时自动起虚拟显示（无显示环境下建窗口全崩）。
   build-test-integration:
     runs-on: [self-hosted, Linux, wine-ci]
