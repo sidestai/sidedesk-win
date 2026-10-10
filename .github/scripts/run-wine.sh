@@ -34,15 +34,19 @@
 # 3. **清掉宿主环境里的 .NET 变量**：runner 的 systemd 环境带着
 #    `DOTNET_ROOT=/home/wangyi/.dotnet`（**Linux** 路径）。它会被 Wine 里的
 #    `dotnet.exe` 读到，去解析一个不存在的运行时 —— 实测同一套测试从 7s 拖到 27s。
-# 4. **同步后端是内核 ntsync，而且关不掉**：`WINEESYNC/WINEFSYNC` 在 Wine 11.19 上是**空操作**
-#    （实测 grep：`dlls/ntdll/` 里没有任何地方读它们）。真正的判定在 wineserver ——
+# 4. **同步后端是内核 ntsync —— 已在本机根治，别退回**：`WINEESYNC/WINEFSYNC` 在 Wine 11.19 上
+#    是**空操作**（实测 grep：`dlls/ntdll/` 里没有任何地方读它们）；判定在 wineserver ——
 #    `server/inproc_sync.c:50` 直接 `open("/dev/ntsync", O_RDONLY)`，开成功就用内核 ntsync、
-#    失败才回退到服务端同步。本机 /dev/ntsync 在（ntsync 模块引用计数一度 4594），故一直走 ntsync。
-#    ⚠️ **挂起时的取证**：卡住的进程 state=S、`wchan=ntsync_schedule`，24 分钟里 CPU 时间只有
-#    5~14 秒，wineserver 上挂着 4550 个 `anon_inode:ntsync` fd —— 即阻塞在内核 ntsync 的等待里
-#    （疑似丢唤醒）。这与「零输出、零 CPU、永不返回」的症状完全吻合，且**跨档出现**
-#    （单测档与集成档都中过）。要根治得重建 Wine（短路那个 open）或按命名空间屏蔽设备节点；
-#    当前口径是「带超时的重试」兜底，见各 job。
+#    失败才回退到服务端同步。而 /dev/ntsync 在本机全局存在，**也不能 chmod**（会连桌面用的
+#    Wine —— 华为电脑管家那套 —— 一起废掉）。
+#    ⚠️ **症状与取证**：走 ntsync 时会偶发**零输出、零 CPU 地挂死**（8~24 分钟）—— 进程
+#    `state=S`、`wchan=ntsync_schedule`、wineserver 上数千个 `anon_inode:ntsync` fd
+#    （同一条命令实测：旧构建 563 个、新构建 0 个）。**单测档与集成档都中过**。
+#    ✅ **根治（本机已完成）**：`_setup/.build-wine-nontsync.sh` 把那一行短路成 `fd = -1`、装到
+#    `~/wine-nontsync`，两个 runner 实例的 drop-in 里设 `CI_WINE=` 指向它 —— 挂死路径对该构建
+#    结构性不可能（已验证：单测 1444/1444 ×2、集成 130/130 ×2 全绿）。
+#    **若把 CI_WINE 改回默认的 `~/wine-mr11700`，挂死会回来。**
+#    下面各 job 的「带超时重试」保留为兜底，不是主防线。
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$PWD}"
