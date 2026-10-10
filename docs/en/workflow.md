@@ -87,7 +87,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | Capability (change trigger) | Owning document |
 |---|---|
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | This document (flywheel auto-upgrade section) |
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit) + `AGENTS.md` common commands |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit; since #574 also the finishing `reclaim` job — green means the PR's earlier failed runs get reclaimed, see the "green-light reclamation" section) + `AGENTS.md` common commands |
 | `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
 | `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
@@ -158,6 +158,47 @@ Four-part cleanup: delete `.github/workflows/<name>.yml` + delete the mapping-ta
 ⚠️ Precondition: audit.yml's cron only runs on the **default branch** — while dev hasn't been merged into main, the weekly audit doesn't run;
 trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
 The audit tool itself must be injection-tested (two past silent failures: a wrong gh field name; inverted jq parentheses swallowing stderr).
+
+## Green-light reclamation: immediate recycling of a PR's failed runs (#574)
+
+Periodic reclamation (weekly.yml) clears by "created > 14 days ago, always keeping the last 30 runs",
+which is far too slow for **failed** runs: once a PR turns green, its earlier failed runs have no
+consumer left — their conclusion is superseded by the green run and their logs have lost their
+diagnostic value — yet they keep occupying the 500 MB shared storage quota of a private GitHub Free
+repo. Measured 2026-10-10: **735 `failure` runs** and 140 `cancelled` runs, most of them on branches
+that later went green.
+
+**Mechanism**: the finishing job `reclaim` in `.github/workflows/ci.yml` → `tools/reclaim-stale-runs.ps1`.
+No extra trigger is needed — **"the run in which all three main jobs (build / build-test / gates) succeed"
+is itself the moment at which the earlier failures became worthless** (a PR's green run maps one-to-one
+onto its old failed runs; neither a file-based nor a timer-based trigger can be that precise).
+
+Criteria (**all** must hold before anything is deleted; they live in the script, each one asserted by
+`-SelfTest`):
+
+| Criterion | Excluded by it | Why |
+|---|---|---|
+| run id ≠ this run | the green run itself | it is what makes the mechanism valid |
+| `workflow_id` = this run's | runs of other workflows | stay inside CI, no trespassing |
+| conclusion is a failure kind (`failure` / `cancelled` / `timed_out` / `startup_failure`) | `success` / `neutral` / `skipped` / unfinished | **green runs are the basis for merging and auditing; this mechanism must never launder anything** — the evidence chain behind a red-then-merged PR must not be erased (`cancelled` comes from `cancel-in-progress` supersession and is equally worthless for diagnosis) |
+| `created_at` earlier than this run | newer runs | they may be under re-run or manual investigation |
+| `pull_requests` contains this PR number | another PR's runs when a branch name is reused | deleting a run is irreversible — when in doubt, do not delete |
+
+**Boundaries (stated honestly)**: only failed runs are deleted, `success` runs are always kept;
+events other than `pull_request` (push to dev/main, schedule) do not trigger it; a failed reclamation
+never turns the PR red — job-level `continue-on-error`, since reclamation is a supporting actor, and
+losing one reclamation to a node's egress flakiness is fine (the next green run will come), but it must
+never dirty the fact that "the PR is green"; after a PR closes, GitHub may clear a run's PR association
+field — such runs are **skipped**, leaving them to periodic reclamation. In this repo artifacts are
+produced only on dev/main (ci.yml's upload step is ref-gated), so PR runs carry no artifacts and what
+this mechanism reclaims is mostly **logs**.
+
+**Local usage** (read this before touching the criteria):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -SelfTest   # criteria self-test (one case per exclusion reason)
+powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumber <N> -CurrentRunId <run id> -DryRun   # dry run, deletes nothing
+```
 
 ## Issue close-loop & recycling (`fixes #N` under the dev flow, #109)
 

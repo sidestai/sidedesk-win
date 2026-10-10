@@ -98,7 +98,7 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传） |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传）；#574 起含收尾作业 `reclaim`（PR 转绿即回收失败 run，见「绿灯即回收」节） |
 | `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节 + 通知环）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`） |
 | `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史） |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
@@ -184,6 +184,41 @@ public 分支 09-24 的推送是手工所为，工作流从未跑过。已随本
 ⚠️ 生效前提：weekly.yml 的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
 需手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
+
+## 绿灯即回收：PR 失败 run 的即时回收（#574）
+
+周期回收（weekly.yml）按「创建时间 > 14 天 + 始终保留最近 30 次运行」清，对**失败 run** 太慢：
+PR 一旦转绿，此前的失败 run 就没有消费方了——结论被绿 run 取代、日志失去诊断价值，却继续
+占着私有仓 GitHub Free 的 500 MB 共享额度。实测（2026-10-10 盘点）：`failure` **735 条**、
+`cancelled` 140 条，多数挂在后来已经转绿的分支上。
+
+**机制**：`.github/workflows/ci.yml` 的收尾作业 `reclaim` → `tools/reclaim-stale-runs.ps1`。
+判定时刻不必另造触发器——**「三个主作业（build / build-test / gates）全 success 的那一次运行」
+本身就是「此前的失败已无价值」**（同一 PR 的绿 run 与它的旧失败 run 一一对应，写文件/定时器
+都做不到这种精确）。
+
+判据（**全部**满足才删；判据集中在脚本里，`-SelfTest` 逐条阳性对照）：
+
+| 判据 | 排除什么 | 为什么 |
+|---|---|---|
+| run id ≠ 本次 run | 绿 run 自身 | 它是本机制成立的前提 |
+| `workflow_id` = 本次 run 的 | 别的工作流的 run | 只碰 CI 自己，不越界 |
+| 结论属失败类（`failure` / `cancelled` / `timed_out` / `startup_failure`） | `success` / `neutral` / `skipped` / 未结束 | **绿 run 是合并与审计的依据，本机制不得制造任何「洗白」**——红着合并的证据链不能被它抹掉（`cancelled` 是 `cancel-in-progress` 顶替下来的，同样无诊断价值） |
+| `created_at` 早于本次 run | 更新的 run | 可能正被重跑或人工排查 |
+| `pull_requests` 含本 PR 号 | 同名分支复用时别人的 run | 删 run 不可逆，宁可不删 |
+
+**边界（如实写清）**：只删失败 run，`success` 一律保留；`pull_request` 之外的事件（push dev/main、
+schedule）不触发；回收失败不判 PR 红——作业级 `continue-on-error`，回收是配角，节点出口抖动
+丢掉一次回收可以（下一次绿 run 还会来），但它绝不能把「PR 已绿」这个事实弄脏；PR 关闭后
+GitHub 可能清空 run 的 PR 关联字段，那类 run **跳过不删**，交周期回收兜底。本仓 artifact 只产在
+dev/main（ci.yml 的上传带 ref 判定），PR 上的 run 没有 artifact，故本机制回收的主体是**日志**。
+
+**本地用法**（改判据必看）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -SelfTest   # 判据阳性对照（每条排除理由各一例）
+powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumber <N> -CurrentRunId <run id> -DryRun   # 预演，不删
+```
 
 ## issue 闭环与回收（dev 流程下的 `fixes #N`，#109）
 
