@@ -3,13 +3,13 @@
 > **English edition.** Source of truth: [workflow.md](../workflow.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
 
 1. **Create the issue** (template: problem to solve / background / acceptance criteria — asynchronous, standalone, before any code).
-2. **Open a branch** `feat/#N-summary` / `fix/#N-summary`.
+2. **Open a branch** `feat/#N-summary` / `fix/#N-summary` — cut **from `dev`** (see #579).
 3. **Implement per the AGENTS.md red lines** (AI-assisted: Claude Code / Qoder both fine).
 4. **Tests land with the code** in `tests/` (new logic must ship tests; pure functions preferred).
 5. **Docs updated with the code** (behavior changes sync the corresponding `docs/` page).
-6. **Commit message carries `fixes #N`** → push → PR.
+6. **Commit message carries `fixes #N`** → push → open a **Draft PR** (`base=dev`, #579).
 7. **CI gates** (ci.yml): full unit tests / Release / international build / the ten script gates.
-8. CI **finished and all green** (not pending, not red) → **repo owner review** — a rejection means rework: back to step 3 on the same branch, commit again, push again.
+8. Self-check + CI green → flip the Draft to **Ready for review** and request a reviewer → **repo owner review** — a rejection means rework: back to step 3 on the same branch, commit again, push again.
 9. **Merge = the repo owner's final confirmation** → issue closes automatically → next issue. (Precondition: CI has finished and is all green.)
 
 ## Pre-merge condition: CI must have **finished** before merging (ruled 2026-09-24)
@@ -52,6 +52,36 @@ already records this). Two fixes, pick one:
 **Audit**: B11 reconstructs the timeline from `mergedAt` versus each check's `startedAt/completedAt`
 (same-named checks count only the last run, avoiding false positives from runs superseded by `cancel-in-progress`).
 
+## Branch placement & PR lifecycle (cut from dev, start as a Draft, #579)
+
+The boundary "dev is the integration branch, main is the release line" cannot live in principles alone — it must land on **every PR's actions**:
+
+| Step | Action | Who enforces it |
+|---|---|---|
+| 1 | `git checkout dev && git pull && git checkout -b feat/#N-summary` — **cut from dev** | CI ERROR (branch naming) + WARN (behind-base signal) |
+| 2 | Push, open a **Draft PR**: `base=dev`, body links the issue and the acceptance criteria | CI ERROR (placement + body linkage, `check-pr` [1]/[5]); **"started as a Draft" itself is not machine-checkable** |
+| 3 | Push as you go; CI runs against "merge into dev" | Normal CI |
+| 4 | Periodically `git fetch origin && git rebase origin/dev` to limit late conflicts | CI WARN (>100 commits behind base) |
+| 5 | Self-check passes + CI green → flip Draft to **Ready for review**, request a reviewer | **Discipline** (a client-side action; CI cannot check *when*) |
+| 6 | Review → merge into dev → delete the feature branch | Pre-merge condition section + periodic audit B5 (merged-but-undeleted branches) |
+| 7 | Release only: open a PR from dev into `main` / `release/*` | CI ERROR (base=main accepts only `dev` / `release/*` / `hotfix/*`) |
+
+**Why start as a Draft**: collaborators see the direction and the split early (no waiting for "everything done" before exposing it), yet it **does not enter formal review** — Draft ≠ Ready, so no reviewer is pulled in. It complements "keep PRs small and short-lived": a half-finished idea can surface early instead of arriving as one huge PR at the end.
+
+**The honest boundary of mechanical enforcement**: CI here can check "**where it landed**" (base placement, branch naming, how far behind base) and "**does the body link an issue**"; it cannot check **when** the Draft was flipped to Ready, whether a reviewer was requested, or whether it started as a Draft — those are client-side behaviours and therefore discipline clauses (same as #562's auto-fix monitor: a client capability, not repo configuration).
+
+**CI criteria** (`tools/check-pr.ps1` [5]/[6], `-SelfTest` positive controls, run in the gates job):
+
+| Criterion | Level | Why it is defined this way |
+|---|---|---|
+| When `base=main`, head must be `dev` / `release/*` / `hotfix/*` | ERROR | The mechanical form of step 7: main is the release line; routine work based on main aligns unaccepted branches with the release line |
+| base must be a long-lived branch (`dev`/`main`/`release/*`) or a work branch | ERROR | Blocks "base landed on some temporary/wild branch"; **a work branch as base = a stacked PR and is explicitly allowed** (see "stacked PR discipline"; #573/#578 are exactly that shape — a blanket "base must be dev" would misfire) |
+| Work-branch names must carry a type prefix (`feat`/`fix`/`chore`/`docs`/`refactor`/`perf`/`test`/`ci`) | ERROR | Blocks session-generated names (`claude/*` and friends — actually observed in this repo on 2026-10-10) and ad-hoc names |
+| Branch names should carry the related issue number (`feat/574-summary`) | WARN | Complements body linkage; a soft convention, so it does not fail the build |
+| More than **100** commits behind base | WARN | "Cut from main" measured `behind=381`, while normal dev drift is ~100/week (ten-plus merges/day) — the threshold separates the two. It **cannot tell where the branch was cut from** (the API does not expose the creation baseline), only signals "probably not cut from base / long out of sync" |
+
+**Existing deviation**: when this criterion first landed (2026-10-10), open PR #553 (`base=main`, head=`ci/self-hosted-wine-split`) has the "based on the release line" shape and will be flagged red — per the flow it should be `gh pr edit 553 --base dev` and rebased onto dev (the branch name only triggers the WARN, no rename needed). See #579.
+
 ## Fix methodology: fix the mechanism, not the symptom
 
 Applies to **any problem** found in the flywheel — bugs, doc inconsistencies, broken process links, missing template rules, CI misconfiguration:
@@ -87,7 +117,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | Capability (change trigger) | Owning document |
 |---|---|
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | This document (flywheel auto-upgrade section) |
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit; since #574 also the finishing `reclaim` job — green means the PR's earlier failed runs get reclaimed, see the "green-light reclamation" section) + `AGENTS.md` common commands |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit; since #574 also the finishing `reclaim` job — green means the PR's earlier failed runs get reclaimed, see the "green-light reclamation" section; since #579 `check-pr` gains [5]/[6] for branch placement / naming / baseline, see the branch placement section) + `AGENTS.md` common commands |
 | `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
 | `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
@@ -339,12 +369,12 @@ Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visi
 | Ring | Standard | Location |
 |---|---|---|
 | Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **assign the current milestone at creation** (batch visibility); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
-| Branch | `feat/#N-xxx` / `fix/#N-xxx`, cut from dev (daily work merges into dev; once stable, a dev→main PR is final acceptance) | — |
+| Branch | `feat/#N-xxx` / `fix/#N-xxx` (type-prefix whitelist in the branch placement & PR lifecycle section), cut **from dev** (daily work merges into dev; once stable, a dev→main PR is final acceptance); **base placement and naming are machine-checked by `check-pr.ps1` [5]/[6]** | This document (branch placement section) + `tools/check-pr.ps1` |
 | Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
 | Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` data isolation + `--test-with-bars` window-level, see ADR-0004) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
-| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
