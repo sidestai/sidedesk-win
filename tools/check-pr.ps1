@@ -59,8 +59,15 @@ Write-Host "[3/4] commit 里的 fixes #N 必须同步到 PR 正文 ..."
 # 取 PR 全部 commit message，提取每个 fixes/closes #N，验证出现在 PR 正文中
 # 用完整 message 而非 messageHeadline：GitHub 把标题按 ~72 字节截断，中文标题（每字 3 字节）
 # 会把尾部的 fixes #N 连字截丢（PR #212 实测：标题带 4 个 fixes 只被读到 2 个 → 误报虚报）。
-$commitsRaw = Invoke-Gh @('pr','view',"$PrNumber",'--repo',$Repo,'--json','commits','-q','.commits[].message')
+$commitsRaw = Invoke-Gh @('api',"repos/$Repo/pulls/$PrNumber/commits",'--jq','.[].commit.message')
 if ($null -eq $commitsRaw) { Write-Host '::error::读取 PR commit 清单失败（gh 三次重试后仍失败）'; exit 1 }
+# #548：gh ≥2.102 的 `pr view --json commits` 不再返回 message 键（此写法取到空串）→ [3]/[4] 静默失效。
+# 改走 REST API（commit.message 是 REST 的稳定契约），并补「有提交却提取不到消息」的显式告警防再次静默。
+$commitCount = Invoke-Gh @('api',"repos/$Repo/pulls/$PrNumber",'--jq','.commits')
+if ($null -ne $commitCount -and [int]$commitCount -gt 0 -and [string]::IsNullOrWhiteSpace($commitsRaw)) {
+    Write-Host '::error::PR 有提交但未提取到任何 commit message——取材字段可能又失效（见 #548），拒绝静默通过'
+    exit 1
+}
 $commitMsgs = @($commitsRaw -split "`n" | Where-Object { $_ })
 $commitFixNums = New-Object 'System.Collections.Generic.HashSet[int]'
 foreach ($msg in $commitMsgs) {
