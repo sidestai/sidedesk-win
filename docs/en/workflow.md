@@ -362,12 +362,29 @@ Three usage rules:
    nobody can resolve; no priority means scheduling treats the issue as non-existent.
 3. **Changing a label must be justifiable**: labels are the second classification signal next to the diff —
    they pre-filter for the reviewer, so changing one changes a judgement.
+4. **A type/priority label showing up on a PR → remove it and land it on the corresponding issue** (B17
+   reports it); PRs carry only `dependencies`. Review state is expressed through review state, not labels.
+
+**How to pick the type label** (`documentation`'s description includes "a missing CI check", which overlaps
+`bug` — the rule comes first, the judgement second): **a reproducible wrong behaviour → `bug`** (even when
+the root cause is exactly a missing gate); **only a missing check / missing registration / missing doc with
+no wrong behaviour today → `documentation`**; structural improvement with unchanged external behaviour →
+`refactor`; new capability or experience improvement → `enhancement`. **Existing type labels are not
+retro-changed by this clarification** — changing a label changes a judgement and needs a reason (rule 3).
+
+**Effective date and back-filling**: this section's criteria take effect 2026-10-10; on that day every open
+issue was **back-filled in one pass** (type + priority + batch assignment judged one by one — 25 issues on
+2026-10-10, of which two outside the current batch follow the boundary in "Milestone usage"). Everything
+created afterwards follows the conventions. This does not contradict B13's "no retroactive enforcement" for
+the AI collaboration disclosure: that one cannot be back-filled (the producing model is not recoverable, and
+inventing it would trade a red light for distortion), while this one can (classification is a judgement you
+can make right now).
 
 **Machine-checkable**: audit B2 reports "open issue with no labels at all", **B15** reports "**has labels
 but not exactly one priority**" (the two are complementary, so the same problem is never reported twice);
 type-label/template consistency is handled at the event layer by issue-guard.
-**Not checkable**: whether a priority is right, whether a `deferred` unlock condition is substantive —
-those are judgements, covered by review.
+**Not checkable**: whether a priority is right, whether a `deferred` unlock condition is substantive,
+whether the type label was chosen well — those are judgements, covered by review.
 
 ### Milestone usage
 
@@ -386,6 +403,14 @@ those are judgements, covered by review.
 **Machine-checkable**: audit B1 (open issue without a milestone), B3 (completed without a retrospective),
 **B16** (several milestones open at once / a name that is not `v<version> <topic>`).
 **Not checkable**: whether a given issue belongs in this batch — batch division is a judgement.
+
+**Known conflict (pending a ruling, see #608)**: B1 demands that **every** open issue carry a milestone while
+this section allows **one batch at a time** — together, a real backlog item outside the batch has only two
+places to go: into the current batch (distorting "one owner acceptance") or nowhere (B1 reports it forever).
+The 2026-10-10 back-fill hit exactly this on two issues (#361, a multi-phase umbrella, and #443, awaiting the
+owner's decision on the removal route); they were left unassigned and an issue was filed. Until a ruling
+lands, prefer "leave it unassigned and say why" over "push it into the current batch" — the batch semantics
+are the basis for acceptance, the finding is only a signal.
 
 ### Review conventions
 
