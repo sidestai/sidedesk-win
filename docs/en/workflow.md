@@ -52,6 +52,22 @@ already records this). Two fixes, pick one:
 **Audit**: B11 reconstructs the timeline from `mergedAt` versus each check's `startedAt/completedAt`
 (same-named checks count only the last run, avoiding false positives from runs superseded by `cancel-in-progress`).
 
+## After opening a PR: enable auto-fix monitoring (ruled 2026-10-10)
+
+Once a PR is created, **the AI session that opened it must immediately turn on auto-fix monitoring for that PR** — when CI turns red, a merge conflict appears, or a review comment lands, the app wakes that session to keep fixing, instead of waiting for the repo owner to chase it.
+
+**Why this rule**: nearly all commits in this repo come from AI sessions, and the window between "CI goes red" and "someone notices" is dead air. Real incident (2026-10-09 → 10): after #500 merged into dev, three gates went red — the dev baseline and **all seven dev-based PRs** stayed red overnight until someone manually pored over CI the next day to find the root cause (#559). auto-fix turns the "red → fix" feedback loop from human-triggered into self-triggered; it is the counterpart of the "pre-merge condition" above under AI collaboration.
+
+**How** (inside the Claude Code desktop app, the step right after `gh pr create`):
+
+Use the `ccd_pr` tool's `set_monitor`, passing the PR's URL with `auto_fix: true`
+(on this machine `address_comments` shares the same switch and must be set to true as well).
+
+**Boundaries (stated honestly)**:
+
+- It is a **client-side capability**, not a repo or GitHub-side configuration. PRs opened with other tools (CLI, Qoder, etc.) have no such switch — if the session does not turn it on, it is not on.
+- So it is **discipline, not a gate**: CI cannot mechanically verify "did this PR's session enable monitoring". As with the other discipline clauses here, effect depends on the AI session complying — human review covers it via the PR self-check list.
+
 ## Fix methodology: fix the mechanism, not the symptom
 
 Applies to **any problem** found in the flywheel — bugs, doc inconsistencies, broken process links, missing template rules, CI misconfiguration:
@@ -316,6 +332,7 @@ Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visi
 - [ ] User-visible text went through the i18n flow (keymap → gen-dicts → fill translations)
 - [ ] Logging uses RuntimeLog (no new bare Debug.WriteLine)
 - [ ] **Which row of the "capability ↔ doc mapping table" did this change trigger? The corresponding doc is synced**
+- [ ] **auto-fix monitoring enabled for this PR** (`ccd_pr`'s `set_monitor`, `auto_fix: true` + `address_comments: true`) — see "After opening a PR" above
 - [ ] The commit message carries `fixes #N` (or explains why no issue is attached)
 
 ## Local equivalents (pre-commit self-check = the same gates as CI)
