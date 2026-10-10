@@ -414,6 +414,32 @@ jobs:
           npm test
           node tools/gen-contract.ts --check
 
+      # 查重门禁（#583）：PR 声明关闭的 issue 若与其它 open issue 判为重复，拦下先处理。
+      # 它给的是**配对与相似度**，不是判定——怎么处理由人定（合并 / 说明为何不算重复）。
+      # 基础设施失败一律放行（脚本内部 fail-open 且打印原因）：这条检查依赖外网 GitHub API，
+      # 而本仓库已经因为"节点缺一个二进制"整片转红过一次（#568）——漏拦一次远好过全员停摆。
+      - name: 查重门禁（PR 关联的 issue 与其它 open issue 是否重复）
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          $prNum = ${{ github.event.number }}
+          try {
+            $pr = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json body,commits | ConvertFrom-Json
+          } catch {
+            Write-Host "::warning::读取 PR #$prNum 失败，查重门禁跳过：$_"
+            exit 0
+          }
+          # 取的是与 close-issues-on-dev-merge.ps1 同一份文本（正文 + commit 首行）：
+          # 两处若取不同来源，"门禁认为关联了谁"和"实际会关谁"就会不一致
+          $text = "$($pr.body)"
+          foreach ($c in $pr.commits) { $text += "`n" + $c.messageHeadline }
+          $file = Join-Path $env:RUNNER_TEMP 'dedup-pr.txt'
+          Set-Content -Path $file -Value $text -Encoding utf8
+          node gateway/src/dedup/cli.ts gate --text-file $file
+          exit $LASTEXITCODE
+
       - name: PR 联动审计（GitHub 内容纳入 CI：正文关键字 + Framework 须 ADR）
         if: github.event_name == 'pull_request'
         env:
