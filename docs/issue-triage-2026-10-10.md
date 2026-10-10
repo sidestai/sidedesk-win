@@ -43,7 +43,7 @@
 
 - **事实（已更新，与 issue 原文不同）**：`.claude/commands/test.md:2` 现在写的是「**九道**门禁」，并列了 9 条脚本；**缺 `tools/check-silent-catch.ps1`**。`AGENTS.md` 红线 #2 与 `ci.yml` 的 `$gates` 是**十道**。即：漂移仍在，但形态从「四道 vs 十道」变成「九道 vs 十道」。
 - **改法**：① 技能描述与清单补齐第十道；② 修机制——给门禁清单一个共同事实源（`ci.yml` 的 `$gates` 数组），在 `tools/audit-flywheel.ps1` 的 C 组加判据 **C4**：解析 `$gates`，断言每个脚本同时出现在 `AGENTS.md` 与 `.claude/commands/test.md`。
-- **依赖**：#571（`tools/rules.json` + `check-rules.ps1`）落地后，C4 应读 `rules.json` 而不是解析 YAML，避免再造一份清单。
+- **依赖**：#571（`rules.json` + `check-rules.ps1`）落地后，C4 应读 `rules.json` 而不是解析 YAML，避免再造一份清单。
 - **验收**：故意删掉技能里的一条门禁 → C4 报 finding；补齐后无 finding。
 
 ### 3.2 #577 文档引用已改名/合并的 workflow 路径无人校验（bug）
@@ -57,7 +57,7 @@
 
 - **事实（已核验）**：`tools/audit-flywheel.ps1:327` 用 `Test-Path ... issue-close-on-dev-merge.yml` 判定闭环机制是否存在 —— 恒为假 → 每次审计都打一条假告警。同文件 `:386` 建议里还写着 `maintenance.yml`（现 `weekly.yml`）。
 - **代价**：#564 的作者**正是引用这条假告警**写下「闭环机制不存在、机制是坏的」的错误结论（实际闭环在跑，那次没关成是死在 `actions/checkout` 出口故障，属 #501）。
-- **改法**：最小修——改判据指向**脚本本体** `tools/close-issues-on-dev-merge.ps1`；完整修——同 #577/3.2，改读 `tools/rules.json` 单一出处。
+- **改法**：最小修——改判据指向**脚本本体** `tools/close-issues-on-dev-merge.ps1`；完整修——同 #577/3.2，改读 #571 落地的 `rules.json` 单一出处。
 - **依赖**：完整修依赖 #571 落地 `rules.json`；未落地前先做最小修，不留假阳性。
 
 ### 3.4 #588 构建产物可被误提交且无门禁（bug）

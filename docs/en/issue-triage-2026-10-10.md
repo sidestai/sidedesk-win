@@ -43,7 +43,7 @@ Each entry gives placement, approach, acceptance and dependencies. Every fact be
 
 - **Fact (updated vs. the issue text)**: `.claude/commands/test.md:2` now says "**nine** gates" and lists 9 scripts; it is **missing `tools/check-silent-catch.ps1`**. `AGENTS.md` rule #2 and `ci.yml`'s `$gates` say **ten**. The drift persists, reshaped from "four vs ten" to "nine vs ten".
 - **Fix**: (1) complete the description and list; (2) fix the mechanism — give the gate list one source of truth (`ci.yml`'s `$gates` array) and add criterion **C4** to `tools/audit-flywheel.ps1` group C: parse `$gates`, assert each script appears in both `AGENTS.md` and `.claude/commands/test.md`.
-- **Dependency**: once #571 (`tools/rules.json` + `check-rules.ps1`) lands, C4 should read `rules.json` instead of parsing YAML, to avoid inventing a second list.
+- **Dependency**: once #571 (`rules.json` + `check-rules.ps1`) lands, C4 should read `rules.json` instead of parsing YAML, to avoid inventing a second list.
 - **Acceptance**: delete one gate from the skill on purpose → C4 files a finding; restore it → no finding.
 
 ### 3.2 #577 Doc references to renamed/merged workflow paths are unchecked (bug)
@@ -57,7 +57,7 @@ Each entry gives placement, approach, acceptance and dependencies. Every fact be
 
 - **Fact (verified)**: `tools/audit-flywheel.ps1:327` uses `Test-Path ... issue-close-on-dev-merge.yml` to decide whether the close-loop mechanism exists — always false, so every audit prints a bogus warning. Line `:386` likewise suggests `maintenance.yml` (now `weekly.yml`).
 - **Cost**: the author of #564 **cited this very warning** to conclude "the close-loop mechanism does not exist / is broken" — wrong on both counts (the loop runs; that miss was an `actions/checkout` egress failure, i.e. #501).
-- **Fix**: minimal — point the check at the script itself (`tools/close-issues-on-dev-merge.ps1`); full — as in #577/3.2, read the single source `tools/rules.json`.
+- **Fix**: minimal — point the check at the script itself (`tools/close-issues-on-dev-merge.ps1`); full — as in #577/3.2, read the single source `rules.json` (added by #571).
 - **Dependency**: the full fix depends on #571 landing `rules.json`; until then take the minimal fix and leave no false positive behind.
 
 ### 3.4 #588 Build artifacts can be committed and nothing watches for it (bug)
