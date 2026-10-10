@@ -1,25 +1,32 @@
 version: 2
+# #426 起的分工：**版本升级 PR 由自研链负责**（.github/workflows/weekly.yml 的 deps 作业 →
+# tools/dep-upgrade.ps1），因为 Dependabot 只改版本号、正文不解释破坏性变更，而这一半正是
+# 它最弱的地方。三条 nuget 段保留但 `open-pull-requests-limit: 0`（= 不再开版本升级 PR），
+# 留在这里是为了让「谁负责哪一块」一眼可读、要回退也只改一个数字。
+#
+# ⚠️ 安全告警（Dependabot alerts / 自动安全修复）**不受本文件影响**——它由仓库 Settings →
+# Code security 控制，与 version updates 是两条独立的链，故「补而不替」。#426 的取舍结论。
 updates:
-  # NuGet 依赖（主工程 + 插件 + 测试）：每周检查，PR 走 CI 门禁
+  # NuGet 依赖（主工程 + 插件 + 测试）：版本升级已移交自研链（见上方说明）
   - package-ecosystem: "nuget"
     directory: "/src/SideDesk"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     labels: ["dependencies"]
   - package-ecosystem: "nuget"
     directory: "/plugins/SystemCleaner"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     labels: ["dependencies"]
   - package-ecosystem: "nuget"
     directory: "/tests/SideDesk.Tests"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     labels: ["dependencies"]
-  # GitHub Actions 版本
+  # GitHub Actions 版本：仍由 Dependabot 负责（自研链只覆盖 nuget/npm，重叠面为零）
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
