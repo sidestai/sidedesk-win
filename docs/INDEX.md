@@ -14,6 +14,7 @@
 | [workflow.md](workflow.md)（[英](en/workflow.md)） | 开发飞轮：issue→分支→测试→CI→合并全流程与 PR 自查单 | 开始任何工作之前 |
 | [conventions.md](conventions.md)（[英](en/conventions.md)） | 代码风格、命名、日志、提交规范 | 写任何代码之前 |
 | [issue-dedup.md](issue-dedup.md)（[英](en/issue-dedup.md)） | issue 查重：向量相似度判重、四种入口、后端与阈值标定 | 建/改 issue 流程、调查重阈值 |
+| [issue-triage-2026-10-10.md](issue-triage-2026-10-10.md)（[英](en/issue-triage-2026-10-10.md)） | open issue 盘点与实现计划（**快照**，非长期维护） | 排批次计划、核对 issue↔PR 对应关系 |
 | [ui-componentization.md](ui-componentization.md)（[英](en/ui-componentization.md)） | UI 组件化：ViewModel/XAML 分工、代码落点、对话框、绑定与 i18n 写法 | 写或改任何界面之前 |
 | [markdown-preview.md](markdown-preview.md)（[英](en/markdown-preview.md)） | 便签 Markdown 渲染管线、随包前端库（mermaid/KaTeX/Prism）取用与契约 | 改便签预览 / Markdown 渲染 |
 | [wasm-sandbox.md](wasm-sandbox.md)（[英](en/wasm-sandbox.md)） | WASM 沙箱、不可信模块、统一契约 `IModuleRuntime` 与运行时池 | 改 WASM / 不可信模块 |
