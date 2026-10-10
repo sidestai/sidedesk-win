@@ -159,6 +159,66 @@ jobs:
           path: src/SideDesk/bin/updates/**
           if-no-files-found: error
 
+      # ── 发布到更新源（Velopack feed）─────────────────────────────────────
+      # 客户端自动更新只认**更新源**（src/SideDesk/Constants.cs 里的 VelopackUpdateUrl），
+      # 不认 GitHub Release —— 所以「Release 建好了但没发更新源」= 用户根本收不到更新。
+      # 这正是此前必须**人工补**的那一步（docs/registry.json 里 environments.production 的
+      # status 写着「CDN 上传凭证未接入（产物手工发布到更新源）」）。
+      #
+      # 需要三个 secret（仓库 settings → Secrets and variables → Actions）：
+      #   CDN_SSH_KEY     源站私钥（整段 OpenSSH 文本）
+      #   CDN_HOST        源站主机
+      #   CDN_TARGET_DIR  源站在服务器上的**绝对路径**（对应 URL 前缀 /updates/sidedesk-cn/）
+      # 未配置时**显式告警并跳过**（与签名那步同口径：不静默、也不阻断）。
+      #
+      # ⚠️ 国际区（sidedesk.desktxp.com/updates）目前是**另一套且当前返回 500**（实测
+      # https://sidedesk.desktxp.com/updates/RELEASES → 500 Internal Server Error），
+      # 故这一步只覆盖中文区生产 feed；国际区那条另案处理。
+      - name: 检查更新源凭据是否就绪
+        id: cdn
+        run: |
+          set -euo pipefail
+          if [ -n "${{ secrets.CDN_SSH_KEY }}" ] && [ -n "${{ secrets.CDN_HOST }}" ] && [ -n "${{ secrets.CDN_TARGET_DIR }}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 CDN_SSH_KEY / CDN_HOST / CDN_TARGET_DIR —— 跳过发布到更新源；Release 产物仍需人工发到更新源"
+          fi
+
+      - name: 发布到更新源（rsync → CDN 源站）
+        if: steps.cdn.outputs.ready == 'true' && steps.ch.outputs.channel == 'production'
+        env:
+          CDN_SSH_KEY: ${{ secrets.CDN_SSH_KEY }}
+          CDN_HOST: ${{ secrets.CDN_HOST }}
+          CDN_TARGET_DIR: ${{ secrets.CDN_TARGET_DIR }}
+        run: |
+          set -euo pipefail
+          key=$(mktemp); trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$CDN_SSH_KEY" > "$key"; chmod 600 "$key"
+          ssh_cmd="ssh -i $key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
+          src=src/SideDesk/bin/updates
+          # ⚠️ **两步顺序不能颠倒**：先把包（nupkg / Setup / Portable）传上去，**最后**才传 RELEASES。
+          # 客户端拉的是固定名 RELEASES；若先传它，中间那个窗口里客户端会读到「指向还不存在的包」
+          # 的 feed → 更新失败。这是 CDN 更新源最容易踩的一处。
+          rsync -az --chmod=F644 -e "$ssh_cmd" --exclude 'RELEASES' "$src/" "root@$CDN_HOST:$CDN_TARGET_DIR"
+          rsync -az --chmod=F644 -e "$ssh_cmd" "$src/RELEASES" "root@$CDN_HOST:$CDN_TARGET_DIR"
+          echo "已推送到更新源：$CDN_HOST:$CDN_TARGET_DIR"
+
+      # 不信「rsync 说成功了」—— 回读公网 feed 核对版本号。CDN 缓存、权限、路径写错
+      # 这三种失败都只在客户端才会暴露，而那时用户已经在等更新了。
+      - name: 回读校验（更新源真的更新了吗）
+        if: steps.cdn.outputs.ready == 'true' && steps.ch.outputs.channel == 'production'
+        run: |
+          set -euo pipefail
+          ver='${{ steps.ver.outputs.packVersion }}'
+          feed=$(curl -fsS --max-time 20 'https://cdn.bigjing.com/updates/sidedesk-cn/RELEASES')
+          echo "$feed" | tail -2
+          echo "$feed" | grep -q "$ver" || {
+            echo "::error::更新源回读没见到 packVersion=$ver —— 可能：CDN 仍在缓存旧 RELEASES（实测该文件当前 x-cache-lookup: Cache Miss，一般不必刷；若你改过缓存配置就要加刷新步骤）、上传未生效、或 CDN_TARGET_DIR 写错了"
+            exit 1
+          }
+          echo "✓ 更新源已可见 $ver"
+
       - name: 发布 GitHub Release（staging=prerelease；production=正式条目）
         if: github.ref_type == 'tag'
         env:
