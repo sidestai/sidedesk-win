@@ -73,7 +73,7 @@ foreach ($entry in $manifest.staticPlugins) {
     }
     if ([string]::IsNullOrWhiteSpace($cfg.id)) { $errors.Add("$dirName 的 plugin.json 缺 id"); continue }
 
-    $fileCount = @(Get-ChildItem -Path $pluginDir -Recurse -File | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }).Count
+    $fileCount = @(Get-ChildItem -Path $pluginDir -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }).Count
     Write-Host ("    {0,-16} id={1,-20} v{2,-8} {3} 个文件" -f $dirName, $cfg.id, $cfg.version, $fileCount)
     $resolved += [pscustomobject]@{ Entry = $entry; Cfg = $cfg; Dir = $pluginDir; Files = $fileCount }
 }
@@ -105,7 +105,7 @@ function New-PluginZip([string]$pluginDir, [string]$zipPath) {
         $zip = New-Object System.IO.Compression.ZipArchive($fs, [System.IO.Compression.ZipArchiveMode]::Create)
         try {
             $files = Get-ChildItem -Path $pluginDir -Recurse -File |
-                Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } | Sort-Object FullName
+                Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' } | Sort-Object FullName
             foreach ($f in $files) {
                 # zip 内平铺（不含插件目录名本身）：宿主解包后根目录就是 plugin.json 所在层
                 $rel = $f.FullName.Substring($pluginDir.Length + 1).Replace('\', '/')

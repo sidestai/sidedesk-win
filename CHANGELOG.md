@@ -28,6 +28,7 @@
 
 ### 修复
 
+- 本地 WebSocket 桥（`127.0.0.1:19191`）改用原始 TCP 套接字自实现 RFC 6455，不再走 `HttpListener.AcceptWebSocketAsync` / Windows http.sys：Wine 下可用（集成档的桥端到端覆盖得以恢复），Windows 上也不再要求 URL ACL（#614）
 - 便签打开时不再空白：预览绘出前用加载占位顶上，`ShowPreview` 提前退出回落编辑态（#298，PR #299）
 - 记事卡片添加入口补全 XAML 右键菜单遗漏、节点注册与菜单文案（#297）
 - 记事卡片补齐八道门禁缺口（i18n / 主题 token / 冻结夹具 / 渲染用例）（PR #303）
