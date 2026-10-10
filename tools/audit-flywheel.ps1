@@ -535,6 +535,35 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         }
     }
 
+    # B14: 标签漂移——仓库出现清单外的标签，或清单本身已不可解析（#582）
+    # 为什么只报「清单外」这一类：缺失与颜色/描述漂移由 weekly.yml 的 labels 作业 -Apply
+    # 自动收敛（报了也会在同一轮里被修掉，纯噪声）；而"仓库里多出一个没人登记的标签"
+    # 没人能自动决定该登记还是该删——删标签会从所有 issue/PR 上消失，属不可逆动作，
+    # 必须人看一眼。
+    # 判据只写一份：向 tools/sync-labels.ps1 要 -Json（自己再写一份比对 = 判据漂移的起点）。
+    $syncLabels = Join-Path $Root 'tools\sync-labels.ps1'
+    if (-not (Test-Path $syncLabels)) {
+        $findings.Add('B14 缺少 tools/sync-labels.ps1——标签没有事实源，漂移无人对账')
+    } else {
+        $jsonOut = ''
+        try { $jsonOut = (@(& $syncLabels -Check -Json 2>$null) -join "`n") } catch { $jsonOut = '' }
+        $labelData = $null
+        if (-not [string]::IsNullOrWhiteSpace($jsonOut)) {
+            try { $labelData = $jsonOut | ConvertFrom-Json } catch { $labelData = $null }
+        }
+        if ($null -eq $labelData) {
+            $findings.Add("B14 标签对账未生效（sync-labels.ps1 -Check -Json 无可用 JSON 输出）——先查 .github/labels.json 是否可解析")
+        } elseif ("$($labelData.error)" -eq 'manifest') {
+            $findings.Add("B14 标签清单自身不合规（$(@($labelData.problems) -join '；')）——坏清单不外溢，先修 .github/labels.json")
+            $suggestions.Add('本地复现：pwsh tools/sync-labels.ps1 -SelfTest；修好后 -Apply 收敛')
+        } elseif (@($labelData.extra).Count -gt 0) {
+            $findings.Add("B14 仓库有 $(@($labelData.extra).Count) 条清单外标签（$(@($labelData.extra) -join '、')）——登记进 .github/labels.json 或删除（删标签会从所有 issue/PR 上消失，不可逆）")
+            $suggestions.Add('决定后同步：pwsh tools/sync-labels.ps1 -Apply（只补不删；删除须手工）')
+        } else {
+            Write-Host "    B14: 仓库标签均在清单内（清单 $($labelData.manifestCount) 条 / 仓库 $($labelData.actualCount) 条）"
+        }
+    }
+
     # B15/B16/B17/B18: GitHub 使用口径（#606，workflow.md「GitHub 使用规范」节）
     #
     # 与既有检查的分工（避免同一件事报两次）：
@@ -624,9 +653,11 @@ $rules = @(
     @{ DocRule = 'commit fixes #N 同步 PR 正文'; CICheck = 'check-pr.ps1 [3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-pr.ps1')) },
     @{ DocRule = '新对象登记 registry'; CICheck = 'check-registry.ps1 [1-3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '文档路径引用有效'; CICheck = 'check-registry.ps1 [5]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
-    @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'issue-close-on-dev-merge.yml（自检在 ci.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\issue-close-on-dev-merge.yml')) },
+    @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'pr-merge.yml close-issues 作业（自检在 ci.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\pr-merge.yml')) },
     @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = 'issue 正文声明模型与 AI 工具'; CICheck = 'audit-flywheel.ps1 B13'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = '新建 issue 必须按模板填写（小节齐 + 有实质内容）'; CICheck = 'pr-merge.yml issue-guard 作业（自检在 ci.yml，判据 = check-issue-template.ps1）'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-issue-template.ps1')) },
+    @{ DocRule = '标签以 .github/labels.json 为单一事实源'; CICheck = 'weekly.yml labels 作业 -Apply（对账 = B14）'; ScriptExists = (Test-Path (Join-Path $Root 'tools\sync-labels.ps1')) },
     @{ DocRule = '每个 issue 恰好一个优先级标签；PR 不打类型/优先级标签'; CICheck = 'audit-flywheel.ps1 B15/B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '里程碑：批次型恰好一个、池型至多一个，命名 v<版本> <主题> / backlog <说明>'; CICheck = 'audit-flywheel.ps1 B16'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '非 Draft PR 必须有评审信号；打回须在原分支返工'; CICheck = 'audit-flywheel.ps1 B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },

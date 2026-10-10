@@ -1,19 +1,33 @@
-name: PR 合并闭环与通知
+name: PR 合并闭环、通知与 issue 校验
 
 # #427 合并：issue-close-on-dev-merge.yml + notify-pr-clear.yml 同触发器（PR closed → dev），
 # 合为一个工作流两个并行 job。issue 闭环（fixes #N）与 PR 清零通知在同一时刻发生，无理由分两文件。
 #
 # close-issues job：解析关闭关键字 → 留言 + 关闭（#109）
 # notify job：PR 清零时推企业微信验收通知（#140）
+# issue-guard job：新建/编辑 issue 时校验是否按模板填写（#582）
+#
+# #582 为何折进本文件而不是新开一个：`issues` 事件确实是一类新触发器，但
+# tools/cost-baseline.json 的 maxWorkflows 棘轮（5）只许收敛不许增长，且本工作流
+# 本就是「issue/PR 生命周期的事件响应」（close-issues 已经在改 issue 状态）。
+# 折进来的代价是触发器多一个键，收益是不破棘轮、不新增回收入口。
+#
+# 本工作流三个 job 都只做「事件此刻的动作」，都不看磁盘产物，故全部默认自托管。
 
 on:
   pull_request:
     types: [closed]
     branches: [dev]
+  issues:
+    types: [opened, edited]
   workflow_dispatch:
     inputs:
       pr_number:
         description: 已合并进 dev 的 PR 编号（close-issues 用）
+        required: false
+        type: string
+      issue_number:
+        description: issue 编号（issue-guard 用，补跑存量 issue 的模板校验）
         required: false
         type: string
       dry_run:
@@ -29,7 +43,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: pr-merge-dev-${{ github.event.pull_request.number || inputs.pr_number || 'dispatch' }}
+  # issues 事件没有 pull_request 号，用 issue 号占位——否则所有 issue 事件挤在同一个 group 上排队
+  group: pr-merge-dev-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || inputs.issue_number || 'dispatch' }}
   cancel-in-progress: false
 
 env:
@@ -62,6 +77,32 @@ jobs:
           $scriptArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', './tools/close-issues-on-dev-merge.ps1', '-PrNumber', $pr)
           if ('${{ inputs.dry_run }}' -eq 'true') { $scriptArgs += '-DryRun' }
           & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' @scriptArgs
+          exit $LASTEXITCODE
+
+  issue-guard:
+    name: issue 模板校验（新建/编辑 issue 即触发）
+    # dispatch 只在带 issue_number 时跑，免得手动触发 PR 闭环时空跑一遍
+    if: github.event_name == 'issues' || (github.event_name == 'workflow_dispatch' && github.event.inputs.issue_number != '')
+    runs-on: [self-hosted, Windows, win-ci]
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v7
+        with:
+          # 判据（模板本体 + 校验脚本）以 dev 为准：github.event 上的默认分支可能是 main，
+          # 而 main 未必已经有这套机制（与 close-issues 取 dev 同一条理由）
+          ref: dev
+          fetch-depth: 1
+
+      - name: 校验并回写（不合规 → needs-template 标签 + 留言 + 红灯）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          # 内联脚本保持 ASCII（GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文）
+          $n = '${{ github.event.issue.number }}'
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $n = '${{ github.event.inputs.issue_number }}' }
+          if ([string]::IsNullOrWhiteSpace($n)) { Write-Host 'no issue number - nothing to check'; exit 0 }
+          ./tools/check-issue-template.ps1 -IssueNumber $n -Action '${{ github.event.action }}'
           exit $LASTEXITCODE
 
   notify:

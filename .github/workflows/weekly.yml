@@ -3,6 +3,9 @@ name: 周期维护与审计
 # #427 合并：audit.yml + maintenance.yml 同为周一周期任务，合为一个工作流两个并行 job。
 # audit：飞轮健康审计（发现缺口自动建 issue）
 # prune：GitHub 资源回收（缓存/artifact/运行历史）
+# labels：标签清单对账与同步（#582）——.github/labels.json 是单一事实源，这里负责收敛
+#   （缺失补建、颜色/描述纠偏；清单外标签只报告不删）。折进来的理由同 issue-guard：
+#   maxWorkflows 棘轮只许收敛不许增长，而标签漂移本来就是「周期维护」的一类。
 # deps（#426 并入，未新开工作流）：依赖升级检测与滚动 PR —— 触发器与上面两个完全相同
 # （同一个 cron），按 check-cost [6]「同触发器先合并再开新」并入本文件；工作流总数棘轮
 # （maxWorkflows=5）也因此不用上调。
@@ -57,6 +60,28 @@ jobs:
         run: |
           powershell -ExecutionPolicy Bypass -File tools/audit-flywheel.ps1 -CreateIssue
           exit 0
+
+  labels:
+    name: 标签清单对账与同步
+    runs-on: [self-hosted, Windows, win-ci]
+    steps:
+      - uses: actions/checkout@v7
+
+      # 先对账再同步：对账把漂移写进运行摘要（有据可查），同步负责收敛。
+      # 对账红不阻断本作业——可收敛的漂移下一步就修掉了，真正需要人看一眼的
+      # 「清单外标签」由 -Apply 报告 + 审计 B14 转 issue。
+      - name: 对账（报告漂移；不阻断）
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: ./tools/sync-labels.ps1 -Check
+
+      - name: 同步（缺失补建 / 颜色与描述纠偏；清单外标签只报告不删）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: ./tools/sync-labels.ps1 -Apply
 
   prune:
     name: 资源回收（缓存/artifact/运行历史）
