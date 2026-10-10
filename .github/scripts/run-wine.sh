@@ -10,11 +10,18 @@
 #   .github/scripts/run-wine.sh test SideDesk.slnx -c Debug --filter "Category!=Integration"
 #   .github/scripts/run-wine.sh build SideDesk.slnx -c Release --nologo
 #
-# 适用范围：`Category!=Integration`（实测 1826/1828）。
-# **不适用** `Category=Integration` —— 那批要真 WPF 运行时语义（Dispatcher/STA/
-# 绑定/全局键盘钩子），Wine 下 118/143，故单独放在 Windows 自托管 job。
+# 适用范围：本仓库**两档 .NET 作业都走它**（都是自托管 Linux + Wine，不再依赖 Windows 池）——
+#   · 单测档 build-test：`-c Debug` 全量，过滤 `Category!=Integration&Category!=RequiresWindows`
+#   · 集成档 build-test-integration：`Category=Integration&Category!=RequiresWindows`，
+#     且**构建与运行分成两次调用**（见细节 6）
+# 被 `RequiresWindows` 精确排除的共 8 条（集成档 7 + 单测档 1），逐条原因写在各自测试源码的注释里：
+#   集成档：WS 桥的 http.sys 升级 ×1 / AppBar 的 ABN_FULLSCREENAPP 通知 ×2 /
+#           LL 钩子的修饰键状态 ×1 / 便签类与兄弟测试类抢 Application.Current ×2
+#           （这条是**测试基建缺陷**，不是 Wine 缺口）/ Wine 里没有 WebView2 运行时 ×1
+#   单测档：Job Object 的 kill-on-close 标志 ×1
+# 一律按 trait 排除、**不整类排除** —— 整类排除会连带丢掉同类里本来能跑的用例。
 #
-# ── 五个必须保留的细节（少一个都会以极难反查的方式失败）──────────────
+# ── 六个必须保留的细节（少一个都会以极难反查的方式失败）──────────────
 # 1. **必须在 pty 下运行**：PowerShell 的 ConsoleHost 需要控制台。纯管道下
 #    `ConsoleHost.CreateSingletonInstance()` 抛 HostException、被 PowerShell 自己
 #    catch 掉，随后解引用 null → FailFast；症状是「侧车子进程莫名 Exited」。
@@ -52,17 +59,38 @@ DOTNET_LOG="${CI_DOTNET_LOG:-/tmp/wine-ci-dotnet.log}"
 # 「当前是否有人登录着桌面」。
 XVFB_PID=""
 if [ -z "${DISPLAY:-}" ]; then
+  # 选显示前先**探活**，不能只看 socket 文件在不在：被杀掉/崩掉的 X 服务器会留下
+  # `/tmp/.X11-unix/X9x`（`ss -xl` 里甚至还在 LISTEN，因为还有进程握着它的监听 fd），
+  # 但没人应答 —— Wine 连上去之后所有窗口操作都阻塞，表现为整轮测试零输出地挂死。
+  # 探测本身也要加超时：连上但不应答正是它要挡的情况。
+  display_ok() {
+    if   command -v xdpyinfo >/dev/null; then timeout 3 xdpyinfo -display ":$1" >/dev/null 2>&1
+    elif command -v xset     >/dev/null; then timeout 3 xset -display ":$1" q >/dev/null 2>&1
+    else return 0; fi   # 没有探测工具时只能相信它
+  }
   for d in 99 98 97 96 95; do
-    if [ ! -e "/tmp/.X11-unix/X$d" ]; then
-      Xvfb ":$d" -screen 0 1920x1080x24 -nolisten tcp >/dev/null 2>&1 &
-      XVFB_PID=$!
+    # 已经**活着**的服务器一律跳开，绝不共用：这台机器上跑着多个 runner 实例，两个 job
+    # 可能真并发，共用一块显示会让全局键盘钩子/置顶窗口那类用例互相干扰（换下一个号）。
+    if display_ok "$d"; then
+      echo "  :$d 已有活的 X 服务器，跳过（不与他人共用显示）"
+      continue
+    fi
+    # 走到这儿说明 :$d 没有应答的服务器。被杀掉的旧 Xvfb 会留下同名 socket 文件，
+    # 而 Wine 的建窗口只认得出「连不上」、认不出「文件在但没人应答」——
+    # 故在这个 **CI 专用号段（:95~:99）内**、且已探活确认无人应答之后，清掉残留再起自己的。
+    rm -f "/tmp/.X11-unix/X$d"
+    Xvfb ":$d" -screen 0 1920x1080x24 -nolisten tcp >/dev/null 2>&1 &
+    XVFB_PID=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10; do display_ok "$d" && break; sleep 0.5; done
+    if display_ok "$d"; then
       export DISPLAY=":$d"
-      sleep 1
-      echo "没有现成的 DISPLAY —— 已用 Xvfb 起虚拟显示 :$d（pid $XVFB_PID）"
+      echo "没有可用的 DISPLAY —— 已用 Xvfb 起虚拟显示 :$d（pid $XVFB_PID）"
       break
     fi
+    # 起不来（例如该号的抽象地址仍被别的进程占着）就换下一个，别停在这
+    kill "$XVFB_PID" 2>/dev/null; XVFB_PID=""
   done
-  [ -n "$XVFB_PID" ] || { echo "::error::无法启动 Xvfb（:95~:99 都被占用？）"; exit 1; }
+  [ -n "${DISPLAY:-}" ] || { echo "::error::没有可用的 X 显示，且 Xvfb 在 :95~:99 都起不来"; exit 1; }
 fi
 cleanup() { [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true; }
 trap 'rm -f "${inner:-}"; cleanup' EXIT
@@ -79,12 +107,31 @@ for a in "$@"; do
   esac
 done
 
+# ── 细节 6：每次调用前先清掉旧 wineserver ─────────────────────────────
+# 这条最初的动因是集成测试间歇性撞上 `X Error: BadWindow ... X_UnmapWindow`
+# （Xlib 的默认错误处理器直接中止进程，整轮以「测试主机进程崩溃」结束）。
+# **那个根因已经在 Wine 侧修掉了**：给 winex11.drv 的 ignore_error() 忽略清单加上
+# X_UnmapWindow（本机 Wine 建设脚本 _setup/.build-wine-mr11700.sh 步骤 2.5），
+# 实测补丁前 4/4 轮崩、补丁后连跑 5 轮 0 崩溃。
+# 仍然保留 `wineserver -k`，因为它同时挡住另一种同源失败：崩溃/残留的 Wine 进程
+# 锁住 bin/ 下的文件，下一次构建报 MSB3021/MSB3027「无法将文件…复制」。代价只有 1s。
+wineserver_bin="$(dirname "$WINE")/wineserver"
+# ⚠️ 必须显式带上 WINEPREFIX：上面那个变量是**本脚本的局部变量、没有 export**，
+# 光写 `"$wineserver_bin" -k` 会作用到**默认前缀 `~/.wine`**（桌面那个）——
+# 既清不掉 CI 前缀里的残留，又会去动用户桌面的 Wine 环境。实测踩过：
+# .wine-ci 的 wineserver 跨调用一直活着（上一轮的残留把下一轮的用例拖住）。
+[ -x "$wineserver_bin" ] && WINEPREFIX="$WINEPREFIX" "$wineserver_bin" -k 2>/dev/null || true
+sleep 1
+
 inner=$(mktemp)   # 清理由上面的 cleanup trap 统一负责（含 Xvfb）
 {
   echo '#!/usr/bin/env bash'
   echo "export WINEPREFIX='$WINEPREFIX'"
-  echo 'export WINEDEBUG=-all'
+  echo "export WINEDEBUG='${CI_WINEDEBUG:--all}'"   # 调试时可 CI_WINEDEBUG=+x11drv 打开
   echo 'export WINEFSYNC=1 WINEESYNC=1'
+  # Xvfb 没有 DRI3（实测 MESA 报 `DRI3 error: Could not get DRI3 device`），
+  # 走软件渲染避免硬件 GL 路径。
+  echo 'export LIBGL_ALWAYS_SOFTWARE=1'
   echo "export NUGET_PACKAGES='$NUGET_WIN'"
   echo 'unset WINEDLLOVERRIDES'
   echo 'unset DOTNET_ROOT DOTNET_HOST_PATH'   # 见细节 3

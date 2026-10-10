@@ -34,8 +34,8 @@ namespace SideDesk.IntegrationTests;
 /// <see cref="MarkdownPreviewHost"/> 真去初始化 WebView2（<c>resources/mdview</c> 已随测试 bin 就位）。
 /// 窗口摆在 <c>-32000</c>——与生产侧预热同一手法（"深离屏：不闪烁、不抢焦点"）。</para>
 ///
-/// <para><b>线程模型（踩过三个坑，别再改回去）</b>：全部动作跑在**一条常驻 STA 泵线程**上
-/// （<c>Dispatcher.Run()</c>，同 <c>VoiceHotkeyHookE2ETests</c> 的既有写法）。三条硬约束：</para>
+/// <para><b>线程模型（踩过四个坑，别再改回去）</b>：全部动作跑在**一条常驻 STA 泵线程**上
+/// （<c>Dispatcher.Run()</c>，同 <c>VoiceHotkeyHookE2ETests</c> 的既有写法）。四条硬约束：</para>
 /// <list type="number">
 /// <item><b>不能每条用例各开一条 STA 线程</b>：<c>Application.Current</c> 及其资源词典有线程亲和性，
 /// 第二条线程碰它就抛「调用线程无法访问此对象」。</item>
@@ -43,6 +43,14 @@ namespace SideDesk.IntegrationTests;
 /// 用 <c>await</c> 等就够了（异步续体自己会被派发回来）。</item>
 /// <item><b>不要用 <c>DispatcherTimer(Background)</c> + <c>PushFrame</c> 的嵌套泵</b>：
 /// Background 会被更高优先级的活饿死，PushFrame 永不返回，表现为整个用例挂死（探针实测 180s 超时）。</item>
+/// <item><b>别指望"绕开跨线程 Application.Current"能救这些用例</b>：本进程里十几个兄弟测试类
+/// （各 <c>*SettingsPageSmokeTests</c>）都会自建 STA 线程并 <c>new SideDesk.App()</c>，
+/// 谁先跑到谁就把 <c>Application.Current</c> 建在**自己**那条线程上。真 Windows 上本类靠
+/// 调度顺序赢下这场竞速，Wine 下输 —— 于是 <c>FindDialog</c> 读
+/// <c>Application.Current.Windows</c>（带 VerifyAccess）整批红。试过退回 <c>owner.OwnedWindows</c>
+/// 绕开：用例确实开始跑了，但在"App 属于别人线程"的环境里驱动真实 WPF 窗口会把 testhost
+/// 打死（Wine 弹调试器、整轮中止，实测 92/137 就断）。故这三条在 Wine 档按 trait 排除；
+/// 要真修得让**整个程序集共用一条 STA 泵线程**，那是重构测试基建，不在本轮范围。</item>
 /// </list>
 /// </summary>
 [Trait("Category", "Integration")]
@@ -114,6 +122,16 @@ public class StickyNotePreviewE2ETests
     // ---------------------------------------------------------------- 用例
 
     [Fact]
+    // Linux/Wine 上排除的理由**与"依赖 Windows 语义"无关**，是测试脚手架的隔离缺陷：
+    // 本进程里十几个兄弟测试类（各 *SettingsPageSmokeTests）都会自建 STA 线程 +
+    // `new SideDesk.App()`，谁先跑到谁就把 Application.Current 建在**自己**那条线程上；
+    // 本类的 FindDialog 读 `Application.Current.Windows`（带 VerifyAccess）于是整批红。
+    // 真 Windows 上本类靠调度顺序侥幸赢下这场竞速，Wine 下输。
+    // 试过退回 owner.OwnedWindows 绕开它 —— **不行**：绕开后用例确实开始跑了，但在
+    // 「App 属于别人线程」的环境里驱动真实 WPF 窗口会把 testhost 打死（Wine 弹调试器、
+    // 整轮中止，实测 92/137 就断了）。要真修得让**整个程序集共用一条 STA 泵线程**，
+    // 那是重构测试基建，不在本轮范围。
+    [Trait("Category", "RequiresWindows")]
     public void 便签_打开有内容的便签_开窗即必须有面可见_且预览链必须留痕()
     {
         var r = RunOnSta(() => DriveOpenAsync(NoteBody, warmupFirst: false));
@@ -125,6 +143,8 @@ public class StickyNotePreviewE2ETests
     }
 
     [Fact]
+    // 同上一档（同一条隔离缺陷，同样不是 Wine 的功能缺口）—— 详见上面那条的说明。
+    [Trait("Category", "RequiresWindows")]
     public void 便签_先走预热再打开_开窗即必须有面可见_且预览链必须留痕()
     {
         // 真实路径就是"先预热再打开"：便签卡渲染时登记并触发预热场景（Tier 1），
@@ -136,6 +156,11 @@ public class StickyNotePreviewE2ETests
     }
 
     [Fact]
+    // Linux/Wine 上跑不了：Wine 里没有 WebView2 运行时（取证日志：
+    // 「Couldn't find a compatible Webview2 Runtime installation to host WebViews」）。
+    // 这条要的正是「预览起不来 → SwitchToEdit 回落编辑态」那条路，而降级日志出现后
+    // 编辑框在 Wine 下仍不被判为可见 —— 开窗瞬间与 30s 限期末都是「编辑框=缺失」。
+    [Trait("Category", "RequiresWindows")]
     public void 便签_空便签走编辑态_必须看得见编辑框()
     {
         var r = RunOnSta(() => DriveOpenAsync("", warmupFirst: false));

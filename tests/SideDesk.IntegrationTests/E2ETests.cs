@@ -34,6 +34,13 @@ namespace SideDesk.IntegrationTests
         }
 
         [Fact]
+        // Linux/Wine 上跑不了：这条桥的服务端是 `HttpListener.AcceptWebSocketAsync`
+        // （src/SideDesk/Services/WebSocketServerService.cs:160），升级握手走 Windows 8+
+        // http.sys 的 WebSocket API，Wine 的 http.sys 没实现它。
+        // 取证：同一档里 `E2E_HTTP根路径有响应` 是绿的（监听在、普通 HTTP 请求能过），
+        // 只有升级这一条在握手期间被复位 —— ClientWebSocket 在 InitialFillAsync 报
+        // 「I/O 操作被终止」（SocketException），不是连接被拒。
+        [Trait("Category", "RequiresWindows")]
         public async Task E2E_WebSocket桥19191可连接()
         {
             using var host = await ProcessHost.StartAsync();
