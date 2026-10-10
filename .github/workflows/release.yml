@@ -5,7 +5,25 @@ name: Release
 #   production       tag v*（非 beta）                → 签名(VPK_SIGN_PARAMS) → 正式 Release
 # 发布源提示：生产更新源（cdn.bigjing.com）上传需 CDN 凭证 secret，暂未接入——
 # 当前 Release 产物需手工发布到更新源；beta 包为手动安装内测（应用侧更新源单一，见 issue #12 边界说明）。
-
+#
+# ── 为什么能跑在 Linux（2026-10-10 逐项实测）─────────────────────────────
+# Velopack 的 `vpk` 支持跨平台打 Windows 包——但**默认关闭**，必须给目标平台指令
+# `vpk '[win]' pack`（官方文档 packaging/cross-compiling）。不加就是
+# LinuxPackCommandRunner，遇到 PE 会报 `Given stream is not a proper ELF file`。
+# 实测在 Linux 上产出：com.desktxp.sidedesk-win-Setup.exe（PE32+ GUI x86-64，54.9MB）、
+# -win-Portable.zip、-full.nupkg、RELEASES、*.win.json —— 与 Windows 上一致。
+#
+# 迁到 Linux 需要的四处，都在下面体现：
+#   1. `dotnet build -c Release` 要加 `-p:EnableWindowsTargeting=true`
+#   2. `whisper-downloader` 的 csproj 原先写死 `<RuntimeIdentifier>win-x64</RuntimeIdentifier>`
+#      （Foundry 原生包需要 RID）→ 改成跟随 `$(NETCoreSdkRuntimeIdentifier)`，
+#      Windows 上仍是 win-x64、Linux 上自动 linux-x64。实测 Linux 上
+#      `dotnet run` 正确加载 libfoundry_local.so / libonnxruntime.so 并把模型下全。
+#   3. `packVersion` 原先从 **exe 的 FileVersion** 读——.NET 在 Unix 上不解析 PE 的
+#      版本资源，实测读出来是空、packVersion 变成 `0.0.0`（vpk 直接拒绝）。
+#      改为 `dotnet msbuild -getProperty:Version`（实测 1.0.647，与 CI 原口径一致）。
+#   4. **签名**：`--signParams` 依赖 signtool.exe，只在 Windows 上跑。Linux 侧改用
+#      JSign（`--signTemplate`）。见下方 vpk 那步的说明与保护。
 on:
   push:
     tags: ['v*']
@@ -14,90 +32,125 @@ on:
 permissions:
   contents: write   # gh release create 需要
 
+env:
+  PACK_ID: com.desktxp.sidedesk
+  ENABLE_WINDOWS_TARGETING: 'true'
+
 jobs:
   pack:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Linux]
     # Environments 审批门槛（发布=主人最终确认的延伸）：
     #   管理员在 settings → Environments 建好 staging / production 后，取消下一行注释启用；
     #   引用不存在的 environment 会导致 job 失败，故默认注释。
     # environment: ${{ (github.ref_type == 'tag' && !contains(github.ref_name, 'beta')) && 'production' || 'staging' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          set-safe-directory: false
 
-      - name: 安装 .NET SDK（global.json 锁定）
+      # 保留 setup-dotnet：不是为项目（项目 SDK 已在机器上，用 global.json 断言即可），
+      # 而是为 **vpk** —— 它要求 **稳定版** `Microsoft.NETCore.App 10.0.0`。
+      # 实测本机只有 10.0.0-rc.2 时 vpk 直接拒绝启动（rc 版本号低于稳定版，
+      # roll-forward 只能向前，`DOTNET_ROLL_FORWARD_TO_PRERELEASE=1` 也救不了）。
+      # setup-dotnet 装的是 ga，正好满足。
+      - name: 安装 .NET SDK（vpk 需要稳定版运行时）
         uses: actions/setup-dotnet@v4
         with:
           dotnet-quality: ga
 
       - name: 识别发布通道
         id: ch
-        shell: pwsh
         run: |
-          # 内联脚本保持 ASCII——GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文
-          $isTag = "${{ github.ref_type }}" -eq 'tag'
-          $isBeta = $isTag -and ("${{ github.ref_name }}" -like '*beta*')
-          if ($isTag -and -not $isBeta) { $ch = 'production' } else { $ch = 'staging' }
-          "channel=$ch" >> $env:GITHUB_OUTPUT
-          "isPrerelease=$($ch -eq 'staging')" >> $env:GITHUB_OUTPUT
-          Write-Host "channel=$ch isTag=$isTag"
+          set -euo pipefail
+          if [ "${{ github.ref_type }}" = 'tag' ] && [[ "${{ github.ref_name }}" != *beta* ]]; then
+            ch=production
+          else
+            ch=staging
+          fi
+          echo "channel=$ch" >> "$GITHUB_OUTPUT"
+          echo "isPrerelease=$([ "$ch" = staging ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "channel=$ch  isTag=${{ github.ref_type }}"
 
       - name: Release 构建
-        run: dotnet build src/SideDesk/SideDesk.csproj -c Release --nologo
-
-      - name: 预置 Whisper 模型（随包分发，issue #44）
-        shell: pwsh
         run: |
-          # ASCII inline (PS5.1 no-BOM encoding pitfall)
-          # Download whisper-tiny into packDir/models so the installer ships offline-ready ASR
-          $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
+          set -euo pipefail
+          dotnet build src/SideDesk/SideDesk.csproj -c Release --nologo \
+            -p:EnableWindowsTargeting=$ENABLE_WINDOWS_TARGETING
+
+      # 预置 Whisper 模型（随包分发，issue #44）
+      - name: 预置 Whisper 模型
+        run: |
+          set -euo pipefail
+          packDir=src/SideDesk/bin/Release/net10.0-windows10.0.19041
           dotnet run --project tools/whisper-downloader -c Release -- "$packDir/models"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: 预置 SenseVoice 模型（首选引擎，ADR-0014）
-        shell: pwsh
+      # 预置 SenseVoice 模型（首选引擎，ADR-0014）
+      # SenseVoice 是工厂的第一选择（见 VoiceEngineFactory）。少了这步，发出去的安装包
+      # 会静默退回 Whisper，而 Whisper 的 SupportsPartialResults=false ——
+      # 也就是说流式/边说边改那整套功能在用户手里是死的。
+      # 源的选择：HuggingFace 在目标网络（中国大陆）不可达，GitHub release 的 tar 包可以。
+      # 解压走系统自带的 bsdtar（Windows 10+ 与 Linux 都有；实测本机 libarchive 3.8.9）。
+      - name: 预置 SenseVoice 模型
         run: |
-          # ASCII inline (PS5.1 no-BOM encoding pitfall)
-          # SenseVoice is the factory's FIRST choice (see VoiceEngineFactory). Without this step the
-          # shipped installer silently falls back to Whisper, which has SupportsPartialResults=false --
-          # i.e. the whole streaming / edit-as-you-talk feature would be dead on arrival.
-          # Sources: HuggingFace is unreachable from the target network (mainland China); the GitHub
-          # release tarball is. Extraction uses the bundled bsdtar (no NuGet dependency).
-          $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
+          set -euo pipefail
+          packDir=src/SideDesk/bin/Release/net10.0-windows10.0.19041
           dotnet run --project tools/sensevoice-downloader -c Release -- "$packDir/models/sensevoice"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 安装 vpk（Velopack 打包器）
         run: dotnet tool install -g vpk
 
-      - name: 计算 packVersion（exe FileVersion 前三段）
+      # packVersion 原先读 exe 的 FileVersion —— .NET 在 Unix 上不解析 PE 版本资源
+      # （实测读出空 → 0.0.0 → vpk 拒绝）。改用 MSBuild 取同一个属性，
+      # 与 exe 里的值同源：csproj 里 `<Version>1.0.$(_BuildDays)</Version>`。
+      - name: 计算 packVersion
         id: ver
-        shell: pwsh
         run: |
-          $exe = "src/SideDesk/bin/Release/net10.0-windows10.0.19041/SideDesk.exe"
-          $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe))
-          $packVer = "$($vi.FileMajorPart).$($vi.FileMinorPart).$($vi.FileBuildPart)"
-          "packVersion=$packVer" >> $env:GITHUB_OUTPUT
-          Write-Host "packVersion = $packVer"
+          set -euo pipefail
+          v=$(dotnet msbuild src/SideDesk/SideDesk.csproj -getProperty:Version \
+                -p:EnableWindowsTargeting=$ENABLE_WINDOWS_TARGETING | tail -1 | tr -d '[:space:]')
+          # 只取前三段（SemVer 三段式；与原先「FileVersion 前三段」同口径）
+          packVer=$(echo "$v" | cut -d. -f1-3)
+          echo "packVersion=$packVer" >> "$GITHUB_OUTPUT"
+          echo "packVersion = $packVer（来自 msbuild Version=$v）"
 
-      - name: vpk 打包（仅 production 且配置了签名 secret 才签名）
-        shell: pwsh
+      - name: vpk 打包（仅 production 且配置了签名才签名）
         env:
+          # Linux 上用 JSign 的模板形式；Windows 的 signtool 参数在 Linux 上不适用。
+          VPK_SIGN_TEMPLATE: ${{ secrets.VPK_SIGN_TEMPLATE }}
           VPK_SIGN_PARAMS: ${{ secrets.VPK_SIGN_PARAMS }}
         run: |
-          # 内联脚本保持 ASCII（同上，PS5.1 无 BOM 编码坑）
-          $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
-          $outDir = "src/SideDesk/bin/updates"
-          $packVer = "${{ steps.ver.outputs.packVersion }}"
-          $vpk = "$env:USERPROFILE\.dotnet\tools\vpk.exe"
-          $channel = "${{ steps.ch.outputs.channel }}"
-          $signArgs = @()
-          if ($channel -eq 'production' -and -not [string]::IsNullOrWhiteSpace($env:VPK_SIGN_PARAMS)) {
-            $signArgs = @('--signParams', $env:VPK_SIGN_PARAMS)
-          } elseif ($channel -eq 'production') {
-            Write-Warning "[Release] PRODUCTION without VPK_SIGN_PARAMS secret - artifact is UNSIGNED"
-          }
-          & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer @signArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          set -euo pipefail
+          packDir=src/SideDesk/bin/Release/net10.0-windows10.0.19041
+          outDir=src/SideDesk/bin/updates
+          channel='${{ steps.ch.outputs.channel }}'
+          signArgs=()
+
+          if [ "$channel" = 'production' ]; then
+            if [ -n "${VPK_SIGN_TEMPLATE:-}" ]; then
+              signArgs=(--signTemplate "$VPK_SIGN_TEMPLATE")
+            elif [ -n "${VPK_SIGN_PARAMS:-}" ]; then
+              # 保护：signtool 参数在 Linux 上只会静默产出未签名的生产包 —— 宁可显式失败。
+              echo "::error::检测到 VPK_SIGN_PARAMS（signtool 参数），但本档跑在 Linux 上。"
+              echo "::error::Linux 上签名须改用 JSign，请配置 VPK_SIGN_TEMPLATE 后重试；"
+              echo "::error::否则生产包会被静默发出且未签名。"
+              exit 1
+            else
+              echo "::warning::production 通道没有配置签名 secret —— 产物未签名"
+            fi
+          fi
+
+          # ⚠️ `'[win]'` 必须是**单独一个参数且加引号**：
+          #   它是 Velopack 的目标平台指令（不加就按宿主平台打，Linux 上打不出 Windows 包）；
+          #   不加引号又会被 shell 当通配符展开。
+          vpk '[win]' pack \
+            --packId "$PACK_ID" \
+            --packDir "$packDir" \
+            --mainExe SideDesk.exe \
+            --shortcuts None \
+            --outputDir "$outDir" \
+            --exclude '.*\.pdb$|.*/logs/.*|.*\.xml$' \
+            --packVersion "${{ steps.ver.outputs.packVersion }}" \
+            "${signArgs[@]}"
 
       - name: 上传更新包 artifact
         uses: actions/upload-artifact@v4
@@ -110,16 +163,13 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          # 内联脚本保持 ASCII（同上）；整参数组一次 splat，避免内联 @splat 歧义
-          $tag = "${{ github.ref_name }}"
-          $channel = "${{ steps.ch.outputs.channel }}"
-          $files = @(Get-ChildItem "src/SideDesk/bin/updates/*" -File | ForEach-Object { $_.FullName })
-          $title = if ($channel -eq 'staging') { "SideDesk $tag (beta)" } else { "SideDesk $tag" }
-          $ghArgs = @('release', 'create', $tag, '--title', $title, '--generate-notes', '--repo', $env:GITHUB_REPOSITORY)
-          if ($channel -eq 'staging') { $ghArgs += '--prerelease' }
-          $ghArgs += $files
-          Write-Host "Attaching $($files.Count) files to $channel release $tag"
-          & gh @ghArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          set -euo pipefail
+          tag='${{ github.ref_name }}'
+          channel='${{ steps.ch.outputs.channel }}'
+          if [ "$channel" = 'staging' ]; then title="SideDesk $tag (beta)"; else title="SideDesk $tag"; fi
+          args=(release create "$tag" --title "$title" --generate-notes --repo "$GITHUB_REPOSITORY")
+          [ "$channel" = 'staging' ] && args+=(--prerelease)
+          for f in src/SideDesk/bin/updates/*; do [ -f "$f" ] && args+=("$f"); done
+          echo "Attaching files to $channel release $tag"
+          gh "${args[@]}"
