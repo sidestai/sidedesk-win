@@ -181,6 +181,37 @@ jobs:
   build-test:
     runs-on: [self-hosted, Windows, win-ci]
     steps:
+      # 出口探路（#501 复发修复）：Windows 节点此前只靠机器默认网络栈——若机上配了已死的本地代理
+      # （RUNNER_HTTPS_PROXY=127.0.0.1:10800），checkout 会以 TLS/connect 失败整 job 红。本步在 checkout
+      # **之前**探测直连/代理两条路，并用 GIT_CONFIG_*（等价 -c，优先级高于机器文件配置）钉住可用路由；
+      # 两条都不通只告警不阻断（交 checkout 显形）。探测本身用 Start-Job 超时，避免异步流回调崩溃。
+      - name: 出口探路（直连优先，失败再试 RUNNER_HTTPS_PROXY；不阻断）
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $proxy = $env:RUNNER_HTTPS_PROXY
+          function Test-Route([string]$p) {
+            $sb = { param($p)
+              $ErrorActionPreference = 'Continue'
+              git -c "http.proxy=$p" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 `
+                  ls-remote https://github.com/octocat/Hello-World.git HEAD *> $null
+              return ($LASTEXITCODE -eq 0)
+            }
+            $j = Start-Job -ScriptBlock $sb -ArgumentList $p
+            if (-not (Wait-Job $j -Timeout 30)) { Stop-Job $j -ErrorAction SilentlyContinue; Remove-Job $j -Force -ErrorAction SilentlyContinue; return $false }
+            $ok = [bool](Receive-Job $j); Remove-Job $j -Force -ErrorAction SilentlyContinue; return $ok
+          }
+          $use = $null
+          if (Test-Route '') { $use = ''; Write-Host 'egress: direct OK' }
+          elseif ($proxy -and (Test-Route $proxy)) { $use = $proxy; Write-Host 'egress: proxy OK' }
+          else { Write-Host '::warning::egress probe failed on both routes - continue with machine defaults' }
+          if ($null -ne $use) {
+            "GIT_CONFIG_COUNT=2" >> $env:GITHUB_ENV
+            "GIT_CONFIG_KEY_0=http.proxy" >> $env:GITHUB_ENV
+            "GIT_CONFIG_VALUE_0=$use" >> $env:GITHUB_ENV
+            "GIT_CONFIG_KEY_1=https.proxy" >> $env:GITHUB_ENV
+            "GIT_CONFIG_VALUE_1=$use" >> $env:GITHUB_ENV
+          }
+
       - uses: actions/checkout@v7
 
       # 预装 SDK 快路径：各自托管节点已装 .NET 10 SDK，global.json 锁 10.0.100-rc.2（rollForward:latestFeature +
@@ -296,6 +327,37 @@ jobs:
   gates:
     runs-on: [self-hosted, Windows, win-ci]
     steps:
+      # 出口探路（#501 复发修复）：Windows 节点此前只靠机器默认网络栈——若机上配了已死的本地代理
+      # （RUNNER_HTTPS_PROXY=127.0.0.1:10800），checkout 会以 TLS/connect 失败整 job 红。本步在 checkout
+      # **之前**探测直连/代理两条路，并用 GIT_CONFIG_*（等价 -c，优先级高于机器文件配置）钉住可用路由；
+      # 两条都不通只告警不阻断（交 checkout 显形）。探测本身用 Start-Job 超时，避免异步流回调崩溃。
+      - name: 出口探路（直连优先，失败再试 RUNNER_HTTPS_PROXY；不阻断）
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $proxy = $env:RUNNER_HTTPS_PROXY
+          function Test-Route([string]$p) {
+            $sb = { param($p)
+              $ErrorActionPreference = 'Continue'
+              git -c "http.proxy=$p" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 `
+                  ls-remote https://github.com/octocat/Hello-World.git HEAD *> $null
+              return ($LASTEXITCODE -eq 0)
+            }
+            $j = Start-Job -ScriptBlock $sb -ArgumentList $p
+            if (-not (Wait-Job $j -Timeout 30)) { Stop-Job $j -ErrorAction SilentlyContinue; Remove-Job $j -Force -ErrorAction SilentlyContinue; return $false }
+            $ok = [bool](Receive-Job $j); Remove-Job $j -Force -ErrorAction SilentlyContinue; return $ok
+          }
+          $use = $null
+          if (Test-Route '') { $use = ''; Write-Host 'egress: direct OK' }
+          elseif ($proxy -and (Test-Route $proxy)) { $use = $proxy; Write-Host 'egress: proxy OK' }
+          else { Write-Host '::warning::egress probe failed on both routes - continue with machine defaults' }
+          if ($null -ne $use) {
+            "GIT_CONFIG_COUNT=2" >> $env:GITHUB_ENV
+            "GIT_CONFIG_KEY_0=http.proxy" >> $env:GITHUB_ENV
+            "GIT_CONFIG_VALUE_0=$use" >> $env:GITHUB_ENV
+            "GIT_CONFIG_KEY_1=https.proxy" >> $env:GITHUB_ENV
+            "GIT_CONFIG_VALUE_1=$use" >> $env:GITHUB_ENV
+          }
+
       - uses: actions/checkout@v7
 
       # 九道门禁合并为一个 powershell(5.1) 步骤（#127 起合并；#372 起从 pwsh 降级——
