@@ -64,6 +64,30 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 **审计**：B11 按 `mergedAt` 与每个 check 的 `startedAt/completedAt` 对时间线反查
 （同名 check 只算最后一次，避免 `cancel-in-progress` 顶掉的旧 run 造成假阳性）。
 
+## 开 PR 后：为 PR 开启 auto-fix 监控（2026-10-10 定规）
+
+PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监控**——CI 转红、出现
+合并冲突、或有 review 评论时，app 会自动唤醒该会话接着修，而不是等仓库主人来催。
+
+**为什么定这条**：本仓库绝大多数提交出自 AI 会话，而「CI 跑完红灯」到「有人发现」
+之间是空窗。实测教训（2026-10-09 → 10）：#500 合并进 dev 后三道门禁红，dev 基线与
+**所有基于 dev 的 7 个 PR** 一起红了一夜，直到次日有人手动翻 CI 才定位到根因
+（#559）。auto-fix 把「红灯 → 修复」的反馈环从人工触发改成自动触发，是上面
+「合并前置条件」在 AI 协作下的对应机制。
+
+**怎么做**（Claude Code 桌面 app 内，紧接着 `gh pr create` 的一步）：
+
+用 `ccd_pr` 工具的 `set_monitor`，传该 PR 的 URL，置 `auto_fix: true`
+（本机上 `address_comments` 与它同开关，须一并置 true）。
+
+**边界（诚实说明）**：
+
+- 这是**客户端能力**，不是仓库或 GitHub 侧的配置。换用其他工具（CLI、Qoder 等）
+  发起的 PR 没有这个开关，会话不开就等于没开。
+- 因此它是**纪律，不是门禁**：CI 无法机械校验「某个 PR 的会话有没有开监控」。
+  与本文档其他纪律条款一样，效力取决于 AI 会话照做——人肉 review 时按 PR 自查
+  清单兜底。
+
 ## 修复方法论：修机制，不补症状
 
 适用于飞轮中发现的**任何问题**——bug、文档不一致、流程断链、模板缺规则、CI 配置错误：
@@ -367,6 +391,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
 - [ ] 用户可见文案走了 i18n 流程（keymap → gen-dicts → 补译）
 - [ ] 日志用 RuntimeLog（禁止新增裸 Debug.WriteLine）
 - [ ] **改动触发了「能力 ↔ 文档 映射表」的哪一行？对应文档已同步**
+- [ ] **已为该 PR 开启 auto-fix 监控**（`ccd_pr` 的 `set_monitor`，`auto_fix: true` + `address_comments: true`）——见「开 PR 后」节
 - [ ] 提交信息含 `fixes #N`（或说明为何无关联 issue）
 
 ## 本地等价命令（提交前自查 = CI 同款门禁）
