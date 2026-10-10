@@ -345,7 +345,7 @@ PRs, applied by `dependabot.yml` and its replacement flow).
 
 | Group | Labels | Who applies, when | Usage |
 |---|---|---|---|
-| Type | `bug` / `enhancement` / `refactor` / `documentation` | templates carry it (Web); issue-guard adds it if missing (`gh` path) | **Exactly one** per issue; it answers "which kind of gap is this" and picks the acceptance shape of that template |
+| Type | `bug` / `enhancement` / `refactor` / `documentation` | templates carry it (Web) — issue-guard (the template-guard job landing with #582) adds it if missing | **Exactly one** per issue; it answers "which kind of gap is this" and picks the acceptance shape of that template |
 | Priority | `P0` / `P1` / `P2` / `P3` | set when the issue is created | **Exactly one** per issue: P0 immediate (blocks use / loses data), P1 must-fix this batch, P2 schedulable, P3 when idle; when unsure pick P2 |
 | State | `deferred` | a human | Explicitly deferred; the body **must state the unlock condition**; remove the label once unlocked. It **coexists** with a priority — deferred does not mean "no priority" |
 | State | `needs-template` | issue-guard (machine) | Auto-applied when the body matches no template, auto-removed once filled in. **Do not touch it by hand** — removing it manually hides a real template gap |
