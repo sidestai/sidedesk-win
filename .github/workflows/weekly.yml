@@ -3,6 +3,9 @@ name: 周期维护与审计
 # #427 合并：audit.yml + maintenance.yml 同为周一周期任务，合为一个工作流两个并行 job。
 # audit：飞轮健康审计（发现缺口自动建 issue）
 # prune：GitHub 资源回收（缓存/artifact/运行历史）
+# deps（#426 并入，未新开工作流）：依赖升级检测与滚动 PR —— 触发器与上面两个完全相同
+# （同一个 cron），按 check-cost [6]「同触发器先合并再开新」并入本文件；工作流总数棘轮
+# （maxWorkflows=5）也因此不用上调。
 
 on:
   schedule:
@@ -125,3 +128,64 @@ jobs:
           $a = [long](gh api "repos/$($env:REPO)/actions/artifacts?per_page=100" --jq '[.artifacts[].size_in_bytes] | add // 0')
           $r = gh api "repos/$($env:REPO)/actions/runs?per_page=1" --jq '.total_count'
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### 剩余占用`n`n| 资源 | 体量 |`n|---|---|`n| Actions 缓存 | $([math]::Floor($c / 1MB)) MB |`n| artifact | $([math]::Floor($a / 1MB)) MB |`n| 运行历史 | $r 次 |"
+
+  # ---- #426：依赖升级检测与滚动 PR ----
+  # 分工（「补」而非「替」）：安全告警仍归 Dependabot alerts（GitHub 侧解析器 + 安全库，
+  # 不耗本仓 CI）；nuget/npm 的**版本升级**由本作业接管（.github/dependabot.yml 的 nuget 段
+  # 已置 open-pull-requests-limit: 0，避免同一件事开两份 PR）；Actions 的版本升级仍归
+  # dependabot.yml 的 github-actions 段（本脚本不覆盖 actions，重叠面为零）。
+  #
+  # 提交小结、检测判据与两条外部前置（DEP_PR_TOKEN / DEP_AI_API_KEY）见 tools/dep-upgrade.ps1 头部。
+  deps:
+    name: 依赖升级检测与 PR
+    runs-on: [self-hosted, Windows, win-ci]
+    timeout-minutes: 45
+    permissions:
+      contents: write        # 推滚动分支
+      pull-requests: write   # 开/更新 PR
+      actions: write         # GITHUB_TOKEN 建的 PR 不会触发 pull_request 工作流，需补 dispatch 一次 ci.yml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # 定时任务跑在**默认分支**（main）上，而依赖升级必须以 dev 为基线（PR 也合进 dev），
+          # 故显式指定 ref。手动触发同理：gh workflow run weekly.yml --ref dev
+          ref: dev
+
+      # 同 ci.yml 的 build-test（#540）：只探测不阻断，缺 SDK 交下一步补装——
+      # 依赖检测同样不该因「抽到没装 SDK 的节点」而红。
+      - name: 校验预装 SDK 满足 global.json（缺失不判死，交下一步补装）
+        id: sdk
+        continue-on-error: true
+        run: |
+          $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          $sdks = @(& dotnet --list-sdks)
+          if (-not ($sdks -match '^10\.0\.')) { Write-Host "::error::节点未装 .NET 10 SDK，改由下一步 setup-dotnet 补装（#540）"; exit 1 }
+          Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
+
+      - name: 补装 .NET 10 SDK（仅当节点缺失）
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # npm 侧（gateway）是本作业新补的覆盖面（原 dependabot 未覆盖 gateway），节点不保证有 node
+      - name: 安装 Node（npm 依赖检测用）
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: gateway/package-lock.json
+
+      - name: 依赖升级检测 + 滚动 PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DEP_PR_TOKEN: ${{ secrets.DEP_PR_TOKEN }}
+          DEP_AI_API_KEY: ${{ secrets.DEP_AI_API_KEY }}
+          DEP_AI_BASE_URL: ${{ vars.DEP_AI_BASE_URL }}
+          DEP_AI_MODEL: ${{ vars.DEP_AI_MODEL }}
+        run: |
+          # 显式透传退出码：本步的外层 shell 是 Invoke-Expression 包装，不 exit 的话
+          # 检测失败也会显示成绿灯（audit 作业同样靠显式 exit 控状态）
+          powershell -ExecutionPolicy Bypass -File tools/dep-upgrade.ps1 -Apply
+          exit $LASTEXITCODE

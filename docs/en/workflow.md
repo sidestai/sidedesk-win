@@ -138,11 +138,12 @@ When you change a capability in the left column, you **must** sync the doc on th
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
 | `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | This document (CI ring + workflow lifecycle section) — single source of billing-surface criteria (artifact retention / Git LFS / hosted-job ratchet / workflow registration / `-Api` actual usage) |
+| `tools/dep-upgrade.ps1` (dependency detection & rolling upgrade PR) | This document (dependency upgrade ring) + `.github/dependabot.yml` |
 | `.github/workflows/notify-pr-clear.yml` | This table (notification ring) — pushes a WeCom acceptance notification when dev PRs hit zero; credentials in secret `WECOM_WEBHOOK` |
 | `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | This document (issue close-loop & recycling section) — merging into dev closes the loop; closes the #109 gap |
 | `.github/dependabot.yml` | This document (dependencies ring) |
 | `.github/workflows/dependabot-pr-body.yml` | This document (dependencies ring) — machine-writes a "relates to #N" body anchor for Dependabot PRs (#201), preventing spurious gates failures |
-| `.github/CODEOWNERS` / PR template / ISSUE_TEMPLATE / repo labels / milestones | This document (incl. the capability quick reference below) |
+| `.github/CODEOWNERS` / PR template / ISSUE_TEMPLATE / repo labels / milestones | This document (GitHub usage conventions; the label manifest and template guard land with #582) |
 | Favicon fetching/rendering (incl. anti-scraping fallback) | `docs/decisions/0009-favicon-cdp-fallback.md` (degradation chain & CDP forensics) |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tests/` test infrastructure behavior (TestKit: TempEnv/ProcessHost/ProcessReaper) | This document (testing ring) |
@@ -191,6 +192,27 @@ Four-part cleanup: delete `.github/workflows/<name>.yml` + delete the mapping-ta
 
 **First case**: `repo-to-public.yml` (dev→public open-source mirror). A run-history check on 2026-10-07 showed 0 executions — the 09-24 push to the public branch was manual; the workflow never ran. Deleted in this batch; the `public` branch is retained (historical open-source snapshot; disposal is the owner's call).
 
+## Dependency upgrade ring (#426)
+
+Dependabot does three jobs whose substitutability differs; the conclusion is to **complement, not replace**:
+
+| Duty | Owner | Why |
+|---|---|---|
+| Security alerts / automatic security fixes | **Dependabot alerts** (repo Settings → Code security) | parser and vulnerability DB are maintained by GitHub and free for private repos; a self-built chain would have to wire OSV to be equivalent |
+| GitHub Actions version-update PRs | **Dependabot** (the `github-actions` entry in `.github/dependabot.yml`) | the self-built chain covers only nuget/npm — zero overlap |
+| nuget / npm version-update PRs | **self-built chain** (`weekly.yml`'s `deps` job → `tools/dep-upgrade.ps1`) | Dependabot's weakest spot: it only bumps the version number and leaves breaking changes to the reader |
+
+Mechanism notes:
+
+- **One rolling PR, not a weekly batch of PRs**: the branch is fixed at `chore/dep-upgrade`; every run re-detects from the latest dev and overwrites with `--force-with-lease` only when the content changed. Branch count and review queue therefore do not grow week over week.
+- **Coverage matches the previous config entry by entry**: nuget still covers `src/SideDesk` / `plugins/SystemCleaner` / `tests/SideDesk.Tests`; the npm side (`gateway`) is newly added here (Dependabot never covered it). The three nuget entries in `dependabot.yml` now set `open-pull-requests-limit: 0` so the same job never opens two PRs.
+- **Incomplete detection produces no PR** (not "best effort"): `dotnet list package --outdated` **returns valid JSON with exit code 0 even when restore fails**, carrying `problems[].level=error`. Reading `topLevelPackages` directly turns "detection failed" into "nothing to update". The script reads `problems` explicitly and aborts naming the affected projects — a partial list is more dangerous than no list, because it reads as "that's all there was".
+- **Two external prerequisites** (neither self-evident to the script, hence documented):
+  - `DEP_PR_TOKEN` (optional; fine-grained PAT with contents + pull-requests write). Without it the PR is created with `GITHUB_TOKEN`, and **events caused by `GITHUB_TOKEN` do not start new workflow runs** — the PR would carry no checks at all, which the pre-merge condition forbids. The fallback is to immediately dispatch `ci.yml` once (`workflow_dispatch` is exempt from that limitation) so checks land on the same commit; the PR body states this. With the token, CI triggers normally.
+  - `DEP_AI_API_KEY` (optional; with the `DEP_AI_BASE_URL` / `DEP_AI_MODEL` vars). Missing it **is not a failure**: the body degrades to a version-delta table plus per-package changelog links, and says so explicitly — "not generated" is never disguised as "no breaking changes".
+- **Effective from**: `schedule` only runs the workflow file on the default branch, so this job starts running periodically only after dev→main promotion. Until then run it manually: `gh workflow run weekly.yml --ref dev`.
+- **Criteria self-check**: version comparison (the `1.9 < 1.10` trap that string comparison gets backwards), category classification, `dotnet`/`npm` output parsing, csproj rewriting and the model-degradation path are each falsified by `tools/dep-upgrade.ps1 -SelfTest`, which runs in ci.yml's `gates` job (same practice as `check-cost.ps1` / `close-issues-on-dev-merge.ps1`).
+
 ## GitHub resource lifecycle (audit-flywheel.ps1 group B, completed 2026-09-20)
 
 | Check | What it finds | Threshold |
@@ -200,6 +222,10 @@ Four-part cleanup: delete `.github/workflows/<name>.yml` + delete the mapping-ta
 | B4 | stale PR (review-queue backlog signal) | open >14 days without updates |
 | B5 | merged-but-not-deleted branches / orphan branches with no attached PR | immediate |
 | B6 | broken flywheel: open issue with no PR referencing it (zombie candidate) | >7 days |
+| B15 | label usage: has labels but not exactly one priority (zero or several) | immediate |
+| B16 | milestone usage: more than one batch / more than one pool / a name matching neither form | immediate |
+| B17 | review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch / PR carrying type or priority labels | immediate |
+| B18 | PR body structure: a non-Draft PR missing a template section (linked issue / change note / self-check list) | immediate |
 
 ⚠️ Precondition: audit.yml's cron only runs on the **default branch** — while dev hasn't been merged into main, the weekly audit doesn't run;
 trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
@@ -325,20 +351,153 @@ Automation: the periodic audit (audit.yml) detects completed milestones without 
 - **AI collaboration disclosure (B13)**: open issues created on or after the rule's effective date (2026-10-09) that miss the model / AI-tool fields → finding (without them a gap cannot be attributed to a tool)
 - **E2E smoke (CI environments only)**: explicitly runs `Category=Integration` against suite rot — "explicit run" rots without a periodic execution point; after #32 (test-mode + CI hookup) landed, regular CI took over
 
-## GitHub capability quick reference (labels / milestones / merge methods)
+## GitHub usage conventions (labels / milestones / reviews / merge methods, #606, 2026-10-10)
 
-### Label system
+Every judgement about an issue or a PR rides on some GitHub mechanism, yet these were only sparsely
+recorded: labels were a 4-row table, milestones a single sentence ("group by acceptance batch"), and
+reviews had no convention at all beyond the word "request a reviewer" in the flywheel diagram. This
+section settles all four, and separates **what is machine-checkable from what is not** — a convention
+that looks enforced but isn't is worse than no convention.
 
-| Label | Meaning |
+### Label usage
+
+**Labels go on issues only**: PRs carry no type/priority labels — review state is expressed by GitHub's
+native review states (Approve / Request changes / Comment), and stacking labels on top would create a
+second source of truth for the same fact. The single exception is `dependencies` (dependency-upgrade
+PRs, applied by `dependabot.yml` and its replacement flow).
+
+| Group | Labels | Who applies, when | Usage |
+|---|---|---|---|
+| Type | `bug` / `enhancement` / `refactor` / `documentation` | templates carry it (Web) — issue-guard (the template-guard job landing with #582) adds it if missing | **Exactly one** per issue; it answers "which kind of gap is this" and picks the acceptance shape of that template |
+| Priority | `P0` / `P1` / `P2` / `P3` | set when the issue is created | **Exactly one** per issue: P0 immediate (blocks use / loses data), P1 must-fix this batch, P2 schedulable, P3 when idle; when unsure pick P2 |
+| State | `deferred` | a human | Explicitly deferred; the body **must state the unlock condition**; remove the label once unlocked. It **coexists** with a priority — deferred does not mean "no priority" |
+| State | `needs-template` | issue-guard (machine) | Auto-applied when the body matches no template, auto-removed once filled in. **Do not touch it by hand** — removing it manually hides a real template gap |
+| Source | `dependencies` | Dependabot / dependency-upgrade flow | PRs only (the one exception to "labels go on issues") |
+| GitHub defaults | `duplicate` / `invalid` / `wontfix` / `question` / `good first issue` / `help wanted` | — | **Unused** in this repo, kept as placeholders (registered in the manifest so reconciliation doesn't report them as "extra"). `good first issue` / `help wanted` are deliberate: this repo does not recruit outside contributors |
+
+Three usage rules:
+
+1. **Manifest and usage are separate concerns**: the **existence** of labels (name/colour/description/source)
+   has a single source of truth in `.github/labels.json` (landed by #582, with the sync & reconciliation
+   script in the gates) — **change labels by editing the file, not by clicking in the UI**. This section
+   governs **usage**: when a given label should and should not be applied.
+2. **Priority: not one too many, not one too few**: two priorities is not "more important", it is a state
+   nobody can resolve; no priority means scheduling treats the issue as non-existent.
+3. **Changing a label must be justifiable**: labels are the second classification signal next to the diff —
+   they pre-filter for the reviewer, so changing one changes a judgement.
+4. **A type/priority label showing up on a PR → remove it and land it on the corresponding issue** (B17
+   reports it); PRs carry only `dependencies`. Review state is expressed through review state, not labels.
+
+**How to pick the type label** (`documentation`'s description includes "a missing CI check", which overlaps
+`bug` — the rule comes first, the judgement second): **a reproducible wrong behaviour → `bug`** (even when
+the root cause is exactly a missing gate); **only a missing check / missing registration / missing doc with
+no wrong behaviour today → `documentation`**; structural improvement with unchanged external behaviour →
+`refactor`; new capability or experience improvement → `enhancement`. **Existing type labels are not
+retro-changed by this clarification** — changing a label changes a judgement and needs a reason (rule 3).
+
+**Effective date and back-filling**: this section's criteria take effect 2026-10-10; on that day every open
+issue was **back-filled in one pass** (type + priority + batch assignment judged one by one — 25 issues on
+2026-10-10, of which two outside the current batch follow the boundary in "Milestone usage"). Everything
+created afterwards follows the conventions. This does not contradict B13's "no retroactive enforcement" for
+the AI collaboration disclosure: that one cannot be back-filled (the producing model is not recoverable, and
+inventing it would trade a red light for distortion), while this one can (classification is a judgement you
+can make right now).
+
+**Machine-checkable**: audit B2 reports "open issue with no labels at all", **B15** reports "**has labels
+but not exactly one priority**" (the two are complementary, so the same problem is never reported twice);
+type-label/template consistency is handled at the event layer by issue-guard.
+**Not checkable**: whether a priority is right, whether a `deferred` unlock condition is substantive,
+whether the type label was chosen well — those are judgements, covered by review.
+
+### Milestone usage
+
+**One milestone = one acceptance batch = one owner acceptance** (this repo's semantics — not a
+"version-number container"). Milestones come in two kinds, distinguished by name prefix — a batch is
+scheduling, a pool is classification:
+
+| Kind | Naming | Open count | What it holds |
+|---|---|---|---|
+| Batch | `v<version> <topic>` (e.g. `v1.2 飞轮加固`) | **exactly one** | Issues to be delivered in the current batch and accepted by the owner |
+| Pool | `backlog <description>` (e.g. `backlog 待排期`) | **at most one** | Real backlog items outside the batch — multi-phase umbrellas, legacy awaiting a decision. It means "**classified but not scheduled**", not a dumping ground; several pools just hide "unclassified" somewhere else |
+
+| Stage | Rule |
 |---|---|
-| `P0` ~ `P3` | Priority: P0 critical / P1 important / P2 improvement / P3 low |
-| `deferred` | Explicitly deferred; must state the unlock condition |
-| `bug` / `enhancement` | Auto-applied by issue templates |
-| `dependencies` | Dependabot dependency-update PRs only |
+| Creation | Created when the batch starts; **an issue is classified at creation time** (into the current batch, or into the pool) — deciding later means nobody knows the batch boundary |
+| Completion | When every issue in a **batch** is closed (`open_issues == 0`) it is complete → create a **retrospective issue** (see "Milestone-completion retrospective") → close the milestone. **A pool has no "completion" event**, hence no retrospective (B3 already excludes that prefix) |
+| Relation to releases | A milestone is not a release batch: its issues close in `dev` first and only reach users via the `dev→main` promotion — a completed milestone ≠ users have it (see the four states in "Issue close-loop & recycling") |
+| Stalling | A completed batch milestone whose work lingers in dev = accepted fix users cannot get; push the promotion instead of opening a new batch |
 
-### Milestones
+**Why the pool exists** (ruled in #608, 2026-10-10): B1 demands that every open issue be classified, while
+"exactly one batch" leaves real work outside the batch with only two places to go — into the current batch
+(distorting "one owner acceptance", batches ever growing) or nowhere (B1 reports it forever and the finding
+becomes noise). The pool separates the two concerns: **every issue is classified (B1 satisfied), but only
+the current batch is an acceptance target**. This is also where the back-fill landed (on 2026-10-10, #361 and
+#443 went into the pool).
 
-Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visible merge scope**: one milestone = one PR batch = one owner acceptance. Batch merged, issues cleared, milestone closed.
+**Machine-checkable**: audit B1 (open issue without a milestone — the pool counts as classified), B3
+(batch milestone completed without a retrospective; pools excluded), **B16** (more than one batch / more than
+one pool / a name matching neither form).
+**Not checkable**: whether an issue belongs in the current batch or the pool — that is a scheduling judgement.
+
+### Review conventions
+
+Merging is "one click"; **reviewing is not**: it is the only human-issued signal in the flywheel, and the
+only step CI cannot replace.
+
+| Action | Semantics | What follows |
+|---|---|---|
+| Comment | A question or suggestion, non-blocking | Handle each one: **either it maps to a change or it maps to a stated reason** — both count as handled |
+| Approve | Agrees to merge, **not** that CI is green (merging has its own hard precondition, see "Pre-merge condition") | Wait for CI, then merge |
+| Request changes | A rejection: **keep committing on the original branch of the same PR**, no branch switch, no issue switch | Push the rework; the rejection record stays in that PR — switching branches loses the "what was asked for" context |
+
+- **Who reviews**: `.github/CODEOWNERS` auto-requests the repo owner (`* @gozhhu`); merge = the owner's final confirmation.
+- **When to request**: only flipping Draft → Ready enters formal review (Draft pulls in no reviewer) — timing is discipline, CI cannot check it.
+- **What review is measured against**: the issue's acceptance criteria **line by line** + the PR template's
+  self-check list + the "capability ↔ doc mapping table". Line-by-line is the point: B12 can only report
+  "declared closed but still open", never "declared closed but unfinished".
+- **Interaction with the auto-fix monitor**: a review comment automatically wakes the AI session that opened
+  the PR (`address_comments`), which then keeps fixing — comments are not a to-do list left lying around,
+  they are the input that triggers rework.
+- **Reviews use no labels**: the three states are natively queryable
+  (`gh pr view --json reviews,reviewDecision`); adding a `needs-review`-style label would create a second
+  source of truth and conflict with "labels go on issues".
+
+**Machine-checkable**: audit **B17** (a non-Draft PR open past the threshold with zero reviews / rejected
+without rework on the original branch / a PR carrying type or priority labels).
+**Not checkable**: whether to approve, whether a review was thorough — those are human judgements; the
+mechanism only guarantees that an unreviewed PR gets seen.
+
+### What a PR carries (and deliberately does not)
+
+Issue-side attributes had to be back-filled; the PR side must first state **which attributes this repo
+deliberately does not use** — otherwise "by convention" and "forgotten" look identical. The 2026-10-10
+inventory (#606) ran straight into this: all 13 open PRs had 0 labels and 0 milestones, while the
+conventions mentioned **only** "PRs carry no labels" and said nothing about milestones, body structure or
+the state precondition — so "nothing to fill in" was itself the asymmetry.
+
+| Attribute | Rule | Why | Check |
+|---|---|---|---|
+| Labels | **None** — type/priority labels belong to issues; the single exception is `dependencies` | Review state is already expressed by review state; labels on top would be a second source of truth | B17 (reports on sight) |
+| Milestone | **None** — the acceptance target is the issue, the PR is only its vehicle | 0 of the last 100 PRs ever carried one; this documents the long-standing practice so it is not mistaken for "not filled in" next time | none (GitHub allows it; deliberately unused here) |
+| Review | **Required** (the three states above) | It is the one ring CI cannot replace | B17 (zero reviews / rejected without rework) |
+| Body | **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture | **B18** (judged from non-Draft) |
+| State | **Start as a Draft**; flip to Ready only once self-check passes and CI is fully green | Draft does not enter formal review; flipping to Ready while red drags unverified work into the review queue | red/incomplete checks are reported by B6 (for all open PRs); "when it flipped" is not checkable (client-side) |
+| auto-fix monitor | The session that opened it must enable it | see "After opening a PR" | not checkable (client capability) |
+
+**Why body structure deserves its own criterion**: it is the only item in this table that is
+**mechanically checkable yet was previously unobserved** — `check-pr.ps1` only looks at keywords in the body
+(`[1]` linkage, `[3]`/`[4]` reconciliation with commits), never at structure; so **PRs missing the
+"linked issue" section and the self-check list stayed open unnoticed** (measured 2026-10-10: #553, non-Draft,
+now reported by B18; #599 has the same missing structure but is still a Draft, so it is not judged by
+definition). Keywords and structure are two different things: the former prevents a broken link, the latter
+prevents "the owner having no acceptance basis". **The criterion is "is the section there", not "is the
+heading copied exactly"** — text containment suffices, heading level is free, and synonyms like `变更记录`
+count too (same stance as the template guard; measured once as a false positive on #601, which used
+`变更记录`).
+
+**Not checkable, but stated so ownership is clear**: when to flip to Ready, whether a reviewer is requested
+(CODEOWNERS does it automatically), whether monitoring is on — all client-side actions; listed here for
+clarity, not as a pretend gate.
 
 ### Merge-method guidance
 
@@ -384,17 +543,17 @@ Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visi
 
 | Ring | Standard | Location |
 |---|---|---|
-| Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **assign the current milestone at creation** (batch visibility); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
+| Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **classified at creation** (current batch or the backlog pool — see "Milestone usage"); **one type label + exactly one priority label** ("Label usage"); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
 | Branch | `feat/#N-xxx` / `fix/#N-xxx` (type-prefix whitelist in the branch placement & PR lifecycle section), cut **from dev** (daily work merges into dev; once stable, a dev→main PR is final acceptance); **base placement and naming are machine-checked by `check-pr.ps1` [5]/[6]** | This document (branch placement section) + `tools/check-pr.ps1` |
 | Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
 | Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` data isolation + `--test-with-bars` window-level, see ADR-0004) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
-| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **PRs carry no type/priority labels** ("Label usage"); **all three body sections present (linked issue / change note / self-check list — judged by B18)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
-| Dependencies | Dependabot weekly checks nuget/actions; update PRs pass the same CI gates | `.github/dependabot.yml` |
+| Dependencies | nuget/npm version upgrades go through the self-built chain (`weekly.yml`'s `deps` job → `tools/dep-upgrade.ps1`: rolling PR + change notes, criteria covered by `-SelfTest`); security alerts and Actions updates stay with Dependabot. See the "Dependency upgrade ring (#426)" section | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | Contributing | The PR UI auto-shows contribution guidance | `CONTRIBUTING.md` |
 
 ## PR self-check list
