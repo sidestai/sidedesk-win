@@ -250,7 +250,7 @@ if (-not $naming.Error -and -not $naming.Warn) { Write-Host "    命名合规" }
 
 # 基点只能给「落后多少」这个软信号：严格判定「分支从哪切出」需要创建时的基线，API 不给；
 # 但 behind_by 的阈值足以把「从 main 切出」（2026-10-10 实测 381）与「dev 上的正常漂移」
-# （十余次合并/日，一周约 100）分开。落点在 dev/长期分支上的 PR 才检查。
+# （十余次合并/日，一周约 100）分开。逐个 PR 按其 base 比较（含堆叠 PR 对上层分支）。
 if ($headRepo -ne $Repo) {
     Write-Host "    fork PR（head 仓库 $headRepo）——跳过基点检查（跨仓 compare 语义不同）"
 } else {
