@@ -110,7 +110,7 @@ public class ToolsSettingsPageSmokeTests
             Realize(page);
 
             var toggles = Collect<CheckBox>(page);
-            Assert.Equal(6, toggles.Count);      // 五个开关 + 诊断区的键盘日志
+            Assert.Equal(7, toggles.Count);      // 五个开关 + 诊断区的键盘日志 + HTTP 日志
             var paths = toggles
                 .Select(t => BindingOperations.GetBinding(t, ToggleButton.IsCheckedProperty))
                 .ToList();
@@ -122,6 +122,7 @@ public class ToolsSettingsPageSmokeTests
             Assert.Contains(nameof(ToolsSettingsViewModel.UsageStatsEnabled), paths.Select(b => b!.Path.Path));
             Assert.Contains(nameof(ToolsSettingsViewModel.AutoStartEnabled), paths.Select(b => b!.Path.Path));
             Assert.Contains(nameof(ToolsSettingsViewModel.KeyboardLogEnabled), paths.Select(b => b!.Path.Path));
+            Assert.Contains(nameof(ToolsSettingsViewModel.HttpLogEnabled), paths.Select(b => b!.Path.Path));
         });
     }
 

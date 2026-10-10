@@ -32,7 +32,7 @@ jobs:
     defaults:
       run:
         # 自托管池 PS5.1：UTF8 读入 + Invoke-Expression 绕策略与编码两坑（#372）；节点无 pwsh
-        shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
+        shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}''); exit $LASTEXITCODE"'
     steps:
       - name: 补写正文（幂等）
         env:
