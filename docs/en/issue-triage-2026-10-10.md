@@ -158,6 +158,8 @@ These open **no new PR**; each just needs a declaration or a small finish-up. Pe
 
 **Explicitly not done**: no edits to any in-flight PR body (including #600's `fixes #598` — that PR belongs to another session, so this one commented instead of editing); no labels/milestones backfilled on the 23 issues (repo config, owned by #582/PR #587, and outside this task's authorization); no code implemented.
 
+**Could not be done (environment limit)**: this PR's **auto-fix monitor was not enabled** — `ccd_pr`'s `set_monitor` is blocked by a hook in **unattended sessions** (this run was triggered by a scheduled task): `This tool is unavailable in unattended sessions`. It is a client capability, not repo configuration. Per the self-check item in `docs/workflow.md` ("开 PR 后"), that item is therefore **unsatisfied** on this PR: CI failures, conflicts and review comments will not wake this session. **Before the next scheduled triage, have someone enable the monitor on this PR manually, or start it from an attended session.**
+
 ## Appendix: method and reproducible commands
 
 ```bash
