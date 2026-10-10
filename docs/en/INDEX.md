@@ -9,7 +9,7 @@
 | [i18n.md](i18n.md) | Full i18n flow: key naming / dictionary generation / validation / fallback chain | Touching any user-visible text |
 | [plugins.md](plugins.md) | Plugin system: native DLL + HTML dual mode, project conventions | Writing plugins, changing the plugin host |
 | [html-plugin-spec.md](html-plugin-spec.md) | HTML plugin spec (apiVersion 1) | Developing HTML plugins |
-| [workflow.md](workflow.md) | Development loop: issue→branch→tests→CI→merge, PR self-check list | Before starting any work |
+| [workflow.md](workflow.md) | Development loop: issue→branch→tests→CI→merge, PR self-check list, GitHub usage conventions (labels / milestones / reviews) | Before starting any work |
 | [conventions.md](conventions.md) | Code style, naming, logging, commit conventions | Before writing any code |
 | [issue-dedup.md](issue-dedup.md) | Issue deduplication: vector similarity, four entry points, backend/threshold calibration | Opening or editing an issue, tuning thresholds |
 | [ui-componentization.md](ui-componentization.md) | UI componentization: ViewModel/XAML split, code placement, dialogs, bindings & i18n patterns | Before writing or changing any UI |

@@ -7,7 +7,10 @@
 param(
     # #537：weekly.yml 传 -CreateIssue，但本脚本 param() 一直没有该开关（2026-09-22 合并丢参），
     # 传参即报「找不到参数」→ 自动建 issue 路径静默失效。补回并实现。
-    [switch]$CreateIssue
+    [switch]$CreateIssue,
+    # #606：使用口径判据（B15/B16/B17）的自检——不联网、不读仓库，只用固定夹具跑下方 Test-* 纯函数。
+    # 为什么必须有：判据写坏的典型表现恰好是「今天没有不合规项」，与真合规外观完全相同（B11 的教训）。
+    [switch]$SelfTest
 )
 
 $ErrorActionPreference = 'Continue'
@@ -20,6 +23,166 @@ $findings = New-Object System.Collections.Generic.List[string]
 $suggestions = New-Object System.Collections.Generic.List[string]
 
 function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
+
+# ---------------------------------------------------------------------------
+# #606 GitHub 使用口径的三条判据（workflow.md「GitHub 使用规范」节）：
+#   ① Test-PriorityLabelUsage — 标签用途：每个 issue 恰好一个 P0~P3
+#   ② Test-MilestoneUsage     — 里程碑批次语义：同时只开一个 + 命名 v<版本> <主题>
+#   ③ Test-ReviewUsage        — 评审信号：零评审 / 打回未在原分支返工 / PR 带类型或优先级标签
+#
+# 判据一律写成纯函数（输入是已取好的数据，不自己调 gh）。理由是失败形态：判据写坏的表现恰好是
+# 「今天没有不合规项」——与真合规长得一样。纯函数才能用 -SelfTest 拿固定夹具注入验证；数据取不到
+# 时由调用方记 finding（同 B11/B12/B13：不静默跳过）。
+
+function Test-PriorityLabelUsage {
+    # 输入：issue 对象数组（number / labels：名称字符串数组）。
+    # 只看「有标签」的 issue——「一个标签都没有」由 B2 报，两条判据互补，同一件事不报两次。
+    param([array]$Issues)
+    $out = @()
+    foreach ($iss in @($Issues)) {
+        $names = @($iss.labels)
+        if ($names.Count -eq 0) { continue }
+        $prio = @($names | Where-Object { $_ -match '^P[0-3]$' })
+        if ($prio.Count -eq 0) {
+            $out += "issue #$($iss.number) 有标签但没有优先级标签——优先级恰好一个（P0~P3），它是排期时的唯一依据"
+        } elseif ($prio.Count -gt 1) {
+            $out += "issue #$($iss.number) 打了 $($prio.Count) 个优先级标签（$($prio -join '/')）——优先级必须恰好一个，多打等于没人能判以哪个为准"
+        }
+    }
+    return $out
+}
+
+function Test-MilestoneUsage {
+    # 输入：里程碑对象数组（title / state）。判据见 workflow.md「里程碑使用规范」。
+    param([array]$Milestones)
+    $out = @()
+    $open = @($Milestones | Where-Object { $_.state -eq 'open' })
+    if ($open.Count -gt 1) {
+        $titles = @($open | ForEach-Object { $_.title })
+        $out += "同时开放 $($open.Count) 个里程碑（$($titles -join ' / ')）——一个里程碑 = 一个验收批次，同时只开一个，否则「这批什么时候能验收」无法回答"
+    }
+    foreach ($m in $open) {
+        if ([string]$m.title -notmatch '^v\d+(\.\d+)*\s+\S') {
+            $out += "里程碑「$($m.title)」命名不符 v<版本> <主题>（例：v1.2 飞轮加固）"
+        }
+    }
+    return $out
+}
+
+function Test-ReviewUsage {
+    # 输入：PR 对象数组（number / isDraft / createdAt / labels：名称数组 /
+    #        reviews：state+submittedAt / reviewDecision / commits：committedDate）
+    # 判据见 workflow.md「评审（review）规范」节。
+    param([array]$PullRequests, [int]$ZeroReviewDays = 3, [string[]]$IgnoreLabels = @('dependencies'))
+    $out = @()
+    $typeOrPriority = @('P0', 'P1', 'P2', 'P3', 'bug', 'enhancement', 'documentation', 'refactor')
+    foreach ($pr in @($PullRequests)) {
+        $names = @($pr.labels)
+        # ① 标签只打 issue：PR 上不该出现类型/优先级标签（依赖升级 PR 的 dependencies 例外）
+        $bad = @($names | Where-Object { $typeOrPriority -contains $_ })
+        $depPR = @($names | Where-Object { $IgnoreLabels -contains $_ }).Count -gt 0
+        if ($bad.Count -gt 0 -and -not $depPR) {
+            $out += "PR #$($pr.number) 带了类型/优先级标签（$($bad -join '/')）——标签只打 issue，PR 侧只有依赖升级 PR 打 dependencies"
+        }
+        if ($pr.isDraft) { continue }
+        $reviews = @($pr.reviews)
+        if ($reviews.Count -eq 0) {
+            # ② 评审真空：非 Draft 的 PR 进了评审队列就必须有人评
+            $days = [int]((Get-Date).ToUniversalTime() - ([datetime]$pr.createdAt).ToUniversalTime()).TotalDays
+            if ($days -ge $ZeroReviewDays) {
+                $out += "PR #$($pr.number)（非 Draft）开放 $days 天仍无任何评审——评审链路断了（gh pr view $($pr.number)）"
+            }
+            continue
+        }
+        if ($pr.reviewDecision -eq 'CHANGES_REQUESTED') {
+            # ③ 打回后必须在**原分支**返工：最后一次提交应晚于最后一次打回
+            $lastReject = @($reviews | Where-Object { $_.state -eq 'CHANGES_REQUESTED' } |
+                Sort-Object { [datetime]$_.submittedAt } | Select-Object -Last 1)
+            $lastCommit = @($pr.commits | Sort-Object { [datetime]$_.committedDate } | Select-Object -Last 1)
+            if ($lastReject.Count -gt 0 -and $lastCommit.Count -gt 0 -and
+                ([datetime]$lastCommit[0].committedDate).ToUniversalTime() -lt ([datetime]$lastReject[0].submittedAt).ToUniversalTime()) {
+                $out += "PR #$($pr.number) 被打回后未在原分支返工（最后一次提交早于最后一次 CHANGES_REQUESTED）——返工就在原分支继续提交，不换分支"
+            }
+        }
+    }
+    return $out
+}
+
+# ---------------------------------------------------------------------------
+# #606 自检：固定夹具跑三条判据（不联网、不读仓库）
+if ($SelfTest) {
+    Write-Host '=== audit-flywheel -SelfTest（#606 使用口径判据） ==='
+    $fails = New-Object System.Collections.Generic.List[string]
+    function Check([string]$Name, [int]$Expected, [array]$Actual) {
+        # 注意 @($null).Count 是 1——函数「无 finding」时返回空数组，到调用方就是 $null，
+        # 不显式判空会把「合规」读成「1 条 finding」（本自检首跑就踩到）。
+        $n = if ($null -eq $Actual) { 0 } else { @($Actual).Count }
+        if ($n -eq $Expected) {
+            Write-Host ("    OK   {0}（{1} 条）" -f $Name, $n) -ForegroundColor Green
+        } else {
+            Write-Host ("    FAIL {0}：期望 {1} 条，实际 {2} 条 → {3}" -f $Name, $Expected, $n, ((@($Actual)) -join ' / ')) -ForegroundColor Red
+            $fails.Add($Name)
+        }
+    }
+    $old = (Get-Date).ToUniversalTime().AddDays(-5).ToString('o')
+    $fresh = (Get-Date).ToUniversalTime().AddMinutes(-1).ToString('o')
+
+    Check '优先级恰好一个 → 合规' 0 (Test-PriorityLabelUsage -Issues @(
+        @{ number = 1; labels = @('bug', 'P2') }))
+    Check '有标签无优先级 → 1 条' 1 (Test-PriorityLabelUsage -Issues @(
+        @{ number = 2; labels = @('bug') }))
+    Check '单独 deferred 仍算缺优先级 → 1 条' 1 (Test-PriorityLabelUsage -Issues @(
+        @{ number = 3; labels = @('deferred') }))
+    Check '两个优先级 → 1 条' 1 (Test-PriorityLabelUsage -Issues @(
+        @{ number = 4; labels = @('P1', 'P2') }))
+    Check '零标签 → 0 条（交给 B2，不重复报）' 0 (Test-PriorityLabelUsage -Issues @(
+        @{ number = 5; labels = @() }))
+    Check '多 issue 聚合只报不合规的那些' 2 (Test-PriorityLabelUsage -Issues @(
+        @{ number = 6; labels = @('documentation', 'P3') },
+        @{ number = 7; labels = @('P0', 'P0') },
+        @{ number = 8; labels = @('enhancement') }))
+
+    Check '单个合规里程碑 → 0 条' 0 (Test-MilestoneUsage -Milestones @(
+        @{ title = 'v1.2 飞轮加固'; state = 'open' }))
+    Check '并行两个里程碑 → 1 条' 1 (Test-MilestoneUsage -Milestones @(
+        @{ title = 'v1.2 飞轮加固'; state = 'open' },
+        @{ title = 'v1.3 内核'; state = 'open' }))
+    Check '命名不符 v<版本> <主题> → 1 条' 1 (Test-MilestoneUsage -Milestones @(
+        @{ title = '第三批改进'; state = 'open' }))
+    Check '已关闭的里程碑不计入并行 → 0 条' 0 (Test-MilestoneUsage -Milestones @(
+        @{ title = 'v1.2 飞轮加固'; state = 'open' },
+        @{ title = 'v1.1 持续改进'; state = 'closed' }))
+    Check '两个里程碑都只报 1 次（无重复 finding）' 1 (Test-MilestoneUsage -Milestones @(
+        @{ title = 'v1.2 飞轮加固'; state = 'open' },
+        @{ title = 'v1.3 内核'; state = 'open' }))
+
+    Check 'Draft 零评审 → 0 条' 0 (Test-ReviewUsage -PullRequests @(
+        @{ number = 10; isDraft = $true; createdAt = $old; labels = @(); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $old }) }))
+    Check '非 Draft 零评审超 3 天 → 1 条' 1 (Test-ReviewUsage -PullRequests @(
+        @{ number = 11; isDraft = $false; createdAt = $old; labels = @(); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $fresh }) }))
+    Check '非 Draft 零评审但刚开 → 0 条' 0 (Test-ReviewUsage -PullRequests @(
+        @{ number = 12; isDraft = $false; createdAt = $fresh; labels = @(); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $fresh }) }))
+    Check '打回后已在原分支返工 → 0 条' 0 (Test-ReviewUsage -PullRequests @(
+        @{ number = 13; isDraft = $false; createdAt = $old; labels = @(); reviewDecision = 'CHANGES_REQUESTED'
+           reviews = @(@{ state = 'CHANGES_REQUESTED'; submittedAt = $old }); commits = @(@{ committedDate = $fresh }) }))
+    Check '打回后未返工 → 1 条' 1 (Test-ReviewUsage -PullRequests @(
+        @{ number = 14; isDraft = $false; createdAt = $old; labels = @(); reviewDecision = 'CHANGES_REQUESTED'
+           reviews = @(@{ state = 'CHANGES_REQUESTED'; submittedAt = $fresh }); commits = @(@{ committedDate = $old }) }))
+    Check '依赖 PR：dependencies 豁免 → 0 条' 0 (Test-ReviewUsage -PullRequests @(
+        @{ number = 15; isDraft = $false; createdAt = $fresh; labels = @('dependencies', 'P2'); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $fresh }) }))
+    Check 'Draft PR 带类型标签也算违规 → 1 条' 1 (Test-ReviewUsage -PullRequests @(
+        @{ number = 16; isDraft = $true; createdAt = $fresh; labels = @('bug'); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $fresh }) }))
+    Check 'Approve 的 PR 不再报评审真空 → 0 条' 0 (Test-ReviewUsage -PullRequests @(
+        @{ number = 17; isDraft = $false; createdAt = $old; labels = @(); reviewDecision = 'APPROVED'
+           reviews = @(@{ state = 'APPROVED'; submittedAt = $fresh }); commits = @(@{ committedDate = $old }) }))
+
+    if ($fails.Count -gt 0) {
+        Write-Host ("自检失败 {0} 项：{1}" -f $fails.Count, ($fails -join '；')) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host '自检通过：三条使用口径判据在固定夹具上给出预期结论' -ForegroundColor Green
+    exit 0
+}
 
 # ---------------------------------------------------------------------------
 Write-Host "=== [A] 磁盘一致性（复用现有门禁） ==="
@@ -311,6 +474,75 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         }
     }
 
+    # B15/B16/B17: GitHub 使用口径（#606，workflow.md「GitHub 使用规范」节）
+    #
+    # 与既有检查的分工（避免同一件事报两次）：
+    #   B2 报「一个标签都没有」        → B15 只报「有标签但优先级不恰好一个」
+    #   B3 报「完结里程碑缺回顾」      → B16 只报「并行开放多个 + 命名不符」
+    #   B6/B7 报「CI 红灯 / 久未更新」 → B17 只报评审侧（零评审 / 打回未返工 / PR 带标签）
+    # 判据是上方三个纯函数，由 -SelfTest 用固定夹具守；数据取不到时记 finding（不静默跳过）。
+    $usageMissing = @()
+
+    # B15: 标签使用口径——每个 issue 恰好一个优先级标签
+    $issueRaw = gh issue list -R $Repo --state open --limit 100 --json number,labels 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($issueRaw)) {
+        $usageMissing += 'B15'
+    } else {
+        $issueObjs = @(($issueRaw | ConvertFrom-Json) | ForEach-Object {
+            @{ number = $_.number; labels = @($_.labels | ForEach-Object { $_.name }) }
+        })
+        foreach ($f in (Test-PriorityLabelUsage -Issues $issueObjs)) { $findings.Add($f) }
+    }
+
+    # B16: 里程碑使用口径——同时只开一个 + 命名 v<版本> <主题>
+    $msRaw = gh api repos/$Repo/milestones 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        $usageMissing += 'B16'
+    } else {
+        $msObjs = @()
+        if (-not [string]::IsNullOrWhiteSpace($msRaw)) {
+            $msObjs = @(($msRaw | ConvertFrom-Json) | ForEach-Object { @{ title = $_.title; state = $_.state } })
+        }
+        foreach ($f in (Test-MilestoneUsage -Milestones $msObjs)) { $findings.Add($f) }
+    }
+
+    # B17: 评审口径——非 Draft 零评审 / 打回未在原分支返工 / PR 带类型或优先级标签
+    $prRaw = gh pr list -R $Repo --state open --limit 50 --json number,isDraft,createdAt,labels 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($prRaw)) {
+        $usageMissing += 'B17'
+    } else {
+        $prObjs = @()
+        foreach ($p in @($prRaw | ConvertFrom-Json)) {
+            # reviewDecision 与 reviews 只在 pr view 上稳定（pr list 的 reviewDecision 对 Draft/新增评审不可靠），
+            # 故逐 PR 取一次；PR 数量本就是队列深度，代价可接受。
+            $detailRaw = gh pr view $p.number -R $Repo --json reviews,commits,reviewDecision 2>$null
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($detailRaw)) {
+                $findings.Add("B17 取 PR #$($p.number) 的 reviews/commits 失败——该 PR 本次未判（不静默跳过）")
+                continue
+            }
+            $d = $detailRaw | ConvertFrom-Json
+            $prObjs += @{
+                number         = $p.number
+                isDraft        = [bool]$p.isDraft
+                createdAt      = $p.createdAt
+                labels         = @($p.labels | ForEach-Object { $_.name })
+                reviews        = @($d.reviews)
+                reviewDecision = [string]$d.reviewDecision
+                commits        = @($d.commits)
+            }
+        }
+        $reviewFindings = @(Test-ReviewUsage -PullRequests $prObjs | Where-Object { $_ })
+        foreach ($f in $reviewFindings) { $findings.Add($f) }
+        if ($reviewFindings.Count -gt 0) {
+            $suggestions.Add("评审侧的处理：零评审的 PR 转 Ready 后即指定 reviewer 催审；被打回的在原分支返工后 push；PR 上的类型/优先级标签移到对应 issue 上")
+        }
+    }
+
+    if ($usageMissing.Count -gt 0) {
+        # 同 B11/B12/B13：取不到数据必须报出来
+        $findings.Add("$($usageMissing -join '/') 取数据失败——GitHub 使用口径审计本次未生效")
+    }
+
 } else {
     Write-Host "    gh CLI 不可用，跳过 GitHub 内容检查"
 }
@@ -326,7 +558,10 @@ $rules = @(
     @{ DocRule = '文档路径引用有效'; CICheck = 'check-registry.ps1 [5]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'issue-close-on-dev-merge.yml（自检在 ci.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\issue-close-on-dev-merge.yml')) },
     @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
-    @{ DocRule = 'issue 正文声明模型与 AI 工具'; CICheck = 'audit-flywheel.ps1 B13'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
+    @{ DocRule = 'issue 正文声明模型与 AI 工具'; CICheck = 'audit-flywheel.ps1 B13'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = '每个 issue 恰好一个优先级标签；PR 不打类型/优先级标签'; CICheck = 'audit-flywheel.ps1 B15/B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = '里程碑：同时只开一个，命名 v<版本> <主题>'; CICheck = 'audit-flywheel.ps1 B16'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = '非 Draft PR 必须有评审信号；打回须在原分支返工'; CICheck = 'audit-flywheel.ps1 B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {
     if (-not $r.ScriptExists) {
