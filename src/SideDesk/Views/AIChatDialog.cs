@@ -2,12 +2,16 @@ using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Shell;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Controls;
@@ -29,12 +33,10 @@ namespace SideDesk
         private const string WebModeTag = "__web__";
         private IntPtr _escHookId = IntPtr.Zero;
         private NativeMethods.LowLevelKeyboardProc? _escHookProc;
+        private HttpClient _httpClient = new HttpClient();
         private List<Dictionary<string, string>> _messages = new List<Dictionary<string, string>>();
         private bool _isProcessing = false;
         private Window? _owner;
-        private readonly AIChatApiClient _apiClient;
-
-        public AIChatDialog() => _apiClient = new AIChatApiClient(() => _statusText);
 
         public bool IsOpen => _dialog != null && _dialog.IsLoaded;
 
@@ -416,7 +418,7 @@ namespace SideDesk
 
             try
             {
-                string response = await _apiClient.CallApiWithToolsAsync(cfg, _messages);
+                string response = await AIChatApi.CallWithToolsAsync(_httpClient, _messages, cfg, t => { if (_statusText != null) _statusText.Text = t; });
                 _messages.Add(new Dictionary<string, string> { { "role", "assistant" }, { "content", response } });
                 UpdateMessage(assistantMsg, response);
                 statusText.Text = Framework.Lang.T("common.ready");
@@ -557,10 +559,6 @@ namespace SideDesk
             _chatScrollViewer?.ScrollToBottom();
         }
 
-        /// <summary>展示内容走 ModelDisplay 别名基建（图标 SVG 禁 emoji）；构建在 ModelDisplay（本巨类冻结）。Name 仅数据场景不改。</summary>
-        private static object GetModelDisplayContent(Models.AIModelInfo model)
-            => Controls.ModelDisplay.CreateDisplayContent(model);
-
         /// <summary>重建服务商下拉：仅已配置的 + 网页版；返回是否选中网页版</summary>
         private bool RefreshModelCombo(string? preferTag)
         {
@@ -571,7 +569,7 @@ namespace SideDesk
 
             _modelCombo.Items.Clear();
             foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().GetConfiguredModels())
-                _modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
+                _modelCombo.Items.Add(new ComboBoxItem { Content = AIChatApi.GetModelDisplayContent(model), Tag = model.Id });
             _modelCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("aiChat.webVersionEmoji"), Tag = WebModeTag });
             AppendAgentEngineItems(_modelCombo);   // 引擎项重挂（探测缓存命中时幂等补挂，agent 项恒在 web 项之后）
 
@@ -632,6 +630,15 @@ namespace SideDesk
             if (_chatScrollViewer != null) _chatScrollViewer.Visibility = Visibility.Visible;
             if (_inputPanel != null) _inputPanel.Visibility = Visibility.Visible;
             if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
+        }
+
+
+
+        /// <summary>截断过长的错误信息用于UI显示</summary>
+        private static string TruncateForDisplay(string text, int maxLen = 200)
+        {
+            if (string.IsNullOrEmpty(text)) return Framework.Lang.T("aiChat.noResponseContentPlaceholder");
+            return text.Length <= maxLen ? text : text.Substring(0, maxLen) + "...";
         }
     }
 }

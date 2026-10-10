@@ -3,25 +3,19 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Controls;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using SideDesk.Framework;
 using SideDesk.Models;
 using SideDesk.Services;
 
-namespace SideDesk;
-
-/// <summary>AI 对话的 HTTP/协议层：构造 OpenAI 兼容 chat/completions 请求、跑多轮工具调用回路。
-/// 自 AIChatDialog 抽出为独立类（ADR-0011 巨类只减不增）——不持有 UI 控件，状态栏文本经回调取用。</summary>
-internal sealed class AIChatApiClient
+namespace SideDesk
 {
-    private readonly HttpClient _http = new HttpClient();
-    private readonly Func<TextBlock?> _status;
-
-    public AIChatApiClient(Func<TextBlock?> status) => _status = status;
-
-    /// <summary>多轮工具调用回路：每轮把 assistant/tool 消息并回上下文，直至模型不再请求工具。</summary>
-    public async Task<string> CallApiWithToolsAsync(AIConfig config, List<Dictionary<string, string>> messages)
+    /// <summary>AIChatDialog 的 **API 调用职责**：主类超冻结基线（类聚合棘轮），partial 不减总量，故独立成类。
+    /// 无实例状态——HttpClient 与消息列表由调用方传入。</summary>
+    internal static class AIChatApi
+    {
+    internal static async Task<string> CallWithToolsAsync(HttpClient http, List<Dictionary<string, string>> messages, AIConfig config, Action<string>? status = null)
     {
         const int MaxToolRounds = 8;
         var modelInfo = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
@@ -64,14 +58,14 @@ internal sealed class AIChatApiClient
             request.Headers.Add("Authorization", "Bearer " + apiKey);
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            HttpResponseMessage response = await _http.SendAsync(request);
+            HttpResponseMessage response = await http.SendAsync(request);
             string responseJson = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
             {
                 Framework.RuntimeLog.Debug($"[AIChat] request failed: {(int)response.StatusCode} {response.StatusCode}");
                 Framework.RuntimeLog.Debug($"[AIChat] response body: {responseJson}");
-                throw new Exception($"{(int)response.StatusCode} {response.StatusCode} - {TruncateForDisplay(responseJson)}");
+                throw new Exception($"{(int)response.StatusCode} {response.StatusCode} - {(responseJson.Length > 200 ? responseJson[..200] + "…" : responseJson)}");
             }
 
             Framework.RuntimeLog.Debug($"[AIChat] response ok, length: {responseJson.Length}");
@@ -106,8 +100,7 @@ internal sealed class AIChatApiClient
                 var funcArgs = tc["function"]?["arguments"]?.ToString() ?? "{}";
 
                 // UI 反馈
-                if (_status() is { } statusText)
-                    statusText.Text = Framework.Lang.TF("aiChat.callingTool", funcName);
+                status?.Invoke(Framework.Lang.TF("aiChat.callingTool", funcName));
                 Framework.RuntimeLog.Debug($"[AIChat] tool call: {funcName}({funcArgs})");
 
                 // 执行工具
@@ -122,64 +115,12 @@ internal sealed class AIChatApiClient
                 });
             }
 
-            if (_status() is { } roundStatus)
-                roundStatus.Text = Framework.Lang.T("aiChat.thinking");
+            status?.Invoke(Framework.Lang.T("aiChat.thinking"));
         }
 
         return Framework.Lang.T("aiChat.toolCallRoundsExceeded");
     }
-
-    /// <summary>单轮对话（无工具回路）。形状与 <see cref="CallApiWithToolsAsync"/> 一致，供 HtmlPluginAiBridge / VoicePolishLlmClient 参照。</summary>
-    public async Task<string> CallApiAsync(AIConfig config, List<Dictionary<string, string>> messages)
-    {
-        var modelInfo = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
-        string apiBase = modelInfo.ApiBaseUrl;
-        string apiKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(modelInfo.Id);
-        string modelId = config.CustomModelId;
-        if (string.IsNullOrEmpty(modelId))
-            modelId = modelInfo.DefaultModelId;
-
-        string url = AIConfigService.BuildChatCompletionsUrl(apiBase);
-        Framework.RuntimeLog.Debug($"[AIChat] CallApiAsync request: POST {url}, model: {modelId}");
-
-        var requestBody = new
-        {
-            model = modelId,
-            messages = messages,
-            temperature = 0.7,
-            max_tokens = 2048
-        };
-
-        string json = JsonConvert.SerializeObject(requestBody);
-        var request = new HttpRequestMessage(HttpMethod.Post, url);
-        request.Headers.Add("Authorization", "Bearer " + apiKey);
-        request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-
-        HttpResponseMessage response = await _http.SendAsync(request);
-        string responseJson = await response.Content.ReadAsStringAsync();
-
-        if (!response.IsSuccessStatusCode)
-        {
-            Framework.RuntimeLog.Debug($"[AIChat] CallApiAsync request failed: {(int)response.StatusCode} {response.StatusCode}");
-            Framework.RuntimeLog.Debug($"[AIChat] response body: {responseJson}");
-            throw new Exception($"{(int)response.StatusCode} {response.StatusCode} - {TruncateForDisplay(responseJson)}");
-        }
-
-        // 用 JObject 而非 dynamic：dynamic 下编译器无法跟踪空状态（choices 的二次解引用会报 CS8602）
-        var responseObj = JsonConvert.DeserializeObject<JObject>(responseJson);
-
-        // 取 choices[0].message.content（任一层缺失都回退到“无内容”提示）
-        string? content = responseObj?["choices"]?[0]?["message"]?["content"]?.ToString();
-        if (!string.IsNullOrEmpty(content))
-            return content;
-
-        return Framework.Lang.T("aiChat.noResponseContent");
-    }
-
-    /// <summary>截断过长的错误信息用于UI显示</summary>
-    public static string TruncateForDisplay(string text, int maxLen = 200)
-    {
-        if (string.IsNullOrEmpty(text)) return Framework.Lang.T("aiChat.noResponseContentPlaceholder");
-        return text.Length <= maxLen ? text : text.Substring(0, maxLen) + "...";
-    }
+    internal static object GetModelDisplayContent(Models.AIModelInfo model)
+        => Controls.ModelDisplay.CreateDisplayContent(model);
 }
+    }

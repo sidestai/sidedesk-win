@@ -120,6 +120,19 @@ public sealed partial class ModulesSettingsViewModel : ViewModelBase
         set => SetProperty(ref _cdpPortText, value);
     }
 
+    private int _hiddenBrowserIndex;
+    /// <summary>隐藏浏览器启动模式下拉索引：0 无头模式 / 1 隐藏窗口</summary>
+    public int HiddenBrowserIndex
+    {
+        get => _hiddenBrowserIndex;
+        set
+        {
+            if (!SetProperty(ref _hiddenBrowserIndex, value) || _suppress) return;
+            _seam.HiddenBrowserMode = value == 1 ? "hidden" : "headless";
+            _seam.Save();
+        }
+    }
+
     private string _extensionStatusText = "";
     /// <summary>扩展安装状态文本（版本号 / 未安装）</summary>
     public string ExtensionStatusText

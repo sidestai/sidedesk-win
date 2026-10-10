@@ -185,7 +185,7 @@ public partial class AIChatDialog
             case "thinking":
                 // 思考流只进状态栏（截断防刷屏），不进气泡
                 if (_statusText != null && ev.Arg != null)
-                    _statusText.Text = AIChatApiClient.TruncateForDisplay(ev.Arg.Replace('\n', ' '), 40);
+                    _statusText.Text = TruncateForDisplay(ev.Arg.Replace('\n', ' '), 40);
                 break;
             case "tool_call":
                 // 工具调用折叠行（居中系统样式）；其后的文本另起新气泡
