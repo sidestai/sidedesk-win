@@ -9,8 +9,38 @@
 5. **Docs updated with the code** (behavior changes sync the corresponding `docs/` page).
 6. **Commit message carries `fixes #N`** → push → open a **Draft PR** (`base=dev`, #579).
 7. **CI gates** (ci.yml): full unit tests / Release / international build / the ten script gates.
-8. Self-check + CI green → flip the Draft to **Ready for review** and request a reviewer → **repo owner review** — a rejection means rework: back to step 3 on the same branch, commit again, push again.
-9. **Merge = the repo owner's final confirmation** → issue closes automatically → next issue. (Precondition: CI has finished and is all green.)
+8. Self-check + CI green → flip the Draft to **Ready for review** (auto-merge class: green is the trigger, see "Auto-merge (#638)" below) — a rejection means rework: back to step 3 on the same branch, commit again, push again.
+9. **Merge = machine for the auto-merge class; the repo owner's confirmation for everything else** → issue closes automatically → next issue. (Precondition: CI has finished and is all green.)
+
+## Auto-merge (#638): machine finishing for green PRs
+
+For PRs **inside the criteria**, the merge step itself is executed by machine: ci.yml's `auto-merge`
+finishing job re-checks every criterion on the run where all three main jobs succeeded (same
+"green run is the decision moment" philosophy as `reclaim`), and when all pass runs
+`gh pr merge --squash --delete-branch` — the merge itself triggers pr-merge.yml (issue closing +
+notification), and branch deletion happens in the same step. **This is an explicit amendment to
+"merge = the repo owner's final confirmation"**: for in-criteria PRs, CI is the review, and the human
+gate moves to **post-merge review** — problems surface via revert PRs; `Request changes` is still a
+hard block (it is one of the criteria), while `Approve` is no longer a precondition.
+
+Criteria (missing even one = skip with a printed reason, exit 0 — auto-merge is a finishing act, not
+a gate; it must never dirty a green PR):
+
+| Criterion | Note |
+|---|---|
+| base = dev | Release lines (main/release/hotfix) never auto-merge |
+| Same-repo, not Draft, OPEN, MERGEABLE | Fork / Draft / conflicting states are skipped, retried on the next green run |
+| No CHANGES_REQUESTED | Rejection blocks; approval not required (review moved post-merge) |
+| No pending / failing checks across the rollup | Except this job and `reclaim` (both are still running at that moment) |
+| Diff does not touch CI / gate files | Any hit in `.github/workflows/`, `tools/check*`, `tools/i18n/` skips — **PRs that modify CI itself go through humans** (#638's own implementation PR is blocked by this rule, deliberately) |
+
+Companion mechanisms:
+- **Body sync up front** (`ref-sync` job in `pr-body.yml`): any `#N` mentioned in commit messageHeadlines
+  but missing from the PR body is appended as "关联 #N" at push time — otherwise check-pr's
+  "PR body outdated" criterion keeps the PR red forever (chicken-and-egg, observed on #634/#628, 2026-10-11).
+- **Post-merge review is still review**: auto-merge does not block review — problems found after merge go
+  through a revert PR; for branch protection (owner TODO in the pre-merge section), auto-merge-class PRs
+  should at least keep "require conversation resolution" enabled.
 
 ## Pre-merge condition: CI must have **finished** before merging (ruled 2026-09-24)
 
@@ -134,7 +164,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | Capability (change trigger) | Owning document |
 |---|---|
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | This document (flywheel auto-upgrade section) |
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit; since #574 also the finishing `reclaim` job — green means the PR's earlier failed runs get reclaimed, see the "green-light reclamation" section; since #579 `check-pr` gains [5]/[6] for branch placement / naming / baseline, see the branch placement section) + `AGENTS.md` common commands |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit; since #574 also the finishing `reclaim` job — green means the PR's earlier failed runs get reclaimed, see the "green-light reclamation" section; since #579 `check-pr` gains [5]/[6] for branch placement / naming / baseline; since #638 also the finishing `auto-merge` job — all-green PRs merge themselves, infra exempt, see the "Auto-merge (#638)" section) + `AGENTS.md` common commands |
 | `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
 | `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
@@ -143,7 +173,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | `.github/workflows/notify-pr-clear.yml` | This table (notification ring) — pushes a WeCom acceptance notification when dev PRs hit zero; credentials in secret `WECOM_WEBHOOK` |
 | `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | This document (issue close-loop & recycling section) — merging into dev closes the loop; closes the #109 gap |
 | `.github/dependabot.yml` | This document (dependencies ring) |
-| `.github/workflows/dependabot-pr-body.yml` | This document (dependencies ring) — machine-writes a "relates to #N" body anchor for Dependabot PRs (#201), preventing spurious gates failures |
+| `.github/workflows/pr-body.yml` | This document (PR-body machine-maintenance ring, #638) — `ref-sync`: auto-registers `#N` refs mentioned in commits into the PR body (prevents the "PR body outdated" chicken-and-egg red); `anchor`: machine-writes a "relates to #N" body anchor for Dependabot PRs (#201), preventing spurious gates failures |
 | `.github/CODEOWNERS` / PR template / `.github/ISSUE_TEMPLATE/` (+ `tools/check-issue-template.ps1`) / `.github/labels.json` (+ `tools/sync-labels.ps1`) / milestones | This document (the "Issue templates & label system" and "GitHub usage conventions" sections) |
 | Favicon fetching/rendering (incl. anti-scraping fallback) | `docs/decisions/0009-favicon-cdp-fallback.md` (degradation chain & CDP forensics) |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |

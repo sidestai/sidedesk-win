@@ -641,3 +641,88 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: ./tools/reclaim-stale-runs.ps1 -PullNumber ${{ github.event.pull_request.number }} -CurrentRunId ${{ github.run_id }}
+
+  # ── 自动合并：全绿即收尾（#638）────────────────────────────────────────────
+  # 与 reclaim 同一哲学：「三个主作业全 success 的这一次运行」本身就是「可合并」判定时刻，
+  # 不另造轮询触发器。判据逐项复核、全满足才 squash --delete-branch；任一不满足打印跳过
+  # 原因、退出 0——自动合并是收尾动作不是门禁，绝不能把 PR 的绿弄脏（continue-on-error）。
+  # 判据（少一条都不合）：
+  #   · base=dev——发布线（main/release/hotfix）永不自动合并；
+  #   · 同仓（fork 排除）、非 Draft、mergeable==MERGEABLE、仍 OPEN；
+  #   · 无 CHANGES_REQUESTED——评审闸后移（#638）：Approve 不再是前置，打回仍可阻断；
+  #   · 全量 check 无 pending/失败（本作业与 reclaim 两个收尾作业自身除外——它们此刻正跑着）；
+  #   · diff 不触碰 .github/workflows/ 与 tools/{check,i18n}/——改 CI/门禁自身的 PR 过人闸
+  #     （本作业随 PR 自转时也会被这条挡住，刻意：infra 变更必须人审）。
+  # 动作：gh pr merge --squash --delete-branch；合并即触发 pr-merge.yml（关 issue + 通知），删分支一步完成。
+  auto-merge:
+    runs-on: [self-hosted, Linux]
+    needs: [build, build-test, gates]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'dev' &&
+      github.event.pull_request.draft == false &&
+      needs.build.result == 'success' && needs.build-test.result == 'success' &&
+      needs.gates.result == 'success'
+    continue-on-error: true
+    timeout-minutes: 15
+    permissions:
+      contents: write        # squash 合并产生提交
+      pull-requests: write   # gh pr merge / 合并前正文登记
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点
+    steps:
+      - name: 自动合并（判据逐项复核，不满足即跳过）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Skip([string]$why) { Write-Host "::warning::自动合并跳过：$why"; exit 0 }
+          $prNum = $env:PR_NUMBER
+
+          # 状态复核（event 里的快照可能已过时，以 API 实时值为准）
+          $pr = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json state,isDraft,mergeable,baseRefName,reviews `
+            | ConvertFrom-Json
+          if ($pr.state -ne 'OPEN') { Skip "PR 状态 $($pr.state)" }
+          if ($pr.baseRefName -ne 'dev') { Skip "base=$($pr.baseRefName) 非 dev（发布线不过自动合并）" }
+          if ($pr.isDraft) { Skip 'Draft' }
+          if ($pr.mergeable -ne 'MERGEABLE') { Skip "mergeable=$($pr.mergeable)（冲突或排队中，下次绿 run 再来）" }
+
+          # 评审：存在 Request changes 即阻断；Approve 不是前置（评审闸后移至合并后，见 #638）
+          $blocked = @($pr.reviews | Where-Object { $_.state -eq 'CHANGES_REQUESTED' })
+          if ($blocked.Count -gt 0) { Skip "存在 $($blocked.Count) 条 Request changes，等待返工" }
+
+          # 全量 check：不允许失败/pending；本作业与 reclaim 是收尾作业，此刻自身必在 pending，排除
+          $roll = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json statusCheckRollup `
+            | ConvertFrom-Json
+          $active = @($roll.statusCheckRollup | Where-Object { $_.name -notin @('auto-merge', 'reclaim') })
+          $bad = @($active | Where-Object { $_.status -eq 'COMPLETED' -and $_.conclusion -notin @('SUCCESS', 'NEUTRAL', 'SKIPPED') })
+          if ($bad.Count -gt 0) { Skip "check 未全绿：$(($bad | ForEach-Object { $_.name }) -join ', ')" }
+          $pend = @($active | Where-Object { $_.status -ne 'COMPLETED' })
+          if ($pend.Count -gt 0) { Skip "check 尚有 pending：$(($pend | ForEach-Object { $_.name }) -join ', ')" }
+
+          # infra 豁免：改 CI / 门禁的 PR 过人闸
+          $infra = @(gh pr diff $prNum --repo $env:GITHUB_REPOSITORY --name-only `
+            | Where-Object { $_ -match '^\.github/workflows/' -or $_ -match '^tools/(check|i18n)/' })
+          if ($infra.Count -gt 0) { Skip "触碰 CI/门禁文件（$($infra.Count) 个，如 $($infra[0])），需人审" }
+
+          # 正文登记：commit 提及的 #N 正文缺失则补齐（与 pr-body.yml 同逻辑，合并前双保险）
+          $detail = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json commits,body | ConvertFrom-Json
+          $refs = @($detail.commits.messageHeadline | Select-String -Pattern '#(\d+)' -AllMatches `
+            | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+          $missing = @($refs | Where-Object { $detail.body -notmatch "#$_(\D|$)" })
+          if ($missing.Count -gt 0) {
+            $append = "`n`n---`n`n" + (($missing | ForEach-Object { "关联 #$_" }) -join '；') + '（自动登记：commit message 提及但正文未列，见 #638）'
+            $tmp = Join-Path $env:RUNNER_TEMP 'auto-merge-body.md'
+            [System.IO.File]::WriteAllText($tmp, $detail.body + $append, [System.Text.UTF8Encoding]::new($false))
+            gh pr edit $prNum --repo $env:GITHUB_REPOSITORY --body-file $tmp
+            Write-Host "正文已补登记：$($missing -join ', ')"
+          }
+
+          # 合并（squash + 删远端分支）；失败多为与他人撞车，保持打开、下次绿 run 重试
+          gh pr merge $prNum --repo $env:GITHUB_REPOSITORY --squash --delete-branch
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::合并失败（可能撞车或状态漂移），本 PR 保持打开'; exit 1 }
+          Write-Host "已自动合并 PR #$prNum（squash + 删除分支）"

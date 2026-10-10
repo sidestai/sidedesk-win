@@ -16,9 +16,9 @@
 │                    ↓                                           │
 │ ⑦ CI 门禁（ci.yml）：单测全量 / Release / 国际版构建 / 十道门禁 │
 │                    ↓ CI 跑完且全绿（不是 pending、不是红灯）   │
-│ ⑧ 自测+CI 绿 → Draft 转 Ready、指定 reviewer → 仓库主人 review   │
+│ ⑧ 自测+CI 绿 → Draft 转 Ready（自动合并类：CI 绿即合）         │
 │                    ↓ 打回则回 ③（原分支继续提交）              │
-│ ⑨ 合并（前置：CI 已跑完且全绿）= 仓库主人最终确认 → issue 自动关闭 │
+│ ⑨ 合并（自动合并类：CI 绿即合；其余：主人确认）→ issue 自动关闭│
 └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -63,6 +63,31 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 
 **审计**：B11 按 `mergedAt` 与每个 check 的 `startedAt/completedAt` 对时间线反查
 （同名 check 只算最后一次，避免 `cancel-in-progress` 顶掉的旧 run 造成假阳性）。
+
+## 自动合并（#638）：全绿 PR 的机器收尾
+
+「合并」这一环对**判据内**的 PR 由机器执行：ci.yml 的 `auto-merge` 收尾作业在「三个主作业全
+success 的这次运行」上逐项复核（与 reclaim 同一判定时刻哲学），全满足即
+`gh pr merge --squash --delete-branch`——合并即触发 pr-merge.yml（关 issue + 通知），删分支一步完成。
+**这是对「合并 = 仓库主人最终确认」的显式修订**：判据内的 PR 以 CI 为评审，人闸后移至
+「合并后 review」——发现问题走 revert PR；`Request changes` 仍是硬阻断（判据含），Approve 不再是前置。
+
+判据（少一条都不合；不满足即打印跳过原因、退出 0——自动合并是收尾不是门禁，绝不能弄脏 PR 的绿）：
+
+| 判据 | 说明 |
+|---|---|
+| base = dev | 发布线（main/release/hotfix）永不自动合并 |
+| 同仓、非 Draft、OPEN、MERGEABLE | fork / Draft / 冲突态直接跳过，等下一次绿 run 再来 |
+| 无 CHANGES_REQUESTED | 打回阻断；Approve 非前置（评审后移） |
+| 全量 check 无 pending / 失败 | 本作业与 reclaim 两个收尾作业除外（它们此刻正跑着） |
+| diff 不触碰 CI/门禁 | `.github/workflows/`、`tools/check*`、`tools/i18n/` 任一命中即跳过——**改 CI 自身的 PR 过人闸**（#638 的实现 PR 自己就被这条挡住） |
+
+配套机制：
+- **正文同步前置**（`pr-body.yml` 的 ref-sync）：commit messageHeadline 提及的 #N 若正文未登记，
+  push 时即自动补「关联 #N」——否则 check-pr 的「PR 正文过时」判据会让 PR 永远到不了绿
+  （鸡生蛋，2026-10-11 #634/#628 实测）。
+- **评审后移不等于没有评审**：自动合并不阻断 review——合并后 review 发现问题走 revert PR；
+  分支保护（见「合并前置条件」节 owner 待办）建议对自动合并类至少保留 require conversation resolution。
 
 ## 分支落点与 PR 生命周期（从 dev 切、Draft 起步，#579）
 
@@ -153,12 +178,12 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传）；#574 起含收尾作业 `reclaim`（PR 转绿即回收失败 run）；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点），两者分别见「绿灯即回收」与「分支落点与 PR 生命周期」节 |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传）；#574 起含收尾作业 `reclaim`（PR 转绿即回收失败 run）；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点）；#638 起含收尾作业 `auto-merge`（全绿即自动合并，infra 豁免）——分别见「绿灯即回收」「分支落点与 PR 生命周期」「自动合并（#638）」节 |
 | `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` / `tools/check-issue-template.ps1` | 本文档（issue 闭环与回收节 + 通知环 + issue 模板与标签规范节）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`）+ issue 模板校验（#582，issue-guard 作业） |
 | `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + 依赖升级环节 + issue 模板与标签规范节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 依赖升级检测与滚动 PR（#426，deps 作业）+ 标签对账与同步（#582，labels 作业） |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
 | `tools/dep-upgrade.ps1`（依赖升级检测与滚动 PR） | 本文档（依赖升级环节）+ `.github/dependabot.yml` |
-| `.github/workflows/dependabot-pr-body.yml` | 本文档（依赖环）——给 Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
+| `.github/workflows/pr-body.yml` | 本文档（PR 正文机器维护环，#638）——`ref-sync`：commit 提及的 #N 自动补登记进正文（防「PR 正文过时」鸡生蛋红灯）；`anchor`：Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/workflows/issue-dedup.yml` | `docs/issue-dedup.md`（issue 查重：事件层自动评论；#583） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
