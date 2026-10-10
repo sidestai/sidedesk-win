@@ -100,8 +100,9 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 |---|---|
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传） |
 | `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节 + 通知环）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`） |
-| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史） |
+| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + 依赖升级环节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 依赖升级检测与滚动 PR（#426） |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
+| `tools/dep-upgrade.ps1`（依赖升级检测与滚动 PR） | 本文档（依赖升级环节）+ `.github/dependabot.yml` |
 | `.github/workflows/dependabot-pr-body.yml` | 本文档（依赖环）——给 Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
@@ -170,6 +171,41 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 **首个实例**：`repo-to-public.yml`（dev→public 开源镜像）。2026-10-07 查运行历史 0 次执行——
 public 分支 09-24 的推送是手工所为，工作流从未跑过。已随本批删除；`public` 分支保留（历史
 开源快照，去留归 owner）。
+
+## 依赖升级环（#426）
+
+Dependabot 有三件事，可替代性不同，结论是**补而不替**（「版本升级」换自研链，另两件留给它）：
+
+| 职责 | 归谁 | 为什么 |
+|---|---|---|
+| 安全告警 / 自动安全修复 | **Dependabot alerts**（仓库 Settings → Code security） | 解析器与漏洞库是 GitHub 维护的，私有仓免费；自研要接 OSV 才等价 |
+| Actions 版本升级 PR | **Dependabot**（`.github/dependabot.yml` 的 `github-actions` 段） | 自研链只覆盖 nuget/npm，这条没有重叠面 |
+| nuget / npm 版本升级 PR | **自研链**（`weekly.yml` 的 `deps` 作业 → `tools/dep-upgrade.ps1`） | Dependabot 最弱的一环：只改版本号，`breaking change` 全靠人去翻 release notes |
+
+机制要点：
+
+- **载体是滚动 PR，不是每周一批 PR**：分支固定 `chore/dep-upgrade`，每次从最新 dev 重放检测，
+  内容有变化才 `--force-with-lease` 覆盖。分支数与审查队列因此不随周数增长（见「分支生命周期」）。
+- **覆盖面与原配置逐项对齐**：nuget 仍是 `src/SideDesk` / `plugins/SystemCleaner` /
+  `tests/SideDesk.Tests`；npm 侧（`gateway`）是本次新补的（原 dependabot 未覆盖它）。
+  对应的 `dependabot.yml` 三条 nuget 段已置 `open-pull-requests-limit: 0` —— 同一件事不开两份 PR。
+- **检测不完整就不产出 PR**（不是「尽力而为」）：`dotnet list package --outdated` 在**还原失败时
+  仍以退出码 0 返回合法 JSON**，内容是 `problems[].level=error`，直接找 `topLevelPackages` 会把
+  「检测失败」读成「没有更新」。脚本显式读 `problems`，只要有工程读不到就中止并说明是哪几个——
+  不完整的清单比没有清单更危险（会让人以为「就这些」）。
+- **两条外部前置**（都不是脚本能自证的，故写进文档）：
+  - `DEP_PR_TOKEN`（可选，细粒度 PAT：contents + pull-requests 写）。缺它时用 `GITHUB_TOKEN`
+    建 PR，而 **`GITHUB_TOKEN` 引发的事件不会新建工作流 run** → PR 上一条 check 都没有，
+    按「合并前置条件」不可合并。脚本的兜底是紧接着 dispatch 一次 `ci.yml`（`workflow_dispatch`
+    不受该限制），让 check 落在同一 commit 上；PR 正文会写明这一点。配了 token 则自动触发。
+  - `DEP_AI_API_KEY`（可选，配 `DEP_AI_BASE_URL` / `DEP_AI_MODEL` 两个 var）。缺它**不算失败**：
+    正文降级为「版本变化表 + 各包变更记录链接」，并显式写明降级原因——不把「没生成」伪装成
+    「没有破坏性变更」。
+- **生效时点**：`schedule` 只跑**默认分支**上的工作流文件，故本作业要等 dev→main 晋升后才开始
+  周期运行；在那之前手动跑：`gh workflow run weekly.yml --ref dev`（与审计同款注意）。
+- **判据自检**：版本比较（`1.9 < 1.10` 这类字符串比较会判反的洞）、类别判定、`dotnet`/`npm` 输出
+  解析、csproj 改写、模型降级路径由 `tools/dep-upgrade.ps1 -SelfTest` 逐条证伪，并在 ci.yml 的
+  gates 作业里固定执行（同 `check-cost.ps1` / `close-issues-on-dev-merge.ps1` 的做法）。
 
 ## GitHub 资源生命周期（audit-flywheel.ps1 B 组，2026-09-20 补齐）
 
@@ -345,7 +381,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
 | CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
-| 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
+| 依赖 | nuget/npm 版本升级走自研链（`weekly.yml` 的 deps 作业 → `tools/dep-upgrade.ps1`，滚动 PR + 变更说明，判据由 `-SelfTest` 兜底）；安全告警与 Actions 版本仍归 Dependabot。详见「依赖升级环（#426）」节 | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
 
 ## 功能接线闭环（新功能必须有消费方，#459）

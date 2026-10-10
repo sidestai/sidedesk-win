@@ -92,6 +92,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
 | `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | This document (CI ring + workflow lifecycle section) — single source of billing-surface criteria (artifact retention / Git LFS / hosted-job ratchet / workflow registration / `-Api` actual usage) |
+| `tools/dep-upgrade.ps1` (dependency detection & rolling upgrade PR) | This document (dependency upgrade ring) + `.github/dependabot.yml` |
 | `.github/workflows/notify-pr-clear.yml` | This table (notification ring) — pushes a WeCom acceptance notification when dev PRs hit zero; credentials in secret `WECOM_WEBHOOK` |
 | `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | This document (issue close-loop & recycling section) — merging into dev closes the loop; closes the #109 gap |
 | `.github/dependabot.yml` | This document (dependencies ring) |
@@ -144,6 +145,27 @@ Evidence for "no longer needed" (periodic audit + manual cross-check — either 
 Four-part cleanup: delete `.github/workflows/<name>.yml` + delete the mapping-table row + **lower** `tools/cost-baseline.json` if it ran hosted jobs (the ratchet only tightens, never rebounds) + grep the whole repo for dangling path references (check both Chinese and English `docs/`, plus audit scripts).
 
 **First case**: `repo-to-public.yml` (dev→public open-source mirror). A run-history check on 2026-10-07 showed 0 executions — the 09-24 push to the public branch was manual; the workflow never ran. Deleted in this batch; the `public` branch is retained (historical open-source snapshot; disposal is the owner's call).
+
+## Dependency upgrade ring (#426)
+
+Dependabot does three jobs whose substitutability differs; the conclusion is to **complement, not replace**:
+
+| Duty | Owner | Why |
+|---|---|---|
+| Security alerts / automatic security fixes | **Dependabot alerts** (repo Settings → Code security) | parser and vulnerability DB are maintained by GitHub and free for private repos; a self-built chain would have to wire OSV to be equivalent |
+| GitHub Actions version-update PRs | **Dependabot** (the `github-actions` entry in `.github/dependabot.yml`) | the self-built chain covers only nuget/npm — zero overlap |
+| nuget / npm version-update PRs | **self-built chain** (`weekly.yml`'s `deps` job → `tools/dep-upgrade.ps1`) | Dependabot's weakest spot: it only bumps the version number and leaves breaking changes to the reader |
+
+Mechanism notes:
+
+- **One rolling PR, not a weekly batch of PRs**: the branch is fixed at `chore/dep-upgrade`; every run re-detects from the latest dev and overwrites with `--force-with-lease` only when the content changed. Branch count and review queue therefore do not grow week over week.
+- **Coverage matches the previous config entry by entry**: nuget still covers `src/SideDesk` / `plugins/SystemCleaner` / `tests/SideDesk.Tests`; the npm side (`gateway`) is newly added here (Dependabot never covered it). The three nuget entries in `dependabot.yml` now set `open-pull-requests-limit: 0` so the same job never opens two PRs.
+- **Incomplete detection produces no PR** (not "best effort"): `dotnet list package --outdated` **returns valid JSON with exit code 0 even when restore fails**, carrying `problems[].level=error`. Reading `topLevelPackages` directly turns "detection failed" into "nothing to update". The script reads `problems` explicitly and aborts naming the affected projects — a partial list is more dangerous than no list, because it reads as "that's all there was".
+- **Two external prerequisites** (neither self-evident to the script, hence documented):
+  - `DEP_PR_TOKEN` (optional; fine-grained PAT with contents + pull-requests write). Without it the PR is created with `GITHUB_TOKEN`, and **events caused by `GITHUB_TOKEN` do not start new workflow runs** — the PR would carry no checks at all, which the pre-merge condition forbids. The fallback is to immediately dispatch `ci.yml` once (`workflow_dispatch` is exempt from that limitation) so checks land on the same commit; the PR body states this. With the token, CI triggers normally.
+  - `DEP_AI_API_KEY` (optional; with the `DEP_AI_BASE_URL` / `DEP_AI_MODEL` vars). Missing it **is not a failure**: the body degrades to a version-delta table plus per-package changelog links, and says so explicitly — "not generated" is never disguised as "no breaking changes".
+- **Effective from**: `schedule` only runs the workflow file on the default branch, so this job starts running periodically only after dev→main promotion. Until then run it manually: `gh workflow run weekly.yml --ref dev`.
+- **Criteria self-check**: version comparison (the `1.9 < 1.10` trap that string comparison gets backwards), category classification, `dotnet`/`npm` output parsing, csproj rewriting and the model-degradation path are each falsified by `tools/dep-upgrade.ps1 -SelfTest`, which runs in ci.yml's `gates` job (same practice as `check-cost.ps1` / `close-issues-on-dev-merge.ps1`).
 
 ## GitHub resource lifecycle (audit-flywheel.ps1 group B, completed 2026-09-20)
 
@@ -307,7 +329,7 @@ Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visi
 | CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
-| Dependencies | Dependabot weekly checks nuget/actions; update PRs pass the same CI gates | `.github/dependabot.yml` |
+| Dependencies | nuget/npm version upgrades go through the self-built chain (`weekly.yml`'s `deps` job → `tools/dep-upgrade.ps1`: rolling PR + change notes, criteria covered by `-SelfTest`); security alerts and Actions updates stay with Dependabot. See the "Dependency upgrade ring (#426)" section | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | Contributing | The PR UI auto-shows contribution guidance | `CONTRIBUTING.md` |
 
 ## PR self-check list
