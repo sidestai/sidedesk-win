@@ -46,6 +46,10 @@ jobs:
     # （`sidedesk-49.234.4.190`），GitHub 随机挑；VPS 上没有 Wine 环境，
     # 实测两轮里有一轮就落到那里、环境自检直接红。
     runs-on: [self-hosted, Linux, wine-ci]
+    # 兜底：本档还有多个步骤（Release 构建 / 国际版构建 / 契约漂移检查）同样走 run-wine.sh，
+    # 都会中 ntsync 挂起；给整档一个上限，免得再出现「标记进行中却零 CPU 地挂到默认 6 小时」
+    #（2026-10-10 实测发生过一次：24 分钟零输出、进程卡在 wchan=ntsync_schedule）。
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,14 +65,27 @@ jobs:
           bash .github/scripts/run-wine.sh --version
           echo "global.json 要求 $(grep -o '"version":[^,]*' global.json | head -1)"
 
-      - name: 构建 + 单测（Debug）
-        # 实测 1444 条全绿（测试段约 61s）。`RequiresWindows` 精确排除掉 1 条
-        # （ProcessReaperTests 的 kill-on-close 标志，Wine 不保留该标志位）——
-        # 按 trait 排除而非整类排除（整类会连带丢掉同类里能跑的那条）。
+      - name: 构建 + 单测（Debug；带超时重试）
+        # 实测 1444 条全绿（整步约 3 分钟，其中测试段约 61s）——但**这一档也会中 ntsync 挂起**
+        # （实测：24 分钟零输出、零 CPU，进程卡在 `wchan=ntsync_schedule`，详见 run-wine.sh 细节 4）。
+        # 没有兜底时它会一直吊到默认的 6 小时，所以这里同样加「带超时的重试」：
+        # 单次上限 600s（绿时约 180s，留 3 倍余量），最多 2 次。
+        # 另外 `RequiresWindows` 精确排除掉 1 条（ProcessReaperTests 的 kill-on-close 标志，
+        # Wine 不保留该标志位）——按 trait 排除而非整类排除（整类会连带丢掉同类里能跑的那条）。
         run: |
-          bash .github/scripts/run-wine.sh test SideDesk.slnx \
-            -c Debug --nologo \
-            --filter "Category!=Integration&Category!=RequiresWindows"
+          set -uo pipefail
+          for i in 1 2; do
+            echo "── 第 $i 次尝试 ──"
+            if timeout 600 bash .github/scripts/run-wine.sh test SideDesk.slnx \
+                 -c Debug --nologo \
+                 --filter "Category!=Integration&Category!=RequiresWindows"; then
+              echo "第 $i 次尝试通过"
+              exit 0
+            fi
+            echo "::warning::构建+单测第 $i 次未通过（挂起会被 600s 打断），重试"
+          done
+          echo "::error::构建+单测连续 2 次都没通过"
+          exit 1
 
       # 变更文件清单走 API（浅克隆下 git diff 不可靠）。原实现用两次 gh CLI 调用实测 19s
       # （进程冷启动 + 两趟往返）；github-script 跑在 node 里、单趟分页取全，且是一线 action。
@@ -136,6 +153,8 @@ jobs:
   # 注意 Xvfb 是必须的：run-wine.sh 在无 DISPLAY 时自动起虚拟显示。
   build-test-integration:
     runs-on: [self-hosted, Linux, wine-ci]
+    # 同理给整档上限：测试那步自己已有 300s×3 的兜底，这里防的是别的步骤（构建）挂住。
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:

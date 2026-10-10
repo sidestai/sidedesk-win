@@ -34,7 +34,15 @@
 # 3. **清掉宿主环境里的 .NET 变量**：runner 的 systemd 环境带着
 #    `DOTNET_ROOT=/home/wangyi/.dotnet`（**Linux** 路径）。它会被 Wine 里的
 #    `dotnet.exe` 读到，去解析一个不存在的运行时 —— 实测同一套测试从 7s 拖到 27s。
-# 4. **WINEFSYNC/WINEESYNC=1**：实测全量重编 40s → 29s（−28%）。
+# 4. **同步后端是内核 ntsync，而且关不掉**：`WINEESYNC/WINEFSYNC` 在 Wine 11.19 上是**空操作**
+#    （实测 grep：`dlls/ntdll/` 里没有任何地方读它们）。真正的判定在 wineserver ——
+#    `server/inproc_sync.c:50` 直接 `open("/dev/ntsync", O_RDONLY)`，开成功就用内核 ntsync、
+#    失败才回退到服务端同步。本机 /dev/ntsync 在（ntsync 模块引用计数一度 4594），故一直走 ntsync。
+#    ⚠️ **挂起时的取证**：卡住的进程 state=S、`wchan=ntsync_schedule`，24 分钟里 CPU 时间只有
+#    5~14 秒，wineserver 上挂着 4550 个 `anon_inode:ntsync` fd —— 即阻塞在内核 ntsync 的等待里
+#    （疑似丢唤醒）。这与「零输出、零 CPU、永不返回」的症状完全吻合，且**跨档出现**
+#    （单测档与集成档都中过）。要根治得重建 Wine（短路那个 open）或按命名空间屏蔽设备节点；
+#    当前口径是「带超时的重试」兜底，见各 job。
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$PWD}"
@@ -128,7 +136,8 @@ inner=$(mktemp)   # 清理由上面的 cleanup trap 统一负责（含 Xvfb）
   echo '#!/usr/bin/env bash'
   echo "export WINEPREFIX='$WINEPREFIX'"
   echo "export WINEDEBUG='${CI_WINEDEBUG:--all}'"   # 调试时可 CI_WINEDEBUG=+x11drv 打开
-  echo 'export WINEFSYNC=1 WINEESYNC=1'
+  # 注：这里原先写 `export WINEFSYNC=1 WINEESYNC=1`（注释称「省 28%」）—— 见文件头「细节 4」：
+  # 这两个变量在 Wine 11.19 上是空操作，同步后端由 wineserver 自行决定，故删掉免得误导后来人。
   # Xvfb 没有 DRI3（实测 MESA 报 `DRI3 error: Could not get DRI3 device`），
   # 走软件渲染避免硬件 GL 路径。
   echo 'export LIBGL_ALWAYS_SOFTWARE=1'
