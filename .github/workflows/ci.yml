@@ -260,14 +260,20 @@ jobs:
         shell: pwsh
         run: ./tools/close-issues-on-dev-merge.ps1 -SelfTest
 
-  # ── 作业四：TS 边车（自托管 Linux）──────────────────────────────────────
-  # 单独立档是为了不拖累上面那档：8 道门禁先反馈，边车检查并行跑（两台 Linux
-  # 机器都在时，这两档会落在不同机器上真并行）。
+  # ── 作业四：TS 边车（自托管 Linux，钉在本机）────────────────────────────
+  # 单独立档是为了不拖累上面那档：8 道门禁先反馈，边车检查并行跑。
   # `test/env.test.ts` 原先写死 `cmd.exe`（注释「本仓库仅面向 Windows」），已改成
   # **用平台各自的 shell** 验证同一个契约（注入的 env 到达子进程）——
   # `cliSpawnOpts(env)` 的 `{ ...process.env, ...env }` 本来就跨平台。
   gates-sidecar:
-    runs-on: [self-hosted, Linux]
+    # ⚠️ 钉在本机（`wine-ci` 标签只在这台机器上），**不要**退回 `[self-hosted, Linux]`：
+    # 实测（2026-10-10）这条作业落到 VPS（sidedesk-49.234.4.190）会**卡在 `安装 Node`
+    # 一步 10 分钟以上不返回**（`actions/setup-node` 要下载/解包 Node，那台的出网撑不住），
+    # 而同一作业在本机只要 35 秒；更糟的是它把那台 runner 占成 busy、别人也用不了。
+    # 代价：与两档 Wine 作业共用本机这两个实例 —— 作业很轻（tsc + 86 条测试），可接受。
+    runs-on: [self-hosted, Linux, wine-ci]
+    # 兜底：万一再遇到出网卡住，15 分钟就该失败 —— 而不是像这次那样挂着默认的 6 小时。
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
