@@ -201,8 +201,9 @@ Four-part cleanup: delete `.github/workflows/<name>.yml` + delete the mapping-ta
 | B5 | merged-but-not-deleted branches / orphan branches with no attached PR | immediate |
 | B6 | broken flywheel: open issue with no PR referencing it (zombie candidate) | >7 days |
 | B15 | label usage: has labels but not exactly one priority (zero or several) | immediate |
-| B16 | milestone usage: several open at once / a name that is not `v<version> <topic>` | immediate |
+| B16 | milestone usage: more than one batch / more than one pool / a name matching neither form | immediate |
 | B17 | review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch / PR carrying type or priority labels | immediate |
+| B18 | PR body structure: a non-Draft PR missing a template section (linked issue / change note / self-check list) | immediate |
 
 ⚠️ Precondition: audit.yml's cron only runs on the **default branch** — while dev hasn't been merged into main, the weekly audit doesn't run;
 trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
@@ -389,28 +390,32 @@ whether the type label was chosen well — those are judgements, covered by revi
 ### Milestone usage
 
 **One milestone = one acceptance batch = one owner acceptance** (this repo's semantics — not a
-"version-number container").
+"version-number container"). Milestones come in two kinds, distinguished by name prefix — a batch is
+scheduling, a pool is classification:
+
+| Kind | Naming | Open count | What it holds |
+|---|---|---|---|
+| Batch | `v<version> <topic>` (e.g. `v1.2 飞轮加固`) | **exactly one** | Issues to be delivered in the current batch and accepted by the owner |
+| Pool | `backlog <description>` (e.g. `backlog 待排期`) | **at most one** | Real backlog items outside the batch — multi-phase umbrellas, legacy awaiting a decision. It means "**classified but not scheduled**", not a dumping ground; several pools just hide "unclassified" somewhere else |
 
 | Stage | Rule |
 |---|---|
-| Naming | `v<version> <topic>` (e.g. `v1.2 飞轮加固`); the topic says what the batch must achieve — never a date |
-| Creation | Created when the batch starts; **an issue is grouped at creation time** — deciding later means nobody knows the batch boundary |
-| Parallelism | **Only one open at a time**: parallel milestones make "when can this batch be accepted" unanswerable |
-| Completion | When every issue in it is closed (`open_issues == 0`) it is complete → create a **retrospective issue** (see "Milestone-completion retrospective") → close the milestone |
+| Creation | Created when the batch starts; **an issue is classified at creation time** (into the current batch, or into the pool) — deciding later means nobody knows the batch boundary |
+| Completion | When every issue in a **batch** is closed (`open_issues == 0`) it is complete → create a **retrospective issue** (see "Milestone-completion retrospective") → close the milestone. **A pool has no "completion" event**, hence no retrospective (B3 already excludes that prefix) |
 | Relation to releases | A milestone is not a release batch: its issues close in `dev` first and only reach users via the `dev→main` promotion — a completed milestone ≠ users have it (see the four states in "Issue close-loop & recycling") |
-| Stalling | A completed milestone whose work lingers in dev = accepted fix users cannot get; push the promotion instead of opening a new batch |
+| Stalling | A completed batch milestone whose work lingers in dev = accepted fix users cannot get; push the promotion instead of opening a new batch |
 
-**Machine-checkable**: audit B1 (open issue without a milestone), B3 (completed without a retrospective),
-**B16** (several milestones open at once / a name that is not `v<version> <topic>`).
-**Not checkable**: whether a given issue belongs in this batch — batch division is a judgement.
+**Why the pool exists** (ruled in #608, 2026-10-10): B1 demands that every open issue be classified, while
+"exactly one batch" leaves real work outside the batch with only two places to go — into the current batch
+(distorting "one owner acceptance", batches ever growing) or nowhere (B1 reports it forever and the finding
+becomes noise). The pool separates the two concerns: **every issue is classified (B1 satisfied), but only
+the current batch is an acceptance target**. This is also where the back-fill landed (on 2026-10-10, #361 and
+#443 went into the pool).
 
-**Known conflict (pending a ruling, see #608)**: B1 demands that **every** open issue carry a milestone while
-this section allows **one batch at a time** — together, a real backlog item outside the batch has only two
-places to go: into the current batch (distorting "one owner acceptance") or nowhere (B1 reports it forever).
-The 2026-10-10 back-fill hit exactly this on two issues (#361, a multi-phase umbrella, and #443, awaiting the
-owner's decision on the removal route); they were left unassigned and an issue was filed. Until a ruling
-lands, prefer "leave it unassigned and say why" over "push it into the current batch" — the batch semantics
-are the basis for acceptance, the finding is only a signal.
+**Machine-checkable**: audit B1 (open issue without a milestone — the pool counts as classified), B3
+(batch milestone completed without a retrospective; pools excluded), **B16** (more than one batch / more than
+one pool / a name matching neither form).
+**Not checkable**: whether an issue belongs in the current batch or the pool — that is a scheduling judgement.
 
 ### Review conventions
 
@@ -439,6 +444,38 @@ only step CI cannot replace.
 without rework on the original branch / a PR carrying type or priority labels).
 **Not checkable**: whether to approve, whether a review was thorough — those are human judgements; the
 mechanism only guarantees that an unreviewed PR gets seen.
+
+### What a PR carries (and deliberately does not)
+
+Issue-side attributes had to be back-filled; the PR side must first state **which attributes this repo
+deliberately does not use** — otherwise "by convention" and "forgotten" look identical. The 2026-10-10
+inventory (#606) ran straight into this: all 13 open PRs had 0 labels and 0 milestones, while the
+conventions mentioned **only** "PRs carry no labels" and said nothing about milestones, body structure or
+the state precondition — so "nothing to fill in" was itself the asymmetry.
+
+| Attribute | Rule | Why | Check |
+|---|---|---|---|
+| Labels | **None** — type/priority labels belong to issues; the single exception is `dependencies` | Review state is already expressed by review state; labels on top would be a second source of truth | B17 (reports on sight) |
+| Milestone | **None** — the acceptance target is the issue, the PR is only its vehicle | 0 of the last 100 PRs ever carried one; this documents the long-standing practice so it is not mistaken for "not filled in" next time | none (GitHub allows it; deliberately unused here) |
+| Review | **Required** (the three states above) | It is the one ring CI cannot replace | B17 (zero reviews / rejected without rework) |
+| Body | **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture | **B18** (judged from non-Draft) |
+| State | **Start as a Draft**; flip to Ready only once self-check passes and CI is fully green | Draft does not enter formal review; flipping to Ready while red drags unverified work into the review queue | red/incomplete checks are reported by B6 (for all open PRs); "when it flipped" is not checkable (client-side) |
+| auto-fix monitor | The session that opened it must enable it | see "After opening a PR" | not checkable (client capability) |
+
+**Why body structure deserves its own criterion**: it is the only item in this table that is
+**mechanically checkable yet was previously unobserved** — `check-pr.ps1` only looks at keywords in the body
+(`[1]` linkage, `[3]`/`[4]` reconciliation with commits), never at structure; so **PRs missing the
+"linked issue" section and the self-check list stayed open unnoticed** (measured 2026-10-10: #553, non-Draft,
+now reported by B18; #599 has the same missing structure but is still a Draft, so it is not judged by
+definition). Keywords and structure are two different things: the former prevents a broken link, the latter
+prevents "the owner having no acceptance basis". **The criterion is "is the section there", not "is the
+heading copied exactly"** — text containment suffices, heading level is free, and synonyms like `变更记录`
+count too (same stance as the template guard; measured once as a false positive on #601, which used
+`变更记录`).
+
+**Not checkable, but stated so ownership is clear**: when to flip to Ready, whether a reviewer is requested
+(CODEOWNERS does it automatically), whether monitoring is on — all client-side actions; listed here for
+clarity, not as a pretend gate.
 
 ### Merge-method guidance
 
@@ -484,13 +521,13 @@ mechanism only guarantees that an unreviewed PR gets seen.
 
 | Ring | Standard | Location |
 |---|---|---|
-| Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **assign the current milestone at creation** (batch visibility, rules in "Milestone usage"); **one type label + exactly one priority label** ("Label usage"); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
+| Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **classified at creation** (current batch or the backlog pool — see "Milestone usage"); **one type label + exactly one priority label** ("Label usage"); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
 | Branch | `feat/#N-xxx` / `fix/#N-xxx` (type-prefix whitelist in the branch placement & PR lifecycle section), cut **from dev** (daily work merges into dev; once stable, a dev→main PR is final acceptance); **base placement and naming are machine-checked by `check-pr.ps1` [5]/[6]** | This document (branch placement section) + `tools/check-pr.ps1` |
 | Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
 | Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` data isolation + `--test-with-bars` window-level, see ADR-0004) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
-| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **PRs carry no type/priority labels** ("Label usage"); **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **PRs carry no type/priority labels** ("Label usage"); **all three body sections present (linked issue / change note / self-check list — judged by B18)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |

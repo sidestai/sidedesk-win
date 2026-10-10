@@ -53,17 +53,26 @@ function Test-PriorityLabelUsage {
 }
 
 function Test-MilestoneUsage {
-    # 输入：里程碑对象数组（title / state）。判据见 workflow.md「里程碑使用规范」。
+    # 输入：里程碑对象数组（title / state）。判据见 workflow.md「里程碑使用规范」：
+    #   · 批次型（`v<版本> <主题>`）：**恰好一个**开放——一个里程碑 = 一个验收批次 = 一次主人验收
+    #   · 池型（`backlog <说明>`）：**至多一个**开放——装批次之外的真待办（#608 裁定）
+    # 池的存在不豁免"每个 open issue 都要有归属"（B1）：池本身就是一种归类。
     param([array]$Milestones)
     $out = @()
     $open = @($Milestones | Where-Object { $_.state -eq 'open' })
-    if ($open.Count -gt 1) {
-        $titles = @($open | ForEach-Object { $_.title })
-        $out += "同时开放 $($open.Count) 个里程碑（$($titles -join ' / ')）——一个里程碑 = 一个验收批次，同时只开一个，否则「这批什么时候能验收」无法回答"
+    $batches = @($open | Where-Object { [string]$_.title -match '^v\d' })
+    $pools = @($open | Where-Object { [string]$_.title -match '^backlog\s' })
+    if ($batches.Count -gt 1) {
+        $titles = @($batches | ForEach-Object { $_.title })
+        $out += "同时开放 $($batches.Count) 个批次型里程碑（$($titles -join ' / ')）——一个里程碑 = 一个验收批次，批次型同时只开一个，否则「这批什么时候能验收」无法回答"
+    }
+    if ($pools.Count -gt 1) {
+        $titles = @($pools | ForEach-Object { $_.title })
+        $out += "同时开放 $($pools.Count) 个池型里程碑（$($titles -join ' / ')）——待排期池只该有一个，多个池等于把「没归类」换了个地方藏"
     }
     foreach ($m in $open) {
-        if ([string]$m.title -notmatch '^v\d+(\.\d+)*\s+\S') {
-            $out += "里程碑「$($m.title)」命名不符 v<版本> <主题>（例：v1.2 飞轮加固）"
+        if ([string]$m.title -notmatch '^(v\d+(\.\d+)*|backlog)\s+\S') {
+            $out += "里程碑「$($m.title)」命名不符——批次型写 v<版本> <主题>（例：v1.2 飞轮加固），池型写 backlog <说明>（例：backlog 待排期）"
         }
     }
     return $out
@@ -108,8 +117,32 @@ function Test-ReviewUsage {
     return $out
 }
 
+function Test-PullRequestBody {
+    # 输入：PR 对象数组（number / isDraft / body）。
+    # 判据见 workflow.md「PR 属性面」：**非 Draft** 的 PR 正文须含模板三节（语义节齐全即可，
+    # 标题文本包含即算，级别不限，同义写法如「变更记录」也认——与 check-issue-template 同口径：
+    # 判的是"有没有这一节"，不是"标题抄得准不准"）。
+    # Draft 不判：它的定义就是"还在写"（Draft 起步的意义是不进正式验收）。
+    # 为什么值得单列：check-pr.ps1 只认正文里的**关键字**（[1]/[3]/[4]），不认**结构**——
+    # 于是缺节 PR 一路开到现在（2026-10-10 实测 #553）。关键字防断链，结构防"没有验收依据"。
+    param([array]$PullRequests)
+    $out = @()
+    foreach ($pr in @($PullRequests)) {
+        if ($pr.isDraft) { continue }
+        $body = [string]$pr.body
+        $missing = @()
+        if ($body -notmatch '(?m)^#{1,6}\s*关联') { $missing += '关联 issue' }
+        if ($body -notmatch '(?m)^#{1,6}\s*(变更说明|变更记录|改动说明)') { $missing += '变更说明' }
+        if ($body -notmatch '(?m)^#{1,6}\s*(自查|检查清单)') { $missing += '自查清单' }
+        if ($missing.Count -gt 0) {
+            $out += "PR #$($pr.number)（非 Draft）正文缺模板节：$($missing -join ' / ')——验收依据不完整（模板见 .github/PULL_REQUEST_TEMPLATE.md）"
+        }
+    }
+    return $out
+}
+
 # ---------------------------------------------------------------------------
-# #606 自检：固定夹具跑三条判据（不联网、不读仓库）
+# #606 自检：固定夹具跑四条判据（不联网、不读仓库）
 if ($SelfTest) {
     Write-Host '=== audit-flywheel -SelfTest（#606 使用口径判据） ==='
     $fails = New-Object System.Collections.Generic.List[string]
@@ -142,19 +175,26 @@ if ($SelfTest) {
         @{ number = 7; labels = @('P0', 'P0') },
         @{ number = 8; labels = @('enhancement') }))
 
-    Check '单个合规里程碑 → 0 条' 0 (Test-MilestoneUsage -Milestones @(
+    Check '单个合规批次型里程碑 → 0 条' 0 (Test-MilestoneUsage -Milestones @(
         @{ title = 'v1.2 飞轮加固'; state = 'open' }))
-    Check '并行两个里程碑 → 1 条' 1 (Test-MilestoneUsage -Milestones @(
+    Check '批次型 + 池型各一个 → 0 条（#608 裁定）' 0 (Test-MilestoneUsage -Milestones @(
+        @{ title = 'v1.2 飞轮加固'; state = 'open' },
+        @{ title = 'backlog 待排期'; state = 'open' }))
+    Check '批型与池型都只报一次（无重复 finding）' 1 (Test-MilestoneUsage -Milestones @(
+        @{ title = 'v1.2 飞轮加固'; state = 'open' },
+        @{ title = 'v1.3 内核'; state = 'open' },
+        @{ title = 'backlog 待排期'; state = 'open' }))
+    Check '两个批次型 → 1 条' 1 (Test-MilestoneUsage -Milestones @(
         @{ title = 'v1.2 飞轮加固'; state = 'open' },
         @{ title = 'v1.3 内核'; state = 'open' }))
-    Check '命名不符 v<版本> <主题> → 1 条' 1 (Test-MilestoneUsage -Milestones @(
+    Check '两个池型 → 1 条' 1 (Test-MilestoneUsage -Milestones @(
+        @{ title = 'backlog 待排期'; state = 'open' },
+        @{ title = 'backlog 杂项'; state = 'open' }))
+    Check '命名不符（既非批次型也非池型）→ 1 条' 1 (Test-MilestoneUsage -Milestones @(
         @{ title = '第三批改进'; state = 'open' }))
     Check '已关闭的里程碑不计入并行 → 0 条' 0 (Test-MilestoneUsage -Milestones @(
         @{ title = 'v1.2 飞轮加固'; state = 'open' },
         @{ title = 'v1.1 持续改进'; state = 'closed' }))
-    Check '两个里程碑都只报 1 次（无重复 finding）' 1 (Test-MilestoneUsage -Milestones @(
-        @{ title = 'v1.2 飞轮加固'; state = 'open' },
-        @{ title = 'v1.3 内核'; state = 'open' }))
 
     Check 'Draft 零评审 → 0 条' 0 (Test-ReviewUsage -PullRequests @(
         @{ number = 10; isDraft = $true; createdAt = $old; labels = @(); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $old }) }))
@@ -176,11 +216,31 @@ if ($SelfTest) {
         @{ number = 17; isDraft = $false; createdAt = $old; labels = @(); reviewDecision = 'APPROVED'
            reviews = @(@{ state = 'APPROVED'; submittedAt = $fresh }); commits = @(@{ committedDate = $old }) }))
 
+    $fullBody = "## 关联 issue`n`n- fixes #1`n`n## 变更说明`n`n改了 X`n`n## 自查清单`n`n- [x] 测试全绿"
+    Check '非 Draft 三节齐全 → 0 条' 0 (Test-PullRequestBody -PullRequests @(
+        @{ number = 20; isDraft = $false; body = $fullBody }))
+    Check 'Draft 缺节不判 → 0 条' 0 (Test-PullRequestBody -PullRequests @(
+        @{ number = 21; isDraft = $true; body = '## 为什么`n`n随口写的' }))
+    Check '非 Draft 缺「自查清单」→ 1 条' 1 (Test-PullRequestBody -PullRequests @(
+        @{ number = 22; isDraft = $false; body = "## 关联 issue`n`n- fixes #1`n`n## 变更说明`n`n改了 X" }))
+    Check '非 Draft 三节全缺 → 1 条（合并列出）' 1 (Test-PullRequestBody -PullRequests @(
+        @{ number = 23; isDraft = $false; body = "## 为什么`n`n自定义结构`n`n关联 #1" }))
+    Check '标题级别不限（三级也算齐）→ 0 条' 0 (Test-PullRequestBody -PullRequests @(
+        @{ number = 24; isDraft = $false; body = "### 关联 issue`n`n- fixes #1`n`n### 变更说明`n`nX`n`n### 自查清单`n`n- [x] Y" }))
+    Check '同义标题「变更记录」算齐 → 0 条（#601 实测形态）' 0 (Test-PullRequestBody -PullRequests @(
+        @{ number = 26; isDraft = $false; body = "## 关联 issue`n`n- fixes #1`n`n## 变更记录`n`nX`n`n## 自查`n`n- [x] Y" }))
+    $combined = @()
+    $combined += @(Test-ReviewUsage -PullRequests @(
+        @{ number = 25; isDraft = $false; createdAt = $old; labels = @(); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $fresh }) }))
+    $combined += @(Test-PullRequestBody -PullRequests @(
+        @{ number = 25; isDraft = $false; body = '无结构' }))
+    Check '缺节与评审真空可同时命中（两条独立 finding）' 2 ($combined | Where-Object { $_ })
+
     if ($fails.Count -gt 0) {
         Write-Host ("自检失败 {0} 项：{1}" -f $fails.Count, ($fails -join '；')) -ForegroundColor Red
         exit 1
     }
-    Write-Host '自检通过：三条使用口径判据在固定夹具上给出预期结论' -ForegroundColor Green
+    Write-Host '自检通过：四条使用口径判据在固定夹具上给出预期结论' -ForegroundColor Green
     exit 0
 }
 
@@ -212,9 +272,10 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
 
     # B3: 里程碑完结但无回顾 issue（标题前缀精确匹配，不走全文搜索——全文会误匹配提到"回顾"的其他 issue）
+    # 池型里程碑（backlog *）不在此列：它不是验收批次，没有"完结"这个事件（#608 裁定）。
     # 实现注意：PS 5.1 调 gh 会剥掉 jq 里的双引号（"open"→open→function not found），故 JSON 过滤一律走 ConvertFrom-Json
     $msAll = @(gh api repos/$Repo/milestones 2>$null | ConvertFrom-Json)
-    $milestones = @($msAll | Where-Object { $_.open_issues -eq 0 -and $_.state -eq 'open' } | ForEach-Object { $_.title })
+    $milestones = @($msAll | Where-Object { $_.open_issues -eq 0 -and $_.state -eq 'open' -and $_.title -notmatch '^backlog\s' } | ForEach-Object { $_.title })
     $retroTitles = @(gh issue list -R $Repo --state all --limit 200 --json title 2>$null | ConvertFrom-Json |
         ForEach-Object { $_.title } | Where-Object { $_ -match '^回顾[:：]' })
     foreach ($ms in $milestones) {
@@ -474,13 +535,14 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         }
     }
 
-    # B15/B16/B17: GitHub 使用口径（#606，workflow.md「GitHub 使用规范」节）
+    # B15/B16/B17/B18: GitHub 使用口径（#606，workflow.md「GitHub 使用规范」节）
     #
     # 与既有检查的分工（避免同一件事报两次）：
     #   B2 报「一个标签都没有」        → B15 只报「有标签但优先级不恰好一个」
-    #   B3 报「完结里程碑缺回顾」      → B16 只报「并行开放多个 + 命名不符」
+    #   B3 报「完结里程碑缺回顾」      → B16 只报「批次型/池型并行数 + 命名」
     #   B6/B7 报「CI 红灯 / 久未更新」 → B17 只报评审侧（零评审 / 打回未返工 / PR 带标签）
-    # 判据是上方三个纯函数，由 -SelfTest 用固定夹具守；数据取不到时记 finding（不静默跳过）。
+    #   check-pr 报「正文关键字」      → B18 只报「正文结构缺节」（关键字防断链，结构防没验收依据）
+    # 判据是上方四个纯函数，由 -SelfTest 用固定夹具守；数据取不到时记 finding（不静默跳过）。
     $usageMissing = @()
 
     # B15: 标签使用口径——每个 issue 恰好一个优先级标签
@@ -494,7 +556,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         foreach ($f in (Test-PriorityLabelUsage -Issues $issueObjs)) { $findings.Add($f) }
     }
 
-    # B16: 里程碑使用口径——同时只开一个 + 命名 v<版本> <主题>
+    # B16: 里程碑使用口径——批次型恰好一个 + 池型至多一个 + 命名两式之一
     $msRaw = gh api repos/$Repo/milestones 2>$null
     if ($LASTEXITCODE -ne 0) {
         $usageMissing += 'B16'
@@ -506,10 +568,10 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         foreach ($f in (Test-MilestoneUsage -Milestones $msObjs)) { $findings.Add($f) }
     }
 
-    # B17: 评审口径——非 Draft 零评审 / 打回未在原分支返工 / PR 带类型或优先级标签
-    $prRaw = gh pr list -R $Repo --state open --limit 50 --json number,isDraft,createdAt,labels 2>$null
+    # B17/B18: 评审口径 + PR 正文结构（同一次 PR 列表，正文一并取回，不额外发请求）
+    $prRaw = gh pr list -R $Repo --state open --limit 50 --json number,isDraft,createdAt,labels,body 2>$null
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($prRaw)) {
-        $usageMissing += 'B17'
+        $usageMissing += 'B17/B18'
     } else {
         $prObjs = @()
         foreach ($p in @($prRaw | ConvertFrom-Json)) {
@@ -525,6 +587,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
                 number         = $p.number
                 isDraft        = [bool]$p.isDraft
                 createdAt      = $p.createdAt
+                body           = [string]$p.body
                 labels         = @($p.labels | ForEach-Object { $_.name })
                 reviews        = @($d.reviews)
                 reviewDecision = [string]$d.reviewDecision
@@ -535,6 +598,11 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         foreach ($f in $reviewFindings) { $findings.Add($f) }
         if ($reviewFindings.Count -gt 0) {
             $suggestions.Add("评审侧的处理：零评审的 PR 转 Ready 后即指定 reviewer 催审；被打回的在原分支返工后 push；PR 上的类型/优先级标签移到对应 issue 上")
+        }
+        $bodyFindings = @(Test-PullRequestBody -PullRequests $prObjs | Where-Object { $_ })
+        foreach ($f in $bodyFindings) { $findings.Add($f) }
+        if ($bodyFindings.Count -gt 0) {
+            $suggestions.Add("按 .github/PULL_REQUEST_TEMPLATE.md 补齐正文三节（关联 issue / 变更说明 / 自查清单）——正文是验收依据")
         }
     }
 
@@ -560,8 +628,9 @@ $rules = @(
     @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = 'issue 正文声明模型与 AI 工具'; CICheck = 'audit-flywheel.ps1 B13'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '每个 issue 恰好一个优先级标签；PR 不打类型/优先级标签'; CICheck = 'audit-flywheel.ps1 B15/B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
-    @{ DocRule = '里程碑：同时只开一个，命名 v<版本> <主题>'; CICheck = 'audit-flywheel.ps1 B16'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
-    @{ DocRule = '非 Draft PR 必须有评审信号；打回须在原分支返工'; CICheck = 'audit-flywheel.ps1 B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
+    @{ DocRule = '里程碑：批次型恰好一个、池型至多一个，命名 v<版本> <主题> / backlog <说明>'; CICheck = 'audit-flywheel.ps1 B16'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = '非 Draft PR 必须有评审信号；打回须在原分支返工'; CICheck = 'audit-flywheel.ps1 B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = '非 Draft PR 正文须含模板三节（关联 issue / 变更说明 / 自查清单）'; CICheck = 'audit-flywheel.ps1 B18'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {
     if (-not $r.ScriptExists) {
