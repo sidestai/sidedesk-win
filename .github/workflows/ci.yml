@@ -141,16 +141,21 @@ jobs:
         with:
           set-safe-directory: false
 
-      # ⚠️ **构建与运行分成两步**（各自一次 run-wine.sh 调用）：run-wine.sh 每次调用前
-      # 会 `wineserver -k`，把构建期那批并发 Wine 进程的残留清掉 —— 不清的话它们会锁住
-      # bin/ 下的文件，下一步构建报 MSB3021/MSB3027「无法将文件…复制」。
-      #（原先还有一条动因：`X Error: BadWindow ... X_UnmapWindow` 间歇性打死 testhost。
-      #  那条的**根因已在 Wine 侧修掉** —— winex11.drv 的 ignore_error() 现在也忽略
-      #  X_UnmapWindow，见 run-wine.sh 的「细节 6」。）
-      - name: 构建集成测试（与运行分开，见上）
+      # ⚠️ **必须构建整个解决方案，不能只构建测试项目**（2026-10-10 实测踩过，且在 CI 上是
+      # **确定性失败**而非偶发）：集成档要断言 `bin/…/modules/{DshSidecar,PomodoroSidecar}/*.exe`
+      # 与 `resources/ui/cards/*.yaml` 随包存在，而这些产物来自 `src/DshSidecar` 与
+      # `src/PomodoroSidecar` 两个**独立项目** —— 它们的 `OutputPath` 直接落进主工程的 bin
+      # （见 DshSidecar.csproj:15），而集成测试项目既不引用它们、也带不出这些文件。
+      # 只构建测试项目时这条断言必红；本地因为工作区早被完整构建过而**是绿的**，极易误判成
+      # 「Wine 偶发不稳」—— 我当时就是先误判、靠 CI 日志才定位到。
+      # 另：`actions/checkout` 默认 `git clean -ffdx` 会清掉未跟踪的 bin/，所以每个作业都得自己建。
+      #
+      # 顺带：「构建与运行分成两次调用」还有一个原因 —— run-wine.sh 每次调用前会
+      # `wineserver -k`，清掉构建期那批并发 Wine 进程的残留；不清的话它们会锁住 bin/ 下的
+      # 文件，下一步构建报 MSB3021/MSB3027「无法将文件…复制」。
+      - name: 构建（整个解决方案，见上）
         run: |
-          bash .github/scripts/run-wine.sh build \
-            tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj -c Debug
+          bash .github/scripts/run-wine.sh build SideDesk.slnx -c Debug
 
       - name: 集成测试（--test-mode 真实进程，串行；带超时重试）
         # ⚠️ 这一档在 Wine 下**偶发**不稳：同一台机器、同一份 DLL、同一套用例，实测
