@@ -418,7 +418,7 @@ namespace SideDesk
 
             try
             {
-                string response = await CallApiWithToolsAsync(cfg);
+                string response = await AIChatApi.CallWithToolsAsync(_httpClient, _messages, cfg, t => { if (_statusText != null) _statusText.Text = t; });
                 _messages.Add(new Dictionary<string, string> { { "role", "assistant" }, { "content", response } });
                 UpdateMessage(assistantMsg, response);
                 statusText.Text = Framework.Lang.T("common.ready");
@@ -569,7 +569,7 @@ namespace SideDesk
 
             _modelCombo.Items.Clear();
             foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().GetConfiguredModels())
-                _modelCombo.Items.Add(new ComboBoxItem { Content = GetModelDisplayContent(model), Tag = model.Id });
+                _modelCombo.Items.Add(new ComboBoxItem { Content = AIChatApi.GetModelDisplayContent(model), Tag = model.Id });
             _modelCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("aiChat.webVersionEmoji"), Tag = WebModeTag });
             AppendAgentEngineItems(_modelCombo);   // 引擎项重挂（探测缓存命中时幂等补挂，agent 项恒在 web 项之后）
 
