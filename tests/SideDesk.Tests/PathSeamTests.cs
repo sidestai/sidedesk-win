@@ -115,12 +115,12 @@ namespace SideDesk.Tests
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "aiconfig.json");
             string? realBefore = File.Exists(realPath) ? File.ReadAllText(realPath) : null;
 
-            SideDesk.Models.AIConfigManager.DirOverride = _tempDir;
+            var svc = new SideDesk.Services.AIConfigService { DirOverride = _tempDir };
             try
             {
                 // 改写选中模型只落隔离文件，真实 aiconfig.json 不受影响（fixes #215）
-                SideDesk.Models.AIConfigManager.SelectModel("tavern-e2e-relay");
-                Assert.Equal("tavern-e2e-relay", SideDesk.Models.AIConfigManager.GetConfig().SelectedModelId);
+                svc.SelectModel("tavern-e2e-relay");
+                Assert.Equal("tavern-e2e-relay", svc.GetConfig().SelectedModelId);
 
                 var isoPath = Path.Combine(_tempDir, "aiconfig.json");
                 Assert.True(File.Exists(isoPath), "隔离目录应落盘 aiconfig.json");
@@ -131,7 +131,7 @@ namespace SideDesk.Tests
             }
             finally
             {
-                SideDesk.Models.AIConfigManager.DirOverride = null;
+                svc.DirOverride = null;
             }
         }
     }

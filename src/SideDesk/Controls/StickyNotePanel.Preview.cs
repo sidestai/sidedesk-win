@@ -112,7 +112,7 @@ namespace SideDesk.Controls
 
                 _previewVisible = true;
                 box.Visibility = Visibility.Collapsed;
-                host.Render(Services.MarkdownService.ToHtml(box.Text));
+                host.Render(box.Text);
                 // 等内容真画上去再显形：否则先露出"空的底色面板"再跳出内容，又是一次闪烁
                 var painted = await host.WaitFirstRenderAsync(2000);
                 if (_disposed) return;

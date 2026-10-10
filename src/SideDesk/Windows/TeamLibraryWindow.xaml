@@ -19,12 +19,12 @@
                    Foreground="{DynamicResource BrushTextMain}" Margin="0,0,0,6"/>
 
         <!-- 提示 -->
-        <TextBlock Grid.Row="1" Text="{l:T team.sharedModuleHint}" FontSize="11"
+        <TextBlock Grid.Row="1" Text="{l:T team.sharedModuleHint}" FontSize="{DynamicResource FontSizeSmall}"
                    Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
         <!-- 团队切换：选择团队后下方刷新为该团队的卡片列表 -->
         <DockPanel Grid.Row="2" Margin="0,0,0,10">
-            <TextBlock Text="{l:T common.team}" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12"
+            <TextBlock Text="{l:T common.team}" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmallPlus}"
                        Foreground="{DynamicResource BrushTextSec}" Margin="0,0,10,0"/>
             <ComboBox x:Name="teamCombo" Style="{StaticResource GlobalComboBoxStyle}" IsEditable="False"/>
         </DockPanel>

@@ -288,7 +288,7 @@ public class ShareImportViewModelTests
     }
 
     [Fact]
-    public void 导入_执行器抛异常_命令兜住不逃逸()
+    public async Task 导入_执行器抛异常_命令兜住不逃逸()
     {
         bool reached = false;
         var spy = new Spy
@@ -301,7 +301,7 @@ public class ShareImportViewModelTests
         };
         var vm = spy.Build();
         vm.ShareCode = "ABCD12";
-        vm.QueryAsync().GetAwaiter().GetResult();
+        await vm.QueryAsync();
 
         // async void 执行路径：异常必须被 AsyncRelayCommand 兜住（原实现的 async void 会逃逸成未处理异常）
         vm.ImportCommand.Execute(null);

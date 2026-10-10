@@ -1,0 +1,179 @@
+name: PR 合并闭环与通知
+
+# #427 合并：issue-close-on-dev-merge.yml + notify-pr-clear.yml 同触发器（PR closed → dev），
+# 合为一个工作流两个并行 job。issue 闭环（fixes #N）与 PR 清零通知在同一时刻发生，无理由分两文件。
+#
+# close-issues job：解析关闭关键字 → 留言 + 关闭（#109）
+# notify job：PR 清零时推企业微信验收通知（#140）
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [dev]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 已合并进 dev 的 PR 编号（close-issues 用）
+        required: false
+        type: string
+      dry_run:
+        description: 只打印/列出，不实际执行
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: pr-merge-dev-${{ github.event.pull_request.number || inputs.pr_number || 'dispatch' }}
+  cancel-in-progress: false
+
+env:
+  MENTION_MOBILE: '[redacted-phone]'
+  MENTION_USERID: ''
+  BRANCH: 'dev'
+
+defaults:
+  run:
+    shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
+
+jobs:
+  close-issues:
+    name: 解析关闭关键字并闭环 issue
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: [self-hosted, Windows, win-ci]
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v7   # v4 系 node20 已废弃（#484），对齐其余 workflow 的 v7
+        with:
+          ref: dev
+          fetch-depth: 1
+
+      - name: 解析关闭关键字并闭环 issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $pr = '${{ github.event.pull_request.number }}'
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $pr = '${{ inputs.pr_number }}' }
+          $scriptArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', './tools/close-issues-on-dev-merge.ps1', '-PrNumber', $pr)
+          if ('${{ inputs.dry_run }}' -eq 'true') { $scriptArgs += '-DryRun' }
+          & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' @scriptArgs
+          exit $LASTEXITCODE
+
+  notify:
+    name: PR 清零通知（企业微信）
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    # 迁至 Linux 节点（#495 基建故障背景）：本作业纯 gh API 调用 + 企业微信推送，零 Windows 依赖；
+    # 长轮询（1..30 × 60s）原占住稀缺 Windows 节点最长 30 分钟。Linux 节点（腾讯云）已装 pwsh + gh。
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # 覆盖工作流级 Windows PS 5.1 模板（Linux 节点用 pwsh）
+    steps:
+      - name: 判断 dev 是否已无开放 PR
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            Write-Host "手动触发：跳过 PR 清零判定（空跑/真发由 dry_run 决定）"
+            "go=true" | Add-Content -Path $env:GITHUB_OUTPUT
+            exit 0
+          }
+          if ('${{ github.event.pull_request.merged }}' -ne 'true') {
+            Write-Host "PR 是关闭而非合并，无新产物可验收，跳过"
+            "go=false" | Add-Content -Path $env:GITHUB_OUTPUT
+            exit 0
+          }
+          $open = gh pr list --repo $env:GITHUB_REPOSITORY --base $env:BRANCH --state open --json number --jq 'length'
+          Write-Host "dev 上仍有开放 PR：$open 个"
+          if ($open -ne '0') {
+            Write-Host "尚未清零，本次不推送"
+            "go=false" | Add-Content -Path $env:GITHUB_OUTPUT
+          } else {
+            Write-Host "PR 已清零"
+            "go=true" | Add-Content -Path $env:GITHUB_OUTPUT
+          }
+
+      - name: 等本次构建成功并取产物链接
+        id: artifact
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY; $branch = $env:BRANCH
+          $headSha = gh api "repos/$repo/commits/$branch" --jq '.sha'
+          Write-Host "dev HEAD = $headSha"
+          foreach ($i in 1..30) {
+            $runId = gh run list --repo $repo --workflow ci.yml --branch $branch --limit 30 --json databaseId,headSha --jq "[.[] | select(.headSha==\`"$headSha\`")][0].databaseId // empty"
+            if ([string]::IsNullOrWhiteSpace($runId)) {
+              Write-Host "第 ${i} 次：本次构建尚未出现"
+            } else {
+              $status = gh run view $runId --repo $repo --json status --jq '.status'
+              if ($status -eq 'completed') {
+                $conclusion = gh run view $runId --repo $repo --json conclusion --jq '.conclusion // ""'
+                if ($conclusion -eq 'success') {
+                  $artifactId = gh api "repos/$repo/actions/runs/$runId/artifacts" --jq '.artifacts[0].id // empty'
+                  if (-not [string]::IsNullOrWhiteSpace($artifactId)) {
+                    Write-Host "第 ${i} 次：构建成功，产物 id=$artifactId"
+                    "ready=true" | Add-Content -Path $env:GITHUB_OUTPUT
+                    "url=https://github.com/$repo/actions/runs/$runId/artifacts/$artifactId" | Add-Content -Path $env:GITHUB_OUTPUT
+                    exit 0
+                  }
+                  Write-Host "第 ${i} 次：构建成功但暂无产物，继续等待"
+                } else {
+                  Write-Host "第 ${i} 次：构建结论 $conclusion（非成功）"
+                }
+              } else {
+                Write-Host "第 ${i} 次：run $runId 状态 $status"
+              }
+            }
+            Start-Sleep -Seconds 60
+          }
+          Write-Host "等待超时或构建未成功：本次不推送"
+          "ready=false" | Add-Content -Path $env:GITHUB_OUTPUT
+
+      - name: 推送企业微信
+        if: steps.gate.outputs.go == 'true' && steps.artifact.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          TRIGGER_PR_NUM: ${{ github.event.pull_request.number }}
+          TRIGGER_PR_TITLE: ${{ github.event.pull_request.title }}
+          ARTIFACT_URL: ${{ steps.artifact.outputs.url }}
+        run: |
+          if ([string]::IsNullOrEmpty($env:WECOM_WEBHOOK)) {
+            Write-Host "::error::未配置 secret WECOM_WEBHOOK，无法推送"; exit 1
+          }
+          $repoName = ($env:GITHUB_REPOSITORY -split '/')[1]; $branch = $env:BRANCH
+          $runIdNum = $env:GITHUB_RUN_ID
+          $since = gh run list --repo $env:GITHUB_REPOSITORY --workflow ci.yml --event pull_request --status success --limit 5 --json databaseId,createdAt --jq "[.[] | select(.databaseId != $runIdNum)][0].createdAt // empty"
+          $briefs = ''; $total = 0
+          if (-not [string]::IsNullOrWhiteSpace($since)) {
+            Write-Host "上次真实通知：$since"
+            $mergedJson = gh pr list --repo $env:GITHUB_REPOSITORY --base $branch --state merged --limit 30 --json number,title,mergedAt
+            $merged = @($mergedJson | ConvertFrom-Json | Where-Object { $_.mergedAt -gt $since } | Sort-Object mergedAt)
+            $total = $merged.Count
+            $briefs = (($merged | Select-Object -First 10 | ForEach-Object { $t = $_.title; $tr = if ($t.Length -gt 40) { $t.Substring(0, 40) + '…' } else { $t }; "- #$($_.number) $tr" }) -join "`n")
+          }
+          if ([string]::IsNullOrEmpty($briefs) -and -not [string]::IsNullOrEmpty($env:TRIGGER_PR_NUM)) {
+            $briefs = "- #$($env:TRIGGER_PR_NUM) $($env:TRIGGER_PR_TITLE)"; $total = 1
+          }
+          if ($total -gt 10) { $briefs = $briefs + "`n" + "- …本轮共 $total 条，其余略" }
+          $headText = "${repoName}仓库${branch}分支PR已清零，请验收。"
+          if (-not [string]::IsNullOrEmpty($env:MENTION_USERID)) { $headText = "${repoName}仓库${branch}分支PR已清零，<@$($env:MENTION_USERID)>请验收。" }
+          $content = "$headText`n本轮合并：`n$briefs`n二进制下载地址：$($env:ARTIFACT_URL)"
+          if ($content.Length -gt 680) { $content = $content.Substring(0, 680) + '…（超长截断）' }
+          $isDryRun = '${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}'
+          Write-Host "----- 消息内容 -----`n$content`n--------------------"
+          if ($isDryRun -eq 'true') { Write-Host "dry_run 开启，未实际发送"; exit 0 }
+          $textObj = [ordered]@{ content = $content }
+          if ([string]::IsNullOrEmpty($env:MENTION_USERID) -and -not [string]::IsNullOrEmpty($env:MENTION_MOBILE)) { $textObj['mentioned_mobile_list'] = @($env:MENTION_MOBILE -split ',') }
+          $payload = [ordered]@{ msgtype = 'text'; text = $textObj } | ConvertTo-Json -Depth 5
+          try { $resp = Invoke-RestMethod -Uri $env:WECOM_WEBHOOK -Method Post -ContentType 'application/json' -Body $payload } catch { Write-Host "::error::推送失败：$($_.Exception.Message)"; exit 1 }
+          Write-Host "企业微信返回：errcode=$($resp.errcode)"
+          if ($resp.errcode -ne 0) { exit 1 }

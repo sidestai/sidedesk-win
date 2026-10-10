@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -84,7 +85,7 @@ public sealed class VoiceOrbButton : IDisposable
         _centerLabel = new TextBlock
         {
             Text = Framework.Lang.T("voice.orb.tapToTalk"),
-            FontSize = 10,
+            FontSize = Services.ThemeTokens.FontSize(10),
             FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -118,7 +119,7 @@ public sealed class VoiceOrbButton : IDisposable
         // ---- 状态气泡（右侧弹出 + 左指尾巴）----
         _bubbleText = new TextBlock
         {
-            FontSize = 11,
+            FontSize = Services.ThemeTokens.FontSize(11),
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 200,
         };
@@ -229,7 +230,7 @@ public sealed class VoiceOrbButton : IDisposable
 
     private void HideBubbleAfter(int ms) =>
         _ = System.Threading.Tasks.Task.Delay(ms).ContinueWith(
-            _ => _orb.Dispatcher.BeginInvoke(new Action(() => { if (!_recording) _bubble.IsOpen = false; })),
+            _ => UiDispatch.Post(new Action(() => { if (!_recording) _bubble.IsOpen = false; })),
             System.Threading.Tasks.TaskScheduler.Default);
 
     /// <summary>声波柱高度：随音量长高（无信号时待机脉动，避免看起来像卡死）</summary>

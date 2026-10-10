@@ -5,25 +5,7 @@ name: Release
 #   production       tag v*（非 beta）                → 签名(VPK_SIGN_PARAMS) → 正式 Release
 # 发布源提示：生产更新源（cdn.bigjing.com）上传需 CDN 凭证 secret，暂未接入——
 # 当前 Release 产物需手工发布到更新源；beta 包为手动安装内测（应用侧更新源单一，见 issue #12 边界说明）。
-#
-# ── 为什么能跑在 Linux（2026-10-10 逐项实测）─────────────────────────────
-# Velopack 的 `vpk` 支持跨平台打 Windows 包——但**默认关闭**，必须给目标平台指令
-# `vpk '[win]' pack`（官方文档 packaging/cross-compiling）。不加就是
-# LinuxPackCommandRunner，遇到 PE 会报 `Given stream is not a proper ELF file`。
-# 实测在 Linux 上产出：com.desktxp.sidedesk-win-Setup.exe（PE32+ GUI x86-64，54.9MB）、
-# -win-Portable.zip、-full.nupkg、RELEASES、*.win.json —— 与 Windows 上一致。
-#
-# 迁到 Linux 需要的四处，都在下面体现：
-#   1. `dotnet build -c Release` 要加 `-p:EnableWindowsTargeting=true`
-#   2. `whisper-downloader` 的 csproj 原先写死 `<RuntimeIdentifier>win-x64</RuntimeIdentifier>`
-#      （Foundry 原生包需要 RID）→ 改成跟随 `$(NETCoreSdkRuntimeIdentifier)`，
-#      Windows 上仍是 win-x64、Linux 上自动 linux-x64。实测 Linux 上
-#      `dotnet run` 正确加载 libfoundry_local.so / libonnxruntime.so 并把模型下全。
-#   3. `packVersion` 原先从 **exe 的 FileVersion** 读——.NET 在 Unix 上不解析 PE 的
-#      版本资源，实测读出来是空、packVersion 变成 `0.0.0`（vpk 直接拒绝）。
-#      改为 `dotnet msbuild -getProperty:Version`（实测 1.0.647，与 CI 原口径一致）。
-#   4. **签名**：`--signParams` 依赖 signtool.exe，只在 Windows 上跑。Linux 侧改用
-#      JSign（`--signTemplate`）。见下方 vpk 那步的说明与保护。
+
 on:
   push:
     tags: ['v*']
@@ -32,275 +14,168 @@ on:
 permissions:
   contents: write   # gh release create 需要
 
-env:
-  PACK_ID: com.desktxp.sidedesk
-  ENABLE_WINDOWS_TARGETING: 'true'
-  # 生产更新源（Velopack feed）。与 src/SideDesk/Constants.cs 的 VelopackUpdateUrl 同源；
-  # 显式写在这里，是为了让「预取最新版供 delta 用」与「上传后回读校验」用同一个值。
-  FEED_URL: https://cdn.bigjing.com/updates/sidedesk-cn
-
 jobs:
   pack:
-    runs-on: [self-hosted, Linux]
+    runs-on: [self-hosted, Windows, win-ci]
     # Environments 审批门槛（发布=主人最终确认的延伸）：
     #   管理员在 settings → Environments 建好 staging / production 后，取消下一行注释启用；
     #   引用不存在的 environment 会导致 job 失败，故默认注释。
     # environment: ${{ (github.ref_type == 'tag' && !contains(github.ref_name, 'beta')) && 'production' || 'staging' }}
+    defaults:
+      run:
+        # 自托管池 PS5.1（#416 迁移）：UTF8 读入 + Invoke-Expression 一次绕开策略与 GBK 编码两层坑；
+        # 内联脚本刻意保持 ASCII（wrapper 读入已是 UTF8，不依赖临时 ps1 的 BOM）。
+        shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
     steps:
-      - uses: actions/checkout@v7
-        with:
-          set-safe-directory: false
+      - uses: actions/checkout@v7   # v4 系 node20 已废弃（#484），对齐其余 workflow 的 v7
 
-      # 保留 setup-dotnet：不是为项目（项目 SDK 已在机器上，用 global.json 断言即可），
-      # 而是为 **vpk** —— 它要求 **稳定版** `Microsoft.NETCore.App 10.0.0`。
-      # 实测本机只有 10.0.0-rc.2 时 vpk 直接拒绝启动（rc 版本号低于稳定版，
-      # roll-forward 只能向前，`DOTNET_ROLL_FORWARD_TO_PRERELEASE=1` 也救不了）。
-      # setup-dotnet 装的是 ga，正好满足。
-      - name: 安装 .NET SDK（vpk 需要稳定版运行时）
-        uses: actions/setup-dotnet@v4
+      # 只探测不阻断（#540，与 ci.yml / weekly.yml 同款）：发布是关键路径，更不该因
+      # 「抽到没装 SDK 的节点」而红。缺则交下一步按 outcome 补装；::error:: 注解照常打印，
+      # 「哪台节点缺 SDK」仍以 step 注解显形，不会静默。
+      - name: SDK 断言（global.json 锁定，缺失不判死，交下一步补装）
+        id: sdk
+        continue-on-error: true
+        run: |
+          $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          $sdks = @(& dotnet --list-sdks)
+          if (-not ($sdks -match '^10\.0\.')) {
+            Write-Host "::error::自托管节点缺 .NET 10 SDK（global.json 要求 $want）；已有: $($sdks -join ', ')；改由下一步 setup-dotnet 补装（#540）"
+            exit 1
+          }
+          Write-Host "SDK OK: $want"
+
+      - name: 补装 .NET 10 SDK（仅当节点缺失）
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-quality: ga
+          dotnet-version: '10.0.x'
 
       - name: 识别发布通道
         id: ch
         run: |
-          set -euo pipefail
-          if [ "${{ github.ref_type }}" = 'tag' ] && [[ "${{ github.ref_name }}" != *beta* ]]; then
-            ch=production
-          else
-            ch=staging
-          fi
-          echo "channel=$ch" >> "$GITHUB_OUTPUT"
-          echo "isPrerelease=$([ "$ch" = staging ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "channel=$ch  isTag=${{ github.ref_type }}"
+          # 内联脚本保持 ASCII——GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文
+          $isTag = "${{ github.ref_type }}" -eq 'tag'
+          $isBeta = $isTag -and ("${{ github.ref_name }}" -like '*beta*')
+          if ($isTag -and -not $isBeta) { $ch = 'production' } else { $ch = 'staging' }
+          "channel=$ch" >> $env:GITHUB_OUTPUT
+          "isPrerelease=$($ch -eq 'staging')" >> $env:GITHUB_OUTPUT
+          Write-Host "channel=$ch isTag=$isTag"
 
       - name: Release 构建
-        run: |
-          set -euo pipefail
-          dotnet build src/SideDesk/SideDesk.csproj -c Release --nologo \
-            -p:EnableWindowsTargeting=$ENABLE_WINDOWS_TARGETING
+        run: dotnet build src/SideDesk/SideDesk.csproj -c Release --nologo
 
-      # 预置 Whisper 模型（随包分发，issue #44）
-      - name: 预置 Whisper 模型
+      - name: 预置 Whisper 模型（随包分发，issue #44）
         run: |
-          set -euo pipefail
-          packDir=src/SideDesk/bin/Release/net10.0-windows10.0.19041
+          # ASCII inline (PS5.1 no-BOM encoding pitfall)
+          # Download whisper-tiny into packDir/models so the installer ships offline-ready ASR
+          $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
           dotnet run --project tools/whisper-downloader -c Release -- "$packDir/models"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # 预置 SenseVoice 模型（首选引擎，ADR-0014）
-      # SenseVoice 是工厂的第一选择（见 VoiceEngineFactory）。少了这步，发出去的安装包
-      # 会静默退回 Whisper，而 Whisper 的 SupportsPartialResults=false ——
-      # 也就是说流式/边说边改那整套功能在用户手里是死的。
-      # 源的选择：HuggingFace 在目标网络（中国大陆）不可达，GitHub release 的 tar 包可以。
-      # 解压走系统自带的 bsdtar（Windows 10+ 与 Linux 都有；实测本机 libarchive 3.8.9）。
-      - name: 预置 SenseVoice 模型
+      - name: 预置 SenseVoice 模型（首选引擎，ADR-0014）
         run: |
-          set -euo pipefail
-          packDir=src/SideDesk/bin/Release/net10.0-windows10.0.19041
+          # ASCII inline (PS5.1 no-BOM encoding pitfall)
+          # SenseVoice is the factory's FIRST choice (see VoiceEngineFactory). Without this step the
+          # shipped installer silently falls back to Whisper, which has SupportsPartialResults=false --
+          # i.e. the whole streaming / edit-as-you-talk feature would be dead on arrival.
+          # Sources: HuggingFace is unreachable from the target network (mainland China); the GitHub
+          # release tarball is. Extraction uses the bundled bsdtar (no NuGet dependency).
+          $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
           dotnet run --project tools/sensevoice-downloader -c Release -- "$packDir/models/sensevoice"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 安装 vpk（Velopack 打包器）
         run: dotnet tool install -g vpk
 
-      # packVersion 原先读 exe 的 FileVersion —— .NET 在 Unix 上不解析 PE 版本资源
-      # （实测读出空 → 0.0.0 → vpk 拒绝）。改用 MSBuild 取同一个属性，
-      # 与 exe 里的值同源：csproj 里 `<Version>1.0.$(_BuildDays)</Version>`。
-      - name: 计算 packVersion
+      - name: 计算 packVersion（exe FileVersion 前三段）
         id: ver
         run: |
-          set -euo pipefail
-          v=$(dotnet msbuild src/SideDesk/SideDesk.csproj -getProperty:Version \
-                -p:EnableWindowsTargeting=$ENABLE_WINDOWS_TARGETING | tail -1 | tr -d '[:space:]')
-          # 只取前三段（SemVer 三段式；与原先「FileVersion 前三段」同口径）
-          packVer=$(echo "$v" | cut -d. -f1-3)
-          echo "packVersion=$packVer" >> "$GITHUB_OUTPUT"
-          echo "packVersion = $packVer（来自 msbuild Version=$v）"
+          $exe = "src/SideDesk/bin/Release/net10.0-windows10.0.19041/SideDesk.exe"
+          $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe))
+          $packVer = "$($vi.FileMajorPart).$($vi.FileMinorPart).$($vi.FileBuildPart)"
+          "packVersion=$packVer" >> $env:GITHUB_OUTPUT
+          Write-Host "packVersion = $packVer"
 
-      # ── 让 vpk 生成 delta：先把「线上最新版」拉进输出目录 ─────────────────
-      # delta 只在对**上一个包**也在输出目录里时才生成（Velopack 官方 deploy-cli 文档：
-      # "In order for delta's to be generated during the pack command, you need to first
-      # download the current latest release"）。CI 的输出目录每次都是干净的，
-      # 不补这一步就会比此前的人工发布**少掉 delta** —— 用户端要下整包（~30 MB）。
-      - name: 预取线上最新全量包（供 vpk 生成 delta）
-        if: steps.ch.outputs.channel == 'production'
-        run: |
-          set -euo pipefail
-          mkdir -p src/SideDesk/bin/updates
-          latest=$(curl -fsS --max-time 30 "$FEED_URL/RELEASES" \
-                   | awk 'NF>=3 && $2 ~ /-full\.nupkg$/ {f=$2} END{print f}')
-          [ -n "$latest" ] || { echo "::error::线上 RELEASES 里找不到 *-full.nupkg（回读失败或格式变了）"; exit 1; }
-          echo "线上最新全量包：$latest"
-          curl -fsS --max-time 900 -o "src/SideDesk/bin/updates/$latest" "$FEED_URL/$latest"
-          ls -la src/SideDesk/bin/updates/ | tail -3
-
-      - name: vpk 打包（仅 production 且配置了签名才签名）
+      - name: vpk 打包（仅 production 且配置了签名 secret 才签名）
         env:
-          # Linux 上用 JSign 的模板形式；Windows 的 signtool 参数在 Linux 上不适用。
-          VPK_SIGN_TEMPLATE: ${{ secrets.VPK_SIGN_TEMPLATE }}
           VPK_SIGN_PARAMS: ${{ secrets.VPK_SIGN_PARAMS }}
         run: |
-          set -euo pipefail
-          packDir=src/SideDesk/bin/Release/net10.0-windows10.0.19041
-          outDir=src/SideDesk/bin/updates
-          channel='${{ steps.ch.outputs.channel }}'
-          signArgs=()
+          # 内联脚本保持 ASCII（同上，PS5.1 无 BOM 编码坑）
+          $packDir = "src/SideDesk/bin/Release/net10.0-windows10.0.19041"
+          $outDir = "src/SideDesk/bin/updates"
+          $packVer = "${{ steps.ver.outputs.packVersion }}"
+          $vpk = "$env:USERPROFILE\.dotnet\tools\vpk.exe"
+          $channel = "${{ steps.ch.outputs.channel }}"
+          $signArgs = @()
+          if ($channel -eq 'production' -and -not [string]::IsNullOrWhiteSpace($env:VPK_SIGN_PARAMS)) {
+            $signArgs = @('--signParams', $env:VPK_SIGN_PARAMS)
+          } elseif ($channel -eq 'production') {
+            Write-Warning "[Release] PRODUCTION without VPK_SIGN_PARAMS secret - artifact is UNSIGNED"
+          }
+          & $vpk pack --packId com.desktxp.sidedesk --packDir $packDir --mainExe SideDesk.exe --shortcuts None --outputDir $outDir --exclude ".*\.pdb$|.*/logs/.*|.*\.xml$" --packVersion $packVer @signArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          if [ "$channel" = 'production' ]; then
-            if [ -n "${VPK_SIGN_TEMPLATE:-}" ]; then
-              signArgs=(--signTemplate "$VPK_SIGN_TEMPLATE")
-            elif [ -n "${VPK_SIGN_PARAMS:-}" ]; then
-              # 保护：signtool 参数在 Linux 上只会静默产出未签名的生产包 —— 宁可显式失败。
-              echo "::error::检测到 VPK_SIGN_PARAMS（signtool 参数），但本档跑在 Linux 上。"
-              echo "::error::Linux 上签名须改用 JSign，请配置 VPK_SIGN_TEMPLATE 后重试；"
-              echo "::error::否则生产包会被静默发出且未签名。"
-              exit 1
-            else
-              echo "::warning::production 通道没有配置签名 secret —— 产物未签名"
-            fi
-          fi
-
-          # ⚠️ `'[win]'` 必须是**单独一个参数且加引号**：
-          #   它是 Velopack 的目标平台指令（不加就按宿主平台打，Linux 上打不出 Windows 包）；
-          #   不加引号又会被 shell 当通配符展开。
-          vpk '[win]' pack \
-            --packId "$PACK_ID" \
-            --packDir "$packDir" \
-            --mainExe SideDesk.exe \
-            --shortcuts None \
-            --outputDir "$outDir" \
-            --exclude '.*\.pdb$|.*/logs/.*|.*\.xml$' \
-            --packVersion "${{ steps.ver.outputs.packVersion }}" \
-            "${signArgs[@]}"
-
+      # 出口抖动吸收（#488/#492）：三道上传 + continue-on-error（if:failure() 的重试
+      # 即使成功也洗不掉 job 红），三道全败由判定步骤显式红灯
       - name: 上传更新包 artifact
-        uses: actions/upload-artifact@v4
+        id: upload1
+        continue-on-error: true
+        uses: actions/upload-artifact@v7   # v4 系 node20 已废弃（#484），对齐 ci.yml 的 v7
         with:
           name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
           path: src/SideDesk/bin/updates/**
           if-no-files-found: error
+          # 1 天（#372）。本步骤此前**不设 retention-days**，继承仓库默认 90 天
+          # （docs/build.md 如实记为「artifact（90 天）」）——而包本身已由下一步的
+          # GitHub Release 永久留档，artifact 只是打包与发布之间的中转。
+          # 一个几 MB~几十 MB 的更新包在私有仓 500 MB 额度里白占 90 天，纯属浪费。
+          retention-days: 1
 
-      # ── 发布到更新源（Velopack feed）─────────────────────────────────────
-      # 客户端自动更新只认**更新源**（src/SideDesk/Constants.cs 里的 VelopackUpdateUrl），
-      # 不认 GitHub Release —— 所以「Release 建好了但没发更新源」= 用户根本收不到更新。
-      # 这正是此前必须**人工补**的那一步（docs/registry.json 里 environments.production 的
-      # status 写着「CDN 上传凭证未接入（产物手工发布到更新源）」）。
-      #
-      # 需要三个 secret（仓库 settings → Secrets and variables → Actions）：
-      #   CDN_SSH_KEY     源站私钥（整段 OpenSSH 文本）
-      #   CDN_HOST        源站主机
-      #   CDN_TARGET_DIR  源站在服务器上的**绝对路径**（对应 URL 前缀 /updates/sidedesk-cn/）
-      # 未配置时**显式告警并跳过**（与签名那步同口径：不静默、也不阻断）。
-      #
-      # ⚠️ 国际区（sidedesk.desktxp.com/updates）目前是**另一套且当前返回 500**（实测
-      # https://sidedesk.desktxp.com/updates/RELEASES → 500 Internal Server Error），
-      # 故这一步只覆盖中文区生产 feed；国际区那条另案处理。
-      - name: 检查更新源凭据是否就绪
-        id: cdn
+      - name: 上传更新包 artifact（重试 1）
+        id: upload2
+        if: steps.upload1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
+          path: src/SideDesk/bin/updates/**
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: 上传更新包 artifact（重试 2）
+        id: upload3
+        if: steps.upload1.outcome == 'failure' && steps.upload2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: sidedesk-${{ steps.ch.outputs.channel }}-${{ steps.ver.outputs.packVersion }}
+          path: src/SideDesk/bin/updates/**
+          if-no-files-found: error
+          retention-days: 1
+
+      # 三道全败才红（出口持续故障非秒级抖动，须人工排查出口/代理）
+      - name: 上传最终判定（三道全败才红）
+        if: >-
+          steps.upload1.outcome != 'success' &&
+          steps.upload2.outcome != 'success' &&
+          steps.upload3.outcome != 'success'
         run: |
-          set -euo pipefail
-          if [ -n "${{ secrets.CDN_SSH_KEY }}" ] && [ -n "${{ secrets.CDN_HOST }}" ] && [ -n "${{ secrets.CDN_TARGET_DIR }}" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::未配置 CDN_SSH_KEY / CDN_HOST / CDN_TARGET_DIR —— 跳过发布到更新源；Release 产物仍需人工发到更新源"
-          fi
-
-      - name: 发布到更新源（rsync → CDN 源站）
-        if: steps.cdn.outputs.ready == 'true' && steps.ch.outputs.channel == 'production'
-        env:
-          CDN_SSH_KEY: ${{ secrets.CDN_SSH_KEY }}
-          CDN_HOST: ${{ secrets.CDN_HOST }}
-          CDN_TARGET_DIR: ${{ secrets.CDN_TARGET_DIR }}
-        run: |
-          set -euo pipefail
-          key=$(mktemp); trap 'rm -f "$key"' EXIT
-          printf '%s\n' "$CDN_SSH_KEY" > "$key"; chmod 600 "$key"
-          ssh_cmd="ssh -i $key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
-          src=src/SideDesk/bin/updates
-          # ⚠️ **索引必须合并，不能直接覆盖**（源码实证）：`vpk pack` 会**删掉** outputDir 里
-          # 所有 `RELEASES*`，再按目录中实际存在的 `*.nupkg` 整个重建
-          # （Velopack.Packaging/ReleaseEntryHelper.cs 的 UpdateReleaseFilesAsync —— 它从不读旧索引）。
-          # CI 的输出目录每次只有本次这一版 ⇒ 直接上传会把线上累积索引压成单版本，
-          # 客户端的历史与旧 delta 全丢。故先取线上索引做并集（按文件名去重、本次优先）。
-          python3 - <<'PY'
-          import json, os, re, sys, urllib.request
-          feed = os.environ["FEED_URL"]
-          def get(name):
-              try:
-                  with urllib.request.urlopen(f"{feed}/{name}", timeout=30) as r: return r.read()
-              except Exception as e:
-                  print(f"::error::取线上 {name} 失败：{e} —— 拿不到线上索引就拒绝上传（会把累积 feed 压成单版本）")
-                  sys.exit(1)
-          vkey = lambda v: tuple(int(x) for x in re.findall(r"\d+", v))
-          src = "src/SideDesk/bin/updates"
-
-          # RELEASES：文本，一行一版；并集按文件名去重，保持「旧→新」
-          live = get("RELEASES").decode("utf-8-sig").splitlines()
-          new = open(f"{src}/RELEASES", encoding="utf-8-sig").read().splitlines()
-          m = {}
-          for line in live + new:
-              p = line.split()
-              if len(p) >= 3: m[p[1]] = line
-          order = lambda fn: vkey(re.search(r"-(\d+\.\d+\.\d+[^-]*)-", fn).group(1)) if re.search(r"-(\d+\.\d+\.\d+[^-]*)-", fn) else (0,)
-          rel = [m[k] for k in sorted(m, key=order)]
-          open(f"{src}/RELEASES", "w", encoding="utf-8-sig").write("\n".join(rel) + "\n")
-
-          # releases.{channel}.json：{"Assets":[...]}；并集按 FileName 去重，按版本倒序
-          lj = json.loads(get("releases.win.json").decode("utf-8-sig"))
-          nj = json.load(open(f"{src}/releases.win.json", encoding="utf-8-sig"))
-          a = {x["FileName"]: x for x in lj.get("Assets", [])}
-          a.update({x["FileName"]: x for x in nj.get("Assets", [])})
-          merged = sorted(a.values(), key=lambda x: vkey(x.get("Version", "0")), reverse=True)
-          json.dump({"Assets": merged}, open(f"{src}/releases.win.json", "w", encoding="utf-8"),
-                    ensure_ascii=False, indent=2)
-          print(f"索引已合并：RELEASES {len(rel)} 行（线上 {len(live)}）；releases.win.json {len(merged)} 条（线上 {len(lj.get('Assets', []))}）")
-          PY
-
-          # ⚠️ **两步顺序不能颠倒**：先把包（nupkg / Setup / Portable）传上去，**最后**才传索引 ——
-          # `RELEASES`、`releases.*.json`、`assets.*.json` 都是客户端会读的固定名文件；
-          # 若先传它们，中间那个窗口里客户端会读到「指向还不存在的包」的索引 → 更新失败。
-          # 这是 CDN 更新源最容易踩的一处。
-          rsync -az --chmod=F644 -e "$ssh_cmd" \
-            --exclude 'RELEASES' --exclude 'releases.*.json' --exclude 'assets.*.json' \
-            "$src/" "root@$CDN_HOST:$CDN_TARGET_DIR"
-          for f in "$src"/RELEASES "$src"/releases.*.json "$src"/assets.*.json; do
-            if [ -f "$f" ]; then
-              rsync -az --chmod=F644 -e "$ssh_cmd" "$f" "root@$CDN_HOST:$CDN_TARGET_DIR"
-            fi
-          done
-          echo "已推送到更新源：$CDN_HOST:$CDN_TARGET_DIR"
-
-      # 不信「rsync 说成功了」—— 回读公网 feed 核对版本号。CDN 缓存、权限、路径写错
-      # 这三种失败都只在客户端才会暴露，而那时用户已经在等更新了。
-      - name: 回读校验（更新源真的更新了吗）
-        if: steps.cdn.outputs.ready == 'true' && steps.ch.outputs.channel == 'production'
-        run: |
-          set -euo pipefail
-          ver='${{ steps.ver.outputs.packVersion }}'
-          feed=$(curl -fsS --max-time 20 'https://cdn.bigjing.com/updates/sidedesk-cn/RELEASES')
-          echo "$feed" | tail -2
-          echo "$feed" | grep -q "$ver" || {
-            echo "::error::更新源回读没见到 packVersion=$ver —— 可能：CDN 仍在缓存旧 RELEASES（实测该文件当前 x-cache-lookup: Cache Miss，一般不必刷；若你改过缓存配置就要加刷新步骤）、上传未生效、或 CDN_TARGET_DIR 写错了"
-            exit 1
-          }
-          echo "✓ 更新源已可见 $ver"
-          # 再守一道「别把累积 feed 压小」：上面的并集若没生效，这里会立刻红 ——
-          # 「更新源只剩一条」是那种客户端过了很久才暴露、且很难回查的事故。
-          n=$(printf '%s\n' "$feed" | grep -c . || true)
-          [ "$n" -gt 1 ] || { echo "::error::更新源 RELEASES 只剩 $n 行 —— 累积索引被压成单版本了（见上传步骤里的合并说明）"; exit 1; }
-          echo "✓ 索引仍有 $n 行（累积未被截断）"
+          Write-Host '::error::更新包上传三道均失败——出口持续故障（非秒级抖动），排查出口/代理后重跑'
+          exit 1
 
       - name: 发布 GitHub Release（staging=prerelease；production=正式条目）
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          tag='${{ github.ref_name }}'
-          channel='${{ steps.ch.outputs.channel }}'
-          if [ "$channel" = 'staging' ]; then title="SideDesk $tag (beta)"; else title="SideDesk $tag"; fi
-          args=(release create "$tag" --title "$title" --generate-notes --repo "$GITHUB_REPOSITORY")
-          [ "$channel" = 'staging' ] && args+=(--prerelease)
-          for f in src/SideDesk/bin/updates/*; do [ -f "$f" ] && args+=("$f"); done
-          echo "Attaching files to $channel release $tag"
-          gh "${args[@]}"
+          # 内联脚本保持 ASCII（同上）；整参数组一次 splat，避免内联 @splat 歧义
+          $tag = "${{ github.ref_name }}"
+          $channel = "${{ steps.ch.outputs.channel }}"
+          $files = @(Get-ChildItem "src/SideDesk/bin/updates/*" -File | ForEach-Object { $_.FullName })
+          $title = if ($channel -eq 'staging') { "SideDesk $tag (beta)" } else { "SideDesk $tag" }
+          $ghArgs = @('release', 'create', $tag, '--title', $title, '--generate-notes', '--repo', $env:GITHUB_REPOSITORY)
+          if ($channel -eq 'staging') { $ghArgs += '--prerelease' }
+          $ghArgs += $files
+          Write-Host "Attaching $($files.Count) files to $channel release $tag"
+          & gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

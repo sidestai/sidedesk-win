@@ -20,7 +20,7 @@ namespace SideDesk.Services.Voice;
 /// 或者顺手把用户的话改写/扩写了。这两种都会让用户看到"它改我说话"，比不整理糟得多。
 /// 所以除了长度守卫，还要挡住明显的提示词回声。</para>
 ///
-/// <para><b>复用对话模型配置</b>：模型与密钥取自 <see cref="Models.AIConfigManager"/>，与 AI 对话同一个服务商，
+/// <para><b>复用对话模型配置</b>：模型与密钥取自 <see cref="AIConfigService"/>，与 AI 对话同一个服务商，
 /// 不新增配置项、不新增密钥入口。请求形状与 <c>AIChatDialog.CallApiAsync</c> 保持一致。</para>
 /// </summary>
 public sealed class VoicePolishLlmClient
@@ -49,9 +49,9 @@ public sealed class VoicePolishLlmClient
     {
         try
         {
-            var model = Models.AIConfigManager.GetSelectedModel();
+            var model = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
             if (string.IsNullOrWhiteSpace(model.ApiBaseUrl)) return false;
-            return !string.IsNullOrWhiteSpace(Models.AIConfigManager.GetApiKeyFor(model.Id));
+            return !string.IsNullOrWhiteSpace(Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(model.Id));
         }
         catch
         {
@@ -73,11 +73,11 @@ public sealed class VoicePolishLlmClient
 
         try
         {
-            var model = Models.AIConfigManager.GetSelectedModel();
-            var cfg = Models.AIConfigManager.GetConfig();
-            var apiKey = Models.AIConfigManager.GetApiKeyFor(model.Id);
+            var model = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
+            var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
+            var apiKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(model.Id);
             var modelId = string.IsNullOrEmpty(cfg.CustomModelId) ? model.DefaultModelId : cfg.CustomModelId;
-            var url = Models.AIConfigManager.BuildChatCompletionsUrl(model.ApiBaseUrl);
+            var url = AIConfigService.BuildChatCompletionsUrl(model.ApiBaseUrl);
 
             var systemPrompt = Framework.Tuning.Prompt("voice-polish", FallbackPrompt);
             var body = new

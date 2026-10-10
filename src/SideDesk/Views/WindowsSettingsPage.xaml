@@ -26,17 +26,17 @@
                         <ColumnDefinition Width="44"/>
                         <ColumnDefinition Width="36"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Index}" FontSize="12"
+                    <TextBlock Text="{Binding Index}" FontSize="{DynamicResource FontSizeSmallPlus}"
                                Foreground="{DynamicResource BrushTextMuted}"
                                VerticalAlignment="Center"/>
-                    <emoji:TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13"
+                    <emoji:TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{DynamicResource FontSizeNormal}"
                                      Foreground="{DynamicResource BrushTextMain}"
                                      VerticalAlignment="Center"
                                      TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Column="2" Text="{Binding TypeText}" FontSize="11"
+                    <TextBlock Grid.Column="2" Text="{Binding TypeText}" FontSize="{DynamicResource FontSizeSmall}"
                                Foreground="{DynamicResource BrushTextMuted}"
                                VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="3" Text="{Binding ModuleText}" FontSize="12"
+                    <TextBlock Grid.Column="3" Text="{Binding ModuleText}" FontSize="{DynamicResource FontSizeSmallPlus}"
                                Foreground="{DynamicResource BrushTextMuted}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <CheckBox Grid.Column="4" IsChecked="{Binding ShowInTabs, Mode=TwoWay}"
@@ -69,14 +69,14 @@
                     <ColumnDefinition Width="44"/>
                     <ColumnDefinition Width="36"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{l:T common.indexNumber}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
-                <TextBlock Grid.Column="1" Text="{l:T common.name}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
-                <TextBlock Grid.Column="2" Text="{l:T common.type}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"/>
-                <TextBlock Grid.Column="3" Text="{l:T common.module}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
+                <TextBlock Text="{l:T common.indexNumber}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"/>
+                <TextBlock Grid.Column="1" Text="{l:T common.name}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"/>
+                <TextBlock Grid.Column="2" Text="{l:T common.type}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"/>
+                <TextBlock Grid.Column="3" Text="{l:T common.module}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"
                            HorizontalAlignment="Center"/>
-                <TextBlock Grid.Column="4" Text="{l:T common.show}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
+                <TextBlock Grid.Column="4" Text="{l:T common.show}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"
                            HorizontalAlignment="Center"/>
-                <TextBlock Grid.Column="5" Text="{l:T common.actions}" FontSize="11" Foreground="{DynamicResource BrushTextMuted}"
+                <TextBlock Grid.Column="5" Text="{l:T common.actions}" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"
                            HorizontalAlignment="Center"/>
             </Grid>
         </DataTemplate>
@@ -134,7 +134,7 @@
                     </Style.Triggers>
                 </Style>
             </StackPanel.Style>
-            <TextBlock Text="{l:T settings.myWindows}" FontSize="14" FontWeight="SemiBold"
+            <TextBlock Text="{l:T settings.myWindows}" FontSize="{DynamicResource FontSizeNormalPlus}" FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushTextMain}" Margin="0,0,0,8"/>
             <ContentControl ContentTemplate="{StaticResource WindowListHeaderTemplate}"/>
             <ItemsControl ItemsSource="{Binding LocalRows}" ItemTemplate="{StaticResource WindowRowTemplate}"/>
@@ -152,7 +152,7 @@
                     </Style.Triggers>
                 </Style>
             </StackPanel.Style>
-            <TextBlock Text="{l:T cloudDrive.teamWindows}" FontSize="14" FontWeight="SemiBold"
+            <TextBlock Text="{l:T cloudDrive.teamWindows}" FontSize="{DynamicResource FontSizeNormalPlus}" FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushTextMain}" Margin="0,16,0,8"/>
             <ContentControl ContentTemplate="{StaticResource WindowListHeaderTemplate}"/>
             <ItemsControl ItemsSource="{Binding TeamRows}" ItemTemplate="{StaticResource WindowRowTemplate}"/>
@@ -161,7 +161,7 @@
         <!-- 空态 -->
         <TextBlock Text="{l:T settings.noWindowsPleaseCreate}"
                    Foreground="{DynamicResource BrushTextMuted}"
-                   FontSize="13" Margin="0,8,0,0">
+                   FontSize="{DynamicResource FontSizeNormal}" Margin="0,8,0,0">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
                     <Setter Property="Visibility" Value="Collapsed"/>

@@ -38,21 +38,20 @@ test("truncateHeadTail：预算内原样；超限头 2/3 尾 1/3 中间标记", 
 test("combine：空内容段剔除 + 逐段预算截断（dsh-memory-pyramid 固定阅读预算）", () => {
   const out = combine([
     { key: "memory/recall", content: "x".repeat(FALLBACK_BUDGETS["memory/recall"] + 500) },
-    { key: "core/tools", content: "   " }, // 空白 → 剔除
+    { key: "project/materials", content: "   " }, // 空白 → 剔除
   ]);
   assert.deepEqual(out.map((s) => s.key), ["memory/recall"]);
   assert.ok(out[0]!.content.length <= FALLBACK_BUDGETS["memory/recall"]);
   assert.ok(out[0]!.content.includes(TRUNCATION_MARK));
 });
 
-test("装配：固定七段顺序渲染，缺省段自动跳过（确定性）", () => {
+test("装配：固定五段顺序渲染，缺省段自动跳过（确定性）", () => {
   const { prompt, sections } = assembleContext({
     task: "修复登录bug",
     memory: "上次改动在 auth.ts",
     environment: { os: "win32", cwd: "C:\\repo", now: "2026-09-21T00:00:00Z" },
-    tools: "cli(claude)",
   });
-  assert.deepEqual(sections, ["core/base", "core/environment", "core/tools", "memory/recall", "task/user"]);
+  assert.deepEqual(sections, ["core/base", "core/environment", "memory/recall", "task/user"]);
   // 顺序契约：Role 在最前、Task 在最后
   assert.ok(prompt.indexOf("## Role") < prompt.indexOf("## Environment"));
   assert.ok(prompt.indexOf("## Relevant Memory") < prompt.indexOf("## Task"));
@@ -63,14 +62,8 @@ test("装配：固定七段顺序渲染，缺省段自动跳过（确定性）",
     task: "修复登录bug",
     memory: "上次改动在 auth.ts",
     environment: { os: "win32", cwd: "C:\\repo", now: "2026-09-21T00:00:00Z" },
-    tools: "cli(claude)",
   });
   assert.equal(prompt, again.prompt);
-});
-
-test("装配：技能目录段在工具段之后、记忆段之前（dsh 分层）", () => {
-  const { sections } = assembleContext({ task: "t", skillCatalog: "commit: 提交规范", tools: "cli(claude)" });
-  assert.deepEqual(sections, ["core/base", "core/environment", "core/tools", "skill/catalog", "task/user"]);
 });
 
 test("装配瀑布：extraSources 可覆写内置段（dsh system-prompt/assemble 干预点）", () => {
@@ -95,8 +88,6 @@ test("段序常量稳定性：SECTION_ORDER 即对外契约", () => {
   assert.deepEqual([...SECTION_ORDER], [
     "core/base",
     "core/environment",
-    "core/tools",
-    "skill/catalog",
     "memory/recall",
     "project/materials",
     "task/user",

@@ -31,7 +31,7 @@ public partial class AccountSettingsPage : UserControl
         _viewModel.PickBackupFile = PickBackupFile;
         _viewModel.PickExportPath = PickExportPath;
         _viewModel.RequestSyncPassword = RequestSyncPassword;
-        _viewModel.InvokeOnUi = action => Dispatcher.BeginInvoke(action);
+        _viewModel.InvokeOnUi = action => UiDispatch.Post(action);
         _viewModel.RefreshCorpSelector = () => (owner() as SettingsWindow)?.RefreshCorpSelectorForPages();
         _viewModel.DecodeAvatar = DecodeAvatar;
 

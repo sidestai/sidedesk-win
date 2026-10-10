@@ -1,3 +1,0 @@
-# 随包前端资产按二进制对待：禁用行尾转换与 diff
-# （woff2/ttf/大 JS bundle 一旦被 CRLF 转换即损坏，且 diff 无意义）
-* -text -diff

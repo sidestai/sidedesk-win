@@ -19,14 +19,14 @@ namespace SideDesk.ViewModels;
 /// </summary>
 public sealed class AddBackgroundDashItemViewModel : ViewModelBase
 {
-    private readonly IMyDataSeam _seam;
+    private readonly Services.IMyDataSeam _seam;
     private List<DataTemplate> _templates = new();
-    private List<BrowserOption> _browsers = new();
+    private List<Services.BrowserOption> _browsers = new();
     private string? _pendingTeamId;
 
-    public AddBackgroundDashItemViewModel(IMyDataSeam? seam = null)
+    public AddBackgroundDashItemViewModel(Services.IMyDataSeam? seam = null)
     {
-        _seam = seam ?? new MyDataSeam();
+        _seam = seam ?? new Services.MyDataSeam();
 
         // 数据模板（URL / 选择器 / 刷新间隔由模板提供；选「无模板」则手动配置）
         TemplateOptions.Add(new OptionItem(Lang.T("settings.noTemplate"), ""));

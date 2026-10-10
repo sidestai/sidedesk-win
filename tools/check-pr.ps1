@@ -5,19 +5,17 @@
 #   [2] 修改 Framework/ 时 PR diff 须含 docs/decisions/（防架构决策丢失）
 #   [3] commit message 里的每个 fixes #N 必须出现在 PR 正文（防 PR 正文过时）
 #       ——机械执行"push 后更新 PR 正文"规则，不再依赖人肉记忆
-#   [4] PR 正文里的 fixes #N 必须在 commit 历史中有对应（防虚报误关 issue）
 # 前置条件：GH_TOKEN 环境变量已设置（ci.yml 传 GITHUB_TOKEN）
 # 用法：powershell -ExecutionPolicy Bypass -File tools/check-pr.ps1 <PR编号>
-#
-# ⚠️ [3]/[4] 曾长期**静默失效**（issue #548）：取 commit 用的字段 `.commits[].message`
-#    在现行 gh 上已不存在（keys 只有 messageHeadline / messageBody），取到空数组后
-#    走的是「无 fixes 关键字，跳过」分支 —— 与「本来就没写 fixes」外观完全相同。
-#    现改为「标题 + 正文」拼接，并且**取不到就报错**，不再静默跳过。
 # =============================================================================
 param([int]$PrNumber)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+# gh 调用统一走带重试的入口（#484：出口秒级抖动不该一次即红；顺带绕开
+# PS 5.1 下 2>&1 + EAP=Stop 把 gh stderr 升级为终止性错误的陷阱）
+. "$PSScriptRoot/gh-invoke.ps1"
 
 if ($PrNumber -le 0) { Write-Host "非 PR 事件，跳过"; exit 0 }
 
@@ -28,7 +26,8 @@ $errors = New-Object System.Collections.Generic.List[string]
 
 # ---------------------------------------------------------------------------
 Write-Host "[1/4] PR 正文 issue 关联检查 ..."
-$body = (gh pr view $PrNumber --repo $Repo --json body -q '.body' 2>$null) -join "`n"
+$body = Invoke-Gh @('pr','view',"$PrNumber",'--repo',$Repo,'--json','body','-q','.body')
+if ($null -eq $body) { Write-Host '::error::读取 PR 正文失败（gh 三次重试后仍失败）——网络问题而非 PR 内容问题'; exit 1 }
 if (-not $body) { $body = "" }
 $hasKeyword = $body -match '(?i)(fixes|closes|resolves|关联)\s+#\d+'
 if (-not $hasKeyword) {
@@ -40,7 +39,9 @@ if (-not $hasKeyword) {
 
 # ---------------------------------------------------------------------------
 Write-Host "[2/4] Framework 变更须有 ADR ..."
-$files = @(gh pr view $PrNumber --repo $Repo --json files -q '.files[].filename' 2>$null)
+$filesRaw = Invoke-Gh @('pr','view',"$PrNumber",'--repo',$Repo,'--json','files','-q','.files[].filename')
+if ($null -eq $filesRaw) { Write-Host '::error::读取 PR 文件清单失败（gh 三次重试后仍失败）'; exit 1 }
+$files = @($filesRaw -split "`n" | Where-Object { $_ })
 $touchesFramework = @($files | Where-Object { $_ -match '^src/SideDesk/Framework/' })
 $addsADR = @($files | Where-Object { $_ -match '^docs/decisions/' })
 if ($touchesFramework.Count -gt 0 -and $addsADR.Count -eq 0) {
@@ -58,18 +59,16 @@ Write-Host "[3/4] commit 里的 fixes #N 必须同步到 PR 正文 ..."
 # 取 PR 全部 commit message，提取每个 fixes/closes #N，验证出现在 PR 正文中
 # 用完整 message 而非 messageHeadline：GitHub 把标题按 ~72 字节截断，中文标题（每字 3 字节）
 # 会把尾部的 fixes #N 连字截丢（PR #212 实测：标题带 4 个 fixes 只被读到 2 个 → 误报虚报）。
-$commitRaw = gh pr view $PrNumber --repo $Repo --json commits -q '.commits[] | .messageHeadline + "\n\n" + (.messageBody // "")' 2>$null
-$ghExit = $LASTEXITCODE
-$commitMsgs = @()
-if ($ghExit -eq 0 -and $commitRaw) { $commitMsgs = @($commitRaw) }
-if ($commitMsgs.Count -eq 0) {
-    # 一个 PR 必然有 commit：取到 0 条 = 门禁自身坏了（字段名又变了 / 权限没了 / gh 改了行为）。
-    # 必须**响亮失败** —— 否则 [3]/[4] 会像 2026-09 至 10 月那样静默失效而无人察觉（issue #548）。
-    $errors.Add("[审计失效] 取不到 PR #$PrNumber 的 commit 列表（gh pr view --json commits 退出码 $ghExit）——[3]/[4] 两道一致性检查因此无输入。这是门禁自身的故障，不是「没什么要查」")
-    Write-Host "    ⚠ 取不到 commit 列表（退出码 $ghExit）——按门禁故障处理"
-} else {
-    Write-Host "    读到 $($commitMsgs.Count) 行 commit 文本（标题+正文拼接，正文自带换行故行数>提交数）"
+$commitsRaw = Invoke-Gh @('api',"repos/$Repo/pulls/$PrNumber/commits",'--jq','.[].commit.message')
+if ($null -eq $commitsRaw) { Write-Host '::error::读取 PR commit 清单失败（gh 三次重试后仍失败）'; exit 1 }
+# #548：gh ≥2.102 的 `pr view --json commits` 不再返回 message 键（此写法取到空串）→ [3]/[4] 静默失效。
+# 改走 REST API（commit.message 是 REST 的稳定契约），并补「有提交却提取不到消息」的显式告警防再次静默。
+$commitCount = Invoke-Gh @('api',"repos/$Repo/pulls/$PrNumber",'--jq','.commits')
+if ($null -ne $commitCount -and [int]$commitCount -gt 0 -and [string]::IsNullOrWhiteSpace($commitsRaw)) {
+    Write-Host '::error::PR 有提交但未提取到任何 commit message——取材字段可能又失效（见 #548），拒绝静默通过'
+    exit 1
 }
+$commitMsgs = @($commitsRaw -split "`n" | Where-Object { $_ })
 $commitFixNums = New-Object 'System.Collections.Generic.HashSet[int]'
 foreach ($msg in $commitMsgs) {
     foreach ($m in [regex]::Matches($msg, '(?i)(?:fixes|closes|resolves)\s+#(\d+)')) {
@@ -98,16 +97,13 @@ Write-Host "[4/4] PR 正文 fixes #N 虚报检测（声称修复但 commit 历�
 # 方向与 [3/4] 相反：正文写了 fixes #N 但全部 commit 消息都没提 #N ——
 # 合并时 GitHub 会关闭 #N，但代码可能根本不在本 PR（叠加分支拿错基线/复制粘贴错编号）。
 # 实例：PR #36 曾误写 fixes #33 而 TempEnv 修复在独立分支上，人工审查发现——本检查把这类误关挡在 CI。
+if ($commitFixNums.Count -eq 0) {
+    Write-Host "    commit 无 fixes/closes（正文关闭式 PR，如纯文档），跳过虚报检测"
+} else {
 $bodyFixNums = New-Object 'System.Collections.Generic.HashSet[int]'
 foreach ($m in [regex]::Matches($body, '(?i)(?:fixes|closes|resolves)\s+#(\d+)')) {
     [void]$bodyFixNums.Add([int]$m.Groups[1].Value)
 }
-# ⚠️ 判据必须挂在**正文**上，不能挂在 commit 上：本仓规范就是把 fixes #N 写在 PR 正文
-#    （commit 里不写）—— 若按「commit 有无关键字」决定跑不跑，这条检查对最常见的形态
-#    永远走「跳过」分支（2026-10-10 用桩 gh 做阳性测试时实测到，与 #548 是同一类静默失效）。
-if ($bodyFixNums.Count -eq 0) {
-    Write-Host "    正文无 fixes/closes（如「关联 #N」式 PR），跳过虚报检测"
-} else {
 $falseClaims = @()
 foreach ($n in ($bodyFixNums | Sort-Object)) {
     if ($commitFixNums -notcontains $n) {

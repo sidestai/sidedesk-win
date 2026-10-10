@@ -10,10 +10,10 @@ namespace SideDesk.Controls
     // #216 便签粘贴 / 拖入图片：从 StickyNotePanel 主文件拆出的 partial，避免主类继续膨胀（ADR-0011 只减不增）
     public partial class StickyNotePanel
     {
-        /// <summary>构建便签编辑框（从主文件拆出，避免 StickyNotePanel 主类继续膨胀）：含三连击选段与 #216 图片粘贴 / 拖入接线。</summary>
-        private void BuildEditorBox()
+        /// <summary>构建便签编辑框（从主文件拆出，避免 StickyNotePanel 主类继续膨胀）：含三连击选段与 #216 图片粘贴 / 拖入接线。返回所建编辑框（非空）。</summary>
+        private TextBox BuildEditorBox()
         {
-            _contentBox = new TextBox
+            var box = new TextBox
             {
                 Text = _currentNote?.Content ?? "",
                 AcceptsReturn = true,
@@ -24,14 +24,14 @@ namespace SideDesk.Controls
                 FontSize = Framework.AppSettings.Instance.FS(14),
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent,
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                CaretBrush = (Brush)Application.Current.FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Stretch
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain").Res(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "BrushTextMain");
+            _contentBox = box;
             // 三连击选中整行（对齐浏览器 textarea 的选段习惯）
-            Framework.TripleClickSelect.Enable(_contentBox);
+            Framework.TripleClickSelect.Enable(box);
             // #216 粘贴 / 拖入图片：挂到编辑框，插入同虚拟主机的 Markdown 引用
             WireImagePasteHandlers();
+            return box;
         }
 
         /// <summary>编辑框构建后调用：挂粘贴 / 拖入图片处理，插入落在本便签目录、同源虚拟主机的 Markdown 引用。</summary>
@@ -51,10 +51,10 @@ namespace SideDesk.Controls
             try
             {
                 // 优先读真实剪贴板位图（截图工具多走此路径），回退到事件携带的 IDataObject
-                var bytes = Clipboard.GetImage() is { } src ? StickyNoteImageService.EncodePng(src)
-                            : StickyNoteImageService.ReadBitmapData(e.DataObject);
+                var bytes = Clipboard.GetImage() is { } src ? NoteImageService.EncodePng(src)
+                            : NoteImageService.ReadBitmapData(NoteImageKind.StickyNote, e.DataObject);
                 if (bytes == null) { e.CancelCommand(); return; }
-                var md = StickyNoteImageService.SaveImage(_currentNote.Id, bytes);
+                var md = NoteImageService.SaveImage(NoteImageKind.StickyNote, _currentNote.Id, bytes);
                 // 用纯文本 DataObject 替换，让默认粘贴命令在光标处插入引用（含选区替换），无需手动处理光标
                 e.DataObject = new System.Windows.DataObject(DataFormats.UnicodeText, md);
                 e.FormatToApply = DataFormats.UnicodeText;
@@ -87,14 +87,14 @@ namespace SideDesk.Controls
                         foreach (var f in files)
                         {
                             if (!IsImageFile(f)) continue;
-                            var png = StickyNoteImageService.LoadImageFileToPng(f);
-                            if (png != null) refs.Add(StickyNoteImageService.SaveImage(_currentNote.Id, png));
+                            var png = NoteImageService.LoadImageFileToPng(NoteImageKind.StickyNote, f);
+                            if (png != null) refs.Add(NoteImageService.SaveImage(NoteImageKind.StickyNote, _currentNote.Id, png));
                         }
                 }
                 else if (e.Data.GetDataPresent(DataFormats.Bitmap))
                 {
-                    var png = StickyNoteImageService.ReadBitmapData(e.Data);
-                    if (png != null) refs.Add(StickyNoteImageService.SaveImage(_currentNote.Id, png));
+                    var png = NoteImageService.ReadBitmapData(NoteImageKind.StickyNote, e.Data);
+                    if (png != null) refs.Add(NoteImageService.SaveImage(NoteImageKind.StickyNote, _currentNote.Id, png));
                 }
 
                 if (refs.Count > 0)

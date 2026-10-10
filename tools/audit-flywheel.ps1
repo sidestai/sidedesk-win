@@ -1,26 +1,20 @@
 ﻿# =============================================================================
 # audit-flywheel.ps1 — 飞轮健康审计（[FLY-5] 周期层）
 # 检查飞轮各环节的健康度，发现缺口输出报告；供 CI 周期任务或手动执行。
-# 输出：控制台报告；带 -CreateIssue 时把缺口转成 [AUDIT] issue
-#       （仅 CI 环境真建；已有 open 的 [AUDIT] issue 则追加评论，不新建，避免刷屏）
-# 退出码：0=健康 / 1=有缺口（audit.yml 那步显式 exit 0，故不阻断 workflow）
-#
-# ⚠️ `-CreateIssue` 曾被**静默忽略**很久（issue #537）：audit.yml 一直在传这个开关，
-#    而本脚本 param() 是空的、全文也没有任何建 issue 的代码 —— 于是「自动转 issue」只是
-#    日志里的一句「建议创建的 issue 清单」。现补上真实实现与显式门控。
+# 输出：控制台报告 + 建议创建的 issue 清单
+# 退出码：0=健康 / 1=有缺口（不阻断 CI，仅报告——缺口由人或定时任务转 issue）
 # =============================================================================
-param([switch]$CreateIssue)
+param(
+    # #537：weekly.yml 传 -CreateIssue，但本脚本 param() 一直没有该开关（2026-09-22 合并丢参），
+    # 传参即报「找不到参数」→ 自动建 issue 路径静默失效。补回并实现。
+    [switch]$CreateIssue
+)
 
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Repo = if ($env:GITHUB_REPOSITORY) { $env:GITHUB_REPOSITORY } else { 'gozhhu/sidedesk-win' }
-
-# 用哪个 PowerShell 起子进程：Windows 上优先 Windows PowerShell（池里部分节点没有 pwsh），
-# 其它平台（Linux/macOS 自托管 runner）回落 pwsh —— 两者对本仓库门禁脚本行为一致。
-# 原先硬编码 `powershell`，在非 Windows 上是 "not recognized as a name of a cmdlet"。
-$PSExe = if (Get-Command powershell -ErrorAction SilentlyContinue) { 'powershell' } else { 'pwsh' }
 
 $findings = New-Object System.Collections.Generic.List[string]
 $suggestions = New-Object System.Collections.Generic.List[string]
@@ -29,8 +23,8 @@ function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System
 
 # ---------------------------------------------------------------------------
 Write-Host "=== [A] 磁盘一致性（复用现有门禁） ==="
-$regResult = & $PSExe -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-registry.ps1') 2>&1
-$i18nResult = & $PSExe -ExecutionPolicy Bypass -File (Join-Path $Root 'tools/i18n/check-i18n.ps1') 2>&1
+$regResult = & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-registry.ps1') 2>&1
+$i18nResult = & powershell -ExecutionPolicy Bypass -File (Join-Path $Root 'tools\i18n\check-i18n.ps1') 2>&1
 $regErr = ($regResult | Select-String 'ERROR: (\d+)').Matches[0].Groups[1].Value
 $i18nErr = ($i18nResult | Select-String 'ERROR: (\d+)').Matches[0].Groups[1].Value
 Write-Host "    registry ERROR=$regErr / i18n ERROR=$i18nErr"
@@ -54,11 +48,16 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         $suggestions.Add("为上述 issue 打标签（P0-P3 / bug / enhancement）")
     }
 
-    # B3: 里程碑完结但无回顾 issue
-    $milestones = @(gh api repos/$Repo/milestones --jq '.[] | select(.open_issues == 0 and .state == "open") | .title' 2>$null)
+    # B3: 里程碑完结但无回顾 issue（标题前缀精确匹配，不走全文搜索——全文会误匹配提到"回顾"的其他 issue）
+    # 实现注意：PS 5.1 调 gh 会剥掉 jq 里的双引号（"open"→open→function not found），故 JSON 过滤一律走 ConvertFrom-Json
+    $msAll = @(gh api repos/$Repo/milestones 2>$null | ConvertFrom-Json)
+    $milestones = @($msAll | Where-Object { $_.open_issues -eq 0 -and $_.state -eq 'open' } | ForEach-Object { $_.title })
+    $retroTitles = @(gh issue list -R $Repo --state all --limit 200 --json title 2>$null | ConvertFrom-Json |
+        ForEach-Object { $_.title } | Where-Object { $_ -match '^回顾[:：]' })
     foreach ($ms in $milestones) {
-        $hasRetro = gh issue list -R $Repo --state all --search "回顾 $ms" --json number -q 'length' 2>$null
-        if ([int]$hasRetro -eq 0) {
+        $msPattern = [regex]::Escape($ms)
+        $hasRetro = @($retroTitles | Where-Object { $_ -match "^回顾[:：]\s*$msPattern" }).Count
+        if ($hasRetro -eq 0) {
             $findings.Add("里程碑「$ms」已完结但无回顾 issue")
             $suggestions.Add("创建回顾 issue：$ms 什么靠人肉？什么该升为门禁？")
         }
@@ -95,6 +94,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
 
     # B8: 分支生命周期（已合并未删 / 无开放 PR 挂靠的孤儿）
+    # 远端被删后本地副本仍留着是常态（ls-remote 看不见），故远端 + 本地双扫；参照系 origin/dev
     $mergedHeads = @{}
     foreach ($pr in @(gh pr list -R $Repo --state merged --json headRefName -q '.[].headRefName' 2>$null | Select-Object -First 30)) {
         $mergedHeads[$pr] = $true
@@ -103,10 +103,15 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     foreach ($pr in @(gh pr list -R $Repo --state open --json headRefName -q '.[].headRefName' 2>$null)) {
         $openHeads[$pr] = $true
     }
+    $protected = @('main', 'dev', 'public')  # public 为历史开源镜像分支（repo-to-public.yml 已回收，#418），去留归 owner（见 workflow.md 工作流生命周期节）
     $staleBranches = @(); $orphanBranches = @()
-    foreach ($br in @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })) {
-        if ($br -in @('main', 'dev', 'public')) { continue }  # public 为 repo-to-public.yml 的开源镜像源分支，不可删（见 docs/workflow.md 回收规则节）
-        if ($mergedHeads.ContainsKey($br)) { $staleBranches += $br; continue }
+    $remoteBranches = @(git ls-remote --heads origin 2>$null | ForEach-Object { ($_ -split 'refs/heads/')[1] })
+    $localBranches = @(git branch --format '%(refname:short)' 2>$null)
+    $localMerged = @(git branch --merged origin/dev --format '%(refname:short)' 2>$null)
+    foreach ($br in ($remoteBranches + $localBranches | Select-Object -Unique)) {
+        if ($br -in $protected) { continue }
+        $isMerged = $mergedHeads.ContainsKey($br) -or ($localMerged -contains $br)
+        if ($isMerged) { $staleBranches += $br; continue }
         if (-not $openHeads.ContainsKey($br)) { $orphanBranches += $br }
     }
     if ($staleBranches.Count -gt 0) {
@@ -117,12 +122,16 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
 
     # B9: 语言规范——issue/PR 标题必须中文（conventions.md 语言规范；#38 英文标题教训）
+    # 同 B3：jq 字符串字面量在 PS 5.1 下被剥引号，改 ConvertFrom-Json
     $badTitles = @()
-    foreach ($t in @(gh issue list -R $Repo --state all --limit 20 --json number,title -q '.[] | "#\(.number) \(.title)"' 2>$null)) {
+    foreach ($t in @(gh issue list -R $Repo --state all --limit 20 --json number,title 2>$null | ConvertFrom-Json |
+        ForEach-Object { "#$($_.number) $($_.title)" })) {
         if ($t -notmatch '[一-鿿]') { $badTitles += $t }
     }
     # PR 排除 bot 作者（Dependabot 自动 PR 标题英文且不可控，不在规范范围）
-    foreach ($t in @(gh pr list -R $Repo --state all --limit 20 --json number,title,author -q '.[] | select(.author.__typename != "Bot" or .author.login != "dependabot[bot]") | "PR#\(.number) \(.title)"' 2>$null)) {
+    foreach ($t in @(gh pr list -R $Repo --state all --limit 20 --json number,title,author 2>$null | ConvertFrom-Json |
+        Where-Object { $_.author.login -ne 'dependabot[bot]' } |
+        ForEach-Object { "PR#$($_.number) $($_.title)" })) {
         if ($t -notmatch '[一-鿿]') { $badTitles += $t }
     }
     if ($badTitles.Count -gt 0) {
@@ -179,7 +188,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     # 窗口取 7 天：审计每周一跑一次，每起违规正好浮出来一次；再放宽只会把同一批
     # 历史违规反复报，把其它检查项挤出报告。
     $since = (Get-Date).ToUniversalTime().AddDays(-7)
-    $redMerged = @(); $halfBaked = @(); $noCI = @()
+    $redMerged = @(); $halfBaked = @(); $noCI = @(); $billingMerged = @()
     foreach ($pr in $mergedPRs) {
       try {
         $at = [datetime]$pr.mergedAt
@@ -196,7 +205,29 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         }
         $failed = @($latest | Where-Object { $_.conclusion -in @('FAILURE', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE') })
         if ($failed.Count -gt 0) {
-            $redMerged += "#$($pr.number)（$(($failed | ForEach-Object { "$($_.name):$($_.conclusion)" }) -join '/')）"
+            # 区分「真红灯」与「计费假红」：计费故障时 job 从未启动（0 步、瞬败），
+            # 真实构建/测试失败至少执行了多个 step、耗时数十秒到数分钟。
+            # 耗时 <30s 做初筛（排队延迟可达 ~20s），再用 steps=0 确认（避免启发式误判）。
+            $envFail = @(); $realFail = @()
+            foreach ($f in $failed) {
+                $dur = ([datetime]$f.completedAt) - ([datetime]$f.startedAt)
+                if ($dur.TotalSeconds -lt 30) { $envFail += $f } else { $realFail += $f }
+            }
+            $isBilling = $false
+            if ($envFail.Count -gt 0 -and $realFail.Count -eq 0) {
+                $jobId = ([regex]::Match(($envFail[0].detailsUrl -as [string]), '/job/(\d+)')).Groups[1].Value
+                if ($jobId) {
+                    $stepCount = (gh api repos/$Repo/actions/jobs/$jobId --jq '.steps | length' 2>$null | Out-String).Trim()
+                    if ($stepCount -eq '0') { $isBilling = $true }
+                } else {
+                    $isBilling = $true  # 取不到 job ID 时按耗时启发式归类
+                }
+            }
+            if ($isBilling) {
+                $billingMerged += "#$($pr.number)（$(($envFail | ForEach-Object { $_.name }) -join '/')）"
+            } else {
+                $redMerged += "#$($pr.number)（$(($failed | ForEach-Object { "$($_.name):$($_.conclusion)" }) -join '/')）"
+            }
         }
       } catch {
         # 单条脏数据（实测：合并落库瞬间 statusCheckRollup 处于竞态中间态，字段偶发被数组包装）
@@ -206,6 +237,10 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
     # 按类聚合而不是一个 PR 一条：一次审计掉出二十条同质 finding 会把报告淹掉，
     # 而它们要的动作是同一个（改合并习惯 + 上分支保护）。
+    if ($billingMerged.Count -gt 0) {
+        $findings.Add("$($billingMerged.Count) 个 PR 因 CI 计费故障导致假红合并（$($billingMerged -join '，')）——job 从未启动（0 步/瞬败），非真实红灯；先修复计费再谈合并纪律")
+        $suggestions.Add("管理员在 GitHub Settings → Billing & plans 修复付款后重跑失败 workflow；在此之前 B11 红灯/未跑完统计含此环境性噪声")
+    }
     if ($redMerged.Count -gt 0) {
         $findings.Add("$($redMerged.Count) 个 PR 带着红灯合并（$($redMerged -join '，')）——红灯先消费（修复/重跑/记录原因），不得合并")
     }
@@ -249,6 +284,33 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         }
     }
 
+    # B13: AI 协作声明——新建 issue 正文必须写明「模型 / AI 工具」（conventions.md AI 协作声明节，2026-10-09 立）
+    #
+    # 存量豁免：只查规则生效日之后创建的 issue（搜索限定 created:>=），生效日之前的不追认——
+    # 否则上线当天三十多条历史 issue 全变 finding，真信号会被噪声淹掉。
+    # 判据是"两个字段名都在"（模型/工具，中英文冒号都收），不解析值：值写「无」也算过。
+    $aiSince = '2026-10-09'
+    $rawNew = gh issue list -R $Repo --state open --search "created:>=$aiSince" --limit 100 --json number,body 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        # 同 B11/B12：取不到数据必须报出来，不能静默跳过
+        $findings.Add("B13 取新建 issue 失败（gh issue list --search created:>= 无输出）——AI 协作声明审计本次未生效")
+    } else {
+        $newIssues = @()
+        if (-not [string]::IsNullOrWhiteSpace($rawNew)) { $newIssues = @($rawNew | ConvertFrom-Json) }
+        $noDecl = @()
+        foreach ($iss in $newIssues) {
+            $body = [string]$iss.body
+            if ($body -match '(模型|Model)\s*[:：]' -and $body -match '(工具|Tool)\s*[:：]') { continue }
+            $noDecl += "#$($iss.number)"
+        }
+        if ($noDecl.Count -gt 0) {
+            $findings.Add("$($noDecl.Count) 个新建 issue 缺「模型 / AI 工具」声明（$($noDecl -join ', ')）——issue 是缺口归因入口（conventions.md AI 协作声明节）")
+            $suggestions.Add("按模板补「## AI 协作声明」节：- 模型：… / - AI 工具：…（纯人工编写填「无」）")
+        } else {
+            Write-Host "    B13: 生效日（$aiSince）后新建的 issue 均已声明模型与 AI 工具"
+        }
+    }
+
 } else {
     Write-Host "    gh CLI 不可用，跳过 GitHub 内容检查"
 }
@@ -263,7 +325,8 @@ $rules = @(
     @{ DocRule = '新对象登记 registry'; CICheck = 'check-registry.ps1 [1-3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '文档路径引用有效'; CICheck = 'check-registry.ps1 [5]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'issue-close-on-dev-merge.yml（自检在 ci.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\issue-close-on-dev-merge.yml')) },
-    @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
+    @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = 'issue 正文声明模型与 AI 工具'; CICheck = 'audit-flywheel.ps1 B13'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {
     if (-not $r.ScriptExists) {
@@ -308,6 +371,25 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
 }
 
 # ---------------------------------------------------------------------------
+Write-Host "=== [E] 成本审计（#375） ==="
+# 判据单源：占用阈值与静态判据都写在 tools/check-cost.ps1 里，这里只负责**周期性地跑一次**。
+# 为什么不能只靠 CI 门禁：#375 的静态判据看的是「文件写对没有」，而 3.64 GB 是**跑出来的状态**。
+# #372 实测正是这样——每个 workflow 文件单看都没写错（门禁全绿），产物照样涨到超配额 7 倍。
+# 只有周期性查实际占用才拦得住这一类；两者是同一件事的两半，缺一不可。
+$costScript = Join-Path $Root 'tools\check-cost.ps1'
+if (Test-Path $costScript) {
+    $costOut = & $costScript -Api 2>&1
+    $costRc = $LASTEXITCODE
+    $costOut | ForEach-Object { Write-Host "    $_" }
+    if ($costRc -ne 0) {
+        $findings.Add("Actions 存储占用越过告警线——超额度会直接产生费用，极端情况下冻结全部作业（#372 的成因）")
+        $suggestions.Add("看明细：powershell -File tools/check-cost.ps1 -Api；回收入口：手动触发 maintenance.yml")
+    }
+} else {
+    Write-Host "    tools/check-cost.ps1 不存在，跳过（它应在 tools/ 下，见 #375）"
+}
+
+# ---------------------------------------------------------------------------
 Write-Host ''
 Write-Host '=========================================='
 Write-Host "飞轮健康审计报告"
@@ -319,40 +401,20 @@ foreach ($s in $suggestions) { Write-Host "  → $s" -ForegroundColor Cyan }
 if ($findings.Count -eq 0) { Write-Host "  ✅ 全部健康" -ForegroundColor Green }
 Write-Host "=========================================="
 
-# ---------------------------------------------------------------------------
-# [E] 缺口转 issue（仅 -CreateIssue；只有 CI 环境会真发，本地一律不发）
-# 口径刻意保守：已有 open 的 [AUDIT] issue 就追加评论，不新建（否则每周攒一个、很快刷屏）。
-# 本地验证：AUDIT_CREATE_DRY=1 只打印将要执行的动作，不触网。
-if ($CreateIssue) {
-    Write-Host ''
-    Write-Host '=== [E] 缺口转 issue ==='
-    if ($findings.Count -eq 0) {
-        Write-Host '    无缺口，无需转 issue'
+# 自动建 issue（#537）：weekly.yml 以 -CreateIssue 调用；同标题已开着则跳过（避免每周重复开单）
+if ($CreateIssue -and $findings.Count -gt 0) {
+    $title = "飞轮健康审计：$($findings.Count) 项缺口（weekly 自动）"
+    $existing = @(gh issue list --repo $Repo --state open --json title,number 2>$null | ConvertFrom-Json | Where-Object { $_.title -eq $title } | ForEach-Object { $_.number })
+    if ($existing.Count -gt 0) {
+        Write-Host ("    已有开着的审计 issue #{0}，跳过创建" -f $existing[0]) -ForegroundColor DarkGray
     } else {
-        $title = "[AUDIT] 飞轮健康审计发现 $($findings.Count) 项缺口（$(Get-Date -Format 'yyyy-MM-dd')）"
-        $bodyLines = @('由工具 tools/audit-flywheel.ps1 每周自动审计生成（workflow: audit.yml）。', '', '## 发现')
-        foreach ($f in $findings) { $bodyLines += "- $f" }
-        if ($suggestions.Count -gt 0) {
-            $bodyLines += ''
-            $bodyLines += '## 建议'
-            foreach ($s in $suggestions) { $bodyLines += "- $s" }
-        }
-        $bodyText = ($bodyLines -join "`n")
-        $existing = gh issue list -R $Repo --state open --search '[AUDIT] in:title' --json number -q '.[0].number' 2>$null
-        $action = if ($existing) { "评论到既有 issue #$existing" } else { '新建 issue' }
-        if ($env:AUDIT_CREATE_DRY -eq '1') {
-            Write-Host "    [dry-run] 将$action：$title（正文 $($bodyLines.Count) 行）"
-        } elseif ($env:GITHUB_ACTIONS -eq 'true') {
-            if ($existing) {
-                $bodyText | gh issue comment $existing -R $Repo --body-file - | Out-Null
-                Write-Host "    已把本轮发现追加到既有 issue #$existing"
-            } else {
-                $url = $bodyText | gh issue create -R $Repo --title $title --body-file - 2>&1
-                Write-Host "    已建 issue：$url"
-            }
-        } else {
-            Write-Host '    非 CI 环境 —— 不转 issue（避免本地误发外发动作；用 AUDIT_CREATE_DRY=1 可看将做什么）'
-        }
+        $bodyLines = @("weekly 自动审计发现 $($findings.Count) 项缺口。", "", "## 发现")
+        $findings | ForEach-Object { $bodyLines += "- $_" }
+        $bodyLines += @("", "## 建议")
+        $suggestions | ForEach-Object { $bodyLines += "- $_" }
+        $bodyLines += @("", "## AI 协作声明", "由 tools/audit-flywheel.ps1 -CreateIssue 脚本自动创建（未使用 AI 模型生成正文；见 docs/conventions.md 语言/声明规范）")
+        $body = $bodyLines -join "`n"
+        gh issue create --repo $Repo --title $title --body $body 2>&1 | ForEach-Object { Write-Host "    $_" }
     }
 }
 

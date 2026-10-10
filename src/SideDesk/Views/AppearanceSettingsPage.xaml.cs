@@ -36,12 +36,7 @@ public partial class AppearanceSettingsPage : UserControl
             }
         };
 
-        _viewModel.RefreshHostPanels = () =>
-        {
-            // 即时重新渲染所有主窗口的原生面板（隐藏标题 / 卡片字号 / 边框色变化都需要）
-            foreach (Window window in Application.Current.Windows)
-                if (window is MainWindow main) main.RefreshNativePanels();
-        };
+        _viewModel.RefreshHostPanels = MainWindow.RefreshAllNativePanels;
         _viewModel.ApplyNotificationStrip = () =>
         {
             foreach (Window window in Application.Current.Windows)

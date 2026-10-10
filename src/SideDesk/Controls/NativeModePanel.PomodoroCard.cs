@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -86,7 +87,7 @@ public partial class NativeModePanel
         var svc = new PomodoroModuleService(item.Pomodoro!);
         var src = new PomodoroSource(svc);
         svc.PhaseEnded += endedMode =>
-            Dispatcher.BeginInvoke(new Action(() => OnPomodoroPhaseEnded(item, endedMode)));
+            UiDispatch.Post(new Action(() => OnPomodoroPhaseEnded(item, endedMode)));
         _pomodoro[item] = (svc, src);
         return (svc, src);
     }

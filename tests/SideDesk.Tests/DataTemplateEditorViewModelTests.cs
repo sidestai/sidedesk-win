@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SideDesk.Models;
 using SideDesk.ViewModels;
 using Xunit;
+using SideDesk.Services;
 
 namespace SideDesk.Tests;
 

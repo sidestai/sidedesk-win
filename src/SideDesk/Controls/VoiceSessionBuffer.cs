@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using SideDesk.Services.Voice;
 
@@ -11,7 +12,7 @@ namespace SideDesk.Controls
     /// 本类在编排层做**接收与去重**（丢弃陈旧 revision、把 SAPI 的整句当稳定文本追加）。
     /// 两者不重复：引擎可以有多个，缓冲只有一个。</para>
     ///
-    /// <para>非线程安全：调用方须在 UI 线程使用（引擎事件已经 <c>Dispatcher.Invoke</c> 切过来）。</para>
+    /// <para>非线程安全：调用方须在 UI 线程使用（引擎事件已经 <c>UiDispatch.Send</c> 切过来）。</para>
     /// </summary>
     internal sealed class VoiceSessionBuffer
     {

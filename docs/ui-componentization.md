@@ -4,6 +4,22 @@
 
 参考实现（照抄它即可）：`src/SideDesk/Views/EnvScanWindow.xaml` + `src/SideDesk/Views/EnvScanWindow.xaml.cs` + `src/SideDesk/ViewModels/EnvScanViewModel.cs`。
 
+## UI 目录职责边界（新界面落点速查，#390）
+
+四个 UI 目录各管一类界面单元，新类型按下表判定落点：
+
+| 目录 | 定位 | 典型对象 | 判定 |
+|---|---|---|---|
+| `Views/` | 与设置/业务流程绑定的界面单元 | 设置页（`XxxSettingsPage`）、对话框（`XxxDialog`）、业务子窗口（`AddWindowDialog`、`BaiduPanWindow`） | 随某条用户流程打开/关闭的页、对话框、子窗口 |
+| `Windows/` | 宿主级独立窗口 | `MarketWindow`、`NotificationCenterWindow`、`AIChatWebWindow`（WebView2 壳） | 有独立入口（托盘/热键/市场直接唤起）、不隶属任何设置流程 |
+| `UI/` | 卡片域（数据看板子系统） | `CardCatalog`、`Yaml/Cards/*Source` 声明式卡片源 | 数据看板卡片及其数据源 |
+| `Controls/` | 挂在侧栏的可复用面板控件 | `NativeModePanel`、`SidebarPanel`、`StickyNotePanel` | 嵌入 MainWindow 侧栏的模块面板 |
+
+边界判定两条：
+
+- "业务子窗口 vs 宿主窗口"拿不准时：只能从某流程内打开 → `Views/`；有独立唤起入口 → `Windows/`。
+- 巨类（App / SettingsWindow / MainWindow）改动拆 partial 留在原处（红线 8），不另开目录。
+
 ## 分工
 
 | 层 | 职责 | 不做什么 |
@@ -145,6 +161,20 @@ XAML 侧改根元素即可：
 _dialogs.ShowDialog(new RenameDialog(title, current));   // owner 自动补
 _dialogs.ShowMessage(...);  _dialogs.Confirm(...);       // 转 ThemedMessageBox
 ```
+
+### 键盘语义（Esc / Enter，2026-10-09 成文 #473）
+
+**Esc —— 分层回退**。窗口有几个语义层，Esc 一律只退一层，退到最外层才是关闭：
+
+| 形态 | 行为 | 参照实现 |
+|---|---|---|
+| 单态对话框 | Esc = 取消关闭（`ThemedWindow.CloseOnEscape="True"`） | `TodoDialog` |
+| 预览/编辑两态 | 预览态 Esc 先回编辑，编辑态 Esc 才关闭 | 便签 `StickyNote`、记事 `DeskNotePanel` |
+| 全屏/沉浸交互 | 独立钩子全局 Esc（挂起期间吞键防漏） | `AIChatDialog`（Agent 会话） |
+
+新对话框默认挂 `CloseOnEscape="True"`（单态）；两态窗口自管分层，不吞最外层之外的键。
+
+**Enter —— 分域提交**：对话输入框 Enter = 发送（`AIChatDialog`）；表单 Enter = 确认（`ServiceDialogs`、`TodoDialog` 时间框回车提交同理）；多行文本编辑 Ctrl+Enter = 保存（便签/记事 `Ctrl+Enter` 显式保存）。**多行编辑域禁裸 Enter 提交**（会与换行冲突）。
 
 ## i18n
 

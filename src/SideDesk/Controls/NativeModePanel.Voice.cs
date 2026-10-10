@@ -5,6 +5,7 @@
 // 本文件只做搬家，不改行为；流式改造见 NativeModePanel.VoiceStream.cs。
 // 导航地图：docs/file-map.md
 // ============================================================================
+using SideDesk.Framework;
 using System;
 using System.Threading.Tasks;
 using System.Windows;
@@ -59,7 +60,7 @@ namespace SideDesk.Controls
                 // 增量识别事件：会话模式（热键/按钮/远程）逐句累计并实时推送显示；否则保留单句行为
                 _recognizer.SentenceRecognized += recognizedText =>
                 {
-                    Dispatcher.Invoke(() =>
+                    UiDispatch.Send(() =>
                     {
                         if (_voiceSession)
                         {
@@ -76,12 +77,12 @@ namespace SideDesk.Controls
 
                 // 流式快照（仅 SupportsPartialResults 的引擎触发）：未定稿尾部可回改，
                 // 水位线之前的文本不再变动。同样只写缓冲 + 置脏位。
-                _recognizer.TranscriptChanged += t => Dispatcher.Invoke(() => ApplyTranscript(t));
+                _recognizer.TranscriptChanged += t => UiDispatch.Send(() => ApplyTranscript(t));
 
                 // 收尾完成：退出录音态（圆钮复位为 Logo + "点我说话"，气泡延时收拢）
                 _recognizer.Completed += () =>
                 {
-                    Dispatcher.Invoke(() =>
+                    UiDispatch.Send(() =>
                     {
                         orb.SetRecording(false);
                         SetVoiceStatus(statusText, Framework.Lang.T("common.ready"));
@@ -173,7 +174,7 @@ namespace SideDesk.Controls
         /// 再做会阻塞 UI 线程的慢活"的场景。异常不得逃逸——后台优先级回调里抛出会打崩进程。
         /// </summary>
         private void DeferAfterPaint(Action action) =>
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, action);
+            UiDispatch.Post(action, DispatcherPriority.Background);
 
         /// <summary>停止并等待引擎收尾（SenseVoice/Whisper 冲刷尾段需等待转写；SAPI 即时返回，UI 复位由 Completed 驱动）</summary>
         private async Task StopVoiceRecognitionAsync(TextBlock statusText)

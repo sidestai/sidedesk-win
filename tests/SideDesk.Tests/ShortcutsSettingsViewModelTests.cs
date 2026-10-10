@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Windows.Input;
 using SideDesk.ViewModels;
 using Xunit;
+using SideDesk.Services;
 
 namespace SideDesk.Tests;
 

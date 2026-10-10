@@ -31,6 +31,9 @@ public sealed class PluginRowViewModel : ViewModelBase
             + (string.IsNullOrEmpty(config.Author) ? Lang.T("settings.unknownAuthor") : config.Author);
         Description = config.DisplayDescription;
         HasSettingsPage = hasSettingsPage;
+        var perms = config.Permissions ?? new List<string>();
+        HasPermissions = perms.Count > 0;
+        PermissionsLine = HasPermissions ? Lang.TF("settings.pluginPermissions", string.Join("、", perms)) : "";
         _isEnabled = isEnabled;
     }
 
@@ -54,6 +57,12 @@ public sealed class PluginRowViewModel : ViewModelBase
 
     /// <summary>是否提供 HTML 设置页（决定「设置」按钮显示与否）</summary>
     public bool HasSettingsPage { get; }
+
+    /// <summary>是否声明了权限（决定权限徽标显示与否，#438）</summary>
+    public bool HasPermissions { get; }
+
+    /// <summary>权限徽标文案（已声明权限清单；空则整行不显示）</summary>
+    public string PermissionsLine { get; }
 
     /// <summary>
     /// 启用状态：用户拨动开关时立刻写回禁用表并热重载插件（原 <c>PluginToggle_Changed</c> 的语义）。
@@ -95,6 +104,12 @@ public interface IPluginAdminSeam
     /// <summary>从禁用表移除（删除插件时顺带清理）</summary>
     void ForgetDisabled(string id);
 
+    /// <summary>
+    /// 删除插件全部数据（ADR-0032 卸载删文件语义）：per-plugin .db + 旧 JSON 数据文件。
+    /// 只在「删除插件」时调用——重装同 ID（PluginInstallPipeline）保留数据是 feature。
+    /// </summary>
+    void DeletePluginData(string id);
+
     /// <summary>删除插件目录；失败时返回错误消息供提示</summary>
     (bool Ok, string? Error) DeleteFolder(string directory);
 
@@ -103,6 +118,9 @@ public interface IPluginAdminSeam
 
     /// <summary>该插件是否提供有效的 HTML 设置页（决定卡片上的「设置」入口）</summary>
     bool HasSettingsPage(PluginConfig config);
+
+    /// <summary>窥探本地 zip 声明的权限（#438：导入前确认用；无法读取返回空集）</summary>
+    List<string> PeekZipPermissions(string path);
 }
 
 /// <summary>
@@ -111,7 +129,10 @@ public interface IPluginAdminSeam
 /// </summary>
 public sealed class PluginAdminSeam : IPluginAdminSeam
 {
-    private static Settings AppSettings => ((App)System.Windows.Application.Current).AppSettings;
+    // #334：构造注入 Settings，替代 App 壳静态定位.AppSettings 静态定位
+    private readonly Settings _settings;
+    public PluginAdminSeam(Settings settings) => _settings = settings;
+    private Settings AppSettings => _settings;
 
     public List<PluginConfig> ScanAll() => Composition.AppContainer.Resolve<PluginLoaderService>().ScanAllPluginConfigs();
 
@@ -139,6 +160,12 @@ public sealed class PluginAdminSeam : IPluginAdminSeam
         AppSettings.Save();
     }
 
+    public void DeletePluginData(string id)
+    {
+        PluginDatabaseService.DeleteDatabase(id);
+        HtmlPluginDataStore.DeleteFile(id);
+    }
+
     public (bool Ok, string? Error) DeleteFolder(string directory)
     {
         try
@@ -159,6 +186,8 @@ public sealed class PluginAdminSeam : IPluginAdminSeam
            && !string.IsNullOrEmpty(config.SettingsHtml)
            && !string.IsNullOrEmpty(config.SourceDirectory)
            && File.Exists(Path.Combine(config.SourceDirectory, config.SettingsHtml));
+
+    public List<string> PeekZipPermissions(string path) => PluginInstallPipeline.PeekPermissions(path);
 }
 
 /// <summary>
@@ -178,7 +207,7 @@ public sealed class PluginSettingsViewModel : ViewModelBase
 
     public PluginSettingsViewModel(IPluginAdminSeam? seam = null)
     {
-        _seam = seam ?? new PluginAdminSeam();
+        _seam = seam ?? new PluginAdminSeam(Composition.AppContainer.Resolve<Settings>());
 
         Plugins = new();
         RefreshCommand = new RelayCommand(Load);
@@ -230,6 +259,9 @@ public sealed class PluginSettingsViewModel : ViewModelBase
     /// <summary>删除确认框；未注入时视为已确认</summary>
     public Func<string, string, bool>? ConfirmDelete { get; set; }
 
+    /// <summary>导入权限确认框（#438）；未注入时视为已确认（与 <see cref="ConfirmDelete"/> 同口径）</summary>
+    public Func<string, string, bool>? ConfirmImport { get; set; }
+
     /// <summary>提示框（注入 <c>(title, message)</c>）</summary>
     public Action<string, string>? ShowMessage { get; set; }
 
@@ -268,11 +300,20 @@ public sealed class PluginSettingsViewModel : ViewModelBase
         EmptyText = Plugins.Count == 0 ? Lang.T("settings.pluginDirEmpty") : "";
     }
 
-    /// <summary>导入本地 zip：先选文件，用户取消则什么都不做</summary>
+    /// <summary>导入本地 zip：选文件 → 窥探声明权限并确认（#438，与市场安装同口径）→ 安装</summary>
     public void Import()
     {
         var path = PickZipFile?.Invoke();
         if (string.IsNullOrEmpty(path)) return;
+
+        // #438：本地导入此前无权限确认——先读 zip 的 plugin.json 权限，非空则与市场安装同一套确认文案
+        var perms = _seam.PeekZipPermissions(path);
+        if (perms.Count > 0)
+        {
+            var name = System.IO.Path.GetFileNameWithoutExtension(path);
+            var msg = Lang.TF("market.permissionsConfirmBody", name, string.Join("、", perms));
+            if (ConfirmImport?.Invoke(msg, Lang.T("market.permissionsConfirmTitle")) != true) return;
+        }
         _seam.InstallFromZip(path);
     }
 
@@ -287,6 +328,8 @@ public sealed class PluginSettingsViewModel : ViewModelBase
 
         _seam.Unload(row.Id);
         _seam.ForgetDisabled(row.Id);
+        // ADR-0032：卸载删文件——数据随插件目录一起消失（此前只删目录，数据残留）
+        _seam.DeletePluginData(row.Id);
 
         var directory = row.Config.SourceDirectory;
         if (!string.IsNullOrEmpty(directory))

@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace SideDesk.UI.Yaml;
 
@@ -29,5 +30,12 @@ internal static class UiTokens
     {
         var key = UiCardHost.Registries.ResourceKey("brush", semantic);
         if (key != null) el.SetResourceReference(prop, key);
+    }
+
+    /// <summary>样式语义名（<c>button.standard</c>/<c>button.primary</c>/<c>textBox.global</c>）→ Style 资源</summary>
+    public static Style? Style(string semantic)
+    {
+        var key = UiCardHost.Registries.ResourceKey("style", semantic);
+        return key == null ? null : System.Windows.Application.Current?.TryFindResource(key) as Style;
     }
 }

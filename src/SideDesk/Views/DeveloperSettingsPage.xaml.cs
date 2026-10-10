@@ -36,6 +36,7 @@ public partial class DeveloperSettingsPage : UserControl
 
         _viewModel.ShowMessage = (title, message) => ThemedMessageBox.Show(owner(), message, title);
         _viewModel.ConfirmDelete = (message, title) => ThemedMessageBox.Confirm(owner(), message, title);
+        _viewModel.ConfirmClearMemory = (message, title) => ThemedMessageBox.Confirm(owner(), message, title);   // #430 清空记忆二次确认
         _viewModel.PickKeyDraft = async () =>
         {
             var teams = await Composition.AppContainer.Resolve<TeamService>().ListTeamsAsync() ?? new List<Team>();

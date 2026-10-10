@@ -84,6 +84,9 @@
     <PackageReference Include="ChromeProtocol.Runtime" Version="2.1.1" />
     <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
     <PackageReference Include="Markdig" Version="1.4.0" />
+    <!-- Markdown 原生渲染（#349）：LaTeX → WPF 矢量（替代 KaTeX）；SVG → ImageSource（mermaid 引擎用） -->
+    <PackageReference Include="WpfMath" Version="2.1.0" />
+    <PackageReference Include="SharpVectors.Wpf" Version="1.8.6" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />   <!-- 原 4.* -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />          <!-- 原 9.*：随 TFM 对齐到 .NET 10 -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />     <!-- 原 1.* -->
@@ -122,6 +125,14 @@
     </Content>
     <!-- 数据层（#78）：提示词与调参改文件即生效，无需编译/重启 -->
     <Content Include="resources\tuning.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 模型市场随包清单（远程清单不可用时的兜底数据源） -->
+    <Content Include="resources\model-market.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Agent 工具市场随包清单（同上兜底） -->
+    <Content Include="resources\agent-tool-market.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <!-- 宿主能力注册表（ADR-0019 §1 唯一判据源）：运行期 CapabilityRegistry 与

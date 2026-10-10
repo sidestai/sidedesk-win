@@ -23,10 +23,10 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="{Binding TitleText}" FontSize="13" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding TitleText}" FontSize="{DynamicResource FontSizeNormal}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource BrushTextMain}"
                                    TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding DetailText}" FontSize="12"
+                        <TextBlock Text="{Binding DetailText}" FontSize="{DynamicResource FontSizeSmallPlus}"
                                    Foreground="{DynamicResource BrushTextSec}"
                                    TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
                     </StackPanel>
@@ -34,7 +34,7 @@
                             Click="CancelShare_Click"
                             IsEnabled="{Binding CancelEnabled}"
                             Style="{StaticResource GhostButtonStyle}"
-                            Padding="12,4" FontSize="12" VerticalAlignment="Center"/>
+                            Padding="12,4" FontSize="{DynamicResource FontSizeSmallPlus}" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -42,9 +42,9 @@
 
     <DockPanel Margin="16">
         <TextBlock DockPanel.Dock="Top" Text="{l:T settings.itemsBeingShared}"
-                   FontSize="14" FontWeight="Bold"
+                   FontSize="{DynamicResource FontSizeNormalPlus}" FontWeight="Bold"
                    Foreground="{DynamicResource BrushTextMain}" Margin="0,0,0,12"/>
-        <TextBlock DockPanel.Dock="Top" Text="{Binding StatusText}" FontSize="13"
+        <TextBlock DockPanel.Dock="Top" Text="{Binding StatusText}" FontSize="{DynamicResource FontSizeNormal}"
                    Foreground="{DynamicResource BrushTextMuted}"
                    HorizontalAlignment="Center" Margin="0,40,0,0">
             <TextBlock.Style>

@@ -58,7 +58,7 @@ public class ModuleAuthorizationTests : IDisposable
         Assert.Equal(ModuleAuthorizationStore.ModuleGrant.Granted, g!.Status);
         // 二次种子不覆盖已有决定
         ModuleAuthorizationStore.EnsureSeeded("pomodoro", new[] { "http.*" });
-        Assert.Contains("timer.*", ModuleAuthorizationStore.Get("pomodoro").GrantedFamilies);
-        Assert.DoesNotContain("http.*", ModuleAuthorizationStore.Get("pomodoro").GrantedFamilies);
+        Assert.Contains("timer.*", ModuleAuthorizationStore.Get("pomodoro")!.GrantedFamilies);
+        Assert.DoesNotContain("http.*", ModuleAuthorizationStore.Get("pomodoro")!.GrantedFamilies);
     }
 }

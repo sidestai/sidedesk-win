@@ -21,7 +21,7 @@ namespace SideDesk.Services.AgentGateway;
 /// 契约（事件 kind / SSE 前缀 / chat 提供商）：GatewayContract.cs 由 gateway/tools/gen-contract.ts
 /// 从 TS 侧生成，CI 校验漂移——本文件不再出现这些字符串字面量。
 /// </summary>
-public static class AgentGatewayClient
+public static partial class AgentGatewayClient
 {
     /// <summary>边车端口（tuning.json gateway.port）。**快照**而非逐次读取：HttpClient 基址与
     /// spawn 参数必须永远是同一个值——逐次读 Tuning 会在会话中途改配置时出现
@@ -138,7 +138,7 @@ public static class AgentGatewayClient
         System.Collections.Generic.Dictionary<string, string>? env = null;
         if (provider != null)
         {
-            var key = Models.AIConfigManager.GetApiKeyFor(provider);
+            var key = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(provider);
             if (!string.IsNullOrEmpty(key)) env = BuildProviderEnv(provider, key);
             else Framework.RuntimeLog.Info("[AgentGateway] provider " + provider + " has no local key, dispatch without env");
         }
@@ -146,14 +146,14 @@ public static class AgentGatewayClient
         // chat 路径：用语音面板当前选中的模型（#71）；显式 [provider] 令牌优先。
         // 内置模型只传 provider+key（模型/基址以网关提供商表为准，避免宿主预设过期值覆盖）；
         // 自定义模型（Region=custom）传 baseUrl+model（网关对未知 provider 凭这两项放行）。
-        var cfg = Models.AIConfigManager.GetConfig();
+        var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
         var chatProvider = provider ?? cfg.SelectedModelId ?? "deepseek";
-        var chatKey = Models.AIConfigManager.GetApiKeyFor(chatProvider);
+        var chatKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(chatProvider);
         System.Collections.Generic.Dictionary<string, object?>? chat = null;
         if (!string.IsNullOrEmpty(chatKey))
         {
             chat = new System.Collections.Generic.Dictionary<string, object?> { ["provider"] = chatProvider, ["apiKey"] = chatKey };
-            var def = Models.AIConfigManager.SupportedModels.Find(m => m.Id == chatProvider);
+            var def = Composition.AppContainer.Resolve<AIConfigService>().SupportedModels.Find(m => m.Id == chatProvider);
             var isCustom = def != null && (def.Region == "custom" || chatProvider.StartsWith("custom", StringComparison.OrdinalIgnoreCase));
             if (isCustom && def != null)
             {
@@ -162,6 +162,29 @@ public static class AgentGatewayClient
             }
         }
         return (task, env, chat);
+    }
+
+    /// <summary>最近一次 /dispatch 的分类来源摘要（#432 诊断面）：如 "jev(conf=0.82,jev)"。</summary>
+    public static string? LastClassify { get; private set; }
+
+    /// <summary>最近一次 /dispatch 实际入段的键清单（逗号分隔，#432 诊断面）。</summary>
+    public static string? LastSections { get; private set; }
+
+    /// <summary>网关 LLM 调用观测（#432）：GET /llm-calls?n= → 原始 JSON（含提供商/用量/延迟）。
+    /// 仅做客户端封装，UI 呈现留待诊断页（issue 明示「至少先接进 C# 客户端」）。</summary>
+    public static async Task<string?> FetchLlmCallsAsync(int n = 20, CancellationToken ct = default)
+    {
+        try
+        {
+            using var resp = await Http.GetAsync($"/llm-calls?n={n}", ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("AgentGateway", $"[#432] 拉取 llm-calls 失败: {ex.Message}");
+            return null;
+        }
     }
 
     private static async Task<bool> HealthAsync(int timeoutMs = 600)
@@ -202,6 +225,12 @@ public static class AgentGatewayClient
             };
             // 数据层目录注入（#78）：边车与宿主读同一份 prompts/tuning.json，两侧参数保持一致
             psi.Environment["SD_RESOURCES_DIR"] = Framework.Tuning.ResourcesDir;
+            // 分类链顶两级端点（#433）：此前仅边车进程环境变量可达，宿主从不注入——分类链 ①②级对终端用户实际不可用。
+            // tuning.json 配置（热改），空值不注入=维持现状；注入后边车 jev.ts/openjev.ts 自行启用。
+            var jev = Framework.Tuning.String("classify", "jevEndpoints.jev", "");
+            if (!string.IsNullOrWhiteSpace(jev)) psi.Environment["JEV_ENDPOINT"] = jev;
+            var openjev = Framework.Tuning.String("classify", "jevEndpoints.openjev", "");
+            if (!string.IsNullOrWhiteSpace(openjev)) psi.Environment["OPENJEV_ENDPOINT"] = openjev;
             // 双保险之一：kill-on-close 作业兜底（宿主崩溃/被杀时内核回收边车及其子进程）；
             // 之二是 OnExit 的显式 Shutdown
             _sidecar = Process.Start(psi) ?? throw new InvalidOperationException("node 进程启动失败");
@@ -294,6 +323,17 @@ public static class AgentGatewayClient
                         d.GetProperty("agentId").GetString() ?? "",
                         d.GetProperty("displayName").GetString() ?? "",
                         d.GetProperty("channelKind").GetString() ?? "");
+                // #432：classify/sections 此前被整体丢弃（与 #69 可观测意图脱节）——留存供诊断面消费并入日志
+                if (root.TryGetProperty("classify", out var cls) && cls.ValueKind == JsonValueKind.Object)
+                {
+                    var src = cls.TryGetProperty("source", out var sv) ? sv.GetString() ?? "?" : "?";
+                    var conf = cls.TryGetProperty("confidence", out var cv) && cv.TryGetDouble(out var cd) ? cd.ToString("0.00") : "?";
+                    var gated = cls.TryGetProperty("jevGated", out var gv) && gv.ValueKind == JsonValueKind.True;
+                    LastClassify = $"{src}(conf={conf}{(gated ? ",jev" : "")})";
+                }
+                if (root.TryGetProperty("sections", out var secs) && secs.ValueKind == JsonValueKind.Array)
+                    LastSections = string.Join(",", secs.EnumerateArray().Select(x => x.GetString()));
+                Framework.RuntimeLog.Info("AgentGateway", $"dispatch: mode={mode} classify={LastClassify ?? "-"} sections=[{LastSections ?? ""}]");
             }
             // 普通听写（#80 三分类）：不订阅、不通知——宿主拿到 "paste" 后照常粘贴/复制
             if (mode == "paste") return "paste";
@@ -307,7 +347,7 @@ public static class AgentGatewayClient
                 // chat：路由到本地选中的模型（#71 选择器）
                 var chatProviderId = chatCfg != null && chatCfg.TryGetValue("provider", out var pv) && pv is string ps && ps.Length > 0
                     ? ps : "deepseek";
-                var chatModelName = Models.AIConfigManager.SupportedModels
+                var chatModelName = Composition.AppContainer.Resolve<AIConfigService>().SupportedModels
                     .Find(x => x.Id == chatProviderId)?.Name ?? chatProviderId;
                 Notify(Framework.Lang.TF("agent.task.routed", chatModelName, "CHAT"), "route");
             }
@@ -318,6 +358,7 @@ public static class AgentGatewayClient
 
             // SSE 订阅：帧前缀与事件 kind 名单都来自 GatewayContract（TS 侧生成，ADR-0013）
             AgentEvent? terminal = null;   // 终态记账（ADR-0018 缺口②/§7）
+            string? endPayload = null;     // 终帧 event:end 的 result JSON（chat 答案全文，#431）
             using var sse = await Http.GetAsync($"/jobs/{jobId}", HttpCompletionOption.ResponseHeadersRead, ct);
             using var stream = await sse.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -333,6 +374,7 @@ public static class AgentGatewayClient
                 {
                     var e = JsonDocument.Parse(payload).RootElement;
                     var kind = e.TryGetProperty("kind", out var k) ? k.GetString() : null;
+                    if (kind == null) endPayload = payload;   // 终帧 result 无 kind（#431：此前被丢弃）
                     if (kind != null && GatewayContract.AgentEventKinds.Contains(kind))
                         ev = new AgentEvent(kind,
                             e.TryGetProperty("arg", out var a) ? a.GetString() : null,
@@ -342,8 +384,23 @@ public static class AgentGatewayClient
                 catch { /* 非事件行忽略 */ }
                 if (ev == null) continue;
                 onEvent?.Invoke(ev);
-                NotifyEvent(ev);
+                NotifyEvent(ev, jobId);
                 if (ev.Kind is "done" or "failed" or "cancelled") terminal = ev;
+            }
+
+            // chat 答案可见面（#431）：语音提问经分类链走 LLM 后，答案全文在终帧 result——
+            // 此前只报「任务完成 (Xs)」，用户永远看不到答案。此处接进通知正文（截长防刷屏）。
+            if (terminal?.Kind == "done" && mode == "chat" && endPayload != null)
+            {
+                try
+                {
+                    var r = JsonDocument.Parse(endPayload).RootElement;
+                    if (r.TryGetProperty("ok", out var okEl) && okEl.GetBoolean()
+                        && r.TryGetProperty("result", out var ansEl) && ansEl.GetString() is { Length: > 0 } answer)
+                        NotifyBody(Framework.Lang.T("agent.chatAnswerTitle"),
+                            answer.Length > 300 ? answer[..300] + "…" : answer);
+                }
+                catch { } // 静默: 终帧非预期形状时答案缺位但不影响任务记账（done 通知已发，同 Notify 容错口径）
             }
 
             // 终态记账（ADR-0018 缺口②/§7 收口）：未达终态 = 边车半路死亡/流被掐 ——
@@ -382,15 +439,16 @@ public static class AgentGatewayClient
     };
 
     /// <summary>事件 → 人话通知：routed/started 简报；thinking/tool 折叠为进度更新（GroupId 复用同一条）；done/failed/cancelled 终态。</summary>
-    private static void NotifyEvent(AgentEvent ev)
+    private static void NotifyEvent(AgentEvent ev, string jobId)
     {
         switch (ev.Kind)
         {
+            // 运行期通知（started/tool）挂「取消任务」按钮（#435）：点击 → 宿主 DELETE /jobs/:id → 边车杀通道
             case "started":
-                Notify(Framework.Lang.T("agent.task.started"), "task");
+                Notify(Framework.Lang.T("agent.task.started"), "task", jobId);
                 break;
             case "tool":
-                Notify(Framework.Lang.TF("agent.task.tool", ev.Arg ?? ""), "task");
+                Notify(Framework.Lang.TF("agent.task.tool", ev.Arg ?? ""), "task", jobId);
                 break;
             case "thinking":
                 // 文本块只在无更具体信息时有价值：v1 折叠不弹（避免刷屏），进 onEvent 由调用方决定展示
@@ -437,7 +495,7 @@ public static class AgentGatewayClient
         catch { /* 通知层异常不影响任务执行 */ }
     }
 
-    private static void Notify(string title, string? groupId)
+    private static void Notify(string title, string? groupId, string? cancelJobId = null)
     {
         try
         {
@@ -446,8 +504,48 @@ public static class AgentGatewayClient
                 Title = title,
                 GroupId = groupId,
                 Timeout = groupId == null ? 8 : 15,
+                Buttons = cancelJobId == null ? null : new System.Collections.Generic.List<Models.NotificationAction>
+                {
+                    new()
+                    {
+                        Type = "cancel_job",
+                        Label = Framework.Lang.T("agent.task.cancel"),
+                        Payload = new System.Collections.Generic.Dictionary<string, object> { ["jobId"] = cancelJobId },
+                    },
+                },
             });
         }
         catch { /* 通知层异常不影响任务执行 */ }
+    }
+
+    /// <summary>带正文通知（chat 答案可见面，#431）：Title+Body 双行，Timeout 同 route/task 档。</summary>
+    private static void NotifyBody(string title, string body)
+    {
+        try
+        {
+            Composition.AppContainer.Resolve<NotificationService>().Enqueue(new Models.NotificationPayload
+            {
+                Title = title,
+                Body = body,
+                Timeout = 15,
+            });
+        }
+        catch { } // 静默: 通知层异常不影响任务执行（与 Notify 同款容错，#431）
+    }
+
+    /// <summary>取消一次性任务（#435）：DELETE /jobs/:id → 边车中止通道子进程并推 cancelled 终帧。</summary>
+    public static async Task<bool> CancelAsync(string jobId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(jobId)) return false;
+        try
+        {
+            using var resp = await Http.DeleteAsync($"/jobs/{jobId}", ct).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("AgentGateway", $"[#435] 取消任务失败: {ex.Message}");
+            return false;
+        }
     }
 }

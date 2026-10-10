@@ -1,22 +1,27 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using SideDesk.Models;
+using SideDesk.Services;
 
 namespace SideDesk.Controls;
 
 /// <summary>
 /// 语音面板模型选择器（#71）：按住说话按钮上方的一行"当前模型"，点击向上弹出选择器——
 /// 两段式（#119 用户反馈整改）：已配置模型扁平列出（内置+自定义合并、当前选中必在内）/ 分割线 / "添加自定义模型"。
-/// 选中即持久化（AIConfigManager.SelectModel），chat 路径按选中模型下发。
+/// 选中即持久化（Composition.AppContainer.Resolve<AIConfigService>().SelectModel），chat 路径按选中模型下发。
 /// 主题（#80 用户反馈修复）：Popup 内容**不在视觉树上**——前景继承断链（文字落系统默认黑，
 /// 深色主题下看不清）且静态取色不随主题切换。故所有颜色一律 SetResourceReference（动态资源引用），
 /// 文本元素显式挂主题前景，不依赖继承。
+/// #507 模型级对齐：自定义**网关**条目（Region=custom，如 KTH 生产机网关）展开为模型级子列表——
+/// 列表源 GET {base}/models（GatewayModelCatalogService），先渲染缓存再后台刷新，失败回落缓存不阻塞 UI；
+/// 顶部行与子列表选中均显示具体模型 ID（CustomModelId 语义贯通全部 chat 路径）。
 /// </summary>
 public static class VoiceModelPicker
 {
@@ -30,7 +35,7 @@ public static class VoiceModelPicker
         var text = new TextBlock
         {
             Text = CurrentModelLabel(),
-            FontSize = 10,
+            FontSize = Services.ThemeTokens.FontSize(10),
             Opacity = 0.9,
             TextAlignment = TextAlignment.Center,
         };
@@ -52,17 +57,32 @@ public static class VoiceModelPicker
         return row;
     }
 
-    /// <summary>当前选中模型的展示（#81：去掉"模型："前缀，直接 logo+简写，如 🐋 DS 4.1 FLASH）。</summary>
+    /// <summary>当前选中模型的展示（#81：去掉"模型："前缀直接简写；#507：网关选中时带具体模型 ID）。</summary>
     internal static string CurrentModelLabel()
     {
-        var cfg = AIConfigManager.GetConfig();
-        var model = AIConfigManager.SupportedModels.Find(m => m.Id == cfg.SelectedModelId);
-        if (model != null) return ModelDisplay.Display(model);
-        var name = AIConfigManager.GetCustomModels().FirstOrDefault()?.Name;
+        var ai = Composition.AppContainer.Resolve<AIConfigService>();
+        var cfg = ai.GetConfig();
+        var model = ai.SupportedModels.Find(m => m.Id == cfg.SelectedModelId);
+        if (model != null)
+        {
+            // 网关条目：厂商简写 + 具体模型（如 GLM · glm-5.3-flash；未知模型 ID 原样展示）
+            if (IsGateway(model))
+            {
+                var mid = ai.GetEffectiveModelId(model);
+                var shortName = ModelDisplay.Display(model);
+                return string.IsNullOrEmpty(mid) ? shortName : shortName + " · " + mid;
+            }
+            return ModelDisplay.Display(model);
+        }
+        var name = ai.GetCustomModels().FirstOrDefault()?.Name;
         return string.IsNullOrEmpty(name)
             ? Framework.Lang.T("voice.model.none")
             : name!;
     }
+
+    /// <summary>是否网关型自定义条目（#507：可拉取 GET /models 展开模型级列表）。</summary>
+    internal static bool IsGateway(AIModelInfo model) =>
+        model.Region == "custom" && !string.IsNullOrWhiteSpace(model.ApiBaseUrl) && model.Id != "custom";
 
     private static void RefreshCurrentLabel()
     {
@@ -98,7 +118,8 @@ public static class VoiceModelPicker
         _popup.IsOpen = true;
     }
 
-    /// <summary>构建两段式面板（#119）：已配置模型扁平列出 / 分割线 / 添加自定义模型。</summary>
+    /// <summary>构建两段式面板（#119）：已配置模型扁平列出 / 分割线 / 添加自定义模型。
+    /// #507：网关条目展开为模型级子列表（缓存先渲染 + 异步刷新）。</summary>
     internal static StackPanel BuildPanel(TextBlock label, Action? onChanged, Action close)
     {
         var panel = new StackPanel { Orientation = Orientation.Vertical, MinWidth = 220 };
@@ -108,7 +129,12 @@ public static class VoiceModelPicker
         if (configured.Count == 0)
             panel.Children.Add(HintText("voice.model.none"));
         foreach (var m in configured)
-            panel.Children.Add(ModelRow(m, label, onChanged, close, deletable: m.Region == "custom"));
+        {
+            if (IsGateway(m))
+                panel.Children.Add(GatewaySection(m, label, onChanged, close));
+            else
+                panel.Children.Add(ModelRow(m, label, onChanged, close, deletable: m.Region == "custom"));
+        }
 
         // ② 分割线
         var sep = new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6) };
@@ -119,19 +145,18 @@ public static class VoiceModelPicker
         var add = new Button
         {
             Content = Framework.Lang.T("voice.model.addCustom"),
-            Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
             Margin = new Thickness(0, 6, 0, 0),
             Padding = new Thickness(10, 5, 10, 5),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Cursor = Cursors.Hand,
-        };
+        }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
         add.Click += (_, _) =>
         {
             close();
             var dlg = new Views.AddCustomModelDialog { Owner = Application.Current.MainWindow };
             if (dlg.ShowDialog() == true && dlg.Saved != null)
             {
-                AIConfigManager.SelectModel(dlg.Saved.Id);
+                Composition.AppContainer.Resolve<AIConfigService>().SelectModel(dlg.Saved.Id);
                 label.Text = CurrentModelLabel();
                 onChanged?.Invoke();
             }
@@ -147,16 +172,133 @@ public static class VoiceModelPicker
     /// </summary>
     internal static List<AIModelInfo> ConfiguredListForPicker()
     {
-        var list = AIConfigManager.GetConfiguredModels();
-        var sel = AIConfigManager.GetSelectedModel();
+        var list = Composition.AppContainer.Resolve<AIConfigService>().GetConfiguredModels();
+        var sel = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
         if (sel != null && list.All(m => m.Id != sel.Id))
             list.Insert(0, sel);
         return list;
     }
 
+    /// <summary>
+    /// 网关条目的模型级子列表（#507）：标题行（网关名 + 删除）+ 具体模型行。
+    /// 列表源：缓存先渲染（打开瞬间可见），再异步拉 GET {base}/models 刷新——
+    /// 拉取中显示加载提示；失败保留缓存内容（无缓存则显示获取失败提示），不弹错不阻塞。
+    /// </summary>
+    private static FrameworkElement GatewaySection(AIModelInfo gateway, TextBlock label, Action? onChanged, Action close)
+    {
+        var ai = Composition.AppContainer.Resolve<AIConfigService>();
+        var apiKey = ai.GetApiKeyFor(gateway.Id);
+
+        var section = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 2, 0, 2) };
+
+        // 标题行：网关名（不可选中，只作分组）+ 删除按钮
+        var header = new DockPanel { LastChildFill = true };
+        var del = new Button
+        {
+            Content = "✕",
+            Padding = new Thickness(4, 0, 4, 0),
+            Opacity = 0.6,
+            Cursor = Cursors.Hand,
+            ToolTip = Framework.Lang.T("common.delete"),
+        }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
+        del.Click += (_, e) =>
+        {
+            e.Handled = true;
+            ai.RemoveCustomModel(gateway.Id);
+            label.Text = CurrentModelLabel();
+            onChanged?.Invoke();
+            close();
+        };
+        DockPanel.SetDock(del, Dock.Right);
+        header.Children.Add(del);
+
+        var headerText = new TextBlock
+        {
+            Text = ModelDisplay.Short(gateway),
+            FontSize = Services.ThemeTokens.FontSize(10),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(2, 0, 0, 0),
+        };
+        headerText.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
+        header.Children.Add(headerText);
+        section.Children.Add(header);
+
+        // 模型列表容器：先渲染缓存
+        var listHost = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(10, 0, 0, 0) };
+        FillGatewayModels(listHost, GatewayModelCatalogService.LoadCached(gateway.Id), gateway, label, onChanged, close);
+        if (listHost.Children.Count == 0)
+            listHost.Children.Add(HintText("voice.model.gatewayLoading"));
+        section.Children.Add(listHost);
+
+        // 异步刷新（不阻塞 UI；popup 可能已关，刷新只改内存容器，无碍）
+        _ = RefreshGatewayModelsAsync(gateway, apiKey, listHost, label, onChanged, close);
+        return section;
+    }
+
+    /// <summary>拉取网关模型并重建列表容器（失败时保留缓存内容；无缓存时显示失败提示）。</summary>
+    private static async Task RefreshGatewayModelsAsync(AIModelInfo gateway, string apiKey, StackPanel listHost, TextBlock label, Action? onChanged, Action close)
+    {
+        var catalog = new GatewayModelCatalogService();
+        var entries = await catalog.FetchAsync(gateway, apiKey).ConfigureAwait(true);
+
+        // 拉取结果为空：失败语义——保留缓存内容；连缓存也没有则提示获取失败
+        if (entries.Count == 0)
+        {
+            if (GatewayModelCatalogService.LoadCached(gateway.Id).Count == 0 && listHost.Children.Count > 0)
+            {
+                // 只在容器里还是「加载中」占位时替换为失败提示
+                if (listHost.Children[0] is TextBlock tb && tb.Text == Framework.Lang.T("voice.model.gatewayLoading"))
+                {
+                    listHost.Children.Clear();
+                    listHost.Children.Add(HintText("voice.model.gatewayStale"));
+                }
+            }
+            return;
+        }
+
+        listHost.Children.Clear();
+        FillGatewayModels(listHost, entries, gateway, label, onChanged, close);
+    }
+
+    /// <summary>把模型清单渲染为选择行（选中态按 CustomModelId 对齐）。</summary>
+    private static void FillGatewayModels(StackPanel host, List<GatewayModelEntry> entries, AIModelInfo gateway, TextBlock label, Action? onChanged, Action close)
+    {
+        var ai = Composition.AppContainer.Resolve<AIConfigService>();
+        var effective = ai.GetEffectiveModelId(gateway);
+        var isCurrentGateway = ai.GetConfig().SelectedModelId == gateway.Id;
+        foreach (var entry in entries)
+        {
+            var selected = isCurrentGateway && entry.ModelId == effective;
+            var row = new Border
+            {
+                Padding = new Thickness(6, 3, 6, 3),
+                Cursor = Cursors.Hand,
+                CornerRadius = Services.ThemeTokens.Radius(4),
+                Background = Brushes.Transparent,
+                Child = new TextBlock
+                {
+                    Text = (selected ? "✓ " : "　") + entry.DisplayName,
+                    FontSize = Services.ThemeTokens.FontSize(11),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                },
+            };
+            if (row.Child is TextBlock t)
+                t.SetResourceReference(TextBlock.ForegroundProperty, selected ? "BrushAccent" : "BrushTextMain");
+            row.MouseLeftButtonUp += (_, _) =>
+            {
+                ai.SelectCustomModel(gateway, entry.ModelId);
+                label.Text = CurrentModelLabel();
+                onChanged?.Invoke();
+                close();
+            };
+            host.Children.Add(row);
+        }
+    }
+
     private static FrameworkElement ModelRow(AIModelInfo model, TextBlock label, Action? onChanged, Action close, bool deletable)
     {
-        var selected = AIConfigManager.GetConfig().SelectedModelId == model.Id;
+        var selected = Composition.AppContainer.Resolve<AIConfigService>().GetConfig().SelectedModelId == model.Id;
         var grid = new DockPanel { LastChildFill = true };
 
         if (deletable)
@@ -164,16 +306,15 @@ public static class VoiceModelPicker
             var del = new Button
             {
                 Content = "✕",
-                Style = (Style)Application.Current.FindResource("GhostButtonStyle"),
                 Padding = new Thickness(4, 0, 4, 0),
                 Opacity = 0.6,
                 Cursor = Cursors.Hand,
                 ToolTip = Framework.Lang.T("common.delete"),
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             del.Click += (_, e) =>
             {
                 e.Handled = true;
-                AIConfigManager.RemoveCustomModel(model.Id);
+                Composition.AppContainer.Resolve<AIConfigService>().RemoveCustomModel(model.Id);
                 label.Text = CurrentModelLabel();
                 onChanged?.Invoke();
                 close();
@@ -186,7 +327,7 @@ public static class VoiceModelPicker
         var name = new TextBlock
         {
             Text = (selected ? "✓ " : "　") + ModelDisplay.Short(model),
-            FontSize = 12,
+            FontSize = Services.ThemeTokens.FontSize(12),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -215,7 +356,7 @@ public static class VoiceModelPicker
         };
         row.MouseLeftButtonUp += (_, _) =>
         {
-            AIConfigManager.SelectModel(model.Id);
+            Composition.AppContainer.Resolve<AIConfigService>().SelectModel(model.Id);
             label.Text = CurrentModelLabel();
             onChanged?.Invoke();
             close();
@@ -228,7 +369,7 @@ public static class VoiceModelPicker
         var t = new TextBlock
         {
             Text = Framework.Lang.T(key),
-            FontSize = 10,
+            FontSize = Services.ThemeTokens.FontSize(10),
             Opacity = 0.55,
             Margin = new Thickness(6, 2, 6, 2),
             TextWrapping = TextWrapping.Wrap,

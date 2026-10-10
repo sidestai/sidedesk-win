@@ -87,28 +87,13 @@ public partial class NativeModePanel
             RenderPanels();
         };
         cardMenu.Items.Add(resetMi);
-        var deleteMi = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteCountdown") };
+        var deleteMi = new MenuItem { Header = Framework.Lang.T("common.delete") };
         deleteMi.Click += (_, _) => DeleteCountdown(cd, item);
         cardMenu.Items.Add(deleteMi);
+        // ― + 卡片视觉快捷（#470 统一形状）：卡片设置/删除卡片归标题栏模块菜单
         cardMenu.Items.Add(new Separator());
-        cardMenu.Items.Add(BuildSettingsMenuItem(item, Framework.Lang.T("nativePanel.countdown")));
-        var cardHideMi = new MenuItem
-        {
-            Header = Framework.Lang.T("common.hideModuleFrame"),
-            IsCheckable = true,
-            IsChecked = item.HideFrame
-        };
-        cardHideMi.Click += (_, _) =>
-        {
-            item.HideFrame = cardHideMi.IsChecked;
-            CardCtx.ConfigManager?.Save();
-            RenderPanels();
-        };
-        cardMenu.Items.Add(cardHideMi);
+        cardMenu.Items.Add(BuildHideFrameMenuItem(item));
         cardMenu.Items.Add(BuildPinMenuItem(item));
-        var cardDelModuleMi = new MenuItem { Header = Framework.Lang.T("nativePanel.deleteModule") };
-        cardDelModuleMi.Click += (_, _) => RemovePanel(item);
-        cardMenu.Items.Add(cardDelModuleMi);
         row.Card.ContextMenu = cardMenu;
 
         // 运行中：启动每秒刷新（控件卸载时自动停）

@@ -44,9 +44,11 @@ public sealed class BrowserExtensionService
 
     private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
+    private readonly Models.ProgramRegistryManager _programRegistry;
     private bool _isWorking;
 
-    internal BrowserExtensionService() { }
+    // #334：构造注入 ProgramRegistryManager，替代 App 壳静态定位.ProgramRegistry 静态定位
+    internal BrowserExtensionService(Models.ProgramRegistryManager programRegistry) => _programRegistry = programRegistry;
 
     // ==================== 公共 API ====================
 
@@ -345,8 +347,7 @@ public sealed class BrowserExtensionService
         // 2. ProgramRegistry 中登记的浏览器
         try
         {
-            var app = (App)System.Windows.Application.Current;
-            foreach (var browser in app.ProgramRegistry.Browsers)
+            foreach (var browser in _programRegistry.Browsers)
             {
                 if (string.IsNullOrEmpty(browser.ExePath)) continue;
                 var vendorKey = GetRegistryVendorPath(browser.ExePath);
@@ -392,8 +393,7 @@ public sealed class BrowserExtensionService
         // 2. ProgramRegistry 中登记的浏览器
         try
         {
-            var app = (App)System.Windows.Application.Current;
-            foreach (var browser in app.ProgramRegistry.Browsers)
+            foreach (var browser in _programRegistry.Browsers)
                 TryRemove(GetRegistryVendorPath(browser.ExePath ?? ""));
         }
         catch { }

@@ -15,9 +15,15 @@ namespace SideDesk.Services
 {
     /// <summary>
     /// 高级项（扩展）动作执行引擎：解析 QuickItem.AdvancedConfigJson 后按 ActionType 分派执行。
+    /// UI 交互（搜索输入框/气泡通知）经静态回调注入（由 AppBootstrap.WireUiCallbacks 装配）。
     /// </summary>
-    public static class AdvancedActionService
+    public static partial class AdvancedActionService
     {
+        /// <summary>搜索关键词输入框回调；返回 null 表示取消</summary>
+        public static Func<Task<string?>>? ShowSearchInput { get; set; }
+
+        /// <summary>气泡通知回调：(text)</summary>
+        public static Action<string>? ShowBubble { get; set; }
         /// <summary>执行高级项动作（须在 UI 线程或内部自行切回 UI 线程）</summary>
         public static async Task ExecuteAsync(QuickItem item)
         {
@@ -120,7 +126,7 @@ namespace SideDesk.Services
                 }
                 else if (cfg.ProfileId.StartsWith("legacy:", StringComparison.Ordinal))
                 {
-                    var entry = BrowserProfileManager.GetProfileById(cfg.ProfileId.Substring("legacy:".Length));
+                    var entry = Composition.AppContainer.Resolve<BrowserProfileService>().GetProfileById(cfg.ProfileId.Substring("legacy:".Length));
                     userDataDir = entry?.UserDataDir;
                 }
             }
@@ -507,86 +513,25 @@ namespace SideDesk.Services
         /// <summary>搜索关键词输入小窗；取消返回 null</summary>
         private static Task<string?> ShowSearchInputDialog()
         {
-            var tcs = new TaskCompletionSource<string?>();
-
-            var win = new Window
+            if (ShowSearchInput == null)
             {
-                Title = Framework.Lang.T("common.search"),
-                Width = 380,
-                SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false,
-                Background = (System.Windows.Media.Brush)Application.Current.FindResource("BrushDialogBG"),
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain")
-            };
-            win.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(win);
-
-            var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
-            panel.Children.Add(new Emoji.Wpf.TextBlock
-            {
-                Text = Framework.Lang.T("advanced.searchInputPrompt"),
-                FontWeight = FontWeights.Bold,
-                FontSize = (double)Application.Current.FindResource("FontSizeSubtitle"),
-                Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("BrushTextMain"),
-                Margin = new Thickness(0, 0, 0, 12)
-            });
-            var inputBox = new System.Windows.Controls.TextBox
-            {
-                Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
-            };
-            panel.Children.Add(inputBox);
-
-            var btnRow = new System.Windows.Controls.StackPanel
-            {
-                Orientation = System.Windows.Controls.Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 14, 0, 0)
-            };
-            var okBtn = new System.Windows.Controls.Button
-            {
-                Content = Framework.Lang.T("common.ok"),
-                Width = 75,
-                Margin = new Thickness(0, 0, 10, 0),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
-            };
-            var cancelBtn = new System.Windows.Controls.Button
-            {
-                Content = Framework.Lang.T("common.cancel"),
-                Width = 75,
-                Style = (Style)Application.Current.FindResource("StandardButtonStyle")
-            };
-            okBtn.Click += (s, e) => { tcs.TrySetResult(inputBox.Text.Trim()); win.Close(); };
-            cancelBtn.Click += (s, e) => { tcs.TrySetResult(null); win.Close(); };
-            btnRow.Children.Add(okBtn);
-            btnRow.Children.Add(cancelBtn);
-            panel.Children.Add(btnRow);
-
-            win.Content = panel;
-            win.Loaded += (s, e) => inputBox.Focus();
-            win.Closed += (s, e) => tcs.TrySetResult(null);
-            win.Show();
-            inputBox.KeyDown += (s, e) =>
-            {
-                if (e.Key == Key.Enter) { tcs.TrySetResult(inputBox.Text.Trim()); win.Close(); }
-            };
-
-            return tcs.Task;
+                Framework.RuntimeLog.Warn("[AdvancedAction] ShowSearchInput not injected; returning null");
+                return Task.FromResult<string?>(null);
+            }
+            return ShowSearchInput();
         }
 
         // ===== 公共辅助 =====
 
-        /// <summary>气泡通知（线程安全）</summary>
+        /// <summary>气泡通知（经回调注入）</summary>
         private static void Notify(string text)
         {
-            Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            if (ShowBubble == null)
             {
-                try
-                {
-                    (Application.Current.MainWindow as MainWindow)?.ShowBubbleNotification(text);
-                }
-                catch { }
-            }));
+                Framework.RuntimeLog.Warn($"[AdvancedAction] ShowBubble not injected; message: {text}");
+                return;
+            }
+            Application.Current?.Dispatcher.BeginInvoke(new Action(() => ShowBubble(text)));
         }
     }
 }

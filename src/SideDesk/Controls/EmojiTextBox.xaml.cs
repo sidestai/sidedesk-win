@@ -62,8 +62,8 @@ namespace SideDesk.Controls
 
             _internalRtb.Background = Brushes.Transparent;
             _internalRtb.BorderThickness = new Thickness(0);
-            _internalRtb.Foreground = (Brush)FindResource("BrushTextMain");
-            _internalRtb.CaretBrush = (Brush)FindResource("BrushTextMain");
+            _internalRtb.SetResourceReference(Control.ForegroundProperty, "BrushTextMain");
+            _internalRtb.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "BrushTextMain");
             // RichTextBox 是文档控件，不支持 VerticalContentAlignment，内容默认顶部对齐。
             // 这里按字体度量算出单行高，用顶部内边距把它推到垂直居中。
             double lineH = _internalRtb.FontFamily.LineSpacing * _internalRtb.FontSize;
@@ -79,8 +79,8 @@ namespace SideDesk.Controls
                 new TextRange(_internalRtb.Document.ContentStart, _internalRtb.Document.ContentEnd).Text = textBox.Text;
 
             // 聚焦时外框高亮（模拟 GlobalTextBoxStyle 的聚焦效果）
-            _internalRtb.GotFocus += (s, e) => wrapperBorder.BorderBrush = (Brush)FindResource("BrushAccent");
-            _internalRtb.LostFocus += (s, e) => wrapperBorder.BorderBrush = (Brush)FindResource("BrushBorder");
+            _internalRtb.GotFocus += (s, e) => wrapperBorder.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
+            _internalRtb.LostFocus += (s, e) => wrapperBorder.SetResourceReference(Border.BorderBrushProperty, "BrushBorder");
         }
 
         private void TextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -167,8 +167,7 @@ namespace SideDesk.Controls
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 MaxHeight = 285,
                 // 覆盖式细滚动条：不占布局宽度，出现时不会挤压 emoji 网格
-                Style = (Style)FindResource("OverlayScrollStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "OverlayScrollStyle");
 
             // 分类：全部（去重） + 各分类
             var allEmojis = EmojiCategories.SelectMany(c => c.Emojis).Distinct().ToArray();
@@ -183,10 +182,9 @@ namespace SideDesk.Controls
                 var label = new TextBlock
                 {
                     Text = cat.Name,
-                    FontSize = 12,
+                    FontSize = Services.ThemeTokens.FontSize(12),
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    Foreground = (Brush)FindResource("BrushTextMain")
-                };
+                }.Res(Control.ForegroundProperty, "BrushTextMain");
                 var bg = new Border
                 {
                     CornerRadius = Services.ThemeTokens.Radius(6),
@@ -211,8 +209,16 @@ namespace SideDesk.Controls
                 foreach (var c in catItems)
                 {
                     bool sel = c.Name == name;
-                    c.Bg.Background = sel ? (Brush)FindResource("BrushAccent") : Brushes.Transparent;
-                    c.Label.Foreground = sel ? (Brush)FindResource("BrushAccentText") : (Brush)FindResource("BrushTextMain");
+                    if (sel)
+                    {
+                        c.Bg.SetResourceReference(Control.BackgroundProperty, "BrushAccent");
+                        c.Label.SetResourceReference(Control.ForegroundProperty, "BrushAccentText");
+                    }
+                    else
+                    {
+                        c.Bg.Background = Brushes.Transparent;
+                        c.Label.SetResourceReference(Control.ForegroundProperty, "BrushTextMain");
+                    }
                 }
             }
 
@@ -224,12 +230,10 @@ namespace SideDesk.Controls
 
             popup.Child = new Border
             {
-                Background = (Brush)FindResource("BrushDialogBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(8),
                 Child = body
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG").Res(Border.BorderBrushProperty, "BrushBorder");
             return popup;
         }
 
@@ -237,7 +241,7 @@ namespace SideDesk.Controls
         {
             var cell = new Button
             {
-                Content = new Emoji.Wpf.TextBlock { Text = em, FontSize = 16 },
+                Content = new Emoji.Wpf.TextBlock { Text = em, FontSize = Services.ThemeTokens.FontSize(16) },
                 Width = 30, Height = 30,
                 Padding = new Thickness(0),
                 Background = Brushes.Transparent,

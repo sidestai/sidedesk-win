@@ -33,7 +33,7 @@
 ## 校验
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1   # CI 第五道门禁，exit 0 才算过
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1   # CI 脚本门禁之一（清单见 AGENTS.md），exit 0 才算过
 ```
 
 常见红因：新增对象未登记；对象删除后表未清理；docRef 指向已删/改名文档。
@@ -41,3 +41,6 @@ powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1   # CI 第五�
 ## 历史基线
 
 初始表由 `tools/archive/gen-registry-bootstrap.py` 从代码自举生成（2026-09-20，[FLY-3]），此后人工维护、门禁强制。
+
+孤儿检测（[9]，#459）：本节类做全库引用扫描（src+plugins，排除自身文件），零外部引用 = 接线缺口（ERROR）；存量豁免与后台类登记 `tools/wiring-baseline.json`（棘轮只减不增，每条挂 issue 或写明消费方）。只抓零引用真孤儿；「有服务间引用但无用户入口」的半接线归 docs/workflow.md「功能接线闭环」规范层。
+

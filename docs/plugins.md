@@ -38,6 +38,86 @@ DLL 插件经静态门面 `SideDesk.Services.Plugins.PluginHostInfo` 查询宿�
 
 另有可选契约回调 `ISideDeskPlugin.OnHostSettingsChanged()`（默认空实现，二进制兼容）：宿主在语言/主题变更后统一广播，已调度到 UI 线程，插件可直接重建界面。
 
+### UI 主题契约（PluginTheme，issue #362 / ADR-0030）
+
+DLL 插件取颜色/字号/圆角/样式**只允许**经静态门面 `SideDesk.Services.Plugins.PluginTheme`，禁止硬编码视觉值（`#4FC3F7`、`Brushes.White`、`FontSize=13` 之类）。词汇表是与 YAML 渲染器同一份的 `resources/ui/tokens.v1.json` 语义 token，随宿主换肤统一变化：
+
+| 成员 | 用法 | 语义 |
+|---|---|---|
+| `Bind(el, prop, token)` | `PluginTheme.Bind(tb, ForegroundProperty, "text.main")` | **首选**。动态引用，换肤实时刷新；token 可带段前缀覆盖非画刷属性：`"radius:card"`、`"font:body"` |
+| `GetBrush(token)` | 自绘/DrawingContext 等非 DP 场景 | 快照，不随换肤刷新；长期持有须配合 `PluginHostInfo.Changed` 重取 |
+| `FontSize(token)` / `Radius(token)` | `"smallPlus"` / `"card"` | 快照数值，未知 token 回落传入的 fallback |
+| `Style(token)` | `"button.primary"` / `"textBox.global"` | 宿主封装样式（含 hover/pressed/disabled 三态），优先于自写 ControlTemplate |
+| `Tokens(kind)` | 列出 `brush`/`font`/`radius`/`style` 段全部合法 token | 调试与文档生成 |
+
+未知 token 一律静默回落（不抛异常），插件可借此兼容旧版宿主。参考实现：`plugins/SystemCleaner`（XAML 只留布局，视觉值全部 code-behind 经 `PluginTheme` 绑定）。
+### 命令注册（ICommandProvider，ADR-0031）
+
+插件在 `ISideDeskPlugin` 之外**可选**实现 `SideDesk.Services.Commands.ICommandProvider`，把自己的能力注册进统一命令总线，供宿主与其他插件横向调用（跨语言，无需代码引用）：
+
+```csharp
+public class MyPlugin : ISideDeskPlugin, ICommandProvider
+{
+    private ICommandRegistry? _registry; // 可留存：运行期再 Declare 即动态增删
+
+    public void RegisterCommands(ICommandRegistry registry)
+    {
+        _registry = registry;
+        registry.Declare(new[]
+        {
+            new CommandDeclaration(
+                "clean-temp",                       // 短名（kebab）；全名自动拼为 <插件id>.clean-temp
+                "清理临时文件",                       // 一句话描述（目录展示用）
+                async (args, token) => DoClean(args, token),
+                ParamsSchema: null),                 // 可选：JSON Schema 子集
+        });
+    }
+}
+```
+
+要点（语义详见 `docs/decisions/0031-command-bus.md`）：
+
+- **全名 = `provider.command`**（如 `systemcleaner.clean-temp`）；前缀由宿主拼——插件无法替他人注册
+- `Declare` 幂等整集替换；短名非法只记审计不抛（不阻断插件加载）
+- 调用：`registry.InvokeAsync("其他插件.命令", args)`；互调环深度 >4 拒（4102）、per-provider 在飞 ≤16（4103）、超时默认 10s（4101）
+- **卸载即摘除**：`OnUnloaded` 前宿主自动批量注销，在飞调用以 `provider_gone`（4104）终态完成
+- handler 必须尊重 `CancellationToken`（注销/超时靠它尽快退出）
+- 宿主侧调用（AI/MCP）与 HTML 插件、sidecar 模块注册（P2）为后续分期
+
+**CLI 查询面**（P3 已落地）：宿主运行时 `sd.exe`（src/sd，开发者工具不随包分发）可查询与调用任意已注册命令——
+
+```powershell
+sd list                                    # 全部命令（全名 provider.command）
+sd list --provider systemcleaner           # 按提供方过滤
+sd describe systemcleaner.clean-temp       # 单条元数据
+sd invoke systemcleaner.clean-temp --params '{"deep":true}' --timeout 5000
+```
+
+端口：env `SIDESK_BUS_PORT` > runtime-config.json `bus.port` > 默认 19193（仅绑 127.0.0.1）。
+
+### 插件专属存储（IPluginStorageUser，ADR-0032 S2）
+
+插件在 `ISideDeskPlugin` 之外**可选**实现 `SideDesk.Services.Plugins.IPluginStorageUser`，宿主在 `OnLoaded()` **前**注入锁死本插件 id 的 `Storage` 句柄（卸载时收回）：
+
+```csharp
+public class MyPlugin : ISideDeskPlugin, IPluginStorageUser
+{
+    public IPluginStorage? Storage { get; set; }   // 宿主注入；OnLoaded 起非空
+
+    public void OnLoaded()
+    {
+        Storage?.Set("theme", "dark");
+        var theme = Storage?.Get("theme");         // 不存在返回 null
+        var keys  = Storage?.Keys();               // 全部键（字典序）
+        Storage?.Delete("theme");
+    }
+}
+```
+
+- 底层是插件专属 SQLite（`plugin-data/<插件id>.db`，ADR-0032）：**卸载/删除插件即删文件**（重装保留数据）；句柄锁死 id——无法读写其他插件的数据
+- value 为字符串；结构化数据由插件自行 JSON 序列化
+- 与 HTML 插件（getConfig/setConfig）和 sidecar 模块（store.* 能力族）同库不同键空间，三端语义一致
+
 ### plugin.json 多语言名称/描述
 
 `nameI18n` / `descriptionI18n` 为「语言键 → 文案」字典（如 `{ "en": "System Cleaner" }`），宿主展示时按 `Lang.Current` 解析：精确匹配 → 区域前缀匹配（`zh` 命中 `zh-CN`/`zh-TW`）→ 回落默认 `name`/`description` 字段。存量插件无 i18n 字段时行为不变。对应模型 `PluginConfig.DisplayName` / `DisplayDescription`。
@@ -50,6 +130,14 @@ DLL 插件经静态门面 `SideDesk.Services.Plugins.PluginHostInfo` 查询宿�
 - `plugin.json` 的 `entry`/`xaml`/`moduleHtml` 均为插件目录内相对路径
 - 桥方法：`getConfig` / `setConfig` / `openUrl` / `aiChat`（AI 代理，宿主用已配置的对话模型代发请求，密钥绝不下发插件，见规范 §6.3）/ `aiInfo`（当前选中模型的身份元数据，供「形象随模型切换」类插件，见规范 §6.4）；`aiChat` / `aiInfo` 均需 manifest 声明 `permissions:["ai"]`（默认拒绝）
 - manifest 图标：`icon` 推荐写包内 `.svg` 相对路径，宿主菜单/列表矢量渲染随主题换色（issue #200）；存量 emoji 按文本渲染兼容，不新增（红线 #10）
+
+## plugin.json 能力字段适用边界（#437，2026-10-09 标注）
+
+`capabilities` / `provides` / `methods` / `events` / `i18nDomain` 五个能力声明字段**仅对 sidecar 模块生效**（ADR-0019 能力网关的对象）：
+
+- **native DLL 插件（模式一）与 HTML 插件（模式二）不消费这五字段**——宿主 `PluginConfig` 不读取（声明了不生效），授权窗/插件卡片也不呈现。「看着能声明、实则无效」即指此：写这些字段不会改变行为，也不要为它们补声明。
+- **例外是 `permissions`**：安装期权限确认读它（市场安装链路展示；本地 zip 导入的确认弹窗见 #438 补齐项），属**用户授权语义**，与能力网关（宿主↔sidecar 的调用面）是两回事。
+- 门禁 `check-module-manifest.ps1` 对仓库内清单**仍校验**这五字段（声明了就必须合法：能力 ∈ 注册表、方法/事件带前缀、i18n 域合规）。存量 6 插件零声明，校验当前为空转——**首个 sidecar 插件落地时自然生效**。
 
 ## 插件市场
 
@@ -114,6 +202,33 @@ zip 内**平铺**（不含插件目录名本身），宿主 `PluginMarketBridge`
 | `plugins[]` | `id` / `name` / `nameI18n` / `version` / `description` / `author` / `mode` / `apiVersion` / `minHostVersion` / `permissions` / `file` / `url` / `sha256` / `sizeBytes` |
 
 `sha256` 供发布方与后端做完整性校验；`permissions` 是安装期要展示给用户的原始能力声明（见 #214）。
+
+### 客户端市场 REST 契约（`/api/plugin-market/list`）
+
+客户端原生市场页（`PluginMarketPage`）从后端拉取目录，响应体与 `market-index.json` **同构**（字段见上表）：
+
+```
+GET {ServerBaseUrl}/api/plugin-market/list
+```
+
+- 成功：`200` + `PluginMarketCatalog` JSON（`schemaVersion` / `generatedAt` / `baseUrl` / `plugins[]`）；
+- 失败/超时：客户端回落本地缓存 `%LocalAppData%\SideDesk\plugin-market-cache.json`（TTL 30 分钟，见 `PluginMarketService`）；
+- `plugins[].url` 为绝对地址（`baseUrl` 已拼好）或相对文件名（`baseUrl` 为空时客户端自行拼接）；
+- 下载后强制 `sha256` 校验，不符拒装；`minHostVersion` 不满足在 UI 层直接禁用安装按钮。
+
+## 分发路径判定（新插件走哪条路，#391）
+
+`plugins/` 同一目录存在三种身份，新插件按下表判定：
+
+| 身份 | 判定条件 | 构建产物落点 | 登记处 |
+|---|---|---|---|
+| 随包插件（native） | 随主程序安装即用、深度依赖宿主 | 宿主 `src/SideDesk/bin/.../plugins/` | csproj 输出路径约定（模板：SystemCleaner） |
+| 市场样例（native） | 教学示例、演示插件能力 | `_PACK/market-samples/` | csproj 输出路径约定（DeskClock / HelloWorld） |
+| 市场插件（纯静态 HTML） | 第三方插件、无 csproj | `dist/plugins/*.zip` | `plugins/market/manifest.json` 的 `staticPlugins` |
+
+判定顺序：能纯静态（HTML）就纯静态走 manifest；确需宿主 API/性能才写 native DLL；native 里"装机即用"进宿主 bin，"可选安装"走市场样例通道。
+
+参考实现：随包 = SystemCleaner；市场样例 = DeskClock / HelloWorld；HTML = HelloWorldHtml（最小）、TavernAI（`aiChat` 桥）、DeskPet（`aiInfo` 桥）。
 
 ## 现有插件
 

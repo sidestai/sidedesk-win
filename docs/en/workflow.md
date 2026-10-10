@@ -1,0 +1,343 @@
+# Development Flywheel (issue → AI implementation → docs → code → tests → CI → back to issue)
+
+> **English edition.** Source of truth: [workflow.md](../workflow.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
+
+1. **Create the issue** (template: problem to solve / background / acceptance criteria — asynchronous, standalone, before any code).
+2. **Open a branch** `feat/#N-summary` / `fix/#N-summary`.
+3. **Implement per the AGENTS.md red lines** (AI-assisted: Claude Code / Qoder both fine).
+4. **Tests land with the code** in `tests/` (new logic must ship tests; pure functions preferred).
+5. **Docs updated with the code** (behavior changes sync the corresponding `docs/` page).
+6. **Commit message carries `fixes #N`** → push → PR.
+7. **CI gates** (ci.yml): full unit tests / Release / international build / the ten script gates.
+8. CI **finished and all green** (not pending, not red) → **repo owner review** — a rejection means rework: back to step 3 on the same branch, commit again, push again.
+9. **Merge = the repo owner's final confirmation** → issue closes automatically → next issue. (Precondition: CI has finished and is all green.)
+
+## Pre-merge condition: CI must have **finished** before merging (ruled 2026-09-24)
+
+Step 9 is not "merge once review passes" — it has a **hard precondition**:
+
+1. **CI has finished** — `gh pr checks <N>` must show no `pending` / `queued` / `in progress`.
+   A check still running at the moment of merge is equivalent to one that never ran: its red light lands on the trunk, and the trunk is the floor everyone downstream builds on.
+2. **The verdict is all green** — `success` / `skipped` / `neutral` are acceptable; `failure` / `cancelled`
+   (not superseded) / `timed_out` / `action_required` must be consumed first (fix / rerun /
+   explain in the PR body why it is safe to proceed), then merge.
+3. **There is a CI record** — merging with zero checks = bypassing the gates, equally a violation.
+
+**How** (one local command is enough):
+
+```powershell
+gh pr checks <N> --watch     # wait for it to finish (--watch blocks until all checks end)
+gh pr merge <N> --squash     # then merge (small single-issue PR)
+```
+
+**Why this rule exists**: a 2026-09-24 audit found that of the PRs merged in the previous 7 days, **6 merged with a red light,
+8 merged before CI finished, and 7 had no CI record at all** (listed one by one by `audit-flywheel.ps1` B11).
+The gates themselves were fine; what was broken was "the ordering between gate results and the merge action": CI runs on the PR,
+but the merge didn't wait for it.
+
+**Hard gate (owner TODO — more reliable than discipline)**: repo Settings → Branches → add protection rules for `main` and
+`dev`, enable **Require status checks to pass before merging**, and make `build` / `build-test` / `gates` required.
+Rules written in docs rely on self-discipline; branch protection is GitHub refusing the merge — use both together
+(like "Automatically delete head branches", this is a one-time, set-and-forget owner action).
+
+⚠️ **One thing to fix before enabling branch protection**: ci.yml skips pure-documentation PRs
+(`**.md` / `docs/**`) via `paths-ignore`. Once "required checks" take effect, such PRs would be stuck forever at
+"Expected — Waiting for status to be reported" because they have **no checks at all** (the per-ring standards table's CI row
+already records this). Two fixes, pick one:
+
+- Pair the required checks with a **paths-filter plus an always-green no-op job** (documentation PRs also satisfy the required set);
+- Or drop jobs like `gates` that **only run on src/tests changes** from the required list,
+  keeping only one check that necessarily runs for every PR.
+
+**Audit**: B11 reconstructs the timeline from `mergedAt` versus each check's `startedAt/completedAt`
+(same-named checks count only the last run, avoiding false positives from runs superseded by `cancel-in-progress`).
+
+## Fix methodology: fix the mechanism, not the symptom
+
+Applies to **any problem** found in the flywheel — bugs, doc inconsistencies, broken process links, missing template rules, CI misconfiguration:
+
+```
+Find a problem → stop, ask first: "what missing mechanism let this happen?"
+              ↓
+         Fix the mechanism (so this class of problem can't recur)
+              ↓
+         Only then patch the content / symptom (the current instance)
+```
+
+**Why**: manually patching a symptom = right this time, missed next time — nothing changed about the conditions that let it happen.
+Only fixing the mechanism (adding a rule / a check item / a mapping / a gate) systematically eliminates the whole class.
+
+**Landed mechanism fixes** (lessons on record):
+
+| Problem | Symptom treatment (insufficient) | Mechanism fix (root cause) |
+|---|---|---|
+| docs/issues.md flowed with code | File abolished | GitHub Issues async model + AGENTS red line #7 |
+| release.yml changed, build.md went stale | Manually patch content | Capability↔doc mapping table + PR checklist item #4 |
+| 8 issues didn't auto-close on merge | Manually patch PR-body keywords | PR template line-by-line + deferred mis-close guard + milestone grouping rules |
+| Docs referenced moved files | Manually fix paths | check-registry item 5, docPaths gate |
+| Stale PR body (14 new commits after creation not reflected) | Patch the body once | workflow rule "update the PR body after each push" + template reminder + small-short-lived PR constraint |
+| PR-splitting guidance existed only in conversation | Correct practice in chat can't reach the next session | workflow.md PR-splitting section added (self-referential — recording this rule was itself a mechanism fix) |
+| Merges didn't wait for CI (7 days: 6 red / 8 unfinished / 7 no record) | Verbal emphasis "green before merge" | Flywheel diagram makes CI completion a precondition arrow + "Pre-merge condition" section + audit B11 mergedAt cross-check + owner branch protection |
+| Issues don't state model / AI tool (gaps can't be attributed to a tool; raised 2026-10-09) | Verbal reminder | New "AI collaboration disclosure" section in `docs/conventions.md` + issue templates carry it + audit B13 |
+
+## Capability ↔ documentation mapping (reverse-lookup table)
+
+When you change a capability in the left column, you **must** sync the doc on the right — use this table when doing PR self-checks. When docs don't match reality, the fix is not just to patch content: **first reverse-lookup via this table why the update was missed** (missing mapping? missing check item?), fix the mechanism, then patch the content.
+
+| Capability (change trigger) | Owning document |
+|---|---|
+| `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | This document (flywheel auto-upgrade section) |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit) + `AGENTS.md` common commands |
+| `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
+| `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
+| `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
+| `tools/check-cost.ps1` / `tools/cost-baseline.json` | This document (CI ring + workflow lifecycle section) — single source of billing-surface criteria (artifact retention / Git LFS / hosted-job ratchet / workflow registration / `-Api` actual usage) |
+| `.github/workflows/notify-pr-clear.yml` | This table (notification ring) — pushes a WeCom acceptance notification when dev PRs hit zero; credentials in secret `WECOM_WEBHOOK` |
+| `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | This document (issue close-loop & recycling section) — merging into dev closes the loop; closes the #109 gap |
+| `.github/dependabot.yml` | This document (dependencies ring) |
+| `.github/workflows/dependabot-pr-body.yml` | This document (dependencies ring) — machine-writes a "relates to #N" body anchor for Dependabot PRs (#201), preventing spurious gates failures |
+| `.github/CODEOWNERS` / PR template / ISSUE_TEMPLATE / repo labels / milestones | This document (incl. the capability quick reference below) |
+| Favicon fetching/rendering (incl. anti-scraping fallback) | `docs/decisions/0009-favicon-cdp-fallback.md` (degradation chain & CDP forensics) |
+| `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
+| `tests/` test infrastructure behavior (TestKit: TempEnv/ProcessHost/ProcessReaper) | This document (testing ring) |
+| `tools/i18n/*` script behavior | `docs/i18n.md` |
+| `Framework/RuntimeConfig` (runtime config: ports etc.; env var > file > default) | `docs/decisions/0005-runtime-config.md` |
+| `Services/OnboardingService` (first-use guided multi-step notifications) | This document + a `docs/registry.json` entry |
+| `Themes/*.xaml` tokens (font/radius) & `ThemeManager` v2 style layer | `docs/decisions/0007-theme-v2-style.md` |
+| Environment adaptation layer (`Framework/SystemPreferences`, `Motion`, font-size merge pipeline, size tiers) | `docs/decisions/0008-adaptive-environment.md` |
+| `Services/Voice/*` (speech recognition: Whisper engine / engine factory / segmenter / SAPI fallback) | `docs/decisions/0006-whisper-asr.md` |
+| `Services/Voice/*` streaming pipeline (watermark / sliding window / decode scheduling / injection / text cleanup) | `docs/decisions/0014-voice-streaming-typing.md` + `docs/voice-wechat-gap.md` |
+| Voice model bundling & packaging chain (tools/whisper-downloader, tools/sensevoice-downloader, release.yml model steps) | `docs/build.md` packaging section + ADR-0006 / ADR-0014 |
+| `docs/registry.json` / `tools/check-registry.ps1` | `docs/registry.md` |
+| csproj / ApiRegion / global.json / SDK | `docs/build.md` |
+| Directory structure / new modules | `AGENTS.md` directory overview + `docs/architecture.md` + `docs/file-map.md` |
+| Plugin system | `docs/plugins.md` + `docs/html-plugin-spec.md` |
+| AppBar/window behavior (fullscreen yield / docking / hotkeys) | `docs/architecture.md` (layering) + `docs/observability.md` if logging is touched |
+| Logging observability / instrumentation changes | `docs/observability.md` |
+| UI-layer patterns (ViewModel / bindings / dialogs / componentization migration) | `docs/ui-componentization.md` |
+
+> Linked lesson (2026-09-20): PR #11's body carried the template placeholder `fixes #N` instead of the real numbers, and follow-up issues weren't grouped into the milestone —
+> so 8 issues wouldn't auto-close on merge. Root cause: the per-ring tables didn't require "PR body must list close keywords" + "assign the milestone at creation". Fixing the rules fixed the mechanism.
+
+> Historical lesson (2026-09-20): after release.yml moved from "manual vpk" to "tag-triggered CI release", `docs/build.md`'s release section stayed in the manual era — the mapping table didn't exist then, so capability changes had no entry pointing at the owning doc. Patching the content and patching this table had to go together.
+
+## Workflow lifecycle (opening & recycling, #418)
+
+The #372 incident (billing interdiction froze every hosted job as "not started" + storage overshot quota 7×) exposed more than missing recycling — it exposed **no workflow lifecycle management at all**: opening had no gate (hosted runners used casually), active workflows weren't registered (the mapping table was missing build.yml / dependabot-pr-body.yml), and deprecated workflows had no determination criteria (repo-to-public.yml sat at 0 runs until a manual audit found it). This section is the mechanism-layer fix; the enforcement points live in `tools/check-cost.ps1` (the tenth gate, criteria [4]/[5]).
+
+### Checklist for opening a new workflow
+
+1. **Self-hosted by default**: `runs-on: [self-hosted, Windows, win-ci]` — free, unaffected by account billing interdiction. Hosted labels (`windows*` / `ubuntu*` / `macos*`) are the **exception**: hosted job count exceeding the baseline (`tools/cost-baseline.json`) is a hard ERROR; genuinely needing one requires an explicit baseline bump justified by an issue in the PR — visible in the diff, so review can catch it.
+2. **Register in the mapping table**: the full path `.github/workflows/<name>.yml` must appear in the "Capability ↔ documentation mapping" table above (check-cost [5] enforces; unregistered = red). No registration = no recycling entry point.
+3. **Artifacts must set `retention-days` ≤ 7** (check-cost [1]/[2]; omitting it inherits the repo default of 90 days).
+4. **Low-frequency and off-peak**: cron jobs avoid the top of the hour and stay offset from other periodic workflows (audit 02:23 / maintenance 03:17 are the established ones).
+5. **Scripts use Windows PowerShell 5.1**: self-hosted nodes have no pwsh, no bash; the shell wrapper template is in `build.yml`'s `defaults.run.shell` (UTF8 read-in + Invoke-Expression, bypassing both policy and encoding pitfalls in one go); inline scripts stay ASCII.
+6. **Probe / one-shot workflows are deleted after use**: these are the likeliest to become 0-run zombies — probe branches are also cleaned up as you go.
+
+### Recycling (deleting) a workflow
+
+Evidence for "no longer needed" (periodic audit + manual cross-check — either is sufficient):
+
+- 0 runs in the last 90 days (`total_count` from `gh api repos/<repo>/actions/workflows/<id>/runs`);
+- Function explicitly superseded (e.g. after #416's self-hosted migration, the old hosted chain is superseded).
+
+Four-part cleanup: delete `.github/workflows/<name>.yml` + delete the mapping-table row + **lower** `tools/cost-baseline.json` if it ran hosted jobs (the ratchet only tightens, never rebounds) + grep the whole repo for dangling path references (check both Chinese and English `docs/`, plus audit scripts).
+
+**First case**: `repo-to-public.yml` (dev→public open-source mirror). A run-history check on 2026-10-07 showed 0 executions — the 09-24 push to the public branch was manual; the workflow never ran. Deleted in this batch; the `public` branch is retained (historical open-source snapshot; disposal is the owner's call).
+
+## GitHub resource lifecycle (audit-flywheel.ps1 group B, completed 2026-09-20)
+
+| Check | What it finds | Threshold |
+|---|---|---|
+| B1/B2 | open issue without milestone/label | immediate |
+| B3 | milestone completed without a retrospective issue | immediate |
+| B4 | stale PR (review-queue backlog signal) | open >14 days without updates |
+| B5 | merged-but-not-deleted branches / orphan branches with no attached PR | immediate |
+| B6 | broken flywheel: open issue with no PR referencing it (zombie candidate) | >7 days |
+
+⚠️ Precondition: audit.yml's cron only runs on the **default branch** — while dev hasn't been merged into main, the weekly audit doesn't run;
+trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
+The audit tool itself must be injection-tested (two past silent failures: a wrong gh field name; inverted jq parentheses swallowing stderr).
+
+## Issue close-loop & recycling (`fixes #N` under the dev flow, #109)
+
+**The problem**: GitHub's `fixes/closes/resolves #N` only closes the issue when the commit lands on the **default branch (main)**,
+while this repo's day-to-day merges go to `dev` — the keywords were all no-ops. Measured (2026-09-22): one round merged 16 PRs
+referencing 12 issues; automatic closes: **0**. The cost was "close everything by hand every time", and manual closes leave no trace,
+so an **invisible backlog** accumulated: work long since in dev while issues stayed open (#185/#187/#188/#189 found on 2026-10-01 were of this kind).
+
+**The mechanism**: `.github/workflows/issue-close-on-dev-merge.yml` → `tools/close-issues-on-dev-merge.ps1`.
+The moment a PR merges into dev, the close keywords from the PR body + all commit messages are extracted; any still-open issue
+gets a comment (naming the PR and merge commit) and is closed.
+
+- **Same criteria as `check-pr.ps1` [3]/[4]**: the set the gate lets through is the set that auto-closes — it honors
+  `fixes/closes/resolves #N`, not 「关联 #N」 ("related to" is a reference, not a fix promise).
+- **Single exception**: a PR that closes without merging (abandoned) closes no issues — **closing ≠ merging**.
+- **The criteria live in exactly one place**: the script's `-SelfTest` (10 fixed cases, offline) runs on every gates job in ci.yml.
+  This regex is of the "silently broken" kind — a missing character looks exactly like "nothing to close today".
+
+### Four states: where does the backlog actually live
+
+| State | Meaning | Where to look |
+|---|---|---|
+| Issue open, work merged into dev | **Backlog state**: auto close-loop didn't fire (or a historical miss) | Audit B12 lists them; verify then close |
+| Issue closed, work only in dev | Normal: the fix is accepted in dev, rides the dev→main promotion to release | Milestone + dev→main promotion PR body |
+| Issue closed, in main/released | Fully closed | Release records |
+| Issue open, nowhere in code | True TODO: unimplemented, or deferred (unlock condition must be stated) | Milestone |
+
+"Merged into dev, not yet released" is the **normal** state in this repo, not backlog — it only becomes a risk
+when dev lingers without promotion to main (users don't get the fix). That measure is dev-lag-behind-main, not issue open/closed.
+
+### Recycling rules (the other half of the same thing: branches & worktrees)
+
+- **Branches**: delete on merge (remote `git push origin --delete` + local `git branch -d`). Deleting merged branches is zero-risk — the commits are already in dev.
+- **Worktrees**: entries in `git worktree list` pointing at merged branches get `git worktree remove` (prune registrations first); confirm no uncommitted content before deleting the directory.
+- **Orphan branches** (no PR attached): listed by audit B8; delete only after confirming abandonment.
+- **Exception — `origin/public` is kept for now**: it was the mirror target of the now-recycled `repo-to-public.yml` (0 runs, deleted in #418) and holds a historical open-source snapshot; disposal is the owner's call (see the workflow lifecycle section).
+
+### Audit backstop
+
+The auto close-loop can **fail silently** — token permissions, a disabled workflow, a script error. B12 reconciles weekly: the last 30 PRs
+merged into dev × their close keywords × current issue state; "declared closed but still open" is a finding.
+(Lesson: a close-loop is an asynchronous action, and asynchronous actions need reconciliation — otherwise failure is indistinguishable from "nothing happened".)
+
+### When you should **not** write a close keyword
+
+The auto close-loop honors keywords, not completeness — writing `fixes #N` in the body equals promising to close that issue. So:
+
+- **Roadmap / multi-phase issues**: when only one phase is done, write 「关联 #N」 ("related to #N"), not `fixes #N`. Otherwise the mechanism closes
+  an unfinished issue, replacing one distortion with another.
+- **「关联 #N」 means "reference, no promise to close"** — this repo follows the GitHub convention: only `fixes/closes/resolves` count as promises
+  (`check-pr.ps1` [3]/[4] and the auto close-loop share this rule).
+
+Measured (2026-10-01): among dev-merged PRs, #136 was declared closed by PR #137 and #163 by PR #171,
+both with unfinished acceptance items — that is the cost of "using a keyword as a reference". Note B12 only reports "declared but still open";
+it does **not** report "declared but incomplete": the latter can only be caught at review against acceptance criteria — no mechanism covers it.
+
+## Milestone-completion retrospective (flywheel auto-upgrade — batch level)
+
+When all issues in a milestone are closed (`open_issues == 0`), a **retrospective issue must be created**:
+
+```markdown
+### Retrospective: <milestone name>
+
+1. Which operations in this batch relied on human memory? (should be promoted to CI gates)
+2. Which rules were written down but not followed? (need a CI check or a process change)
+3. What new classes of problem appeared? (need a new mapping rule?)
+4. What should the next batch improve? (create improvement issues)
+```
+
+Automation: the periodic audit (audit.yml) detects completed milestones without a retrospective issue → creates one automatically.
+
+### Periodic audit coverage (audit.yml → audit-flywheel.ps1, Mondays 02:23 UTC; gaps auto-filed as P2 issues)
+
+- Disk consistency (reusing the registry / i18n gates) + GitHub content health (issue milestones & labels, milestone retrospectives, PR age, Environments)
+- **PR red-light detection**: an open PR with failed/incomplete checks → finding ([FLY-6] lesson: #53/#55 red for 9 hours unnoticed — all gates were fine; what broke was the "red light → attention" signal chain)
+- **Test-command consistency**: AGENTS.md ↔ `/test` skill dotnet test filter parameters (drift once let integration tests run on the desktop undeclared)
+- **Issue close-loop reconciliation (B12)**: `fixes #N` declared by the last 30 dev-merged PRs whose issues are still open → finding (silent close-loop failure or historical miss)
+- **AI collaboration disclosure (B13)**: open issues created on or after the rule's effective date (2026-10-09) that miss the model / AI-tool fields → finding (without them a gap cannot be attributed to a tool)
+- **E2E smoke (CI environments only)**: explicitly runs `Category=Integration` against suite rot — "explicit run" rots without a periodic execution point; after #32 (test-mode + CI hookup) landed, regular CI took over
+
+## GitHub capability quick reference (labels / milestones / merge methods)
+
+### Label system
+
+| Label | Meaning |
+|---|---|
+| `P0` ~ `P3` | Priority: P0 critical / P1 important / P2 improvement / P3 low |
+| `deferred` | Explicitly deferred; must state the unlock condition |
+| `bug` / `enhancement` | Auto-applied by issue templates |
+| `dependencies` | Dependabot dependency-update PRs only |
+
+### Milestones
+
+Issues grouped by acceptance batch (e.g. "Restructure & flywheel v1") — **visible merge scope**: one milestone = one PR batch = one owner acceptance. Batch merged, issues cleared, milestone closed.
+
+### Merge-method guidance
+
+- Large batch PRs (containing rework-absorbed merge commits, multiple issues): **merge commit** — keeps the full narrative and commit boundaries
+- Small single-issue PRs: **squash** — linear history, one commit per issue
+- Either way: keep `fixes #N` / `Closes #N` in the message (for squash, inside the squash message)
+
+## PR splitting guidance
+
+**Principle**: one PR = one issue or a small batch of tightly related issues. The shorter the life, the less stale the body, the sharper the review.
+
+| Work type | PR size | Branch naming |
+|---|---|---|
+| Single bug fix | 1-3 commits | `fix/#N-desc` |
+| Single feature / single improvement | 3-10 commits | `feat/#N-desc` |
+| A batch of related refactors | ≤10 commits, milestone-grouped | `refactor/#N-desc` |
+| Flywheel cold start (first time only) | unlimited (one-off exception) | — |
+
+**Rejection vs. splitting**: a rejection means rework on the original PR branch (don't switch branches); only if the rejection reason is "this PR is too big, split it" do you open new branches to split.
+
+**Stacked-PR discipline** ([FLY-6] and #34 lessons merged):
+- **The base PR must be CI-green** before stacking — a red light means the audit/gates have something to say; consume the signal before continuing. Stacking on a red chain buries the break deeper.
+- **Base on `dev`** (day-to-day development), not `main` (unless it is deliberately a dev→main promotion PR, whose body must list every `fixes #N` it carries).
+- **Every layer's body must mention every `fixes #N` in the lower layers' history** (check-pr.ps1 [3] compares mechanically against commit history).
+- **When branching a new independent topic off a stack, never cut from the stack top** — it inherits the whole chain's fixes history and corrupts the body; instead `git rebase --onto origin/dev <stack-top-commit> <new-branch>` to transplant onto the dev baseline (example: #34 fixed its base after a red light from exactly this).
+
+**Branch lifecycle (queue-depth control)**:
+- A branch's end state is delete-after-merge. Cheapest for the owner: repo Settings → General → Pull Requests, enable **Automatically delete head branches** (admin TODO).
+- **Queue-depth threshold**: with ≥ **8** open unmerged PRs, further same-domain work stops opening new branches/PRs and instead **appends commits** to the nearest same-topic PR (body updated accordingly) — branch count and review queue are controlled together.
+- Stack-chain exception: dependency stacking (downstream needs upstream code) is exempt from the threshold, but every layer's PR body must mention all `fixes #N` in the lower layers' commit history.
+- Local hygiene: after the remote branch is deleted, `git branch -D` the local copy; deleting merged branches is zero-risk.
+- Example (2026-09-20): branches once hit 14 = 11 open PRs (AI output rate >> merge rate, one branch per stack layer amplifying it) + merged old branches not deleted + local copies piling up.
+- Divergence cost (same-day example): stack-discipline text landed on the unmerged #34 chain, leaving #37 (dev baseline) with no anchor — multiple chains editing the same doc, merge-order-sensitive and drift-prone. Rule: **process-doc changes go through small independent PRs off the dev baseline** (they change the floor everyone shares).
+
+## Merge = the repo owner's final confirmation (core semantics)
+
+- **Everything before merge is a proposal**: code, tests and docs on a branch are "proposals", never "done" — the issue stays open; `fixes #N` closes when landing **in dev** via `issue-close-on-dev-merge.yml` (landing in main is promotion; it honors close keywords too — see the "Issue close-loop & recycling" section)
+- **Merge presupposes CI finished and green** (see "Pre-merge condition"): review passed ≠ mergeable; merging while checks still run nails unverified work into the floor
+- **Rework is normal, not exceptional**: the repo owner may demand rework of any PR; rework = keep committing on the **original branch** and push again — no branch switch, no issue switch
+- Collaborators (the side not merging) should position themselves as delivering "proposals pending acceptance"; receiving rework feedback is a normal part of the workflow
+
+## Per-ring standards
+
+| Ring | Standard | Location |
+|---|---|---|
+| Issue | Asynchronous standalone action, never bundled with code commits; template includes acceptance criteria; **assign the current milestone at creation** (batch visibility); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates) | `.github/ISSUE_TEMPLATE/` (+config.yml blocks blanks) |
+| Branch | `feat/#N-xxx` / `fix/#N-xxx`, cut from dev (daily work merges into dev; once stable, a dev→main PR is final acceptance) | — |
+| Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
+| Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` data isolation + `--test-with-bars` window-level, see ADR-0004) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
+| Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
+| Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
+| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
+| Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
+| Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
+| Dependencies | Dependabot weekly checks nuget/actions; update PRs pass the same CI gates | `.github/dependabot.yml` |
+| Contributing | The PR UI auto-shows contribution guidance | `CONTRIBUTING.md` |
+
+## PR self-check list
+
+- [ ] New logic has tests (`dotnet test` all green)
+- [ ] User-visible text went through the i18n flow (keymap → gen-dicts → fill translations)
+- [ ] Logging uses RuntimeLog (no new bare Debug.WriteLine)
+- [ ] **Which row of the "capability ↔ doc mapping table" did this change trigger? The corresponding doc is synced**
+- [ ] The commit message carries `fixes #N` (or explains why no issue is attached)
+
+## Local equivalents (pre-commit self-check = the same gates as CI)
+
+```powershell
+dotnet test SideDesk.slnx -c Debug
+dotnet build SideDesk.slnx -c Release
+dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
+powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 to pass (zero tolerance for ERROR/WARN)
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 to pass (eight-segment bidirectional orphan detection; UI layer & ADR index included since 2026-10-02)
+powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 to pass (UI visuals: theme-key symmetry + resource-key existence)
+powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 to pass (wiring: bundled resources in package + WebView2 host release registry)
+powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 to pass (UI decoupling: giant-class freeze + counts only decrease)
+powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1  # exit 0 to pass (skin coupling: skeleton↔skin hardcoded visual values only decrease)
+powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 to pass (YAML declaration: node/token/preset whitelists + style aggregation lint G7)
+powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 to pass (module manifest: plugin.json capability & icon declaration consistency)
+powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # exit 0 to pass (silent catch: catch without diagnostics only decreases; baseline tools/catch-baseline.json)
+powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # exit 0 to pass (cost audit: artifact retention / Git LFS / hosted-job ratchet tools/cost-baseline.json / workflow registration; -Api for actual usage)
+powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # optional: reap leftover processes after tests (MSBuild nodes / built-artifact instances)
+```
+
+## Recommendations (require repo-admin action)
+
+- Branch protection: forbid force-push on main, require CI to pass before merge
+- Configure secret `VPK_SIGN_PARAMS` to enable release signing (without it, unsigned internal-beta packages are produced)

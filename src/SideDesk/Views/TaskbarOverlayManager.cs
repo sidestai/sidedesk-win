@@ -9,7 +9,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using SideDesk.Framework;
-using SideDesk.Windows;
+using SideDesk.Services;
 
 namespace SideDesk
 {
@@ -482,7 +482,7 @@ namespace SideDesk
         /// </summary>
         public static bool LockWindowTitle(IntPtr hwnd, string text)
         {
-            return LockWindowTitle(hwnd, text, null, TitleMatchMode.Contains);
+            return LockWindowTitle(hwnd, text, null, SideDesk.Models.TitleMatchMode.Contains);
         }
 
         /// <summary>
@@ -492,7 +492,7 @@ namespace SideDesk
         /// <param name="text">锁定后显示的文字（1-2 个字符）</param>
         /// <param name="matchPattern">可选的模糊匹配字符串，用于下次启动自动恢复；null 表示不启用</param>
         /// <param name="matchMode">匹配模式，仅当 matchPattern 非空时生效</param>
-        public static bool LockWindowTitle(IntPtr hwnd, string text, string? matchPattern, TitleMatchMode matchMode)
+        public static bool LockWindowTitle(IntPtr hwnd, string text, string? matchPattern, SideDesk.Models.TitleMatchMode matchMode)
         {
             return LockWindowTitleCore(hwnd, text, matchPattern, matchMode, persistRule: true);
         }
@@ -500,7 +500,7 @@ namespace SideDesk
         /// <summary>
         /// 内部核心实现。persistRule=false 时不写入本地规则（用于启动自动恢复，避免重复 Upsert）。
         /// </summary>
-        private static bool LockWindowTitleCore(IntPtr hwnd, string text, string? matchPattern, TitleMatchMode matchMode, bool persistRule)
+        private static bool LockWindowTitleCore(IntPtr hwnd, string text, string? matchPattern, SideDesk.Models.TitleMatchMode matchMode, bool persistRule)
         {
             if (hwnd == IntPtr.Zero) return false;
             try
@@ -550,7 +550,7 @@ namespace SideDesk
                         var details = GetWindowDetails(hwnd);
                         if (details != null && !string.IsNullOrEmpty(details.ProcessName))
                         {
-                            TitleLockRuleManager.Upsert(new TitleLockRule
+                            TitleLockRuleManager.Upsert(new SideDesk.Models.TitleLockRule
                             {
                                 ProcessName = details.ProcessName,
                                 OriginalTitle = originalTitle ?? string.Empty,

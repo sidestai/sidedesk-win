@@ -68,7 +68,7 @@ public class VoiceHotkeyHookE2ETests : IDisposable
     // （Windows 报 True），应用的热键状态机据此认为 Ctrl 没按下，VoiceStartRequested
     // 始终不触发。
     [Trait("Category", "RequiresWindows")]
-    public void CtrlB注入_触发VoiceStart_且取证日志落盘()
+    public async Task CtrlB注入_触发VoiceStart_且取证日志落盘()
     {
         var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -84,6 +84,7 @@ public class VoiceHotkeyHookE2ETests : IDisposable
             SideDesk.Composition.AppContainer.Resolve<GlobalHotkeyService>().VoiceStartRequested += () => started.TrySetResult(true);
             SideDesk.Composition.AppContainer.Resolve<GlobalHotkeyService>().Start();
             _pumpReady.Set();
+            _pumpDispatcher = Dispatcher.CurrentDispatcher;
             Dispatcher.Run();
         });
         _pumpThread.SetApartmentState(ApartmentState.STA);
@@ -96,7 +97,8 @@ public class VoiceHotkeyHookE2ETests : IDisposable
         KeyboardInjector.SendCtrlB();
 
         // ---- 断言 1：VoiceStartRequested 在 5s 内触发（FireOnUI 无 App → 钩子线程直调）----
-        Assert.True(started.Task.Wait(5000),
+        var triggered = await Task.WhenAny(started.Task, Task.Delay(5000)) == started.Task;
+        Assert.True(triggered,
             "VoiceStartRequested 未触发；回调收到的按键: [" + string.Join(" | ", _seen) + "]");
 
         // ---- 断言 2：#151 取证日志落盘（前台进程名）----

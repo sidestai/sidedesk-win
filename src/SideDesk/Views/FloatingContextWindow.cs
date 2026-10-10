@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -130,7 +131,7 @@ namespace SideDesk
                 {
                     var hook = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
                     if (!IsPointInsideWindow(hook.x, hook.y))
-                        Dispatcher.BeginInvoke(new Action(() => OutsideClick?.Invoke()));
+                        UiDispatch.Post(new Action(() => OutsideClick?.Invoke()));
                 }
             }
             return NativeMethods.CallNextHookEx(_outsideClickHookId, nCode, wParam, lParam);
@@ -154,6 +155,7 @@ namespace SideDesk
             _panel.Show(title, content);
             _offset = Math.Clamp(Framework.AppSettings.Instance.FloatingContextOffset, 0, 1);
             if (!IsVisible) Show();
+            RegisterVisible();   // #471：气泡弹出时据此横向让位
             UpdateLayout(); // 确保 ActualHeight 已测量，位置换算才准确
             Place();
         }
@@ -162,6 +164,33 @@ namespace SideDesk
         public void HidePanel()
         {
             if (IsVisible) Hide();
+            UnregisterVisible();
+        }
+
+        // ═══════ 可见登记（#471 避让用）：同栏气泡弹出时读取本窗位置横向让位 ═══════
+
+        private static readonly System.Collections.Generic.Dictionary<Window, FloatingContextWindow> _visibleByOwner = new();
+
+        /// <summary>某侧栏当前可见的推荐浮窗（无则 null）。</summary>
+        internal static FloatingContextWindow? VisibleOf(Window owner)
+        {
+            lock (_visibleByOwner) return _visibleByOwner.TryGetValue(owner, out var w) ? w : null;
+        }
+
+        private void RegisterVisible()
+        {
+            if (Owner is { } o) lock (_visibleByOwner) _visibleByOwner[o] = this;
+        }
+
+        private void UnregisterVisible()
+        {
+            if (Owner is { } o) lock (_visibleByOwner) _visibleByOwner.Remove(o);
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            UnregisterVisible();
+            base.OnClosed(e);
         }
 
         // ═══════ 「整理文字」转发（ADR-0014）：内容渲染复用内部 _panel，宿主只面向本窗调用 ═══════
@@ -178,13 +207,12 @@ namespace SideDesk
         /// <summary>就地替换内容（整理完成后回填）</summary>
         public void SetContent(string content) => _panel.SetContent(content);
 
-        /// <summary>摆放到侧边栏边缘：左停靠贴侧栏左缘向右延伸，右停靠贴侧栏右缘向左延伸；宽度固定不受侧栏宽影响</summary>
+        /// <summary>摆放到侧边栏边缘：贴屏幕外缘、叠在侧栏条上向内延伸；宽度固定不受侧栏宽影响
+        /// （几何收敛 FlyoutAnchor.OverlayLeft，#471——贴外缘是悬停展开的不动侧，不随视觉宽度漂移）</summary>
         private void Place()
         {
             if (Owner is not AppBarWindow bar) return;
-            Left = bar.DockSide == DockEdge.Left
-                ? bar.Left + EdgeMargin
-                : bar.Left + bar.Width - Width - EdgeMargin;
+            Left = FlyoutAnchor.OverlayLeft(bar.DockSide, bar.Left, bar.Width, Width, EdgeMargin);
             double maxTop = Math.Max(0, bar.Height - ActualHeight);
             Top = bar.Top + _offset * maxTop;
         }

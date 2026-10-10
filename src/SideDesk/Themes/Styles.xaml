@@ -53,6 +53,10 @@
     <SolidColorBrush x:Key="BrushCountdownRunning" Color="#FF8C00" />
     <SolidColorBrush x:Key="BrushCountdownReady" Color="#2EA043" />
     <SolidColorBrush x:Key="BrushCountdownFinished" Color="#FF4500" />
+    <!-- 通用状态成功/危险色（issue #362 插件主题契约）：进度条/结果提示等「状态良好 / 超限告警」
+         语义位。色值取 ADR-0007 的 Codex 色阶令牌 green/red，深浅主题下保持不变（常量段的既有语义）。 -->
+    <SolidColorBrush x:Key="BrushStatusSuccess" Color="#40C977" />
+    <SolidColorBrush x:Key="BrushStatusDanger" Color="#FA423E" />
 
     <CornerRadius x:Key="CornerRadiusSmall">4</CornerRadius>
     <CornerRadius x:Key="CornerRadiusMedium">6</CornerRadius>
@@ -596,7 +600,7 @@
                 <ControlTemplate TargetType="CalendarItem">
                     <ControlTemplate.Resources>
                         <DataTemplate x:Key="{x:Static CalendarItem.DayTitleTemplateResourceKey}">
-                            <TextBlock Text="{Binding}" FontWeight="SemiBold" FontSize="11"
+                            <TextBlock Text="{Binding}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}"
                                        Foreground="{DynamicResource BrushTextMuted}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4" />
                         </DataTemplate>
@@ -847,6 +851,13 @@
                             </Track.DecreaseRepeatButton>
                         </Track>
                     </Grid>
+                    <!-- #462：IsDirectionReversed=true 仅对垂直滚动条正确（WPF 默认水平模板为 False），
+                         水平方向不复位则拇指拖拽/轨道翻页方向与内容滚动相反（窗口标题锁定器等水平溢出界面方向错乱） -->
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

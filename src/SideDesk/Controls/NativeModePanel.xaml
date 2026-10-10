@@ -12,42 +12,10 @@
         <ContextMenu Opened="ContextMenu_Opened">
             <MenuItem x:Name="editModeMenu" Header="{l:T nativePanel.editMode}" IsCheckable="True" IsChecked="False" Click="ToggleEditMode_Click"/>
             <Separator />
-            <MenuItem x:Name="addModuleMenu" Header="{l:T common.addModule}">
-                <MenuItem Header="{l:T common.group}" Click="AddGroupPanel_Click"/>
-                <Separator/>
-                <MenuItem Header="{l:T common.shortcut}" Click="AddQuickGroupPanel_Click"/>
-                <MenuItem Header="{l:T common.stickyNotes}" Click="AddStickyNotesPanel_Click"/>
-                <MenuItem Header="{l:T common.notes}" Click="AddNotesPanel_Click"/>
-                <MenuItem Header="{l:T common.todayTodos}" Click="AddTodoPanel_Click"/>
-                <MenuItem Header="{l:T common.clipboardFavorites}" Click="AddClipboardPanel_Click"/>
-                <MenuItem Header="{l:T common.systemInfo}" Click="AddSystemMonitorPanel_Click"/>
-                <!-- 暂时隐藏「使用统计」入口（需要时取消注释恢复）
-                <MenuItem Header="{l:T common.usageStatistics}" Click="AddUsageStatsPanel_Click"/> -->
-                <MenuItem Header="{l:T common.screenTime}" Click="AddScreenTimePanel_Click"/>
-                <!-- 暂时隐藏「AI 对话」入口（需要时取消注释恢复）
-                <MenuItem Header="{l:T common.aiChat}" Click="AddAIChatPanel_Click"/> -->
-                <MenuItem Header="{l:T common.fileArea}" Click="AddFileAreaPanel_Click"/>
-                <MenuItem Header="{l:T common.dataDashboard}" Click="AddDataDashboard_Click"/>
-                <MenuItem Header="{l:T common.timer}" Click="AddTimerPanel_Click"/>
-                <MenuItem Header="{l:T common.countdown}" Click="AddCountdownPanel_Click"/>
-                <MenuItem Header="{l:T common.pomodoroAlarm}" Click="AddPomodoroPanel_Click"/>
-                <MenuItem Header="{l:T common.signalLight}" Click="AddSignalLightPanel_Click"/>
-                <MenuItem Header="{l:T common.checkIn}" Click="AddCheckInPanel_Click"/>
-                <MenuItem Header="{l:T common.imageCarousel}" Click="AddImageCarouselPanel_Click"/>
-                <MenuItem Header="{l:T common.dailyActivity}" Click="AddDailyActivityPanel_Click"/>
-                <MenuItem Header="{l:T common.calendar}" Click="AddCalendarPanel_Click"/>
-                <!-- 暂时隐藏「数字员工」入口（需要时取消注释恢复）
-                <MenuItem Header="{l:T common.digitalEmployees}" Click="AddDigitalEmployeePanel_Click"/> -->
-                <MenuItem Header="{l:T common.friends}" Click="AddFriendPanel_Click"/>
-                <Separator/>
-                <MenuItem x:Name="addDataBlockMenu" Header="{l:T nativePanel.addDataBlock}" SubmenuOpened="AddDataBlockMenu_SubmenuOpened">
-                    <MenuItem Header="{l:T nativePanel.loading}" IsEnabled="False"/>
-                </MenuItem>
-                <MenuItem x:Name="addPluginMenu" Header="{l:T common.plugins}" SubmenuOpened="AddPluginMenu_SubmenuOpened">
-                    <MenuItem Header="{l:T nativePanel.loading}" IsEnabled="False"/>
-                </MenuItem>
-                <Separator/>
-                <MenuItem x:Name="addTeamLibraryMenu" Header="{l:T nativePanel.addFromTeamComponent}" Click="AddFromTeamLibrary_Click"/>
+            <!-- 卡片类型清单走单一事实源目录（#469）：展开时 PopulateAddModuleMenu 填充，
+                 与窗口右上角菜单/分组菜单/添加对话框同源（原静态清单与另两处已发散：缺 dsh/baiduSearch） -->
+            <MenuItem x:Name="addModuleMenu" Header="{l:T common.addModule}" SubmenuOpened="AddModuleMenu_SubmenuOpened">
+                <MenuItem Header="{l:T nativePanel.loading}" IsEnabled="False"/>
             </MenuItem>
             <Separator />
             <MenuItem Header="{l:T common.tools}" x:Name="ToolsMenu" SubmenuOpened="ToolsMenu_SubmenuOpened">
@@ -59,7 +27,7 @@
             </MenuItem>
             <Separator />
             <MenuItem Header="{l:T common.appearance}">
-                <MenuItem x:Name="hideModuleFrameMenu" Header="{l:T common.hideModuleFrame}" IsCheckable="True" Click="ToggleHideModuleFrame_Click"/>
+                <MenuItem x:Name="hideModuleFrameMenu" Header="{l:T common.hideAllModuleFrames}" IsCheckable="True" Click="ToggleHideModuleFrame_Click"/>
             </MenuItem>
         </ContextMenu>
     </UserControl.ContextMenu>
@@ -79,10 +47,10 @@
                 <!-- 图标一律 SVG（红线 10 / issue #252）：几何取自 Controls/UiIcons 的 keyboard / mouse 语义 -->
                 <Path Data="M2 6h20v12H2z M4 9h2v2H4z M8 9h2v2H8z M12 9h2v2h-2z M16 9h2v2h-2z M4 13h2v2H4z M8 13h8v2H8z M18 13h2v2h-2z"
                       Fill="{DynamicResource BrushTextMuted}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,3,0"/>
-                <TextBlock x:Name="keyCountText" Text="0" Margin="0,0,10,0" FontSize="11" Style="{StaticResource DataText}"/>
+                <TextBlock x:Name="keyCountText" Text="0" Margin="0,0,10,0" FontSize="{DynamicResource FontSizeSmall}" Style="{StaticResource DataText}"/>
                 <Path Data="M12 3a8 8 0 1 1 0 16 8 8 0 0 1 0-16z M11.3 6h1.4v6.5h-1.4z M12 11.8h4.6v1.4H12z"
                       Fill="{DynamicResource BrushTextMuted}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,3,0"/>
-                <TextBlock x:Name="mouseDistText" Text="0m" FontSize="11" Style="{StaticResource DataText}"/>
+                <TextBlock x:Name="mouseDistText" Text="0m" FontSize="{DynamicResource FontSizeSmall}" Style="{StaticResource DataText}"/>
             </StackPanel>
         </Border>
         

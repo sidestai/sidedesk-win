@@ -31,7 +31,7 @@ namespace SideDesk.IntegrationTests;
 /// </list>
 ///
 /// <para><b>窗口是真的、浏览器是真的</b>：建真实 WPF 窗口、跑真实布局、让
-/// <see cref="MarkdownPreviewHost"/> 真去初始化 WebView2（<c>resources/mdview</c> 已随测试 bin 就位）。
+/// <see cref="MarkdownPreviewControl"/> 真去初始化 WebView2（<c>resources/mdview</c> 已随测试 bin 就位）。
 /// 窗口摆在 <c>-32000</c>——与生产侧预热同一手法（"深离屏：不闪烁、不抢焦点"）。</para>
 ///
 /// <para><b>线程模型（踩过四个坑，别再改回去）</b>：全部动作跑在**一条常驻 STA 泵线程**上
@@ -195,7 +195,7 @@ public class StickyNotePreviewE2ETests
             await Task.Delay(200);      // 让宿主窗真的显示出来（Owner 必须先 Show 过）
 
             panel = new StickyNotePanel();
-            if (warmupFirst) await panel.WarmupAsync(owner);   // 预热 = 生产在卡片渲染时触发的那条
+            // warmupFirst 参数保留：原生渲染同步完成，无需预热（旧 WarmupAsync 已随 WebView2 预览链路删除）
 
             panel.Show(owner, OffScreen, OffScreen, PanelWidth, PanelHeight, new StickyNote { Content = content });
             dialog = FindDialog(owner);
@@ -297,7 +297,7 @@ public class StickyNotePreviewE2ETests
         if (dialog.Content is FrameworkElement fe) Realize(fe);
         var root = (DependencyObject)dialog.Content;
 
-        var host = Collect<MarkdownPreviewHost>(root).FirstOrDefault();
+        var host = Collect<MarkdownPreviewControl>(root).FirstOrDefault();
         var box = Collect<TextBox>(root).FirstOrDefault(t => t.AcceptsReturn);
         var placeholder = Collect<TextBlock>(root)
             .FirstOrDefault(t => (t.Tag as string) == StickyNotePanel.PreviewPlaceholderTag);

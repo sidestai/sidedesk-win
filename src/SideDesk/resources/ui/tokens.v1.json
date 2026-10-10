@@ -79,7 +79,17 @@
     "timer.stopped": "BrushTimerStopped",
     "countdown.running": "BrushCountdownRunning",
     "countdown.ready": "BrushCountdownReady",
-    "countdown.finished": "BrushCountdownFinished"
+    "countdown.finished": "BrushCountdownFinished",
+    "status.success": "BrushStatusSuccess",
+    "status.danger": "BrushStatusDanger"
+  },
+  "style": {
+    "button.standard": "StandardButtonStyle",
+    "button.primary": "PrimaryButtonStyle",
+    "textBox.global": "GlobalTextBoxStyle",
+    "button.quickItem": "QuickItemButtonStyle",
+    "radio.dark": "DarkRadioButtonStyle",
+    "comboBox.global": "GlobalComboBoxStyle"
   },
   "other": {
     "fontFamily": "FontFamilyMain",

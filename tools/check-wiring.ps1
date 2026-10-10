@@ -12,6 +12,8 @@
 #   [3] WebView2 宿主必须登记释放：实例化 WebView2 / WebView2CompositionControl 的文件
 #       必须自己 Dispose，且该类型必须出现在 App.DisposeWebView2InVisualTree 的识别名单里
 #       （本轮：Composition 控件是新类型，漏登记 = 退出时进程被吊住退不掉）
+#       （2026-10-07 #359：扫描面从宿主扩至 plugins/——插件自建 WebView2 同样会吊住进程，
+#        当时虽无插件实例化，但插件体系在扩张，盲区先行堵上）
 #   [4] 音频格式不许再写字面量：src/SideDesk/Services/Voice/** 下的 WaveFormat /
 #       SpeechAudioFormatInfo 构造，采样率实参必须是 VoiceFormat.* 而不是裸数字；
 #       裸采样率数字除豁免清单外一律 ERROR（ADR-0016）
@@ -94,10 +96,10 @@ Write-Host '[1b/3] csproj Include 模式必须真匹配到文件（防"模式在
 # 两套候选集：csproj 里的模式以**项目目录**为基准；`..\..\` 开头的以**仓库根**为基准
 $projPrefix = 'src/SideDesk/'
 $projFiles = @(Get-ChildItem -Path $SrcDir -Recurse -File |
-    Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|bin|obj)[\\/]' } |
+    Where-Object { $_.FullName -notmatch '\\(\.git|node_modules|bin|obj)\\' } |
     ForEach-Object { (Rel $_.FullName).Substring($projPrefix.Length) })
 $rootFiles = @(Get-ChildItem -Path $Root -Recurse -File |
-    Where-Object { $_.FullName -notmatch '[\\/](\.git|node_modules|bin|obj)[\\/]' } |
+    Where-Object { $_.FullName -notmatch '\\(\.git|node_modules|bin|obj)\\' } |
     ForEach-Object { Rel $_.FullName })
 function Test-PatternMatches([string]$pattern, [string[]]$files) {
     $rx = ConvertTo-Regex $pattern
@@ -146,11 +148,18 @@ foreach ($n in $needAttr) {
 }
 
 # ---------------------------------------------------------------------------
-Write-Host '[3/4] WebView2 宿主的释放登记 ...'
+Write-Host '[3/4] WebView2 宿主的释放登记（宿主 src/SideDesk + plugins/，规则一致）...'
 $wvTypes = @('WebView2', 'WebView2CompositionControl')
-$csFiles = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+# #359：插件与宿主同一规则——插件自建 WebView2 而无 Dispose 路径，退出时同样吊住进程
+$PluginsDir = Join-Path $Root 'plugins'
+$csFiles = @()
+if (Test-Path $PluginsDir) {
+    $csFiles += @(Get-ChildItem -Path $PluginsDir -Recurse -Include '*.cs' -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '\\(bin|obj|node_modules)\\' })
+}
+$csFiles += @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
 # App 是 partial 组（红线 8：巨类拆分）——释放名单可能落在任一分片，全组都要认
-$appText = (@(Get-ChildItem -Path $SrcDir -Filter 'App*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }) |
+$appText = (@(Get-ChildItem -Path $SrcDir -Filter 'App*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) |
     ForEach-Object { Read-Utf8 $_.FullName }) -join "`n"
 $instantiated = @{}   # 类型 → 文件列表
 foreach ($f in $csFiles) {
@@ -194,7 +203,7 @@ $formatAllow = @(
 )
 
 $voiceCs = @(Get-ChildItem -Path $voiceDir -Recurse -Include '*.cs' -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
 
 # 规则 A：采样率实参必须是 VoiceFormat.*（或变量），不许是裸数字
 $rateCtors = 'new\s+WaveFormat\s*\(|new\s+SpeechAudioFormatInfo\s*\(|CreateIeeeFloatWaveFormat\s*\('
@@ -251,7 +260,6 @@ Write-Host '[5/5] 纯静态 HTML 插件的分发覆盖（issue #196）...'
 # 盲区：plugins/* 不在任何 csproj 与打包脚本的视野里——插件少一个 assets 文件、
 # 或新加了纯静态插件却没进分发清单，CI 依旧全绿，直到用户那边「装不上」才暴露。
 # 两条规则：plugin.json 引用的文件必须真的存在；无 csproj 的插件必须在分发清单里登记（双向）。
-$pluginsDir = Join-Path $Root 'plugins'
 $marketManifest = Join-Path $pluginsDir 'market\manifest.json'
 $declaredDirs = @()
 if (Test-Path $marketManifest) {
@@ -270,7 +278,7 @@ $declaredMissing = 0
 $pluginsPrefixLen = 'plugins/'.Length
 if (Test-Path $pluginsDir) {
     $pluginJsons = @(Get-ChildItem -Path $pluginsDir -Recurse -Filter 'plugin.json' -File |
-        Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+        Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
     foreach ($pj in $pluginJsons) {
         $pdir = $pj.Directory
         $relDir = (Rel $pdir.FullName).Substring($pluginsPrefixLen)

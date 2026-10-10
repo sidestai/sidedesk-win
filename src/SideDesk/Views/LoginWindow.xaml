@@ -10,7 +10,7 @@
     <DockPanel LastChildFill="True">
         <!-- 用浏览器打开：改用系统默认浏览器走 OAuth2（授权码 + PKCE）登录 -->
         <Border DockPanel.Dock="Bottom" Padding="12,6">
-            <TextBlock FontSize="12" Foreground="{DynamicResource BrushTextSec}">
+            <TextBlock FontSize="{DynamicResource FontSizeSmallPlus}" Foreground="{DynamicResource BrushTextSec}">
                 <Hyperlink Click="OpenInBrowserLogin_Click" Foreground="{DynamicResource BrushAccent}" TextDecorations="None">
                     <Run Text="{l:T login.openInBrowser}"/>
                 </Hyperlink>

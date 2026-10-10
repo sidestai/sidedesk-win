@@ -121,7 +121,7 @@ public class FileAreaItem
 
     // ===== 云文件相关（IsCloudFile=true 时有效）=====
     public bool IsCloudFile { get; set; }       // 是否为云文件（云盘导入）
-    public string? CloudSpaceId { get; set; }   // 所属云空间 Id（CloudSpaceManager）
+    public string? CloudSpaceId { get; set; }   // 所属云空间 Id（CloudSpaceService）
     public string? CloudSpaceName { get; set; } // 云空间名称快照（如"百度网盘"）
     public string? CloudSpaceIcon { get; set; } // 云空间图标快照（emoji）
     public string? CloudFileId { get; set; }    // 云文件ID / 分享链接 / 提取码
@@ -345,8 +345,8 @@ public class WindowConfig
     public List<PanelItem> Panels { get; set; } = new();
     public bool IsEditMode { get; set; } = false;
     public bool IsAppMode { get; set; } = false;
-    /// <summary>窗口级启用的工具列表（显示在底部工具栏）</summary>
-    public List<string> EnabledTools { get; set; } = new();
+    /// <summary>窗口级启用的工具列表（显示在底部工具栏）。默认含 AIChat（#511：AI 助手入口默认可见，#494 的 DSH 接管才可达）</summary>
+    public List<string> EnabledTools { get; set; } = new() { "AIChat" };
     /// <summary>是否开启鼠键记录器（每条侧边栏独立：开启才安装键鼠钩子计数并显示底部状态栏；关闭不记录不显示）</summary>
     public bool KeyMouseRecorderEnabled { get; set; } = false;
     /// <summary>是否显示在顶部标签列表中（微屏管理中勾选才显示）</summary>
@@ -416,14 +416,14 @@ public class WindowConfigManager
             mgr.LoadedScope = Services.LocalDbService.CurrentScope();
         // dock 成员自愈：dock 状态与窗口表是两份独立持久化，异常写入可能使二者脱节
         mgr.RepairDockMembership();
-        // 快捷分组门面：将全局配置管理器注入 QuickGroupManager（快捷数据已改存面板）
-        QuickGroupManager.Init(mgr);
+        // 快捷分组门面：将全局配置管理器注入 QuickGroupService（快捷数据已改存面板）
+        Composition.AppContainer.Resolve<Services.QuickGroupService>().Init(mgr);
         // 遗留 JSON → SQLite 迁移预热：各管理器为惰性迁移（首次访问才触发），
         // 此处启动时主动触发一次，确保数据尽早落库而非滞留旧 JSON
-        try { AIConfigManager.GetConfig(); } catch { }
-        try { CloudSpaceManager.GetAll(); } catch { }
+        try { Composition.AppContainer.Resolve<Services.AIConfigService>().GetConfig(); } catch { }
+        try { Composition.AppContainer.Resolve<Services.CloudSpaceService>().GetAll(); } catch { }
         try { DigitalEmployeeManager.Load(); } catch { }
-        try { SideDesk.Windows.TitleLockRuleManager.GetAll(); } catch { }
+        try { SideDesk.Services.TitleLockRuleManager.GetAll(); } catch { }
         return mgr;
     }
 
@@ -494,7 +494,7 @@ public class WindowConfigManager
             if (File.Exists(flagPath)) return;
 
             bool migrated = false;
-            var globalNotes = StickyNoteManager.GetAll();
+            var globalNotes = Composition.AppContainer.Resolve<Services.StickyNoteService>().GetAll();
             if (globalNotes.Count > 0)
             {
                 foreach (var win in mgr.Windows)
