@@ -99,7 +99,7 @@ internal static class HtmlPluginAiBridge
         return null;
     }
 
-    /// <summary>构造 OpenAI 兼容 chat/completions 请求体（与 AIChatDialog.CallApiAsync 同形状）</summary>
+    /// <summary>构造 OpenAI 兼容 chat/completions 请求体（与 AIChatApiClient.CallApiAsync 同形状）</summary>
     internal static string BuildRequestBody(AiChatRequest request, string modelId)
     {
         var body = new JObject
