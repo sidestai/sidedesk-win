@@ -348,9 +348,22 @@ open 时留言（写明 PR 与合并提交）并关闭。
 | 依赖 | Dependabot 每周检查 nuget/actions，更新 PR 同样过 CI 门禁 | `.github/dependabot.yml` |
 | 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
 
+## 功能接线闭环（新功能必须有消费方，#459）
+
+背景：2026-10-07 审计捞出 16 个「后端落地、前端无入口」缺口（#430–#445），根因是登记了身份却没人追问消费方。闭环分三层，抓力不同：
+
+| 层 | 机制 | 抓什么 |
+|---|---|---|
+| 门禁（自动） | `check-registry.ps1` [9] 孤儿检测：registry.services 类全库（src+plugins）零外部引用 = ERROR；存量豁免在 `tools/wiring-baseline.json` 棘轮（只减不增，每条须挂 issue 或写明处置方向） | 零引用真孤儿（#430 形态） |
+| 规范（评审） | 用户可达的新功能，PR 必须含 ① 消费入口（UI 入口 / MCP 工具注册 / CLI——程序化入口也算）② IntegrationTests 冒烟（零打扰基建模板：`AIChatAgentE2ETests`，见 docs 之「UI 组件化」与 IntegrationTests 既有样板） | 接线遗漏与半接线（#431/#432/#434 形态——机械不可判，靠自查+评审） |
+| 豁免（登记） | 合法无 UI 的后台服务（生命周期消费/定时任务）登记 wiring-baseline.json 并写明「谁在什么时机消费」 | 误报控制；豁免表不是垃圾场 |
+
+新服务接入顺序：**先想入口再写实现**——实现 PR 里入口和实现一起落，或拆两个 PR 但入口 PR 先行挂 issue。
+
 ## PR 自查清单
 
 - [ ] 新逻辑有对应测试（`dotnet test` 全绿）
+- [ ] **新功能已接线**：有消费入口（UI/MCP/CLI），用户可达功能带 Integration 冒烟（#459 接线闭环）
 - [ ] 用户可见文案走了 i18n 流程（keymap → gen-dicts → 补译）
 - [ ] 日志用 RuntimeLog（禁止新增裸 Debug.WriteLine）
 - [ ] **改动触发了「能力 ↔ 文档 映射表」的哪一行？对应文档已同步**

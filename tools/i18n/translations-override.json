@@ -522,7 +522,9 @@
     "settings.diagnosticsWsClients": "WebSocket 클라이언트",
     "clipboard.clearHistory": "기록 지우기",
     "agent.chatAnswerTitle": "음성 질문 답변",
-    "settings.pluginPermissions": "권한: {0}"
+    "settings.pluginPermissions": "권한: {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1047,7 +1049,9 @@
     "settings.diagnosticsWsClients": "WebSocket istemcileri",
     "clipboard.clearHistory": "Geçmişi temizle",
     "agent.chatAnswerTitle": "Sesli cevap",
-    "settings.pluginPermissions": "İzinler: {0}"
+    "settings.pluginPermissions": "İzinler: {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1572,7 +1576,9 @@
     "settings.diagnosticsWsClients": "WebSocket-Clients",
     "clipboard.clearHistory": "Verlauf leeren",
     "agent.chatAnswerTitle": "Sprachantwort",
-    "settings.pluginPermissions": "Berechtigungen: {0}"
+    "settings.pluginPermissions": "Berechtigungen: {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2097,7 +2103,9 @@
     "settings.diagnosticsWsClients": "Клиенты WebSocket",
     "clipboard.clearHistory": "Очистить историю",
     "agent.chatAnswerTitle": "Голосовой ответ",
-    "settings.pluginPermissions": "Разрешения: {0}"
+    "settings.pluginPermissions": "Разрешения: {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2622,7 +2630,9 @@
     "settings.diagnosticsWsClients": "Client WebSocket",
     "clipboard.clearHistory": "Svuota cronologia",
     "agent.chatAnswerTitle": "Risposta vocale",
-    "settings.pluginPermissions": "Autorizzazioni: {0}"
+    "settings.pluginPermissions": "Autorizzazioni: {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3146,7 +3156,9 @@
     "settings.diagnosticsWsClients": "WebSocket 用戶端",
     "clipboard.clearHistory": "清空歷史",
     "agent.chatAnswerTitle": "語音問答回答",
-    "settings.pluginPermissions": "權限：{0}"
+    "settings.pluginPermissions": "權限：{0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3671,7 +3683,9 @@
     "settings.diagnosticsWsClients": "WebSocketクライアント",
     "clipboard.clearHistory": "履歴を消去",
     "agent.chatAnswerTitle": "音声質問の回答",
-    "settings.pluginPermissions": "権限：{0}"
+    "settings.pluginPermissions": "権限：{0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4196,7 +4210,9 @@
     "settings.diagnosticsWsClients": "Clientes WebSocket",
     "clipboard.clearHistory": "Limpar histórico",
     "agent.chatAnswerTitle": "Resposta por voz",
-    "settings.pluginPermissions": "Permissões: {0}"
+    "settings.pluginPermissions": "Permissões: {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4721,7 +4737,9 @@
     "settings.diagnosticsWsClients": "Clients WebSocket",
     "clipboard.clearHistory": "Vider l'historique",
     "agent.chatAnswerTitle": "Réponse vocale",
-    "settings.pluginPermissions": "Autorisations : {0}"
+    "settings.pluginPermissions": "Autorisations : {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5246,7 +5264,9 @@
     "settings.diagnosticsWsClients": "Clientes WebSocket",
     "clipboard.clearHistory": "Borrar historial",
     "agent.chatAnswerTitle": "Respuesta de voz",
-    "settings.pluginPermissions": "Permisos: {0}"
+    "settings.pluginPermissions": "Permisos: {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5771,7 +5791,9 @@
     "settings.diagnosticsWsClients": "Klienci WebSocket",
     "clipboard.clearHistory": "Wyczyść historię",
     "agent.chatAnswerTitle": "Odpowiedź głosowa",
-    "settings.pluginPermissions": "Uprawnienia: {0}"
+    "settings.pluginPermissions": "Uprawnienia: {0}",
+    "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }
