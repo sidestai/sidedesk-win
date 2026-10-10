@@ -35,6 +35,9 @@ permissions:
 env:
   PACK_ID: com.desktxp.sidedesk
   ENABLE_WINDOWS_TARGETING: 'true'
+  # 生产更新源（Velopack feed）。与 src/SideDesk/Constants.cs 的 VelopackUpdateUrl 同源；
+  # 显式写在这里，是为了让「预取最新版供 delta 用」与「上传后回读校验」用同一个值。
+  FEED_URL: https://cdn.bigjing.com/updates/sidedesk-cn
 
 jobs:
   pack:
@@ -112,6 +115,23 @@ jobs:
           packVer=$(echo "$v" | cut -d. -f1-3)
           echo "packVersion=$packVer" >> "$GITHUB_OUTPUT"
           echo "packVersion = $packVer（来自 msbuild Version=$v）"
+
+      # ── 让 vpk 生成 delta：先把「线上最新版」拉进输出目录 ─────────────────
+      # delta 只在对**上一个包**也在输出目录里时才生成（Velopack 官方 deploy-cli 文档：
+      # "In order for delta's to be generated during the pack command, you need to first
+      # download the current latest release"）。CI 的输出目录每次都是干净的，
+      # 不补这一步就会比此前的人工发布**少掉 delta** —— 用户端要下整包（~30 MB）。
+      - name: 预取线上最新全量包（供 vpk 生成 delta）
+        if: steps.ch.outputs.channel == 'production'
+        run: |
+          set -euo pipefail
+          mkdir -p src/SideDesk/bin/updates
+          latest=$(curl -fsS --max-time 30 "$FEED_URL/RELEASES" \
+                   | awk 'NF>=3 && $2 ~ /-full\.nupkg$/ {f=$2} END{print f}')
+          [ -n "$latest" ] || { echo "::error::线上 RELEASES 里找不到 *-full.nupkg（回读失败或格式变了）"; exit 1; }
+          echo "线上最新全量包：$latest"
+          curl -fsS --max-time 900 -o "src/SideDesk/bin/updates/$latest" "$FEED_URL/$latest"
+          ls -la src/SideDesk/bin/updates/ | tail -3
 
       - name: vpk 打包（仅 production 且配置了签名才签名）
         env:
@@ -197,6 +217,45 @@ jobs:
           printf '%s\n' "$CDN_SSH_KEY" > "$key"; chmod 600 "$key"
           ssh_cmd="ssh -i $key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
           src=src/SideDesk/bin/updates
+          # ⚠️ **索引必须合并，不能直接覆盖**（源码实证）：`vpk pack` 会**删掉** outputDir 里
+          # 所有 `RELEASES*`，再按目录中实际存在的 `*.nupkg` 整个重建
+          # （Velopack.Packaging/ReleaseEntryHelper.cs 的 UpdateReleaseFilesAsync —— 它从不读旧索引）。
+          # CI 的输出目录每次只有本次这一版 ⇒ 直接上传会把线上累积索引压成单版本，
+          # 客户端的历史与旧 delta 全丢。故先取线上索引做并集（按文件名去重、本次优先）。
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request
+          feed = os.environ["FEED_URL"]
+          def get(name):
+              try:
+                  with urllib.request.urlopen(f"{feed}/{name}", timeout=30) as r: return r.read()
+              except Exception as e:
+                  print(f"::error::取线上 {name} 失败：{e} —— 拿不到线上索引就拒绝上传（会把累积 feed 压成单版本）")
+                  sys.exit(1)
+          vkey = lambda v: tuple(int(x) for x in re.findall(r"\d+", v))
+          src = "src/SideDesk/bin/updates"
+
+          # RELEASES：文本，一行一版；并集按文件名去重，保持「旧→新」
+          live = get("RELEASES").decode("utf-8-sig").splitlines()
+          new = open(f"{src}/RELEASES", encoding="utf-8-sig").read().splitlines()
+          m = {}
+          for line in live + new:
+              p = line.split()
+              if len(p) >= 3: m[p[1]] = line
+          order = lambda fn: vkey(re.search(r"-(\d+\.\d+\.\d+[^-]*)-", fn).group(1)) if re.search(r"-(\d+\.\d+\.\d+[^-]*)-", fn) else (0,)
+          rel = [m[k] for k in sorted(m, key=order)]
+          open(f"{src}/RELEASES", "w", encoding="utf-8-sig").write("\n".join(rel) + "\n")
+
+          # releases.{channel}.json：{"Assets":[...]}；并集按 FileName 去重，按版本倒序
+          lj = json.loads(get("releases.win.json").decode("utf-8-sig"))
+          nj = json.load(open(f"{src}/releases.win.json", encoding="utf-8-sig"))
+          a = {x["FileName"]: x for x in lj.get("Assets", [])}
+          a.update({x["FileName"]: x for x in nj.get("Assets", [])})
+          merged = sorted(a.values(), key=lambda x: vkey(x.get("Version", "0")), reverse=True)
+          json.dump({"Assets": merged}, open(f"{src}/releases.win.json", "w", encoding="utf-8"),
+                    ensure_ascii=False, indent=2)
+          print(f"索引已合并：RELEASES {len(rel)} 行（线上 {len(live)}）；releases.win.json {len(merged)} 条（线上 {len(lj.get('Assets', []))}）")
+          PY
+
           # ⚠️ **两步顺序不能颠倒**：先把包（nupkg / Setup / Portable）传上去，**最后**才传索引 ——
           # `RELEASES`、`releases.*.json`、`assets.*.json` 都是客户端会读的固定名文件；
           # 若先传它们，中间那个窗口里客户端会读到「指向还不存在的包」的索引 → 更新失败。
@@ -225,6 +284,11 @@ jobs:
             exit 1
           }
           echo "✓ 更新源已可见 $ver"
+          # 再守一道「别把累积 feed 压小」：上面的并集若没生效，这里会立刻红 ——
+          # 「更新源只剩一条」是那种客户端过了很久才暴露、且很难回查的事故。
+          n=$(printf '%s\n' "$feed" | grep -c . || true)
+          [ "$n" -gt 1 ] || { echo "::error::更新源 RELEASES 只剩 $n 行 —— 累积索引被压成单版本了（见上传步骤里的合并说明）"; exit 1; }
+          echo "✓ 索引仍有 $n 行（累积未被截断）"
 
       - name: 发布 GitHub Release（staging=prerelease；production=正式条目）
         if: github.ref_type == 'tag'
