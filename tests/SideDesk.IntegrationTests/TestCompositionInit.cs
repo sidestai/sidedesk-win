@@ -16,10 +16,21 @@ namespace SideDesk.IntegrationTests;
 /// 那里测的是节点渲染，登记面越窄越能暴露「忘记登记」。）</para>
 ///
 /// <para>登记项全部是**延迟工厂**，因此本初始化不构造任何服务、不产生副作用。</para>
+///
+/// <para><b>为什么还要补 Settings 与 ProgramRegistryManager</b>：这两项的登记不在
+/// <c>AppBootstrap.RegisterDefaults</c> 里，而在 <c>App.OnStartup</c> 中 RegisterDefaults **之后**的
+/// 169 / 221 行（顺序要求：服务首次构造前必须已登记）。故「登记生产默认清单」这句在它们身上不自动成立 ——
+/// 缺了它们，设置页 ViewModel 构造注入时抛「服务 Settings / ProgramRegistryManager 未在组合根登记」。
+/// 取**内存实例**而不是 <c>Settings.Load()</c> / <c>ProgramRegistryManager.Load()</c>：测试进程不该
+/// 读写真实用户目录（同 <c>SideDesk.Tests/Ui/UiRendererTests</c> 的既有做法）。</para>
 /// </summary>
 internal static class TestCompositionInit
 {
     [ModuleInitializer]
     internal static void RegisterProductionDefaults()
-        => SideDesk.Composition.AppBootstrap.RegisterDefaults();
+    {
+        SideDesk.Composition.AppBootstrap.RegisterDefaults();
+        SideDesk.Composition.AppContainer.Register(new SideDesk.Settings());
+        SideDesk.Composition.AppContainer.Register(new SideDesk.Models.ProgramRegistryManager());
+    }
 }

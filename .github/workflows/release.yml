@@ -25,7 +25,7 @@ jobs:
       run:
         # 自托管池 PS5.1（#416 迁移）：UTF8 读入 + Invoke-Expression 一次绕开策略与 GBK 编码两层坑；
         # 内联脚本刻意保持 ASCII（wrapper 读入已是 UTF8，不依赖临时 ps1 的 BOM）。
-        shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
+        shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}''); exit $LASTEXITCODE"'
     steps:
       - uses: actions/checkout@v7   # v4 系 node20 已废弃（#484），对齐其余 workflow 的 v7
 
