@@ -25,6 +25,8 @@ public class DataTemplateEditorViewModelTests
     /// <summary>编辑器宿主替身：只覆写编辑器用到的那几项能力</summary>
     private sealed class SpySeam : IModulesSeam
     {
+        /// <summary>隐藏浏览器自动拉起开关（接口既有成员，替身此前漏实现导致整工程编译不过，#595）。</summary>
+        public bool EnableAutoLaunchHiddenBrowser { get; set; }
         public List<DataTemplate> Saved { get; } = new();
         public List<DataTemplate> TeamSaved { get; } = new();
         public List<Services.Team> Teams { get; } = new();

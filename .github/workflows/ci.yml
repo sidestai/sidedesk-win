@@ -20,7 +20,7 @@ defaults:
     # 改走「显式 UTF8 读入 + Invoke-Expression」：字符串执行不触发文件加载（绕①），
     # 编码自控（绕②）；Bypass 保留给 & 调用的仓库脚本（它们带 BOM，5.1 正确读取）。
     # 池内部分节点无 PowerShell 7，故不用 pwsh——门禁脚本本按 5.1 兼容书写。
-    shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}'')"'
+    shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}''); exit $LASTEXITCODE"'
 
 permissions:
   contents: read

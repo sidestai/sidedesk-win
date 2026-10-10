@@ -345,7 +345,16 @@ public class WindowConfig
     public List<PanelItem> Panels { get; set; } = new();
     public bool IsEditMode { get; set; } = false;
     public bool IsAppMode { get; set; } = false;
-    /// <summary>窗口级启用的工具列表（显示在底部工具栏）。默认含 AIChat（#511：AI 助手入口默认可见，#494 的 DSH 接管才可达）</summary>
+    /// <summary>
+    /// 窗口级启用的工具列表（显示在底部工具栏）。默认含 AIChat（#511：AI 助手入口默认可见，#494 的 DSH 接管才可达）。
+    /// <para>
+    /// ⚠️ 这个初值必须配 <see cref="ObjectCreationHandling.Replace"/>（已加在类上）：Newtonsoft 默认
+    /// <c>ObjectCreationHandling.Auto</c> 会**复用已有集合再往里追加**，于是反序列化时变成
+    /// 「默认值 + JSON 里的值」——JSON 里本就有 AIChat 时还会出现重复项，写回后下次再追加，
+    /// 列表逐次增长。由 WindowsFrozenFixtureTests 的往返用例守住（#595 恢复信号后才暴露出来）。
+    /// </para>
+    /// </summary>
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<string> EnabledTools { get; set; } = new() { "AIChat" };
     /// <summary>是否开启鼠键记录器（每条侧边栏独立：开启才安装键鼠钩子计数并显示底部状态栏；关闭不记录不显示）</summary>
     public bool KeyMouseRecorderEnabled { get; set; } = false;

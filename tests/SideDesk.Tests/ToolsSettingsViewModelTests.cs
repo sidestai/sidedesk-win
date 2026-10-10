@@ -36,7 +36,7 @@ public class ToolsSettingsViewModelTests
 
         public (bool Enabled, bool Running, int Port) Status { get; set; }
 
-        public (string Level, bool KeyboardLog) Diag { get; set; } = ("Info", false);
+        public (string Level, bool KeyboardLog, bool HttpLog) Diag { get; set; } = ("Info", false, true);
 
         public string EffectiveLevel { get; set; } = "Info";
 
@@ -90,7 +90,14 @@ public class ToolsSettingsViewModelTests
 
         public (bool Enabled, bool Running, int Port) HttpServerStatus => Status;
 
-        public (string Level, bool KeyboardLog) Diagnostics => Diag;
+        public (string Level, bool KeyboardLog, bool HttpLog) Diagnostics => Diag;
+
+        /// <summary>http.log 总开关（#532 起进 IToolsSettingsSeam）：记录调用并回写三元组，供断言用。</summary>
+        public void SetHttpLog(bool enabled)
+        {
+            Calls.Add("httpLog:" + enabled);
+            Diag = (Diag.Level, Diag.KeyboardLog, enabled);
+        }
 
         public string ApplyLogLevel(string level)
         {
@@ -135,7 +142,7 @@ public class ToolsSettingsViewModelTests
             Usage = true,
             AutoStart = true,
             Status = (true, true, 8080),
-            Diag = ("Warn", true),
+            Diag = ("Warn", true, false),
         };
 
         var vm = new ToolsSettingsViewModel(seam);
@@ -243,7 +250,7 @@ public class ToolsSettingsViewModelTests
     [Fact]
     public void 日志级别_未知值回落Info()
     {
-        var seam = new SpySeam { Diag = ("Verbose", false) };
+        var seam = new SpySeam { Diag = ("Verbose", false, true) };
         var vm = new ToolsSettingsViewModel(seam);
 
         Assert.Equal("Info", vm.LogLevel);
