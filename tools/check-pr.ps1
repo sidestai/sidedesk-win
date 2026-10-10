@@ -24,9 +24,12 @@ param([int]$PrNumber, [switch]$SelfTest)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-# gh 调用统一走带重试的入口（#484：出口秒级抖动不该一次即红；顺带绕开
-# PS 5.1 下 2>&1 + EAP=Stop 把 gh stderr 升级为终止性错误的陷阱）
-. "$PSScriptRoot/gh-invoke.ps1"
+# 取材走 GitHub REST（#568）：本脚本原先经 tools/gh-invoke.ps1 调 gh CLI，只要
+# win-ci 池里有节点没装 gh 二进制，落在它上面的 gates 就必红（DKY 实测），而该
+# 步骤只在 PR 事件触发、dev 自身不跑，表现为作者无法自查的随机红灯。改用
+# ci.yml 传入的 GH_TOKEN 直连 REST，脱离对节点预装工具的依赖。
+#
+# 注：gates 跑在 Windows PowerShell 5.1 上，默认安全协议可能过旧，需显式开 TLS 1.2。
 
 # =============================================================================
 # [5]/[6] 的判据：纯函数（不碰 API），阳性对照见 -SelfTest
@@ -133,10 +136,50 @@ if (-not $Repo) { Write-Host "非 CI 环境，跳过"; exit 0 }
 $errors = New-Object System.Collections.Generic.List[string]
 
 # ---------------------------------------------------------------------------
+# REST 取材（#568）：不依赖 gh CLI 二进制
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+$ApiBase = "https://api.github.com/repos/$Repo"
+$ApiHeaders = @{
+    Authorization          = "Bearer $env:GH_TOKEN"
+    Accept                 = 'application/vnd.github+json'
+    'X-GitHub-Api-Version' = '2022-11-28'
+}
+
+# 单次 GET，三次退避重试（2s/4s）；全失败返回 $null，由调用方决定红灯还是跳过
+# ——契约与旧的 Invoke-Gh 一致（#484：出口秒级抖动一次即红属可吸收瞬态）。
+function Invoke-Api {
+    param([Parameter(Mandatory = $true)][string]$Path, [int]$Attempts = 3)
+    for ($i = 1; $i -le $Attempts; $i++) {
+        try {
+            return Invoke-RestMethod -Uri "$ApiBase$Path" -Headers $ApiHeaders -Method Get -TimeoutSec 30
+        } catch {
+            if ($i -ge $Attempts) { return $null }
+            Write-Host "    [api 重试 $i/$Attempts] $Path 失败：$($_.Exception.Message) —— $(2 * $i)s 后重试"
+            Start-Sleep -Seconds (2 * $i)
+        }
+    }
+    return $null
+}
+
+# 分页取全（每页 100，短页即末页）。任一分页失败返回 $null——宁可红灯，不静默截断。
+function Invoke-ApiPaged {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $all = @()
+    for ($page = 1; ; $page++) {
+        $sep = if ($Path.Contains('?')) { '&' } else { '?' }
+        $r = Invoke-Api "$Path${sep}per_page=100&page=$page"
+        if ($null -eq $r) { return $null }
+        $batch = @($r)
+        $all += $batch
+        if ($batch.Count -lt 100) { return $all }
+    }
+}
+
+# ---------------------------------------------------------------------------
 Write-Host "[1/6] PR 正文 issue 关联检查 ..."
-$body = Invoke-Gh @('pr','view',"$PrNumber",'--repo',$Repo,'--json','body','-q','.body')
-if ($null -eq $body) { Write-Host '::error::读取 PR 正文失败（gh 三次重试后仍失败）——网络问题而非 PR 内容问题'; exit 1 }
-if (-not $body) { $body = "" }
+$pr = Invoke-Api "/pulls/$PrNumber"
+if ($null -eq $pr) { Write-Host '::error::读取 PR 正文失败（REST 三次重试后仍失败）——网络问题而非 PR 内容问题'; exit 1 }
+$body = [string]$pr.body
 $hasKeyword = $body -match '(?i)(fixes|closes|resolves|关联)\s+#\d+'
 if (-not $hasKeyword) {
     $errors.Add("[PR正文] 缺少 issue 关联关键字（fixes/closes/关联 #N）——每个 PR 必须至少关联一个 issue（异步规范）")
@@ -147,9 +190,9 @@ if (-not $hasKeyword) {
 
 # ---------------------------------------------------------------------------
 Write-Host "[2/6] Framework 变更须有 ADR ..."
-$filesRaw = Invoke-Gh @('pr','view',"$PrNumber",'--repo',$Repo,'--json','files','-q','.files[].filename')
-if ($null -eq $filesRaw) { Write-Host '::error::读取 PR 文件清单失败（gh 三次重试后仍失败）'; exit 1 }
-$files = @($filesRaw -split "`n" | Where-Object { $_ })
+$filesRaw = Invoke-ApiPaged "/pulls/$PrNumber/files"
+if ($null -eq $filesRaw) { Write-Host '::error::读取 PR 文件清单失败（REST 三次重试后仍失败）'; exit 1 }
+$files = @($filesRaw | ForEach-Object { [string]$_.filename })
 $touchesFramework = @($files | Where-Object { $_ -match '^src/SideDesk/Framework/' })
 $addsADR = @($files | Where-Object { $_ -match '^docs/decisions/' })
 if ($touchesFramework.Count -gt 0 -and $addsADR.Count -eq 0) {
@@ -167,16 +210,15 @@ Write-Host "[3/6] commit 里的 fixes #N 必须同步到 PR 正文 ..."
 # 取 PR 全部 commit message，提取每个 fixes/closes #N，验证出现在 PR 正文中
 # 用完整 message 而非 messageHeadline：GitHub 把标题按 ~72 字节截断，中文标题（每字 3 字节）
 # 会把尾部的 fixes #N 连字截丢（PR #212 实测：标题带 4 个 fixes 只被读到 2 个 → 误报虚报）。
-$commitsRaw = Invoke-Gh @('api',"repos/$Repo/pulls/$PrNumber/commits",'--jq','.[].commit.message')
-if ($null -eq $commitsRaw) { Write-Host '::error::读取 PR commit 清单失败（gh 三次重试后仍失败）'; exit 1 }
-# #548：gh ≥2.102 的 `pr view --json commits` 不再返回 message 键（此写法取到空串）→ [3]/[4] 静默失效。
-# 改走 REST API（commit.message 是 REST 的稳定契约），并补「有提交却提取不到消息」的显式告警防再次静默。
-$commitCount = Invoke-Gh @('api',"repos/$Repo/pulls/$PrNumber",'--jq','.commits')
-if ($null -ne $commitCount -and [int]$commitCount -gt 0 -and [string]::IsNullOrWhiteSpace($commitsRaw)) {
+$commitsRaw = Invoke-ApiPaged "/pulls/$PrNumber/commits"
+if ($null -eq $commitsRaw) { Write-Host '::error::读取 PR commit 清单失败（REST 三次重试后仍失败）'; exit 1 }
+$commitMsgs = @($commitsRaw | ForEach-Object { [string]$_.commit.message })
+# #548 的显式告警保留：有提交却提取不到任何 message = 取材契约失效，拒绝静默通过。
+# （REST 的 commit.message 是稳定契约，此处告警用于将来字段真被改动时能立刻暴露。）
+if (@($commitsRaw).Count -gt 0 -and @($commitMsgs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -eq 0) {
     Write-Host '::error::PR 有提交但未提取到任何 commit message——取材字段可能又失效（见 #548），拒绝静默通过'
     exit 1
 }
-$commitMsgs = @($commitsRaw -split "`n" | Where-Object { $_ })
 $commitFixNums = New-Object 'System.Collections.Generic.HashSet[int]'
 foreach ($msg in $commitMsgs) {
     foreach ($m in [regex]::Matches($msg, '(?i)(?:fixes|closes|resolves)\s+#(\d+)')) {
@@ -228,15 +270,11 @@ if ($falseClaims.Count -gt 0) {
 
 # ---------------------------------------------------------------------------
 Write-Host "[5/6] 分支落点合规（#579：dev 是集成分支，main 只收晋升/发布/热修） ..."
-# 不用 --jq 拼字符串（PS 5.1 传内嵌双引号给原生命令会弄坏表达式，见 check-cost.ps1 的实测），
-# 取原始 JSON 自己解析。
-$metaRaw = Invoke-Gh @('api',"repos/$Repo/pulls/$PrNumber")
-if ($null -eq $metaRaw) { Write-Host '::error::读取 PR base/head 失败（gh 三次重试后仍失败）'; exit 1 }
-$meta = ConvertFrom-Json $metaRaw
-$baseRef = [string]$meta.base.ref
-$headRef = [string]$meta.head.ref
-$headRepo = [string]$meta.head.repo.full_name
-$isDraft = [bool]$meta.draft
+# 复用 [1/6] 已取到的 $pr（REST 单次调用），不再多打一趟
+$baseRef = [string]$pr.base.ref
+$headRef = [string]$pr.head.ref
+$headRepo = [string]$pr.head.repo.full_name
+$isDraft = [bool]$pr.draft
 Write-Host "    base=$baseRef  head=$headRef  head 仓库=$headRepo  Draft=$isDraft"
 $placementErr = Get-BranchPlacementError -Base $baseRef -Head $headRef
 if ($placementErr) { $errors.Add("[落点] $placementErr") } else { Write-Host "    落点合规" }
@@ -254,11 +292,12 @@ if (-not $naming.Error -and -not $naming.Warn) { Write-Host "    命名合规" }
 if ($headRepo -ne $Repo) {
     Write-Host "    fork PR（head 仓库 $headRepo）——跳过基点检查（跨仓 compare 语义不同）"
 } else {
-    $cmpRaw = Invoke-Gh @('api',"repos/$Repo/compare/$baseRef...$headRef")
-    if ($null -eq $cmpRaw) {
+    # 跨仓 compare 的语义与同仓不同（base 在别处），故 fork PR 跳过；也顺手避开
+    # 对 fork 仓的多余调用。
+    $cmp = Invoke-Api "/compare/$baseRef...$headRef"
+    if ($null -eq $cmp) {
         Write-Host "::warning::compare $baseRef...$headRef 取材失败（重试后仍失败）——本次跳过基点检查"
     } else {
-        $cmp = ConvertFrom-Json $cmpRaw
         $behind = [int]$cmp.behind_by
         Write-Host "    相对 $baseRef：落后 $behind 个提交，领先 $([int]$cmp.ahead_by) 个"
         if ($behind -gt $BehindWarnThreshold) {
