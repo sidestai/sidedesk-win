@@ -13,6 +13,7 @@ import { readMaterials, recallMemory } from "./context/memory.ts";
 import { runChat, type ChatConfig } from "./chat/chat.ts";
 import { createSession, disposeSession, getSession, listSessions, promptSession, respondPermission, sessionEngines, type Session } from "./sessions/manager.ts";
 import { cancelJob, complete, newJob, pushEvent, type Job } from "./jobs.ts";
+import { checkAgainstOpen, loadConfig } from "./dedup/check.ts";
 
 /**
  * 网关 HTTP 服务（零依赖，node:http）：
@@ -21,6 +22,7 @@ import { cancelJob, complete, newJob, pushEvent, type Job } from "./jobs.ts";
  *   POST /dispatch {text}     → { jobId }（异步执行，通道按注册表优先级逐级回退）
  *   GET  /jobs/:id            → SSE 事件流（回放 + 实时，data: {AgentEvent JSON}）
  *   DELETE /jobs/:id          → 取消任务（杀通道子进程 + cancelled 终帧，#435）
+ *   POST /dedup/check         → { matches }（issue 查重，#583；同步返回，见下方注释）
  * 端口：--port 参数，默认 19701。
  */
 
@@ -245,6 +247,39 @@ const server = createServer(async (req, res) => {
         json(res, 200, { ok: disposeSession(id) });
         return;
       }
+    }
+    // issue 查重（#583）：同步返回而非走 job/SSE——一次检查是"读语料 + 算余弦"，
+    // 本地后端毫秒级、云端后端一名 issue 的往返，没有需要流式上报的中间状态。
+    // token 由调用方经 body 传入（宿主自己的凭据），缺省回落进程环境——
+    // 这是回环地址上的本地服务，凭据不出本机。
+    if (req.method === "POST" && url === "/dedup/check") {
+      const body = JSON.parse((await readBody(req)) || "{}") as {
+        title?: string;
+        body?: string;
+        number?: number;
+        repo?: string;
+        token?: string;
+      };
+      const repo = body.repo ?? process.env["GITHUB_REPOSITORY"] ?? "";
+      const token = body.token ?? process.env["GH_TOKEN"] ?? process.env["GITHUB_TOKEN"] ?? "";
+      if (repo.length === 0 || token.length === 0) {
+        json(res, 400, { error: "repo 与 token 必填（body 或 GITHUB_REPOSITORY/GH_TOKEN）" });
+        return;
+      }
+      if (body.number === undefined && (body.title ?? "").length === 0) {
+        json(res, 400, { error: "title 或 number 必填" });
+        return;
+      }
+      try {
+        const r = await checkAgainstOpen({ title: body.title ?? "", body: body.body, number: body.number }, loadConfig(), {
+          repo,
+          token,
+        });
+        json(res, 200, r);
+      } catch (err) {
+        json(res, 502, { error: String(err) }); // 语料/后端不可用：不是宿主的请求错，502 更贴切
+      }
+      return;
     }
     if (req.method === "POST" && url === "/route") {
       const body = JSON.parse((await readBody(req)) || "{}") as { text?: string };

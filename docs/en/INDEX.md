@@ -11,6 +11,7 @@
 | [html-plugin-spec.md](html-plugin-spec.md) | HTML plugin spec (apiVersion 1) | Developing HTML plugins |
 | [workflow.md](workflow.md) | Development loop: issue→branch→tests→CI→merge, PR self-check list | Before starting any work |
 | [conventions.md](conventions.md) | Code style, naming, logging, commit conventions | Before writing any code |
+| [issue-dedup.md](issue-dedup.md) | Issue deduplication: vector similarity, four entry points, backend/threshold calibration | Opening or editing an issue, tuning thresholds |
 | [ui-componentization.md](ui-componentization.md) | UI componentization: ViewModel/XAML split, code placement, dialogs, bindings & i18n patterns | Before writing or changing any UI |
 | [markdown-preview.md](markdown-preview.md) | Sticky-note Markdown rendering pipeline, bundled front-end libraries (mermaid/KaTeX/Prism) | Changing note preview / Markdown rendering |
 | [wasm-sandbox.md](wasm-sandbox.md) | WASM sandbox, untrusted modules, unified `IModuleRuntime` contract and pool | Changing WASM / untrusted modules |

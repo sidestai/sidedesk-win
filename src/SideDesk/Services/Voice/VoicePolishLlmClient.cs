@@ -21,7 +21,7 @@ namespace SideDesk.Services.Voice;
 /// 所以除了长度守卫，还要挡住明显的提示词回声。</para>
 ///
 /// <para><b>复用对话模型配置</b>：模型与密钥取自 <see cref="AIConfigService"/>，与 AI 对话同一个服务商，
-/// 不新增配置项、不新增密钥入口。请求形状与 <c>AIChatDialog.CallApiAsync</c> 保持一致。</para>
+/// 不新增配置项、不新增密钥入口。请求形状与 <c>AIChatApi.CallWithToolsAsync</c> 保持一致。</para>
 /// </summary>
 public sealed class VoicePolishLlmClient
 {

@@ -414,6 +414,32 @@ jobs:
           npm test
           node tools/gen-contract.ts --check
 
+      # 查重门禁（#583）：PR 声明关闭的 issue 若与其它 open issue 判为重复，拦下先处理。
+      # 它给的是**配对与相似度**，不是判定——怎么处理由人定（合并 / 说明为何不算重复）。
+      # 基础设施失败一律放行（脚本内部 fail-open 且打印原因）：这条检查依赖外网 GitHub API，
+      # 而本仓库已经因为"节点缺一个二进制"整片转红过一次（#568）——漏拦一次远好过全员停摆。
+      - name: 查重门禁（PR 关联的 issue 与其它 open issue 是否重复）
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          $prNum = ${{ github.event.number }}
+          try {
+            $pr = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json body,commits | ConvertFrom-Json
+          } catch {
+            Write-Host "::warning::读取 PR #$prNum 失败，查重门禁跳过：$_"
+            exit 0
+          }
+          # 取的是与 close-issues-on-dev-merge.ps1 同一份文本（正文 + commit 首行）：
+          # 两处若取不同来源，"门禁认为关联了谁"和"实际会关谁"就会不一致
+          $text = "$($pr.body)"
+          foreach ($c in $pr.commits) { $text += "`n" + $c.messageHeadline }
+          $file = Join-Path $env:RUNNER_TEMP 'dedup-pr.txt'
+          Set-Content -Path $file -Value $text -Encoding utf8
+          node gateway/src/dedup/cli.ts gate --text-file $file
+          exit $LASTEXITCODE
+
       - name: PR 联动审计（GitHub 内容纳入 CI：正文关键字 + Framework 须 ADR）
         if: github.event_name == 'pull_request'
         env:
@@ -423,3 +449,53 @@ jobs:
 
       - name: '闭环脚本自检（关闭关键字正则写坏会静默失效——"没有要关的 issue"与"匹配不到"外观相同）'
         run: ./tools/close-issues-on-dev-merge.ps1 -SelfTest
+
+      # 回收脚本的判据写反 = 误删别人的 run（不可逆），故自检与闭环脚本同款：
+      # 每条排除理由（本次 run / 非本工作流 / 非失败结论 / 更晚的 run / 不属本 PR）各一例。
+      # SelfTest 分支不碰 gh，纯判据断言——落在任一节点结果都一样。
+      - name: '回收脚本自检（#574：每条排除理由各一例，防判据写反导致误删）'
+        run: ./tools/reclaim-stale-runs.ps1 -SelfTest
+
+      # 落点/命名判据（#579）：判反的两个代价都不小——把堆叠 PR / 晋升 PR 误判红，
+      # 或把「日常开发压 main」放过（那正是这条判据要挡的形态）。
+      - name: 'PR 审计脚本自检（#579：落点/命名判据各一例，堆叠 PR 与晋升 PR 必须放行）'
+        run: ./tools/check-pr.ps1 -SelfTest
+
+  # 收尾环：PR 转绿即回收该 PR 此前的失败 run（#574）。
+  #
+  # 触发器不必再造一个：「三个主作业全 success 的那一次运行」本身就是「此前的失败已无价值」
+  # 的判定时刻。PR 一旦转绿，旧失败 run 的结论被它取代、日志失去诊断价值，却还占着私有仓
+  # GitHub Free 的 500 MB 共享额度（#372 同源：创建有、回收无）。weekly 只按「14 天 + 保留
+  # 最近 30 次」清，实测积压 failure 735 条 / cancelled 140 条，多数挂在后来已转绿的分支上。
+  #
+  # 三条边界：
+  #   · needs 全 success 才跑——任一作业红就没有「被取代的失败」这回事（红灯要先消费）；
+  #   · 只认同仓分支：fork 的 token 只读，删不动，也不必去试；
+  #   · continue-on-error——回收是配角：节点出口抖动丢一次回收可以（下一次绿 run 还会来），
+  #     但绝不能把绿灯判红，否则回收失败会连带把「PR 已绿」这个事实弄脏。
+  # 参数只传数字（PR 号 / run id），分支名由脚本从 run 对象自取——ref 名允许 `$` 与引号，
+  # 插进 run: 命令行就是命令注入面。
+  reclaim:
+    runs-on: [self-hosted, Linux]
+    needs: [build, build-test, gates]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.build.result == 'success' && needs.build-test.result == 'success' &&
+      needs.gates.result == 'success'
+    continue-on-error: true
+    timeout-minutes: 10
+    permissions:
+      actions: write   # 删除 run 需要。只给本作业，不放工作流级：别的作业跑 PR 分支上的脚本，不必带删除权
+      contents: read
+    defaults:
+      run:
+        shell: pwsh   # 覆盖工作流级 Windows PS 5.1 模板（本作业在 Linux 节点）
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 回收该 PR 此前的失败 run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: ./tools/reclaim-stale-runs.ps1 -PullNumber ${{ github.event.pull_request.number }} -CurrentRunId ${{ github.run_id }}
