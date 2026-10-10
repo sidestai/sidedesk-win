@@ -195,7 +195,13 @@ public static partial class AgentGatewayClient
             using var resp = await Http.GetAsync("/health", cts.Token);
             return resp.IsSuccessStatusCode;
         }
-        catch { return false; }
+        catch (Exception ex)
+        {
+            // 静默吞掉的失败会让「边车没起」与「边车起了但连不上」外观相同——#584 排查时
+            // 正因为没有这行，才只能靠外部抓包与进程快照倒推。探活本身廉价，失败必留痕。
+            Framework.RuntimeLog.Info($"[AgentGateway] 探活失败（{timeoutMs}ms 预算）: {ex.GetType().Name}: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>确保边车在跑：探活 → 失败则拉起（node 解析复用 EnvScanService 的 PATH 扫描）→ 轮询探活。</summary>

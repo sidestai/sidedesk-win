@@ -4,7 +4,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -123,7 +125,13 @@ public class AIChatAgentE2ETests
             // —— 1. 引擎探测：下拉挂载 agent 项（恒在 web 项之后）——
             await env.Dialog.RefreshAgentEnginesAsync();
             var tags = env.Dialog.ModelComboForTest!.Items.Cast<ComboBoxItem>().Select(i => i.Tag as string).ToList();
-            Assert.Contains(AgentTag, tags);
+            // 诊断带上假网关的实收请求（#584）：空清单的真因是「19701 被别的监听者占了」，
+            // 而不是被测代码坏了——把它写成断言消息，下一次就不用再从头查一遍
+            var diag = tags.Contains(AgentTag) ? "" : "；" + await env.DiagnoseAsync();
+            // 诊断带上假网关的实收请求（#584）：空清单的真因是「19701 被别的监听者占了」，
+            // 而不是被测代码坏了——把它写成断言消息，下一次就不用再从头查一遍
+            Assert.True(tags.Contains(AgentTag),
+                $"下拉里没有 agent 项：宿主拿到的引擎清单为空。假网关收到的请求：{env.Gateway.RequestLogText}{diag}");
             Assert.True(tags.IndexOf(AgentTag) > tags.IndexOf("__web__"), "agent 项应在 web 项之后");
 
             // —— 2. 记忆回选：打开即选中上次引擎，幂等不清记忆 ——
@@ -189,9 +197,10 @@ public class AIChatAgentE2ETests
         private readonly AIConfigService _aiConfig;
         private readonly string? _dirOverride;
         private readonly string? _prevDirOverride;
+        private readonly string? _savedPath;
 
         private Env(FakeAgentGateway gateway, FakeSeam seam, AIChatDialog dialog, Window host,
-            AIConfigService aiConfig, string dirOverride)
+            AIConfigService aiConfig, string dirOverride, string? savedPath)
         {
             Gateway = gateway;
             Seam = seam;
@@ -200,13 +209,36 @@ public class AIChatAgentE2ETests
             _aiConfig = aiConfig;
             _dirOverride = dirOverride;
             _prevDirOverride = aiConfig.DirOverride;
+            _savedPath = savedPath;
             aiConfig.DirOverride = dirOverride;
+        }
+
+        /// <summary>
+        /// 把 node.exe 从 PATH 里摘掉（#584）。为什么必须摘：宿主 <c>EnsureSidecarAsync</c> 的探活是
+        /// <c>HealthAsync(600ms)</c>——Wine 下这次**冷**探活一旦超预算，宿主就按设计**自己拉起真网关**
+        /// （`node server.ts --port 19701`）；而 Wine 的 http.sys 容忍同一前缀被两个进程双重注册，于是
+        /// 假网关与真边车各占一个请求队列、请求被两者分摊——表现为「同一端口时通时断、失败点每次不同」
+        /// （实测：探活被拒 → 2s 内失败在第 1 步；探活侥幸命中 → 走到第 5 步才因 SSE 连不上超时）。
+        /// Windows 的 build-test 作业 PATH 里没有 node，宿主根本起不来真边车，所以只有 Wine 会花。
+        /// 摘掉之后宿主无路可走，19701 只可能是假网关的。
+        /// </summary>
+        private static string? HideNodeFromPath()
+        {
+            var saved = Environment.GetEnvironmentVariable("PATH");
+            var kept = (saved ?? "")
+                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(dir => !dir.Contains("node", StringComparison.OrdinalIgnoreCase));
+            Environment.SetEnvironmentVariable("PATH", string.Join(';', kept));
+            return saved;
         }
 
         public static Env New(string? agentEngineMemory = null)
         {
+            var savedPath = HideNodeFromPath();
+            var port = Framework.Tuning.Int("gateway", "port", 19701);
+            // 假网关先于 App 建：App 启动期间就可能探活/派发
+            var gateway = new FakeAgentGateway(port);
             EnsureThemeResources();
-            var gateway = new FakeAgentGateway(Framework.Tuning.Int("gateway", "port", 19701));
             var dir = Path.Combine(Path.GetTempPath(), "sd-aichat-e2e-" + Guid.NewGuid().ToString("N"));
             // AIConfigService 走 AppContainer（对话框内部即这么取）：注册工厂后解析实例再隔离目录
             Composition.AppContainer.Register(() => new AIConfigService());
@@ -227,7 +259,25 @@ public class AIChatAgentE2ETests
             host.Show();
             dialog.AttachHostForTest(host);
             dialog.BuildContent();   // 内部把内容树挂到 host.Content
-            return new Env(gateway, seam, dialog, host, aiConfig, dir);
+            return new Env(gateway, seam, dialog, host, aiConfig, dir, savedPath);
+        }
+
+        /// <summary>失败诊断（#584）：宿主探活失败后，从测试侧再直连一次假网关——用来区分
+        /// 「端口已经没人听」（假身被顶掉/未注册）与「端口活着但宿主自己的 client 看不到它」。</summary>
+        public async Task<string> DiagnoseAsync()
+        {
+            var port = Framework.Tuning.Int("gateway", "port", 19701);
+            var listening = Gateway.IsListening;
+            try
+            {
+                using var c = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+                using var r = await c.GetAsync($"http://127.0.0.1:{port}/health");
+                return $"测试侧直连 = {(int)r.StatusCode}，假身 IsListening={listening}";
+            }
+            catch (Exception ex)
+            {
+                return $"测试侧直连也失败 = {ex.GetType().Name}: {ex.Message}，假身 IsListening={listening}";
+            }
         }
 
         public void Dispose()
@@ -235,6 +285,7 @@ public class AIChatAgentE2ETests
             Gateway.Dispose();
             try { _host.Close(); } catch { }
             _aiConfig.DirOverride = _prevDirOverride;
+            Environment.SetEnvironmentVariable("PATH", _savedPath);
             if (_dirOverride != null)
             {
                 try { Directory.Delete(_dirOverride, recursive: true); } catch { }
@@ -272,30 +323,51 @@ internal sealed class FakeSeam : IGeneralSeam
 }
 
 /// <summary>
-/// 进程内 gateway 假身（HttpListener）：实现 AgentGatewayClient 会话链路用到的全部端点。
+/// 进程内 gateway 假身（#584 起改用**原始 TcpListener**，不走 http.sys）。
+/// <para>
+/// 为什么不用 <see cref="System.Net.HttpListener"/>：Wine 的 http.sys 会在宿主启动那段
+/// （`new App()` 与窗口 Show 之间）把**全部** HttpListener 的监听套接字一起关掉——实测同一
+/// 前缀的 19193 与 19701 同时从 `ss` 里消失，而 .NET 侧仍报 `IsListening=True`、此后客户端
+/// 一律 `ECONNREFUSED`（连事后新建的监听也连不上，wineserver PID 未变故不是它重启）。
+/// 原始套接字住在测试进程自己身上，同一批探针（窗口 Show、前缀注册冲突、多监听者）下毫发无伤。
+/// </para>
+/// 只实现 AgentGatewayClient 会话链路用到的端点，HTTP/1.1 + `Connection: close`（不做 keep-alive）。
 /// Mode=complete：prompt → text_delta×2 → done{seconds:2.5,turns:1}；
-/// Mode=stall：prompt → text_delta×1 后挂住（等 DELETE 取消）。
+/// Mode=stall：prompt → text_delta×1 后挂住（等 DELETE 取消）；
+/// Mode=permission：prompt → text_delta×1 → permission_request 后挂住（等 POST /permission 才续流）。
 /// </summary>
 internal sealed class FakeAgentGateway : IDisposable
 {
-    private readonly HttpListener _listener;
+    private readonly TcpListener _listener;
     private readonly object _gate = new();
-    private StreamWriter? _sse;
+    private StreamWriter? _sse;                 // 当前 SSE 订阅连接的写入端
+    private TcpClient? _sseClient;              // 该连接本体（关闭时一并释放）
     private readonly List<string> _frames = new();   // 事件全量缓冲：订阅晚到时回放（对齐真实 gateway 语义）
 
     public string Mode = "complete";
-    public int HealthCalls, CreateCalls, PromptCalls, DeleteCalls;
+    public int HealthCalls, CreateCalls, PromptCalls, DeleteCalls, PermissionCalls;
+    public bool IsListening => _listener.Server.IsBound;
     public List<string> Prompts { get; } = new();
+
+    /// <summary>收到的权限应答 (requestId, optionId)；optionId=null 表示用户拒绝。</summary>
+    public List<(string? RequestId, string? OptionId)> PermissionAnswers { get; } = new();
+
+    /// <summary>实收请求轨迹（诊断用）。空轨迹 = 宿主根本没连到本假身——与「被测代码坏了」是两回事。</summary>
+    public List<string> RequestLog { get; } = new();
+
+    public string RequestLogText
+    {
+        get { lock (_gate) { return RequestLog.Count == 0 ? "(0 条：宿主根本没连到假网关)" : string.Join(", ", RequestLog); } }
+    }
 
     public FakeAgentGateway(int port)
     {
-        _listener = new HttpListener();
-        _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        _listener = new TcpListener(IPAddress.Loopback, port);
         try
         {
             _listener.Start();
         }
-        catch (HttpListenerException ex)
+        catch (SocketException ex)
         {
             throw new InvalidOperationException(
                 $"fake gateway 无法监听 127.0.0.1:{port}（本机可能有真边车在跑，先停掉再跑本用例）: {ex.Message}");
@@ -305,99 +377,197 @@ internal sealed class FakeAgentGateway : IDisposable
 
     private async Task LoopAsync()
     {
-        while (_listener.IsListening)
+        while (true)
         {
-            HttpListenerContext ctx;
-            try { ctx = await _listener.GetContextAsync(); }
+            TcpClient client;
+            try { client = await _listener.AcceptTcpClientAsync(); }
             catch { break; }   // Dispose
-            _ = Task.Run(() => HandleAsync(ctx));
+            _ = Task.Run(() => HandleAsync(client));
         }
     }
 
-    private async Task HandleAsync(HttpListenerContext ctx)
+    private async Task HandleAsync(TcpClient client)
     {
-        var req = ctx.Request;
-        var res = ctx.Response;
+        var keepOpenForSse = false;
         try
         {
-            if (req.Url!.AbsolutePath == "/health" && req.HttpMethod == "GET")
-            {
-                Interlocked.Increment(ref HealthCalls);
-                await WriteJsonAsync(res, """{"ok":true,"agents":["claude"],"sessionEngines":[{"id":"claude","displayName":"Claude Code"}]}""");
-                return;
-            }
-            if (req.Url.AbsolutePath == "/sessions")
-            {
-                Interlocked.Increment(ref CreateCalls);
-                await WriteJsonAsync(res, """{"sessionId":"e2e-s1","engine":"claude"}""");
-                return;
-            }
-            var m = System.Text.RegularExpressions.Regex.Match(req.Url.AbsolutePath, @"^/sessions/([\w-]+)/(prompt|events)$");
-            if (m.Success && req.HttpMethod == "POST" && m.Groups[2].Value == "prompt")
-            {
-                using var reader = new StreamReader(req.InputStream, Encoding.UTF8);
-                using var doc = System.Text.Json.JsonDocument.Parse(await reader.ReadToEndAsync());
-                var text = doc.RootElement.GetProperty("text").GetString() ?? "";
-                lock (_gate) Prompts.Add(text);
-                Interlocked.Increment(ref PromptCalls);
-                await WriteJsonAsync(res, """{"ok":true}""");
-                // prompt 受理后向 SSE 订阅者推流（真实链路里由 claude 子进程产生）
-                if (Mode == "complete")
-                {
-                    await SendSseAsync("""{"kind":"text_delta","arg":"你"}""");
-                    await SendSseAsync("""{"kind":"text_delta","arg":"好"}""");
-                    await SendSseAsync("""{"kind":"done","arg":"你好","seconds":2.5,"turns":1}""");
-                }
-                else
-                {
-                    await SendSseAsync("""{"kind":"text_delta","arg":"1"}""");
-                }
-                return;
-            }
-            if (m.Success && req.HttpMethod == "GET" && m.Groups[2].Value == "events")
-            {
-                res.ContentType = "text/event-stream; charset=utf-8";
-                res.Headers["Cache-Control"] = "no-cache";
-                var writer = new StreamWriter(res.OutputStream, new UTF8Encoding(false)) { AutoFlush = true };
-                string[] replay;
-                lock (_gate)
-                {
-                    _sse = writer;
-                    if (_frames.Count == 0) _frames.Add("""{"kind":"session_init","arg":"e2e-engine-sid"}""");
-                    replay = _frames.ToArray();   // 订阅前已产生的事件全量回放
-                }
-                foreach (var frame in replay)
-                {
-                    await writer.WriteAsync("data: " + frame + "\n\n");
-                }
-                await writer.FlushAsync();
-                return;   // 连接保持开，由 Dispose/取消方关闭
-            }
-            var md = System.Text.RegularExpressions.Regex.Match(req.Url.AbsolutePath, @"^/sessions/([\w-]+)$");
-            if (md.Success && req.HttpMethod == "DELETE")
-            {
-                Interlocked.Increment(ref DeleteCalls);
-                await SendSseAsync("""{"kind":"cancelled"}""");
-                CloseSse();
-                await WriteJsonAsync(res, """{"ok":true}""");
-                return;
-            }
-            res.StatusCode = 404;
-            res.Close();
+            client.NoDelay = true;
+            var stream = client.GetStream();
+            var request = await ReadRequestAsync(stream);
+            if (request == null) { client.Close(); return; }
+            var (method, path, body) = request.Value;
+            lock (_gate) RequestLog.Add(method + " " + path);
+            keepOpenForSse = await DispatchAsync(method, path, body, stream, client);
         }
-        catch
-        {
-            try { res.Close(); } catch { }
-        }
+        catch { /* 客户端断开（取消/释放会话）：正常路径 */ }
+        finally { if (!keepOpenForSse) { try { client.Close(); } catch { } } }
     }
 
-    private static async Task WriteJsonAsync(HttpListenerResponse res, string json)
+    /// <summary>读一条请求（请求行 + 头 + Content-Length 指定的正文）。连接已关返回 null。</summary>
+    private static async Task<(string Method, string Path, string Body)?> ReadRequestAsync(NetworkStream stream)
     {
-        res.ContentType = "application/json";
-        var bytes = Encoding.UTF8.GetBytes(json);
-        res.ContentLength64 = bytes.Length;
-        await res.OutputStream.WriteAsync(bytes);
-        res.Close();
+        var head = new MemoryStream();
+        var buf = new byte[1];
+        while (true)
+        {
+            var n = await stream.ReadAsync(buf);
+            if (n == 0) return null;
+            head.WriteByte(buf[0]);
+            if (head.Length >= 4)
+            {
+                var a = head.GetBuffer();
+                var len = (int)head.Length;
+                if (a[len - 4] == (byte)'\r' && a[len - 3] == (byte)'\n' && a[len - 2] == (byte)'\r' && a[len - 1] == (byte)'\n') break;
+            }
+            if (head.Length > 64 * 1024) return null;   // 防御：头部异常大
+        }
+        var headText = Encoding.UTF8.GetString(head.ToArray());
+        var lines = headText.Split("\r\n");
+        var parts = lines[0].Split(' ');
+        if (parts.Length < 2) return null;
+        var contentLength = 0;
+        foreach (var line in lines)
+        {
+            var idx = line.IndexOf(':');
+            if (idx <= 0) continue;
+            if (line.Substring(0, idx).Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+                int.TryParse(line.Substring(idx + 1).Trim(), out contentLength);
+        }
+        var body = "";
+        if (contentLength > 0)
+        {
+            var bodyBuf = new byte[contentLength];
+            var read = 0;
+            while (read < contentLength)
+            {
+                var n = await stream.ReadAsync(bodyBuf.AsMemory(read, contentLength - read));
+                if (n == 0) break;
+                read += n;
+            }
+            body = Encoding.UTF8.GetString(bodyBuf, 0, read);
+        }
+        return (parts[0], parts[1], body);
+    }
+
+    /// <summary>分发到各端点；返回 true 表示这条连接要留给 SSE 继续持有。</summary>
+    private async Task<bool> DispatchAsync(string method, string path, string body, NetworkStream stream, TcpClient client)
+    {
+        if (method == "GET" && path == "/health")
+        {
+            Interlocked.Increment(ref HealthCalls);
+            await WriteJsonAsync(stream, """{"ok":true,"agents":["claude"],"sessionEngines":[{"id":"claude","displayName":"Claude Code"}]}""");
+            return false;
+        }
+        if (method == "POST" && path == "/sessions")
+        {
+            Interlocked.Increment(ref CreateCalls);
+            // 新会话没有历史（真实 gateway 的 /events 回放是**按会话**隔离的）：不清会把上一会话的
+            // 帧（尤其 session_init / cancelled）重放给新订阅者，把宿主 UI 提前复位——#584 实测踩到。
+            lock (_gate) _frames.Clear();
+            await WriteJsonAsync(stream, """{"sessionId":"e2e-s1","engine":"claude"}""");
+            return false;
+        }
+        var m = Regex.Match(path, @"^/sessions/([\w-]+)/(prompt|events|permission)$");
+        if (m.Success && method == "POST" && m.Groups[2].Value == "prompt")
+        {
+            var text = ExtractJsonString(body, "text") ?? "";
+            lock (_gate) Prompts.Add(text);
+            Interlocked.Increment(ref PromptCalls);
+            await WriteJsonAsync(stream, """{"ok":true}""");
+            // prompt 受理后向 SSE 订阅者推流（真实链路里由 agent 子进程产生）
+            if (Mode == "complete")
+            {
+                await SendSseAsync("""{"kind":"text_delta","arg":"\u4f60"}""");
+                await SendSseAsync("""{"kind":"text_delta","arg":"\u597d"}""");
+                await SendSseAsync("""{"kind":"done","arg":"\u4f60\u597d","seconds":2.5,"turns":1}""");
+            }
+            else if (Mode == "permission")
+            {
+                // 对齐真实 dsh/ACP 语义：上抛权限请求后**挂住**，等宿主 POST /permission 才续流
+                await SendSseAsync("""{"kind":"text_delta","arg":"\u9700\u8981\u6388\u6743"}""");
+                await SendSseAsync("""{"kind":"permission_request","arg":"write_file","requestId":"r1","options":[{"optionId":"allow","kind":"allow_once","name":"\u5141\u8bb8\u4e00\u6b21"},{"optionId":"deny","kind":"reject_once","name":"\u62d2\u7edd"}]}""");
+            }
+            else
+            {
+                await SendSseAsync("""{"kind":"text_delta","arg":"1"}""");
+            }
+            return false;
+        }
+        if (m.Success && method == "POST" && m.Groups[2].Value == "permission")
+        {
+            var rid = ExtractJsonString(body, "requestId");
+            var oid = ExtractJsonString(body, "optionId");
+            lock (_gate) PermissionAnswers.Add((rid, oid));
+            Interlocked.Increment(ref PermissionCalls);
+            await WriteJsonAsync(stream, """{"ok":true}""");
+            // 应答到达 = 放行：续流式 + 终态
+            await SendSseAsync("""{"kind":"text_delta","arg":"\u5df2\u6388\u6743"}""");
+            await SendSseAsync("""{"kind":"done","arg":"\u5df2\u6388\u6743","seconds":1.0,"turns":1}""");
+            return false;
+        }
+        if (m.Success && method == "GET" && m.Groups[2].Value == "events")
+        {
+            await WriteSseHeadersAsync(stream);
+            string[] replay;
+            lock (_gate)
+            {
+                _sse?.Dispose();
+                _sseClient = client;
+                _sse = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
+                if (_frames.Count == 0) _frames.Add("""{"kind":"session_init","arg":"e2e-engine-sid"}""");
+                replay = _frames.ToArray();   // 订阅前已产生的事件全量回放
+            }
+            foreach (var frame in replay)
+            {
+                await _sse.WriteAsync("data: " + frame + "\n\n");
+            }
+            await _sse.FlushAsync();
+            return true;   // 连接留给 SSE，由 CloseSse/Dispose 关闭
+        }
+        // 释放会话：路径是 /sessions/{id}（没有第三段），正则要单独一条
+        if (method == "DELETE" && Regex.IsMatch(path, @"^/sessions/[\w-]+$"))
+        {
+            Interlocked.Increment(ref DeleteCalls);
+            await SendSseAsync("""{"kind":"cancelled"}""");
+            CloseSse();
+            await WriteJsonAsync(stream, """{"ok":true}""");
+            return false;
+        }
+        await WriteJsonAsync(stream, """{"error":"not_found"}""", 404);
+        return false;
+    }
+
+    private static async Task WriteJsonAsync(NetworkStream stream, string json, int status = 200)
+    {
+        var payload = Encoding.UTF8.GetBytes(json);
+        var head = Encoding.ASCII.GetBytes(
+            $"HTTP/1.1 {status} {(status == 200 ? "OK" : "Not Found")}\r\nContent-Type: application/json; charset=utf-8\r\n" +
+            $"Content-Length: {payload.Length}\r\nConnection: close\r\n\r\n");
+        await stream.WriteAsync(head);
+        await stream.WriteAsync(payload);
+        await stream.FlushAsync();
+    }
+
+    private static async Task WriteSseHeadersAsync(NetworkStream stream)
+    {
+        var head = Encoding.ASCII.GetBytes(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\n\r\n");
+        await stream.WriteAsync(head);
+        await stream.FlushAsync();
+    }
+
+    /// <summary>从 JSON 正文取字符串字段（走 System.Text.Json：客户端把中文序列化成 \uXXXX 转义，
+    /// 自己手搓取值会把转义原样带出来）。</summary>
+    private static string? ExtractJsonString(string json, string key)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String)
+                return v.GetString();
+        }
+        catch { /* 坏 JSON：视为没有该字段 */ }
+        return null;
     }
 
     /// <summary>事件入缓冲并向当前 SSE 订阅连接写一帧（无订阅者时只入缓冲，订阅建立时回放）。</summary>
@@ -422,8 +592,10 @@ internal sealed class FakeAgentGateway : IDisposable
     {
         lock (_gate)
         {
-            try { _sse?.BaseStream.Close(); } catch { }
+            try { _sse?.Dispose(); } catch { }
             _sse = null;
+            try { _sseClient?.Close(); } catch { }
+            _sseClient = null;
         }
     }
 
@@ -431,6 +603,5 @@ internal sealed class FakeAgentGateway : IDisposable
     {
         CloseSse();
         try { _listener.Stop(); } catch { }
-        try { _listener.Close(); } catch { }
     }
 }
