@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using SideDesk.Controls;
 using SideDesk.Services.AgentGateway;
 
 namespace SideDesk;
@@ -24,6 +25,7 @@ public partial class AIChatDialog
     private CancellationTokenSource? _agentCts;
     private TextBlock? _agentStreamMsg;      // 当前流式气泡（tool_call 事件后另起新气泡）
     private string _agentStreamText = "";
+    private Border? _agentPermissionBar;     // 待应答的权限确认条（#575）：回合终态/释放会话时撤下
     private List<AgentGatewayClient.SessionEngineInfo>? _agentEngineInfos;   // 引擎探测缓存：RefreshModelCombo 重建下拉时重挂 Agent 项
 
     /// <summary>引擎记忆落盘缝隙（集成测试注入 fake，避免碰生产 app-settings.json）。</summary>
@@ -193,6 +195,10 @@ public partial class AIChatDialog
                 _agentStreamText = "";
                 AddMessage("system", Framework.Lang.TF("aiChat.agentToolCall", ev.Arg ?? "tool"));
                 break;
+            case "permission_request":
+                // 引擎在等应答，不显示就等于永久卡住（#575）
+                ShowAgentPermissionBar(ev);
+                break;
             case "done":
                 // 引擎只给最终结果而未流式时兜底成一条完整气泡
                 if (_agentStreamMsg == null && !string.IsNullOrEmpty(ev.Arg))
@@ -214,6 +220,71 @@ public partial class AIChatDialog
         }
     }
 
+    /// <summary>
+    /// 渲染权限确认条（#575）。边车已按 #361 批 3 的约定把 ACP 的 session/request_permission
+    /// 改成上抛（不再自动应答），宿主不接这一路的结果是：引擎一直等应答、回合永不结束，
+    /// 而界面上没有任何提示。选项清单与 requestId 都随事件到达，UI 只负责转达用户的选择。
+    /// </summary>
+    private void ShowAgentPermissionBar(AgentGatewayClient.SessionEvent ev)
+    {
+        if (_chatStack is not { } chatStack) return;
+        if (_agentSessionId is not { } sessionId || ev.RequestId is not { } requestId) return;
+        HideAgentPermissionBar();   // 上一条未答又来新的：撤掉旧的（未答请求由边车在会话终结时收口）
+
+        var title = new TextBlock
+        {
+            Text = Framework.Lang.TF("aiChat.agentPermissionTitle", ev.Arg ?? "tool"),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
+        };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
+
+        var choiceRow = new WrapPanel();
+        foreach (var opt in ev.Options ?? new List<AgentGatewayClient.PermissionOptionInfo>())
+        {
+            if (string.IsNullOrEmpty(opt.OptionId)) continue;
+            var optionId = opt.OptionId!;
+            var choose = new Button { Content = string.IsNullOrEmpty(opt.Name) ? optionId : opt.Name, MinHeight = 28, MinWidth = 72, Margin = new Thickness(0, 0, 6, 0) }
+                .Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
+            choose.Click += (_, _) => AnswerPermission(sessionId, requestId, optionId);
+            choiceRow.Children.Add(choose);
+        }
+        var reject = new Button { Content = Framework.Lang.T("aiChat.agentPermissionReject"), MinHeight = 28, MinWidth = 72 }
+            .Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
+        reject.Click += (_, _) => AnswerPermission(sessionId, requestId, null);
+        choiceRow.Children.Add(reject);
+
+        var bar = new Border
+        {
+            CornerRadius = Services.ThemeTokens.Radius(8),
+            Padding = new Thickness(10),
+            Margin = new Thickness(0, 4, 0, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            MaxWidth = 380,
+            Child = new StackPanel { Children = { title, choiceRow } },
+        };
+        bar.SetResourceReference(Border.BackgroundProperty, "BrushInputBG");
+        _agentPermissionBar = bar;
+        chatStack.Children.Add(bar);
+        _chatScrollViewer?.ScrollToBottom();
+        if (_statusText != null) _statusText.Text = title.Text;
+    }
+
+    /// <summary>应答权限请求：撤下确认条（一次请求只答一次）+ 回传选择；optionId=null = 拒绝。</summary>
+    private void AnswerPermission(string sessionId, string requestId, string? optionId)
+    {
+        HideAgentPermissionBar();
+        _ = AgentGatewayClient.RespondPermissionAsync(sessionId, requestId, optionId);
+        if (_statusText != null) _statusText.Text = Framework.Lang.T("aiChat.thinking");
+    }
+
+    /// <summary>撤下确认条（回合终态 / 释放会话 / 新请求顶替旧请求时）——避免留下按不动的悬挂 UI。</summary>
+    private void HideAgentPermissionBar()
+    {
+        if (_agentPermissionBar is not { } bar) return;
+        _agentPermissionBar = null;
+        _chatStack?.Children.Remove(bar);
+    }
+
     /// <summary>流式追加到当前气泡（无气泡则新建；前缀 "AI: " 由 AddMessage 带）。</summary>
     private void AppendAgentText(string delta)
     {
@@ -227,6 +298,7 @@ public partial class AIChatDialog
     /// <summary>回合终态复位输入区（与 SendMessageCore 的 finally 同一形状；发送钮文本复原）。</summary>
     private void ResetAgentTurnUi()
     {
+        HideAgentPermissionBar();   // 回合已终态，悬着的确认条不再有意义
         _agentStreamMsg = null;
         _agentStreamText = "";
         if (_inputBox != null) { _inputBox.IsEnabled = true; _inputBox.Focus(); }
@@ -256,6 +328,7 @@ public partial class AIChatDialog
     /// <summary>释放会话（换引擎/关对话框）：取消订阅 + 通知边车终结引擎进程。</summary>
     private void CleanupAgentSession()
     {
+        HideAgentPermissionBar();
         var sid = Interlocked.Exchange(ref _agentSessionId, null);
         var cts = Interlocked.Exchange(ref _agentCts, null);
         if (cts != null) { try { cts.Cancel(); } catch { } cts.Dispose(); } // 静默: 已取消/已释放的 cts 再 Cancel 是幂等竞态
@@ -281,6 +354,9 @@ public partial class AIChatDialog
     internal bool InputEnabledForTest => _inputBox?.IsEnabled ?? false;
 
     internal string? StatusTextForTest => _statusText?.Text;
+
+    /// <summary>待应答的权限确认条（E2E 观察面，见 #575）；null = 当前无待答请求。</summary>
+    internal Border? AgentPermissionBarForTest => _agentPermissionBar;
 
     /// <summary>全部气泡文本（逻辑树递归收集 Inlines 的 Run 文本，供断言）。</summary>
     internal IReadOnlyList<string> ChatTextsForTest

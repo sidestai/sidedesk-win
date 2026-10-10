@@ -182,9 +182,48 @@ public class AIChatAgentE2ETests
             Assert.Equal(2, env.Gateway.CreateCalls);
             Assert.Equal(3, env.Gateway.PromptCalls);
             Assert.Contains("第二轮", env.Gateway.Prompts[^1]);
+
+            // —— 8. 权限确认（#575）：边车上抛 permission_request → 确认条 → 选项回传 ——
+            // 修复前这一路是静默丢弃：界面上没有任何入口，引擎一直等应答，回合永不结束。
+            env.Gateway.Mode = "permission";
+            Assert.True(await env.Dialog.AgentSendCoreAsync("把结果写进文件"));
+            await WaitUntil(() => env.Dialog.AgentPermissionBarForTest != null, "权限确认条出现");
+            Assert.NotNull(FindBarButton(env.Dialog, Framework.Lang.T("aiChat.agentPermissionReject")));
+            ClickBarButton(env.Dialog, "允许一次");
+            // 一次请求只答一次：点下即撤条，不留可按动的悬挂 UI
+            Assert.Null(env.Dialog.AgentPermissionBarForTest);
+            await WaitUntil(() => env.Gateway.PermissionCalls >= 1, "POST /sessions/:id/permission 到达 fake gateway");
+            Assert.Equal(("r1", "allow"), env.Gateway.PermissionAnswers[^1]);
+            await WaitUntil(() => !env.Dialog.IsProcessingForTest, "权限应答后回合终态");
             return 0;
         });
     }
+
+    /// <summary>在确认条里按文案找按钮（逻辑树递归；找不到返回 null）。</summary>
+    private static Button? FindBarButton(AIChatDialog dialog, string content)
+    {
+        Button? Walk(DependencyObject node)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            {
+                if (child is Button b && b.Content as string == content) return b;
+                var found = Walk(child);
+                if (found != null) return found;
+            }
+            return null;
+        }
+        var bar = dialog.AgentPermissionBarForTest;
+        return bar == null ? null : Walk(bar);
+    }
+
+    /// <summary>真按钮点击路径（RaiseEvent Click——处理器就订阅在它上面），不走 internal 方法抄近道。</summary>
+    private static void ClickBarButton(AIChatDialog dialog, string content)
+    {
+        var btn = FindBarButton(dialog, content)
+            ?? throw new InvalidOperationException($"权限确认条上没有按钮：{content}");
+        btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
     // ---------------------------------------------------------------- 测试环境装配
 
     /// <summary>每用例一套：fake gateway + fake seam + 隔离目录 + 离屏对话框。</summary>
