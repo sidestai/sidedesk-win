@@ -14,6 +14,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using SideDesk.Services;
+using SideDesk.Services.AgentGateway;
 using Xunit;
 
 namespace SideDesk.IntegrationTests;
@@ -113,7 +114,8 @@ public class AIChatAgentE2ETests
     /// <summary>
     /// Agent 模式完整旅程（单用例单窗口：WebView2/窗口在 testhost 里的二次生命周期会原生崩溃——
     /// 剖分实证两轮必崩、单轮稳定，故全部场景串在一个旅程里，窗口只建一次只关一次）：
-    /// 引擎探测挂载 → 记忆回选 → 显式切离清记忆 → 回合中取消（含 DELETE 释放）→ 回合统计 → 多轮复用会话。
+    /// 引擎探测挂载 → 记忆回选 → 显式切离清记忆 → 回合中取消（含 DELETE 释放）→ 回合统计 → 多轮复用会话
+    /// → 释放后从会话列表恢复（带 resume 锚点重开 + 重绘历史，见 #592）。
     /// </summary>
     [Fact]
     public void Agent模式完整旅程()
@@ -128,8 +130,6 @@ public class AIChatAgentE2ETests
             // 诊断带上假网关的实收请求（#584）：空清单的真因是「19701 被别的监听者占了」，
             // 而不是被测代码坏了——把它写成断言消息，下一次就不用再从头查一遍
             var diag = tags.Contains(AgentTag) ? "" : "；" + await env.DiagnoseAsync();
-            // 诊断带上假网关的实收请求（#584）：空清单的真因是「19701 被别的监听者占了」，
-            // 而不是被测代码坏了——把它写成断言消息，下一次就不用再从头查一遍
             Assert.True(tags.Contains(AgentTag),
                 $"下拉里没有 agent 项：宿主拿到的引擎清单为空。假网关收到的请求：{env.Gateway.RequestLogText}{diag}");
             Assert.True(tags.IndexOf(AgentTag) > tags.IndexOf("__web__"), "agent 项应在 web 项之后");
@@ -183,8 +183,38 @@ public class AIChatAgentE2ETests
             Assert.Equal(3, env.Gateway.PromptCalls);
             Assert.Contains("第二轮", env.Gateway.Prompts[^1]);
 
-            // —— 8. 权限确认（#575）：边车上抛 permission_request → 确认条 → 选项回传 ——
+            // —— 8. 释放会话（切网页版再切回，#592）：记录留档，恢复锚点已随 session_init 落下 ——
+            combo.SelectedItem = webItem;   // SwitchToWebMode → CleanupAgentSession → DELETE /sessions/{id}
+            await WaitUntil(() => env.Gateway.DeleteCalls >= 2, "切离触发会话释放");
+            combo.SelectedItem = agentItem;   // 回到 Agent 模式（引擎记忆重建）
+
+            // —— 9. 会话列表：可恢复的记录给按钮，不可恢复的只列文本 ——
+            env.Dialog.AgentSessionsBtnForTest!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var bar = env.Dialog.AgentSessionBarForTest;
+            Assert.NotNull(bar);
+            var resumeBtn = Assert.Single(((StackPanel)bar!.Child).Children.OfType<Button>());
+            Assert.Contains("claude", Assert.IsType<string>(resumeBtn.Content));
+
+            // —— 10. 点恢复：带 resume 锚点重开会话（边车必须收到该锚点）并重绘历史 ——
+            var createsBefore = env.Gateway.CreateCalls;
+            resumeBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitUntil(() => env.Gateway.CreateCalls == createsBefore + 1, "恢复触发建会话");
+            Assert.Equal("e2e-engine-sid", env.Gateway.Resumes[^1]);
+            Assert.Null(env.Dialog.AgentSessionBarForTest);   // 点了即撤条（不留悬挂 UI）
+            Assert.Contains(env.Dialog.ChatTextsForTest, t => t.Contains("第二轮"));   // 历史重绘
+
+            // —— 11. 恢复后继续一轮：落在恢复出来的那个会话上，不再新建 ——
+            var promptsBefore = env.Gateway.PromptCalls;
+            Assert.True(await env.Dialog.AgentSendCoreAsync("接着上一轮"));
+            await WaitUntil(() => !env.Dialog.IsProcessingForTest, "恢复后回合 done");
+            Assert.Equal(createsBefore + 1, env.Gateway.CreateCalls);
+            Assert.Equal(promptsBefore + 1, env.Gateway.PromptCalls);
+            Assert.Contains("接着上一轮", env.Gateway.Prompts[^1]);
+
+            // —— 12. 权限确认（#575）：边车上抛 permission_request → 确认条 → 选项回传 ——
             // 修复前这一路是静默丢弃：界面上没有任何入口，引擎一直等应答，回合永不结束。
+            // （排在恢复旅程之后：Mode=permission 会让本回合挂在 permission_request 上等应答，
+            //   答完即终态；放在前面会把这套 Mode 泄漏给后续步骤。）
             env.Gateway.Mode = "permission";
             Assert.True(await env.Dialog.AgentSendCoreAsync("把结果写进文件"));
             await WaitUntil(() => env.Dialog.AgentPermissionBarForTest != null, "权限确认条出现");
@@ -213,7 +243,7 @@ public class AIChatAgentE2ETests
             return null;
         }
         var bar = dialog.AgentPermissionBarForTest;
-        return bar == null ? null : Walk(bar);
+        return bar == null ? null : Walk(bar.RootForTest);
     }
 
     /// <summary>真按钮点击路径（RaiseEvent Click——处理器就订阅在它上面），不走 internal 方法抄近道。</summary>
@@ -236,6 +266,7 @@ public class AIChatAgentE2ETests
         private readonly AIConfigService _aiConfig;
         private readonly string? _dirOverride;
         private readonly string? _prevDirOverride;
+        private readonly string? _prevStoreOverride;
         private readonly string? _savedPath;
 
         private Env(FakeAgentGateway gateway, FakeSeam seam, AIChatDialog dialog, Window host,
@@ -250,6 +281,10 @@ public class AIChatAgentE2ETests
             _prevDirOverride = aiConfig.DirOverride;
             _savedPath = savedPath;
             aiConfig.DirOverride = dirOverride;
+            // 会话记录是**另一条**落盘缝隙（家在同层，不归 AIConfigService）：不隔离它，
+            // 本用例就会往真实 LocalAppData\SideDesk\agent-sessions.json 里写用户数据。
+            _prevStoreOverride = AgentSessionStore.DirOverride;
+            AgentSessionStore.DirOverride = dirOverride;
         }
 
         /// <summary>
@@ -324,6 +359,7 @@ public class AIChatAgentE2ETests
             Gateway.Dispose();
             try { _host.Close(); } catch { }
             _aiConfig.DirOverride = _prevDirOverride;
+            AgentSessionStore.DirOverride = _prevStoreOverride;
             Environment.SetEnvironmentVariable("PATH", _savedPath);
             if (_dirOverride != null)
             {
@@ -390,6 +426,9 @@ internal sealed class FakeAgentGateway : IDisposable
 
     /// <summary>收到的权限应答 (requestId, optionId)；optionId=null 表示用户拒绝。</summary>
     public List<(string? RequestId, string? OptionId)> PermissionAnswers { get; } = new();
+
+    /// <summary>每次 POST /sessions 带的 resume 锚点（引擎侧会话 id），按到达序；null = 该次是新建而非恢复。</summary>
+    public List<string?> Resumes { get; } = new();
 
     /// <summary>实收请求轨迹（诊断用）。空轨迹 = 宿主根本没连到本假身——与「被测代码坏了」是两回事。</summary>
     public List<string> RequestLog { get; } = new();
@@ -494,7 +533,7 @@ internal sealed class FakeAgentGateway : IDisposable
         if (method == "GET" && path == "/health")
         {
             Interlocked.Increment(ref HealthCalls);
-            await WriteJsonAsync(stream, """{"ok":true,"agents":["claude"],"sessionEngines":[{"id":"claude","displayName":"Claude Code"}]}""");
+            await WriteJsonAsync(stream, """{"ok":true,"agents":["claude"],"sessionEngines":[{"id":"claude","displayName":"Claude Code","resume":true}]}""");
             return false;
         }
         if (method == "POST" && path == "/sessions")
@@ -502,7 +541,11 @@ internal sealed class FakeAgentGateway : IDisposable
             Interlocked.Increment(ref CreateCalls);
             // 新会话没有历史（真实 gateway 的 /events 回放是**按会话**隔离的）：不清会把上一会话的
             // 帧（尤其 session_init / cancelled）重放给新订阅者，把宿主 UI 提前复位——#584 实测踩到。
-            lock (_gate) _frames.Clear();
+            lock (_gate)
+            {
+                _frames.Clear();
+                Resumes.Add(ExtractJsonString(body, "resume"));   // #592：恢复请求必须带引擎侧会话 id
+            }
             await WriteJsonAsync(stream, """{"sessionId":"e2e-s1","engine":"claude"}""");
             return false;
         }

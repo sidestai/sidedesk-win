@@ -56,7 +56,8 @@ export const AGENTS: AgentDef[] = [
     cliExes: ["claude", "claude.cmd"],
     channels: [{ kind: "cli", command: "claude", args: "-p --output-format stream-json --verbose" }],
     // 交互会话：双向 stream-json（stdin 逐轮 user 帧）；权限档同一次性通道读 tuning agent.permissionMode
-    session: { kind: "claude-stream-json", command: "claude", args: "-p --input-format stream-json --output-format stream-json --verbose" },
+    // resumeArgs（#592）：claude 的 --resume <session_id> 是 CLI 既有开关，id 来自 session_init 事件
+    session: { kind: "claude-stream-json", command: "claude", args: "-p --input-format stream-json --output-format stream-json --verbose", resumeArgs: "--resume {id}" },
   },
   {
     id: "codex",

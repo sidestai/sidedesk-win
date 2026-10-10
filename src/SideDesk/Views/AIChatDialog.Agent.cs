@@ -25,7 +25,9 @@ public partial class AIChatDialog
     private CancellationTokenSource? _agentCts;
     private TextBlock? _agentStreamMsg;      // 当前流式气泡（tool_call 事件后另起新气泡）
     private string _agentStreamText = "";
-    private Border? _agentPermissionBar;     // 待应答的权限确认条（#575）：回合终态/释放会话时撤下
+    private Border? _agentSessionListBar;    // 会话列表条（#592）
+    private Button? _agentSessionsBtn;       // 会话列表入口按钮（只在 Agent 模式挂出）
+    private Controls.AgentPermissionBar? _agentPermissionBar;   // 待应答的权限确认条（#575）：回合终态/释放会话时撤下
     private List<AgentGatewayClient.SessionEngineInfo>? _agentEngineInfos;   // 引擎探测缓存：RefreshModelCombo 重建下拉时重挂 Agent 项
 
     /// <summary>引擎记忆落盘缝隙（集成测试注入 fake，避免碰生产 app-settings.json）。</summary>
@@ -44,50 +46,8 @@ public partial class AIChatDialog
         _agentEngineInfos = engines;
         // 探测返回时对话框可能已关闭/切换过：控件引用判空（与本类各使用点同一纪律）
         if (_modelCombo is not { } combo) return;
-        AppendAgentEngineItems(combo);
-        RestoreAgentEngineSelection(combo);
-    }
-
-    /// <summary>把缓存的引擎项挂进下拉（幂等：同 Tag 不重复挂）。RefreshModelCombo 清空重建后也会回调这里。</summary>
-    private void AppendAgentEngineItems(ComboBox combo)
-    {
-        if (_agentEngineInfos == null) return;
-        foreach (var e in _agentEngineInfos)
-        {
-            var tag = AgentModeTagPrefix + e.Id;
-            var exists = false;
-            foreach (ComboBoxItem item in combo.Items)
-                if (Equals(item.Tag, tag)) { exists = true; break; }
-            if (exists) continue;
-            combo.Items.Add(new ComboBoxItem
-            {
-                Content = e.DisplayName + Framework.Lang.T("aiChat.agentSuffix"),
-                Tag = tag,
-            });
-        }
-    }
-
-    /// <summary>回选用户上次显式选择的 Agent 引擎（选中即触发 SelectionChanged → SwitchToAgentMode）。</summary>
-    private void RestoreAgentEngineSelection(ComboBox combo)
-    {
-        var saved = AgentSeam.AgentEngine;
-        if (saved.Length == 0) return;
-        var tag = AgentModeTagPrefix + saved;
-        foreach (ComboBoxItem item in combo.Items)
-        {
-            if (Equals(item.Tag, tag)) { combo.SelectedItem = item; return; }
-        }
-    }
-
-    /// <summary>用户显式切离 Agent 模式时清除引擎记忆（回选语义只认最后一次显式选择；程序性切换不调这里）。</summary>
-    private void ClearAgentEngineMemory()
-    {
-        var seam = AgentSeam;
-        if (seam.AgentEngine.Length > 0)
-        {
-            seam.AgentEngine = "";
-            seam.Save();
-        }
+        AgentEnginePicker.AppendItems(combo, engines);
+        AgentEnginePicker.RestoreSelection(combo, AgentSeam.AgentEngine);
     }
 
     /// <summary>切换到 Agent 模式：复用本地对话的气泡区与输入区，记住引擎选择。</summary>
@@ -100,6 +60,7 @@ public partial class AIChatDialog
         if (_chatScrollViewer != null) _chatScrollViewer.Visibility = Visibility.Visible;
         if (_inputPanel != null) _inputPanel.Visibility = Visibility.Visible;
         if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
+        EnsureAgentSessionsButton();
 
         // 经 GeneralSeam 落盘（与设置页同一缝隙，不直取 App shell）
         var seam = AgentSeam;
@@ -140,15 +101,9 @@ public partial class AIChatDialog
             }
             _agentSessionId = created.SessionId;
             _agentCts = new CancellationTokenSource();
-            var sid = created.SessionId;
-            var cts = _agentCts;
-            // SSE 订阅先行（事件可能先于 prompt 响应到达）；订阅任务随会话存活，不进 await 链
-            _ = Task.Run(async () =>
-            {
-                var ok = await AgentGatewayClient.SubscribeSessionEventsAsync(sid, HandleAgentEvent, cts.Token);
-                if (!ok) RunOnUi(() => AddMessage("system", Framework.Lang.T("aiChat.agentDisconnected")));
-            });
+            StartAgentEventSubscription(created.SessionId, _agentCts);
         }
+        if (_agentSessionId is { } recordId) AgentSessionStore.AppendMessage(recordId, engine, "user", text);
 
         statusText.Text = Framework.Lang.T("aiChat.thinking");
         if (!await AgentGatewayClient.PromptSessionAsync(_agentSessionId, text))
@@ -158,6 +113,78 @@ public partial class AIChatDialog
             return false;
         }
         return true;
+    }
+
+    /// <summary>订阅会话事件流（SSE 回放+实时）：订阅先行（事件可能早于 prompt 响应），任务随会话存活。</summary>
+    private void StartAgentEventSubscription(string sessionId, CancellationTokenSource cts)
+    {
+        _ = Task.Run(async () =>
+        {
+            var ok = await AgentGatewayClient.SubscribeSessionEventsAsync(sessionId, HandleAgentEvent, cts.Token);
+            if (!ok) RunOnUi(() => AddMessage("system", Framework.Lang.T("aiChat.agentDisconnected")));
+        });
+    }
+
+    // ---------- 会话列表与恢复（#592） ----------
+
+    /// <summary>会话列表入口按钮：挂在输入区左侧（输入区在网页版整体隐藏，故无需额外开关）。</summary>
+    private void EnsureAgentSessionsButton()
+    {
+        if (_agentSessionsBtn != null || _inputPanel is not DockPanel panel) return;
+        _agentSessionsBtn = AgentSessionList.BuildEntryButton(ShowAgentSessionList);
+        panel.Children.Insert(0, _agentSessionsBtn);
+    }
+
+    /// <summary>挂出会话列表（重复点击只保留一条）。</summary>
+    private void ShowAgentSessionList()
+    {
+        if (_chatStack is not { } chatStack) return;
+        HideAgentSessionList();
+        var resumable = AgentEnginePicker.SupportsResume(_agentEngineInfos, _agentEngine);
+        var bar = AgentSessionList.Build(AgentSessionStore.Load(), resumable, record => _ = RestoreAgentSessionAsync(record));
+        _agentSessionListBar = bar;
+        chatStack.Children.Add(bar);
+        _chatScrollViewer?.ScrollToBottom();
+    }
+
+    private void HideAgentSessionList()
+    {
+        if (_agentSessionListBar is not { } bar) return;
+        _agentSessionListBar = null;
+        _chatStack?.Children.Remove(bar);
+    }
+
+    /// <summary>恢复历史会话（#592）：重绘历史 → 用引擎侧会话 id 重建会话 → 可接着往下说。
+    /// 恢复失败如实报原因（不假装成功）。</summary>
+    private async Task RestoreAgentSessionAsync(AgentSessionRecord record)
+    {
+        HideAgentSessionList();
+        CleanupAgentSession();                       // 当前会话作废：换到历史会话去
+        if (_agentEngine != record.Engine) SelectAgentEngine(record.Engine);
+        foreach (var m in record.Messages) AddMessage(m.Role, m.Text);
+        if (_agentEngine is not { } engine) return;
+        var created = await AgentGatewayClient.CreateSessionAsync(engine, record.EngineSessionId);
+        if (!created.Ok || created.SessionId == null)
+        {
+            AddMessage("system", Framework.Lang.TF("aiChat.agentUnavailable", created.Error ?? "-"));
+            return;
+        }
+        _agentSessionId = created.SessionId;
+        _agentCts = new CancellationTokenSource();
+        StartAgentEventSubscription(created.SessionId, _agentCts);
+        if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
+    }
+
+    /// <summary>把服务商下拉切到指定引擎（选中即经 SelectionChanged → SwitchToAgentMode）。</summary>
+    private void SelectAgentEngine(string engine)
+    {
+        if (_modelCombo is not { } combo) return;
+        var tag = AgentModeTagPrefix + engine;
+        foreach (ComboBoxItem item in combo.Items)
+        {
+            if (Equals(item.Tag, tag)) { combo.SelectedItem = item; return; }
+        }
+        SwitchToAgentMode(engine);   // 下拉里没有（该引擎此刻不可用）：直接切，由建会话给出不可用原因
     }
 
     /// <summary>会话事件 → UI（SSE 线程回调，统一 Dispatcher 收口）。</summary>
@@ -180,6 +207,9 @@ public partial class AIChatDialog
         {
             case "session_init":
                 if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
+                // 记下恢复锚点（引擎侧会话 id）：没有它这条记录恢复不了
+                if (ev.Arg is { Length: > 0 } engineSid && _agentSessionId is { } recSid)
+                    AgentSessionStore.SetEngineSessionId(recSid, engineSid);
                 break;
             case "text_delta":
                 AppendAgentText(ev.Arg ?? "");
@@ -200,6 +230,12 @@ public partial class AIChatDialog
                 ShowAgentPermissionBar(ev);
                 break;
             case "done":
+                // 记录本轮答复（供恢复时重绘）：流式文本优先，引擎只给整条时用 arg
+                if (_agentSessionId is { } doneSid)
+                {
+                    var finalText = _agentStreamText.Length > 0 ? _agentStreamText : (ev.Arg ?? "");
+                    if (finalText.Length > 0) AgentSessionStore.AppendMessage(doneSid, _agentEngine ?? "", "assistant", finalText);
+                }
                 // 引擎只给最终结果而未流式时兜底成一条完整气泡
                 if (_agentStreamMsg == null && !string.IsNullOrEmpty(ev.Arg))
                     AddMessage("assistant", ev.Arg);
@@ -220,69 +256,29 @@ public partial class AIChatDialog
         }
     }
 
-    /// <summary>
-    /// 渲染权限确认条（#575）。边车已按 #361 批 3 的约定把 ACP 的 session/request_permission
-    /// 改成上抛（不再自动应答），宿主不接这一路的结果是：引擎一直等应答、回合永不结束，
-    /// 而界面上没有任何提示。选项清单与 requestId 都随事件到达，UI 只负责转达用户的选择。
-    /// </summary>
     private void ShowAgentPermissionBar(AgentGatewayClient.SessionEvent ev)
     {
         if (_chatStack is not { } chatStack) return;
         if (_agentSessionId is not { } sessionId || ev.RequestId is not { } requestId) return;
         HideAgentPermissionBar();   // 上一条未答又来新的：撤掉旧的（未答请求由边车在会话终结时收口）
-
-        var title = new TextBlock
+        var bar = AgentPermissionBar.Build(ev.Options, ev.Arg ?? "tool", optionId =>
         {
-            Text = Framework.Lang.TF("aiChat.agentPermissionTitle", ev.Arg ?? "tool"),
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
-        };
-        title.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMain");
-
-        var choiceRow = new WrapPanel();
-        foreach (var opt in ev.Options ?? new List<AgentGatewayClient.PermissionOptionInfo>())
-        {
-            if (string.IsNullOrEmpty(opt.OptionId)) continue;
-            var optionId = opt.OptionId!;
-            var choose = new Button { Content = string.IsNullOrEmpty(opt.Name) ? optionId : opt.Name, MinHeight = 28, MinWidth = 72, Margin = new Thickness(0, 0, 6, 0) }
-                .Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
-            choose.Click += (_, _) => AnswerPermission(sessionId, requestId, optionId);
-            choiceRow.Children.Add(choose);
-        }
-        var reject = new Button { Content = Framework.Lang.T("aiChat.agentPermissionReject"), MinHeight = 28, MinWidth = 72 }
-            .Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
-        reject.Click += (_, _) => AnswerPermission(sessionId, requestId, null);
-        choiceRow.Children.Add(reject);
-
-        var bar = new Border
-        {
-            CornerRadius = Services.ThemeTokens.Radius(8),
-            Padding = new Thickness(10),
-            Margin = new Thickness(0, 4, 0, 4),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            MaxWidth = 380,
-            Child = new StackPanel { Children = { title, choiceRow } },
-        };
-        bar.SetResourceReference(Border.BackgroundProperty, "BrushInputBG");
+            HideAgentPermissionBar();   // 一次请求只答一次
+            _ = AgentGatewayClient.RespondPermissionAsync(sessionId, requestId, optionId);
+            if (_statusText != null) _statusText.Text = Framework.Lang.T("aiChat.thinking");
+        });
         _agentPermissionBar = bar;
-        chatStack.Children.Add(bar);
+        bar.AttachTo(chatStack);
         _chatScrollViewer?.ScrollToBottom();
-        if (_statusText != null) _statusText.Text = title.Text;
+        if (_statusText != null) _statusText.Text = bar.Title;
     }
 
-    /// <summary>应答权限请求：撤下确认条（一次请求只答一次）+ 回传选择；optionId=null = 拒绝。</summary>
-    private void AnswerPermission(string sessionId, string requestId, string? optionId)
-    {
-        HideAgentPermissionBar();
-        _ = AgentGatewayClient.RespondPermissionAsync(sessionId, requestId, optionId);
-        if (_statusText != null) _statusText.Text = Framework.Lang.T("aiChat.thinking");
-    }
-
-    /// <summary>撤下确认条（回合终态 / 释放会话 / 新请求顶替旧请求时）——避免留下按不动的悬挂 UI。</summary>
+    /// <summary>撤下确认条（回合终态 / 释放会话 / 新请求顶替旧请求时）。</summary>
     private void HideAgentPermissionBar()
     {
         if (_agentPermissionBar is not { } bar) return;
         _agentPermissionBar = null;
-        _chatStack?.Children.Remove(bar);
+        if (_chatStack is { } stack) bar.DetachFrom(stack);
     }
 
     /// <summary>流式追加到当前气泡（无气泡则新建；前缀 "AI: " 由 AddMessage 带）。</summary>
@@ -328,6 +324,7 @@ public partial class AIChatDialog
     /// <summary>释放会话（换引擎/关对话框）：取消订阅 + 通知边车终结引擎进程。</summary>
     private void CleanupAgentSession()
     {
+        HideAgentSessionList();
         HideAgentPermissionBar();
         var sid = Interlocked.Exchange(ref _agentSessionId, null);
         var cts = Interlocked.Exchange(ref _agentCts, null);
@@ -345,6 +342,12 @@ public partial class AIChatDialog
 
     internal System.Windows.Controls.ComboBox? ModelComboForTest => _modelCombo;
 
+    /// <summary>会话列表入口按钮（#592）：E2E 靠它把列表挂出来，与真实点击同一条路。</summary>
+    internal Button? AgentSessionsBtnForTest => _agentSessionsBtn;
+
+    /// <summary>会话列表条（#592）：E2E 从中取行控件，再对可恢复项做真实点击。</summary>
+    internal Border? AgentSessionBarForTest => _agentSessionListBar;
+
     internal bool IsProcessingForTest => _isProcessing;
 
     internal string? SendButtonTextForTest => _sendBtn?.Content as string;
@@ -356,7 +359,7 @@ public partial class AIChatDialog
     internal string? StatusTextForTest => _statusText?.Text;
 
     /// <summary>待应答的权限确认条（E2E 观察面，见 #575）；null = 当前无待答请求。</summary>
-    internal Border? AgentPermissionBarForTest => _agentPermissionBar;
+    internal Controls.AgentPermissionBar? AgentPermissionBarForTest => _agentPermissionBar;
 
     /// <summary>全部气泡文本（逻辑树递归收集 Inlines 的 Run 文本，供断言）。</summary>
     internal IReadOnlyList<string> ChatTextsForTest

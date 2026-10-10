@@ -10,6 +10,7 @@ import { createAcpSession } from "./acp.ts";
 import { createClaudeSession } from "./claude.ts";
 import { createOpencodeSession } from "./opencode.ts";
 import { createPiSession } from "./pi.ts";
+import { resolveSessionArgs } from "./resume.ts";
 import type { SessionAdapter, SessionEvent, SessionSpec } from "./types.ts";
 
 export interface Session {
@@ -27,7 +28,7 @@ export interface Session {
 /** 创建会话的结果：ok=false 时 error 为结构化原因码（宿主映射人话）。 */
 export type CreateResult =
   | { ok: true; session: Session }
-  | { ok: false; error: "unknown_engine" | "engine_not_installed" | "no_session_support" };
+  | { ok: false; error: "unknown_engine" | "engine_not_installed" | "no_session_support" | "resume_unsupported" };
 
 const sessions = new Map<string, Session>();
 
@@ -45,17 +46,20 @@ function createAdapter(spec: SessionSpec, cwd?: string): SessionAdapter {
   }
 }
 
-export function createSession(engine: string, cwd?: string): CreateResult {
+export function createSession(engine: string, cwd?: string, resumeId?: string): CreateResult {
   const agent = findAgent(engine);
   if (agent === undefined) return { ok: false, error: "unknown_engine" };
   if (agent.session === undefined) return { ok: false, error: "no_session_support" };
   if (!isInstalled(agent)) return { ok: false, error: "engine_not_installed" };
+  // 恢复参数只在注册表声明处解析（sessions/resume.ts）：没声明的引擎宁可不做，也不假装恢复
+  const args = resolveSessionArgs(agent.session, resumeId);
+  if (args === null) return { ok: false, error: "resume_unsupported" };
   const session: Session = {
     id: randomUUID(),
     engine,
     events: [],
     waiters: [],
-    adapter: createAdapter(agent.session, cwd),
+    adapter: createAdapter({ ...agent.session, args }, cwd),
     busy: false,
     disposed: false,
     createdAt: Date.now(),
@@ -120,8 +124,12 @@ function wake(s: Session): void {
   for (const w of ws) w();
 }
 
-/** 已安装且声明了会话通道的引擎（/health 扩展字段，宿主引擎选择器数据源；表序即展示序）。 */
-export function sessionEngines(): Array<{ id: string; displayName: string }> {
+/**
+ * 已安装且声明了会话通道的引擎（/health 扩展字段，宿主引擎选择器数据源；表序即展示序）。
+ * resume（#592）：该引擎是否声明了恢复参数——宿主据此决定「恢复历史会话」入口是否可用
+ * （不可用的引擎不显示入口，避免「点了没反应」）。
+ */
+export function sessionEngines(): Array<{ id: string; displayName: string; resume: boolean }> {
   return AGENTS.filter((a) => a.session !== undefined && isInstalled(a))
-    .map((a) => ({ id: a.id, displayName: a.displayName }));
+    .map((a) => ({ id: a.id, displayName: a.displayName, resume: a.session?.resumeArgs !== undefined }));
 }

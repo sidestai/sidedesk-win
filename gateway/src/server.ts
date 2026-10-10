@@ -192,14 +192,15 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === "POST" && url === "/sessions") {
-      const body = JSON.parse((await readBody(req)) || "{}") as { engine?: string; cwd?: string };
+      // resume（#592）：引擎侧会话 id——带上即恢复该会话（未声明 resumeArgs 的引擎返回 resume_unsupported）
+      const body = JSON.parse((await readBody(req)) || "{}") as { engine?: string; cwd?: string; resume?: string };
       if (typeof body.engine !== "string" || body.engine.length === 0) {
         json(res, 400, { error: "engine required" });
         return;
       }
-      const r = createSession(body.engine, body.cwd);
+      const r = createSession(body.engine, body.cwd, body.resume);
       if (!r.ok) {
-        // 结构化原因码：宿主映射人话（未装引擎 ≠ 引擎不支持会话 ≠ 引擎不存在）
+        // 结构化原因码：宿主映射人话（未装引擎 ≠ 引擎不支持会话 ≠ 引擎不存在 ≠ 该引擎不支持恢复）
         json(res, r.error === "engine_not_installed" ? 503 : 400, { error: r.error });
         return;
       }

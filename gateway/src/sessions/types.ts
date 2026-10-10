@@ -48,6 +48,12 @@ export interface SessionSpec {
   args: string;
   /** ACP 会话的 prompt 形态（#175）：true = ContentBlock[]（DSH 严格校验要求）。 */
   promptBlocks?: boolean;
+  /**
+   * 恢复参数模板（#592）：`{id}` 占位符换成引擎侧会话 id（session_init 事件里的那个）。
+   * **只在这里声明**——适配器不得再写一份引擎差异。未声明 = 该引擎不支持恢复，
+   * 带 resume 建会话返回 `resume_unsupported`（宁可不做，也不要假装恢复）。
+   */
+  resumeArgs?: string;
 }
 
 /**

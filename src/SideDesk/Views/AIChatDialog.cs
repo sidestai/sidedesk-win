@@ -131,7 +131,7 @@ namespace SideDesk
                 {
                     // 显式切离 Agent 模式（到网页版或本地服务商）：清除引擎记忆（回选只认显式选择）。
                     // 程序性选择（构建期 fallback）不触发本事件——SelectionChanged 在构建之后才挂接
-                    ClearAgentEngineMemory();
+                    AgentEnginePicker.ClearMemory(AgentSeam);
                     if (Equals(selected.Tag, WebModeTag))
                     {
                         SwitchToWebMode();
@@ -571,7 +571,8 @@ namespace SideDesk
             foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().GetConfiguredModels())
                 _modelCombo.Items.Add(new ComboBoxItem { Content = AIChatApi.GetModelDisplayContent(model), Tag = model.Id });
             _modelCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("aiChat.webVersionEmoji"), Tag = WebModeTag });
-            AppendAgentEngineItems(_modelCombo);   // 引擎项重挂（探测缓存命中时幂等补挂，agent 项恒在 web 项之后）
+            // 引擎项重挂（探测缓存命中时幂等补挂，agent 项恒在 web 项之后）；装配细节见 Controls/AgentEnginePicker
+            AgentEnginePicker.AppendItems(_modelCombo, _agentEngineInfos);
 
             for (int i = 0; i < _modelCombo.Items.Count; i++)
             {

@@ -28,8 +28,9 @@ public static partial class AgentGatewayClient
     /// <summary>会话创建结果：失败时 Error 为边车结构化原因码（unknown_engine / no_session_support / engine_not_installed）。</summary>
     public sealed record CreateSessionResult(bool Ok, string? SessionId, string? Error);
 
-    /// <summary>支持交互会话的引擎（/health 的 sessionEngines 字段，引擎选择器数据源）。</summary>
-    public sealed record SessionEngineInfo(string Id, string DisplayName);
+    /// <summary>支持交互会话的引擎（/health 的 sessionEngines 字段，引擎选择器数据源）。
+    /// <paramref name="Resume"/>（#592）：该引擎是否支持恢复历史会话——宿主据此决定恢复入口是否可用。</summary>
+    public sealed record SessionEngineInfo(string Id, string DisplayName, bool Resume = false);
 
     /// <summary>会话列表条目（GET /sessions，批 3 会话恢复 UI 数据源）。</summary>
     public sealed record SessionListInfo(string Id, string Engine, string? EngineSessionId, long CreatedAt, bool Busy);
@@ -53,7 +54,8 @@ public static partial class AgentGatewayClient
                         && e.TryGetProperty("id", out var idProp) && idProp.GetString() is { Length: > 0 } id)
                     {
                         var name = e.TryGetProperty("displayName", out var n) ? n.GetString() : null;
-                        list.Add(new SessionEngineInfo(id, string.IsNullOrEmpty(name) ? id : name!));
+                        var resume = e.TryGetProperty("resume", out var rs) && rs.ValueKind == JsonValueKind.True;
+                        list.Add(new SessionEngineInfo(id, string.IsNullOrEmpty(name) ? id : name!, resume));
                     }
                     else if (e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 } sid)
                     {
@@ -70,14 +72,20 @@ public static partial class AgentGatewayClient
         }
     }
 
-    /// <summary>创建会话（引擎进程即刻拉起，session_init/失败经事件流到达）。</summary>
-    public static async Task<CreateSessionResult> CreateSessionAsync(string engine, CancellationToken ct = default)
+    /// <summary>
+    /// 创建会话（引擎进程即刻拉起，session_init/失败经事件流到达）。
+    /// <paramref name="resumeId"/>=引擎侧会话 id（session_init 事件里拿到的那个）时**恢复**该会话；
+    /// 引擎未声明恢复能力则返回原因码 <c>resume_unsupported</c>（边界上不假装恢复）。
+    /// </summary>
+    public static async Task<CreateSessionResult> CreateSessionAsync(string engine, string? resumeId = null, CancellationToken ct = default)
     {
         try
         {
             if (!await EnsureSidecarAsync()) return new CreateSessionResult(false, null, "gateway_unavailable");
+            var payload = new Dictionary<string, object?> { ["engine"] = engine };
+            if (!string.IsNullOrWhiteSpace(resumeId)) payload["resume"] = resumeId;
             using var content = new StringContent(
-                JsonSerializer.Serialize(new Dictionary<string, object?> { ["engine"] = engine }),
+                JsonSerializer.Serialize(payload),
                 Encoding.UTF8, "application/json");
             using var resp = await Http.PostAsync("/sessions", content, ct);
             var body = await resp.Content.ReadAsStringAsync(ct);
