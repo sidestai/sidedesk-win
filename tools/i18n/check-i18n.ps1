@@ -246,7 +246,7 @@ $languageSelfNames = @('简体中文', '繁體中文', 'English', '日本語', '
 function Test-Whitelisted([string]$line) {
     if ($line -match '(?i)\b(Log|Logger|Debug\.WriteLine|Trace\.|Console\.(Write|Error)|AppendLog|AddLog|NotifyLog)\s*\(') { return $true }
     if ($line -match '(?i)(https?://|\.md|\.txt|protocol|agreement|privacy|terms|license|\.csproj|\.sln)') { return $true }
-    if ($line -match '[A-Za-z]:\\\\|\\\\\\\\') { return $true }   # 文件路径字符串
+    if ($line -match '[A-Za-z]:\\\\|\\\\\\[\\/]') { return $true }   # 文件路径字符串
     return $false
 }
 $hardcoded = New-Object System.Collections.Generic.List[object]

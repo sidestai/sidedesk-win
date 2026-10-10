@@ -12,6 +12,12 @@ namespace SideDesk.Tests;
 public class ProcessReaperTests
 {
     [Fact]
+    // Linux/Wine 上跑不了：这条断言的是 Job Object 的 kill-on-close 标志位
+    // （ProcessReaper.IsKillOnCloseEnabled），Wine 不保留它。
+    // 取证：连跑 3 轮稳定 `Expected: True / Actual: False`，不是抖动。
+    // 同类的「Attach 后进程进入回收作业」只查挂载成功（Attach 是通的，实测能过），
+    // 故按 trait 精确排除而不是整类排除。
+    [Trait("Category", "RequiresWindows")]
     public void 作业已设KillOnClose标志()
     {
         // 触碰任意观测属性即完成惰性创建，再查询标志

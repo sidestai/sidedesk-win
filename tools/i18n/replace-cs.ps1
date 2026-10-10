@@ -42,8 +42,8 @@ $patterns = @($Pattern | ForEach-Object { $_ -split ';' } | Where-Object { $_ -n
 $files = New-Object System.Collections.Generic.List[string]
 foreach ($pat in $patterns) {
     foreach ($f in (Get-ChildItem -Path $Root -Recurse -Include '*.cs' | Where-Object {
-                $_.FullName -notmatch '\\(bin|obj)\\' -and
-                $_.FullName -notmatch '\\tools\\' -and
+                $_.FullName -notmatch '[\\/](bin|obj)[\\/]' -and
+                $_.FullName -notmatch '[\\/]tools[\\/]' -and
                 $_.FullName -like (Join-Path $Root $pat)
             })) {
         if (-not $files.Contains($f.FullName)) { [void]$files.Add($f.FullName) }

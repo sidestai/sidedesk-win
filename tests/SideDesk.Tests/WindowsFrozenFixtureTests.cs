@@ -120,6 +120,8 @@ public class WindowsFrozenFixtureTests
     }
 
     [Fact]
+    // 注：这条曾经挂 RequiresWindows。它其实只是 JSON 往返（不碰 Windows 语义），
+    // 在打过补丁的 Wine 上实测连跑 3 轮全绿，故摘掉 trait 恢复覆盖。
     public void 冻结夹具_往返不丢字段也不改值()
     {
         var json = ReadFixture();

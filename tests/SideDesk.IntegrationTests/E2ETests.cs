@@ -34,6 +34,9 @@ namespace SideDesk.IntegrationTests
         }
 
         [Fact]
+        // 曾在 Wine 下被 RequiresWindows 排除：当时服务端走 `HttpListener.AcceptWebSocketAsync`
+        // （Windows 8+ http.sys 的升级 API，Wine 没实现）。自 #614 起传输层改为原始 TcpListener
+        // + 自实现 RFC 6455，Windows 与 Wine 行为一致，故排除已摘除、覆盖恢复。
         public async Task E2E_WebSocket桥19191可连接()
         {
             using var host = await ProcessHost.StartAsync();

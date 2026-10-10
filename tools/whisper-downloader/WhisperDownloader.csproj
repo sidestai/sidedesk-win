@@ -5,8 +5,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Foundry 原生包需要 RID 目标（同主工程，issue #44） -->
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Foundry 原生包需要 RID 目标（同主工程，issue #44）。
+         但**不能写死 win-x64**：本工具是「构建机上跑的工具」，release.yml 迁到 Linux 后
+         写死会让 dotnet run 去建一个跑不起来的 Windows exe。
+         跟随 SDK 自身的 RID —— Windows 上仍是 win-x64，Linux 上自动变 linux-x64。 -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <AssemblyName>WhisperDownloader</AssemblyName>
     <RootNamespace>WhisperDownloader</RootNamespace>

@@ -214,7 +214,7 @@ $errors = New-Object System.Collections.Generic.List[string]
 
 $manifests = @()
 foreach ($f in (Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter 'plugin.json' -File |
-                Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })) {
+                Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })) {
     $j = (Read-Utf8 $f.FullName) | ConvertFrom-Json
     $manifests += [pscustomobject]@{
         Rel        = Rel $f.FullName
