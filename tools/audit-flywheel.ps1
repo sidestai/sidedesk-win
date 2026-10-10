@@ -141,8 +141,31 @@ function Test-PullRequestBody {
     return $out
 }
 
+function Test-SessionConsumptionDisclosure {
+    # 输入：PR 对象数组（number / body）。
+    # 判据见 conventions.md「AI 协作声明 → 会话消耗声明」：正文出现会话消耗声明时，必须同时给出
+    # 「缓存命中 / 未命中 / 输出」三类字段。只判**字段面**——数值真伪 CI 里判不了（没有会话 transcript），
+    # 判据不假装能判（#621 立）。
+    # 触发面刻意收窄到「本会话 token」这一短语：宽泛匹配 token 会把讨论登录 token、token 词元的
+    # 普通 PR 全卷进来，制造噪声换来零信号。
+    param([array]$PullRequests)
+    $out = @()
+    foreach ($pr in @($PullRequests)) {
+        $body = [string]$pr.body
+        if ($body -notmatch '本会话\s*token') { continue }
+        $missing = @()
+        if ($body -notmatch '缓存命中') { $missing += '缓存命中' }
+        if ($body -notmatch '未命中') { $missing += '未命中' }
+        if ($body -notmatch '输出') { $missing += '输出' }
+        if ($missing.Count -gt 0) {
+            $out += "PR #$($pr.number) 正文有会话 token 消耗声明，但缺字段：$($missing -join ' / ')——口径见 conventions.md「会话消耗声明」"
+        }
+    }
+    return $out
+}
+
 # ---------------------------------------------------------------------------
-# #606 自检：固定夹具跑四条判据（不联网、不读仓库）
+# #606/#621 自检：固定夹具跑五条判据（不联网、不读仓库）
 if ($SelfTest) {
     Write-Host '=== audit-flywheel -SelfTest（#606 使用口径判据） ==='
     $fails = New-Object System.Collections.Generic.List[string]
@@ -236,11 +259,21 @@ if ($SelfTest) {
         @{ number = 25; isDraft = $false; body = '无结构' }))
     Check '缺节与评审真空可同时命中（两条独立 finding）' 2 ($combined | Where-Object { $_ })
 
+    Check '会话声明三字段齐全 → 0 条' 0 (Test-SessionConsumptionDisclosure -PullRequests @(
+        @{ number = 30; body = '**本会话 token 消耗**：缓存命中输入 100 ／未命中输入 20 ／输出 5，合计 125' }))
+    Check '会话声明缺「未命中」→ 1 条' 1 (Test-SessionConsumptionDisclosure -PullRequests @(
+        @{ number = 31; body = '**本会话 token 消耗**：输入 120 ／输出 5' }))
+    Check '无会话声明不判（普通提到 token / 缓存命中）→ 0 条' 0 (Test-SessionConsumptionDisclosure -PullRequests @(
+        @{ number = 32; body = '登录态用 token；缓存命中率 90%，输出走 WebSocket' }))
+    Check '多 PR 只报不合规的那些 → 1 条' 1 (Test-SessionConsumptionDisclosure -PullRequests @(
+        @{ number = 33; body = '**本会话 token 消耗**：缓存命中输入 1 ／未命中输入 2 ／输出 3' },
+        @{ number = 34; body = '本会话 token 消耗约 2.0×10⁵（窗口占用）' }))
+
     if ($fails.Count -gt 0) {
         Write-Host ("自检失败 {0} 项：{1}" -f $fails.Count, ($fails -join '；')) -ForegroundColor Red
         exit 1
     }
-    Write-Host '自检通过：四条使用口径判据在固定夹具上给出预期结论' -ForegroundColor Green
+    Write-Host '自检通过：五条使用口径判据在固定夹具上给出预期结论' -ForegroundColor Green
     exit 0
 }
 
@@ -633,6 +666,12 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         if ($bodyFindings.Count -gt 0) {
             $suggestions.Add("按 .github/PULL_REQUEST_TEMPLATE.md 补齐正文三节（关联 issue / 变更说明 / 自查清单）——正文是验收依据")
         }
+        # B19: 会话 token 消耗声明的字段面（conventions.md「会话消耗声明」，#621）
+        $consumptionFindings = @(Test-SessionConsumptionDisclosure -PullRequests $prObjs | Where-Object { $_ })
+        foreach ($f in $consumptionFindings) { $findings.Add($f) }
+        if ($consumptionFindings.Count -gt 0) {
+            $suggestions.Add("会话 token 消耗写真实消耗（transcript 的 message.usage 累计，按 message.id 去重），输入拆「缓存命中／未命中」并另列输出；别拿 get_usage 的上下文占用充当消耗——那是窗口填充量，差 1~2 个数量级")
+        }
     }
 
     if ($usageMissing.Count -gt 0) {
@@ -661,7 +700,8 @@ $rules = @(
     @{ DocRule = '每个 issue 恰好一个优先级标签；PR 不打类型/优先级标签'; CICheck = 'audit-flywheel.ps1 B15/B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '里程碑：批次型恰好一个、池型至多一个，命名 v<版本> <主题> / backlog <说明>'; CICheck = 'audit-flywheel.ps1 B16'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '非 Draft PR 必须有评审信号；打回须在原分支返工'; CICheck = 'audit-flywheel.ps1 B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
-    @{ DocRule = '非 Draft PR 正文须含模板三节（关联 issue / 变更说明 / 自查清单）'; CICheck = 'audit-flywheel.ps1 B18'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
+    @{ DocRule = '非 Draft PR 正文须含模板三节（关联 issue / 变更说明 / 自查清单）'; CICheck = 'audit-flywheel.ps1 B18'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = 'PR 会话 token 消耗声明须含缓存命中/未命中/输出三字段'; CICheck = 'audit-flywheel.ps1 B19'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {
     if (-not $r.ScriptExists) {

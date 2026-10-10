@@ -95,6 +95,23 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 
 - 新建 issue；脚本/CI 自动创建的同样适用，写生成它的脚本与模型（如「模型：无（脚本生成）／AI 工具：audit-flywheel.ps1」）
 - 存量 issue 不追认；被再次编辑或关联新 PR 时顺手补上
-- 只约束 issue；PR 侧的产出信息由 commit 尾部的 `Co-Authored-By` trailer 承载
+- 只约束 issue；PR 侧的产出信息由 commit 尾部的 `Co-Authored-By` trailer 承载。**例外**：PR 正文／评论里的「会话消耗声明」同样受本节约束，见下方子节
 
 **审计**：`tools/audit-flywheel.ps1` 的「B13 AI 协作声明」检测规则生效日（2026-10-09）之后新建的 open issue，缺字段即 finding。
+
+### 会话消耗声明（2026-10-10 立，教训见 #621）
+
+定时任务与 AI 会话在 PR 正文／评论里声明「本会话消耗多少 token」时（`gitub-*` 类定时任务 skill 强制要求），**写的必须是真实消耗**，且按输入／输出拆开：
+
+| 口径 | 取法 |
+|---|---|
+| 输入缓存命中 | Σ `message.usage.cache_read_input_tokens` |
+| 输入未命中 | Σ `message.usage.input_tokens` + `message.usage.cache_creation_input_tokens` |
+| 输出 | Σ `message.usage.output_tokens` |
+
+- 数据源：本会话 transcript（`~/.claude/projects/<项目目录>/<sessionId>.jsonl`），逐条 assistant 消息的 `message.usage`，**按 `message.id` 去重**（同一次 API 响应会重复写多条）后累计。
+- **禁止**拿 `get_usage` 的「上下文占用」充当消耗——那是写作时刻的窗口填充量，与累计消耗差 1~2 个数量级（#621 实测：第五轮正文写 98,031，真实消耗 3,039,402）。窗口占用不是不能写，但要**标明是窗口占用**，与消耗分列，不得混称「token 消耗」。
+- 命中量级常远大于上下文窗口，属正常：每次请求都重发完整上下文，缓存命中部分按折扣计费但 token 数照计。这正是「消耗」与「窗口占用」的量纲差异。
+- 声明格式：`本会话 token 消耗：缓存命中输入 X／未命中输入 Y／输出 Z，合计 N（会话内 M 次请求）`
+
+**审计**：机器只能判**字段完整性**——PR 正文出现会话消耗声明时须同时含「缓存命中／未命中／输出」三类字段（`tools/audit-flywheel.ps1` B19）；数值真伪判不了（CI 里没有会话 transcript，判据不假装能判），如实写明。

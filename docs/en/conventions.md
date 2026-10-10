@@ -90,6 +90,23 @@ Audit enforcement: audit-flywheel.ps1 B7 detects recent issue/PR titles that are
 
 - New issues; auto-created ones (scripts/CI) are equally in scope — they state the generating script and model (e.g. "模型：无（脚本生成）／AI 工具：audit-flywheel.ps1")
 - Existing issues are not retroactively enforced; add the section when you next edit one or link it from a PR
-- Issues only; the PR side is covered by the `Co-Authored-By` trailer at the end of commits
+- Issues only; the PR side is covered by the `Co-Authored-By` trailer at the end of commits. **Exception**: a "session consumption disclosure" in a PR body/comment is equally in scope — see the subsection below
 
 **Audit**: the "B13 AI 协作声明" check in `tools/audit-flywheel.ps1` flags open issues created on or after the rule's effective date (2026-10-09) that lack the fields.
+
+### Session consumption disclosure (established 2026-10-10; lesson in #621)
+
+When a scheduled task or AI session states "how many tokens this session consumed" in a PR body/comment (required by the `gitub-*` scheduled-task skills), the figure **must be the real consumption**, split into input/output:
+
+| Figure | How to compute |
+|---|---|
+| Cached input | Σ `message.usage.cache_read_input_tokens` |
+| Uncached input | Σ `message.usage.input_tokens` + `message.usage.cache_creation_input_tokens` |
+| Output | Σ `message.usage.output_tokens` |
+
+- Source: this session's transcript (`~/.claude/projects/<project-dir>/<sessionId>.jsonl`) — for every assistant message take `message.usage`, **dedupe by `message.id`** (one API response is written as several lines), then sum.
+- **Never** pass off `get_usage`'s "context usage" as consumption: that is the window fill at the moment of writing, 1–2 orders of magnitude away from cumulative consumption (measured in #621: the round-five body said 98,031 while real consumption was 3,039,402). Window usage may be stated, but only when **labelled as window usage** and listed separately — never called "token consumption".
+- A hit count far exceeding the context window is normal: every request resends the whole context; cached portions are billed at a discount but still count as tokens. That is the dimensional gap between "consumption" and "window usage".
+- Format (the literal Chinese shape, since PR bodies are written in Chinese per the language conventions): `本会话 token 消耗：缓存命中输入 X／未命中输入 Y／输出 Z，合计 N（会话内 M 次请求）`
+
+**Audit**: the machine can only check **field completeness** — if a PR body carries a session consumption disclosure, it must contain all three fields (cached / uncached / output; `tools/audit-flywheel.ps1` B19). It cannot verify the numbers themselves (CI has no session transcript) — the check does not pretend otherwise.

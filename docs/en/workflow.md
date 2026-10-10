@@ -125,6 +125,7 @@ Only fixing the mechanism (adding a rule / a check item / a mapping / a gate) sy
 | PR-splitting guidance existed only in conversation | Correct practice in chat can't reach the next session | workflow.md PR-splitting section added (self-referential — recording this rule was itself a mechanism fix) |
 | Merges didn't wait for CI (7 days: 6 red / 8 unfinished / 7 no record) | Verbal emphasis "green before merge" | Flywheel diagram makes CI completion a precondition arrow + "Pre-merge condition" section + audit B11 mergedAt cross-check + owner branch protection |
 | Issues don't state model / AI tool (gaps can't be attributed to a tool; raised 2026-10-09) | Verbal reminder | New "AI collaboration disclosure" section in `docs/conventions.md` + issue templates carry it + audit B13 |
+| Session token consumption passed off as `get_usage`'s context usage (#621) | Verbal reminder | New "Session consumption disclosure" subsection in `docs/conventions.md` + audit B19 field-completeness check |
 
 ## Capability ↔ documentation mapping (reverse-lookup table)
 
@@ -349,6 +350,7 @@ Automation: the periodic audit (audit.yml) detects completed milestones without 
 - **Test-command consistency**: AGENTS.md ↔ `/test` skill dotnet test filter parameters (drift once let integration tests run on the desktop undeclared)
 - **Issue close-loop reconciliation (B12)**: `fixes #N` declared by the last 30 dev-merged PRs whose issues are still open → finding (silent close-loop failure or historical miss)
 - **AI collaboration disclosure (B13)**: open issues created on or after the rule's effective date (2026-10-09) that miss the model / AI-tool fields → finding (without them a gap cannot be attributed to a tool)
+- **Session consumption disclosure (B19)**: a PR body that carries a session consumption disclosure but misses the cached / uncached / output fields → finding (field face only; the numbers themselves cannot be checked — CI has no session transcript, and the check does not pretend otherwise, see conventions.md)
 - **E2E smoke (CI environments only)**: explicitly runs `Category=Integration` against suite rot — "explicit run" rots without a periodic execution point; after #32 (test-mode + CI hookup) landed, regular CI took over
 
 ## Issue templates & label system (#582, 2026-10-10)
