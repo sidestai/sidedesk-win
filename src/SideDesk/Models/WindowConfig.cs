@@ -345,8 +345,8 @@ public class WindowConfig
     public List<PanelItem> Panels { get; set; } = new();
     public bool IsEditMode { get; set; } = false;
     public bool IsAppMode { get; set; } = false;
-    /// <summary>窗口级启用的工具列表（显示在底部工具栏）。默认含 AIChat（#511：AI 助手入口默认可见，#494 的 DSH 接管才可达）</summary>
-    public List<string> EnabledTools { get; set; } = new() { "AIChat" };
+    /// <summary>窗口级启用的工具列表（底部工具栏）。默认含 AIChat（#511）。必须 Replace：Newtonsoft 默认复用既有集合再追加，列表会逐次增长（#598）</summary>
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)] public List<string> EnabledTools { get; set; } = new() { "AIChat" };
     /// <summary>是否开启鼠键记录器（每条侧边栏独立：开启才安装键鼠钩子计数并显示底部状态栏；关闭不记录不显示）</summary>
     public bool KeyMouseRecorderEnabled { get; set; } = false;
     /// <summary>是否显示在顶部标签列表中（微屏管理中勾选才显示）</summary>

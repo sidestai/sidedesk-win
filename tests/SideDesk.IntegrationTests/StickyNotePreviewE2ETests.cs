@@ -247,10 +247,18 @@ public class StickyNotePreviewE2ETests
         Top = OffScreen,
     };
 
-    /// <summary>找便签编辑浮窗：本进程里除宿主外唯一可见且不进任务栏的窗口</summary>
+    /// <summary>
+    /// 找便签编辑浮窗：宿主窗的**被拥有窗口**里可见且不进任务栏的那个。
+    ///
+    /// <para>不查 <c>Application.Current.Windows</c>——那个属性 getter 会 <c>VerifyAccess</c>，
+    /// 而本装配里各测试类各起一条 STA 线程，<c>Application</c> 归**先跑的那个类**所有；
+    /// 本类在自己的泵线程上读它就抛「调用线程无法访问此对象」——3 条用例全红，
+    /// 且与执行顺序耦合：谁先跑谁"赢"。<c>OwnedWindows</c> 只涉及本线程创建的宿主窗，
+    /// 与装配级 <c>Application</c> 的线程归属无关。</para>
+    /// </summary>
     private static Window? FindDialog(Window owner)
-        => Application.Current?.Windows.OfType<Window>()
-            .FirstOrDefault(w => !ReferenceEquals(w, owner) && w.IsVisible && !w.ShowInTaskbar);
+        => owner.OwnedWindows.OfType<Window>()
+            .FirstOrDefault(w => w.IsVisible && !w.ShowInTaskbar);
 
     // ---------------------------------------------------------------- 日志捕获（第二条不变量）
 
