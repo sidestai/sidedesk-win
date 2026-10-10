@@ -28,6 +28,7 @@ MY-NOTES.md
 .workbuddy/
 gateway/node_modules/
 gateway/dist/
+gateway/.cache/
 *_wpftmp.csproj
 
 # 插件分发产物（tools/pack-plugins.ps1 生成，随时可复现，不入库）

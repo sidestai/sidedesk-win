@@ -8,6 +8,16 @@
     "cacheMax": 128,
     "confidenceThreshold": 0.6
   },
+  "dedup": {
+    "_readme": "issue 查重（#583）：建/关联 issue 时与 open issues 做向量相似度比对。backend 三档——local=内置零依赖编码器（离线、零 key，判词面重合）；ollama=本机语义模型；api=云端 OpenAI 兼容 /embeddings。阈值默认值按后端分档在代码里（gateway/src/dedup/check.ts 的 BACKEND_THRESHOLDS，标定记录见 docs/issue-dedup.md）——余弦量级随后端而变，同一套阈值跨后端没有意义；要覆盖就在本节加 duplicateThreshold/relatedThreshold（注意会覆盖所有后端）。maxBodyChars 是实测取值（正文一长就把标题信号淹掉），改动前先看标定记录。apiKey 刻意不在此文件：tuning.json 是随包资源会进版本库，key 走 SD_DEDUP_API_KEY。",
+    "backend": "local",
+    "topK": 5,
+    "maxBodyChars": 300,
+    "ollamaBaseUrl": "http://127.0.0.1:11434",
+    "ollamaModel": "bge-m3",
+    "apiBaseUrl": "https://api.siliconflow.cn/v1",
+    "apiModel": "BAAI/bge-m3"
+  },
   "context": {
     "budgets": {
       "core/base": 600,

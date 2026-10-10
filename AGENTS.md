@@ -77,6 +77,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 | 改 WASM 沙箱 / 不可信模块 / 模块运行时契约与池 | `docs/wasm-sandbox.md`（ADR-0027：统一契约 `IModuleRuntime` + 运行时池 `ModuleRuntimePool`） |
 | 改便签 Markdown 渲染 / 随包前端库 | `docs/markdown-preview.md`（含 mermaid/KaTeX/Prism 的取用与契约） |
 | 代码风格/命名/提交规范 | `docs/conventions.md` |
+| 建/改 issue、issue 查重（向量相似度） | `docs/issue-dedup.md` |
 | 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |
 | 找功能入口、巨文件导航 | `docs/file-map.md` |
 | 审巨类 / 拆类 / 职责聚类审查 | `docs/domains.md`（领域清单 + 聚类审查法，不按行数排序） |

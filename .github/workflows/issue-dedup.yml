@@ -1,0 +1,47 @@
+name: issue 查重
+
+# issue 事件层：新 issue 打开（或被编辑）时，与其它 open issue 做向量相似度比对，
+# 有相似项就在该 issue 下留一条提示评论（#583）。
+#
+# 为什么订阅 edited：标题/正文被改成"其实是在重复旧 issue"是很常见的形态
+# （先随手写一句，后来补全才发现已有）；只订阅 opened 会漏掉这一半。
+# 频繁改写不会刷屏——评论按标记就地改写（gateway/src/dedup/notify.ts），内容没变则不写请求。
+#
+# 为什么跑在自托管 Linux 节点：托管作业数基线是 0（tools/cost-baseline.json）——
+# #372 事故里账号计费被拦，托管作业全部「未启动」，自托管池不受影响也免费。
+# 这台节点已装 pwsh + gh（pr-merge 的 notify 作业同款），Node 由 setup-node 提供。
+#
+# 刻意不跑 npm ci：边车零运行时依赖，node 24 原生跑 .ts（type stripping），
+# 装 node_modules 只为类型检查，而这里不需要。
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  issues: write # 写查重评论
+
+concurrency:
+  group: issue-dedup-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  dedup:
+    name: 查重并（必要时）留评论
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: 查重并（必要时）留评论
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node gateway/src/dedup/cli.ts comment --number ${{ github.event.issue.number }}

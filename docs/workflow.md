@@ -4,7 +4,7 @@
 ┌────────────────────────────────────────────────────────────────┐
 │ ① 建 issue（模板：要解决的问题/背景/验收标准——异步、独立、先于代码） │
 │                    ↓                                           │
-│ ② 开分支  feat/#N-简述 / fix/#N-简述                            │
+│ ② 开分支  feat/#N-简述 / fix/#N-简述（从 dev 切，见 #579）        │
 │                    ↓                                           │
 │ ③ 按 AGENTS.md 红线实现（AI 协作：Claude Code / Qoder 均可）     │
 │                    ↓                                           │
@@ -12,13 +12,13 @@
 │                    ↓                                           │
 │ ⑤ 文档随代码更新（涉及行为变化时同步 docs/ 对应篇目）             │
 │                    ↓                                           │
-│ ⑥ 提交信息带 fixes #N → push → PR                              │
+│ ⑥ 提交信息带 fixes #N → push → 开 Draft PR（base=dev，#579）      │
 │                    ↓                                           │
 │ ⑦ CI 门禁（ci.yml）：单测全量 / Release / 国际版构建 / 十道门禁 │
 │                    ↓ CI 跑完且全绿（不是 pending、不是红灯）   │
-│ ⑧ 仓库主人 review ──打回返工──→ 回到 ③ 原分支继续提交 → 再 push   │
-│                    ↓ 合并（前置：CI 已跑完且全绿）             │
-│ ⑨ 合并 = 仓库主人最终确认 → issue 自动关闭 → 下一个 issue          │
+│ ⑧ 自测+CI 绿 → Draft 转 Ready、指定 reviewer → 仓库主人 review   │
+│                    ↓ 打回则回 ③（原分支继续提交）              │
+│ ⑨ 合并（前置：CI 已跑完且全绿）= 仓库主人最终确认 → issue 自动关闭 │
 └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -64,6 +64,60 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 **审计**：B11 按 `mergedAt` 与每个 check 的 `startedAt/completedAt` 对时间线反查
 （同名 check 只算最后一次，避免 `cancel-in-progress` 顶掉的旧 run 造成假阳性）。
 
+## 分支落点与 PR 生命周期（从 dev 切、Draft 起步，#579）
+
+「dev 是集成分支、main 是发布线」这条边界不能只写在原则上——它要落在**每个 PR 的动作**上：
+
+| 步骤 | 动作 | 抓力（谁在管） |
+|---|---|---|
+| ① | `git checkout dev && git pull && git checkout -b feat/#N-简述`——**从 dev 切** | CI ERROR（分支命名）+ WARN（落后 base 超阈值提示 rebase） |
+| ② | 推分支、开 **Draft PR**：base 选 `dev`，正文写关联 issue + 验收标准 | CI ERROR（落点 + 正文关联，`check-pr` [1]/[5]）；**「以 Draft 起步」本身 CI 判不了** |
+| ③ | 边实现边 push；CI 针对「合并到 dev」跑 | CI 常态 |
+| ④ | 定期 `git fetch origin && git rebase origin/dev` 减少最后冲突 | CI WARN（落后 base 超 100 个提交即提示） |
+| ⑤ | 自测通过 + CI 绿 → Draft 转 **Ready for review**，指定 reviewer | **纪律**（客户端动作，CI 判不了「何时」） |
+| ⑥ | review → 合并回 dev → 删 feature 分支 | 合并前置条件节 + 周期审计 B5（已合并未删分支） |
+| ⑦ | 发布才从 dev 开 PR 到 `main` / `release/*` | CI ERROR（base=main 只收 `dev` / `release/*` / `hotfix/*`） |
+
+**为什么 Draft 起步**：让协作者能提前看到方向与拆分（不必等「全部做完」才暴露），但**不进入正式评审**——Draft ≠ Ready，reviewer 不会被拉进来。这是「PR 小而短命」的配套：做一半的思路也能早暴露，避免最后一次性砸出大 PR。
+
+**机械校验的边界（如实写清，不假装门禁比实际更强）**：本仓 CI 能判的是「**落在哪里**」（base 落点、分支命名、落后 base 多少）与「**正文有没有关联 issue**」；判不了「**什么时候**转 Ready」「有没有指定 reviewer」「是不是 Draft 起步」——这些是客户端行为，属纪律条款（同 #562 的 auto-fix 监控：客户端能力而非仓库配置，CI 无法机械校验）。
+
+**CI 判据**（`tools/check-pr.ps1` [5]/[6]，`-SelfTest` 阳性对照，随 gates 作业跑）：
+
+| 判据 | 级别 | 为什么这么定 |
+|---|---|---|
+| `base=main` 时 head 必须是 `dev` / `release/*` / `hotfix/*` | ERROR | 第 ⑦ 条的机械形态：main 是发布线，日常开发压 main 会让未验收的分支直接对齐发布线 |
+| base 必须是长期分支（`dev`/`main`/`release/*`）或工作分支 | ERROR | 挡住「base 落在某个临时/野分支」；**工作分支做 base = 堆叠 PR，明确放行**（「堆叠 PR 纪律」节允许，#573/#578 即此形态——一刀切「base 必须 dev」会误伤） |
+| 工作分支名须带类型前缀（`feat`/`fix`/`chore`/`docs`/`refactor`/`perf`/`test`/`ci`） | ERROR | 挡会话自动生成名（`claude/*` 之类，2026-10-10 本仓实际出现过）与随手起名 |
+| 分支名建议带关联 issue 号（`feat/574-简述`） | WARN | 与正文关联互补，属软约定，不判死 |
+| 落后 base 超 **100** 个提交 | WARN | 「从 main 切出」实测 `behind=381`，而 dev 正常漂移约 100/周（十余次合并/日）——阈值能把两者分开。**判不了「从哪切出」**（API 不给分支创建时的基线），只给「疑似没从 base 切/久未同步」的信号 |
+
+**存量偏离**：本判据 2026-10-10 首落地时，开放 PR #553（`base=main`、head=`ci/self-hosted-wine-split`）属「压发布线」形态，会被判红——按流程应 `gh pr edit 553 --base dev` 并把分支 rebase 到 dev（分支名只触发 WARN，不必改名）。详见 #579。
+
+## 开 PR 后：为 PR 开启 auto-fix 监控（2026-10-10 定规）
+
+PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监控**——CI 转红、出现
+合并冲突、或有 review 评论时，app 会自动唤醒该会话接着修，而不是等仓库主人来催。
+
+**为什么定这条**：本仓库绝大多数提交出自 AI 会话，而「CI 跑完红灯」到「有人发现」
+之间是空窗。实测教训（2026-10-09 → 10）：#500 合并进 dev 后三道门禁红，dev 基线与
+**所有基于 dev 的 7 个 PR** 一起红了一夜，直到次日有人手动翻 CI 才定位到根因
+（#559）。auto-fix 把「红灯 → 修复」的反馈环从人工触发改成自动触发，是上面
+「合并前置条件」在 AI 协作下的对应机制。
+
+**怎么做**（Claude Code 桌面 app 内，紧接着 `gh pr create` 的一步）：
+
+用 `ccd_pr` 工具的 `set_monitor`，传该 PR 的 URL，置 `auto_fix: true`
+（本机上 `address_comments` 与它同开关，须一并置 true）。
+
+**边界（诚实说明）**：
+
+- 这是**客户端能力**，不是仓库或 GitHub 侧的配置。换用其他工具（CLI、Qoder 等）
+  发起的 PR 没有这个开关，会话不开就等于没开。
+- 因此它是**纪律，不是门禁**：CI 无法机械校验「某个 PR 的会话有没有开监控」。
+  与本文档其他纪律条款一样，效力取决于 AI 会话照做——人肉 review 时按 PR 自查
+  清单兜底。
+
 ## 修复方法论：修机制，不补症状
 
 适用于飞轮中发现的**任何问题**——bug、文档不一致、流程断链、模板缺规则、CI 配置错误：
@@ -98,12 +152,13 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传） |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传）；#574 起含收尾作业 `reclaim`（PR 转绿即回收失败 run）；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点），两者分别见「绿灯即回收」与「分支落点与 PR 生命周期」节 |
 | `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` / `tools/check-issue-template.ps1` | 本文档（issue 闭环与回收节 + 通知环 + issue 模板与标签规范节）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`）+ issue 模板校验（#582，issue-guard 作业） |
 | `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + issue 模板与标签规范节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 标签对账与同步（#582，labels 作业） |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
 | `.github/workflows/dependabot-pr-body.yml` | 本文档（依赖环）——给 Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
+| `.github/workflows/issue-dedup.yml` | `docs/issue-dedup.md`（issue 查重：事件层自动评论；#583） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
 | `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + 含下方能力速查） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
@@ -184,6 +239,41 @@ public 分支 09-24 的推送是手工所为，工作流从未跑过。已随本
 ⚠️ 生效前提：weekly.yml 的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
 需手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
+
+## 绿灯即回收：PR 失败 run 的即时回收（#574）
+
+周期回收（weekly.yml）按「创建时间 > 14 天 + 始终保留最近 30 次运行」清，对**失败 run** 太慢：
+PR 一旦转绿，此前的失败 run 就没有消费方了——结论被绿 run 取代、日志失去诊断价值，却继续
+占着私有仓 GitHub Free 的 500 MB 共享额度。实测（2026-10-10 盘点）：`failure` **735 条**、
+`cancelled` 140 条，多数挂在后来已经转绿的分支上。
+
+**机制**：`.github/workflows/ci.yml` 的收尾作业 `reclaim` → `tools/reclaim-stale-runs.ps1`。
+判定时刻不必另造触发器——**「三个主作业（build / build-test / gates）全 success 的那一次运行」
+本身就是「此前的失败已无价值」**（同一 PR 的绿 run 与它的旧失败 run 一一对应，写文件/定时器
+都做不到这种精确）。
+
+判据（**全部**满足才删；判据集中在脚本里，`-SelfTest` 逐条阳性对照）：
+
+| 判据 | 排除什么 | 为什么 |
+|---|---|---|
+| run id ≠ 本次 run | 绿 run 自身 | 它是本机制成立的前提 |
+| `workflow_id` = 本次 run 的 | 别的工作流的 run | 只碰 CI 自己，不越界 |
+| 结论属失败类（`failure` / `cancelled` / `timed_out` / `startup_failure`） | `success` / `neutral` / `skipped` / 未结束 | **绿 run 是合并与审计的依据，本机制不得制造任何「洗白」**——红着合并的证据链不能被它抹掉（`cancelled` 是 `cancel-in-progress` 顶替下来的，同样无诊断价值） |
+| `created_at` 早于本次 run | 更新的 run | 可能正被重跑或人工排查 |
+| `pull_requests` 含本 PR 号 | 同名分支复用时别人的 run | 删 run 不可逆，宁可不删 |
+
+**边界（如实写清）**：只删失败 run，`success` 一律保留；`pull_request` 之外的事件（push dev/main、
+schedule）不触发；回收失败不判 PR 红——作业级 `continue-on-error`，回收是配角，节点出口抖动
+丢掉一次回收可以（下一次绿 run 还会来），但它绝不能把「PR 已绿」这个事实弄脏；PR 关闭后
+GitHub 可能清空 run 的 PR 关联字段，那类 run **跳过不删**，交周期回收兜底。本仓 artifact 只产在
+dev/main（ci.yml 的上传带 ref 判定），PR 上的 run 没有 artifact，故本机制回收的主体是**日志**。
+
+**本地用法**（改判据必看）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -SelfTest   # 判据阳性对照（每条排除理由各一例）
+powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumber <N> -CurrentRunId <run id> -DryRun   # 预演，不删
+```
 
 ## issue 闭环与回收（dev 流程下的 `fixes #N`，#109）
 
@@ -407,12 +497,12 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
 | 环 | 规范 | 落点 |
 |---|---|---|
 | issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：小节齐 + 有实质内容，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建时归入当前里程碑**（批次可视）+ 打一个优先级标签（P0~P3）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规） | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` |
-| 分支 | `feat/#N-xxx` / `fix/#N-xxx`，从 dev 切（日常开发合入 dev，稳定后 dev→main PR 最终验收） | — |
+| 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 数据隔离+`--test-with-bars` 窗口级，见 ADR-0004）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 issue-close-on-dev-merge.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
-| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488）/ **判据自检**（close-issues / check-issue-template / sync-labels 三个 `-SelfTest`，不联网） | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
@@ -438,6 +528,7 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
 - [ ] 用户可见文案走了 i18n 流程（keymap → gen-dicts → 补译）
 - [ ] 日志用 RuntimeLog（禁止新增裸 Debug.WriteLine）
 - [ ] **改动触发了「能力 ↔ 文档 映射表」的哪一行？对应文档已同步**
+- [ ] **已为该 PR 开启 auto-fix 监控**（`ccd_pr` 的 `set_monitor`，`auto_fix: true` + `address_comments: true`）——见「开 PR 后」节
 - [ ] 提交信息含 `fixes #N`（或说明为何无关联 issue）
 
 ## 本地等价命令（提交前自查 = CI 同款门禁）
