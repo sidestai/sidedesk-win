@@ -827,7 +827,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 
 ## 合并 = 仓库主人的最终确认（核心语义）
 
-- **合并前一切皆提案态**：分支上的代码、测试、文档都只是"提议"，不存在"已完成"——issue 保持 open，`fixes #N` 在**合并进 dev 时**由 `issue-close-on-dev-merge.yml` 闭环（进 main 为晋升，同样认关闭关键字；见「issue 闭环与回收」节）
+- **合并前一切皆提案态**：分支上的代码、测试、文档都只是"提议"，不存在"已完成"——issue 保持 open，`fixes #N` 在**合并进 dev 时**由 `close-issues.yml` 闭环（进 main 为晋升，同样认关闭关键字；见「issue 闭环与回收」节）
 - **合并的前置是 CI 已跑完且全绿**（见「合并前置条件」节）：review 通过 ≠ 可以合并；checks 还在跑就合，等于把没验过的东西钉进地板
 - **打回返工是常态，不是异常**：仓库主人有权对任何 PR 要求返工；返工 = 在**原分支**继续提交后重新 push，不换分支不换 issue
 - 协作者（不负责合并的一方）的自我定位：交付的是"待验收提案"，收到返工意见是正常工作流的一环
@@ -840,7 +840,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 数据隔离+`--test-with-bars` 窗口级，见 ADR-0004）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
-| 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 issue-close-on-dev-merge.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
+| 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 close-issues.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，B18 判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 验证与打包拆成两个工作流（#611 单一职责）：`verify.yml` 跑下面这些 + `package.yml` 出包；十五道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern）——由 `tools/run-gates.ps1` 统一执行**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603，见「门禁逐道上报为 PR check」节）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/verify.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |

@@ -198,6 +198,11 @@ if ($null -eq $filesRaw) { Write-Host '::error::读取 PR 文件清单失败（R
 $files = @($filesRaw | ForEach-Object { [string]$_.filename })
 $touchesFramework = @($files | Where-Object { $_ -match '^src/SideDesk/Framework/' })
 $addsADR = @($files | Where-Object { $_ -match '^docs/decisions/' })
+# #588：构建产物（publish/）不得进 PR——.gitignore 是第一道，这里是 PR 面兜底（绕过 .gitignore 强制加的也会被挡）
+$publishFiles = @($files | Where-Object { $_ -match '(^|/)[Pp]ublish/' })
+if ($publishFiles.Count -gt 0) {
+    $errors.Add("[构建产物] PR 含 publish/ 构建产物 $($publishFiles.Count) 个（如 $($publishFiles[0])）——构建产物不入库；请移除并确认 .gitignore 生效（#588）")
+}
 if ($touchesFramework.Count -gt 0 -and $addsADR.Count -eq 0) {
     $fwList = ($touchesFramework | ForEach-Object { Split-Path $_ -Leaf }) -join ', '
     $errors.Add("[ADR] PR 修改了 Framework/（$fwList）但未新增/更新 docs/decisions/ 下的 ADR——架构决策必须持久化")

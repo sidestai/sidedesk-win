@@ -3,6 +3,8 @@
 bin/
 obj/
 _PACK/
+# #588：dotnet publish 的输出目录（可随时复现、体积大）——不入库，防构建产物被误提交
+[Pp]ublish/
 
 # IDE / 工具
 *.user
