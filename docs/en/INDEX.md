@@ -13,6 +13,7 @@
 | [conventions.md](conventions.md) | Code style, naming, logging, commit conventions | Before writing any code |
 | [issue-dedup.md](issue-dedup.md) | Issue deduplication: vector similarity, four entry points, backend/threshold calibration | Opening or editing an issue, tuning thresholds |
 | [issue-triage-2026-10-10.md](issue-triage-2026-10-10.md) | Open-issue triage and implementation plan (**snapshot**, not maintained) | Batch planning, checking issue↔PR mapping |
+| [issue-triage-2026-10-11.md](issue-triage-2026-10-11.md) | Open-issue triage and implementation plan (**snapshot**, not maintained; **latest round**) | Batch planning, checking issue↔PR mapping |
 | [ui-componentization.md](ui-componentization.md) | UI componentization: ViewModel/XAML split, code placement, dialogs, bindings & i18n patterns | Before writing or changing any UI |
 | [markdown-preview.md](markdown-preview.md) | Sticky-note Markdown rendering pipeline, bundled front-end libraries (mermaid/KaTeX/Prism) | Changing note preview / Markdown rendering |
 | [wasm-sandbox.md](wasm-sandbox.md) | WASM sandbox, untrusted modules, unified `IModuleRuntime` contract and pool | Changing WASM / untrusted modules |
