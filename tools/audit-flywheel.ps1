@@ -79,24 +79,17 @@ function Test-MilestoneUsage {
 }
 
 function Test-ReviewUsage {
-    # 输入：PR 对象数组（number / isDraft / createdAt / labels：名称数组 /
-    #        reviews：state+submittedAt / reviewDecision / commits：committedDate）
+    # 输入：PR 对象数组（number / isDraft / createdAt / reviews：state+submittedAt / reviewDecision / commits：committedDate）
     # 判据见 workflow.md「评审（review）规范」节。
-    param([array]$PullRequests, [int]$ZeroReviewDays = 3, [string[]]$IgnoreLabels = @('dependencies'))
+    # 注意：**PR 的分类（类型/优先级/归属）不在这里判**——那是 B20 的事（2026-10-10 #612 修正：
+    # 旧版此处判"PR 带类型/优先级标签即违规"，方向写反了，见 B20 的说明）。
+    param([array]$PullRequests, [int]$ZeroReviewDays = 3)
     $out = @()
-    $typeOrPriority = @('P0', 'P1', 'P2', 'P3', 'bug', 'enhancement', 'documentation', 'refactor')
     foreach ($pr in @($PullRequests)) {
-        $names = @($pr.labels)
-        # ① 标签只打 issue：PR 上不该出现类型/优先级标签（依赖升级 PR 的 dependencies 例外）
-        $bad = @($names | Where-Object { $typeOrPriority -contains $_ })
-        $depPR = @($names | Where-Object { $IgnoreLabels -contains $_ }).Count -gt 0
-        if ($bad.Count -gt 0 -and -not $depPR) {
-            $out += "PR #$($pr.number) 带了类型/优先级标签（$($bad -join '/')）——标签只打 issue，PR 侧只有依赖升级 PR 打 dependencies"
-        }
         if ($pr.isDraft) { continue }
         $reviews = @($pr.reviews)
         if ($reviews.Count -eq 0) {
-            # ② 评审真空：非 Draft 的 PR 进了评审队列就必须有人评
+            # ① 评审真空：非 Draft 的 PR 进了评审队列就必须有人评
             $days = [int]((Get-Date).ToUniversalTime() - ([datetime]$pr.createdAt).ToUniversalTime()).TotalDays
             if ($days -ge $ZeroReviewDays) {
                 $out += "PR #$($pr.number)（非 Draft）开放 $days 天仍无任何评审——评审链路断了（gh pr view $($pr.number)）"
@@ -104,7 +97,7 @@ function Test-ReviewUsage {
             continue
         }
         if ($pr.reviewDecision -eq 'CHANGES_REQUESTED') {
-            # ③ 打回后必须在**原分支**返工：最后一次提交应晚于最后一次打回
+            # ② 打回后必须在**原分支**返工：最后一次提交应晚于最后一次打回
             $lastReject = @($reviews | Where-Object { $_.state -eq 'CHANGES_REQUESTED' } |
                 Sort-Object { [datetime]$_.submittedAt } | Select-Object -Last 1)
             $lastCommit = @($pr.commits | Sort-Object { [datetime]$_.committedDate } | Select-Object -Last 1)
@@ -112,6 +105,35 @@ function Test-ReviewUsage {
                 ([datetime]$lastCommit[0].committedDate).ToUniversalTime() -lt ([datetime]$lastReject[0].submittedAt).ToUniversalTime()) {
                 $out += "PR #$($pr.number) 被打回后未在原分支返工（最后一次提交早于最后一次 CHANGES_REQUESTED）——返工就在原分支继续提交，不换分支"
             }
+        }
+    }
+    return $out
+}
+
+function Test-PullRequestClassification {
+    # 输入：PR 对象数组（number / labels：名称数组 / milestone：标题或 $null）。
+    # 判据见 workflow.md「PR 属性面」（#612 修正）：**PR 与 issue 同样分类**——
+    # 类型标签恰好一个、优先级标签恰好一个、有归属（批次型或池型里程碑）。
+    # **含 Draft**：与 B17/B18「非 Draft 起判」不同，分类不看 isDraft——Draft 豁免的是评审（B17）与
+    # 正文结构（B18），因为那两项的前提是"已进入验收"；分类不是，一条草稿同样占着队列位置、同样属于
+    # 某个批次（#619 实测：补齐 13 条后新开的 Draft PR 又零标签零归属，被误当成"草稿可先欠着"）。
+    # 故本函数**不收 isDraft 参数、也不按它跳过**——自检夹具里 Draft 与本函数的组合要有回归位。
+    # 为什么与 issue 对称：PR 是 issue 的载体，分类缺失则队列排不出优先级、批次看板上看不见在飞的活；
+    # 旧版规范把"历史 0/100 没挂过"当成约定写死了"PR 不挂标签"，方向是反的（缺得越彻底越"合规"）。
+    param([array]$PullRequests)
+    $out = @()
+    $types = @('bug', 'enhancement', 'refactor', 'documentation')
+    foreach ($pr in @($PullRequests)) {
+        $names = @($pr.labels)
+        $type = @($names | Where-Object { $types -contains $_ })
+        $prio = @($names | Where-Object { $_ -match '^P[0-3]$' })
+        $missing = @()
+        if ($type.Count -ne 1) { $missing += "类型标签 $($type.Count) 个（恰好一个）" }
+        if ($prio.Count -ne 1) { $missing += "优先级标签 $($prio.Count) 个（恰好一个）" }
+        if ([string]::IsNullOrWhiteSpace([string]$pr.milestone)) { $missing += '无里程碑归属' }
+        if ($missing.Count -gt 0) {
+            $draftNote = if ($pr.isDraft) { '（Draft 同样适用——草稿不豁免分类）' } else { '' }
+            $out += "PR #$($pr.number) 分类不完整：$($missing -join ' / ')$draftNote——PR 与 issue 同款分类（通常继承所关联 issue 的类型与优先级）"
         }
     }
     return $out
@@ -165,7 +187,7 @@ function Test-SessionConsumptionDisclosure {
 }
 
 # ---------------------------------------------------------------------------
-# #606/#621 自检：固定夹具跑五条判据（不联网、不读仓库）
+# #606/#612/#621 自检：固定夹具跑使用口径判据（不联网、不读仓库）
 if ($SelfTest) {
     Write-Host '=== audit-flywheel -SelfTest（#606 使用口径判据） ==='
     $fails = New-Object System.Collections.Generic.List[string]
@@ -231,13 +253,45 @@ if ($SelfTest) {
     Check '打回后未返工 → 1 条' 1 (Test-ReviewUsage -PullRequests @(
         @{ number = 14; isDraft = $false; createdAt = $old; labels = @(); reviewDecision = 'CHANGES_REQUESTED'
            reviews = @(@{ state = 'CHANGES_REQUESTED'; submittedAt = $fresh }); commits = @(@{ committedDate = $old }) }))
-    Check '依赖 PR：dependencies 豁免 → 0 条' 0 (Test-ReviewUsage -PullRequests @(
-        @{ number = 15; isDraft = $false; createdAt = $fresh; labels = @('dependencies', 'P2'); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $fresh }) }))
-    Check 'Draft PR 带类型标签也算违规 → 1 条' 1 (Test-ReviewUsage -PullRequests @(
-        @{ number = 16; isDraft = $true; createdAt = $fresh; labels = @('bug'); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $fresh }) }))
     Check 'Approve 的 PR 不再报评审真空 → 0 条' 0 (Test-ReviewUsage -PullRequests @(
         @{ number = 17; isDraft = $false; createdAt = $old; labels = @(); reviewDecision = 'APPROVED'
            reviews = @(@{ state = 'APPROVED'; submittedAt = $fresh }); commits = @(@{ committedDate = $old }) }))
+    Check '评审判据不再管标签（PR 带类型标签不影响评审结论）→ 0 条' 0 (Test-ReviewUsage -PullRequests @(
+        @{ number = 18; isDraft = $false; createdAt = $fresh; labels = @('bug', 'P1'); reviews = @(@{ state = 'APPROVED'; submittedAt = $fresh }); reviewDecision = 'APPROVED'; commits = @(@{ committedDate = $fresh }) }))
+
+    Check 'PR 分类齐全 → 0 条' 0 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 30; labels = @('bug', 'P1'); milestone = 'v1.2 飞轮加固' }))
+    Check 'PR 缺类型 → 1 条' 1 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 31; labels = @('P2'); milestone = 'v1.2 飞轮加固' }))
+    Check 'PR 缺优先级 → 1 条' 1 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 32; labels = @('documentation'); milestone = 'v1.2 飞轮加固' }))
+    Check 'PR 优先级打了两个 → 1 条' 1 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 33; labels = @('enhancement', 'P1', 'P2'); milestone = 'v1.2 飞轮加固' }))
+    Check 'PR 类型打了两个 → 1 条' 1 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 34; labels = @('bug', 'refactor', 'P1'); milestone = 'v1.2 飞轮加固' }))
+    Check 'PR 无归属（池型也算归属）→ 缺里程碑报 1 条，进池则不报' 1 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 35; labels = @('enhancement', 'P2'); milestone = $null },
+        @{ number = 36; labels = @('enhancement', 'P2'); milestone = 'backlog 待排期' }))
+    Check 'PR 三项全缺 → 1 条（合并列出）' 1 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 37; labels = @(); milestone = '' }))
+    Check '依赖升级 PR 也须分类（dependencies 不代替类型/优先级）→ 1 条' 1 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 38; labels = @('dependencies'); milestone = 'v1.2 飞轮加固' }))
+    # Draft 与本函数的组合（#619 实测的漏网点）：分类不看 isDraft——B17/B18 是"非 Draft 起判"，
+    # B20 不是，夹具把这两个方向都钉住，免得日后有人"顺手"给它加一句 if ($pr.isDraft) { continue }。
+    Check 'Draft PR 分类齐全 → 0 条（Draft 本身不构成违规）' 0 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 39; isDraft = $true; labels = @('bug', 'P1'); milestone = 'v1.2 飞轮加固' }))
+    Check 'Draft PR 零标签零归属也报 → 1 条（草稿不豁免分类，#619 实测）' 1 (Test-PullRequestClassification -PullRequests @(
+        @{ number = 40; isDraft = $true; labels = @(); milestone = '' }))
+    # 条数相同也可能是别的命中，故对 Draft 那条的**文本**再断言一次：必须点明"草稿不豁免分类"，
+    # 否则读者看到 finding 只知道缺标签，不知道 Draft 不是理由。
+    $draftFindingText = (Test-PullRequestClassification -PullRequests @(
+        @{ number = 40; isDraft = $true; labels = @(); milestone = '' })) -join ' '
+    if ($draftFindingText -notmatch '草稿不豁免分类') {
+        Write-Host '    FAIL Draft 的 finding 未点明「草稿不豁免分类」（只有条数断言会漏掉这一层）' -ForegroundColor Red
+        $fails.Add('Draft finding 文本')
+    } else {
+        Write-Host '    OK   Draft 的 finding 点明「草稿不豁免分类」' -ForegroundColor Green
+    }
 
     $fullBody = "## 关联 issue`n`n- fixes #1`n`n## 变更说明`n`n改了 X`n`n## 自查清单`n`n- [x] 测试全绿"
     Check '非 Draft 三节齐全 → 0 条' 0 (Test-PullRequestBody -PullRequests @(
@@ -597,14 +651,15 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         }
     }
 
-    # B15/B16/B17/B18: GitHub 使用口径（#606，workflow.md「GitHub 使用规范」节）
+    # B15/B16/B17/B18 (#606) + B19 token (#621) + B20 分类 (#612)：GitHub 使用口径（workflow.md「GitHub 使用规范」节）
     #
     # 与既有检查的分工（避免同一件事报两次）：
-    #   B2 报「一个标签都没有」        → B15 只报「有标签但优先级不恰好一个」
-    #   B3 报「完结里程碑缺回顾」      → B16 只报「批次型/池型并行数 + 命名」
-    #   B6/B7 报「CI 红灯 / 久未更新」 → B17 只报评审侧（零评审 / 打回未返工 / PR 带标签）
-    #   check-pr 报「正文关键字」      → B18 只报「正文结构缺节」（关键字防断链，结构防没验收依据）
-    # 判据是上方四个纯函数，由 -SelfTest 用固定夹具守；数据取不到时记 finding（不静默跳过）。
+    #   B2 报「issue 一个标签都没有」→ B15 只报「有标签但优先级不恰好一个」
+    #   B3 报「完结里程碑缺回顾」    → B16 只报「批次型/池型并行数 + 命名」
+    #   B6/B7 报「CI 红灯 / 久未更新」→ B17 只报评审侧（零评审 / 打回未返工）
+    #   check-pr 报「正文关键字」    → B18 只报「正文结构缺节」
+    #   （issue 侧无对应项）          → B20 只报「PR 分类不完整」——与 issue 的 B1/B15 对称（#612）
+    # 判据是上方五个纯函数，由 -SelfTest 用固定夹具守；数据取不到时记 finding（不静默跳过）。
     $usageMissing = @()
 
     # B15: 标签使用口径——每个 issue 恰好一个优先级标签
@@ -630,10 +685,10 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         foreach ($f in (Test-MilestoneUsage -Milestones $msObjs)) { $findings.Add($f) }
     }
 
-    # B17/B18: 评审口径 + PR 正文结构（同一次 PR 列表，正文一并取回，不额外发请求）
-    $prRaw = gh pr list -R $Repo --state open --limit 50 --json number,isDraft,createdAt,labels,body 2>$null
+    # B17/B18/B20: 评审口径 + PR 正文结构 + PR 分类（同一次 PR 列表，正文与里程碑一并取回，不额外发请求）
+    $prRaw = gh pr list -R $Repo --state open --limit 50 --json number,isDraft,createdAt,labels,body,milestone 2>$null
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($prRaw)) {
-        $usageMissing += 'B17/B18'
+        $usageMissing += 'B17/B18/B20'
     } else {
         $prObjs = @()
         foreach ($p in @($prRaw | ConvertFrom-Json)) {
@@ -651,6 +706,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
                 createdAt      = $p.createdAt
                 body           = [string]$p.body
                 labels         = @($p.labels | ForEach-Object { $_.name })
+                milestone      = if ($p.milestone) { [string]$p.milestone.title } else { '' }
                 reviews        = @($d.reviews)
                 reviewDecision = [string]$d.reviewDecision
                 commits        = @($d.commits)
@@ -659,12 +715,18 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         $reviewFindings = @(Test-ReviewUsage -PullRequests $prObjs | Where-Object { $_ })
         foreach ($f in $reviewFindings) { $findings.Add($f) }
         if ($reviewFindings.Count -gt 0) {
-            $suggestions.Add("评审侧的处理：零评审的 PR 转 Ready 后即指定 reviewer 催审；被打回的在原分支返工后 push；PR 上的类型/优先级标签移到对应 issue 上")
+            $suggestions.Add("评审侧的处理：零评审的 PR 转 Ready 后即指定 reviewer 催审；被打回的在原分支返工后 push")
         }
         $bodyFindings = @(Test-PullRequestBody -PullRequests $prObjs | Where-Object { $_ })
         foreach ($f in $bodyFindings) { $findings.Add($f) }
         if ($bodyFindings.Count -gt 0) {
             $suggestions.Add("按 .github/PULL_REQUEST_TEMPLATE.md 补齐正文三节（关联 issue / 变更说明 / 自查清单）——正文是验收依据")
+        }
+        # B20: PR 与 issue 同款分类（workflow.md「PR 属性面」，#612）
+        $classFindings = @(Test-PullRequestClassification -PullRequests $prObjs | Where-Object { $_ })
+        foreach ($f in $classFindings) { $findings.Add($f) }
+        if ($classFindings.Count -gt 0) {
+            $suggestions.Add("给 PR 补分类（一个类型 + 恰好一个优先级 + 归属），通常继承所关联 issue 的分类——见 workflow.md「PR 属性面」")
         }
         # B19: 会话 token 消耗声明的字段面（conventions.md「会话消耗声明」，#621）
         $consumptionFindings = @(Test-SessionConsumptionDisclosure -PullRequests $prObjs | Where-Object { $_ })
@@ -701,6 +763,7 @@ $rules = @(
     @{ DocRule = '里程碑：批次型恰好一个、池型至多一个，命名 v<版本> <主题> / backlog <说明>'; CICheck = 'audit-flywheel.ps1 B16'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '非 Draft PR 必须有评审信号；打回须在原分支返工'; CICheck = 'audit-flywheel.ps1 B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '非 Draft PR 正文须含模板三节（关联 issue / 变更说明 / 自查清单）'; CICheck = 'audit-flywheel.ps1 B18'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = 'PR 与 issue 同款分类：一个类型 + 恰好一个优先级 + 归属里程碑'; CICheck = 'audit-flywheel.ps1 B20'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = 'PR 会话 token 消耗声明须含缓存命中/未命中/输出三字段'; CICheck = 'audit-flywheel.ps1 B19'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {

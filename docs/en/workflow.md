@@ -96,7 +96,7 @@ The boundary "dev is the integration branch, main is the release line" cannot li
 | 6 | Review → merge into dev → delete the feature branch | Pre-merge condition section + periodic audit B5 (merged-but-undeleted branches) |
 | 7 | Release only: open a PR from dev into `main` / `release/*` | CI ERROR (base=main accepts only `dev` / `release/*` / `hotfix/*`) |
 
-**Why start as a Draft**: collaborators see the direction and the split early (no waiting for "everything done" before exposing it), yet it **does not enter formal review** — Draft ≠ Ready, so no reviewer is pulled in. It complements "keep PRs small and short-lived": a half-finished idea can surface early instead of arriving as one huge PR at the end.
+**Why start as a Draft**: collaborators see the direction and the split early (no waiting for "everything done" before exposing it), yet it **does not enter formal review** — Draft ≠ Ready, so no reviewer is pulled in. It complements "keep PRs small and short-lived": a half-finished idea can surface early instead of arriving as one huge PR at the end. **Mind the exemption boundary**: a Draft exempts only the review and body-structure checks; **classification does not look at Draft status** (B20 includes Drafts — see "What a PR carries") — **a draft is not licence to run an IOU on queue assignment**.
 
 **The honest boundary of mechanical enforcement**: CI here can check "**where it landed**" (base placement, branch naming, how far behind base) and "**does the body link an issue**"; it cannot check **when** the Draft was flipped to Ready, whether a reviewer was requested, or whether it started as a Draft — those are client-side behaviours and therefore discipline clauses (same as #562's auto-fix monitor: a client capability, not repo configuration).
 
@@ -254,8 +254,9 @@ Mechanism notes:
 | B6 | broken flywheel: open issue with no PR referencing it (zombie candidate) | >7 days |
 | B15 | label usage: has labels but not exactly one priority (zero or several) | immediate |
 | B16 | milestone usage: more than one batch / more than one pool / a name matching neither form | immediate |
-| B17 | review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch / PR carrying type or priority labels | immediate |
+| B17 | review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch | immediate |
 | B18 | PR body structure: a non-Draft PR missing a template section (linked issue / change note / self-check list) | immediate |
+| B20 | incomplete PR classification: type not exactly one / priority not exactly one / no milestone (symmetric with B1/B15 on the issue side, #612); **includes Drafts** — a draft does not exempt classification | immediate |
 
 ⚠️ Precondition: audit.yml's cron only runs on the **default branch** — while dev hasn't been merged into main, the weekly audit doesn't run;
 trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
@@ -352,10 +353,23 @@ The auto close-loop honors keywords, not completeness — writing `fixes #N` in 
   an unfinished issue, replacing one distortion with another.
 - **「关联 #N」 means "reference, no promise to close"** — this repo follows the GitHub convention: only `fixes/closes/resolves` count as promises
   (`check-pr.ps1` [3]/[4] and the auto close-loop share this rule).
+- **When quoting someone else's close keyword, never let the keyword sit next to the number** (#609): retrospective and planning bodies
+  naturally cite historical commits or other PRs ("that commit says it closed #X, but it never did"), while the close-loop regex
+  `(?i)(?:fixes|closes|resolves)\s+#(\d+)` scans the **whole body and every commit message** and **cannot tell a promise from a quotation**
+  — one line like "`abc1234` (fixes #439)" is enough to close #439 the moment this PR lands. Two safe forms: **drop the keyword**
+  ("its commit message says it closed #439 and #440") or **separate the keyword from the number**.
+  **This is discipline, not a gate**: promise-versus-quotation is a semantic judgement no machine check can make; the mechanism's only
+  option is to surface the list of issues about to be closed before the merge (#609's optional follow-up). **The more conscientious the
+  body, the likelier it trips** — retrospectives and plans are exactly what love citing historical keywords.
 
 Measured (2026-10-01): among dev-merged PRs, #136 was declared closed by PR #137 and #163 by PR #171,
 both with unfinished acceptance items — that is the cost of "using a keyword as a reference". Note B12 only reports "declared but still open";
 it does **not** report "declared but incomplete": the latter can only be caught at review against acceptance criteria — no mechanism covers it.
+
+Measured (2026-10-10, while back-filling PR bodies per #606): PR #599's original body contained two quotations (the commit messages of
+`da7a452` and of `7b78595` each declaring issues closed), which under the current regex would have **closed three issues it never fixed**
+the moment it landed — it has been rewritten into the non-adjacent form; #601 (a planning PR) had tripped the same shape earlier and
+worked around it by hand. Both were found **by a human reading** — the conventions said nothing about it. That gap is what this rule (#609) fills.
 
 ## Milestone-completion retrospective (flywheel auto-upgrade — batch level)
 
@@ -482,32 +496,45 @@ that looks enforced but isn't is worse than no convention.
 
 ### Label usage
 
-**Labels go on issues only**: PRs carry no type/priority labels — review state is expressed by GitHub's
-native review states (Approve / Request changes / Comment), and stacking labels on top would create a
-second source of truth for the same fact. The single exception is `dependencies` (dependency-upgrade
-PRs, applied by `dependabot.yml` and its replacement flow).
+**Issues *and* PRs are classified**: every issue and every PR carries **exactly one type label + exactly one
+priority label** (#612). A PR normally **inherits the type and priority of the issue it serves** — it is that
+issue's vehicle, so the two classifications should agree; a pure planning/inventory PR with no single linked
+issue is judged on its own content.
 
-| Group | Labels | Who applies, when | Usage |
+**The only thing the PR side does not introduce is a "review label"**: review state is expressed by GitHub's
+native review states (Approve / Request changes / Comment); stacking a `needs-review`-style label on top would
+create a second source of truth for the same fact.
+
+| Group | Labels | Who applies, when | Scope & usage |
 |---|---|---|---|
-| Type | `bug` / `enhancement` / `refactor` / `documentation` | templates carry it (Web) — issue-guard (the template-guard job landing with #582) adds it if missing | **Exactly one** per issue; it answers "which kind of gap is this" and picks the acceptance shape of that template |
-| Priority | `P0` / `P1` / `P2` / `P3` | set when the issue is created | **Exactly one** per issue: P0 immediate (blocks use / loses data), P1 must-fix this batch, P2 schedulable, P3 when idle; when unsure pick P2 |
-| State | `deferred` | a human | Explicitly deferred; the body **must state the unlock condition**; remove the label once unlocked. It **coexists** with a priority — deferred does not mean "no priority" |
-| State | `needs-template` | issue-guard (machine) | Auto-applied when the body matches no template, auto-removed once filled in. **Do not touch it by hand** — removing it manually hides a real template gap |
-| Source | `dependencies` | Dependabot / dependency-upgrade flow | PRs only (the one exception to "labels go on issues") |
+| Type | `bug` / `enhancement` / `refactor` / `documentation` | templates carry it (Web) — issue-guard (the template-guard job landing with #582) adds it if missing; on PRs a human/session applies it from the linked issue | **Exactly one** each on issues **and PRs**; it answers "which kind of gap is this" and picks the acceptance shape of that template |
+| Priority | `P0` / `P1` / `P2` / `P3` | set when the issue is created / the PR is opened | **Exactly one** each on issues **and PRs**: P0 immediate (blocks use / loses data), P1 must-fix this batch, P2 schedulable, P3 when idle; when unsure pick P2 |
+| State | `deferred` | a human | **Issues only.** Explicitly deferred; the body **must state the unlock condition**; remove the label once unlocked. It **coexists** with a priority — deferred does not mean "no priority" |
+| State | `needs-template` | issue-guard (machine) | **Issues only.** Auto-applied when the body matches no template, auto-removed once filled in. **Do not touch it by hand** — removing it manually hides a real template gap |
+| Source | `dependencies` | Dependabot / dependency-upgrade flow | **PRs only** (dependency-upgrade PRs). It is a *source*, not a *classification* — it does **not** replace type and priority |
 | GitHub defaults | `duplicate` / `invalid` / `wontfix` / `question` / `good first issue` / `help wanted` | — | **Unused** in this repo, kept as placeholders (registered in the manifest so reconciliation doesn't report them as "extra"). `good first issue` / `help wanted` are deliberate: this repo does not recruit outside contributors |
 
-Three usage rules:
+Five usage rules:
 
 1. **Manifest and usage are separate concerns**: the **existence** of labels (name/colour/description/source)
    has a single source of truth in `.github/labels.json` (landed by #582, with the sync & reconciliation
    script in the gates) — **change labels by editing the file, not by clicking in the UI**. This section
    governs **usage**: when a given label should and should not be applied.
 2. **Priority: not one too many, not one too few**: two priorities is not "more important", it is a state
-   nobody can resolve; no priority means scheduling treats the issue as non-existent.
+   nobody can resolve; no priority means scheduling treats the issue as non-existent — **the PR queue feels
+   this most**: with no priority, a dozen in-flight PRs cannot be ordered.
 3. **Changing a label must be justifiable**: labels are the second classification signal next to the diff —
    they pre-filter for the reviewer, so changing one changes a judgement.
-4. **A type/priority label showing up on a PR → remove it and land it on the corresponding issue** (B17
-   reports it); PRs carry only `dependencies`. Review state is expressed through review state, not labels.
+4. **A missing PR classification is as bad as a wrong one**: a PR is classified the moment it is opened
+   (`gh pr create` does not label it for you) — don't defer it to "later"; unclassified, it is a black box in
+   the queue and on the batch board (#612).
+5. **Draft does not exempt classification**: **"start as a Draft" exempts review and body structure, not
+   classification** — Draft means "not finished yet, not in formal review", which is a different question
+   from "where does this work sit in the queue". Classification (type + priority + assignment) is due at the
+   moment of `gh pr create`; one opened with `--draft` is no different. **Where it actually recurred**: after
+   #612 backfilled classification onto 13 open PRs, a newly opened PR slipped through again
+   (measured 2026-10-10: #619 opened with zero labels and no milestone — and it was a Draft). The gap was not
+   "not knowing classification is required" but "assuming a draft may run an IOU on it".
 
 **How to pick the type label** (`documentation`'s description includes "a missing CI check", which overlaps
 `bug` — the rule comes first, the judgement second): **a reproducible wrong behaviour → `bug`** (even when
@@ -518,15 +545,16 @@ retro-changed by this clarification** — changing a label changes a judgement a
 
 **Effective date and back-filling**: this section's criteria take effect 2026-10-10; on that day every open
 issue was **back-filled in one pass** (type + priority + batch assignment judged one by one — 25 issues on
-2026-10-10, of which two outside the current batch follow the boundary in "Milestone usage"). Everything
-created afterwards follows the conventions. This does not contradict B13's "no retroactive enforcement" for
-the AI collaboration disclosure: that one cannot be back-filled (the producing model is not recoverable, and
-inventing it would trade a red light for distortion), while this one can (classification is a judgement you
-can make right now).
+2026-10-10), and on the same day the 13 open PRs were back-filled the same way (type + priority + assignment,
+each judged by "inherit the linked issue's classification", see #612). Everything created afterwards follows
+the conventions. This does not contradict B13's "no retroactive enforcement" for the AI collaboration
+disclosure: that one cannot be back-filled (the producing model is not recoverable, and inventing it would
+trade a red light for distortion), while this one can (classification is a judgement you can make right now).
 
-**Machine-checkable**: audit B2 reports "open issue with no labels at all", **B15** reports "**has labels
-but not exactly one priority**" (the two are complementary, so the same problem is never reported twice);
-type-label/template consistency is handled at the event layer by issue-guard.
+**Machine-checkable**: audit B2 reports "issue with no labels at all", **B15** reports "**issue has labels but
+not exactly one priority**", **B20** reports "**incomplete PR classification**" (type not exactly one /
+priority not exactly one / no milestone) — symmetric across issues and PRs; type-label/template consistency is
+handled at the event layer by issue-guard.
 **Not checkable**: whether a priority is right, whether a `deferred` unlock condition is substantive,
 whether the type label was chosen well — those are judgements, covered by review.
 
@@ -543,7 +571,7 @@ scheduling, a pool is classification:
 
 | Stage | Rule |
 |---|---|
-| Creation | Created when the batch starts; **an issue is classified at creation time** (into the current batch, or into the pool) — deciding later means nobody knows the batch boundary |
+| Creation | Created when the batch starts; **an issue / a PR is classified at that moment** (into the current batch, or into the pool) — deciding later means nobody knows the batch boundary. **PRs are grouped into milestones too** (#612): grouping issues only hides "which ones are still in flight" from the batch board |
 | Completion | When every issue in a **batch** is closed (`open_issues == 0`) it is complete → create a **retrospective issue** (see "Milestone-completion retrospective") → close the milestone. **A pool has no "completion" event**, hence no retrospective (B3 already excludes that prefix) |
 | Relation to releases | A milestone is not a release batch: its issues close in `dev` first and only reach users via the `dev→main` promotion — a completed milestone ≠ users have it (see the four states in "Issue close-loop & recycling") |
 | Stalling | A completed batch milestone whose work lingers in dev = accepted fix users cannot get; push the promotion instead of opening a new batch |
@@ -581,29 +609,43 @@ only step CI cannot replace.
   they are the input that triggers rework.
 - **Reviews use no labels**: the three states are natively queryable
   (`gh pr view --json reviews,reviewDecision`); adding a `needs-review`-style label would create a second
-  source of truth and conflict with "labels go on issues".
+  source of truth. (This says "reviews carry no labels" — it does **not** mean "PRs are unclassified": a PR's
+  type/priority/assignment live in "What a PR carries", and that is classification, not review state.)
 
 **Machine-checkable**: audit **B17** (a non-Draft PR open past the threshold with zero reviews / rejected
-without rework on the original branch / a PR carrying type or priority labels).
+without rework on the original branch).
 **Not checkable**: whether to approve, whether a review was thorough — those are human judgements; the
 mechanism only guarantees that an unreviewed PR gets seen.
 
 ### What a PR carries (and deliberately does not)
 
-Issue-side attributes had to be back-filled; the PR side must first state **which attributes this repo
-deliberately does not use** — otherwise "by convention" and "forgotten" look identical. The 2026-10-10
-inventory (#606) ran straight into this: all 13 open PRs had 0 labels and 0 milestones, while the
-conventions mentioned **only** "PRs carry no labels" and said nothing about milestones, body structure or
-the state precondition — so "nothing to fill in" was itself the asymmetry.
+The 2026-10-10 inventory (#606) produced one lasting lesson: **a convention must not be read off the status
+quo**. The text at the time said "PRs carry no labels", justified only by "0 of the last 100 PRs carried
+one" — but that was a **gap**, not a convention. All 13 open PRs thus had neither type, priority nor
+assignment: the queue could not be ordered and the batch board could not show work in flight.
+**#612 reversed it**: PRs are classified exactly like issues. The table below is the current rule.
 
 | Attribute | Rule | Why | Check |
 |---|---|---|---|
-| Labels | **None** — type/priority labels belong to issues; the single exception is `dependencies` | Review state is already expressed by review state; labels on top would be a second source of truth | B17 (reports on sight) |
-| Milestone | **None** — the acceptance target is the issue, the PR is only its vehicle | 0 of the last 100 PRs ever carried one; this documents the long-standing practice so it is not mistaken for "not filled in" next time | none (GitHub allows it; deliberately unused here) |
+| Labels | **Same classification as issues**: one type label + exactly one priority label. `dependencies` is a *source*, not a classification, and does **not** replace them. **Applies to Drafts too** | The queue must be orderable and the batch board must show what is still in flight — an unclassified PR is a black box | **B20** (includes Drafts) |
+| Milestone | **Same assignment as issues**: into the current batch or the backlog pool (see "Milestone usage"); normally inherited from the linked issue. **Applies to Drafts too** | A PR missing from the board leaves the batch showing only half the truth | **B19** (includes Drafts) |
 | Review | **Required** (the three states above) | It is the one ring CI cannot replace | B17 (zero reviews / rejected without rework) |
 | Body | **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture | **B18** (judged from non-Draft) |
 | State | **Start as a Draft**; flip to Ready only once self-check passes and CI is fully green | Draft does not enter formal review; flipping to Ready while red drags unverified work into the review queue | red/incomplete checks are reported by B6 (for all open PRs); "when it flipped" is not checkable (client-side) |
 | auto-fix monitor | The session that opened it must enable it | see "After opening a PR" | not checkable (client capability) |
+
+**The Draft exemption boundary (spelled out per item, so "draft" does not become a blanket pass)**: a Draft
+exempts only **review** (B17) and **body structure** (B18) — both presuppose "already in acceptance", which is
+exactly the step a Draft has not reached. **Classification and assignment (B20) are not on that list**: a Draft
+PR still occupies a slot in the queue and still belongs to a batch, so if its type and priority are invisible,
+the owner still cannot tell which to look at first. The boundary is written here rather than left for readers
+to infer from each check — **which checks include Drafts is itself part of the spec** (the slip that #619
+measured was precisely "assuming a draft is exempt wholesale").
+
+**The only "deliberately unused" item is the review label**: review state is expressed by native review state
+(the three states above); a `needs-review`-style label on top would create a second source of truth. **That is
+a different thing from "PRs are unclassified"** — the former avoids a second source of truth, the latter was
+simply missing data.
 
 **Why body structure deserves its own criterion**: it is the only item in this table that is
 **mechanically checkable yet was previously unobserved** — `check-pr.ps1` only looks at keywords in the body
@@ -669,7 +711,7 @@ clarity, not as a pretend gate.
 | Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` data isolation + `--test-with-bars` window-level, see ADR-0004) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
-| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **PRs carry no type/priority labels** ("Label usage"); **all three body sections present (linked issue / change note / self-check list — judged by B18)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **classified exactly like issues** (one type + exactly one priority + a batch/pool milestone — **Drafts are not exempt**, see "What a PR carries"); **all three body sections present (linked issue / change note / self-check list — judged by B18)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
