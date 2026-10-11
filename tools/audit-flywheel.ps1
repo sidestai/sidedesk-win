@@ -623,7 +623,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     }
 
     # B14: 标签漂移——仓库出现清单外的标签，或清单本身已不可解析（#582）
-    # 为什么只报「清单外」这一类：缺失与颜色/描述漂移由 weekly.yml 的 labels 作业 -Apply
+    # 为什么只报「清单外」这一类：缺失与颜色/描述漂移由 prune.yml 的 labels 作业 -Apply
     # 自动收敛（报了也会在同一轮里被修掉，纯噪声）；而"仓库里多出一个没人登记的标签"
     # 没人能自动决定该登记还是该删——删标签会从所有 issue/PR 上消失，属不可逆动作，
     # 必须人看一眼。
@@ -757,8 +757,8 @@ $rules = @(
     @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'close-issues.yml（自检在 verify.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\close-issues.yml')) },
     @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = 'issue 正文声明模型与 AI 工具'; CICheck = 'audit-flywheel.ps1 B13'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
-    @{ DocRule = '新建 issue 必须按模板填写（小节齐 + 有实质内容）'; CICheck = 'pr-merge.yml issue-guard 作业（自检在 ci.yml，判据 = check-issue-template.ps1）'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-issue-template.ps1')) },
-    @{ DocRule = '标签以 .github/labels.json 为单一事实源'; CICheck = 'weekly.yml labels 作业 -Apply（对账 = B14）'; ScriptExists = (Test-Path (Join-Path $Root 'tools\sync-labels.ps1')) },
+    @{ DocRule = '新建 issue 必须按模板填写（小节齐 + 有实质内容）'; CICheck = 'close-issues.yml issue-guard 作业（自检在 verify.yml，判据 = check-issue-template.ps1）'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-issue-template.ps1')) },
+    @{ DocRule = '标签以 .github/labels.json 为单一事实源'; CICheck = 'prune.yml labels 作业 -Apply（对账 = B14）'; ScriptExists = (Test-Path (Join-Path $Root 'tools\sync-labels.ps1')) },
     @{ DocRule = '每个 issue 恰好一个优先级标签；PR 不打类型/优先级标签'; CICheck = 'audit-flywheel.ps1 B15/B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '里程碑：批次型恰好一个、池型至多一个，命名 v<版本> <主题> / backlog <说明>'; CICheck = 'audit-flywheel.ps1 B16'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '非 Draft PR 必须有评审信号；打回须在原分支返工'; CICheck = 'audit-flywheel.ps1 B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
@@ -821,7 +821,7 @@ if (Test-Path $costScript) {
     $costOut | ForEach-Object { Write-Host "    $_" }
     if ($costRc -ne 0) {
         $findings.Add("Actions 存储占用越过告警线——超额度会直接产生费用，极端情况下冻结全部作业（#372 的成因）")
-        $suggestions.Add("看明细：powershell -File tools/check-cost.ps1 -Api；回收入口：手动触发 maintenance.yml")
+        $suggestions.Add("看明细：powershell -File tools/check-cost.ps1 -Api；回收入口：手动触发 prune.yml")
     }
 } else {
     Write-Host "    tools/check-cost.ps1 不存在，跳过（它应在 tools/ 下，见 #375）"

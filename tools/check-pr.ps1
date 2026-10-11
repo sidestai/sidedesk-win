@@ -180,11 +180,14 @@ Write-Host "[1/6] PR 正文 issue 关联检查 ..."
 $pr = Invoke-Api "/pulls/$PrNumber"
 if ($null -eq $pr) { Write-Host '::error::读取 PR 正文失败（REST 三次重试后仍失败）——网络问题而非 PR 内容问题'; exit 1 }
 $body = [string]$pr.body
-$hasKeyword = $body -match '(?i)(fixes|closes|resolves|关联)\s+#\d+'
+# #632：关键字与 #N 之间容忍 markdown 加粗(**)与全/半角冒号——先剥 * 再匹配，避免「**关联** #1」「关联：#1」被误判缺关联
+$plain = $body -replace '\*', ''
+$kwRx = '(?i)(fixes|closes|resolves|关联)\s*[:：]?\s*#\d+'
+$hasKeyword = $plain -match $kwRx
 if (-not $hasKeyword) {
     $errors.Add("[PR正文] 缺少 issue 关联关键字（fixes/closes/关联 #N）——每个 PR 必须至少关联一个 issue（异步规范）")
 } else {
-    $kwCount = ([regex]::Matches($body, '(?i)(fixes|closes|resolves|关联)\s+#\d+')).Count
+    $kwCount = ([regex]::Matches($plain, $kwRx)).Count
     Write-Host "    找到 $kwCount 个关联关键字"
 }
 

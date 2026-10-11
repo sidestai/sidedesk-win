@@ -243,7 +243,9 @@ $alt = '(?:\b(?:' + (($svcNameList | ForEach-Object { [regex]::Escape($_) }) -jo
 $rxSvc = [regex]$alt
 $hitFiles = @{}
 foreach ($f in $wireFiles) {
-    $rel = $f.FullName.Substring($Root.Length + 1).ToLower()
+    # #602：归一到正斜杠再比较——$f.FullName 是 OS 原生分隔符（Linux 为 /），若此处不归一而
+    # $ownRel 强转 \，Linux 下两边永不匹配，服务自身声明文件被误判为「外部引用」→ 恒零孤儿（静默全绿）。
+    $rel = ($f.FullName.Substring($Root.Length + 1).ToLower() -replace '\\', '/')
     foreach ($m in $rxSvc.Matches((Read-Utf8 $f.FullName))) {
         if (-not $hitFiles.ContainsKey($m.Value)) { $hitFiles[$m.Value] = New-Object 'System.Collections.Generic.HashSet[string]' }
         [void]$hitFiles[$m.Value].Add($rel)
@@ -252,7 +254,7 @@ foreach ($f in $wireFiles) {
 $newOrphanCount = 0; $baseOrphanCount = 0; $ratchetCount = 0
 foreach ($s in $reg.services) {
     $n = $s.name
-    $ownRel = if ($s.file) { ($s.file -replace '/', '\').ToLower() } else { '' }
+    $ownRel = if ($s.file) { ($s.file -replace '\\', '/').ToLower() } else { '' }
     $hits = $hitFiles[$n]
     $hasExternal = $false
     if ($hits) {

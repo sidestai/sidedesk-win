@@ -127,7 +127,9 @@ if ("$($pr.state)" -ne 'MERGED') {
 }
 
 $text = "$($pr.body)"
-foreach ($c in $pr.commits) { $text += "`n" + $c.messageHeadline }
+# #616：与头部注释 / docs/workflow.md / check-pr.ps1 的「全部 commit message」口径对齐——
+# 连 messageBody 一起读，fixes #N 写在 commit 正文（而非标题行）也能闭环（#601 曾因此被误挡）。
+foreach ($c in $pr.commits) { $text += "`n" + $c.messageHeadline + "`n" + $c.messageBody }
 
 $targets = @((Get-CloseTargets $text) | Sort-Object)
 if ($targets.Count -eq 0) {
