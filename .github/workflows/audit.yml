@@ -1,0 +1,59 @@
+name: 周期审计
+
+# 职责（#611 单一职责拆分）：**每周一次飞轮健康审计**——`audit-flywheel.ps1` 检查磁盘一致性、
+# GitHub 内容健康（issue 里程碑/标签、PR 红灯、闭环对账…），发现缺口即建 issue。
+# 它**只读 + 建 issue，不删任何资源**；资源回收是另一个职责，见 prune.yml。
+# （#427 曾把 audit 与 maintenance 合成「周期维护与审计」——同为周一周期任务；现按单一职责拆回，
+#   cron 也与 prune 错开一小时，见下。）
+
+on:
+  schedule:
+    - cron: '23 2 * * 1'   # 每周一 02:23 UTC（避开整点）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write   # -CreateIssue 建 issue；只读+建单，不需要 actions: write
+
+jobs:
+  audit:
+    name: 飞轮健康审计
+    # 迁自托管 Linux：本作业跑 audit-flywheel.ps1（pwsh + gh API，只读 + 建 issue），零 Windows 依赖
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点用 pwsh（不再是 Windows PS 5.1 模板）
+    steps:
+      - uses: actions/checkout@v7
+
+      # 同 verify.yml 的 build-test（#540）：只探测不阻断，缺 SDK 由下一步补装——
+      # 审计作业同样不该因「抽到没装 SDK 的节点」而红。
+      - name: 校验预装 SDK 满足 global.json（缺失不判死，交下一步补装）
+        id: sdk
+        continue-on-error: true
+        run: |
+          $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          $sdks = @(& dotnet --list-sdks)
+          if (-not ($sdks -match '^10\.0\.')) { Write-Host "::error::节点未装 .NET 10 SDK，改由下一步 setup-dotnet 补装（#540）"; exit 1 }
+          Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
+
+      - name: 补装 .NET 10 SDK（仅当节点缺失）
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # #605：本步骤**显式丢弃**审计脚本的结论（末行 exit 0），故带 check-cost 判据 [7b] 要求的
+      # 豁免标记。理由与代价都写在这里，别让它是一个静默的例外：
+      #   · 为什么丢：audit-flywheel.ps1 用 exit 1 表示「有 finding」，而「有 finding」是**正常态**
+      #     （发现即转 issue），不该让每周审计变红；
+      #   · 代价：它与「脚本崩溃」同为非零退出码、**不可分**，所以崩溃也静默——只能靠日志人工发现。
+      #     要根治得让脚本用不同退出码区分「有 finding」与「内部错误」，那属脚本侧的改造（见 #605）。
+      - name: 飞轮健康审计
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          # 结论丢弃: 见上方 #605 说明——exit 1 = 有 finding（正常态），与崩溃同码不可分
+          pwsh -NoProfile -File tools/audit-flywheel.ps1 -CreateIssue
+          exit 0

@@ -21,6 +21,7 @@ Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板
 dotnet build SideDesk.slnx -c Debug                    # 4 源工程 + 3 测试工程
 dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"  # 单测（集成测试需显式跑：--filter Category=Integration）
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1            # 十道门禁一键跑（清单唯一出处 tools/run-gates.ps1；CI 里逐道上报为 PR check，#603）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册表门禁（新对象未登记即失败）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1          # UI 视觉门禁（主题键对称 + 资源键存在性）
@@ -30,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1 # 皮肤
 powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1         # YAML 声明门禁（节点/令牌/预设白名单 + 样式聚合 lint G7，ADR-0021/0022）
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1 # 模块清单门禁（plugin.json 的能力与图标声明一致性）
 powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # 无痕 catch 门禁（无诊断的 catch 只减不增，基线 tools/catch-baseline.json）
-powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # 成本审计门禁（artifact 保留期 / Git LFS / 托管作业棘轮 tools/cost-baseline.json / 工作流登记；-Api 查实际占用）
+powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # 成本审计门禁（artifact 保留期 / Git LFS / 托管作业棘轮 / 工作流登记 / 单一职责面 [6] / 步骤解耦 [7] / 冲突标记 [8]；-Api 查实际占用）
 powershell -ExecutionPolicy Bypass -File tools/check-rules.ps1          # 规范↔门禁一致性门禁（登记表 tools/rules.json；双向校验，见红线 2）
 powershell -ExecutionPolicy Bypass -File tools/check-naming.ps1         # 命名↔目录一致性门禁（*Service→Services/ 等后缀落点，判据见 docs/ui-componentization.md）
 powershell -ExecutionPolicy Bypass -File tools/check-complexity.ps1     # 方法圈复杂度门禁（超阈值记违规，基线 tools/complexity-baseline.json 只减不增）
@@ -44,7 +45,8 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ## 红线（违反即返工）
 
 1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
-2. 提交前必须过 CI `gates` 作业的**十五道**脚本门禁（清单与用法见「常用命令」；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），第十一道「规范↔门禁一致性」于 #570 落地，第十二至十五道「命名 / 圈复杂度 / 领域依赖方向 / 反模式」于 #567 落地）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为八段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）、`check-rules.ps1`（规范↔门禁双向一致，登记表 `tools/rules.json`）、`check-naming.ps1`（命名↔目录一致）、`check-complexity.ps1`（方法圈复杂度）、`check-domain-direction.ps1`（领域依赖方向）、`check-antipattern.ps1`（反模式）——任一 ERROR 即失败。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
+2. 提交前必须过 CI `gates` 作业的**十五道**脚本门禁（清单与用法见「常用命令」；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），第十一道「规范↔门禁一致性」于 #570 落地，第十二至十五道「命名 / 圈复杂度 / 领域依赖方向 / 反模式」于 #567 落地）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为八段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）、`check-rules.ps1`（规范↔门禁双向一致，登记表 `tools/rules.json`）、`check-naming.ps1`（命名↔目录一致）、`check-complexity.ps1`（方法圈复杂度）、`check-domain-direction.ps1`（领域依赖方向）、`check-antipattern.ps1`（反模式）——任一 ERROR 即失败。CI 侧由 `tools/run-gates.ps1` 统一执行这十五道**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603——红在哪道从 PR 的 Checks 列表直接可见；脚本是该清单的唯一出处）。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
+
 3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
 4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
@@ -53,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 8. 巨型类改动按**领域×职责聚类审查**（方法见 `docs/domains.md` 聚类审查法）：拆的是职责不是切片——新建 partial 只解决文件大小，跨领域的活要还给该领域（扇出棘轮 `check-ui-decoupling [6/6]`）；不要继续膨胀主文件。
 9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。改中文主题文档/ADR 时同步 `docs/en/` 对应英文版（中文为单一事实源，见 #392）。
 10. **图标一律 SVG（Path/Geometry），禁止 emoji 作图标**（2026-09-30 定）：品牌图标进 `Controls/BrandIcons.cs`（矢量 path，随主题填色）；存量 emoji 图标（番茄 🍅 状态行等）随触批迁移，不新增。
-11. **工作流有生命周期**（#418，机制见 `docs/workflow.md` 工作流生命周期节）：新开 `.github/workflows/*` 必须登记 `docs/workflow.md` 映射表（check-cost [5] 强制）+ 默认自托管（托管作业数棘轮 `tools/cost-baseline.json`，只减不增）+ 产物设 `retention-days` ≤ 7；废弃工作流按 90 天 0 运行或职能替代判定后四件套回收（删文件 + 删映射行 + 下调基线 + 清全库路径引用）。探针/一次性工作流用后即删。
+11. **工作流按单一职责拆、且有生命周期**（#418/#611，机制见 `docs/workflow.md` 工作流生命周期节）：一个 `.github/workflows/*` 文件 = 一个职责（能一行 `name:` 说清）；#611 起撤销了 #427 的「同触发器即合并」，改为 `check-cost [6]` 管三件事——总数棘轮 `tools/cost-baseline.json`、**name 必须唯一**、**`workflow_run.workflows` 每项必须匹配某个 name**（改 name 会让引用静默失效）。新开文件必须登记 `docs/workflow.md` 映射表（[5] 强制）+ 默认自托管（托管作业数棘轮，只减不增）+ 产物设 `retention-days` ≤ 7 + 周期任务错峰；废弃工作流按 90 天 0 运行或职能替代判定后四件套回收（删文件 + 删映射行 + 下调基线 + 清全库路径引用）。探针/一次性工作流用后即删。**步骤按「一步一事」写**（#605，check-cost [7] 强制）：一个 `run:` 块塞多件事时，GitHub 只取**最后一条**的退出码，非最后一条失败会被掩盖；有意丢弃某步结论（末行 `exit 0`）必须写 `# 结论丢弃: <理由>` 显式豁免。
 
 ## 目录速览
 

@@ -1,5 +1,5 @@
 version: 2
-# #426 起的分工：**版本升级 PR 由自研链负责**（.github/workflows/weekly.yml 的 deps 作业 →
+# #426 起的分工：**版本升级 PR 由自研链负责**（.github/workflows/dep-upgrade.yml →
 # tools/dep-upgrade.ps1），因为 Dependabot 只改版本号、正文不解释破坏性变更，而这一半正是
 # 它最弱的地方。三条 nuget 段保留但 `open-pull-requests-limit: 0`（= 不再开版本升级 PR），
 # 留在这里是为了让「谁负责哪一块」一眼可读、要回退也只改一个数字。

@@ -11,7 +11,7 @@ namespace SideDesk.Tests;
 /// 宿主下拉里选得到、gateway providers.ts 里没有的服务商 = 「选得到、必失败」的目录漂移，
 /// 此前仅靠约定无机制拦截。custom 豁免：网关表无此项，宿主 custom 区域靠 baseUrl+model
 /// 直连放行（不在 id 清单内）。GatewayContract.ChatProviderIds 由 gen-contract.ts 从
-/// providers.ts 生成，本断言与 ci.yml 的生成物漂移检查互补（那道只保证生成物与 TS 源一致，
+/// providers.ts 生成，本断言与 verify.yml 的生成物漂移检查互补（那道只保证生成物与 TS 源一致，
 /// 不保证宿主目录与清单的奇偶）。
 /// </summary>
 public class GatewayChatProviderContractTests

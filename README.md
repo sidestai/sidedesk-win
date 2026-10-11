@@ -1,6 +1,6 @@
 # SideDesk（元桌微屏）
 
-[![CI](https://github.com/gozhhu/sidedesk-win/actions/workflows/ci.yml/badge.svg)](https://github.com/gozhhu/sidedesk-win/actions/workflows/ci.yml)
+[![CI](https://github.com/gozhhu/sidedesk-win/actions/workflows/verify.yml/badge.svg)](https://github.com/gozhhu/sidedesk-win/actions/workflows/ci.yml)
 
 中文 | [English](README.en.md)
 

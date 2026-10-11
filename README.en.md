@@ -1,6 +1,6 @@
 # SideDesk
 
-[![CI](https://github.com/gozhhu/sidedesk-win/actions/workflows/ci.yml/badge.svg)](https://github.com/gozhhu/sidedesk-win/actions/workflows/ci.yml)
+[![CI](https://github.com/gozhhu/sidedesk-win/actions/workflows/verify.yml/badge.svg)](https://github.com/gozhhu/sidedesk-win/actions/workflows/ci.yml)
 
 **English** | [中文](README.md)
 

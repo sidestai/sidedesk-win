@@ -1,5 +1,5 @@
 ﻿{
-    "_readme": "check-cost.ps1 棘轮基线。hostedJobs=托管 runner 作业数上限；maxWorkflows=工作流总数上限（#427）。只减不增：超基线 ERROR、低于基线 WARN 提示下调。上调须显式改本文件并在 PR 里附 issue 论证（#372/#418/#427）。本次 5→6 的依据：#583 issue 查重引入了**新的触发器类别**（issues: opened/edited）——既非 PR 事件（pr-merge）、非 push/PR 门禁（ci）、也非周期（weekly），三组既有工作流都无处可并（#427 的先合并再开新以同触发器为前提）。作业本身跑在自托管 Linux 节点（hostedJobs 基线维持 0）。",
+    "_readme": "check-cost.ps1 棘轮基线。hostedJobs=托管 runner 作业数上限；maxWorkflows=工作流总数上限（#427 引入，#611 上调）。只减不增：超基线 ERROR、低于基线 WARN 提示下调。上调须显式改本文件并在 PR 里附 issue 论证（#372/#418/#427/#611）。本次 6→10 的依据：#611 把 6 个工作流按**单一职责**拆开——ci.yml→验证/打包/回收、weekly.yml→周期审计/资源回收、pr-merge.yml→issue 闭环/dev 清零通知（另 3 个本就单一职责）+#572 的依赖升级链（拆文件前并进 weekly.yml）独立成 dep-upgrade.yml，共 11。同时撤销 #427 的「同触发器即 ERROR」：触发器相同是常态（验证与打包都该在 PR 与主干上跑），职责划分才是判据，而它机械判不了 → 可机械验证的部分由总数棘轮 + name 唯一 + workflow_run 引用有效性（新判据）兜住。",
     "hostedJobs": 0,
-    "maxWorkflows": 6
+    "maxWorkflows": 11
 }

@@ -1,0 +1,174 @@
+name: 打包
+
+# 职责（#611 单一职责拆分）：**产出可发布的 Windows 包**——restore / publish / zip / 上传 artifact
+# （只对主干保留，PR 过滤）。PR 上也跑，为的是验证「可发布性」；它与 verify.yml 同触发器是
+# **预期**的——单一职责优先，触发器相同不再构成合并理由（#427 的结论已撤销）。
+#
+# workflow_dispatch 留在这里：手工触发通常就是为了重出包。
+
+on:
+  push:
+    branches: [main, dev]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    branches: ['**']
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+# 无工作流级 `defaults.run.shell`（#611）：本工作流唯一作业跑在 **Linux**（#506 起的交叉编译打包）
+# 且 job 级已声明 pwsh，原 ci.yml 带过来的 Windows PS 5.1 模板（#372）在此永不生效。
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT: src/SideDesk/SideDesk.csproj
+  CONFIGURATION: Release
+  RUNNER_HTTPS_PROXY: ${{ vars.RUNNER_HTTPS_PROXY }}
+  SELF_CONTAINED: 'false'
+
+# runner 策略（#372/#635 三级阶梯）：本作业零 Windows 运行时依赖（交叉编译 + zip + 上传），
+# 属阶梯① Linux 原生档，`[self-hosted, Linux]`——本机两台与 VPS 三台都能接。
+# 阶梯② Wine（wine-ci）与阶梯③ docker Windows（win-ci）的判据见 verify.yml 文件头。
+# Linux 侧有 pwsh 7，shell 由各作业自行声明（本作业即 pwsh）。
+
+jobs:
+  # ---- 从 build.yml 并入（#427）：可发布性验证 + 主干产物 ----
+  # 迁至 Linux 节点（#506）：编译验证 + zip 产物 + 上传，零 Windows 运行时依赖；
+  # 交叉编译已由探针验证（EnableWindowsTargeting，129M 完整产物）。Windows 双节点
+  # 由此解放给 build-test/gates/close-issues（真正需要 Windows 运行时的作业）。
+  build:
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh   # 覆盖工作流级 Windows PS 5.1 模板（Linux 节点用 pwsh）
+    steps:
+      # 出口自选（#115）：Linux 版——先测直连（腾讯云节点通常直通），失败再试代理。
+      # 直连优先，避免 Windows 版硬编码本地代理地址在 Linux 上无效。
+      - name: 出口自选（直连优先，失败再试代理；三巡不阻断 #501/#532）
+        if: runner.environment == 'self-hosted'
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $url = 'https://github.com/octocat/Hello-World.git'
+          function Test-GitRoute([string]$label, [string]$proxyArg) {
+            # #532 复盘二：原实现用 Start-Process -RedirectStandardError，超时 Kill 后异步 stderr
+            # 处理器仍会向已释放的 StreamWriter 写入 → pwsh 未处理异常退出码 134（整 job 崩，
+            # 不是"探针失败"而是"探针自己炸"）。改用 Start-Job + Wait-Job -Timeout：无异步流处理器。
+            $sb = {
+              param($proxyArg)
+              $ErrorActionPreference = 'Continue'
+              git -c "http.proxy=$proxyArg" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 `
+                  ls-remote https://github.com/octocat/Hello-World.git HEAD *> $null
+              return ($LASTEXITCODE -eq 0)
+            }
+            $j = Start-Job -ScriptBlock $sb -ArgumentList $proxyArg
+            if (-not (Wait-Job $j -Timeout 30)) {
+              Stop-Job $j -ErrorAction SilentlyContinue
+              Remove-Job $j -Force -ErrorAction SilentlyContinue
+              Write-Host "  $label => timeout"
+              return $false
+            }
+            $ok = [bool](Receive-Job $j)
+            Remove-Job $j -Force -ErrorAction SilentlyContinue
+            Write-Host "  $label => $(if ($ok) { 'OK' } else { 'failed' })"
+            return $ok
+          }
+          # #501：出口抖动呈秒~分级瞬态。整机三巡（直连→代理×每巡，间隔 30s）吸收瞬态。
+          # #532 复盘修正：本步骤**只选路由，不是门禁**——此前三巡全败即 exit 1，把「探针假阴性」
+          # 误判成「出口持久故障」并判整个 build 死刑（实测同一节点稍后 checkout 正常）。改为不阻断。
+          $proxyUrl = $env:RUNNER_HTTPS_PROXY
+          $resolved = $null
+          foreach ($round in 1..3) {
+            Write-Host "== 第 $round/3 巡 =="
+            if (Test-GitRoute 'git 直连' '') { $resolved = ''; break }
+            if ($proxyUrl -and (Test-GitRoute 'git 经代理' $proxyUrl)) { $resolved = $proxyUrl; break }
+            if ($round -lt 3) { Write-Host "两路均不通，30s 后重巡（#501 瞬态吸收）"; Start-Sleep -Seconds 30 }
+          }
+          if ($null -eq $resolved) {
+            # 不设代理环境变量，交 actions/checkout 走直连（其自带瞬时重试）。真连不上时 checkout
+            # 会以自己的失败显形（归因准确），而探针的假阴性不再连坐整个 build。
+            Write-Host '::warning::三巡后探测两路均不通——不阻断，交 checkout 直连重试（探针非门禁）'
+          } else {
+            "HTTPS_PROXY=$resolved" >> $env:GITHUB_ENV
+            "HTTP_PROXY=$resolved" >> $env:GITHUB_ENV
+          }
+
+      - uses: actions/checkout@v7
+
+      - name: Report toolchain
+        run: |
+          dotnet --version; dotnet --list-sdks; git --version
+
+      - name: Restore
+        run: |
+          $params = @($env:PROJECT, '-p:EnableWindowsTargeting=true'); if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64') }
+          dotnet restore @params; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish
+        run: |
+          Remove-Item publish -Recurse -Force -ErrorAction SilentlyContinue
+          $params = @($env:PROJECT, '-c', $env:CONFIGURATION, '-o', 'publish', '--no-restore', '-p:EnableWindowsTargeting=true')
+          if ($env:SELF_CONTAINED -eq 'true') { $params += @('-r', 'win-x64', '--self-contained', 'true') }
+          dotnet publish @params; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        run: |
+          $label = "$env:GITHUB_SHA".Substring(0, 7); $name = "SideDesk-$label-win-x64"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path publish).Path, (Join-Path (Get-Location).Path "$name.zip"), [System.IO.Compression.CompressionLevel]::Optimal, $false)
+          if (-not (Test-Path "$name.zip") -or (Get-Item "$name.zip").Length -eq 0) { Write-Host '::error::打包产物为空'; exit 1 }
+          "ARCHIVE_NAME=$name" >> $env:GITHUB_ENV
+
+      # 出口抖动吸收（#488/#492）：upload-artifact 的 CreateArtifact 内部调用不带重试，
+      # ECONNRESET 一次即红且连坐 pr-merge 的清零通知。三道上传 + continue-on-error
+      # （#492 实测：if:failure() 的重试即使成功也洗不掉 job 红，必须 continue-on-error），
+      # 三道全败由末尾判定步骤显式红灯——持久出口故障可见，秒级抖动被吸收。
+      - name: Upload artifact
+        id: upload1
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload artifact（重试 1）
+        id: upload2
+        if: steps.upload1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload artifact（重试 2）
+        id: upload3
+        if: steps.upload1.outcome == 'failure' && steps.upload2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      # 判定：upload1 被跳过（非 dev/main）或任一道成功 → 本步跳过、job 绿；
+      # 三道全败 → 显式红灯（出口持续故障非秒级抖动，须人工排查出口/代理）
+      - name: 上传最终判定（三道全败才红）
+        if: >-
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+          steps.upload1.outcome != 'success' &&
+          steps.upload2.outcome != 'success' &&
+          steps.upload3.outcome != 'success'
+        run: |
+          Write-Host '::error::产物上传三道均失败——出口持续故障（非秒级抖动），排查出口/代理后重跑'
+          exit 1

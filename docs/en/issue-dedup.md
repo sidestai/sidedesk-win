@@ -16,7 +16,7 @@ The engine lives in the gateway sidecar at `gateway/src/dedup/`. All four entry 
 | Full scan | `node gateway/src/dedup/cli.ts scan` | Periodic review: cluster open issues that match each other |
 | MCP tool | `node gateway/src/mcp-server.ts` (stdio MCP server) | Coding agents call `check_issue_duplicate` themselves |
 | Issue event | `.github/workflows/issue-dedup.yml` | On issue open/edit, comment the similar issues in place |
-| PR gate | the "查重门禁" step in `ci.yml` | Blocks when an issue the PR closes duplicates another open issue |
+| PR gate | the "查重门禁" step in `verify.yml` | Blocks when an issue the PR closes duplicates another open issue |
 
 MCP client configuration (Claude Code shown; the token needs repo read access):
 

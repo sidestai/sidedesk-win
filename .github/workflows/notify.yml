@@ -1,37 +1,17 @@
-name: PR 合并闭环、通知与 issue 校验
+name: dev 清零通知
 
-# #427 合并：issue-close-on-dev-merge.yml + notify-pr-clear.yml 同触发器（PR closed → dev），
-# 合为一个工作流两个并行 job。issue 闭环（fixes #N）与 PR 清零通知在同一时刻发生，无理由分两文件。
-#
-# close-issues job：解析关闭关键字 → 留言 + 关闭（#109）
-# notify job：PR 清零时推企业微信验收通知（#140）
-# issue-guard job：新建/编辑 issue 时校验是否按模板填写（#582）
-#
-# #582 为何折进本文件而不是新开一个：`issues` 事件确实是一类新触发器，但
-# tools/cost-baseline.json 的 maxWorkflows 棘轮（5）只许收敛不许增长，且本工作流
-# 本就是「issue/PR 生命周期的事件响应」（close-issues 已经在改 issue 状态）。
-# 折进来的代价是触发器多一个键，收益是不破棘轮、不新增回收入口。
-#
-# 本工作流三个 job 都只做「事件此刻的动作」，都不看磁盘产物，故全部默认自托管。
+# 职责（#611 单一职责拆分）：**dev 上开放 PR 清零时，推一条企业微信验收通知**（#140）——这是
+# 「PR 都合完了，请验收」的信号，凭据在 secret `WECOM_WEBHOOK`；只读 GitHub + 发一条消息。
+# 另一半职责（issue 闭环）见 close-issues.yml。
 
 on:
   pull_request:
     types: [closed]
     branches: [dev]
-  issues:
-    types: [opened, edited]
   workflow_dispatch:
     inputs:
-      pr_number:
-        description: 已合并进 dev 的 PR 编号（close-issues 用）
-        required: false
-        type: string
-      issue_number:
-        description: issue 编号（issue-guard 用，补跑存量 issue 的模板校验）
-        required: false
-        type: string
       dry_run:
-        description: 只打印/列出，不实际执行
+        description: 只打印消息内容，不实际发送
         required: false
         type: boolean
         default: true
@@ -39,12 +19,10 @@ on:
 permissions:
   contents: read
   pull-requests: read
-  issues: write
-  actions: read
+  actions: read   # 查打包工作流的 run 与产物
 
 concurrency:
-  # issues 事件没有 pull_request 号，用 issue 号占位——否则所有 issue 事件挤在同一个 group 上排队
-  group: pr-merge-dev-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || inputs.issue_number || 'dispatch' }}
+  group: notify-dev-${{ github.event.pull_request.number || 'dispatch' }}
   cancel-in-progress: false
 
 env:
@@ -52,58 +30,13 @@ env:
   MENTION_USERID: ''
   BRANCH: 'dev'
 
-defaults:
-  run:
-    shell: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "Invoke-Expression (Get-Content -Raw -Encoding UTF8 ''{0}''); exit $LASTEXITCODE"'
+# 无工作流级 `defaults.run.shell`（#611）：本工作流唯一作业跑在 **Linux** 且 job 级已声明 pwsh，
+# 原样带过来的 Windows PS 5.1 模板（#372）在此永不生效——留着只会让人以为它还跑在 win-ci 池。
+
+# 注：本作业里两处 `--workflow package.yml`（原为 ci.yml）——拆文件后「本次构建的产物」由打包
+# 工作流生产（package.yml），故产物链接与「上次成功」时间戳都改指它（#611）。
 
 jobs:
-  close-issues:
-    name: 解析关闭关键字并闭环 issue
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
-    runs-on: [self-hosted, Windows, win-ci]
-    steps:
-      - name: 检出仓库
-        uses: actions/checkout@v7   # v4 系 node20 已废弃（#484），对齐其余 workflow 的 v7
-        with:
-          ref: dev
-          fetch-depth: 1
-
-      - name: 解析关闭关键字并闭环 issue
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $pr = '${{ github.event.pull_request.number }}'
-          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $pr = '${{ inputs.pr_number }}' }
-          $scriptArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', './tools/close-issues-on-dev-merge.ps1', '-PrNumber', $pr)
-          if ('${{ inputs.dry_run }}' -eq 'true') { $scriptArgs += '-DryRun' }
-          & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' @scriptArgs
-          exit $LASTEXITCODE
-
-  issue-guard:
-    name: issue 模板校验（新建/编辑 issue 即触发）
-    # dispatch 只在带 issue_number 时跑，免得手动触发 PR 闭环时空跑一遍
-    if: github.event_name == 'issues' || (github.event_name == 'workflow_dispatch' && github.event.inputs.issue_number != '')
-    runs-on: [self-hosted, Windows, win-ci]
-    steps:
-      - name: 检出仓库
-        uses: actions/checkout@v7
-        with:
-          # 判据（模板本体 + 校验脚本）以 dev 为准：github.event 上的默认分支可能是 main，
-          # 而 main 未必已经有这套机制（与 close-issues 取 dev 同一条理由）
-          ref: dev
-          fetch-depth: 1
-
-      - name: 校验并回写（不合规 → needs-template 标签 + 留言 + 红灯）
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          # 内联脚本保持 ASCII（GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文）
-          $n = '${{ github.event.issue.number }}'
-          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $n = '${{ github.event.inputs.issue_number }}' }
-          if ([string]::IsNullOrWhiteSpace($n)) { Write-Host 'no issue number - nothing to check'; exit 0 }
-          ./tools/check-issue-template.ps1 -IssueNumber $n -Action '${{ github.event.action }}'
-          exit $LASTEXITCODE
 
   notify:
     name: PR 清零通知（企业微信）
@@ -113,7 +46,7 @@ jobs:
     runs-on: [self-hosted, Linux]
     defaults:
       run:
-        shell: pwsh   # 覆盖工作流级 Windows PS 5.1 模板（Linux 节点用 pwsh）
+        shell: pwsh   # Linux 节点用 pwsh（工作流级那份 Windows PS 5.1 模板已随本文件迁 Linux 一并删除）
     steps:
       - name: 判断 dev 是否已无开放 PR
         id: gate
@@ -150,7 +83,7 @@ jobs:
           $headSha = gh api "repos/$repo/commits/$branch" --jq '.sha'
           Write-Host "dev HEAD = $headSha"
           foreach ($i in 1..30) {
-            $runId = gh run list --repo $repo --workflow ci.yml --branch $branch --limit 30 --json databaseId,headSha --jq "[.[] | select(.headSha==\`"$headSha\`")][0].databaseId // empty"
+            $runId = gh run list --repo $repo --workflow package.yml --branch $branch --limit 30 --json databaseId,headSha --jq "[.[] | select(.headSha==\`"$headSha\`")][0].databaseId // empty"
             if ([string]::IsNullOrWhiteSpace($runId)) {
               Write-Host "第 ${i} 次：本次构建尚未出现"
             } else {
@@ -192,7 +125,7 @@ jobs:
           }
           $repoName = ($env:GITHUB_REPOSITORY -split '/')[1]; $branch = $env:BRANCH
           $runIdNum = $env:GITHUB_RUN_ID
-          $since = gh run list --repo $env:GITHUB_REPOSITORY --workflow ci.yml --event pull_request --status success --limit 5 --json databaseId,createdAt --jq "[.[] | select(.databaseId != $runIdNum)][0].createdAt // empty"
+          $since = gh run list --repo $env:GITHUB_REPOSITORY --workflow package.yml --event pull_request --status success --limit 5 --json databaseId,createdAt --jq "[.[] | select(.databaseId != $runIdNum)][0].createdAt // empty"
           $briefs = ''; $total = 0
           if (-not [string]::IsNullOrWhiteSpace($since)) {
             Write-Host "上次真实通知：$since"

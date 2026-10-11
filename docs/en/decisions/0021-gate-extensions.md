@@ -15,7 +15,7 @@ ADR-0017 measured it: **no gate reads YAML** — `check-i18n` only walks `*.cs`/
 `check-registry` is `*.cs`+`*.md`, decoupling/wiring/theme only scan `*.cs`, and styles scan `*.cs`+`*.xaml`.
 Moving the UI straight into YAML = **trading "silent degradation of 13-language coverage + runaway theme literals" for format uniformity, with no red light**.
 
-Today the `gates` job's gate table is at `.github/workflows/ci.yml:113-120` (six gates + `check-ui-yaml.ps1`).
+The `gates` job's gate catalog now lives as the single source `$GateCatalog` in `tools/run-gates.ps1` (since #603; invoked by `.github/workflows/verify.yml` after the #611 split).
 
 ### Existing discipline of the gates themselves (this ADR follows it, invents nothing new)
 
@@ -61,7 +61,7 @@ Therefore that must be an **explicit `-UpdateBaseline` regeneration + a PR expla
 
 - **Form**: each gate carries a `-SelfTest` with **single-variable fixtures** (each fixture violates exactly one rule)
   and **one valid sample** (guarding against false positives). `check-ui-yaml.ps1` is already in this form; copy its structure directly.
-- **Landing point**: add to the `$gates` array in `.github/workflows/ci.yml`.
+- **Landing point**: add to `$GateCatalog` in `tools/run-gates.ps1` (single source) and sync AGENTS.md / docs/workflow.md.
 - **Code location**: new gate scripts go in `tools/` (consistent with the existing seven).
   **Product code goes in `src/SideDesk/UI/`** (not `Framework/`) — `check-pr.ps1` requires changing `Framework/**` to attach an ADR,
   so putting it in `UI/` avoids every subsequent UI PR carrying an ADR obligation (settled by ADR-0017, restated here).

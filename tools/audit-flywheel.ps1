@@ -5,7 +5,7 @@
 # 退出码：0=健康 / 1=有缺口（不阻断 CI，仅报告——缺口由人或定时任务转 issue）
 # =============================================================================
 param(
-    # #537：weekly.yml 传 -CreateIssue，但本脚本 param() 一直没有该开关（2026-09-22 合并丢参），
+    # #537：audit.yml（拆文件前是 weekly.yml）传 -CreateIssue，但本脚本 param() 一直没有该开关（2026-09-22 合并丢参），
     # 传参即报「找不到参数」→ 自动建 issue 路径静默失效。补回并实现。
     [switch]$CreateIssue,
     # #606：使用口径判据（B15/B16/B17）的自检——不联网、不读仓库，只用固定夹具跑下方 Test-* 纯函数。
@@ -473,7 +473,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
     #   最新一次结论是失败类且 startedAt < mergedAt       → 带红灯合并 = 违规
     #   一条 startedAt < mergedAt 的都没有                → 没有 CI 记录就合并了
     #
-    # ⚠️ **同名 check 只算最后一次**：ci.yml 有 `cancel-in-progress: true`，同一分支
+    # ⚠️ **同名 check 只算最后一次**：验证链两个工作流都有 `cancel-in-progress: true`，同一分支
     # 连推两次会把前一次的 run 置为 CANCELLED。不按名字归并的话，每个被顶掉的旧 run
     # 都会被判成"带红灯合并"——那是纯假阳性（本机对 37 个已合并 PR 实测过：#128 就是
     # 这样被误报的，最新一次三个 check 全 SUCCESS）。
@@ -754,7 +754,7 @@ $rules = @(
     @{ DocRule = 'commit fixes #N 同步 PR 正文'; CICheck = 'check-pr.ps1 [3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-pr.ps1')) },
     @{ DocRule = '新对象登记 registry'; CICheck = 'check-registry.ps1 [1-3]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
     @{ DocRule = '文档路径引用有效'; CICheck = 'check-registry.ps1 [5]'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-registry.ps1')) },
-    @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'pr-merge.yml close-issues 作业（自检在 ci.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\pr-merge.yml')) },
+    @{ DocRule = '合并进 dev 后 issue 自动闭环'; CICheck = 'close-issues.yml（自检在 verify.yml，兜底对账 = B12）'; ScriptExists = (Test-Path (Join-Path $Root '.github\workflows\close-issues.yml')) },
     @{ DocRule = '合并前置：CI 跑完且全绿'; CICheck = 'audit-flywheel.ps1 B11'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = 'issue 正文声明模型与 AI 工具'; CICheck = 'audit-flywheel.ps1 B13'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '新建 issue 必须按模板填写（小节齐 + 有实质内容）'; CICheck = 'pr-merge.yml issue-guard 作业（自检在 ci.yml，判据 = check-issue-template.ps1）'; ScriptExists = (Test-Path (Join-Path $Root 'tools\check-issue-template.ps1')) },
@@ -839,7 +839,7 @@ foreach ($s in $suggestions) { Write-Host "  → $s" -ForegroundColor Cyan }
 if ($findings.Count -eq 0) { Write-Host "  ✅ 全部健康" -ForegroundColor Green }
 Write-Host "=========================================="
 
-# 自动建 issue（#537）：weekly.yml 以 -CreateIssue 调用；同标题已开着则跳过（避免每周重复开单）
+# 自动建 issue（#537）：audit.yml 以 -CreateIssue 调用；同标题已开着则跳过（避免每周重复开单）
 if ($CreateIssue -and $findings.Count -gt 0) {
     $title = "飞轮健康审计：$($findings.Count) 项缺口（weekly 自动）"
     $existing = @(gh issue list --repo $Repo --state open --json title,number 2>$null | ConvertFrom-Json | Where-Object { $_.title -eq $title } | ForEach-Object { $_.number })

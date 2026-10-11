@@ -8,7 +8,7 @@
 #
 # 分工（#426 的结论是「补」而非「替」）：
 #   · 安全告警      —— 仍归 Dependabot alerts（GitHub 侧解析器 + 安全库，免费）
-#   · nuget / npm 版本升级 —— 本脚本（由 .github/workflows/weekly.yml 的 deps 作业驱动）
+#   · nuget / npm 版本升级 —— 本脚本（由 .github/workflows/dep-upgrade.yml 驱动，#611 拆文件前在 weekly.yml 里）
 #   · Actions 版本升级     —— 仍归 .github/dependabot.yml 的 github-actions 段
 #     （本脚本只覆盖 nuget/npm，两条链的重叠面为零，故不冲突）
 #
@@ -21,7 +21,7 @@
 #      于是 PR 上一条 check 都没有 —— 按 docs/workflow.md「合并前置条件」这属于
 #      「有 CI 记录」缺失，不能合。两条出路：配置 secret `DEP_PR_TOKEN`（细粒度 PAT：
 #      contents + pull-requests 写），或落到本脚本的兜底（用 GITHUB_TOKEN 建 PR 后
-#      主动 dispatch 一次 ci.yml，让 check 落在同一个 commit 上）。
+#      主动 dispatch 一次验证链（verify.yml + package.yml），让 check 落在同一个 commit 上）。
 #   ② 变更说明靠模型生成，凭据走 secret `DEP_AI_API_KEY`（可选 var：DEP_AI_BASE_URL
 #      / DEP_AI_MODEL）。**缺凭据不是失败**：降级为「版本变化表 + 各包变更记录链接」，
 #      并在正文里显式写明降级原因——不能把「没生成」伪装成「没有破坏性变更」。
@@ -608,7 +608,7 @@ $ai = Get-AiSummary $applied
 $body = @()
 $body += ('关联 #{0}' -f $TrackingIssue)
 $body += ''
-$body += ('本 PR 由 `tools/dep-upgrade.ps1`（`weekly.yml` 的 deps 作业）自动生成：每周检测 nuget/npm 直接依赖更新，' +
+$body += ('本 PR 由 `tools/dep-upgrade.ps1`（`dep-upgrade.yml` 的 deps 作业）自动生成：每周检测 nuget/npm 直接依赖更新，' +
            '把「当前 → 目标 + 逐包变更说明」放在一起供人工确认。**机器只提议，合并前请人工判断破坏性变更。**')
 $body += ''
 $body += ('- 检测时间：{0}' -f (Get-Date).ToString('yyyy-MM-dd HH:mm'))
@@ -644,7 +644,7 @@ if (-not $usingDedicatedToken) {
     $body += ('本 PR 用 `GITHUB_TOKEN` 创建。GitHub 的限制是：**用 `GITHUB_TOKEN` 触发的事件不会新建工作流 run**，' +
               '所以 `pull_request` 上的 CI 不会自动跑，PR 上没有 check —— 按 `docs/workflow.md` 的合并前置条件，此时不能合并。')
     $body += ''
-    $body += '兜底：本脚本已接着用 `workflow_dispatch` 在同一个 commit 上补跑一次 `ci.yml`，check 会挂到这个 commit 上。'
+    $body += '兜底：本脚本已接着用 `workflow_dispatch` 在同一个 commit 上补跑验证链（`verify.yml` + `package.yml`），check 会挂到这个 commit 上。'
     $body += '要彻底解决（让下次自动触发），请配置仓库 secret `DEP_PR_TOKEN`（细粒度 PAT：contents + pull-requests 写权限）。'
 }
 $bodyText = ($body -join "`n")
@@ -675,13 +675,18 @@ try {
 }
 
 if (-not $usingDedicatedToken) {
-    try {
-        Invoke-RestMethod -Uri ($apiBase + '/actions/workflows/ci.yml/dispatches') -Headers $headers -Method Post `
-            -ContentType 'application/json; charset=utf-8' `
-            -Body ([System.Text.Encoding]::UTF8.GetBytes((@{ ref = $Branch } | ConvertTo-Json))) | Out-Null
-        Write-Host '已补触发一次 ci.yml（workflow_dispatch，check 落在同一 commit）'
-    } catch {
-        Write-Host ('::warning::补触发 ci.yml 失败（请人工 gh workflow run ci.yml --ref ' + $Branch + '）：' + $_.Exception.Message)
+    # #426/#611：用 GITHUB_TOKEN 建的 PR **不会触发 pull_request 工作流**，故建完 PR 主动补跑验证链，
+    # 让 check 落在同一个 commit 上。**两个工作流都要补**——拆文件后验证（build-test / gates）在
+    # verify.yml、出包在 package.yml；只补一个会让该 PR 缺一半 check（按「合并前置条件」不可合并）。
+    foreach ($wf in 'verify.yml', 'package.yml') {
+        try {
+            Invoke-RestMethod -Uri ($apiBase + "/actions/workflows/$wf/dispatches") -Headers $headers -Method Post `
+                -ContentType 'application/json; charset=utf-8' `
+                -Body ([System.Text.Encoding]::UTF8.GetBytes((@{ ref = $Branch } | ConvertTo-Json))) | Out-Null
+            Write-Host "已补触发 $wf（workflow_dispatch，check 落在同一 commit）"
+        } catch {
+            Write-Host ('::warning::补触发 ' + $wf + ' 失败（请人工 gh workflow run ' + $wf + ' --ref ' + $Branch + '）：' + $_.Exception.Message)
+        }
     }
 }
 

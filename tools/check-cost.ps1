@@ -34,9 +34,22 @@
 #                                                              是退路不是默认（#418）
 #   [5] 工作流登记：.github/workflows/** 的每个文件路径必须   ← 新开工作流不登记 = 没有回收入口，
 #       出现在 docs/workflow.md 映射表                        文档同步与回收判定都断链（#418）
-#   [6] 工作流总数棘轮 + 同触发器检测（#427）                ← 总数超基线 ERROR、低于基线 WARN 提示
-#                                                              下调；同一触发器模式的两个工作流 = 合并
-#                                                              候选，出现即 ERROR（先合并再开新）
+#   [6] 工作流单一职责面（#611 取代 #427 的「同触发器即合并」）：
+#       · 总数棘轮（tools/cost-baseline.json maxWorkflows）    ← 只减不增；上调须显式改基线并附 issue 论证
+#       · 每个工作流必须有顶层 name: 且**全局唯一**            ← workflow_run 按 name 引用，重名即歧义
+#       · workflow_run.workflows 的每一项必须匹配某个 name     ← 改 name 后引用会**静默失效**（本工作流
+#                                                              永不触发且没有任何红灯）——这正是本判据的用途
+#       ⚠️ 边界（如实写清）：「单一职责」本身机械判不了——"一个 name 说清的粒度"是评审判断，不是正则
+#          能定的。本判据只兜住"引用失效"与"数量膨胀"，职责划分靠评审 + 映射表登记（[5]）+ 文档。
+#   [8] 工作流文件完整性最低线（#611 解冲突事故）：          ← 冲突标记（<<<<<<< / ======= / >>>>>>>）
+#       文件里出现冲突标记 → ERROR                           必然解析失败；GitHub 只会"这个工作流不跑"，
+#                                                              PR 上表现为少几条 check（静默，#590 同族）
+#       ⚠️ 这不是 YAML 解析（ADR-0017：不用 PowerShell 写 YAML 解析器）——只兜"最低完整性"（实测
+#          踩过：解冲突脚本在 prune.yml 留了一行标记，而十道门禁全绿）。真正的语法校验靠本地工具。
+#   [7] 步骤解耦（#605）：run: 块里**多命令**而判据只取最后  ← GitHub 判步骤结论只取动作**最后一条**
+#       一条的退出码 / 末行 `exit 0` 显式丢弃结论              的退出码 ⇒ 非最后一条的失败被后面的绿
+#                                                              掩盖（同一家族 #595/#596）；显式丢弃
+#                                                              必须带「# 结论丢弃: <理由>」豁免标记
 #
 # -Api 模式：供 audit-flywheel.ps1 的周期审计调用，查**实际占用**并与额度比对。
 #   阈值与静态判据同源放在本文件，避免「两处口径各算各的」。
@@ -70,6 +83,23 @@ $RxRetention      = 'retention-days:\s*(\d+)'
 # 自托管计数恒 0，棘轮若建在那个数上会把 0 当真值。
 $RxRunOn          = '^\s*runs-on:\s*(.+?)\s*$'
 $RxLfs            = 'filter\s*=\s*lfs'
+
+# ---------- [7] 步骤解耦（#605） ----------
+# 「哪一行是命令调用」用**首 token 白名单** + 排除法判定，不是 PowerShell 解析器（同 §能力边界）。
+# 两条判据：
+#   [7a] 同一 run: 块内 ≥2 条**有副作用**的命令调用，且前一条之后（到下一条之前）没有
+#        $LASTEXITCODE 判定 ⇒ 它的失败会被后面的绿掩盖（GitHub 只取动作最后一条的退出码）。
+#   [7b] run: 块末行是 `exit 0` 而块内还有命令调用 ⇒ 结论被显式丢弃、步骤永远绿（哑绿）。
+#        有意为之必须写豁免标记「# 结论丢弃: <理由>」（比照 check-silent-catch 的「// 静默: <理由>」）——
+#        静默的例外 = 下次会被当 bug 修掉，或者真出问题时没人看得见。
+# 排除法（宁可窄也不宽——误报会逼人写豁免，而豁免一多这条判据就死了）：赋值行（`$x = ...` 取的是
+# **输出**不是退出码）、控制流/`}`/`[`起始行、cmdlet 调用（Write-Host/Add-Content 等失败不设退出码）。
+# 实测对当前树零误报（6 个 workflow 全扫），只命中两处真问题：#605。
+$RxRunBlock       = '^(\s*)run:\s*\|\s*$'
+$RxControlFlow    = '^(foreach|if|else|elseif|try|catch|finally|while|for|function|param|switch|return|break|continue|exit|throw)\b'
+$RxCmdTool        = '^(dotnet|npm|npx|node|gh|git|vpk|python3?|powershell|pwsh|msbuild|tar|robocopy)\b'
+$RxCmdPath        = '^[A-Za-z0-9_\-\.]+[\\/][^\s]*\.(ps1|psm1|cmd|bat|exe|sh)\b'
+$RxDiscardMarker  = '结论丢弃\s*[:：]'   # 豁免标记
 
 # ---------- [1][2] artifact 保留期 ----------
 function Test-ArtifactRetention {
@@ -176,20 +206,68 @@ function Test-WorkflowRegistered {
     }
 }
 
-# ---------- [6] 工作流总数棘轮 + 同触发器检测 ----------
-function Get-TriggerSignature {
-    # 提取工作流触发器签名（on: 的键列表），用于检测同触发器重复
+# ---------- [6] 工作流单一职责面（#611） ----------
+function Get-WorkflowName {
+    # 取工作流顶层 name:（取不到返回空串）
     param([string]$Text)
-    $lines = $Text -split "`r?`n"
-    $inOn = $false; $keys = @()
-    foreach ($line in $lines) {
-        if ($line -match '^on:\s*$') { $inOn = $true; continue }
-        if ($inOn) {
-            if ($line -match '^\S') { break }  # 遇到下一个顶层键即停
-            if ($line -match '^\s{2}([a-z_]+):') { $keys += $Matches[1] }
+    foreach ($line in ($Text -split "`r?`n")) {
+        if ($line -match '^name:\s*(.+?)\s*$') { return $Matches[1].Trim().Trim("'").Trim('"') }
+        if ($line -match '^[a-z_]+:') { break }   # 过了 name 段就不再找
+    }
+    return ''
+}
+
+function Test-WorkflowNameUnique {
+    # name 是 workflow_run 的引用键（见下一条），重名即歧义，无名即不可被引用
+    param(
+        [object[]]$Files,
+        [System.Collections.Generic.List[string]]$Errs
+    )
+    $seen = @{}
+    foreach ($f in $Files) {
+        $n = Get-WorkflowName $f.Text
+        if ([string]::IsNullOrEmpty($n)) {
+            [void]$Errs.Add(("{0} 缺顶层 name: —— workflow_run 按 name 引用工作流，无名即无法被引用（#611）" -f $f.Rel))
+            continue
+        }
+        if ($seen.ContainsKey($n)) {
+            [void]$Errs.Add(("{0} 与 {1} 的 name 相同（{2}）——重名会让 workflow_run 的引用产生歧义（#611）" -f $f.Rel, $seen[$n], $n))
+        } else {
+            $seen[$n] = $f.Rel
         }
     }
-    return ($keys | Sort-Object) -join '+'
+}
+
+function Test-WorkflowRunReference {
+    # workflow_run.workflows 匹配的是工作流的 **name:**（不是文件名）。改 name 即**静默失效**：
+    # 被引用的工作流永远不触发，且没有任何红灯——这类"写坏了看不出来"的判据必须由门禁兜住
+    # （同 check-pr SelfTest 的存在理由：少一个字符的表现恰好是"今天没有要关的 issue"）。
+    param(
+        [object[]]$Files,
+        [System.Collections.Generic.List[string]]$Errs
+    )
+    $names = @{}
+    foreach ($f in $Files) {
+        $n = Get-WorkflowName $f.Text
+        if (-not [string]::IsNullOrEmpty($n)) { $names[$n] = $f.Rel }
+    }
+    foreach ($f in $Files) {
+        $lines = $f.Text -split "`r?`n"
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -notmatch '^\s*workflows:\s*\[(.+)\]\s*$') { continue }
+            foreach ($raw in ($Matches[1] -split ',')) {
+                $ref = $raw.Trim().Trim("'").Trim('"')
+                if ([string]::IsNullOrEmpty($ref)) { continue }
+                if (-not $names.ContainsKey($ref)) {
+                    # 行号先算好再进 -f：`$i + 1` 混在 -f 的参数表里会被数组运算符吃掉，
+                    # 表现为「索引超出参数个数」（第一版就这么炸的）。
+                    $lineNo = $i + 1
+                    $known = ($names.Keys | Sort-Object) -join ' / '
+                    [void]$Errs.Add(("{0}:{1} workflow_run 引用了不存在的工作流 name「{2}」——改 name 后引用会静默失效（被引者永不触发、且无红灯）。现有 name：{3}（#611）" -f $f.Rel, $lineNo, $ref, $known))
+                }
+            }
+        }
+    }
 }
 
 function Test-WorkflowCountRatchet {
@@ -201,25 +279,111 @@ function Test-WorkflowCountRatchet {
     )
     if ($Baseline -lt 0) { return }
     if ($Count -gt $Baseline) {
-        [void]$Errs.Add(("工作流总数 {0} 超过基线 {1}（tools/cost-baseline.json maxWorkflows）——工作流越多维护成本越高，且同触发器重复意味着应合并而非新增（#427）" -f $Count, $Baseline))
+        [void]$Errs.Add(("工作流总数 {0} 超过基线 {1}（tools/cost-baseline.json maxWorkflows）——工作流越多维护成本越高；新增应出自「单一职责」而非顺手多开一个（#611）" -f $Count, $Baseline))
     } elseif ($Count -lt $Baseline) {
-        [void]$Warns.Add(("工作流总数已降到 {0}（基线 {1}）——请把 tools/cost-baseline.json 的 maxWorkflows 下调到 {0}（#427）" -f $Count, $Baseline))
+        [void]$Warns.Add(("工作流总数已降到 {0}（基线 {1}）——请把 tools/cost-baseline.json 的 maxWorkflows 下调到 {0}（#611）" -f $Count, $Baseline))
     }
 }
 
-function Test-DuplicateTriggers {
+# ---------- [7] 步骤解耦（#605） ----------
+function Test-ExternalCommand {
+    # 这一行是不是「有副作用的命令调用」（失败会设/该设退出码）？取输出式的调用不算：
+    # `$x = gh api ...` 关心的是 stdout，它的失败由后面用 $x 的地方自然暴露。
+    param([string]$Text)
+    $t = $Text.Trim()
+    if ([string]::IsNullOrEmpty($t)) { return $false }
+    if ($t.StartsWith('#')) { return $false }
+    if ($t.StartsWith('$')) { return $false }
+    if ($t -match '^[\{\}\)\@]') { return $false }
+    if ($t -match $RxControlFlow) { return $false }
+    if ($t.StartsWith('&') -or $t.StartsWith('./') -or $t.StartsWith('.\')) { return $true }
+    if ($t -match $RxCmdTool) { return $true }
+    if ($t -match $RxCmdPath) { return $true }
+    return $false
+}
+
+function Get-RunBlocks {
+    # 抽出每个 `run: |` 块（块体按缩进判定：缩进 ≤ 头部即结束——YAML 块标量的边界）。
+    # 返回 @{ Rel; RunLine; Body = @( @{ Line; Text } ) }。
+    param([string]$Rel, [string]$Text)
+    $lines = $Text -split "`r?`n"
+    $blocks = @()
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $m = [regex]::Match($lines[$i], $RxRunBlock)
+        if (-not $m.Success) { continue }
+        $base = $m.Groups[1].Value.Length
+        $body = @()
+        for ($j = $i + 1; $j -lt $lines.Count; $j++) {
+            $indent = $lines[$j].Length - $lines[$j].TrimStart().Length
+            if ($lines[$j].Trim() -ne '' -and $indent -le $base) { break }
+            $body += [pscustomobject]@{ Line = $j + 1; Text = $lines[$j].Trim() }
+        }
+        $blocks += [pscustomobject]@{ Rel = $Rel; RunLine = $i + 1; Body = $body }
+    }
+    return $blocks
+}
+
+function Test-WorkflowFileIntegrity {
+    # [8] 冲突标记扫描。为什么值得单列一条判据：#611 解冲突时解冲突脚本在 prune.yml 第 3 行留下
+    # 一段 `<<<<<<< HEAD:...` 的文件名片段，**十道门禁全绿**——因为本脚本是词法扫描、其余门禁都不看
+    # 工作流，而 GitHub 对坏文件的反应是"这个工作流不跑"：PR 上只是少几条 check（#590 那类静默）。
+    # 判据只认 git 写的三种精确形态（列 0 起），**不做 YAML 解析**（ADR-0017 的既定立场）——
+    # 脚本里用长等号画横幅之类不会命中。
     param(
         [object[]]$Files,
         [System.Collections.Generic.List[string]]$Errs
     )
-    $sigMap = @{}
     foreach ($f in $Files) {
-        $sig = Get-TriggerSignature $f.Text
-        if ([string]::IsNullOrEmpty($sig)) { continue }
-        if ($sigMap.ContainsKey($sig)) {
-            [void]$Errs.Add(("{0} 与 {1} 触发器相同（{2}）——同一触发器模式不得并存多个工作流，先合并再开新（#427）" -f $f.Rel, $sigMap[$sig], $sig))
-        } else {
-            $sigMap[$sig] = $f.Rel
+        $lines = $f.Text -split "`r?`n"
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^(<{7}( |$)|={7}$|>{7}( |$))') {
+                # 行号先算好再进 -f：`$i + 1` 混在 -f 的参数表里会被数组运算符吃掉
+                # （本文件已经栽过两次，同一个坑）。
+                $lineNo = $i + 1
+                $marker = $lines[$i].Trim()
+                [void]$Errs.Add(("{0}:{1} 含合并冲突标记（{2}）——该文件必然解析失败，GitHub 不会运行这个工作流，PR 上只表现为少几条 check（静默失效）。解冲突后漏删标记即此形态（#611 实测）" -f $f.Rel, $lineNo, $marker))
+            }
+        }
+    }
+}
+
+function Test-StepDecoupling {
+    param(
+        [object[]]$Files,
+        [System.Collections.Generic.List[string]]$Errs
+    )
+    foreach ($f in $Files) {
+        foreach ($b in (Get-RunBlocks $f.Rel $f.Text)) {
+            $cmds = @($b.Body | Where-Object { Test-ExternalCommand $_.Text })
+            if ($cmds.Count -eq 0) { continue }
+            # 豁免标记看块体 + 紧邻块头的几行（YAML 注释习惯写在 run: 上方）
+            $win = @($b.Body | ForEach-Object { $_.Text })
+            $lines = $f.Text -split "`r?`n"
+            # 5 行窗口：RunLine 是 1-based 的 run: 行号，上方五行即 [RunLine-6, RunLine-2]。
+            # 起点必须 Max(0,...)——夹具文件只有五行，负索引在 PS 里会绕回数组末尾取到别的行。
+            $winStart = [Math]::Max(0, $b.RunLine - 6)
+            $winEnd = $b.RunLine - 2
+            if ($winEnd -ge $winStart -and $winEnd -lt $lines.Count) { $win += @($lines[$winStart..$winEnd]) }
+            $marker = ($win -join "`n") -match $RxDiscardMarker
+
+            # [7a] 非最后一条命令必须有退出码判定，否则被后面的绿掩盖
+            for ($i = 0; $i -lt $cmds.Count - 1; $i++) {
+                $from = $cmds[$i].Line
+                $to = $cmds[$i + 1].Line
+                $checked = @($b.Body | Where-Object { $_.Line -ge $from -and $_.Line -lt $to -and $_.Text -match 'LASTEXITCODE' }).Count -gt 0
+                if (-not $checked) {
+                    [void]$Errs.Add(("{0}:{1} 步骤里有多条命令，「{2}」的失败会被后面命令的绿掩盖——GitHub 判步骤结论只取动作**最后一条**的退出码。请按「一步一事」拆成多个步骤（推荐），或在该命令后补 $LASTEXITCODE 判定（#605）" -f $b.Rel, $from, $cmds[$i].Text))
+                }
+            }
+
+            # [7b] 末行 exit 0 显式丢弃结论 = 哑绿，须豁免标记
+            $nonEmpty = @($b.Body | Where-Object { $_.Text -ne '' })
+            if ($nonEmpty.Count -gt 0) {
+                $last = $nonEmpty[$nonEmpty.Count - 1]
+                if ($last.Text -match '^exit\s+0\s*$' -and -not $marker) {
+                    [void]$Errs.Add(("{0}:{1} 步骤末行 exit 0 丢弃了前面命令的结论——该步骤永远不会红（哑绿）。有意为之请写显式豁免「# 结论丢弃: <理由>」（比照 check-silent-catch 的「// 静默: <理由>」），否则去掉它让失败显形（#605）" -f $b.Rel, $last.Line))
+                }
+            }
         }
     }
 }
@@ -417,21 +581,146 @@ if ($SelfTest) {
     if ($e6.Count -eq 0 -and $w6.Count -eq 1) { Write-Host '  [绿] 总数棘轮：3 < 基线 5 → WARN 提示下调' -ForegroundColor Green }
     else { Write-Host ("  [漏] 总数棘轮低于基线：期望 1 WARN，实得 {0}" -f $w6.Count) -ForegroundColor Red; $bad++ }
 
-    # [6] 同触发器夹具
-    $dupFiles = New-Object System.Collections.Generic.List[object]
-    $dupFiles.Add([pscustomobject]@{ Rel = 'a.yml'; Text = "on:`n  push:`n    branches: [dev]`n  pull_request:" })
-    $dupFiles.Add([pscustomobject]@{ Rel = 'b.yml'; Text = "on:`n  push:`n    branches: [main]`n  pull_request:" })
-    $e7 = New-Object System.Collections.Generic.List[string]
-    Test-DuplicateTriggers $dupFiles $e7
-    if ($e7.Count -eq 1) { Write-Host '  [绿] 同触发器：a.yml 与 b.yml → ERROR' -ForegroundColor Green }
-    else { Write-Host ("  [漏] 同触发器：期望 1 ERROR，实得 {0}" -f $e7.Count) -ForegroundColor Red; $bad++ }
-    $uniqFiles = New-Object System.Collections.Generic.List[object]
-    $uniqFiles.Add([pscustomobject]@{ Rel = 'x.yml'; Text = "on:`n  push:" })
-    $uniqFiles.Add([pscustomobject]@{ Rel = 'y.yml'; Text = "on:`n  schedule:`n    - cron: '0 0 * * *'" })
-    $e8 = New-Object System.Collections.Generic.List[string]
-    Test-DuplicateTriggers $uniqFiles $e8
-    if ($e8.Count -eq 0) { Write-Host '  [绿] 不同触发器：x.yml 与 y.yml → 静默' -ForegroundColor Green }
-    else { Write-Host ("  [漏] 不同触发器：期望 0 ERROR，实得 {0}" -f $e8.Count) -ForegroundColor Red; $bad++ }
+    # [6] name 唯一 + workflow_run 引用有效性（#611 取代原「同触发器」夹具——那条判据已撤销）
+    $nameCases = @(
+        @{ name = '[6] 两个工作流同名 → ERROR'; files = @(
+              @{ Rel = 'a.yml'; Text = "name: 验证`non:`n  push:" },
+              @{ Rel = 'b.yml'; Text = "name: 验证`non:`n  pull_request:" }
+          ); wantErr = $true },
+        @{ name = '[6] 同名但触发器不同也照样 ERROR（触发器不再参与判据）'; files = @(
+              @{ Rel = 'a.yml'; Text = "name: X`non:`n  push:" },
+              @{ Rel = 'b.yml'; Text = "name: X`non:`n  schedule:`n    - cron: '0 0 * * *'" }
+          ); wantErr = $true },
+        @{ name = '[6] 缺顶层 name: → ERROR'; files = @(
+              @{ Rel = 'a.yml'; Text = "on:`n  push:" }
+          ); wantErr = $true },
+        @{ name = '[6] 名称各不相同 → 静默'; files = @(
+              @{ Rel = 'a.yml'; Text = "name: 验证`non:`n  push:" },
+              @{ Rel = 'b.yml'; Text = "name: 打包`non:`n  pull_request:" }
+          ); wantErr = $false },
+        @{ name = '[6] workflow_run 引用改坏（name 不存在）→ ERROR'; files = @(
+              @{ Rel = 'a.yml'; Text = "name: 验证`non:`n  push:" },
+              @{ Rel = 'b.yml'; Text = "name: 回收`non:`n  workflow_run:`n    workflows: [验证, 打包]`n    types: [completed]" }
+          ); wantErr = $true },
+        @{ name = '[6] workflow_run 引用全部对得上 → 静默'; files = @(
+              @{ Rel = 'a.yml'; Text = "name: 验证`non:`n  push:" },
+              @{ Rel = 'b.yml'; Text = "name: 打包`non:`n  push:" },
+              @{ Rel = 'c.yml'; Text = "name: 回收`non:`n  workflow_run:`n    workflows: [验证, 打包]`n    types: [completed]" }
+          ); wantErr = $false }
+    )
+    foreach ($c in $nameCases) {
+        $ef = New-Object System.Collections.Generic.List[string]
+        $cf = New-Object System.Collections.Generic.List[object]
+        foreach ($fx in $c.files) { $cf.Add([pscustomobject]@{ Rel = $fx.Rel; Text = $fx.Text }) }
+        Test-WorkflowNameUnique $cf $ef
+        Test-WorkflowRunReference $cf $ef
+        if ([bool]($ef.Count -gt 0) -eq $c.wantErr) {
+            Write-Host ("  [绿] {0}" -f $c.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望 ERROR={1}，实得 {2}" -f $c.name, $c.wantErr, $ef.Count) -ForegroundColor Red
+            foreach ($m in $ef) { Write-Host ("        - " + $m) -ForegroundColor DarkGray }
+            $bad++
+        }
+    }
+
+    # [7] 步骤解耦夹具。每条判据配一个真阳性 + 一个"合法但形似"的阴性——
+    # 只验阳性的话，把排除法写宽（把赋值行也当命令）会全绿却天天误报。
+    $stepCases = @(
+        @{ name = '[7a] 两条命令、前一条无退出码判定 → ERROR'; lines = @(
+              '      - name: sidecar',
+              '        run: |',
+              '          npm ci',
+              '          npm test'
+          ); wantErr = 1 },
+        @{ name = '[7a] 两条命令、前一条紧跟判定 → 静默'; lines = @(
+              '      - name: sidecar',
+              '        run: |',
+              '          npm ci',
+              '          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
+              '          npm test',
+              '          exit $LASTEXITCODE'
+          ); wantErr = 0 },
+        @{ name = '[7a] 同一条命令后面缀判定（同行）→ 静默'; lines = @(
+              '      - name: build',
+              '        run: |',
+              '          dotnet build X.slnx; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
+              '          git status'
+          ); wantErr = 0 },
+        @{ name = '[7a] 取输出式调用（$x = gh api ...）不算命令 → 静默'; lines = @(
+              '      - name: prune',
+              '        run: |',
+              '          $before = gh api repos/x/caches --jq ''.total_count''',
+              '          $after = gh api repos/x/caches --jq ''.total_count''',
+              '          Write-Host "$before $after"'
+          ); wantErr = 0 },
+        @{ name = '[7a] foreach 里单行调 API 不算命令 → 静默'; lines = @(
+              '      - name: prune',
+              '        run: |',
+              '          foreach ($id in $ids) { gh api -X DELETE "repos/x/caches/$id" }',
+              '          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "done"'
+          ); wantErr = 0 },
+        @{ name = '[7b] 末行 exit 0 丢弃结论 → ERROR'; lines = @(
+              '      - name: audit',
+              '        run: |',
+              '          powershell -File tools/audit-flywheel.ps1 -CreateIssue',
+              '          exit 0'
+          ); wantErr = 1 },
+        @{ name = '[7b] 同上但写了豁免标记 → 静默'; lines = @(
+              '      # 结论丢弃: 审计脚本 exit 1 表示"有 finding"（正常态），与崩溃同码不可分',
+              '      - name: audit',
+              '        run: |',
+              '          powershell -File tools/audit-flywheel.ps1 -CreateIssue',
+              '          exit 0'
+          ); wantErr = 0 },
+        @{ name = '[7b] exit 0 在 if 分支里（早退）→ 静默'; lines = @(
+              '      - name: gate',
+              '        run: |',
+              '          if ($x) { exit 0 }',
+              '          gh api repos/x --jq ''.n'''
+          ); wantErr = 0 },
+        @{ name = '单命令 + 退出码透传 → 静默'; lines = @(
+              '      - name: check',
+              '        run: |',
+              '          npm run check',
+              '          exit $LASTEXITCODE'
+          ); wantErr = 0 }
+    )
+    foreach ($c in $stepCases) {
+        $ef = New-Object System.Collections.Generic.List[string]
+        Test-StepDecoupling @([pscustomobject]@{ Rel = 'fixture.yml'; Text = ($c.lines -join "`n") }) $ef
+        if ($ef.Count -eq $c.wantErr) {
+            Write-Host ("  [绿] {0}" -f $c.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望 {1} ERROR，实得 {2}" -f $c.name, $c.wantErr, $ef.Count) -ForegroundColor Red
+            foreach ($m in $ef) { Write-Host ("        - " + $m) -ForegroundColor DarkGray }
+            $bad++
+        }
+    }
+
+    # [8] 冲突标记夹具（#611 实测事故：解冲突脚本在 prune.yml 留了一行标记，而十道门禁全绿）
+    $intCases = @(
+        @{ name = '[8] <<<<<<< 起始标记 → ERROR'
+           text = "name: X`njobs:`n<<<<<<< HEAD`n  a:`n"; wantErr = $true },
+        @{ name = '[8] ======= 分隔标记 → ERROR'
+           text = "name: X`n=======`n"; wantErr = $true },
+        @{ name = '[8] >>>>>>> 结束标记（带文件名后缀）→ ERROR'
+           text = "name: X`n>>>>>>> origin/dev:.github/workflows/prune.yml`n"; wantErr = $true },
+        @{ name = '[8] 脚本里的长等号横幅不算冲突标记 → 静默'
+           text = "name: X`njobs:`n  a:`n    run: |`n      Write-Host '========== 分隔 =========='`n"; wantErr = $false },
+        @{ name = '[8] 正常文件 → 静默'
+           text = "name: X`njobs:`n  a:`n    runs-on: [self-hosted, Linux]`n"; wantErr = $false }
+    )
+    foreach ($c in $intCases) {
+        $ef8 = New-Object System.Collections.Generic.List[string]
+        Test-WorkflowFileIntegrity @([pscustomobject]@{ Rel = 'fixture.yml'; Text = $c.text }) $ef8
+        if ([bool]($ef8.Count -gt 0) -eq $c.wantErr) {
+            Write-Host ("  [绿] {0}" -f $c.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望 ERROR={1}，实得 {2}" -f $c.name, $c.wantErr, $ef8.Count) -ForegroundColor Red
+            foreach ($m in $ef8) { Write-Host ("        - " + $m) -ForegroundColor DarkGray }
+            $bad++
+        }
+    }
 
     if ($bad -gt 0) { Write-Host "阳性对照失败：$bad 项" -ForegroundColor Red; exit 1 }
     Write-Host '阳性对照通过（所有夹具如期变红，合法样例无误报）' -ForegroundColor Green
@@ -505,7 +794,7 @@ foreach ($f in (Get-ChildItem -Path $wfDir -Include '*.yml', '*.yaml' -File -Rec
     $wfFiles.Add([pscustomobject]@{ Rel = Rel $f.FullName; Text = (Read-Utf8 $f.FullName) })
 }
 
-Write-Host ("[1/3] 计费判据（{0} 个工作流）..." -f $wfFiles.Count)
+Write-Host ("[1/6] 计费判据（{0} 个工作流）..." -f $wfFiles.Count)
 
 # [1][2] + [3]（workflow 文本里也不该出现 LFS 过滤器）
 foreach ($f in $wfFiles) {
@@ -531,7 +820,7 @@ $hostedRows = @($census | Where-Object { (Get-RunnerClass $_.Runner) -eq 'hosted
 $selfCount  = @($census | Where-Object { (Get-RunnerClass $_.Runner) -eq 'self' }).Count
 
 Write-Host ''
-Write-Host '[2/3] runner 计费面（私有仓：Windows 2 倍 / Ubuntu 1 倍 / 自托管免费）'
+Write-Host '[2/6] runner 计费面（私有仓：Windows 2 倍 / Ubuntu 1 倍 / 自托管免费）'
 Write-Host ("    托管   {0} 个作业（棘轮基线 tools/cost-baseline.json）" -f $hostedRows.Count)
 foreach ($r in $hostedRows) {
     Write-Host ("      {0}:{1}  {2}" -f $r.Rel, $r.Line, $r.Runner) -ForegroundColor DarkGray
@@ -551,7 +840,7 @@ if (Test-Path $baselinePath) {
 }
 
 Write-Host ''
-Write-Host '[3/3] 工作流登记（docs/workflow.md 映射表）'
+Write-Host '[3/6] 工作流登记（docs/workflow.md 映射表）'
 Test-WorkflowRegistered $wfFiles (Read-Utf8 (Join-Path $Root 'docs\workflow.md')) $errors
 
 # [6] 工作流总数棘轮 + 同触发器检测
@@ -564,10 +853,19 @@ if (Test-Path $baselinePath) {
     } catch { }
 }
 Write-Host ''
-Write-Host '[4/4] 工作流总数与触发器重叠'
+Write-Host '[4/6] 工作流单一职责面（name 唯一 / workflow_run 引用有效性 / 总数棘轮）'
 Write-Host ("    工作流总数：{0}（基线 maxWorkflows={1}）" -f $wfFiles.Count, $maxWfBaseline)
 Test-WorkflowCountRatchet $wfFiles.Count $maxWfBaseline $errors $warns
-Test-DuplicateTriggers $wfFiles $errors
+Test-WorkflowNameUnique $wfFiles $errors
+Test-WorkflowRunReference $wfFiles $errors
+
+Write-Host ''
+Write-Host '[5/6] 步骤解耦（多命令掩盖失败 / 末行 exit 0 丢弃结论，#605）'
+Test-StepDecoupling $wfFiles $errors
+
+Write-Host ''
+Write-Host '[6/6] 工作流文件完整性（冲突标记，#611）'
+Test-WorkflowFileIntegrity $wfFiles $errors
 
 Write-Host ''
 Write-Host '=== 问题摘要 ==='

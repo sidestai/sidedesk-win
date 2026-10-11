@@ -14,7 +14,7 @@
 │                    ↓                                           │
 │ ⑥ 提交信息带 fixes #N → push → 开 Draft PR（base=dev，#579）      │
 │                    ↓                                           │
-│ ⑦ CI 门禁（ci.yml）：单测全量 / Release / 国际版构建 / 十五道门禁 │
+│ ⑦ CI 门禁（verify.yml）：单测全量 / Release / 国际版构建 / 十五道门禁 / 边车 / PR 审计 │
 │                    ↓ CI 跑完且全绿（不是 pending、不是红灯）   │
 │ ⑧ 自测+CI 绿 → Draft 转 Ready（自动合并类：CI 绿即合）         │
 │                    ↓ 打回则回 ③（原分支继续提交）              │
@@ -52,7 +52,7 @@ gh pr merge <N> --squash     # 再合并（单 issue 小 PR）
 GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delete head branches」
 一样，是 owner 一劳永逸的一次操作）。
 
-⚠️ **开分支保护前要先补一件事**：ci.yml 对纯文档 PR（`**.md` / `docs/**`）是
+⚠️ **开分支保护前要先补一件事**：验证与打包两个工作流（verify.yml / package.yml）对纯文档 PR（`**.md` / `docs/**`）是
 `paths-ignore` 跳过的，一旦"必需检查"生效，这类 PR 会因为**没有任何 check**
 而永远卡在 "Expected — Waiting for status to be reported"（各环规范表 CI 行
 早已记下这条）。两种解法，二选一：
@@ -178,12 +178,16 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传）；#574 起含收尾作业 `reclaim`（PR 转绿即回收失败 run）；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点）；#638 起含收尾作业 `auto-merge`（全绿即自动合并，infra 豁免）——分别见「绿灯即回收」「分支落点与 PR 生命周期」「自动合并（#638）」节 |
-| `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` / `tools/check-issue-template.ps1` | 本文档（issue 闭环与回收节 + 通知环 + issue 模板与标签规范节）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`）+ issue 模板校验（#582，issue-guard 作业） |
+| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | 本文档（CI 环：验证链 / 门禁清单 / PR 联动审计）+ `AGENTS.md` 常用命令——职责**只做验证**（build-test + gates）；#611 起自 ci.yml 拆出；#603 起 `run-gates.ps1` 是十五道门禁的**清单唯一出处**并逐道上报为 PR 的独立 check；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点） |
+| `.github/workflows/package.yml` | 本文档（CI 环）+ `docs/build.md` 打包节——职责**只出包**（restore/publish/zip/上传；#427 时从 build.yml 并入 ci.yml，#611 再独立成文件） |
+| `.github/workflows/reclaim.yml` / `tools/reclaim-stale-runs.ps1` | 本文档「绿灯即回收」节——职责**只回收**被取代的失败 run（#574）；#611 起改 `workflow_run` 触发（拆文件后 `needs` 跨不了工作流）；#638 起含收尾作业 auto-merge（全绿即自动合并，infra 豁免） |
+| `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节）——职责**只审计**（#103） |
+| `.github/workflows/prune.yml` | 本文档（回收规则节）——职责**只回收资源**（缓存 / artifact / 运行历史）；#582 起并入 labels 标签对账 |
+| `.github/workflows/close-issues.yml` / `tools/close-issues-on-dev-merge.ps1` | 本文档（issue 闭环与回收节）——职责**只闭环 issue**：合并进 dev 即关（#109）；#582 起并入 issue-guard 模板校验 |
+| `.github/workflows/notify.yml` | 本文档（通知环）——职责**只发通知**：dev PR 清零推企业微信验收（#140，凭据 secret `WECOM_WEBHOOK`） |
+| `.github/workflows/dep-upgrade.yml` / `tools/dep-upgrade.ps1`（依赖升级检测与滚动 PR） | 本文档（依赖升级环节）+ `.github/dependabot.yml`——职责**只做依赖升级检测与滚动 PR**（#426；#611 拆文件前并进 weekly.yml） |
+| `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / **单一职责面 [6]：总数棘轮 / name 唯一 / workflow_run 引用有效性（#611 改口径）** / **步骤解耦 [7]，#605** / **文件完整性 [8]：冲突标记（#611 实测）** / `-Api` 实际占用） |
 | `tools/rules.json` / `tools/check-rules.ps1` | 本文档的能力↔文档映射节（规范↔门禁的同一张反查表）——新立规范或新增门禁时同步登记；`check-rules.ps1` 强制双向一致（#570） |
-| `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + 依赖升级环节 + issue 模板与标签规范节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 依赖升级检测与滚动 PR（#426，deps 作业）+ 标签对账与同步（#582，labels 作业） |
-| `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
-| `tools/dep-upgrade.ps1`（依赖升级检测与滚动 PR） | 本文档（依赖升级环节）+ `.github/dependabot.yml` |
 | `.github/workflows/pr-body.yml` | 本文档（PR 正文机器维护环，#638）——`ref-sync`：commit 提及的 #N 自动补登记进正文（防「PR 正文过时」鸡生蛋红灯）；`anchor`：Dependabot PR 机器代写「关联 #N」正文锚点（#201），防 gates 误红 |
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/workflows/issue-dedup.yml` | `docs/issue-dedup.md`（issue 查重：事件层自动评论；#583） |
@@ -215,29 +219,68 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 
 > 历史教训（2026-09-20）：release.yml 从"手工 vpk"改为"tag 触发 CI 发布"后，`docs/build.md` 发布节停留在手工时代——因为当时映射表不存在，能力变更没有任何入口指向归属文档。补内容的同时必须补的就是这张表。
 
-## 工作流生命周期（新开与回收，#418/#427）
+## 工作流生命周期（新开与回收，#418/#427/#611）
 
 #372 事故（托管作业被计费拦截全部「未启动」+ 存储超配额 7 倍）暴露的不只是回收缺失，
 而是**工作流没有任何生命周期管理**：新开没有门槛（托管 runner 随手用）、存续没有登记
 （映射表漏了 build.yml / dependabot-pr-body.yml 两个存量）、废弃没有判定（repo-to-public.yml
-挂了 0 次运行直到人工盘点才发现）。#427 进一步收敛：三组同触发器工作流合并（8→5），
-并加总数棘轮 + 同触发器检测。强制点在 `tools/check-cost.ps1`（判据 [4]~[6]）。
+挂了 0 次运行直到人工盘点才发现）。#427 的收敛方向是**按触发器合并**（三组合并，8→5）+ 总数棘轮
++ 同触发器检测。强制点在 `tools/check-cost.ps1`（判据 [4]~[6]；#605 起追加 [7] 步骤解耦）。
+
+⚠️ **#611 撤销了 #427 的「同触发器即 ERROR」，改为「单一职责优先」**。理由：触发器相同是**常态**
+——验证与打包都该在 PR 与主干上跑；而一个文件里塞多个职责的代价更实（改一件事要动 500 行、
+失败归因只能靠作业名猜、一条 concurrency 锁把互不相干的作业绑在一起）。判据 [6] 现在管三件事：
+总数棘轮、**name 必须唯一**、**`workflow_run.workflows` 的每一项必须匹配某个 name**（改 name 会让
+引用**静默失效**：被引者永不触发且没有任何红灯）。**边界**：「单一职责」本身机械判不了——
+"一个 name 说清的粒度"是评审判断，不是正则能定的；门禁只兜住"引用失效"与"数量膨胀"。
+
+### 文件与职责（#611 拆分后的现状，10 个工作流）
+
+| 文件 | 单一职责 | 作业 |
+|---|---|---|
+| `verify.yml` | 验证可合并性 | `build-test` / `gates` |
+| `package.yml` | 出包（可发布性验证 + 主干产物） | `build` |
+| `reclaim.yml` | 回收被取代的失败 run | `reclaim` |
+| `audit.yml` | 周期审计（建 issue） | `audit` |
+| `prune.yml` | 周期资源回收（删缓存/artifact/历史） | `prune` |
+| `close-issues.yml` | 合并进 dev 即闭环 issue | `close-issues` |
+| `notify.yml` | dev PR 清零 → 企业微信验收通知 | `notify` |
+| `release.yml` | 发布（tag → 三环境） | `pack` |
+| `issue-dedup.yml` | issue 查重 | `dedup` |
+| `pr-body.yml` | 依赖升级 PR 正文锚点 | `anchor` |
+
+作业名保持原样（`build` / `build-test` / `gates`）——文档里「分支保护必备检查」的名字契约依赖它：
+拆文件只动**文件边界**，不动 check 名。
 
 ### 新开一个工作流的清单
 
-1. **默认自托管**：`runs-on: [self-hosted, Windows, win-ci]`——免费、不受账号计费拦截影响。
+1. **默认自托管，按三级阶梯落位（#635）**：能 Linux 用 Linux；不能 Linux 的优先 Wine；
+   实在不行才用 docker Windows。具体：
+   - 阶梯① **Linux 原生** `[self-hosted, Linux]`——零 Windows 运行时依赖（脚本 / 交叉编译 /
+     纯 API 调用），本机两台 + VPS 三台摊开；
+   - 阶梯② **Wine** `[self-hosted, Linux, wine-ci]`——必须跑 `net10.0-windows` **程序**的作业
+     （`Microsoft.WindowsDesktop.App` 运行时无 Linux 版；入口 `.github/scripts/run-wine.sh`），
+     本机两台（第二台独立 `WINEPREFIX`），两档测试作业可并行；
+   - 阶梯③ **docker Windows 兑底** `[self-hosted, Windows, win-ci]`——Wine 跑不了的
+     （`RequiresWindows` trait 类用例）；当前全仓零作业引用，节点接单前先修 #631。
    托管标签（`windows*` / `ubuntu*` / `macos*`）是**例外**：托管作业数超基线（`tools/cost-baseline.json`）
    直接 ERROR；确需新增须显式上调基线并在 PR 里附 issue 论证——diff 可见，评审能拦。
 2. **登记映射表**：`.github/workflows/<name>.yml` 的完整路径必须出现在上方「能力 ↔ 文档 映射」表
    （check-cost [5] 强制，未登记即红）。没有登记就没有回收入口。
-3. **先查同触发器**：已有工作流触发器相同时**先合并再开新**（check-cost [6] 检测，同触发器即 ERROR）。
-   工作流总数也有棘轮（`maxWorkflows`）。
-4. **产物设 `retention-days` ≤ 7**（check-cost [1]/[2]；缺省即继承仓库默认 90 天）。
-5. **低频错峰**：cron 避开整点、与其他周期工作流错开（weekly 02:23 既定）。
-6. **脚本用 Windows PowerShell 5.1**：自托管节点无 pwsh、无 bash；shell 包装模板见
-   `ci.yml` 的 `defaults.run.shell`（UTF8 读入 + Invoke-Expression，一次绕开策略与编码两层坑），
-   内联脚本保持 ASCII。
-7. **探针 / 一次性工作流用后即删**：这类最容易变成 0 运行的僵尸——探针分支也随用随清。
+3. **单一职责**（#611 取代原「先查同触发器」）：新文件必须能用**一行 `name:`** 说清它管什么；说不清
+   就说明它该被拆开而不是新开。同触发器**不再是**合并理由；但总数有棘轮（`maxWorkflows`），
+   上调须显式改基线并附 issue 论证。
+4. **`name:` 唯一**，且被 `workflow_run` 引用时**逐字对上**（check-cost [6] 两条新判据兜住；
+   `workflow_run.workflows` 匹配的是 name 而不是文件名）。
+5. **产物设 `retention-days` ≤ 7**（check-cost [1]/[2]；缺省即继承仓库默认 90 天）。
+6. **低频错峰**：cron 避开整点、与其他周期工作流错开（audit 周一 02:23、prune 周一 03:23——#611
+   拆开后特意错开一小时，免得多条运行记录一起挤自托管池）。
+7. **兑底档（阶梯③ win-ci）的脚本用 Windows PowerShell 5.1**：Windows 节点没有 pwsh；
+   shell 包装模板（UTF8 读入 + Invoke-Expression，一次绕开执行策略与编码两层坑，#372）
+   当前全仓无宿主——新开 Windows 作业时从 git 历史取（dev 的 `ci.yml` `defaults.run.shell`），
+   内联脚本保持 ASCII。**Linux 档节点有 pwsh 7**，其作业自行声明 `shell: pwsh`（或 bash），
+   不要套 5.1 模板。
+8. **探针 / 一次性工作流用后即删**：这类最容易变成 0 运行的僵尸——探针分支也随用随清。
 
 ### 回收（删）一个工作流
 
@@ -250,9 +293,44 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 **下调** `tools/cost-baseline.json`（棘轮只收紧不回弹）+ 全库 grep 路径清引用（防悬空，本仓
 `docs/` 中英文与审计脚本都要查）。
 
+⚠️ **第五件（#613 实测补上）：文件删了，GitHub 侧的条目还在。** 有运行史的工作流不会因为文件消失而消失——
+`gh api /actions/workflows`（`gh workflow list` 同源）会一直列出它。2026-10-10 实测：列表 22 条，
+而 dev 只剩 11 个文件、main 只剩 9 个（差额 = 一次性探针 + 被取代的旧工作流）。
+
+- **删条目要 admin**：`DELETE /repos/{owner}/{repo}/actions/workflows/{id}` 对 push 权限的 token
+  **一律 404**（按 id 与按文件名两种写法都是；同一个 id 的 `GET` 正常 → 不是"找不到"，是权限被 404 掩盖）。
+  即**这一步 AI 会话做不了**，得 owner 在 Actions 界面删，或给具备 admin 的 token。
+- **残留无害**（实测）：全库没有任何脚本枚举工作流列表（唯一两处按文件名的调用是
+  `reclaim-stale-runs.ps1` 的白名单解析与 `dep-upgrade.ps1` 的 dispatch），所以残留条目不影响
+  审计与回收判据。**结论：一次性探针"用后即删"只需删文件**，不必（也删不掉）去追条目。
+- **待清清单**登记在 #613（三类分区 + 各自的运行史体量）——删条目会**连同运行史**一起删，
+  保哪一段历史是 owner 的判断。
+
 **首个实例**：`repo-to-public.yml`（dev→public 开源镜像）。2026-10-07 查运行历史 0 次执行——
 public 分支 09-24 的推送是手工所为，工作流从未跑过。已随本批删除；`public` 分支保留（历史
 开源快照，去留归 owner）。
+
+### 一步一事（#605）
+
+**问题**：GitHub 判**步骤结论**只取动作**最后一条**命令的退出码。一个 `run:` 块里塞多件独立的
+事时，非最后一条失败会被后面的绿静默掩盖——同一家族还有 `run: ./foo.ps1` 被自定义 shell 吞码
+（#595/#596）。2026-10-10 全仓审计（6 个 workflow 的每个 `run:` 块）的结论：
+
+| workflow | 结论 |
+|---|---|
+| **verify.yml**（拆文件前在 ci.yml） | **1 处真哑绿（已修）**：`gates` 的「TS 边车类型检查 + 单测 + 契约漂移」四命令一步——`npm ci`/`npm run check`/`npm test` 的失败全被最后那条契约漂移的绿掩盖。已拆成四步 |
+| 其余（package / reclaim / audit / prune / close-issues / notify 等） | 一步一事（Restore / Publish / Package / 上传×3 / 判定 / SDK 断言 / 集成测试 / 契约漂移×2 / 收尾清扫…）；`build-test` 的「构建 + 单测」原名就承诺了两件事，已拆成「构建（Debug）」+「单测（--no-build）」——编译失败与测试失败可归因 |
+| close-issues / notify / release / issue-dedup / pr-body | **本来就合规**（各步一事）——别再按印象"整改"一遍 |
+
+**规范**：一个 `run:` 块 = 一件事；一组同类的检查（十道门禁、边车三查）由上一条清单拥有并由
+脚本逐条执行 + 逐条上报（见上一节）。**有意丢弃某一步的结论必须显式声明**——写
+`# 结论丢弃: <理由>`（`audit.yml` 的「飞轮健康审计」即此形态：审计脚本 `exit 1` 表示"有 finding"，
+属正常态，与崩溃同码不可分）。
+
+**机制**：判据 [7] 落在 `tools/check-cost.ps1`——它是唯一扫 `.github/workflows/**` 的门禁，
+与 [1]/[5]/[6] 共用同一份词法扫描（[7a] 多命令掩盖失败 → ERROR；[7b] 末行 `exit 0` 丢弃结论且无
+豁免标记 → ERROR）。**能力边界**：按"首 token 白名单 + 排除赋值/控制流/cmdlet"判定命令行，
+不是 PowerShell 解析器；实测对当前树**零误报**（宁可窄也不宽——误报会逼人写豁免，豁免一多判据就死了）。
 
 ## 依赖升级环（#426）
 
@@ -262,7 +340,7 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 |---|---|---|
 | 安全告警 / 自动安全修复 | **Dependabot alerts**（仓库 Settings → Code security） | 解析器与漏洞库是 GitHub 维护的，私有仓免费；自研要接 OSV 才等价 |
 | Actions 版本升级 PR | **Dependabot**（`.github/dependabot.yml` 的 `github-actions` 段） | 自研链只覆盖 nuget/npm，这条没有重叠面 |
-| nuget / npm 版本升级 PR | **自研链**（`weekly.yml` 的 `deps` 作业 → `tools/dep-upgrade.ps1`） | Dependabot 最弱的一环：只改版本号，`breaking change` 全靠人去翻 release notes |
+| nuget / npm 版本升级 PR | **自研链**（`dep-upgrade.yml` 的 `deps` 作业 → `tools/dep-upgrade.ps1`） | Dependabot 最弱的一环：只改版本号，`breaking change` 全靠人去翻 release notes |
 
 机制要点：
 
@@ -278,15 +356,15 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 - **两条外部前置**（都不是脚本能自证的，故写进文档）：
   - `DEP_PR_TOKEN`（可选，细粒度 PAT：contents + pull-requests 写）。缺它时用 `GITHUB_TOKEN`
     建 PR，而 **`GITHUB_TOKEN` 引发的事件不会新建工作流 run** → PR 上一条 check 都没有，
-    按「合并前置条件」不可合并。脚本的兜底是紧接着 dispatch 一次 `ci.yml`（`workflow_dispatch`
+    按「合并前置条件」不可合并。脚本的兜底是紧接着 dispatch 一次**验证链**（`verify.yml` + `package.yml`，`workflow_dispatch`
     不受该限制），让 check 落在同一 commit 上；PR 正文会写明这一点。配了 token 则自动触发。
   - `DEP_AI_API_KEY`（可选，配 `DEP_AI_BASE_URL` / `DEP_AI_MODEL` 两个 var）。缺它**不算失败**：
     正文降级为「版本变化表 + 各包变更记录链接」，并显式写明降级原因——不把「没生成」伪装成
     「没有破坏性变更」。
 - **生效时点**：`schedule` 只跑**默认分支**上的工作流文件，故本作业要等 dev→main 晋升后才开始
-  周期运行；在那之前手动跑：`gh workflow run weekly.yml --ref dev`（与审计同款注意）。
+  周期运行；在那之前手动跑：`gh workflow run dep-upgrade.yml --ref dev`（与审计同款注意）。
 - **判据自检**：版本比较（`1.9 < 1.10` 这类字符串比较会判反的洞）、类别判定、`dotnet`/`npm` 输出
-  解析、csproj 改写、模型降级路径由 `tools/dep-upgrade.ps1 -SelfTest` 逐条证伪，并在 ci.yml 的
+  解析、csproj 改写、模型降级路径由 `tools/dep-upgrade.ps1 -SelfTest` 逐条证伪，并在 verify.yml 的
   gates 作业里固定执行（同 `check-cost.ps1` / `close-issues-on-dev-merge.ps1` 的做法）。
 
 ## GitHub 资源生命周期（audit-flywheel.ps1 B 组，2026-09-20 补齐）
@@ -304,37 +382,43 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 | B18 | PR 正文结构：非 Draft PR 缺模板节（关联 issue / 变更说明 / 自查清单） | 即时 |
 | B20 | PR 分类完整：类型非一个 / 优先级非一个 / 无里程碑归属（与 issue 侧 B1/B15 对称，#612）；**含 Draft**——草稿不豁免分类 | 即时 |
 
-⚠️ 生效前提：weekly.yml 的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
+⚠️ 生效前提：审计与回收工作流的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
 需手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
 
 ## 绿灯即回收：PR 失败 run 的即时回收（#574）
 
-周期回收（weekly.yml）按「创建时间 > 14 天 + 始终保留最近 30 次运行」清，对**失败 run** 太慢：
+周期回收（prune.yml）按「创建时间 > 14 天 + 始终保留最近 30 次运行」清，对**失败 run** 太慢：
 PR 一旦转绿，此前的失败 run 就没有消费方了——结论被绿 run 取代、日志失去诊断价值，却继续
 占着私有仓 GitHub Free 的 500 MB 共享额度。实测（2026-10-10 盘点）：`failure` **735 条**、
 `cancelled` 140 条，多数挂在后来已经转绿的分支上。
 
-**机制**：`.github/workflows/ci.yml` 的收尾作业 `reclaim` → `tools/reclaim-stale-runs.ps1`。
-判定时刻不必另造触发器——**「三个主作业（build / build-test / gates）全 success 的那一次运行」
-本身就是「此前的失败已无价值」**（同一 PR 的绿 run 与它的旧失败 run 一一对应，写文件/定时器
-都做不到这种精确）。
+**机制**：`.github/workflows/reclaim.yml` 的 `reclaim` 作业 → `tools/reclaim-stale-runs.ps1`。
+判定时刻不必另造触发器——**「验证链全绿」本身就是「此前的失败已无价值」**（同一 PR 的绿 run 与
+它的旧失败 run 一一对应，写文件/定时器都做不到这种精确）。
+
+触发方式（#611 拆文件后的改动）：原来靠 `needs: [build, build-test, gates]` 全 success，而
+`needs` **跨不了工作流** → 改为 `workflow_run` 监听验证链两个工作流（`workflows: [验证, 打包]`，
+匹配的是 **name**），**任一完成即醒**；作业内再查两个工作流在该 `head_sha` 上的最新 run 是否都
+`success`——**后完成的那次触发**看到两个都绿才动手，先完成的那次跳过。顺序无关。
+⚠️ 因此 reclaim.yml 的 `workflows:` 必须逐字对上被引工作流的 `name:`，改 name 会**静默失效**
+（check-cost [6] 专门校验这一条）。
 
 判据（**全部**满足才删；判据集中在脚本里，`-SelfTest` 逐条阳性对照）：
 
 | 判据 | 排除什么 | 为什么 |
 |---|---|---|
 | run id ≠ 本次 run | 绿 run 自身 | 它是本机制成立的前提 |
-| `workflow_id` = 本次 run 的 | 别的工作流的 run | 只碰 CI 自己，不越界 |
+| `workflow_id` ∈ **验证链白名单**（`-WorkflowFile verify.yml,package.yml`） | 白名单外的工作流的 run | 只碰验证链，不越界（如 weekly 的回收 run、release 的发布 run）。#611 前是"= 本次 run 的工作流"——拆文件后回收**自己**在 reclaim.yml 里，不显式传白名单就会退化成"只删自己的 run"（等于不干活）或"越界删别的" |
 | 结论属失败类（`failure` / `cancelled` / `timed_out` / `startup_failure`） | `success` / `neutral` / `skipped` / 未结束 | **绿 run 是合并与审计的依据，本机制不得制造任何「洗白」**——红着合并的证据链不能被它抹掉（`cancelled` 是 `cancel-in-progress` 顶替下来的，同样无诊断价值） |
 | `created_at` 早于本次 run | 更新的 run | 可能正被重跑或人工排查 |
 | `pull_requests` 含本 PR 号 | 同名分支复用时别人的 run | 删 run 不可逆，宁可不删 |
 
-**边界（如实写清）**：只删失败 run，`success` 一律保留；`pull_request` 之外的事件（push dev/main、
-schedule）不触发；回收失败不判 PR 红——作业级 `continue-on-error`，回收是配角，节点出口抖动
-丢掉一次回收可以（下一次绿 run 还会来），但它绝不能把「PR 已绿」这个事实弄脏；PR 关闭后
-GitHub 可能清空 run 的 PR 关联字段，那类 run **跳过不删**，交周期回收兜底。本仓 artifact 只产在
-dev/main（ci.yml 的上传带 ref 判定），PR 上的 run 没有 artifact，故本机制回收的主体是**日志**。
+**边界（如实写清）**：只删失败 run，`success` 一律保留；无 PR 关联的 run（主干 push、schedule）
+不触发；回收失败不判 PR 红——作业级 `continue-on-error`，回收是配角，节点出口抖动丢掉一次回收可以
+（下一次绿 run 还会来），但它绝不能把「PR 已绿」这个事实弄脏；PR 关闭后 GitHub 可能清空 run 的
+PR 关联字段，那类 run **跳过不删**，交周期回收兜底。本仓 artifact 只产在 dev/main
+（package.yml 的上传带 ref 判定），PR 上的 run 没有 artifact，故本机制回收的主体是**日志**。
 
 **本地用法**（改判据必看）：
 
@@ -342,6 +426,48 @@ dev/main（ci.yml 的上传带 ref 判定），PR 上的 run 没有 artifact，�
 powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -SelfTest   # 判据阳性对照（每条排除理由各一例）
 powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumber <N> -CurrentRunId <run id> -DryRun   # 预演，不删
 ```
+
+## 门禁逐道上报为 PR check（#603）
+
+**问题**：十道脚本门禁原先塞在门禁作业的**一个 step** 里串行跑（拆文件前在 ci.yml），PR 的 Checks 列表
+上只留一条 `gates`。门禁一红，从列表看不出是**哪一道**，必须点进 job 日志翻 `::group::` 分区——
+门禁的原子信息被一个 step 的聚合结论吞掉了，而门禁数量只会越长越贵（八道 → 十道 → …）。代价落在
+三处：① 人要看日志定位 ② auto-fix / 审计拿到同一个粒度，无法按道归因 ③ 历史红灯无法按门禁归类做趋势。
+
+**机制**：`tools/run-gates.ps1` 收拢「清单 / 执行 / 上报」三件事：
+
+- **清单**：脚本内的 `$GateCatalog` 是十道门禁的**唯一出处**（workflow 不再硬编码脚本路径）。
+  新增门禁 = 往清单加一行；`-SelfTest` 会断言每条脚本真实存在，改名漏改清单即变红。
+- **执行**：逐道串行、`::group::` 分区、退出码每次显式归零防串味——语义与改动前的内联 step 一致，
+  只是从 workflow 搬进了脚本。
+- **上报**：逐道用 Checks API（`POST /repos/{owner}/{repo}/check-runs`）建独立 check run，
+  名为 `门禁/<短名>`，挂 `github.sha`（PR 事件下即 merge commit，与原生作业的 check 同源，
+  故与它们并列出现在同一个 PR Checks 列表里），`output.summary` 带该道门禁的尾部输出。
+  于是 `gh pr checks` 能按道归因，红在哪道一眼可见。
+
+**三条边界**（如实写清，不装作比实际更强）：
+
+1. **上报是配角**：上报失败只 `::warning::`，既不把绿门禁判红，也不掩盖红门禁——脚本退出码**只**
+   由门禁自身的退出码决定。首个上报失败即熔断（不再试余下各道，避免白等 9×6s 并刷 9 条同样告警）；
+   `-SelfTest` 覆盖结论映射、触发条件与采集面。
+2. **summary 是摘要不是证据**：只收 PowerShell 6 号信息流（`Write-Host`）的尾部输出并截尾；
+   直接写 `[Console]::WriteLine` 的输出**不进** summary（绕开了 PowerShell 流），但日志里照常可见。
+   完整输出在 job 日志——保留期由 `check-cost` 管。
+3. **权限最小 + 令牌形态**：`checks: write` 只加在 `gates` 作业级（作业级 `permissions` 是**替换**
+   而非叠加，故 `contents: read` / `pull-requests: read` 必须重列）。check run 只能由 GitHub App
+   令牌创建，用户 PAT 会得到 `403 You must authenticate via a GitHub App.`——故上报走
+   `${{ github.token }}`；本地裸跑（无 `GH_TOKEN`）自动跳过上报，不会误发 check。
+
+**本地用法**：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 跑十道（无 token 则不上报）
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1 -SelfTest # 判据阳性对照
+```
+
+> 另注（#596 同根因）：CI 的自定义 shell 模板下 `run: ./foo.ps1` 的退出码**到不了进程**
+> （实测 `rc=0`——与 #596 的 `dotnet` 同形），故 verify.yml 里调本脚本的步骤写成
+> `& ./tools/run-gates.ps1` + `exit $LASTEXITCODE`。模板级修法见 #596，本 PR 不吃这个坑。
 
 ## issue 闭环与回收（dev 流程下的 `fixes #N`，#109）
 
@@ -351,14 +477,14 @@ issue，而本仓库日常合并走 `dev`——关键字全是空转。实测（
 积下**看不见的遗留**：工作早已在 dev 里、issue 却还开着（2026-10-01 复核到的
 #185/#187/#188/#189 即此类）。
 
-**机制**：`.github/workflows/pr-merge.yml` → `tools/close-issues-on-dev-merge.ps1`。
+**机制**：`.github/workflows/close-issues.yml` → `tools/close-issues-on-dev-merge.ps1`。
 PR 合入 dev 的**那一刻**，取 PR 正文 + 全部 commit message 里的关闭关键字，对应 issue 仍
 open 时留言（写明 PR 与合并提交）并关闭。
 
 - **判据与 `check-pr.ps1` [3]/[4] 同源**：门禁放行的集合，就是自动关闭的集合——认
   `fixes/closes/resolves #N`，不认「关联 #N」（关联是引用，不是修复承诺）。
 - **唯一例外**：PR 未合并（被放弃而关闭）时不关任何 issue——**关闭 ≠ 合并**。
-- **判据只写一份**：脚本的 `-SelfTest`（10 个固定用例、不联网）由 ci.yml 的 gates 作业每次
+- **判据只写一份**：脚本的 `-SelfTest`（10 个固定用例、不联网）由 verify.yml 的 gates 作业每次
   执行。这条正则是"写坏看不出来"的一类——少一个字符的表现恰好是"今天没有要关的 issue"。
 - **gh 调用带重试**（#484，2026-10-08 批 5 连红）：出口对 api.github.com 的秒级抖动
   （EOF / TLS 握手断开）由 `tools/gh-invoke.ps1` 统一吸收——3 次退避重试，且调用期局部
@@ -383,7 +509,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
   删除零风险——commit 已在 dev。
 - **工作树**：`git worktree list` 里指向已合并分支的用 `git worktree remove` 移除（先
   `git worktree prune` 清登记）；删目录前先确认里面没有未提交内容。
-- **Actions 资源**：`.github/workflows/weekly.yml` 每周一回收缓存、运行历史、artifact
+- **Actions 资源**：`.github/workflows/prune.yml` 每周一回收缓存、运行历史、artifact
   三类。此前只回收前两类，artifact 无人回收——2026-10-07 盘点时积压 3.64 GB（额度 500 MB），
   并撞上账号计费拦截（#372）。改任何 `retention-days` 或 `upload-artifact` 都要回到本表登记。
 - **孤儿分支**（无 PR 挂靠）：审计 B8 列出，确认为废弃后再删。
@@ -434,9 +560,9 @@ open 时留言（写明 PR 与合并提交）并关闭。
 4. 下个批次要改进什么？（创建改进 issue）
 ```
 
-自动化：周期审计（weekly.yml）检测到完结里程碑无回顾 issue → 自动创建。
+自动化：周期审计（audit.yml）检测到完结里程碑无回顾 issue → 自动创建。
 
-### 周期审计覆盖（weekly.yml → audit-flywheel.ps1，每周一 02:23 UTC；发现缺口自动转 P2 issue）
+### 周期审计覆盖（audit.yml → audit-flywheel.ps1，每周一 02:23 UTC；发现缺口自动转 P2 issue）
 
 - 磁盘一致性（复用 registry / i18n 门禁）+ GitHub 内容健康（issue 里程碑与标签、里程碑回顾、PR 年龄、Environments）
 - **PR CI 红灯检测**：open PR 存在失败/未完成 check → finding（[FLY-6] 教训：#53/#55 红灯 9 小时无感知——门禁全部正常，断的是"红灯 → 注意力"的信号链）
@@ -716,10 +842,10 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 issue-close-on-dev-merge.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，B18 判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 十五道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/ci.yml`（README 徽章） |
+| CI | 验证与打包拆成两个工作流（#611 单一职责）：`verify.yml` 跑下面这些 + `package.yml` 出包；十五道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern）——由 `tools/run-gates.ps1` 统一执行**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603，见「门禁逐道上报为 PR check」节）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/verify.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
-| 依赖 | nuget/npm 版本升级走自研链（`weekly.yml` 的 deps 作业 → `tools/dep-upgrade.ps1`，滚动 PR + 变更说明，判据由 `-SelfTest` 兜底）；安全告警与 Actions 版本仍归 Dependabot。详见「依赖升级环（#426）」节 | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
+| 依赖 | nuget/npm 版本升级走自研链（`dep-upgrade.yml` 的 deps 作业 → `tools/dep-upgrade.ps1`，滚动 PR + 变更说明，判据由 `-SelfTest` 兜底）；安全告警与 Actions 版本仍归 Dependabot。详见「依赖升级环（#426）」节 | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
 
 ## 功能接线闭环（新功能必须有消费方，#459）
@@ -787,6 +913,7 @@ CI 红的时候，默认动作是「重跑一下看看」。这条规范要对�
 dotnet test SideDesk.slnx -c Debug
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 十道门禁一键跑（清单唯一出处；本地无 GH_TOKEN 则不上报 PR check）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过（ERROR/WARN 零容忍）
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（八段双向孤儿检测，2026-10-02 起含 UI 层与 ADR 索引）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）

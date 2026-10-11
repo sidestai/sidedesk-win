@@ -8,17 +8,17 @@
 4. **Tests land with the code** in `tests/` (new logic must ship tests; pure functions preferred).
 5. **Docs updated with the code** (behavior changes sync the corresponding `docs/` page).
 6. **Commit message carries `fixes #N`** → push → open a **Draft PR** (`base=dev`, #579).
-7. **CI gates** (ci.yml): full unit tests / Release / international build / the fifteen script gates.
+7. **CI gates** (verify.yml): full unit tests / Release / international build / the fifteen script gates.
 8. Self-check + CI green → flip the Draft to **Ready for review** (auto-merge class: green is the trigger, see "Auto-merge (#638)" below) — a rejection means rework: back to step 3 on the same branch, commit again, push again.
 9. **Merge = machine for the auto-merge class; the repo owner's confirmation for everything else** → issue closes automatically → next issue. (Precondition: CI has finished and is all green.)
 
 ## Auto-merge (#638): machine finishing for green PRs
 
-For PRs **inside the criteria**, the merge step itself is executed by machine: ci.yml's `auto-merge`
+For PRs **inside the criteria**, the merge step itself is executed by machine: reclaim.yml's `auto-merge`
 finishing job re-checks every criterion on the run where all three main jobs succeeded (same
 "green run is the decision moment" philosophy as `reclaim`), and when all pass runs
-`gh pr merge --squash --delete-branch` — the merge itself triggers pr-merge.yml (issue closing +
-notification), and branch deletion happens in the same step. **This is an explicit amendment to
+`gh pr merge --squash --delete-branch` — the merge itself triggers close-issues.yml (issue closing) + notify.yml
+(notification), and branch deletion happens in the same step. **This is an explicit amendment to
 "merge = the repo owner's final confirmation"**: for in-criteria PRs, CI is the review, and the human
 gate moves to **post-merge review** — problems surface via revert PRs; `Request changes` is still a
 hard block (it is one of the criteria), while `Approve` is no longer a precondition.
@@ -70,7 +70,7 @@ but the merge didn't wait for it.
 Rules written in docs rely on self-discipline; branch protection is GitHub refusing the merge — use both together
 (like "Automatically delete head branches", this is a one-time, set-and-forget owner action).
 
-⚠️ **One thing to fix before enabling branch protection**: ci.yml skips pure-documentation PRs
+⚠️ **One thing to fix before enabling branch protection**: the verification and packaging workflows (`verify.yml` / `package.yml`) skip pure-documentation PRs
 (`**.md` / `docs/**`) via `paths-ignore`. Once "required checks" take effect, such PRs would be stuck forever at
 "Expected — Waiting for status to be reported" because they have **no checks at all** (the per-ring standards table's CI row
 already records this). Two fixes, pick one:
@@ -169,8 +169,8 @@ When you change a capability in the left column, you **must** sync the doc on th
 | `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
 | `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
-| `tools/check-cost.ps1` / `tools/cost-baseline.json` | This document (CI ring + workflow lifecycle section) — single source of billing-surface criteria (artifact retention / Git LFS / hosted-job ratchet / workflow registration / `-Api` actual usage) |
-| `tools/dep-upgrade.ps1` (dependency detection & rolling upgrade PR) | This document (dependency upgrade ring) + `.github/dependabot.yml` |
+| `.github/workflows/dep-upgrade.yml` / `tools/dep-upgrade.ps1` (dependency detection & rolling upgrade PR) | This document (dependency upgrade ring) + `.github/dependabot.yml` — sole responsibility **dependency detection & rolling PR** (#426; merged into weekly.yml before the #611 split) |
+| `tools/check-cost.ps1` / `tools/cost-baseline.json` | This document (CI ring + workflow lifecycle section) — single source of billing-surface criteria (artifact retention / Git LFS / hosted-job ratchet / workflow registration / **single-responsibility surface [6]: total-count ratchet / unique `name` / `workflow_run` reference validity (#611)** / **step decoupling [7], #605** / **file integrity [8]: conflict markers (#611, found the hard way)** / `-Api` actual usage) |
 | `.github/workflows/notify-pr-clear.yml` | This table (notification ring) — pushes a WeCom acceptance notification when dev PRs hit zero; credentials in secret `WECOM_WEBHOOK` |
 | `.github/workflows/issue-close-on-dev-merge.yml` / `tools/close-issues-on-dev-merge.ps1` | This document (issue close-loop & recycling section) — merging into dev closes the loop; closes the #109 gap |
 | `.github/dependabot.yml` | This document (dependencies ring) |
@@ -201,16 +201,41 @@ When you change a capability in the left column, you **must** sync the doc on th
 
 ## Workflow lifecycle (opening & recycling, #418)
 
-The #372 incident (billing interdiction froze every hosted job as "not started" + storage overshot quota 7×) exposed more than missing recycling — it exposed **no workflow lifecycle management at all**: opening had no gate (hosted runners used casually), active workflows weren't registered (the mapping table was missing build.yml / dependabot-pr-body.yml), and deprecated workflows had no determination criteria (repo-to-public.yml sat at 0 runs until a manual audit found it). This section is the mechanism-layer fix; the enforcement points live in `tools/check-cost.ps1` (the tenth gate, criteria [4]/[5]).
+The #372 incident (billing interdiction froze every hosted job as "not started" + storage overshot quota 7×) exposed more than missing recycling — it exposed **no workflow lifecycle management at all**: opening had no gate (hosted runners used casually), active workflows weren't registered (the mapping table was missing build.yml / dependabot-pr-body.yml), and deprecated workflows had no determination criteria (repo-to-public.yml sat at 0 runs until a manual audit found it). #427's direction was **merging by trigger** (three groups merged, 8→5) plus a total-count ratchet and same-trigger detection; the enforcement points live in `tools/check-cost.ps1` (criteria [4]–[6], plus [7] step decoupling since #605).
+
+⚠️ **#611 revoked #427's "same trigger = ERROR" in favour of single responsibility.** Rationale: identical triggers are the **norm** — verification and packaging both belong on PRs and on the trunk — whereas putting several responsibilities in one file costs more in practice (changing one thing means touching a 500-line file, failure attribution is guesswork by job name, and one concurrency lock welds unrelated jobs together). Criterion [6] now covers three things: the total-count ratchet, **`name:` must be unique**, and **every entry of `workflow_run.workflows` must match some `name:`** (renaming silently breaks the reference — the referenced workflow never triggers and nothing turns red). **Boundary**: "single responsibility" itself cannot be checked mechanically — the granularity that one `name:` can express is a review judgement, not a regex; the gate only catches broken references and count inflation.
+
+### Files and responsibilities (after the #611 split, 10 workflows)
+
+| File | Single responsibility | Jobs |
+|---|---|---|
+| `verify.yml` | Verify mergeability | `build-test` / `gates` |
+| `package.yml` | Produce the package (publishability check + trunk artifact) | `build` |
+| `reclaim.yml` | Reclaim superseded failed runs | `reclaim` |
+| `audit.yml` | Periodic audit (files issues) | `audit` |
+| `prune.yml` | Periodic resource reclamation (caches/artifacts/history) | `prune` |
+| `close-issues.yml` | Close issues on merge into dev | `close-issues` |
+| `notify.yml` | dev PRs hit zero → WeCom acceptance notice | `notify` |
+| `release.yml` | Release (tag → three environments) | `pack` |
+| `issue-dedup.yml` | Issue dedup | `dedup` |
+| `pr-body.yml` | Dependency-PR body anchor | `anchor` |
+
+Job names are unchanged (`build` / `build-test` / `gates`) — the doc's "required checks" name contract depends on them: the split moves **file boundaries**, not check names.
 
 ### Checklist for opening a new workflow
 
-1. **Self-hosted by default**: `runs-on: [self-hosted, Windows, win-ci]` — free, unaffected by account billing interdiction. Hosted labels (`windows*` / `ubuntu*` / `macos*`) are the **exception**: hosted job count exceeding the baseline (`tools/cost-baseline.json`) is a hard ERROR; genuinely needing one requires an explicit baseline bump justified by an issue in the PR — visible in the diff, so review can catch it.
+1. **Self-hosted by default, placed by the three-tier ladder (#635)**: use Linux wherever it works; prefer Wine when it must run Windows binaries; fall back to docker Windows only as a last resort. Concretely:
+   - Tier ① **native Linux** `[self-hosted, Linux]` — zero Windows-runtime dependency (scripts / cross-compilation / pure API calls); spreads across the two local boxes + the VPS;
+   - Tier ② **Wine** `[self-hosted, Linux, wine-ci]` — jobs that must run `net10.0-windows` **programs** (`Microsoft.WindowsDesktop.App` has no Linux build; entry point `.github/scripts/run-wine.sh`); two local boxes (the second with its own `WINEPREFIX`), so the two test jobs can run in parallel;
+   - Tier ③ **docker Windows fallback** `[self-hosted, Windows, win-ci]` — what Wine cannot run (`RequiresWindows`-trait cases); currently **zero** jobs reference it, and the node needs #631 fixed before taking orders.
+   Hosted labels (`windows*` / `ubuntu*` / `macos*`) are the **exception**: hosted job count exceeding the baseline (`tools/cost-baseline.json`) is a hard ERROR; genuinely needing one requires an explicit baseline bump justified by an issue in the PR — visible in the diff, so review can catch it.
 2. **Register in the mapping table**: the full path `.github/workflows/<name>.yml` must appear in the "Capability ↔ documentation mapping" table above (check-cost [5] enforces; unregistered = red). No registration = no recycling entry point.
-3. **Artifacts must set `retention-days` ≤ 7** (check-cost [1]/[2]; omitting it inherits the repo default of 90 days).
-4. **Low-frequency and off-peak**: cron jobs avoid the top of the hour and stay offset from other periodic workflows (audit 02:23 / maintenance 03:17 are the established ones).
-5. **Scripts use Windows PowerShell 5.1**: self-hosted nodes have no pwsh, no bash; the shell wrapper template is in `build.yml`'s `defaults.run.shell` (UTF8 read-in + Invoke-Expression, bypassing both policy and encoding pitfalls in one go); inline scripts stay ASCII.
-6. **Probe / one-shot workflows are deleted after use**: these are the likeliest to become 0-run zombies — probe branches are also cleaned up as you go.
+3. **Single responsibility** (#611 replaces the old "check for same triggers first"): a new file must be describable in **one `name:` line**; if it cannot be, it should be split rather than opened. Same triggers are **no longer** a merge reason, but the total count has a ratchet (`maxWorkflows`) — raising it requires an explicit baseline edit justified by an issue.
+4. **`name:` unique**, and matched **verbatim** wherever `workflow_run` references it (check-cost [6] enforces both; `workflow_run.workflows` matches the *name*, not the file name).
+5. **Artifacts must set `retention-days` ≤ 7** (check-cost [1]/[2]; omitting it inherits the repo default of 90 days).
+6. **Low-frequency and off-peak**: cron jobs avoid the top of the hour and stay offset from other periodic workflows (audit Mon 02:23, prune Mon 03:23 — #611 deliberately staggered them by an hour so two run records do not crowd the self-hosted pool together).
+7. **Fallback-tier (③ win-ci) scripts use Windows PowerShell 5.1**: the Windows node has no pwsh; the shell wrapper template (UTF8 read-in + Invoke-Expression, bypassing both policy and encoding pitfalls at once, #372) currently has no host file in the repo — when opening a new Windows job, take it from git history (dev's `ci.yml` `defaults.run.shell`); inline scripts stay ASCII. **Linux-tier nodes do have pwsh 7** — their jobs declare `shell: pwsh` (or bash) themselves and must not inherit the 5.1 template.
+8. **Probe / one-shot workflows are deleted after use**: these are the likeliest to become 0-run zombies — probe branches are also cleaned up as you go.
 
 ### Recycling (deleting) a workflow
 
@@ -221,8 +246,40 @@ Evidence for "no longer needed" (periodic audit + manual cross-check — either 
 
 Four-part cleanup: delete `.github/workflows/<name>.yml` + delete the mapping-table row + **lower** `tools/cost-baseline.json` if it ran hosted jobs (the ratchet only tightens, never rebounds) + grep the whole repo for dangling path references (check both Chinese and English `docs/`, plus audit scripts).
 
+⚠️ **The fifth part (added after the #613 audit): deleting the file does not delete GitHub's workflow entry.** A workflow with run history never disappears just because its file is gone — `gh api /actions/workflows` (same source as `gh workflow list`) keeps listing it. Measured 2026-10-10: 22 entries listed while dev held only 11 files and main only 9 (the difference = one-shot probes + superseded old workflows).
+
+- **Deleting an entry needs admin**: `DELETE /repos/{owner}/{repo}/actions/workflows/{id}` returns **404 for a push-permission token** — by id *and* by file name — while `GET` on the same id works fine (so it is not "not found"; the permission failure is masked as a 404). That is, **an AI session cannot do this step**; the owner must delete it in the Actions UI or supply an admin token.
+- **The residue is harmless** (measured): no script in the repo enumerates the workflow list (the only two by-file-name calls are `reclaim-stale-runs.ps1`'s allowlist resolution and `dep-upgrade.ps1`'s dispatch), so leftover entries affect no audit or reclamation criterion. **Conclusion: "delete after use" for one-shot probes means deleting the file only** — chasing the entry is neither required nor possible.
+- The outstanding list is recorded in #613 (three classes, each with its run-history weight) — deleting an entry **also deletes its run history**, so which history to keep is the owner's call.
+
 **First case**: `repo-to-public.yml` (dev→public open-source mirror). A run-history check on 2026-10-07 showed 0 executions — the 09-24 push to the public branch was manual; the workflow never ran. Deleted in this batch; the `public` branch is retained (historical open-source snapshot; disposal is the owner's call).
 
+### One step, one job (#605)
+
+**Problem**: GitHub decides a **step's** conclusion from the exit code of the **last** action in it. When a
+`run:` block bundles several independent things, a failure of any non-final one is silently masked by a
+later green — the same family as `run: ./foo.ps1` having its exit code eaten by the custom shell
+(#595/#596). Audit of the whole repo (every `run:` block of all six workflows, 2026-10-10):
+
+| workflow | verdict |
+|---|---|
+| **verify.yml** (in ci.yml before the split) | **one real silent-green (fixed)**: `gates`'s "TS sidecar type check + unit tests + contract drift" was four commands in one step — failures of `npm ci` / `npm run check` / `npm test` were all masked by the final contract-drift green. Now four steps |
+| the rest (package / reclaim / audit / prune / close-issues / notify …) | one job per step (Restore / Publish / Package / upload×3 / verdict / SDK assert / integration tests / contract drift×2 / cleanup…); `build-test`'s "build + unit tests" promised two things in its own name — now "build (Debug)" + "unit tests (--no-build)", so compile failures and test failures are attributable |
+| close-issues / notify / release / issue-dedup / pr-body | **already compliant** (one concern per step) — do not "remediate" them again from memory |
+
+**Norm**: one `run:` block = one job; a homogeneous *set* of checks (the ten gates, the sidecar's three)
+is owned by a catalog and executed + reported item by item by a script (see the previous section).
+**Deliberately discarding a step's conclusion must be declared** — write `# 结论丢弃: <reason>`
+(`audit.yml`'s "flywheel health audit" is that shape: the audit script's `exit 1` means "there are
+findings", which is a normal state, and it is indistinguishable from a crash by exit code alone).
+
+**Mechanism**: criterion [7] lives in `tools/check-cost.ps1` — the only gate whose scan surface covers
+`.github/workflows/**`, sharing the same lexical scan as [1]/[5]/[6] ([7a] a non-final command with no
+exit-code check → ERROR; [7b] a trailing `exit 0` discarding the conclusion without an exemption marker →
+ERROR). **Boundary**: "which line is a command" is decided by a first-token whitelist plus exclusions for
+assignments / control flow / cmdlets — not a PowerShell parser; measured **zero false positives** on the
+current tree (better narrow than wide: false positives force people to write exemptions, and once
+exemptions pile up the criterion is dead).
 ## Dependency upgrade ring (#426)
 
 Dependabot does three jobs whose substitutability differs; the conclusion is to **complement, not replace**:
@@ -231,7 +288,7 @@ Dependabot does three jobs whose substitutability differs; the conclusion is to 
 |---|---|---|
 | Security alerts / automatic security fixes | **Dependabot alerts** (repo Settings → Code security) | parser and vulnerability DB are maintained by GitHub and free for private repos; a self-built chain would have to wire OSV to be equivalent |
 | GitHub Actions version-update PRs | **Dependabot** (the `github-actions` entry in `.github/dependabot.yml`) | the self-built chain covers only nuget/npm — zero overlap |
-| nuget / npm version-update PRs | **self-built chain** (`weekly.yml`'s `deps` job → `tools/dep-upgrade.ps1`) | Dependabot's weakest spot: it only bumps the version number and leaves breaking changes to the reader |
+| nuget / npm version-update PRs | **self-built chain** (`dep-upgrade.yml`'s `deps` job → `tools/dep-upgrade.ps1`) | Dependabot's weakest spot: it only bumps the version number and leaves breaking changes to the reader |
 
 Mechanism notes:
 
@@ -239,10 +296,10 @@ Mechanism notes:
 - **Coverage matches the previous config entry by entry**: nuget still covers `src/SideDesk` / `plugins/SystemCleaner` / `tests/SideDesk.Tests`; the npm side (`gateway`) is newly added here (Dependabot never covered it). The three nuget entries in `dependabot.yml` now set `open-pull-requests-limit: 0` so the same job never opens two PRs.
 - **Incomplete detection produces no PR** (not "best effort"): `dotnet list package --outdated` **returns valid JSON with exit code 0 even when restore fails**, carrying `problems[].level=error`. Reading `topLevelPackages` directly turns "detection failed" into "nothing to update". The script reads `problems` explicitly and aborts naming the affected projects — a partial list is more dangerous than no list, because it reads as "that's all there was".
 - **Two external prerequisites** (neither self-evident to the script, hence documented):
-  - `DEP_PR_TOKEN` (optional; fine-grained PAT with contents + pull-requests write). Without it the PR is created with `GITHUB_TOKEN`, and **events caused by `GITHUB_TOKEN` do not start new workflow runs** — the PR would carry no checks at all, which the pre-merge condition forbids. The fallback is to immediately dispatch `ci.yml` once (`workflow_dispatch` is exempt from that limitation) so checks land on the same commit; the PR body states this. With the token, CI triggers normally.
+  - `DEP_PR_TOKEN` (optional; fine-grained PAT with contents + pull-requests write). Without it the PR is created with `GITHUB_TOKEN`, and **events caused by `GITHUB_TOKEN` do not start new workflow runs** — the PR would carry no checks at all, which the pre-merge condition forbids. The fallback is to immediately dispatch the **verification chain** (`verify.yml` + `package.yml`) (`workflow_dispatch` is exempt from that limitation) so checks land on the same commit; the PR body states this. With the token, CI triggers normally.
   - `DEP_AI_API_KEY` (optional; with the `DEP_AI_BASE_URL` / `DEP_AI_MODEL` vars). Missing it **is not a failure**: the body degrades to a version-delta table plus per-package changelog links, and says so explicitly — "not generated" is never disguised as "no breaking changes".
-- **Effective from**: `schedule` only runs the workflow file on the default branch, so this job starts running periodically only after dev→main promotion. Until then run it manually: `gh workflow run weekly.yml --ref dev`.
-- **Criteria self-check**: version comparison (the `1.9 < 1.10` trap that string comparison gets backwards), category classification, `dotnet`/`npm` output parsing, csproj rewriting and the model-degradation path are each falsified by `tools/dep-upgrade.ps1 -SelfTest`, which runs in ci.yml's `gates` job (same practice as `check-cost.ps1` / `close-issues-on-dev-merge.ps1`).
+- **Effective from**: `schedule` only runs the workflow file on the default branch, so this job starts running periodically only after dev→main promotion. Until then run it manually: `gh workflow run dep-upgrade.yml --ref dev`.
+- **Criteria self-check**: version comparison (the `1.9 < 1.10` trap that string comparison gets backwards), category classification, `dotnet`/`npm` output parsing, csproj rewriting and the model-degradation path are each falsified by `tools/dep-upgrade.ps1 -SelfTest`, which runs in verify.yml's `gates` job (same practice as `check-cost.ps1` / `close-issues-on-dev-merge.ps1`).
 
 ## GitHub resource lifecycle (audit-flywheel.ps1 group B, completed 2026-09-20)
 
@@ -265,17 +322,25 @@ The audit tool itself must be injection-tested (two past silent failures: a wron
 
 ## Green-light reclamation: immediate recycling of a PR's failed runs (#574)
 
-Periodic reclamation (weekly.yml) clears by "created > 14 days ago, always keeping the last 30 runs",
+Periodic reclamation (prune.yml) clears by "created > 14 days ago, always keeping the last 30 runs",
 which is far too slow for **failed** runs: once a PR turns green, its earlier failed runs have no
 consumer left — their conclusion is superseded by the green run and their logs have lost their
 diagnostic value — yet they keep occupying the 500 MB shared storage quota of a private GitHub Free
 repo. Measured 2026-10-10: **735 `failure` runs** and 140 `cancelled` runs, most of them on branches
 that later went green.
 
-**Mechanism**: the finishing job `reclaim` in `.github/workflows/ci.yml` → `tools/reclaim-stale-runs.ps1`.
-No extra trigger is needed — **"the run in which all three main jobs (build / build-test / gates) succeed"
-is itself the moment at which the earlier failures became worthless** (a PR's green run maps one-to-one
-onto its old failed runs; neither a file-based nor a timer-based trigger can be that precise).
+**Mechanism**: the `reclaim` job in `.github/workflows/reclaim.yml` → `tools/reclaim-stale-runs.ps1`.
+No extra trigger is needed — **"the whole verification chain is green" is itself the moment at which the
+earlier failures became worthless** (a PR's green run maps one-to-one onto its old failed runs; neither a
+file-based nor a timer-based trigger can be that precise).
+
+Triggering (changed by the #611 file split): it used to be `needs: [build, build-test, gates]` all
+success, but `needs` **cannot cross workflows** — so it now listens with `workflow_run` on both
+verification-chain workflows (`workflows: [验证, 打包]`, matched by **name**) and wakes on **either**
+completion; the job then checks whether both workflows' latest runs for that `head_sha` are `success` —
+**whichever triggered last** sees both green and acts, the earlier one skips. Order does not matter.
+⚠️ Hence reclaim.yml's `workflows:` must match the referenced workflows' `name:` verbatim; renaming them
+fails **silently** (criterion [6] in check-cost exists precisely to catch that).
 
 Criteria (**all** must hold before anything is deleted; they live in the script, each one asserted by
 `-SelfTest`):
@@ -283,7 +348,7 @@ Criteria (**all** must hold before anything is deleted; they live in the script,
 | Criterion | Excluded by it | Why |
 |---|---|---|
 | run id ≠ this run | the green run itself | it is what makes the mechanism valid |
-| `workflow_id` = this run's | runs of other workflows | stay inside CI, no trespassing |
+| `workflow_id` ∈ the **verification-chain allowlist** (`-WorkflowFile verify.yml,package.yml`) | runs of workflows outside the allowlist | stay inside the verification chain (e.g. weekly's recycling run, a release run). Before #611 this was "= this run's workflow" — after the split reclaim **itself** lives in reclaim.yml, so without an explicit allowlist it would degrade into "delete only my own runs" (i.e. do nothing) or "trespass into others" |
 | conclusion is a failure kind (`failure` / `cancelled` / `timed_out` / `startup_failure`) | `success` / `neutral` / `skipped` / unfinished | **green runs are the basis for merging and auditing; this mechanism must never launder anything** — the evidence chain behind a red-then-merged PR must not be erased (`cancelled` comes from `cancel-in-progress` supersession and is equally worthless for diagnosis) |
 | `created_at` earlier than this run | newer runs | they may be under re-run or manual investigation |
 | `pull_requests` contains this PR number | another PR's runs when a branch name is reused | deleting a run is irreversible — when in doubt, do not delete |
@@ -294,7 +359,7 @@ never turns the PR red — job-level `continue-on-error`, since reclamation is a
 losing one reclamation to a node's egress flakiness is fine (the next green run will come), but it must
 never dirty the fact that "the PR is green"; after a PR closes, GitHub may clear a run's PR association
 field — such runs are **skipped**, leaving them to periodic reclamation. In this repo artifacts are
-produced only on dev/main (ci.yml's upload step is ref-gated), so PR runs carry no artifacts and what
+produced only on dev/main (package.yml's upload step is ref-gated), so PR runs carry no artifacts and what
 this mechanism reclaims is mostly **logs**.
 
 **Local usage** (read this before touching the criteria):
@@ -303,6 +368,57 @@ this mechanism reclaims is mostly **logs**.
 powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -SelfTest   # criteria self-test (one case per exclusion reason)
 powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumber <N> -CurrentRunId <run id> -DryRun   # dry run, deletes nothing
 ```
+
+## Per-gate check reporting on the PR (#603)
+
+**Problem**: the ten script gates used to run serially inside **a single step** of the `gates` job in
+the gate job, so a PR's Checks list held just one entry — `gates`. When a gate went red you could not tell
+**which one** from the list; you had to open the job log and read the `::group::` sections. The atomic
+information of ten gates was swallowed by one step's aggregate conclusion, and the gate count only ever
+grows (eight → ten → …). Three costs: (1) humans dig through logs; (2) auto-fix / audits get the same
+coarse granularity and cannot attribute per gate; (3) historical reds cannot be trended by gate.
+
+**Mechanism**: `tools/run-gates.ps1` owns all three concerns — catalog, execution, reporting:
+
+- **Catalog**: `$GateCatalog` inside the script is the **single source** for the ten gates (the workflow no
+  longer hardcodes script paths). Adding a gate = one line in the catalog; `-SelfTest` asserts every
+  listed script actually exists, so a rename that misses the catalog turns red.
+- **Execution**: serial, `::group::` sections, exit code explicitly zeroed before each gate — identical
+  semantics to the inline step it replaced, only moved from the workflow into a script.
+- **Reporting**: each gate's conclusion is published through the Checks API
+  (`POST /repos/{owner}/{repo}/check-runs`) as its own check run named `门禁/<short name>`, attached to
+  `github.sha` (on `pull_request` events that is the merge commit — the same commit native job checks
+  attach to, so they sit side by side in one PR Checks list), with the gate's output tail in
+  `output.summary`. `gh pr checks` can therefore attribute per gate, and a red one is visible at a glance.
+
+**Three boundaries** (stated honestly, not exaggerated):
+
+1. **Reporting is a supporting actor**: a failed report only emits `::warning::` — it never turns a green
+   gate red, nor masks a red gate. The script's exit code is decided **solely** by the gates themselves.
+   The first failed report trips a circuit breaker (the remaining gates are not attempted, avoiding
+   9×6s of dead waiting and 9 identical warnings). `-SelfTest` covers the conclusion mapping, the
+   reporting precondition and the output-capture surface.
+2. **The summary is a digest, not evidence**: it collects the tail of what the gate wrote through
+   PowerShell's information stream 6 (`Write-Host`) and truncates it. Output written straight to
+   `[Console]::WriteLine` bypasses the PowerShell streams and does **not** reach the summary (it is still
+   in the log). The job log is the authority; its retention is governed by `check-cost`.
+3. **Least privilege + token shape**: `checks: write` is granted only at the `gates` job level (job-level
+   `permissions` **replaces** rather than adds, so `contents: read` / `pull-requests: read` must be
+   restated). Check runs can only be created by a GitHub App token — a user PAT gets
+   `403 You must authenticate via a GitHub App.` — hence reporting uses `${{ github.token }}`; a bare
+   local run (no `GH_TOKEN`) skips reporting, so it can never post stray checks.
+
+**Local usage**:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # run all ten (no token = no reporting)
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1 -SelfTest # criteria self-test
+```
+
+> Side note (same root cause as #596): under CI's custom shell template, `run: ./foo.ps1` does **not**
+> propagate the script's exit code — measured `rc=0`, the same shape as #596's `dotnet` case — so the
+> steps that call this script are written as `& ./tools/run-gates.ps1` followed by
+> `exit $LASTEXITCODE`. The template-level fix belongs to #596; this PR simply does not step on the trap.
 
 ## Issue close-loop & recycling (`fixes #N` under the dev flow, #109)
 
@@ -318,7 +434,7 @@ gets a comment (naming the PR and merge commit) and is closed.
 - **Same criteria as `check-pr.ps1` [3]/[4]**: the set the gate lets through is the set that auto-closes — it honors
   `fixes/closes/resolves #N`, not 「关联 #N」 ("related to" is a reference, not a fix promise).
 - **Single exception**: a PR that closes without merging (abandoned) closes no issues — **closing ≠ merging**.
-- **The criteria live in exactly one place**: the script's `-SelfTest` (10 fixed cases, offline) runs on every gates job in ci.yml.
+- **The criteria live in exactly one place**: the script's `-SelfTest` (10 fixed cases, offline) runs on every gates job in verify.yml.
   This regex is of the "silently broken" kind — a missing character looks exactly like "nothing to close today".
 
 ### Four states: where does the backlog actually live
@@ -713,10 +829,10 @@ clarity, not as a pretend gate.
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **classified exactly like issues** (one type + exactly one priority + a batch/pool milestone — **Drafts are not exempt**, see "What a PR carries"); **all three body sections present (linked issue / change note / self-check list — judged by B18)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | Fifteen script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
+| CI | Verification and packaging are two workflows (#611, single responsibility): `verify.yml` runs the following, `package.yml` produces the package; fifteen script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern) — run by `tools/run-gates.ps1`, which also **reports each gate as its own PR check** (`门禁/<short name>`, #603, see the per-gate check reporting section) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/verify.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
-| Dependencies | nuget/npm version upgrades go through the self-built chain (`weekly.yml`'s `deps` job → `tools/dep-upgrade.ps1`: rolling PR + change notes, criteria covered by `-SelfTest`); security alerts and Actions updates stay with Dependabot. See the "Dependency upgrade ring (#426)" section | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
+| Dependencies | nuget/npm version upgrades go through the self-built chain (`dep-upgrade.yml`'s `deps` job → `tools/dep-upgrade.ps1`: rolling PR + change notes, criteria covered by `-SelfTest`); security alerts and Actions updates stay with Dependabot. See the "Dependency upgrade ring (#426)" section | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | Contributing | The PR UI auto-shows contribution guidance | `CONTRIBUTING.md` |
 
 ## Handling CI failures: attribute and file, don't just rerun (ruled 2026-10-10, #576)
@@ -771,6 +887,7 @@ Relation to auto-fix: auto-fix handles "wake the session when CI goes red"; this
 dotnet test SideDesk.slnx -c Debug
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # all ten gates in one shot (single source of the catalog; no GH_TOKEN locally = no PR check reporting)
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 to pass (zero tolerance for ERROR/WARN)
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 to pass (eight-segment bidirectional orphan detection; UI layer & ADR index included since 2026-10-02)
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 to pass (UI visuals: theme-key symmetry + resource-key existence)

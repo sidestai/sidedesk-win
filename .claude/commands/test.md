@@ -25,7 +25,7 @@ powershell -ExecutionPolicy Bypass -File tools/check-domain-direction.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-antipattern.ps1
 ```
 
-全绿 = 与 `.github/workflows/ci.yml` 等价的本地门禁。流程说明见 docs/workflow.md。
+全绿 = 与验证工作流（`.github/workflows/verify.yml`）等价的本地门禁。流程说明见 docs/workflow.md。
 
 测试跑完后回收残留进程（可选但建议——dotnet test 后 MSBuild 节点复用进程会常驻）：
 

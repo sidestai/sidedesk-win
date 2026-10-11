@@ -1,6 +1,6 @@
 ﻿# =============================================================================
 # check-pr.ps1 — PR 联动审计（GitHub 内容纳入 CI，[FLY-4]）
-# 在 PR 事件时由 ci.yml 调用，用 GITHUB_TOKEN 审计 GitHub 平台内容：
+# 在 PR 事件时由 verify.yml 的 gates 作业调用，用 GITHUB_TOKEN 审计 GitHub 平台内容：
 #   [1] PR 正文必含 fixes/closes/关联 #N（防 PR 与 issue 断链）
 #   [2] 修改 Framework/ 时 PR diff 须含 docs/decisions/（防架构决策丢失）
 #   [3] commit message 里的每个 fixes #N 必须出现在 PR 正文（防 PR 正文过时）
@@ -15,7 +15,7 @@
 # （Draft 起步 / 转 Ready 时机 / 指定 reviewer）**刻意不进本脚本**——写进 docs/workflow.md
 # 当纪律，如实声明抓力边界，不假装门禁能抓。
 #
-# 前置条件：GH_TOKEN 环境变量已设置（ci.yml 传 GITHUB_TOKEN）
+# 前置条件：GH_TOKEN 环境变量已设置（verify.yml 传 GITHUB_TOKEN）
 # 用法：powershell -ExecutionPolicy Bypass -File tools/check-pr.ps1 <PR编号>
 #       powershell -ExecutionPolicy Bypass -File tools/check-pr.ps1 -SelfTest
 # =============================================================================
@@ -27,7 +27,7 @@ $ErrorActionPreference = 'Stop'
 # 取材走 GitHub REST（#568）：本脚本原先经 tools/gh-invoke.ps1 调 gh CLI，只要
 # win-ci 池里有节点没装 gh 二进制，落在它上面的 gates 就必红（DKY 实测），而该
 # 步骤只在 PR 事件触发、dev 自身不跑，表现为作者无法自查的随机红灯。改用
-# ci.yml 传入的 GH_TOKEN 直连 REST，脱离对节点预装工具的依赖。
+# verify.yml 传入的 GH_TOKEN 直连 REST，脱离对节点预装工具的依赖。
 #
 # 注：gates 跑在 Windows PowerShell 5.1 上，默认安全协议可能过旧，需显式开 TLS 1.2。
 

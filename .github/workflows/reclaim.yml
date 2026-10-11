@@ -1,0 +1,157 @@
+name: 回收
+
+# 职责（#611 单一职责拆分）：**PR 转绿后回收该 PR 此前的失败 run**（#574）。失败 run 的结论已被绿
+# run 取代、日志失去诊断价值，却还占着私有仓 GitHub Free 的 500 MB 共享额度（#372 同源：创建有、回收无）。
+#
+# 为什么要单独一个文件：它与验证/打包是**不同的关注点**——一个删不可逆的运行历史，另两个只读代码；
+# 而且原来同处一文件时三者共用一条 concurrency 锁，打包被顶替会把回收判定一起取消掉。
+#
+# 触发方式（拆文件的连带改动）：不再用 `needs: [build, build-test, gates]`——`needs` 跨不了工作流。
+# 改为验证链任一工作流完成即醒，由作业内判定「两个都绿」才动手：后完成的那次触发看到两个都绿，
+# 先完成的那次跳过。顺序无关，谁最后完成谁负责回收。
+#
+# ⚠️ `workflow_run.workflows` 匹配的是工作流的 **name:**（不是文件名）：改了 name 就**静默失效**
+#    （本工作流永不触发，且没有任何红灯）。check-cost 判据 [6] 会校验这里的每一项都能对上某个
+#    工作流的 name，就是为了不让这类静默失效发生。
+
+on:
+  workflow_run:
+    workflows: [验证, 打包]
+    types: [completed]
+
+permissions:
+  contents: read
+
+# 同一 head_sha 会被两个触发各叫一次（verify 完成 / package 完成）。同一组内串行、**不 cancel**：
+# 取消会把"谁最后到"搅乱，而回收本身很便宜（第二次通常已无 target）。
+concurrency:
+  group: reclaim-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  reclaim:
+    runs-on: [self-hosted, Linux]
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    # 回收是配角：节点出口抖动丢一次可以（下一次绿 run 还会来），但绝不能把"PR 已绿"弄脏。
+    continue-on-error: true
+    timeout-minutes: 10
+    permissions:
+      actions: write   # 删除 run 需要。只给本作业，不放工作流级：别的作业跑 PR 分支上的脚本，不必带删除权
+      contents: read
+    defaults:
+      run:
+        shell: pwsh   # （Linux 节点）
+    steps:
+      - uses: actions/checkout@v7
+
+      # 本步替代原来的 `needs: [build, build-test, gates]` 全 success（#611）。判据取「该 head_sha 上
+      # 每个工作流**最新** run 的 conclusion」——重跑过就看最新那次，与 audit B11「同名 check 只算最后
+      # 一次」同一口径。取不到（还没跑 / 被 paths-ignore 跳过 / 被顶替）一律**不放行**：宁可不回收。
+      - name: 判定验证链是否全绿（两个工作流在本次 head_sha 上的最新 run）
+        id: chain
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            Write-Host '本次 run 无 PR 关联（主干 push 等）——"被取代的失败 run"不存在，跳过'
+            "ready=false" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+            exit 0
+          }
+          $ready = $true
+          $detail = @()
+          foreach ($wf in 'verify.yml', 'package.yml') {
+            $c = gh api "repos/$($env:GITHUB_REPOSITORY)/actions/workflows/$wf/runs?head_sha=$($env:HEAD_SHA)&per_page=1" --jq '.workflow_runs[0].conclusion // ""'
+            $c = "$c".Trim()
+            $detail += "$wf=$c"
+            if ($c -ne 'success') { $ready = $false }
+          }
+          Write-Host ("验证链：{0}（本次 PR #{1}）" -f ($detail -join ' / '), $env:PR_NUMBER)
+          if (-not $ready) { Write-Host '  验证链未全绿——交由后完成的那次触发回收' }
+          "ready=$($ready.ToString().ToLower())" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+          "pr=$($env:PR_NUMBER)" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+
+      - name: 回收该 PR 此前的失败 run
+        if: steps.chain.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        # -WorkflowFile 是判据 ② 的白名单（#611）：回收自己在本工作流里，要回收的失败 run 属于
+        # 验证链——不显式传就会退化成"只删本工作流的 run"（等于不干活）。删 run 不可逆，白名单显式写。
+        run: ./tools/reclaim-stale-runs.ps1 -PullNumber ${{ steps.chain.outputs.pr }} -CurrentRunId ${{ github.event.workflow_run.id }} -WorkflowFile verify.yml,package.yml
+
+  # #638 auto-merge：全绿即自动合并。原在 ci.yml 里用 `needs:` 等三个主作业；#611 拆分后改挂本工作流——
+  # workflow_run 在「验证 / 打包任一完成」时触发，脚本里的 statusCheckRollup 复核会拦下「另一个还没跑完」
+  # 的早到触发（pending 即跳过），等后完成的那次再判，语义与 reclaim 的「谁最后到谁干活」一致。
+  auto-merge:
+    runs-on: [self-hosted, Linux]
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    continue-on-error: true
+    timeout-minutes: 15
+    permissions:
+      contents: write        # squash 合并产生提交
+      pull-requests: write   # gh pr merge / 合并前正文登记
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点
+    steps:
+      - name: 自动合并（判据逐项复核，不满足即跳过）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Skip([string]$why) { Write-Host "::warning::自动合并跳过：$why"; exit 0 }
+          $prNum = $env:PR_NUMBER
+          if ([string]::IsNullOrWhiteSpace($prNum)) { Skip '本次 run 无 PR 关联（主干 push 等）' }
+
+          # 状态复核（event 里的快照可能已过时，以 API 实时值为准）
+          $pr = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json state,isDraft,mergeable,baseRefName,reviews `
+            | ConvertFrom-Json
+          if ($pr.state -ne 'OPEN') { Skip "PR 状态 $($pr.state)" }
+          if ($pr.baseRefName -ne 'dev') { Skip "base=$($pr.baseRefName) 非 dev（发布线不过自动合并）" }
+          if ($pr.isDraft) { Skip 'Draft' }
+          if ($pr.mergeable -ne 'MERGEABLE') { Skip "mergeable=$($pr.mergeable)（冲突或排队中，下次绿 run 再来）" }
+
+          # 评审：存在 Request changes 即阻断；Approve 不是前置（评审闸后移至合并后，见 #638）
+          $blocked = @($pr.reviews | Where-Object { $_.state -eq 'CHANGES_REQUESTED' })
+          if ($blocked.Count -gt 0) { Skip "存在 $($blocked.Count) 条 Request changes，等待返工" }
+
+          # 全量 check：不允许失败/pending；本作业与 reclaim 是收尾作业，此刻自身必在 pending，排除
+          $roll = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json statusCheckRollup `
+            | ConvertFrom-Json
+          $active = @($roll.statusCheckRollup | Where-Object { $_.name -notin @('auto-merge', 'reclaim') })
+          $bad = @($active | Where-Object { $_.status -eq 'COMPLETED' -and $_.conclusion -notin @('SUCCESS', 'NEUTRAL', 'SKIPPED') })
+          if ($bad.Count -gt 0) { Skip "check 未全绿：$(($bad | ForEach-Object { $_.name }) -join ', ')" }
+          $pend = @($active | Where-Object { $_.status -ne 'COMPLETED' })
+          if ($pend.Count -gt 0) { Skip "check 尚有 pending：$(($pend | ForEach-Object { $_.name }) -join ', ')" }
+
+          # infra 豁免：改 CI / 门禁的 PR 过人闸
+          $infra = @(gh pr diff $prNum --repo $env:GITHUB_REPOSITORY --name-only `
+            | Where-Object { $_ -match '^\.github/workflows/' -or $_ -match '^tools/(check|i18n)/' })
+          if ($infra.Count -gt 0) { Skip "触碰 CI/门禁文件（$($infra.Count) 个，如 $($infra[0])），需人审" }
+
+          # 正文登记：commit 提及的 #N 正文缺失则补齐（与 pr-body.yml 同逻辑，合并前双保险）
+          $detail = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json commits,body | ConvertFrom-Json
+          $refs = @($detail.commits.messageHeadline | Select-String -Pattern '#(\d+)' -AllMatches `
+            | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+          $missing = @($refs | Where-Object { $detail.body -notmatch "#$_(\D|$)" })
+          if ($missing.Count -gt 0) {
+            $append = "`n`n---`n`n" + (($missing | ForEach-Object { "关联 #$_" }) -join '；') + '（自动登记：commit message 提及但正文未列，见 #638）'
+            $tmp = Join-Path $env:RUNNER_TEMP 'auto-merge-body.md'
+            [System.IO.File]::WriteAllText($tmp, $detail.body + $append, [System.Text.UTF8Encoding]::new($false))
+            gh pr edit $prNum --repo $env:GITHUB_REPOSITORY --body-file $tmp
+            if ($LASTEXITCODE -eq 0) { Write-Host "正文已补登记：$($missing -join ', ')" } else { Write-Host '::warning::正文补登记失败（不阻塞合并，见 #638）' }
+          }
+
+          # 合并（squash + 删远端分支）；失败多为与他人撞车，保持打开、下次绿 run 重试
+          gh pr merge $prNum --repo $env:GITHUB_REPOSITORY --squash --delete-branch
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::合并失败（可能撞车或状态漂移），本 PR 保持打开'; exit 1 }
+          Write-Host "已自动合并 PR #$prNum（squash + 删除分支）"

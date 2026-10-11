@@ -14,7 +14,7 @@
 | 全量扫描 | `node gateway/src/dedup/cli.ts scan` | 定期复核：把 open issue 里互相判重的聚成簇，人按簇处理 |
 | MCP 工具 | `node gateway/src/mcp-server.ts`（stdio MCP 服务端） | 编码工具在开 issue 前自己调 `check_issue_duplicate` |
 | issue 事件 | `.github/workflows/issue-dedup.yml` | issue 打开/编辑时自动查重，有相似项就地留提示评论 |
-| PR 门禁 | `ci.yml` 的「查重门禁」步骤 | PR 声明关闭的 issue 与其它 open issue 判为重复时拦下 |
+| PR 门禁 | `verify.yml` 的「查重门禁」步骤 | PR 声明关闭的 issue 与其它 open issue 判为重复时拦下 |
 
 MCP 客户端配置（以 Claude Code 为例；`GH_TOKEN` 需 repo 读权限）：
 
