@@ -31,6 +31,11 @@ powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1         # YAML 
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1 # 模块清单门禁（plugin.json 的能力与图标声明一致性）
 powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # 无痕 catch 门禁（无诊断的 catch 只减不增，基线 tools/catch-baseline.json）
 powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # 成本审计门禁（artifact 保留期 / Git LFS / 托管作业棘轮 tools/cost-baseline.json / 工作流登记；-Api 查实际占用）
+powershell -ExecutionPolicy Bypass -File tools/check-rules.ps1          # 规范↔门禁一致性门禁（登记表 tools/rules.json；双向校验，见红线 2）
+powershell -ExecutionPolicy Bypass -File tools/check-naming.ps1         # 命名↔目录一致性门禁（*Service→Services/ 等后缀落点，判据见 docs/ui-componentization.md）
+powershell -ExecutionPolicy Bypass -File tools/check-complexity.ps1     # 方法圈复杂度门禁（超阈值记违规，基线 tools/complexity-baseline.json 只减不增）
+powershell -ExecutionPolicy Bypass -File tools/check-domain-direction.ps1  # 领域依赖方向门禁（底层/服务不得反向依赖 UI；扇出看数量，这里看方向）
+powershell -ExecutionPolicy Bypass -File tools/check-antipattern.ps1    # 反模式门禁（循环内物化集合 / 三层嵌套循环 / 循环内字符串累加；基线 tools/antipattern-baseline.json）
 powershell -ExecutionPolicy Bypass -File tools/check-issue-template.ps1 -BodyFile <草稿.md>  # 建 issue 前自检：正文是否按模板填（-SelfTest 不联网自检判据）
 powershell -ExecutionPolicy Bypass -File tools/sync-labels.ps1 -Check   # 标签清单对账（-Apply 同步，-SelfTest 自检清单不变量）
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1   # 测试后回收残留进程（MSBuild 节点/构建产物实例；TestKit 进程已由作业内核兜底）
@@ -39,7 +44,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ## 红线（违反即返工）
 
 1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
-2. 提交前必须过 CI `gates` 作业的**十道**脚本门禁（清单与用法见「常用命令」；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），合流为十道）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为八段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）——任一 ERROR 即失败。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
+2. 提交前必须过 CI `gates` 作业的**十五道**脚本门禁（清单与用法见「常用命令」；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），第十一道「规范↔门禁一致性」于 #570 落地，第十二至十五道「命名 / 圈复杂度 / 领域依赖方向 / 反模式」于 #567 落地）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为八段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）、`check-rules.ps1`（规范↔门禁双向一致，登记表 `tools/rules.json`）、`check-naming.ps1`（命名↔目录一致）、`check-complexity.ps1`（方法圈复杂度）、`check-domain-direction.ps1`（领域依赖方向）、`check-antipattern.ps1`（反模式）——任一 ERROR 即失败。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
 3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
 4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。

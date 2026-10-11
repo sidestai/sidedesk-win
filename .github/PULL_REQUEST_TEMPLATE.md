@@ -21,6 +21,7 @@
 - [ ] 用户可见文案走了 i18n 流程（keymap → gen-dicts → 补译，check-i18n exit 0）
 - [ ] 日志用 RuntimeLog（无新增裸 Debug.WriteLine）
 - [ ] 行为变化的文档已更新（docs/ 对应篇目；改了中文主题文档/ADR 时同步 `docs/en/` 英文版）
+- [ ] 若本 PR 出现过 CI 红灯：已按 `docs/workflow.md`「CI 失败处置」归因，并在本 PR 留了归因回复（同因 → 追加到已有 issue，新因 → 建档；两种都要指名 issue 编号）
 - [ ] 已为该 PR 开启 auto-fix 监控（Claude Code 桌面 app：`ccd_pr` 的 `set_monitor`，见 `docs/workflow.md`「开 PR 后」节）
 - [ ] CI 全绿（单测 / Release / 国际版 / i18n 零容忍）
 

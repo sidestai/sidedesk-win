@@ -8,5 +8,5 @@
 
 - 问题先建 issue（异步，不与代码提交捆绑）；修复提交信息带 `fixes #N`
 - 分支命名 `feat/#N-xxx` / `fix/#N-xxx`
-- 提交前本地跑与 CI 同款的九道脚本门禁（`dotnet test` / Release 构建 / 国际版构建 / check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-cost，详见 AGENTS.md「常用命令」或 `/test` 技能）
+- 提交前本地跑与 CI 同款的门禁（`dotnet test` / Release 构建 / 国际版构建 + 十五道脚本门禁；**清单与用法以 `AGENTS.md`「常用命令」为单一出处**——此处不再重复罗列，避免各文档清单漂移。也可直接跑 `/test` 技能）
 - 合并 = 仓库主人最终确认；在此之前一切皆为提案态

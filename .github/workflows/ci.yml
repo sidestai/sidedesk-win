@@ -492,7 +492,7 @@ jobs:
       # #549 起整档搬到本机 Linux，回到 pwsh 7）。原先每道单独起进程，冷启动实测 1.17s/次 ——
       # 5 道白扔约 11s；同宿主内 & 串行则零额外启动。
       # ::group:: 保留逐道日志分区；$LASTEXITCODE 每次显式归零，防止上一道的退出码串到下一道。
-      - name: 门禁十项（i18n / 注册表 / 视觉 / 接线 / 解耦 / 皮肤耦合 / YAML 声明 / 模块清单 / 空 catch / 成本审计）
+      - name: 门禁脚本（十五道；清单与规范绑定见 tools/rules.json）
         run: |
           $gates = @(
             'tools/i18n/check-i18n.ps1',
@@ -504,7 +504,12 @@ jobs:
             'tools/check-ui-yaml.ps1',
             'tools/check-module-manifest.ps1',
             'tools/check-silent-catch.ps1',
-            'tools/check-cost.ps1'
+            'tools/check-cost.ps1',
+            'tools/check-rules.ps1',
+            'tools/check-naming.ps1',
+            'tools/check-complexity.ps1',
+            'tools/check-domain-direction.ps1',
+            'tools/check-antipattern.ps1'
           )
           $failed = @()
           foreach ($g in $gates) {
@@ -524,7 +529,9 @@ jobs:
             Write-Host "门禁失败: $($failed -join ', ')"
             exit 1
           }
-          Write-Host '十道脚本门禁全部通过'
+          # 完成语不写死数字：门禁数会变，写死必然漂移（本行曾遗留「十一道」而实际跑 15 道，
+          # 且 check-rules.ps1 只比对数组与技能清单、抓不到这句人话）。取数组长度即永不漂。
+          Write-Host "$($gates.Count) 道脚本门禁全部通过"
 
       - name: 安装 Node（TS 边车检查用；边车靠 node 原生 type-stripping 直跑 .ts）
         uses: actions/setup-node@v7

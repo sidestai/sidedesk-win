@@ -14,7 +14,7 @@
 │                    ↓                                           │
 │ ⑥ 提交信息带 fixes #N → push → 开 Draft PR（base=dev，#579）      │
 │                    ↓                                           │
-│ ⑦ CI 门禁（ci.yml）：单测全量 / Release / 国际版构建 / 十道门禁 │
+│ ⑦ CI 门禁（ci.yml）：单测全量 / Release / 国际版构建 / 十五道门禁 │
 │                    ↓ CI 跑完且全绿（不是 pending、不是红灯）   │
 │ ⑧ 自测+CI 绿 → Draft 转 Ready（自动合并类：CI 绿即合）         │
 │                    ↓ 打回则回 ③（原分支继续提交）              │
@@ -178,7 +178,9 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传）；#574 起含收尾作业 `reclaim`（PR 转绿即回收失败 run）；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点）；#638 起含收尾作业 `auto-merge`（全绿即自动合并，infra 豁免）——分别见「绿灯即回收」「分支落点与 PR 生命周期」「自动合并（#638）」节 || `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` / `tools/check-issue-template.ps1` | 本文档（issue 闭环与回收节 + 通知环 + issue 模板与标签规范节）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`）+ issue 模板校验（#582，issue-guard 作业） |
+| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | 本文档（CI 环，含触发策略与 PR 联动审计）+ `AGENTS.md` 常用命令——#427 起含 build job（出口赛马/publish/打包/上传）；#574 起含收尾作业 `reclaim`（PR 转绿即回收失败 run）；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点）；#638 起含收尾作业 `auto-merge`（全绿即自动合并，infra 豁免）——分别见「绿灯即回收」「分支落点与 PR 生命周期」「自动合并（#638）」节 |
+| `.github/workflows/pr-merge.yml` / `tools/close-issues-on-dev-merge.ps1` / `tools/check-issue-template.ps1` | 本文档（issue 闭环与回收节 + 通知环 + issue 模板与标签规范节）——合并进 dev 即闭环（#109）+ PR 清零通知（#140，凭据 secret `WECOM_WEBHOOK`）+ issue 模板校验（#582，issue-guard 作业） |
+| `tools/rules.json` / `tools/check-rules.ps1` | 本文档的能力↔文档映射节（规范↔门禁的同一张反查表）——新立规范或新增门禁时同步登记；`check-rules.ps1` 强制双向一致（#570） |
 | `.github/workflows/weekly.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节 + 回收规则节 + 依赖升级环节 + issue 模板与标签规范节）——周期审计（#103）+ 资源回收（缓存/artifact/运行历史）+ 依赖升级检测与滚动 PR（#426，deps 作业）+ 标签对账与同步（#582，labels 作业） |
 | `tools/check-cost.ps1` / `tools/cost-baseline.json` | 本文档（CI 环 + 工作流生命周期节）——计费面判据单源（artifact 保留期 / LFS / 托管作业棘轮 / 工作流登记 / 总数棘轮+同触发器 / `-Api` 实际占用） |
 | `tools/dep-upgrade.ps1`（依赖升级检测与滚动 PR） | 本文档（依赖升级环节）+ `.github/dependabot.yml` |
@@ -714,7 +716,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 issue-close-on-dev-merge.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，B18 判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 十道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/ci.yml`（README 徽章） |
+| CI | 十五道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/ci.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | nuget/npm 版本升级走自研链（`weekly.yml` 的 deps 作业 → `tools/dep-upgrade.ps1`，滚动 PR + 变更说明，判据由 `-SelfTest` 兜底）；安全告警与 Actions 版本仍归 Dependabot。详见「依赖升级环（#426）」节 | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
@@ -732,6 +734,42 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 
 新服务接入顺序：**先想入口再写实现**——实现 PR 里入口和实现一起落，或拆两个 PR 但入口 PR 先行挂 issue。
 
+## CI 失败处置：归因建档，不只是重跑（2026-10-10 定规，#576）
+
+CI 红的时候，默认动作是「重跑一下看看」。这条规范要对抗的正是这个默认——**归因不落进可追踪的地方，同一个病因就会被反复重新发现**。
+
+**实测教训**：2026-10-10 一天之内，「DKY 节点缺 `gh`」这一条病因先后在 #560、#566、#571 三个 PR 上各撞一次，每次都要重新读日志、重新定位到 `check-pr.ps1:29`——因为第一次发现时只留在了某个会话的上下文里，而 `audit-flywheel.ps1` 只能看到「PR 带红灯合并」，看不到「红灯是什么、是否已知」。
+
+### 三件事，缺一不可
+
+**① 归因**——读失败日志，判定类别：
+
+| 类别 | 判定 | 处置 |
+|---|---|---|
+| 本 PR 引入 | 失败步骤碰到本 PR 改动的文件或逻辑 | 当场修，不走本流程 |
+| 已知病因复发 | 与某个 open issue 同因 | 走 ② 的「同因」分支 |
+| 全新病因 | 两者都不是 | 走 ② 的「新因」分支 |
+
+**② 查重**——建 issue **之前**先搜（`gh issue list --search "<关键词>"`），判定是否与既有 issue 同因：
+
+- **同因 → 在已有 issue 上追加回复**，附本次证据（PR 号、节点名、失败原文、时间）。**不开新 issue**——重复 issue 会让「同一病因的实例数」失真，也让检索结果被稀释。
+- **新因 → 开新 issue**，正文里链接相临近的 issue。
+
+**③ PR 留回复**——无论走哪条，都在**该 PR 上**留一条评论，写明归因结论 + 指向的 issue。理由：
+
+- 后来者看 PR 就知道这红灯是已知问题还是本 PR 的问题，不必重读 CI 日志；
+- 病因修复后，能顺着 PR 上的链接找到所有受影响、等待解除的 PR。
+
+**但不要重复刷屏**：同一个 PR 上**同一病因**再次出现时，不必再留一条同内容的评论——首条已经覆盖，重复只会把有效信息淹掉。只有**病因发生变化**（或新增了别的病因）时才补评。判据是「这条评论能否让读者得到首条没有的信息」，而不是「又红了一次」。
+
+（这条是从实践里补的：同一天里同一个 PR 可能因同一基建病因红三四次，机械执行「每次都留评」会让 PR 评论区长满无差别副本，反而伤害本规范想要的可回溯性。）
+
+### 为什么不做成门禁
+
+判定对象是「会话有没有做归因」这个**动作**，不在代码仓库里，CI 无法机械判定。故登记进 `tools/rules.json` 时标为**人工兜底**（见该条目的 `humanReason`）。
+
+与 auto-fix 的关系：auto-fix 管「CI 红了自动唤醒会话」，本规范管「唤醒之后必须留下什么」——同一环的触发端与归档端。
+
 ## PR 自查清单
 
 - [ ] 新逻辑有对应测试（`dotnet test` 全绿）
@@ -739,6 +777,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 - [ ] 用户可见文案走了 i18n 流程（keymap → gen-dicts → 补译）
 - [ ] 日志用 RuntimeLog（禁止新增裸 Debug.WriteLine）
 - [ ] **改动触发了「能力 ↔ 文档 映射表」的哪一行？对应文档已同步**
+- [ ] **本 PR 若出现过 CI 红灯**：已按「CI 失败处置」归因，并在 PR 上留了回复（同因追加到已有 issue / 新因建档，均需指名）
 - [ ] **已为该 PR 开启 auto-fix 监控**（`ccd_pr` 的 `set_monitor`，`auto_fix: true` + `address_comments: true`）——见「开 PR 后」节
 - [ ] 提交信息含 `fixes #N`（或说明为何无关联 issue）
 

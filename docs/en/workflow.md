@@ -8,7 +8,7 @@
 4. **Tests land with the code** in `tests/` (new logic must ship tests; pure functions preferred).
 5. **Docs updated with the code** (behavior changes sync the corresponding `docs/` page).
 6. **Commit message carries `fixes #N`** → push → open a **Draft PR** (`base=dev`, #579).
-7. **CI gates** (ci.yml): full unit tests / Release / international build / the ten script gates.
+7. **CI gates** (ci.yml): full unit tests / Release / international build / the fifteen script gates.
 8. Self-check + CI green → flip the Draft to **Ready for review** (auto-merge class: green is the trigger, see "Auto-merge (#638)" below) — a rejection means rework: back to step 3 on the same branch, commit again, push again.
 9. **Merge = machine for the auto-merge class; the repo owner's confirmation for everything else** → issue closes automatically → next issue. (Precondition: CI has finished and is all green.)
 
@@ -165,6 +165,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 |---|---|
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | This document (flywheel auto-upgrade section) |
 | `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit; since #574 also the finishing `reclaim` job — green means the PR's earlier failed runs get reclaimed, see the "green-light reclamation" section; since #579 `check-pr` gains [5]/[6] for branch placement / naming / baseline; since #638 also the finishing `auto-merge` job — all-green PRs merge themselves, infra exempt, see the "Auto-merge (#638)" section) + `AGENTS.md` common commands |
+| `tools/rules.json` / `tools/check-rules.ps1` | The capability↔doc mapping section of this document (the same reverse-lookup, for rules↔gates) — register when a rule or a gate is added; `check-rules.ps1` enforces bidirectionality (#570) |
 | `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
 | `.github/workflows/maintenance.yml` | This document (recycling rules section) — cache / run-history / artifact periodic reclamation |
@@ -712,11 +713,47 @@ clarity, not as a pretend gate.
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **classified exactly like issues** (one type + exactly one priority + a batch/pool milestone — **Drafts are not exempt**, see "What a PR carries"); **all three body sections present (linked issue / change note / self-check list — judged by B18)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | Ten script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
+| CI | Fifteen script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/ci.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
 | Dependencies | nuget/npm version upgrades go through the self-built chain (`weekly.yml`'s `deps` job → `tools/dep-upgrade.ps1`: rolling PR + change notes, criteria covered by `-SelfTest`); security alerts and Actions updates stay with Dependabot. See the "Dependency upgrade ring (#426)" section | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | Contributing | The PR UI auto-shows contribution guidance | `CONTRIBUTING.md` |
+
+## Handling CI failures: attribute and file, don't just rerun (ruled 2026-10-10, #576)
+
+When CI goes red the default move is "rerun and see". This rule exists to counter exactly that default — **if an attribution never lands anywhere traceable, the same root cause gets rediscovered over and over**.
+
+**Real incident**: on 2026-10-10, a single root cause — "node DKY lacks `gh`" — was hit independently by PRs #560, #566 and #571 on the same day. Each time it took re-reading the logs and re-locating `check-pr.ps1:29`, because the first discovery only lived in one session's context. `audit-flywheel.ps1` sees "PR merged with red checks" but cannot see *what* the red was or whether it was already known.
+
+### Three steps, none optional
+
+**① Attribute** — read the failure log and classify:
+
+| Class | How to tell | What to do |
+|---|---|---|
+| Introduced by this PR | The failing step touches files or logic this PR changed | Fix it on the spot; this protocol does not apply |
+| Known cause recurring | Same cause as an open issue | Go to ② "same cause" branch |
+| New cause | Neither of the above | Go to ② "new cause" branch |
+
+**② Deduplicate** — **before** filing anything, search (`gh issue list --search "<keywords>"`) and decide whether it shares a cause with an existing issue:
+
+- **Same cause → reply on the existing issue**, with this instance's evidence (PR number, node name, raw error, timestamp). **Do not open a new issue** — duplicates distort the "instance count per cause" and dilute search results.
+- **New cause → open a new issue**, linking nearby issues in the body.
+
+**③ Reply on the PR** — either way, leave a comment **on that PR** stating the attribution and naming the issue. Why:
+
+- Later readers can tell whether a red light is a known problem or this PR's own, without re-reading CI logs;
+- Once the cause is fixed, the links on those PRs identify everything waiting to be unblocked.
+
+**But do not spam.** When the **same cause** recurs on the **same PR**, do not post another identical comment — the first already covers it, and repetition only drowns the useful signal. Comment again only when the **cause changes** (or a new one is added). The test is "does this comment tell the reader something the first one did not?", not "did it go red again".
+
+(This clause was added from practice: within one day a single PR can go red three or four times on the same infrastructure cause, and mechanically commenting every time fills the PR thread with indistinguishable copies — hurting the very traceability this protocol exists to provide.)
+
+### Why this is not a gate
+
+The verdict is about an **action** ("did the session do the attribution?"), which lives outside the repository — CI cannot check it mechanically. Hence it is registered in `tools/rules.json` as **human-backed** (see that entry's `humanReason`).
+
+Relation to auto-fix: auto-fix handles "wake the session when CI goes red"; this protocol handles "what the session must leave behind once awake" — the trigger end and the archival end of the same ring.
 
 ## PR self-check list
 
@@ -724,6 +761,7 @@ clarity, not as a pretend gate.
 - [ ] User-visible text went through the i18n flow (keymap → gen-dicts → fill translations)
 - [ ] Logging uses RuntimeLog (no new bare Debug.WriteLine)
 - [ ] **Which row of the "capability ↔ doc mapping table" did this change trigger? The corresponding doc is synced**
+- [ ] **If this PR ever showed red CI**: attributed per "Handling CI failures" and replied on the PR (same cause → appended to the existing issue; new cause → filed; both named)
 - [ ] **auto-fix monitoring enabled for this PR** (`ccd_pr`'s `set_monitor`, `auto_fix: true` + `address_comments: true`) — see "After opening a PR" above
 - [ ] The commit message carries `fixes #N` (or explains why no issue is attached)
 
@@ -743,6 +781,11 @@ powershell -ExecutionPolicy Bypass -File tools/check-ui-yaml.ps1      # exit 0 t
 powershell -ExecutionPolicy Bypass -File tools/check-module-manifest.ps1  # exit 0 to pass (module manifest: plugin.json capability & icon declaration consistency)
 powershell -ExecutionPolicy Bypass -File tools/check-silent-catch.ps1    # exit 0 to pass (silent catch: catch without diagnostics only decreases; baseline tools/catch-baseline.json)
 powershell -ExecutionPolicy Bypass -File tools/check-cost.ps1           # exit 0 to pass (cost audit: artifact retention / Git LFS / hosted-job ratchet tools/cost-baseline.json / workflow registration; -Api for actual usage)
+powershell -ExecutionPolicy Bypass -File tools/check-rules.ps1          # exit 0 to pass (rules↔gates consistency; registry tools/rules.json)
+powershell -ExecutionPolicy Bypass -File tools/check-naming.ps1         # exit 0 to pass (naming↔directory consistency: *Service→Services/ etc.)
+powershell -ExecutionPolicy Bypass -File tools/check-complexity.ps1     # exit 0 to pass (method cyclomatic complexity; baseline tools/complexity-baseline.json)
+powershell -ExecutionPolicy Bypass -File tools/check-domain-direction.ps1  # exit 0 to pass (domain dependency direction: no reverse UI deps from lower layers / services)
+powershell -ExecutionPolicy Bypass -File tools/check-antipattern.ps1    # exit 0 to pass (antipatterns; baseline tools/antipattern-baseline.json)
 powershell -ExecutionPolicy Bypass -File tools/check-issue-template.ps1 -BodyFile <draft.md>  # pre-create check: does the body follow a template? (-SelfTest = offline criteria self-test)
 powershell -ExecutionPolicy Bypass -File tools/sync-labels.ps1 -Check    # label-manifest reconciliation (-Apply to sync, -SelfTest for offline invariants)
 powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1  # optional: reap leftover processes after tests (MSBuild nodes / built-artifact instances)
