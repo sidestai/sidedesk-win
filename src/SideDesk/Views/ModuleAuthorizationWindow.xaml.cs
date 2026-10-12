@@ -30,7 +30,7 @@ namespace SideDesk
     public partial class ModuleAuthorizationWindow : Controls.ThemedWindow
     {
         /// <summary>一个模块的授权面（能力/提供/接管声明）。</summary>
-        private sealed record ModuleEntry(string Id, string[] Capabilities, string[] Provides, string[] Supersedes);
+        private sealed record ModuleEntry(string Id, IReadOnlyList<string> Capabilities, IReadOnlyList<string> Provides, IReadOnlyList<string> Supersedes);
 
         /// <summary>随包官方模块的授权面（契约生成常量）。</summary>
         private static readonly ModuleEntry[] BundledModules =
@@ -43,7 +43,7 @@ namespace SideDesk
         {
             var list = new List<ModuleEntry>(BundledModules);
             foreach (var m in new ModuleCatalog().Scan())
-                list.Add(new ModuleEntry(m.Id, m.Capabilities.ToArray(), m.Provides.ToArray(), m.Supersedes.ToArray()));
+                list.Add(new ModuleEntry(m.Id, m.Capabilities, m.Provides, m.Supersedes));
             return list;
         }
 
@@ -94,7 +94,7 @@ namespace SideDesk
             stack.Children.Add(DetailRow(Lang.T("settings.moduleAuthProvides"), JoinOrNone(m.Provides)));
 
             // 接管声明：只有模块声明了 supersedes 才出现（v1 的两个官方模块都是空的）
-            if (m.Supersedes.Length > 0)
+            if (m.Supersedes.Count > 0)
             {
                 stack.Children.Add(DetailRow(Lang.T("settings.moduleAuthSupersedes"), JoinOrNone(m.Supersedes)));
                 var supersedeActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
@@ -153,7 +153,7 @@ namespace SideDesk
 
         // ---------- 动作 ----------
 
-        private void Decide(string moduleId, string status, string[] families)
+        private void Decide(string moduleId, string status, IReadOnlyList<string> families)
         {
             ModuleAuthorizationStore.Set(moduleId, status, families);
             RuntimeLog.Info("Modules", $"[auth] 用户将模块 {moduleId} 的授权置为 {status}（能力族：{string.Join(",", families)}）");

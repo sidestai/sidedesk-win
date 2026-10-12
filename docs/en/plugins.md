@@ -186,6 +186,32 @@ read data from the module's `state` event projection (the UI channel carries dec
 The service layer passes declaration text through only; validation and rendering live in the UI layer
 (direction gate).
 
+### What the host's declarative UI can express (for module authors)
+
+What a module can declare is exactly the whitelist in `nodes.v1.json` — anything outside it is **rejected
+by the host** (the validator and CI read the same criteria). Current boundary and why:
+
+| You want | Host today | Note |
+|---|---|---|
+| Layout (row/column/grid/repeat/group) | ✅ `Stack` `Grid` `Repeat` `Box` `Section` | enough |
+| Plain text / icon / badge / progress | ✅ `Text` `Icon` `Badge` `Meter` `RatioBar` `PieChart` `MetricCard` | enough |
+| Button / toggle / file drop | ✅ `Button` `Toggle` `FileDrop` | all interaction is just `click` / `change` / `drop` |
+| **Typing input** | ❌ no text-input node | the hardest gap: user input cannot be expressed at all |
+| **Markdown rich text** | ✅ `Markdown` (batch 1) | reuses the bundled native renderer (headings/lists/tables/code/images/math) |
+| **Collapsible block** | ✅ `Collapsible` (batch 1) | conclusion first, details on demand |
+| Code block / highlighting / copy | ❌ not wired | the renderer piece is missing (code inside `Markdown` is plain monospace) |
+| Terminal ANSI / diff | ❌ not wired | common in agent-style UIs |
+| Select / tree / image | ❌ not wired | `Icon` is a glyph, not an image |
+| Inline confirm / modal | ❌ not wired | the host has dialogs, but no declarative node |
+| Long-list virtualization / incremental append | ❌ unsupported | data change ⇒ **whole-card rebuild**; chat-style high-frequency appends will not hold |
+
+**Hard rule for text slots**: every text slot accepts only `@key` (dictionary) or `{path}` (data binding);
+**bare literals are rejected** (ADR-0017 §3) — so markdown and labels must come through a data source.
+
+**Adding a node touches three places** (missing any one fails the gates): the whitelist in
+`resources/ui/nodes.v1.json`, `UiRenderer.RenderableTypes`, and the builder (now collected in the dispatch
+table in `UiHostNodeRegistry.cs`, one file per node holding its construction).
+
 ### Boundaries (v1, stated honestly)
 
 - What is installed is an **executable**: the pre-import user confirmation is the only trust gate; there is no

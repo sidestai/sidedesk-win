@@ -236,6 +236,20 @@
       "bindable": {},
       "events": []
     },
+    "Markdown": {
+      "summary": "Markdown 富文本（宿主自绘）：复用随包的原生渲染器（标题/列表/引用/表格/代码块/图片/数学）。DSH 那类 agent 界面的助手消息整篇是 Markdown —— 元桌缺的从来不是渲染器，是这个入口",
+      "children": false,
+      "props": { "text": "textToken" },
+      "bindable": {},
+      "events": []
+    },
+    "Collapsible": {
+      "summary": "可折叠容器（宿主自绘）：标题常显、内容默认收起，点标题展开 —— 工具调用过程、长列表分组这类「先给结论、详情按需展开」的区块用它。open 是**构建时**初值（与 if 同口径），之后展开/收起归控件自己管",
+      "children": true,
+      "props": { "label": "textToken", "open": "bool" },
+      "bindable": {},
+      "events": []
+    },
     "Section": {
       "summary": "带小标题的分组（如 CPU / 内存 / 网络 三块）。标题的颜色与字号由声明给出 —— 渲染器不替声明决定外观，否则同一份 YAML 在不同卡片上会长得不一样",
       "children": true,
