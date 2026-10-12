@@ -164,12 +164,25 @@ jobs:
       - name: 单测（Debug；--no-build 复用上一步产物，带超时重试）
         run: |
           set -uo pipefail
+          # 总数下限护栏（#646）：实测同一命令同一 dll，总数在 1875/1604/1005 间漂移
+          # （疑似 Wine 下 vstest 测试发现不稳定）——「失败: 0」不等于「覆盖完整」，
+          # 少跑几百条也算全绿是假绿。大量增删测试时同步调下限（当前正常值约 1875，下限取共 80%）。
+          min_total=1500
           for i in 1 2; do
             echo "── 第 $i 次尝试 ──"
             if timeout 600 bash .github/scripts/run-wine.sh test SideDesk.slnx \
                  -c Debug --no-build --nologo \
                  --filter "Category!=Integration&Category!=RequiresWindows"; then
-              echo "第 $i 次尝试通过"
+              # 汇总行此时刚被 run-wine.sh 回显，CI_DOTNET_LOG 里就是本次输出（
+              # 多 runner 实例的互踩由实例级 drop-in 的不同 CI_DOTNET_LOG 隔离）。
+              # 只从 vstest 汇总行（「已通过!/失败!/Passed!/Failed!」开头）取数，避免误匹配
+              # MSBuild 输出里的「Total time:」；中英环境都匹配；多行时 awk 累加（兼容未来多 TFM）。
+              total=$(grep -iE '(已通过|失败|passed|failed)! ' "${CI_DOTNET_LOG:-/tmp/wine-ci-dotnet.log}" 2>/dev/null | grep -oiP '(总计|total:)[^0-9]*\K[0-9]+' | awk '{s+=$1} END{print s+0}')
+              if [ "$total" -lt "$min_total" ]; then
+                echo "::error::测试总数 $total 低于下限 $min_total——疑似测试发现大块丢失（#646）"
+                exit 1
+              fi
+              echo "第 $i 次尝试通过（总计 $total ≥ 下限 $min_total）"
               exit 0
             fi
             echo "::warning::单测第 $i 次未通过（挂起会被 600s 打断），重试"
@@ -279,14 +292,21 @@ jobs:
         # （不是某条用例的断言：加 `--blame-hang` 取证时反而一次跑绿）。
         # 故**带超时地重试**：单次上限 300s（绿时 25~45s，留 6 倍余量），最多 3 次。这是缓解不是
         # 修复 —— 每次重试由 run-wine.sh 先清 wineserver，故重试之间不会互相污染。
+        # 总数下限护栏同单测步骤（#646）：正常约 138 条，下限取 100，防发现丢失的假绿。
         run: |
           set -uo pipefail
+          min_total=100
           for i in 1 2 3; do
             echo "── 第 $i 次尝试 ──"
             if timeout 300 bash .github/scripts/run-wine.sh test \
                  tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj \
                  -c Debug --no-build --filter "Category=Integration&Category!=RequiresWindows"; then
-              echo "第 $i 次尝试通过"
+              total=$(grep -iE '(已通过|失败|passed|failed)! ' "${CI_DOTNET_LOG:-/tmp/wine-ci-dotnet.log}" 2>/dev/null | grep -oiP '(总计|total:)[^0-9]*\K[0-9]+' | awk '{s+=$1} END{print s+0}')
+              if [ "$total" -lt "$min_total" ]; then
+                echo "::error::测试总数 $total 低于下限 $min_total——疑似测试发现大块丢失（#646）"
+                exit 1
+              fi
+              echo "第 $i 次尝试通过（总计 $total ≥ 下限 $min_total）"
               exit 0
             fi
             echo "::warning::集成测试第 $i 次未通过（挂起会被 300s 打断），重试"

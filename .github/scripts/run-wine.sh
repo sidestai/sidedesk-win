@@ -48,6 +48,9 @@
 #    结构性不可能（已验证：单测 1444/1444 ×2、集成 130/130 ×2 全绿）。
 #    **若把 CI_WINE 改回默认的 `~/wine-mr11700`，挂死会回来。**
 #    下面各 job 的「带超时重试」保留为兜底，不是主防线。
+# 7. **dotnet.exe 的退出码走落盘，不信 wine → script → bash 链**：该链间歇性返回假非零——
+#    测试汇总「已通过! 失败: 0」也会被判「未过」（#646，run 38113158519 / 38151062972）。
+#    inner 里 wine 退出后把 $? 写进 rcfile，脚本尾部读出作唯一判据；script 的 rc 仅对照打印。
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$PWD}"
@@ -106,7 +109,7 @@ if [ -z "${DISPLAY:-}" ]; then
   [ -n "${DISPLAY:-}" ] || { echo "::error::没有可用的 X 显示，且 Xvfb 在 :95~:99 都起不来"; exit 1; }
 fi
 cleanup() { [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true; }
-trap 'rm -f "${inner:-}"; cleanup' EXIT
+trap 'rm -f "${inner:-}" "${rcfile:-}"; cleanup' EXIT
 
 REPO_WIN="Z:$(printf '%s' "$REPO_DIR" | tr '/' '\\')"
 NUGET_WIN="Z:$(printf '%s' "$NUGET_HOST_DIR" | tr '/' '\\')"
@@ -137,6 +140,7 @@ wineserver_bin="$(dirname "$WINE")/wineserver"
 sleep 1
 
 inner=$(mktemp)   # 清理由上面的 cleanup trap 统一负责（含 Xvfb）
+rcfile="$inner.rc"   # dotnet.exe 退出码的落盘通道（见细节 7）；跟随 inner 唯一化，多 runner 并发不互相踩
 {
   echo '#!/usr/bin/env bash'
   echo "export WINEPREFIX='$WINEPREFIX'"
@@ -149,9 +153,10 @@ inner=$(mktemp)   # 清理由上面的 cleanup trap 统一负责（含 Xvfb）
   echo "export NUGET_PACKAGES='$NUGET_WIN'"
   echo 'unset WINEDLLOVERRIDES'
   echo 'unset DOTNET_ROOT DOTNET_HOST_PATH'   # 见细节 3
-  printf "exec '%s' 'C:\\\\Program Files\\\\dotnet\\\\dotnet.exe'" "$WINE"
+  printf " '%s' 'C:\\\\Program Files\\\\dotnet\\\\dotnet.exe'" "$WINE"   # 不用 exec：wine 退出后还要把 $? 落盘（见细节 7）
   for a in "${win_args[@]}"; do printf ' %q' "$a"; done
   printf " > '%s' 2>&1\n" "$DOTNET_LOG"      # 见细节 2
+  printf 'echo $? > %q\n' "$rcfile"            # 见细节 7：dotnet.exe 真实退出码落盘，绕开 wine/script 链路
 } > "$inner"
 chmod +x "$inner"
 
@@ -169,4 +174,22 @@ if [ -f "$DOTNET_LOG" ]; then
 else
   echo "::warning::没有拿到 dotnet 输出文件（$DOTNET_LOG）——pty 可能异常退出"
 fi
-exit $rc
+# ── 细节 7：dotnet.exe 的退出码走落盘，不信 wine → script → bash 这条链（#646）──
+# 实测该链路**间歇性返回假非零**：单测汇总「已通过! 失败: 0」连续两次被判「未通过」
+# （run 38113158519），构建调用也在 20 秒内假失败、重试即过（run 38151062972）。
+# 判据：inner 里 wine 退出后把 $? 写进 rcfile（跟 inner 同批 mktemp、防并发互踩），
+# 此处读出作唯一结论；script 的 rc 仅作对照——两者不一致即链路又丢/改了码，一眼可归因。
+# rcfile 缺失的正常路径只有挂死被 timeout 整链杀掉（inner 没活到落盘），回退链路码：
+# 挂死场景链路码本就非零，判定结果不变，只是少了双码对照。
+real_rc="$rc"
+if [ -f "$rcfile" ]; then
+  real_rc="$(cat "$rcfile" 2>/dev/null || true)"
+  [[ "$real_rc" =~ ^[0-9]+$ ]] || real_rc="$rc"
+else
+  echo "::warning::没拿到 dotnet 退出码落盘文件（$rcfile）——进程可能被超时整链杀掉，回退 script 链路码 $rc"
+fi
+if [ "$real_rc" != "$rc" ]; then
+  echo "::warning::退出码链路漂移：script 链路 rc=$rc，dotnet.exe 落盘 rc=$real_rc（以落盘为准，#646）"
+fi
+echo "dotnet.exe 退出码：$real_rc（script 链路 rc：$rc）"
+exit "$real_rc"
