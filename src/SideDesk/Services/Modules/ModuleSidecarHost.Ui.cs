@@ -13,10 +13,13 @@ namespace SideDesk.Services.Modules;
 public partial class ModuleSidecarHost
 {
     /// <summary>
-    /// 模块 UI 声明：通知帧 <c>ui.declare</c>（无 id，params.yaml = <c>sideui/v1</c> 声明文本）。
+    /// 模块 UI 声明：通知帧 <c>ui.declare</c>（无 id，params.json = <c>sideui/v1</c> 声明文本，**JSON**）。
     /// **后台线程触发**（帧泵）。这里只传**原始声明文本**——白名单校验与渲染是 UI 层的事
     /// （UI/Yaml/UiCardHost），服务层不反向依赖 UI（方向门禁）。
     /// 整集语义：每次声明替换该模块先前的布局。
+    ///
+    /// <para>声明按 **JSON** 传（JSON 是 YAML 1.2 的子集，宿主那条 YamlDotNet 校验管线原样吃下）；
+    /// 旧的 <c>yaml</c> 字段仍认，兼容已在跑的模块。</para>
     /// </summary>
     public event Action<string>? UiDeclared;
 
@@ -59,12 +62,14 @@ public partial class ModuleSidecarHost
         }
     }
 
-    /// <summary>解析 ui.declare 通知帧：取出 params.yaml 声明文本（非字符串/空则返回 null）。</summary>
+    /// <summary>解析 ui.declare 通知帧：取 params.json（声明文本，JSON）；旧的 params.yaml 兼容。</summary>
     private static string? ParseUiDeclaration(System.Text.Json.JsonElement root)
     {
-        if (!root.TryGetProperty("params", out var p) || p.ValueKind != System.Text.Json.JsonValueKind.Object
-            || !p.TryGetProperty("yaml", out var y) || y.ValueKind != System.Text.Json.JsonValueKind.String)
+        if (!root.TryGetProperty("params", out var p) || p.ValueKind != System.Text.Json.JsonValueKind.Object)
             return null;
-        return y.GetString();
+        foreach (var field in new[] { "json", "yaml" })
+            if (p.TryGetProperty(field, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String)
+                return v.GetString();
+        return null;
     }
 }
