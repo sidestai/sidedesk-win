@@ -1,10 +1,11 @@
 # ADR-0034: Third-party module install pipeline and declarative module UI channel
 
 - Date: 2026-10-12
-- Status: **Batch 1 landed** — local zip import/uninstall for third-party modules plus manifest scanning and
-  authorization cleanup on uninstall; the module UI declaration channel (notification frame `ui.declare` →
-  whitelist validation → render entry point) has landed on the protocol and render sides. The module card
-  host (panel type + generic state bag) is batch 2; the Vcode (Rust module) integration is batch 3.
+- Status: **Batches 1 and 2 landed** — batch 1: local zip import/uninstall for third-party modules plus
+  manifest scanning and authorization cleanup; batch 2: the module UI declaration channel is wired through to
+  rendering — `ui.declare` → whitelist validation (`UiCardHost.LoadFromText`) → module card host
+  (`ModuleUiRuntime` + `ModuleUiCardBuilder`/`ModuleUiSource` + `PanelType.ModuleUi`).
+  The Vcode (Rust module) integration is batch 3.
 - Related: issue #657; ADR-0018 (module sidecar runtime), ADR-0019 (capability whitelist and install-time
   authorization — this ADR **closes its §6 gap "the install path for third-party modules is not established"**),
   ADR-0017 (declarative UI: node/token whitelist + validate-before-render), ADR-0020 (single source of truth
