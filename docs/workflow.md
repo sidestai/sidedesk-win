@@ -243,7 +243,7 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 | `reclaim.yml` | 回收被取代的失败 run | `reclaim` |
 | `audit.yml` | 周期审计（建 issue） | `audit` |
 | `prune.yml` | 周期资源回收（删缓存/artifact/历史） | `prune` |
-| `close-issues.yml` | 合并进 dev 即闭环 issue | `close-issues` |
+| `close-issues.yml` | issue/PR 生命周期闭环：合并进 dev 即关 issue + 新建/编辑即模板校验 | `close-issues` / `issue-guard`（#651 起 Linux 池） |
 | `notify.yml` | dev PR 清零 → 企业微信验收通知 | `notify` |
 | `release.yml` | 发布（tag → 三环境） | `pack` |
 | `issue-dedup.yml` | issue 查重 | `dedup` |

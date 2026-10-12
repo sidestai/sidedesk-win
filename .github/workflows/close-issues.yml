@@ -64,10 +64,16 @@ jobs:
 
   # #582：issue 模板校验。折进本文件而非新开工作流——`issues` 事件确是新触发器，但 cost 基线的
   # maxWorkflows 棘轮只许收敛不许增长，且本工作流本就是「issue/PR 生命周期的事件响应」（见 #427）。
+  # #651 迁 Linux 池：本作业只 checkout + 跑 check-issue-template.ps1（pwsh + gh API），零 Windows
+  # 运行时依赖——曾放 win-ci（#582）换不来任何 Windows 能力，却让红线级门禁骑在唯一一台
+  # Windows VM 上：2026-10-12 该 VM crash-loop 约 7 小时，期间模板校验静默失效。
   issue-guard:
     name: issue 模板校验（新建/编辑 issue 即触发）
     if: github.event_name == 'issues' || (github.event_name == 'workflow_dispatch' && github.event.inputs.issue_number != '')
-    runs-on: [self-hosted, Windows, win-ci]
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点用 pwsh 7（同本文件 close-issues 作业）
     steps:
       - name: 检出仓库
         uses: actions/checkout@v7
@@ -82,7 +88,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          # 内联脚本保持 ASCII（GitHub 生成的临时 ps1 无 BOM，Windows PowerShell 5.1 会按 ANSI 误读中文）
+          # 内联脚本保持 ASCII：#582 落地时本档在 Windows（PS 5.1 无 BOM 会按 ANSI 误读中文）；
+          # #651 迁 pwsh 7 后 UTF-8 默认即正确，保持 ASCII 只是省一次编码心智，不再有硬约束
           $n = '${{ github.event.issue.number }}'
           if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $n = '${{ github.event.inputs.issue_number }}' }
           if ([string]::IsNullOrWhiteSpace($n)) { Write-Host 'no issue number - nothing to check'; exit 0 }

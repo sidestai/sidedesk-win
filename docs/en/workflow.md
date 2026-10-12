@@ -214,7 +214,7 @@ The #372 incident (billing interdiction froze every hosted job as "not started" 
 | `reclaim.yml` | Reclaim superseded failed runs | `reclaim` |
 | `audit.yml` | Periodic audit (files issues) | `audit` |
 | `prune.yml` | Periodic resource reclamation (caches/artifacts/history) | `prune` |
-| `close-issues.yml` | Close issues on merge into dev | `close-issues` |
+| `close-issues.yml` | Issue/PR lifecycle closure: close issues on dev merge + template validation on open/edit | `close-issues` / `issue-guard` (Linux pool since #651) |
 | `notify.yml` | dev PRs hit zero → WeCom acceptance notice | `notify` |
 | `release.yml` | Release (tag → three environments) | `pack` |
 | `issue-dedup.yml` | Issue dedup | `dedup` |

@@ -48,7 +48,8 @@ env:
 #      dotnet/runtime#94078）的作业跑 `[self-hosted, Linux, wine-ci]`（本机两台：第二台以独立
 #      WINEPREFIX 扩容，#623 的 CI↔开发会话互踩由此收敛，两档测试作业可并行）；
 #   ③ docker Windows（兜底）——Wine 跑不了的才上 `[self-hosted, Windows, win-ci]`
-#      （windows-ci-vm，dockur/windows 容器；当前全仓零作业引用，接单前先修 #631 的 PATH 缺 git）。
+#      （windows-ci-vm，dockur/windows 容器；当前全仓零作业引用——issue-guard 曾短暂在此档
+#       （#582），2026-10-12 VM crash-loop 事故后迁 Linux（#651）；接单前先修 #631 的 PATH 缺 git）。
 # Linux 侧节点有 pwsh 7，shell 由各作业自行声明（bash 或 pwsh）。
 
 jobs:
