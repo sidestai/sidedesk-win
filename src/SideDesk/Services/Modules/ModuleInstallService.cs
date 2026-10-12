@@ -57,6 +57,11 @@ public sealed class ModuleInstallService
             var root = FindModuleRoot(tmp);
             if (root == null) return new(false, null, "modules.import.noManifest");
 
+            // 形态校验**做完再落盘**：失败的导入不得在模块目录留下半个模块
+            // （否则清单页会多出一个"装不上的幽灵"——#657 非破坏性验收抓到过）
+            if (!File.Exists(Path.Combine(root, manifest.Entry)))
+                return new(false, null, "modules.import.entryMissing", manifest.Entry);
+
             Directory.CreateDirectory(ModuleCatalog.ModulesDir);
             var dest = Path.Combine(ModuleCatalog.ModulesDir, dirName);
             if (Directory.Exists(dest))
@@ -70,8 +75,6 @@ public sealed class ModuleInstallService
 
             var installed = ModuleCatalog.ReadManifest(dest);
             if (installed == null) return new(false, null, "modules.import.badManifest");
-            if (!File.Exists(Path.Combine(dest, installed.Entry)))
-                return new(false, null, "modules.import.entryMissing", installed.Entry);
 
             Framework.RuntimeLog.Info("Modules",
                 $"[install] 模块已装：{installed.Id} {installed.Version} → {dest}");
