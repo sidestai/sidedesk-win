@@ -132,6 +132,19 @@ public static class AppBootstrap
     }
 
     /// <summary>
+    /// 登记运行时实例（<see cref="Settings"/> / <see cref="Models.ProgramRegistryManager"/>）——生产
+    /// <c>App.OnStartup</c> 与集成测试宿主 <c>TestCompositionInit</c> 共调的**单一出处**（#618）：两者登记的
+    /// 必须是同一份清单，否则组合根新增运行时登记时测试宿主会静默脱队，直到某次信号恢复才成片翻红（#285/#618 同形态）。
+    /// 取实例入参而非自 Load：生产给磁盘加载实例，测试宿主给内存实例（测试进程不读写真实用户目录）。
+    /// 约束：须在 <c>DataPollingService</c> 首次 Resolve 前调用（其构造注入这两项；RegisterDefaults 的工厂是延迟构造，登记只认顺序）。
+    /// </summary>
+    public static void RegisterRuntimeInstances(Settings settings, ProgramRegistryManager programRegistry)
+    {
+        AppContainer.Register(settings);
+        AppContainer.Register(programRegistry);
+    }
+
+    /// <summary>
     /// 注入 UI 侧回调（通知弹窗 / 插件编辑器 / 设置页刷新 / 登录态读取 / 通知动作对话框 / 高级动作 UI / 数据模板市场），
     /// 让 Service 层不静态依赖 WPF <c>Application.Current</c> 与具体窗口类型（Service→UI 反向依赖解耦）。
     /// </summary>

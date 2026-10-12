@@ -163,10 +163,12 @@ namespace SideDesk
             if (!Framework.RuntimeMode.IsTestMode)
                 StaleInstanceReclaimer.Reclaim(StaleInstanceReclaimer.ParseRenderRecoveryPid(e.Args), () => ResetWorkArea());
 
-            // 加载上次保存的设置
+            // 加载上次保存的设置与程序注册表（#334：均前移至服务首次构造之前，确保构造注入拿到完整实例）
             AppSettings = Settings.Load();
-            // 登记到组合根（#334）：Service/ViewModel 构造注入取用，替代 App 壳静态定位 静态定位
-            Composition.AppContainer.Register(AppSettings);
+            ProgramRegistry = ProgramRegistryManager.Load();
+            // 登记到组合根（#334 + #618）：Service/ViewModel 构造注入取用，替代 App 壳静态定位；与集成测试宿主
+            // 同走 AppBootstrap.RegisterRuntimeInstances 这一单一出处——组合根新增运行时登记时测试宿主不再静默脱队
+            Composition.AppBootstrap.RegisterRuntimeInstances(AppSettings, ProgramRegistry);
 
             // 运行时日志：应用级别配置（Settings.LogLevel，环境变量 SIDESK_LOG_LEVEL 优先）
             Framework.RuntimeLog.ApplyConfig(AppSettings.LogLevel);
@@ -215,10 +217,6 @@ namespace SideDesk
             WindowConfigs.EnsureDefault();
             // 兜底：老用户曾删光所有 bar（EnsureDefault 已置标不再播种）或数据异常为空时补一个空 bar，避免侧边栏空白且右键失效
             WindowConfigs.EnsureAtLeastOneBar();
-
-            // 加载程序注册表（#334：前移至服务首次构造之前，确保构造注入拿到完整实例）
-            ProgramRegistry = ProgramRegistryManager.Load();
-            Composition.AppContainer.Register(ProgramRegistry);
 
             // 初始化数据轮询服务（中央数据源）
             Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(WindowConfigs);
