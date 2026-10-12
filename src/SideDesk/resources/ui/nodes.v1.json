@@ -236,6 +236,27 @@
       "bindable": {},
       "events": []
     },
+    "CodeBlock": {
+      "summary": "代码块（宿主自绘）：等宽 + 轻量高亮 + 一键复制。agent 的工具输出大半是代码/补丁/日志，Markdown 里的代码块只有等宽、没着色也没复制入口。language 是 choice 白名单——声明了不支持的取值由校验器先拒",
+      "children": false,
+      "props": { "text": "textToken", "language": { "kind": "choice", "values": ["text", "csharp", "javascript", "typescript", "python", "json", "bash"] } },
+      "bindable": {},
+      "events": []
+    },
+    "AnsiText": {
+      "summary": "ANSI 文本（宿主自绘）：把带 SGR 转义的终端输出渲染成着色文本。16 色**语义归并**到宿主令牌（红→status.danger、绿→status.success、其余→accent）——能看出哪儿红哪儿绿，不是像素级复刻终端主题",
+      "children": false,
+      "props": { "text": "textToken" },
+      "bindable": {},
+      "events": []
+    },
+    "Diff": {
+      "summary": "统一 diff（宿主自绘）：逐行着色——+ 行 status.success、- 行 status.danger、@@ 头 accent、上下文行弱化；+++/--- 是文件头不算增删",
+      "children": false,
+      "props": { "text": "textToken" },
+      "bindable": {},
+      "events": []
+    },
     "TextBox": {
       "summary": "文本输入（宿主自绘）：声明式此前的**唯一输入通道缺口**——用户打字终于表达得了。submit（回车）立即把值交给宿主；input（文本变化）**300ms 防抖**（跨进程模块通道经不起逐键往返）。值经元素 Tag 与带值动作两条通道交给宿主（动作名本身不携带参数，ADR-0017 §1）。placeholder 在 v1 落到 ToolTip",
       "children": false,

@@ -268,15 +268,19 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 |---|---|---|
 | 布局（行/列/网格/重复/分组） | ✅ `Stack` `Grid` `Repeat` `Box` `Section` | 够用 |
 | 纯文本 / 图标 / 徽标 / 进度 | ✅ `Text` `Icon` `Badge` `Meter` `RatioBar` `PieChart` `MetricCard` | 够用 |
-| 点按钮 / 开关 / 拖文件 | ✅ `Button` `Toggle` `FileDrop` | 目前**全部**交互只有 `click` / `change` / `drop` 三个事件 |
-| **打字输入** | ❌ 没有文本输入节点 | 这是最硬的缺口：声明式里无法表达"用户输入" |
+| 点按钮 / 开关 / 拖文件 | ✅ `Button` `Toggle` `FileDrop` | 交互事件另有 `submit` / `input`（见下） |
+| **打字输入** | ✅ `TextBox`（批 2 新增） | `submit`（回车，立即）/ `input`（文本变化，**300ms 防抖**）；值经元素 `Tag` 与带值动作两条通道交给宿主 |
 | **Markdown 富文本** | ✅ `Markdown`（批 1 新增） | 复用随包的原生渲染器（标题/列表/表格/代码块/图片/数学） |
 | **折叠区块** | ✅ `Collapsible`（批 1 新增） | 先给结论、详情按需展开 |
-| 代码块 / 高亮 / 复制 | ❌ 未接 | 渲染件尚缺（`Markdown` 内的代码块是纯等宽） |
-| 终端 ANSI 输出 / Diff | ❌ 未接 | agent 类界面常用 |
+| **代码块 / 高亮 / 复制** | ✅ `CodeBlock`（批 2 新增） | 等宽 + 轻量高亮（C#/JS/TS/Python/JSON/Bash）+ 一键复制；`language` 是 choice 白名单 |
+| **终端 ANSI 输出 / Diff** | ✅ `AnsiText` / `Diff`（批 2 新增） | ANSI 16 色做**语义归并**（红→danger、绿→success、其余→accent）；Diff 逐行着色 |
 | 下拉选择 / 树 / 图片 | ❌ 未接 | `Icon` 只是字形，不是图片 |
 | 内联确认条 / 模态 | ❌ 未接 | 宿主层有确认框，但声明式里没有对应节点 |
 | 长列表虚拟化 / 增量追加 | ❌ 未支持 | 数据变即**整卡重绘**；会话式高频追加会吃不消 |
+
+**交互事件（当前全部）**：`click` / `change` / `drop` / `submit` / `input`。
+`submit` 与 `input` 只挂在 `TextBox` 上；带值语义经 `IUiActionHost.TryInvoke(action, value)`
+（**有默认实现**，旧宿主不受影响）。
 
 **文本槽位的硬规矩**：所有文本槽只接受 `@key`（词典）或 `{path}`（数据绑定），
 **裸字面量一律被拒**（ADR-0017 §3）——所以 Markdown / 标签这类内容要经数据源进来，不能写死在声明里。

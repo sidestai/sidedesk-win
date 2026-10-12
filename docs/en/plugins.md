@@ -195,15 +195,19 @@ by the host** (the validator and CI read the same criteria). Current boundary an
 |---|---|---|
 | Layout (row/column/grid/repeat/group) | ✅ `Stack` `Grid` `Repeat` `Box` `Section` | enough |
 | Plain text / icon / badge / progress | ✅ `Text` `Icon` `Badge` `Meter` `RatioBar` `PieChart` `MetricCard` | enough |
-| Button / toggle / file drop | ✅ `Button` `Toggle` `FileDrop` | all interaction is just `click` / `change` / `drop` |
-| **Typing input** | ❌ no text-input node | the hardest gap: user input cannot be expressed at all |
+| Button / toggle / file drop | ✅ `Button` `Toggle` `FileDrop` | interaction events also include `submit` / `input` (below) |
+| **Typing input** | ✅ `TextBox` (batch 2) | `submit` (Enter, immediate) / `input` (text changed, **300 ms debounce**); the value reaches the host via the element's `Tag` and a value-carrying action |
 | **Markdown rich text** | ✅ `Markdown` (batch 1) | reuses the bundled native renderer (headings/lists/tables/code/images/math) |
 | **Collapsible block** | ✅ `Collapsible` (batch 1) | conclusion first, details on demand |
-| Code block / highlighting / copy | ❌ not wired | the renderer piece is missing (code inside `Markdown` is plain monospace) |
-| Terminal ANSI / diff | ❌ not wired | common in agent-style UIs |
+| **Code block / highlighting / copy** | ✅ `CodeBlock` (batch 2) | monospace + light highlighting (C#/JS/TS/Python/JSON/Bash) + one-click copy; `language` is a choice whitelist |
+| **Terminal ANSI / diff** | ✅ `AnsiText` / `Diff` (batch 2) | ANSI's 16 colours are **collapsed onto semantics** (red→danger, green→success, the rest→accent); diff colours line by line |
 | Select / tree / image | ❌ not wired | `Icon` is a glyph, not an image |
 | Inline confirm / modal | ❌ not wired | the host has dialogs, but no declarative node |
 | Long-list virtualization / incremental append | ❌ unsupported | data change ⇒ **whole-card rebuild**; chat-style high-frequency appends will not hold |
+
+**Interaction events (the complete set today)**: `click` / `change` / `drop` / `submit` / `input`.
+The last two hang off `TextBox` only; values travel via `IUiActionHost.TryInvoke(action, value)`
+(**default implementation**, so existing hosts are unaffected).
 
 **Hard rule for text slots**: every text slot accepts only `@key` (dictionary) or `{path}` (data binding);
 **bare literals are rejected** (ADR-0017 §3) — so markdown and labels must come through a data source.

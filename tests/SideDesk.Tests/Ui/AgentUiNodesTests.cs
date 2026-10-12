@@ -53,7 +53,13 @@ public sealed class AgentUiNodesTests
     /// <summary>最小的数据源替身（只要能把 <c>{path}</c> 解出来）。</summary>
     private sealed class Src : IUiDataSource
     {
-        private readonly Dictionary<string, object?> _v = new(StringComparer.Ordinal) { ["draft"] = "草稿" };
+        private readonly Dictionary<string, object?> _v = new(StringComparer.Ordinal)
+        {
+            ["draft"] = "草稿",
+            ["code"] = "public class A { // 注释\n    var s = \"str\";\n}",
+            ["log"] = "\u001b[31mboom\u001b[0m ok",
+            ["patch"] = "+ 新增\n- 删除\n@@ -1,2 +1,2 @@",
+        };
         public event Action? Changed;
         public bool TryGet(string path, out object? value) => _v.TryGetValue(path, out value);
         public void Raise() => Changed?.Invoke();
@@ -197,5 +203,80 @@ public sealed class AgentUiNodesTests
         // 默认实现丢弃 value 回落无值调用——旧实现不会因为新节点而行为变化
         Assert.True(host.TryInvoke("ask", "被丢弃"));
         Assert.Equal(new[] { "ask" }, actions);
+    }
+
+    [Fact]
+    public void CodeBlock_声明过校验_渲染成等宽段落且有复制入口()
+    {
+        var json = """
+            {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
+             "body":{"type":"CodeBlock","props":{"text":"{code}","language":"csharp"}}}
+            """;
+        Assert.Empty(UiDocumentValidator.Validate(json, Reg, "test"));
+
+        Sta(() =>
+        {
+            var doc = Doc(Node("CodeBlock", new() { ["text"] = "{code}", ["language"] = "csharp" }));
+            using var view = UiRenderer.Build(doc, Reg, new Src(), null);
+
+            var viewer = Walk(view!.Element).OfType<FlowDocumentScrollViewer>().Single();
+            var para = viewer.Document!.Blocks.OfType<Paragraph>().Single();
+            Assert.NotNull(para.FontFamily);                            // 等宽族
+            Assert.Contains(Walk(view.Element).OfType<Button>(),
+                b => (b.Content as string) == SideDesk.Framework.Lang.T("common.copy"));   // 复制入口在
+        });
+    }
+
+    [Fact]
+    public void CodeBlock_language不在白名单_校验器拒()
+    {
+        var json = """
+            {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
+             "body":{"type":"CodeBlock","props":{"text":"{code}","language":"brainfuck"}}}
+            """;
+        Assert.NotEmpty(UiDocumentValidator.Validate(json, Reg, "test"));
+    }
+
+    [Fact]
+    public void AnsiText_转义被吃掉_颜色归并到语义令牌()
+    {
+        // 归并规则本身（这是"能看出哪儿红哪儿绿"的全部判据）
+        Assert.Equal("status.danger", UiRenderer.TokenForSgr(31));
+        Assert.Equal("status.success", UiRenderer.TokenForSgr(32));
+        Assert.Equal("text.muted", UiRenderer.TokenForSgr(90));
+        Assert.Equal("text.main", UiRenderer.TokenForSgr(37));
+
+        Sta(() =>
+        {
+            var doc = Doc(Node("AnsiText", new() { ["text"] = "{log}" }));
+            using var view = UiRenderer.Build(doc, Reg, new Src(), null);
+
+            var para = Walk(view!.Element).OfType<Paragraph>().Single();
+            // 断言 Run 的内容（比 TextRange.Text 精确：后者把段落标记也算进去）
+            var runs = para.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text).ToList();
+            Assert.DoesNotContain(runs, t => t.Contains('\u001b'));      // 转义序列没漏出来
+            Assert.Contains("boom", string.Concat(runs));                // 内容还在
+        });
+    }
+
+    [Fact]
+    public void Diff_逐行归色_文件头不算增删()
+    {
+        Assert.Equal("status.success", UiRenderer.TokenForDiffLine("+ 新增"));
+        Assert.Equal("status.danger", UiRenderer.TokenForDiffLine("- 删除"));
+        Assert.Equal("accent", UiRenderer.TokenForDiffLine("@@ -1,2 +1,2 @@"));
+        Assert.Equal("text.muted", UiRenderer.TokenForDiffLine("+++ b/f.cs"));   // 文件头 = 上下文
+        Assert.Equal("text.muted", UiRenderer.TokenForDiffLine("--- a/f.cs"));
+        Assert.Equal("text.muted", UiRenderer.TokenForDiffLine(" 上下文"));
+
+        Sta(() =>
+        {
+            var doc = Doc(Node("Diff", new() { ["text"] = "{patch}" }));
+            using var view = UiRenderer.Build(doc, Reg, new Src(), null);
+
+            var para = Walk(view!.Element).OfType<Paragraph>().Single();
+            // 一行一个 Run（末尾换行不额外开 Run）
+            Assert.Equal(3, para.Inlines.Count);
+        });
     }
 }

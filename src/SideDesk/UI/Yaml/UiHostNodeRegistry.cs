@@ -49,5 +49,8 @@ public static partial class UiRenderer
         ["Markdown"] = (n, c, _, _, h) => RenderMarkdown(n, c, h),
         ["Collapsible"] = (n, c, s, _, h) => RenderCollapsible(n, c, s, h),
         ["TextBox"] = (n, c, s, _, h) => RenderTextBox(n, c, s, h),
+        ["CodeBlock"] = (n, c, s, _, h) => RenderCodeBlock(n, c, s, h),
+        ["AnsiText"] = (n, c, s, _, h) => RenderAnsiText(n, c, s, h),
+        ["Diff"] = (n, c, s, _, h) => RenderDiff(n, c, s, h),
     };
 }
