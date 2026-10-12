@@ -1,3 +1,4 @@
+using System.IO;
 using SideDesk.UI.Yaml;
 using Xunit;
 
@@ -36,5 +37,26 @@ public sealed class JsonDeclarationTests
         Assert.Empty(errors);
         Assert.Equal("vcode", doc!.Id);
         Assert.Equal("@nativePanel.moduleUi", doc.Title);
+    }
+
+    /// <summary>
+    /// **模块真实输出**对拍：<c>fixtures/vcode-declaration.json</c> 不是手写的，
+    /// 是 Vcode（Rust 模块）在 Wine 下跑协议驱动抓下来的**原始 `ui.declare` 载荷**——
+    /// 它证明"模块发出来的那份声明，宿主真能原样校验并载入"（跨仓那一环）。
+    /// 模块改声明后需重新抓取（步骤见 Vcode 仓 README 的端到端一节）。
+    /// </summary>
+    [Fact]
+    public void Vcode模块的真实声明_过白名单校验并载入()
+    {
+        var text = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "fixtures", "vcode-declaration.json"));
+
+        var errors = UiDocumentValidator.Validate(text, UiCardHost.Registries, "module:vcode");
+        Assert.Empty(errors);
+
+        var doc = UiDocumentLoader.Load(text, "module:vcode", out var loadErrors);
+        Assert.NotNull(doc);
+        Assert.Empty(loadErrors);
+        Assert.Equal("vcode", doc!.Id);
     }
 }
