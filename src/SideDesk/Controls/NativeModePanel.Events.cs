@@ -59,5 +59,7 @@ public partial class NativeModePanel
         var visible = e.NewValue is bool b && b;
         foreach (var kv in _pomodoro)
             kv.Value.Service.OnPanelVisibility(visible);
+        // 模块卡：不可见即撤退（ADR-0018 §5），可见由下次构建懒激活
+        if (!visible) Services.Modules.ModuleUiRuntime.RetreatAll();
     }
 }

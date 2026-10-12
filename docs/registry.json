@@ -825,6 +825,12 @@
       "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
     },
     {
+      "name": "ModuleUiRuntime",
+      "file": "src/SideDesk/Services/Modules/ModuleUiRuntime.cs",
+      "summary": "第三方模块的 UI 宿主侧运行器（#657 批 2）：起模块运行时（池 Acquire，第三方不种子授权=fail-closed）、订阅 ui.declare 声明与 state 事件，持有最新声明文本与状态包；一枚卡一枚运行器（ForCard 按卡片项 Id 复用，RetreatAll 面板不可见时撤退）。只摆数据不碰 UI（方向纪律）。",
+      "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
+    },
+    {
       "name": "CapabilityRegistry",
       "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
       "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",
@@ -1539,6 +1545,18 @@
       "file": "src/SideDesk/UI/Yaml/Cards/ScreenTimeSource.cs",
       "summary": "一行数据的字段视图基类（按字段名取值的标量字典）",
       "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+    },
+    {
+      "name": "ModuleUiSource",
+      "file": "src/SideDesk/UI/Yaml/Cards/ModuleUiSource.cs",
+      "summary": "模块卡数据源（#657 批 2）：把 ModuleUiRuntime 的状态包（模块 state 事件 payload 顶层键）投成绑定词表供声明里的 {path} 取值；For(runtime) 取或建，重绘不重复挂订阅",
+      "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
+    },
+    {
+      "name": "ModuleUiCardBuilder",
+      "file": "src/SideDesk/UI/ModuleUiCardBuilder.cs",
+      "summary": "模块卡内容构建（#657 批 2）：把模块声明的 sideui/v1 经 UiCardHost.LoadFromText 校验后渲染（与仓内卡片同一份节点/令牌白名单），动作原样下发模块方法；三道显式降级（未选模块/未装/未或非法声明）与模块选择菜单。放 UI 层而非面板分片——面板类在巨类冻结名单里",
+      "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
     },
     {
       "name": "NodeSpec",

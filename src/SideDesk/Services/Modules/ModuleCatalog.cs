@@ -47,6 +47,15 @@ public sealed class ModuleCatalog
         return list;
     }
 
+    /// <summary>按 id 取单个已装模块（未装 = null）。</summary>
+    public static ModuleManifest? Find(string? moduleId)
+    {
+        if (string.IsNullOrEmpty(moduleId)) return null;
+        var dirName = Services.Plugins.PluginInstallPipeline.SanitizeDirName(moduleId);
+        if (string.IsNullOrEmpty(dirName)) return null;
+        return ReadManifest(Path.Combine(ModulesDir, dirName));
+    }
+
     /// <summary>读单个模块目录的清单；缺失/坏 JSON/缺 id 返回 null。</summary>
     public static ModuleManifest? ReadManifest(string moduleDir)
     {

@@ -39,6 +39,7 @@ namespace SideDesk.Controls
             new AddableCard("timer", "common.timer", AddTimerPanel_Click, SideDesk.Models.PanelType.Timer, "addCard.catTime"),
             new AddableCard("hourglass", "common.countdown", AddCountdownPanel_Click, SideDesk.Models.PanelType.Countdown, "addCard.catTime"),
             new AddableCard("tomato", "common.pomodoroAlarm", AddPomodoroPanel_Click, SideDesk.Models.PanelType.Pomodoro, "addCard.catEfficiency"),
+            new AddableCard("diamond", "nativePanel.moduleUi", AddModuleUiPanel_Click, SideDesk.Models.PanelType.ModuleUi, "addCard.catEfficiency"),
             new AddableCard("traffic", "common.signalLight", AddSignalLightPanel_Click, SideDesk.Models.PanelType.SignalLight, "addCard.catData"),
             new AddableCard("check", "common.checkIn", AddCheckInPanel_Click, SideDesk.Models.PanelType.CheckIn, "addCard.catTodo"),
             new AddableCard("image", "common.imageCarousel", AddImageCarouselPanel_Click, SideDesk.Models.PanelType.ImageCarousel, "addCard.catData"),

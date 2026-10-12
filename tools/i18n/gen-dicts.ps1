@@ -48,14 +48,16 @@ function ConvertTo-JsonString([string]$s) {
     [void]$sb.Append('"')
     foreach ($c in $s.ToCharArray()) {
         $code = [int]$c
-        switch ($c) {
-            '"'  { [void]$sb.Append('\"'); break }
-            '\'  { [void]$sb.Append('\\'); break }
-            "`n" { [void]$sb.Append('\n'); break }
-            "`r" { [void]$sb.Append('\r'); break }
-            "`t" { [void]$sb.Append('\t'); break }
-            "`b" { [void]$sb.Append('\b'); break }
-            "`f" { [void]$sb.Append('\f'); break }
+        # 按**码点**分支，不用 `switch ($c)`：后者是文化敏感比较，而 emoji 变体选择符（U+FE0F）
+        # 这类可忽略字符与退格（U+0008）**比出来相等**，会把 emoji 写成 \b（#659）。
+        switch ($code) {
+            0x22    { [void]$sb.Append('\"'); break }
+            0x5C    { [void]$sb.Append('\\'); break }
+            0x0A    { [void]$sb.Append('\n'); break }
+            0x0D    { [void]$sb.Append('\r'); break }
+            0x09    { [void]$sb.Append('\t'); break }
+            0x08    { [void]$sb.Append('\b'); break }
+            0x0C    { [void]$sb.Append('\f'); break }
             default {
                 if ($code -lt 0x20) { [void]$sb.AppendFormat('\u{0:x4}', $code) }
                 else { [void]$sb.Append($c) }

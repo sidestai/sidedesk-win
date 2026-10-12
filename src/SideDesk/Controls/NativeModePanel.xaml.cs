@@ -611,6 +611,7 @@ namespace SideDesk.Controls
                 PanelType.ScreenTime => BuildScreenTimeWidget(item),
                 PanelType.Countdown => BuildCountdownCard(item),
                 PanelType.Pomodoro => BuildPomodoroCard(item),
+                PanelType.ModuleUi => BuildModuleUiCard(item),
                 PanelType.WebBaidu => BuildWebBaiduCard(item),
                 PanelType.Group => BuildGroupWidget(item),
                 _ => null
