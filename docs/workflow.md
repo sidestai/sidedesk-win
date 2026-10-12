@@ -262,7 +262,10 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
      （`Microsoft.WindowsDesktop.App` 运行时无 Linux 版；入口 `.github/scripts/run-wine.sh`），
      本机两台（第二台独立 `WINEPREFIX`），两档测试作业可并行；
    - 阶梯③ **docker Windows 兑底** `[self-hosted, Windows, win-ci]`——Wine 跑不了的
-     （`RequiresWindows` trait 类用例）；当前全仓零作业引用，节点接单前先修 #631。
+     （`RequiresWindows` trait 类用例）；当前全仓零作业引用。节点供给走
+   `tools/provision-win-node.ps1`（#631：MinGit 进机器级 PATH + 清 PATH 首项畸形条目 +
+   重启 runner 服务，幂等自检）——checkout 缺 git 时降级走 REST 归档解压会在 `.claude`
+   目录项上 exit 1，装好 git 后降级路径不再被触发。
    托管标签（`windows*` / `ubuntu*` / `macos*`）是**例外**：托管作业数超基线（`tools/cost-baseline.json`）
    直接 ERROR；确需新增须显式上调基线并在 PR 里附 issue 论证——diff 可见，评审能拦。
 2. **登记映射表**：`.github/workflows/<name>.yml` 的完整路径必须出现在上方「能力 ↔ 文档 映射」表
