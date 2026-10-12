@@ -66,9 +66,9 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 
 ## 自动合并（#638）：全绿 PR 的机器收尾
 
-「合并」这一环对**判据内**的 PR 由机器执行：ci.yml 的 `auto-merge` 收尾作业在「三个主作业全
+「合并」这一环对**判据内**的 PR 由机器执行：reclaim.yml 的 `auto-merge` 收尾作业在「三个主作业全
 success 的这次运行」上逐项复核（与 reclaim 同一判定时刻哲学），全满足即
-`gh pr merge --squash --delete-branch`——合并即触发 pr-merge.yml（关 issue + 通知），删分支一步完成。
+`gh pr merge --squash --delete-branch`——合并即触发 close-issues.yml（关 issue）与 notify.yml（通知），删分支一步完成。
 **这是对「合并 = 仓库主人最终确认」的显式修订**：判据内的 PR 以 CI 为评审，人闸后移至
 「合并后 review」——发现问题走 revert PR；`Request changes` 仍是硬阻断（判据含），Approve 不再是前置。
 
@@ -596,7 +596,7 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
 | 路径 | 机制 | 强制力 |
 |---|---|---|
 | Web（网页新建） | `.github/ISSUE_TEMPLATE/config.yml` 的 `blank_issues_enabled: false` | 只剩模板可选，没模板就建不出 issue |
-| API/CLI（`gh issue create --body`——**AI 会话的主路径**） | `pr-merge.yml` 的 `issue-guard` 作业 → `tools/check-issue-template.ps1` | 正文未命中任何模板 → 打 `needs-template` 标签 + 留言指出缺哪几节 + **红灯**；补齐后自动撤标签并更新留言 |
+| API/CLI（`gh issue create --body`——**AI 会话的主路径**） | `close-issues.yml` 的 `issue-guard` 作业 → `tools/check-issue-template.ps1` | 正文未命中任何模板 → 打 `needs-template` 标签 + 留言指出缺哪几节 + **红灯**；补齐后自动撤标签并更新留言 |
 
 为什么第二套必须存在：gh 的 `--template` 与 `--body`/`--body-file` **互斥**（实测 create.go：
 `--template is not supported when using --body or --body-file`），而本仓 issue 绝大多数由 AI
@@ -612,7 +612,7 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
 
 - **判据只写一份**：必需小节写在模板 frontmatter 里，guard 读模板本身——模板加一节，判据自动跟。
 - **自检进 CI**：`tools/check-issue-template.ps1 -SelfTest`（7 个正文用例 + 模板清单 + 选优函数）
-  随 ci.yml 的 gates 作业执行。判据写坏的典型表现恰好是"今天没有不合规的 issue"，与真合规外观相同。
+  随 verify.yml 的 gates 作业执行。判据写坏的典型表现恰好是"今天没有不合规的 issue"，与真合规外观相同。
 - **豁免**：机器人作者（`*[bot]`，自动化建的 issue 有自己的结构）；生效日（2026-10-10）之前
   创建的存量 issue 不追认（与 B13「AI 协作声明」同一条纪律，免得一次补跑把历史 issue 全打成 needs-template）。
 - **建 issue 前自检**：`pwsh tools/check-issue-template.ps1 -BodyFile <草稿.md>`（只判不写，不联网）。
@@ -620,7 +620,7 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
 - ⚠️ **生效时机**：`issues` 事件的工作流文件由**默认分支（main）**读取（`schedule` 事件同理；
   `push`/`pull_request` 才用分支自己的文件）。所以本校验与每周的标签同步都要等 dev→main 晋升
   之后才开始自动跑；在那之前手工用：
-  `gh workflow run pr-merge.yml --ref dev -f issue_number=<N>`（或直接
+  `gh workflow run close-issues.yml --ref dev -f issue_number=<N>`（或直接
   `pwsh tools/check-issue-template.ps1 -IssueNumber <N>`）、`pwsh tools/sync-labels.ps1 -Apply`。
 
 ### 标签体系
@@ -649,7 +649,7 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
   （2026-10-10 实测 15 个标签中无此项），依赖 PR 一个标签都没打上，而"无标签"类检查只看 issue
   ——**看不见 PR**。清单已补建该标签并同步到位。
 - **自检进 CI**：`tools/sync-labels.ps1 -SelfTest`（清单不变量 + 6 个坏清单用例 + 比对函数 +
-  dependabot 交叉校验，不联网）随 ci.yml 的 gates 作业执行。
+  dependabot 交叉校验，不联网）随 verify.yml 的 gates 作业执行。
 
 ## GitHub 使用规范（标签 / 里程碑 / 评审 / 合并方式，#606，2026-10-10）
 

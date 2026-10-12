@@ -164,7 +164,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | Capability (change trigger) | Owning document |
 |---|---|
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | This document (flywheel auto-upgrade section) |
-| `.github/workflows/ci.yml` / `tools/check-pr.ps1` | This document (CI ring, incl. trigger strategy & PR-linked audit; since #574 also the finishing `reclaim` job — green means the PR's earlier failed runs get reclaimed, see the "green-light reclamation" section; since #579 `check-pr` gains [5]/[6] for branch placement / naming / baseline; since #638 also the finishing `auto-merge` job — all-green PRs merge themselves, infra exempt, see the "Auto-merge (#638)" section) + `AGENTS.md` common commands |
+| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | This document (CI ring: verification chain / gate list / PR-linked audit) + `AGENTS.md` common commands — responsibility is **verification only** (build-test + gates); split out of ci.yml since #611; `run-gates.ps1` is the single source of the fifteen-gate list since #603 and reports each gate as an independent PR check; `check-pr` gains [5]/[6] (branch placement / naming / baseline) since #579 |
 | `tools/rules.json` / `tools/check-rules.ps1` | The capability↔doc mapping section of this document (the same reverse-lookup, for rules↔gates) — register when a rule or a gate is added; `check-rules.ps1` enforces bidirectionality (#570) |
 | `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
@@ -533,7 +533,7 @@ Two creation paths, two enforcement mechanisms — without the second one there 
 | Path | Mechanism | Force |
 |---|---|---|
 | Web (new issue page) | `blank_issues_enabled: false` in `.github/ISSUE_TEMPLATE/config.yml` | Only templates are offered; no template, no issue |
-| API/CLI (`gh issue create --body` — **the main path for AI sessions**) | `issue-guard` job in `pr-merge.yml` → `tools/check-issue-template.ps1` | Body matches no template → `needs-template` label + a comment naming the missing sections + **red run**; label removed automatically once fixed |
+| API/CLI (`gh issue create --body` — **the main path for AI sessions**) | `issue-guard` job in `close-issues.yml` → `tools/check-issue-template.ps1` | Body matches no template → `needs-template` label + a comment naming the missing sections + **red run**; label removed automatically once fixed |
 
 Why the second mechanism is mandatory: gh's `--template` and `--body`/`--body-file` are **mutually
 exclusive** (create.go: `--template is not supported when using --body or --body-file`), and nearly
@@ -556,7 +556,7 @@ Three criteria:
 - **One source of judgement**: the required sections live in template frontmatter and the guard reads
   the templates themselves — add a section to a template and the criteria follow.
 - **Self-test in CI**: `tools/check-issue-template.ps1 -SelfTest` (7 body cases + template inventory +
-  best-match selection) runs in ci.yml's gates job. A broken criterion looks exactly like "no
+  best-match selection) runs in verify.yml's gates job. A broken criterion looks exactly like "no
   non-compliant issue today", identical to genuine compliance.
 - **Exemptions**: bot authors (`*[bot]` — automation-created issues have their own structure); issues
   created before the rule's effective date (2026-10-10) are not retroactively judged (same discipline
@@ -568,7 +568,7 @@ Three criteria:
   branch (main)** (`schedule` events too; only `push`/`pull_request` use the branch's own file). So
   this check — and the weekly label sync — only start running automatically once the change is
   promoted dev→main. Until then, run it by hand:
-  `gh workflow run pr-merge.yml --ref dev -f issue_number=<N>` (or directly
+  `gh workflow run close-issues.yml --ref dev -f issue_number=<N>` (or directly
   `pwsh tools/check-issue-template.ps1 -IssueNumber <N>`), `pwsh tools/sync-labels.ps1 -Apply`.
 
 ### Label system
@@ -601,7 +601,7 @@ Mechanisms:
   `dependencies` label referenced in three places **did not exist** (15 labels in the repo, 2026-10-10),
   so dependency PRs carried no label at all — and "no label" checks only looked at issues, **never at PRs**.
 - **Self-test in CI**: `tools/sync-labels.ps1 -SelfTest` (manifest invariants + 6 bad-manifest cases +
-  comparison function + dependabot cross-check, offline) runs in ci.yml's gates job.
+  comparison function + dependabot cross-check, offline) runs in verify.yml's gates job.
 
 ## GitHub usage conventions (labels / milestones / reviews / merge methods, #606, 2026-10-10)
 
