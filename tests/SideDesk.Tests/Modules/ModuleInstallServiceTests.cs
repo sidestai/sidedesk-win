@@ -79,7 +79,9 @@ public sealed class ModuleInstallServiceTests : IDisposable
     [Fact]
     public void 导入_entry缺失_拒绝()
     {
-        var r = new ModuleInstallService().Import(MakeZip(entry: "missing.exe"));
+        // 清单声明了一个包里**没有**的 entry（entry:null = 不写该文件，清单里仍声明它）
+        var r = new ModuleInstallService().Import(MakeZip(entry: null,
+            manifestOverride: "{\"id\":\"demo\",\"name\":\"demo\",\"version\":\"1.0.0\",\"entry\":\"missing.exe\"}"));
 
         Assert.False(r.Ok);
         Assert.Equal("modules.import.entryMissing", r.ErrorKey);
