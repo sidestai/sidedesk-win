@@ -5,7 +5,8 @@ using Newtonsoft.Json;
 namespace SideDesk.Models
 {
     /// <summary>
-    /// 记事条目：与便签（StickyNote）同构的 Markdown 笔记，独立存储于 local_desk_note 表。
+    /// 记事条目：与便签（StickyNote）同构的 Markdown 笔记。真相源是 <c>PanelItem.DeskNotes</c>
+    /// （随窗口配置存 <c>local_item_row</c>）；<c>local_desk_note</c> 表只是 SaveItemRows 的镜像写入（#443）。
     /// </summary>
     public class DeskNote
     {

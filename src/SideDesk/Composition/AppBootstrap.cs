@@ -116,7 +116,8 @@ public static class AppBootstrap
         AppContainer.Register(() => new StickyNoteService());
         AppContainer.Register(() => new S3SourceService());
         AppContainer.Register(() => new WebDavSourceService());
-        AppContainer.Register(() => new DeskNoteService());
+        // #443：DeskNoteService 已删除（孤岛存储：其镜像清单无人读取，Save 整表重插与
+        // PanelItem.DeskNotes 真相源双写）；记事持久化走 ConfigManager.Save → SaveItemRows 单一路径。
         // AIConfigService：AI 配置/模型目录/Key（#339）—— 原 AIConfigManager 静态门面
         AppContainer.Register(() => new AIConfigService());
 

@@ -461,7 +461,9 @@ namespace SideDesk.Controls
             if (newContent == _originalContent) return;
 
             _currentNote.Content = newContent;
-            Composition.AppContainer.Resolve<DeskNoteService>().Update(_currentNote);
+            // #443：原此处调 DeskNoteService.Update——该服务是 #339 重构遗留的孤岛（其镜像清单
+            // 无人读取，Save 还会整表 DELETE+重插，与 PanelItem.DeskNotes 的真相源双写）。
+            // 持久化走 _onSaved → ConfigManager.Save → SaveItemRows 单一路径，这里无需补写。
             _originalContent = newContent;
 
             _onSaved?.Invoke();

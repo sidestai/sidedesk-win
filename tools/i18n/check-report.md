@@ -19,9 +19,9 @@
 | zh-TW | 1940 |
 | keymap 语义键(唯一) | 1940 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 152）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 148）
 
-### INFO（152）
+### INFO（148）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -35,10 +35,6 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeKeys
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typePaste
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeScript
-- [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentNoSessions
-- [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentPermissionReject
-- [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentPermissionTitle
-- [检查4] 词典键未被静态引用（可能动态拼接）: aiChat.agentSessions
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
