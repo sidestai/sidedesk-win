@@ -59,7 +59,13 @@ public sealed class ModuleInstallService
 
             Directory.CreateDirectory(ModuleCatalog.ModulesDir);
             var dest = Path.Combine(ModuleCatalog.ModulesDir, dirName);
-            if (Directory.Exists(dest)) Directory.Delete(dest, true);
+            if (Directory.Exists(dest))
+            {
+                // 覆盖安装（同 id 重装/升级）：旧目录连同**旧授权记账**一起作废——
+                // 授权是给某一份代码的，换了代码就得重新授权；否则升级即静默继承旧授权
+                Directory.Delete(dest, true);
+                ModuleAuthorizationStore.Remove(manifest.Id);
+            }
             PluginInstallPipeline.MoveDirectory(root, dest);
 
             var installed = ModuleCatalog.ReadManifest(dest);

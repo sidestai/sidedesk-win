@@ -112,6 +112,20 @@ public sealed class ModuleInstallServiceTests : IDisposable
     }
 
     [Fact]
+    public void 覆盖安装_清掉旧授权记账()
+    {
+        var svc = new ModuleInstallService();
+        Assert.True(svc.Import(MakeZip()).Ok);
+        ModuleAuthorizationStore.Set("demo", ModuleAuthorizationStore.ModuleGrant.Granted, new[] { "demo.*" });
+        Assert.Equal(ModuleAuthorizationStore.ModuleGrant.Granted, ModuleAuthorizationStore.StatusOf("demo"));
+
+        Assert.True(svc.Import(MakeZip()).Ok);
+
+        // 换了代码就得重新授权：覆盖安装（同 id 重装/升级）不继承旧授权
+        Assert.Equal(ModuleAuthorizationStore.Undecided, ModuleAuthorizationStore.StatusOf("demo"));
+    }
+
+    [Fact]
     public void 扫描_坏清单跳过_好清单仍在()
     {
         var svc = new ModuleInstallService();
