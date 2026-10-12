@@ -123,6 +123,18 @@ for a in "$@"; do
   esac
 done
 
+# ── 细节 8：MSBuild 并行上限（共享宿主的内存防御，#652）─────────────
+# MSBuild 默认 -m = CPU 核数，宿主 32 核 → 在 Wine 里同时拉起几十个 worker（各装一份
+# SDK+Roslyn）。宿主是共享机（桌面 + 推理服务 + 多仓 runner），且 vm.overcommit_memory=2
+# （严格 commit）——commit 余量一紧，csc.exe 直接起不来：MSB3883「意外的异常 … 内存不足」
+# × MSB4166「子节点过早退出」，两档作业成片秒败（2026-10-12 run 38238197790 重跑实测）。
+# 默认上限 4（CI_MSBUILD_M 可覆盖）；同时禁 nodeReuse，让 worker 用完即退，
+# 不依赖每次调用前的 wineserver -k 兜底。调用方已显式传 -m/maxcpucount 时不重复注入。
+if [[ "${1:-}" == "build" ]] \
+   && ! printf '%s\n' "$@" | grep -qE '^(-m|maxcpucount)(:|$)'; then
+  win_args+=("-maxcpucount:${CI_MSBUILD_M:-4}")
+fi
+
 # ── 细节 6：每次调用前先清掉旧 wineserver ─────────────────────────────
 # 这条最初的动因是集成测试间歇性撞上 `X Error: BadWindow ... X_UnmapWindow`
 # （Xlib 的默认错误处理器直接中止进程，整轮以「测试主机进程崩溃」结束）。
@@ -150,6 +162,7 @@ rcfile="$inner.rc"   # dotnet.exe 退出码的落盘通道（见细节 7）；�
   # Xvfb 没有 DRI3（实测 MESA 报 `DRI3 error: Could not get DRI3 device`），
   # 走软件渲染避免硬件 GL 路径。
   echo 'export LIBGL_ALWAYS_SOFTWARE=1'
+  echo 'export MSBUILDDISABLENODEREUSE=1'   # 细节 8：worker 用完即退，不跨调用常驻
   echo "export NUGET_PACKAGES='$NUGET_WIN'"
   echo 'unset WINEDLLOVERRIDES'
   echo 'unset DOTNET_ROOT DOTNET_HOST_PATH'   # 见细节 3
