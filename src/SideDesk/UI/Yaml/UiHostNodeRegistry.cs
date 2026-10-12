@@ -48,5 +48,6 @@ public static partial class UiRenderer
         // 批 1（#657）：富文本与折叠——DSH 那类 agent 界面的最小缺口
         ["Markdown"] = (n, c, _, _, h) => RenderMarkdown(n, c, h),
         ["Collapsible"] = (n, c, s, _, h) => RenderCollapsible(n, c, s, h),
+        ["TextBox"] = (n, c, s, _, h) => RenderTextBox(n, c, s, h),
     };
 }

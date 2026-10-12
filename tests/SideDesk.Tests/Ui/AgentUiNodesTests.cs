@@ -41,13 +41,23 @@ public sealed class AgentUiNodesTests
     }
 
     private static UiNode Node(string type,
-        Dictionary<string, string>? props = null, List<UiNode>? children = null) =>
+        Dictionary<string, string>? props = null, List<UiNode>? children = null,
+        Dictionary<string, string>? events = null) =>
         new(type,
             props ?? new Dictionary<string, string>(StringComparer.Ordinal),
             new Dictionary<string, string>(StringComparer.Ordinal),
-            new Dictionary<string, string>(StringComparer.Ordinal),
+            events ?? new Dictionary<string, string>(StringComparer.Ordinal),
             children ?? new List<UiNode>(),
             null);
+
+    /// <summary>最小的数据源替身（只要能把 <c>{path}</c> 解出来）。</summary>
+    private sealed class Src : IUiDataSource
+    {
+        private readonly Dictionary<string, object?> _v = new(StringComparer.Ordinal) { ["draft"] = "草稿" };
+        public event Action? Changed;
+        public bool TryGet(string path, out object? value) => _v.TryGetValue(path, out value);
+        public void Raise() => Changed?.Invoke();
+    }
 
     private static UiDocument Doc(UiNode root) =>
         new() { Id = "agentui", Title = "@common.add", Root = root, Source = "test" };
@@ -124,5 +134,68 @@ public sealed class AgentUiNodesTests
 
             Assert.False(Walk(view!.Element).OfType<Expander>().Single().IsExpanded);
         });
+    }
+
+    [Fact]
+    public void TextBox_声明过校验_初值经绑定进入()
+    {
+        var json = """
+            {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
+             "body":{"type":"TextBox","props":{"value":"{draft}","placeholder":"@common.add"},
+              "events":{"submit":"ask","input":"draft-changed"}}}
+            """;
+        // submit / input 是本次新增的事件名，必须被校验器认下
+        Assert.Empty(UiDocumentValidator.Validate(json, Reg, "test"));
+
+        Sta(() =>
+        {
+            var src = new Src();
+            var doc = Doc(Node("TextBox",
+                new() { ["value"] = "{draft}", ["placeholder"] = "@common.add" },
+                events: new() { ["submit"] = "ask", ["input"] = "draft-changed" }));
+            using var view = UiRenderer.Build(doc, Reg, src, null);
+
+            var box = Walk(view!.Element).OfType<TextBox>().Single();
+            Assert.Equal("草稿", box.Text);       // {draft} 经数据源进来了
+            Assert.NotNull(box.ToolTip);          // placeholder 在 v1 落到 ToolTip
+        });
+    }
+
+    [Fact]
+    public void TextBox_未注册动作不抛()
+    {
+        Sta(() =>
+        {
+            var doc = Doc(Node("TextBox", new() { ["value"] = "{draft}" },
+                events: new() { ["submit"] = "ask" }));
+            using var view = UiRenderer.Build(doc, Reg, new Src(), null);   // actions = null
+
+            Assert.NotNull(Walk(view!.Element).OfType<TextBox>().Single());
+        });
+    }
+
+    [Fact]
+    public void 带值动作_值真的交到宿主手里()
+    {
+        string? got = null;
+        var host = new DelegateUiActionHost((action, value) => { got = value; return true; });
+
+        Assert.True(host.TryInvoke("ask", "今天天气"));
+        Assert.Equal("今天天气", got);
+
+        // 无值调用仍走同一条处理器（value = null），既有宿主零改动
+        Assert.True(host.TryInvoke("ping"));
+        Assert.Null(got);
+    }
+
+    [Fact]
+    public void 带值动作_旧式宿主收到无值调用不受影响()
+    {
+        var actions = new List<string>();
+        var host = new DelegateUiActionHost(action => { actions.Add(action); return true; });
+
+        // 默认实现丢弃 value 回落无值调用——旧实现不会因为新节点而行为变化
+        Assert.True(host.TryInvoke("ask", "被丢弃"));
+        Assert.Equal(new[] { "ask" }, actions);
     }
 }

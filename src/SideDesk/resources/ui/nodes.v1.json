@@ -236,6 +236,13 @@
       "bindable": {},
       "events": []
     },
+    "TextBox": {
+      "summary": "文本输入（宿主自绘）：声明式此前的**唯一输入通道缺口**——用户打字终于表达得了。submit（回车）立即把值交给宿主；input（文本变化）**300ms 防抖**（跨进程模块通道经不起逐键往返）。值经元素 Tag 与带值动作两条通道交给宿主（动作名本身不携带参数，ADR-0017 §1）。placeholder 在 v1 落到 ToolTip",
+      "children": false,
+      "props": { "value": "textToken", "placeholder": "textToken", "size": "sizeToken" },
+      "bindable": {},
+      "events": [ "submit", "input" ]
+    },
     "Markdown": {
       "summary": "Markdown 富文本（宿主自绘）：复用随包的原生渲染器（标题/列表/引用/表格/代码块/图片/数学）。DSH 那类 agent 界面的助手消息整篇是 Markdown —— 元桌缺的从来不是渲染器，是这个入口",
       "children": false,
