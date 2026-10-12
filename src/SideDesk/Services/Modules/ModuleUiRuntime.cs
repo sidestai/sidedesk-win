@@ -135,8 +135,8 @@ public sealed class ModuleUiRuntime : IDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>state 事件（后台线程）：把 payload 顶层键摊进状态包并通知。</summary>
-    private void OnEvent(string topic, JsonElement? payload)
+    /// <summary>state 事件（后台线程）：把 payload 顶层键摊进状态包并通知。internal = 测试接缝（ADR-0003）。</summary>
+    internal void OnEvent(string topic, JsonElement? payload)
     {
         if (topic != "state" || payload is not { } pl || pl.ValueKind != JsonValueKind.Object) return;
         lock (_state)
@@ -145,7 +145,8 @@ public sealed class ModuleUiRuntime : IDisposable
                 _state[p.Name] = p.Value.ValueKind switch
                 {
                     JsonValueKind.String => p.Value.GetString(),
-                    JsonValueKind.Number => p.Value.TryGetInt64(out var l) ? l : p.Value.GetDouble(),
+                    // 显式转 object：否则三元式会把两个分支统一成 double，整数也被当浮点返回
+                    JsonValueKind.Number => p.Value.TryGetInt64(out var l) ? (object)l : p.Value.GetDouble(),
                     JsonValueKind.True => true,
                     JsonValueKind.False => false,
                     _ => null,

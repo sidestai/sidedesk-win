@@ -15,27 +15,37 @@ namespace SideDesk
     /// <para><b>为什么是独立窗口而不是设置页某区的卡片</b>：授权是「用户对一份能力清单做决定」的一次性动作，
     /// 不是一个常驻配置项；独立窗口也让它能直接从安装/首见路径唤起（同一个入口，两种触发）。</para>
     ///
-    /// <para><b>数据源</b>：模块目录取自契约生成常量（<c>contracts/&lt;m&gt;/v1/gen/*.g.cs</c>）——
+    /// <para><b>数据源</b>：随包模块的授权面取自契约生成常量（<c>contracts/&lt;m&gt;/v1/gen/*.g.cs</c>）——
     /// 与模块握手时上报的是**同一份数据**，不存在"UI 显示一套、运行时按另一套校验"的漂移；
+    /// **第三方模块**（#657 批 2）取自其安装清单 <c>module.json</c>（<see cref="ModuleCatalog"/>）；
     /// 授权状态与接管确认取自 <see cref="ModuleAuthorizationStore"/>（用户决定的唯一落点）。</para>
     ///
     /// <para><b>皮肤纪律</b>：外观一律走 <c>SetResourceReference</c>（随主题/换肤跟随）而不是
     /// <c>FindResource</c> 快照，圆角走 <see cref="ThemeTokens.Radius"/> —— 见 check-theme-coupling.ps1。</para>
     ///
-    /// <para><b>v1 边界（诚实标注）</b>：只有随包官方可信模块（pomodoro），第三方模块的安装路径
-    /// 尚未建立（ADR-0019 §6）——所以本窗口目前展示的是这两个模块，且它们的缺省授权在当前实现里
-    /// 仍由 EnsureSeeded 视为已授权；本窗口提供的是**用户可随时改判**的出口（改判立即生效：
-    /// 调用时刻的授权检查读的就是这份存储）。</para>
+    /// <para><b>缺省语义</b>：随包模块由 <c>EnsureSeeded</c> 视为已授权；第三方模块缺省
+    /// <c>undecided</c> = 运行时能力调用恒拒（fail-closed，ADR-0019）——本窗口提供的就是**用户改判**的出口
+    /// （改判立即生效：调用时刻的授权检查读的就是这份存储）。</para>
     /// </summary>
     public partial class ModuleAuthorizationWindow : Controls.ThemedWindow
     {
-        /// <summary>一个模块的授权面（能力/提供/接管声明，均来自契约常量）。</summary>
+        /// <summary>一个模块的授权面（能力/提供/接管声明）。</summary>
         private sealed record ModuleEntry(string Id, string[] Capabilities, string[] Provides, string[] Supersedes);
 
-        private static readonly ModuleEntry[] KnownModules =
+        /// <summary>随包官方模块的授权面（契约生成常量）。</summary>
+        private static readonly ModuleEntry[] BundledModules =
         {
             new(PomodoroContract.ModuleId, PomodoroContract.Capabilities, PomodoroContract.Provides, PomodoroContract.Supersedes),
         };
+
+        /// <summary>授权面清单 = 随包模块（契约常量）+ 已装第三方模块（module.json 清单）。</summary>
+        private static List<ModuleEntry> BuildEntries()
+        {
+            var list = new List<ModuleEntry>(BundledModules);
+            foreach (var m in new ModuleCatalog().Scan())
+                list.Add(new ModuleEntry(m.Id, m.Capabilities.ToArray(), m.Provides.ToArray(), m.Supersedes.ToArray()));
+            return list;
+        }
 
         public ModuleAuthorizationWindow()
         {
@@ -46,7 +56,7 @@ namespace SideDesk
         private void Rebuild()
         {
             moduleListPanel.Children.Clear();
-            foreach (var m in KnownModules) moduleListPanel.Children.Add(BuildCard(m));
+            foreach (var m in BuildEntries()) moduleListPanel.Children.Add(BuildCard(m));
         }
 
         // ---------- 卡片构建 ----------

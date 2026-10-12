@@ -190,8 +190,12 @@ The service layer passes declaration text through only; validation and rendering
 
 - What is installed is an **executable**: the pre-import user confirmation is the only trust gate; there is no
   signature check, and the declared capabilities are presentation only.
-- The card that hosts a module (panel type / module selection) arrives in ADR-0034 batch 2; until then
-  "installed" and "visible in the UI" are still separate.
+- The **module card** (#657 batch 2) has landed: add a "Module card" and right-click it to pick an installed
+  module; the card then renders the layout that module declares. No module picked / not installed / no or
+  invalid declaration each get an explicit message, never a silent blank.
+- **Authorization**: third-party modules are listed alongside bundled ones in the authorization window
+  (Settings → Plugins → "Module authorization"); `undecided` by default = capability calls are always denied
+  at runtime (fail-closed), and a user's change there takes effect immediately.
 - A module market (backend/admin UI) is decided separately — see ADR-0034 "Open / deferred".
 
 ## Existing Plugins
