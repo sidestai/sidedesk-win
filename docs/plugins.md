@@ -276,7 +276,8 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 | **终端 ANSI 输出 / Diff** | ✅ `AnsiText` / `Diff`（批 2 新增） | ANSI 16 色做**语义归并**（红→danger、绿→success、其余→accent）；Diff 逐行着色 |
 | 下拉选择 / 树 / 图片 | ❌ 未接 | `Icon` 只是字形，不是图片 |
 | 内联确认条 / 模态 | ❌ 未接 | 宿主层有确认框，但声明式里没有对应节点 |
-| 长列表虚拟化 / 增量追加 | ❌ 未支持 | 数据变即**整卡重绘**；会话式高频追加会吃不消 |
+| **长列表增量追加** | ✅（批 2 新增） | `Repeat` 的集合源**逐项同引用**地是新列表前缀时，只渲染尾巴（既有项不重建）；源每次新造实例则自动回落整段重建——**不会错，只是没有加速** |
+| 长列表虚拟化 | ❌ 未支持 | 需要把 `Repeat` 换成 `ItemsControl` + `VirtualizingStackPanel` 才能回收容器；渲染器现在是手搓控件树，这是另行立项的架构改动，不是加个属性 |
 
 **交互事件（当前全部）**：`click` / `change` / `drop` / `submit` / `input`。
 `submit` 与 `input` 只挂在 `TextBox` 上；带值语义经 `IUiActionHost.TryInvoke(action, value)`

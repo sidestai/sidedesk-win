@@ -203,7 +203,8 @@ by the host** (the validator and CI read the same criteria). Current boundary an
 | **Terminal ANSI / diff** | ✅ `AnsiText` / `Diff` (batch 2) | ANSI's 16 colours are **collapsed onto semantics** (red→danger, green→success, the rest→accent); diff colours line by line |
 | Select / tree / image | ❌ not wired | `Icon` is a glyph, not an image |
 | Inline confirm / modal | ❌ not wired | the host has dialogs, but no declarative node |
-| Long-list virtualization / incremental append | ❌ unsupported | data change ⇒ **whole-card rebuild**; chat-style high-frequency appends will not hold |
+| **Incremental append for long lists** | ✅ (batch 2) | when a `Repeat` collection source hands back the *same item instances* and only appends, only the tail is rendered (existing items are not rebuilt); a source that mints new instances falls back to a full rebuild — **correct either way, the fast path just doesn't kick in** |
+| Long-list virtualization | ❌ unsupported | needs `Repeat` to become an `ItemsControl` + `VirtualizingStackPanel` so containers can be recycled; the renderer builds the control tree by hand today, so this is an architecture change of its own, not a property |
 
 **Interaction events (the complete set today)**: `click` / `change` / `drop` / `submit` / `input`.
 The last two hang off `TextBox` only; values travel via `IUiActionHost.TryInvoke(action, value)`

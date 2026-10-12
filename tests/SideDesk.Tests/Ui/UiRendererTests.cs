@@ -178,7 +178,14 @@ namespace SideDesk.Tests.Ui
                 ["List"] = typeof(StackPanel),
                 ["Badge"] = typeof(System.Windows.Controls.Border),
                 ["CalendarGrid"] = typeof(StackPanel),
-                ["FileDrop"] = typeof(System.Windows.Controls.Border)
+                ["FileDrop"] = typeof(System.Windows.Controls.Border),
+                // #657 批 1/2 新增的六枚
+                ["Markdown"] = typeof(FlowDocumentScrollViewer),
+                ["Collapsible"] = typeof(Expander),
+                ["TextBox"] = typeof(TextBox),
+                ["CodeBlock"] = typeof(StackPanel),
+                ["AnsiText"] = typeof(FlowDocumentScrollViewer),
+                ["Diff"] = typeof(FlowDocumentScrollViewer)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),

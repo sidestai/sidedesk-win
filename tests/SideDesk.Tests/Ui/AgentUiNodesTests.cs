@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using SideDesk.UI.Yaml;
@@ -147,7 +148,7 @@ public sealed class AgentUiNodesTests
     {
         var json = """
             {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
-             "body":{"type":"TextBox","props":{"value":"{draft}","placeholder":"@common.add"},
+             "body":{"type":"TextBox","props":{"text":"{draft}","placeholder":"@common.add"},
               "events":{"submit":"ask","input":"draft-changed"}}}
             """;
         // submit / input 是本次新增的事件名，必须被校验器认下
@@ -157,7 +158,7 @@ public sealed class AgentUiNodesTests
         {
             var src = new Src();
             var doc = Doc(Node("TextBox",
-                new() { ["value"] = "{draft}", ["placeholder"] = "@common.add" },
+                new() { ["text"] = "{draft}", ["placeholder"] = "@common.add" },
                 events: new() { ["submit"] = "ask", ["input"] = "draft-changed" }));
             using var view = UiRenderer.Build(doc, Reg, src, null);
 
@@ -172,7 +173,7 @@ public sealed class AgentUiNodesTests
     {
         Sta(() =>
         {
-            var doc = Doc(Node("TextBox", new() { ["value"] = "{draft}" },
+            var doc = Doc(Node("TextBox", new() { ["text"] = "{draft}" },
                 events: new() { ["submit"] = "ask" }));
             using var view = UiRenderer.Build(doc, Reg, new Src(), null);   // actions = null
 
@@ -256,6 +257,109 @@ public sealed class AgentUiNodesTests
             var runs = para.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text).ToList();
             Assert.DoesNotContain(runs, t => t.Contains('\u001b'));      // 转义序列没漏出来
             Assert.Contains("boom", string.Concat(runs));                // 内容还在
+        });
+    }
+
+    /// <summary>集合源替身：<c>ReuseItems</c> 决定"项实例是否复用"——这正是增量路径的触发条件。</summary>
+    private sealed class RowSrc : IUiDataSource
+    {
+        private readonly List<string> _texts = new();
+        private readonly List<IUiDataSource> _stable = new();
+
+        /// <summary>true = 每次 TryGetItems 交同一批实例（可增量）；false = 每次新造（回落整段重建）。</summary>
+        public bool ReuseItems { get; set; } = true;
+
+        public event Action? Changed;
+
+        public void Append(string text)
+        {
+            _texts.Add(text);
+            _stable.Add(new Row(text));
+        }
+
+        public void Raise() => Changed?.Invoke();
+
+        public bool TryGet(string path, out object? value)
+        {
+            value = null;
+            return false;
+        }
+
+        public bool TryGetItems(string path, out IReadOnlyList<IUiDataSource> items)
+        {
+            items = ReuseItems
+                ? _stable
+                : _texts.Select(t => (IUiDataSource)new Row(t)).ToList();
+            return true;
+        }
+
+        private sealed class Row : IUiDataSource
+        {
+            private readonly string _text;
+            public Row(string text) => _text = text;
+            public event Action? Changed { add { } remove { } }   // 替身不需要变更通知
+            public bool TryGet(string path, out object? value)
+            {
+                value = _text;
+                return path == "label";
+            }
+        }
+    }
+
+    private static UiNode RepeatNode() =>
+        new("Repeat",
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            new List<UiNode> { Node("Text", new() { ["text"] = "{row.label}" }) },
+            null,        // If（第 6 位！第 7/8 位才是 RepeatSource/RepeatAs）
+            "rows",
+            "row");
+
+    [Fact]
+    public void Repeat_尾部追加_既有子元素同实例_只有新项被建()
+    {
+        Sta(() =>
+        {
+            var src = new RowSrc();
+            src.Append("一");
+            src.Append("二");
+            using var view = UiRenderer.Build(Doc(RepeatNode()), Reg, src, null);
+
+            var panel = Walk(view!.Element).OfType<StackPanel>().First();
+            var first = panel.Children.Cast<UIElement>().ToList();
+            Assert.Equal(2, first.Count);
+
+            src.Append("三");
+            src.Raise();
+
+            var after = panel.Children.Cast<UIElement>().ToList();
+            Assert.Equal(3, after.Count);
+            // **增量的判据**：既有项没被重建（同实例），只多了尾巴那一个
+            Assert.Same(first[0], after[0]);
+            Assert.Same(first[1], after[1]);
+        });
+    }
+
+    [Fact]
+    public void Repeat_源每次新造项_回落整段重建()
+    {
+        Sta(() =>
+        {
+            var src = new RowSrc { ReuseItems = false };
+            src.Append("一");
+            src.Append("二");
+            using var view = UiRenderer.Build(Doc(RepeatNode()), Reg, src, null);
+
+            var panel = Walk(view!.Element).OfType<StackPanel>().First();
+            var first = panel.Children.Cast<UIElement>().ToList();
+
+            src.Append("三");
+            src.Raise();
+
+            var after = panel.Children.Cast<UIElement>().ToList();
+            Assert.Equal(3, after.Count);          // 结果正确
+            Assert.NotSame(first[0], after[0]);    // 但走的是整段重建（源不稳定就别指望增量）
         });
     }
 
