@@ -59,8 +59,5 @@ public partial class NativeModePanel
         var visible = e.NewValue is bool b && b;
         foreach (var kv in _pomodoro)
             kv.Value.Service.OnPanelVisibility(visible);
-        // DSH 卡：无"运行中不可撤退"语义（探测器，非计时器），隐藏即撤退（#176）
-        foreach (var kv in _dsh)
-            kv.Value.Service.OnPanelVisibility(visible);
     }
 }

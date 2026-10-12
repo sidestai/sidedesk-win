@@ -22,7 +22,7 @@ namespace SideDesk
     /// <para><b>皮肤纪律</b>：外观一律走 <c>SetResourceReference</c>（随主题/换肤跟随）而不是
     /// <c>FindResource</c> 快照，圆角走 <see cref="ThemeTokens.Radius"/> —— 见 check-theme-coupling.ps1。</para>
     ///
-    /// <para><b>v1 边界（诚实标注）</b>：只有随包官方可信模块（pomodoro / dsh），第三方模块的安装路径
+    /// <para><b>v1 边界（诚实标注）</b>：只有随包官方可信模块（pomodoro），第三方模块的安装路径
     /// 尚未建立（ADR-0019 §6）——所以本窗口目前展示的是这两个模块，且它们的缺省授权在当前实现里
     /// 仍由 EnsureSeeded 视为已授权；本窗口提供的是**用户可随时改判**的出口（改判立即生效：
     /// 调用时刻的授权检查读的就是这份存储）。</para>
@@ -35,7 +35,6 @@ namespace SideDesk
         private static readonly ModuleEntry[] KnownModules =
         {
             new(PomodoroContract.ModuleId, PomodoroContract.Capabilities, PomodoroContract.Provides, PomodoroContract.Supersedes),
-            new(DshContract.ModuleId, DshContract.Capabilities, DshContract.Provides, DshContract.Supersedes),
         };
 
         public ModuleAuthorizationWindow()

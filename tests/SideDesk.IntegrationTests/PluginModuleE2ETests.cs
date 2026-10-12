@@ -94,15 +94,15 @@ namespace SideDesk.IntegrationTests
             var exe = ExePath();
             var binDir = Path.GetDirectoryName(exe)!;
 
-            // 边车进程：宿主懒激活时按此路径 spawn（DshModuleService / PomodoroModuleService 双路定位之一）
-            foreach (var module in new[] { "DshSidecar", "PomodoroSidecar" })
+            // 边车进程：宿主懒激活时按此路径 spawn（PomodoroModuleService 双路定位之一）
+            foreach (var module in new[] { "PomodoroSidecar" })
             {
                 var moduleExe = Path.Combine(binDir, "modules", module, module + ".exe");
                 Assert.True(File.Exists(moduleExe), $"模块产物未随包：{moduleExe}");
             }
 
             // 声明式卡片：卡片不随包 = UI 里根本没有这张卡，模块再对也用不上
-            foreach (var card in new[] { "dsh", "pomodoro" })
+            foreach (var card in new[] { "pomodoro" })
             {
                 var yaml = Path.Combine(binDir, "resources", "ui", "cards", card + ".yaml");
                 Assert.True(File.Exists(yaml), $"卡片声明未随包：{yaml}");

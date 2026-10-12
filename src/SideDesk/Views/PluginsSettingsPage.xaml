@@ -99,6 +99,65 @@
                 </DockPanel>
             </Border>
         </DataTemplate>
+
+        <!-- 第三方模块行（#657 批 1）：名称/版本/作者 + 自述 + 能力声明 + 授权状态，右侧卸载 -->
+        <DataTemplate x:Key="ModuleRowTemplate">
+            <Border Style="{StaticResource PluginCard}">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="{l:T common.delete}"
+                            Style="{StaticResource GhostButtonStyle}" Padding="8,3"
+                            FontSize="{DynamicResource FontSizeSmall}"
+                            Margin="0,0,10,0" Cursor="Hand" VerticalAlignment="Center"
+                            ToolTip="{l:T settings.moduleUninstallHint}"
+                            Command="{Binding DataContext.UninstallModuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}"/>
+                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="{DynamicResource FontSizeNormalPlus}"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource BrushTextMain}"/>
+                        <TextBlock Text="{Binding Meta}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding Description}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasDescription}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding CapabilitiesLine}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasCapabilities}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding AuthLine}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <StackPanel Margin="0,0,0,20">
@@ -143,6 +202,38 @@
                     <Setter Property="Visibility" Value="Collapsed"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding HasEmptyText}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <!-- 第三方模块（#657 批 1）：zip 导入 / 清单 / 卸载 -->
+        <TextBlock Text="{l:T settings.moduleSectionTitle}"
+                   FontSize="{DynamicResource FontSizeSubtitle}"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,20,0,8"/>
+        <TextBlock Text="{l:T settings.moduleSectionHint}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,12"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Button Content="{l:T settings.moduleImport}" Command="{Binding ImportModuleCommand}"
+                    Style="{StaticResource GhostButtonStyle}" Padding="12,6" Cursor="Hand"/>
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding Modules}" ItemTemplate="{StaticResource ModuleRowTemplate}"/>
+        <TextBlock Text="{Binding ModuleEmptyText}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   Margin="0,8,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasModuleEmptyText}" Value="True">
                             <Setter Property="Visibility" Value="Visible"/>
                         </DataTrigger>
                     </Style.Triggers>

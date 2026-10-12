@@ -30,7 +30,7 @@ public class PluginManifestTests
 
     private static string PluginsRoot()
     {
-        // 以 SideDesk.slnx 为锚定位仓库根（与 DshSidecarTests.ExePath 同法，避免 climbing 撞上 bin 内同名目录）
+        // 以 SideDesk.slnx 为锚定位仓库根（避免 climbing 撞上 bin 内同名目录）
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         for (var i = 0; i < 8 && dir != null; i++, dir = dir.Parent)
         {

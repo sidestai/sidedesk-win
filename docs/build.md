@@ -8,7 +8,7 @@
 ## 主工程
 
 ```powershell
-dotnet build SideDesk.slnx -c Debug                     # 4 源工程（SideDesk + SystemCleaner + PomodoroSidecar + DshSidecar）+ 3 测试工程
+dotnet build SideDesk.slnx -c Debug                     # 3 源工程（SideDesk + SystemCleaner + PomodoroSidecar）+ 3 测试工程
 dotnet build src/SideDesk/SideDesk.csproj -c Release    # 发布构建
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=en   # 国际版后端域名
 ```

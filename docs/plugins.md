@@ -230,6 +230,41 @@ GET {ServerBaseUrl}/api/plugin-market/list
 
 参考实现：随包 = SystemCleaner；市场样例 = DeskClock / HelloWorld；HTML = HelloWorldHtml（最小）、TavernAI（`aiChat` 桥）、DeskPet（`aiInfo` 桥）。
 
+## 第三方模块（模块 sidecar，ADR-0034 / #657）
+
+**插件与模块不是一回事**：插件（本页上半）是**宿主进程内**的 UI 扩展（native DLL 或 WebView2 里的 HTML）；
+模块是**独立进程**的服务端（`Services/Modules/`，ADR-0018 的 stdio NDJSON / JSON-RPC 侧面），
+在设置 → 插件页的「第三方模块」区管理。
+
+### 与插件的关键差异
+
+| | 插件 | 第三方模块 |
+|---|---|---|
+| 运行形态 | 宿主进程内（DLL / WebView2） | 独立进程（sidecar，二进制不限语言） |
+| 清单 | `plugin.json` | `module.json`（`id`/`name`/`version`/`entry`/`capabilities`/`provides`/`supersedes`/…） |
+| 落点 | exe 同级 `plugins/` 或 `%LocalAppData%\SideDesk\plugins` | `%LocalAppData%\SideDesk\modules\<id>\` |
+| UI | `CreateUI()` 返回控件，或 HTML 页 | 经 `ui.declare` 下发 `sideui/v1` **声明**，宿主渲染器画（白名单与仓内卡片同一份） |
+| 授权 | `permissions` 声明（安装期展示） | 能力族**运行期逐次校验**（ADR-0019），缺省 `undecided` = 恒拒 |
+| 卸载 | 删目录，**保留数据**（ADR-0032） | 删目录 + **抹除授权记账**（重装不继承旧授权） |
+
+### 安装（v1：本地 zip 导入）
+
+zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行文件。设置 → 插件页 →「第三方模块」→「导入模块」。
+导入只做**形态校验**（清单可解析、id 合法、entry 存在）；**授权不在导入处给**——首次运行前由授权窗决定。
+
+### 模块 UI：声明而非数据
+
+模块经通知帧 `ui.declare`（`params.yaml` = `sideui/v1` 文本）下发布局，宿主 UI 层用
+`UiCardHost.LoadFromText` 按 **ADR-0017 的节点/令牌白名单**校验后渲染；不合规**拒绝 + 日志点名**，
+不静默回退。绑定槽 `{path}` 的数据来自模块的 `state` 事件投影（UI 通道传声明，不传每帧数据）。
+服务层只透传声明文本，校验与渲染都在 UI 层（方向门禁）。
+
+### 边界（v1 如实写清）
+
+- 装的是**可执行文件**：导入前的用户确认是唯一信任闸门，无签名校验；清单里的能力声明只是展示。
+- 模块承载的卡片（面板类型/选中模块）见 ADR-0034 批 2；此前「装上了」与「界面看得见」之间仍有缺口。
+- 模块市场（后端/管理端）另议，见 ADR-0034「未决」。
+
 ## 现有插件
 
 | 插件 | 模式 | 分发 | 用途 |

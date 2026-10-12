@@ -143,7 +143,6 @@
 | 文件区 ★ | `FileArea` | 文件夹 / 文件快捷区（`FileAreaItem`） | 布局 `LargeIcons/SmallIcons/List`（`FileAreaLayout`）、列数 1~4（`FileAreaColumns`）、拖放 |
 | 图片轮播 ★ | `ImageCarousel` | 图片轮播展示 | 自动切换 |
 | AI 对话 | `AIChat` | 内嵌 AI 对话面板 | 走本机 `/ai-chat` 代理，密钥不出本机 |
-| DeepSeek 助手 | `Dsh` | DeepSeek 侧挂助手面板 | 快速 AI 问答；走本机代理链路 |
 | 百度搜索 | `WebBaidu` | 内嵌网页组件（WebView2） | `WebViewModePanel` 承载 |
 | 外部插件 ★ | `Plugin` | 第三方插件挂载的自定义组件 | 见 [§7](#7-插件系统) |
 

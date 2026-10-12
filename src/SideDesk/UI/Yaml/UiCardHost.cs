@@ -88,6 +88,42 @@ public static class UiCardHost
         }
     }
 
+    /// <summary>
+    /// 从**声明文本**载入并校验（外部来源：模块侧车经 <c>ui.declare</c> 下发的 <c>sideui/v1</c>）。
+    /// 与 <see cref="LoadCard"/> 走同一份校验器与注册表——外部声明是**不可信输入**，不得绕开白名单。
+    /// </summary>
+    public static UiDocument? LoadFromText(string yamlText, string source, out string? reason)
+    {
+        reason = null;
+        var errs = UiDocumentValidator.Validate(yamlText, Registries, source);
+        if (errs.Count > 0)
+        {
+            reason = "校验未通过（" + errs.Count + " 项）：" + string.Join(" | ", errs);
+            Log($"{source}: {reason}");
+            return null;
+        }
+        var doc = UiDocumentLoader.Load(yamlText, source, out var loadErrs);
+        if (doc == null)
+        {
+            reason = "加载失败：" + string.Join(" | ", loadErrs);
+            Log($"{source}: {reason}");
+        }
+        return doc;
+    }
+
+    /// <summary>按已载入的文档构建卡片（外部声明的渲染入口，校验已在 <see cref="LoadFromText"/> 做过）。</summary>
+    public static UiCardView? BuildDocument(UiDocument doc, IUiDataSource? data, IUiActionHost? actions, out string? reason)
+    {
+        reason = null;
+        try { return UiRenderer.Build(doc, Registries, data, actions); }
+        catch (Exception ex)
+        {
+            reason = $"渲染失败：{ex.Message}";
+            Log($"{doc.Source}: {reason}");
+            return null;
+        }
+    }
+
     /// <summary>卡片声明的标题槽位（<c>@key</c> 或 <c>{path}</c>）解析成人话</summary>
     public static string ResolveTitle(UiDocument doc, IUiDataSource? data)
     {

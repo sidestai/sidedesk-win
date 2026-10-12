@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1940 |
-| en | 1940 |
-| de | 1940 |
-| es | 1940 |
-| fr | 1940 |
-| it | 1940 |
-| ja | 1940 |
-| ko | 1940 |
-| pl | 1940 |
-| pt-BR | 1940 |
-| ru | 1940 |
-| tr | 1940 |
-| zh-TW | 1940 |
-| keymap 语义键(唯一) | 1940 |
+| zh-CN | 1951 |
+| en | 1951 |
+| de | 1951 |
+| es | 1951 |
+| fr | 1951 |
+| it | 1951 |
+| ja | 1951 |
+| ko | 1951 |
+| pl | 1951 |
+| pt-BR | 1951 |
+| ru | 1951 |
+| tr | 1951 |
+| zh-TW | 1951 |
+| keymap 语义键(唯一) | 1951 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 148）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 151）
 
-### INFO（148）
+### INFO（151）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -112,6 +112,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.timeoutSeconds
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.today
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: notes.deleteNote
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenWithModulesConfirm
@@ -137,6 +138,8 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.iconEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.jsonFilter
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.mcpToolNotDownloaded
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.modulePickTitle
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.moduleZipFilter
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.mySharesEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noAvailableBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noteOptional

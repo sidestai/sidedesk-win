@@ -155,7 +155,7 @@ public class ModuleRuntimePoolTests : IDisposable
         var bus = new ModuleApiBus();
         pool.ApiBus = bus;
 
-        // 种子用**空集**：这正是 dsh 的形态 —— 判据是"是否显式给出"，不是"空不空"。
+        // 种子用**空集**——官方随包模块可能声明空能力族：判据是"是否显式给出"，不是"空不空"。
         // 用空集还能断言池真的调了 EnsureSeeded（漏调的后果是运行时恒拒，fail-closed）。
         var rt = (FakeRuntime)pool.Acquire(Spec("fake-mod", ModuleTrustTier.Trusted, seed: Array.Empty<string>()));
 

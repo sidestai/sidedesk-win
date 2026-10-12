@@ -60,7 +60,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ## 目录速览
 
 ```
-├── SideDesk.slnx              解决方案（4 源工程：SideDesk + SystemCleaner + PomodoroSidecar + DshSidecar；3 测试工程）
+├── SideDesk.slnx              解决方案（3 源工程：SideDesk + SystemCleaner + PomodoroSidecar；3 测试工程）
 ├── src/SideDesk/              主工程全部源码（csproj 在此；根仅入口+基建 ~14 文件）
 │   ├── Views/                 设置页/对话框/业务子窗口（128 文件；目录职责判定见 docs/ui-componentization.md「UI 目录职责边界」）
 │   ├── UI/                    卡片域：CardCatalog + Yaml 声明式卡片源（数据看板子系统）

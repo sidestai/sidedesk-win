@@ -34,7 +34,7 @@ public sealed class GeneralSettingsViewModel : ViewModelBase
         { "auto", "zh-CN", "zh-TW", "en", "ja", "ko", "de", "es", "fr", "it", "pl", "ru", "pt-BR", "tr" };
 
     /// <summary>AI 模式下拉的取值</summary>
-    private static readonly string[] AiModeTags = { "client", "web", "auto", "dsh" };
+    private static readonly string[] AiModeTags = { "client", "web", "auto" };
 
     public GeneralSettingsViewModel(Services.IGeneralSeam? seam = null)
     {
@@ -56,7 +56,6 @@ public sealed class GeneralSettingsViewModel : ViewModelBase
         AiModeOptions.Add(new OptionItem(Lang.T("common.local"), "client"));
         AiModeOptions.Add(new OptionItem(Lang.T("common.webVersion"), "web"));
         AiModeOptions.Add(new OptionItem(Lang.T("common.auto"), "auto"));
-        AiModeOptions.Add(new OptionItem(Lang.T("nativePanel.dsh"), "dsh"));   // #494：AI 助手按钮接管为呼出 DeepSeek DSH
         Load();
     }
 

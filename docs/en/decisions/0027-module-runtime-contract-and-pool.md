@@ -62,7 +62,7 @@ All the **declarations** needed for one startup are gathered into one record: id
 
 The division of labor for the criteria thus becomes readable: **the pool only knows the spec, and knows nothing about the backend** — swapping a backend does not change the pool or the caller.
 
-> ⚠️ The criterion for `SeedGrantFamilies` is **null or not, not empty or not**. The capability families declared by `dsh` are inherently the empty set (it consumes no host capability), and using "seed only if non-empty" would miss it — and missing it means it denies at runtime forever (fail-closed).
+> ⚠️ The criterion for `SeedGrantFamilies` is **null or not, not empty or not**. A bundled official module may declare an empty capability family (it consumes no host capability), and using "seed only if non-empty" would miss it — and missing it means it denies at runtime forever (fail-closed).
 
 ### 2.4 `ModuleRuntimePool`: the single in-flight accounting place
 
@@ -75,7 +75,7 @@ The division of labor for the criteria thus becomes readable: **the pool only kn
 
 ### 2.5 Wiring: real consumers
 
-`DshModuleService` and `PomodoroModuleService` change from `new ModuleSidecarHost(...)` to `pool.Acquire<ModuleSidecarHost>(spec)`, and `Dispose`/`ShutdownKeepSnapshot` change to `Release`. **This is the key difference between this ADR and ADR-0026**: the sandbox layer is no longer zero-consumer — the unified contract is walked daily by two in-production bundled modules, rather than being fed only by tests.
+`PomodoroModuleService` changes from `new ModuleSidecarHost(...)` to `pool.Acquire<ModuleSidecarHost>(spec)`, and `Dispose`/`ShutdownKeepSnapshot` change to `Release`. **This is the key difference between this ADR and ADR-0026**: the sandbox layer is no longer zero-consumer — the unified contract is walked daily by an in-production bundled module, rather than being fed only by tests.
 
 `AppBootstrap` (ADR-0025's single assembly place) registers the pool; consumers obtain it via `ModuleRuntimePool.Current` (preferring the composition root, falling back to the process-level default when unregistered — test hosts do not assemble the container). The pool is a **process-level exclusive resource**, of the same nature as `ModuleApiBus.Default`, not a "replaceable implementation".
 

@@ -2,8 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（122 条）,
-## de（123 条）
+## de（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -24,15 +23,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -67,6 +71,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -75,6 +80,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -95,6 +101,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -103,6 +110,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -132,8 +151,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（122 条）,
-## es（123 条）
+## es（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -154,15 +172,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -197,6 +220,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -205,6 +229,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -225,6 +250,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -233,6 +259,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -262,8 +300,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（122 条）,
-## fr（123 条）
+## fr（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -284,15 +321,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -327,6 +369,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -335,6 +378,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -355,6 +399,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -363,6 +408,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -392,8 +449,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（122 条）,
-## it（123 条）
+## it（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -414,15 +470,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -457,6 +518,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -465,6 +527,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -485,6 +548,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -493,6 +557,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -522,8 +598,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（122 条）,
-## ja（123 条）
+## ja（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -544,15 +619,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -587,6 +667,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -595,6 +676,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -615,6 +697,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -623,6 +706,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -652,8 +747,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（122 条）,
-## ko（123 条）
+## ko（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -674,15 +768,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -717,6 +816,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -725,6 +825,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -745,6 +846,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -753,6 +855,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -782,8 +896,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（122 条）,
-## pl（123 条）
+## pl（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -804,15 +917,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -847,6 +965,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -855,6 +974,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -875,6 +995,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -883,6 +1004,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -912,8 +1045,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（122 条）,
-## pt-BR（123 条）
+## pt-BR（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -934,15 +1066,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -977,6 +1114,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -985,6 +1123,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -1005,6 +1144,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -1013,6 +1153,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -1042,8 +1194,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（122 条）,
-## ru（123 条）
+## ru（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1064,15 +1215,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -1107,6 +1263,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1115,6 +1272,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -1135,6 +1293,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -1143,6 +1302,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -1172,8 +1343,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（122 条）,
-## tr（123 条）
+## tr（144 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1194,15 +1364,20 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -1237,6 +1412,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1245,6 +1421,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -1265,6 +1442,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -1273,6 +1451,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -1302,8 +1492,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（115 条）,
-## zh-TW（116 条）
+## zh-TW（137 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1324,8 +1513,13 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
+| `cloudDrive.addCloudFileEmoji` | ☁ 添加云文件 | ☁ Add Cloud File |
+| `cloudDrive.allFiles` | ☁ 全部文件 | ☁ All Files |
+| `cloudDrive.baiduPan` | ☁ 百度网盘 | ☁ Baidu Pan |
+| `cloudDrive.fromCloudDrive` | ☁ 来自云盘 | ☁ From Cloud Drive |
+| `cloudDrive.loadFailedNetwork` | ⚠ 加载失败，请检查网络或稍后重试 | ⚠ Failed to load. Check your network or try again later |
+| `cloudDrive.metadeskDriveEmoji` | ☁ 元桌云盘 | ☁ MetaDesk Drive |
+| `cloudDrive.personal` | ☁ 个人 | ☁ Personal |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -1360,6 +1554,7 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `nativePanel.offlineLoginHint` | ⚠ 您已掉线，点击这里登录 | ⚠ You are offline. Click here to log in |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1368,6 +1563,7 @@
 | `onboarding.step3.title` | 装点什么 | Add something |
 | `onboarding.step4.body` | 设置里可切换深浅主题与 10 套配色，侧栏宽度随时可调 | Switch light/dark themes and 10 color schemes in settings; sidebar width is adjustable anytime |
 | `onboarding.step4.title` | 调成你的样子 | Make it yours |
+| `settings.baiduPan` | 🅱 百度网盘 | 🅱 Baidu Pan |
 | `settings.diagnostics` | 诊断 | Diagnostics |
 | `settings.diagnosticsBundleManifest` | 诊断包内容：版本、环境、日志、插件清单 | Bundle contents: version, environment, logs, plugin list |
 | `settings.diagnosticsBundleSkipped` | 以下文件被占用或超长，未收入诊断包： | The following files were skipped (in use or too large): |
@@ -1388,6 +1584,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -1396,6 +1593,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |

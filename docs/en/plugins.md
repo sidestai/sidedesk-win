@@ -153,6 +153,47 @@ Decision order: if pure-static (HTML) works, go static via the manifest; write a
 
 Reference implementations: bundled = SystemCleaner; market samples = DeskClock / HelloWorld; HTML = HelloWorldHtml (minimal), TavernAI (`aiChat` bridge), DeskPet (`aiInfo` bridge).
 
+## Third-party modules (module sidecar, ADR-0034 / #657)
+
+**Plugins and modules are not the same thing**: plugins (the earlier sections of this page) are UI extensions
+running **inside the host process** (a native DLL, or HTML in WebView2); modules are **separate processes**
+providing a service (`Services/Modules/`, ADR-0018's stdio NDJSON / JSON-RPC sidecar) and are managed in
+Settings → Plugins page → "Third-party modules".
+
+### Key differences from plugins
+
+| | Plugin | Third-party module |
+|---|---|---|
+| Runtime form | In the host process (DLL / WebView2) | A separate process (sidecar; any language) |
+| Manifest | `plugin.json` | `module.json` (`id`/`name`/`version`/`entry`/`capabilities`/`provides`/`supersedes`/…) |
+| Location | `plugins/` next to the exe, or `%LocalAppData%\SideDesk\plugins` | `%LocalAppData%\SideDesk\modules\<id>\` |
+| UI | `CreateUI()` returns a control, or an HTML page | Sends a `sideui/v1` **declaration** via `ui.declare`; the host renderer draws it (same whitelist as in-repo cards) |
+| Authorization | `permissions` declared (shown at install) | Capability families checked **per call at runtime** (ADR-0019); `undecided` by default = always denied |
+| Uninstall | Removes the directory, **keeps data** (ADR-0032) | Removes the directory **and wipes the authorization record** (a reinstall inherits nothing) |
+
+### Installing (v1: local zip import)
+
+The zip root (or a single nested folder) contains `module.json` and the executable it points to at `entry`.
+Settings → Plugins page → "Third-party modules" → "Import module". Import validates **shape only** (manifest
+parses, id is legal, entry exists); **authorization is not granted at import** — it is decided before first run.
+
+### Module UI: a declaration, not data
+
+A module sends its layout as a notification frame `ui.declare` (`params.yaml` = `sideui/v1` text); the host's UI
+layer validates it against **ADR-0017's node/token whitelist** via `UiCardHost.LoadFromText` and then renders.
+A non-compliant declaration is **rejected and named in the log**, never silently dropped. Binding slots `{path}`
+read data from the module's `state` event projection (the UI channel carries declarations, not per-frame data).
+The service layer passes declaration text through only; validation and rendering live in the UI layer
+(direction gate).
+
+### Boundaries (v1, stated honestly)
+
+- What is installed is an **executable**: the pre-import user confirmation is the only trust gate; there is no
+  signature check, and the declared capabilities are presentation only.
+- The card that hosts a module (panel type / module selection) arrives in ADR-0034 batch 2; until then
+  "installed" and "visible in the UI" are still separate.
+- A module market (backend/admin UI) is decided separately — see ADR-0034 "Open / deferred".
+
 ## Existing Plugins
 
 | Plugin | Mode | Distribution | Purpose |

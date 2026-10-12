@@ -344,24 +344,8 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         // 无 id = 通知（事件，ADR-0018 §1：event(topic,payload)）。ApiBus 批次在此扩能力。
         if (!(root.TryGetProperty("id", out var idEl) && idEl.ValueKind == System.Text.Json.JsonValueKind.String))
         {
-            // 命令声明（ADR-0031 P2）：commands.declare → CommandsDeclared 事件（Router 接总线）
-            if (method == "commands.declare")
-            {
-                var decls = ParseCommandDecls(root);
-                if (decls is { Count: > 0 })
-                {
-                    try { CommandsDeclared?.Invoke(decls); }
-                    catch (Exception ex)
-                    {
-                        SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] CommandsDeclared 订阅者异常（不炸泵）：{ex.Message}");
-                    }
-                }
-                else
-                {
-                    SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] commands.declare 无有效声明（忽略）");
-                }
-                return;
-            }
+            // 声明类通知帧：commands.declare（ADR-0031）/ ui.declare（模块 UI 通道）—— 解析后转交订阅者
+            if (method is "commands.declare" or "ui.declare") { HandleDeclaration(root, method); return; }
 
             if (root.TryGetProperty("params", out var np) && np.ValueKind == System.Text.Json.JsonValueKind.Object
                 && np.TryGetProperty("topic", out var tp) && tp.ValueKind == System.Text.Json.JsonValueKind.String)
