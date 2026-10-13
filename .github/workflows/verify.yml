@@ -537,6 +537,12 @@ jobs:
       - name: 'PR 审计脚本自检（#579：落点/命名判据各一例，堆叠 PR 与晋升 PR 必须放行）'
         run: ./tools/check-pr.ps1 -SelfTest
 
+      # 注册表门禁 docPaths 段的扫描范围（#664）：排除判据拿**绝对路径**匹配时，检出本身落在
+      # `.claude/worktrees/<name>` 下会把整段静默排空——本地报「校验 0 条 / ERROR: 0」，只有 CI 报错。
+      # 故这里钉两个对照：检出在 .claude/ 下仍要扫得到 + 仓库内层的 .claude/ 快照仍要排除。
+      - name: '注册表门禁自检（#664：docPaths 扫描范围写坏会让「0 条」冒充全绿）'
+        run: ./tools/check-registry.ps1 -SelfTest
+
   # 收尾环：PR 转绿即回收该 PR 此前的失败 run（#574）。
   #
   # 触发器不必再造一个：「三个主作业全 success 的那一次运行」本身就是「此前的失败已无价值」

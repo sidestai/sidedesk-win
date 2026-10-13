@@ -10,7 +10,10 @@
 # 原则：注册表只登记身份与指针（id/文件/文档锚点），不登记状态（体量等必腐数据）。
 # 输出：控制台摘要；任一 ERROR 则 exit 1（CI 第五道门禁）。
 # 用法：powershell -ExecutionPolicy Bypass -File tools\check-registry.ps1
+# 判据自检：powershell -ExecutionPolicy Bypass -File tools\check-registry.ps1 -SelfTest
 # =============================================================================
+param([switch]$SelfTest)
+
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -19,6 +22,54 @@ $SrcDir    = Join-Path $Root 'src\SideDesk'
 $RegistryP = Join-Path $Root 'docs\registry.json'
 
 function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
+
+# 排除判据一律按**相对仓库根、且带前导分隔符**的路径算（#664）：
+#   · 用绝对路径匹配 → 检出本身落在含这些段的目录下时（最常见的是 `.claude/worktrees/<name>`）
+#     整段会被**静默排空**，本地报「校验 0 条 / ERROR: 0」，只有 CI 才报错；
+#   · 补前导 `/` 是因为排除正则形如 `[\\/]bin[\\/]`——相对路径的首段（`.claude/…`）前面没有分隔符，
+#     不补就会漏掉仓库内真正该排除的 `.claude/` 快照（阴性对照见 -SelfTest）。
+function Rel([string]$full, [string]$root) {
+    '/' + $full.Substring($root.Length).TrimStart('\', '/')
+}
+
+# docPaths 的扫描范围（抽成函数是为了能被 -SelfTest 直接驱动；回归点在这里，不在调用处）
+function Select-DocFiles([string]$scanRoot) {
+    @(Get-ChildItem -Path $scanRoot -Recurse -Include '*.md' -File |
+        Where-Object {
+            (Rel $_.FullName $scanRoot) -notmatch '[\\/](bin|obj|\.git|node_modules|_PACK|\.claude)[\\/]' -and $_.Name -ne 'MY-NOTES.md'
+        })
+}
+
+# ---------- 判据自检（不联网、不碰仓库；建临时树拿正负对照） ----------
+if ($SelfTest) {
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('reg-selftest-' + [guid]::NewGuid().ToString('N'))
+    try {
+        # 阳性对照：检出根本身落在 `.claude/worktrees/<name>` 下（Claude Code 工作树的常态）时，
+        # 仓库内的 .md **必须**仍被看见——修 #664 之前的判据在这里会静默返回 0 条。
+        $wt = Join-Path $tmp '.claude/worktrees/wt'
+        New-Item -ItemType Directory -Path (Join-Path $wt 'docs') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $wt 'docs/a.md') -Value 'x' -Encoding UTF8
+        $hit = @(Select-DocFiles $wt)
+        if ($hit.Count -ne 1) {
+            Write-Host ("  SelfTest 失败：检出位于 .claude/ 下时扫描范围被静默排空（期望 1 份 .md，实得 {0}）" -f $hit.Count)
+            exit 1
+        }
+
+        # 阴性对照：仓库**内部**的 .claude/ 快照仍须被排除（这条是原有意图，不能被 #664 的修法破坏）
+        $snap = Join-Path $wt '.claude/old'
+        New-Item -ItemType Directory -Path $snap -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $snap 'b.md') -Value 'x' -Encoding UTF8
+        $hit2 = @(Select-DocFiles $wt)
+        if ($hit2.Count -ne 1) {
+            Write-Host ("  SelfTest 失败：仓库内 .claude/ 快照未被排除（期望 1 份 .md，实得 {0}）" -f $hit2.Count)
+            exit 1
+        }
+
+        Write-Host '  SelfTest 通过：检出位置无关（.claude/worktrees 下仍扫得到）+ 内层 .claude/ 仍排除'
+    }
+    finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    exit 0
+}
 
 $errors = New-Object System.Collections.Generic.List[string]
 $infos  = New-Object System.Collections.Generic.List[string]
@@ -43,7 +94,7 @@ Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $settingsCode.Count, $se
 Write-Host "[2/9] services：Services/ 公有类 ↔ 注册表 ..."
 $svcCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $svcFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'Services') -Recurse -Include '*.cs' |
-    Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+    Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 foreach ($f in $svcFiles) {
     foreach ($m in [regex]::Matches((Read-Utf8 $f.FullName),
             'public\s+(?:static\s+|sealed\s+|abstract\s+){0,2}(?:partial\s+)?class\s+(\w+)')) {
@@ -59,8 +110,8 @@ Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $svcCode.Count, $svcReg.
 # ---------------------------------------------------------------------------
 Write-Host "[3/9] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
 $catsCode = New-Object 'System.Collections.Generic.HashSet[string]'
-$allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|tests)[\\/]' })
-$allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+$allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj|tests)[\\/]' })
+$allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 # 分类名的字符类**必须含点**：既有 44 个分类恰好都不带点，于是 `[A-Za-z0-9_]+` 这个隐含约束
 # 一直没暴露；一旦出现 `ui.yaml` 这类带命名空间的分类名，检测器就看不见它，
 # 反过来把注册表里那条判成"注册表有而代码未用（死分类清理）" —— 一个**假判决**。
@@ -86,7 +137,7 @@ Write-Host "[4/9] uiTypes：UI/ 公有类型 ↔ 注册表 ..."
 # 两节都不收 enum/interface —— 它们不是可定位对象。
 $uiCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $uiFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'UI') -Recurse -Include '*.cs' |
-    Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+    Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 foreach ($f in $uiFiles) {
     foreach ($m in [regex]::Matches((Read-Utf8 $f.FullName),
             'public\s+(?:(?:static|sealed|abstract|readonly|partial)\s+)*(?:record\s+struct|class|record|struct)\s+(\w+)')) {
@@ -157,9 +208,9 @@ Write-Host ("    校验 docRef/source {0} 条" -f $docRefCount)
 Write-Host "[6/9] docPaths：文档中的 src/ 路径引用存在性 ..."
 # 扫描全部 .md 文件中的 src/ tools/ tests/ plugins/ 路径引用，验证文件存在
 # 防文档引用了已移动/删除的文件（映射表纪律的自动化兜底）
-$mdFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.md' -File |
-    Where-Object { $_.FullName -notmatch '[\\/](bin|obj|\.git|node_modules|_PACK|\.claude)[\\/]' -and $_.Name -ne 'MY-NOTES.md' })
-# \.claude 排除：worktree 副本（gitignored）是旧提交快照，其路径引用对主仓库无意义，误扫必红
+# \.claude 排除：仓库内的 worktree 副本（gitignored）是旧提交快照，其路径引用对本仓库无意义，误扫必红。
+# 注意这条**只该排除仓库内部**的 .claude/——检出本身位于 `.claude/worktrees/<name>` 时不能连自己也排掉（#664）。
+$mdFiles = Select-DocFiles $Root
 $rxSrcPath = [regex]'(?:src|tools|tests|plugins)/[\w\-./]+\.(?:csproj|xaml|ps1|py|json|cs)'
 $docPathCount = 0
 foreach ($f in $mdFiles) {
@@ -180,7 +231,7 @@ Write-Host ("    校验路径引用 {0} 条" -f $docPathCount)
 # ---------------------------------------------------------------------------
 Write-Host "[7/9] 插件引用红线：ProjectReference 必须 Private=false + ExcludeAssets=runtime ..."
 $pluginCsprojs = @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter '*.csproj' |
-    Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+    Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 $pluginRefCount = 0
 foreach ($f in $pluginCsprojs) {
     $txt = Read-Utf8 $f.FullName
@@ -236,7 +287,7 @@ if (Test-Path $wiringBaselineP) {
 $wireFiles = @()
 foreach ($b in @('src', 'plugins')) {
     $wireFiles += @(Get-ChildItem -Path (Join-Path $Root $b) -Recurse -Include '*.cs' -File |
-        Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+        Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 }
 $svcNameList = @($svcReg)
 $alt = '(?:\b(?:' + (($svcNameList | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\b)'
