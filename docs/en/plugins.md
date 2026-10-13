@@ -186,6 +186,59 @@ read data from the module's `state` event projection (the UI channel carries dec
 The service layer passes declaration text through only; validation and rendering live in the UI layer
 (direction gate).
 
+### Delivery & integration (the checklist a module author self-tests against)
+
+**Package shape**: a zip whose root (or a single wrapping directory) holds `module.json` and the executable
+`entry` points at — two files are enough. No SDK, no compile-time dependency (a module can be written in any
+language that speaks the protocol over stdio).
+
+**Manifest fields** (`module.json`; everything except `id`/`entry` is optional):
+
+| Field | Purpose | Default |
+|---|---|---|
+| `id` | directory name / vhost name / authorization ledger key (lowercase alphanumerics and hyphens) | **required** |
+| `entry` | entry executable name, relative to the module directory | **required** |
+| `name` / `nameI18n` | display name; `nameI18n` is `{language code: text}` | falls back to `id` |
+| `version` | version | `1.0.0` |
+| `description` / `descriptionI18n` / `author` | shown on the module list page | empty |
+| `capabilities` | capability families **consumed** (authorization is per family, ADR-0019) | `[]` |
+| `provides` / `supersedes` | capability families **provided** / old providers superseded | `[]` |
+| `icon` | `.svg` path inside the module directory (vector, tinted by the theme) | no icon |
+| `minHostVersion` / `apiVersion` | minimum host version / required host module API version | not checked / `1` |
+
+**How a module declares its UI and state** (this is the whole of "drawing the interface"):
+
+1. After a successful handshake (`initialize`), send the notification frame `ui.declare` with `params.json` set
+   to a `sideui/v1` **JSON text** (JSON is a YAML 1.2 subset, so the host's validation pipeline takes it as-is and
+   the module needs no YAML library).
+2. Data goes out as `event` frames with `topic = "state"`; **the payload's top-level keys** are exactly the
+   vocabulary `{path}` can read in the declaration (the host invents no keys and does not parse nested objects).
+3. Action names on the card are sent straight back to the module (`invoke`); what changes next is up to the
+   module, by sending another `state` event.
+
+**Self-test checklist** (every item here is a trap we have hit):
+
+- [ ] every node, token and text slot in the declaration is whitelisted — **bare literals are always rejected**;
+      text is either `@key` (dictionary) or `{path}`
+- [ ] boolean slots carry the **string** `"true"`/`"false"` (the host's condition nodes compare strings by
+      ordinal, and some languages stringify booleans as a capitalised `True`)
+- [ ] on stdio, stdout carries **frames only**; diagnostics go to stderr (pollution is detected and named)
+- [ ] none of the three degradations is a silent blank: no module picked / module not installed **or its files
+      missing** / no (or invalid) declaration — each renders one explicit line
+- [ ] an invalid declaration can be reproduced by changing one line, showing "rejected + named in the log"
+      rather than guesswork
+- [ ] uninstall really retreats: the directory is deleted, the card falls back to a hint, and the authorization
+      ledger is wiped too (a reinstall inherits no old grant)
+
+**Reference implementation**: [Vcode](https://github.com/MrKop-git/Vcode) (Rust, the SideDesk module for
+DeepSeek DSH) — `ui.rs` is the declaration payload, `protocol.rs` the frame channel, and `e2e-protocol.py`
+(under that repo's `tools/`) a protocol driver playing the host.
+
+**Where these guarantees are pinned** (what goes red first when the protocol or the whitelist changes): this
+repo's `ModuleUiChainTests` (install → declaration → render → action round-trip → uninstall, through the
+production entry point), `JsonDeclarationTests` (the declaration payload **a real module sends**), and Vcode's
+own protocol driver script (the real process speaking the protocol).
+
 ### What the host's declarative UI can express (for module authors)
 
 What a module can declare is exactly the whitelist in `nodes.v1.json` — anything outside it is **rejected

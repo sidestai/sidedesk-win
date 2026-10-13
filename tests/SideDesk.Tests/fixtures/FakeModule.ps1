@@ -93,6 +93,38 @@ if ($Mode -eq 'commands') {
     ) } }
 }
 
+# ---- 模块 UI 声明（#657 批 3）：ui 模式握手后发声明 + 一次状态包 ----
+if ($Mode -eq 'ui') {
+    # 声明按 **JSON** 传（宿主那条 YamlDotNet 管线原样吃下，JSON 是 YAML 1.2 的子集）。
+    # 节点/令牌必须是宿主白名单内的写法——这里刻意用与真实模块（Vcode）同款的形态：
+    # Box/Stack/Text/Button + bg.panel/card/body/small + @key 与 {path} 两种文本槽位。
+    $decl = @'
+{
+  "schema": "sideui/v1",
+  "id": "fake-module",
+  "title": "@nativePanel.moduleUi",
+  "category": "interactive",
+  "body": {
+    "type": "Box",
+    "props": { "color": "bg.panel", "radius": "card", "margin": "0,0,0,2" },
+    "children": [
+      { "type": "Stack", "props": { "spacing": 4, "margin": 8, "align": "center" },
+        "children": [
+          { "type": "Text", "props": { "text": "{statusText}", "size": "small", "align": "center" } },
+          { "type": "Button", "if": "{ready}", "props": { "label": "@common.open", "size": "body" },
+            "events": { "click": "dsh.open" } }
+        ] }
+    ]
+  }
+}
+'@
+    Send-Frame @{ jsonrpc = '2.0'; method = 'ui.declare'; params = @{ json = $decl } }
+    # 状态包：顶层键摊平后供 {path} 取值。布尔按 ADR-0018 的约定给**字符串** —— 宿主条件节点
+    # 按 Ordinal 比 "true"，而 PowerShell 布尔转字符串是 "True"（大写 T，踩过）。
+    Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'state'; payload = @{
+        statusText = 'fake ready'; ready = 'true'; failed = 'false' } } }
+}
+
 # ---- 握手后的调用循环 ----
 while ($true) {
     $line = [Console]::In.ReadLine()
@@ -100,6 +132,13 @@ while ($true) {
     $req = $line | ConvertFrom-Json
 
     switch ($Mode) {
+        'ui' {
+            # 回环证明（#657 批 3）：收到动作就经状态包把它回传 —— 卡片上的 {statusText} 随之变化，
+            # 于是"点按钮 → 模块收到 → 状态回传 → 卡片重绘"整条可断言，而不是只看"没抛异常"。
+            Send-Frame @{ jsonrpc = '2.0'; id = $req.id; result = @{ pong = $true } }
+            Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'state'; payload = @{
+                statusText = "invoked: $($req.method)" } } }
+        }
         'die-on-invoke' {
             # G6 的靶子：收到 invoke 后半路死亡，绝不应答 —— 宿主必须以 Exited 边界失败完成调用
             Send-Diag 'about to die on invoke'
