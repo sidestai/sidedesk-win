@@ -118,7 +118,9 @@ if ($Mode -eq 'ui') {
           { "type": "Text", "props": { "text": "{statusText}", "size": "small", "align": "center" } },
           { "type": "Button", "if": "{ready}", "props": { "label": "@common.open", "size": "body" },
             "events": { "click": "dsh.open" } },
-          { "type": "TextBox", "events": { "submit": "dsh.ask" } }
+          { "type": "TextBox", "events": { "submit": "dsh.ask" } },
+          { "type": "Repeat", "repeat": { "source": "messages", "as": "m" },
+            "children": [ { "type": "Text", "props": { "text": "{m.text}", "size": "small" } } ] }
         ] }
     ]
   }
@@ -127,8 +129,14 @@ if ($Mode -eq 'ui') {
     Send-Frame @{ jsonrpc = '2.0'; method = 'ui.declare'; params = @{ json = $decl } }
     # 状态包：顶层键摊平后供 {path} 取值。布尔按 ADR-0018 的约定给**字符串** —— 宿主条件节点
     # 按 Ordinal 比 "true"，而 PowerShell 布尔转字符串是 "True"（大写 T，踩过）。
+    # `messages` 是**结构化进度**（数组、每项一个对象）：声明用 Repeat 铺开它，
+    # 而不是把每条消息压进一个字符串槽——这就是"数据归数据、视图归声明"。
     Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'state'; payload = @{
-        statusText = 'fake ready'; ready = 'true'; failed = 'false' } } }
+        statusText = 'fake ready'; ready = 'true'; failed = 'false'
+        messages = @(
+            @{ role = 'user'; text = '第一条' }
+            @{ role = 'assistant'; text = '第二条' }
+        ) } } }
 }
 
 # ---- 握手后的调用循环 ----

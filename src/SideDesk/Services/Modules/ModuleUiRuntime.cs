@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SideDesk.Models;
@@ -160,18 +161,30 @@ public sealed class ModuleUiRuntime : IDisposable
         lock (_state)
         {
             foreach (var p in pl.EnumerateObject())
-                _state[p.Name] = p.Value.ValueKind switch
-                {
-                    JsonValueKind.String => p.Value.GetString(),
-                    // 显式转 object：否则三元式会把两个分支统一成 double，整数也被当浮点返回
-                    JsonValueKind.Number => p.Value.TryGetInt64(out var l) ? (object)l : p.Value.GetDouble(),
-                    JsonValueKind.True => true,
-                    JsonValueKind.False => false,
-                    _ => null,
-                };
+                _state[p.Name] = Convert(p.Value);
         }
         Changed?.Invoke();
     }
+
+    /// <summary>
+    /// JSON 值 → 状态包可用的形状（**只摊一层**，与声明的绑定词表对齐）。
+    ///
+    /// <para>标量：字符串/整数/浮点/布尔。数组：<c>List&lt;object?&gt;</c>，每项再按同一规则转
+    /// ——声明里的 <c>Repeat</c> 靠它铺开（引擎的 messages/tools/plan 这类**结构化进度**就该这么进卡片，
+    /// 而不是压成一句话塞进 <c>statusText</c>）。对象：<c>Dictionary&lt;string, object?&gt;</c>，
+    /// 值是标量（**再深一层不摊**——绑定词表只有一层，摊了也没法用；需要更深的形状说明该收进数组）。</para>
+    /// </summary>
+    internal static object? Convert(JsonElement v) => v.ValueKind switch
+    {
+        JsonValueKind.String => v.GetString(),
+        // 显式转 object：否则 switch 会把各分支统一成 double，整数也被当浮点返回
+        JsonValueKind.Number => v.TryGetInt64(out var l) ? (object)l : v.GetDouble(),
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.Array => v.EnumerateArray().Select(Convert).ToList(),
+        JsonValueKind.Object => v.EnumerateObject().ToDictionary(p => p.Name, p => Convert(p.Value), StringComparer.Ordinal),
+        _ => null,
+    };
 
     /// <summary>归还运行时给池（释放由池统一做，ADR-0027）。幂等。</summary>
     public void Dispose()

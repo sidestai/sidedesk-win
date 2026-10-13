@@ -150,6 +150,9 @@ public sealed class ModuleUiChainTests : IDisposable
 
             var texts = Walk(after.Content).OfType<TextBlock>().ToList();
             Assert.Contains(texts, t => t.Text == "fake ready");        // {statusText} 来自状态包
+            // 结构化进度：模块发的是**数组**，声明用 Repeat 铺开——两侧各自守本分
+            Assert.Contains(texts, t => t.Text == "第一条");
+            Assert.Contains(texts, t => t.Text == "第二条");
 
             // if: "{ready}" 为真 → 那个按钮在（声明里的条件节点真按状态包判了）
             var button = Walk(after.Content).OfType<Button>().Single();
