@@ -125,8 +125,14 @@ public sealed class ModuleUiRuntime : IDisposable
         _host = host;
     }
 
-    /// <summary>把卡片上的动作名下发给模块（模块未就绪即尝试拉起）。边界失败不抛给 UI。</summary>
-    public async Task InvokeAsync(string action)
+    /// <summary>
+    /// 把卡片上的动作名下发给模块（模块未就绪即尝试拉起）。边界失败不抛给 UI。
+    ///
+    /// <para><paramref name="value"/> 是**带值动作**的值（`TextBox` 的 submit/input 过来的文本，
+    /// #667）。形状定成中性的 <c>{"value": "…"}</c>——宿主不替模块规定业务字段名，
+    /// 模块自己取（如 Vcode 的 `dsh.ask` 读它当提示词）。无值动作不发 params，与既有模块零差异。</para>
+    /// </summary>
+    public async Task InvokeAsync(string action, string? value = null)
     {
         if (_disposed) return;
         if (_host == null)
@@ -136,7 +142,7 @@ public sealed class ModuleUiRuntime : IDisposable
         }
         var host = _host;
         if (host == null) return;
-        try { await host.InvokeAsync(action, null).ConfigureAwait(false); }
+        try { await host.InvokeAsync(action, value == null ? null : new { value }).ConfigureAwait(false); }
         catch (ModuleSidecarException) { return; }   // 静默: 边界失败经 Exited/超时路径显形，不重复留痕也不抛给 UI
     }
 

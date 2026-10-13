@@ -326,6 +326,16 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 `submit` 与 `input` 只挂在 `TextBox` 上；带值语义经 `IUiActionHost.TryInvoke(action, value)`
 （**有默认实现**，旧宿主不受影响）。
 
+**带值动作到模块的参数形状**（#667）：模块卡上的带值动作（`TextBox` 的 `submit`/`input`、
+`Select` 的 `change`）会把值经 `invoke` 原样带给模块，形状是**中性的**：
+
+```json
+{"jsonrpc":"2.0","id":"…","method":"<声明里写的动作名>","params":{"value":"用户输入的那串文本"}}
+```
+
+宿主不替模块规定业务字段名——模块自己取（如 Vcode 的 `dsh.ask` 读它当提示词）。**无值动作不发
+`params`**（与既有模块零差异）。
+
 **文本槽位的硬规矩**：所有文本槽只接受 `@key`（词典）或 `{path}`（数据绑定），
 **裸字面量一律被拒**（ADR-0017 §3）——所以 Markdown / 标签这类内容要经数据源进来，不能写死在声明里。
 

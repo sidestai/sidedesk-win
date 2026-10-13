@@ -263,6 +263,18 @@ by the host** (the validator and CI read the same criteria). Current boundary an
 The last two hang off `TextBox` only; values travel via `IUiActionHost.TryInvoke(action, value)`
 (**default implementation**, so existing hosts are unaffected).
 
+**Parameter shape a value-carrying action sends to the module** (#667): value-carrying actions on a
+module card (`TextBox`'s `submit`/`input`, `Select`'s `change`) pass the value straight to the module
+through `invoke`, in a deliberately **neutral** shape:
+
+```json
+{"jsonrpc":"2.0","id":"…","method":"<the action name from the declaration>","params":{"value":"the text the user typed"}}
+```
+
+The host does not prescribe business field names — the module reads it as it sees fit (Vcode's
+`dsh.ask` uses it as the prompt). **Actions without a value send no `params`** (zero change for
+existing modules).
+
 **Hard rule for text slots**: every text slot accepts only `@key` (dictionary) or `{path}` (data binding);
 **bare literals are rejected** (ADR-0017 §3) — so markdown and labels must come through a data source.
 
