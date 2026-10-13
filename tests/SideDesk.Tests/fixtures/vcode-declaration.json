@@ -51,6 +51,13 @@
             "children": [
               { "type": "Text", "props": { "text": "{t.title}", "size": "small", "color": "text.muted" } }
             ]
+          },
+          {
+            "type": "Repeat",
+            "repeat": { "source": "capabilities", "as": "c" },
+            "children": [
+              { "type": "Text", "props": { "text": "{c.title}", "size": "small", "color": "text.muted" } }
+            ]
           }
         ]
       }
