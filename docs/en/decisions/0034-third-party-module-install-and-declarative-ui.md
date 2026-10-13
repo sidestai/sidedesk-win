@@ -91,9 +91,12 @@ data layer.
 
 ## Open / deferred
 
-- **Batch 2**: module card host (`PanelType.ModuleUi` + generic state bag + module selection + host-side
-  aggregation of declaration/events/lifecycle).
-- **Batch 3**: Vcode (Rust module) integration.
+- ~~Batch 2~~: module card host (`PanelType.ModuleUi` + generic state bag + module selection + host-side
+  aggregation of declaration/events/lifecycle) — delivered.
+- ~~Batch 3~~: Vcode (Rust module) integration — delivered: the real zip is cross-checked at three points
+  (manifest / artifact / declaration payload) and this repo's `ModuleUiChainTests` walks
+  "install → declaration → render → action round-trip → uninstall"; the author-facing delivery and
+  self-test checklist lives in `docs/plugins.md`.
 - **Module market**: backend (`sidedesk-admin-backend`, isomorphic to the existing `plugin-market`) and admin UI
   (`sidedesk-admin-frontend`) to be decided separately; v1 is local zip import only.
 - **Signatures / integrity**: no signature check in v1; `sha256` is reserved for the market channel (as plugins

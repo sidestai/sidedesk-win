@@ -33,6 +33,11 @@ public static class ModuleUiCardBuilder
             return (fallbackTitle, Tip(Framework.Lang.TF("moduleUi.notInstalled", moduleId!)));
 
         var runtime = ModuleUiRuntime.ForCard(item.Id, manifest);
+        // 产物缺失：清单还在、入口文件没了（手工删过 / 解压不全）。必须在**起进程之前**判——
+        // 否则 EnsureStartedAsync 抛的 SidecarSpawnFailed 只会进日志，卡片停在「等待声明」等不到头。
+        // 这条降级与上面「未装」共用同一条文案（「模块未安装或产物缺失」），文案早就这么写了。
+        if (!runtime.Exists)
+            return (fallbackTitle, Tip(Framework.Lang.TF("moduleUi.notInstalled", moduleId!)));
         // 懒激活：失败不阻塞构建——原因进日志，卡片走「等待声明」态
         _ = System.Threading.Tasks.Task.Run(async () =>
         {

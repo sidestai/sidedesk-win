@@ -32,6 +32,16 @@ public sealed class ModuleUiRuntime : IDisposable
     private static readonly object Gate = new();
 
     /// <summary>
+    /// 测试缝隙（ADR-0003 模式：属性形态——ref 程序集剥字段）：只替掉"按清单 <c>entry</c> 起进程"这一步。
+    ///
+    /// <para><b>为什么需要</b>：真模块是**自包含可执行文件**，与本类的构造约定一致；而契约测试里的假模块
+    /// 是**脚本宿主**（<c>powershell.exe</c> + 脚本参数），清单的 <c>entry</c> 表达不了"带参数启动"。
+    /// 与其为测试把参数注入能力加进产品面（那会扩大不可信清单的影响面），不如在这里换掉构造。
+    /// 不影响 <see cref="Exists"/> 的判定——入口文件仍须真的落在模块目录里。</para>
+    /// </summary>
+    internal static Func<ModuleSidecarHost>? HostFactory;
+
+    /// <summary>
     /// 一枚卡一枚运行器（键 = 卡片项 Id；跨重绘复用，避免每次渲染重生边车）。
     /// 卡片项被移除时由 <see cref="Retreat"/> 归还。
     /// </summary>
@@ -93,7 +103,9 @@ public sealed class ModuleUiRuntime : IDisposable
             SeedGrantFamilies = null,
             Create = () =>
             {
-                var h = new ModuleSidecarHost(_exePath, "", Path.GetDirectoryName(_exePath));
+                var h = HostFactory != null
+                    ? HostFactory()
+                    : new ModuleSidecarHost(_exePath, "", Path.GetDirectoryName(_exePath));
                 h.UiDeclared += OnUiDeclared;
                 h.EventReceived += OnEvent;
                 return h;

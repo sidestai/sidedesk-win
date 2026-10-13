@@ -71,8 +71,9 @@ HTTP 域授权一并抹除）——否则同名模块重装会继承前一个的
 
 ## 未决 / 延后
 
-- **批 2**：模块卡承载（`PanelType.ModuleUi` + 通用状态包 + 选中模块 + 声明/事件/生命周期的宿主侧聚合）。
-- **批 3**：Vcode（Rust 模块）接入与联调。
+- ~~批 2~~：模块卡承载（`PanelType.ModuleUi` + 通用状态包 + 选中模块 + 声明/事件/生命周期的宿主侧聚合）——已落地。
+- ~~批 3~~：Vcode（Rust 模块）接入与联调——已落地：真 zip 的清单/产物/声明载荷三处对拍 + 本仓 `ModuleUiChainTests` 走通
+  「装上→声明→渲染成卡→动作回环→卸载」；模块作者的交付与自测清单见 `docs/plugins.md`。
 - **模块市场**：后端（`sidedesk-admin-backend`，与既有 `plugin-market` 同构）与管理端（`sidedesk-admin-frontend`）
   另议；v1 只做本地 zip 导入。
 - **签名/完整性**：v1 无签名校验，`sha256` 只在市场通道（插件侧已有）预留。
