@@ -5,63 +5,42 @@
   "category": "interactive",
   "body": {
     "type": "Box",
-    "props": {
-      "color": "bg.panel",
-      "radius": "card",
-      "margin": "0,0,0,2"
-    },
+    "props": { "color": "bg.panel", "radius": "card", "margin": "0,0,0,2" },
     "children": [
       {
         "type": "Stack",
-        "props": {
-          "spacing": 4,
-          "margin": 8,
-          "align": "center"
-        },
+        "props": { "spacing": 4, "margin": 8, "align": "center" },
         "children": [
           {
             "type": "Button",
             "if": "{failed}",
-            "props": {
-              "label": "@common.retry",
-              "size": "body"
-            },
-            "events": {
-              "click": "dsh.open"
-            }
+            "props": { "label": "@common.retry", "size": "body" },
+            "events": { "click": "dsh.open" }
           },
           {
             "type": "Button",
             "if": "{ready}",
-            "props": {
-              "label": "@common.open",
-              "size": "body"
-            },
-            "events": {
-              "click": "dsh.open"
-            }
+            "props": { "label": "@common.open", "size": "body" },
+            "events": { "click": "dsh.open" }
           },
           {
             "type": "Button",
             "if": "{ready}",
-            "props": {
-              "label": "@aienv.rescan",
-              "size": "small"
-            },
-            "events": {
-              "click": "dsh.scan"
-            }
+            "props": { "label": "@aienv.rescan", "size": "small" },
+            "events": { "click": "dsh.scan" }
           },
           {
             "type": "Text",
-            "props": {
-              "text": "{statusText}",
-              "size": "small",
-              "align": "center"
-            }
+            "props": { "text": "{statusText}", "size": "small", "align": "center" }
+          },
+          {
+            "type": "TextBox",
+            "props": { "size": "small" },
+            "events": { "submit": "dsh.ask" }
           }
         ]
       }
     ]
   }
 }
+
