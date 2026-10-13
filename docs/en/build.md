@@ -10,7 +10,7 @@
 ## Main Project
 
 ```powershell
-dotnet build SideDesk.slnx -c Debug                     # 4 source projects (SideDesk + SystemCleaner + PomodoroSidecar + DshSidecar) + 3 test projects
+dotnet build SideDesk.slnx -c Debug                     # 3 source projects (SideDesk + SystemCleaner + PomodoroSidecar) + 3 test projects
 dotnet build src/SideDesk/SideDesk.csproj -c Release    # release build
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=en   # international backend domain
 ```

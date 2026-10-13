@@ -10,7 +10,7 @@ namespace SideDesk.Services.Modules;
 /// 模块授权存储（ADR-0019 §2 第一时刻「安装期授权」的持久化层，#163/#214）：
 /// <c>%LocalAppData%\SideDesk\module-authorizations.json</c>，机器级用户决定——**不进云同步**。
 ///
-/// <para>v1 语义（诚实标注）：随包官方模块（pomodoro / dsh）**缺省视为已授权**（ADR-0019 §6
+/// <para>v1 语义（诚实标注）：随包官方模块（pomodoro）**缺省视为已授权**（ADR-0019 §6
 /// 「v1 只支持可信模块」）；第三方模块缺省 = undecided = 运行时恒拒（fail-closed）。</para>
 ///
 /// <para>授权的不是「模块能不能跑」，而是它声明的能力族——运行时按族逐方法检查
@@ -96,6 +96,26 @@ public static class ModuleAuthorizationStore
     {
         if (Get(moduleId) != null) return;
         Set(moduleId, ModuleGrant.Granted, grantedFamilies);
+    }
+
+    /// <summary>
+    /// 抹除一个模块的全部记账（卸载时调用）：授权决定 + 接管确认 + HTTP 域授权。
+    /// 与插件「卸载保留数据」不同，模块卸载**即清账**——否则同名模块重装会继承前一个的授权，
+    /// 「安装期授权」就形同虚设。
+    /// </summary>
+    public static void Remove(string moduleId)
+    {
+        lock (_lock)
+        {
+            var modules = LoadRawSection("modules");
+            var supersedes = LoadRawSection("supersedes");
+            var httpDomains = LoadRawSection("httpDomains");
+            modules.Remove(moduleId);
+            supersedes.Remove(moduleId);
+            httpDomains.Remove(moduleId);
+            Save(modules, supersedes, httpDomains);
+        }
+        Framework.RuntimeLog.Info("Modules", $"[auth] 模块 {moduleId} 的授权记账已随卸载抹除");
     }
 
     // ---------- 接管确认（ADR-0019 §3，#214） ----------

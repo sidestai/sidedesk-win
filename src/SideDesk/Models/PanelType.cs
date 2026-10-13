@@ -31,6 +31,7 @@ public enum PanelType
     Pomodoro,        // 番茄闹钟
     WebBaidu,        // 百度搜索（内嵌网页组件）
     CheckIn,         // 打卡（多个打卡按钮，点击计数并写入每日活跃）
-    Dsh,             // DeepSeek DSH 桌面版状态卡（#176：探测/启动聚焦，模块 Sidecar）
+    Dsh,             // 已弃用（DSH 迁至外部插件，走 Plugin 卡片）：保留占位以免挪动其后续枚值（持久化为整数），存量该型卡片不再渲染
     Notes,           // 记事（Markdown 笔记，独立于便签）
+    ModuleUi,        // 第三方模块卡（#657 批 2）：渲染模块声明的 sideui/v1 布局
 }

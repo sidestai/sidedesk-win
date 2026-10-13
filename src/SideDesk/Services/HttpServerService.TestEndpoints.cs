@@ -14,7 +14,7 @@ namespace SideDesk.Services;
 /// </summary>
 public sealed partial class HttpServerService
 {
-    /// <summary>/test/* 总分发（#514 起多路由：lang / dsh）。生产（非 test-mode）一律 404。</summary>
+    /// <summary>/test/* 总分发（#514 起多路由：lang + 领域侧自注册）。生产（非 test-mode）一律 404。</summary>
     private static async Task HandleTestRouteAsync(HttpListenerContext context, string method, string path)
     {
         switch (path)
@@ -23,7 +23,7 @@ public sealed partial class HttpServerService
                 await HandleTestLangAsync(context, method);
                 return;
             default:
-                // 领域侧（如 DSH 模块）经 ExtraTestRoutes 自注册——宿主不直引领域类型（领域扇出冻结，#514）
+                // 领域侧模块经 ExtraTestRoutes 自注册——宿主不直引领域类型（领域扇出冻结，#514）
                 if (ExtraTestRoutes.TryGetValue(path, out var handler))
                 {
                     await handler(context, method);

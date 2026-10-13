@@ -4,7 +4,7 @@
     {
       "name": "AIChatMode",
       "file": "src/SideDesk/Settings.cs",
-      "summary": "AI 对话模式：\"dsh\" = DeepSeek DSH 桌面版（默认，#494：AI 助手按钮经 DshAiChatLauncher 深链呼出/聚焦，未装时提示），\"web\" = 网页版（未登录也可打开），\"client\" = 本地化（完全本机运行保护隐私），\"auto\" = 已登录用网页版/未登录用本地化",
+      "summary": "AI 对话模式：\"auto\"=已登录用网页版/未登录用本地化（默认），\"web\"=网页版（未登录也可打开），\"client\"=本地化（完全本机运行保护隐私）；其余取值由插件提供（IAiAssistantModeProvider，如 DSH 插件注册 \"dsh\"），未装该插件时按钮回落内置逻辑",
       "docRef": "docs/architecture.md"
     },
     {
@@ -813,22 +813,22 @@
       "docRef": "contracts/pomodoro/v1/README.md"
     },
     {
-      "name": "DshModuleService",
-      "file": "src/SideDesk/Services/Modules/DshModuleService.cs",
-      "summary": "DSH 模块边车运行器（#176，ADR-0018 懒激活）：纳管 DeepSeek DSH 桌面版——dsh.scan 探测 / dsh.open 深链启动聚焦，状态事件投影进 DshSnapshot；业务（探测/激活）在 DshSidecar，卡片生命周期/重试在宿主。",
-      "docRef": "contracts/dsh/v1/README.md"
+      "name": "ModuleCatalog",
+      "file": "src/SideDesk/Services/Modules/ModuleCatalog.cs",
+      "summary": "已装第三方模块的目录视图（%LocalAppData%\\SideDesk\\modules\\<id>\\module.json）：扫描/读清单，坏清单跳过并点名。第三方模块不进仓库，身份与能力全在清单里（ADR-0019 §5 同一份判据复检）。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
     },
     {
-      "name": "DshSnapshot",
-      "file": "src/SideDesk/Services/Modules/DshSnapshot.cs",
-      "summary": "DSH 模块状态快照（contracts/dsh/v1 dshState 投影：not_installed/stopped/running + Ready/Failure 连接态）；可变对象，服务就地更新，UI 每 Changed 重读。",
-      "docRef": "contracts/dsh/v1/README.md"
+      "name": "ModuleInstallService",
+      "file": "src/SideDesk/Services/Modules/ModuleInstallService.cs",
+      "summary": "第三方模块的本地 zip 导入/卸载（#657 批 1）：安全解压与「取最浅清单」复用 PluginInstallPipeline 的同一份实现；卸载连带抹除授权记账（ModuleAuthorizationStore.Remove）。授权本身不在此处（安装期授权 UI，ADR-0019 §2 第一时刻）。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
     },
     {
-      "name": "DshAiChatLauncher",
-      "file": "src/SideDesk/Services/Modules/DshAiChatLauncher.cs",
-      "summary": "AI 助手按钮的 DSH 接管分流器（#494）：AIChatMode=dsh 时按钮点击经 DshModuleService 下发 dsh.open 深链呼出/聚焦 DeepSeek DSH 桌面版；模块明确答 not_installed 才提示（边车失败状态未知不提示）。独立文件而非面板分片——巨类聚合行数冻结零余量；DSH 自升级免重实现（探测/深链不随版本漂移）。",
-      "docRef": "contracts/dsh/v1/README.md"
+      "name": "ModuleUiRuntime",
+      "file": "src/SideDesk/Services/Modules/ModuleUiRuntime.cs",
+      "summary": "第三方模块的 UI 宿主侧运行器（#657 批 2）：起模块运行时（池 Acquire，第三方不种子授权=fail-closed）、订阅 ui.declare 声明与 state 事件，持有最新声明文本与状态包；一枚卡一枚运行器（ForCard 按卡片项 Id 复用，RetreatAll 面板不可见时撤退）。只摆数据不碰 UI（方向纪律）。",
+      "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
     },
     {
       "name": "CapabilityRegistry",
@@ -1541,16 +1541,22 @@
       "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
     },
     {
-      "name": "DshSource",
-      "file": "src/SideDesk/UI/Yaml/Cards/DshSource.cs",
-      "summary": "DSH 卡片数据源（#176）：把 DshModuleService 快照投成绑定词表",
-      "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
-    },
-    {
       "name": "FieldsSource",
       "file": "src/SideDesk/UI/Yaml/Cards/ScreenTimeSource.cs",
       "summary": "一行数据的字段视图基类（按字段名取值的标量字典）",
       "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+    },
+    {
+      "name": "ModuleUiSource",
+      "file": "src/SideDesk/UI/Yaml/Cards/ModuleUiSource.cs",
+      "summary": "模块卡数据源（#657 批 2）：把 ModuleUiRuntime 的状态包（模块 state 事件 payload 顶层键）投成绑定词表供声明里的 {path} 取值；For(runtime) 取或建，重绘不重复挂订阅",
+      "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
+    },
+    {
+      "name": "ModuleUiCardBuilder",
+      "file": "src/SideDesk/UI/ModuleUiCardBuilder.cs",
+      "summary": "模块卡内容构建（#657 批 2）：把模块声明的 sideui/v1 经 UiCardHost.LoadFromText 校验后渲染（与仓内卡片同一份节点/令牌白名单），动作原样下发模块方法；三道显式降级（未选模块/未装/未或非法声明）与模块选择菜单。放 UI 层而非面板分片——面板类在巨类冻结名单里",
+      "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
     },
     {
       "name": "NodeSpec",
@@ -2048,6 +2054,11 @@
       "summary": "统一命令总线（#384）：CommandBus 统一注册目录 + 全名 provider.command 横向调用，跨语言（C# native/HTML JS/sidecar TS）无需代码引用。与 ModuleApiBus 共存零迁移（落地 ADR-0019 §3 provides 半部而非推翻）。通信分层：同语言进程内 API（P1 native ICommandProvider）/跨语言桥+运行时下发（P2）/CLI sd.exe 连宿主 HTTP 端点（P3）。防护：hop 深度+在飞上限+超时双保险+审计分类 Commands+注销 4104 终态。含 CLI i18n 豁免与前后端拆分终态演进记录"
     },
     {
+      "name": "ADR-0034",
+      "file": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md",
+      "summary": "第三方模块安装链路与模块声明式 UI 通道（#657）：兑现 ADR-0019 §6 的挂账——模块 zip 包（module.json 清单 + entry）装到 %LocalAppData%\\SideDesk\\modules\\<id>\\，安全解压/取最浅清单复用插件同一份判据；导入只校验形态，授权仍走安装期第一时刻（缺省 undecided=运行期恒拒），卸载即清账（ModuleAuthorizationStore.Remove）。UI 侧：通知帧 ui.declare（params.yaml=sideui/v1 文本）经 UI 层 UiCardHost.LoadFromText 白名单校验后渲染；数据仍走 state 投影，服务层只透传文本（方向纪律）"
+    },
+    {
       "name": "ADR-0033",
       "file": "docs/decisions/0033-hotkey-family-governance.md",
       "summary": "钩子家族治理与回调零 I/O 纪律（#472）：四套低级钩子（GlobalHotkeyService 全局热键 / KeyboardHookService 鼠键计数 / AIChatDialog 会话 Esc / FloatingContextWindow 取词）职责与生命周期互异——冻结共存格局不合并；LL 钩子回调内禁止任何磁盘 I/O（KeyboardHookService 的日志与计数落盘改为内存队列 + 800ms 后台刷新，跨天只置脏标记）；Ctrl+1~9 键位映射收敛到单一实现 GlobalHotkeyService.TryWindowSwitchIndex，两个触发点（全局钩子可选吞键 / 窗口级 KeyDown）共用解析"
@@ -2137,11 +2148,6 @@
         "name": "pomodoro/v1",
         "purpose": "番茄钟模块契约（单一事实源 + gen 漂移检查，ADR-0020）",
         "source": "contracts/pomodoro/v1/protocol.json"
-      },
-      {
-        "name": "dsh/v1",
-        "purpose": "DSH 模块契约（单一事实源 + gen 漂移检查，ADR-0020）",
-        "source": "contracts/dsh/v1/protocol.json"
       }
     ]
   }

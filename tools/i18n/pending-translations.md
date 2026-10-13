@@ -2,8 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（122 条）,
-## de（123 条）
+## de（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -24,14 +23,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -40,6 +37,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -67,6 +65,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -95,6 +98,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -103,6 +107,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -132,8 +148,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（122 条）,
-## es（123 条）
+## es（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -154,14 +169,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -170,6 +183,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -197,6 +211,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -225,6 +244,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -233,6 +253,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -262,8 +294,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（122 条）,
-## fr（123 条）
+## fr（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -284,14 +315,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -300,6 +329,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -327,6 +357,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -355,6 +390,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -363,6 +399,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -392,8 +440,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（122 条）,
-## it（123 条）
+## it（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -414,14 +461,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -430,6 +475,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -457,6 +503,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -485,6 +536,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -493,6 +545,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -522,8 +586,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（122 条）,
-## ja（123 条）
+## ja（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -544,14 +607,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -560,6 +621,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -587,6 +649,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -615,6 +682,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -623,6 +691,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -652,8 +732,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（122 条）,
-## ko（123 条）
+## ko（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -674,14 +753,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -690,6 +767,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -717,6 +795,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -745,6 +828,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -753,6 +837,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -782,8 +878,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（122 条）,
-## pl（123 条）
+## pl（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -804,14 +899,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -820,6 +913,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -847,6 +941,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -875,6 +974,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -883,6 +983,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -912,8 +1024,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（122 条）,
-## pt-BR（123 条）
+## pt-BR（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -934,14 +1045,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -950,6 +1059,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -977,6 +1087,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1005,6 +1120,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -1013,6 +1129,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -1042,8 +1170,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（122 条）,
-## ru（123 条）
+## ru（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1064,14 +1191,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -1080,6 +1205,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -1107,6 +1233,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1135,6 +1266,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -1143,6 +1275,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -1172,8 +1316,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（122 条）,
-## tr（123 条）
+## tr（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1194,14 +1337,12 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
 | `aiChat.agentConnecting` | 正在连接 {0}… | Connecting to {0}… |
 | `aiChat.agentDisconnected` | Agent 会话已断开 | Agent session disconnected |
 | `aiChat.agentEngineUnavailable` | 引擎 {0} 未安装或不支持会话 | Engine {0} is not installed or does not support sessions |
 | `aiChat.agentFailed` | Agent 出错：{0} | Agent error: {0} |
 | `aiChat.agentSuffix` | （Agent） |  (Agent) |
 | `aiChat.agentToolCall` | 工具：{0} | Tool: {0} |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
@@ -1210,6 +1351,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -1237,6 +1379,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1265,6 +1412,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -1273,6 +1421,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |
@@ -1302,8 +1462,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（115 条）,
-## zh-TW（116 条）
+## zh-TW（134 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1324,8 +1483,6 @@
 | `agentMarket.loading` | 正在加载工具目录… | Loading tool catalog… |
 | `agentMarket.noNpm` | 未找到 npm，请先安装 Node.js | npm not found; please install Node.js first |
 | `agentMarket.openHomepage` | 查看官网 | Visit homepage |
-| `aiChat.agentCancelled` | 已取消本次回合（新消息将开启新会话） | Turn cancelled (a new message starts a new session) |
-| `aiChat.agentTurnDone` | 完成（{0}s · {1} 回合） | Done ({0}s · {1} turns) |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.todoItem` | 待办项 | To-do item |
@@ -1333,6 +1490,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -1360,6 +1518,11 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
+| `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
+| `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
+| `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.moduleUi` | 模块卡 | Module card |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1388,6 +1551,7 @@
 | `settings.moduleAuthGranted` | 已授权 | Authorized |
 | `settings.moduleAuthHint` | 受信任模块的能力与授权状态。模块只能经能力 API 访问宿主，授权在每次调用时刻校验。 | Capabilities and authorization of trusted modules. Modules reach the host only through the capability API, and grants are checked on every call. |
 | `settings.moduleAuthOpen` | 模块授权 | Module authorization |
+| `settings.moduleAuthPrefix` | 授权：{0} | Authorization: {0} |
 | `settings.moduleAuthProvides` | 提供能力 | Provides |
 | `settings.moduleAuthRevokeSupersede` | 撤销接管 | Revoke supersede |
 | `settings.moduleAuthSaved` | 授权决定已保存：{0} | Authorization saved: {0} |
@@ -1396,6 +1560,18 @@
 | `settings.moduleAuthSupersedes` | 接管声明 | Supersede claims |
 | `settings.moduleAuthUndecided` | 未决（运行时恒拒） | Undecided (denied at runtime) |
 | `settings.moduleAuthorization` | 模块与授权 | Modules & authorization |
+| `settings.moduleCapabilities` | 声明能力：{0} | Declared capabilities: {0} |
+| `settings.moduleDirEmpty` | 暂无第三方模块 | No third-party modules |
+| `settings.moduleImport` | 导入模块 | Import module |
+| `settings.moduleImportFailed` | 模块导入失败：{0} | Module install failed: {0} |
+| `settings.moduleImportOk` | 模块导入成功：{0} | Module installed: {0} |
+| `settings.modulePickTitle` | 选择模块包 | Select module package |
+| `settings.moduleSectionHint` | 从 zip 包安装第三方模块；安装前会列出它声明的能力。 | Install third-party modules from a zip package; the capabilities it declares are listed before install. |
+| `settings.moduleSectionTitle` | 第三方模块 | Third-party modules |
+| `settings.moduleUninstallConfirm` | 确认卸载模块「{0}」？ | Uninstall module "{0}"? |
+| `settings.moduleUninstallHint` | 卸载后其授权记账一并抹除；重装不会继承旧授权。 | Uninstalling also clears its authorization record; reinstalling will not inherit the old grant. |
+| `settings.moduleUninstalled` | 模块已卸载 | Module uninstalled |
+| `settings.moduleZipFilter` | 模块包 (*.zip)\|*.zip | Module package (*.zip)\|*.zip |
 | `settings.noNotes` | 暂无笔记 | No notes |
 | `settings.noNotesAdd` | 暂无笔记。可在侧边栏添加「笔记」卡片创建。 | No notes. Add the "Notes" card in the sidebar to create one. |
 | `settings.pluginSettings` | 插件设置 | Plugin Settings |

@@ -3,8 +3,9 @@
 > **English edition.** Source of truth: [0020-contract-single-source-of-truth.md](../../decisions/0020-contract-single-source-of-truth.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
 
 - Date: 2026-09-28
-- Status: **Landed** — `contracts/{pomodoro,dsh}/v1/` (schema + `protocol.json`) is the source, `gen/*.g.cs` are the artifacts, and
-  `tools/gen-module-contract.ps1 -Check` is wired into CI (the two "contract drift check" steps in the build-test job of `.github/workflows/verify.yml`, one per module — was ci.yml before the #611 file split)ule)
+- Status: **Landed** — `contracts/pomodoro/v1/` (schema + `protocol.json`) is the source, `gen/*.g.cs` are the artifacts, and
+  `tools/gen-module-contract.ps1 -Check` is wired into CI (the two "contract drift check" steps in the build-test job of `.github/workflows/verify.yml`, one per module — was ci.yml before the #611 file split)
+  (Note: the former `contracts/dsh/v1/` moved out of this repo together with DSH, now an external plugin)
 - Related: issue #136; ADR-0013 (TS↔C# boundary, whose §1 this ADR **generalizes**), ADR-0018 (module Sidecar runtime), ADR-0019 (capability whitelist)
 - No superseding relationship
 

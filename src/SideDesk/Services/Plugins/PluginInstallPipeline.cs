@@ -188,6 +188,18 @@ internal static class PluginInstallPipeline
     /// </summary>
     internal static PluginConfig? PeekManifest(string zipPath)
     {
+        var text = PeekManifestText(zipPath, "plugin.json");
+        if (text == null) return null;
+        try { return Newtonsoft.Json.JsonConvert.DeserializeObject<PluginConfig>(text); }
+        catch { return null; }   // 静默: 读取失败已在 PeekManifestText 记名，这里只表示「无清单」
+    }
+
+    /// <summary>
+    /// 取 zip 内**最浅层**指定清单文件的文本（兼容带/不带根文件夹的包）；读不到返回 null。
+    /// 插件与模块共用同一份「找最浅清单」判据——两处各写一份必然漂移。
+    /// </summary>
+    internal static string? PeekManifestText(string zipPath, string manifestFileName)
+    {
         try
         {
             using var zip = System.IO.Compression.ZipFile.OpenRead(zipPath);
@@ -196,18 +208,18 @@ internal static class PluginInstallPipeline
             foreach (var e in zip.Entries)
             {
                 var norm = e.FullName.Replace('\\', '/');
-                if (!norm.EndsWith("plugin.json", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!norm.EndsWith(manifestFileName, StringComparison.OrdinalIgnoreCase)) continue;
                 int depth = norm.Split('/').Length - 1;
                 if (depth < bestDepth) { bestDepth = depth; best = e; }
             }
             if (best == null) return null;
             using var stream = best.Open();
             using var reader = new System.IO.StreamReader(stream);
-            return Newtonsoft.Json.JsonConvert.DeserializeObject<PluginConfig>(reader.ReadToEnd());
+            return reader.ReadToEnd();
         }
         catch (Exception ex)
         {
-            Framework.RuntimeLog.Warn($"[PluginInstall] 窥探 zip 清单失败: {ex.Message}");
+            Framework.RuntimeLog.Warn($"[Install] 窥探 zip 清单失败({manifestFileName}): {ex.Message}");
             return null;
         }
     }
@@ -216,14 +228,14 @@ internal static class PluginInstallPipeline
     internal static System.Collections.Generic.List<string> PeekPermissions(string zipPath)
         => PeekManifest(zipPath)?.Permissions ?? new System.Collections.Generic.List<string>();
 
-    internal static void SafeExtractZip(string zipPath, string destDir)
+    internal static void SafeExtractZip(string zipPath, string destDir, string label = "插件包")
     {
         Directory.CreateDirectory(destDir);
         var destFull = Path.GetFullPath(destDir);
         using var zip = ZipFile.OpenRead(zipPath);
 
         if (zip.Entries.Count > MaxZipEntries)
-            throw new IOException($"插件包条目数超限（>{MaxZipEntries}）");
+            throw new IOException($"{label}条目数超限（>{MaxZipEntries}）");
 
         long totalBytes = 0;
         foreach (var entry in zip.Entries)
@@ -231,7 +243,7 @@ internal static class PluginInstallPipeline
             var destPath = Path.GetFullPath(Path.Combine(destDir, entry.FullName));
             if (!destPath.StartsWith(destFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
                 && destPath != destFull)
-                throw new IOException($"非法的插件包条目: {entry.FullName}");
+                throw new IOException($"非法的{label}条目: {entry.FullName}");
 
             if (string.IsNullOrEmpty(entry.Name))
             {
@@ -242,7 +254,7 @@ internal static class PluginInstallPipeline
             // 累计字节上限：先按声明长度快速拦截，写入时同步累计实际字节兼容伪造长度
             totalBytes += entry.Length;
             if (totalBytes > MaxZipTotalBytes)
-                throw new IOException($"插件包解压体积超限（>{MaxZipTotalBytes / 1024 / 1024}MB）");
+                throw new IOException($"{label}解压体积超限（>{MaxZipTotalBytes / 1024 / 1024}MB）");
 
             Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
             using (var entryStream = entry.Open())
@@ -255,7 +267,7 @@ internal static class PluginInstallPipeline
                     fileStream.Write(buffer, 0, read);
                     totalBytes += read; // 实际写入字节同步累计，兼容声明长度被伪造的恶意包
                     if (totalBytes > MaxZipTotalBytes)
-                        throw new IOException($"插件包解压体积超限（>{MaxZipTotalBytes / 1024 / 1024}MB）");
+                        throw new IOException($"{label}解压体积超限（>{MaxZipTotalBytes / 1024 / 1024}MB）");
                 }
             }
         }

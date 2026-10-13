@@ -13,7 +13,7 @@
             <MenuItem x:Name="editModeMenu" Header="{l:T nativePanel.editMode}" IsCheckable="True" IsChecked="False" Click="ToggleEditMode_Click"/>
             <Separator />
             <!-- 卡片类型清单走单一事实源目录（#469）：展开时 PopulateAddModuleMenu 填充，
-                 与窗口右上角菜单/分组菜单/添加对话框同源（原静态清单与另两处已发散：缺 dsh/baiduSearch） -->
+                 与窗口右上角菜单/分组菜单/添加对话框同源（原静态清单与另两处已发散：缺 baiduSearch） -->
             <MenuItem x:Name="addModuleMenu" Header="{l:T common.addModule}" SubmenuOpened="AddModuleMenu_SubmenuOpened">
                 <MenuItem Header="{l:T nativePanel.loading}" IsEnabled="False"/>
             </MenuItem>

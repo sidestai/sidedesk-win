@@ -145,7 +145,6 @@ Understanding the following terms will help you read the later sections:
 | File area ★ | `FileArea` | Folder / file shortcut area (`FileAreaItem`) | Layout `LargeIcons/SmallIcons/List` (`FileAreaLayout`), columns 1–4 (`FileAreaColumns`), drag-and-drop |
 | Image carousel ★ | `ImageCarousel` | Image carousel display | Auto-switching |
 | AI chat | `AIChat` | Embedded AI chat panel | Uses the local `/ai-chat` proxy; the key never leaves the machine |
-| DeepSeek assistant | `Dsh` | DeepSeek side-mounted assistant panel | Quick AI Q&A; uses the local proxy chain |
 | Baidu search | `WebBaidu` | Embedded web component (WebView2) | Hosted by `WebViewModePanel` |
 | External plugin ★ | `Plugin` | Custom component mounted by a third-party plugin | See [§7](#7-plugin-system) |
 

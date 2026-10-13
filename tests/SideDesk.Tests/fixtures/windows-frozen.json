@@ -209,6 +209,7 @@
           "CarouselHeight": 1.25,
           "CarouselAutoPlay": true,
           "PluginId": "sd-pluginid",
+          "ModuleId": "sd-moduleid",
           "QuickItems": [
             {
               "Id": "sd-id",
@@ -379,6 +380,10 @@
         {
           "Id": "sd-panel-dsh",
           "Type": 24
+        },
+        {
+          "Id": "sd-panel-moduleui",
+          "Type": 26
         }
       ],
       "IsEditMode": true,

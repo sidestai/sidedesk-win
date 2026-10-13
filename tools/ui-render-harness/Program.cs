@@ -60,7 +60,6 @@ internal static class Program
         ("screen-time-list", "DarkTheme.xaml"),
         ("screen-time-pie", "DarkTheme.xaml"),
         ("screen-time-category", "DarkTheme.xaml"),
-        ("dsh", "DarkTheme.xaml"),
     };
 
     [STAThread]
@@ -230,16 +229,6 @@ internal static class Program
         return (bmp.PixelWidth, bmp.PixelHeight, px);
     }
 
-    /// <summary>DSH 卡数据源：真 DshSource + 预置落点态的快照（running + detail），只读渲染不 spawn。</summary>
-    private static DshSource DshCardSource()
-    {
-        var svc = new SideDesk.Services.Modules.DshModuleService();
-        svc.Snapshot.Ready = true;
-        svc.Snapshot.State = "running";
-        svc.Snapshot.Detail = "已发送 dsh://open";
-        return new DshSource(svc);
-    }
-
     /// <summary>轮播测试面板：临时目录里生成两张 PNG（不依赖任何真实图片目录）</summary>
     private static SideDesk.Models.PanelItem CarouselPanel()
     {
@@ -278,9 +267,6 @@ internal static class Program
             "screen-time-list" => new ScreenTimeSource("List", compact: false),
             "screen-time-pie" => new ScreenTimeSource("Pie", compact: false),
             "screen-time-category" => new ScreenTimeSource("Category", compact: false),
-            // DSH 卡（#176）：**真 DshSource** 喂真服务的快照（Ready + running 落点态）——
-            // 走的不是假源替身，绑定词表 ds.* 的解析路径就是生产路径
-            "dsh" => DshCardSource(),
             "signal-light" => new SignalLightSource(new SideDesk.Models.PanelItem
             {
                 SignalLights = new List<SideDesk.Models.SignalLightItem>

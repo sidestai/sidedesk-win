@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Threading.Tasks;
+using SideDesk.Models;
+
+namespace SideDesk.Services.Modules;
+
+/// <summary>
+/// 第三方模块的 UI 宿主侧运行器（#657 批 2）：起模块运行时、订阅 <c>ui.declare</c> 声明与
+/// <c>state</c> 事件，持有**最新声明文本**与**状态包**。
+///
+/// <para><b>为什么不在这里校验/渲染</b>：服务层不得反向依赖 UI（方向门禁）。这里只把声明文本与
+/// 状态数据摆好，白名单校验与渲染在 UI 层（<c>UiCardHost.LoadFromText</c>）。</para>
+///
+/// <para><b>授权</b>：第三方模块的授权种子为 <c>null</c>（不种子）——缺省 undecided = 运行期能力调用恒拒
+/// （fail-closed，ADR-0019）。本运行器只负责起进程与投影数据，不代替授权。</para>
+/// </summary>
+public sealed class ModuleUiRuntime : IDisposable
+{
+    private readonly string _moduleId;
+    private readonly string _exePath;
+    private readonly Dictionary<string, object?> _state = new(StringComparer.Ordinal);
+    private ModuleSidecarHost? _host;
+    private ModuleRuntimePool? _pool;
+    private int _started;
+    private volatile bool _disposed;
+
+    private static readonly Dictionary<string, ModuleUiRuntime> ByCard =
+        new(StringComparer.Ordinal);
+    private static readonly object Gate = new();
+
+    /// <summary>
+    /// 一枚卡一枚运行器（键 = 卡片项 Id；跨重绘复用，避免每次渲染重生边车）。
+    /// 卡片项被移除时由 <see cref="Retreat"/> 归还。
+    /// </summary>
+    public static ModuleUiRuntime ForCard(string cardId, ModuleManifest manifest)
+    {
+        lock (Gate)
+        {
+            if (ByCard.TryGetValue(cardId, out var hit)) return hit;
+            var rt = new ModuleUiRuntime(manifest);
+            ByCard[cardId] = rt;
+            return rt;
+        }
+    }
+
+    /// <summary>面板不可见 → 撤退：释放运行器并摘出注册表（下次构建重新懒激活）。</summary>
+    public static void RetreatAll()
+    {
+        List<ModuleUiRuntime> all;
+        lock (Gate) { all = new List<ModuleUiRuntime>(ByCard.Values); ByCard.Clear(); }
+        foreach (var rt in all) rt.Dispose();
+    }
+
+    /// <summary>构造（不启动）。<paramref name="manifest"/> 来自已装模块清单。</summary>
+    public ModuleUiRuntime(ModuleManifest manifest)
+    {
+        _moduleId = manifest.Id;
+        _exePath = Path.Combine(manifest.SourceDirectory ?? "", manifest.Entry);
+    }
+
+    /// <summary>模块 id。</summary>
+    public string ModuleId => _moduleId;
+
+    /// <summary>声明或数据变化（**后台线程**触发；订阅方自行切 UI 线程）。</summary>
+    public event Action? Changed;
+
+    /// <summary>最新的 <c>sideui/v1</c> 声明文本（未声明/未启动 = null）。</summary>
+    public string? Declaration { get; private set; }
+
+    /// <summary>状态包取值（模块 <c>state</c> 事件 payload 的顶层键）。</summary>
+    public bool TryGetState(string key, out object? value) => _state.TryGetValue(key, out value);
+
+    /// <summary>模块产物是否存在（不存在则卡片只显示降级提示）。</summary>
+    public bool Exists => File.Exists(_exePath);
+
+    /// <summary>起边车并完成握手（幂等）。失败抛 <see cref="ModuleSidecarException"/>。</summary>
+    public async Task EnsureStartedAsync(int handshakeTimeoutMs = 15000)
+    {
+        if (Interlocked.CompareExchange(ref _started, 1, 0) == 1 && _host != null) return;
+        if (!Exists)
+            throw new ModuleSidecarException(SidecarFailureKind.SidecarSpawnFailed,
+                $"模块产物缺失：{_exePath}", recoverable: true);
+
+        var pool = ModuleRuntimePool.Current;
+        var host = pool.Acquire<ModuleSidecarHost>(new ModuleRuntimeSpec
+        {
+            ModuleId = _moduleId,
+            Tier = ModuleTrustTier.Trusted,
+            // 第三方模块不种子授权（null = 未决 = 调用期恒拒，fail-closed，ADR-0019）
+            SeedGrantFamilies = null,
+            Create = () =>
+            {
+                var h = new ModuleSidecarHost(_exePath, "", Path.GetDirectoryName(_exePath));
+                h.UiDeclared += OnUiDeclared;
+                h.EventReceived += OnEvent;
+                return h;
+            },
+        });
+        try
+        {
+            host.SubscribeTopic("state");
+            await host.StartAsync(handshakeTimeoutMs).ConfigureAwait(false);
+        }
+        catch
+        {
+            pool.Release(host);
+            throw;
+        }
+        _pool = pool;
+        _host = host;
+    }
+
+    /// <summary>把卡片上的动作名下发给模块（模块未就绪即尝试拉起）。边界失败不抛给 UI。</summary>
+    public async Task InvokeAsync(string action)
+    {
+        if (_disposed) return;
+        if (_host == null)
+        {
+            try { await EnsureStartedAsync().ConfigureAwait(false); }
+            catch { return; }   // 静默: 拉起失败的原因已进日志（EnsureStartedAsync 抛出的边界失败随调用点留痕）
+        }
+        var host = _host;
+        if (host == null) return;
+        try { await host.InvokeAsync(action, null).ConfigureAwait(false); }
+        catch (ModuleSidecarException) { return; }   // 静默: 边界失败经 Exited/超时路径显形，不重复留痕也不抛给 UI
+    }
+
+    /// <summary>声明帧（后台线程）：换掉最新声明并通知。</summary>
+    private void OnUiDeclared(string yaml)
+    {
+        Declaration = yaml;
+        Changed?.Invoke();
+    }
+
+    /// <summary>state 事件（后台线程）：把 payload 顶层键摊进状态包并通知。internal = 测试接缝（ADR-0003）。</summary>
+    internal void OnEvent(string topic, JsonElement? payload)
+    {
+        if (topic != "state" || payload is not { } pl || pl.ValueKind != JsonValueKind.Object) return;
+        lock (_state)
+        {
+            foreach (var p in pl.EnumerateObject())
+                _state[p.Name] = p.Value.ValueKind switch
+                {
+                    JsonValueKind.String => p.Value.GetString(),
+                    // 显式转 object：否则三元式会把两个分支统一成 double，整数也被当浮点返回
+                    JsonValueKind.Number => p.Value.TryGetInt64(out var l) ? (object)l : p.Value.GetDouble(),
+                    JsonValueKind.True => true,
+                    JsonValueKind.False => false,
+                    _ => null,
+                };
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>归还运行时给池（释放由池统一做，ADR-0027）。幂等。</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        if (_host == null) return;
+        (_pool ?? ModuleRuntimePool.Current).Release(_host);
+        _host = null;
+        _pool = null;
+    }
+}

@@ -230,6 +230,75 @@ GET {ServerBaseUrl}/api/plugin-market/list
 
 参考实现：随包 = SystemCleaner；市场样例 = DeskClock / HelloWorld；HTML = HelloWorldHtml（最小）、TavernAI（`aiChat` 桥）、DeskPet（`aiInfo` 桥）。
 
+## 第三方模块（模块 sidecar，ADR-0034 / #657）
+
+**插件与模块不是一回事**：插件（本页上半）是**宿主进程内**的 UI 扩展（native DLL 或 WebView2 里的 HTML）；
+模块是**独立进程**的服务端（`Services/Modules/`，ADR-0018 的 stdio NDJSON / JSON-RPC 侧面），
+在设置 → 插件页的「第三方模块」区管理。
+
+### 与插件的关键差异
+
+| | 插件 | 第三方模块 |
+|---|---|---|
+| 运行形态 | 宿主进程内（DLL / WebView2） | 独立进程（sidecar，二进制不限语言） |
+| 清单 | `plugin.json` | `module.json`（`id`/`name`/`version`/`entry`/`capabilities`/`provides`/`supersedes`/…） |
+| 落点 | exe 同级 `plugins/` 或 `%LocalAppData%\SideDesk\plugins` | `%LocalAppData%\SideDesk\modules\<id>\` |
+| UI | `CreateUI()` 返回控件，或 HTML 页 | 经 `ui.declare` 下发 `sideui/v1` **声明**，宿主渲染器画（白名单与仓内卡片同一份） |
+| 授权 | `permissions` 声明（安装期展示） | 能力族**运行期逐次校验**（ADR-0019），缺省 `undecided` = 恒拒 |
+| 卸载 | 删目录，**保留数据**（ADR-0032） | 删目录 + **抹除授权记账**（重装不继承旧授权） |
+
+### 安装（v1：本地 zip 导入）
+
+zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行文件。设置 → 插件页 →「第三方模块」→「导入模块」。
+导入只做**形态校验**（清单可解析、id 合法、entry 存在）；**授权不在导入处给**——首次运行前由授权窗决定。
+
+### 模块 UI：声明而非数据
+
+模块经通知帧 `ui.declare`（`params.yaml` = `sideui/v1` 文本）下发布局，宿主 UI 层用
+`UiCardHost.LoadFromText` 按 **ADR-0017 的节点/令牌白名单**校验后渲染；不合规**拒绝 + 日志点名**，
+不静默回退。绑定槽 `{path}` 的数据来自模块的 `state` 事件投影（UI 通道传声明，不传每帧数据）。
+服务层只透传声明文本，校验与渲染都在 UI 层（方向门禁）。
+
+### 元桌声明式 UI 的能力边界（模块作者看这里）
+
+模块能声明的就是 `nodes.v1.json` 白名单里的东西——**超出白名单的写法会被宿主拒绝**（校验器与 CI 同一份判据）。
+当前边界与其成因：
+
+| 你有这个需求 | 元桌现状 | 备注 |
+|---|---|---|
+| 布局（行/列/网格/重复/分组） | ✅ `Stack` `Grid` `Repeat` `Box` `Section` | 够用 |
+| 纯文本 / 图标 / 徽标 / 进度 | ✅ `Text` `Icon` `Badge` `Meter` `RatioBar` `PieChart` `MetricCard` | 够用 |
+| 点按钮 / 开关 / 拖文件 | ✅ `Button` `Toggle` `FileDrop` | 交互事件另有 `submit` / `input`（见下） |
+| **打字输入** | ✅ `TextBox`（批 2 新增） | `submit`（回车，立即）/ `input`（文本变化，**300ms 防抖**）；值经元素 `Tag` 与带值动作两条通道交给宿主 |
+| **Markdown 富文本** | ✅ `Markdown`（批 1 新增） | 复用随包的原生渲染器（标题/列表/表格/代码块/图片/数学） |
+| **折叠区块** | ✅ `Collapsible`（批 1 新增） | 先给结论、详情按需展开 |
+| **代码块 / 高亮 / 复制** | ✅ `CodeBlock`（批 2 新增） | 等宽 + 轻量高亮（C#/JS/TS/Python/JSON/Bash）+ 一键复制；`language` 是 choice 白名单 |
+| **终端 ANSI 输出 / Diff** | ✅ `AnsiText` / `Diff`（批 2 新增） | ANSI 16 色做**语义归并**（红→danger、绿→success、其余→accent）；Diff 逐行着色 |
+| **下拉选择 / 层级列表 / 图片** | ✅ `Select` / `Tree` / `Image`（批 2 新增） | `Select` 选中变化**带值**派 `change`；`Tree` 是「平铺 + `depth`」的层级列表（v1 不做折叠：模板里用 `Collapsible` 包 `Repeat` 也能表达）；`Image` **只接本地文件路径**（不接 URL，`decodeWidth` 限宽解码） |
+| **内联确认条** | ✅ `ConfirmBar`（批 2 新增） | 一句话 + 确认/取消两个按钮，就地嵌在内容里；模态确认框在卡片的连续交互里太重 |
+| **长列表增量追加** | ✅（批 2 新增） | `Repeat` 的集合源**逐项同引用**地是新列表前缀时，只渲染尾巴（既有项不重建）；源每次新造实例则自动回落整段重建——**不会错，只是没有加速** |
+| **长列表虚拟化** | ⚠️ 可选（批 2 新增，`virtualize: true` + 有界 `height`） | 换装成 `ItemsControl` + `VirtualizingStackPanel`：**只有视口内的项会被 Measure/Arrange 并生成容器**（视口外无容器）。**但它省的是布局不是构造**——`Repeat` 的元素树在声明求值时已全部建好，回收不了内存。真省构造要改成 DataTemplate 懒生成，那是另一件事。`virtualize` 与 `columns` / `squareCells` 互斥（列排布不虚拟化），同给时按普通排列处理并记日志 |
+
+**交互事件（当前全部）**：`click` / `change` / `drop` / `submit` / `input`。
+`submit` 与 `input` 只挂在 `TextBox` 上；带值语义经 `IUiActionHost.TryInvoke(action, value)`
+（**有默认实现**，旧宿主不受影响）。
+
+**文本槽位的硬规矩**：所有文本槽只接受 `@key`（词典）或 `{path}`（数据绑定），
+**裸字面量一律被拒**（ADR-0017 §3）——所以 Markdown / 标签这类内容要经数据源进来，不能写死在声明里。
+
+**加一个节点要动三处**（缺一即被门禁拦）：`resources/ui/nodes.v1.json` 白名单、
+`UiRenderer.RenderableTypes`、以及构建器（现在集中在 `UiHostNodeRegistry.cs` 的分派表里，
+每个节点一个文件放构建体）。
+
+### 边界（v1 如实写清）
+
+- 装的是**可执行文件**：导入前的用户确认是唯一信任闸门，无签名校验；清单里的能力声明只是展示。
+- **模块卡**（#657 批 2）已落地：添加「模块卡」后右键选择已装模块，卡片即渲染该模块声明的布局；
+  未选模块 / 未装 / 未或非法声明各走一条显式提示，不静默空白。
+- **授权**：第三方模块在授权窗（设置 → 插件页 →「模块授权」）与随包模块并列列出，
+  缺省 `undecided` = 运行时能力调用恒拒（fail-closed）；用户在窗口里改判即时生效。
+- 模块市场（后端/管理端）另议，见 ADR-0034「未决」。
+
 ## 现有插件
 
 | 插件 | 模式 | 分发 | 用途 |

@@ -205,7 +205,7 @@ public sealed class ModuleRuntimePool : IDisposable
     private void Wire(ModuleRuntimeSpec spec, IModuleRuntime runtime, string instanceId)
     {
         // 授权种子（ADR-0019 §2 安装时刻，v1 信任口径）：判据是 **null 与否**，不是空不空 ——
-        // dsh 声明的能力族就是空集，用 Count>0 会把它漏掉。显式给出 = 官方随包模块，种成已授权。
+        // 官方随包模块即便声明的能力族是空集也要种授权，用 Count>0 会把空声明漏掉。显式给出 = 官方随包模块，种成已授权。
         if (spec.SeedGrantFamilies is { } families)
             ModuleAuthorizationStore.EnsureSeeded(spec.ModuleId, families);
 

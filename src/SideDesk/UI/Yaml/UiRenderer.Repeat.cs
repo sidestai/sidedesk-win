@@ -75,9 +75,45 @@ public static partial class UiRenderer
         var asName = node.RepeatAs ?? "";
         var srcPath = node.RepeatSource ?? "";
 
+        // 虚拟化容器（#657 批 2）：只在**没声明列排布**且**给了有界高度**时才换装。
+        // 列排布（UniformGrid/SquareUniformGrid）不虚拟化 —— 那是"一次铺满 N 列"的语义，
+        // 与"按视口实现前几项"直接冲突，两者同给时按普通排列处理并记日志（不静默降级）。
+        var wantVirtual = StructuralProp(node, "virtualize", here) == "true";
+        var virtualHeight = Num(StructuralProp(node, "height", here), 0);
+        var linear = !columnsIsBinding && columnsRaw.Length == 0 && !squareCells;
+        RepeatVirtualHost? virt = null;
+        if (wantVirtual)
+        {
+            if (!linear)
+                Log($"{here}.virtualize 与列排布（columns/squareCells）互斥，已按普通排列处理");
+            else if (virtualHeight <= 0)
+                Log($"{here}.virtualize 需要 height（有界高度才会虚拟化），已按普通排列处理");
+            else
+                virt = new RepeatVirtualHost(StructuralProp(node, "orientation", here), virtualHeight);
+        }
+
+        // 容器统一出口：换装与否对下面的重建逻辑透明
+        FrameworkElement Container() => virt != null ? virt.Host : colHost.Current;
+        void AddItem(UIElement el)
+        {
+            if (virt != null) virt.Add(el);
+            else colHost.Current.Children.Add(el);
+        }
+        void ClearItems()
+        {
+            if (virt != null) virt.Clear();
+            else colHost.Current.Children.Clear();
+        }
+
         // 自己之后的这段重求值动作属于本子树（重建时整段替换）
         var mark = 0;
         var subtree = 0;
+
+        // 增量追加的状态（#657 批 2）：上一帧的项列表 / 容器 / 末个元素。
+        // 会话式卡片是"高频往尾巴上追加"，每次整段重建在千条级就抖了。
+        IReadOnlyList<IUiDataSource>? lastItems = null;
+        UIElement? lastTail = null;
+        UIElement? lastPanel = null;
 
         void Rebuild()
         {
@@ -99,8 +135,10 @@ public static partial class UiRenderer
                 }
                 colHost.Apply(cols);
             }
-            var panel = colHost.Current;
-            panel.Children.Clear();
+            var panel = Container();
+
+            // 注：清空**不在这里**做——增量路径下清空等于白做增量（#657 批 2）。
+            // 早退（缺 source/as、模板缺失、取不到集合）时保留原样，由校验器负责不让这些形态上线。
 
             if (asName.Length == 0 || srcPath.Length == 0)
             {
@@ -119,30 +157,69 @@ public static partial class UiRenderer
             }
 
             var before = ctx.Rebinders.Count;
-            for (var i = 0; i < items.Count; i++)
-            {
-                var itemCtx = ctx.WithScope(asName, items[i]);
-                var parts = new List<UIElement>();
-                for (var k = 0; k < node.Children.Count; k++)
-                {
-                    var el = RenderNode(node.Children[k], itemCtx, source, $"{here}[{i}].children[{k}]");
-                    if (el != null) parts.Add(el);
-                }
-                if (parts.Count == 0) continue;
 
-                // 一个模板里有多个子节点时，包一层让"每一项 = 一个元素"，
-                // 间距才作用在项与项之间而不是项内部
-                UIElement item = parts.Count == 1 ? parts[0] : Wrap(parts, spacing);
-                if (spacing > 0 && i < items.Count - 1) ApplyGap(item, spacing, last: false, horizontal: false);
-                panel.Children.Add(item);
+            // ---- 增量判定（#657 批 2）----
+            // 只认一种情况：**容器没换 + 旧快照逐项同引用地是新列表的前缀** → 只渲染尾巴。
+            // 其余一律整段重建（数据源每次新造包装对象是常态，那时 identity 比较必然失败，
+            // 退回旧行为 —— 所以这条是"源行为稳定才生效"的优化，不是新的正确性依赖）。
+            int AppendFrom()
+            {
+                if (lastItems == null || !ReferenceEquals(lastPanel, panel) || lastItems.Count > items.Count)
+                    return 0;
+                for (var i = 0; i < lastItems.Count; i++)
+                    if (!ReferenceEquals(lastItems[i], items[i])) return 0;
+                return lastItems.Count;
             }
-            subtree = ctx.Rebinders.Count - before;
+
+            // 从 from 起渲染剩下的项（增量路径 from = 已渲染数；全量路径 from = 0）
+            void RenderItems(int from)
+            {
+                for (var i = from; i < items.Count; i++)
+                {
+                    var itemCtx = ctx.WithScope(asName, items[i]);
+                    var parts = new List<UIElement>();
+                    for (var k = 0; k < node.Children.Count; k++)
+                    {
+                        var el = RenderNode(node.Children[k], itemCtx, source, $"{here}[{i}].children[{k}]");
+                        if (el != null) parts.Add(el);
+                    }
+                    if (parts.Count == 0) continue;
+
+                    // 一个模板里有多个子节点时，包一层让"每一项 = 一个元素"，
+                    // 间距才作用在项与项之间而不是项内部
+                    UIElement item = parts.Count == 1 ? parts[0] : Wrap(parts, spacing);
+                    if (spacing > 0 && i < items.Count - 1) ApplyGap(item, spacing, last: false, horizontal: false);
+                    AddItem(item);
+                    lastTail = item;
+                }
+            }
+
+            var appendFrom = AppendFrom();
+            if (appendFrom > 0)
+            {
+                // 上一帧的末项不再是末项：把它的下边距补上（否则追加的项会贴着它）
+                if (spacing > 0 && lastTail != null) ApplyGap(lastTail, spacing, last: false, horizontal: false);
+            }
+            else
+            {
+                // 清掉自己那段的旧重求值动作（否则每变一次就多积一批指向已丢弃元素的闭包）
+                if (subtree > 0) ctx.Rebinders.RemoveRange(mark, subtree);
+                subtree = 0;
+                ClearItems();
+            }
+
+            RenderItems(appendFrom);
+            lastItems = new List<IUiDataSource>(items);   // **快照**：源可能返回活列表，直接存会把后续追加也算成"已渲染"
+            lastPanel = panel;
+            // 本子树占的闭包数：全量路径从 before 起算（之前的已被 RemoveRange 摘掉）；
+            // 增量路径没摘过，整段子树从 mark 起算。
+            subtree = appendFrom > 0 ? ctx.Rebinders.Count - mark : ctx.Rebinders.Count - before;
         }
 
         ctx.Rebinders.Add(Rebuild);      // 集合变了要重建；按下标迭代，所以插在自己后面是安全的
         mark = ctx.Rebinders.Count;
         Rebuild();
-        ApplyCommon(colHost.Current, node, ctx, here);
-        return colHost.Current;
+        ApplyCommon(Container(), node, ctx, here);
+        return Container();
     }
 }

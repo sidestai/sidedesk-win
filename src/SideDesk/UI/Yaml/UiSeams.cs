@@ -42,14 +42,35 @@ public interface IUiActionHost
 {
     /// <summary>执行一个动作。返回 <c>false</c> 表示该动作名未注册。</summary>
     bool TryInvoke(string action);
+
+    /// <summary>
+    /// **带值调用**：输入框这类"动作要带上用户给的东西"的节点走它。
+    ///
+    /// <para><b>默认实现丢弃 value 回落无值调用</b>——既有实现零破坏。为什么单开一条通道而不是
+    /// 把值拼进动作名：ADR-0017 §1 明确"动作名不携带参数"（动作名是**约定**，不是数据），
+    /// 值与动作分开传才不会让动作名变成一条迷你协议。节点侧同时把值写进元素的 <c>Tag</c>
+    /// （与 FileDrop 同款），宿主若拿得到元素可以两处任选其一。</para>
+    /// </summary>
+    bool TryInvoke(string action, string? value) => TryInvoke(action);
 }
 
 /// <summary>把宿主的私有处理器包成 <see cref="IUiActionHost"/>（宿主通常只有一个方法要暴露）。</summary>
 public sealed class DelegateUiActionHost : IUiActionHost
 {
     private readonly Func<string, bool> _invoke;
+    private readonly Func<string, string?, bool>? _invokeWithValue;
 
     public DelegateUiActionHost(Func<string, bool> invoke) => _invoke = invoke;
+
+    /// <summary>带值处理器：需要接输入框内容的宿主用这个构造（<c>(action, value) =&gt; …</c>）。</summary>
+    public DelegateUiActionHost(Func<string, string?, bool> invokeWithValue)
+    {
+        _invoke = action => invokeWithValue(action, null);
+        _invokeWithValue = invokeWithValue;
+    }
+
+    public bool TryInvoke(string action, string? value) =>
+        _invokeWithValue != null ? _invokeWithValue(action, value) : _invoke(action);
 
     public bool TryInvoke(string action) => _invoke(action);
 }

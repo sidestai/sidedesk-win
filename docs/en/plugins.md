@@ -153,6 +153,82 @@ Decision order: if pure-static (HTML) works, go static via the manifest; write a
 
 Reference implementations: bundled = SystemCleaner; market samples = DeskClock / HelloWorld; HTML = HelloWorldHtml (minimal), TavernAI (`aiChat` bridge), DeskPet (`aiInfo` bridge).
 
+## Third-party modules (module sidecar, ADR-0034 / #657)
+
+**Plugins and modules are not the same thing**: plugins (the earlier sections of this page) are UI extensions
+running **inside the host process** (a native DLL, or HTML in WebView2); modules are **separate processes**
+providing a service (`Services/Modules/`, ADR-0018's stdio NDJSON / JSON-RPC sidecar) and are managed in
+Settings → Plugins page → "Third-party modules".
+
+### Key differences from plugins
+
+| | Plugin | Third-party module |
+|---|---|---|
+| Runtime form | In the host process (DLL / WebView2) | A separate process (sidecar; any language) |
+| Manifest | `plugin.json` | `module.json` (`id`/`name`/`version`/`entry`/`capabilities`/`provides`/`supersedes`/…) |
+| Location | `plugins/` next to the exe, or `%LocalAppData%\SideDesk\plugins` | `%LocalAppData%\SideDesk\modules\<id>\` |
+| UI | `CreateUI()` returns a control, or an HTML page | Sends a `sideui/v1` **declaration** via `ui.declare`; the host renderer draws it (same whitelist as in-repo cards) |
+| Authorization | `permissions` declared (shown at install) | Capability families checked **per call at runtime** (ADR-0019); `undecided` by default = always denied |
+| Uninstall | Removes the directory, **keeps data** (ADR-0032) | Removes the directory **and wipes the authorization record** (a reinstall inherits nothing) |
+
+### Installing (v1: local zip import)
+
+The zip root (or a single nested folder) contains `module.json` and the executable it points to at `entry`.
+Settings → Plugins page → "Third-party modules" → "Import module". Import validates **shape only** (manifest
+parses, id is legal, entry exists); **authorization is not granted at import** — it is decided before first run.
+
+### Module UI: a declaration, not data
+
+A module sends its layout as a notification frame `ui.declare` (`params.yaml` = `sideui/v1` text); the host's UI
+layer validates it against **ADR-0017's node/token whitelist** via `UiCardHost.LoadFromText` and then renders.
+A non-compliant declaration is **rejected and named in the log**, never silently dropped. Binding slots `{path}`
+read data from the module's `state` event projection (the UI channel carries declarations, not per-frame data).
+The service layer passes declaration text through only; validation and rendering live in the UI layer
+(direction gate).
+
+### What the host's declarative UI can express (for module authors)
+
+What a module can declare is exactly the whitelist in `nodes.v1.json` — anything outside it is **rejected
+by the host** (the validator and CI read the same criteria). Current boundary and why:
+
+| You want | Host today | Note |
+|---|---|---|
+| Layout (row/column/grid/repeat/group) | ✅ `Stack` `Grid` `Repeat` `Box` `Section` | enough |
+| Plain text / icon / badge / progress | ✅ `Text` `Icon` `Badge` `Meter` `RatioBar` `PieChart` `MetricCard` | enough |
+| Button / toggle / file drop | ✅ `Button` `Toggle` `FileDrop` | interaction events also include `submit` / `input` (below) |
+| **Typing input** | ✅ `TextBox` (batch 2) | `submit` (Enter, immediate) / `input` (text changed, **300 ms debounce**); the value reaches the host via the element's `Tag` and a value-carrying action |
+| **Markdown rich text** | ✅ `Markdown` (batch 1) | reuses the bundled native renderer (headings/lists/tables/code/images/math) |
+| **Collapsible block** | ✅ `Collapsible` (batch 1) | conclusion first, details on demand |
+| **Code block / highlighting / copy** | ✅ `CodeBlock` (batch 2) | monospace + light highlighting (C#/JS/TS/Python/JSON/Bash) + one-click copy; `language` is a choice whitelist |
+| **Terminal ANSI / diff** | ✅ `AnsiText` / `Diff` (batch 2) | ANSI's 16 colours are **collapsed onto semantics** (red→danger, green→success, the rest→accent); diff colours line by line |
+| **Select / hierarchical list / image** | ✅ `Select` / `Tree` / `Image` (batch 2) | `Select` fires `change` **carrying the value**; `Tree` is a flat list with `depth` (no collapsing in v1 — wrapping a `Repeat` in `Collapsible` inside the template covers that); `Image` takes **local file paths only** (no URLs; `decodeWidth` bounds decoding) |
+| **Inline confirm bar** | ✅ `ConfirmBar` (batch 2) | one sentence plus confirm/cancel buttons, inline in the content; a modal dialog is too heavy for continuous in-card interaction |
+| **Incremental append for long lists** | ✅ (batch 2) | when a `Repeat` collection source hands back the *same item instances* and only appends, only the tail is rendered (existing items are not rebuilt); a source that mints new instances falls back to a full rebuild — **correct either way, the fast path just doesn't kick in** |
+| **Long-list virtualization** | ⚠️ opt-in (batch 2, `virtualize: true` + a bounded `height`) | swaps in an `ItemsControl` + `VirtualizingStackPanel`: **only items inside the viewport are measured/arranged and get containers** (off-screen items have none). **It saves layout, not construction** — the `Repeat` element tree is fully built when the declaration is evaluated, so no memory is reclaimed. Real savings need DataTemplate lazy generation, a separate piece of work. `virtualize` is mutually exclusive with `columns` / `squareCells` (column layouts do not virtualize); giving both falls back to plain layout and logs |
+
+**Interaction events (the complete set today)**: `click` / `change` / `drop` / `submit` / `input`.
+The last two hang off `TextBox` only; values travel via `IUiActionHost.TryInvoke(action, value)`
+(**default implementation**, so existing hosts are unaffected).
+
+**Hard rule for text slots**: every text slot accepts only `@key` (dictionary) or `{path}` (data binding);
+**bare literals are rejected** (ADR-0017 §3) — so markdown and labels must come through a data source.
+
+**Adding a node touches three places** (missing any one fails the gates): the whitelist in
+`resources/ui/nodes.v1.json`, `UiRenderer.RenderableTypes`, and the builder (now collected in the dispatch
+table in `UiHostNodeRegistry.cs`, one file per node holding its construction).
+
+### Boundaries (v1, stated honestly)
+
+- What is installed is an **executable**: the pre-import user confirmation is the only trust gate; there is no
+  signature check, and the declared capabilities are presentation only.
+- The **module card** (#657 batch 2) has landed: add a "Module card" and right-click it to pick an installed
+  module; the card then renders the layout that module declares. No module picked / not installed / no or
+  invalid declaration each get an explicit message, never a silent blank.
+- **Authorization**: third-party modules are listed alongside bundled ones in the authorization window
+  (Settings → Plugins → "Module authorization"); `undecided` by default = capability calls are always denied
+  at runtime (fail-closed), and a user's change there takes effect immediately.
+- A module market (backend/admin UI) is decided separately — see ADR-0034 "Open / deferred".
+
 ## Existing Plugins
 
 | Plugin | Mode | Distribution | Purpose |
