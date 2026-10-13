@@ -296,11 +296,11 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 - [ ] 卸载即撤：目录删掉、卡片回落提示、授权记账一并抹除（重装不继承旧授权）
 
 **参考实现**：[Vcode](https://github.com/MrKop-git/Vcode)（Rust，DeepSeek DSH 的元桌模块）——
-`src/ui.rs` 是声明载荷、`src/protocol.rs` 是帧通道、`tools/e2e-protocol.py` 是扮演宿主的协议驱动。
+`ui.rs` 是声明载荷、`protocol.rs` 是帧通道、`e2e-protocol.py`（在该仓的 `tools/` 下）是扮演宿主的协议驱动。
 
 **这些保证钉在哪**（改协议/改白名单时会先红的地方）：本仓 `ModuleUiChainTests`
 （装上→声明→渲染→动作回环→卸载，走生产入口）、`JsonDeclarationTests`（**真模块发出来的**声明载荷）、
-以及 Vcode 仓自己的 `tools/e2e-protocol.py`（真进程跑协议）。
+以及 Vcode 仓自己的协议驱动脚本（真进程跑协议）。
 
 ### 元桌声明式 UI 的能力边界（模块作者看这里）
 

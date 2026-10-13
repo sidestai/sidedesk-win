@@ -231,13 +231,13 @@ language that speaks the protocol over stdio).
       ledger is wiped too (a reinstall inherits no old grant)
 
 **Reference implementation**: [Vcode](https://github.com/MrKop-git/Vcode) (Rust, the SideDesk module for
-DeepSeek DSH) — `src/ui.rs` is the declaration payload, `src/protocol.rs` the frame channel, and
-`tools/e2e-protocol.py` a protocol driver playing the host.
+DeepSeek DSH) — `ui.rs` is the declaration payload, `protocol.rs` the frame channel, and `e2e-protocol.py`
+(under that repo's `tools/`) a protocol driver playing the host.
 
 **Where these guarantees are pinned** (what goes red first when the protocol or the whitelist changes): this
 repo's `ModuleUiChainTests` (install → declaration → render → action round-trip → uninstall, through the
 production entry point), `JsonDeclarationTests` (the declaration payload **a real module sends**), and Vcode's
-own `tools/e2e-protocol.py` (the real process speaking the protocol).
+own protocol driver script (the real process speaking the protocol).
 
 ### What the host's declarative UI can express (for module authors)
 
