@@ -37,6 +37,20 @@
             "type": "TextBox",
             "props": { "size": "small" },
             "events": { "submit": "dsh.ask" }
+          },
+          {
+            "type": "Repeat",
+            "repeat": { "source": "messages", "as": "m" },
+            "children": [
+              { "type": "Text", "props": { "text": "{m.text}", "size": "small" } }
+            ]
+          },
+          {
+            "type": "Repeat",
+            "repeat": { "source": "tools", "as": "t" },
+            "children": [
+              { "type": "Text", "props": { "text": "{t.title}", "size": "small", "color": "text.muted" } }
+            ]
           }
         ]
       }
