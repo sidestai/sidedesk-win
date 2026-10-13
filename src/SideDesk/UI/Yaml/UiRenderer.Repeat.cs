@@ -75,6 +75,36 @@ public static partial class UiRenderer
         var asName = node.RepeatAs ?? "";
         var srcPath = node.RepeatSource ?? "";
 
+        // 虚拟化容器（#657 批 2）：只在**没声明列排布**且**给了有界高度**时才换装。
+        // 列排布（UniformGrid/SquareUniformGrid）不虚拟化 —— 那是"一次铺满 N 列"的语义，
+        // 与"按视口实现前几项"直接冲突，两者同给时按普通排列处理并记日志（不静默降级）。
+        var wantVirtual = StructuralProp(node, "virtualize", here) == "true";
+        var virtualHeight = Num(StructuralProp(node, "height", here), 0);
+        var linear = !columnsIsBinding && columnsRaw.Length == 0 && !squareCells;
+        RepeatVirtualHost? virt = null;
+        if (wantVirtual)
+        {
+            if (!linear)
+                Log($"{here}.virtualize 与列排布（columns/squareCells）互斥，已按普通排列处理");
+            else if (virtualHeight <= 0)
+                Log($"{here}.virtualize 需要 height（有界高度才会虚拟化），已按普通排列处理");
+            else
+                virt = new RepeatVirtualHost(StructuralProp(node, "orientation", here), virtualHeight);
+        }
+
+        // 容器统一出口：换装与否对下面的重建逻辑透明
+        FrameworkElement Container() => virt != null ? virt.Host : colHost.Current;
+        void AddItem(UIElement el)
+        {
+            if (virt != null) virt.Add(el);
+            else colHost.Current.Children.Add(el);
+        }
+        void ClearItems()
+        {
+            if (virt != null) virt.Clear();
+            else colHost.Current.Children.Clear();
+        }
+
         // 自己之后的这段重求值动作属于本子树（重建时整段替换）
         var mark = 0;
         var subtree = 0;
@@ -83,7 +113,7 @@ public static partial class UiRenderer
         // 会话式卡片是"高频往尾巴上追加"，每次整段重建在千条级就抖了。
         IReadOnlyList<IUiDataSource>? lastItems = null;
         UIElement? lastTail = null;
-        Panel? lastPanel = null;
+        UIElement? lastPanel = null;
 
         void Rebuild()
         {
@@ -105,7 +135,7 @@ public static partial class UiRenderer
                 }
                 colHost.Apply(cols);
             }
-            var panel = colHost.Current;
+            var panel = Container();
 
             // 注：清空**不在这里**做——增量路径下清空等于白做增量（#657 批 2）。
             // 早退（缺 source/as、模板缺失、取不到集合）时保留原样，由校验器负责不让这些形态上线。
@@ -159,7 +189,7 @@ public static partial class UiRenderer
                     // 间距才作用在项与项之间而不是项内部
                     UIElement item = parts.Count == 1 ? parts[0] : Wrap(parts, spacing);
                     if (spacing > 0 && i < items.Count - 1) ApplyGap(item, spacing, last: false, horizontal: false);
-                    panel.Children.Add(item);
+                    AddItem(item);
                     lastTail = item;
                 }
             }
@@ -175,7 +205,7 @@ public static partial class UiRenderer
                 // 清掉自己那段的旧重求值动作（否则每变一次就多积一批指向已丢弃元素的闭包）
                 if (subtree > 0) ctx.Rebinders.RemoveRange(mark, subtree);
                 subtree = 0;
-                panel.Children.Clear();
+                ClearItems();
             }
 
             RenderItems(appendFrom);
@@ -189,7 +219,7 @@ public static partial class UiRenderer
         ctx.Rebinders.Add(Rebuild);      // 集合变了要重建；按下标迭代，所以插在自己后面是安全的
         mark = ctx.Rebinders.Count;
         Rebuild();
-        ApplyCommon(colHost.Current, node, ctx, here);
-        return colHost.Current;
+        ApplyCommon(Container(), node, ctx, here);
+        return Container();
     }
 }

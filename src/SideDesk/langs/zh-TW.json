@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "未登入或未購買，無法下載該外掛",
   "market.downloading": "正在下載「{0}」… {1}%",
   "market.hostTooOldBadge": "宿主版本過低",
+  "market.imageLoadFailed": "Failed to load image",
   "market.importPlugin": "匯入外掛",
   "market.install": "安裝",
   "market.installable": "可安裝",

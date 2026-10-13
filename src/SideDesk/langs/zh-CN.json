@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "未登录或未购买，无法下载该插件",
   "market.downloading": "正在下载「{0}」… {1}%",
   "market.hostTooOldBadge": "宿主版本过低",
+  "market.imageLoadFailed": "图片加载失败",
   "market.importPlugin": "导入插件",
   "market.install": "安装",
   "market.installable": "可安装",

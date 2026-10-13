@@ -349,5 +349,6 @@
   "未选择模块——右键本卡选择已装模块。": { "key": "moduleUi.notPicked", "en": "No module selected — right-click this card to pick an installed module." },
   "模块未安装或产物缺失：{0}": { "key": "moduleUi.notInstalled", "en": "Module not installed or its files are missing: {0}" },
   "等待模块声明界面…": { "key": "moduleUi.waitingDeclaration", "en": "Waiting for the module to declare its UI…" },
-  "模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。": { "key": "moduleUi.declarationRejected", "en": "The UI declared by module {0} failed validation (rejected; see the log)." }
+  "模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。": { "key": "moduleUi.declarationRejected", "en": "The UI declared by module {0} failed validation (rejected; see the log)." },
+  "图片加载失败": { "key": "market.imageLoadFailed", "en": "Failed to load image" }
 }

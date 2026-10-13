@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "Debes iniciar sesión o comprar antes de descargar este complemento",
   "market.downloading": "Descargando \"{0}\"… {1}%",
   "market.hostTooOldBadge": "Versión del host demasiado antigua",
+  "market.imageLoadFailed": "Failed to load image",
   "market.importPlugin": "Importar complemento",
   "market.install": "Instalar",
   "market.installable": "Instalable",

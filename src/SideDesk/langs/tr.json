@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "Bu eklentiyi indirmeden önce giriş yapmanız veya satın almanız gerekir",
   "market.downloading": "\"{0}\" indiriliyor… {1}%",
   "market.hostTooOldBadge": "Ana sürümü çok eski",
+  "market.imageLoadFailed": "Failed to load image",
   "market.importPlugin": "Eklentiyi içe aktar",
   "market.install": "Yükle",
   "market.installable": "Yüklenebilir",

@@ -185,7 +185,12 @@ namespace SideDesk.Tests.Ui
                 ["TextBox"] = typeof(TextBox),
                 ["CodeBlock"] = typeof(StackPanel),
                 ["AnsiText"] = typeof(FlowDocumentScrollViewer),
-                ["Diff"] = typeof(FlowDocumentScrollViewer)
+                ["Diff"] = typeof(FlowDocumentScrollViewer),
+                // #657 批 2 的后四枚（Select/Tree 无 repeat 时走「缺 source/as」的弱化分支，类型不变）
+                ["ConfirmBar"] = typeof(System.Windows.Controls.Border),
+                ["Image"] = typeof(System.Windows.Controls.Grid),
+                ["Tree"] = typeof(StackPanel),
+                ["Select"] = typeof(ComboBox)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),

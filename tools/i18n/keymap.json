@@ -578,6 +578,7 @@
   "图标：": "common.iconLabel",
   "图片": "common.image",
   "图片 ({0}x{1})": "clipboard.imageX",
+  "图片加载失败": "market.imageLoadFailed",
   "图片插入失败，请重试": "sticky.pasteImageFailed",
   "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|所有文件|*.*": "digitalEmployee.avatarImageFilter",
   "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有文件|*.*": "settings.avatarImageFilter",

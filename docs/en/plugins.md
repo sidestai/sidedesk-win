@@ -201,10 +201,10 @@ by the host** (the validator and CI read the same criteria). Current boundary an
 | **Collapsible block** | ✅ `Collapsible` (batch 1) | conclusion first, details on demand |
 | **Code block / highlighting / copy** | ✅ `CodeBlock` (batch 2) | monospace + light highlighting (C#/JS/TS/Python/JSON/Bash) + one-click copy; `language` is a choice whitelist |
 | **Terminal ANSI / diff** | ✅ `AnsiText` / `Diff` (batch 2) | ANSI's 16 colours are **collapsed onto semantics** (red→danger, green→success, the rest→accent); diff colours line by line |
-| Select / tree / image | ❌ not wired | `Icon` is a glyph, not an image |
-| Inline confirm / modal | ❌ not wired | the host has dialogs, but no declarative node |
+| **Select / hierarchical list / image** | ✅ `Select` / `Tree` / `Image` (batch 2) | `Select` fires `change` **carrying the value**; `Tree` is a flat list with `depth` (no collapsing in v1 — wrapping a `Repeat` in `Collapsible` inside the template covers that); `Image` takes **local file paths only** (no URLs; `decodeWidth` bounds decoding) |
+| **Inline confirm bar** | ✅ `ConfirmBar` (batch 2) | one sentence plus confirm/cancel buttons, inline in the content; a modal dialog is too heavy for continuous in-card interaction |
 | **Incremental append for long lists** | ✅ (batch 2) | when a `Repeat` collection source hands back the *same item instances* and only appends, only the tail is rendered (existing items are not rebuilt); a source that mints new instances falls back to a full rebuild — **correct either way, the fast path just doesn't kick in** |
-| Long-list virtualization | ❌ unsupported | needs `Repeat` to become an `ItemsControl` + `VirtualizingStackPanel` so containers can be recycled; the renderer builds the control tree by hand today, so this is an architecture change of its own, not a property |
+| **Long-list virtualization** | ⚠️ opt-in (batch 2, `virtualize: true` + a bounded `height`) | swaps in an `ItemsControl` + `VirtualizingStackPanel`: **only items inside the viewport are measured/arranged and get containers** (off-screen items have none). **It saves layout, not construction** — the `Repeat` element tree is fully built when the declaration is evaluated, so no memory is reclaimed. Real savings need DataTemplate lazy generation, a separate piece of work. `virtualize` is mutually exclusive with `columns` / `squareCells` (column layouts do not virtualize); giving both falls back to plain layout and logs |
 
 **Interaction events (the complete set today)**: `click` / `change` / `drop` / `submit` / `input`.
 The last two hang off `TextBox` only; values travel via `IUiActionHost.TryInvoke(action, value)`

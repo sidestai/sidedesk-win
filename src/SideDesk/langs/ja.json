@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "このプラグインをダウンロードするには、ログインまたは購入が必要です",
   "market.downloading": "「{0}」をダウンロード中… {1}%",
   "market.hostTooOldBadge": "ホストバージョンが古すぎます",
+  "market.imageLoadFailed": "Failed to load image",
   "market.importPlugin": "プラグインをインポート",
   "market.install": "インストール",
   "market.installable": "インストール可能",

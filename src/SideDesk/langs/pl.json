@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "Musisz się zalogować lub dokonać zakupu, aby pobrać tę wtyczkę",
   "market.downloading": "Pobieranie \"{0}\"… {1}%",
   "market.hostTooOldBadge": "Wersja hosta za stara",
+  "market.imageLoadFailed": "Failed to load image",
   "market.importPlugin": "Importuj wtyczkę",
   "market.install": "Zainstaluj",
   "market.installable": "Do instalacji",

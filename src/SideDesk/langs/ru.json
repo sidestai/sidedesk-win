@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "Для загрузки этого плагина необходимо войти или совершить покупку",
   "market.downloading": "Загрузка «{0}»… {1}%",
   "market.hostTooOldBadge": "Версия хоста слишком старая",
+  "market.imageLoadFailed": "Failed to load image",
   "market.importPlugin": "Импортировать плагин",
   "market.install": "Установить",
   "market.installable": "Доступно для установки",

@@ -274,10 +274,10 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 | **折叠区块** | ✅ `Collapsible`（批 1 新增） | 先给结论、详情按需展开 |
 | **代码块 / 高亮 / 复制** | ✅ `CodeBlock`（批 2 新增） | 等宽 + 轻量高亮（C#/JS/TS/Python/JSON/Bash）+ 一键复制；`language` 是 choice 白名单 |
 | **终端 ANSI 输出 / Diff** | ✅ `AnsiText` / `Diff`（批 2 新增） | ANSI 16 色做**语义归并**（红→danger、绿→success、其余→accent）；Diff 逐行着色 |
-| 下拉选择 / 树 / 图片 | ❌ 未接 | `Icon` 只是字形，不是图片 |
-| 内联确认条 / 模态 | ❌ 未接 | 宿主层有确认框，但声明式里没有对应节点 |
+| **下拉选择 / 层级列表 / 图片** | ✅ `Select` / `Tree` / `Image`（批 2 新增） | `Select` 选中变化**带值**派 `change`；`Tree` 是「平铺 + `depth`」的层级列表（v1 不做折叠：模板里用 `Collapsible` 包 `Repeat` 也能表达）；`Image` **只接本地文件路径**（不接 URL，`decodeWidth` 限宽解码） |
+| **内联确认条** | ✅ `ConfirmBar`（批 2 新增） | 一句话 + 确认/取消两个按钮，就地嵌在内容里；模态确认框在卡片的连续交互里太重 |
 | **长列表增量追加** | ✅（批 2 新增） | `Repeat` 的集合源**逐项同引用**地是新列表前缀时，只渲染尾巴（既有项不重建）；源每次新造实例则自动回落整段重建——**不会错，只是没有加速** |
-| 长列表虚拟化 | ❌ 未支持 | 需要把 `Repeat` 换成 `ItemsControl` + `VirtualizingStackPanel` 才能回收容器；渲染器现在是手搓控件树，这是另行立项的架构改动，不是加个属性 |
+| **长列表虚拟化** | ⚠️ 可选（批 2 新增，`virtualize: true` + 有界 `height`） | 换装成 `ItemsControl` + `VirtualizingStackPanel`：**只有视口内的项会被 Measure/Arrange 并生成容器**（视口外无容器）。**但它省的是布局不是构造**——`Repeat` 的元素树在声明求值时已全部建好，回收不了内存。真省构造要改成 DataTemplate 懒生成，那是另一件事。`virtualize` 与 `columns` / `squareCells` 互斥（列排布不虚拟化），同给时按普通排列处理并记日志 |
 
 **交互事件（当前全部）**：`click` / `change` / `drop` / `submit` / `input`。
 `submit` 与 `input` 只挂在 `TextBox` 上；带值语义经 `IUiActionHost.TryInvoke(action, value)`

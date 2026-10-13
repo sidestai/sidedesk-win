@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（140 条）
+## de（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -37,6 +37,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -147,7 +148,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（140 条）
+## es（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -182,6 +183,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -292,7 +294,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（140 条）
+## fr（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -327,6 +329,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -437,7 +440,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（140 条）
+## it（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -472,6 +475,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -582,7 +586,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（140 条）
+## ja（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -617,6 +621,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -727,7 +732,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（140 条）
+## ko（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -762,6 +767,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -872,7 +878,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（140 条）
+## pl（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -907,6 +913,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -1017,7 +1024,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（140 条）
+## pt-BR（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1052,6 +1059,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -1162,7 +1170,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（140 条）
+## ru（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1197,6 +1205,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -1307,7 +1316,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（140 条）
+## tr（141 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1342,6 +1351,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |
@@ -1452,7 +1462,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（133 条）
+## zh-TW（134 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1480,6 +1490,7 @@
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
 | `login.switchAccount` | 切换账号 | Switch Account |
+| `market.imageLoadFailed` | 图片加载失败 | Failed to load image |
 | `market.pluginHtmlLoadFailed` | HTML 插件包校验失败：缺少 plugin.json 中声明的 moduleHtml 文件 | HTML plugin package validation failed: the moduleHtml file declared in plugin.json is missing |
 | `market.tabAgentTools` | Agent 工具 | Agent Tools |
 | `market.tabModels` | 模型 | Models |

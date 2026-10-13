@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "이 플러그인을 다운로드하려면 로그인 또는 구매가 필요합니다",
   "market.downloading": "\"{0}\" 다운로드 중… {1}%",
   "market.hostTooOldBadge": "호스트 버전이 너무 낮음",
+  "market.imageLoadFailed": "Failed to load image",
   "market.importPlugin": "플러그인 가져오기",
   "market.install": "설치",
   "market.installable": "설치 가능",

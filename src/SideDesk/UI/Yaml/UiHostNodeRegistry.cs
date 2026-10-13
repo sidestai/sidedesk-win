@@ -52,5 +52,9 @@ public static partial class UiRenderer
         ["CodeBlock"] = (n, c, s, _, h) => RenderCodeBlock(n, c, s, h),
         ["AnsiText"] = (n, c, s, _, h) => RenderAnsiText(n, c, s, h),
         ["Diff"] = (n, c, s, _, h) => RenderDiff(n, c, s, h),
+        ["ConfirmBar"] = (n, c, s, _, h) => RenderConfirmBar(n, c, s, h),
+        ["Image"] = (n, c, s, _, h) => RenderImage(n, c, s, h),
+        ["Tree"] = (n, c, s, _, h) => RenderTree(n, c, s, h),
+        ["Select"] = (n, c, s, _, h) => RenderSelect(n, c, s, h),
     };
 }

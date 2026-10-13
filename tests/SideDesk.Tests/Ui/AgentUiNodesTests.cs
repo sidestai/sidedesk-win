@@ -383,4 +383,245 @@ public sealed class AgentUiNodesTests
             Assert.Equal(3, para.Inlines.Count);
         });
     }
+
+    // ---------- 批 2 后四枚：ConfirmBar / Image / Tree / Select ----------
+
+    /// <summary>带 <c>repeat</c> 的节点（Tree / Select 的集合挂在自己身上，不是子节点）。</summary>
+    private static UiNode RepeatNode(string type, string source, string asName,
+        Dictionary<string, string>? props = null, Dictionary<string, string>? events = null) =>
+        new(type,
+            props ?? new Dictionary<string, string>(StringComparer.Ordinal),
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            events ?? new Dictionary<string, string>(StringComparer.Ordinal),
+            new List<UiNode>(),
+            null, source, asName);
+
+    /// <summary>既能给标量（<c>{path}</c>）又能给集合（<c>repeat.source</c>）的数据源替身。</summary>
+    private sealed class RowsSrc : IUiDataSource
+    {
+        private readonly Dictionary<string, object?> _values = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<Dictionary<string, object?>>> _sets = new(StringComparer.Ordinal);
+
+        public event Action? Changed;
+
+        public void Set(string path, object? value) => _values[path] = value;
+
+        public void SetItems(string path, params Dictionary<string, object?>[] rows) =>
+            _sets[path] = new List<Dictionary<string, object?>>(rows);
+
+        public void Raise() => Changed?.Invoke();
+
+        public bool TryGet(string path, out object? value) => _values.TryGetValue(path, out value);
+
+        public bool TryGetItems(string path, out IReadOnlyList<IUiDataSource> items)
+        {
+            if (_sets.TryGetValue(path, out var rows))
+            {
+                items = rows.Select(r => (IUiDataSource)new Row(r)).ToList();
+                return true;
+            }
+            items = Array.Empty<IUiDataSource>();
+            return false;
+        }
+
+        private sealed class Row(Dictionary<string, object?> fields) : IUiDataSource
+        {
+            public event Action? Changed { add { } remove { } }
+            public bool TryGet(string path, out object? value) => fields.TryGetValue(path, out value);
+        }
+    }
+
+    [Fact]
+    public void ConfirmBar_声明过校验_确认与取消各派一个动作且不带值()
+    {
+        var json = """
+            {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
+             "body":{"type":"ConfirmBar","props":{"text":"{msg}"},
+                     "events":{"confirm":"ui.ok","cancel":"ui.no"}}}
+            """;
+        Assert.Empty(UiDocumentValidator.Validate(json, Reg, "test"));
+
+        var fired = new List<(string Action, string? Value)>();
+        var host = new DelegateUiActionHost((a, v) => { fired.Add((a, v)); return true; });
+
+        Sta(() =>
+        {
+            var src = new RowsSrc();
+            src.Set("msg", "覆盖 a.txt？");
+            var doc = Doc(Node("ConfirmBar", new() { ["text"] = "{msg}" },
+                events: new() { ["confirm"] = "ui.ok", ["cancel"] = "ui.no" }));
+            using var view = UiRenderer.Build(doc, Reg, src, host);
+
+            Assert.Equal("覆盖 a.txt？", Walk(view!.Element).OfType<TextBlock>().Single().Text);
+            var buttons = Walk(view.Element).OfType<Button>().ToList();
+            Assert.Equal(2, buttons.Count);
+            // 两个按钮都有可见文案（不是空按钮）
+            Assert.All(buttons, b => Assert.False(string.IsNullOrEmpty(b.Content as string)));
+
+            foreach (var b in buttons)
+                b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        });
+
+        Assert.Equal(new[] { "ui.ok", "ui.no" }, fired.Select(f => f.Action));
+        Assert.All(fired, f => Assert.Null(f.Value));   // 表态动作不带值
+    }
+
+    [Fact]
+    public void Image_坏路径退化成弱化提示_不留白也不抛()
+    {
+        var json = """
+            {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
+             "body":{"type":"Image","props":{"file":"{shot}","height":"80"}}}
+            """;
+        Assert.Empty(UiDocumentValidator.Validate(json, Reg, "test"));
+
+        Sta(() =>
+        {
+            var src = new RowsSrc();
+            src.Set("shot", "/nonexistent/agentui-missing.png");
+            var doc = Doc(Node("Image", new() { ["file"] = "{shot}", ["height"] = "80" }));
+            using var view = UiRenderer.Build(doc, Reg, src, null);
+
+            var img = Walk(view!.Element).OfType<Image>().Single();
+            Assert.Null(img.Source);
+            Assert.Equal(Visibility.Collapsed, img.Visibility);
+
+            var tip = Walk(view.Element).OfType<TextBlock>().Single();
+            Assert.Equal(Visibility.Visible, tip.Visibility);
+            Assert.False(string.IsNullOrEmpty(tip.Text));   // 用户看得见"为什么是空的"
+        });
+    }
+
+    [Fact]
+    public void Tree_按depth缩进_点一行派select并带该行label()
+    {
+        var json = """
+            {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
+             "body":{"type":"Tree","repeat":{"source":"files.tree","as":"r"},
+                     "events":{"select":"ui.open"}}}
+            """;
+        Assert.Empty(UiDocumentValidator.Validate(json, Reg, "test"));
+
+        string? got = null;
+        var host = new DelegateUiActionHost((a, v) => { got = v; return true; });
+
+        Sta(() =>
+        {
+            var src = new RowsSrc();
+            src.SetItems("files.tree",
+                new() { ["label"] = "src", ["depth"] = "0" },
+                new() { ["label"] = "main.cs", ["depth"] = "1" });
+            var doc = Doc(RepeatNode("Tree", "files.tree", "r",
+                events: new() { ["select"] = "ui.open" }));
+            using var view = UiRenderer.Build(doc, Reg, src, host);
+
+            var rows = Walk(view!.Element).OfType<TextBlock>().ToList();
+            Assert.Equal(new[] { "src", "main.cs" }, rows.Select(r => r.Text));
+            Assert.Equal(0, rows[0].Margin.Left);
+            Assert.Equal(14, rows[1].Margin.Left);          // 缩进 = 层级 × 14
+
+            rows[1].RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+            { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+        });
+
+        Assert.Equal("main.cs", got);
+    }
+
+    [Fact]
+    public void Select_选项来自repeat_selected回显_变化时带值派change()
+    {
+        var json = """
+            {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
+             "body":{"type":"Select","repeat":{"source":"model.list","as":"m"},
+                     "props":{"selected":"{model.current}"},
+                     "events":{"change":"ui.pick"}}}
+            """;
+        Assert.Empty(UiDocumentValidator.Validate(json, Reg, "test"));
+
+        string? got = null;
+        var host = new DelegateUiActionHost((a, v) => { got = v; return true; });
+
+        Sta(() =>
+        {
+            var src = new RowsSrc();
+            src.Set("model.current", "b");
+            src.SetItems("model.list",
+                new() { ["label"] = "甲", ["value"] = "a" },
+                new() { ["label"] = "乙", ["value"] = "b" });
+            var doc = Doc(RepeatNode("Select", "model.list", "m",
+                props: new() { ["selected"] = "{model.current}" },
+                events: new() { ["change"] = "ui.pick" }));
+            using var view = UiRenderer.Build(doc, Reg, src, host);
+
+            var combo = Walk(view!.Element).OfType<ComboBox>().Single();
+            Assert.Equal(2, combo.Items.Count);
+            Assert.Equal("乙", ((ComboBoxItem)combo.SelectedItem!).Content);   // selected 回显
+            Assert.Null(got);                                                 // 回显不算用户操作
+
+            combo.SelectedIndex = 0;
+            Assert.Equal("a", got);                                           // 值真的交到宿主手里
+        });
+    }
+
+    // ---------- Repeat 的虚拟化换装（批 2 收尾） ----------
+
+    [Fact]
+    public void Repeat_virtualize_换装成虚拟化容器_视口外的项没有容器()
+    {
+        var json = """
+            {"schema":"sideui/v1","id":"agentui","title":"@common.add","category":"interactive",
+             "body":{"type":"Repeat","repeat":{"source":"rows","as":"r"},
+                     "props":{"virtualize":"true","height":"120"},
+                     "children":[{"type":"Text","props":{"text":"{r.label}"}}]}}
+            """;
+        Assert.Empty(UiDocumentValidator.Validate(json, Reg, "test"));
+
+        Sta(() =>
+        {
+            var src = new RowsSrc();
+            var rows = new List<Dictionary<string, object?>>();
+            for (var i = 0; i < 300; i++) rows.Add(new() { ["label"] = "行 " + i });
+            src.SetItems("rows", rows.ToArray());
+
+            var node = new UiNode("Repeat",
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["virtualize"] = "true", ["height"] = "120" },
+                new Dictionary<string, string>(StringComparer.Ordinal),
+                new Dictionary<string, string>(StringComparer.Ordinal),
+                new List<UiNode> { Node("Text", new() { ["text"] = "{r.label}" }) },
+                null, "rows", "r");
+
+            using var view = UiRenderer.Build(Doc(node), Reg, src, null);
+            var host = Assert.IsType<ItemsControl>(view!.Element);
+            Assert.True(VirtualizingPanel.GetIsVirtualizing(host));
+
+            host.Measure(new Size(300, 120));
+            host.Arrange(new Rect(0, 0, 300, 120));
+            host.UpdateLayout();
+
+            // 项都在（元素树是建好的），但**视口外的项不该有容器** —— 这就是布局虚拟化的判据
+            Assert.Equal(300, host.Items.Count);
+            Assert.NotNull(host.ItemContainerGenerator.ContainerFromIndex(0));
+            Assert.Null(host.ItemContainerGenerator.ContainerFromIndex(299));
+        });
+    }
+
+    [Fact]
+    public void Repeat_virtualize给列排布_记日志不换装()
+    {
+        // 互斥规则：声明了 columns 就按普通排列走（虚拟化静默降级是不允许的，故有日志）
+        Sta(() =>
+        {
+            var src = new RowsSrc();
+            src.SetItems("rows", new Dictionary<string, object?> { ["label"] = "a" });
+            var node = new UiNode("Repeat",
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["virtualize"] = "true", ["height"] = "120", ["columns"] = "2" },                new Dictionary<string, string>(StringComparer.Ordinal),
+                new Dictionary<string, string>(StringComparer.Ordinal),
+                new List<UiNode> { Node("Text", new() { ["text"] = "{r.label}" }) },
+                null, "rows", "r");
+
+            using var view = UiRenderer.Build(Doc(node), Reg, src, null);
+            Assert.IsNotType<ItemsControl>(view!.Element);   // 仍是列容器
+        });
+    }
 }

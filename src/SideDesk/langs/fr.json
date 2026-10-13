@@ -616,6 +616,7 @@
   "market.downloadRequiresLoginOrPurchase": "Vous devez vous connecter ou acheter avant de télécharger ce plugin",
   "market.downloading": "Téléchargement de « {0} »… {1} %",
   "market.hostTooOldBadge": "Version de l'hôte trop ancienne",
+  "market.imageLoadFailed": "Failed to load image",
   "market.importPlugin": "Importer un plugin",
   "market.install": "Installer",
   "market.installable": "Installable",
