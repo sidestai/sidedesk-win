@@ -530,7 +530,7 @@ namespace SideDesk.Services
 
                 // 遍历本地所有团队模块，匹配 serverId 后更新数据
                 bool changed = false;
-                foreach (var win in mgr.Windows)
+                foreach (var win in mgr.Windows.ToList()) // 快照：后台线程遍历期间 UI 线程可能增删 Windows
                 {
                     foreach (var p in win.Panels)
                     {
@@ -618,12 +618,12 @@ namespace SideDesk.Services
             try
             {
                 WindowConfig? target = null;
-                foreach (var w in mgr.Windows)
+                foreach (var w in mgr.Windows.ToList()) // 快照：后台线程遍历期间 UI 线程可能增删 Windows
                     if (!string.IsNullOrEmpty(w.ServerId) && w.OwnerType == "personal") { target = w; break; }
                 if (target == null) return false;
 
                 var unbound = new List<WindowConfig>();
-                foreach (var w in mgr.Windows)
+                foreach (var w in mgr.Windows.ToList()) // 快照：同上
                     if (w.ServerId == null && w.OwnerType == "personal" && w.ShareMode == null)
                         unbound.Add(w);
                 if (unbound.Count == 0) return false;

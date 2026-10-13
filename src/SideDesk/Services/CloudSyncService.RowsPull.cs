@@ -30,7 +30,7 @@ public sealed partial class CloudSyncService
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return;
 
             bool anyChanged = false;
-            foreach (var win in mgr.Windows)
+            foreach (var win in mgr.Windows.ToList()) // 快照：后台线程遍历期间 UI 线程可能增删 Windows
             {
                 foreach (var p in win.Panels)
                 {

@@ -75,7 +75,7 @@ public sealed partial class CloudSyncService
 
                     // 按 ServerId 查找本地窗口
                     WindowConfig? localWin = null;
-                    foreach (var w in mgr.Windows)
+                    foreach (var w in mgr.Windows.ToList()) // 快照：后台线程遍历期间 UI 线程可能增删 Windows
                         if (w.ServerId == barServerId) { localWin = w; break; }
 
                     if (localWin == null)
@@ -87,7 +87,7 @@ public sealed partial class CloudSyncService
 
                         // 认领优先：本地存在未同步（ServerId 为空）的同名个人窗口时回写 ServerId，
                         // 避免每次拉取都因匹配失败而重复新建整套窗口
-                        foreach (var w in mgr.Windows)
+                        foreach (var w in mgr.Windows.ToList()) // 快照：后台线程遍历期间 UI 线程可能增删 Windows
                         {
                             if (w.ServerId == null && w.ShareMode == null && w.Name == barTitle)
                             {
@@ -363,7 +363,7 @@ public sealed partial class CloudSyncService
                 }
 
                 // 2) 模块级：个人窗口内残留的失效共享面板
-                foreach (var w in mgr.Windows)
+                foreach (var w in mgr.Windows.ToList()) // 快照：后台线程遍历期间 UI 线程可能增删 Windows
                 {
                     if (w.OwnerType == "team") continue;
                     if (RemoveRevokedSharedPanels(w.Panels, structureItemIds, validItemServerIds, validImportLocalIds, revokedItemUids))

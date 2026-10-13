@@ -105,12 +105,12 @@ public sealed partial class CloudSyncService
             // 来回挪动（最后上传的窗口生效），导致对账拉取时另一窗口反复“补齐”出重复模块。
             var emittedServerIds = new HashSet<string>();
             var bars = new List<SyncBar>();
-            foreach (var win in mgr.Windows)
+            foreach (var win in mgr.Windows.ToList()) // 快照：后台线程遍历期间 UI 线程可能增删 Windows
                 bars.Add(BuildSyncBar(win, emittedServerIds));
 
             // 收集所有数据看板变量（设置了变量名的数据项；含不绑定面板的后台数据项）
             var variables = new List<SyncVariable>();
-            foreach (var win in mgr.Windows)
+            foreach (var win in mgr.Windows.ToList()) // 快照：同上
                 foreach (var p in win.Panels)
                     CollectVariables(p, variables);
             foreach (var di in mgr.BackgroundDashboardItems)
@@ -118,7 +118,7 @@ public sealed partial class CloudSyncService
 
             // 收集所有数据看板数据项配置（全量，后端结构化记录；含后台数据项）
             var dataItems = new List<SyncDataItem>();
-            foreach (var win in mgr.Windows)
+            foreach (var win in mgr.Windows.ToList()) // 快照：同上
                 foreach (var p in win.Panels)
                     CollectDataItems(p, dataItems);
             foreach (var di in mgr.BackgroundDashboardItems)
@@ -380,7 +380,7 @@ public sealed partial class CloudSyncService
         /// <summary>按 localId 在所有窗口的模块（含 group 子项）中查找 PanelItem。</summary>
         private static PanelItem? FindPanelItem(WindowConfigManager mgr, string localId)
         {
-            foreach (var win in mgr.Windows)
+            foreach (var win in mgr.Windows.ToList()) // 快照：同上
             {
                 foreach (var p in win.Panels)
                 {

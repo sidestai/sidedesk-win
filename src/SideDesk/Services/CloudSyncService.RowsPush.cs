@@ -152,7 +152,7 @@ public sealed partial class CloudSyncService
             {
                 // 收集所有支持行同步的面板（含分组子面板），按 ServerId 分组
                 var groups = new Dictionary<string, List<PanelItem>>();
-                foreach (var win in mgr.Windows)
+                foreach (var win in mgr.Windows.ToList()) // 快照：后台线程遍历期间 UI 线程可能增删 Windows
                 {
                     foreach (var p in EnumeratePanelsRecursive(win.Panels))
                     {
