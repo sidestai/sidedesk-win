@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "Провайдер",
   "settings.llm.regionCn": "Китайские провайдеры",
   "settings.llm.regionIntl": "Международные провайдеры",
+  "settings.llm.regionRelay": "Релейные провайдеры",
   "settings.llm.savedLocal": "Сохранено локально",
   "settings.llm.syncFailed": "Сохранено локально; сбой облачной синхронизации",
   "settings.llm.syncedToCloud": "Сохранено и синхронизировано с облаком",

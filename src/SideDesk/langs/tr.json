@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "Sağlayıcı",
   "settings.llm.regionCn": "Çin sağlayıcıları",
   "settings.llm.regionIntl": "Uluslararası sağlayıcılar",
+  "settings.llm.regionRelay": "Relay sağlayıcıları",
   "settings.llm.savedLocal": "Yerelde kaydedildi",
   "settings.llm.syncFailed": "Yerelde kaydedildi; bulut senkronizasyonu başarısız",
   "settings.llm.syncedToCloud": "Kaydedildi ve bulutla senkronize edildi",

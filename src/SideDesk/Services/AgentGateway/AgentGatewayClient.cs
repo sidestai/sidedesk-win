@@ -145,7 +145,8 @@ public static partial class AgentGatewayClient
 
         // chat 路径：用语音面板当前选中的模型（#71）；显式 [provider] 令牌优先。
         // 内置模型只传 provider+key（模型/基址以网关提供商表为准，避免宿主预设过期值覆盖）；
-        // 自定义模型（Region=custom）传 baseUrl+model（网关对未知 provider 凭这两项放行）。
+        // 自定义网关（Region=custom）与中转预设（Region=relay，#674）传 baseUrl+model——
+        // 边车提供商表不认识它们，须凭这两项放行（chat.ts:69）。
         var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
         var chatProvider = provider ?? cfg.SelectedModelId ?? "deepseek";
         var chatKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(chatProvider);
@@ -154,11 +155,14 @@ public static partial class AgentGatewayClient
         {
             chat = new System.Collections.Generic.Dictionary<string, object?> { ["provider"] = chatProvider, ["apiKey"] = chatKey };
             var def = Composition.AppContainer.Resolve<AIConfigService>().SupportedModels.Find(m => m.Id == chatProvider);
-            var isCustom = def != null && (def.Region == "custom" || chatProvider.StartsWith("custom", StringComparison.OrdinalIgnoreCase));
-            if (isCustom && def != null)
+            var isGateway = def != null && (def.Region is "custom" or "relay" || chatProvider.StartsWith("custom", StringComparison.OrdinalIgnoreCase));
+            if (isGateway && def != null)
             {
                 if (!string.IsNullOrEmpty(def.ApiBaseUrl)) chat["baseUrl"] = def.ApiBaseUrl;
-                if (!string.IsNullOrEmpty(def.DefaultModelId)) chat["model"] = def.DefaultModelId;
+                // 模型取当前生效值（CustomModelId 非空优先，#507「全部 chat 路径」的口径）：
+                // 边车对未知 provider 要求 model 非空才放行，且用户模型级选中的正是要用的那个
+                var effectiveModel = Composition.AppContainer.Resolve<AIConfigService>().GetEffectiveModelId(def);
+                if (!string.IsNullOrEmpty(effectiveModel)) chat["model"] = effectiveModel;
             }
         }
         return (task, env, chat);

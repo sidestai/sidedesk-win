@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "Fournisseur",
   "settings.llm.regionCn": "Fournisseurs chinois",
   "settings.llm.regionIntl": "Fournisseurs internationaux",
+  "settings.llm.regionRelay": "Fournisseurs relais",
   "settings.llm.savedLocal": "Enregistrée en local",
   "settings.llm.syncFailed": "Enregistrée en local ; échec de la synchro cloud",
   "settings.llm.syncedToCloud": "Enregistrée et synchronisée dans le cloud",

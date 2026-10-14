@@ -21,20 +21,34 @@ public class GatewayChatProviderContractTests
     public GatewayChatProviderContractTests(ITestOutputHelper output) => _output = output;
 
     [Fact]
-    public void 内置chat目录id除custom外须在网关提供商表内()
+    public void 内置chat目录_直连厂商须在网关提供商表_中转网关须自带放行要件()
     {
         var svc = new AIConfigService();
         var gatewayIds = GatewayContract.ChatProviderIds.ToHashSet();
-        var hostIds = svc.GetBuiltinModels().Select(m => m.Id).ToList();
+        var builtins = svc.GetBuiltinModels().ToList();
+        var hostIds = builtins.Select(m => m.Id).ToList();
 
         // 反向差异仅告警：网关表多出宿主未收录的服务商不是缺陷（宿主目录按需收录）
         var hostOnly = gatewayIds.Where(id => !hostIds.Contains(id)).ToList();
         if (hostOnly.Count > 0)
             _output.WriteLine($"[告警] 网关提供商表存在宿主未收录项（不拦截，供目录扩充参考）: {string.Join(", ", hostOnly)}");
 
-        var drifted = hostIds.Where(id => id != "custom" && !gatewayIds.Contains(id)).ToList();
+        // 直连厂商（Region=cn/intl）必须进边车 provider 表，否则「语音面板选得到、网关报
+        // unknown chat provider」。中转网关（Region=relay，#674）与 custom 同理不进表——
+        // 边车对未知 provider 凭 baseUrl+model 放行（chat.ts:69），宿主下发侧已带生效模型。
+        var drifted = hostIds
+            .Where(id => id != "custom" && !gatewayIds.Contains(id)
+                         && builtins.First(m => m.Id == id).Region != "relay")
+            .ToList();
         Assert.True(drifted.Count == 0,
             $"宿主内置目录存在网关不认识的 chat 提供商: {string.Join(", ", drifted)}"
             + "——补 gateway/src/chat/providers.ts 并重跑 gen-contract.ts，或从 AIConfigService.BuiltinCatalog 移除");
+
+        // 中转条目的放行要件：baseUrl 与默认模型缺一，下发即被边车拒（model 非空才放行）
+        foreach (var g in builtins.Where(m => m.Region == "relay"))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(g.ApiBaseUrl), $"中转条目 {g.Id} 缺 ApiBaseUrl——边车放行要求");
+            Assert.False(string.IsNullOrWhiteSpace(g.DefaultModelId), $"中转条目 {g.Id} 缺 DefaultModelId——边车放行要求");
+        }
     }
 }

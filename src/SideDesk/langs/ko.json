@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "제공자",
   "settings.llm.regionCn": "중국 제공자",
   "settings.llm.regionIntl": "국제 제공자",
+  "settings.llm.regionRelay": "중계 제공자",
   "settings.llm.savedLocal": "로컬에 저장됨",
   "settings.llm.syncFailed": "로컬 저장됨; 클라우드 동기화 실패",
   "settings.llm.syncedToCloud": "저장 및 클라우드 동기화 완료",

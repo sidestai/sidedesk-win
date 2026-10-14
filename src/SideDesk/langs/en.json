@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "Provider",
   "settings.llm.regionCn": "China providers",
   "settings.llm.regionIntl": "International providers",
+  "settings.llm.regionRelay": "Relay providers",
   "settings.llm.savedLocal": "Saved locally",
   "settings.llm.syncFailed": "Saved locally; cloud sync failed",
   "settings.llm.syncedToCloud": "Saved and synced to the cloud",

@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "Dostawca",
   "settings.llm.regionCn": "Dostawcy z Chin",
   "settings.llm.regionIntl": "Dostawcy międzynarodowi",
+  "settings.llm.regionRelay": "Dostawcy przekierowujący",
   "settings.llm.savedLocal": "Zapisano lokalnie",
   "settings.llm.syncFailed": "Zapisano lokalnie; synchronizacja z chmurą nie powiodła się",
   "settings.llm.syncedToCloud": "Zapisano i zsynchronizowano z chmurą",

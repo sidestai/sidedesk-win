@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "Proveedor",
   "settings.llm.regionCn": "Proveedores de China",
   "settings.llm.regionIntl": "Proveedores internacionales",
+  "settings.llm.regionRelay": "Proveedores de retransmisión",
   "settings.llm.savedLocal": "Guardada localmente",
   "settings.llm.syncFailed": "Guardada localmente; falló la sincronización en la nube",
   "settings.llm.syncedToCloud": "Guardada y sincronizada en la nube",
