@@ -25,4 +25,9 @@
     <ProjectReference Include="..\SideDesk.TestKit\SideDesk.TestKit.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Vcode 真模块联调的引擎替身（FakeVcodeAcpAgent.ps1，#689）：与 SideDesk.Tests 的 fixtures 约定同款 -->
+    <None Include="fixtures\*.ps1" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
