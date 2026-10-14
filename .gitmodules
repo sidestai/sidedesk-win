@@ -1,0 +1,12 @@
+[submodule "sidedesk-admin-backend"]
+	path = sidedesk-admin-backend
+	url = git@github.com:gozhhu/sidedesk-admin-backend.git
+[submodule "sidedesk-admin-frontend"]
+	path = sidedesk-admin-frontend
+	url = git@github.com:gozhhu/sidedesk-admin-frontend.git
+[submodule "Vcode"]
+	path = Vcode
+	url = git@github.com:MrKop-git/Vcode.git
+[submodule "KTH"]
+	path = KTH
+	url = git@github.com:MrKop-git/KTH.git
