@@ -366,10 +366,10 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
         _suppressProviderChanged = true;
         ProviderOptions = options;
 
-        // 选中目标厂商（编辑时预填；新增默认选中第一个可见厂商）
-        // 多条目自定义（id 形如 custom-xxxx，见 #222）在下拉里对应唯一那条「自定义」项（_editingProvider 保留原条目 id）
-        string target = providerId ?? (_hideCn() ? "openai" : "deepseek");
-        if (providerId != null && providerId.StartsWith("custom")) target = "custom";
+        // 选中目标厂商（编辑时预填；新增默认选中第一个可见厂商——生产目录里即「微屏中转」，#676）
+        // 自定义条目（custom 本尊 / custom-xxxx / 直连预设迁移形态 #676）在下拉里对应唯一那条「自定义」项（_editingProvider 保留原条目 id）
+        string target = providerId ?? options.Find(o => !o.IsHeader)?.Id ?? "custom";
+        if (IsCustomRegionEntry(providerId)) target = "custom";
         SelectedProvider = options.Find(o => o.Id == target);
         _suppressProviderChanged = false;
         OnProviderChanged();
@@ -379,7 +379,7 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
             var model = _store.SupportedModels.Find(m => m.Id == providerId);
             if (model != null)
             {
-                if (providerId.StartsWith("custom")) NameText = model.Name == Lang.T("common.custom") ? "" : model.Name;
+                if (IsCustomRegionEntry(providerId)) NameText = model.Name == Lang.T("common.custom") ? "" : model.Name;
                 ApiKeyText = _store.GetApiKeyFor(providerId);
                 ModelIdText = model.DefaultModelId ?? "";
             }
@@ -395,8 +395,8 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
         if (_suppressProviderChanged) return;
 
         string? id = SelectedProvider?.Id;
-        // 编辑多条目自定义（custom-xxxx）时下拉选中的是「自定义」项，但取数与"是否换过厂商"都按原条目算（#222）
-        string? entryId = id == "custom" && _editingProvider != null && _editingProvider.StartsWith("custom") ? _editingProvider : id;
+        // 编辑自定义条目（custom-xxxx / 迁移形态，#222/#676）时下拉选中的是「自定义」项，但取数与"是否换过厂商"都按原条目算
+        string? entryId = id == "custom" && IsCustomRegionEntry(_editingProvider) ? _editingProvider : id;
         var model = entryId == null ? null : _store.SupportedModels.Find(m => m.Id == entryId);
         bool isCustom = id == "custom";
 
@@ -451,7 +451,7 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
         string baseUrl = BaseUrlText.Trim();
         string modelId = ModelIdText.Trim();
         string name = NameText.Trim();
-        bool isCustom = providerId == "custom";
+        bool isCustom = providerId == "custom" || IsCustomRegionEntry(_editingProvider);
         if (string.IsNullOrEmpty(apiKey)) { SetStatus(Lang.T("settings.llm.apiKeyPlaceholder"), true); return; }
         if (isCustom && (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(modelId))) { SetStatus(Lang.T("settings.llm.baseUrl") + " / " + Lang.T("settings.llm.modelId"), true); return; }
 
@@ -461,7 +461,7 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
             // 自定义厂商（#71）：持久化进 CustomModels 列表（多条目支持；编辑时沿用原 id）
             _store.AddOrUpdateCustomModel(new AIModelInfo
             {
-                Id = _editingProvider != null && _editingProvider.StartsWith("custom") ? _editingProvider : "",
+                Id = IsCustomRegionEntry(_editingProvider) ? _editingProvider : "",
                 Name = string.IsNullOrEmpty(name) ? Lang.T("common.custom") : name,
                 ApiBaseUrl = baseUrl,
                 DefaultModelId = modelId,
@@ -485,8 +485,8 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
         // 本地保存 Key
         var config = _store.GetConfig();
         config.ApiKeys ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        // 多条目自定义的 Key 写在该条目自己的 id 下，不污染通用 custom 键（见 #222）
-        config.ApiKeys[_editingProvider != null && _editingProvider.StartsWith("custom") ? _editingProvider : providerId] = apiKey;
+        // 多条目自定义的 Key 写在该条目自己的 id 下，不污染通用 custom 键（见 #222；迁移形态同，#676）
+        config.ApiKeys[IsCustomRegionEntry(_editingProvider) ? _editingProvider! : providerId] = apiKey;
         if (string.IsNullOrEmpty(config.SelectedModelId)) config.SelectedModelId = providerId;
         _store.SaveConfig(config);
 
@@ -548,6 +548,10 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
 
     /// <summary>程序性设置 SelectedProvider 时抑制切换副作用（重建下拉后由显式调用兜底）</summary>
     private bool _suppressProviderChanged;
+
+    /// <summary>该 id 是否为自定义条目：custom 本尊 / custom-xxxx / 直连预设迁移形态（#222/#676）。</summary>
+    private bool IsCustomRegionEntry(string? providerId) =>
+        providerId != null && _store.SupportedModels.Find(m => m.Id == providerId)?.Region == "custom";
 }
 
 /// <summary>已配置 Key 的一行：厂商名 + 掩码与状态文案，右侧编辑/删除/使用按钮。</summary>

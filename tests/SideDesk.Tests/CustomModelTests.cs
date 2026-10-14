@@ -86,7 +86,7 @@ public class CustomModelTests : IDisposable
         var saved = _svc.AddOrUpdateCustomModel(NewModel("d", "自定义D"), "sk-d");
         try
         {
-            Assert.Contains(_svc.GetBuiltinModels(), m => m.Id == "deepseek");
+            Assert.Contains(_svc.GetBuiltinModels(), m => m.Id == "kth-relay");   // #676 起内置预设仅剩中转
             Assert.DoesNotContain(_svc.GetBuiltinModels(), m => m.Id == saved.Id);
             Assert.Contains(_svc.GetCustomModels(), m => m.Id == saved.Id);
         }
