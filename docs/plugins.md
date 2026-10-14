@@ -300,6 +300,8 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 
 **这些保证钉在哪**（改协议/改白名单时会先红的地方）：本仓 `ModuleUiChainTests`
 （装上→声明→渲染→动作回环→卸载，走生产入口）、`JsonDeclarationTests`（**真模块发出来的**声明载荷）、
+`VcodeModuleUiChainTests`（**真 vcode.exe** 过宿主 UI 链路的联调：zip 导入→真声明渲染→输入框回车
+对话回合（`dsh.ask`）→状态回传→引擎产物落盘；集成档，产物由 verify.yml 前置步骤交叉编译，#689）、
 以及 Vcode 仓自己的协议驱动脚本（真进程跑协议）。
 
 ### 元桌声明式 UI 的能力边界（模块作者看这里）
