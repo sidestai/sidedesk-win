@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "服務商",
   "settings.llm.regionCn": "中國廠商",
   "settings.llm.regionIntl": "國際廠商",
+  "settings.llm.regionRelay": "中轉",
   "settings.llm.savedLocal": "已保存到本機",
   "settings.llm.syncFailed": "已保存本機，雲端同步失敗",
   "settings.llm.syncedToCloud": "已保存並同步到雲端",

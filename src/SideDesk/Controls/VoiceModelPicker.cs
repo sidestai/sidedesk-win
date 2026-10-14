@@ -19,7 +19,8 @@ namespace SideDesk.Controls;
 /// 主题（#80 用户反馈修复）：Popup 内容**不在视觉树上**——前景继承断链（文字落系统默认黑，
 /// 深色主题下看不清）且静态取色不随主题切换。故所有颜色一律 SetResourceReference（动态资源引用），
 /// 文本元素显式挂主题前景，不依赖继承。
-/// #507 模型级对齐：自定义**网关**条目（Region=custom，如 KTH 生产机网关）展开为模型级子列表——
+/// #507 模型级对齐：自定义**网关**条目（Region=custom，如 KTH 生产机网关）与内置中转预设
+/// （Region=relay，#674「微屏中转」）展开为模型级子列表——
 /// 列表源 GET {base}/models（GatewayModelCatalogService），先渲染缓存再后台刷新，失败回落缓存不阻塞 UI；
 /// 顶部行与子列表选中均显示具体模型 ID（CustomModelId 语义贯通全部 chat 路径）。
 /// </summary>
@@ -82,7 +83,7 @@ public static class VoiceModelPicker
 
     /// <summary>是否网关型自定义条目（#507：可拉取 GET /models 展开模型级列表）。</summary>
     internal static bool IsGateway(AIModelInfo model) =>
-        model.Region == "custom" && !string.IsNullOrWhiteSpace(model.ApiBaseUrl) && model.Id != "custom";
+        (model.Region == "custom" || model.Region == "relay") && !string.IsNullOrWhiteSpace(model.ApiBaseUrl) && model.Id != "custom";
 
     private static void RefreshCurrentLabel()
     {

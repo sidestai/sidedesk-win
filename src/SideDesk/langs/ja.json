@@ -1477,6 +1477,7 @@
   "settings.llm.provider": "プロバイダー",
   "settings.llm.regionCn": "中国プロバイダー",
   "settings.llm.regionIntl": "国際プロバイダー",
+  "settings.llm.regionRelay": "中継プロバイダー",
   "settings.llm.savedLocal": "ローカルに保存しました",
   "settings.llm.syncFailed": "ローカルに保存しました。クラウド同期は失敗しました",
   "settings.llm.syncedToCloud": "保存し、クラウドへ同期しました",

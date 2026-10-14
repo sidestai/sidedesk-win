@@ -59,6 +59,7 @@ internal static class ModelDisplay
             "perplexity" => "PPLX",
             "together" => "Together",
             "cohere" => "Cohere",
+            "kth-relay" => "中转",
             _ => null,
         };
         if (providerShort != null) return providerShort;

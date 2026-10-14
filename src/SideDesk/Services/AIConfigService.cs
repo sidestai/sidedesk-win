@@ -76,6 +76,10 @@ public class AIConfigService
         new AIModelInfo { Id = "groq", Name = "Groq", ApiBaseUrl = "https://api.groq.com/openai/v1", DefaultModelId = "llama-3.3-70b-versatile", Region = "intl", ApiKeyUrl = "https://console.groq.com/keys" },
         new AIModelInfo { Id = "together", Name = "Together AI", ApiBaseUrl = "https://api.together.xyz/v1", DefaultModelId = "meta-llama/Llama-3.3-70B-Instruct-Turbo", Region = "intl", ApiKeyUrl = "https://api.together.xyz/settings/api-keys" },
         new AIModelInfo { Id = "perplexity", Name = "Perplexity", ApiBaseUrl = "https://api.perplexity.ai", DefaultModelId = "sonar", Region = "intl", ApiKeyUrl = "https://www.perplexity.ai/settings/api" },
+        // ---------- 中转（微屏自营网关，#674）----------
+        // Key 由运营方发放（无公开申请页，ApiKeyUrl 留空隐藏引导链接）；模型清单不在预设里写死——
+        // 配好 Key 后由 GatewayModelCatalogService 实时拉 {base}/models 展开模型级列表（#507 同款）。
+        new AIModelInfo { Id = "kth-relay", Name = "微屏中转", ApiBaseUrl = "https://gateway.bigjing.com", DefaultModelId = "glm-5.3", Region = "relay" },
         // ---------- 自定义 ----------
         new AIModelInfo { Id = "custom", Name = "自定义", ApiBaseUrl = "", DefaultModelId = "", Region = "custom" }
     };

@@ -359,22 +359,8 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
         ApiKeyText = "";
         ModelIdText = "";
 
-        // 重建厂商下拉（分组：中国 / 国际 / 自定义；英文语言下不展示中国厂商组）
-        var options = new List<LlmProviderOption>();
-        if (!_hideCn())
-        {
-            options.Add(LlmProviderOption.Header(Lang.T("settings.llm.regionCn")));
-            foreach (var m in _store.SupportedModels)
-                if (m.Region == "cn") options.Add(LlmProviderOption.Provider(m));
-        }
-        options.Add(LlmProviderOption.Header(Lang.T("settings.llm.regionIntl")));
-        foreach (var m in _store.SupportedModels)
-            if (m.Region == "intl") options.Add(LlmProviderOption.Provider(m));
-        options.Add(LlmProviderOption.Header(Lang.T("common.custom")));
-        var custom = _store.SupportedModels.Find(m => m.Id == "custom");
-        if (custom == null)
-            custom = new AIModelInfo { Id = "custom", Name = Lang.T("common.custom"), Region = "custom" };
-        options.Add(LlmProviderOption.Provider(custom));
+        // 重建厂商下拉（分组构建在 LlmProviderGrouping：巨类基线只减不增，分组表不该住在冻结文件里）
+        var options = LlmProviderGrouping.Build(_store.SupportedModels, _hideCn());
 
         // 重建下拉会先让双向绑定把 SelectedProvider 短暂置空回写，故先开抑制再赋值
         _suppressProviderChanged = true;
@@ -562,28 +548,6 @@ public sealed class LlmKeysSettingsViewModel : ViewModelBase
 
     /// <summary>程序性设置 SelectedProvider 时抑制切换副作用（重建下拉后由显式调用兜底）</summary>
     private bool _suppressProviderChanged;
-}
-
-/// <summary>厂商下拉项：分组标题行（不可选）或厂商定义行。</summary>
-public sealed class LlmProviderOption
-{
-    private LlmProviderOption() { }
-
-    /// <summary>下拉里显示的文字</summary>
-    public string Display { get; private init; } = "";
-
-    /// <summary>分组标题行（下拉中置灰且不可选）</summary>
-    public bool IsHeader { get; private init; }
-
-    /// <summary>厂商定义（标题行为 null）</summary>
-    public AIModelInfo? Model { get; private init; }
-
-    /// <summary>厂商 id（标题行为 null）</summary>
-    public string? Id => Model?.Id;
-
-    public static LlmProviderOption Header(string text) => new() { Display = "── " + text + " ──", IsHeader = true };
-
-    public static LlmProviderOption Provider(AIModelInfo model) => new() { Display = model.Name, Model = model };
 }
 
 /// <summary>已配置 Key 的一行：厂商名 + 掩码与状态文案，右侧编辑/删除/使用按钮。</summary>

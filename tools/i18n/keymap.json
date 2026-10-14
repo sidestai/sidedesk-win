@@ -239,6 +239,7 @@
   "个人资料": "settings.profile",
   "中国厂商": "settings.llm.regionCn",
   "中文原文": "misc.originalChinese",
+  "中转": "settings.llm.regionRelay",
   "主页": "common.home",
   "主题模式": "common.themeMode",
   "主题色": "advanced.themeColor",
