@@ -51,10 +51,28 @@ public class AIConfigService
         }
     }
 
-    /// <summary>内置（微屏提供的 API）预设模型目录——静态模板，不随实例变化。</summary>
+    /// <summary>
+    /// 内置（微屏提供的 API）预设模型目录——静态模板，不随实例变化。
+    /// #676 产品定调：中转是主渠道（KTH 网关配 Key 即用全部主流模型），其它渠道一律走「自定义」；
+    /// 直连厂商预设下线，定义留在 <see cref="LegacyDirectVendors"/> 仅供存量迁移。
+    /// </summary>
     private static readonly AIModelInfo[] BuiltinCatalog =
     {
-        // ---------- 中国厂商 ----------
+        // ---------- 中转（微屏自营网关，#674）----------
+        // Key 由运营方发放（无公开申请页，ApiKeyUrl 留空隐藏引导链接）；模型清单不在预设里写死——
+        // 配好 Key 后由 GatewayModelCatalogService 实时拉 {base}/models 展开模型级列表（#507 同款）。
+        new AIModelInfo { Id = "kth-relay", Name = "微屏中转", ApiBaseUrl = "https://gateway.bigjing.com", DefaultModelId = "glm-5.3", Region = "relay" },
+        // ---------- 自定义 ----------
+        new AIModelInfo { Id = "custom", Name = "自定义", ApiBaseUrl = "", DefaultModelId = "", Region = "custom" }
+    };
+
+    /// <summary>
+    /// 已下线的直连厂商预设（#676）：**仅存量迁移用**——ApiKeys/ServerKeyIds 里还留着 Key 的厂商，
+    /// 由 <see cref="MigrateLegacyDirectVendors"/> 按原定义转入自定义列表（custom-&lt;id&gt;）；
+    /// 从未配置过的不迁移（下线即不可新增）。
+    /// </summary>
+    private static readonly AIModelInfo[] LegacyDirectVendors =
+    {
         new AIModelInfo { Id = "deepseek", Name = "深度求索 (DeepSeek)", ApiBaseUrl = "https://api.deepseek.com", DefaultModelId = "deepseek-flash", Region = "cn", ApiKeyUrl = "https://platform.deepseek.com/api_keys" },
         new AIModelInfo { Id = "qwen", Name = "阿里巴巴 (通义千问)", ApiBaseUrl = "https://dashscope.aliyuncs.com/compatible-mode", DefaultModelId = "qwen-plus", Region = "cn", ApiKeyUrl = "https://dashscope.console.aliyun.com/api-key" },
         new AIModelInfo { Id = "doubao", Name = "火山引擎豆包", ApiBaseUrl = "https://ark.cn-beijing.volces.com/api/v3", DefaultModelId = "doubao-1-5-pro-32k-250115", Region = "cn", ApiKeyUrl = "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey" },
@@ -66,7 +84,6 @@ public class AIConfigService
         new AIModelInfo { Id = "minimax", Name = "MiniMax (海螺AI)", ApiBaseUrl = "https://api.minimax.chat/v1", DefaultModelId = "MiniMax-Text-01", Region = "cn", ApiKeyUrl = "https://platform.minimaxi.com/user-center/basic-information/interface-key" },
         new AIModelInfo { Id = "mimo", Name = "小米Mimo", ApiBaseUrl = "https://api.xiaomimimo.com/v1", DefaultModelId = "mimo-chat", Region = "cn", ApiKeyUrl = "https://xiaomimimo.com" },
         new AIModelInfo { Id = "tencentcloud", Name = "腾讯云", ApiBaseUrl = "https://api.lkeap.cloud.tencent.com/v1", DefaultModelId = "hunyuan-large", Region = "cn", ApiKeyUrl = "https://console.cloud.tencent.com/lkeap/api" },
-        // ---------- 国际厂商 ----------
         new AIModelInfo { Id = "openai", Name = "OpenAI", ApiBaseUrl = "https://api.openai.com", DefaultModelId = "gpt-3.5-turbo", Region = "intl", ApiKeyUrl = "https://platform.openai.com/api-keys" },
         new AIModelInfo { Id = "anthropic", Name = "Anthropic (Claude)", ApiBaseUrl = "https://api.anthropic.com", DefaultModelId = "claude-sonnet-4-20250514", Region = "intl", ApiKeyUrl = "https://console.anthropic.com/settings/keys" },
         new AIModelInfo { Id = "google", Name = "Google Gemini", ApiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai", DefaultModelId = "gemini-2.0-flash", Region = "intl", ApiKeyUrl = "https://aistudio.google.com/apikey" },
@@ -76,12 +93,6 @@ public class AIConfigService
         new AIModelInfo { Id = "groq", Name = "Groq", ApiBaseUrl = "https://api.groq.com/openai/v1", DefaultModelId = "llama-3.3-70b-versatile", Region = "intl", ApiKeyUrl = "https://console.groq.com/keys" },
         new AIModelInfo { Id = "together", Name = "Together AI", ApiBaseUrl = "https://api.together.xyz/v1", DefaultModelId = "meta-llama/Llama-3.3-70B-Instruct-Turbo", Region = "intl", ApiKeyUrl = "https://api.together.xyz/settings/api-keys" },
         new AIModelInfo { Id = "perplexity", Name = "Perplexity", ApiBaseUrl = "https://api.perplexity.ai", DefaultModelId = "sonar", Region = "intl", ApiKeyUrl = "https://www.perplexity.ai/settings/api" },
-        // ---------- 中转（微屏自营网关，#674）----------
-        // Key 由运营方发放（无公开申请页，ApiKeyUrl 留空隐藏引导链接）；模型清单不在预设里写死——
-        // 配好 Key 后由 GatewayModelCatalogService 实时拉 {base}/models 展开模型级列表（#507 同款）。
-        new AIModelInfo { Id = "kth-relay", Name = "微屏中转", ApiBaseUrl = "https://gateway.bigjing.com", DefaultModelId = "glm-5.3", Region = "relay" },
-        // ---------- 自定义 ----------
-        new AIModelInfo { Id = "custom", Name = "自定义", ApiBaseUrl = "", DefaultModelId = "", Region = "custom" }
     };
 
     /// <summary>当前可用模型目录（内置预设 + 用户自定义）；实例状态，重启从模板重建。</summary>
@@ -137,11 +148,12 @@ public class AIConfigService
             {
                 _config = new AIConfig
                 {
-                    SelectedModelId = "deepseek"
+                    SelectedModelId = "kth-relay"
                 };
             }
 
             MigrateLegacyKey(_config);
+            MigrateLegacyDirectVendors(_config);
             RestoreCustomModels(_config);
 
             return _config;
@@ -211,6 +223,48 @@ public class AIConfigService
         {
             config.ApiKeys[config.SelectedModelId] = config.ApiKey;
         }
+    }
+
+    /// <summary>
+    /// 直连厂商预设下线后的存量迁移（#676，幂等）：配置过 Key/云端记录的厂商改键为
+    /// <c>custom-&lt;id&gt;</c> 并按原定义转入 CustomModels——选择器展示、表单编辑（#222 多条目
+    /// 自定义路径）、云同步删除全部延续，用户无感；从未配置过的不迁移（下线即不可新增）。
+    /// 必须在 <see cref="RestoreCustomModels"/> 之前调用（转入条目由它并入 SupportedModels）。
+    /// </summary>
+    private void MigrateLegacyDirectVendors(AIConfig config)
+    {
+        if ((config.ApiKeys == null || config.ApiKeys.Count == 0)
+            && (config.ServerKeyIds == null || config.ServerKeyIds.Count == 0))
+            return;
+        config.CustomModels ??= new List<AIModelInfo>();
+        bool changed = false;
+        foreach (var legacy in LegacyDirectVendors)
+        {
+            bool hasKey = config.ApiKeys != null && config.ApiKeys.ContainsKey(legacy.Id);
+            bool hasServerId = config.ServerKeyIds != null && config.ServerKeyIds.ContainsKey(legacy.Id);
+            if (!hasKey && !hasServerId) continue;
+            var newId = "custom-" + legacy.Id;
+            // 同名自定义条目已存在（用户先手工建过）时不覆盖其定义，仅改键
+            if (hasKey) { config.ApiKeys![newId] = config.ApiKeys[legacy.Id]; config.ApiKeys.Remove(legacy.Id); }
+            if (hasServerId) { config.ServerKeyIds![newId] = config.ServerKeyIds[legacy.Id]; config.ServerKeyIds.Remove(legacy.Id); }
+            if (!config.CustomModels.Exists(m => m.Id == newId))
+            {
+                config.CustomModels.Add(new AIModelInfo
+                {
+                    Id = newId,
+                    Name = legacy.Name,
+                    ApiBaseUrl = legacy.ApiBaseUrl,
+                    DefaultModelId = legacy.DefaultModelId,
+                    ApiKeyUrl = legacy.ApiKeyUrl,
+                });
+            }
+            if (config.SelectedModelId == legacy.Id)
+                config.SelectedModelId = newId;
+            changed = true;
+            Framework.RuntimeLog.Info("AIConfig", $"直连厂商预设下线迁移：{legacy.Id} → {newId}（#676）");
+        }
+        if (changed)
+            SaveConfig(config);   // 落盘改键与 CustomModels（Monitor 可重入，同线程安全）
     }
 
     /// <summary>

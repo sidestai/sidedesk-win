@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json;
 using SideDesk.Composition;
 using SideDesk.Models;
 using SideDesk.Services;
@@ -39,12 +40,50 @@ public class RelayPresetTests : IDisposable
         // 边车对未知 provider 要求 model 非空才放行——默认模型必须内置非空
         Assert.False(string.IsNullOrEmpty(relay.DefaultModelId));
 
-        // #507 模型级展开：relay 与 custom 网关都展开，内置直连厂商不展开
+        // #507 模型级展开：relay 与 custom 网关都展开
         Assert.True(Controls.VoiceModelPicker.IsGateway(relay));
-        Assert.False(Controls.VoiceModelPicker.IsGateway(svc.SupportedModels.Single(m => m.Id == "deepseek")));
+        Assert.False(Controls.VoiceModelPicker.IsGateway(new AIModelInfo { Id = "x", Region = "cn", ApiBaseUrl = "https://x" }));
+
+        // #676 产品定调：内置预设只剩中转（直连厂商已下线，走自定义）
+        Assert.DoesNotContain(svc.SupportedModels, m => m.Id == "deepseek");
+        Assert.Equal(new[] { "kth-relay" }, svc.GetBuiltinModels().Select(m => m.Id).ToArray());
 
         // 模型市场可选到（GetBuiltinModels 含 relay，二期市场条目的 providerId 落点）
         Assert.Contains(svc.GetBuiltinModels(), m => m.Id == "kth-relay");
+    }
+
+    [Fact]
+    public void 直连厂商下线迁移_改键转自定义且幂等()
+    {
+        var migDir = Path.Combine(Path.GetTempPath(), "sidedesk-relay-mig-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(migDir);
+        try
+        {
+            // 旧版配置（单 Key 形态，选中 deepseek）：先经 MigrateLegacyKey 入 ApiKeys，再被 #676 迁移改键
+            var legacy = new AIConfig { SelectedModelId = "deepseek", ApiKey = "sk-legacy-ds" };
+            File.WriteAllText(Path.Combine(migDir, "aiconfig.json"), JsonConvert.SerializeObject(legacy));
+            var svc = new AIConfigService { DirOverride = migDir };
+            var cfg = svc.GetConfig();
+
+            Assert.Equal("custom-deepseek", cfg.SelectedModelId);
+            Assert.Equal("sk-legacy-ds", svc.GetApiKeyFor("custom-deepseek"));
+            Assert.Equal("", svc.GetApiKeyFor("deepseek"));
+            var migrated = svc.SupportedModels.Find(m => m.Id == "custom-deepseek");
+            Assert.NotNull(migrated);
+            Assert.Equal("custom", migrated!.Region);   // RestoreCustomModels 统一落 Region
+            Assert.Equal("https://api.deepseek.com", migrated.ApiBaseUrl);
+            Assert.Equal("deepseek-flash", migrated.DefaultModelId);
+            // 迁移条目按自定义网关展开模型级列表（#507 判据）
+            Assert.True(Controls.VoiceModelPicker.IsGateway(migrated));
+
+            // 幂等：重载不重复迁移、条目与 Key 不丢
+            var svc2 = new AIConfigService { DirOverride = migDir };
+            _ = svc2.GetConfig();
+            Assert.Single(svc2.GetCustomModels().FindAll(m => m.Id == "custom-deepseek"));
+            Assert.Equal("sk-legacy-ds", svc2.GetApiKeyFor("custom-deepseek"));
+        }
+        finally { try { Directory.Delete(migDir, recursive: true); } catch { /* 清理失败不影响用例 */ }
+        }
     }
 
     [Fact]
