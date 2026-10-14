@@ -79,4 +79,35 @@ public sealed class ModuleUiRuntimeTests
 
         Assert.Equal(1, fired);
     }
+
+    /// <summary>
+    /// 结构化进度：数组摊成 <c>List&lt;object?&gt;</c>、对象摊成字典（**只摊一层**）——
+    /// 声明里的 <c>Repeat</c> 靠它铺开，引擎的 messages/tools/plan 不必压成一句话。
+    /// </summary>
+    [Fact]
+    public void 状态包_数组与对象各摊一层()
+    {
+        var rt = NewRuntime();
+        rt.OnEvent("state", Json("""
+            {"messages":[{"role":"user","text":"甲"},{"role":"assistant","text":"乙"}],
+             "tools":[{"title":"ls"}],
+             "scalars":["a","b"]}
+            """));
+
+        Assert.True(rt.TryGetState("messages", out var m));
+        var rows = Assert.IsAssignableFrom<IReadOnlyList<object?>>(m);
+        Assert.Equal(2, rows.Count);
+        var first = Assert.IsAssignableFrom<Dictionary<string, object?>>(rows[0]);
+        Assert.Equal("user", first["role"]);
+        Assert.Equal("甲", first["text"]);
+
+        // 标量数组也是列表（项本身是标量——声明取不到字段，这是有意的降级）
+        Assert.True(rt.TryGetState("scalars", out var s));
+        Assert.Equal(2, Assert.IsAssignableFrom<IReadOnlyList<object?>>(s).Count);
+
+        // 再深一层不摊：字典里的嵌套对象原样留着（词表只有一层，摊了也用不上）
+        Assert.True(rt.TryGetState("tools", out var t));
+        var tool = Assert.IsAssignableFrom<IReadOnlyList<object?>>(t)[0];
+        Assert.Equal("ls", Assert.IsAssignableFrom<Dictionary<string, object?>>(tool)["title"]);
+    }
 }

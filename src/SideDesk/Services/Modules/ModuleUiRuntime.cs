@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SideDesk.Models;
@@ -125,8 +126,14 @@ public sealed class ModuleUiRuntime : IDisposable
         _host = host;
     }
 
-    /// <summary>把卡片上的动作名下发给模块（模块未就绪即尝试拉起）。边界失败不抛给 UI。</summary>
-    public async Task InvokeAsync(string action)
+    /// <summary>
+    /// 把卡片上的动作名下发给模块（模块未就绪即尝试拉起）。边界失败不抛给 UI。
+    ///
+    /// <para><paramref name="value"/> 是**带值动作**的值（`TextBox` 的 submit/input 过来的文本，
+    /// #667）。形状定成中性的 <c>{"value": "…"}</c>——宿主不替模块规定业务字段名，
+    /// 模块自己取（如 Vcode 的 `dsh.ask` 读它当提示词）。无值动作不发 params，与既有模块零差异。</para>
+    /// </summary>
+    public async Task InvokeAsync(string action, string? value = null)
     {
         if (_disposed) return;
         if (_host == null)
@@ -136,7 +143,7 @@ public sealed class ModuleUiRuntime : IDisposable
         }
         var host = _host;
         if (host == null) return;
-        try { await host.InvokeAsync(action, null).ConfigureAwait(false); }
+        try { await host.InvokeAsync(action, value == null ? null : new { value }).ConfigureAwait(false); }
         catch (ModuleSidecarException) { return; }   // 静默: 边界失败经 Exited/超时路径显形，不重复留痕也不抛给 UI
     }
 
@@ -154,18 +161,30 @@ public sealed class ModuleUiRuntime : IDisposable
         lock (_state)
         {
             foreach (var p in pl.EnumerateObject())
-                _state[p.Name] = p.Value.ValueKind switch
-                {
-                    JsonValueKind.String => p.Value.GetString(),
-                    // 显式转 object：否则三元式会把两个分支统一成 double，整数也被当浮点返回
-                    JsonValueKind.Number => p.Value.TryGetInt64(out var l) ? (object)l : p.Value.GetDouble(),
-                    JsonValueKind.True => true,
-                    JsonValueKind.False => false,
-                    _ => null,
-                };
+                _state[p.Name] = Convert(p.Value);
         }
         Changed?.Invoke();
     }
+
+    /// <summary>
+    /// JSON 值 → 状态包可用的形状（**只摊一层**，与声明的绑定词表对齐）。
+    ///
+    /// <para>标量：字符串/整数/浮点/布尔。数组：<c>List&lt;object?&gt;</c>，每项再按同一规则转
+    /// ——声明里的 <c>Repeat</c> 靠它铺开（引擎的 messages/tools/plan 这类**结构化进度**就该这么进卡片，
+    /// 而不是压成一句话塞进 <c>statusText</c>）。对象：<c>Dictionary&lt;string, object?&gt;</c>，
+    /// 值是标量（**再深一层不摊**——绑定词表只有一层，摊了也没法用；需要更深的形状说明该收进数组）。</para>
+    /// </summary>
+    internal static object? Convert(JsonElement v) => v.ValueKind switch
+    {
+        JsonValueKind.String => v.GetString(),
+        // 显式转 object：否则 switch 会把各分支统一成 double，整数也被当浮点返回
+        JsonValueKind.Number => v.TryGetInt64(out var l) ? (object)l : v.GetDouble(),
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.Array => v.EnumerateArray().Select(Convert).ToList(),
+        JsonValueKind.Object => v.EnumerateObject().ToDictionary(p => p.Name, p => Convert(p.Value), StringComparer.Ordinal),
+        _ => null,
+    };
 
     /// <summary>归还运行时给池（释放由池统一做，ADR-0027）。幂等。</summary>
     public void Dispose()

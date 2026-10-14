@@ -263,6 +263,36 @@ by the host** (the validator and CI read the same criteria). Current boundary an
 The last two hang off `TextBox` only; values travel via `IUiActionHost.TryInvoke(action, value)`
 (**default implementation**, so existing hosts are unaffected).
 
+**Parameter shape a value-carrying action sends to the module** (#667): value-carrying actions on a
+module card (`TextBox`'s `submit`/`input`, `Select`'s `change`) pass the value straight to the module
+through `invoke`, in a deliberately **neutral** shape:
+
+```json
+{"jsonrpc":"2.0","id":"…","method":"<the action name from the declaration>","params":{"value":"the text the user typed"}}
+```
+
+The host does not prescribe business field names — the module reads it as it sees fit (Vcode's
+`dsh.ask` uses it as the prompt). **Actions without a value send no `params`** (zero change for
+existing modules).
+
+**Structured data in state** (#667): a top-level `state` key **may be an array or an object**, so a
+declaration can lay it out with `Repeat` / `{path.field}` instead of squeezing progress into one line:
+
+```json
+{"messages":[{"role":"user","text":"alpha"},{"role":"assistant","text":"beta"}]}
+```
+
+```yaml
+- type: Repeat
+  repeat: { source: messages, as: m }
+  children: [ { type: Text, props: { text: "{m.text}" } } ]
+```
+
+**One level only**: each array element must be an **object** (fields → scalars), and child nodes read
+them as `{as.field}`; a scalar element yields no fields (renders empty) — a deliberate degradation, so
+give it fields when you need them. Anything deeper (an object's field being another object/array) is
+not flattened: the binding vocabulary is one level, so flattening would be unusable anyway.
+
 **Hard rule for text slots**: every text slot accepts only `@key` (dictionary) or `{path}` (data binding);
 **bare literals are rejected** (ADR-0017 §3) — so markdown and labels must come through a data source.
 

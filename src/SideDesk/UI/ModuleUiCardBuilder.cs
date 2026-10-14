@@ -61,7 +61,13 @@ public static class ModuleUiCardBuilder
         }
 
         var source = ModuleUiSource.For(runtime);
-        var actions = new DelegateUiActionHost(action => { _ = runtime.InvokeAsync(action); return true; });
+        // 双参重载：带值动作（TextBox 的 submit/input）的值要原样带给模块（#667）——
+        // 走单参重载会把值丢在这里，模块的输入通道就是断的。
+        var actions = new DelegateUiActionHost((action, value) =>
+        {
+            _ = runtime.InvokeAsync(action, value);
+            return true;
+        });
         var view = UiCardHost.BuildDocument(doc, source, actions, out var reason);
         if (view == null)
             return (manifest.DisplayName, Tip(reason ?? Framework.Lang.T("moduleUi.declarationRejected")));

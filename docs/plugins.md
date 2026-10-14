@@ -326,6 +326,33 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 `submit` 与 `input` 只挂在 `TextBox` 上；带值语义经 `IUiActionHost.TryInvoke(action, value)`
 （**有默认实现**，旧宿主不受影响）。
 
+**带值动作到模块的参数形状**（#667）：模块卡上的带值动作（`TextBox` 的 `submit`/`input`、
+`Select` 的 `change`）会把值经 `invoke` 原样带给模块，形状是**中性的**：
+
+```json
+{"jsonrpc":"2.0","id":"…","method":"<声明里写的动作名>","params":{"value":"用户输入的那串文本"}}
+```
+
+宿主不替模块规定业务字段名——模块自己取（如 Vcode 的 `dsh.ask` 读它当提示词）。**无值动作不发
+`params`**（与既有模块零差异）。
+
+**状态里的结构化数据**（#667）：`state` 的顶层键**可以是数组或对象**，声明就能用 `Repeat` /
+`{path.field}` 把它铺开、而不是把进度压成一句话：
+
+```json
+{"messages":[{"role":"user","text":"甲"},{"role":"assistant","text":"乙"}]}
+```
+
+```yaml
+- type: Repeat
+  repeat: { source: messages, as: m }
+  children: [ { type: Text, props: { text: "{m.text}" } } ]
+```
+
+**只摊一层**：数组里每项必须是**对象**（字段 → 标量），子节点按 `{as.field}` 取字段；
+标量数组项取不到字段（渲染成空）——这是有意的降级，需要字段时请把它做成对象。
+再深一层（对象的字段还是对象/数组）不摊开：绑定词表只有一层，摊了也用不上。
+
 **文本槽位的硬规矩**：所有文本槽只接受 `@key`（词典）或 `{path}`（数据绑定），
 **裸字面量一律被拒**（ADR-0017 §3）——所以 Markdown / 标签这类内容要经数据源进来，不能写死在声明里。
 

@@ -150,6 +150,9 @@ public sealed class ModuleUiChainTests : IDisposable
 
             var texts = Walk(after.Content).OfType<TextBlock>().ToList();
             Assert.Contains(texts, t => t.Text == "fake ready");        // {statusText} 来自状态包
+            // 结构化进度：模块发的是**数组**，声明用 Repeat 铺开——两侧各自守本分
+            Assert.Contains(texts, t => t.Text == "第一条");
+            Assert.Contains(texts, t => t.Text == "第二条");
 
             // if: "{ready}" 为真 → 那个按钮在（声明里的条件节点真按状态包判了）
             var button = Walk(after.Content).OfType<Button>().Single();
@@ -157,7 +160,7 @@ public sealed class ModuleUiChainTests : IDisposable
 
             // ④ 点它 → 模块收到 → 经状态包回传 → 卡片重绘（整条回环的判据）
             button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            Assert.True(PumpUntil(() => texts.Any(t => t.Text == "invoked: dsh.open")),
+            Assert.True(PumpUntil(() => texts.Any(t => t.Text == "invoked: dsh.open value=")),
                         "动作没有回到模块，或回传的状态没驱动重绘");
 
             // ⑤ 卸载 → 卡片回落「未装」提示，不是空白
@@ -181,6 +184,45 @@ public sealed class ModuleUiChainTests : IDisposable
             var built = ModuleUiCardBuilder.Build(item, () => { });
             var tip = Assert.IsType<TextBlock>(built.Content);
             Assert.Equal(Framework.Lang.TF("moduleUi.notInstalled", FakeId), tip.Text);
+        });
+    }
+
+    /// <summary>
+    /// **带值动作**（#667）：卡片上的输入值要经运行器原样带给模块，模块据此行事。
+    ///
+    /// <para>这条链拆成两半验，各验各的、都不含糊：
+    /// ①「UI 事件把值交到宿主手里」由 <c>AgentUiNodesTests.带值动作_值真的交到宿主手里</c> 钉住（TextBox → `TryInvoke(action, value)`）；
+    /// ② 本用例钉「宿主 → 模块」这一段：值经 <see cref="ModuleUiRuntime.InvokeAsync(string, string?)"/>
+    /// 变成 <c>params.value</c> 发出去，模块把收到的值经状态包回传、卡片重绘后能看见。</para>
+    /// </summary>
+    [Fact]
+    public void 带值动作_值经运行器带给模块_并经状态包回传()
+    {
+        InstallFakeModule();
+        var item = Card();
+        var manifest = ModuleCatalog.Find(FakeId);
+        Assert.NotNull(manifest);
+
+        Sta(() =>
+        {
+            var runtime = ModuleUiRuntime.ForCard(item.Id, manifest!);
+            _ = ModuleUiCardBuilder.Build(item, () => { });      // 触发懒激活
+            Assert.True(PumpUntil(() => runtime.Declaration != null), "模块未在 30s 内发出 ui.declare");
+
+            var built = ModuleUiCardBuilder.Build(item, () => { });
+            // 结构证据：声明里那个输入框真的进了卡片——模块给了输入通道，不是只有按钮
+            Assert.Single(Walk(built.Content).OfType<TextBox>());
+
+            var texts = Walk(built.Content).OfType<TextBlock>().ToList();
+            _ = runtime.InvokeAsync("dsh.ask", "你好，世界");
+            var ok = PumpUntil(() => texts.Any(t => t.Text == "invoked: dsh.ask value=你好，世界"));
+            Assert.True(ok, "值没有原样到模块手里（或回传的状态没驱动重绘）；实得：" +
+                            string.Join(" | ", texts.Select(t => t.Text)));
+
+            // 无值动作不受影响：params 仍是 null，模块按空值处理（既有行为零变化）
+            _ = runtime.InvokeAsync("dsh.scan");
+            Assert.True(PumpUntil(() => texts.Any(t => t.Text == "invoked: dsh.scan value=")),
+                        "无值动作的行为变了");
         });
     }
 }

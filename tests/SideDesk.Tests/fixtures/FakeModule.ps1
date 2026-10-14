@@ -4,6 +4,11 @@
 param([Parameter(Mandatory = $true)][string]$Mode)
 
 $ErrorActionPreference = 'Stop'
+# 协议是 **UTF-8** 的 NDJSON：不显式设编码，PowerShell 的 [Console]::Out/In 会走宿主 OEM 代码页
+# （Wine 下实测把「你好」写成乱码），于是带值动作里的非 ASCII 值会在夹具这一侧被改坏——
+# 那是夹具的假红，不是产品的锅。设编码必须在取 $Out/$Err **之前**（取到的是当时那份 writer）。
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
 $Out = [Console]::Out
 $Err = [Console]::Error
 
@@ -112,7 +117,10 @@ if ($Mode -eq 'ui') {
         "children": [
           { "type": "Text", "props": { "text": "{statusText}", "size": "small", "align": "center" } },
           { "type": "Button", "if": "{ready}", "props": { "label": "@common.open", "size": "body" },
-            "events": { "click": "dsh.open" } }
+            "events": { "click": "dsh.open" } },
+          { "type": "TextBox", "events": { "submit": "dsh.ask" } },
+          { "type": "Repeat", "repeat": { "source": "messages", "as": "m" },
+            "children": [ { "type": "Text", "props": { "text": "{m.text}", "size": "small" } } ] }
         ] }
     ]
   }
@@ -121,8 +129,14 @@ if ($Mode -eq 'ui') {
     Send-Frame @{ jsonrpc = '2.0'; method = 'ui.declare'; params = @{ json = $decl } }
     # 状态包：顶层键摊平后供 {path} 取值。布尔按 ADR-0018 的约定给**字符串** —— 宿主条件节点
     # 按 Ordinal 比 "true"，而 PowerShell 布尔转字符串是 "True"（大写 T，踩过）。
+    # `messages` 是**结构化进度**（数组、每项一个对象）：声明用 Repeat 铺开它，
+    # 而不是把每条消息压进一个字符串槽——这就是"数据归数据、视图归声明"。
     Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'state'; payload = @{
-        statusText = 'fake ready'; ready = 'true'; failed = 'false' } } }
+        statusText = 'fake ready'; ready = 'true'; failed = 'false'
+        messages = @(
+            @{ role = 'user'; text = '第一条' }
+            @{ role = 'assistant'; text = '第二条' }
+        ) } } }
 }
 
 # ---- 握手后的调用循环 ----
@@ -135,9 +149,13 @@ while ($true) {
         'ui' {
             # 回环证明（#657 批 3）：收到动作就经状态包把它回传 —— 卡片上的 {statusText} 随之变化，
             # 于是"点按钮 → 模块收到 → 状态回传 → 卡片重绘"整条可断言，而不是只看"没抛异常"。
+            # 带值动作（#667）把收到的值一并回传：值形状是宿主定的中性 {"value": "…"}。
+            # 无值动作宿主发的是 params=null，取值前必须判空（$null.value 在严格偏好下会炸）。
             Send-Frame @{ jsonrpc = '2.0'; id = $req.id; result = @{ pong = $true } }
+            $val = ''
+            if ($null -ne $req.params -and $null -ne $req.params.value) { $val = [string]$req.params.value }
             Send-Frame @{ jsonrpc = '2.0'; method = 'event'; params = @{ topic = 'state'; payload = @{
-                statusText = "invoked: $($req.method)" } } }
+                statusText = "invoked: $($req.method) value=$val" } } }
         }
         'die-on-invoke' {
             # G6 的靶子：收到 invoke 后半路死亡，绝不应答 —— 宿主必须以 Exited 边界失败完成调用
