@@ -69,10 +69,18 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 │   ├── Services/              76 个服务（顶层 .cs）；Plugins/ 子目录为插件全链路
 │   ├── Models/ Controls/ Windows/ Themes/
 │   ├── langs/ resources/ data-templates/    运行时资源（CopyToOutput）
+├── contracts/                 模块契约：dsh/pomodoro v1 JSON Schema + 生成 C#（模块实现判据，见 docs/plugins.md）
+├── gateway/                   Agent 网关边车（Node/TS：ACP/MCP/CLI 三通道调用 + 任务路由，宿主经 HTTP+SSE）
 ├── plugins/                   6 个插件（三身份分发判定见 docs/plugins.md「分发路径判定」；SystemCleaner 进宿主 bin；DeskClock/DeskPet/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
+├── sidedesk-admin-backend/    git 子模块：管理后台后端（NestJS）
+├── sidedesk-admin-frontend/   git 子模块：管理后台前端（Vue）
+├── Vcode/                     git 子模块：元桌后端宿主模块 sidecar
+├── KTH/                       git 子模块：企业级 LLM API 网关（Rust）
 ├── tools/i18n/                词典生成与校验脚本
 └── docs/                      领域文档（见下表；英文版 docs/en/，中文为单一事实源）
 ```
+
+四个 git 子模块（#686）是生态配套仓库：**不参与主机构建、不在门禁扫描面**；首次检出 `git submodule update --init`，gitlink 固定到各自 main 提交。
 
 ## 文档地图（按需读取，不要全量加载）
 
