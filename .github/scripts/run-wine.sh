@@ -143,13 +143,20 @@ fi
 # 实测补丁前 4/4 轮崩、补丁后连跑 5 轮 0 崩溃。
 # 仍然保留 `wineserver -k`，因为它同时挡住另一种同源失败：崩溃/残留的 Wine 进程
 # 锁住 bin/ 下的文件，下一次构建报 MSB3021/MSB3027「无法将文件…复制」。代价只有 1s。
-wineserver_bin="$(dirname "$WINE")/wineserver"
-# ⚠️ 必须显式带上 WINEPREFIX：上面那个变量是**本脚本的局部变量、没有 export**，
-# 光写 `"$wineserver_bin" -k` 会作用到**默认前缀 `~/.wine`**（桌面那个）——
-# 既清不掉 CI 前缀里的残留，又会去动用户桌面的 Wine 环境。实测踩过：
-# .wine-ci 的 wineserver 跨调用一直活着（上一轮的残留把下一轮的用例拖住）。
-[ -x "$wineserver_bin" ] && WINEPREFIX="$WINEPREFIX" "$wineserver_bin" -k 2>/dev/null || true
-sleep 1
+#
+# ⚠️ 多会话并发（#707）：`wineserver -k` 会把**本前缀里别的会话正在跑的测试**连同
+# wineserver 一起打死（实测：两个 AI 会话共用 .wine-ci 前缀时互相打断）。多会话统一入口
+# tools/run-e2e.ps1 传 CI_WINE_SKIP_KILL=1 跳过本段（残留清理交给 E2eScheduler 归属化清扫
+# 与 ProcessReaper）；CI 作业独占 runner，保持默认清杀不变。
+if [ "${CI_WINE_SKIP_KILL:-0}" != "1" ]; then
+  wineserver_bin="$(dirname "$WINE")/wineserver"
+  # ⚠️ 必须显式带上 WINEPREFIX：上面那个变量是**本脚本的局部变量、没有 export**，
+  # 光写 `"$wineserver_bin" -k` 会作用到**默认前缀 `~/.wine`**（桌面那个）——
+  # 既清不掉 CI 前缀里的残留，又会去动用户桌面的 Wine 环境。实测踩过：
+  # .wine-ci 的 wineserver 跨调用一直活着（上一轮的残留把下一轮的用例拖住）。
+  [ -x "$wineserver_bin" ] && WINEPREFIX="$WINEPREFIX" "$wineserver_bin" -k 2>/dev/null || true
+  sleep 1
+fi
 
 inner=$(mktemp)   # 清理由上面的 cleanup trap 统一负责（含 Xvfb）
 rcfile="$inner.rc"   # dotnet.exe 退出码的落盘通道（见细节 7）；跟随 inner 唯一化，多 runner 并发不互相踩

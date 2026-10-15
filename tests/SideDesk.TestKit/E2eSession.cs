@@ -44,8 +44,11 @@ public sealed class E2eSession : IAsyncDisposable
     /// <summary>进程对象（供 WindowProbe 等探针取 pid）</summary>
     public System.Diagnostics.Process? Process => Host.Process;
 
-    /// <summary>内置 HTTP 客户端（127.0.0.1:19195）</summary>
+    /// <summary>内置 HTTP 客户端（本会话动态端口，#707）</summary>
     public HttpClient Http => Host.Http;
+
+    /// <summary>本会话 WebSocket 端口（动态分配；驱动 WS 桥用它，别再硬编码 19191）</summary>
+    public int WsPort => Host.WsPort;
 
     /// <summary>采集失败取证包，返回落盘目录（%TEMP%\sidedesk-testkit\artifacts-…，见 FailureCapture）</summary>
     public string Capture(string? reason = null) => FailureCapture.Capture(TestName, Host, reason);

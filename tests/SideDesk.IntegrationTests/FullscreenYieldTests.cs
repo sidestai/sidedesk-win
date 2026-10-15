@@ -19,6 +19,7 @@ namespace SideDesk.IntegrationTests
     /// 注意：本机跑时需无全屏游戏占用（如正在挂游戏，②③会被环境守卫跳过）。
     /// </summary>
     [Trait("Category", "Integration")]
+    [Trait("Resource", "Desktop")]
     public class FullscreenYieldTests
     {
         private const int WaitMs = 15000;

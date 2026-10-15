@@ -7,14 +7,15 @@ namespace SideDesk.IntegrationTests
 {
     /// <summary>
     /// 进程生命周期集成测试——以 --test-mode 启动真实 SideDesk.exe（ADR-0004）：
-    /// 零窗口/托盘/键盘钩子，数据隔离到 %TEMP%\SideDesk-test，--test-timeout 兜底自退出。
-    /// 服务层（HTTP 19195 / WebSocket 19191 / 日志 / 插件加载）正常运行。
+    /// 零窗口/托盘/键盘钩子，数据隔离到本会话专属目录（#707），--test-timeout 兜底自退出。
+    /// 服务层（HTTP / WebSocket，端口动态分配 / 日志 / 插件加载）正常运行。
     ///
     /// 运行方式：dotnet test --filter Category=Integration（默认 dotnet test 跳过）
     ///
     /// 前置条件：SideDesk.exe 已构建（Debug 或 Release 均可，自动探测）
     /// </summary>
     [Trait("Category", "Integration")]
+    [Trait("Resource", "Service")]
     public class ProcessLifecycleTests : IAsyncLifetime
     {
         private ProcessHost? _host;
