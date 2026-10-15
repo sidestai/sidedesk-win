@@ -47,6 +47,25 @@ public sealed class E2eSession : IAsyncDisposable
     /// <summary>内置 HTTP 客户端（127.0.0.1:19195）</summary>
     public HttpClient Http => Host.Http;
 
+    // ── 迁移面：ProcessHost 上既有能力的直通，让调用点不必退回 host ──────────
+    /// <summary>test-mode 固定数据目录</summary>
+    public string AppDataDir => Host.AppDataDir;
+
+    /// <summary>日志目录（test-mode 下为 %TEMP%\SideDesk-test\Logs）</summary>
+    public string LogsDir => Host.LogsDir;
+
+    /// <summary>等待进程自然退出（--test-timeout 到点 Shutdown），返回退出码</summary>
+    public Task<int> WaitForExitAsync(int timeoutMs = 30000) => Host.WaitForExitAsync(timeoutMs);
+
+    /// <summary>进程是否已退出</summary>
+    public bool ExitedCleanly => Host.ExitedCleanly;
+
+    /// <summary>整读 app.log 全部行（要「等日志」请用 <see cref="Logs"/>，别再整读轮询）</summary>
+    public string[] ReadAppLog() => Host.ReadAppLog();
+
+    /// <summary>整读 crash.log（无则空数组）</summary>
+    public string[] ReadCrashLog() => Host.ReadCrashLog();
+
     /// <summary>采集失败取证包，返回落盘目录（%TEMP%\sidedesk-testkit\artifacts-…，见 FailureCapture）</summary>
     public string Capture(string? reason = null) => FailureCapture.Capture(TestName, Host, reason);
 

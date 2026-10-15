@@ -51,10 +51,11 @@ Three log-consumption pieces for E2E and in-process tests (`tests/SideDesk.TestK
 | Piece | Capability | Usage notes |
 |---|---|---|
 | **LogTail** | Incremental log channel: `Mark()` anchor / `Since(mark)` delta / `WaitForLine` / `WaitForEntry(category, contains)` | Wait on log milestones instead of bare sleeps; reads `%TEMP%\SideDesk-test\Logs\app.log` cross-process (test-mode DirOverride location) with `FileShare.ReadWrite`; half-written trailing lines are dropped automatically |
-| **E2eSession** | Unified real-process session: ProcessHost + LogTail + capture in one, `await using` auto-cleanup | `await using var s = await E2eSession.StartAsync(nameof(MyTest));`; `s.Logs` / `s.Http` / `s.Capture()` |
+| **E2e** | E2E scenario entry point: `E2e.Run(testName, async s => { … })` starts the process, runs the body, auto-captures on failure, cleans up | The standard shape for "one test, one process"; for a process shared across tests or awaiting self-exit, use E2eSession directly |
+| **E2eSession** | Unified real-process session: ProcessHost + LogTail + capture in one, `await using` auto-cleanup | `await using var s = await E2eSession.StartAsync(nameof(MyTest));`; `s.Logs` / `s.Http` / `s.WaitForExitAsync()` / `s.Capture()` |
 | **FailureCapture** | Failure forensics on disk: app.log tail (300 lines) + full crash.log + WindowProbe Z-order snapshot | Lands in `%TEMP%\sidedesk-testkit\artifacts-<test>-<timestamp>\` (**not** inside SideDesk-test: test-mode wipes that directory on every startup, so evidence would not survive the next test); a failing capture step never masks the test's own exception |
 
-Standard failure-capture pattern:
+Standard failure-capture pattern (already built into `E2e.Run` — no need to hand-write it):
 
 ```csharp
 await using var s = await E2eSession.StartAsync(nameof(MyTest));

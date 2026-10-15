@@ -49,10 +49,11 @@ E2E 与进程内测试对日志的三件消费基建（`tests/SideDesk.TestKit`�
 | 件 | 能力 | 用法要点 |
 |---|---|---|
 | **LogTail** | 日志增量通道：锚点 `Mark()` / 增量 `Since(mark)` / 等待 `WaitForLine` / `WaitForEntry(category, contains)` | 等日志里程碑代替裸 sleep；跨进程读 `%TEMP%\SideDesk-test\Logs\app.log`（test-mode DirOverride 落点），`FileShare.ReadWrite` 打开，未写完的半行自动丢弃 |
-| **E2eSession** | 真进程统一会话：ProcessHost + LogTail + 取证 三合一，`await using` 自动清理 | `await using var s = await E2eSession.StartAsync(nameof(用例));`；`s.Logs` / `s.Http` / `s.Capture()` |
+| **E2e** | E2E 场景入口：`E2e.Run(用例名, async s => { … })` 一行起进程→跑体→失败自动取证→清理 | 「一个用例一个进程」的标准形态；需要跨用例共用进程/等自退出的场景直接用 E2eSession |
+| **E2eSession** | 真进程统一会话：ProcessHost + LogTail + 取证 三合一，`await using` 自动清理 | `await using var s = await E2eSession.StartAsync(nameof(用例));`；`s.Logs` / `s.Http` / `s.WaitForExitAsync()` / `s.Capture()` |
 | **FailureCapture** | 失败取证落盘：app.log 尾 300 行 + crash.log 全文 + WindowProbe 窗口 Z 序快照 | 落 `%TEMP%\sidedesk-testkit\artifacts-<用例名>-<时间戳>\`（**不放 SideDesk-test 内**：test-mode 启动即清该目录，取证活不过下一个用例）；单步采集失败不盖掉用例本体异常 |
 
-标准失败取证模式：
+标准失败取证模式（用 `E2e.Run` 时已内置，不必手写）：
 
 ```csharp
 await using var s = await E2eSession.StartAsync(nameof(我的用例));
