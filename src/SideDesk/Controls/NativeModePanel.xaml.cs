@@ -1089,6 +1089,8 @@ namespace SideDesk.Controls
                 Padding = new Thickness(0),
                 Cursor = Cursors.Hand
             };
+            // #694：自绘 IconButton 模板，杜绝主题部件兜底把零边框按钮画成空心框
+            arrowBtn.SetResourceReference(StyleProperty, "IconButton");
             arrowBtn.SetResourceReference(Control.ForegroundProperty, "BrushTextMuted");
 
             module.InsertHeaderLeft(arrowBtn);
