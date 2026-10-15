@@ -8,7 +8,7 @@
 
 | Dimension | Count | Notes |
 |---|---|---|
-| Open issues | 23 | 9 of them are referenced by no PR at all (audit B10 "zombie candidates") |
+| Open issues | 23 | 9 of them are referenced by no PR at all (the audit broken-flywheel check's "zombie candidates") |
 | Open PRs | 12 | 7 Draft / 5 Ready; 3 are stacked (#573→#571, #578→#573, #593→#591) |
 | New PRs opened here | 1 | Carries only this plan; no implementation |
 
@@ -116,7 +116,7 @@ These open **no new PR**; each just needs a declaration or a small finish-up. Pe
 5. **#594 and #577 are two instances of one failure mode**: hard-coded path references with no reverse validation. #594 also produced **a real misjudgement** (it convinced someone the close-loop mechanism did not exist) — a distorted audit tool hides better than the problem it hunts.
 6. **The "merged with red CI" causal chain is now explained by #595/#596**: not weak discipline, but `build-test`'s failure signal physically erased by a custom shell (8 of #564's 12 cases were inherited baseline red / environment faults). #600 fixes the signal layer, which is more fundamental than any discipline clause.
 7. **Hygiene criteria need one home**: both #577 (doc reference existence) and #588 (tracked build artifacts) want new criteria and both suggest `check-cost.ps1`. **Folding both in** avoids the three-list sync that any change to the gate count drags along (see 3.1).
-8. **Many issues carry no label or milestone**: of 23, only #582 (`enhancement,P2`), #585 (`documentation,P3`) and #577/#584/#588 (`bug`) have labels; the rest have none — a periodic-audit B1/B2 finding, owned by #582 / PR #587 backfill, not by this plan's PR.
+8. **Many issues carry no label or milestone**: of 23, only #582 (`enhancement,P2`), #585 (`documentation,P3`) and #577/#584/#588 (`bug`) have labels; the rest have none — a periodic-audit milestone-assignment/label-completeness finding, owned by #582 / PR #587 backfill, not by this plan's PR.
 
 ## 7. Implementation batches and ordering
 

@@ -183,7 +183,7 @@ Same family; handle in **one PR**, or each will fix half:
 | #590 | docs-only PRs hit `paths-ignore`, so not a single check runs | #563 measured 0 executed checks | `paths-filter` plus an always-green empty job, or move the src/tests-only jobs out of the required list |
 | #626 | a PR that **did** change non-doc files can also have zero runs (stacked base / conflicting) | #571 / #573 / #578: 0 runs and 0 check-runs on the head SHA; four candidate causes already excluded | add detection: if a PR's head SHA still has zero runs N minutes after open/update, comment or file an issue — **it presents as "quiet blankness" and nothing currently sees it** |
 
-- **Shared precondition**: mutually dependent with the owner enabling **branch protection** (land the always-green check first, then require status checks). #626's detection is best added as a new `audit-flywheel.ps1` criterion (B2x) rather than a new workflow (avoids `check-cost [6]/[8]`).
+- **Shared precondition**: mutually dependent with the owner enabling **branch protection** (land the always-green check first, then require status checks). #626's detection is best added as a new `audit-flywheel.ps1` criterion (numbering assigned by the script) rather than a new workflow (avoids `check-cost [6]/[8]`).
 
 ### 6.7 The remaining items
 
