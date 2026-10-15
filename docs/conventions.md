@@ -72,7 +72,7 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 **不强制中文**（技术标识符，英文是惯例）：分支名、代码标识符（类/方法/变量）、文件名、
 日志消息（RuntimeLog 输出，混合现状可接受——日志面向诊断不面向协作审查）。
 
-审计强制：audit-flywheel.ps1 B7 检测最近 issue/PR 标题非中文（含自动生成内容），
+审计强制：audit-flywheel.ps1 B9 检测最近 issue/PR 标题非中文（含自动生成内容），
 发现即列入 [AUDIT] 报告。AI 协作者注意：默认输出常是英文，生成任何上述场景内容前自查。
 
 ## AI 协作声明（2026-10-09 立）

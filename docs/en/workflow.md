@@ -93,7 +93,7 @@ The boundary "dev is the integration branch, main is the release line" cannot li
 | 3 | Push as you go; CI runs against "merge into dev" | Normal CI |
 | 4 | Periodically `git fetch origin && git rebase origin/dev` to limit late conflicts | CI WARN (>100 commits behind base) |
 | 5 | Self-check passes + CI green → flip Draft to **Ready for review**, request a reviewer | **Discipline** (a client-side action; CI cannot check *when*) |
-| 6 | Review → merge into dev → delete the feature branch | Pre-merge condition section + periodic audit B5 (merged-but-undeleted branches) |
+| 6 | Review → merge into dev → delete the feature branch | Pre-merge condition section + periodic audit B8 (merged-but-undeleted branches) |
 | 7 | Release only: open a PR from dev into `main` / `release/*` | CI ERROR (base=main accepts only `dev` / `release/*` / `hotfix/*`) |
 
 **Why start as a Draft**: collaborators see the direction and the split early (no waiting for "everything done" before exposing it), yet it **does not enter formal review** — Draft ≠ Ready, so no reviewer is pulled in. It complements "keep PRs small and short-lived": a half-finished idea can surface early instead of arriving as one huge PR at the end. **Mind the exemption boundary**: a Draft exempts only the review and body-structure checks; **classification does not look at Draft status** (B20 includes Drafts — see "What a PR carries") — **a draft is not licence to run an IOU on queue assignment**.
@@ -307,9 +307,9 @@ Mechanism notes:
 |---|---|---|
 | B1/B2 | open issue without milestone/label | immediate |
 | B3 | milestone completed without a retrospective issue | immediate |
-| B4 | stale PR (review-queue backlog signal) | open >14 days without updates |
-| B5 | merged-but-not-deleted branches / orphan branches with no attached PR | immediate |
-| B6 | broken flywheel: open issue with no PR referencing it (zombie candidate) | >7 days |
+| B7 | stale PR (review-queue backlog signal) | open >14 days without updates |
+| B8 | merged-but-not-deleted branches / orphan branches with no attached PR | immediate |
+| B10 | broken flywheel: open issue with no PR referencing it (zombie candidate) | >7 days |
 | B15 | label usage: has labels but not exactly one priority (zero or several) | immediate |
 | B16 | milestone usage: more than one batch / more than one pool / a name matching neither form | immediate |
 | B17 | review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch | immediate |
@@ -745,7 +745,7 @@ assignment: the queue could not be ordered and the batch board could not show wo
 | Attribute | Rule | Why | Check |
 |---|---|---|---|
 | Labels | **Same classification as issues**: one type label + exactly one priority label. `dependencies` is a *source*, not a classification, and does **not** replace them. **Applies to Drafts too** | The queue must be orderable and the batch board must show what is still in flight — an unclassified PR is a black box | **B20** (includes Drafts) |
-| Milestone | **Same assignment as issues**: into the current batch or the backlog pool (see "Milestone usage"); normally inherited from the linked issue. **Applies to Drafts too** | A PR missing from the board leaves the batch showing only half the truth | **B19** (includes Drafts) |
+| Milestone | **Same assignment as issues**: into the current batch or the backlog pool (see "Milestone usage"); normally inherited from the linked issue. **Applies to Drafts too** | A PR missing from the board leaves the batch showing only half the truth | **B20** (includes Drafts) |
 | Review | **Required** (the three states above) | It is the one ring CI cannot replace | B17 (zero reviews / rejected without rework) |
 | Body | **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture | **B18** (judged from non-Draft) |
 | State | **Start as a Draft**; flip to Ready only once self-check passes and CI is fully green | Draft does not enter formal review; flipping to Ready while red drags unverified work into the review queue | red/incomplete checks are reported by B6 (for all open PRs); "when it flipped" is not checkable (client-side) |

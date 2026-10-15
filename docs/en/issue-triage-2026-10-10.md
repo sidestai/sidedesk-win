@@ -8,7 +8,7 @@
 
 | Dimension | Count | Notes |
 |---|---|---|
-| Open issues | 23 | 9 of them are referenced by no PR at all (audit B6 "zombie candidates") |
+| Open issues | 23 | 9 of them are referenced by no PR at all (audit B10 "zombie candidates") |
 | Open PRs | 12 | 7 Draft / 5 Ready; 3 are stacked (#573→#571, #578→#573, #593→#591) |
 | New PRs opened here | 1 | Carries only this plan; no implementation |
 
