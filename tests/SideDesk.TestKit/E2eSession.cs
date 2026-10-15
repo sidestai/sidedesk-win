@@ -1,0 +1,58 @@
+using System;
+using System.IO;
+using System.Net.Http;
+using System.Threading.Tasks;
+
+namespace SideDesk.TestKit;
+
+/// <summary>
+/// 真进程 E2E 统一会话：组合 ProcessHost（拉起宿主）+ LogTail（日志等待通道）+ FailureCapture（失败取证），
+/// 替代各用例手搓「起进程→等 HTTP→读日志→清理」的样板组合。
+///
+/// 标准用法（失败自动取证模式）：
+/// <code>
+/// await using var s = await E2eSession.StartAsync(nameof(我的用例));
+/// try
+/// {
+///     await s.Logs.WaitForEntry("startup", "boot done", timeoutMs: 30000);
+///     // …驱动与断言…
+/// }
+/// catch (Exception ex) { s.Capture(ex.Message); throw; }
+/// </code>
+/// </summary>
+public sealed class E2eSession : IAsyncDisposable
+{
+    public string TestName { get; }
+    public ProcessHost Host { get; }
+    public LogTail Logs { get; }
+
+    private E2eSession(string testName, ProcessHost host)
+    {
+        TestName = testName;
+        Host = host;
+        Logs = new LogTail(Path.Combine(host.LogsDir, "app.log"));
+    }
+
+    /// <summary>拉起真 SideDesk.exe（--test-mode）并等到内置 HTTP 就绪；参数透传 ProcessHost.StartAsync</summary>
+    public static async Task<E2eSession> StartAsync(string testName, string? exePath = null,
+        int timeoutMs = 30000, int testTimeoutSec = 120, bool withBars = false)
+    {
+        var host = await ProcessHost.StartAsync(exePath, timeoutMs, testTimeoutSec, withBars);
+        return new E2eSession(testName, host);
+    }
+
+    /// <summary>进程对象（供 WindowProbe 等探针取 pid）</summary>
+    public System.Diagnostics.Process? Process => Host.Process;
+
+    /// <summary>内置 HTTP 客户端（127.0.0.1:19195）</summary>
+    public HttpClient Http => Host.Http;
+
+    /// <summary>采集失败取证包，返回落盘目录（%TEMP%\sidedesk-testkit\artifacts-…，见 FailureCapture）</summary>
+    public string Capture(string? reason = null) => FailureCapture.Capture(TestName, Host, reason);
+
+    public ValueTask DisposeAsync()
+    {
+        Host.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

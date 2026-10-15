@@ -44,6 +44,26 @@ Determination (short-circuit order, once per process): `SIDESK_DEV=1` environmen
 - Startup duration: first line of `app.log` `boot done in {N}ms (first bar shown)`
 - Plugin loading: `[PluginLoader] loaded N plugins in Xms` + per-plugin duration
 
+## Test observability channel (TestKit)
+
+Three log-consumption pieces for E2E and in-process tests (`tests/SideDesk.TestKit`, no changes to RuntimeLog itself):
+
+| Piece | Capability | Usage notes |
+|---|---|---|
+| **LogTail** | Incremental log channel: `Mark()` anchor / `Since(mark)` delta / `WaitForLine` / `WaitForEntry(category, contains)` | Wait on log milestones instead of bare sleeps; reads `%TEMP%\SideDesk-test\Logs\app.log` cross-process (test-mode DirOverride location) with `FileShare.ReadWrite`; half-written trailing lines are dropped automatically |
+| **E2eSession** | Unified real-process session: ProcessHost + LogTail + capture in one, `await using` auto-cleanup | `await using var s = await E2eSession.StartAsync(nameof(MyTest));`; `s.Logs` / `s.Http` / `s.Capture()` |
+| **FailureCapture** | Failure forensics on disk: app.log tail (300 lines) + full crash.log + WindowProbe Z-order snapshot | Lands in `%TEMP%\sidedesk-testkit\artifacts-<test>-<timestamp>\` (**not** inside SideDesk-test: test-mode wipes that directory on every startup, so evidence would not survive the next test); a failing capture step never masks the test's own exception |
+
+Standard failure-capture pattern:
+
+```csharp
+await using var s = await E2eSession.StartAsync(nameof(MyTest));
+try { /* drive and assert */ }
+catch (Exception ex) { s.Capture(ex.Message); throw; }
+```
+
+Acceptance tests: `tests/SideDesk.Tests/LogTailTests.cs` (file level) + `tests/SideDesk.IntegrationTests/E2eInfraTests.cs` (real-process chain).
+
 ## Known boundaries (tracked in GitHub Issues, async operation)
 
 - 60+ bare SendAsync not routed through HttpLog (no log, no correlation ID)
