@@ -133,6 +133,86 @@
             </DockPanel>
         </Border>
 
+        <!-- 第三方模块（#708）：mounts 声明 tool/overlay 形态的模块在这里开面板/悬浮窗；未装或未声明时整区隐藏 -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ModuleTools.HasAny}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Text="{l:T settings.thirdPartyModules}"
+                       Foreground="{DynamicResource BrushTextMain}"
+                       FontSize="{DynamicResource FontSizeNormal}"
+                       FontWeight="SemiBold"
+                       Margin="0,20,0,4"/>
+            <TextBlock Text="{l:T settings.thirdPartyModulesHint}"
+                       Foreground="{DynamicResource BrushTextMuted}"
+                       FontSize="{DynamicResource FontSizeSmall}"
+                       Margin="0,0,0,8"/>
+            <ItemsControl ItemsSource="{Binding ModuleTools.Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource ToolCard}" Margin="0,0,0,8">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="{l:T settings.openToolPanel}"
+                                            Command="{Binding DataContext.ModuleTools.OpenToolCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Padding="10,6" Margin="0,0,8,0" Cursor="Hand">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTool}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="{l:T settings.openOverlayWindow}"
+                                            Command="{Binding DataContext.ModuleTools.OpenOverlayCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Padding="10,6" Cursor="Hand">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasOverlay}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource ToolTitle}"/>
+                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource ToolHint}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasDescription}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
         <!-- 诊断（issue #5）：日志出口——报障时一键导出，免手翻 %LocalAppData%\SideDesk\Logs -->
         <TextBlock Text="{l:T settings.diagnostics}"
                    Foreground="{DynamicResource BrushTextMain}"

@@ -26,61 +26,32 @@ public static class ModuleUiCardBuilder
         var fallbackTitle = Framework.Lang.T("nativePanel.moduleUi");
         var moduleId = item.ModuleId;
         if (string.IsNullOrEmpty(moduleId))
-            return (fallbackTitle, Tip(Framework.Lang.T("moduleUi.notPicked")));
+            return (fallbackTitle, ModuleUiSurfaceBuilder.Tip(Framework.Lang.T("moduleUi.notPicked")));
 
         var manifest = ModuleCatalog.Find(moduleId);
         if (manifest == null)
-            return (fallbackTitle, Tip(Framework.Lang.TF("moduleUi.notInstalled", moduleId!)));
+            return (fallbackTitle, ModuleUiSurfaceBuilder.Tip(Framework.Lang.TF("moduleUi.notInstalled", moduleId!)));
 
         var runtime = ModuleUiRuntime.ForCard(item.Id, manifest);
-        // 产物缺失：清单还在、入口文件没了（手工删过 / 解压不全）。必须在**起进程之前**判——
-        // 否则 EnsureStartedAsync 抛的 SidecarSpawnFailed 只会进日志，卡片停在「等待声明」等不到头。
-        // 这条降级与上面「未装」共用同一条文案（「模块未安装或产物缺失」），文案早就这么写了。
-        if (!runtime.Exists)
-            return (fallbackTitle, Tip(Framework.Lang.TF("moduleUi.notInstalled", moduleId!)));
-        // 懒激活：失败不阻塞构建——原因进日志，卡片走「等待声明」态
-        _ = System.Threading.Tasks.Task.Run(async () =>
-        {
-            try { await runtime.EnsureStartedAsync().ConfigureAwait(false); }
-            catch (ModuleSidecarException ex)
-            {
-                Framework.RuntimeLog.Warn("Modules", $"[moduleUi] {moduleId} 启动失败：{ex.Kind}: {ex.Message}");
-            }
-        });
         SubscribeFirstDeclaration(runtime, render);
-
-        var doc = runtime.Declaration == null
-            ? null
-            : UiCardHost.LoadFromText(runtime.Declaration, "module:" + moduleId, out _);
-        if (doc == null)
-        {
-            var tip = runtime.Declaration == null
-                ? Framework.Lang.T("moduleUi.waitingDeclaration")
-                : Framework.Lang.TF("moduleUi.declarationRejected", moduleId!);
-            return (manifest.DisplayName, Tip(tip));
-        }
-
-        var source = ModuleUiSource.For(runtime);
-        // 双参重载：带值动作（TextBox 的 submit/input）的值要原样带给模块（#667）——
-        // 走单参重载会把值丢在这里，模块的输入通道就是断的。
-        var actions = new DelegateUiActionHost((action, value) =>
-        {
-            _ = runtime.InvokeAsync(action, value);
-            return true;
-        });
-        var view = UiCardHost.BuildDocument(doc, source, actions, out var reason);
-        if (view == null)
-            return (manifest.DisplayName, Tip(reason ?? Framework.Lang.T("moduleUi.declarationRejected")));
-
-        return (UiCardHost.ResolveTitle(doc, source), view.Element);
+        // 渲染与降级统一走容器无关构建器（#708）：卡片/工具面板/悬浮窗同一套降级文案与动作回投。
+        // 降级态标题与原行为一致：找到清单后用模块显示名（notPicked/未装才用面板缺省名）。
+        return ModuleUiSurfaceBuilder.Render(runtime, manifest.DisplayName);
     }
 
-    /// <summary>面板级模块选择菜单（列出已装模块；无模块时给一条禁用的空态项）。</summary>
+    /// <summary>
+    /// 面板级模块选择菜单（列出**声明了卡片形态**的已装模块，#708：mounts 含 card 才进选择器——
+    /// 后台/工具/悬浮形态的模块列在这里只会引导用户加一张永远等不到声明的空卡）。
+    /// 两种空态分开点名：一个模块都没有 / 有模块但都不是卡片形态。
+    /// </summary>
     public static ContextMenu BuildPicker(PanelItem item, Action render, Action persist)
     {
         var menu = new ContextMenu();
+        var installed = 0;
         foreach (var m in new ModuleCatalog().Scan())
         {
+            installed++;
+            if (!m.HasMount(Models.ModuleMountKind.Card)) continue;
             var mi = new MenuItem { Header = m.DisplayName };
             var id = m.Id;
             mi.Click += (_, _) =>
@@ -93,7 +64,12 @@ public static class ModuleUiCardBuilder
             menu.Items.Add(mi);
         }
         if (menu.Items.Count == 0)
-            menu.Items.Add(new MenuItem { Header = Framework.Lang.T("settings.moduleDirEmpty"), IsEnabled = false });
+        {
+            var emptyText = installed == 0
+                ? Framework.Lang.T("settings.moduleDirEmpty")
+                : Framework.Lang.T("moduleUi.noCardMountModules");
+            menu.Items.Add(new MenuItem { Header = emptyText, IsEnabled = false });
+        }
         return menu;
     }
 
@@ -108,13 +84,5 @@ public static class ModuleUiCardBuilder
             render();
         };
         runtime.Changed += handler;
-    }
-
-    /// <summary>弱化提示（与 PluginHostNode 同款：不透明度 0.6、语义 token 取色）。</summary>
-    private static TextBlock Tip(string text)
-    {
-        var tb = new TextBlock { Text = text, Opacity = 0.6, Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap };
-        UiTokens.SetBrush(tb, TextBlock.ForegroundProperty, "text.muted");
-        return tb;
     }
 }

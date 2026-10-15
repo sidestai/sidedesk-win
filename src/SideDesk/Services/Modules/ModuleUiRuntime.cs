@@ -43,26 +43,59 @@ public sealed class ModuleUiRuntime : IDisposable
     internal static Func<ModuleSidecarHost>? HostFactory;
 
     /// <summary>
-    /// 一枚卡一枚运行器（键 = 卡片项 Id；跨重绘复用，避免每次渲染重生边车）。
-    /// 卡片项被移除时由 <see cref="Retreat"/> 归还。
+    /// 一枚挂载面一枚运行器（键 = 挂载面键；跨重绘复用，避免每次渲染重生边车，#708 泛化）。
+    /// 卡片用 <see cref="ForCard"/>（键带 <c>card:</c> 前缀）；工具面板/悬浮窗用
+    /// <see cref="ForSurface"/>（键带各自前缀，由容器类定义）。
+    /// 挂载面清退时由 <see cref="Retreat"/> 归还。
     /// </summary>
-    public static ModuleUiRuntime ForCard(string cardId, ModuleManifest manifest)
+    public static ModuleUiRuntime ForSurface(string surfaceKey, ModuleManifest manifest)
     {
         lock (Gate)
         {
-            if (ByCard.TryGetValue(cardId, out var hit)) return hit;
+            if (ByCard.TryGetValue(surfaceKey, out var hit)) return hit;
             var rt = new ModuleUiRuntime(manifest);
-            ByCard[cardId] = rt;
+            ByCard[surfaceKey] = rt;
             return rt;
         }
     }
 
-    /// <summary>面板不可见 → 撤退：释放运行器并摘出注册表（下次构建重新懒激活）。</summary>
+    /// <summary>卡片挂载面入口（键 = <c>card:</c> + 卡片项 Id）。</summary>
+    public static ModuleUiRuntime ForCard(string cardId, ModuleManifest manifest) =>
+        ForSurface(CardPrefix + cardId, manifest);
+
+    /// <summary>卡片面键前缀：<see cref="RetreatAll" /> 只撤退卡片面，不连带工具/悬浮窗。</summary>
+    public const string CardPrefix = "card:";
+
+    /// <summary>单个挂载面撤退：释放运行器并摘出注册表（工具面板/悬浮窗关闭时用）。</summary>
+    public static void Retreat(string surfaceKey)
+    {
+        ModuleUiRuntime? rt;
+        lock (Gate)
+        {
+            if (!ByCard.TryGetValue(surfaceKey, out rt)) return;
+            ByCard.Remove(surfaceKey);
+        }
+        rt?.Dispose();
+    }
+
+    /// <summary>面板不可见 → 卡片面整体撤退：只清 <c>card:</c> 前缀的运行器（#708：工具/悬浮窗的
+    /// 生命周期属于各自容器，不随侧栏可见性联动），卡片下次构建重新懒激活。</summary>
     public static void RetreatAll()
     {
-        List<ModuleUiRuntime> all;
-        lock (Gate) { all = new List<ModuleUiRuntime>(ByCard.Values); ByCard.Clear(); }
-        foreach (var rt in all) rt.Dispose();
+        List<ModuleUiRuntime> cards;
+        lock (Gate)
+        {
+            cards = new List<ModuleUiRuntime>();
+            var staleKeys = new List<string>();
+            foreach (var kv in ByCard)
+            {
+                if (!kv.Key.StartsWith(CardPrefix, System.StringComparison.Ordinal)) continue;
+                cards.Add(kv.Value);
+                staleKeys.Add(kv.Key);
+            }
+            foreach (var key in staleKeys) ByCard.Remove(key);
+        }
+        foreach (var rt in cards) rt.Dispose();
     }
 
     /// <summary>构造（不启动）。<paramref name="manifest"/> 来自已装模块清单。</summary>

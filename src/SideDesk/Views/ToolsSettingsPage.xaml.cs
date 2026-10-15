@@ -23,6 +23,13 @@ public partial class ToolsSettingsPage : UserControl
         _viewModel.OpenTitleLockPicker = () =>
             new TitleLockPickerWindow { Owner = Window.GetWindow(this) }.ShowDialog();
 
+        // 第三方模块区（#708）：工具面板与悬浮窗由这里接线——段 VM 不直接构造窗口
+        _viewModel.ModuleTools.OpenModuleTool = m => new SideDesk.Windows.ModuleToolWindow(m)
+        {
+            Owner = Window.GetWindow(this),
+        }.Show();
+        _viewModel.ModuleTools.OpenModuleOverlay = m => new SideDesk.Windows.ModuleOverlayWindow(m).Show();
+
         // WebSocket 客户端查看窗（#440 接回：2026-08-12 起无入口，浏览器扩展连接诊断用）
         _viewModel.OpenWsClientsRequested = () => new WsClientsWindow().Show();
     }

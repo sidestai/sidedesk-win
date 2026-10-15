@@ -52,6 +52,16 @@ public sealed class ModuleManifest
     [JsonProperty("provides")]
     public List<string> Provides { get; set; } = new();
 
+    /// <summary>
+    /// 挂载形态声明（#708，安装期）：本模块以什么形态出现在宿主里。可多选（如同时是卡片与工具），
+    /// 取值见 <see cref="ModuleMounts"/> 白名单（card / background / tool / overlay）。
+    /// 缺省（未声明/空）= 不挂任何 UI 面——模块只在被调用（能力提供/命令路由）时活着；
+    /// 与「声明了无界面后台」的差别在 <c>background</c>：含它则宿主启动即拉（<c>ModuleBackgroundStarter</c>）。
+    /// 未知值保留原样不参与分发（宽松解析，坏一个字段不炸整份清单）。
+    /// </summary>
+    [JsonProperty("mounts")]
+    public List<string> Mounts { get; set; } = new();
+
     /// <summary>声明接管的旧提供方能力（ADR-0019 §3 / supersede）</summary>
     [JsonProperty("supersedes")]
     public List<string> Supersedes { get; set; } = new();
@@ -71,6 +81,28 @@ public sealed class ModuleManifest
     /// <summary>模块所在目录（扫描时填充，不参与序列化）</summary>
     [JsonIgnore]
     public string? SourceDirectory { get; set; }
+
+    /// <summary>
+    /// 解析后的挂载形态集合（每次现解析不缓存：清单是小对象、列表通常 0~4 项，
+    /// 换取无需线程安全）。未知值记 Debug 日志后跳过。
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<ModuleMountKind> MountKinds
+    {
+        get
+        {
+            var kinds = new List<ModuleMountKind>();
+            foreach (var raw in Mounts)
+            {
+                if (ModuleMounts.TryParse(raw, out var kind)) kinds.Add(kind);
+                else Framework.RuntimeLog.Debug("Modules", $"[manifest] {Id}: 未知挂载形态 '{raw}'（忽略）");
+            }
+            return kinds;
+        }
+    }
+
+    /// <summary>是否挂了指定形态（各消费点的统一判定入口）。</summary>
+    public bool HasMount(ModuleMountKind kind) => MountKinds.Contains(kind);
 
     /// <summary>按宿主当前语言解析的显示名称（精确匹配 → 区域前缀匹配 → 回落 Name）</summary>
     [JsonIgnore]

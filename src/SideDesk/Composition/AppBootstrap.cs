@@ -128,6 +128,10 @@ public static class AppBootstrap
         AppContainer.Register(commandBusHttp);
         commandBusHttp.Start(Framework.RuntimeConfig.GetInt("bus.port", Framework.RuntimeConfig.BusPortDefault));
 
+        // 后台模块（#708，mounts 含 background 的第三方模块）：同款"无消费方 Resolve、装配后即拉"——
+        // fire-and-forget，test-mode 守卫在服务自身（集成测试宿主也调本方法）。
+        Services.Modules.ModuleBackgroundStarter.StartAll();
+
         WireUiCallbacks();
     }
 

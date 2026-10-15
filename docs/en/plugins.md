@@ -203,8 +203,24 @@ language that speaks the protocol over stdio).
 | `description` / `descriptionI18n` / `author` | shown on the module list page | empty |
 | `capabilities` | capability families **consumed** (authorization is per family, ADR-0019) | `[]` |
 | `provides` / `supersedes` | capability families **provided** / old providers superseded | `[]` |
+| `mounts` | **mount-kind declaration** (#708, install-time, multi-select): how this module surfaces in the host; whitelist `card` / `background` / `tool` / `overlay` (see table below). Splits duties with the runtime declaration `ui.declare` — mounts decide the mounting point and activation policy, `ui.declare` decides what the UI looks like | `[]` (no UI surface) |
 | `icon` | `.svg` path inside the module directory (vector, tinted by the theme) | no icon |
 | `minHostVersion` / `apiVersion` | minimum host version / required host module API version | not checked / `1` |
+
+**Mount kinds (`mounts` values, #708)** — one `sideui/v1` declaration, different host containers:
+
+| Value | Kind | Host mount point | Activation policy |
+|---|---|---|---|
+| `card` | card | module card in the left card stream (right-click the card to pick a module) | lazy: spawned on first card render (ADR-0018); when `card` is declared, `card.sideui.json` must exist (static gate cross-check) |
+| `background` | headless background | no UI — capabilities serve the host/other modules only | spawned at host startup (`ModuleBackgroundStarter`) |
+| `tool` | tool | Settings → Tools page, "Module tools & overlays" section | on first open of the tool panel |
+| `overlay` | overlay window | floating desktop window (mirrors the AI assistant / voice floating form) | on first open of the overlay window |
+
+The default (absent/empty array) means no UI surface at all: the module lives only when invoked
+(capability provision / command routing) — the difference from `background` is that the latter is
+spawned at host startup. The whitelist has two synchronized sources: the static gate
+`check-module-manifest.ps1` and the runtime `Models/ModuleMounts.cs` (per ADR-0019 §5) — changing
+the enum requires updating both.
 
 **How a module declares its UI and state** (this is the whole of "drawing the interface"):
 

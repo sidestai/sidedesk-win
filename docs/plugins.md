@@ -275,8 +275,22 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 | `description` / `descriptionI18n` / `author` | 清单页展示 | 空 |
 | `capabilities` | 声明**消费**的能力族（授权按族判，ADR-0019） | `[]` |
 | `provides` / `supersedes` | 声明**提供**的能力 / 接管旧提供方 | `[]` |
+| `mounts` | **挂载形态声明**（#708，安装期多选）：本模块以什么形态出现在宿主里，取值白名单 `card` / `background` / `tool` / `overlay`（见下表）；与运行时声明 `ui.declare` 分工——mounts 决定挂载点与激活策略，ui.declare 决定界面长什么样 | `[]`（不挂任何 UI 面） |
 | `icon` | 模块目录内 `.svg` 相对路径（矢量随主题填色） | 无图标 |
 | `minHostVersion` / `apiVersion` | 最低宿主版本 / 依赖的宿主模块 API 版本 | 不校验 / `1` |
+
+**挂载形态（`mounts` 取值，#708）**——同一份 `sideui/v1` 声明，不同宿主容器：
+
+| 值 | 形态 | 宿主挂载点 | 激活策略 |
+|---|---|---|---|
+| `card` | 卡片 | 左侧卡片流的模块卡（右键卡片选模块） | 懒激活：卡片首次渲染才拉起（ADR-0018）；含 `card` 时 `card.sideui.json` 必须存在（静态门禁交叉校验） |
+| `background` | 无界面后台 | 无 UI——能力仅供宿主/其他模块调用 | 宿主启动即拉（`ModuleBackgroundStarter`） |
+| `tool` | 工具 | 设置 → 工具页「模块工具与悬浮窗」区 | 挂工具面板首次打开 |
+| `overlay` | 悬浮窗 | 桌面悬浮小窗（对标 AI 助手/语音的浮动形态） | 挂悬浮窗首次打开 |
+
+缺省（未声明/空数组）= 不挂任何 UI 面：模块只在被调用（能力提供/命令路由）时活着——
+与 `background` 的差别是后者宿主启动即拉。白名单两处同源：静态门禁
+`check-module-manifest.ps1` 与运行时 `Models/ModuleMounts.cs`（ADR-0019 §5 口径），改枚举须同步两侧。
 
 **声明与状态怎么给**（这就是模块"画界面"的全部）：
 
