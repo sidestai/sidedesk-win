@@ -9,6 +9,11 @@ name: 周期审计
 on:
   schedule:
     - cron: '23 2 * * 1'   # 每周一 02:23 UTC（避开整点）
+  # dev 直达触发（#697）：scheduled workflow 只在默认分支生效，dev 未晋升 main 期间 cron 整体
+  # 空转——B8（孤儿分支）等判据从未触达。dev 每次推进（合并）时补跑一次，与 cron 互相兜底；
+  # 幂等且建单有「同标题已开着则跳过」判重，频率高不会刷单。
+  push:
+    branches: [dev]
   workflow_dispatch:
 
 permissions:

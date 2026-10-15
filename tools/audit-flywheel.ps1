@@ -426,10 +426,10 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         if (-not $openHeads.ContainsKey($br)) { $orphanBranches += $br }
     }
     if ($staleBranches.Count -gt 0) {
-        $findings.Add("$($staleBranches.Count) 个已合并未删分支（$($staleBranches -join ', ')）——零风险清理；owner 开 Automatically delete head branches 一劳永逸")
+        $findings.Add("$($staleBranches.Count) 个已合并未删分支（$($staleBranches -join ', ')）——零风险清理（仓库已开 delete_branch_on_merge；仍出现即说明存在绕过自动回收的路径，#697）")
     }
     if ($orphanBranches.Count -gt 0) {
-        $findings.Add("$($orphanBranches.Count) 个无 PR 挂靠的孤儿分支（$($orphanBranches -join ', ')）——要么补 PR 要么删除")
+        $findings.Add("$($orphanBranches.Count) 个无开放 PR 挂靠的分支（$($orphanBranches -join ', ')）——合并态见上一条；本条多为「已关闭未合并」的载体（自动回收不覆盖，#697），逐条核对关联 PR 状态：已被取代/方案弃用即删除，仍待办则补 PR")
     }
 
     # B9: 语言规范——issue/PR 标题必须中文（conventions.md 语言规范；#38 英文标题教训）

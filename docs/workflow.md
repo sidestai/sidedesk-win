@@ -195,7 +195,7 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 | `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + GitHub 使用规范节） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
-| `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper） | 本文档（测试环） |
+| `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture） | 本文档（测试环） |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
 | `Framework/RuntimeConfig`（运行时配置：端口等，环境变量>文件>默认） | `docs/decisions/0005-runtime-config.md` |
 | `Services/OnboardingService`（首次使用引导多步通知） | 本文档 + `docs/registry.json` 条目 |
@@ -389,8 +389,10 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 复述就是第二份拷贝，会随脚本增删检查项而漂移（#702 实测漂过 6 组，#683 同病）。要按编号定位检查项，
 以脚本注释为准；文档只回答「查什么、阈值多少」。此约定由 `tools/check-rules.ps1` 的判据钉住。
 
-⚠️ 生效前提：审计与回收工作流的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
-需手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
+⚠️ 生效前提：scheduled workflow 只在**默认分支**生效——dev 未合并进 main 期间 cron 不跑
+（#697 实测：该阶段审计 0 次自动运行，分支生命周期检查从未点名过 closed-unmerged 的孤儿分支）。补救两条路：
+audit.yml 已加 `push: branches: [dev]` 触发（dev 每次合并推进即补跑一次，#697 起）；dev 长期
+不晋升时仍可手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
 
 ## 绿灯即回收：PR 失败 run 的即时回收（#574）
@@ -513,13 +515,18 @@ open 时留言（写明 PR 与合并提交）并关闭。
 ### 回收规则（同一件事的另一半：分支与工作树）
 
 - **分支**：合并即删（远端 `git push origin --delete` + 本地 `git branch -d`）。已合并分支
-  删除零风险——commit 已在 dev。
+  删除零风险——commit 已在 dev。合并路径现有三重自动删除（仓库 `delete_branch_on_merge` 已开、
+  reclaim.yml 的 auto-merge 带 `--delete-branch`、人工合并同款命令）；仍出现已合并未删说明
+  存在绕过自动回收的路径，审计会点名。
+- **「已关闭未合并」PR 的分支**（堆叠载体完成使命 / 方案弃用）：上述三重都管不到（#697）。
+  审计的分支生命周期检查以「无开放 PR 挂靠」列出；逐条核对关联 PR 与 issue 状态——已被取代或方案弃用即删，
+  仍待办则补 PR 挂靠。判据是**PR 状态 + 内容是否经他路落地**，不是"本地是否已合并"。
 - **工作树**：`git worktree list` 里指向已合并分支的用 `git worktree remove` 移除（先
   `git worktree prune` 清登记）；删目录前先确认里面没有未提交内容。
 - **Actions 资源**：`.github/workflows/prune.yml` 每周一回收缓存、运行历史、artifact
   三类。此前只回收前两类，artifact 无人回收——2026-10-07 盘点时积压 3.64 GB（额度 500 MB），
   并撞上账号计费拦截（#372）。改任何 `retention-days` 或 `upload-artifact` 都要回到本表登记。
-- **孤儿分支**（无 PR 挂靠）：审计的分支生命周期检查列出，确认为废弃后再删。
+- **孤儿分支**（无任何 PR 记录）：同分支生命周期检查口径，确认为废弃后再删。
 - **例外 `origin/public` 暂不删**：它是已回收的 `repo-to-public.yml`（0 次运行，#418 删除）的
   镜像目标分支，承载历史开源快照；去留归 owner 决定。
 
@@ -824,7 +831,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 - **从叠加链上新开独立议题的分支时，禁止从链顶切**——会继承整条链的 fixes 历史导致正文误报；应 `git rebase --onto origin/dev <链顶commit> <新分支>` 摘到 dev 基线上（实例：#34 曾因此红灯后改基修复）。
 
 **分支生命周期（队列深度控制）**：
-- 分支的终点是合并后删除。owner 侧最省事：仓库 Settings → General → Pull Requests 勾选 **Automatically delete head branches**（admin 待办）。
+- 分支的终点是合并后删除。仓库已勾选 **Automatically delete head branches**（2026-10-15 核实 `delete_branch_on_merge=true`，该项 owner 待办已办结）——合并即自动删远端 head 分支，无需手工；已关闭未合并的分支不在此机制覆盖范围，见「回收规则」节。
 - **队列深度阈值**：开放未合并 PR ≥ **8** 时，后续同域工作不再新开分支/PR，改为向最近的同主题 PR **追加 commit**（正文同步更新）——分支数与审查队列一起受控。
 - 叠加链例外：依赖性叠加（下游依赖上游代码）不受阈值限制，但每层 PR 正文必须提及下层 commit 历史里的全部 `fixes #N`。
 - 本地卫生：远端分支删除后随手 `git branch -D` 本地副本；已合并分支删除零风险（commit 已在 dev）。
@@ -844,7 +851,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 |---|---|---|
 | issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：必需小节齐 + 有实质内容 + 模板自带验收标准，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建即归类**（当期批次或待排期池，见「里程碑使用规范」）+ **打一个类型标签 + 恰好一个优先级标签**（「标签使用规范」）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规） | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` || 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
-| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 数据隔离+`--test-with-bars` 窗口级，见 ADR-0004）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
+| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 数据隔离+`--test-with-bars` 窗口级，见 ADR-0004）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/LogTail+E2eSession+FailureCapture（日志等待通道·真进程统一会话·失败取证落盘，见 docs/observability.md「测试观测通道」））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 close-issues.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，PR 正文结构检查判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
