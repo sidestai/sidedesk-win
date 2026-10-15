@@ -316,7 +316,9 @@ Mechanism notes:
 | B18 | PR body structure: a non-Draft PR missing a template section (linked issue / change note / self-check list) | immediate |
 | B20 | incomplete PR classification: type not exactly one / priority not exactly one / no milestone (symmetric with B1/B15 on the issue side, #612); **includes Drafts** — a draft does not exempt classification | immediate |
 
-⚠️ Precondition: audit.yml's cron only runs on the **default branch** — while dev hasn't been merged into main, the weekly audit doesn't run;
+⚠️ Precondition: scheduled workflows only run on the **default branch** — while dev hasn't been merged into main, the cron doesn't fire
+(measured in #697: zero automatic audit runs during that phase; B8 never flagged the closed-unmerged orphan branches). Two remedies:
+audit.yml now also triggers on `push: branches: [dev]` (every merge into dev runs one audit, since #697); and while dev stays unpromoted you can still
 trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
 The audit tool itself must be injection-tested (two past silent failures: a wrong gh field name; inverted jq parentheses swallowing stderr).
 
@@ -451,9 +453,10 @@ when dev lingers without promotion to main (users don't get the fix). That measu
 
 ### Recycling rules (the other half of the same thing: branches & worktrees)
 
-- **Branches**: delete on merge (remote `git push origin --delete` + local `git branch -d`). Deleting merged branches is zero-risk — the commits are already in dev.
+- **Branches**: delete on merge (remote `git push origin --delete` + local `git branch -d`). Deleting merged branches is zero-risk — the commits are already in dev. The merge path now has three automatic deletions (repo `delete_branch_on_merge` is on, reclaim.yml's auto-merge passes `--delete-branch`, manual merges use the same command); if merged-but-not-deleted branches still appear, something bypassed auto-deletion and the audit will name them.
+- **Branches of "closed but unmerged" PRs** (stacked carrier served its purpose / approach abandoned): none of the three above cover these (#697). Audit B8 lists them as "no open PR attached"; verify each branch's PR and issue state one by one — superseded or abandoned means delete, still pending means re-attach a PR. The criterion is **PR state + whether the content landed elsewhere**, not "is it merged locally".
 - **Worktrees**: entries in `git worktree list` pointing at merged branches get `git worktree remove` (prune registrations first); confirm no uncommitted content before deleting the directory.
-- **Orphan branches** (no PR attached): listed by audit B8; delete only after confirming abandonment.
+- **Orphan branches** (no PR records at all): same B8 treatment; delete only after confirming abandonment.
 - **Exception — `origin/public` is kept for now**: it was the mirror target of the now-recycled `repo-to-public.yml` (0 runs, deleted in #418) and holds a historical open-source snapshot; disposal is the owner's call (see the workflow lifecycle section).
 
 ### Audit backstop
@@ -805,7 +808,7 @@ clarity, not as a pretend gate.
 - **When branching a new independent topic off a stack, never cut from the stack top** — it inherits the whole chain's fixes history and corrupts the body; instead `git rebase --onto origin/dev <stack-top-commit> <new-branch>` to transplant onto the dev baseline (example: #34 fixed its base after a red light from exactly this).
 
 **Branch lifecycle (queue-depth control)**:
-- A branch's end state is delete-after-merge. Cheapest for the owner: repo Settings → General → Pull Requests, enable **Automatically delete head branches** (admin TODO).
+- A branch's end state is delete-after-merge. The repo already has **Automatically delete head branches** enabled (verified 2026-10-15, `delete_branch_on_merge=true` — that owner TODO is done): merging auto-deletes the remote head branch, no manual step; branches of closed-but-unmerged PRs are outside this mechanism's coverage, see the recycling-rules section.
 - **Queue-depth threshold**: with ≥ **8** open unmerged PRs, further same-domain work stops opening new branches/PRs and instead **appends commits** to the nearest same-topic PR (body updated accordingly) — branch count and review queue are controlled together.
 - Stack-chain exception: dependency stacking (downstream needs upstream code) is exempt from the threshold, but every layer's PR body must mention all `fixes #N` in the lower layers' commit history.
 - Local hygiene: after the remote branch is deleted, `git branch -D` the local copy; deleting merged branches is zero-risk.
