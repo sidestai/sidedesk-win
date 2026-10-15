@@ -385,8 +385,10 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 | B18 | PR 正文结构：非 Draft PR 缺模板节（关联 issue / 变更说明 / 自查清单） | 即时 |
 | B20 | PR 分类完整：类型非一个 / 优先级非一个 / 无里程碑归属（与 issue 侧 B1/B15 对称，#612）；**含 Draft**——草稿不豁免分类 | 即时 |
 
-⚠️ 生效前提：审计与回收工作流的 cron 只在**默认分支**生效——dev 未合并进 main 期间每周审计不跑，
-需手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
+⚠️ 生效前提：scheduled workflow 只在**默认分支**生效——dev 未合并进 main 期间 cron 不跑
+（#697 实测：该阶段审计 0 次自动运行，B8 从未点名过 closed-unmerged 的孤儿分支）。补救两条路：
+audit.yml 已加 `push: branches: [dev]` 触发（dev 每次合并推进即补跑一次，#697 起）；dev 长期
+不晋升时仍可手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
 
 ## 绿灯即回收：PR 失败 run 的即时回收（#574）
@@ -509,13 +511,18 @@ open 时留言（写明 PR 与合并提交）并关闭。
 ### 回收规则（同一件事的另一半：分支与工作树）
 
 - **分支**：合并即删（远端 `git push origin --delete` + 本地 `git branch -d`）。已合并分支
-  删除零风险——commit 已在 dev。
+  删除零风险——commit 已在 dev。合并路径现有三重自动删除（仓库 `delete_branch_on_merge` 已开、
+  reclaim.yml 的 auto-merge 带 `--delete-branch`、人工合并同款命令）；仍出现已合并未删说明
+  存在绕过自动回收的路径，审计会点名。
+- **「已关闭未合并」PR 的分支**（堆叠载体完成使命 / 方案弃用）：上述三重都管不到（#697）。
+  审计 B8 以「无开放 PR 挂靠」列出；逐条核对关联 PR 与 issue 状态——已被取代或方案弃用即删，
+  仍待办则补 PR 挂靠。判据是**PR 状态 + 内容是否经他路落地**，不是"本地是否已合并"。
 - **工作树**：`git worktree list` 里指向已合并分支的用 `git worktree remove` 移除（先
   `git worktree prune` 清登记）；删目录前先确认里面没有未提交内容。
 - **Actions 资源**：`.github/workflows/prune.yml` 每周一回收缓存、运行历史、artifact
   三类。此前只回收前两类，artifact 无人回收——2026-10-07 盘点时积压 3.64 GB（额度 500 MB），
   并撞上账号计费拦截（#372）。改任何 `retention-days` 或 `upload-artifact` 都要回到本表登记。
-- **孤儿分支**（无 PR 挂靠）：审计 B8 列出，确认为废弃后再删。
+- **孤儿分支**（无任何 PR 记录）：同 B8 口径，确认为废弃后再删。
 - **例外 `origin/public` 暂不删**：它是已回收的 `repo-to-public.yml`（0 次运行，#418 删除）的
   镜像目标分支，承载历史开源快照；去留归 owner 决定。
 
@@ -821,7 +828,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 - **从叠加链上新开独立议题的分支时，禁止从链顶切**——会继承整条链的 fixes 历史导致正文误报；应 `git rebase --onto origin/dev <链顶commit> <新分支>` 摘到 dev 基线上（实例：#34 曾因此红灯后改基修复）。
 
 **分支生命周期（队列深度控制）**：
-- 分支的终点是合并后删除。owner 侧最省事：仓库 Settings → General → Pull Requests 勾选 **Automatically delete head branches**（admin 待办）。
+- 分支的终点是合并后删除。仓库已勾选 **Automatically delete head branches**（2026-10-15 核实 `delete_branch_on_merge=true`，该项 owner 待办已办结）——合并即自动删远端 head 分支，无需手工；已关闭未合并的分支不在此机制覆盖范围，见「回收规则」节。
 - **队列深度阈值**：开放未合并 PR ≥ **8** 时，后续同域工作不再新开分支/PR，改为向最近的同主题 PR **追加 commit**（正文同步更新）——分支数与审查队列一起受控。
 - 叠加链例外：依赖性叠加（下游依赖上游代码）不受阈值限制，但每层 PR 正文必须提及下层 commit 历史里的全部 `fixes #N`。
 - 本地卫生：远端分支删除后随手 `git branch -D` 本地副本；已合并分支删除零风险（commit 已在 dev）。
