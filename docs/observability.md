@@ -42,6 +42,26 @@ Framework.RuntimeLog.Debug($"[LegacyTag] ...");                   // 单参（�
 - 启动耗时：`app.log` 首行 `boot done in {N}ms (first bar shown)`
 - 插件加载：`[PluginLoader] loaded N plugins in Xms` + 每插件耗时
 
+## 测试观测通道（TestKit）
+
+E2E 与进程内测试对日志的三件消费基建（`tests/SideDesk.TestKit`，不改动 RuntimeLog 本体）：
+
+| 件 | 能力 | 用法要点 |
+|---|---|---|
+| **LogTail** | 日志增量通道：锚点 `Mark()` / 增量 `Since(mark)` / 等待 `WaitForLine` / `WaitForEntry(category, contains)` | 等日志里程碑代替裸 sleep；跨进程读 `%TEMP%\SideDesk-test\Logs\app.log`（test-mode DirOverride 落点），`FileShare.ReadWrite` 打开，未写完的半行自动丢弃 |
+| **E2eSession** | 真进程统一会话：ProcessHost + LogTail + 取证 三合一，`await using` 自动清理 | `await using var s = await E2eSession.StartAsync(nameof(用例));`；`s.Logs` / `s.Http` / `s.Capture()` |
+| **FailureCapture** | 失败取证落盘：app.log 尾 300 行 + crash.log 全文 + WindowProbe 窗口 Z 序快照 | 落 `%TEMP%\sidedesk-testkit\artifacts-<用例名>-<时间戳>\`（**不放 SideDesk-test 内**：test-mode 启动即清该目录，取证活不过下一个用例）；单步采集失败不盖掉用例本体异常 |
+
+标准失败取证模式：
+
+```csharp
+await using var s = await E2eSession.StartAsync(nameof(我的用例));
+try { /* 驱动与断言 */ }
+catch (Exception ex) { s.Capture(ex.Message); throw; }
+```
+
+验收用例：`tests/SideDesk.Tests/LogTailTests.cs`（文件层）+ `tests/SideDesk.IntegrationTests/E2eInfraTests.cs`（真进程链）。
+
 ## 已知边界（跟踪于 GitHub Issues，异步操作）
 
 - 60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）
