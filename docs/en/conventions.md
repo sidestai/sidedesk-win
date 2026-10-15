@@ -68,7 +68,7 @@ The repo's baseline blobs for C# / dictionary JSON etc. are **CRLF**, while the 
 
 **Not required to be Chinese** (technical identifiers, where English is the convention): branch names, code identifiers (class/method/variable), file names, log messages (RuntimeLog output; a mixed state is acceptable—logs face diagnostics, not collaboration review).
 
-Audit enforcement: audit-flywheel.ps1 B7 detects recent issue/PR titles that are not Chinese (including auto-generated content) and lists them in the [AUDIT] report when found. AI collaborators note: default output is often English; self-check before generating any of the above content.
+Audit enforcement: audit-flywheel.ps1 B9 detects recent issue/PR titles that are not Chinese (including auto-generated content) and lists them in the [AUDIT] report when found. AI collaborators note: default output is often English; self-check before generating any of the above content.
 
 ## AI collaboration disclosure (established 2026-10-09)
 
