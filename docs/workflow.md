@@ -305,7 +305,7 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 
 | 步骤 | 命令 |
 |---|---|
-| ① 部署/更新服务（guest 内，管理员） | `tools/provision-e2e-service.ps1` |
+| ① 部署/更新服务（guest 内，管理员） | `tools/provision-e2e-service.ps1`（一并装 .NET SDK 与 Node——`e2e-named` 档的 DeskPet 皮肤表用例需 node 真执行包内脚本，缺则假红） |
 | ② 触发（宿主侧，开隧道 + REST） | `pwsh tools/invoke-e2e-service.ps1 -Suite RequiresWindows` |
 | ③ 取回结果与取证 | 服务返回 JSON（计数 + 失败明细 + TRX/日志路径）；`GET /jobs/{id}` 补取 |
 

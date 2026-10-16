@@ -253,7 +253,7 @@ processes / wipe each other's data (the four interference classes recorded in #7
 
 | Step | Command |
 |---|---|
-| ① Deploy/update the service (in-guest, admin) | `tools/provision-e2e-service.ps1` |
+| ① Deploy/update the service (in-guest, admin) | `tools/provision-e2e-service.ps1` (also installs the .NET SDK and Node — the `e2e-named` tier's DeskPet skin-table cases need node to really execute the in-package script; without it they fail falsely) |
 | ② Trigger (host side, tunnel + REST) | `pwsh tools/invoke-e2e-service.ps1 -Suite RequiresWindows` |
 | ③ Retrieve results and forensics | The service returns JSON (counts + failure details + TRX/log paths); `GET /jobs/{id}` for late retrieval |
 
