@@ -2072,6 +2072,11 @@
       "name": "ADR-0033",
       "file": "docs/decisions/0033-instance-lifecycle-contract.md",
       "summary": "实例生命周期契约（#532）：渲染恢复自重启以 --render-recovery-pid 握手，新实例先等旧实例自行退出（保留其退出码 0）再判残留——修掉启动期无条件 Process.Kill() 造成的 0xffffffff 退出码；环回保护改双层窗口（突发 60s/3 次 + 绝对 600s/6 次），使任意失败间隔的重启链都收敛；标记格式升级为 windowStart|windowCount|lastUnix|burstCount 并兼容旧两段格式；等待与重启判定外置为可测纯函数 RenderRecoveryPolicy / StaleInstancePolicy"
+    },
+    {
+      "name": "ADR-0035",
+      "file": "docs/decisions/0035-ui-dispatch-dead-dispatcher.md",
+      "summary": "UI 线程投递的死调度器兜底与单一入口（#740）：Application.Current 非 null ≠ 其 Dispatcher 可执行——宿主线程退出后 BeginInvoke 不抛却永不执行（静默吞回调）；判据用 Dispatcher.Thread.IsAlive（非 HasShutdownStarted，后者 Join 后仍 false），不活则退化为同步执行；投递一律经 Framework/UiDispatch，禁止直写 Dispatcher.BeginInvoke；GlobalHotkeyService.FireOnUI 收口到 UiDispatch.Post。修掉集成档顺序相关失败（单独绿混跑红）"
     }
   ],
   "resources": {
