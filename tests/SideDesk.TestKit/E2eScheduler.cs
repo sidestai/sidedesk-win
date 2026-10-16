@@ -70,7 +70,8 @@ public sealed class E2eLease : IDisposable
 /// 查不到进程按已死处理，但其他异常（权限等）保守按存活处理，不抢活锁。</para>
 ///
 /// <para><b>锁目录</b>：默认 %TEMP%\sidedesk-e2e\；环境变量 SIDESK_E2E_LOCK_DIR 可覆盖——
-/// 多 Wine 前缀并存时由 tools/run-e2e.ps1 统一指到同一 Linux 路径，跨前缀共享排队。</para>
+/// 多 Wine 前缀并存时由调用方统一指到同一 Linux 路径，跨前缀共享排队
+/// （#744 起 E2E 经服务跑，本类仍在测试进程内领锁）。</para>
 /// </summary>
 public static class E2eScheduler
 {

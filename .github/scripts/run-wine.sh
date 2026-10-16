@@ -146,7 +146,7 @@ fi
 #
 # ⚠️ 多会话并发（#707）：`wineserver -k` 会把**本前缀里别的会话正在跑的测试**连同
 # wineserver 一起打死（实测：两个 AI 会话共用 .wine-ci 前缀时互相打断）。多会话统一入口
-# tools/run-e2e.ps1 传 CI_WINE_SKIP_KILL=1 跳过本段（残留清理交给 E2eScheduler 归属化清扫
+# E2E 服务触发的作业若并发跑，也传 CI_WINE_SKIP_KILL=1 跳过本段（残留清理交给 E2eScheduler 归属化清扫
 # 与 ProcessReaper）；CI 作业独占 runner，保持默认清杀不变。
 if [ "${CI_WINE_SKIP_KILL:-0}" != "1" ]; then
   wineserver_bin="$(dirname "$WINE")/wineserver"
