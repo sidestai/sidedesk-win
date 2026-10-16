@@ -141,10 +141,28 @@ public sealed class ModuleUiRuntime : IDisposable
             try { await EnsureStartedAsync().ConfigureAwait(false); }
             catch { return; }   // 静默: 拉起失败的原因已进日志（EnsureStartedAsync 抛出的边界失败随调用点留痕）
         }
+        try { await InvokeWithResultAsync(action, value).ConfigureAwait(false); }
+        catch (ModuleSidecarException) { return; }   // 静默: 边界失败经 Exited/超时路径显形，此层保持面向 UI 卡片的静默口径
+    }
+
+    /// <summary>
+    /// 下发动作并取回**终态回复**（模块未就绪即尝试拉起）。边界失败抛
+    /// <see cref="ModuleSidecarException"/>（与 <see cref="InvokeAsync"/> 的静默口径不同——
+    /// 调用桥 #742 需要明确终态，不能把「进程死了」当成「没回话」）。
+    /// </summary>
+    /// <returns>模块终态回复（业务失败经 <see cref="ModuleReply.IsError"/> 呈现，不抛）。无值动作传 null。</returns>
+    public async Task<ModuleReply?> InvokeWithResultAsync(string action, string? value = null)
+    {
+        if (_disposed) return null;
         var host = _host;
-        if (host == null) return;
-        try { await host.InvokeAsync(action, value == null ? null : new { value }).ConfigureAwait(false); }
-        catch (ModuleSidecarException) { return; }   // 静默: 边界失败经 Exited/超时路径显形，不重复留痕也不抛给 UI
+        if (host == null)
+        {
+            try { await EnsureStartedAsync().ConfigureAwait(false); }
+            catch { return null; }   // 静默: 拉起失败的原因已进日志，返回 null 让调用桥走引导
+            host = _host;
+            if (host == null) return null;
+        }
+        return await host.InvokeAsync(action, value == null ? null : new { value }).ConfigureAwait(false);
     }
 
     /// <summary>声明帧（后台线程）：换掉最新声明并通知。</summary>

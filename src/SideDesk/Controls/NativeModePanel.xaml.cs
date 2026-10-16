@@ -23,6 +23,7 @@ using System.Runtime.InteropServices;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Services.Plugins;
+using SideDesk.Services.Modules;
 using SideDesk.UI.Yaml;
 using SideDesk.UI.Yaml.Cards;
 using SideDesk.UI.Yaml.Nodes;
@@ -5207,6 +5208,12 @@ namespace SideDesk.Controls
         {
             var app = (App)Application.Current;
             var mode = app.AppSettings.AIChatMode ?? "auto";
+
+            // 模块模式接管（#742）：AI 助手模式值写成 module::<id>::<method> 时，
+            // 点击经模块外部调用桥处理（模块没装则引导 + 回落内置逻辑）
+            if (Services.Modules.ModuleAiChatEntry.TryTakeOver(mode))
+                return;
+
             bool loggedIn = !string.IsNullOrEmpty(app.AppSettings.AccountToken);
             // 默认网页版（未登录/未注册也直接打开）；auto：已登录用网页版，未登录用本地化；也可手动强制指定本地化（保护隐私）
             bool useWeb = mode == "web" || (mode == "auto" && loggedIn);

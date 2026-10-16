@@ -831,6 +831,24 @@
       "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
     },
     {
+      "name": "ModuleInvocationRouter",
+      "file": "src/SideDesk/Services/Modules/ModuleInvocationRouter.cs",
+      "summary": "模块外部调用桥（#742）：把外部词法 module::<id>::<method> 归一化为模块方法调用，调用前做只读四态检查（未装/产物缺失/进程起不来/模块业务错误），未装引导出口经进程级静态回调接线；ListInvocable 供外部入口列候选。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "ModuleInvocationHostCommand",
+      "file": "src/SideDesk/Services/Modules/ModuleInvocationHostCommand.cs",
+      "summary": "把模块外部调用桥挂上统一命令总线的宿主入口（#742）：注册 host.module-invoke，参数 {invocation, value?}，四态结果原样透出（ok/not_installed/artifact_missing/spawn_failed/module_error），让 sd.exe invoke 与 127.0.0.1:19193 现成外部面今天就能调 module::vcode::open。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "ModuleAiChatEntry",
+      "file": "src/SideDesk/Services/Modules/ModuleAiChatEntry.cs",
+      "summary": "「AI 助手按钮的模块接管」落点（#742/#743）：把按钮的模式值与模块外部调用桥接起来，解决 Settings.cs 那句悬空承诺（IAiAssistantModeProvider 从未存在）；模式值直接写成 module::<id>::<method>，未装时引导 + 回落内置逻辑，ListModes 列出可调候选。",
+      "docRef": "docs/plugins.md"
+    },
+    {
       "name": "CapabilityRegistry",
       "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
       "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",

@@ -128,6 +128,13 @@ public static class AppBootstrap
         AppContainer.Register(commandBusHttp);
         commandBusHttp.Start(Framework.RuntimeConfig.GetInt("bus.port", Framework.RuntimeConfig.BusPortDefault));
 
+        // ModuleInvocationRouter：模块外部调用桥（#742）—— 外部词法 module::<id>::<method> 的唯一映射处。
+        // 无状态（每实例只持回调出口），注册实例；宿主命令 host.module-invoke 与 AI 按钮接管共用同一份。
+        var moduleRouter = new Services.Modules.ModuleInvocationRouter();
+        AppContainer.Register(moduleRouter);
+        Services.Modules.ModuleInvocationHostCommand.Register(
+            AppContainer.Resolve<Services.Commands.CommandBus>(), moduleRouter);
+
         WireUiCallbacks();
     }
 
@@ -201,5 +208,18 @@ public static class AppBootstrap
             Controls.NativeModePanel.Instance?.ShowMarketTemplateDialog(tpl);
         DataTemplateMarketBridge.AddDataTemplateFromMarket = tpl =>
             Controls.NativeModePanel.Instance?.AddDataTemplateFromMarket(tpl);
+
+        // ---- ModuleInvocationRouter 进程级 UI 出口（#742）----
+        // 未装/产物缺失/起不来时的引导与提示，收口在组合根一处接线（实例属性优先，回落静态——
+        // 入口不止一处：宿主按钮、命令总线 host.module-invoke、将来的自定义 scheme）。
+        ModuleInvocationRouter.ShowInstallGuideGlobal = moduleId =>
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                // 未装 → 切到设置页「模块」区（第三方模块的安装/市场落点）
+                foreach (Window w in Application.Current.Windows)
+                    if (w is SettingsWindow sw) { sw.NavigateToPage("modules"); sw.Activate(); break; }
+            });
+        ModuleInvocationRouter.ShowNoticeGlobal = (message, title) =>
+            ThemedMessageBox.Show(Application.Current?.MainWindow, message, title);
     }
 }

@@ -259,6 +259,31 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 不静默回退。绑定槽 `{path}` 的数据来自模块的 `state` 事件投影（UI 通道传声明，不传每帧数据）。
 服务层只透传声明文本，校验与渲染都在 UI 层（方向门禁）。
 
+### 模块外部调用桥（ADR-0031 §6 / #742）
+
+除了卡片动作，外部调用方（宿主按钮、`sd.exe invoke`、127.0.0.1:19193 的 HTTP 端点）还可以用
+**外部词法** `module::<moduleId>::<method>` 直接调模块自己的方法——经
+`ModuleInvocationRouter`（`Services/Modules/`）唯一归一化为模块方法调用，与卡片动作走同一条链路。
+
+调用前做一次**只读三态检查**给出四态终态，调用点据此引导：
+
+| 终态 | 时机 | 引导 |
+|---|---|---|
+| `not_installed` | 清单不在模块目录 | 插件页第三方模块区 |
+| `artifact_missing` | 清单在但 `entry` 产物不在 | 提示重装 |
+| `spawn_failed` | 进程起不来 / 握手失败 | 提示并按原因重试 |
+| `module_error` | 模块回了业务错误 | 原样展示码与文案 |
+
+「未授权」不是这四个之一——ADR-0019 授权的是能力族，不是能不能被调；未授权在模块真去要能力时
+由 `ModuleApiBus` 回 2002。
+
+宿主侧暴露命令 `host.module-invoke`（`sd.exe invoke host.module-invoke` 或 HTTP POST 到总线端点），
+参数 "{ "invocation": "module::vcode::open", "value": "..." }"。
+
+**AI 助手按钮接管**：把设置里的 AI 助手模式值直接写成外部词法（如 `module::vcode::open`），
+宿主侧栏「问 AI」按钮就会改走模块外部调用桥（`ModuleAiChatEntry`），模块没装则引导 + 回落内置逻辑
+——不必实现任何接口，装上了就能被点名（#742）。
+
 ### 交付与联调（模块作者按这份清单自测）
 
 **打包形状**：zip 根（或单层子目录）放 `module.json` 与 `entry` 指向的可执行文件——两个文件就够，
