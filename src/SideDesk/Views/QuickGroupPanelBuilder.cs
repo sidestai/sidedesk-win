@@ -120,6 +120,9 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0), FontSize = UiTokens.Font("tiny", 10), Padding = new Thickness(0)
         };
+        // #694 同族：BorderThickness=0 的按钮走默认模板时，主题部件退化环境（Wine 兜底矩形/高对比）会画出边框——
+        // 挂自绘 IconButton 模板（零主题部件），行为可预期（同 ModuleControl._menuBtn / 分组 arrowBtn 的修法）
+        toggleBtn.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
         UiTokens.SetBrush(toggleBtn, Button.ForegroundProperty, "text.muted");
         DockPanel.SetDock(toggleBtn, Dock.Right);
         titleBar.Children.Add(toggleBtn);
@@ -352,6 +355,8 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand
         };
+        // #694 同族：同 toggleBtn，挂自绘模板防主题部件兜底画框（accent 背景经 TemplateBinding 保留）
+        triggerBtn.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
         UiTokens.SetBrush(triggerBtn, Button.BackgroundProperty, "accent");
 
         var itemPopup = new Popup
