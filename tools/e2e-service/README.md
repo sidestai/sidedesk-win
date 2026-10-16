@@ -1,0 +1,64 @@
+# E2E 测试服务（E2eTestService）
+
+把 `tests/SideDesk.IntegrationTests` 的集成档封装成一个**环回 HTTP 服务**，部署到
+docker Windows 阶梯③节点（`windows-ci`，dockur/windows）后，由宿主 / CI 远程触发并把
+结构化结果与取证取回（issue #739）。
+
+## 为什么存在
+
+集成档有 6 条 `RequiresWindows` 用例（AppBar 全屏让位 / LL 钩子修饰键 / 便签预览），
+Wine 近似不了（#635 的三级阶梯把它们判给阶梯③）。但阶梯③此前**零触发入口、零取证出口**——
+本服务补上这两端：一条 HTTP 就能在真 Windows 上跑套件，结果以 JSON + TRX + 原始日志落盘。
+
+## 端点
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/health` | 服务与仓库就绪状态（dotnet 版本、仓库根、配置） |
+| POST | `/run` | 入队并**同步等到终态**，返回作业快照；body 可省 |
+| GET | `/jobs` | 全部作业（入队升序） |
+| GET | `/jobs/{id}` | 单个作业快照 |
+| POST | `/jobs/{id}/cancel` | 请求取消（kill 进程树） |
+
+`POST /run` body（JSON，字段皆可选）：
+
+```json
+{ "suite": "RequiresWindows", "filter": "", "noBuild": false, "configuration": "Debug" }
+```
+
+`suite` 取值：`All`（默认，Category=Integration 含 RequiresWindows）、`Service`、`Desktop`、
+`RequiresWindows`。`filter` 追加 `&` 连接的 vstest 过滤片段。
+
+示例：
+
+```bash
+curl http://127.0.0.1:19295/health
+curl -X POST http://127.0.0.1:19295/run -H 'Content-Type: application/json' \
+     -d '{"suite":"RequiresWindows"}' | jq .
+curl http://127.0.0.1:19295/jobs | jq '.[].status'
+```
+
+## 运行
+
+```powershell
+# 本机（Windows）直接跑
+dotnet run -p tools/e2e-service -c Debug -- --port 19295 --repo <仓库根> --dotnet dotnet.exe
+
+# guest 侧供给（装 SDK/发布/注册计划任务）见 tools/provision-e2e-service.ps1
+```
+
+参数：`--port`（默认 19295）、`--repo`（默认从当前目录向上找 `SideDesk.slnx`）、
+`--work-dir`（默认 `<repo>/artifacts/e2e-service`）、`--dotnet`（默认 `dotnet`）、
+`--configuration`（默认 `Debug`）。
+
+## 设计要点
+
+- **串行单车道**：同一时刻只跑一个套件。桌面独占用例（`Resource=Desktop`）全机独占，
+  并发即互踩（与 TestKit `E2eScheduler` / #707 同语义）。
+- **TRX 为主判据、控制台汇总为兜底**：汇总行随 locale 变（中文「失败:」/英文「Failed:」），
+  按它写死解析会在换语言时静默失准；TRX 结构化且语言无关。TRX 缺失（构建失败）时回退，
+  但不会因此判绿。
+- **取消 kill 进程树**：`dotnet → vstest → testhost → 被测 SideDesk` 一并回收，防残留。
+- **只绑回环**：本服务能以 `dotnet test` 身份执行任意过滤，绝不能暴露到网络面。
+- **不参与主构建**：独立工具工程，不进 `SideDesk.slnx`（先例 `tools/ui-render-harness`），
+  CI 构建解决方案时不带它。

@@ -1,0 +1,222 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text;
+
+namespace SideDesk.E2eService;
+
+/// <summary>创建作业的入参（来自 <c>POST /run</c>）。</summary>
+public sealed record E2eRunRequest(string? Suite, string? Filter, bool? NoBuild, string? Configuration);
+
+/// <summary>
+/// 作业队列与执行器：**串行单车道**——同一时刻只跑一个 <c>dotnet test</c>。
+///
+/// <para><b>为什么必须串行</b>：集成档含桌面独占用例（<c>Resource=Desktop</c>：AppBar 注册 / Z 序 /
+/// 全局钩子 / 全屏让位），桌面资源全机独占；并发跑会互踩（与 TestKit 的
+/// <c>E2eScheduler</c>/#707 同语义）。阶梯③节点是单机兜底档，串行也符合「一个接一个」的使用方式。
+/// 服务层不做队列上限——排队的作业是显式请求，靠 <c>GET /jobs</c> 可见。</para>
+///
+/// <para><b>取消</b>：终止整个进程树（dotnet → vstest → testhost → 被测 SideDesk 及其子进程），
+/// 避免残留 — testhost 被 kill 时 Reaper 作业兜底，但进程树 kill 是更外层的确定性回收。</para>
+/// </summary>
+public sealed class E2eJobRunner
+{
+    private readonly E2eServiceOptions _options;
+    private readonly ConcurrentDictionary<string, E2eJob> _jobs = new();
+    private readonly SemaphoreSlim _lane = new(1, 1);
+
+    public E2eJobRunner(E2eServiceOptions options) => _options = options;
+
+    /// <summary>全部作业（按入队时间升序）。</summary>
+    public IReadOnlyList<E2eJobView> List()
+        => _jobs.Values.OrderBy(j => j.QueuedUtc).Select(j => j.ToView()).ToList();
+
+    /// <summary>按 id 取作业快照；不存在返回 null。</summary>
+    public E2eJobView? Get(string id) => _jobs.TryGetValue(id, out var j) ? j.ToView() : null;
+
+    /// <summary>请求取消一个作业（排队中或运行中）。</summary>
+    public bool Cancel(string id)
+    {
+        if (!_jobs.TryGetValue(id, out var job)) return false;
+        try { job.Cts.Cancel(); return true; }
+        catch (ObjectDisposedException) { return false; }
+    }
+
+    /// <summary>
+    /// 入队并**同步等待**执行完成（HTTP 请求保持到作业结束）。
+    /// 调用方是 <c>POST /run</c>：为了让远程触发拿到终态结果，这里不返回 202 而是一直等到完成
+    /// （超长套件由客户端 HTTP 超时自行决定；作业本身跑在独立任务里，客户端断开也继续跑完落盘）。
+    /// </summary>
+    public async Task<E2eJobView> RunAsync(E2eRunRequest req, CancellationToken httpAborted)
+    {
+        var suite = NormalizeSuite(req.Suite);
+        var filter = BuildFilter(suite, req.Filter);
+        var noBuild = req.NoBuild ?? false;
+        var configuration = string.IsNullOrWhiteSpace(req.Configuration) ? _options.Configuration : req.Configuration!;
+
+        var id = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6];
+        var jobDir = Path.Combine(_options.WorkDir, id);
+        var project = Path.Combine(_options.RepoRoot, "tests", "SideDesk.IntegrationTests", "SideDesk.IntegrationTests.csproj");
+
+        var args = new List<string> { "test", project, "-c", configuration, "--logger", "trx;LogFileName=results.trx", "--results-directory", jobDir };
+        if (noBuild) args.Add("--no-build");
+        if (!string.IsNullOrEmpty(filter)) { args.Add("--filter"); args.Add(filter); }
+
+        var commandLine = _options.DotNetPath + " " + string.Join(' ', args.Select(QuoteIfNeeded));
+        var job = new E2eJob(id, suite, filter, noBuild, configuration, jobDir, commandLine);
+        _jobs[id] = job;
+
+        // 作业本体跑在独立任务：即便客户端 HTTP 断开（httpAborted 触发），也让它跑完落盘——
+        // 「触发了测试但拿不到结果」比「一直等到结束」更糟（结果落盘后可用 GET /jobs/{id} 补取）。
+        _ = Task.Run(async () =>
+        {
+            await _lane.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (job.Cts.IsCancellationRequested) { job.Finish(E2eJobStatus.Canceled, null, E2eCounters.Empty, null, "排队期间被取消"); return; }
+                job.MarkRunning();
+                await ExecuteAsync(job, args).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                job.Finish(E2eJobStatus.Failed, null, E2eCounters.Empty, null, ex.Message);
+            }
+            finally
+            {
+                _lane.Release();
+            }
+        });
+
+        // 等终态信号；**刻意不观察 httpAborted**——客户端断开时作业继续跑完落盘，
+        // 结果可用 GET /jobs/{id} 补取（参数保留在签名里是为将来可能的「断开即取消」开关）
+        await job.Completion.Task.ConfigureAwait(false);
+        return job.ToView();
+    }
+
+    /// <summary>执行一次 dotnet test，落 stdout/stderr，解析 TRX，写终态。</summary>
+    private async Task ExecuteAsync(E2eJob job, IReadOnlyList<string> args)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = _options.DotNetPath,
+            WorkingDirectory = _options.RepoRoot,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        // 阶梯③是真 Windows：不需要 Wine 变量；显式清掉可能从宿主/runner 继承的代理与 .NET 路径
+        psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        psi.Environment["DOTNET_NOLOGO"] = "1";
+
+        using var proc = new Process { StartInfo = psi };
+        proc.Start();
+
+        var stdoutTask = PumpAsync(proc.StandardOutput, job.StdoutPath);
+        var stderrTask = PumpAsync(proc.StandardError, job.StderrPath);
+
+        var canceled = false;
+        try
+        {
+            await proc.WaitForExitAsync(job.Cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            canceled = true;
+            TryKillTree(proc);
+        }
+
+        await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+
+        var stdout = await ReadAllSafe(job.StdoutPath).ConfigureAwait(false);
+        var trx = FindTrx(job.JobDir);
+        var (counters, failed) = trx != null
+            ? E2eTrxParser.ParseFile(trx)
+            : (E2eCounters.Empty, new List<E2eFailedTest>());
+
+        // TRX 缺失（构建失败 / 未产出）时用控制台汇总兜底——但**不**因此判绿
+        if (trx == null)
+        {
+            var console = E2eTrxParser.ParseConsoleSummary(stdout);
+            if (console is { } c) counters = c;
+        }
+        job.AddFailedTests(failed);
+
+        int? exitCode = canceled ? null : proc.ExitCode;
+        var status = canceled
+            ? E2eJobStatus.Canceled
+            : (exitCode == 0 && counters.Failed == 0 && failed.Count == 0)
+                ? E2eJobStatus.Succeeded
+                : E2eJobStatus.Failed;
+
+        var error = status == E2eJobStatus.Failed && trx == null
+            ? "dotnet test 非零退出且未产出 TRX（多为构建失败，见 stdout.log 尾部）"
+            : null;
+
+        job.Finish(status, exitCode, counters, trx, error);
+    }
+
+    /// <summary>把输出流逐块写入作业日志文件（同时回显到服务控制台作实时诊断）。</summary>
+    private static async Task PumpAsync(StreamReader reader, string path)
+    {
+        await using var writer = new StreamWriter(path, append: false, Encoding.UTF8) { AutoFlush = true };
+        var buffer = new char[8192];
+        int n;
+        while ((n = await reader.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+        {
+            await writer.WriteAsync(buffer.AsMemory(0, n)).ConfigureAwait(false);
+            Console.Out.Write(buffer, 0, n);
+        }
+    }
+
+    private static async Task<string> ReadAllSafe(string path)
+    {
+        try { return await File.ReadAllTextAsync(path).ConfigureAwait(false); }
+        catch { return ""; }
+    }
+
+    /// <summary>找作业目录下的 TRX（dotnet 可能加随机后缀，取最新一份）。</summary>
+    private static string? FindTrx(string jobDir)
+    {
+        try
+        {
+            return Directory.Exists(jobDir)
+                ? Directory.GetFiles(jobDir, "*.trx", SearchOption.AllDirectories)
+                    .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault()
+                : null;
+        }
+        catch { return null; }
+    }
+
+    private static void TryKillTree(Process proc)
+    {
+        try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
+        catch (Exception ex) { Console.Error.WriteLine($"[cancel] kill 进程树失败：{ex.Message}"); }
+    }
+
+    /// <summary>档位 → filter 片段。<c>All</c> 即 CI 集成档同口径（Category=Integration，含 RequiresWindows）。</summary>
+    private static string NormalizeSuite(string? suite) => suite?.Trim().ToLowerInvariant() switch
+    {
+        null or "" or "all" => "All",
+        "service" => "Service",
+        "desktop" => "Desktop",
+        "requireswindows" or "requires-windows" => "RequiresWindows",
+        _ => throw new ArgumentException($"未知 suite：{suite}（可选 All/Service/Desktop/RequiresWindows）"),
+    };
+
+    private static string BuildFilter(string suite, string? extra)
+    {
+        var parts = new List<string> { "Category=Integration" };
+        switch (suite)
+        {
+            case "Service": parts.Add("Resource=Service"); break;
+            case "Desktop": parts.Add("Resource=Desktop"); break;
+            case "RequiresWindows": parts.Add("Category=RequiresWindows"); break;
+        }
+        if (!string.IsNullOrWhiteSpace(extra)) parts.Add(extra!);
+        return string.Join('&', parts);
+    }
+
+    private static string QuoteIfNeeded(string s) => s.Contains(' ') || s.Contains('"') ? $"\"{s}\"" : s;
+}
