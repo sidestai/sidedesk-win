@@ -96,6 +96,25 @@ TestKit's `FailureCapture` into each session directory.
 
 **Remaining routes**: a custom xunit `TestFramework` (requires overriding the chain `TestFramework→Executor→TestAssemblyRunner→TestCollectionRunner→TestClassRunner→TestMethodRunner→TestRunner→TestInvoker`, ~150 lines), or attaching `BeforeAfterTestAttribute` to every test class (~120 edits). **Cost/benefit is doubtful**: the known crash is in a .NET threadpool IO completion callback (`IPEndPoint.Create(SocketAddress)` receiving an illegal size) — **not inside any test body** — so per-test begin/end would most likely just yield "some BEGIN with no END", which `assess-test-run.ps1`'s `run-aborted` plus the summary counts can already infer. The real work is fixing that crash itself.
 
+## UI-thread dispatch: a dead dispatcher silently swallows callbacks (#740)
+
+A non-null `Application.Current` does **not** mean its Dispatcher can still run callbacks. `Application`
+is process-level and bound to the thread that created it; after that thread exits the object is still there,
+but `Dispatcher.Thread.IsAlive == false` and `BeginInvoke` **does not throw yet never executes** the callback
+(measured on Windows 11 / .NET 10).
+
+- **Symptom**: events/callbacks are "sent" but nobody receives them — the call site returns normally and the
+  subscriber never fires; extremely hard to attribute.
+- **Test**: check `Dispatcher.Thread.IsAlive` before posting, **not** `HasShutdownStarted` — the latter stays
+  false after `Thread.Join`/natural exit, so it does not catch this shape.
+- **Single entry point**: `Framework/UiDispatch` (#340) already has this fallback (synchronously executes when
+  not alive). **New code must not write** `Application.Current.Dispatcher.BeginInvoke` directly — that bypasses
+  the fallback; `GlobalHotkeyService.FireOnUI` fell into this hole because it kept its own copy (#740).
+- **Why it is frequent in tests**: a dozen sibling test classes in the integration assembly each call
+  `new SideDesk.App()` on a throwaway STA thread, so which thread owns `Application.Current` **depends on
+  scheduling order** — green alone, red in a mixed run. Regression guard:
+  `tests/SideDesk.Tests/UiDispatchTests.cs`.
+
 ## Known boundaries (tracked in GitHub Issues, async operation)
 
 - 60+ bare SendAsync not routed through HttpLog (no log, no correlation ID)
