@@ -206,12 +206,16 @@ if ($SkipNode) {
     } else {
         Write-Step "  下载 Node $NodeVersion（zip，免安装）..."
         $arch = if ([Environment]::Is64BitOperatingSystem) { 'x64' } else { 'x86' }
-        $nodeZip = Join-Path $env:TEMP "node-v$NodeVersion-$arch.zip"
-        # 先取 latest-v<major>.x 的目录清单拿精确版本号（node 官方 dist 索引）
-        $idx = Invoke-RestMethod -Uri "https://nodejs.org/dist/latest-v$NodeVersion.x/" -UseBasicParsing -TimeoutSec 120
-        $file = ($idx | Where-Object { $_.name -like "node-v$NodeVersion*-$arch.zip" } | Select-Object -First 1).name
-        if (-not $file) { throw "在 latest-v$NodeVersion.x 里找不到 $arch zip" }
-        Invoke-WebRequest -Uri "https://nodejs.org/dist/latest-v$NodeVersion.x/$file" -OutFile $nodeZip -UseBasicParsing -TimeoutSec 600
+        # 版本号从 dist/index.json 取（**JSON**，可直接筛字段）；不要用 /dist/latest-vN.x/ 目录页——
+        # 它返回 HTML，Invoke-RestMethod 只会得到一个字符串，按 .name 筛必然为空（实测踩过）。
+        $index = Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json' -UseBasicParsing -TimeoutSec 120
+        $pick = @($index | Where-Object { $_.version -like "v$NodeVersion.*" -and $_.files -contains "win-$arch-zip" } | Select-Object -First 1)
+        if ($pick.Count -eq 0) { throw "index.json 里找不到 v$NodeVersion.* 的 win-$arch-zip" }
+        $ver = $pick[0].version
+        $file = "node-$ver-win-$arch.zip"
+        $nodeZip = Join-Path $env:TEMP $file
+        Write-Step "  选中 $ver（$file）"
+        Invoke-WebRequest -Uri "https://nodejs.org/dist/$ver/$file" -OutFile $nodeZip -UseBasicParsing -TimeoutSec 600
         $extract = Join-Path $env:TEMP ('node-extract-' + [Guid]::NewGuid().ToString('N'))
         Expand-Archive -Path $nodeZip -DestinationPath $extract -Force
         $inner = (Get-ChildItem $extract -Directory | Select-Object -First 1).FullName
