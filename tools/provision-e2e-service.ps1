@@ -5,7 +5,7 @@
 # 供给链（幂等：重复运行只补缺项）：
 #   1. .NET SDK —— 钉 global.json 的版本（dotnet-install.ps1），装到 -DotNetDir 并写机器级 PATH；
 #      这是阶梯③接单的机器级前置（Wine 档不需要，故此前 guest 没有）。
-#   2. 仓库检出 —— clone / fetch -Ref 到 -RepoRoot（git 已在机器级 PATH，见 tools/provision-win-node.ps1）。
+#   2. 仓库检出 —— git clone（不通则 REST tarball 兜底）到 -RepoRoot。
 #   3. 发布服务 —— dotnet publish tools/e2e-service 到 -ServiceDir。
 #   4. 注册计划任务 —— **绑定交互式登录**（LogonType Interactive）而非 session 0 服务：
 #      RequiresWindows 的桌面档用例（AppBar 注册 / Z 序 / 全局钩子 / 全屏让位）需要真实窗口站，
@@ -13,10 +13,14 @@
 #   5. 启动并自检 —— 等 /health 返回 ready。
 #
 # 用法（从宿主经 SSH 进 guest 后执行，或 CI 的 win-ci 作业直接跑）：
-#   powershell -ExecutionPolicy Bypass -File C:\sidedesk\tools\provision-e2e-service.ps1
+#   powershell -ExecutionPolicy Bypass -File C:\provision-e2e-service.ps1
 #   powershell -ExecutionPolicy Bypass -File ... -Ref feat/739-e2e-test-service
 #   powershell -ExecutionPolicy Bypass -File ... -Status      # 只看状态
 #   powershell -ExecutionPolicy Bypass -File ... -Uninstall   # 停服务 + 注销计划任务
+#
+# 网络现实（2026-10-16 实测于本机 windows-ci）：guest 到 github.com:443 **间歇性**不可达，
+# 而 api.github.com 稳定——故 git 失败会自动转 REST tarball 兜底（同 #631 的降级判定）。
+# 完全离线时用 -Archive 传本地归档。
 #
 # 为什么服务用计划任务而不是 Windows 服务：见第 4 条。为什么不用 sshd 直接起：
 # SSH 会话落在 session 0（sshd 是服务），起出来的服务与测试进程都没有交互桌面。
@@ -28,6 +32,8 @@ param(
     [string]$Token    = '',
     [string]$RepoRoot = 'C:\sidedesk-e2e',
     [string]$Ref      = 'dev',
+    # 本地源码归档（tar.gz/zip）；给了就跳过网络抓取（离线/网络不稳时由宿主传入）
+    [string]$Archive  = '',
     [string]$DotNetDir = 'C:\dotnet',
     [string]$ServiceDir = 'C:\e2e-service',
     [string]$WorkDir  = 'C:\e2e-artifacts',
@@ -47,6 +53,43 @@ $HealthUrl = "http://127.0.0.1:$Port/health"
 function Write-Step([string]$msg) { Write-Host "[e2e-provision] $msg" }
 function Test-Admin {
     ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+# --- 源码落地辅助 -------------------------------------------------------------
+# PS 5.1：原生命令非零退出**不会**被 ErrorActionPreference 打断，故逐处显式查 $LASTEXITCODE。
+
+# 解压源码归档到目标目录。tar.gz / zip 都认（Windows 自带 bsdtar / Expand-Archive）。
+function Expand-SourceArchive([string]$archivePath, [string]$dest) {
+    if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    if ($archivePath.ToLower().EndsWith('.zip')) {
+        Expand-Archive -Path $archivePath -DestinationPath $dest -Force
+    } else {
+        & tar -xzf $archivePath -C $dest
+        if ($LASTEXITCODE -ne 0) { throw "tar 解压失败（exit $LASTEXITCODE）：$archivePath" }
+    }
+    # 归档通常带一层 <repo>-<sha>/ 顶级目录，摊平到 dest
+    $entries = @(Get-ChildItem $dest)
+    if ($entries.Count -eq 1 -and $entries[0].PSIsContainer -and -not (Test-Path (Join-Path $dest 'SideDesk.slnx'))) {
+        $inner = $entries[0].FullName
+        Get-ChildItem $inner -Force | ForEach-Object { Move-Item $_.FullName $dest -Force }
+        Remove-Item $inner -Recurse -Force
+    }
+    if (-not (Test-Path (Join-Path $dest 'SideDesk.slnx'))) { throw "解压后仍找不到 SideDesk.slnx：$dest" }
+}
+
+# 经 api.github.com 下 tarball（该 host 稳定），再解压。github.com 间歇不可达时的兜底。
+function Get-SourceViaRest([string]$ref, [string]$dest) {
+    $apiUrl = 'https://api.github.com/repos/gozhhu/sidedesk-win/tarball/' + $ref
+    $tar = Join-Path $env:TEMP ('sidedesk-src-' + [Guid]::NewGuid().ToString('N') + '.tar.gz')
+    Write-Step "  下载 tarball：$apiUrl"
+    $headers = @{ 'User-Agent' = 'sidedesk-e2e-provision' }
+    if ($Token) { $headers['Authorization'] = "Bearer $Token" }
+    Invoke-WebRequest -Uri $apiUrl -OutFile $tar -Headers $headers -UseBasicParsing -TimeoutSec 300
+    if (-not (Test-Path $tar) -or (Get-Item $tar).Length -lt 1000) { throw "tarball 下载失败或过小：$tar" }
+    Write-Step ("  已下载 {0:N0} 字节，解压中..." -f (Get-Item $tar).Length)
+    Expand-SourceArchive $tar $dest
+    Remove-Item $tar -Force -ErrorAction SilentlyContinue
 }
 
 function Show-Status {
@@ -105,7 +148,7 @@ if ($SkipSdk) {
     $haveSdk = $false
     if ($want) {
         # rollForward=latestFeature 允许 10.0.1xx 的更高 feature band；按主次版本前缀放开
-        $prefix = ($want -split '\.')[0..1] -join '.'
+        $prefix = ($want -split '[.]')[0..1] -join '.'
         $haveSdk = @($sdks | Where-Object { $_ -match [regex]::Escape($prefix) }).Count -gt 0
     } else {
         $haveSdk = $sdks.Count -gt 0
@@ -124,7 +167,6 @@ if ($SkipSdk) {
         if (-not (Test-Path $DotNet)) { throw "安装后仍找不到 $DotNet" }
         Write-Step ("  已安装：{0}" -f ((& $DotNet --list-sdks) -join "; "))
     }
-
 }
 
 # 机器级 PATH 补 C:\dotnet（不论是否本次安装都要确保）：MSBuild 会 spawn 子进程找 dotnet，
@@ -138,28 +180,38 @@ if (Test-Path $DotNetDir) {
 }
 
 # ---------------------------------------------------------------------------
-# 2. 仓库检出（clone 或 fetch -Ref）
+# 2. 仓库检出（本地归档 > git > REST tarball）
 Write-Step '第 2/5 步：确保仓库检出'
 if ($SkipRepo) {
     Write-Step '  已按 -SkipRepo 跳过'
 } else {
-    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-        throw 'guest PATH 无 git——先跑 tools/provision-win-node.ps1（#631）'
-    }
-    # 私有仓：把 token 嵌进一次性 URL（不写盘到 git config；clone/fetch 用完即弃）。
-    # 公开仓或已有凭据时 -Token 留空，走匿名。
-    $authUrl = $RepoUrl
-    if ($Token) { $authUrl = $RepoUrl -replace '^https://', ("https://x-access-token:{0}@" -f $Token) }
-    if (Test-Path (Join-Path $RepoRoot '.git')) {
-        Write-Step "  fetch origin/$Ref（已有检出，增量）"
-        git -C $RepoRoot fetch --depth 1 $authUrl $Ref
-        git -C $RepoRoot checkout -q FETCH_HEAD
+    if ($Archive) {
+        if (-not (Test-Path $Archive)) { throw "-Archive 不存在：$Archive" }
+        Write-Step "  从本地归档解压：$Archive"
+        Expand-SourceArchive $Archive $RepoRoot
     } else {
-        Write-Step "  clone $RepoUrl → $RepoRoot（ref=$Ref，浅克隆）"
-        git clone --depth 1 --branch $Ref $authUrl $RepoRoot
+        $cloned = $false
+        if (Get-Command git -ErrorAction SilentlyContinue) {
+            # 私有仓：token 嵌进一次性 URL（不落 git config）；留空则假定公开/已有凭据
+            $authUrl = $RepoUrl
+            if ($Token) { $authUrl = $RepoUrl -replace '^https://', ("https://x-access-token:{0}@" -f $Token) }
+            Write-Step "  尝试 git（ref=$Ref）..."
+            if (Test-Path (Join-Path $RepoRoot '.git')) {
+                git -C $RepoRoot fetch --depth 1 $authUrl $Ref
+                if ($LASTEXITCODE -eq 0) { git -C $RepoRoot checkout -q FETCH_HEAD; $cloned = ($LASTEXITCODE -eq 0) }
+            } else {
+                if (Test-Path $RepoRoot) { Remove-Item $RepoRoot -Recurse -Force }
+                git clone --depth 1 --branch $Ref $authUrl $RepoRoot
+                $cloned = ($LASTEXITCODE -eq 0)
+            }
+            if (-not $cloned) { Write-Step '  git 不通（github.com 间歇不可达），转 REST tarball 兜底' }
+        } else {
+            Write-Step '  guest 无 git，直接走 REST tarball'
+        }
+        if (-not $cloned) { Get-SourceViaRest $Ref $RepoRoot }
     }
-    $head = git -C $RepoRoot log --oneline -1
-    Write-Step "  当前 commit：$head"
+    $head = if (Test-Path (Join-Path $RepoRoot '.git')) { (git -C $RepoRoot log --oneline -1) } else { '(归档解压，无 git 元数据)' }
+    Write-Step "  当前源码：$head"
 }
 
 # ---------------------------------------------------------------------------
