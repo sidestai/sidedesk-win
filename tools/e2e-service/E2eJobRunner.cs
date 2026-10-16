@@ -8,15 +8,20 @@ namespace SideDesk.E2eService;
 public sealed record E2eRunRequest(string? Suite, string? Filter, bool? NoBuild, string? Configuration, bool? Ci);
 
 /// <summary>
-/// 作业队列与执行器：**串行单车道**——同一时刻只跑一个 <c>dotnet test</c>。
+/// 作业队列与执行器：**串行单车道**——同一时刻只跑一个作业。
 ///
 /// <para><b>为什么必须串行</b>：集成档含桌面独占用例（<c>Resource=Desktop</c>：AppBar 注册 / Z 序 /
 /// 全局钩子 / 全屏让位），桌面资源全机独占；并发跑会互踩（与 TestKit 的
 /// <c>E2eScheduler</c>/#707 同语义）。阶梯③节点是单机兜底档，串行也符合「一个接一个」的使用方式。
 /// 服务层不做队列上限——排队的作业是显式请求，靠 <c>GET /jobs</c> 可见。</para>
 ///
+/// <para><b>为什么先构建解决方案再测试</b>（与 verify.yml 集成档同口径，2026-10-10 CI 实证）：
+/// 集成档断言 <c>modules/PomodoroSidecar/*.exe</c> 与 <c>resources/ui/cards/*.yaml</c> 随包存在，
+/// 而这些产物来自**独立项目**（其 OutputPath 直接落主工程 bin）——只构建测试项目**带不出**它们。
+/// 故默认先 <c>dotnet build SideDesk.slnx</c>，再 <c>dotnet test --no-build</c>。</para>
+///
 /// <para><b>取消</b>：终止整个进程树（dotnet → vstest → testhost → 被测 SideDesk 及其子进程），
-/// 避免残留 — testhost 被 kill 时 Reaper 作业兜底，但进程树 kill 是更外层的确定性回收。</para>
+/// 避免残留——testhost 被 kill 时 Reaper 作业兜底，但进程树 kill 是更外层的确定性回收。</para>
 /// </summary>
 public sealed class E2eJobRunner
 {
@@ -57,12 +62,16 @@ public sealed class E2eJobRunner
         var id = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6];
         var jobDir = Path.Combine(_options.WorkDir, id);
         var project = Path.Combine(_options.RepoRoot, "tests", "SideDesk.IntegrationTests", "SideDesk.IntegrationTests.csproj");
+        var solution = Path.Combine(_options.RepoRoot, "SideDesk.slnx");
 
-        var args = new List<string> { "test", project, "-c", configuration, "--logger", "trx;LogFileName=results.trx", "--results-directory", jobDir };
-        if (noBuild) args.Add("--no-build");
-        if (!string.IsNullOrEmpty(filter)) { args.Add("--filter"); args.Add(filter); }
+        var buildArgs = new List<string> { "build", solution, "-c", configuration, "--nologo" };
+        var testArgs = new List<string> { "test", project, "-c", configuration,
+            "--logger", "trx;LogFileName=results.trx", "--results-directory", jobDir, "--no-build" };
+        if (!string.IsNullOrEmpty(filter)) { testArgs.Add("--filter"); testArgs.Add(filter); }
 
-        var commandLine = _options.DotNetPath + " " + string.Join(' ', args.Select(QuoteIfNeeded));
+        var commandLine = (noBuild ? "" :
+            _options.DotNetPath + " " + string.Join(' ', buildArgs.Select(QuoteIfNeeded)) + "  &&  ")
+            + _options.DotNetPath + " " + string.Join(' ', testArgs.Select(QuoteIfNeeded));
         var job = new E2eJob(id, suite, filter, noBuild, configuration, jobDir, commandLine) { CiMode = ci };
         _jobs[id] = job;
 
@@ -75,7 +84,7 @@ public sealed class E2eJobRunner
             {
                 if (job.Cts.IsCancellationRequested) { job.Finish(E2eJobStatus.Canceled, null, E2eCounters.Empty, null, "排队期间被取消"); return; }
                 job.MarkRunning();
-                await ExecuteAsync(job, args).ConfigureAwait(false);
+                await ExecuteAsync(job, buildArgs, testArgs).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -93,8 +102,45 @@ public sealed class E2eJobRunner
         return job.ToView();
     }
 
-    /// <summary>执行一次 dotnet test，落 stdout/stderr，解析 TRX，写终态。</summary>
-    private async Task ExecuteAsync(E2eJob job, IReadOnlyList<string> args)
+    /// <summary>先构建解决方案（noBuild 时跳过），再 dotnet test --no-build。构建失败即判红、不再跑测试。</summary>
+    private async Task ExecuteAsync(E2eJob job, IReadOnlyList<string> buildArgs, IReadOnlyList<string> testArgs)
+    {
+        if (buildArgs.Count > 0)
+        {
+            var buildExit = await RunProcessAsync(job, buildArgs, logName: "build").ConfigureAwait(false);
+            if (job.Cts.IsCancellationRequested)
+            {
+                job.Finish(E2eJobStatus.Canceled, null, E2eCounters.Empty, null, "构建阶段被取消");
+                return;
+            }
+            if (buildExit != 0)
+            {
+                job.Finish(E2eJobStatus.Failed, buildExit, E2eCounters.Empty, null,
+                    "解决方案构建失败（见 build.stdout.log；未产出 TRX 属正常）");
+                return;
+            }
+        }
+        await ExecuteTestAsync(job, testArgs).ConfigureAwait(false);
+    }
+
+    /// <summary>跑一条 dotnet 命令，输出落 job 目录（构建与测试分文件），返回退出码。</summary>
+    private async Task<int> RunProcessAsync(E2eJob job, IReadOnlyList<string> args, string logName)
+    {
+        var psi = BuildPsi(job, args);
+        using var proc = new Process { StartInfo = psi };
+        proc.Start();
+        var stdoutPath = Path.Combine(job.JobDir, logName + ".stdout.log");
+        var stderrPath = Path.Combine(job.JobDir, logName + ".stderr.log");
+        var outTask = PumpAsync(proc.StandardOutput, stdoutPath);
+        var errTask = PumpAsync(proc.StandardError, stderrPath);
+        try { await proc.WaitForExitAsync(job.Cts.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) { TryKillTree(proc); }
+        await Task.WhenAll(outTask, errTask).ConfigureAwait(false);
+        return proc.HasExited ? proc.ExitCode : -1;
+    }
+
+    /// <summary>dotnet 进程启动参数（构建与测试共用）。</summary>
+    private ProcessStartInfo BuildPsi(E2eJob job, IReadOnlyList<string> args)
     {
         var psi = new ProcessStartInfo
         {
@@ -115,7 +161,13 @@ public sealed class E2eJobRunner
         if (job.CiMode) psi.Environment["CI"] = "true";
         psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         psi.Environment["DOTNET_NOLOGO"] = "1";
+        return psi;
+    }
 
+    /// <summary>执行 dotnet test，落 stdout/stderr，解析 TRX，写终态。</summary>
+    private async Task ExecuteTestAsync(E2eJob job, IReadOnlyList<string> args)
+    {
+        var psi = BuildPsi(job, args);
         using var proc = new Process { StartInfo = psi };
         proc.Start();
 
@@ -141,7 +193,7 @@ public sealed class E2eJobRunner
             ? E2eTrxParser.ParseFile(trx)
             : (E2eCounters.Empty, new List<E2eFailedTest>());
 
-        // TRX 缺失（构建失败 / 未产出）时用控制台汇总兜底——但**不**因此判绿
+        // TRX 缺失（未产出）时用控制台汇总兜底——但**不**因此判绿
         if (trx == null)
         {
             var console = E2eTrxParser.ParseConsoleSummary(stdout);
@@ -157,13 +209,13 @@ public sealed class E2eJobRunner
                 : E2eJobStatus.Failed;
 
         var error = status == E2eJobStatus.Failed && trx == null
-            ? "dotnet test 非零退出且未产出 TRX（多为构建失败，见 stdout.log 尾部）"
+            ? "dotnet test 非零退出且未产出 TRX（见 stdout.log 尾部）"
             : null;
 
         job.Finish(status, exitCode, counters, trx, error);
     }
 
-    /// <summary>把输出流逐块写入作业日志文件（同时回显到服务控制台作实时诊断）。</summary>
+    /// <summary>把输出流逐块写入日志文件（同时回显到服务控制台作实时诊断）。</summary>
     private static async Task PumpAsync(StreamReader reader, string path)
     {
         await using var writer = new StreamWriter(path, append: false, Encoding.UTF8) { AutoFlush = true };

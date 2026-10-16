@@ -56,6 +56,11 @@ dotnet run -p tools/e2e-service -c Debug -- --port 19295 --repo <仓库根> --do
 
 ## 设计要点
 
+- **先构建解决方案、再测试**：默认先 `dotnet build SideDesk.slnx` 再 `dotnet test --no-build`
+  （`noBuild:true` 跳过构建）。这不是优化而是正确性要求——集成档断言
+  `modules/PomodoroSidecar/*.exe` 与 `resources/ui/cards/*.yaml` 随包存在，而这些产物来自
+  独立项目（OutputPath 直接落主工程 bin），只构建测试项目带不出它们（与 `verify.yml` 集成档同口径）。
+  构建失败即判红、不再跑测试。
 - **串行单车道**：同一时刻只跑一个套件。桌面独占用例（`Resource=Desktop`）全机独占，
   并发即互踩（与 TestKit `E2eScheduler` / #707 同语义）。
 - **TRX 为主判据、控制台汇总为兜底**：汇总行随 locale 变（中文「失败:」/英文「Failed:」），
