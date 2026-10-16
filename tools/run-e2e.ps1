@@ -1,29 +1,27 @@
-# =============================================================================
-# run-e2e.ps1 — E2E 集成档的多会话统一调度入口（#707）
+﻿# =============================================================================
+# run-e2e.ps1 — E2E 调度面状态查询（#707 的统一调度入口，#744 起**执行面已废止**）
 #
-# 为什么需要它：多个 AI 会话（交互/定时任务）并发跑 E2E 本地验证时互相踩踏——
-#   ① 互杀：ProcessHost 无差别杀 SideDesk 进程，A 会话刚拉起的被测进程被 B 会话杀掉；
-#   ② 互清：固定 %TEMP%\SideDesk-test 目录被后启动的会话清空；
-#   ③ 互抢：固定端口 19195/19191 互占，就绪探测还会探到别的会话的实例（假就绪）；
-#   ④ 互断：run-wine.sh 每次调用前的 `wineserver -k` 把别的会话正在跑的测试整链打死。
-# 机制层已在 TestKit 治理（E2eScheduler 调度锁 + 会话专属目录 + 动态端口 + 进程归属标记），
-# 本脚本是「统一入口」半边：把环境对齐（共享锁目录、跳过 wineserver 清杀）后跑 dotnet test，
-# 让多会话经同一个入口进入调度面。
+# ⚠️ **本脚本不再执行 E2E**（AGENTS.md 红线 12 / docs/workflow.md「E2E 测试执行」节）：
+#   所有 E2E 一律经 E2E 服务跑，禁止在开发机桌面直跑。执行入口改为：
+#     · 宿主侧触发：tools/invoke-e2e-service.ps1（开 SSH 隧道 + POST /run）
+#     · guest 侧供给：tools/provision-e2e-service.ps1
+#   传 -Suite/-Filter/-Wine/-NoBuild 会**直接拒绝**，并打印服务入口（机制上拦住本机直跑，
+#   而不是只在文档里写一句"请不要"）。
 #
-# 串/并分流（按测试类型，用户决策）：
-#   · Service 档（Resource=Service，零窗口 HTTP/WS/插件/日志）：端口与目录已隔离 → 多会话**并行**；
-#   · Desktop 档（Resource=Desktop，withBars AppBar / Z 序 / 全局钩子 / 全屏让位）：
-#     桌面资源独占 → E2eScheduler 跨进程排队**串行**（后到者阻塞等待，测试进程内自动领锁）。
+# 保留的用途只有 -Status：查 E2eScheduler 的锁持有者与会话目录。E2eScheduler 本身仍在
+# TestKit 里（测试进程内领锁），只是不再由本脚本本地拉起测试。
+#
+# 为什么废止执行面（历史：#707 当年的理由）：
+#   E2E 会拉起真实 SideDesk.exe（AppBar 窗口 / 全局钩子 / Z 序），在活桌面直跑会污染桌面；
+#   多会话并发还会互杀进程、互清数据、互抢端口、被 wineserver -k 连坐。#707 用
+#   「调度锁 + 会话专属目录 + 动态端口 + 进程归属标记」在 TestKit 层治理了互踩，本脚本当时
+#   是统一入口；#744 把入口整体搬到 E2E 服务后，本机执行这一档就没有存在理由了。
 #
 # 用法（仓库根执行）：
-#   pwsh tools/run-e2e.ps1                          # 全部集成档（Desktop 排队、Service 并行）
-#   pwsh tools/run-e2e.ps1 -Suite Service           # 只跑零窗口服务档（多会话可同时跑）
-#   pwsh tools/run-e2e.ps1 -Suite Desktop           # 只跑桌面独占档（跨会话排队）
-#   pwsh tools/run-e2e.ps1 -Filter 'FullyQualifiedName~E2ETests'   # 追加过滤器
-#   pwsh tools/run-e2e.ps1 -Wine                    # Linux 上经 .github/scripts/run-wine.sh 跑（Windows 档运行时）
-#   pwsh tools/run-e2e.ps1 -Status                  # 查看调度面状态（锁持有者 / 会话目录）
+#   pwsh tools/run-e2e.ps1 -Status                  # ✅ 查调度面状态（锁持有者 / 会话目录）
+#   pwsh tools/run-e2e.ps1 -Suite Service           # ❌ 拒绝——请用 tools/invoke-e2e-service.ps1
 #
-# 退出码：dotnet test 的退出码原样透传（run-wine.sh 侧的退出码走落盘判据，见其细节 7）
+# 退出码：-Status 恒 0；尝试执行恒 2（并打印正确入口）
 # =============================================================================
 [CmdletBinding()]
 param(
@@ -99,35 +97,20 @@ if ($Status) {
     exit 0
 }
 
-# ── 组装过滤器：Category=Integration + 档位 + 用户过滤 ───────────────────
-$filterParts = @('Category=Integration')
-if ($Suite -eq 'Service')  { $filterParts += 'Resource=Service' }
-if ($Suite -eq 'Desktop')  { $filterParts += 'Resource=Desktop' }
-if ($Wine)                 { $filterParts += 'Category!=RequiresWindows' }  # 与 CI 集成档同口径（Wine 缺口逐条见 run-wine.sh 头注释）
-if ($Filter)               { $filterParts += $Filter }
-$testFilter = $filterParts -join '&'
-
-Write-Host "E2E 调度入口：Suite=$Suite Configuration=$Configuration Wine=$Wine"
-Write-Host "filter = $testFilter"
-Write-Host "锁目录 = $lockDir"
-if ($Suite -eq 'Desktop' -or $Suite -eq 'All') {
-    Write-Host '（Desktop 档在测试进程内经 E2eScheduler 排队；另一会话持锁时本会话会阻塞等待）'
-}
-
-# ── 跑测试 ─────────────────────────────────────────────────────────────
-$proj = 'tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj'
-$testArgs = @('test', $proj, '-c', $Configuration, '--filter', $testFilter)
-if ($NoBuild) { $testArgs += '--no-build' }
-
-if ($Wine) {
-    # 多会话场景禁 wineserver -k：它会把别的会话正在跑的测试连同 wineserver 一起打死（#707）
-    $env:CI_WINE_SKIP_KILL = '1'
-    # dotnet 输出日志唯一化：run-wine.sh 默认写共享的 /tmp/wine-ci-dotnet.log，
-    # 多会话并发时互相覆写（实测另一会话的输出混进本次回显，#707 同类互踩）
-    $env:CI_DOTNET_LOG = "/tmp/wine-e2e-dotnet-$PID-$(Get-Date -Format HHmmss).log"
-    & "$repoRoot/.github/scripts/run-wine.sh" @testArgs
-    exit $LASTEXITCODE
-}
-
-dotnet @testArgs
-exit $LASTEXITCODE
+# ── 执行面已废止（#744）：拒绝本机跑 E2E，指向 E2E 服务 ────────────────
+# 红线 12 要求「所有 E2E 经 E2E 服务，禁止本机直跑」。这里**机制上拦住**，
+# 而不是只在文档里写一句"请不要"——一句文档拦不住顺手敲下的 dotnet test。
+Write-Host ''
+Write-Host '⛔ 本脚本不再执行 E2E（AGENTS.md 红线 12 / docs/workflow.md「E2E 测试执行」节）' -ForegroundColor Red
+Write-Host '   E2E 一律经 E2E 服务跑，禁止在开发机桌面直跑——会拉起真实 SideDesk.exe' -ForegroundColor Red
+Write-Host '   （AppBar 窗口 / 全局键钩子 / Z 序），污染活桌面且取证散落本机。' -ForegroundColor Red
+Write-Host ''
+Write-Host '   正确入口（宿主侧，仓库根执行）：'
+Write-Host '     pwsh tools/invoke-e2e-service.ps1 -Suite All' -ForegroundColor Green
+Write-Host '     pwsh tools/invoke-e2e-service.ps1 -Suite RequiresWindows' -ForegroundColor Green
+Write-Host ''
+Write-Host '   首次需先在 guest 供给：tools/provision-e2e-service.ps1（见 docs/workflow.md）'
+Write-Host '   本脚本保留的唯一用途：pwsh tools/run-e2e.ps1 -Status（查调度锁与会话目录）'
+Write-Host ''
+Write-Host ("   收到参数：Suite={0} Configuration={1} Wine={2} NoBuild={3} Filter='{4}'" -f $Suite, $Configuration, $Wine, $NoBuild, $Filter)
+exit 2

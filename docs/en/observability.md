@@ -65,6 +65,23 @@ catch (Exception ex) { s.Capture(ex.Message); throw; }
 
 Acceptance tests: `tests/SideDesk.Tests/LogTailTests.cs` (file level) + `tests/SideDesk.IntegrationTests/E2eInfraTests.cs` (real-process chain).
 
+### Tier ③ (real Windows): remote trigger and evidence outlet
+
+`tools/e2e-service/` (#739) wraps the integration suite in a loopback HTTP service deployed on the
+docker Windows node — this is the only execution point for `RequiresWindows` cases outside Wine, and
+their evidence outlet:
+
+| Endpoint | Evidence |
+|---|---|
+| `POST /run` | Waits for the terminal state and returns counts (total/passed/failed/skipped) + failed-test names and messages + TRX/log paths |
+| `GET /jobs/{id}` | A single job snapshot (status, exit code, duration, failure details) |
+| `GET /jobs` | All jobs, to inspect the queue |
+
+Job artifacts land in the guest's `--work-dir` (default `C:\e2e-artifacts\<id>\`): `results.trx`
+(the primary, language-independent verdict) and `stdout.log`/`stderr.log` (raw output). The suite's
+own failure evidence (app.log tail + crash.log + window Z-order snapshot) is still written by
+TestKit's `FailureCapture` into each session directory.
+
 ## Per-test forensics: routes already ruled out by experiment (do not retry)
 
 #660 asks that "when a crash happens mid-test, name the specific test". Tested one by one on 2026-10-16 — **all three cheap routes fail**:
@@ -78,6 +95,25 @@ Acceptance tests: `tests/SideDesk.Tests/LogTailTests.cs` (file level) + `tests/S
 **Also fixed a silent defect found along the way**: `tests/SideDesk.IntegrationTests/xunit.runner.json` had existed for a long time but **never reached the output directory** (the csproj had no `CopyToOutputDirectory`, and default globbing does not add one; `xunit.runner.visualstudio` only looks next to the test assembly). Its `parallelizeTestCollections: false` was dead weight — the real parallelization switch is the `CollectionBehavior` attribute in `IntegrationAssemblyInfo.cs`, so editing the config did nothing at all. Now explicitly copied, with a `XunitRunnerConfigTests` self-guard (turns red if the copy is removed, and prints the fix).
 
 **Remaining routes**: a custom xunit `TestFramework` (requires overriding the chain `TestFramework→Executor→TestAssemblyRunner→TestCollectionRunner→TestClassRunner→TestMethodRunner→TestRunner→TestInvoker`, ~150 lines), or attaching `BeforeAfterTestAttribute` to every test class (~120 edits). **Cost/benefit is doubtful**: the known crash is in a .NET threadpool IO completion callback (`IPEndPoint.Create(SocketAddress)` receiving an illegal size) — **not inside any test body** — so per-test begin/end would most likely just yield "some BEGIN with no END", which `assess-test-run.ps1`'s `run-aborted` plus the summary counts can already infer. The real work is fixing that crash itself.
+
+## UI-thread dispatch: a dead dispatcher silently swallows callbacks (#740)
+
+A non-null `Application.Current` does **not** mean its Dispatcher can still run callbacks. `Application`
+is process-level and bound to the thread that created it; after that thread exits the object is still there,
+but `Dispatcher.Thread.IsAlive == false` and `BeginInvoke` **does not throw yet never executes** the callback
+(measured on Windows 11 / .NET 10).
+
+- **Symptom**: events/callbacks are "sent" but nobody receives them — the call site returns normally and the
+  subscriber never fires; extremely hard to attribute.
+- **Test**: check `Dispatcher.Thread.IsAlive` before posting, **not** `HasShutdownStarted` — the latter stays
+  false after `Thread.Join`/natural exit, so it does not catch this shape.
+- **Single entry point**: `Framework/UiDispatch` (#340) already has this fallback (synchronously executes when
+  not alive). **New code must not write** `Application.Current.Dispatcher.BeginInvoke` directly — that bypasses
+  the fallback; `GlobalHotkeyService.FireOnUI` fell into this hole because it kept its own copy (#740).
+- **Why it is frequent in tests**: a dozen sibling test classes in the integration assembly each call
+  `new SideDesk.App()` on a throwaway STA thread, so which thread owns `Application.Current` **depends on
+  scheduling order** — green alone, red in a mixed run. Regression guard:
+  `tests/SideDesk.Tests/UiDispatchTests.cs`.
 
 ## Known boundaries (tracked in GitHub Issues, async operation)
 

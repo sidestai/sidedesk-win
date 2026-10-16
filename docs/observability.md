@@ -63,6 +63,21 @@ catch (Exception ex) { s.Capture(ex.Message); throw; }
 
 验收用例：`tests/SideDesk.Tests/LogTailTests.cs`（文件层）+ `tests/SideDesk.IntegrationTests/E2eInfraTests.cs`（真进程链）。
 
+### 阶梯③（真 Windows）远程触发与取证出口
+
+`tools/e2e-service/`（#739）把集成档封装成环回 HTTP 服务，部署在 docker Windows 节点上——
+这是 `RequiresWindows` 用例在 Wine 之外唯一的执行点，也是它们的取证出口：
+
+| 端点 | 取证内容 |
+|---|---|
+| `POST /run` | 同步等到终态，返回计数（total/passed/failed/skipped）+ 失败用例名与消息 + TRX/日志路径 |
+| `GET /jobs/{id}` | 单个作业快照（状态、退出码、耗时、失败明细） |
+| `GET /jobs` | 全部作业，看队列 |
+
+作业产物落 guest 的 `--work-dir`（默认 `C:\e2e-artifacts\<id>\`）：`results.trx`（主判据，
+语言无关）、`stdout.log`/`stderr.log`（原始输出）。被测套件自身的失败取证（app.log 尾部 +
+crash.log + 窗口 Z 序快照）仍由 TestKit 的 `FailureCapture` 落各会话目录。
+
 ## 用例级取证：已被实测排除的路径（别再走一遍）
 
 #660 要求「崩在用例中途时点到具体用例」。2026-10-16 逐条实测，**三条便宜路径全部不通**：
@@ -85,6 +100,22 @@ catch (Exception ex) { s.Capture(ex.Message); throw; }
 **性价比存疑**：已知崩溃点在 .NET 线程池的 IO 完成回调（`IPEndPoint.Create(SocketAddress)` 拿到非法长度），
 **不在任何用例体内**——per-test 起止大概率只得到「某条 BEGIN 没有 END」，而这一点用
 `assess-test-run.ps1` 的 `run-aborted` + 汇总计数已能推断。真正该做的是根治那个崩溃本身。
+
+## UI 线程投递：死调度器会静默吞回调（#740）
+
+`Application.Current` 非 null **不代表**它的 Dispatcher 还能执行回调。`Application` 是进程级对象、
+绑定在创建它的线程上；该线程退出后对象仍在，但 `Dispatcher.Thread.IsAlive == false`，此时
+`BeginInvoke` **不抛异常却永不执行**（Windows 11 / .NET 10 实测）。
+
+- **症状**：事件/回调"发了但没人收到"，日志里调用点正常返回、订阅方永不触发；极难归因。
+- **判据**：投递前查 `Dispatcher.Thread.IsAlive`，**不要**用 `HasShutdownStarted`——线程
+  `Join`/自然退出后它仍是 false，挡不住这个形态。
+- **唯一入口**：`Framework/UiDispatch`（#340）已内置该兜底（不活则退化为同步执行）。
+  **新代码不要直写** `Application.Current.Dispatcher.BeginInvoke`——那会绕过兜底；
+  `GlobalHotkeyService.FireOnUI` 曾因自持一份投递实现而落进这个坑（#740）。
+- **为什么测试里高发**：集成程序集里十余个兄弟测试类各自 `new SideDesk.App()` 于一次性 STA 线程，
+  `Application.Current` 的线程归属**取决于调度顺序**——单跑绿、混跑红。回归守门：
+  `tests/SideDesk.Tests/UiDispatchTests.cs`。
 
 ## 已知边界（跟踪于 GitHub Issues，异步操作）
 

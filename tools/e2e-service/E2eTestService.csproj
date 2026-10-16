@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- E2E 测试服务（#739）：把 tests/SideDesk.IntegrationTests 的集成档封装成一个**环回 HTTP 服务**，
+       部署进 docker Windows 阶梯③（windows-ci VM）后可由宿主/CI 远程触发，并把结构化结果与取证取回。
+
+       为什么是独立工具工程、不进 SideDesk.slnx：它只做「起 dotnet test → 解析 TRX → 回报」，
+       不引用 src/SideDesk、不碰产品代码，也不需要随宿主发布。先例 tools/ui-render-harness
+       （同样刻意不进解决方案）。CI 构建的是解决方案，故本工程不参与主构建。
+
+       为什么用 Web SDK / ASP.NET Core：Kestrel 提供稳定的回环 HTTP + 路由 + JSON 序列化，
+       比 System.Net.HttpListener（非管理员要 URL ACL、且 http.sys 语义随 Windows 版本漂移）省事且可预期。
+       服务进程只在真 Windows 上跑（阶梯③），不受 Wine 的 httpapi 空桩影响（#662）。
+
+       用法见 README.md（参数列表与示例）。
+       部署与 guest 侧供给见 tools/provision-e2e-service.ps1。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>E2eTestService</AssemblyName>
+    <RootNamespace>SideDesk.E2eService</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- 服务只产出 ASCII/UTF-8 诊断面，不需要区域性数据；避免 guest 上拉 ICU 包 -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>

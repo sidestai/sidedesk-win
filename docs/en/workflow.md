@@ -177,7 +177,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | `.github/workflows/pr-body.yml` | This document (PR-body machine-maintenance ring, #638) — `ref-sync`: auto-registers `#N` refs mentioned in commits into the PR body (prevents the "PR body outdated" chicken-and-egg red); `anchor`: machine-writes a "relates to #N" body anchor for Dependabot PRs (#201), preventing spurious gates failures || `.github/CODEOWNERS` / PR template / `.github/ISSUE_TEMPLATE/` (+ `tools/check-issue-template.ps1`) / `.github/labels.json` (+ `tools/sync-labels.ps1`) / milestones | This document (the "Issue templates & label system" and "GitHub usage conventions" sections) |
 | Favicon fetching/rendering (incl. anti-scraping fallback) | `docs/decisions/0009-favicon-cdp-fallback.md` (degradation chain & CDP forensics) |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
-| `tests/` test infrastructure behavior (TestKit: TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture/E2eScheduler multi-session scheduling) + `tools/run-e2e.ps1` | This document (testing ring) |
+| `tests/` test infrastructure behavior (TestKit: TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture/E2eScheduler E2E execution entry points (`tools/e2e-service/` service / `tools/invoke-e2e-service.ps1` trigger / `tools/provision-e2e-service.ps1` provisioning) | This document (testing ring) |
 | `tools/i18n/*` script behavior | `docs/i18n.md` |
 | `Framework/RuntimeConfig` (runtime config: ports etc.; env var > file > default) | `docs/decisions/0005-runtime-config.md` |
 | `Services/OnboardingService` (first-use guided multi-step notifications) | This document + a `docs/registry.json` entry |
@@ -227,7 +227,8 @@ Job names are unchanged (`build` / `build-test` / `gates`) — the doc's "requir
 1. **Self-hosted by default, placed by the three-tier ladder (#635)**: use Linux wherever it works; prefer Wine when it must run Windows binaries; fall back to docker Windows only as a last resort. Concretely:
    - Tier ① **native Linux** `[self-hosted, Linux]` — zero Windows-runtime dependency (scripts / cross-compilation / pure API calls); spreads across the two local boxes + the VPS;
    - Tier ② **Wine** `[self-hosted, Linux, wine-ci]` — jobs that must run `net10.0-windows` **programs** (`Microsoft.WindowsDesktop.App` has no Linux build; entry point `.github/scripts/run-wine.sh`); two local boxes (the second with its own `WINEPREFIX`), so the two test jobs can run in parallel;
-   - Tier ③ **docker Windows fallback** `[self-hosted, Windows, win-ci]` — what Wine cannot run (`RequiresWindows`-trait cases); currently **zero** jobs reference it. Node provisioning goes through `tools/provision-win-node.ps1` (#631: MinGit into the machine-level PATH + stripping the malformed leading-backslash PATH entry + restarting the runner service, with an idempotent self-check) — when git is missing, checkout degrades to the REST-archive extraction path, which exits 1 on the `.claude` entry; with git installed that path is never triggered.
+   - Tier ③ **docker Windows fallback** `[self-hosted, Windows, win-ci]` — what Wine cannot run (`RequiresWindows`-trait cases); currently **zero** jobs reference it (see the trigger entry point below). Node provisioning goes through `tools/provision-win-node.ps1` (#631: MinGit into the machine-level PATH + stripping the malformed leading-backslash PATH entry + restarting the runner service, with an idempotent self-check) — when git is missing, checkout degrades to the REST-archive extraction path, which exits 1 on the `.claude` entry; with git installed that path is never triggered.
+     **Trigger entry point (#739)**: the on-node E2E test service — `tools/e2e-service/` (loopback HTTP, default `127.0.0.1:19295`) plus `tools/provision-e2e-service.ps1` (in-guest provisioning: install the SDK pinned by `global.json`, land the source (fall back to an `api.github.com` tarball when git is unreachable), `dotnet publish`, register an **interactive-session** scheduled task — desktop-tier cases need a real window station, which a session-0 service cannot provide). Host-side triggering is wrapped in `tools/invoke-e2e-service.ps1` (open the SSH tunnel, `POST /run`, print the result; `-Suite` picks the tier, `-Health`/`-Jobs` are read-only, `-Attended` forces the foreground-activation cases to run) — it pins down "tunnel + REST" so nobody has to type it by hand; the service endpoints can also be called directly, and results include TRX + raw logs + failure details.
    Hosted labels (`windows*` / `ubuntu*` / `macos*`) are the **exception**: hosted job count exceeding the baseline (`tools/cost-baseline.json`) is a hard ERROR; genuinely needing one requires an explicit baseline bump justified by an issue in the PR — visible in the diff, so review can catch it.
 2. **Register in the mapping table**: the full path `.github/workflows/<name>.yml` must appear in the "Capability ↔ documentation mapping" table above (check-cost [5] enforces; unregistered = red). No registration = no recycling entry point.
 3. **Single responsibility** (#611 replaces the old "check for same triggers first"): a new file must be describable in **one `name:` line**; if it cannot be, it should be split rather than opened. Same triggers are **no longer** a merge reason, but the total count has a ratchet (`maxWorkflows`) — raising it requires an explicit baseline edit justified by an issue.
@@ -236,6 +237,54 @@ Job names are unchanged (`build` / `build-test` / `gates`) — the doc's "requir
 6. **Low-frequency and off-peak**: cron jobs avoid the top of the hour and stay offset from other periodic workflows (audit Mon 02:23, prune Mon 03:23 — #611 deliberately staggered them by an hour so two run records do not crowd the self-hosted pool together).
 7. **Fallback-tier (③ win-ci) scripts use Windows PowerShell 5.1**: the Windows node has no pwsh; the shell wrapper template (UTF8 read-in + Invoke-Expression, bypassing both policy and encoding pitfalls at once, #372) currently has no host file in the repo — when opening a new Windows job, take it from git history (dev's `ci.yml` `defaults.run.shell`); inline scripts stay ASCII. **Linux-tier nodes do have pwsh 7** — their jobs declare `shell: pwsh` (or bash) themselves and must not inherit the 5.1 template.
 8. **Probe / one-shot workflows are deleted after use**: these are the likeliest to become 0-run zombies — probe branches are also cleaned up as you go.
+
+### Running E2E tests (#744, decided 2026-10-16)
+
+**Rule: all E2E must run through the E2E service; running them directly on a developer machine/session
+is forbidden.** The red-line entry is AGENTS.md red line 12.
+
+**Why**: E2E launches a **real** `SideDesk.exe` — a resident AppBar window, a global LL keyboard hook,
+and window Z-order interaction. Running it on a developer's live desktop pollutes that desktop
+(`FullscreenYieldTests` already notes "must have no fullscreen game occupying the screen"), failure
+forensics stay local with no archive and no path back to CI, and concurrent sessions kill each other's
+processes / wipe each other's data (the four interference classes recorded in #707).
+
+**How (the only path)**:
+
+| Step | Command |
+|---|---|
+| ① Deploy/update the service (in-guest, admin) | `tools/provision-e2e-service.ps1` (also installs the .NET SDK and Node — the `e2e-named` tier's DeskPet skin-table cases need node to really execute the in-package script; without it they fail falsely) |
+| ② Trigger (host side, tunnel + REST) | `pwsh tools/invoke-e2e-service.ps1 -Suite RequiresWindows` |
+| ③ Retrieve results and forensics | The service returns JSON (counts + failure details + TRX/log paths); `GET /jobs/{id}` for late retrieval |
+
+`-Suite` values: `All` (the whole integration tier, including `RequiresWindows`), `Service`
+(zero-window tier), `Desktop` (desktop-exclusive tier), `RequiresWindows` (the 6 Wine cannot run).
+The service defaults to `--repo` pointing at the guest checkout and `ci=true` (same convention as
+GitHub Actions, so cases carrying their own CI guard skip explicitly instead of failing).
+
+**Target assemblies** (request body `target`): `integration` (default,
+`tests/SideDesk.IntegrationTests`) and `e2e-named` (the `*E2ETests`-named real-process cases in
+`tests/SideDesk.Tests` — `ModuleApiBusE2ETests` / `DeskPetPluginE2ETests` /
+`TavernAiPluginE2ETests`). For "all E2E go through the service" to be truthful it must cover both
+places, not just the integration assembly.
+
+**Boundaries (stated honestly)**:
+
+- **CI is not bound by this rule**: `verify.yml`'s `build-test-integration` runs on a **non-desktop**
+  self-hosted runner (ladder tier ②, governed by #635) and cannot pollute anyone's desktop; switching it
+  to call the service would overturn tier ② and is a separate matter.
+- **`tools/run-e2e.ps1` is retired along with it** (#707's local scheduling entry): E2E no longer runs
+  locally, so it has no remaining execution purpose; the file stays only because `-Status` can still
+  inspect scheduling-lock state. Whether to recycle it or turn it into a service client is for a later issue.
+- **Unit tests are unaffected**: the non-`*E2ETests` cases in `tests/SideDesk.Tests` (pure unit tests)
+  still run locally as usual via `dotnet test --filter "Category!=Integration"`.
+- **The Service tier also goes through the service, at the cost of local parallelism**: the service's job
+  queue is a **serial single lane** (desktop-exclusive semantics, #739), whereas #707 originally let the
+  Service tier (zero-window cases) run **in parallel** across local sessions. After adopting "all E2E
+  through the service", the Service tier is serialized too — a **deliberate trade-off** (a unified entry
+  point and archived forensics over local parallelism), not an oversight; if parallelism becomes a
+  bottleneck later, add a concurrency quota **on the service side** (splitting Service/Desktop tiers),
+  rather than reopening local runs.
 
 ### Recycling (deleting) a workflow
 
@@ -834,7 +883,7 @@ clarity, not as a pretend gate.
 |---|---|---|
 | Issue | Asynchronous standalone action, never bundled with code commits; **must follow a template** (see "Issue templates & label system": all required sections present + substantive + the template's own acceptance criteria, otherwise issue-guard applies `needs-template` and comments on the missing sections); **classified at creation** (current batch or the backlog pool — see "Milestone usage") + **one type label + exactly one priority label** ("Label usage"); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates; missing = non-compliant) | `.github/ISSUE_TEMPLATE/` (+ config.yml blocks blanks) + `tools/check-issue-template.ps1` || Branch | `feat/#N-xxx` / `fix/#N-xxx` (type-prefix whitelist in the branch placement & PR lifecycle section), cut **from dev** (daily work merges into dev; once stable, a dev→main PR is final acceptance); **base placement and naming are machine-checked by `check-pr.ps1` [5]/[6]** | This document (branch placement section) + `tools/check-pr.ps1` |
 | Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
-| Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` session-isolated data dir via `--test-dir` + `--test-with-bars` window-level, see ADR-0004; since #707 dynamic ports + process ownership marking — no longer indiscriminately kills SideDesk) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E) / E2e.Run+E2eSession+LogTail+FailureCapture (E2E scenario entry, unified real-process session, log-wait channel, failure forensics on disk — see docs/en/observability.md "Test observability channel") / E2eScheduler (multi-session scheduling lock, #707)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`; **multi-session entry point `tools/run-e2e.ps1`** (-Suite Service\|Desktop\|All splits serial/parallel — Service tier runs in parallel with isolated resources, Desktop tier queues cross-process via E2eScheduler; under Wine it goes through run-wine.sh with wineserver cleanup disabled)); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
+| Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` session-isolated data dir via `--test-dir` + `--test-with-bars` window-level, see ADR-0004; since #707 dynamic ports + process ownership marking — no longer indiscriminately kills SideDesk) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E) / E2e.Run+E2eSession+LogTail+FailureCapture (E2E scenario entry, unified real-process session, log-wait channel, failure forensics on disk — see docs/en/observability.md "Test observability channel") / E2eScheduler (multi-session scheduling lock, #707)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration; **all integration/E2E tests go through the E2E service** (red line 12: #744 — `tools/e2e-service/` + `tools/invoke-e2e-service.ps1`, see the "Running E2E tests" section; running locally is forbidden; CI's `build-test-integration` on a non-desktop runner is the exception)); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **classified exactly like issues** (one type + exactly one priority + a batch/pool milestone — **Drafts are not exempt**, see "What a PR carries"); **all three body sections present (linked issue / change note / self-check list, judged by the PR-body-structure check)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
