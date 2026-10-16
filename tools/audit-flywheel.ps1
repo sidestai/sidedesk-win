@@ -795,17 +795,18 @@ if (-not $agentsLine -or -not $skillLine) {
 Write-Host "=== [D] E2E 冒烟（仅 CI 环境） ==="
 # 显式跑集成套件防腐烂：Category=Integration 被有意排除出默认门禁（95162f6，防 GUI 污染桌面），
 # 但"显式跑"若无任何周期执行点必然腐烂（ProcessHost.Process 恒 null 泄漏长期未发现即例证）。
-# 仅在 CI 跑（GITHUB_ACTIONS）：本地执行会拉起真实 GUI 进程污染桌面。#32（test-mode）合入后由常规 CI 接管。
+# 仅在 CI 跑（GITHUB_ACTIONS）：本作业落 [self-hosted, Linux]（**非桌面** runner），属红线 12 的 CI 例外。
 if ($env:GITHUB_ACTIONS -eq 'true') {
     & dotnet test (Join-Path $Root 'SideDesk.slnx') -c Debug --filter "Category=Integration" --nologo 2>&1 | Select-Object -Last 3 | Write-Host
     if ($LASTEXITCODE -ne 0) {
         $findings.Add("E2E 集成套件（Category=Integration）失败——长期无执行点的套件会腐烂，失败项须修或在用例内显式跳过环境依赖")
-        $suggestions.Add("本地复现：dotnet test SideDesk.slnx -c Debug --filter Category=Integration（注意会拉起真实 SideDesk 进程）")
+        # 复现入口指向 E2E 服务（红线 12 / #744）：不得建议本机直跑——那会拉起真实 SideDesk.exe 污染活桌面
+        $suggestions.Add("经 E2E 服务复现：pwsh tools/invoke-e2e-service.ps1 -Suite All（禁止本机直跑，见 AGENTS.md 红线 12 / docs/workflow.md「E2E 测试执行」节）")
     } else {
         Write-Host "    E2E 冒烟通过"
     }
 } else {
-    Write-Host "    非 CI 环境跳过（避免在本地桌面拉起真实 GUI 进程）"
+    Write-Host "    非 CI 环境跳过（红线 12：E2E 禁止本机跑，一律经 E2E 服务）"
 }
 
 # ---------------------------------------------------------------------------
