@@ -278,6 +278,13 @@ places, not just the integration assembly.
   inspect scheduling-lock state. Whether to recycle it or turn it into a service client is for a later issue.
 - **Unit tests are unaffected**: the non-`*E2ETests` cases in `tests/SideDesk.Tests` (pure unit tests)
   still run locally as usual via `dotnet test --filter "Category!=Integration"`.
+- **The Service tier also goes through the service, at the cost of local parallelism**: the service's job
+  queue is a **serial single lane** (desktop-exclusive semantics, #739), whereas #707 originally let the
+  Service tier (zero-window cases) run **in parallel** across local sessions. After adopting "all E2E
+  through the service", the Service tier is serialized too — a **deliberate trade-off** (a unified entry
+  point and archived forensics over local parallelism), not an oversight; if parallelism becomes a
+  bottleneck later, add a concurrency quota **on the service side** (splitting Service/Desktop tiers),
+  rather than reopening local runs.
 
 ### Recycling (deleting) a workflow
 
