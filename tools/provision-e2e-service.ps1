@@ -5,6 +5,8 @@
 # 供给链（幂等：重复运行只补缺项）：
 #   1. .NET SDK —— 钉 global.json 的版本（dotnet-install.ps1），装到 -DotNetDir 并写机器级 PATH；
 #      这是阶梯③接单的机器级前置（Wine 档不需要，故此前 guest 没有）。
+#   1b. Node —— 钉 -NodeVersion（默认 24，与 CI setup-node 同值），装到 Program Files\nodejs 并写机器级 PATH；
+#      E2E 里 DeskPet 皮肤表用例用 node 真执行插件包内脚本，缺 node 会让 e2e-named 档假红。
 #   2. 仓库检出 —— git clone（不通则 REST tarball 兜底）到 -RepoRoot。
 #   3. 发布服务 —— dotnet publish tools/e2e-service 到 -ServiceDir。
 #   4. 注册计划任务 —— **绑定交互式登录**（LogonType Interactive）而非 session 0 服务：
@@ -39,7 +41,11 @@ param(
     [string]$WorkDir  = 'C:\e2e-artifacts',
     [int]$Port        = 19295,
     [string]$TaskName = 'SideDeskE2eService',
+    # Node 版本：与 CI setup-node 一致（verify.yml node-version: '24'）——E2E 里 DeskPet 皮肤表用例
+    # 用 node 真执行插件包内脚本（.nvmrc 不存在，CI 是唯一版本事实源）。
+    [string]$NodeVersion = '24',
     [switch]$SkipSdk,
+    [switch]$SkipNode,
     [switch]$SkipRepo,
     [switch]$Status,
     [switch]$Uninstall
@@ -179,6 +185,54 @@ if (Test-Path $DotNetDir) {
     if (($machinePath -split ';') -notcontains $DotNetDir) {
         [Environment]::SetEnvironmentVariable('Path', ($DotNetDir + ';' + $machinePath), 'Machine')
         Write-Step "  已把 $DotNetDir 加入机器级 PATH"
+    }
+}
+
+# ---------------------------------------------------------------------------
+# 1b. Node（E2E 里 DeskPet 皮肤表用例需要 node 真执行包内脚本）
+# 为什么在节点上装：CI 用 actions/setup-node 提供 node（verify.yml node-version: '24'），
+# 而这些用例属于「E2E 一律经服务」的覆盖面——节点缺 node 会让 e2e-named 档 9 条用例假红
+# （实测：报「未找到 node」而非产品问题）。与 SDK 同属阶梯③接单的机器级前置。
+Write-Step '第 1b 步：确保 Node'
+if ($SkipNode) {
+    Write-Step '  已按 -SkipNode 跳过'
+} else {
+    $nodeExe = 'C:\Program Files\nodejs\node.exe'
+    $haveNode = (Get-Command node -ErrorAction SilentlyContinue) -or (Test-Path $nodeExe)
+    if ($haveNode) {
+        $ver = & $nodeExe --version 2>$null
+        if (-not $ver) { $ver = (node --version 2>$null) }
+        Write-Step "  已有 Node：$ver"
+    } else {
+        Write-Step "  下载 Node $NodeVersion（zip，免安装）..."
+        $arch = if ([Environment]::Is64BitOperatingSystem) { 'x64' } else { 'x86' }
+        $nodeZip = Join-Path $env:TEMP "node-v$NodeVersion-$arch.zip"
+        # 先取 latest-v<major>.x 的目录清单拿精确版本号（node 官方 dist 索引）
+        $idx = Invoke-RestMethod -Uri "https://nodejs.org/dist/latest-v$NodeVersion.x/" -UseBasicParsing -TimeoutSec 120
+        $file = ($idx | Where-Object { $_.name -like "node-v$NodeVersion*-$arch.zip" } | Select-Object -First 1).name
+        if (-not $file) { throw "在 latest-v$NodeVersion.x 里找不到 $arch zip" }
+        Invoke-WebRequest -Uri "https://nodejs.org/dist/latest-v$NodeVersion.x/$file" -OutFile $nodeZip -UseBasicParsing -TimeoutSec 600
+        $extract = Join-Path $env:TEMP ('node-extract-' + [Guid]::NewGuid().ToString('N'))
+        Expand-Archive -Path $nodeZip -DestinationPath $extract -Force
+        $inner = (Get-ChildItem $extract -Directory | Select-Object -First 1).FullName
+        # 落到 Program Files\nodejs（DeskPet 夹具的探测路径之一：ProgramFiles\nodejs\node.exe）
+        $dest = 'C:\Program Files\nodejs'
+        if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+        Move-Item $inner $dest -Force
+        Remove-Item $nodeZip -Force -ErrorAction SilentlyContinue
+        Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    # 机器级 PATH 补 nodejs（夹具先查 PATH；查不到再退到 Program Files 硬路径）
+    if (Test-Path 'C:\Program Files\nodejs') {
+        $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+        if (($machinePath -split ';') -notcontains 'C:\Program Files\nodejs') {
+            [Environment]::SetEnvironmentVariable('Path', ('C:\Program Files\nodejs;' + $machinePath), 'Machine')
+            Write-Step '  已把 C:\Program Files\nodejs 加入机器级 PATH'
+        }
+        $nodeVer = & 'C:\Program Files\nodejs\node.exe' --version 2>$null
+        Write-Step "  自检：node $nodeVer"
+    } else {
+        throw 'Node 安装后仍找不到 C:\Program Files\nodejs'
     }
 }
 
