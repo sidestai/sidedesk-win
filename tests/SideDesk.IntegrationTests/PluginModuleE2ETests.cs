@@ -18,6 +18,7 @@ namespace SideDesk.IntegrationTests
     /// <para>环境：需要 Debug 构建产物；CI 与本机同。app 在跑会锁 exe —— 构建前先 taskkill。</para>
     /// </summary>
     [Trait("Category", "Integration")]
+    [Trait("Resource", "Service")]
     public class PluginModuleE2ETests
     {
         private static string ExePath()

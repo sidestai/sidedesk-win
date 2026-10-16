@@ -14,6 +14,7 @@ namespace SideDesk.IntegrationTests;
 /// （test-mode 数据目录一次性，测试结束语言状态随目录销毁，不留痕。）
 /// </summary>
 [Trait("Category", "Integration")]
+[Trait("Resource", "Service")]
 public class LanguageSwitchE2ETests
 {
     [Fact]

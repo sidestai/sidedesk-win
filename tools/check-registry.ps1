@@ -32,11 +32,37 @@ function Rel([string]$full, [string]$root) {
     '/' + $full.Substring($root.Length).TrimStart('\', '/')
 }
 
+# git 子模块名单（.gitmodules 单一事实源）：子模块是独立仓库（#686），其文档里的路径引用
+# 相对**子模块自身根**书写，主仓根解析必假红（#720 实测：Vcode/README.md 的 tools/*.py 三连红，
+# 本地因子模块未检出而假绿）。子模块内容独立演进，主仓判据无从校验——与排除 .claude 同款语义。
+function Select-SubmoduleDirs([string]$scanRoot) {
+    $gm = Join-Path $scanRoot '.gitmodules'
+    if (-not (Test-Path $gm)) { return @() }
+    $dirs = @()
+    foreach ($line in Get-Content -LiteralPath $gm) {
+        if ($line -match '^\s*path\s*=\s*(.+?)\s*$') { $dirs += $Matches[1].Replace('\', '/') }
+    }
+    # 逐项输出（勿写 `return ,$dirs`）：管道摊平 + 调用方 @() 是正确的一对；
+    # 逗号防摊平会让调用方拿到「数组的数组」——单元素时字符串化侥幸通过（SelfTest 曾因此假绿），
+    # 多子模块时 foreach 拿到整个数组、永不匹配（#720 修复第一版实测踩中）。
+    return $dirs
+}
+
 # docPaths 的扫描范围（抽成函数是为了能被 -SelfTest 直接驱动；回归点在这里，不在调用处）
 function Select-DocFiles([string]$scanRoot) {
+    $subDirs = @(Select-SubmoduleDirs $scanRoot)
     @(Get-ChildItem -Path $scanRoot -Recurse -Include '*.md' -File |
         Where-Object {
-            (Rel $_.FullName $scanRoot) -notmatch '[\\/](bin|obj|\.git|node_modules|_PACK|\.claude)[\\/]' -and $_.Name -ne 'MY-NOTES.md'
+            $rel = Rel $_.FullName $scanRoot
+            $relNorm = $rel.Replace('\', '/')
+            $inSub = $false
+            foreach ($sd in $subDirs) {
+                # Rel 带前导斜杠（/Vcode/README.md），子模块名也补前导对齐
+                $sdNorm = '/' + $sd.Trim('/')
+                if ($relNorm -eq $sdNorm -or $relNorm.StartsWith("$sdNorm/")) { $inSub = $true; break }
+            }
+            -not $inSub -and
+            $rel -notmatch '[\\/](bin|obj|\.git|node_modules|_PACK|\.claude)[\\/]' -and $_.Name -ne 'MY-NOTES.md'
         })
 }
 
@@ -65,7 +91,21 @@ if ($SelfTest) {
             exit 1
         }
 
-        Write-Host '  SelfTest 通过：检出位置无关（.claude/worktrees 下仍扫得到）+ 内层 .claude/ 仍排除'
+        # 阴性对照：git 子模块目录内的 .md 不扫（#720：子模块文档的路径引用相对子模块自身根，
+        # 主仓根解析必假红；子模块独立演进、主仓无从校验）。**必须两个子模块**——单子模块时
+        # Select-SubmoduleDirs 的返回形状问题会靠字符串化侥幸通过（#720 修复第一版实测踩中）。
+        Set-Content -LiteralPath (Join-Path $wt '.gitmodules') -Value "[submodule `"Vcode`"]`n`tpath = Vcode`n`n[submodule `"KTH`"]`n`tpath = KTH"
+        New-Item -ItemType Directory -Path (Join-Path $wt 'Vcode') -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path $wt 'KTH') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $wt 'Vcode/README.md') -Value 'x' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $wt 'KTH/README.md') -Value 'x' -Encoding UTF8
+        $hit3 = @(Select-DocFiles $wt)
+        if ($hit3.Count -ne 1) {
+            Write-Host ("  SelfTest 失败：子模块目录内 .md 未被排除（期望仍 1 份 .md，实得 {0}）" -f $hit3.Count)
+            exit 1
+        }
+
+        Write-Host '  SelfTest 通过：检出位置无关（.claude/worktrees 下仍扫得到）+ 内层 .claude/ 与子模块目录均排除'
     }
     finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
     exit 0

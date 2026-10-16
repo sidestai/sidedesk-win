@@ -12,6 +12,7 @@ namespace SideDesk.IntegrationTests
     /// 与 ProcessLifecycleTests 的区别：这里每个场景自管进程生命周期（自定义超时/等退出）。
     /// </summary>
     [Trait("Category", "Integration")]
+    [Trait("Resource", "Service")]
     public class E2ETests
     {
         [Fact]
@@ -37,12 +38,13 @@ namespace SideDesk.IntegrationTests
         // 曾在 Wine 下被 RequiresWindows 排除：当时服务端走 `HttpListener.AcceptWebSocketAsync`
         // （Windows 8+ http.sys 的升级 API，Wine 没实现）。自 #614 起传输层改为原始 TcpListener
         // + 自实现 RFC 6455，Windows 与 Wine 行为一致，故排除已摘除、覆盖恢复。
-        public async Task E2E_WebSocket桥19191可连接()
+        // 端口取本会话动态分配的 WsPort（#707），不再硬编码 19191。
+        public async Task E2E_WebSocket桥可连接()
         {
             using var host = await ProcessHost.StartAsync();
             using var ws = new ClientWebSocket();
             using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await ws.ConnectAsync(new Uri("ws://127.0.0.1:19191/"), cts.Token);
+            await ws.ConnectAsync(new Uri($"ws://127.0.0.1:{host.WsPort}/"), cts.Token);
             Assert.Equal(WebSocketState.Open, ws.State);
             await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "test done", cts.Token);
         }
@@ -61,11 +63,12 @@ namespace SideDesk.IntegrationTests
         }
 
         [Fact]
-        public async Task E2E_数据隔离_日志目录在临时测试目录()
+        public async Task E2E_数据隔离_日志目录在会话专属目录()
         {
             using var host = await ProcessHost.StartAsync();
-            // 日志读出来本身已证明路径正确；再显式断言目录归属
-            Assert.StartsWith(ProcessHost.TestModeDir, host.LogsDir, StringComparison.OrdinalIgnoreCase);
+            // 日志读出来本身已证明路径正确；再显式断言目录归属：本会话目录 + 调度服务会话根下（#707）
+            Assert.StartsWith(host.AppDataDir, host.LogsDir, StringComparison.OrdinalIgnoreCase);
+            Assert.StartsWith(SideDesk.TestKit.E2eScheduler.SessionsDir, host.AppDataDir, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(host.ReadAppLog(), l => l.Contains("mode=test"));
         }
     }

@@ -20,6 +20,7 @@ namespace SideDesk.IntegrationTests;
 /// <para>⚠️ 真桌面瞬时侵入（钩子全局 + 注入按键 ~1s），跑在用户活桌面时有极小干扰窗口。</para>
 /// </summary>
 [Trait("Category", "Integration")]
+[Trait("Resource", "Desktop")]
 public class VoiceHotkeyHookE2ETests : IDisposable
 {
     private static readonly AutoResetEvent _pumpReady = new(false);
