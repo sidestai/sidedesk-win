@@ -48,6 +48,7 @@ curl http://127.0.0.1:19295/jobs | jq '.[].status'
 dotnet run -p tools/e2e-service -c Debug -- --port 19295 --repo <仓库根> --dotnet dotnet.exe
 
 # guest 侧供给（装 SDK/发布/注册计划任务）见 tools/provision-e2e-service.ps1
+# 宿主侧触发（开隧道 + POST /run）见 tools/invoke-e2e-service.ps1
 ```
 
 参数：`--port`（默认 19295）、`--repo`（默认从当前目录向上找 `SideDesk.slnx`）、

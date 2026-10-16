@@ -270,8 +270,9 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
    `127.0.0.1:19295`）+ `tools/provision-e2e-service.ps1`（guest 内供给：钉 `global.json`
    版本装 SDK、源码落地（git 不通转 `api.github.com` tarball）、`dotnet publish`、注册
    **交互式会话**计划任务——桌面档用例需真实窗口站，session 0 服务跑不了）。
-   宿主经 SSH 隧道 `-L 19295:127.0.0.1:19295` 后 `POST /run` 触发，`GET /jobs/{id}` 取回
-   结构化结果（TRX + 原始日志 + 失败明细）。
+   宿主侧触发封装在 `tools/invoke-e2e-service.ps1`（开 SSH 隧道 → `POST /run` → 打印结果，
+   `-Suite` 选档、`-Health`/`-Jobs` 只读、`-Attended` 强制跑前台激活用例）——它把
+   「隧道 + REST」固定下来，避免手敲；也可直接 `POST` 服务端点，结果含 TRX + 原始日志 + 失败明细。
    托管标签（`windows*` / `ubuntu*` / `macos*`）是**例外**：托管作业数超基线（`tools/cost-baseline.json`）
    直接 ERROR；确需新增须显式上调基线并在 PR 里附 issue 论证——diff 可见，评审能拦。
 2. **登记映射表**：`.github/workflows/<name>.yml` 的完整路径必须出现在上方「能力 ↔ 文档 映射」表
