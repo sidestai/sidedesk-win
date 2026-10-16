@@ -44,14 +44,17 @@ public sealed class E2eSession : IAsyncDisposable
     /// <summary>进程对象（供 WindowProbe 等探针取 pid）</summary>
     public System.Diagnostics.Process? Process => Host.Process;
 
-    /// <summary>内置 HTTP 客户端（127.0.0.1:19195）</summary>
+    /// <summary>内置 HTTP 客户端（本会话动态端口，#707）</summary>
     public HttpClient Http => Host.Http;
 
+    /// <summary>本会话 WebSocket 端口（动态分配；驱动 WS 桥用它，别再硬编码 19191，#707）</summary>
+    public int WsPort => Host.WsPort;
+
     // ── 迁移面：ProcessHost 上既有能力的直通，让调用点不必退回 host ──────────
-    /// <summary>test-mode 固定数据目录</summary>
+    /// <summary>本会话数据目录（#707 起为每会话 GUID 目录，不再是固定 %TEMP%\SideDesk-test）</summary>
     public string AppDataDir => Host.AppDataDir;
 
-    /// <summary>日志目录（test-mode 下为 %TEMP%\SideDesk-test\Logs）</summary>
+    /// <summary>日志目录</summary>
     public string LogsDir => Host.LogsDir;
 
     /// <summary>等待进程自然退出（--test-timeout 到点 Shutdown），返回退出码</summary>

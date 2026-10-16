@@ -42,7 +42,7 @@ gh pr merge <N> --squash     # 再合并（单 issue 小 PR）
 ```
 
 **为什么定这条**：2026-09-24 审计实测——近 7 天合并的 PR 里，**6 个带红灯合并、
-8 个在 CI 未跑完时就合并、7 个一条 CI 记录都没有**（`audit-flywheel.ps1` B11 逐条
+8 个在 CI 未跑完时就合并、7 个一条 CI 记录都没有**（`audit-flywheel.ps1` 合并顺序检查逐条
 列出）。门禁本身没坏，坏的是"门禁结果与合并动作之间的顺序"：CI 在 PR 上跑，
 而合并没等它。
 
@@ -61,7 +61,7 @@ GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delet
 - 或者把 `gates` 这类**只在 src/tests 变更时才跑**的作业从必需列表里去掉，
   只留一个对所有 PR 都必然运行的检查。
 
-**审计**：B11 按 `mergedAt` 与每个 check 的 `startedAt/completedAt` 对时间线反查
+**审计**：合并顺序检查按 `mergedAt` 与每个 check 的 `startedAt/completedAt` 对时间线反查
 （同名 check 只算最后一次，避免 `cancel-in-progress` 顶掉的旧 run 造成假阳性）。
 
 ## 自动合并（#638）：全绿 PR 的机器收尾
@@ -100,10 +100,10 @@ success 的这次运行」上逐项复核（与 reclaim 同一判定时刻哲学
 | ③ | 边实现边 push；CI 针对「合并到 dev」跑 | CI 常态 |
 | ④ | 定期 `git fetch origin && git rebase origin/dev` 减少最后冲突 | CI WARN（落后 base 超 100 个提交即提示） |
 | ⑤ | 自测通过 + CI 绿 → Draft 转 **Ready for review**，指定 reviewer | **纪律**（客户端动作，CI 判不了「何时」） |
-| ⑥ | review → 合并回 dev → 删 feature 分支 | 合并前置条件节 + 周期审计 B8（已合并未删分支） |
+| ⑥ | review → 合并回 dev → 删 feature 分支 | 合并前置条件节 + 周期审计的分支生命周期检查（已合并未删分支） |
 | ⑦ | 发布才从 dev 开 PR 到 `main` / `release/*` | CI ERROR（base=main 只收 `dev` / `release/*` / `hotfix/*`） |
 
-**为什么 Draft 起步**：让协作者能提前看到方向与拆分（不必等「全部做完」才暴露），但**不进入正式评审**——Draft ≠ Ready，reviewer 不会被拉进来。这是「PR 小而短命」的配套：做一半的思路也能早暴露，避免最后一次性砸出大 PR。**注意豁免面**：Draft 免的只是评审与正文结构的判据，「分类」不看 Draft（B20 含 Draft，见「PR 属性面」）——**草稿不等于可以先欠着队列归属**。
+**为什么 Draft 起步**：让协作者能提前看到方向与拆分（不必等「全部做完」才暴露），但**不进入正式评审**——Draft ≠ Ready，reviewer 不会被拉进来。这是「PR 小而短命」的配套：做一半的思路也能早暴露，避免最后一次性砸出大 PR。**注意豁免面**：Draft 免的只是评审与正文结构的判据，「分类」不看 Draft（PR 分类检查含 Draft，见「PR 属性面」）——**草稿不等于可以先欠着队列归属**。
 
 **机械校验的边界（如实写清，不假装门禁比实际更强）**：本仓 CI 能判的是「**落在哪里**」（base 落点、分支命名、落后 base 多少）与「**正文有没有关联 issue**」；判不了「**什么时候**转 Ready」「有没有指定 reviewer」「是不是 Draft 起步」——这些是客户端行为，属纪律条款（同 #562 的 auto-fix 监控：客户端能力而非仓库配置，CI 无法机械校验）。
 
@@ -168,9 +168,9 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 | 文档引用已移走文件 | 手动改路径 | check-registry 第 5 项 docPaths 门禁 |
 | PR 正文过时（创建后新增 14 提交未反映） | 手动补一次正文 | workflow 规则"push 后更新 PR 正文" + 模板提醒 + PR 小而短命约束 |
 | PR 拆分指引只在对话中说了没落档 | 对话里的正确做法无法传递给下次会话 | workflow.md 新增 PR 拆分指引节（本行自指——落这条的机制也是修机制） |
-| 合并没等 CI 跑完（近 7 天：6 带红灯 / 8 未跑完 / 7 无记录） | 口头强调"绿灯再合" | 飞轮图把 CI 完成写成合并的前置箭头 + 「合并前置条件」节 + audit B11 按 mergedAt 反查 + owner 上分支保护 |
-| issue 不写模型/AI 工具（缺口无法按工具归因，2026-10-09 提出） | 口头提醒 | `docs/conventions.md` 新增「AI 协作声明」节 + issue 模板带该节 + 审计 B13 |
-| 会话 token 消耗被 `get_usage` 的上下文占用冒充（#621） | 口头提醒 | `docs/conventions.md`「AI 协作声明」节补「会话消耗声明」子节 + 审计 B19 字段完整性判据 |
+| 合并没等 CI 跑完（近 7 天：6 带红灯 / 8 未跑完 / 7 无记录） | 口头强调"绿灯再合" | 飞轮图把 CI 完成写成合并的前置箭头 + 「合并前置条件」节 + audit 合并顺序检查按 mergedAt 反查 + owner 上分支保护 |
+| issue 不写模型/AI 工具（缺口无法按工具归因，2026-10-09 提出） | 口头提醒 | `docs/conventions.md` 新增「AI 协作声明」节 + issue 模板带该节 + 审计的 AI 协作声明检查 |
+| 会话 token 消耗被 `get_usage` 的上下文占用冒充（#621） | 口头提醒 | `docs/conventions.md`「AI 协作声明」节补「会话消耗声明」子节 + 审计的会话消耗声明检查字段完整性判据 |
 
 ## 能力 ↔ 文档 映射（入口反查表）
 
@@ -195,7 +195,7 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 | `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + GitHub 使用规范节） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
-| `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture） | 本文档（测试环） |
+| `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture/E2eScheduler 多会话调度）+ `tools/run-e2e.ps1` | 本文档（测试环） |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
 | `Framework/RuntimeConfig`（运行时配置：端口等，环境变量>文件>默认） | `docs/decisions/0005-runtime-config.md` |
 | `Services/OnboardingService`（首次使用引导多步通知） | 本文档 + `docs/registry.json` 条目 |
@@ -372,21 +372,25 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 
 ## GitHub 资源生命周期（audit-flywheel.ps1 B 组，2026-09-20 补齐）
 
-| 检查 | 发现什么 | 阈值 |
-|---|---|---|
-| B1/B2 | open issue 无里程碑/无标签 | 即时 |
-| B3 | 里程碑完结但无回顾 issue | 即时 |
-| B7 | stale PR（审查队列积压信号） | 开放超 14 天未更新 |
-| B8 | 已合并未删分支 / 无 PR 挂靠孤儿分支 | 即时 |
-| B10 | 飞轮断链：open issue 无任何 PR 引用（僵尸候选） | 超 7 天 |
-| B15 | 标签使用口径：有标签但优先级不恰好一个（0 个或多于一个） | 即时 |
-| B16 | 里程碑使用口径：批次型超一个 / 池型超一个 / 命名不符两式 | 即时 |
-| B17 | 评审口径：非 Draft PR 开放超 3 天零评审 / 打回后未在原分支返工 | 即时 |
-| B18 | PR 正文结构：非 Draft PR 缺模板节（关联 issue / 变更说明 / 自查清单） | 即时 |
-| B20 | PR 分类完整：类型非一个 / 优先级非一个 / 无里程碑归属（与 issue 侧 B1/B15 对称，#612）；**含 Draft**——草稿不豁免分类 | 即时 |
+| 检查什么 | 阈值 |
+|---|---|
+| open issue 无里程碑/无标签 | 即时 |
+| 里程碑完结但无回顾 issue | 即时 |
+| stale PR（审查队列积压信号） | 开放超 14 天未更新 |
+| 已合并未删分支 / 无 PR 挂靠孤儿分支 | 即时 |
+| 飞轮断链：open issue 无任何 PR 引用（僵尸候选） | 超 7 天 |
+| 标签使用口径：有标签但优先级不恰好一个（0 个或多于一个） | 即时 |
+| 里程碑使用口径：批次型超一个 / 池型超一个 / 命名不符两式 | 即时 |
+| 评审口径：非 Draft PR 开放超 3 天零评审 / 打回后未在原分支返工 | 即时 |
+| PR 正文结构：非 Draft PR 缺模板节（关联 issue / 变更说明 / 自查清单） | 即时 |
+| PR 分类完整：类型非一个 / 优先级非一个 / 无里程碑归属（与 issue 侧对称，#612）；**含 Draft**——草稿不豁免分类 | 即时 |
+
+⚠️ **本表刻意不带检查项编号**：脚本内部的 `# B<N>` 是 `tools/audit-flywheel.ps1` 的实现标识，不在文档复述——
+复述就是第二份拷贝，会随脚本增删检查项而漂移（#702 实测漂过 6 组，#683 同病）。要按编号定位检查项，
+以脚本注释为准；文档只回答「查什么、阈值多少」。此约定由 `tools/check-rules.ps1` 的判据钉住。
 
 ⚠️ 生效前提：scheduled workflow 只在**默认分支**生效——dev 未合并进 main 期间 cron 不跑
-（#697 实测：该阶段审计 0 次自动运行，B8 从未点名过 closed-unmerged 的孤儿分支）。补救两条路：
+（#697 实测：该阶段审计 0 次自动运行，分支生命周期检查从未点名过 closed-unmerged 的孤儿分支）。补救两条路：
 audit.yml 已加 `push: branches: [dev]` 触发（dev 每次合并推进即补跑一次，#697 起）；dev 长期
 不晋升时仍可手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
@@ -500,7 +504,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
 
 | 状态 | 含义 | 看哪里 |
 |---|---|---|
-| issue 开着，工作已合入 dev | **遗留态**：自动闭环没生效（或历史漏关） | 审计 B12 逐条列出，核对后补关 |
+| issue 开着，工作已合入 dev | **遗留态**：自动闭环没生效（或历史漏关） | 审计的 issue 闭环对账检查逐条列出，核对后补关 |
 | issue 已关，工作只在 dev | 正常：修复已验收进 dev，随 dev→main 晋升发布 | 里程碑 + dev→main 晋升 PR 正文 |
 | issue 已关，已在 main/发布 | 完全闭环 | release 记录 |
 | issue 开着，代码里找不到 | 真待办：未实现，或 deferred（须注明解锁条件） | 里程碑 |
@@ -515,20 +519,20 @@ open 时留言（写明 PR 与合并提交）并关闭。
   reclaim.yml 的 auto-merge 带 `--delete-branch`、人工合并同款命令）；仍出现已合并未删说明
   存在绕过自动回收的路径，审计会点名。
 - **「已关闭未合并」PR 的分支**（堆叠载体完成使命 / 方案弃用）：上述三重都管不到（#697）。
-  审计 B8 以「无开放 PR 挂靠」列出；逐条核对关联 PR 与 issue 状态——已被取代或方案弃用即删，
+  审计的分支生命周期检查以「无开放 PR 挂靠」列出；逐条核对关联 PR 与 issue 状态——已被取代或方案弃用即删，
   仍待办则补 PR 挂靠。判据是**PR 状态 + 内容是否经他路落地**，不是"本地是否已合并"。
 - **工作树**：`git worktree list` 里指向已合并分支的用 `git worktree remove` 移除（先
   `git worktree prune` 清登记）；删目录前先确认里面没有未提交内容。
 - **Actions 资源**：`.github/workflows/prune.yml` 每周一回收缓存、运行历史、artifact
   三类。此前只回收前两类，artifact 无人回收——2026-10-07 盘点时积压 3.64 GB（额度 500 MB），
   并撞上账号计费拦截（#372）。改任何 `retention-days` 或 `upload-artifact` 都要回到本表登记。
-- **孤儿分支**（无任何 PR 记录）：同 B8 口径，确认为废弃后再删。
+- **孤儿分支**（无任何 PR 记录）：同分支生命周期检查口径，确认为废弃后再删。
 - **例外 `origin/public` 暂不删**：它是已回收的 `repo-to-public.yml`（0 次运行，#418 删除）的
   镜像目标分支，承载历史开源快照；去留归 owner 决定。
 
 ### 审计兜底
 
-自动闭环会因 token 权限、workflow 被禁用、脚本报错而**静默失效**——B12 每周对账最近 30 个
+自动闭环会因 token 权限、workflow 被禁用、脚本报错而**静默失效**——issue 闭环对账检查每周核对最近 30 个
 已合入 dev 的 PR × 其关闭关键字 × issue 当前状态，"声明了关闭却还开着"即 finding。
 （教训：闭环是异步动作，异步动作必须有对账，否则失败与"无事发生"无法区分。）
 
@@ -549,7 +553,7 @@ open 时留言（写明 PR 与合并提交）并关闭。
   issue 清单摆出来"（#609 的可选后续）。**越守规矩的正文越容易踩它**——复盘与规划恰恰最爱引用历史关键字。
 
 实测（2026-10-01）：dev 已合并的 PR 里，#136 被 PR #137 声明关闭、#163 被 PR #171 声明关闭，
-两者都有未完成的验收项——这正是"把关键字当关联用"的代价。注意 B12 只报"声明了却还开着"，
+两者都有未完成的验收项——这正是"把关键字当关联用"的代价。注意 issue 闭环对账检查只报"声明了却还开着"，
 **不报"声明了但没做完"**：后者只能靠 review 时对照验收标准发现，机制兜不住。
 
 实测（2026-10-10，按 #606 补齐各 PR 正文时）：#599 原正文有两处转述（`da7a452` 的提交信息、`7b78595`
@@ -577,9 +581,9 @@ open 时留言（写明 PR 与合并提交）并关闭。
 - 磁盘一致性（复用 registry / i18n 门禁）+ GitHub 内容健康（issue 里程碑与标签、里程碑回顾、PR 年龄、Environments）
 - **PR CI 红灯检测**：open PR 存在失败/未完成 check → finding（[FLY-6] 教训：#53/#55 红灯 9 小时无感知——门禁全部正常，断的是"红灯 → 注意力"的信号链）
 - **测试命令一致性**：AGENTS.md ↔ `/test` 技能的 dotnet test 过滤参数（漂移曾致集成测试未经声明跑上桌面）
-- **issue 闭环对账（B12）**：近 30 个已合入 dev 的 PR 声明的 `fixes #N`，对应 issue 仍开着 → finding（自动闭环静默失效或历史漏关）
-- **AI 协作声明（B13）**：规则生效日（2026-10-09）之后新建的 open issue 缺「模型 / AI 工具」声明 → finding（缺了它，缺口无法按工具归因）
-- **会话消耗声明（B19）**：PR 正文出现会话消耗声明（如「本会话 token 消耗」）却缺「缓存命中 / 未命中 / 输出」字段 → finding（只判字段面；数值真伪 CI 无会话 transcript、判不了，不假装能判，见 conventions.md）
+- **issue 闭环对账检查**：近 30 个已合入 dev 的 PR 声明的 `fixes #N`，对应 issue 仍开着 → finding（自动闭环静默失效或历史漏关）
+- **AI 协作声明检查**：规则生效日（2026-10-09）之后新建的 open issue 缺「模型 / AI 工具」声明 → finding（缺了它，缺口无法按工具归因）
+- **会话消耗声明检查**：PR 正文出现会话消耗声明（如「本会话 token 消耗」）却缺「缓存命中 / 未命中 / 输出」字段 → finding（只判字段面；数值真伪 CI 无会话 transcript、判不了，不假装能判，见 conventions.md）
 - **测试命令一致性**：AGENTS.md ↔ `/test` 技能的 dotnet test 过滤参数（漂移曾致集成测试未经声明跑上桌面）
 - **E2E 冒烟（仅 CI 环境）**：显式执行 `Category=Integration` 防套件腐烂——"显式跑"若无周期执行点必然腐烂；#32（test-mode + CI 接入）合入后由常规 CI 接管
 
@@ -621,7 +625,7 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
 - **自检进 CI**：`tools/check-issue-template.ps1 -SelfTest`（7 个正文用例 + 模板清单 + 选优函数）
   随 verify.yml 的 gates 作业执行。判据写坏的典型表现恰好是"今天没有不合规的 issue"，与真合规外观相同。
 - **豁免**：机器人作者（`*[bot]`，自动化建的 issue 有自己的结构）；生效日（2026-10-10）之前
-  创建的存量 issue 不追认（与 B13「AI 协作声明」同一条纪律，免得一次补跑把历史 issue 全打成 needs-template）。
+  创建的存量 issue 不追认（与「AI 协作声明」同一条纪律，免得一次补跑把历史 issue 全打成 needs-template）。
 - **建 issue 前自检**：`pwsh tools/check-issue-template.ps1 -BodyFile <草稿.md>`（只判不写，不联网）。
 - **别指望 `gh issue create --template`**：它与 `--body` 互斥（见上）。按上方小节写正文即可。
 - ⚠️ **生效时机**：`issues` 事件的工作流文件由**默认分支（main）**读取（`schedule` 事件同理；
@@ -649,7 +653,7 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
   三类都 ERROR）、`-Apply`（幂等收敛：`gh label create --force`）。**清单外标签一律不自动删除**
   ——删标签会从所有 issue/PR 上消失，属不可逆动作，由人决定登记还是删除。
 - **消费方两处**：`weekly.yml` 的 `labels` 作业每周 `-Check` → `-Apply` 收敛；`audit-flywheel.ps1` 的
-  **B14** 只报"清单外标签"这一类（自动收敛不了、必须人看一眼的）。B14 的判断向 sync-labels 要
+  **标签漂移检查**只报"清单外标签"这一类（自动收敛不了、必须人看一眼的）。该检查的判断向 sync-labels 要
   `-Json`，不自己再写一份比对——**判据漂移都是从"第二份实现"开始的**。
 - **与 dependabot.yml 的交叉校验**：依赖配置里 `labels: [...]` 引用的标签必须都登记在清单里。
   这条针对的正是本规范诞生时的真实漂移：三处引用的 `dependencies` 在仓库里**根本不存在**
@@ -708,11 +712,11 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 **口径生效与存量补齐**：本节口径 2026-10-10 生效；生效当日对存量 open issue **一次性补齐**
 （类型 + 优先级 + 批次归属逐条判过，2026-10-10 实补 25 条），同日对 13 条 open PR 同样补齐
 （类型 + 优先级 + 归属，按"继承所关联 issue 的分类"逐条判过，见 #612）。此后新建的按规范走。
-这与「AI 协作声明」B13 的"存量不追认"不矛盾：那条补不上（产出模型无法追溯，编造等于用失真换绿灯），
+这与「AI 协作声明」的"存量不追认"不矛盾：那条补不上（产出模型无法追溯，编造等于用失真换绿灯），
 这条补得上（分类是当下就能做的判断）。
 
-**机械面**：审计 B2 报"issue 无任何标签"、**B15** 报"**issue 有标签但优先级不恰好一个**"、
-**B20** 报"**PR 分类不完整**（类型非一个 / 优先级非一个 / 无归属）"——issue 与 PR 两侧对称；
+**机械面**：审计的标签完备检查报"issue 无任何标签"、**标签使用口径检查**报"**issue 有标签但优先级不恰好一个**"、
+**PR 分类检查**报"**PR 分类不完整**（类型非一个 / 优先级非一个 / 无归属）"——issue 与 PR 两侧对称；
 类型标签与模板的一致性由 issue-guard 在事件层管。
 **判不了**：优先级定得对不对、`deferred` 的解锁条件写得实不实、类型标签选得准不准——属判断，靠 review 看。
 
@@ -729,17 +733,17 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 | 环节 | 规则 |
 |---|---|
 | 创建 | 批次开始时建；**建 issue / 开 PR 时即归类**——归属在那一刻决定（进当期批次，或进待排期池），事后补归属等于没人知道批次边界。**PR 同样归里程碑**（#612）：只归 issue 的话，批次看板上看不见"哪些还在飞" |
-| 完结 | 批次型内 issue 全部关闭（`open_issues == 0`）即完结 → 建**回顾 issue**（见「里程碑完结自动回顾」节）→ 关闭里程碑。**池型没有"完结"这个事件**，也就没有回顾（B3 已按此前缀排除） |
+| 完结 | 批次型内 issue 全部关闭（`open_issues == 0`）即完结 → 建**回顾 issue**（见「里程碑完结自动回顾」节）→ 关闭里程碑。**池型没有"完结"这个事件**，也就没有回顾（里程碑完结回顾检查已按此前缀排除） |
 | 与发布的关系 | 里程碑≠发布批次：它的 issue 先在 `dev` 闭环，随 `dev→main` 晋升才到用户手上——里程碑完结 ≠ 用户拿到（四种状态见「issue 闭环与回收」节） |
 | 滞留 | 批次型已完结而 dev 长期不晋升 = 修复已验收但用户拿不到；这时该催晋升，不是开新批次 |
 
-**为什么要有池型**（#608 裁定，2026-10-10）：B1 要求每个 open issue 都有归属，而"批次型恰好一个"
+**为什么要有池型**（#608 裁定，2026-10-10）：里程碑归属检查要求每个 open issue 都有归属，而"批次型恰好一个"
 意味着批次之外的活无处可去——只能二选一：塞进当期批次（污染"一次主人验收"的语义，批次越滚越大），
-或留空（B1 永久报，finding 被噪声化）。池把这两个诉求分开：**每个 issue 都有分类（B1 满足），
+或留空（里程碑归属检查永久报，finding 被噪声化）。池把这两个诉求分开：**每个 issue 都有分类（里程碑归属检查满足），
 但只有当期批次才是验收对象**。存量归类由此有了落点（2026-10-10 补齐时 #361 / #443 进池）。
 
-**机械面**：审计 B1（open issue 无里程碑——进池也算有归属）、B3（批次型完结但无回顾 issue，
-池型已排除）、**B16**（批次型超一个 / 池型超一个 / 命名不符两式之一）。
+**机械面**：审计的里程碑归属检查（open issue 无里程碑——进池也算有归属）、里程碑完结回顾检查（批次型完结但无回顾 issue，
+池型已排除）、**里程碑使用口径检查**（批次型超一个 / 池型超一个 / 命名不符两式之一）。
 **判不了**：某条 issue 该进当期批次还是池——那是排期判断。
 
 ### 评审（review）规范
@@ -755,14 +759,14 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 - **谁评审**：`.github/CODEOWNERS` 自动 request 仓库主人（`* @gozhhu`）；合并 = 仓库主人的最终确认。
 - **指定时机**：Draft → Ready 才进入正式评审（Draft 不拉 reviewer）——时机属纪律，CI 判不了。
 - **评审对照什么**：issue 的验收标准**逐条** + PR 模板自查单 + 「能力 ↔ 文档 映射表」反查。
-  逐条对照是重点：B12 只能报"声明了关闭却还开着"，报不出"声明了但没做完"。
+  逐条对照是重点：issue 闭环对账检查只能报"声明了关闭却还开着"，报不出"声明了但没做完"。
 - **与 auto-fix 监控的配合**：review 评论会自动唤醒发起 PR 的 AI 会话（`address_comments`），
   会话据此继续修——评论不是挂在那里的待办清单，它是触发返工的输入。
 - **评审不用标签**：三种状态 GitHub 原生可查（`gh pr view --json reviews,reviewDecision`），
   另加 `needs-review` 之类标签会产生第二事实源。（注意这只说"评审不用标签"，**不等于 "PR 不分类"**
   ——PR 的类型/优先级/归属见「PR 属性面」，那是分类，不是评审态。）
 
-**机械面**：审计 **B17**（非 Draft PR 开放超阈值仍零评审 / 被打回后未在原分支返工 / PR 带类型或
+**机械面**：审计的**评审口径检查**（非 Draft PR 开放超阈值仍零评审 / 被打回后未在原分支返工 / PR 带类型或
 优先级标签）。
 **判不了**：该不该 Approve、review 认不认真——那是人的判断；机制只保证"没人评的 PR 会被看见"。
 
@@ -775,16 +779,16 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 
 | 属性 | 规定 | 为什么 | 判据 |
 |---|---|---|---|
-| 标签 | **与 issue 同款分类**：一个类型标签 + 恰好一个优先级标签。`dependencies` 是"来源"不是"分类"，**不代替**两者。**Draft 同样适用** | 队列要能排优先级；批次看板要能看出哪些还在飞——PR 没有分类就是黑箱 | **B20**（含 Draft） |
-| 里程碑 | **与 issue 同款归属**：归当期批次或待排期池（见「里程碑使用规范」）；通常继承所关联 issue 的归属。**Draft 同样适用** | PR 不在看板上，批次就只剩半张真相 | **B20**（含 Draft） |
-| 评审 | **必须有**（三态语义见上节） | 它是唯一无法被 CI 替代的一环 | B17（零评审 / 打回未返工） |
-| 正文 | **模板三节齐全**：`## 关联 issue`（含 `fixes/closes #N`）· `## 变更说明` · `## 自查清单` | 正文是验收依据，缺节 = 主人看不到全貌 | **B18**（非 Draft 起判） |
-| 状态 | **Draft 起步**；自测通过 + CI 全绿才转 Ready | Draft 不进正式评审；红着转 Ready 等于把未验过的东西拉进评审队列 | 红/未完成由 B6 报（对全部 open PR）；"何时转 Ready"判不了（客户端行为） |
+| 标签 | **与 issue 同款分类**：一个类型标签 + 恰好一个优先级标签。`dependencies` 是"来源"不是"分类"，**不代替**两者。**Draft 同样适用** | 队列要能排优先级；批次看板要能看出哪些还在飞——PR 没有分类就是黑箱 | **PR 分类检查**（含 Draft） |
+| 里程碑 | **与 issue 同款归属**：归当期批次或待排期池（见「里程碑使用规范」）；通常继承所关联 issue 的归属。**Draft 同样适用** | PR 不在看板上，批次就只剩半张真相 | **PR 分类检查**（含 Draft） |
+| 评审 | **必须有**（三态语义见上节） | 它是唯一无法被 CI 替代的一环 | 评审口径检查（零评审 / 打回未返工） |
+| 正文 | **模板三节齐全**：`## 关联 issue`（含 `fixes/closes #N`）· `## 变更说明` · `## 自查清单` | 正文是验收依据，缺节 = 主人看不到全貌 | **PR 正文结构检查**（非 Draft 起判） |
+| 状态 | **Draft 起步**；自测通过 + CI 全绿才转 Ready | Draft 不进正式评审；红着转 Ready 等于把未验过的东西拉进评审队列 | 红/未完成由 CI 红灯无消费检查报（对全部 open PR）；"何时转 Ready"判不了（客户端行为） |
 | auto-fix 监控 | 发起它的会话必开 | 见「开 PR 后」节 | 判不了（客户端能力） |
 
-**Draft 的豁免边界（逐条写明，别让"草稿"变成一个笼统的免检牌）**：Draft 只豁免**评审**（B17）与
-**正文结构**（B18）——这两项的前提是"已经进入验收"，而 Draft 的定义就是还没到那一步。**分类与归属
-（B20）不在此列**：一条 Draft PR 同样占着队列的一个位置、同样属于某个批次，看不出它的类型与优先级，
+**Draft 的豁免边界（逐条写明，别让"草稿"变成一个笼统的免检牌）**：Draft 只豁免**评审**（评审口径检查）与
+**正文结构**（PR 正文结构检查）——这两项的前提是"已经进入验收"，而 Draft 的定义就是还没到那一步。**分类与归属
+（PR 分类检查）不在此列**：一条 Draft PR 同样占着队列的一个位置、同样属于某个批次，看不出它的类型与优先级，
 主人照样排不出先看谁。豁免面写在这里而不是靠读者从各判据反推——**"哪条判据含 Draft"本身是规范的一部分**
 （#619 实测的漏网点正是"以为草稿整体免检"）。
 
@@ -794,8 +798,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 
 **为什么正文结构值得单列一条判据**：它是这张表里唯一"机械可判、却此前没人看"的一项——
 `check-pr.ps1` 只认正文里的关键字（`[1]` 关联、`[3]`/`[4]` 与 commit 对账），不认结构；于是
-**缺「关联 issue」节、缺「自查清单」的 PR 一路开到今天**（2026-10-10 实测：#553 非 Draft，已被 B18
-报出；#599 同为缺节结构但仍是 Draft，按定义不判）。关键字与结构是两件事：前者防断链，后者防
+**缺「关联 issue」节、缺「自查清单」的 PR 一路开到今天**（2026-10-10 实测：#553 非 Draft，已被 PR 正文结构检查报出；#599 同为缺节结构但仍是 Draft，按定义不判）。关键字与结构是两件事：前者防断链，后者防
 "主人拿不到验收依据"。**判的是"有没有这一节"，不是"标题抄得准不准"**——标题文本包含即算，级别不限，
 `变更记录` 这类同义标题也认（与模板校验同口径；实测 #601 用「变更记录」，被严格正则误报过一次）。
 
@@ -848,10 +851,10 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 |---|---|---|
 | issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：必需小节齐 + 有实质内容 + 模板自带验收标准，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建即归类**（当期批次或待排期池，见「里程碑使用规范」）+ **打一个类型标签 + 恰好一个优先级标签**（「标签使用规范」）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规） | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` || 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
-| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 数据隔离+`--test-with-bars` 窗口级，见 ADR-0004）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`）；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
+| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 会话隔离数据目录 `--test-dir` + `--test-with-bars` 窗口级，见 ADR-0004；#707 起动态端口 + 进程归属标记，不再无差别杀 SideDesk）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」）/E2eScheduler（多会话调度锁，#707））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`；**多会话统一入口 `tools/run-e2e.ps1`**（-Suite Service\|Desktop\|All 分流串/并——Service 档资源隔离并行、Desktop 档经 E2eScheduler 跨进程排队；Wine 下经 run-wine.sh 且自动禁 wineserver 清杀））；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 close-issues.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
-| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，B18 判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，PR 正文结构检查判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | 验证与打包拆成两个工作流（#611 单一职责）：`verify.yml` 跑下面这些 + `package.yml` 出包；十五道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern）——由 `tools/run-gates.ps1` 统一执行**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603，见「门禁逐道上报为 PR check」节）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/verify.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |

@@ -87,12 +87,15 @@
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource BrushTextMain}" FontSize="{DynamicResource FontSizeSmallPlus}"/>
                 <Button x:Name="moreButton" Grid.Column="2" Click="MoreButton_Click"
+                        Style="{DynamicResource IconButton}"
                         VerticalAlignment="Center"
                         Width="30" Height="30"
                         FontSize="{DynamicResource FontSizeLargePlus}" FontWeight="Bold" Padding="5,2"
                         Background="Transparent" Foreground="{DynamicResource BrushTextMain}"
                         BorderThickness="0" Cursor="Hand"
                         ToolTip="{l:T common.more}">
+                    <!-- #694 同族：BorderThickness=0 + 默认模板在主题部件退化环境（Wine/高对比）会画框——
+                         挂自绘 IconButton 模板（Content 里的红点 Grid 原样进 ContentPresenter） -->
                     <!-- 未读红点叠在 ⋯ 右上角：通知中心有未读时显示（见 UpdateUnreadBadge） -->
                     <Button.Content>
                         <Grid>

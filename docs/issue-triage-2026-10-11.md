@@ -183,7 +183,7 @@
 | #590 | 纯文档 PR 命中 `paths-ignore`，一条 check 都跑不起来 | #563 实测执行 check 数 = 0 | `paths-filter` + 一个常绿空作业，或把只在 src/tests 变更时才跑的作业移出必需列表 |
 | #626 | **改了非文档文件的** PR 也可能零 run（栈式 base / 冲突态） | #571 / #573 / #578 三例，head SHA 上 run 与 check-run 均为 0，已排除四条候选成因 | 加检测：PR 打开/更新后若在 N 分钟内 head SHA 零 run，则留言或建 issue——**表现为「安静的空白」，现有机制一律看不见** |
 
-- **共同前置**：与 owner 开**分支保护**互为前提（先落地常绿检查，才能开 Require status checks）。#626 的检测建议做成 `audit-flywheel.ps1` 的一个新判据（B2x），不新开工作流（避 `check-cost [6]/[8]`）。
+- **共同前置**：与 owner 开**分支保护**互为前提（先落地常绿检查，才能开 Require status checks）。#626 的检测建议做成 `audit-flywheel.ps1` 的一个新判据（编号由脚本分配），不新开工作流（避 `check-cost [6]/[8]`）。
 
 ### 6.7 其余两条
 

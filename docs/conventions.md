@@ -72,7 +72,7 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 **不强制中文**（技术标识符，英文是惯例）：分支名、代码标识符（类/方法/变量）、文件名、
 日志消息（RuntimeLog 输出，混合现状可接受——日志面向诊断不面向协作审查）。
 
-审计强制：audit-flywheel.ps1 B9 检测最近 issue/PR 标题非中文（含自动生成内容），
+审计强制：audit-flywheel.ps1 标题语言检查检测最近 issue/PR 标题非中文（含自动生成内容），
 发现即列入 [AUDIT] 报告。AI 协作者注意：默认输出常是英文，生成任何上述场景内容前自查。
 
 ## AI 协作声明（2026-10-09 立）
@@ -97,7 +97,7 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 - 存量 issue 不追认；被再次编辑或关联新 PR 时顺手补上
 - 只约束 issue；PR 侧的产出信息由 commit 尾部的 `Co-Authored-By` trailer 承载。**例外**：PR 正文／评论里的「会话消耗声明」同样受本节约束，见下方子节
 
-**审计**：`tools/audit-flywheel.ps1` 的「B13 AI 协作声明」检测规则生效日（2026-10-09）之后新建的 open issue，缺字段即 finding。
+**审计**：`tools/audit-flywheel.ps1` 的「AI 协作声明」检测规则生效日（2026-10-09）之后新建的 open issue，缺字段即 finding。
 
 ### 会话消耗声明（2026-10-10 立，教训见 #621）
 
@@ -114,4 +114,4 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 - 命中量级常远大于上下文窗口，属正常：每次请求都重发完整上下文，缓存命中部分按折扣计费但 token 数照计。这正是「消耗」与「窗口占用」的量纲差异。
 - 声明格式：`本会话 token 消耗：缓存命中输入 X／未命中输入 Y／输出 Z，合计 N（会话内 M 次请求）`
 
-**审计**：机器只能判**字段完整性**——PR 正文出现会话消耗声明时须同时含「缓存命中／未命中／输出」三类字段（`tools/audit-flywheel.ps1` B19）；数值真伪判不了（CI 里没有会话 transcript，判据不假装能判），如实写明。
+**审计**：机器只能判**字段完整性**——PR 正文出现会话消耗声明时须同时含「缓存命中／未命中／输出」三类字段（`tools/audit-flywheel.ps1` 会话消耗声明检查）；数值真伪判不了（CI 里没有会话 transcript，判据不假装能判），如实写明。

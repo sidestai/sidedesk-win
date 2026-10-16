@@ -61,7 +61,7 @@ gh pr merge <N> --squash     # then merge (small single-issue PR)
 ```
 
 **Why this rule exists**: a 2026-09-24 audit found that of the PRs merged in the previous 7 days, **6 merged with a red light,
-8 merged before CI finished, and 7 had no CI record at all** (listed one by one by `audit-flywheel.ps1` B11).
+8 merged before CI finished, and 7 had no CI record at all** (listed one by one by the `audit-flywheel.ps1` merge-order check).
 The gates themselves were fine; what was broken was "the ordering between gate results and the merge action": CI runs on the PR,
 but the merge didn't wait for it.
 
@@ -79,7 +79,7 @@ already records this). Two fixes, pick one:
 - Or drop jobs like `gates` that **only run on src/tests changes** from the required list,
   keeping only one check that necessarily runs for every PR.
 
-**Audit**: B11 reconstructs the timeline from `mergedAt` versus each check's `startedAt/completedAt`
+**Audit**: the merge-order check reconstructs the timeline from `mergedAt` versus each check's `startedAt/completedAt`
 (same-named checks count only the last run, avoiding false positives from runs superseded by `cancel-in-progress`).
 
 ## Branch placement & PR lifecycle (cut from dev, start as a Draft, #579)
@@ -93,10 +93,10 @@ The boundary "dev is the integration branch, main is the release line" cannot li
 | 3 | Push as you go; CI runs against "merge into dev" | Normal CI |
 | 4 | Periodically `git fetch origin && git rebase origin/dev` to limit late conflicts | CI WARN (>100 commits behind base) |
 | 5 | Self-check passes + CI green → flip Draft to **Ready for review**, request a reviewer | **Discipline** (a client-side action; CI cannot check *when*) |
-| 6 | Review → merge into dev → delete the feature branch | Pre-merge condition section + periodic audit B8 (merged-but-undeleted branches) |
+| 6 | Review → merge into dev → delete the feature branch | Pre-merge condition section + periodic audit branch-lifecycle check (merged-but-undeleted branches) |
 | 7 | Release only: open a PR from dev into `main` / `release/*` | CI ERROR (base=main accepts only `dev` / `release/*` / `hotfix/*`) |
 
-**Why start as a Draft**: collaborators see the direction and the split early (no waiting for "everything done" before exposing it), yet it **does not enter formal review** — Draft ≠ Ready, so no reviewer is pulled in. It complements "keep PRs small and short-lived": a half-finished idea can surface early instead of arriving as one huge PR at the end. **Mind the exemption boundary**: a Draft exempts only the review and body-structure checks; **classification does not look at Draft status** (B20 includes Drafts — see "What a PR carries") — **a draft is not licence to run an IOU on queue assignment**.
+**Why start as a Draft**: collaborators see the direction and the split early (no waiting for "everything done" before exposing it), yet it **does not enter formal review** — Draft ≠ Ready, so no reviewer is pulled in. It complements "keep PRs small and short-lived": a half-finished idea can surface early instead of arriving as one huge PR at the end. **Mind the exemption boundary**: a Draft exempts only the review and body-structure checks; **classification does not look at Draft status** (the PR-classification check includes Drafts — see "What a PR carries") — **a draft is not licence to run an IOU on queue assignment**.
 
 **The honest boundary of mechanical enforcement**: CI here can check "**where it landed**" (base placement, branch naming, how far behind base) and "**does the body link an issue**"; it cannot check **when** the Draft was flipped to Ready, whether a reviewer was requested, or whether it started as a Draft — those are client-side behaviours and therefore discipline clauses (same as #562's auto-fix monitor: a client capability, not repo configuration).
 
@@ -153,9 +153,9 @@ Only fixing the mechanism (adding a rule / a check item / a mapping / a gate) sy
 | Docs referenced moved files | Manually fix paths | check-registry item 5, docPaths gate |
 | Stale PR body (14 new commits after creation not reflected) | Patch the body once | workflow rule "update the PR body after each push" + template reminder + small-short-lived PR constraint |
 | PR-splitting guidance existed only in conversation | Correct practice in chat can't reach the next session | workflow.md PR-splitting section added (self-referential — recording this rule was itself a mechanism fix) |
-| Merges didn't wait for CI (7 days: 6 red / 8 unfinished / 7 no record) | Verbal emphasis "green before merge" | Flywheel diagram makes CI completion a precondition arrow + "Pre-merge condition" section + audit B11 mergedAt cross-check + owner branch protection |
-| Issues don't state model / AI tool (gaps can't be attributed to a tool; raised 2026-10-09) | Verbal reminder | New "AI collaboration disclosure" section in `docs/conventions.md` + issue templates carry it + audit B13 |
-| Session token consumption passed off as `get_usage`'s context usage (#621) | Verbal reminder | New "Session consumption disclosure" subsection in `docs/conventions.md` + audit B19 field-completeness check |
+| Merges didn't wait for CI (7 days: 6 red / 8 unfinished / 7 no record) | Verbal emphasis "green before merge" | Flywheel diagram makes CI completion a precondition arrow + "Pre-merge condition" section + audit the merge-order check's mergedAt cross-check + owner branch protection |
+| Issues don't state model / AI tool (gaps can't be attributed to a tool; raised 2026-10-09) | Verbal reminder | New "AI collaboration disclosure" section in `docs/conventions.md` + issue templates carry it + the AI-collaboration-disclosure check |
+| Session token consumption passed off as `get_usage`'s context usage (#621) | Verbal reminder | New "Session consumption disclosure" subsection in `docs/conventions.md` + audit the session-consumption-disclosure field-completeness check |
 
 ## Capability ↔ documentation mapping (reverse-lookup table)
 
@@ -177,7 +177,7 @@ When you change a capability in the left column, you **must** sync the doc on th
 | `.github/workflows/pr-body.yml` | This document (PR-body machine-maintenance ring, #638) — `ref-sync`: auto-registers `#N` refs mentioned in commits into the PR body (prevents the "PR body outdated" chicken-and-egg red); `anchor`: machine-writes a "relates to #N" body anchor for Dependabot PRs (#201), preventing spurious gates failures || `.github/CODEOWNERS` / PR template / `.github/ISSUE_TEMPLATE/` (+ `tools/check-issue-template.ps1`) / `.github/labels.json` (+ `tools/sync-labels.ps1`) / milestones | This document (the "Issue templates & label system" and "GitHub usage conventions" sections) |
 | Favicon fetching/rendering (incl. anti-scraping fallback) | `docs/decisions/0009-favicon-cdp-fallback.md` (degradation chain & CDP forensics) |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
-| `tests/` test infrastructure behavior (TestKit: TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture) | This document (testing ring) |
+| `tests/` test infrastructure behavior (TestKit: TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture/E2eScheduler multi-session scheduling) + `tools/run-e2e.ps1` | This document (testing ring) |
 | `tools/i18n/*` script behavior | `docs/i18n.md` |
 | `Framework/RuntimeConfig` (runtime config: ports etc.; env var > file > default) | `docs/decisions/0005-runtime-config.md` |
 | `Services/OnboardingService` (first-use guided multi-step notifications) | This document + a `docs/registry.json` entry |
@@ -303,21 +303,27 @@ Mechanism notes:
 
 ## GitHub resource lifecycle (audit-flywheel.ps1 group B, completed 2026-09-20)
 
-| Check | What it finds | Threshold |
-|---|---|---|
-| B1/B2 | open issue without milestone/label | immediate |
-| B3 | milestone completed without a retrospective issue | immediate |
-| B7 | stale PR (review-queue backlog signal) | open >14 days without updates |
-| B8 | merged-but-not-deleted branches / orphan branches with no attached PR | immediate |
-| B10 | broken flywheel: open issue with no PR referencing it (zombie candidate) | >7 days |
-| B15 | label usage: has labels but not exactly one priority (zero or several) | immediate |
-| B16 | milestone usage: more than one batch / more than one pool / a name matching neither form | immediate |
-| B17 | review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch | immediate |
-| B18 | PR body structure: a non-Draft PR missing a template section (linked issue / change note / self-check list) | immediate |
-| B20 | incomplete PR classification: type not exactly one / priority not exactly one / no milestone (symmetric with B1/B15 on the issue side, #612); **includes Drafts** — a draft does not exempt classification | immediate |
+| What it finds | Threshold |
+|---|---|
+| open issue without milestone/label | immediate |
+| milestone completed without a retrospective issue | immediate |
+| stale PR (review-queue backlog signal) | open >14 days without updates |
+| merged-but-not-deleted branches / orphan branches with no attached PR | immediate |
+| broken flywheel: open issue with no PR referencing it (zombie candidate) | >7 days |
+| label usage: has labels but not exactly one priority (zero or several) | immediate |
+| milestone usage: more than one batch / more than one pool / a name matching neither form | immediate |
+| review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch | immediate |
+| PR body structure: a non-Draft PR missing a template section (linked issue / change note / self-check list) | immediate |
+| incomplete PR classification: type not exactly one / priority not exactly one / no milestone (symmetric with the issue side, #612); **includes Drafts** — a draft does not exempt classification | immediate |
+
+⚠️ **This table deliberately carries no check-item numbers**: the `# B<N>` markers inside the script are
+implementation identifiers of `tools/audit-flywheel.ps1` and are not restated in the docs — restating them
+creates a second copy that drifts as checks are added or removed (#702 measured 6 drifted groups; same
+illness as #683). To locate a check by number, the script's comments are authoritative; the docs only
+answer "what is checked, at what threshold". A `tools/check-rules.ps1` criterion pins this convention.
 
 ⚠️ Precondition: scheduled workflows only run on the **default branch** — while dev hasn't been merged into main, the cron doesn't fire
-(measured in #697: zero automatic audit runs during that phase; B8 never flagged the closed-unmerged orphan branches). Two remedies:
+(measured in #697: zero automatic audit runs during that phase; the branch-lifecycle check never flagged the closed-unmerged orphan branches). Two remedies:
 audit.yml now also triggers on `push: branches: [dev]` (every merge into dev runs one audit, since #697); and while dev stays unpromoted you can still
 trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
 The audit tool itself must be injection-tested (two past silent failures: a wrong gh field name; inverted jq parentheses swallowing stderr).
@@ -443,7 +449,7 @@ gets a comment (naming the PR and merge commit) and is closed.
 
 | State | Meaning | Where to look |
 |---|---|---|
-| Issue open, work merged into dev | **Backlog state**: auto close-loop didn't fire (or a historical miss) | Audit B12 lists them; verify then close |
+| Issue open, work merged into dev | **Backlog state**: auto close-loop didn't fire (or a historical miss) | The issue close-loop reconciliation check lists them; verify then close |
 | Issue closed, work only in dev | Normal: the fix is accepted in dev, rides the dev→main promotion to release | Milestone + dev→main promotion PR body |
 | Issue closed, in main/released | Fully closed | Release records |
 | Issue open, nowhere in code | True TODO: unimplemented, or deferred (unlock condition must be stated) | Milestone |
@@ -454,14 +460,14 @@ when dev lingers without promotion to main (users don't get the fix). That measu
 ### Recycling rules (the other half of the same thing: branches & worktrees)
 
 - **Branches**: delete on merge (remote `git push origin --delete` + local `git branch -d`). Deleting merged branches is zero-risk — the commits are already in dev. The merge path now has three automatic deletions (repo `delete_branch_on_merge` is on, reclaim.yml's auto-merge passes `--delete-branch`, manual merges use the same command); if merged-but-not-deleted branches still appear, something bypassed auto-deletion and the audit will name them.
-- **Branches of "closed but unmerged" PRs** (stacked carrier served its purpose / approach abandoned): none of the three above cover these (#697). Audit B8 lists them as "no open PR attached"; verify each branch's PR and issue state one by one — superseded or abandoned means delete, still pending means re-attach a PR. The criterion is **PR state + whether the content landed elsewhere**, not "is it merged locally".
+- **Branches of "closed but unmerged" PRs** (stacked carrier served its purpose / approach abandoned): none of the three above cover these (#697). The branch-lifecycle check lists them as "no open PR attached"; verify each branch's PR and issue state one by one — superseded or abandoned means delete, still pending means re-attach a PR. The criterion is **PR state + whether the content landed elsewhere**, not "is it merged locally".
 - **Worktrees**: entries in `git worktree list` pointing at merged branches get `git worktree remove` (prune registrations first); confirm no uncommitted content before deleting the directory.
-- **Orphan branches** (no PR records at all): same B8 treatment; delete only after confirming abandonment.
+- **Orphan branches** (no PR records at all): same branch-lifecycle treatment; delete only after confirming abandonment.
 - **Exception — `origin/public` is kept for now**: it was the mirror target of the now-recycled `repo-to-public.yml` (0 runs, deleted in #418) and holds a historical open-source snapshot; disposal is the owner's call (see the workflow lifecycle section).
 
 ### Audit backstop
 
-The auto close-loop can **fail silently** — token permissions, a disabled workflow, a script error. B12 reconciles weekly: the last 30 PRs
+The auto close-loop can **fail silently** — token permissions, a disabled workflow, a script error. The issue close-loop reconciliation check runs weekly: the last 30 PRs
 merged into dev × their close keywords × current issue state; "declared closed but still open" is a finding.
 (Lesson: a close-loop is an asynchronous action, and asynchronous actions need reconciliation — otherwise failure is indistinguishable from "nothing happened".)
 
@@ -483,7 +489,7 @@ The auto close-loop honors keywords, not completeness — writing `fixes #N` in 
   body, the likelier it trips** — retrospectives and plans are exactly what love citing historical keywords.
 
 Measured (2026-10-01): among dev-merged PRs, #136 was declared closed by PR #137 and #163 by PR #171,
-both with unfinished acceptance items — that is the cost of "using a keyword as a reference". Note B12 only reports "declared but still open";
+both with unfinished acceptance items — that is the cost of "using a keyword as a reference". Note the issue close-loop reconciliation check only reports "declared but still open";
 it does **not** report "declared but incomplete": the latter can only be caught at review against acceptance criteria — no mechanism covers it.
 
 Measured (2026-10-10, while back-filling PR bodies per #606): PR #599's original body contained two quotations (the commit messages of
@@ -511,9 +517,9 @@ Automation: the periodic audit (audit.yml) detects completed milestones without 
 - Disk consistency (reusing the registry / i18n gates) + GitHub content health (issue milestones & labels, milestone retrospectives, PR age, Environments)
 - **PR red-light detection**: an open PR with failed/incomplete checks → finding ([FLY-6] lesson: #53/#55 red for 9 hours unnoticed — all gates were fine; what broke was the "red light → attention" signal chain)
 - **Test-command consistency**: AGENTS.md ↔ `/test` skill dotnet test filter parameters (drift once let integration tests run on the desktop undeclared)
-- **Issue close-loop reconciliation (B12)**: `fixes #N` declared by the last 30 dev-merged PRs whose issues are still open → finding (silent close-loop failure or historical miss)
-- **AI collaboration disclosure (B13)**: open issues created on or after the rule's effective date (2026-10-09) that miss the model / AI-tool fields → finding (without them a gap cannot be attributed to a tool)
-- **Session consumption disclosure (B19)**: a PR body that carries a session consumption disclosure but misses the cached / uncached / output fields → finding (field face only; the numbers themselves cannot be checked — CI has no session transcript, and the check does not pretend otherwise, see conventions.md)
+- **Issue close-loop reconciliation check**: `fixes #N` declared by the last 30 dev-merged PRs whose issues are still open → finding (silent close-loop failure or historical miss)
+- **AI-collaboration-disclosure check**: open issues created on or after the rule's effective date (2026-10-09) that miss the model / AI-tool fields → finding (without them a gap cannot be attributed to a tool)
+- **session-consumption-disclosure check**: a PR body that carries a session consumption disclosure but misses the cached / uncached / output fields → finding (field face only; the numbers themselves cannot be checked — CI has no session transcript, and the check does not pretend otherwise, see conventions.md)
 - **E2E smoke (CI environments only)**: explicitly runs `Category=Integration` against suite rot — "explicit run" rots without a periodic execution point; after #32 (test-mode + CI hookup) landed, regular CI took over
 
 ## Issue templates & label system (#582, 2026-10-10)
@@ -563,7 +569,7 @@ Three criteria:
   non-compliant issue today", identical to genuine compliance.
 - **Exemptions**: bot authors (`*[bot]` — automation-created issues have their own structure); issues
   created before the rule's effective date (2026-10-10) are not retroactively judged (same discipline
-  as B13 "AI 协作声明", so one backfill run doesn't flag every historical issue).
+  as the AI-collaboration-disclosure check ("AI 协作声明"), so one backfill run doesn't flag every historical issue).
 - **Check before creating**: `pwsh tools/check-issue-template.ps1 -BodyFile <draft.md>` (judges only,
   writes nothing, no network).
 - **Don't count on `gh issue create --template`**: it is mutually exclusive with `--body` (see above).
@@ -595,9 +601,9 @@ Mechanisms:
   (idempotent convergence via `gh label create --force`). **Labels absent from the manifest are never
   deleted automatically** — deleting a label removes it from every issue/PR and is irreversible, so
   that decision is a human's.
-- **Two consumers**: the `labels` job in `weekly.yml` runs `-Check` → `-Apply` weekly; **B14** in
+- **Two consumers**: the `labels` job in `weekly.yml` runs `-Check` → `-Apply` weekly; **the label-drift check** in
   `audit-flywheel.ps1` reports only the "label outside the manifest" class (the one auto-convergence
-  cannot fix). B14 asks sync-labels for `-Json` instead of re-implementing the comparison — **criteria
+  cannot fix). That check asks sync-labels for `-Json` instead of re-implementing the comparison — **criteria
   drift always starts with a second implementation**.
 - **Cross-check against dependabot.yml**: every label referenced by `labels: [...]` there must be
   registered in the manifest. This targets the real drift present when the system was built: the
@@ -667,12 +673,12 @@ retro-changed by this clarification** — changing a label changes a judgement a
 issue was **back-filled in one pass** (type + priority + batch assignment judged one by one — 25 issues on
 2026-10-10), and on the same day the 13 open PRs were back-filled the same way (type + priority + assignment,
 each judged by "inherit the linked issue's classification", see #612). Everything created afterwards follows
-the conventions. This does not contradict B13's "no retroactive enforcement" for the AI collaboration
+the conventions. This does not contradict the AI-collaboration-disclosure check's "no retroactive enforcement" for the AI collaboration
 disclosure: that one cannot be back-filled (the producing model is not recoverable, and inventing it would
 trade a red light for distortion), while this one can (classification is a judgement you can make right now).
 
-**Machine-checkable**: audit B2 reports "issue with no labels at all", **B15** reports "**issue has labels but
-not exactly one priority**", **B20** reports "**incomplete PR classification**" (type not exactly one /
+**Machine-checkable**: audit's label-completeness check reports "issue with no labels at all", **the label-usage check** reports "**issue has labels but
+not exactly one priority**", **the PR-classification check** reports "**incomplete PR classification**" (type not exactly one /
 priority not exactly one / no milestone) — symmetric across issues and PRs; type-label/template consistency is
 handled at the event layer by issue-guard.
 **Not checkable**: whether a priority is right, whether a `deferred` unlock condition is substantive,
@@ -692,19 +698,19 @@ scheduling, a pool is classification:
 | Stage | Rule |
 |---|---|
 | Creation | Created when the batch starts; **an issue / a PR is classified at that moment** (into the current batch, or into the pool) — deciding later means nobody knows the batch boundary. **PRs are grouped into milestones too** (#612): grouping issues only hides "which ones are still in flight" from the batch board |
-| Completion | When every issue in a **batch** is closed (`open_issues == 0`) it is complete → create a **retrospective issue** (see "Milestone-completion retrospective") → close the milestone. **A pool has no "completion" event**, hence no retrospective (B3 already excludes that prefix) |
+| Completion | When every issue in a **batch** is closed (`open_issues == 0`) it is complete → create a **retrospective issue** (see "Milestone-completion retrospective") → close the milestone. **A pool has no "completion" event**, hence no retrospective (the milestone-completion retrospective check already excludes that prefix) |
 | Relation to releases | A milestone is not a release batch: its issues close in `dev` first and only reach users via the `dev→main` promotion — a completed milestone ≠ users have it (see the four states in "Issue close-loop & recycling") |
 | Stalling | A completed batch milestone whose work lingers in dev = accepted fix users cannot get; push the promotion instead of opening a new batch |
 
-**Why the pool exists** (ruled in #608, 2026-10-10): B1 demands that every open issue be classified, while
+**Why the pool exists** (ruled in #608, 2026-10-10): the milestone-assignment check demands that every open issue be classified, while
 "exactly one batch" leaves real work outside the batch with only two places to go — into the current batch
-(distorting "one owner acceptance", batches ever growing) or nowhere (B1 reports it forever and the finding
-becomes noise). The pool separates the two concerns: **every issue is classified (B1 satisfied), but only
+(distorting "one owner acceptance", batches ever growing) or nowhere (the milestone-assignment check reports it forever and the finding
+becomes noise). The pool separates the two concerns: **every issue is classified (the milestone-assignment check is satisfied), but only
 the current batch is an acceptance target**. This is also where the back-fill landed (on 2026-10-10, #361 and
 #443 went into the pool).
 
-**Machine-checkable**: audit B1 (open issue without a milestone — the pool counts as classified), B3
-(batch milestone completed without a retrospective; pools excluded), **B16** (more than one batch / more than
+**Machine-checkable**: audit's milestone-assignment check (open issue without a milestone — the pool counts as classified), the milestone-completion retrospective check
+(batch milestone completed without a retrospective; pools excluded), **the milestone-usage check** (more than one batch / more than
 one pool / a name matching neither form).
 **Not checkable**: whether an issue belongs in the current batch or the pool — that is a scheduling judgement.
 
@@ -722,7 +728,7 @@ only step CI cannot replace.
 - **Who reviews**: `.github/CODEOWNERS` auto-requests the repo owner (`* @gozhhu`); merge = the owner's final confirmation.
 - **When to request**: only flipping Draft → Ready enters formal review (Draft pulls in no reviewer) — timing is discipline, CI cannot check it.
 - **What review is measured against**: the issue's acceptance criteria **line by line** + the PR template's
-  self-check list + the "capability ↔ doc mapping table". Line-by-line is the point: B12 can only report
+  self-check list + the "capability ↔ doc mapping table". Line-by-line is the point: the issue close-loop reconciliation check can only report
   "declared closed but still open", never "declared closed but unfinished".
 - **Interaction with the auto-fix monitor**: a review comment automatically wakes the AI session that opened
   the PR (`address_comments`), which then keeps fixing — comments are not a to-do list left lying around,
@@ -732,7 +738,7 @@ only step CI cannot replace.
   source of truth. (This says "reviews carry no labels" — it does **not** mean "PRs are unclassified": a PR's
   type/priority/assignment live in "What a PR carries", and that is classification, not review state.)
 
-**Machine-checkable**: audit **B17** (a non-Draft PR open past the threshold with zero reviews / rejected
+**Machine-checkable**: audit's **review-usage check** (a non-Draft PR open past the threshold with zero reviews / rejected
 without rework on the original branch).
 **Not checkable**: whether to approve, whether a review was thorough — those are human judgements; the
 mechanism only guarantees that an unreviewed PR gets seen.
@@ -747,16 +753,16 @@ assignment: the queue could not be ordered and the batch board could not show wo
 
 | Attribute | Rule | Why | Check |
 |---|---|---|---|
-| Labels | **Same classification as issues**: one type label + exactly one priority label. `dependencies` is a *source*, not a classification, and does **not** replace them. **Applies to Drafts too** | The queue must be orderable and the batch board must show what is still in flight — an unclassified PR is a black box | **B20** (includes Drafts) |
-| Milestone | **Same assignment as issues**: into the current batch or the backlog pool (see "Milestone usage"); normally inherited from the linked issue. **Applies to Drafts too** | A PR missing from the board leaves the batch showing only half the truth | **B20** (includes Drafts) |
-| Review | **Required** (the three states above) | It is the one ring CI cannot replace | B17 (zero reviews / rejected without rework) |
-| Body | **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture | **B18** (judged from non-Draft) |
-| State | **Start as a Draft**; flip to Ready only once self-check passes and CI is fully green | Draft does not enter formal review; flipping to Ready while red drags unverified work into the review queue | red/incomplete checks are reported by B6 (for all open PRs); "when it flipped" is not checkable (client-side) |
+| Labels | **Same classification as issues**: one type label + exactly one priority label. `dependencies` is a *source*, not a classification, and does **not** replace them. **Applies to Drafts too** | The queue must be orderable and the batch board must show what is still in flight — an unclassified PR is a black box | **the PR-classification check** (includes Drafts) |
+| Milestone | **Same assignment as issues**: into the current batch or the backlog pool (see "Milestone usage"); normally inherited from the linked issue. **Applies to Drafts too** | A PR missing from the board leaves the batch showing only half the truth | **the PR-classification check** (includes Drafts) |
+| Review | **Required** (the three states above) | It is the one ring CI cannot replace | the review-usage check (zero reviews / rejected without rework) |
+| Body | **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture | **the PR-body-structure check** (judged from non-Draft) |
+| State | **Start as a Draft**; flip to Ready only once self-check passes and CI is fully green | Draft does not enter formal review; flipping to Ready while red drags unverified work into the review queue | red/incomplete checks are reported by the red-CI-no-consumer check (for all open PRs); "when it flipped" is not checkable (client-side) |
 | auto-fix monitor | The session that opened it must enable it | see "After opening a PR" | not checkable (client capability) |
 
 **The Draft exemption boundary (spelled out per item, so "draft" does not become a blanket pass)**: a Draft
-exempts only **review** (B17) and **body structure** (B18) — both presuppose "already in acceptance", which is
-exactly the step a Draft has not reached. **Classification and assignment (B20) are not on that list**: a Draft
+exempts only **review** (the review-usage check) and **body structure** (the PR-body-structure check) — both presuppose "already in acceptance", which is
+exactly the step a Draft has not reached. **Classification and assignment (the PR-classification check) are not on that list**: a Draft
 PR still occupies a slot in the queue and still belongs to a batch, so if its type and priority are invisible,
 the owner still cannot tell which to look at first. The boundary is written here rather than left for readers
 to infer from each check — **which checks include Drafts is itself part of the spec** (the slip that #619
@@ -771,7 +777,7 @@ simply missing data.
 **mechanically checkable yet was previously unobserved** — `check-pr.ps1` only looks at keywords in the body
 (`[1]` linkage, `[3]`/`[4]` reconciliation with commits), never at structure; so **PRs missing the
 "linked issue" section and the self-check list stayed open unnoticed** (measured 2026-10-10: #553, non-Draft,
-now reported by B18; #599 has the same missing structure but is still a Draft, so it is not judged by
+now reported by the PR-body-structure check; #599 has the same missing structure but is still a Draft, so it is not judged by
 definition). Keywords and structure are two different things: the former prevents a broken link, the latter
 prevents "the owner having no acceptance basis". **The criterion is "is the section there", not "is the
 heading copied exactly"** — text containment suffices, heading level is free, and synonyms like `变更记录`
@@ -828,10 +834,10 @@ clarity, not as a pretend gate.
 |---|---|---|
 | Issue | Asynchronous standalone action, never bundled with code commits; **must follow a template** (see "Issue templates & label system": all required sections present + substantive + the template's own acceptance criteria, otherwise issue-guard applies `needs-template` and comments on the missing sections); **classified at creation** (current batch or the backlog pool — see "Milestone usage") + **one type label + exactly one priority label** ("Label usage"); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates; missing = non-compliant) | `.github/ISSUE_TEMPLATE/` (+ config.yml blocks blanks) + `tools/check-issue-template.ps1` || Branch | `feat/#N-xxx` / `fix/#N-xxx` (type-prefix whitelist in the branch placement & PR lifecycle section), cut **from dev** (daily work merges into dev; once stable, a dev→main PR is final acceptance); **base placement and naming are machine-checked by `check-pr.ps1` [5]/[6]** | This document (branch placement section) + `tools/check-pr.ps1` |
 | Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
-| Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` data isolation + `--test-with-bars` window-level, see ADR-0004) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E) / E2e.Run+E2eSession+LogTail+FailureCapture (E2E scenario entry, unified real-process session, log-wait channel, failure forensics on disk — see docs/en/observability.md "Test observability channel")) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
+| Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` session-isolated data dir via `--test-dir` + `--test-with-bars` window-level, see ADR-0004; since #707 dynamic ports + process ownership marking — no longer indiscriminately kills SideDesk) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E) / E2e.Run+E2eSession+LogTail+FailureCapture (E2E scenario entry, unified real-process session, log-wait channel, failure forensics on disk — see docs/en/observability.md "Test observability channel") / E2eScheduler (multi-session scheduling lock, #707)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration, run explicitly: `dotnet test --filter Category=Integration`; **multi-session entry point `tools/run-e2e.ps1`** (-Suite Service\|Desktop\|All splits serial/parallel — Service tier runs in parallel with isolated resources, Desktop tier queues cross-process via E2eScheduler; under Wine it goes through run-wine.sh with wineserver cleanup disabled)); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
-| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **classified exactly like issues** (one type + exactly one priority + a batch/pool milestone — **Drafts are not exempt**, see "What a PR carries"); **all three body sections present (linked issue / change note / self-check list — judged by B18)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
+| PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **classified exactly like issues** (one type + exactly one priority + a batch/pool milestone — **Drafts are not exempt**, see "What a PR carries"); **all three body sections present (linked issue / change note / self-check list, judged by the PR-body-structure check)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
 | CI | Verification and packaging are two workflows (#611, single responsibility): `verify.yml` runs the following, `package.yml` produces the package; fifteen script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern) — run by `tools/run-gates.ps1`, which also **reports each gate as its own PR check** (`门禁/<short name>`, #603, see the per-gate check reporting section) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/verify.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |

@@ -68,7 +68,7 @@ The repo's baseline blobs for C# / dictionary JSON etc. are **CRLF**, while the 
 
 **Not required to be Chinese** (technical identifiers, where English is the convention): branch names, code identifiers (class/method/variable), file names, log messages (RuntimeLog output; a mixed state is acceptable—logs face diagnostics, not collaboration review).
 
-Audit enforcement: audit-flywheel.ps1 B9 detects recent issue/PR titles that are not Chinese (including auto-generated content) and lists them in the [AUDIT] report when found. AI collaborators note: default output is often English; self-check before generating any of the above content.
+Audit enforcement: the audit-flywheel.ps1 title-language check detects recent issue/PR titles that are not Chinese (including auto-generated content) and lists them in the [AUDIT] report when found. AI collaborators note: default output is often English; self-check before generating any of the above content.
 
 ## AI collaboration disclosure (established 2026-10-09)
 
@@ -92,7 +92,7 @@ Audit enforcement: audit-flywheel.ps1 B9 detects recent issue/PR titles that are
 - Existing issues are not retroactively enforced; add the section when you next edit one or link it from a PR
 - Issues only; the PR side is covered by the `Co-Authored-By` trailer at the end of commits. **Exception**: a "session consumption disclosure" in a PR body/comment is equally in scope — see the subsection below
 
-**Audit**: the "B13 AI 协作声明" check in `tools/audit-flywheel.ps1` flags open issues created on or after the rule's effective date (2026-10-09) that lack the fields.
+**Audit**: the "AI 协作声明" check in `tools/audit-flywheel.ps1` flags open issues created on or after the rule's effective date (2026-10-09) that lack the fields.
 
 ### Session consumption disclosure (established 2026-10-10; lesson in #621)
 
@@ -109,4 +109,4 @@ When a scheduled task or AI session states "how many tokens this session consume
 - A hit count far exceeding the context window is normal: every request resends the whole context; cached portions are billed at a discount but still count as tokens. That is the dimensional gap between "consumption" and "window usage".
 - Format (the literal Chinese shape, since PR bodies are written in Chinese per the language conventions): `本会话 token 消耗：缓存命中输入 X／未命中输入 Y／输出 Z，合计 N（会话内 M 次请求）`
 
-**Audit**: the machine can only check **field completeness** — if a PR body carries a session consumption disclosure, it must contain all three fields (cached / uncached / output; `tools/audit-flywheel.ps1` B19). It cannot verify the numbers themselves (CI has no session transcript) — the check does not pretend otherwise.
+**Audit**: the machine can only check **field completeness** — if a PR body carries a session consumption disclosure, it must contain all three fields (cached / uncached / output; the `tools/audit-flywheel.ps1` session-consumption-disclosure check). It cannot verify the numbers themselves (CI has no session transcript) — the check does not pretend otherwise.

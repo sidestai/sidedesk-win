@@ -11,6 +11,7 @@ namespace SideDesk.IntegrationTests;
 /// 同时也是 #660 类「红了零取证」的对策验证：Capture 必须落得出证据。
 /// </summary>
 [Trait("Category", "Integration")]
+[Trait("Resource", "Service")]
 public class E2eInfraTests
 {
     [Fact]
