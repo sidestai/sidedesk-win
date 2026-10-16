@@ -71,6 +71,13 @@
       "enforcement": ["tools/check-cost.ps1"]
     },
     {
+      "id": "e2e-via-service",
+      "title": "E2E 测试一律经 E2E 服务跑，禁止本机直跑（CI 非桌面 runner 例外）",
+      "source": "AGENTS.md 红线 12 / docs/workflow.md「E2E 测试执行」节",
+      "enforcement": [],
+      "humanReason": "判定对象是「E2E 跑在谁的桌面上」——执行位置不在仓库里，CI 无法机械判定某次 dotnet test 是不是在开发者活桌面上跑的。可机械化的只有「入口存在且被文档指向」（E2E 服务与触发脚本已在 workflow.md 映射表登记）。靠 review 兜底：PR 若新增/修改 E2E 用例而证据来自本机直跑，评审要求改附服务触发结果；E2E 服务本身在 #739 落地并实测。若要机械化，应先给服务加「触发者身份 + 执行位置」审计日志，再据此判定，属后续 issue。"
+    },
+    {
       "id": "ui-visual-theme-symmetry",
       "title": "UI 视觉：主题键对称 + 资源键存在性",
       "source": "ADR-0011 / docs/ui-componentization.md",

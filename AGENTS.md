@@ -19,7 +19,7 @@ Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板
 
 ```powershell
 dotnet build SideDesk.slnx -c Debug                    # 4 源工程 + 3 测试工程
-dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"  # 单测（集成测试需显式跑：--filter Category=Integration）
+dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"  # 单测（E2E 禁止本机跑，一律经 E2E 服务，见红线 12）
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
 powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1            # 十道门禁一键跑（清单唯一出处 tools/run-gates.ps1；CI 里逐道上报为 PR check，#603）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
@@ -56,6 +56,8 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。改中文主题文档/ADR 时同步 `docs/en/` 对应英文版（中文为单一事实源，见 #392）。
 10. **图标一律 SVG（Path/Geometry），禁止 emoji 作图标**（2026-09-30 定）：品牌图标进 `Controls/BrandIcons.cs`（矢量 path，随主题填色）；存量 emoji 图标（番茄 🍅 状态行等）随触批迁移，不新增。
 11. **工作流按单一职责拆、且有生命周期**（#418/#611，机制见 `docs/workflow.md` 工作流生命周期节）：一个 `.github/workflows/*` 文件 = 一个职责（能一行 `name:` 说清）；#611 起撤销了 #427 的「同触发器即合并」，改为 `check-cost [6]` 管三件事——总数棘轮 `tools/cost-baseline.json`、**name 必须唯一**、**`workflow_run.workflows` 每项必须匹配某个 name**（改 name 会让引用静默失效）。新开文件必须登记 `docs/workflow.md` 映射表（[5] 强制）+ 默认自托管（托管作业数棘轮，只减不增）+ 产物设 `retention-days` ≤ 7 + 周期任务错峰；废弃工作流按 90 天 0 运行或职能替代判定后四件套回收（删文件 + 删映射行 + 下调基线 + 清全库路径引用）。探针/一次性工作流用后即删。**步骤按「一步一事」写**（#605，check-cost [7] 强制）：一个 `run:` 块塞多件事时，GitHub 只取**最后一条**的退出码，非最后一条失败会被掩盖；有意丢弃某步结论（末行 `exit 0`）必须写 `# 结论丢弃: <理由>` 显式豁免。
+
+12. **E2E 测试一律经 E2E 服务跑，禁止本机直跑**（2026-10-16 定，#739/#744）：任何 E2E（`Category=Integration` 的集成用例，以及 `SideDesk.Tests` 里 `*E2ETests` 命名的真进程用例）**必须经 `tools/e2e-service/` 部署的环回 HTTP 服务触发**，不得在开发机/开发会话的桌面上直接 `dotnet test` 跑。理由：E2E 会拉起真实 SideDesk.exe（AppBar 窗口、全局键盘钩子、桌面 Z 序），直跑会污染开发者的活桌面（`FullscreenYieldTests` 类注释已记「本机跑时需无全屏游戏占用」），且结果与取证散落在本机无处归档、无法回传 CI。**CI 例外**：`verify.yml` 的 `build-test-integration` 跑在**非桌面**自托管 runner 上（三级阶梯②，受 #635 约束），不在本红线约束范围内；`tools/run-e2e.ps1` 的本机调度入口随之废止（保留文件仅作 `-Status` 查锁）。触发方式与部署见 `docs/workflow.md`「E2E 测试执行」节；节点供给见 `tools/provision-e2e-service.ps1`。
 
 ## 目录速览
 

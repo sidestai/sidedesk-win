@@ -1,6 +1,9 @@
 # E2E 测试服务（E2eTestService）
 
-把 `tests/SideDesk.IntegrationTests` 的集成档封装成一个**环回 HTTP 服务**，部署到
+> **这是仓库唯一被允许的 E2E 执行入口**（AGENTS.md 红线 12 / #744）：所有 E2E 必须经本服务跑，
+> 禁止在开发机桌面直跑（会拉起真实 SideDesk.exe 污染桌面）。
+
+把 E2E 档（`tests/SideDesk.IntegrationTests` 集成档 + `tests/SideDesk.Tests` 的 `*E2ETests`）封装成一个**环回 HTTP 服务**，部署到
 docker Windows 阶梯③节点（`windows-ci`，dockur/windows）后，由宿主 / CI 远程触发并把
 结构化结果与取证取回（issue #739）。
 
@@ -23,11 +26,22 @@ Wine 近似不了（#635 的三级阶梯把它们判给阶梯③）。但阶梯�
 `POST /run` body（JSON，字段皆可选）：
 
 ```json
-{ "suite": "RequiresWindows", "filter": "", "noBuild": false, "configuration": "Debug", "ci": true }
+{ "suite": "RequiresWindows", "filter": "", "noBuild": false, "configuration": "Debug", "ci": true, "target": "integration" }
 ```
 
-`suite` 取值：`All`（默认，Category=Integration 含 RequiresWindows）、`Service`、`Desktop`、
-`RequiresWindows`。`filter` 追加 `&` 连接的 vstest 过滤片段。`ci`（默认 `true`）在子进程设
+`suite` 取值：`All`（默认，含 RequiresWindows）、`Service`、`Desktop`、`RequiresWindows`。
+`filter` 追加 `&` 连接的 vstest 过滤片段。
+
+`target` 取值（**白名单，不接受任意路径**——服务能以 `dotnet test` 身份执行任意项目）：
+
+| target | 程序集 | 圈定过滤 |
+|---|---|---|
+| `integration`（默认） | `tests/SideDesk.IntegrationTests` | `Category=Integration` |
+| `e2e-named` | `tests/SideDesk.Tests` | `FullyQualifiedName~E2ETests` |
+
+`e2e-named` 覆盖 `SideDesk.Tests` 里 E2E 命名的真进程用例（`ModuleApiBusE2ETests` /
+`DeskPetPluginE2ETests` / `TavernAiPluginE2ETests`）——「所有 E2E 经服务」要名副其实就得带上它们，
+否则只覆盖了集成程序集。`ci`（默认 `true`）在子进程设
 `CI=true`——少数用例自带 CI 守卫（全屏让位②③依赖 Shell 的 `ABN_FULLSCREENAPP` 通知，该通知由
 「前台激活」触发，无头 VM 会话 `GetForegroundWindow()==0` 永不触发）；设 `ci:false` 可在有人
 值守的交互桌面强制跑它们。

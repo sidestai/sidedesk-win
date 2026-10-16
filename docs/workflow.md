@@ -195,7 +195,7 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 | `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + GitHub 使用规范节） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
-| `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture/E2eScheduler 多会话调度）+ `tools/run-e2e.ps1` | 本文档（测试环） |
+| `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture/E2eScheduler 多会话调度）+ E2E 执行入口（`tools/e2e-service/` 服务 / `tools/invoke-e2e-service.ps1` 触发 / `tools/provision-e2e-service.ps1` 供给） | 本文档（测试环 + 「E2E 测试执行」节） |
 | `tools/i18n/*` 脚本行为 | `docs/i18n.md` |
 | `Framework/RuntimeConfig`（运行时配置：端口等，环境变量>文件>默认） | `docs/decisions/0005-runtime-config.md` |
 | `Services/OnboardingService`（首次使用引导多步通知） | 本文档 + `docs/registry.json` 条目 |
@@ -291,6 +291,41 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
    内联脚本保持 ASCII。**Linux 档节点有 pwsh 7**，其作业自行声明 `shell: pwsh`（或 bash），
    不要套 5.1 模板。
 8. **探针 / 一次性工作流用后即删**：这类最容易变成 0 运行的僵尸——探针分支也随用随清。
+
+### E2E 测试执行（#744，2026-10-16 定）
+
+**规则：所有 E2E 一律经 E2E 服务跑，禁止在开发机/开发会话的本机直跑。** 红线段落见 AGENTS.md 红线 12。
+
+**为什么**：E2E 会拉起**真实** `SideDesk.exe`——AppBar 常驻窗口、全局 LL 键盘钩子、
+窗口 Z 序交互。在开发者的活桌面上直跑会污染桌面（`FullscreenYieldTests` 类注释已记
+「本机跑时需无全屏游戏占用」），且失败取证只落本机、无归档、无法回传 CI；多会话并发时还会
+互杀进程/互清数据（#707 记录的四类互踩）。
+
+**怎么做（唯一路径）**：
+
+| 步骤 | 命令 |
+|---|---|
+| ① 部署/更新服务（guest 内，管理员） | `tools/provision-e2e-service.ps1` |
+| ② 触发（宿主侧，开隧道 + REST） | `pwsh tools/invoke-e2e-service.ps1 -Suite RequiresWindows` |
+| ③ 取回结果与取证 | 服务返回 JSON（计数 + 失败明细 + TRX/日志路径）；`GET /jobs/{id}` 补取 |
+
+`-Suite` 取值：`All`（集成档全部，含 `RequiresWindows`）、`Service`（零窗口档）、
+`Desktop`（桌面独占档）、`RequiresWindows`（Wine 跑不了的 6 条）。服务默认 `--repo` 指向 guest
+上的检出、`ci=true`（与 GitHub Actions 同口径，让自带 CI 守卫的用例显式跳过而非误报）。
+
+**目标程序集**（请求体 `target`）：`integration`（默认，`tests/SideDesk.IntegrationTests`）与
+`e2e-named`（`tests/SideDesk.Tests` 里 `*E2ETests` 命名的真进程用例——`ModuleApiBusE2ETests` /
+`DeskPetPluginE2ETests` / `TavernAiPluginE2ETests`）。「所有 E2E 经服务」要名副其实就得覆盖这两处，
+而不是只看集成程序集。
+
+**边界（诚实写清）**：
+
+- **CI 不受本规则约束**：`verify.yml` 的 `build-test-integration` 跑在**非桌面**自托管 runner 上
+  （三级阶梯②，受 #635 约束），它污染不了任何人的桌面；换成调服务会推翻阶梯②，属另一件事。
+- **`tools/run-e2e.ps1` 随之废止**（#707 的本机调度入口）：E2E 不再在本机跑，它作为执行入口已无对象；
+  文件保留仅因 `-Status` 仍可查调度锁状态，后续按 issue 判定是回收还是改造成服务客户端。
+- **单测不受影响**：`tests/SideDesk.Tests` 里**非** `*E2ETests` 命名的用例（纯单测）照常本机跑，
+  `dotnet test --filter "Category!=Integration"`。
 
 ### 回收（删）一个工作流
 
@@ -858,7 +893,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 |---|---|---|
 | issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：必需小节齐 + 有实质内容 + 模板自带验收标准，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建即归类**（当期批次或待排期池，见「里程碑使用规范」）+ **打一个类型标签 + 恰好一个优先级标签**（「标签使用规范」）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规） | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` || 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
-| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 会话隔离数据目录 `--test-dir` + `--test-with-bars` 窗口级，见 ADR-0004；#707 起动态端口 + 进程归属标记，不再无差别杀 SideDesk）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」）/E2eScheduler（多会话调度锁，#707））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`；**多会话统一入口 `tools/run-e2e.ps1`**（-Suite Service\|Desktop\|All 分流串/并——Service 档资源隔离并行、Desktop 档经 E2eScheduler 跨进程排队；Wine 下经 run-wine.sh 且自动禁 wineserver 清杀）；**阶梯③（真 Windows）远程触发入口** `tools/e2e-service/`（环回 HTTP E2E 测试服务）+ `tools/provision-e2e-service.ps1`（guest 供给，见「新开一个工作流的清单」第 1 条阶梯③））；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
+| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 会话隔离数据目录 `--test-dir` + `--test-with-bars` 窗口级，见 ADR-0004；#707 起动态端口 + 进程归属标记，不再无差别杀 SideDesk）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」）/E2eScheduler（多会话调度锁，#707））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration，显式跑：`dotnet test --filter Category=Integration`；**集成/E2E 一律经 E2E 服务跑**（红线 12：#744——`tools/e2e-service/` + `tools/invoke-e2e-service.ps1`，见「E2E 测试执行」节；禁止本机直跑；CI 的 `build-test-integration` 为非桌面 runner，属例外）；**阶梯③（真 Windows）远程触发入口** `tools/e2e-service/`（环回 HTTP E2E 测试服务）+ `tools/provision-e2e-service.ps1`（guest 供给，见「新开一个工作流的清单」第 1 条阶梯③））；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 close-issues.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，PR 正文结构检查判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |

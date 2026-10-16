@@ -5,7 +5,13 @@ using System.Text;
 namespace SideDesk.E2eService;
 
 /// <summary>创建作业的入参（来自 <c>POST /run</c>）。</summary>
-public sealed record E2eRunRequest(string? Suite, string? Filter, bool? NoBuild, string? Configuration, bool? Ci);
+/// <summary>
+/// 创建作业的入参（来自 <c>POST /run</c>）。
+/// <para><b>Target</b>：跑哪个测试程序集——`integration`（默认，tests/SideDesk.IntegrationTests）
+/// 或 `e2e-named`（tests/SideDesk.Tests 里 E2E 命名的真进程用例）。E2E 规范要求全部 E2E 经服务跑，
+/// 只覆盖集成程序集会让「所有 E2E」名不副实，故这里显式给出目标选择（不接受任意路径——只认白名单）。</para>
+/// </summary>
+public sealed record E2eRunRequest(string? Suite, string? Filter, bool? NoBuild, string? Configuration, bool? Ci, string? Target);
 
 /// <summary>
 /// 作业队列与执行器：**串行单车道**——同一时刻只跑一个作业。
@@ -54,14 +60,17 @@ public sealed class E2eJobRunner
     public async Task<E2eJobView> RunAsync(E2eRunRequest req, CancellationToken httpAborted)
     {
         var suite = NormalizeSuite(req.Suite);
-        var filter = BuildFilter(suite, req.Filter);
         var noBuild = req.NoBuild ?? false;
         var configuration = string.IsNullOrWhiteSpace(req.Configuration) ? _options.Configuration : req.Configuration!;
         var ci = req.Ci ?? true;   // 默认与 GitHub Actions 同口径；attended 桌面可显式传 false
 
         var id = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6];
         var jobDir = Path.Combine(_options.WorkDir, id);
-        var project = Path.Combine(_options.RepoRoot, "tests", "SideDesk.IntegrationTests", "SideDesk.IntegrationTests.csproj");
+        var (project, targetFilter) = ResolveTarget(req.Target);
+        // 过滤 = 目标圈定片段（必选）+ 档位/调用方追加片段（可选），以 & 连接
+        var filterParts = new List<string> { targetFilter };
+        filterParts.AddRange(BuildFilterParts(suite, req.Filter));
+        var filter = string.Join('&', filterParts);
         var solution = Path.Combine(_options.RepoRoot, "SideDesk.slnx");
 
         var buildArgs = new List<string> { "build", solution, "-c", configuration, "--nologo" };
@@ -253,7 +262,28 @@ public sealed class E2eJobRunner
         catch (Exception ex) { Console.Error.WriteLine($"[cancel] kill 进程树失败：{ex.Message}"); }
     }
 
-    /// <summary>档位 → filter 片段。<c>All</c> 即 CI 集成档同口径（Category=Integration，含 RequiresWindows）。</summary>
+    /// <summary>
+    /// 目标程序集 → (csproj 路径, 圈定过滤片段)。只认两个白名单值，**不接受任意路径**——
+    /// 服务能以 dotnet test 身份执行任意项目，放开路径等于放开执行面。
+    ///
+    /// <para>两个目标各自的圈定片段不同，这不是实现细节而是语义：集成程序集整本都是集成用例
+    /// （<c>Category=Integration</c>），而 <c>SideDesk.Tests</c> 里绝大多数是纯单测，E2E 只是
+    /// 按命名约定的少数真进程用例（<c>FullyQualifiedName~E2ETests</c>，如 ModuleApiBusE2ETests /
+    /// DeskPetPluginE2ETests / TavernAiPluginE2ETests）——不圈定就会把近两千条单测一起拉进来。</para>
+    /// </summary>
+    private (string Project, string Filter) ResolveTarget(string? target) =>
+        (target?.Trim().ToLowerInvariant()) switch
+        {
+            null or "" or "integration" =>
+                (Path.Combine(_options.RepoRoot, "tests", "SideDesk.IntegrationTests", "SideDesk.IntegrationTests.csproj"),
+                 "Category=Integration"),
+            "e2e-named" or "tests" =>
+                (Path.Combine(_options.RepoRoot, "tests", "SideDesk.Tests", "SideDesk.Tests.csproj"),
+                 "FullyQualifiedName~E2ETests"),
+            _ => throw new ArgumentException($"未知 target：{target}（可选 integration / e2e-named）"),
+        };
+
+    /// <summary>档位 → 附加过滤片段。<c>All</c> = 不加档位约束（由 target 的圈定片段兜住）。</summary>
     private static string NormalizeSuite(string? suite) => suite?.Trim().ToLowerInvariant() switch
     {
         null or "" or "all" => "All",
@@ -263,9 +293,10 @@ public sealed class E2eJobRunner
         _ => throw new ArgumentException($"未知 suite：{suite}（可选 All/Service/Desktop/RequiresWindows）"),
     };
 
-    private static string BuildFilter(string suite, string? extra)
+    /// <summary>档位与调用方追加过滤 → 片段列表（与 target 圈定片段以 <c>&amp;</c> 连接）。</summary>
+    private static List<string> BuildFilterParts(string suite, string? extra)
     {
-        var parts = new List<string> { "Category=Integration" };
+        var parts = new List<string>();
         switch (suite)
         {
             case "Service": parts.Add("Resource=Service"); break;
@@ -273,7 +304,7 @@ public sealed class E2eJobRunner
             case "RequiresWindows": parts.Add("Category=RequiresWindows"); break;
         }
         if (!string.IsNullOrWhiteSpace(extra)) parts.Add(extra!);
-        return string.Join('&', parts);
+        return parts;
     }
 
     private static string QuoteIfNeeded(string s) => s.Contains(' ') || s.Contains('"') ? $"\"{s}\"" : s;

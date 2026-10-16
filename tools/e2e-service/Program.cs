@@ -60,7 +60,7 @@ app.MapPost("/run", async (E2eRunRequest? req, HttpContext ctx) =>
 {
     try
     {
-        var view = await runner.RunAsync(req ?? new E2eRunRequest(null, null, null, null, null), ctx.RequestAborted);
+        var view = await runner.RunAsync(req ?? new E2eRunRequest(null, null, null, null, null, null), ctx.RequestAborted);
         return Results.Json(view);
     }
     catch (ArgumentException ex)   // 入参非法：客户端错误，不是服务故障

@@ -6,12 +6,16 @@
 # 见 tools/e2e-service/README.md）；宿主想触发就得有一条 SSH 本地端口转发。
 # 本脚本把这套 tunneling + REST 调用固定下来，避免每次手敲。
 #
+# **这是仓库唯一被允许的 E2E 执行入口**（AGENTS.md 红线 12 / #744）：禁止在开发机桌面直跑 E2E。
+#
 # 前置：宿主 SSH 能免密登上 guest（本仓维护的机器上别名是 windows-ci）。
 # 服务本身的供给（装 SDK / 发布 / 注册计划任务）见 tools/provision-e2e-service.ps1。
 #
 # 用法（仓库根执行）：
 #   pwsh tools/invoke-e2e-service.ps1 -Suite RequiresWindows
-#   pwsh tools/invoke-e2e-service.ps1 -Suite Service -Filter 'FullyQualifiedName~E2ETests'
+#   pwsh tools/invoke-e2e-service.ps1 -Suite Service
+#   pwsh tools/invoke-e2e-service.ps1 -Target e2e-named          # SideDesk.Tests 的 *E2ETests 真进程用例
+#   pwsh tools/invoke-e2e-service.ps1 -Suite All -Filter 'FullyQualifiedName~E2ETests'
 #   pwsh tools/invoke-e2e-service.ps1 -Health                 # 只查服务就绪
 #   pwsh tools/invoke-e2e-service.ps1 -Jobs                   # 列出历史作业
 #   pwsh tools/invoke-e2e-service.ps1 -Cancel <jobId>
@@ -23,6 +27,10 @@
 param(
     [ValidateSet('All', 'Service', 'Desktop', 'RequiresWindows')]
     [string]$Suite = 'RequiresWindows',
+
+    # 跑哪个程序集：integration（默认，集成档）| e2e-named（SideDesk.Tests 的 *E2ETests 真进程用例）
+    [ValidateSet('integration', 'e2e-named')]
+    [string]$Target = 'integration',
     [string]$Filter = '',
     [string]$Configuration = 'Debug',
     [switch]$NoBuild,
@@ -79,7 +87,7 @@ try {
     }
 
     # --- 3. 触发一次运行 --------------------------------------------------
-    $body = @{ suite = $Suite; configuration = $Configuration; ci = (-not $Attended) }
+    $body = @{ suite = $Suite; configuration = $Configuration; ci = (-not $Attended); target = $Target }
     if ($Filter)  { $body.filter = $Filter }
     if ($NoBuild) { $body.noBuild = $true }
     $json = $body | ConvertTo-Json -Compress
