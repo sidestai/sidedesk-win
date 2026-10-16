@@ -61,18 +61,15 @@ namespace SideDesk.IntegrationTests
 
                 using var host = await ProcessHost.StartAsync(exe, testTimeoutSec: 20);
 
-                // 插件加载在启动早期完成，但日志落盘有缓冲 —— poll 等而不是一读定生死
-                string[] lines = Array.Empty<string>();
-                var deadline = DateTime.UtcNow.AddSeconds(20);
-                while (DateTime.UtcNow < deadline)
-                {
-                    lines = host.ReadAppLog();
-                    if (lines.Any(l => l.Contains("plugin loaded: 酒馆 AI 游戏", StringComparison.Ordinal))
-                        && lines.Any(l => l.Contains("plugin loaded: 桌宠", StringComparison.Ordinal)))
-                        break;
-                    await Task.Delay(300);
-                }
+                // 插件加载在启动早期完成，但日志落盘有缓冲 —— 原先是「整读全文件 + 手工 poll 循环」
+                // （自己造轮子等日志），换成 LogTail 的等待通道：等到为止，不再与落盘节奏抢跑。
+                var logs = new LogTail(Path.Combine(host.LogsDir, "app.log"));
+                await logs.WaitForLine(l => l.Contains("plugin loaded: 酒馆 AI 游戏", StringComparison.Ordinal),
+                    timeoutMs: 20000, what: "酒馆 AI 插件加载行");
+                await logs.WaitForLine(l => l.Contains("plugin loaded: 桌宠", StringComparison.Ordinal),
+                    timeoutMs: 20000, what: "桌宠插件加载行");
 
+                var lines = logs.Snapshot();
                 Assert.Contains(lines, l => l.Contains("plugin loaded: 酒馆 AI 游戏", StringComparison.Ordinal));
                 Assert.Contains(lines, l => l.Contains("plugin loaded: 桌宠", StringComparison.Ordinal));
                 Assert.Contains(lines, l => l.Contains("[PluginLoader] loaded", StringComparison.Ordinal));

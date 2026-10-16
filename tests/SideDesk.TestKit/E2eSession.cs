@@ -47,8 +47,27 @@ public sealed class E2eSession : IAsyncDisposable
     /// <summary>内置 HTTP 客户端（本会话动态端口，#707）</summary>
     public HttpClient Http => Host.Http;
 
-    /// <summary>本会话 WebSocket 端口（动态分配；驱动 WS 桥用它，别再硬编码 19191）</summary>
+    /// <summary>本会话 WebSocket 端口（动态分配；驱动 WS 桥用它，别再硬编码 19191，#707）</summary>
     public int WsPort => Host.WsPort;
+
+    // ── 迁移面：ProcessHost 上既有能力的直通，让调用点不必退回 host ──────────
+    /// <summary>本会话数据目录（#707 起为每会话 GUID 目录，不再是固定 %TEMP%\SideDesk-test）</summary>
+    public string AppDataDir => Host.AppDataDir;
+
+    /// <summary>日志目录</summary>
+    public string LogsDir => Host.LogsDir;
+
+    /// <summary>等待进程自然退出（--test-timeout 到点 Shutdown），返回退出码</summary>
+    public Task<int> WaitForExitAsync(int timeoutMs = 30000) => Host.WaitForExitAsync(timeoutMs);
+
+    /// <summary>进程是否已退出</summary>
+    public bool ExitedCleanly => Host.ExitedCleanly;
+
+    /// <summary>整读 app.log 全部行（要「等日志」请用 <see cref="Logs"/>，别再整读轮询）</summary>
+    public string[] ReadAppLog() => Host.ReadAppLog();
+
+    /// <summary>整读 crash.log（无则空数组）</summary>
+    public string[] ReadCrashLog() => Host.ReadCrashLog();
 
     /// <summary>采集失败取证包，返回落盘目录（%TEMP%\sidedesk-testkit\artifacts-…，见 FailureCapture）</summary>
     public string Capture(string? reason = null) => FailureCapture.Capture(TestName, Host, reason);
