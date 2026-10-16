@@ -64,6 +64,20 @@ catch (Exception ex) { s.Capture(ex.Message); throw; }
 
 Acceptance tests: `tests/SideDesk.Tests/LogTailTests.cs` (file level) + `tests/SideDesk.IntegrationTests/E2eInfraTests.cs` (real-process chain).
 
+## Per-test forensics: routes already ruled out by experiment (do not retry)
+
+#660 asks that "when a crash happens mid-test, name the specific test". Tested one by one on 2026-10-16 — **all three cheap routes fail**:
+
+| Route | Observed | Verdict |
+|---|---|---|
+| `xunit.runner.json` with `diagnosticMessages: true` | **0 lines** reach test output | vstest's console logger does not forward xunit diagnostic messages — no effect |
+| `--logger "console;verbosity=detailed"` | does print per-test lines | **but the summary line format changes** (`test total/passed/duration` replaces `Passed! - Failed: …, Total: …`), which breaks both `assess-test-run.ps1` and verify.yml's `min_total` guard |
+| Reading the normal-verbosity log | only *failed* test lines are printed | "which test last completed before the crash" cannot be recovered |
+
+**Also fixed a silent defect found along the way**: `tests/SideDesk.IntegrationTests/xunit.runner.json` had existed for a long time but **never reached the output directory** (the csproj had no `CopyToOutputDirectory`, and default globbing does not add one; `xunit.runner.visualstudio` only looks next to the test assembly). Its `parallelizeTestCollections: false` was dead weight — the real parallelization switch is the `CollectionBehavior` attribute in `IntegrationAssemblyInfo.cs`, so editing the config did nothing at all. Now explicitly copied, with a `XunitRunnerConfigTests` self-guard (turns red if the copy is removed, and prints the fix).
+
+**Remaining routes**: a custom xunit `TestFramework` (requires overriding the chain `TestFramework→Executor→TestAssemblyRunner→TestCollectionRunner→TestClassRunner→TestMethodRunner→TestRunner→TestInvoker`, ~150 lines), or attaching `BeforeAfterTestAttribute` to every test class (~120 edits). **Cost/benefit is doubtful**: the known crash is in a .NET threadpool IO completion callback (`IPEndPoint.Create(SocketAddress)` receiving an illegal size) — **not inside any test body** — so per-test begin/end would most likely just yield "some BEGIN with no END", which `assess-test-run.ps1`'s `run-aborted` plus the summary counts can already infer. The real work is fixing that crash itself.
+
 ## Known boundaries (tracked in GitHub Issues, async operation)
 
 - 60+ bare SendAsync not routed through HttpLog (no log, no correlation ID)
