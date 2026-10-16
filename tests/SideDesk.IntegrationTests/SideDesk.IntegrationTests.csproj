@@ -24,5 +24,11 @@
     <ProjectReference Include="..\..\src\SideDesk\SideDesk.csproj" />
     <ProjectReference Include="..\SideDesk.TestKit\SideDesk.TestKit.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- xunit.runner.json 必须**显式**复制到输出目录才会被读取：xunit.runner.visualstudio
+         只在测试程序集旁边找它，默认 glob 不会带 CopyToOutputDirectory ——
+         少这一行它就是一份永远不生效的死配置（实测：bin/ 里根本没有它）。 -->
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

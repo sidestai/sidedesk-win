@@ -62,6 +62,29 @@ catch (Exception ex) { s.Capture(ex.Message); throw; }
 
 验收用例：`tests/SideDesk.Tests/LogTailTests.cs`（文件层）+ `tests/SideDesk.IntegrationTests/E2eInfraTests.cs`（真进程链）。
 
+## 用例级取证：已被实测排除的路径（别再走一遍）
+
+#660 要求「崩在用例中途时点到具体用例」。2026-10-16 逐条实测，**三条便宜路径全部不通**：
+
+| 路径 | 实测结果 | 结论 |
+|---|---|---|
+| `xunit.runner.json` 的 `diagnosticMessages: true` | 吐 **0 行**到测试输出 | vstest 的 console logger 不转发 xunit 的诊断消息，无效 |
+| `--logger "console;verbosity=detailed"` | 有逐用例行 | **但汇总行格式被换掉**（`测试总数/通过数/总时间` 取代 `已通过! - 失败: …，总计: …`），会连带打断 `assess-test-run.ps1` 的判据与 verify.yml 的 `min_total` 护栏 |
+| 从正常 verbosity 的日志里读 | 只打印**失败**用例行 | 「崩之前最后完成的是哪条」读不出来 |
+
+**顺带修掉一处静默失效**：`tests/SideDesk.IntegrationTests/xunit.runner.json` 长期存在但
+**从未进过输出目录**（csproj 没写 `CopyToOutputDirectory`，默认 glob 不带它；xunit.runner.visualstudio
+只在测试程序集旁找）。里面的 `parallelizeTestCollections: false` 是死重——真正关并行的是
+`IntegrationAssemblyInfo.cs` 的 `CollectionBehavior` 特性，改配置也不会有任何反应。
+已加显式复制 + `XunitRunnerConfigTests` 自守卫（摘掉复制声明即红，附修法）。
+
+**剩下的路**：自定义 xunit `TestFramework`（需串起
+`TestFramework→Executor→TestAssemblyRunner→TestCollectionRunner→TestClassRunner→TestMethodRunner→TestRunner→TestInvoker`
+的覆写链，约 150 行），或给每个测试类挂 `BeforeAfterTestAttribute`（约 120 处改动）。
+**性价比存疑**：已知崩溃点在 .NET 线程池的 IO 完成回调（`IPEndPoint.Create(SocketAddress)` 拿到非法长度），
+**不在任何用例体内**——per-test 起止大概率只得到「某条 BEGIN 没有 END」，而这一点用
+`assess-test-run.ps1` 的 `run-aborted` + 汇总计数已能推断。真正该做的是根治那个崩溃本身。
+
 ## 已知边界（跟踪于 GitHub Issues，异步操作）
 
 - 60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）
