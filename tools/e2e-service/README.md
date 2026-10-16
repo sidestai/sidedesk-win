@@ -23,11 +23,14 @@ Wine 近似不了（#635 的三级阶梯把它们判给阶梯③）。但阶梯�
 `POST /run` body（JSON，字段皆可选）：
 
 ```json
-{ "suite": "RequiresWindows", "filter": "", "noBuild": false, "configuration": "Debug" }
+{ "suite": "RequiresWindows", "filter": "", "noBuild": false, "configuration": "Debug", "ci": true }
 ```
 
 `suite` 取值：`All`（默认，Category=Integration 含 RequiresWindows）、`Service`、`Desktop`、
-`RequiresWindows`。`filter` 追加 `&` 连接的 vstest 过滤片段。
+`RequiresWindows`。`filter` 追加 `&` 连接的 vstest 过滤片段。`ci`（默认 `true`）在子进程设
+`CI=true`——少数用例自带 CI 守卫（全屏让位②③依赖 Shell 的 `ABN_FULLSCREENAPP` 通知，该通知由
+「前台激活」触发，无头 VM 会话 `GetForegroundWindow()==0` 永不触发）；设 `ci:false` 可在有人
+值守的交互桌面强制跑它们。
 
 示例：
 
@@ -60,5 +63,7 @@ dotnet run -p tools/e2e-service -c Debug -- --port 19295 --repo <仓库根> --do
   但不会因此判绿。
 - **取消 kill 进程树**：`dotnet → vstest → testhost → 被测 SideDesk` 一并回收，防残留。
 - **只绑回环**：本服务能以 `dotnet test` 身份执行任意过滤，绝不能暴露到网络面。
+- **`CI=true` 默认**：把「已知环境边界」与「产品回归」分开——前者按用例自身声明的守卫显式跳过
+  （skipped 计数可见），后者才判红。
 - **不参与主构建**：独立工具工程，不进 `SideDesk.slnx`（先例 `tools/ui-render-harness`），
   CI 构建解决方案时不带它。

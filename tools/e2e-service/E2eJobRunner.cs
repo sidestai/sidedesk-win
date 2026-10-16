@@ -5,7 +5,7 @@ using System.Text;
 namespace SideDesk.E2eService;
 
 /// <summary>创建作业的入参（来自 <c>POST /run</c>）。</summary>
-public sealed record E2eRunRequest(string? Suite, string? Filter, bool? NoBuild, string? Configuration);
+public sealed record E2eRunRequest(string? Suite, string? Filter, bool? NoBuild, string? Configuration, bool? Ci);
 
 /// <summary>
 /// 作业队列与执行器：**串行单车道**——同一时刻只跑一个 <c>dotnet test</c>。
@@ -52,6 +52,7 @@ public sealed class E2eJobRunner
         var filter = BuildFilter(suite, req.Filter);
         var noBuild = req.NoBuild ?? false;
         var configuration = string.IsNullOrWhiteSpace(req.Configuration) ? _options.Configuration : req.Configuration!;
+        var ci = req.Ci ?? true;   // 默认与 GitHub Actions 同口径；attended 桌面可显式传 false
 
         var id = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6];
         var jobDir = Path.Combine(_options.WorkDir, id);
@@ -62,7 +63,7 @@ public sealed class E2eJobRunner
         if (!string.IsNullOrEmpty(filter)) { args.Add("--filter"); args.Add(filter); }
 
         var commandLine = _options.DotNetPath + " " + string.Join(' ', args.Select(QuoteIfNeeded));
-        var job = new E2eJob(id, suite, filter, noBuild, configuration, jobDir, commandLine);
+        var job = new E2eJob(id, suite, filter, noBuild, configuration, jobDir, commandLine) { CiMode = ci };
         _jobs[id] = job;
 
         // 作业本体跑在独立任务：即便客户端 HTTP 断开（httpAborted 触发），也让它跑完落盘——
@@ -106,7 +107,12 @@ public sealed class E2eJobRunner
             StandardErrorEncoding = Encoding.UTF8,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        // 阶梯③是真 Windows：不需要 Wine 变量；显式清掉可能从宿主/runner 继承的代理与 .NET 路径
+        // 阶梯③是真 Windows：不需要 Wine 变量。CI 默认 true（与 GitHub Actions 同口径）——
+        // 少数用例自带 CI 守卫（全屏让位②③依赖 Shell 的 ABN_FULLSCREENAPP 通知，该通知由
+        // 「前台激活」触发，而无头 VM 会话 GetForegroundWindow()==0，永不触发）。不设 CI 时
+        // 这些用例「跑但红」，把已知环境边界误报成产品回归；设 CI 让它们按各自声明的语义
+        // **显式跳过**（skipped 计数可见，不是静默放过）。attended 桌面可请求体传 ci=false。
+        if (job.CiMode) psi.Environment["CI"] = "true";
         psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         psi.Environment["DOTNET_NOLOGO"] = "1";
 

@@ -26,6 +26,8 @@ public sealed class E2eJob
     public string Filter { get; }
     public bool NoBuild { get; }
     public string Configuration { get; }
+    /// <summary>是否设 CI=true 驱动被测套件（见 E2eJobRunner.ExecuteAsync 注释）</summary>
+    public bool CiMode { get; init; } = true;
     public string JobDir { get; }
     public string CommandLine { get; }
     public DateTimeOffset QueuedUtc { get; } = DateTimeOffset.UtcNow;

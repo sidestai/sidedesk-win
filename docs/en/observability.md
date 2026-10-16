@@ -65,6 +65,23 @@ catch (Exception ex) { s.Capture(ex.Message); throw; }
 
 Acceptance tests: `tests/SideDesk.Tests/LogTailTests.cs` (file level) + `tests/SideDesk.IntegrationTests/E2eInfraTests.cs` (real-process chain).
 
+### Tier ③ (real Windows): remote trigger and evidence outlet
+
+`tools/e2e-service/` (#739) wraps the integration suite in a loopback HTTP service deployed on the
+docker Windows node — this is the only execution point for `RequiresWindows` cases outside Wine, and
+their evidence outlet:
+
+| Endpoint | Evidence |
+|---|---|
+| `POST /run` | Waits for the terminal state and returns counts (total/passed/failed/skipped) + failed-test names and messages + TRX/log paths |
+| `GET /jobs/{id}` | A single job snapshot (status, exit code, duration, failure details) |
+| `GET /jobs` | All jobs, to inspect the queue |
+
+Job artifacts land in the guest's `--work-dir` (default `C:\e2e-artifacts\<id>\`): `results.trx`
+(the primary, language-independent verdict) and `stdout.log`/`stderr.log` (raw output). The suite's
+own failure evidence (app.log tail + crash.log + window Z-order snapshot) is still written by
+TestKit's `FailureCapture` into each session directory.
+
 ## Per-test forensics: routes already ruled out by experiment (do not retry)
 
 #660 asks that "when a crash happens mid-test, name the specific test". Tested one by one on 2026-10-16 — **all three cheap routes fail**:

@@ -63,6 +63,21 @@ catch (Exception ex) { s.Capture(ex.Message); throw; }
 
 验收用例：`tests/SideDesk.Tests/LogTailTests.cs`（文件层）+ `tests/SideDesk.IntegrationTests/E2eInfraTests.cs`（真进程链）。
 
+### 阶梯③（真 Windows）远程触发与取证出口
+
+`tools/e2e-service/`（#739）把集成档封装成环回 HTTP 服务，部署在 docker Windows 节点上——
+这是 `RequiresWindows` 用例在 Wine 之外唯一的执行点，也是它们的取证出口：
+
+| 端点 | 取证内容 |
+|---|---|
+| `POST /run` | 同步等到终态，返回计数（total/passed/failed/skipped）+ 失败用例名与消息 + TRX/日志路径 |
+| `GET /jobs/{id}` | 单个作业快照（状态、退出码、耗时、失败明细） |
+| `GET /jobs` | 全部作业，看队列 |
+
+作业产物落 guest 的 `--work-dir`（默认 `C:\e2e-artifacts\<id>\`）：`results.trx`（主判据，
+语言无关）、`stdout.log`/`stderr.log`（原始输出）。被测套件自身的失败取证（app.log 尾部 +
+crash.log + 窗口 Z 序快照）仍由 TestKit 的 `FailureCapture` 落各会话目录。
+
 ## 用例级取证：已被实测排除的路径（别再走一遍）
 
 #660 要求「崩在用例中途时点到具体用例」。2026-10-16 逐条实测，**三条便宜路径全部不通**：
