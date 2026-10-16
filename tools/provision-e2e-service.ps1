@@ -79,8 +79,11 @@ function Expand-SourceArchive([string]$archivePath, [string]$dest) {
 }
 
 # 经 api.github.com 下 tarball（该 host 稳定），再解压。github.com 间歇不可达时的兜底。
+# owner/repo 从 -RepoUrl 推导（不写死第二份）——改仓库地址时只动一个地方。
 function Get-SourceViaRest([string]$ref, [string]$dest) {
-    $apiUrl = 'https://api.github.com/repos/gozhhu/sidedesk-win/tarball/' + $ref
+    $slug = ($RepoUrl -replace '^https://[^/]+/', '') -replace '\.git$', ''
+    $slug = $slug.TrimEnd('/')
+    $apiUrl = 'https://api.github.com/repos/' + $slug + '/tarball/' + $ref
     $tar = Join-Path $env:TEMP ('sidedesk-src-' + [Guid]::NewGuid().ToString('N') + '.tar.gz')
     Write-Step "  下载 tarball：$apiUrl"
     $headers = @{ 'User-Agent' = 'sidedesk-e2e-provision' }
