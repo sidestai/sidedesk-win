@@ -63,6 +63,15 @@ dotnet run --project tools/e2e-service -c Release -- --self-test   # 16/16 passe
 缺文件不抛。**这不是装饰**——它上线第一天就抓到过汇总兜底「只看标签首次出现、被前缀
 『失败!』挡住」的真 bug（见 `E2eTrxParser.Extract` 注释）。
 
+## 已知边界（如实写清）
+
+- **作业历史在服务重启后清空**：`GET /jobs` 来自进程内内存表，服务重启（含 provision 重发布）
+  后只看到新作业。**产物不会丢**——每个作业的 `results.trx` / `stdout.log` / `build.stdout.log`
+  仍在其 `--work-dir` 子目录里（job 快照里的路径在重启前取到可直接用）。需要跨重启的作业清单
+  目前靠文件系统，未做持久化索引。
+- **不鉴权**：只绑回环，与产品 19191/19192/19195 同口径（本机调试面）。若能以 `dotnet test` 身份
+  执行任意过滤的面暴露到网络即为提权，故绑定面绝不可放宽。
+
 ## 设计要点
 
 - **先构建解决方案、再测试**：默认先 `dotnet build SideDesk.slnx` 再 `dotnet test --no-build`
