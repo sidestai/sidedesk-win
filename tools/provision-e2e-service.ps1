@@ -217,6 +217,11 @@ if ($SkipRepo) {
 # ---------------------------------------------------------------------------
 # 3. 发布服务
 Write-Step '第 3/5 步：发布 E2E 测试服务'
+# 先停掉在跑的服务：它从 $ServiceDir 加载 dll，**持锁**——不停就 Remove-Item/publish 必失败
+# （2026-10-16 实测：dll 时间戳不更新，静态串判据仍显示旧版）。这一步必须在 publish 之前。
+Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+Get-Process -Name E2eTestService -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill() } catch { } }
+Start-Sleep -Seconds 2
 $proj = Join-Path $RepoRoot 'tools\e2e-service\E2eTestService.csproj'
 if (-not (Test-Path $proj)) { throw "找不到服务工程：$proj" }
 if (Test-Path $ServiceDir) { Remove-Item $ServiceDir -Recurse -Force }
@@ -241,10 +246,7 @@ $trigger  = New-ScheduledTaskTrigger -AtLogOn
 
 $existing = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 if ($existing) {
-    # 先停再注册——正在跑的服务进程持有 dll，注册会因占用失败
-    Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-    Get-Process -Name E2eTestService -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill() } catch { } }
-    Start-Sleep -Seconds 1
+    # 服务已在第 3 步停掉；这里只需注销旧任务定义（否则 Register 会报已存在）
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
 }
 Register-ScheduledTask -TaskName $TaskName -Action $action -Principal $principal -Settings $settings -Trigger $trigger | Out-Null
