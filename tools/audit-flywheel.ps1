@@ -816,12 +816,22 @@ Write-Host "=== [E] 成本审计（#375） ==="
 # 只有周期性查实际占用才拦得住这一类；两者是同一件事的两半，缺一不可。
 $costScript = Join-Path $Root 'tools\check-cost.ps1'
 if (Test-Path $costScript) {
-    $costOut = & $costScript -Api 2>&1
-    $costRc = $LASTEXITCODE
-    $costOut | ForEach-Object { Write-Host "    $_" }
-    if ($costRc -ne 0) {
-        $findings.Add("Actions 存储占用越过告警线——超额度会直接产生费用，极端情况下冻结全部作业（#372 的成因）")
-        $suggestions.Add("看明细：powershell -File tools/check-cost.ps1 -Api；回收入口：手动触发 prune.yml")
+    # 隔离（#711）：子脚本的终止性错误会向上冒泡并终止本脚本——而摘要打印与 -CreateIssue 建单
+    # 全在这一步之后，一炸就等于整份审计从未跑过（findings 与建单一起丢）。单点失败只准吃掉
+    # [E] 这一段，绝不准吃掉整份报告。
+    try {
+        $costOut = & $costScript -Api 2>&1
+        $costRc = $LASTEXITCODE
+        $costOut | ForEach-Object { Write-Host "    $_" }
+        if ($costRc -ne 0) {
+            # 不再断言「一定越线」：check-cost.ps1 -Api 的 ERROR 也可能是清点不全（token 缺权限），
+            # 具体是哪一条看上方输出，这里只负责把「这一段没过」如实登记。
+            $findings.Add("成本审计（check-cost.ps1 -Api）报错——存储占用越线或清点不全（详见上方 [Api] 输出）；超额度会直接产生费用并冻结作业（#372）")
+            $suggestions.Add("看明细：pwsh -File tools/check-cost.ps1 -Api；越线回收入口：手动触发 prune.yml")
+        }
+    } catch {
+        $findings.Add(("成本审计（check-cost.ps1 -Api）抛异常中断：{0}——本次占用统计缺失，其余审计结论照常有效（#711）" -f $_.Exception.Message))
+        $suggestions.Add("本地复现：pwsh -File tools/check-cost.ps1 -Api；见 #711")
     }
 } else {
     Write-Host "    tools/check-cost.ps1 不存在，跳过（它应在 tools/ 下，见 #375）"

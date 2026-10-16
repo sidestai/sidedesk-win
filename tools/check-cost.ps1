@@ -388,6 +388,25 @@ function Test-StepDecoupling {
     }
 }
 
+# 只认纯数字行（#711）：`gh api` 失败时（403 权限不足、API 不可达）会把错误 JSON 打进输出流，
+# 原样混进尺寸数组，随后 `[long]$s` 转换在 `$ErrorActionPreference = 'Stop'` 下变成终止性错误
+# ——而那正好是 audit-flywheel.ps1 的 [Api] 段，一炸就吞掉整份审计报告（findings 与建单全丢）。
+# 判据：`^\d{1,18}$` 才算尺寸（18 位封顶，稳在 Int64 内）；其余非空行归 Junk，由调用方报「统计不全」，
+# **不得**当成 0 蒙混过关——读不到与确实是 0 必须可区分。
+# 纯函数，不碰网络、不碰 env，可直接进阳性对照。
+function ConvertTo-SizeBytes {
+    param([string[]]$Raw)
+    $sizes = New-Object System.Collections.Generic.List[long]
+    $junk  = New-Object System.Collections.Generic.List[string]
+    foreach ($line in @($Raw)) {
+        $t = "$line".Trim()
+        if ($t -eq '') { continue }
+        if ($t -match '^\d{1,18}$') { [void]$sizes.Add([long]$t); continue }
+        [void]$junk.Add($t)
+    }
+    [pscustomobject]@{ Sizes = $sizes; Junk = $junk }
+}
+
 # =============================================================================
 # 阳性对照
 # =============================================================================
@@ -722,6 +741,34 @@ if ($SelfTest) {
         }
     }
 
+    # [Api] 尺寸行过滤（#711 阳性对照）：403 错误体混进尺寸数组曾在 [long] 转换处炸掉整段审计。
+    # 判据两条：数字行照收；非数字行（含 gh 的错误 JSON）归 Junk 且**不得**吞成 0。
+    $sizeCases = @(
+        @{ name = '[Api] 纯数字尺寸行 → 照收'
+           raw = @('1048576', '2048', '0'); wantSizes = 3; wantJunk = 0 },
+        @{ name = '[Api] 403 错误 JSON → 全部归 Junk，不崩溃'
+           raw = @('{"message":"Resource not accessible by integration","status":"403"}'); wantSizes = 0; wantJunk = 1 },
+        @{ name = '[Api] 数字与错误体混杂 → 只收数字，余下计 Junk'
+           raw = @('1024', '{"message":"Not Found"}', '4096'); wantSizes = 2; wantJunk = 1 },
+        @{ name = '[Api] 空白行与空串 → 一律忽略'
+           raw = @('', '   ', "`t", '7'); wantSizes = 1; wantJunk = 0 },
+        @{ name = '[Api] 超 Int64 位数的数字串 → 归 Junk（不算尺寸）'
+           raw = @('123456789012345678901'); wantSizes = 0; wantJunk = 1 },
+        @{ name = '[Api] 带前后空白的数字 → Trim 后照收'
+           raw = @('  8192  '); wantSizes = 1; wantJunk = 0 }
+    )
+    foreach ($c in $sizeCases) {
+        $p = ConvertTo-SizeBytes -Raw $c.raw
+        $ns = @($p.Sizes).Count
+        $nj = @($p.Junk).Count
+        if ($ns -eq $c.wantSizes -and $nj -eq $c.wantJunk) {
+            Write-Host ("  [绿] {0}" -f $c.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望 sizes={1}/junk={2}，实得 sizes={3}/junk={4}" -f $c.name, $c.wantSizes, $c.wantJunk, $ns, $nj) -ForegroundColor Red
+            $bad++
+        }
+    }
+
     if ($bad -gt 0) { Write-Host "阳性对照失败：$bad 项" -ForegroundColor Red; exit 1 }
     Write-Host '阳性对照通过（所有夹具如期变红，合法样例无误报）' -ForegroundColor Green
     exit 0
@@ -752,21 +799,32 @@ if ($Api) {
         return $all
     }
 
-    $artSizes = @(Get-Artifacts)
+    $artParsed = ConvertTo-SizeBytes -Raw (Get-Artifacts)
     $artMB = 0
-    foreach ($s in $artSizes) { $artMB += [long]$s }
+    foreach ($s in $artParsed.Sizes) { $artMB += $s }
     $artMB = [math]::Round($artMB / 1MB, 1)
 
-    $cacheSizes = @(gh api "repos/$repo/actions/caches" --jq '.actions_caches[].size_in_bytes' 2>$null)
+    $cacheParsed = ConvertTo-SizeBytes -Raw (gh api "repos/$repo/actions/caches" --jq '.actions_caches[].size_in_bytes' 2>$null)
     $cacheMB = 0
-    foreach ($s in $cacheSizes) { $cacheMB += [long]$s }
+    foreach ($s in $cacheParsed.Sizes) { $cacheMB += $s }
     $cacheMB = [math]::Round($cacheMB / 1MB, 1)
+
+    # API 读不到 ≠ 占用为 0（#711）：两者都计入 0 MB 会让「清点完成」与「清点失败」不可区分，
+    # 而本段存在的理由正是查**跑出来的状态**——静默失败等于没查。
+    foreach ($probe in @(
+            @{ what = 'artifact 清点'; junk = $artParsed.Junk },
+            @{ what = 'cache 清点';    junk = $cacheParsed.Junk })) {
+        if (@($probe.junk).Count -eq 0) { continue }
+        $head = "$(@($probe.junk)[0])"
+        if ($head.Length -gt 80) { $head = $head.Substring(0, 80) + '…' }
+        [void]$errs.Add(("{0}未取到数字：{1} 条 API 返回非尺寸内容（首条「{2}」）——多半是 token 缺 actions: read 权限或 API 不可达；本次占用统计不完整，不得当成 0" -f $probe.what, @($probe.junk).Count, $head))
+    }
 
     $runs = gh api "repos/$repo/actions/runs?per_page=1" --jq '.total_count' 2>$null
 
     $totalMB = [math]::Round($artMB + $cacheMB, 1)
-    Write-Host ("    artifact {0} 个 / {1} MB" -f $artSizes.Count, $artMB)
-    Write-Host ("    cache    {0} 个 / {1} MB" -f $cacheSizes.Count, $cacheMB)
+    Write-Host ("    artifact {0} 个 / {1} MB" -f $artParsed.Sizes.Count, $artMB)
+    Write-Host ("    cache    {0} 个 / {1} MB" -f $cacheParsed.Sizes.Count, $cacheMB)
     Write-Host ("    合计     {0} MB（额度 {1} MB）" -f $totalMB, $StorageQuotaMB)
     Write-Host ("    运行历史 {0} 次" -f $runs)
 
