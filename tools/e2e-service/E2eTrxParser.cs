@@ -98,13 +98,96 @@ internal static class E2eTrxParser
     {
         foreach (var label in labels)
         {
-            var idx = line.IndexOf(label, StringComparison.OrdinalIgnoreCase);
-            if (idx < 0) continue;
-            var rest = line[(idx + label.Length)..].TrimStart();
-            if (rest.StartsWith(':') || rest.StartsWith('：')) rest = rest[1..].TrimStart();
-            var digits = new string(rest.TakeWhile(char.IsDigit).ToArray());
-            if (digits.Length > 0) return int.Parse(digits, CultureInfo.InvariantCulture);
+            // 扫**每一个**出现位置，不是只取首个：汇总行形如
+            // 「失败!  - 失败: 2，通过: 138 ...」——标签「失败」的首次出现落在前缀「失败!」上，
+            // 后面没有数字；只看首个会把这条合法汇总判成「提取不到」（SelfTest 用例 3 抓到过）。
+            var from = 0;
+            while (from < line.Length)
+            {
+                var idx = line.IndexOf(label, from, StringComparison.OrdinalIgnoreCase);
+                if (idx < 0) break;
+                var rest = line[(idx + label.Length)..].TrimStart();
+                if (rest.StartsWith(':') || rest.StartsWith('：')) rest = rest[1..].TrimStart();
+                var digits = new string(rest.TakeWhile(char.IsDigit).ToArray());
+                if (digits.Length > 0) return int.Parse(digits, CultureInfo.InvariantCulture);
+                from = idx + label.Length;   // 该处无数字，找下一处
+            }
         }
         return null;
+    }
+}
+
+/// <summary>
+/// 解析器自检（<c>--self-test</c>）：TRX 与 locale 无关的计数/明细提取是服务的主判据，
+/// 判据写坏的表现恰好是「今天没有失败用例」——与真全绿外观相同。故用内嵌夹具做阳性对照，
+/// 不依赖 dotnet test 产物（与仓库门禁脚本的 SelfTest 同规矩）。
+/// </summary>
+internal static class E2eTrxParserSelfTest
+{
+    /// <summary>跑全部用例；返回 (通过数, 失败描述列表)。</summary>
+    public static (int Passed, List<string> Failures) Run()
+    {
+        var failures = new List<string>();
+        var passed = 0;
+
+        void Check(string name, bool ok, string? detail = null)
+        {
+            if (ok) passed++;
+            else failures.Add(detail is null ? name : name + " => " + detail);
+        }
+
+        // 用例 1：含失败用例的 TRX（中英无关的 outcome 判据）
+        const string trxWithFailure = """
+<?xml version="1.0" encoding="UTF-8"?>
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <ResultSummary outcome="Failed">
+    <Counters total="3" executed="3" passed="1" failed="1" notExecuted="1" />
+  </ResultSummary>
+  <Results>
+    <UnitTestResult testName="A.Pass" outcome="Passed" />
+    <UnitTestResult testName="A.Fail" outcome="Failed">
+      <Output><ErrorInfo><Message>断言失败：期望 1 实得 2</Message></ErrorInfo></Output>
+    </UnitTestResult>
+    <UnitTestResult testName="A.Skip" outcome="NotExecuted" />
+  </Results>
+</TestRun>
+""";
+        var (c1, f1) = E2eTrxParser.ParseDocument(System.Xml.Linq.XDocument.Parse(trxWithFailure));
+        Check("TRX total", c1.Total == 3, $"got {c1.Total}");
+        Check("TRX passed", c1.Passed == 1, $"got {c1.Passed}");
+        Check("TRX failed", c1.Failed == 1, $"got {c1.Failed}");
+        Check("TRX notExecuted", c1.Skipped == 1, $"got {c1.Skipped}");
+        Check("TRX failed detail count", f1.Count == 1, $"got {f1.Count}");
+        Check("TRX failed detail name", f1.Count == 1 && f1[0].Name == "A.Fail");
+        Check("TRX failed detail message", f1.Count == 1 && f1[0].Message.Contains("断言失败"));
+
+        // 用例 2：全绿 TRX —— failed 必须为 0（防止把「没有失败」误报成失败）
+        const string trxAllPass = """
+<?xml version="1.0" encoding="UTF-8"?>
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <ResultSummary outcome="Completed"><Counters total="1" executed="1" passed="1" failed="0" notExecuted="0" /></ResultSummary>
+  <Results><UnitTestResult testName="B.Pass" outcome="Passed" /></Results>
+</TestRun>
+""";
+        var (c2, f2) = E2eTrxParser.ParseDocument(System.Xml.Linq.XDocument.Parse(trxAllPass));
+        Check("全绿 failed=0", c2.Failed == 0 && f2.Count == 0, $"failed={c2.Failed} details={f2.Count}");
+
+        // 用例 3：控制台汇总兜底——中英两种 locale 都要认
+        var zh = E2eTrxParser.ParseConsoleSummary("失败!  - 失败:     2，通过:   138，已跳过:  0，总计:   140，持续时间: 39 s");
+        Check("中文汇总 total", zh?.Total == 140, $"got {zh?.Total}");
+        Check("中文汇总 passed", zh?.Passed == 138, $"got {zh?.Passed}");
+        Check("中文汇总 failed", zh?.Failed == 2, $"got {zh?.Failed}");
+        var en = E2eTrxParser.ParseConsoleSummary("Failed!  - Failed:     1, Passed:   146, Skipped:     0, Total:   147, Duration: 1 m 54 s");
+        Check("英文汇总 total", en?.Total == 147, $"got {en?.Total}");
+        Check("英文汇总 passed", en?.Passed == 146, $"got {en?.Passed}");
+        Check("英文汇总 failed", en?.Failed == 1, $"got {en?.Failed}");
+        var inconclusive = E2eTrxParser.ParseConsoleSummary("一段没有任何汇总行的输出");
+        Check("无汇总行返回 null", inconclusive is null, $"got {inconclusive}");
+
+        // 用例 4：缺文件不抛、返回空（TRX 半写时服务要靠控制台兜底而不是崩）
+        var (c4, f4) = E2eTrxParser.ParseFile(Path.Combine(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid().ToString("N") + ".trx"));
+        Check("缺文件返回空", c4.Total == 0 && f4.Count == 0);
+
+        return (passed, failures);
     }
 }

@@ -53,7 +53,15 @@ dotnet run -p tools/e2e-service -c Debug -- --port 19295 --repo <仓库根> --do
 
 参数：`--port`（默认 19295）、`--repo`（默认从当前目录向上找 `SideDesk.slnx`）、
 `--work-dir`（默认 `<repo>/artifacts/e2e-service`）、`--dotnet`（默认 `dotnet`）、
-`--configuration`（默认 `Debug`）。
+`--configuration`（默认 `Debug`）、`--self-test`（跑 TRX/汇总解析器阳性对照，不启动服务）。
+
+```bash
+dotnet run --project tools/e2e-service -c Release -- --self-test   # 16/16 passed
+```
+
+`--self-test` 用内嵌夹具覆盖：TRX 计数/失败明细、全绿 TRX、中英两种 locale 的控制台汇总兜底、
+缺文件不抛。**这不是装饰**——它上线第一天就抓到过汇总兜底「只看标签首次出现、被前缀
+『失败!』挡住」的真 bug（见 `E2eTrxParser.Extract` 注释）。
 
 ## 设计要点
 

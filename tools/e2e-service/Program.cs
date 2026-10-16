@@ -15,6 +15,18 @@ using SideDesk.E2eService;
 // 不引用 src/SideDesk，不参与宿主构建（见 csproj 注释）。
 // ─────────────────────────────────────────────────────────────────────────────
 
+// 自检模式：解析器是全服务的主判据，用内嵌夹具做阳性对照（不需要仓库、不需要网络）。
+if (args.Length == 1 && args[0] == "--self-test")
+{
+    var (selfPassed, selfFailures) = E2eTrxParserSelfTest.Run();
+    foreach (var f in selfFailures) Console.Error.WriteLine("  [FAIL] " + f);
+    Console.WriteLine(selfFailures.Count == 0
+        ? $"E2eTrxParser self-test: {selfPassed}/{selfPassed} passed"
+        : $"E2eTrxParser self-test: {selfPassed} passed, {selfFailures.Count} FAILED");
+    Environment.Exit(selfFailures.Count == 0 ? 0 : 1);
+    return;
+}
+
 var options = E2eServiceOptions.Parse(args);
 var runner = new E2eJobRunner(options);
 
