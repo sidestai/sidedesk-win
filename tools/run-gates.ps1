@@ -1,5 +1,5 @@
-# =============================================================================
-# run-gates.ps1 — 十五道脚本门禁的统一入口 + 逐道上报为 PR 的独立 check（#603）
+﻿# =============================================================================
+# run-gates.ps1 — 十六道脚本门禁的统一入口 + 逐道上报为 PR 的独立 check（#603）
 #
 # 为什么需要它：门禁原先塞在**一个 step** 里串行跑（拆文件前在 ci.yml，现由 verify.yml 的 gates 作业调用），PR 的 Checks
 # 列表上只留一条 `gates`。门禁一红，从列表看不出是**哪一道**，必须点进 job 日志翻 ::group::
@@ -72,7 +72,8 @@ $GateCatalog = @(
     [pscustomobject]@{ Name = '门禁/命名';        Script = 'tools/check-naming.ps1' },
     [pscustomobject]@{ Name = '门禁/圈复杂度';    Script = 'tools/check-complexity.ps1' },
     [pscustomobject]@{ Name = '门禁/领域方向';    Script = 'tools/check-domain-direction.ps1' },
-    [pscustomobject]@{ Name = '门禁/反模式';      Script = 'tools/check-antipattern.ps1' }
+    [pscustomobject]@{ Name = '门禁/反模式';      Script = 'tools/check-antipattern.ps1' },
+    [pscustomobject]@{ Name = '门禁/PS 编码';     Script = 'tools/check-ps1-encoding.ps1' }
 )
 
 # =============================================================================

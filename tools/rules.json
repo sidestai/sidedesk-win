@@ -21,7 +21,9 @@
       "id": "product-name-single-source",
       "title": "宿主产品名单一事实源：中文「微屏」/ 英文 SideDesk，不得回写旧名",
       "source": "docs/i18n.md「产品名与术语」节 / issue #753",
-      "enforcement": ["tools/i18n/check-i18n.ps1"]
+      "enforcement": [
+        "tools/i18n/check-i18n.ps1"
+      ]
     },
     {
       "id": "plugin-projectreference-redline",
@@ -209,6 +211,14 @@
       "source": "docs/workflow.md issue 模板与标签规范 / #582",
       "enforcement": [
         "tools/check-issue-template.ps1"
+      ]
+    },
+    {
+      "id": "ps1-encoding-bom",
+      "title": "PowerShell 脚本编码：含非 ASCII 的 .ps1 必须带 UTF-8 BOM（PowerShell 5.1 按 BOM 判编码，否则按 ANSI 解，中文乱码乃至语法崩）",
+      "source": "docs/workflow.md「E2E 测试执行」节 / docs/conventions.md 编码约定 / 2026-10-18 实测（FakeVcodeAcpAgent.ps1 与 run-gates.ps1 等 11 个脚本）",
+      "enforcement": [
+        "tools/check-ps1-encoding.ps1"
       ]
     }
   ]

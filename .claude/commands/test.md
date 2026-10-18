@@ -1,5 +1,5 @@
 ﻿---
-description: 跑单测 + CI 同款十五道门禁
+description: 跑单测 + CI 同款十六道门禁
 ---
 
 依次执行并汇总（任何一步失败即报出，不再继续）：
@@ -23,6 +23,7 @@ powershell -ExecutionPolicy Bypass -File tools/check-naming.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-complexity.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-domain-direction.ps1
 powershell -ExecutionPolicy Bypass -File tools/check-antipattern.ps1
+powershell -ExecutionPolicy Bypass -File tools/check-ps1-encoding.ps1
 ```
 
 全绿 = 与验证工作流（`.github/workflows/verify.yml`）等价的本地门禁。流程说明见 docs/workflow.md。

@@ -1,4 +1,4 @@
-# 代码约定
+﻿# 代码约定
 
 ## C#
 
@@ -7,6 +7,13 @@
 - 注释用中文（`///` XML 注释与行内注释），公共 API 必须有 `///` 摘要
 - `Nullable` + `ImplicitUsings` 已全局启用，新代码不写冗余 using
 - 4 空格缩进；UTF-8（详见 `.editorconfig`）
+- **含非 ASCII 的 `.ps1` 必须带 UTF-8 BOM**：Windows PowerShell 5.1 读脚本**按 BOM 判编码**，
+  没有 BOM 就按 ANSI（本机代码页）解，中文字面量与注释会变乱码——轻则文案花掉，重则**语法直接崩**
+  （字符串引号被吃、块结构失配），进程起来即退。门禁 `tools/check-ps1-encoding.ps1`，零容忍。
+  实测教训（2026-10-18）：`FakeVcodeAcpAgent.ps1` 因此崩在 `session/prompt` 段，表现为 Vcode 侧
+  「`acpState=failed` / `initialize` 超时」——**看起来像模块的 ACP 客户端坏了**，实际是替身没起来；
+  同日发现 `tools/run-gates.ps1` 等 9 个门禁脚本、`tools/provision-win-node.ps1` 同病，
+  即文档里写的 `powershell -File tools/run-gates.ps1` 在 5.1 下**当场语法崩**。
 - TODO 统一格式 `// TODO(上下文): 描述`（上下文=日期或关联功能域），禁止裸 TODO；修完即删，不用 TODO 记需求
 
 ## XAML

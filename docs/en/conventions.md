@@ -1,4 +1,4 @@
-# Code Conventions
+﻿# Code Conventions
 
 > **English edition.** Source of truth: [conventions.md](../conventions.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
 
@@ -9,6 +9,16 @@
 - Comments in Chinese (`///` XML docs and inline comments); public APIs must have a `///` summary
 - `Nullable` + `ImplicitUsings` are enabled globally; new code writes no redundant usings
 - 4-space indent; UTF-8 (see `.editorconfig`)
+- **A `.ps1` containing non-ASCII must carry a UTF-8 BOM**: Windows PowerShell 5.1 decides a
+  script encoding by its BOM; without one it decodes as ANSI (the local code page), so Chinese
+  literals and comments turn into mojibake - at best garbled output, at worst a **syntax error**
+  (eaten string quotes, broken block structure) and the process dies on startup. Gate:
+  `tools/check-ps1-encoding.ps1`, zero tolerance. Measured 2026-10-18: `FakeVcodeAcpAgent.ps1`
+  broke inside `session/prompt` and surfaced on the Vcode side as "`acpState=failed` /
+  `initialize` timeout" - **it looked like the module ACP client was broken**, but the stand-in
+  simply never started. The same day, 9 gate scripts (including `tools/run-gates.ps1`) and
+  `tools/provision-win-node.ps1` had the same defect: the documented
+  `powershell -File tools/run-gates.ps1` failed to parse outright under 5.1.
 - TODO format is uniformly `// TODO(context): description` (context = date or related feature domain); bare TODOs are forbidden; delete on fix, do not use TODO to track requirements
 
 ## XAML

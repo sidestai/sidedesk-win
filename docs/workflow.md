@@ -14,7 +14,7 @@
 │                    ↓                                           │
 │ ⑥ 提交信息带 fixes #N → push → 开 Draft PR（base=dev，#579）      │
 │                    ↓                                           │
-│ ⑦ CI 门禁（verify.yml）：单测全量 / Release / 国际版构建 / 十五道门禁 / 边车 / PR 审计 │
+│ ⑦ CI 门禁（verify.yml）：单测全量 / Release / 国际版构建 / 十六道门禁 / 边车 / PR 审计 │
 │                    ↓ CI 跑完且全绿（不是 pending、不是红灯）   │
 │ ⑧ 自测+CI 绿 → Draft 转 Ready（自动合并类：CI 绿即合）         │
 │                    ↓ 打回则回 ③（原分支继续提交）              │
@@ -178,7 +178,7 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
-| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | 本文档（CI 环：验证链 / 门禁清单 / PR 联动审计）+ `AGENTS.md` 常用命令——职责**只做验证**（build-test + gates）；#611 起自 ci.yml 拆出；#603 起 `run-gates.ps1` 是十五道门禁的**清单唯一出处**并逐道上报为 PR 的独立 check；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点） |
+| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | 本文档（CI 环：验证链 / 门禁清单 / PR 联动审计）+ `AGENTS.md` 常用命令——职责**只做验证**（build-test + gates）；#611 起自 ci.yml 拆出；#603 起 `run-gates.ps1` 是十六道门禁的**清单唯一出处**并逐道上报为 PR 的独立 check；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点） |
 | `.github/workflows/package.yml` | 本文档（CI 环）+ `docs/build.md` 打包节——职责**只出包**（restore/publish/zip/上传；#427 时从 build.yml 并入 ci.yml，#611 再独立成文件） |
 | `.github/workflows/reclaim.yml` / `tools/reclaim-stale-runs.ps1` | 本文档「绿灯即回收」节——职责**只回收**被取代的失败 run（#574）；#611 起改 `workflow_run` 触发（拆文件后 `needs` 跨不了工作流）；#638 起含收尾作业 auto-merge（全绿即自动合并，infra 豁免） |
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节）——职责**只审计**（#103） |
@@ -902,7 +902,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 close-issues.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，PR 正文结构检查判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 验证与打包拆成两个工作流（#611 单一职责）：`verify.yml` 跑下面这些 + `package.yml` 出包；十五道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern）——由 `tools/run-gates.ps1` 统一执行**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603，见「门禁逐道上报为 PR check」节）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/verify.yml`（README 徽章） |
+| CI | 验证与打包拆成两个工作流（#611 单一职责）：`verify.yml` 跑下面这些 + `package.yml` 出包；十六道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern / check-ps1-encoding）——由 `tools/run-gates.ps1` 统一执行**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603，见「门禁逐道上报为 PR check」节）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/verify.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | nuget/npm 版本升级走自研链（`dep-upgrade.yml` 的 deps 作业 → `tools/dep-upgrade.ps1`，滚动 PR + 变更说明，判据由 `-SelfTest` 兜底）；安全告警与 Actions 版本仍归 Dependabot。详见「依赖升级环（#426）」节 | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
