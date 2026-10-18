@@ -294,11 +294,14 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 | 字段 | 作用 | 缺省 |
 |---|---|---|
 | `id` | 目录名 / 虚拟主机名 / 授权记账键（小写字母数字与连字符） | **必填** |
-| `entry` | 入口可执行文件名（相对模块目录） | **必填** |
+| `kind` | **运行时形态**（#767，单选）：`exe` = 独立进程 sidecar / `dll` = 宿主进程内 .NET DLL / `html` = WebView2 沙箱。宿主按 kind 分派到三套加载器之一，清单层统一到 `module.json`（老 `plugin.json` 由 `ModuleCatalog` 兼容读取，见下）| `exe` |
+| `entry` | 入口文件名（相对模块目录）；语义按 `kind` 分派：exe = 可执行文件 / dll = 程序集文件 / html = 通常留空 | **必填**（html 除外） |
+| `typeName` | 仅 `kind=dll`：`IPlugin` 实现类全名（如 `SystemCleaner.Plugin`）；缺失时扫描 dll 里所有 IPlugin 实现，多实现拒绝 | 无（扫描） |
+| `moduleHtml` / `settingsHtml` | 仅 `kind=html`：主界面 / 设置页 HTML 相对路径（至少给一个） | 无 |
 | `name` / `nameI18n` | 显示名；`nameI18n` 是 `{语言代码: 文本}` | 回落 `id` |
 | `version` | 版本 | `1.0.0` |
 | `description` / `descriptionI18n` / `author` | 清单页展示 | 空 |
-| `capabilities` | 声明**消费**的能力族（授权按族判，ADR-0019） | `[]` |
+| `capabilities` | 声明**消费**的能力族（授权按族判，ADR-0019）；老 `plugin.json` 的 `permissions` 数组由宿主兼容映射到此字段（`capabilities` 非空则忽略 `permissions`） | `[]` |
 | `provides` / `supersedes` | 声明**提供**的能力 / 接管旧提供方 | `[]` |
 | `mounts` | **挂载形态声明**（#708，安装期多选）：本模块以什么形态出现在宿主里，取值白名单 `card` / `background` / `tool` / `overlay`（见下表）；与运行时声明 `ui.declare` 分工——mounts 决定挂载点与激活策略，ui.declare 决定界面长什么样 | `[]`（不挂任何 UI 面） |
 | `icon` | 模块目录内 `.svg` 相对路径（矢量随主题填色） | 无图标 |
