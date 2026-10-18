@@ -70,6 +70,25 @@ The repo's baseline blobs for C# / dictionary JSON etc. are **CRLF**, while the 
 
 Audit enforcement: the audit-flywheel.ps1 title-language check detects recent issue/PR titles that are not Chinese (including auto-generated content) and lists them in the [AUDIT] report when found. AI collaborators note: default output is often English; self-check before generating any of the above content.
 
+### Coverage policy for English docs (established 2026-10-18: #392 decision made permanent)
+
+`docs/en/` is **filled in on demand, not mirrored wholesale** — it deliberately does **not** track every
+document one-to-one (#392, point 4). The gate therefore only requires a **subset relation**:
+
+| Rule | Meaning |
+|---|---|
+| `docs/en/` ⊆ `docs/` | An English version may only translate a document that actually exists in Chinese. **The reverse is not required**: Chinese present / English absent is a normal state (not yet translated) |
+| The `NNNN` number matches across both sides | When an ADR is renumbered, the English file must be renamed too, otherwise you get "English 0035 / Chinese 0036" |
+
+**Why not full reconciliation**: Chinese is the single source of truth and English follows it. Turning
+"which files are missing" into a red gate would force every content change to also ship a translation,
+and translation quality does not improve through automation — the result is machine-translated filler,
+which is worse than an honest gap.
+
+**This policy previously existed only in the body of issue #392, in no standing document** — so the
+question "should the English directory be reconciled?" had no answer to point at. It lives here now,
+so the gate and the document share one source.
+
 ## AI collaboration disclosure (established 2026-10-09)
 
 **Every issue body must state the model and the AI coding tool that produced it** — write 无 (none) for purely manual work. Canonical format (the issue templates carry this section; the audit matches the field names mechanically):

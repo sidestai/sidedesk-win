@@ -6,6 +6,8 @@
 #   [3] logCategories：代码实际使用的 RuntimeLog 分类 ↔ registry.logCategories（双向）
 #   [4] docRef：注册表条目引用的文档必须存在（指向已删/改名文档 = ERROR）
 #   [6] ADR 编号：docs/decisions/ 下编号唯一 + 首行标题声明的编号与文件名前缀一致（#760）
+#       以及 docs/en/decisions/ 对中文的**子集关系**（英文可按需补齐、不得翻译不存在的文档，
+#       同编号两侧须同名——#392 定案，见 docs/conventions.md「英文版文档的覆盖策略」）
 #   [10] 孤儿服务：registry.services 类全库零外部引用 = ERROR（新增服务必须接线；
 #       存量豁免在 tools/wiring-baseline.json 棘轮，只减不增——#459）
 # 原则：注册表只登记身份与指针（id/文件/文档锚点），不登记状态（体量等必腐数据）。
@@ -114,6 +116,37 @@ function Test-AdrNumbering([object[]]$rows) {
     return $out.ToArray()
 }
 
+# 英文目录的**子集关系**检查（#392 定案 / #762）：docs/en/ 是按需补齐、不是全量镜像。
+# 判据边界（这条是**刻意不做全量对账**的）：
+#   判得了：英文版翻译的对象在中文里必须存在（防"翻译了已删除/改名前的文件"），
+#           以及同编号在两侧必须指向同一文件名（防"英文 0035 / 中文 0036"的改号错位）。
+#   判不了：中文有而英文没有——那是**正常状态**（尚未翻译），不是缺陷。
+#   为什么不是缺陷：#392 方案第 4 条明定"不追求逐篇同步"。把缺篇做成红灯等于逼每篇内容改动
+#   都同步翻译，而翻译质量不随自动化提升——结果是机翻凑数，比缺着更糟。
+function Test-AdrEnSubset([object[]]$zhRows, [object[]]$enRows) {
+    $out = New-Object System.Collections.Generic.List[string]
+    $zhNames = New-Object 'System.Collections.Generic.HashSet[string]'
+    $zhByNum = @{}
+    foreach ($r in $zhRows) {
+        if (-not $r.Name) { continue }
+        [void]$zhNames.Add($r.Name)
+        if ($r.FileNum) { $zhByNum[$r.FileNum] = $r.Name }
+    }
+    foreach ($r in $enRows) {
+        if (-not $r.Name) { continue }
+        # 两条判据**互不从属**，不要写成 if/continue：一份英文件可以同时"没有中文源"且"编号错位"，
+        # 早退会让后一条永远看不到样本（SelfTest 第一次跑就撞上，只报出前者）。
+        $hasZh = $zhNames.Contains($r.Name)
+        if (-not $hasZh) {
+            $out.Add("[ADR] 英文版无对应中文源: docs/en/decisions/$($r.Name)——英文只能翻译中文里存在的文档（#392）")
+        }
+        if ($r.FileNum -and $zhByNum.ContainsKey($r.FileNum) -and $zhByNum[$r.FileNum] -ne $r.Name) {
+            $out.Add("[ADR] 同编号两侧文件名不一致: en/$($r.Name) vs zh/$($zhByNum[$r.FileNum])——改号要两侧同时改")
+        }
+    }
+    return $out.ToArray()
+}
+
 # ---------- 判据自检（不联网、不碰仓库；建临时树拿正负对照） ----------
 if ($SelfTest) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('reg-selftest-' + [guid]::NewGuid().ToString('N'))
@@ -200,8 +233,44 @@ if ($SelfTest) {
             exit 1
         }
 
+        # ---------- 英文目录子集关系（#392 / #762）----------
+        # 阳性对照排在最前：中文有而英文没有**必须零报错**——这条是本判据的核心取舍，
+        # 反过来判（要求全量镜像）就会逼着每次内容改动都去机翻凑数。
+        $enDir = Join-Path $tmp 'docs/en/decisions'
+        New-Item -ItemType Directory -Path $enDir -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $enDir '0001-alpha.md') -Value '# ADR-0001: Alpha' -Encoding UTF8
+        $zhOnly = @(
+            [pscustomobject]@{ Name = '0001-alpha.md'; FileNum = '0001'; HeadingNum = '0001'; FirstLine = '' },
+            [pscustomobject]@{ Name = '0002-beta.md';  FileNum = '0002'; HeadingNum = '0002'; FirstLine = '' }
+        )
+        $subsetOk = @(Test-AdrEnSubset $zhOnly @(Get-AdrRows $enDir))
+        if ($subsetOk.Count -ne 0) {
+            Write-Host ("  SelfTest 失败：中文有而英文没有时被误报（期望 0 条，实得 {0}：{1}）" -f $subsetOk.Count, ($subsetOk -join ' | '))
+            exit 1
+        }
+
+        # 阴性：英文翻译了中文里不存在的文件（翻译了已删/改名前的文件）
+        Set-Content -LiteralPath (Join-Path $enDir '0099-ghost.md') -Value '# ADR-0099: Ghost' -Encoding UTF8
+        $subsetGhost = @(Test-AdrEnSubset $zhOnly @(Get-AdrRows $enDir))
+        if (-not ($subsetGhost -join ' ').Contains('英文版无对应中文源')) {
+            Write-Host ("  SelfTest 失败：英文翻译了不存在的中文源时未被检出（实得 {0}）" -f ($subsetGhost -join ' | '))
+            exit 1
+        }
+        Remove-Item -LiteralPath (Join-Path $enDir '0099-ghost.md') -Force
+
+        # 阴性：同编号两侧文件名不一致（英文改号没跟着改）
+        Set-Content -LiteralPath (Join-Path $enDir '0002-renamed.md') -Value '# ADR-0002: Beta' -Encoding UTF8
+        $subsetNum = @(Test-AdrEnSubset $zhOnly @(Get-AdrRows $enDir))
+        $hitNum = @($subsetNum | Where-Object { $_.Contains('同编号两侧文件名不一致') })
+        $hitGhost = @($subsetNum | Where-Object { $_.Contains('英文版无对应中文源') })
+        if ($hitNum.Count -lt 1 -or $hitGhost.Count -lt 1) {
+            Write-Host ("  SelfTest 失败：同编号两侧文件名不一致时未被检出（实得 {0}）" -f ($subsetNum -join ' | '))
+            exit 1
+        }
+
         Write-Host '  SelfTest 通过：检出位置无关（.claude/worktrees 下仍扫得到）+ 内层 .claude/ 与子模块目录均排除'
         Write-Host '  SelfTest 通过：ADR 编号判据——合法零误报 + 重号/标题错位/无标题/无前缀四种形态各被检出'
+        Write-Host '  SelfTest 通过：英文子集——中文有英文无零误报 + 无中文源/同编号异名各被检出'
     }
     finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
     exit 0
@@ -329,7 +398,8 @@ $adrZhRows = @(Get-AdrRows (Join-Path $Root 'docs\decisions'))
 $adrEnRows = @(Get-AdrRows (Join-Path $Root 'docs\en\decisions'))
 foreach ($e in (Test-AdrNumbering $adrZhRows)) { $errors.Add($e) }
 foreach ($e in (Test-AdrNumbering $adrEnRows)) { $errors.Add($e) }
-Write-Host ("    ADR 中文 {0} 份 / 英文 {1} 份" -f $adrZhRows.Count, $adrEnRows.Count)
+foreach ($e in (Test-AdrEnSubset $adrZhRows $adrEnRows)) { $errors.Add($e) }
+Write-Host ("    ADR 中文 {0} 份 / 英文 {1} 份（英文按需补齐，仅查子集关系）" -f $adrZhRows.Count, $adrEnRows.Count)
 
 # resources.domains 的形状（#290）：条目必须带 purpose + source。无 source 的条目会被下面的
 # 存在性校验整条跳过 —— 那正是"ADR 条目误登记成域名"能一路绿灯的原因，故形状本身就是判据。
