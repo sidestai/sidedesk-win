@@ -1,4 +1,4 @@
-﻿﻿# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
+﻿# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -975,7 +975,7 @@ dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
 powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 门禁一键跑（清单唯一出处；本地无 GH_TOKEN 则不上报 PR check）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过（ERROR/WARN 零容忍）
-powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（八段双向孤儿检测，2026-10-02 起含 UI 层与 ADR 索引）
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（双向孤儿检测；2026-10-02 起含 UI 层与 ADR 索引，段数以脚本内编号为准）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 才算过（接线：随包资源进包 + WebView2 宿主释放登记）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 类聚合行数 + 领域扇出 + 计数只减不增，领域清单 docs/domains.json）

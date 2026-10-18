@@ -1,4 +1,4 @@
-﻿# AGENTS.md — SideDesk（微屏）
+# AGENTS.md — SideDesk（微屏）
 
 Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘 + 双模式插件系统（native DLL + HTML/WebView2）。
 技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。测试见 `tests/` 三层结构。
@@ -45,12 +45,12 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ## 红线（违反即返工）
 
 1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
-2. 提交前必须过 CI `gates` 作业的**十五道**脚本门禁（清单与用法见「常用命令」；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），第十一道「规范↔门禁一致性」于 #570 落地，第十二至十五道「命名 / 圈复杂度 / 领域依赖方向 / 反模式」于 #567 落地）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为九段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）、`check-rules.ps1`（规范↔门禁双向一致，登记表 `tools/rules.json`）、`check-naming.ps1`（命名↔目录一致）、`check-complexity.ps1`（方法圈复杂度）、`check-domain-direction.ps1`（领域依赖方向）、`check-antipattern.ps1`（反模式）——任一 ERROR 即失败。CI 侧由 `tools/run-gates.ps1` 统一执行这十五道**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603——红在哪道从 PR 的 Checks 列表直接可见；脚本是该清单的唯一出处）。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
+2. 提交前必须过 CI `gates` 作业的**十五道**脚本门禁（清单与用法见「常用命令」；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），第十一道「规范↔门禁一致性」于 #570 落地，第十二至十五道「命名 / 圈复杂度 / 领域依赖方向 / 反模式」于 #567 落地）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致；段数以脚本内编号为准，文档不复述）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）、`check-rules.ps1`（规范↔门禁双向一致，登记表 `tools/rules.json`）、`check-naming.ps1`（命名↔目录一致）、`check-complexity.ps1`（方法圈复杂度）、`check-domain-direction.ps1`（领域依赖方向）、`check-antipattern.ps1`（反模式）——任一 ERROR 即失败。CI 侧由 `tools/run-gates.ps1` 统一执行这十五道**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603——红在哪道从 PR 的 Checks 列表直接可见；脚本是该清单的唯一出处）。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
 
 3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
 4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
-6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / **`src/SideDesk/UI/` 下的公有 class/record/struct** / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制，该门禁 2026-10-02 起含 UI 层与 ADR 索引九段检测）；注册表只登记身份与指针，不登记体量等必腐状态。各节口径差异见 `docs/registry.md`。
+6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / **`src/SideDesk/UI/` 下的公有 class/record/struct** / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制，该门禁 2026-10-02 起含 UI 层与 ADR 索引检测（段数见脚本内编号））；注册表只登记身份与指针，不登记体量等必腐状态。各节口径差异见 `docs/registry.md`。
 7. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。**建 issue 必须按模板填写**（小节齐 + 有实质内容，`close-issues.yml` 的 issue-guard 强制：不合规打 `needs-template` + 留言 + 红灯；模板与判据见 `docs/workflow.md`「issue 模板与标签规范」节）。**issue 正文须写明产出它的模型与 AI 工具**（issue 模板已带该节，纯人工编写填「无」；见 `docs/conventions.md`「AI 协作声明」节）。**标签以 `.github/labels.json` 为单一事实源**（`tools/sync-labels.ps1 -Check/-Apply`；改标签改文件，别在 UI 上点）。
 8. 巨型类改动按**领域×职责聚类审查**（方法见 `docs/domains.md` 聚类审查法）：拆的是职责不是切片——新建 partial 只解决文件大小，跨领域的活要还给该领域（扇出棘轮 `check-ui-decoupling [6/6]`）；不要继续膨胀主文件。
 9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。改中文主题文档/ADR 时同步 `docs/en/` 对应英文版（中文为单一事实源，见 #392）。
