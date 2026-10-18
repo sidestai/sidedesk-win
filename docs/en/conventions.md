@@ -1,4 +1,4 @@
-﻿# Code Conventions
+# Code Conventions
 
 > **English edition.** Source of truth: [conventions.md](../conventions.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
 
@@ -41,6 +41,40 @@ Applies to any problem (bug / doc inconsistency / broken process chain / missing
 - **Manually fixing only the current instance is forbidden** — first trace back "what mechanism is missing that let this happen" (missing rule? missing check? missing mapping? missing gate?), **fix the mechanism, and only after the mechanism is fixed patch the current instance**
 - Doc scenario: trace back using the "capability ↔ doc mapping table" in `docs/workflow.md`
 - General methodology and examples: see the "fix methodology" section of `docs/workflow.md`
+
+## Gate scripts must carry self-tests (established 2026-10-18: #769)
+
+**Every gate script must implement `-SelfTest`, and it must contain both a positive and a negative control.**
+
+| Control | Requirement | What breaks without it |
+|---|---|---|
+| **Positive** | valid input must produce **zero errors** | "the judge always returns an error" also looks green — the gate appears to work while it false-positives everywhere |
+| **Negative** | each kind of invalid input gets a case that must **be caught** | "the judge always returns nothing" also looks green — the gate appears to work while checking nothing |
+
+**Both are required.** A gate with only negative controls passes even when the judge is broken-but-always-erroring; a gate with only positive controls passes even when the judge always returns empty.
+
+### Why this rule exists (the same shape, three rounds in a row)
+
+| Instance | Shape |
+|---|---|
+| #760 | the first version used `return ,$list`, so PowerShell returned the whole List as one element — "1 ADR in Chinese" (actually 36) |
+| #760 | error text came out as the List type name |
+| #763 | an `if/continue` short-circuit meant the second judge never saw a sample; only the first was reported |
+| #602 | the orphan detector did not normalize path separators on Linux — **permanently "zero orphans", silently green** |
+
+The common thread: **the judge was wrong but could not turn itself red.** #602 is the clearest case — it sat silently green for a long time because nobody had ever written a positive control.
+
+### Enforcement
+
+- Gate: `tools/check-selftest.ps1` (the 17th gate; its own `-SelfTest` has 1 positive + 3 negative + 1 boundary case)
+- Registry: `gate-must-have-selftest` in `tools/rules.json`
+- Reference implementation: `tools/check-registry.ps1 -SelfTest`
+
+### Boundaries (what this cannot judge)
+
+- **It cannot judge whether a control is correct** — an assertion existing in the source does not make it a real positive control. That layer is review's job
+- **It cannot judge coverage** — 10 judges with a control on only 1 of them still passes
+- **It reads shape, not semantics**: a positive assertion written as a tautology passes (catching that would require executing the gate and injecting mutations, which introduces a gate-that-runs-gates recursion)
 
 ## Giant file strategy
 

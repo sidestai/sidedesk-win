@@ -73,7 +73,8 @@ $GateCatalog = @(
     [pscustomobject]@{ Name = '门禁/圈复杂度';    Script = 'tools/check-complexity.ps1' },
     [pscustomobject]@{ Name = '门禁/领域方向';    Script = 'tools/check-domain-direction.ps1' },
     [pscustomobject]@{ Name = '门禁/反模式';      Script = 'tools/check-antipattern.ps1' },
-    [pscustomobject]@{ Name = '门禁/PS 编码';     Script = 'tools/check-ps1-encoding.ps1' }
+    [pscustomobject]@{ Name = '门禁/PS 编码';     Script = 'tools/check-ps1-encoding.ps1' },
+    [pscustomobject]@{ Name = '门禁/自检对照';    Script = 'tools/check-selftest.ps1' }
 )
 
 # =============================================================================

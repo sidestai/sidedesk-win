@@ -10,6 +10,14 @@
       ]
     },
     {
+      "id": "gate-must-have-selftest",
+      "title": "门禁脚本必须自带 -SelfTest，且同时写阳性与阴性两类对照",
+      "source": "docs/conventions.md「门禁脚本必须有自检」节 / issue #769",
+      "enforcement": [
+        "tools/check-selftest.ps1"
+      ]
+    },
+    {
       "id": "i18n-no-hardcoded-text",
       "title": "禁止硬编码用户可见文案：C# 用 Lang.T/TF，XAML 用 {l:T}",
       "source": "AGENTS.md 红线 1 / docs/i18n.md",

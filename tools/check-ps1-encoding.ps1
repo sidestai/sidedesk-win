@@ -82,7 +82,14 @@ if ($SelfTest) {
 
 Write-Host '=== check-ps1-encoding ==='
 
-# 只扫 git 跟踪的 .ps1：worktrees 副本与 bin/obj 不该进判据
+# 扫描面 = git 跟踪的 .ps1 ∪ **尚未跟踪的新 .ps1**（#769 实测的盲区）。
+#
+# 为什么必须并上未跟踪文件：原先只看 `git ls-files`，于是「本轮刚新建、还没 git add 的脚本」
+# 完全不在扫描面上——本地跑全绿，push 之后 CI 才红。2026-10-18 实测：新增的
+# tools/check-selftest.ps1 缺 BOM，本地 check-ps1-encoding 报「0 个」，CI 才拦下。
+# 这类盲区最坏的地方是**它只对新增文件失效**，而新增文件恰恰是最需要检查的那批。
+#
+# worktrees 副本与 bin/obj 仍排除（那些是快照/产物，与 .claude 同款语义）。
 $files = @()
 Push-Location $Root
 try {
@@ -92,6 +99,19 @@ try {
         exit 1
     }
     $files = @($tracked | Where-Object { $_ -notmatch '^.claude/worktrees/' })
+
+    # 未跟踪的新 .ps1：git ls-files --others 只列未跟踪文件（不含已忽略），
+    # 再排除 worktrees / bin / obj / node_modules 等目录。
+    $untracked = & git ls-files --others --exclude-standard '*.ps1' 2>$null
+    if ($LASTEXITCODE -eq 0 -and $untracked) {
+        $extra = @($untracked | Where-Object {
+            $_ -notmatch '^(\.claude/|.*[\\/](bin|obj|node_modules)[\\/])'
+        })
+        if ($extra.Count -gt 0) {
+            Write-Host ("    含未跟踪的新 .ps1 {0} 个（提交前也要过判据）" -f $extra.Count)
+            $files = @($files) + @($extra)
+        }
+    }
 } finally {
     Pop-Location
 }

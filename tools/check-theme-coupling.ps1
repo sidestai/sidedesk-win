@@ -23,7 +23,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1
 #   powershell -ExecutionPolicy Bypass -File tools/check-theme-coupling.ps1 -UpdateBaseline
 # =============================================================================
-param([switch]$UpdateBaseline)
+param([switch]$UpdateBaseline, [switch]$SelfTest)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -41,12 +41,61 @@ $Exempt = @(
 function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
 function Rel([string]$full) { $full.Substring($Root.Length + 1).Replace('\', '/') }
 
+# 判据（纯函数，-SelfTest 直接驱动）：对一段源码统计各指标命中数。
+# 抽成函数是为了让对照能构造输入——原来的内联循环只能读真实仓库，没法证伪。
 $Metrics = [ordered]@{
     findResourceLiteral = 'FindResource\("[^"]+"\)'
     hardcodedFontSize   = 'FontSize\s*=\s*\d+'
     hardcodedRadius     = 'new CornerRadius\(\s*\d+\s*\)'
     hardcodedColor      = '\bColors\.[A-Z][A-Za-z]*|\bColor\.FromRgb\('
 }
+
+function Measure-CouplingMetrics {
+    param([string]$Text, [object]$MetricTable)
+    $hits = @{}
+    foreach ($k in $MetricTable.Keys) {
+        $n = ([regex]::Matches($Text, $MetricTable[$k])).Count
+        if ($n -gt 0) { $hits[$k] = $n }
+    }
+    return $hits
+}
+
+if ($SelfTest) {
+    Write-Host '=== check-theme-coupling -SelfTest（阳性对照 + 阴性对照）==='
+    $fail = 0
+    function Assert-Case([string]$Name, [bool]$Ok, [string]$Detail) {
+        if ($Ok) { Write-Host ('  ok   ' + $Name) }
+        else { Write-Host ('  FAIL ' + $Name + '：' + $Detail); $script:fail++ }
+    }
+
+    # ---- 阳性对照：合规写法必须零命中（不误报）----
+    $clean = 'var b = (Brush)FindResource(TokenKey); var s = FontSizeToken;'
+    $cleanHits = Measure-CouplingMetrics $clean $Metrics
+    Assert-Case '资源键走常量、字号走令牌 —— 零命中（阳性）' ($cleanHits.Count -eq 0) ('期望 0 项命中，实得 {0}' -f ($cleanHits.Keys -join ','))
+
+    # ---- 阴性对照：每类违规各一例，必须被检出 ----
+    $lit = 'var b = (Brush)FindResource("BrushBg");'
+    $litHits = Measure-CouplingMetrics $lit $Metrics
+    Assert-Case 'FindResource 字面量键被检出（阴性）' ($litHits.ContainsKey('findResourceLiteral')) ('期望命中 findResourceLiteral，实得 [{0}]' -f ($litHits.Keys -join ','))
+
+    $fs = 'tb.FontSize = 14;'
+    Assert-Case '硬编码字号被检出（阴性）' ((Measure-CouplingMetrics $fs $Metrics).ContainsKey('hardcodedFontSize')) '期望命中 hardcodedFontSize'
+
+    $cr = 'var r = new CornerRadius(8);'
+    Assert-Case '硬编码圆角被检出（阴性）' ((Measure-CouplingMetrics $cr $Metrics).ContainsKey('hardcodedRadius')) '期望命中 hardcodedRadius'
+
+    $col = 'var c = Colors.Red;'
+    Assert-Case '硬编码颜色被检出（阴性）' ((Measure-CouplingMetrics $col $Metrics).ContainsKey('hardcodedColor')) '期望命中 hardcodedColor'
+
+    # ---- 边界：令牌化的字号（非数字）不算违规 ----
+    $tok = 'tb.FontSize = FontSizeSmall;'
+    Assert-Case '字号走令牌不算违规（边界）' (-not (Measure-CouplingMetrics $tok $Metrics).ContainsKey('hardcodedFontSize')) '期望不命中 hardcodedFontSize'
+
+    if ($fail -gt 0) { Write-Host ('::error::SelfTest 失败 {0} 例' -f $fail); exit 1 }
+    Write-Host '    SelfTest 全绿（1 阳性 + 4 阴性 + 1 边界）'
+    exit 0
+}
+
 
 # 排除用 [\\/] 字符类而非硬编码反斜杠：Linux 下路径分隔符是 /，写 '\bin\' 会恒不匹配，
 # bin/obj 下的生成物被当产品代码扫描（refs #561）。

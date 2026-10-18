@@ -30,7 +30,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1
 #   powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1 -UpdateBaseline
 # =============================================================================
-param([switch]$UpdateBaseline)
+param([switch]$UpdateBaseline, [switch]$SelfTest)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -86,6 +86,37 @@ function Convert-GlobToRegex([string]$p) {
     $r = $p.Replace('**', $phDStar).Replace('*', $phStar)
     $r = [regex]::Escape($r).Replace($phDStar, '.*').Replace($phStar, '[^/]*')
     return ('^' + $r + '$')
+}
+
+# ---------- 判据自检（纯函数，不扫仓库）----------
+# 领域归属靠 glob 匹配，类聚合靠「文件名首个点之前」——这两条都容易写错且错了不会红
+# （领域扇出恒为 0 = 永远不超限，与 #602 的静默全绿同形状）。故专测它们。
+if ($SelfTest) {
+    Write-Host '=== check-ui-decoupling -SelfTest（阳性对照 + 阴性对照）==='
+    $fail = 0
+    function Assert-Case([string]$Name, [bool]$Ok, [string]$Detail) {
+        if ($Ok) { Write-Host ('  ok   ' + $Name) }
+        else { Write-Host ('  FAIL ' + $Name + '：' + $Detail); $script:fail++ }
+    }
+    function Test-Glob([string]$pat, [string]$path) { return ($path -match (Convert-GlobToRegex $pat)) }
+    function Get-ClassOf([string]$fileName) { return $fileName.Split('.')[0] }
+
+    # ---- 阳性对照：该匹配的必须匹配 ----
+    Assert-Case '精确文件匹配（阳性）' (Test-Glob 'src/SideDesk/App.xaml.cs' 'src/SideDesk/App.xaml.cs') '期望 true'
+    Assert-Case '单星匹配同层（阳性）' (Test-Glob 'src/SideDesk/*.cs' 'src/SideDesk/App.cs') '期望 true'
+    Assert-Case '双星跨层（阳性）' (Test-Glob 'src/SideDesk/**/*.cs' 'src/SideDesk/Services/A/B.cs') '期望 true'
+    Assert-Case 'partial 归并到类名（阳性）' ((Get-ClassOf 'NativeModePanel.CheckIn.cs') -eq 'NativeModePanel') '期望 NativeModePanel'
+
+    # ---- 阴性对照：不该匹配的必须不匹配 ----
+    Assert-Case '不同前缀不匹配（阴性）' (-not (Test-Glob 'src/SideDesk/*.cs' 'src/Other/App.cs')) '期望 false'
+    Assert-Case '单星不跨层（阴性）' (-not (Test-Glob 'src/SideDesk/*.cs' 'src/SideDesk/Services/A.cs')) '期望 false'
+
+    # ---- 边界：文件名无点时整名即类名 ----
+    Assert-Case '无点文件名（边界）' ((Get-ClassOf 'Foo') -eq 'Foo') '期望 Foo'
+
+    if ($fail -gt 0) { Write-Host ('::error::SelfTest 失败 {0} 例' -f $fail); exit 1 }
+    Write-Host '    SelfTest 全绿（4 阳性 + 2 阴性 + 1 边界）'
+    exit 0
 }
 
 # 文件 → 领域（首个命中模式；未匹配 → Misc 兜底）

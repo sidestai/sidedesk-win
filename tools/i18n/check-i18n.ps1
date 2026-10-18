@@ -17,6 +17,8 @@
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File tools\i18n\check-i18n.ps1
 # =============================================================================
+param([switch]$SelfTest)
+
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -87,6 +89,34 @@ function Get-PlaceholderSet([string]$s) {
     $set = New-Object 'System.Collections.Generic.SortedSet[int]'
     foreach ($m in $rxPlaceholder.Matches($s)) { [void]$set.Add([int]$m.Groups[1].Value) }
     ($set -join ',')
+}
+
+# -----------------------------------------------------------------------------
+# 判据自检（纯函数，不扫仓库）：占位符集合提取是 [3/6] 的唯一判据，
+# 它写错的表现是"占位符不一致 0 处"——与 #602 同形状的静默全绿，故必须证伪。
+if ($SelfTest) {
+    Write-Host '=== check-i18n -SelfTest（阳性对照 + 阴性对照）==='
+    $fail = 0
+    function Assert-Case([string]$Name, [bool]$Ok, [string]$Detail) {
+        if ($Ok) { Write-Host ('  ok   ' + $Name) }
+        else { Write-Host ('  FAIL ' + $Name + '：' + $Detail); $script:fail++ }
+    }
+
+    # ---- 阳性对照：同索引集合必须相等（不误报"不一致"）----
+    Assert-Case '无占位符两边都空（阳性）' ((Get-PlaceholderSet '保存') -eq (Get-PlaceholderSet 'Save')) '期望相等'
+    Assert-Case '同一占位符（阳性）' ((Get-PlaceholderSet '已删除 {0}') -eq (Get-PlaceholderSet 'Deleted {0}')) '期望相等'
+    Assert-Case '顺序不同但索引集合相同（阳性）' ((Get-PlaceholderSet '{0} 与 {1}') -eq (Get-PlaceholderSet '{1} then {0}')) '期望相等（只比索引集合）'
+
+    # ---- 阴性对照：索引集合不同必须被判为不等 ----
+    Assert-Case '缺占位符被判不等（阴性）' ((Get-PlaceholderSet '已删除 {0}') -ne (Get-PlaceholderSet 'Deleted')) '期望不等'
+    Assert-Case '多占位符被判不等（阴性）' ((Get-PlaceholderSet '{0}') -ne (Get-PlaceholderSet '{0} {1}')) '期望不等'
+
+    # ---- 边界：格式说明符（{1:MMMM}）只取索引，不算差异 ----
+    Assert-Case '格式说明符不影响索引（边界）' ((Get-PlaceholderSet '{1:MMMM}') -eq (Get-PlaceholderSet '{1}')) '期望相等（只看索引）'
+
+    if ($fail -gt 0) { Write-Host ('::error::SelfTest 失败 {0} 例' -f $fail); exit 1 }
+    Write-Host '    SelfTest 全绿（3 阳性 + 2 阴性 + 1 边界）'
+    exit 0
 }
 
 # =============================================================================
