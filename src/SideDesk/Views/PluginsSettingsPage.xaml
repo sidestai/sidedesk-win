@@ -154,6 +154,10 @@
                                    FontSize="{DynamicResource FontSizeSmall}"
                                    Foreground="{DynamicResource BrushTextMuted}"
                                    Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding MountsLine}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0"/>
                     </StackPanel>
                 </DockPanel>
             </Border>

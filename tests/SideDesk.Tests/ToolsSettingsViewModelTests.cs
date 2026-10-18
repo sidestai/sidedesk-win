@@ -326,4 +326,57 @@ public class ToolsSettingsViewModelTests
         Assert.Equal(Lang.T("common.stopped"), vm.HttpStatusText);
         Assert.Empty(seam.Calls);
     }
+
+    // ---------- 第三方模块区（#708；独立段 VM，接缝单独替身） ----------
+
+    private sealed class ModuleToolsSpySeam : SideDesk.ViewModels.IModuleToolsSeam
+    {
+        public List<SideDesk.ViewModels.ModuleToolRowViewModel> Rows { get; set; } = new();
+
+        public IReadOnlyList<SideDesk.ViewModels.ModuleToolRowViewModel> ScanMountable() => Rows;
+    }
+
+    [Fact]
+    public void 第三方模块区_只列声明了工具或悬浮形态的模块()
+    {
+        // 过源在接缝实现（ModuleToolsSeam.ScanMountable）：形态判定/目录扫描在那边，
+        // 段 VM 只管装配与可见性——这里钉住接缝契约（非 tool/overlay 不进列表）
+        var seam = new ModuleToolsSpySeam();
+        var section = new SideDesk.ViewModels.ModuleToolsSectionViewModel(seam);
+        Assert.Empty(section.Rows);                        // 无模块：空且整区隐藏
+        Assert.False(section.HasAny);
+
+        seam.Rows = new List<SideDesk.ViewModels.ModuleToolRowViewModel>
+        {
+            new(new SideDesk.Models.ModuleManifest { Id = "tool-and-overlay", Mounts = new List<string> { "tool", "overlay", "card" } }),
+        };
+
+        section.Load();
+
+        var row = Assert.Single(section.Rows);
+        Assert.Equal("tool-and-overlay", row.Manifest.Id);
+        Assert.True(row.HasTool);
+        Assert.True(row.HasOverlay);
+        Assert.True(section.HasAny);
+    }
+
+    [Fact]
+    public void 第三方模块区_开窗命令回调页面钩子并回传清单()
+    {
+        var seam = new ModuleToolsSpySeam
+        {
+            Rows = new List<SideDesk.ViewModels.ModuleToolRowViewModel>
+            {
+                new(new SideDesk.Models.ModuleManifest { Id = "t", Mounts = new List<string> { "tool" } }),
+            },
+        };
+        var section = new SideDesk.ViewModels.ModuleToolsSectionViewModel(seam);
+        SideDesk.Models.ModuleManifest? opened = null;
+        section.OpenModuleTool = m => opened = m;
+
+        section.OpenToolCommand.Execute(section.Rows[0]);
+
+        Assert.NotNull(opened);
+        Assert.Equal("t", opened!.Id);
+    }
 }

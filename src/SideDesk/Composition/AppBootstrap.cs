@@ -135,6 +135,11 @@ public static class AppBootstrap
         Services.Modules.ModuleInvocationHostCommand.Register(
             AppContainer.Resolve<Services.Commands.CommandBus>(), moduleRouter);
 
+        // 后台模块（#708，mounts 含 background 的第三方模块）：同款"无消费方 Resolve、装配后即拉"——
+        // fire-and-forget，test-mode 守卫在服务自身（集成测试宿主也调本方法）。
+        // 拉起点排在调用桥之后：后台模块活着即可能被外部词法调用，路由先就位再拉起。
+        Services.Modules.ModuleBackgroundStarter.StartAll();
+
         WireUiCallbacks();
     }
 

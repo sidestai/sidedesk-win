@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using SideDesk.Framework;
 using SideDesk.Models;
 using SideDesk.Services;
@@ -211,6 +212,13 @@ public sealed class ModuleRowViewModel
         HasCapabilities = caps.Count > 0;
         CapabilitiesLine = HasCapabilities ? Lang.TF("settings.moduleCapabilities", string.Join("、", caps)) : "";
         AuthLine = Lang.TF("settings.moduleAuthPrefix", AuthText(authStatus));
+        // 挂载形态行（#708）：安装期声明的呈现形态（卡片/后台/工具/悬浮）；
+        // 未声明任何形态也如实展示「按需调用」而不是藏起来——插件页是用户核对装了什么的地方
+        var kinds = manifest.MountKinds;
+        HasMountsLine = true;
+        MountsLine = kinds.Count == 0
+            ? Lang.T("settings.moduleMountsOnDemand")
+            : Lang.TF("settings.moduleMountsPrefix", string.Join("、", kinds.Select(ModuleMounts.DisplayName)));
     }
 
     /// <summary>模块清单原件（卸载时回传给宿主）</summary>
@@ -239,6 +247,12 @@ public sealed class ModuleRowViewModel
 
     /// <summary>授权状态行（已授权 / 已拒绝 / 未决）</summary>
     public string AuthLine { get; }
+
+    /// <summary>挂载形态行（#708；恒有值——未声明形态时展示「按需调用」）</summary>
+    public string MountsLine { get; }
+
+    /// <summary>是否展示挂载形态行（恒 true，留绑定点便于后续改为可隐藏）</summary>
+    public bool HasMountsLine { get; }
 
     private static string AuthText(string status) => status switch
     {

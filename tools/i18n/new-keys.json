@@ -1446,5 +1446,49 @@
   "模块或方法名不合法：{0}": {
     "key": "moduleInvoke.badName",
     "en": "Invalid module or method name: {0}"
+  },
+  "卡片形态": {
+    "key": "moduleMounts.card",
+    "en": "Card"
+  },
+  "后台形态": {
+    "key": "moduleMounts.background",
+    "en": "Background"
+  },
+  "工具形态": {
+    "key": "moduleMounts.tool",
+    "en": "Tool"
+  },
+  "悬浮形态": {
+    "key": "moduleMounts.overlay",
+    "en": "Overlay"
+  },
+  "挂载：{0}": {
+    "key": "settings.moduleMountsPrefix",
+    "en": "Mounts: {0}"
+  },
+  "按需调用（未声明挂载形态）": {
+    "key": "settings.moduleMountsOnDemand",
+    "en": "On demand (no mount declared)"
+  },
+  "模块工具与悬浮窗": {
+    "key": "settings.thirdPartyModules",
+    "en": "Module tools & overlays"
+  },
+  "声明了工具或悬浮形态的第三方模块在这里打开：工具面板在窗口中承载，悬浮窗常驻桌面。": {
+    "key": "settings.thirdPartyModulesHint",
+    "en": "Third-party modules that declared the tool or overlay mount open here: tool panels are hosted in a window, overlays stay on the desktop."
+  },
+  "打开工具面板": {
+    "key": "settings.openToolPanel",
+    "en": "Open tool panel"
+  },
+  "打开悬浮窗": {
+    "key": "settings.openOverlayWindow",
+    "en": "Open overlay window"
+  },
+  "已装模块均未声明卡片形态": {
+    "key": "moduleUi.noCardMountModules",
+    "en": "No installed module declares the card mount"
   }
 }

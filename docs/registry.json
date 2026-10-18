@@ -1513,6 +1513,12 @@
       "file": "src/SideDesk/Services/MyDataSeam.cs",
       "summary": "数据归属上下文（P3 #341 Seam 迁出）：团队名表与卡片创作者表，供我的数据页各详情行显示归属信息；随 IMyDataSeam 从 ViewModels/ 迁入 Services/。",
       "docRef": ""
+    },
+    {
+      "name": "ModuleBackgroundStarter",
+      "file": "src/SideDesk/Services/Modules/ModuleBackgroundStarter.cs",
+      "summary": "后台模块启动器（#708，mounts 含 background 的消费点）：宿主启动后扫描已装模块，把声明了后台形态的模块启动即拉——后台模块没有渲染时机，不主动拉就只能等被调用；fire-and-forget，单个失败只进日志不阻塞启动。",
+      "docRef": "docs/plugins.md"
     }
   ],
   "uiTypes": [
@@ -1851,6 +1857,12 @@
       "file": "src/SideDesk/UI/Yaml/UiRenderer.cs",
       "summary": "把卡片声明渲染成 WPF 元素（ADR-0017）。partial 分片：UiHostNodes 宿主节点分派 / UiValueSlots 值槽位 / UiRenderer.Repeat 集合展开",
       "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
+    },
+    {
+      "name": "ModuleUiSurfaceBuilder",
+      "file": "src/SideDesk/UI/ModuleUiSurfaceBuilder.cs",
+      "summary": "模块声明界面的容器无关渲染构建器（#708）：「运行时 → (标题, 内容元素)」的同步渲染与三道降级从卡片构建器抽出，卡片/工具面板/悬浮窗三种挂载容器共用——同一份 sideui/v1 声明，不同宿主容器；重绘订阅策略属各容器（线程切换见 #691）。",
+      "docRef": "docs/plugins.md"
     }
   ],
   "logCategories": [

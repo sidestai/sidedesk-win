@@ -253,6 +253,10 @@ public sealed class ToolsSettingsViewModel : ViewModelBase
     /// <summary>打开「任务栏标题锁定」规则挑选窗口</summary>
     public Action? OpenTitleLockPicker { get; set; }
 
+    /// <summary>工具页「模块工具与悬浮窗」区（#708）：独立段 VM 持有跨领域引用，
+    /// 本类仅组合（同 UI 领域，扇出零增长）；页面 code-behind 在段上接开窗钩子。</summary>
+    public ModuleToolsSectionViewModel ModuleTools { get; } = new();
+
     // ==================== 五个开关 ====================
 
     private bool _titleLockEnabled;

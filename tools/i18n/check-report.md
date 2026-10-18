@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1958 |
-| en | 1958 |
-| de | 1958 |
-| es | 1958 |
-| fr | 1958 |
-| it | 1958 |
-| ja | 1958 |
-| ko | 1958 |
-| pl | 1958 |
-| pt-BR | 1958 |
-| ru | 1958 |
-| tr | 1958 |
-| zh-TW | 1958 |
-| keymap 语义键(唯一) | 1958 |
+| zh-CN | 1979 |
+| en | 1979 |
+| de | 1979 |
+| es | 1979 |
+| fr | 1979 |
+| it | 1979 |
+| ja | 1979 |
+| ko | 1979 |
+| pl | 1979 |
+| pt-BR | 1979 |
+| ru | 1979 |
+| tr | 1979 |
+| zh-TW | 1979 |
+| keymap 语义键(唯一) | 1979 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 151）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 155）
 
-### INFO（151）
+### INFO（155）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -82,6 +82,10 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.originalChinese
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.pleaseIdentifyTheContact
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.wechatContactRecognition
+- [检查4] 词典键未被静态引用（可能动态拼接）: moduleMounts.background
+- [检查4] 词典键未被静态引用（可能动态拼接）: moduleMounts.card
+- [检查4] 词典键未被静态引用（可能动态拼接）: moduleMounts.overlay
+- [检查4] 词典键未被静态引用（可能动态拼接）: moduleMounts.tool
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.addFile
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.addFolder
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.aiChat
