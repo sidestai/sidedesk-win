@@ -19,6 +19,7 @@ namespace SideDesk.IntegrationTests
     /// 注意：本机跑时需无全屏游戏占用（如正在挂游戏，②③会被环境守卫跳过）。
     /// </summary>
     [Trait("Category", "Integration")]
+    [Trait("Resource", "Desktop")]
     public class FullscreenYieldTests
     {
         private const int WaitMs = 15000;
@@ -58,6 +59,11 @@ namespace SideDesk.IntegrationTests
 
         /// <summary>②SideDesk 先启动、游戏后全屏——ABN_FULLSCREENAPP 通知路径让位（现有逻辑回归保护）</summary>
         [Fact]
+        // Linux/Wine 上跑不了：让位靠 Shell 广播的 ABN_FULLSCREENAPP 通知，而 Wine 的
+        // explorer 没有 AppBar 宿主、从不发这个通知（也没有前台激活语义）。
+        // 取证：断言失败时 dump 出的窗口表里 bar 仍是 `[Z1] topmost=True`，
+        // 同一份 dump 里还挂着 Wine 自己的「程序异常」对话框（class=#32770）。
+        [Trait("Category", "RequiresWindows")]
         public async Task E2E_SideDesk先启动_游戏后全屏_AppBar让位()
         {
             using var host = await ProcessHost.StartAsync(withBars: true);
@@ -88,6 +94,10 @@ namespace SideDesk.IntegrationTests
 
         /// <summary>③游戏退出全屏——AppBar 恢复常驻置顶</summary>
         [Fact]
+        // Linux/Wine 上跑不了：与上一档同源 —— ABN_FULLSCREENAPP 通知路径 Wine 不发，
+        // 于是前置断言「已让位」（`HasTopmostVisibleWindow` 必须为 False）就先红了，
+        // 恢复置顶那段根本没机会跑。
+        [Trait("Category", "RequiresWindows")]
         public async Task E2E_游戏退出全屏_AppBar恢复置顶()
         {
             using var host = await ProcessHost.StartAsync(withBars: true);

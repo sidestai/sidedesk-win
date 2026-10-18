@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -15,7 +15,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SideDesk.Models;
-using SideDesk.Windows;
 using SideDesk.Controls;
 
 namespace SideDesk.Services;
@@ -112,14 +111,14 @@ public partial class QuickGroupUIService
                 var child = _container.Children[i] as Border;
                 if (child == null) continue;
                 string? id = child.Tag as string;
-                var g = QuickGroupManager.GetAll().FirstOrDefault(x => x.Id == id);
+                var g = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(x => x.Id == id);
                 if (g != null)
                 {
                     g.Order = i + 1;
-                    QuickGroupManager.UpdateGroup(g);
+                    Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(g);
                 }
             }
-            QuickGroupManager.Save();
+            Composition.AppContainer.Resolve<QuickGroupService>().Save();
         }
 
         #endregion
@@ -191,13 +190,13 @@ public partial class QuickGroupUIService
                 if (alive != r.IsAlive)
                 {
                     r.IsAlive = alive;
-                    r.Button.Foreground = (Brush)Application.Current.FindResource("BrushItemButtonText");
+                    r.Button.SetResourceReference(Control.ForegroundProperty, "BrushItemButtonText");
                 }
                 bool active = alive && fg != IntPtr.Zero && r.Item.WindowHandle == fg;
                 if (active == r.IsActive) continue;
                 r.IsActive = active;
                 LogDebug($"highlight: item={r.Item.Name} active={active} handle=0x{r.Item.WindowHandle.ToInt64():X} fg=0x{fg.ToInt64():X} fgTitle={GetWindowTitle(fg)}");
-                r.Button.BorderBrush = active ? ActiveHighlightBorder : Brushes.Transparent;
+                r.Button.BorderBrush = active ? Views.QuickGroupWidgetBuilder.ActiveHighlightBorder : Brushes.Transparent;
                 r.Button.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
             }
         }
@@ -205,7 +204,7 @@ public partial class QuickGroupUIService
         private void ScanLongTermWindows()
         {
             var pending = new List<QuickItem>();
-            foreach (var grp in QuickGroupManager.GetAll())
+            foreach (var grp in Composition.AppContainer.Resolve<QuickGroupService>().GetAll())
             {
                 if (grp?.Items == null) continue;
                 foreach (var it in grp.Items)
@@ -334,8 +333,8 @@ public partial class QuickGroupUIService
                 // 给窗口从最大化/最小化恢复到正常状态留出短暂时间，确保后续尺寸调整可靠生效。
                 await Task.Delay(200);
 
-                // 获取主屏幕工作区
-                var workingArea = SystemParameters.WorkArea;
+                // 光标所在屏工作区（物理像素，#464/#465：原 SystemParameters.WorkArea 是主屏 DIP）
+                var workingArea = ScreenGeometry.WorkAreaPhysicalAtCursor();
                 int windowCount = windowHandles.Count;
                 int cols = (int)Math.Ceiling(Math.Sqrt(windowCount));
                 int rows = (int)Math.Ceiling((double)windowCount / cols);

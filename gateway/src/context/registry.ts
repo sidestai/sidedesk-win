@@ -13,17 +13,15 @@ import { readTuning } from "../config/resources.ts";
 export const SECTION_ORDER = [
   "core/base", // 角色与总约束（dsh：persona/唯一系统提示）
   "core/environment", // 运行环境（OS/cwd/时间）（dsh：环境上下文）
-  "core/tools", // 可用通道与工具（dsh：工具 schema 每步携带；渐进披露见下）
-  "skill/catalog", // 技能目录：只列名+一句话，正文按需读取（dsh 独有层：skill-catalog）
   "memory/recall", // 记忆召回（宿主供料，来自 MemoryStoreService；固定阅读预算）
   "project/materials", // 工程物料摘要（宿主供料，v1 预留）
   "task/user", // 用户任务（永远最后）
 ] as const;
 
 /**
- * 渐进披露（dsh bootstrap 思路，P2 接运行时状态）：
- * 首轮只暴露最小工具集（如 read/bash），出现首个 durable tool/call 后晋升为完整目录；
- * v1 以 core/tools 段的小预算（500 字符）近似该效果——全量工具描述不前置塞入。
+ * #442：原「core/tools」「skill/catalog」两段在 chat 装配里恒空（宿主从不供料，
+ * 且 agent 路径本就不走装配），留着只会误导后续开发——已从内置段移除。
+ * 需要时仍可经 extraSources 注入（键名与标题见 SECTION_TITLES），契约未关死。
  */
 
 export type SectionKey = (typeof SECTION_ORDER)[number];
@@ -45,8 +43,6 @@ export interface ContextSource {
 export const FALLBACK_BUDGETS: Record<SectionKey, number> = {
   "core/base": 600,
   "core/environment": 300,
-  "core/tools": 300, // 渐进披露：小预算即"首轮最小集"的近似
-  "skill/catalog": 600,
   "memory/recall": 1500, // 收紧：固定阅读预算下 recall 成本不随记忆量增长（dsh-memory-pyramid）
   "project/materials": 2500,
   "task/user": 1500,

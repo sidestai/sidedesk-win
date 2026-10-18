@@ -1,0 +1,584 @@
+name: 验证
+
+# 职责（#611 单一职责拆分）：**验证一个提交是否可合并**——构建 / 单测 / 集成测试 / 十道脚本门禁 /
+# TS 边车 / PR 联动审计。打包产物是另一个职责（package.yml），回收运行历史是第三个（reclaim.yml）。
+#
+# 本文件自 ci.yml 拆出。#427 曾把 build.yml 并进 ci.yml，理由是「触发器完全相同，无理由分两个
+# 文件」；实践表明**触发器相同是常态**（验证与打包都该在 PR 与主干上跑），而一个文件塞多个职责的
+# 代价更实：改一件事要动 500 行、失败归因只能靠作业名猜、一条 concurrency 锁把互不相干的作业绑在
+# 一起（打包被顶替会连坐验证）。故分工原则改为**单一职责优先**，#427 的合并结论就此撤销，
+# check-cost 判据 [6] 的「同触发器即 ERROR」同步撤销（见该脚本判据 [6] 注释）。
+#
+# 作业名保持 build-test / gates 不变——文档里「分支保护必备检查」的名字契约依赖它。
+
+on:
+  push:
+    branches: [main, dev]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    branches: ['**']
+    paths-ignore: ['**.md', 'docs/**']
+  # #426/#611：依赖升级链（dep-upgrade.yml）用 GITHUB_TOKEN 开 PR，而**该令牌建的 PR 不会触发
+  # pull_request 工作流**，于是它建完 PR 后用 workflow_dispatch 主动补跑一次本工作流，让 check 落在
+  # 同一个 commit 上（否则那个 PR 没有任何验证记录，按「合并前置条件」不可合并）。
+  # 故本工作流必须保留 workflow_dispatch——拆文件时曾把它单独留给 package.yml，那会让依赖 PR
+  # 只跑打包检查、避开单测与门禁。
+  workflow_dispatch:
+
+# 无工作流级 `defaults.run.shell`（#611 × #553）：本文件三个作业**全部在 Linux 上**且各自显式声明
+# shell（build-test / build-test-integration 用 bash、gates 用 pwsh），原先那份 Windows PS 5.1 模板
+# （绕执行策略与编码两层坑，#372）在这里已是**永不生效的死配置**，且留着会让"本文件跑在 Windows 池"
+# 这个印象复活。原先 Windows 侧的五个工作流（audit / prune / dep-upgrade / close-issues / notify）
+# 也已全部迁 Linux（它们本就零 Windows 依赖），那份模板同样已从它们身上摘掉。
+
+permissions:
+  contents: read
+  pull-requests: read   # PR 联动审计需要读 PR 正文与文件清单
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUNNER_HTTPS_PROXY: ${{ vars.RUNNER_HTTPS_PROXY }}
+
+# runner 策略（#372/#635 三级阶梯）：自托管池绕开账号计费拦截（job 不消耗计费分钟）。
+#   ① Linux 原生——零 Windows 运行时依赖的作业跑 `[self-hosted, Linux]`（本机两台 + VPS 三台摊开）；
+#   ② Wine——必须跑 net10.0-windows **程序**（Microsoft.WindowsDesktop.App 运行时无 Linux 版，
+#      dotnet/runtime#94078）的作业跑 `[self-hosted, Linux, wine-ci]`（本机两台：第二台以独立
+#      WINEPREFIX 扩容，#623 的 CI↔开发会话互踩由此收敛，两档测试作业可并行）；
+#   ③ docker Windows（兜底）——Wine 跑不了的才上 `[self-hosted, Windows, win-ci]`
+#      （windows-ci-vm，dockur/windows 容器；当前全仓零作业引用——issue-guard 曾短暂在此档
+#       （#582），2026-10-12 VM crash-loop 事故后迁 Linux（#651）；接单前先修 #631 的 PATH 缺 git）。
+# Linux 侧节点有 pwsh 7，shell 由各作业自行声明（bash 或 pwsh）。
+
+jobs:
+
+  # ── 作业一：构建 + 单测（自托管 Linux + Wine，#553 起）──────────────────
+  # 为什么能在 Linux 上跑 .NET 的 Windows 目标：
+  #   编译侧 `net10.0-windows` + `UseWPF` 本身跨平台（targeting pack 走 NuGet）；
+  #   运行侧需要 `Microsoft.WindowsDesktop.App`，微软不发布 Linux 版（dotnet/runtime#94078），
+  #   故在 Wine 里跑**Windows 版 .NET SDK**；入口脚本 `.github/scripts/run-wine.sh`
+  #   记着几个不能省的细节（pty / NUGET_PACKAGES / WINEFSYNC / ntsync 挂起兜底）。
+  # 点名带 `wine-ci` 标签的本机两台（`cachyos-8700k` / `cachyos-8700k-2`，后者独立 WINEPREFIX）：
+  # VPS 没有装 Wine，`[self-hosted, Linux]` 匹配不到能跑的节点；两台并存也让本档与集成档并行。
+  build-test:
+    runs-on: [self-hosted, Linux, wine-ci]
+    # 兜底：本档多个步骤走 run-wine.sh，都会中 ntsync 挂起（实测 24 分钟零输出、零 CPU，
+    # 进程卡在 wchan=ntsync_schedule）。给整档一个上限，免得「标记进行中」地挂到默认 6 小时。
+    # 25 → 35：两个步骤的重试从 2 次提到 4 次（见各步注释，缓解 #660 / #662），实测单次
+    # 构建 1~2 分钟、单测 1~3 分钟，4+4 次的最坏现实耗时约 20 分钟；留到 35 免得被从上面掐掉，
+    # 真正的挂起兜底仍由每步的 `timeout 600` 承担。
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash   # 本档在 Linux，步骤用 bash；pwsh 步骤各自显式声明
+    steps:
+      # 出口自选（#115）：Linux 版——先测直连（腾讯云节点通常直通），失败再试代理。
+      # 直连优先，避免 Windows 版硬编码本地代理地址在 Linux 上无效。
+      - name: 出口自选（直连优先，失败再试代理；三巡不阻断 #501/#532）
+        if: runner.environment == 'self-hosted'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $url = 'https://github.com/octocat/Hello-World.git'
+          function Test-GitRoute([string]$label, [string]$proxyArg) {
+            # #532 复盘二：原实现用 Start-Process -RedirectStandardError，超时 Kill 后异步 stderr
+            # 处理器仍会向已释放的 StreamWriter 写入 → pwsh 未处理异常退出码 134（整 job 崩，
+            # 不是"探针失败"而是"探针自己炸"）。改用 Start-Job + Wait-Job -Timeout：无异步流处理器。
+            $sb = {
+              param($proxyArg)
+              $ErrorActionPreference = 'Continue'
+              git -c "http.proxy=$proxyArg" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 `
+                  ls-remote https://github.com/octocat/Hello-World.git HEAD *> $null
+              return ($LASTEXITCODE -eq 0)
+            }
+            $j = Start-Job -ScriptBlock $sb -ArgumentList $proxyArg
+            if (-not (Wait-Job $j -Timeout 30)) {
+              Stop-Job $j -ErrorAction SilentlyContinue
+              Remove-Job $j -Force -ErrorAction SilentlyContinue
+              Write-Host "  $label => timeout"
+              return $false
+            }
+            $ok = [bool](Receive-Job $j)
+            Remove-Job $j -Force -ErrorAction SilentlyContinue
+            Write-Host "  $label => $(if ($ok) { 'OK' } else { 'failed' })"
+            return $ok
+          }
+          # #501：出口抖动呈秒~分级瞬态。整机三巡（直连→代理×每巡，间隔 30s）吸收瞬态。
+          # #532 复盘修正：本步骤**只选路由，不是门禁**——此前三巡全败即 exit 1，把「探针假阴性」
+          # 误判成「出口持久故障」并判整个 build 死刑（实测同一节点稍后 checkout 正常）。改为不阻断。
+          $proxyUrl = $env:RUNNER_HTTPS_PROXY
+          $resolved = $null
+          foreach ($round in 1..3) {
+            Write-Host "== 第 $round/3 巡 =="
+            if (Test-GitRoute 'git 直连' '') { $resolved = ''; break }
+            if ($proxyUrl -and (Test-GitRoute 'git 经代理' $proxyUrl)) { $resolved = $proxyUrl; break }
+            if ($round -lt 3) { Write-Host "两路均不通，30s 后重巡（#501 瞬态吸收）"; Start-Sleep -Seconds 30 }
+          }
+          if ($null -eq $resolved) {
+            # 不设代理环境变量，交 actions/checkout 走直连（其自带瞬时重试）。真连不上时 checkout
+            # 会以自己的失败显形（归因准确），而探针的假阴性不再连坐整个 build。
+            Write-Host '::warning::三巡后探测两路均不通——不阻断，交 checkout 直连重试（探针非门禁）'
+            $resolved = ''
+          }
+          "HTTPS_PROXY=$resolved" >> $env:GITHUB_ENV
+          "HTTP_PROXY=$resolved" >> $env:GITHUB_ENV
+          # #501 收尾：同步覆盖 RUNNER_HTTPS_PROXY——actions/checkout 的 git 读的是 RUNNER_HTTPS_PROXY
+          # （runner 用它设 http.proxy），不是 HTTPS_PROXY。工作流级 RUNNER_HTTPS_PROXY 指向仓变量里的
+          # 死代理时，探针选中直连也没用：checkout 照撞死代理（2026-10-11 实测红）。GITHUB_ENV 覆盖工作流级 env。
+          "RUNNER_HTTPS_PROXY=$resolved" >> $env:GITHUB_ENV
+
+      - uses: actions/checkout@v7
+        with:
+          # 自托管 runner 的工作区是持久的：默认的 safe.directory 累积会往 ~/.gitconfig 堆重复条目。
+          set-safe-directory: false
+
+      # 环境自检：把「runner 上缺环境」变成一条可读的失败，而不是让构建在中途以难懂的方式炸掉。
+      # 这里替代了原先的「校验预装 SDK + 缺则 setup-dotnet」（#540）——Wine 档用的是 Wine 前缀里
+      # 的 Windows 版 SDK，宿主 Linux 装没装 .NET 10 与本档无关。
+      - name: 校验 Wine 与 Windows 版 SDK 就绪
+        run: |
+          set -euo pipefail
+          bash .github/scripts/run-wine.sh --version
+          echo "global.json 要求 $(grep -o '"version":[^,]*' global.json | head -1)"
+
+
+      # 刻意**不缓存** NuGet 包（#103）：
+      #   ① 速度上打平 —— 实测命中时解压 21s、只省约 23s 还原（冷 1s+120s vs 热 21s+97s）
+      #   ② 存储上极贵 —— 每份 753MB；键随 csproj/global.json 变更失效，每换一次 key 就多一份，
+      #      且各分支各存一份。实测积累 4 份 = 3.0GB，而私有仓免费存储额度只有 500MB
+      # 综合下来这笔缓存是负收益：省不下时间，却能把配额吃穿。
+      # #605 一步一事 × #553（Linux + Wine）：这一步原先把「构建 + 单测」塞进同一个结论，编译失败与
+      # 测试失败混成同一个红；拆成「构建」+「单测 --no-build」——各自结论干净，且不重复编译。
+      # #553 的超时 + 重试包裹**逐字保留**：本档会中 ntsync 挂起（实测 24 分钟零输出、零 CPU），
+      # 单次上限 600s 打断后重试，最多 4 次；原整步实测约 3 分钟（测试段约 61s），故 600s 留了 3 倍余量。
+      # **为什么从 2 次提到 4 次**（2026-10-13）：本档现有**两条已立档的环境病**，各自独立命中——
+      #   · #660：Wine 测试宿主崩溃（用例零失败却整档判红）；
+      #   · #662：`httpapi.dll.HttpCancelHttpRequest` 是空桩，HTTP 用例在 CI 上表现为 100s 超时。
+      # 实测一天里 6 次尝试全数中招（每次都是这两条之一），2 次重试撞不过去。**这是缓解不是修复**：
+      # 真正的修复在 #660 / #662 各自，次数上去只是把「两次机会」变成「四次机会」。
+      # 作业级 timeout 相应放宽（见 `build-test` 的 timeout-minutes），否则最坏情况会被从上面掐掉。
+      # `RequiresWindows` 按 trait 精确排除 1 条（ProcessReaperTests 的 kill-on-close 标志位，Wine 不保留），
+      # 不用整类排除——整类会连带丢掉同类里能跑的那条。
+      - name: 构建（Debug；带超时重试）
+        run: |
+          set -uo pipefail
+          for i in 1 2 3 4; do
+            echo "── 第 $i 次尝试 ──"
+            if timeout 600 bash .github/scripts/run-wine.sh build SideDesk.slnx -c Debug --nologo; then
+              echo "第 $i 次尝试通过"
+              exit 0
+            fi
+            echo "::warning::构建第 $i 次未通过（挂起会被 600s 打断），重试"
+          done
+          echo "::error::构建连续 4 次都没通过"
+          exit 1
+
+      - name: 单测（Debug；--no-build 复用上一步产物，带超时重试）
+        run: |
+          set -uo pipefail
+          # 总数下限护栏（#646）：实测同一命令同一 dll，总数在 1875/1604/1005 间漂移
+          # （疑似 Wine 下 vstest 测试发现不稳定）——「失败: 0」不等于「覆盖完整」，
+          # 少跑几百条也算全绿是假绿。大量增删测试时同步调下限（当前正常值约 1875，下限取共 80%）。
+          min_total=1500
+          for i in 1 2 3 4; do
+            echo "── 第 $i 次尝试 ──"
+            if timeout 600 bash .github/scripts/run-wine.sh test SideDesk.slnx \
+                 -c Debug --no-build --nologo \
+                 --filter "Category!=Integration&Category!=RequiresWindows"; then
+              # 汇总行此时刚被 run-wine.sh 回显，CI_DOTNET_LOG 里就是本次输出（
+              # 多 runner 实例的互踩由实例级 drop-in 的不同 CI_DOTNET_LOG 隔离）。
+              # 只从 vstest 汇总行（「已通过!/失败!/Passed!/Failed!」开头）取数，避免误匹配
+              # MSBuild 输出里的「Total time:」；中英环境都匹配；多行时 awk 累加（兼容未来多 TFM）。
+              total=$(grep -iE '(已通过|失败|passed|failed)! ' "${CI_DOTNET_LOG:-/tmp/wine-ci-dotnet.log}" 2>/dev/null | grep -oiP '(总计|total:)[^0-9]*\K[0-9]+' | awk '{s+=$1} END{print s+0}')
+              if [ "$total" -lt "$min_total" ]; then
+                echo "::error::测试总数 $total 低于下限 $min_total——疑似测试发现大块丢失（#646）"
+                exit 1
+              fi
+              echo "第 $i 次尝试通过（总计 $total ≥ 下限 $min_total）"
+              exit 0
+            fi
+            echo "::warning::单测第 $i 次未通过（挂起会被 600s 打断），重试"
+          done
+          echo "::error::单测连续 4 次都没通过"
+          exit 1
+
+      # 变更文件清单走 API（浅克隆下 git diff 不可靠）。原实现用两次 gh CLI 调用实测 19s
+      # （进程冷启动 + 两趟往返）；github-script 跑在 node 里、单趟分页取全，且是一线 action。
+      # API 调用带重试（#484：出口秒级抖动一次即红，TLS 断开属可吸收瞬态）。
+      - name: 检测代码变更（src/tests 是否有改动）
+        id: code
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const names = []
+            async function withRetry(label, fn, attempts = 3) {
+              for (let i = 1; ; i++) {
+                try { return await fn() }
+                catch (e) {
+                  if (i >= attempts) throw e
+                  core.info(`${label} 第 ${i}/${attempts} 次失败（${e}），${3 * i}s 后重试`)
+                  await new Promise(r => setTimeout(r, 3000 * i))
+                }
+              }
+            }
+            if (context.eventName === 'pull_request') {
+              const files = await withRetry('列出 PR 文件', () => github.paginate(github.rest.pulls.listFiles, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.issue.number,
+                per_page: 100,
+              }))
+              for (const f of files) names.push(f.filename)
+            } else {
+              const res = await withRetry('取提交文件清单', () => github.rest.repos.getCommit({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: context.sha,
+              }))
+              for (const f of res.data.files ?? []) names.push(f.filename)
+            }
+            const hasCode = names.some(n => /^(src|tests)\//.test(n))
+            core.setOutput('hasCode', String(hasCode))
+            core.info(`hasCode=${hasCode} changed=${names.length} files`)
+
+      - name: 构建 Release
+        if: steps.code.outputs.hasCode == 'true'
+        run: bash .github/scripts/run-wine.sh build SideDesk.slnx -c Release --nologo
+
+      - name: 构建国际版（ApiRegion=en）
+        if: steps.code.outputs.hasCode == 'true'
+        run: |
+          bash .github/scripts/run-wine.sh build src/SideDesk/SideDesk.csproj \
+            -c Debug -p:ApiRegion=en --nologo
+
+
+
+      # 契约漂移检查（ADR-0020 §3）：生成物与 contracts/ 源不一致即拒绝——
+      # 手改 gen/*.g.cs 会在这一步显形。每个模块各一道（现存 pomodoro）
+      - name: 契约漂移检查（gen vs contracts 源）
+        if: steps.code.outputs.hasCode == 'true'
+        shell: pwsh
+        run: tools/gen-module-contract.ps1 -Check
+
+  # ── 作业二：集成测试（自托管 Linux + Wine + Xvfb，#553 起）──────────────
+  # 这批用 `--test-mode` 起**真实的 SideDesk.exe**（AppBar、全局键盘钩子、ProcessReaper、
+  # WPF 绑定/Dispatcher）。实测 Wine + Xvfb 下 131/137 —— 剩余 6 条按 `RequiresWindows` trait
+  # **精确排除（不整类排除）**，逐条原因写在测试源码注释里（Wine 缺 WebView2 运行时、
+  # ABN_FULLSCREENAPP 通知、LL 钩子的修饰键状态，另 2 条是测试基建缺陷）。
+  # （WS 桥那条已随 #614 摘除：传输层不再走 http.sys。）
+  # 注意 Xvfb 是必须的：run-wine.sh 在无 DISPLAY 时自动起虚拟显示（无显示环境下建窗口全崩）。
+  build-test-integration:
+    runs-on: [self-hosted, Linux, wine-ci]
+    # 测试那步自带 300s×3 兜底，这里防的是别的步骤（构建）挂住。
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash   # 本档在 Linux
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          set-safe-directory: false
+
+      # ── Vcode 真模块联调前置（#689）──────────────────────────────────
+      # VcodeModuleUiChainTests 的被测产物是**真 vcode.exe**：只能从 Vcode 子模块交叉编译
+      # （`cargo build --release --target x86_64-pc-windows-gnu`，runner 自带 cargo + mingw-w64），
+      # 编好放进 `dist/vcode-e2e/`（用例的产物判据认这个位置，VCODE_E2E_PKG 可覆盖）。
+      # 只 init Vcode 一个子模块：其余三个（admin 前后端 / KTH）与本档无关，且走的是
+      # `.gitmodules` 的 SSH URL（Vcode 是私有仓，runner 本机密钥是唯一稳定凭据——checkout 的
+      # GITHUB_TOKEN 够不到 MrKop-git/*）。引擎规格 engine.json **不在这里给**——由用例装包时
+      # 补写（换引擎=换数据，替身启动器是用例私有事实）。
+      - name: 构建 Vcode 真模块产物（联调用例前置）
+        run: |
+          set -euo pipefail
+          git submodule update --init Vcode
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v cargo >/dev/null || { echo "::error::runner 缺 cargo（Vcode 交叉编译不可用）"; exit 1; }
+          rustup target list --installed | grep -q x86_64-pc-windows-gnu \
+            || rustup target add x86_64-pc-windows-gnu
+          command -v x86_64-w64-mingw32-gcc >/dev/null \
+            || { echo "::error::runner 缺 mingw-w64（Vcode 交叉编译不可用）"; exit 1; }
+          mkdir -p dist/vcode-e2e
+          cargo build --release --target x86_64-pc-windows-gnu \
+            --manifest-path Vcode/Cargo.toml --target-dir dist/vcode-build
+          cp dist/vcode-build/x86_64-pc-windows-gnu/release/vcode.exe \
+             Vcode/module.json Vcode/card.sideui.json dist/vcode-e2e/
+          ls -la dist/vcode-e2e/
+
+      # ⚠️ **必须构建整个解决方案，不能只构建测试项目**（2026-10-10 实测，CI 上是确定性失败
+      # 而非偶发）：集成档要断言 `bin/…/modules/PomodoroSidecar/*.exe` 与
+      # `resources/ui/cards/*.yaml` 随包存在，而这些产物来自两个**独立项目**（其 OutputPath
+      # 直接落进主工程 bin），集成测试项目既不引用它们、也带不出这些文件。只构建测试项目时
+      # 这条断言必红；本地因工作区早被完整构建过而**是绿的**，极易误判成「Wine 偶发不稳」。
+      # 另：`actions/checkout` 默认 `git clean -ffdx` 会清掉未跟踪的 bin/，所以每个作业都得自己建。
+      #
+      # 顺带：「构建与运行分成两次调用」还有一个原因 —— run-wine.sh 每次调用前会
+      # `wineserver -k`，清掉构建期那批并发 Wine 进程的残留；不清的话它们会锁住 bin/ 下的
+      # 文件，下一步构建报 MSB3021/MSB3027「无法将文件…复制」。
+      - name: 构建（整个解决方案，见上）
+        run: |
+          bash .github/scripts/run-wine.sh build SideDesk.slnx -c Debug
+
+      - name: 集成测试（--test-mode 真实进程，串行；带超时重试）
+        # ⚠️ 这一档在 Wine 下**偶发**不稳：同一台机器、同一份 DLL、同一套用例，实测有三种结局
+        # —— 25s 全绿 / 8 分钟零输出地挂住 / testhost 静默早退。根因在 Wine 的窗口与 X 状态处理
+        # （不是某条用例的断言：加 `--blame-hang` 取证时反而一次跑绿）。
+        # 故**带超时地重试**：单次上限 300s（绿时 25~45s，留 6 倍余量），最多 3 次。这是缓解不是
+        # 修复 —— 每次重试由 run-wine.sh 先清 wineserver，故重试之间不会互相污染。
+        # 总数下限护栏同单测步骤（#646）：正常约 138 条，下限取 100，防发现丢失的假绿。
+        run: |
+          set -uo pipefail
+          min_total=100
+          for i in 1 2 3; do
+            echo "── 第 $i 次尝试 ──"
+            if timeout 300 bash .github/scripts/run-wine.sh test \
+                 tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj \
+                 -c Debug --no-build --filter "Category=Integration&Category!=RequiresWindows"; then
+              total=$(grep -iE '(已通过|失败|passed|failed)! ' "${CI_DOTNET_LOG:-/tmp/wine-ci-dotnet.log}" 2>/dev/null | grep -oiP '(总计|total:)[^0-9]*\K[0-9]+' | awk '{s+=$1} END{print s+0}')
+              if [ "$total" -lt "$min_total" ]; then
+                echo "::error::测试总数 $total 低于下限 $min_total——疑似测试发现大块丢失（#646）"
+                exit 1
+              fi
+              echo "第 $i 次尝试通过（总计 $total ≥ 下限 $min_total）"
+              exit 0
+            fi
+            echo "::warning::集成测试第 $i 次未通过（挂起会被 300s 打断），重试"
+          done
+          echo "::error::集成测试连续 3 次都没通过"
+          exit 1
+
+      # 收尾清扫（飞轮的 E2E 收尾环）：失败/崩溃路径也要回收残留（testhost 被 kill 时
+      # Reaper 作业兜底，但脚本级双保险覆盖"作业生效前的历史残留"）。脚本永远 exit 0，
+      # 只杀本仓库路径下的实例——不碰用户安装实例（#54）。
+      - name: 收尾清扫（残留测试进程）
+        if: always()
+        shell: pwsh
+        run: tools/tests/cleanup-test-processes.ps1
+
+  # 作业三：门禁与边车检查（#94）。与作业一、二**并行**跑，故不需要 .NET SDK，
+  # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
+  # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
+
+
+  # 作业二：门禁与边车检查（#94）。与作业一**并行**跑，故不需要 .NET SDK，
+  # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
+  # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
+  gates:
+    # Linux 原生档（#635 阶梯①，承接 #549 的收尾）：十道门禁 / node TS 边车 / 脚本自检都**不依赖
+    # Windows 运行时**——门禁脚本已全部改走 REST（check-pr #568 / run-gates #603，自带「不依赖
+    # gh CLI」自检），node 由 setup-node 自带。原先钉 `wine-ci` 的理由「VPS 缺 pwsh / node，
+    # setup-node 会卡住」已被实测证伪：VPS 上 gates 十六步全绿（run 38066529410，2m27s）。
+    # 解除点名后本档在三台 Linux 上摊开，把 wine-ci 两台专留给要 WindowsDesktop 运行时的测试档。
+    runs-on: [self-hosted, Linux]
+    # 兜底：自托管节点上挂起 = 占满整台机器，别拖到默认 6 小时。
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    # 逐道上报门禁结论为 PR 的独立 check（#603）需要 checks: write。
+    # 只给本作业、不放工作流级——别的作业会执行 PR 分支上的脚本，不必带写权限
+    # （同 reclaim 作业只给 actions: write 的取舍）。作业级 permissions 是**替换**而非叠加，
+    # 故 checkout 要的 contents: read 与 check-pr/查重门禁要的 pull-requests: read 必须重列。
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+    steps:
+      # 出口自选（#115）：Linux 版——先测直连（腾讯云节点通常直通），失败再试代理。
+      # 直连优先，避免 Windows 版硬编码本地代理地址在 Linux 上无效。
+      - name: 出口自选（直连优先，失败再试代理；三巡不阻断 #501/#532）
+        if: runner.environment == 'self-hosted'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Test-GitRoute([string]$label, [string]$proxyArg) {
+            # #532 复盘二：原实现用 Start-Process -RedirectStandardError，超时 Kill 后异步 stderr
+            # 处理器仍会向已释放的 StreamWriter 写入 → pwsh 未处理异常退出码 134（整 job 崩，
+            # 不是"探针失败"而是"探针自己炸"）。改用 Start-Job + Wait-Job -Timeout：无异步流处理器。
+            $sb = {
+              param($proxyArg)
+              $ErrorActionPreference = 'Continue'
+              git -c "http.proxy=$proxyArg" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 `
+                  ls-remote https://github.com/octocat/Hello-World.git HEAD *> $null
+              return ($LASTEXITCODE -eq 0)
+            }
+            $j = Start-Job -ScriptBlock $sb -ArgumentList $proxyArg
+            if (-not (Wait-Job $j -Timeout 30)) {
+              Stop-Job $j -ErrorAction SilentlyContinue
+              Remove-Job $j -Force -ErrorAction SilentlyContinue
+              Write-Host "  $label => timeout"
+              return $false
+            }
+            $ok = [bool](Receive-Job $j)
+            Remove-Job $j -Force -ErrorAction SilentlyContinue
+            Write-Host "  $label => $(if ($ok) { 'OK' } else { 'failed' })"
+            return $ok
+          }
+          # #501：出口抖动呈秒~分级瞬态。整机三巡（直连→代理×每巡，间隔 30s）吸收瞬态。
+          # #532 复盘修正：本步骤**只选路由，不是门禁**——此前三巡全败即 exit 1，把「探针假阴性」
+          # 误判成「出口持久故障」并判整个 job 死刑（实测同一节点稍后 checkout 正常）。改为不阻断。
+          $proxyUrl = $env:RUNNER_HTTPS_PROXY
+          $resolved = $null
+          foreach ($round in 1..3) {
+            Write-Host "== 第 $round/3 巡 =="
+            if (Test-GitRoute 'git 直连' '') { $resolved = ''; break }
+            if ($proxyUrl -and (Test-GitRoute 'git 经代理' $proxyUrl)) { $resolved = $proxyUrl; break }
+            if ($round -lt 3) { Write-Host "两路均不通，30s 后重巡（#501 瞬态吸收）"; Start-Sleep -Seconds 30 }
+          }
+          if ($null -eq $resolved) {
+            # 不设代理环境变量，交 actions/checkout 走直连（其自带瞬时重试）。真连不上时 checkout
+            # 会以自己的失败显形（归因准确），而探针的假阴性不再连坐整个 job。
+            Write-Host '::warning::三巡后探测两路均不通——不阻断，交 checkout 直连重试（探针非门禁）'
+            $resolved = ''
+          }
+          "HTTPS_PROXY=$resolved" >> $env:GITHUB_ENV
+          "HTTP_PROXY=$resolved" >> $env:GITHUB_ENV
+          # #501 收尾：同步覆盖 RUNNER_HTTPS_PROXY——actions/checkout 的 git 读的是 RUNNER_HTTPS_PROXY
+          # （runner 用它设 http.proxy），不是 HTTPS_PROXY。工作流级 RUNNER_HTTPS_PROXY 指向仓变量里的
+          # 死代理时，探针选中直连也没用：checkout 照撞死代理（2026-10-11 实测红）。GITHUB_ENV 覆盖工作流级 env。
+          "RUNNER_HTTPS_PROXY=$resolved" >> $env:GITHUB_ENV
+
+      - uses: actions/checkout@v7
+        with:
+          # 自托管 runner 的工作区是持久的：默认的 safe.directory 累积会往 ~/.gitconfig 堆重复条目。
+          set-safe-directory: false
+
+      # 九道门禁合并为一个 pwsh 步骤（#127 起合并；#372 曾为池内无 PS7 的 Windows 节点降级到 5.1，
+      # #549 起整档搬到本机 Linux，回到 pwsh 7）。原先每道单独起进程，冷启动实测 1.17s/次 ——
+      # 5 道白扔约 11s；同宿主内 & 串行则零额外启动。
+      # ::group:: 保留逐道日志分区；$LASTEXITCODE 每次显式归零，防止上一道的退出码串到下一道。
+      #
+      # #603：上面的清单与循环搬进 tools/run-gates.ps1（workflow 不再硬编码脚本路径），
+      # 该脚本额外把**每道门禁的结论**用 Checks API 上报为独立的 check run（`门禁/<短名>`），
+      # PR 的 Checks 列表因此逐道可见——门禁一红不必再翻 job 日志找是哪一道。
+      # 语义不变：串行、::group:: 分区、退出码归零防串味；上报是配角，失败只告警。
+      - name: 门禁十项（逐道上报为 PR check；清单与判据见 tools/run-gates.ps1）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 显式透传退出码。#553 起本档跑 pwsh 7（Linux），这里不再有 5.1 模板吞掉 `exit N` 的问题
+          # （那个坑见 #595/#596）；保留 `& … exit $LASTEXITCODE` 是**刻意**的：串行循环里每道门禁的
+          # 退出码是本步唯一判据，显式写出来就不依赖任何宿主行为。
+          & ./tools/run-gates.ps1
+          exit $LASTEXITCODE
+
+      # 上报机制自己的阳性对照（#603）：清单与实际脚本是否一致、Write-Host 是否进得了
+      # summary、上报触发条件是否只在三要素齐备时成立、脚本缺失是否显式红灯。
+      # 与 close-issues / reclaim / check-pr 的自检同款：机制脚本的判据写坏必须在这里现形，
+      # 而不是等它在真 PR 上静默失效（"没有上报"与"上报了但都成功"外观相同）。
+      - name: '门禁上报脚本自检（#603：清单漂移 / Write-Host 采集 / 上报触发条件 / 脚本缺失）'
+        run: |
+          & ./tools/run-gates.ps1 -SelfTest
+          exit $LASTEXITCODE
+
+      - name: 安装 Node（TS 边车检查用；边车靠 node 原生 type-stripping 直跑 .ts）
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          # npm 走缓存：gateway/package-lock.json 未变时免去 npm ci 的下载
+          cache: npm
+          cache-dependency-path: gateway/package-lock.json
+
+      # #605 一步一事：原「TS 边车类型检查 + 单测 + 契约漂移」是**一个步骤里的四条命令**。
+      # GitHub 判步骤结论只取**动作最后一条**的退出码，于是 `npm ci` / `npm run check` /
+      # `npm test` 的失败全被最后那条契约漂移的绿掩盖（同一家族：#595/#596 的自定义 shell
+      # 还会吞掉最后那条的码）。四条命令四个关注点，拆成四步——各自失败各自红，日志里
+      # 一眼看出是哪一类；每步显式透传退出码，不吃模板的坑。
+      - name: 边车依赖安装（npm ci）
+        working-directory: gateway
+        run: |
+          npm ci
+          exit $LASTEXITCODE
+
+      - name: 边车类型检查（tsc）
+        working-directory: gateway
+        run: |
+          npm run check
+          exit $LASTEXITCODE
+
+      - name: 边车单测（node --test）
+        working-directory: gateway
+        run: |
+          npm test
+          exit $LASTEXITCODE
+
+      - name: 边车契约漂移（gen-contract --check）
+        working-directory: gateway
+        run: |
+          node tools/gen-contract.ts --check
+          exit $LASTEXITCODE
+
+      # 查重门禁（#583）：PR 声明关闭的 issue 若与其它 open issue 判为重复，拦下先处理。
+      # 它给的是**配对与相似度**，不是判定——怎么处理由人定（合并 / 说明为何不算重复）。
+      # 基础设施失败一律放行（脚本内部 fail-open 且打印原因）：这条检查依赖外网 GitHub API，
+      # 而本仓库已经因为"节点缺一个二进制"整片转红过一次（#568）——漏拦一次远好过全员停摆。
+      - name: 查重门禁（PR 关联的 issue 与其它 open issue 是否重复）
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          $prNum = ${{ github.event.number }}
+          try {
+            $pr = gh pr view $prNum --repo $env:GITHUB_REPOSITORY --json body,commits | ConvertFrom-Json
+          } catch {
+            Write-Host "::warning::读取 PR #$prNum 失败，查重门禁跳过：$_"
+            exit 0
+          }
+          # 取的是与 close-issues-on-dev-merge.ps1 同一份文本（正文 + commit 首行）：
+          # 两处若取不同来源，"门禁认为关联了谁"和"实际会关谁"就会不一致
+          $text = "$($pr.body)"
+          foreach ($c in $pr.commits) { $text += "`n" + $c.messageHeadline }
+          $file = Join-Path $env:RUNNER_TEMP 'dedup-pr.txt'
+          Set-Content -Path $file -Value $text -Encoding utf8
+          node gateway/src/dedup/cli.ts gate --text-file $file
+          exit $LASTEXITCODE
+
+      - name: PR 联动审计（GitHub 内容纳入 CI：正文关键字 + Framework 须 ADR）
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: ./tools/check-pr.ps1 ${{ github.event.number }}
+
+      - name: '闭环脚本自检（关闭关键字正则写坏会静默失效——"没有要关的 issue"与"匹配不到"外观相同）'
+        run: ./tools/close-issues-on-dev-merge.ps1 -SelfTest
+
+      # 同类洞：版本比较写成字符串比较，表现恰好是「今天没有要升的包」；dotnet 在还原失败时
+      # 仍以退出码 0 返回合法 JSON（problems[].level=error），解析器漏读它 = 把「检测失败」
+      # 当「没有更新」。#426 落这些判据时，阳性对照当场抓到过一次（改写从未落盘）。
+      - name: '依赖升级脚本自检（版本判据/输出解析写坏会静默失效）'
+        run: ./tools/dep-upgrade.ps1 -SelfTest
+
+      # 回收脚本的判据写反 = 误删别人的 run（不可逆），故自检与闭环脚本同款：
+      # 每条排除理由（本次 run / 非本工作流 / 非失败结论 / 更晚的 run / 不属本 PR）各一例。
+      # SelfTest 分支不碰 gh，纯判据断言——落在任一节点结果都一样。
+      - name: '回收脚本自检（#574：每条排除理由各一例，防判据写反导致误删）'
+        run: ./tools/reclaim-stale-runs.ps1 -SelfTest
+
+      # 落点/命名判据（#579）：判反的两个代价都不小——把堆叠 PR / 晋升 PR 误判红，
+      # 或把「日常开发压 main」放过（那正是这条判据要挡的形态）。
+      - name: 'PR 审计脚本自检（#579：落点/命名判据各一例，堆叠 PR 与晋升 PR 必须放行）'
+        run: ./tools/check-pr.ps1 -SelfTest
+
+      # 注册表门禁 docPaths 段的扫描范围（#664）：排除判据拿**绝对路径**匹配时，检出本身落在
+      # `.claude/worktrees/<name>` 下会把整段静默排空——本地报「校验 0 条 / ERROR: 0」，只有 CI 报错。
+      # 故这里钉两个对照：检出在 .claude/ 下仍要扫得到 + 仓库内层的 .claude/ 快照仍要排除。
+      - name: '注册表门禁自检（#664：docPaths 扫描范围写坏会让「0 条」冒充全绿）'
+        run: ./tools/check-registry.ps1 -SelfTest
+
+  # 收尾环：PR 转绿即回收该 PR 此前的失败 run（#574）。
+  #
+  # 触发器不必再造一个：「三个主作业全 success 的那一次运行」本身就是「此前的失败已无价值」
+  # 的判定时刻。PR 一旦转绿，旧失败 run 的结论被它取代、日志失去诊断价值，却还占着私有仓
+  # GitHub Free 的 500 MB 共享额度（#372 同源：创建有、回收无）。weekly 只按「14 天 + 保留
+  # 最近 30 次」清，实测积压 failure 735 条 / cancelled 140 条，多数挂在后来已转绿的分支上。
+  #
+  # 三条边界：
+  #   · needs 全 success 才跑——任一作业红就没有「被取代的失败」这回事（红灯要先消费）；
+  #   · 只认同仓分支：fork 的 token 只读，删不动，也不必去试；
+  #   · continue-on-error——回收是配角：节点出口抖动丢一次回收可以（下一次绿 run 还会来），
+  #     但绝不能把绿灯判红，否则回收失败会连带把「PR 已绿」这个事实弄脏。
+  # 参数只传数字（PR 号 / run id），分支名由脚本从 run 对象自取——ref 名允许 `$` 与引号，
+  # 插进 run: 命令行就是命令注入面。

@@ -50,6 +50,10 @@ foreach ($p in ((Read-Utf8 $CapRegPath) | ConvertFrom-Json).capabilities.PSObjec
     $CapTable[$p.Name] = $p.Value
 }
 
+# 挂载形态白名单（#708）——与宿主侧 Models/ModuleMounts.cs 同源两实现（改枚举必须同步两侧）。
+# card=左侧卡片 / background=无界面后台（启动即拉）/ tool=工具页面板 / overlay=悬浮窗。
+$MountWhitelist = @('card', 'background', 'tool', 'overlay')
+
 # ---------- 核心校验（真实清单与夹具共用同一实现） ----------
 function Test-Manifests {
     param($Manifests, [System.Collections.Generic.List[string]]$Errs)
@@ -153,18 +157,52 @@ function Test-Manifests {
             }
         }
     }
+
+    # [6] mounts 挂载形态（#708）：白名单内 + 无重复。
+    #   与宿主侧 Models/ModuleMounts.cs 同源两实现；声明文件存在性交叉校验在
+    #   Test-CardDeclaration（需真实文件系统，不适合内存夹具）。
+    foreach ($m in $Manifests) {
+        $seen = @{}
+        foreach ($mount in @($m.Mounts)) {
+            if ([string]::IsNullOrWhiteSpace($mount)) { continue }
+            if ($MountWhitelist -notcontains $mount) {
+                [void]$Errs.Add("$($m.Rel): 挂载形态 '$mount' 不在白名单内（$($MountWhitelist -join ' / ')，#708）")
+                continue
+            }
+            if ($seen.ContainsKey($mount)) {
+                [void]$Errs.Add("$($m.Rel): 挂载形态 '$mount' 重复声明（mounts 是集合不是清单叠加）")
+            } else {
+                $seen[$mount] = $true
+            }
+        }
+    }
+}
+
+# ---------- card 声明文件交叉校验（#708 [6b]；独立于 Test-Manifests，便于临时文件自检） ----------
+# 声明了 card 形态却没有 card.sideui.json：要么清单撒流（引导用户加卡却永远等不到声明），
+# 要么声明文件改名了。不造兑底声明把坏安装扮成好的（与 Vcode 口径一致）。
+function Test-CardDeclaration {
+    param($Manifest, [System.Collections.Generic.List[string]]$Errs)
+    if (@($Manifest.Mounts) -notcontains 'card') { return }
+    if ([string]::IsNullOrWhiteSpace([string]$Manifest.Dir)) { return }   # 无目录信息（夹具降级）
+    $sideui = Join-Path $Manifest.Dir 'card.sideui.json'
+    if (-not (Test-Path $sideui)) {
+        [void]$Errs.Add("$($Manifest.Rel): mounts 含 card 但缺 card.sideui.json（声明了卡片形态却没有声明文件，$sideui）")
+    }
 }
 
 # ---------- 阳性对照 ----------
 if ($SelfTest) {
     Write-Host '=== 阳性对照（每条规则各必须变红）==='
 
-    function New-M { param($rel, $id, $domain, $provides, $methods, $events, $capabilities)
+    function New-M { param($rel, $id, $domain, $provides, $methods, $events, $capabilities, $mounts = @(), $dir = $null)
         [pscustomobject]@{ Rel = $rel; Id = $id; I18nDomain = $domain
                            Provides = @($provides | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                            Methods  = @($methods  | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                            Events   = @($events   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-                           Capabilities = @($capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) }
+                           Capabilities = @($capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                           Mounts = @($mounts | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                           Dir = $dir }
     }
 
     # 合法样例：两个互不相干的模块（a 消费宿主能力 log.write —— 消费合法；b 提供 pomodoro.state —— owner=pomodoro）
@@ -187,7 +225,9 @@ if ($SelfTest) {
         @{ name = '事件缺模块前缀';    m = @( (New-M 'plugins/a/plugin.json' 'desk-clock' $null @() @() @('changed') @()) ) },
         @{ name = 'capability 不在注册表'; m = @( (New-M 'plugins/a/plugin.json' 'a' $null @() @() @() @('made.up')) ) },
         @{ name = '提供宿主能力';      m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('timer.start') @() @() @('timer.*')) ) },
-        @{ name = '提供他人能力';      m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('pomodoro.state') @() @() @('pomodoro.state')) ) }
+        @{ name = '提供他人能力';      m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('pomodoro.state') @() @() @('pomodoro.state')) ) },
+        @{ name = '挂载形态白名单外'; m = @( (New-M 'Vcode/module.json' 'vcode' $null @() @() @() @() @('wiget')) ) },
+        @{ name = '挂载形态重复';     m = @( (New-M 'Vcode/module.json' 'vcode' $null @() @() @() @() @('card','card')) ) }
     )
 
     $bad = 0
@@ -204,6 +244,25 @@ if ($SelfTest) {
     if ($e.Count -eq 0) { Write-Host '  [绿] 合法样例无误报' -ForegroundColor Green }
     else { Write-Host ("  [误报] 合法样例被判红：{0}" -f $e[0]) -ForegroundColor Red; $bad++ }
 
+    # [6b] card 声明文件交叉校验：临时目录里验证「含 card 缺声明文件 → 红；有声明文件 → 绿」
+    $tmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("sd-mount-gate-" + [System.IO.Path]::GetRandomFileName())
+    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+    try {
+        $missing = New-M 'Vcode/module.json' 'vcode' $null @() @() @() @() @('card') $tmpDir
+        $e2 = New-Object System.Collections.Generic.List[string]
+        Test-CardDeclaration $missing $e2
+        if ($e2.Count -gt 0) { Write-Host "  [红] card 缺声明文件 -> $($e2[0])" -ForegroundColor Green }
+        else { Write-Host '  [漏] card 缺声明文件 —— 夹具没被抓到！' -ForegroundColor Red; $bad++ }
+
+        Set-Content -Path (Join-Path $tmpDir 'card.sideui.json') -Value '{ "schema": "sideui/v1" }' -Encoding UTF8
+        $e3 = New-Object System.Collections.Generic.List[string]
+        Test-CardDeclaration $missing $e3
+        if ($e3.Count -eq 0) { Write-Host '  [绿] card 声明文件存在，无误报' -ForegroundColor Green }
+        else { Write-Host ("  [误报] 声明文件存在仍判红：{0}" -f $e3[0]) -ForegroundColor Red; $bad++ }
+    } finally {
+        Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue
+    }
+
     if ($bad -gt 0) { Write-Host "阳性对照失败：$bad 项" -ForegroundColor Red; exit 1 }
     Write-Host '阳性对照通过（所有夹具如期变红，合法样例无误报）' -ForegroundColor Green
     exit 0
@@ -214,7 +273,7 @@ $errors = New-Object System.Collections.Generic.List[string]
 
 $manifests = @()
 foreach ($f in (Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter 'plugin.json' -File |
-                Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })) {
+                Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })) {
     $j = (Read-Utf8 $f.FullName) | ConvertFrom-Json
     $manifests += [pscustomobject]@{
         Rel        = Rel $f.FullName
@@ -226,11 +285,35 @@ foreach ($f in (Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter
         Methods    = @($j.methods  | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         Events     = @($j.events   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         Capabilities = @($j.capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Mounts     = @($j.mounts   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Dir        = $f.DirectoryName
+    }
+}
+
+# 第三方模块清单（#708）：仓库根一级子目录的 module.json（如 Vcode/）——进仓的模块
+# 清单同样受静态门禁约束（未进仓的第三方清单由宿主在安装/握手时复检，ADR-0019 §5）。
+foreach ($f in (Get-ChildItem -Path $Root -Directory |
+                ForEach-Object { Join-Path $_.FullName 'module.json' } |
+                Where-Object { Test-Path $_ })) {
+    $j = (Read-Utf8 $f) | ConvertFrom-Json
+    $manifests += [pscustomobject]@{
+        Rel        = Rel $f
+        Id         = [string]$j.id
+        I18nDomain = [string]$j.i18nDomain
+        Provides   = @($j.provides | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Methods    = @($j.methods  | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Events     = @($j.events   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Capabilities = @($j.capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Mounts     = @($j.mounts   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Dir        = [System.IO.Path]::GetDirectoryName($f)
     }
 }
 
 Write-Host ("[1/1] 模块清单（{0} 份）..." -f $manifests.Count)
 Test-Manifests $manifests $errors
+
+# [6b] card 声明文件交叉校验（真实清单；夹具版在 -SelfTest）
+foreach ($m in $manifests) { Test-CardDeclaration $m $errors }
 
 # [5] 已激活：capabilities / provides ⊆ 注册表（Test-Manifests 内），打印覆盖面供审计
 $withCaps = @($manifests | Where-Object { @($_.Capabilities).Count -gt 0 -or @($_.Provides).Count -gt 0 }).Count

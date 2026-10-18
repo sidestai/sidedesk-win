@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
 using Newtonsoft.Json;
 
 namespace SideDesk.Services;
@@ -10,13 +9,16 @@ namespace SideDesk.Services;
 /// <summary>
 /// 数据模板市场本地桥：处理 desktxp://sidedesk/data-templates/* 自定义协议请求
 ///（由 MarketWindow 的 WebView2 拦截转发），无需 WebSocket。
-/// 协议：/data-templates/list 查询全部模板（内置 + 用户自建）；
-/// /data-templates/added 查询已添加的市场模板 ID（供市场页展示「已添加」标记）；
-/// /data-templates/open?tid=&lt;加密行ID&gt; 按模板 ID 唤起客户端原生数据项配置对话框；
-/// /data-templates/add?config=&lt;urlencoded JSON&gt; 将市场页配置好的模板落地为侧边栏数据卡片。
+/// UI 交互（配置对话框/添加卡片）经静态回调注入（由 AppBootstrap.WireUiCallbacks 装配），
+/// 切断 Service→UI 反向依赖。
 /// </summary>
 public static class DataTemplateMarketBridge
 {
+    /// <summary>打开市场模板配置对话框回调（由启动期注入）</summary>
+    public static Action<Models.DataTemplate>? ShowMarketTemplateDialog { get; set; }
+
+    /// <summary>将市场模板落地为侧边栏数据卡片回调（由启动期注入）</summary>
+    public static Action<Models.DataTemplate>? AddDataTemplateFromMarket { get; set; }
     /// <summary>分发自定义协议请求，返回 (HTTP 状态码, JSON 响应体)</summary>
     public static (int Status, string Json) HandleScheme(string uriString)
     {
@@ -89,11 +91,12 @@ public static class DataTemplateMarketBridge
                 Framework.RuntimeLog.Debug("[DataTemplateMarket] failed to fetch template details or it has been removed");
                 return;
             }
-            Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
             {
                 try
                 {
-                    Controls.NativeModePanel.Instance?.ShowMarketTemplateDialog(tpl);
+                    if (ShowMarketTemplateDialog != null) ShowMarketTemplateDialog(tpl);
+                    else Framework.RuntimeLog.Warn("[DataTemplateMarket] ShowMarketTemplateDialog not injected; dropped");
                 }
                 catch (Exception ex)
                 {
@@ -133,11 +136,12 @@ public static class DataTemplateMarketBridge
         manager.SaveUserTemplate(tpl);
 
         // 落地 UI：当前活跃的侧边栏面板新增数据卡片
-        Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
         {
             try
             {
-                Controls.NativeModePanel.Instance?.AddDataTemplateFromMarket(tpl);
+                if (AddDataTemplateFromMarket != null) AddDataTemplateFromMarket(tpl);
+                else Framework.RuntimeLog.Warn("[DataTemplateMarket] AddDataTemplateFromMarket not injected; dropped");
             }
             catch (Exception ex)
             {

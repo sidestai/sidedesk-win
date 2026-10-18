@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading.Tasks;
 using SideDesk.ViewModels;
 using Xunit;
+using SideDesk.Services;
 
 namespace SideDesk.Tests;
 

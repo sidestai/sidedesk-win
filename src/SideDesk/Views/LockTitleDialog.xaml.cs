@@ -1,7 +1,8 @@
 using System;
 using System.Text;
 using System.Windows;
-using SideDesk.Windows;
+using SideDesk.Models;
+using SideDesk.Services;
 
 namespace SideDesk
 {

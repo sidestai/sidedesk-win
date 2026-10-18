@@ -134,7 +134,7 @@ namespace SideDesk.Tests
             Assert.Same(panel, group.Panel);
         }
 
-        // ---------- BrowserProfileManager.FormatSize ----------
+        // ---------- BrowserProfileService.FormatSize ----------
 
         [Theory]
         [InlineData(0L, "0 B")]
@@ -142,6 +142,6 @@ namespace SideDesk.Tests
         [InlineData(1048576L, "1.0 MB")]
         [InlineData(1073741824L, "1.00 GB")]
         public void BrowserProfile_FormatSize(long bytes, string expected)
-            => Assert.Equal(expected, BrowserProfileManager.FormatSize(bytes));
+            => Assert.Equal(expected, BrowserProfileService.FormatSize(bytes));
     }
 }

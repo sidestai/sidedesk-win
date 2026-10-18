@@ -1,0 +1,79 @@
+name: 依赖升级
+
+# 职责（#611 单一职责拆分）：**每周检测 nuget / npm 直接依赖的版本升级，开或更新一个滚动 PR**
+# （#426 自研链——补 Dependabot 最弱的一环：它只改版本号，breaking change 全靠人读）。
+# 分工是「补」不是「替」：安全告警仍归 Dependabot alerts；Actions 的版本升级仍归
+# `.github/dependabot.yml` 的 github-actions 段（本链不覆盖 actions，重叠面为零）；nuget/npm 段
+# 已置 `open-pull-requests-limit: 0`，同一件事不开两份 PR。
+#
+# 为什么是独立文件：#426 原本把它并进 weekly.yml，理由是当时 check-cost [6] 要求「同触发器先合并
+# 再开新」；#611 撤销了那条规则（改为单一职责优先）——依赖升级既不是「周期审计」（建 issue）也不是
+# 「资源回收」（删缓存），是第三个职责，故自成一文件，cron 与 audit / prune 错开。
+#
+# 提交小结、检测判据与两条外部前置（`DEP_PR_TOKEN` / `DEP_AI_API_KEY`）见 `tools/dep-upgrade.ps1` 头部。
+
+on:
+  schedule:
+    - cron: '41 4 * * 1'   # 每周一 04:41 UTC（audit 02:23 / prune 03:23 之后，错峰）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deps:
+    name: 依赖升级检测与 PR
+    # 迁自托管 Linux：本作业跑 dep-upgrade.ps1（pwsh + dotnet/npm/gh），零 Windows 依赖
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点用 pwsh（不再是 Windows PS 5.1 模板）
+    timeout-minutes: 45
+    permissions:
+      contents: write        # 推滚动分支
+      pull-requests: write   # 开/更新 PR
+      actions: write         # GITHUB_TOKEN 建的 PR 不会触发 pull_request 工作流，需补 dispatch 一次验证链
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # 定时任务跑在**默认分支**（main）上，而依赖升级必须以 dev 为基线（PR 也合进 dev），
+          # 故显式指定 ref。手动触发同理：gh workflow run dep-upgrade.yml --ref dev
+          ref: dev
+
+      # 同 verify.yml 的 build-test（#540）：只探测不阻断，缺 SDK 交下一步补装——
+      # 依赖检测同样不该因「抽到没装 SDK 的节点」而红。
+      - name: 校验预装 SDK 满足 global.json（缺失不判死，交下一步补装）
+        id: sdk
+        continue-on-error: true
+        run: |
+          $want = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          $sdks = @(& dotnet --list-sdks)
+          if (-not ($sdks -match '^10\.0\.')) { Write-Host "::error::节点未装 .NET 10 SDK，改由下一步 setup-dotnet 补装（#540）"; exit 1 }
+          Write-Host "SDK 就绪: $((& dotnet --version).Trim())"
+
+      - name: 补装 .NET 10 SDK（仅当节点缺失）
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # npm 侧（gateway）是本链新补的覆盖面（原 dependabot 未覆盖 gateway），节点不保证有 node
+      - name: 安装 Node（npm 依赖检测用）
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: gateway/package-lock.json
+
+      - name: 依赖升级检测 + 滚动 PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DEP_PR_TOKEN: ${{ secrets.DEP_PR_TOKEN }}
+          DEP_AI_API_KEY: ${{ secrets.DEP_AI_API_KEY }}
+          DEP_AI_BASE_URL: ${{ vars.DEP_AI_BASE_URL }}
+          DEP_AI_MODEL: ${{ vars.DEP_AI_MODEL }}
+        run: |
+          # 显式透传退出码：不让检测失败在 CI 上显示成绿灯
+          pwsh -NoProfile -File tools/dep-upgrade.ps1 -Apply
+          exit $LASTEXITCODE

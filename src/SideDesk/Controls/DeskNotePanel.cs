@@ -25,7 +25,7 @@ namespace SideDesk.Controls
         private bool _isNewNote = false;
 
         // Markdown 预览：与编辑框同格叠放，默认显示预览、双击正文切回编辑
-        private MarkdownPreviewHost? _previewHost;
+        private MarkdownPreviewControl? _previewHost;
         private Button? _modeButton = null;
         private Button? _saveButton = null;
         private Emoji.Wpf.TextBlock? _timeText = null;
@@ -162,37 +162,6 @@ namespace SideDesk.Controls
             return dialog;
         }
 
-        /// <summary>
-        /// 场景预热：把预览宿主的初始化提前到用户看到记事列表时。
-        /// </summary>
-        public async Task WarmupAsync(Window owner)
-        {
-            if (_dialog != null || owner == null) return;
-            try
-            {
-                _currentNote = new DeskNote { Content = "" };
-                _originalContent = "";
-                _isNewNote = false;
-                _onSaved = null;
-                _onCommitNew = null;
-                _disposed = false;
-                _previewFailed = false;
-
-                var dialog = EnsureWindow(owner, -32000, -32000, 600);
-                dialog.Show();
-                var ok = _previewHost != null && await _previewHost.EnsureReadyAsync();
-                Framework.RuntimeLog.Debug("DeskNoteMarkdown", ok ? "记事预览预热完成" : "记事预览预热失败（首次打开时将重付成本）");
-            }
-            finally
-            {
-                _currentNote = null;
-                _previewVisible = false;
-                _previewHost?.Clear();
-                if (_saveButton != null) _saveButton.Visibility = Visibility.Collapsed;
-                try { _dialog?.Hide(); } catch { }
-            }
-        }
-
         private void BuildUI(Window dialog)
         {
             var outerBorder = new Border
@@ -287,25 +256,9 @@ namespace SideDesk.Controls
             DockPanel.SetDock(closeButton, Dock.Right);
             titleBar.Children.Add(closeButton);
 
-            _modeButton = new Button
-            {
-                Content = Framework.Lang.T("sticky.switchToEdit"),
-                Height = 24,
-                Padding = new Thickness(10, 0, 10, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0),
-                Style = Application.Current?.TryFindResource(GhostButtonStyleKey) as Style,
-                Cursor = Cursors.Hand,
-                Visibility = Visibility.Collapsed,
-                ToolTip = Framework.Lang.T("sticky.switchToEdit")
-            };
-            _modeButton.Click += (s, e) =>
-            {
-                if (_previewVisible) SwitchToEdit();
-                else ShowPreview();
-            };
-            DockPanel.SetDock(_modeButton, Dock.Right);
-            titleBar.Children.Add(_modeButton);
+            titleBar.Children.Add(BuildMaximizeButton(closeTemplate, dialog));   // #461：构造在 TitleBar 分片
+
+            titleBar.Children.Add(BuildModeButton());
 
             titleBar.MouseLeftButtonDown += (s, e) =>
             {
@@ -320,25 +273,25 @@ namespace SideDesk.Controls
             contentPanel.Margin = new Thickness(12);
             Grid.SetRow(contentPanel, 1);
 
-            BuildEditorBox();
-            _contentBox.TextChanged += (s, e) =>
+            var contentBox = BuildEditorBox();
+            contentBox.TextChanged += (s, e) =>
             {
-                if (_isNewNote && _currentNote != null && !string.IsNullOrWhiteSpace(_contentBox.Text))
+                if (_isNewNote && _currentNote != null && !string.IsNullOrWhiteSpace(contentBox.Text))
                 {
-                    _currentNote.Content = _contentBox.Text;
+                    _currentNote.Content = contentBox.Text;
                     CommitNewNote();
-                    _originalContent = _contentBox.Text;
+                    _originalContent = contentBox.Text;
                     _onSaved?.Invoke();
                 }
             };
-            _previewHost = new MarkdownPreviewHost();
+            _previewHost = new MarkdownPreviewControl();
             UiTokens.SetBrush(_previewHost, Border.BackgroundProperty, "bg.input");
             _previewHost.DoubleClicked += SwitchToEdit;
             _previewHost.LinkClicked += OpenExternalLink;
             _previewHost.Failed += OnPreviewFailed;
 
             var contentStack = new Grid();
-            contentStack.Children.Add(_contentBox);
+            contentStack.Children.Add(contentBox);
             contentStack.Children.Add(_previewHost);
             Grid.SetRow(contentStack, 0);
             contentPanel.Children.Add(contentStack);
@@ -372,7 +325,7 @@ namespace SideDesk.Controls
             };
             copyBtn.Click += (s, e) =>
             {
-                try { Clipboard.SetText(_contentBox.Text); }
+                try { Clipboard.SetText(contentBox.Text); }
                 catch { }
             };
             DockPanel.SetDock(copyBtn, Dock.Left);
@@ -411,7 +364,7 @@ namespace SideDesk.Controls
 
                 _previewVisible = true;
                 box.Visibility = Visibility.Collapsed;
-                host.Render(Services.MarkdownService.ToHtml(box.Text));
+                host.Render(box.Text);
                 var painted = await host.WaitFirstRenderAsync(2000);
                 if (_disposed) return;
                 if (!painted) Framework.RuntimeLog.Debug("DeskNoteMarkdown", "首帧渲染回报超时，直接显形");
@@ -508,7 +461,9 @@ namespace SideDesk.Controls
             if (newContent == _originalContent) return;
 
             _currentNote.Content = newContent;
-            DeskNoteManager.Update(_currentNote);
+            // #443：原此处调 DeskNoteService.Update——该服务是 #339 重构遗留的孤岛（其镜像清单
+            // 无人读取，Save 还会整表 DELETE+重插，与 PanelItem.DeskNotes 的真相源双写）。
+            // 持久化走 _onSaved → ConfigManager.Save → SaveItemRows 单一路径，这里无需补写。
             _originalContent = newContent;
 
             _onSaved?.Invoke();

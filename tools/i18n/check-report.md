@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1842 |
-| en | 1842 |
-| de | 1842 |
-| es | 1842 |
-| fr | 1842 |
-| it | 1842 |
-| ja | 1842 |
-| ko | 1842 |
-| pl | 1842 |
-| pt-BR | 1842 |
-| ru | 1842 |
-| tr | 1842 |
-| zh-TW | 1842 |
-| keymap 语义键(唯一) | 1842 |
+| zh-CN | 1979 |
+| en | 1979 |
+| de | 1979 |
+| es | 1979 |
+| fr | 1979 |
+| it | 1979 |
+| ja | 1979 |
+| ko | 1979 |
+| pl | 1979 |
+| pt-BR | 1979 |
+| ru | 1979 |
+| tr | 1979 |
+| zh-TW | 1979 |
+| keymap 语义键(唯一) | 1979 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 130）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 155）
 
-### INFO（130）
+### INFO（155）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -42,10 +42,15 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.time
 - [检查4] 词典键未被静态引用（可能动态拼接）: cloudDrive.addCloudSpace
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.confirmPasswordLabel
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.groupName
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.inputField
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.passwordMismatch
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.pin
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.profile
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.properties
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.skip
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.success
+- [检查4] 词典键未被静态引用（可能动态拼接）: common.unpin
 - [检查4] 词典键未被静态引用（可能动态拼接）: common.usageAnalysis
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariableOrWildcard
 - [检查4] 词典键未被静态引用（可能动态拼接）: data.checkVariablesToAggregate
@@ -69,16 +74,28 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: login.registerOpensInBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: login.sessionExpiredRestartConfirm
 - [检查4] 词典键未被静态引用（可能动态拼接）: login.switchAccount
+- [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginHtmlLoadFailed
+- [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginInstalledLoadFailedRetry
+- [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginManifestMissingId
+- [检查4] 词典键未被静态引用（可能动态拼接）: market.pluginPackageMissingManifest
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.containsPlaceholder
 - [检查4] 词典键未被静态引用（可能动态拼接）: misc.originalChinese
+- [检查4] 词典键未被静态引用（可能动态拼接）: misc.pleaseIdentifyTheContact
+- [检查4] 词典键未被静态引用（可能动态拼接）: misc.wechatContactRecognition
+- [检查4] 词典键未被静态引用（可能动态拼接）: moduleMounts.background
+- [检查4] 词典键未被静态引用（可能动态拼接）: moduleMounts.card
+- [检查4] 词典键未被静态引用（可能动态拼接）: moduleMounts.overlay
+- [检查4] 词典键未被静态引用（可能动态拼接）: moduleMounts.tool
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.addFile
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.addFolder
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.aiChat
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.checkInStyleIconOnly
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.checkInStyleIconTextHorizontal
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.checkInStyleIconTextVertical
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.checkInStyleTextOnly
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToOpenA
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.clickToStart
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataDashboard
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataTemplatesLegacy
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.extensionMessageReceived
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
@@ -95,8 +112,11 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.shareCancelledItemNotice
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.sharedModuleNoDelete
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.smallIcons
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.systemInfo
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.timeoutSeconds
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.today
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: notes.deleteNote
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenWithModulesConfirm
@@ -122,6 +142,8 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.iconEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.jsonFilter
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.mcpToolNotDownloaded
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.modulePickTitle
+- [检查4] 词典键未被静态引用（可能动态拼接）: settings.moduleZipFilter
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.mySharesEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noAvailableBrowser
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.noteOptional
@@ -134,11 +156,14 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.variableSets
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.variablesRegisteredByOther
 - [检查4] 词典键未被静态引用（可能动态拼接）: settings.voiceHotkeyDuplicate
+- [检查4] 词典键未被静态引用（可能动态拼接）: sticky.pinToDesktop
 - [检查4] 词典键未被静态引用（可能动态拼接）: sticky.switchToPreview
+- [检查4] 词典键未被静态引用（可能动态拼接）: sticky.unpinFromDesktop
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.noContent
 - [检查4] 词典键未被静态引用（可能动态拼接）: system.viewConnections
 - [检查4] 词典键未被静态引用（可能动态拼接）: team.noTeamsClickBelow
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.customList
+- [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.gatewayStale
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noBuiltin
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.noCustom
 - [检查4] 词典键未被静态引用（可能动态拼接）: voice.model.providedApi

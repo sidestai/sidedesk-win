@@ -74,6 +74,16 @@ internal static class UiIcons
         ["chat"] = new[] { "M3 4h18v12H10l-4.5 4.5V16H3z" },
         ["clock"] = new[] { "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z M11.2 7h1.6v5.4h-1.6z M12 12.6h4.4v1.6H12z" },
         ["puzzle"] = new[] { "M5 5h5v3h4V5h5v5h-3v4h3v5h-5v-3h-4v3H5v-5h3v-4H5z" },
+        // ---- 便签悬浮窗顶栏 / 富文本工具条（issue #356）----
+        ["bold"] = new[] { "M7 3h6.8a4.6 4.6 0 0 1 2.4 8.5 4.9 4.9 0 0 1-2.9 9.5H7z M10.4 6.2v3.9h3.1a1.95 1.95 0 0 0 0-3.9z M10.4 13.1v4.3h3.4a2.15 2.15 0 0 0 0-4.3z" },
+        ["pin"] = new[] { "M8 3h8l-1.5 7h-5z M11 10h2v4l-1 7-1-7z" },
+        ["tools"] = new[] { "M14.7 6.3a4.6 4.6 0 1 0-6.4 6.4L3 18l3 3 5.3-5.3a4.6 4.6 0 1 0 6.4-6.4l-2.9 2.9-2.5-.7-.7-2.5z" },
+        ["triangleRight"] = new[] { "M8 5l10 7-10 7z" },
+        ["todo"] = new[] { "M9.2 16.4L4.8 12l-1.7 1.7 6.1 6.1L20.9 8.1l-1.7-1.7z" },   // 待办项（对勾）
+        ["maximize"] = new[] { "M4 4h16v16H4z M6 6h12v12H6z" },
+        ["restore"] = new[] { "M9 9h11v11H9z M11 11h7v7h-7z M4 4h14v3.4H7.4V15H4z" },
+        ["triangleDown"] = new[] { "M5 8l7 10 7-10z" },
+        ["triangleUp"] = new[] { "M5 16l7-10 7 10z" },
     };
 
     /// <summary>未知语义名的回退：中性圆角块（宁可显示"占位"也不留空白，见 ADR-0012 的 P6）。</summary>

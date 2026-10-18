@@ -1,4 +1,5 @@
-﻿
+
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -38,17 +39,15 @@ internal sealed partial class QuickGroupDialogs
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = OwnerWindow,
                 ResizeMode = ResizeMode.NoResize,
-                Background = (Brush)Application.Current.FindResource("BrushDialogBG")
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG");
             win.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(win);
 
             var root = new DockPanel { Margin = new Thickness(12) };
             var searchBox = new TextBox
             {
-                Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle"),
                 ToolTip = Framework.Lang.T("common.search"),
                 Margin = new Thickness(0, 0, 0, 8)
-            };
+            }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             DockPanel.SetDock(searchBox, Dock.Top);
             root.Children.Add(searchBox);
 
@@ -68,10 +67,8 @@ internal sealed partial class QuickGroupDialogs
                     list.Children.Add(new Emoji.Wpf.TextBlock
                     {
                         Text = Framework.Lang.T("nativePanel.noMatchingResults"),
-                        Foreground = (Brush)Application.Current.FindResource("BrushTextMuted"),
-                        FontSize = (double)Application.Current.FindResource("FontSizeSmall"),
                         Margin = new Thickness(8)
-                    });
+                    }.Res(Control.ForegroundProperty, "BrushTextMuted").Res(Control.FontSizeProperty, "FontSizeSmall"));
                     return;
                 }
                 foreach (var e in shown)
@@ -94,18 +91,14 @@ internal sealed partial class QuickGroupDialogs
                     info.Children.Add(new Emoji.Wpf.TextBlock
                     {
                         Text = e.Name,
-                        Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
-                        FontSize = (double)Application.Current.FindResource("FontSizeNormal"),
                         TextTrimming = TextTrimming.CharacterEllipsis
-                    });
+                    }.Res(Control.ForegroundProperty, "BrushTextMain").Res(Control.FontSizeProperty, "FontSizeNormal"));
                     if (!string.IsNullOrWhiteSpace(e.Sub))
                         info.Children.Add(new Emoji.Wpf.TextBlock
                         {
                             Text = e.Sub,
-                            Foreground = (Brush)Application.Current.FindResource("BrushTextMuted"),
-                            FontSize = (double)Application.Current.FindResource("FontSizeTiny"),
                             TextTrimming = TextTrimming.CharacterEllipsis
-                        });
+                        }.Res(Control.ForegroundProperty, "BrushTextMuted").Res(Control.FontSizeProperty, "FontSizeTiny"));
                     dock.Children.Add(info);
                     row.Child = dock;
                     row.MouseLeftButtonUp += (s, ev) =>
@@ -118,7 +111,7 @@ internal sealed partial class QuickGroupDialogs
                         win.DialogResult = true;
                         win.Close();
                     };
-                    row.MouseEnter += (s, ev) => row.Background = (Brush)Application.Current.FindResource("BrushInputBG");
+                    row.MouseEnter += (s, ev) => row.SetResourceReference(Border.BackgroundProperty, "BrushInputBG");
                     row.MouseLeave += (s, ev) => row.Background = Brushes.Transparent;
                     list.Children.Add(row);
 
@@ -129,7 +122,7 @@ internal sealed partial class QuickGroupDialogs
                         var box = iconBox;
                         _ = FaviconService.LoadFileIconThrottledAsync(iconPath).ContinueWith(t =>
                         {
-                            if (t.Result != null) win.Dispatcher.BeginInvoke(() => box.Source = t.Result);
+                            if (t.Result != null) UiDispatch.Post(() => box.Source = t.Result);
                         });
                     }
                 }
@@ -150,7 +143,7 @@ internal sealed partial class QuickGroupDialogs
                 editor.Owner = OwnerWindow;
                 if (editor.ShowDialog() == true)
                 {
-                    QuickGroupManager.Save();
+                    Composition.AppContainer.Resolve<QuickGroupService>().Save();
                     RefreshGroupView();
                 }
                 return;
@@ -162,10 +155,8 @@ internal sealed partial class QuickGroupDialogs
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 ResizeMode = ResizeMode.NoResize,
-                Background = (Brush)Application.Current.FindResource("BrushDialogBG"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
                 Owner = OwnerWindow
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG").Res(Control.ForegroundProperty, "BrushTextMain");
             dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog);
 
             var rootPanel = new StackPanel { Margin = new Thickness(20) };
@@ -174,23 +165,21 @@ internal sealed partial class QuickGroupDialogs
             rootPanel.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("common.name"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = (double)Application.Current.FindResource("FontSizeSmall"),
                 Margin = new Thickness(0, 0, 0, 6)
-            });
+            }.Res(Control.ForegroundProperty, "BrushTextSec").Res(Control.FontSizeProperty, "FontSizeSmall"));
             var nameBox = new EmojiTextBox { Text = item.Name };
             rootPanel.Children.Add(nameBox);
 
             // 图标（支持 emoji 字符 或 文件路径；程序类项默认预填当前图标来源路径，可编辑）
             string iconInitial = !string.IsNullOrEmpty(item.Icon) ? item.Icon : (item.Type == "program" ? item.Target : "");
             var iconDock = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var iconLabel = new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.iconLabel"), Width = 50, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.FindResource("BrushTextMain") };
+            var iconLabel = new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.iconLabel"), Width = 50, VerticalAlignment = VerticalAlignment.Center }.Res(Control.ForegroundProperty, "BrushTextMain");
             DockPanel.SetDock(iconLabel, Dock.Left);
             iconDock.Children.Add(iconLabel);
             var iconPreviewHost = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Content = BuildIconPreview(iconInitial) };
             DockPanel.SetDock(iconPreviewHost, Dock.Right);
             iconDock.Children.Add(iconPreviewHost);
-            var iconBox = new TextBox { Text = iconInitial, Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var iconBox = new TextBox { Text = iconInitial }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             iconBox.TextChanged += (s, ev) => iconPreviewHost.Content = BuildIconPreview(iconBox.Text.Trim());
             iconDock.Children.Add(iconBox);
             rootPanel.Children.Add(iconDock);
@@ -199,15 +188,12 @@ internal sealed partial class QuickGroupDialogs
             rootPanel.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("common.target"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = (double)Application.Current.FindResource("FontSizeSmall"),
                 Margin = new Thickness(0, 12, 0, 6)
-            });
+            }.Res(Control.ForegroundProperty, "BrushTextSec").Res(Control.FontSizeProperty, "FontSizeSmall"));
             var targetBox = new TextBox
             {
                 Text = item.Target,
-                Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle")
-            };
+            }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             rootPanel.Children.Add(targetBox);
 
             // App 模式开关
@@ -219,16 +205,14 @@ internal sealed partial class QuickGroupDialogs
             var appModeSwitch = new CheckBox
             {
                 IsChecked = item.UseAppMode,
-                Style = (Style)Application.Current.FindResource("RaycastSwitchStyle"),
                 VerticalAlignment = VerticalAlignment.Center
-            };
+            }.Res(FrameworkElement.StyleProperty, "RaycastSwitchStyle");
             var appModeLabel = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("nativePanel.appMode"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0)
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
             appModePanel.Children.Add(appModeSwitch);
             appModePanel.Children.Add(appModeLabel);
             rootPanel.Children.Add(appModePanel);
@@ -242,16 +226,14 @@ internal sealed partial class QuickGroupDialogs
             var builtinSwitch = new CheckBox
             {
                 IsChecked = item.UseBuiltinBrowser,
-                Style = (Style)Application.Current.FindResource("RaycastSwitchStyle"),
                 VerticalAlignment = VerticalAlignment.Center
-            };
+            }.Res(FrameworkElement.StyleProperty, "RaycastSwitchStyle");
             var builtinLabel = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("webpopup.openBuiltin"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextMain"),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0)
-            };
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
             builtinPanel.Children.Add(builtinSwitch);
             builtinPanel.Children.Add(builtinLabel);
             rootPanel.Children.Add(builtinPanel);
@@ -260,14 +242,11 @@ internal sealed partial class QuickGroupDialogs
             rootPanel.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T("shortcut.buttonColor"),
-                Foreground = (Brush)Application.Current.FindResource("BrushTextSec"),
-                FontSize = (double)Application.Current.FindResource("FontSizeSmall"),
                 Margin = new Thickness(0, 14, 0, 6)
-            });
+            }.Res(Control.ForegroundProperty, "BrushTextSec").Res(Control.FontSizeProperty, "FontSizeSmall"));
             var colorPanel = new WrapPanel();
             // null = 透明背景（与添加对话框一致，项未设颜色时默认选中透明而非强制蓝色）
             string? selectedColor = item.BackgroundColor;
-            var accentBrush = (Brush)Application.Current.FindResource("BrushAccent");
             var presetColors = new[]
             {
                 "#3498DB", "#2ECC71", "#E74C3C", "#9B59B6",
@@ -281,25 +260,25 @@ internal sealed partial class QuickGroupDialogs
                 Margin = new Thickness(0, 0, 8, 8),
                 CornerRadius = new CornerRadius(6),
                 Background = Brushes.Transparent,
-                BorderBrush = selectedColor == null ? accentBrush : Brushes.Transparent,
                 BorderThickness = new Thickness(2),
                 Cursor = Cursors.Hand,
                 Tag = null,
                 ToolTip = Framework.Lang.T("common.none")
             };
+            if (selectedColor == null) transparentSwatch.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
+            else transparentSwatch.BorderBrush = Brushes.Transparent;
             transparentSwatch.Child = new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse("M 3,25 L 25,3"),
-                Stroke = (Brush)Application.Current.FindResource("BrushTextMuted"),
                 StrokeThickness = 2,
                 Stretch = System.Windows.Media.Stretch.Fill
-            };
+            }.Res(System.Windows.Shapes.Shape.StrokeProperty, "BrushTextMuted");
             transparentSwatch.MouseLeftButtonUp += (s, ev) =>
             {
                 selectedColor = null;
                 foreach (UIElement child in colorPanel.Children)
                     if (child is Border b) b.BorderBrush = Brushes.Transparent;
-                transparentSwatch.BorderBrush = accentBrush;
+                transparentSwatch.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
             };
             colorPanel.Children.Add(transparentSwatch);
             foreach (var color in presetColors)
@@ -310,17 +289,18 @@ internal sealed partial class QuickGroupDialogs
                     Margin = new Thickness(0, 0, 8, 8),
                     CornerRadius = new CornerRadius(6),
                     Background = (SolidColorBrush)new BrushConverter().ConvertFrom(color)!,
-                    BorderBrush = color.Equals(selectedColor, StringComparison.OrdinalIgnoreCase) ? accentBrush : Brushes.Transparent,
                     BorderThickness = new Thickness(2),
                     Cursor = Cursors.Hand,
                     Tag = color
                 };
+                if (color.Equals(selectedColor, StringComparison.OrdinalIgnoreCase)) swatch.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
+                else swatch.BorderBrush = Brushes.Transparent;
                 swatch.MouseLeftButtonUp += (s, ev) =>
                 {
                     selectedColor = (string)swatch.Tag!;
                     foreach (UIElement child in colorPanel.Children)
                         if (child is Border b) b.BorderBrush = Brushes.Transparent;
-                    swatch.BorderBrush = accentBrush;
+                    swatch.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
                 };
                 colorPanel.Children.Add(swatch);
             }
@@ -336,16 +316,14 @@ internal sealed partial class QuickGroupDialogs
             var cancelBtn = new Button
             {
                 Content = Framework.Lang.T("common.cancel"),
-                Style = (Style)Application.Current.FindResource("StandardButtonStyle"),
                 Padding = new Thickness(16, 8, 16, 8),
                 Margin = new Thickness(0, 0, 10, 0)
-            };
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             var okBtn = new Button
             {
                 Content = Framework.Lang.T("common.save"),
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle"),
                 Padding = new Thickness(16, 8, 16, 8)
-            };
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             okBtn.Click += (s, ev) =>
             {
                 item.Name = nameBox.Text.Trim();
@@ -354,8 +332,8 @@ internal sealed partial class QuickGroupDialogs
                 item.UseAppMode = appModeSwitch.IsChecked == true;
                 item.UseBuiltinBrowser = builtinSwitch.IsChecked == true;
                 item.BackgroundColor = selectedColor;
-                QuickGroupManager.UpdateGroup(QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == groupId) ?? new QuickGroup());
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().UpdateGroup(Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == groupId) ?? new QuickGroup());
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 // 更新按钮背景色（null/空 = 透明，文字同步换主题主色）
                 Brush newBg;
                 if (string.IsNullOrEmpty(item.BackgroundColor)) newBg = Brushes.Transparent;
@@ -365,9 +343,7 @@ internal sealed partial class QuickGroupDialogs
                     catch { newBg = Brushes.SteelBlue; }
                 }
                 itemBtn.Background = newBg;
-                itemBtn.Foreground = newBg == Brushes.Transparent
-                    ? (Brush)Application.Current.FindResource("BrushTextMain")
-                    : (Brush)Application.Current.FindResource("BrushItemButtonText");
+                itemBtn.SetResourceReference(Control.ForegroundProperty, string.IsNullOrEmpty(item.BackgroundColor) ? "BrushTextMain" : "BrushItemButtonText");
                 // 更新按钮显示（图标 + 名称，支持 emoji/路径图标）
                 itemBtn.Content = BuildItemContent(item);
                 dialog.Close();
@@ -433,7 +409,7 @@ internal sealed partial class QuickGroupDialogs
             if (dialog.ShowDialog() == true)
             {
                 string groupId = string.IsNullOrEmpty(targetGroupId)
-                    ? QuickGroupManager.GetOrCreateDefaultGroup()
+                    ? Composition.AppContainer.Resolve<QuickGroupService>().GetOrCreateDefaultGroup()
                     : targetGroupId;
 
                 foreach (var info in dialog.SelectedWindows)
@@ -449,10 +425,10 @@ internal sealed partial class QuickGroupDialogs
                         Source = "window",
                         ShowInTaskbar = true
                     };
-                    QuickGroupManager.AddItem(groupId, newItem);
+                    Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, newItem);
                     _host.TrackWindowHandle(info.Hwnd);
                 }
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
                 LoadGroups();
             }
         }

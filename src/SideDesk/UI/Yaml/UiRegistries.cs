@@ -178,6 +178,7 @@ public sealed class UiRegistries
         UiNode skeleton, Dictionary<string, NodeSpec> nodes,
         Dictionary<string, Dictionary<string, string>> tokenKeys)
     {
+        [System.Diagnostics.CodeAnalysis.DoesNotReturn]
         void Fail(string msg) => throw new InvalidOperationException($"预设 {preset} 骨架违约：{msg}");
 
         void Walk(UiNode n)
@@ -263,7 +264,7 @@ public sealed class UiRegistries
         var root = JObject.Parse(json);
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         keys = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var section in new[] { "brush", "color", "font", "radius", "constant", "other" })
+        foreach (var section in new[] { "brush", "color", "font", "radius", "constant", "style", "other" })
         {
             if (root[section] is not JObject obj) continue;
             result[section] = obj.Properties().Select(x => x.Name).ToHashSet(StringComparer.Ordinal);

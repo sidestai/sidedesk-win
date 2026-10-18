@@ -328,6 +328,52 @@ public class LlmKeysSettingsViewModelTests
     }
 
     [Fact]
+    public void 中转预设_下拉有中转分组_选中带出地址且只读_无申请链接()
+    {
+        var f = new Fixture();
+        f.Store.Models.Add(new AIModelInfo
+        {
+            Id = "kth-relay",
+            Name = "微屏中转",
+            ApiBaseUrl = "https://gateway.bigjing.com",
+            DefaultModelId = "glm-5.3",
+            Region = "relay",
+        });
+        var vm = f.Build();
+
+        vm.ShowForm(null);
+        vm.SelectedProvider = vm.ProviderOptions.First(o => o.Id == "kth-relay");
+
+        // 分组标题出现在下拉里（国际与自定义之间）
+        Assert.Contains(vm.ProviderOptions, o => o.IsHeader && o.Display.Contains(Lang.T("settings.llm.regionRelay")));
+        // 按内置厂商语义：地址只读、无公开申请页（引导链接隐藏）
+        Assert.True(vm.IsBaseUrlReadOnly);
+        Assert.Equal("https://gateway.bigjing.com", vm.BaseUrlText);
+        Assert.Equal("glm-5.3", vm.ModelIdText);
+        Assert.False(vm.HasKeyUrl);
+    }
+
+    [Fact]
+    public void 中转预设_配Key后列入已配置键()
+    {
+        var f = new Fixture();
+        f.Store.Models.Add(new AIModelInfo
+        {
+            Id = "kth-relay",
+            Name = "微屏中转",
+            ApiBaseUrl = "https://gateway.bigjing.com",
+            DefaultModelId = "glm-5.3",
+            Region = "relay",
+        });
+        f.Configure("kth-relay", "mrkop-test");
+        var vm = f.Build();
+
+        vm.LoadKeys();
+
+        Assert.Contains(vm.Keys, k => k.Id == "kth-relay");
+    }
+
+    [Fact]
     public void 编辑表单_预填已有Key_切厂商则清空已填内容()
     {
         var f = new Fixture();

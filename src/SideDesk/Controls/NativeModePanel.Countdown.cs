@@ -1,4 +1,5 @@
-﻿using System;
+// 本文件全部为倒计时编辑/详情弹窗（Show 即弃）：取色快照有意为之，不随换肤刷新（#368 批 A 豁免口径）
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -112,13 +113,14 @@ namespace SideDesk.Controls
                 Title = Framework.Lang.T("nativePanel.countdownEnded"),
                 Width = 300,
                 SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                // #464：跟触发侧栏所在屏（原 CenterScreen 无 Owner 恒落主屏，副屏倒计时到期弹错屏）
+                Owner = owner,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = true,
-                Topmost = true,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain")
-            };
+                ShowInTaskbar = false,   // #474：与其他弹窗归一（不进任务栏）
+                Topmost = true
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
             popup.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(popup);
 
             var root = new StackPanel { Margin = new Thickness(20) };
@@ -127,18 +129,16 @@ namespace SideDesk.Controls
                 Text = Framework.Lang.T("nativePanel.timeSUp"),
                 FontSize = FS(18),
                 FontWeight = FontWeights.Bold,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 10)
-            });
+            }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
             root.Children.Add(new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.TF("nativePanel.countdownHasEnded", cd.Name),
                 FontSize = FS(13),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 16)
-            });
+            }.Res(TextBlock.ForegroundProperty, "BrushTextMuted"));
 
             // 不设固定宽高：PrimaryButtonStyle 自带 16,8 内边距，
             // 强制 Height=28 会把文字裁掉，改为由内容自适应
@@ -146,9 +146,8 @@ namespace SideDesk.Controls
             {
                 Content = Framework.Lang.T("common.gotIt"),
                 MinWidth = 80,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Style = (Style)Application.Current.FindResource("PrimaryButtonStyle")
-            };
+                HorizontalAlignment = HorizontalAlignment.Center
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
             okBtn.Click += (s, e) => popup.Close();
             root.Children.Add(okBtn);
 
@@ -170,45 +169,43 @@ namespace SideDesk.Controls
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 Owner = Window.GetWindow(this)
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
             dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog);
 
             var root = new StackPanel { Margin = new Thickness(16) };
             TextBlock MakeLabel(string t) => new Emoji.Wpf.TextBlock
             {
                 Text = t,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 Margin = new Thickness(0, 0, 0, 4)
-            };
+            }.Res(TextBlock.ForegroundProperty, "BrushTextMain");
 
             // 名称
             root.Children.Add(MakeLabel(Framework.Lang.T("common.name")));
-            var nameBox = new TextBox { Text = "", Margin = new Thickness(0, 0, 0, 12), Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var nameBox = new TextBox { Text = "", Margin = new Thickness(0, 0, 0, 12) }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             root.Children.Add(nameBox);
 
             // 时长：小时 + 分钟
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.countdownDuration")));
             var timeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-            var hourBox = new TextBox { Text = "0", Width = 50, Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var hourBox = new TextBox { Text = "0", Width = 50 }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             timeRow.Children.Add(hourBox);
-            timeRow.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.hoursUnit"), VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("BrushTextMain") });
-            var minBox = new TextBox { Text = "5", Width = 50, Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            timeRow.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.hoursUnit"), VerticalAlignment = VerticalAlignment.Center }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
+            var minBox = new TextBox { Text = "5", Width = 50 }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             timeRow.Children.Add(minBox);
-            timeRow.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.minutesUnit"), VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("BrushTextMain") });
+            timeRow.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.minutesUnit"), VerticalAlignment = VerticalAlignment.Center }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
             root.Children.Add(timeRow);
 
             // 提醒方式
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.remindWhenDue")));
-            var flashChk = new CheckBox { Content = Framework.Lang.T("common.flashWindow"), IsChecked = true, Foreground = (Brush)FindResource("BrushTextMain"), Margin = new Thickness(0, 0, 0, 6) };
+            var flashChk = new CheckBox { Content = Framework.Lang.T("common.flashWindow"), IsChecked = true, Margin = new Thickness(0, 0, 0, 6) }.Res(Control.ForegroundProperty, "BrushTextMain");
             root.Children.Add(flashChk);
-            var popupChk = new CheckBox { Content = Framework.Lang.T("common.popupAlertWindow"), IsChecked = true, Foreground = (Brush)FindResource("BrushTextMain"), Margin = new Thickness(0, 0, 0, 6) };
+            var popupChk = new CheckBox { Content = Framework.Lang.T("common.popupAlertWindow"), IsChecked = true, Margin = new Thickness(0, 0, 0, 6) }.Res(Control.ForegroundProperty, "BrushTextMain");
             root.Children.Add(popupChk);
 
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.actionWhenDue")));
-            var actionCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 16), Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle") };
+            var actionCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 16) }.Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
             actionCombo.Items.Add(Framework.Lang.T("common.none"));
             actionCombo.Items.Add(Framework.Lang.T("nativePanel.hibernate"));
             actionCombo.Items.Add(Framework.Lang.T("nativePanel.shutDownIn30"));
@@ -217,8 +214,8 @@ namespace SideDesk.Controls
 
             // 按钮
             var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0), Style = (Style)Application.Current.FindResource("PrimaryButtonStyle") };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70, Style = (Style)Application.Current.FindResource("StandardButtonStyle") };
+            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0) }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70 }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             okBtn.Click += (s, e) =>
             {
                 if (!int.TryParse(hourBox.Text, out int hours) || hours < 0) hours = 0;
@@ -265,45 +262,43 @@ namespace SideDesk.Controls
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false,
-                Background = (Brush)FindResource("BrushDialogBG"),
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 Owner = Window.GetWindow(this)
-            };
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
             dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog);
 
             var root = new StackPanel { Margin = new Thickness(16) };
             TextBlock MakeLabel(string t) => new Emoji.Wpf.TextBlock
             {
                 Text = t,
-                Foreground = (Brush)FindResource("BrushTextMain"),
                 Margin = new Thickness(0, 0, 0, 4)
-            };
+            }.Res(TextBlock.ForegroundProperty, "BrushTextMain");
 
             // 名称
             root.Children.Add(MakeLabel(Framework.Lang.T("common.name")));
-            var nameBox = new TextBox { Text = cd.Name, Margin = new Thickness(0, 0, 0, 12), Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var nameBox = new TextBox { Text = cd.Name, Margin = new Thickness(0, 0, 0, 12) }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             root.Children.Add(nameBox);
 
             // 时长
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.countdownDuration")));
             var timeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-            var hourBox = new TextBox { Text = (cd.TotalSeconds / 3600).ToString(), Width = 50, Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            var hourBox = new TextBox { Text = (cd.TotalSeconds / 3600).ToString(), Width = 50 }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             timeRow.Children.Add(hourBox);
-            timeRow.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.hoursUnit"), VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("BrushTextMain") });
-            var minBox = new TextBox { Text = ((cd.TotalSeconds % 3600) / 60).ToString(), Width = 50, Style = (Style)Application.Current.FindResource("GlobalTextBoxStyle") };
+            timeRow.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.hoursUnit"), VerticalAlignment = VerticalAlignment.Center }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
+            var minBox = new TextBox { Text = ((cd.TotalSeconds % 3600) / 60).ToString(), Width = 50 }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
             timeRow.Children.Add(minBox);
-            timeRow.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.minutesUnit"), VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("BrushTextMain") });
+            timeRow.Children.Add(new Emoji.Wpf.TextBlock { Text = Framework.Lang.T("common.minutesUnit"), VerticalAlignment = VerticalAlignment.Center }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
             root.Children.Add(timeRow);
 
             // 提醒方式
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.remindWhenDue")));
-            var flashChk = new CheckBox { Content = Framework.Lang.T("common.flashWindow"), IsChecked = cd.RemindFlash, Foreground = (Brush)FindResource("BrushTextMain"), Margin = new Thickness(0, 0, 0, 6) };
+            var flashChk = new CheckBox { Content = Framework.Lang.T("common.flashWindow"), IsChecked = cd.RemindFlash, Margin = new Thickness(0, 0, 0, 6) }.Res(Control.ForegroundProperty, "BrushTextMain");
             root.Children.Add(flashChk);
-            var popupChk = new CheckBox { Content = Framework.Lang.T("common.popupAlertWindow"), IsChecked = cd.RemindPopup, Foreground = (Brush)FindResource("BrushTextMain"), Margin = new Thickness(0, 0, 0, 6) };
+            var popupChk = new CheckBox { Content = Framework.Lang.T("common.popupAlertWindow"), IsChecked = cd.RemindPopup, Margin = new Thickness(0, 0, 0, 6) }.Res(Control.ForegroundProperty, "BrushTextMain");
             root.Children.Add(popupChk);
 
             root.Children.Add(MakeLabel(Framework.Lang.T("nativePanel.actionWhenDue")));
-            var actionCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 16), Style = (Style)Application.Current.FindResource("GlobalComboBoxStyle") };
+            var actionCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 16) }.Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
             actionCombo.Items.Add(Framework.Lang.T("common.none"));
             actionCombo.Items.Add(Framework.Lang.T("nativePanel.hibernate"));
             actionCombo.Items.Add(Framework.Lang.T("nativePanel.shutDownIn30"));
@@ -312,8 +307,8 @@ namespace SideDesk.Controls
 
             // 按钮
             var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0), Style = (Style)Application.Current.FindResource("PrimaryButtonStyle") };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70, Style = (Style)Application.Current.FindResource("StandardButtonStyle") };
+            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0) }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70 }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             okBtn.Click += (s, e) =>
             {
                 if (!int.TryParse(hourBox.Text, out int hours) || hours < 0) hours = 0;

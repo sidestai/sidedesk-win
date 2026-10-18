@@ -78,6 +78,7 @@ public static class RuntimeConfig
     {
         ["ws.port"] = WebSocketPortDefault,
         ["mcp.port"] = McpPortDefault,
+        ["bus.port"] = BusPortDefault,
     };
 
     /// <summary>写默认模板（exe 旁无文件时启动调用；已存在不覆盖——用户改动优先）</summary>
@@ -101,6 +102,8 @@ public static class RuntimeConfig
     // 代码默认值（原各服务硬编码，迁入后服务不再持有常量）
     public const int WebSocketPortDefault = 19191;
     public const int McpPortDefault = 19192;
+    /// <summary>命令总线 HTTP 端点默认端口（ADR-0031 P3，#399）。</summary>
+    public const int BusPortDefault = 19193;
 
     private static string EnvName(string key) => "SIDESK_" + key.ToUpperInvariant().Replace('.', '_');
 }

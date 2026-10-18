@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // App.xaml.cs — 启动装配 / 主题切换 / 全局热键 / 托盘 / 多语言初始化（~157KB 巨文件）
 // 导航地图：docs/file-map.md ｜ 约定：新增功能拆 partial（App.<功能域>.cs），勿回填本文件
 // ============================================================================
@@ -136,16 +136,18 @@ namespace SideDesk
 
             // 测试模式（--test-mode）：数据目录隔离到 %TEMP%\SideDesk-test + 跳过 GUI/钩子/自启/更新等副作用（ADR-0004）。
             // 必须在 Settings.Load / 日志初始化 / 任何服务拿路径之前完成 DirOverride 布置。
+            // --test-dir=<path> 显式指定数据目录（#707 多会话 E2E 各自隔离，TestKit 每会话 GUID 目录）；
+            // 缺省维持固定目录，向后兼容既有测试与手工验证。
             bool testWithBars = false;
             if (e.Args.Contains("--test-mode", StringComparer.OrdinalIgnoreCase))
             {
                 Framework.RuntimeMode.IsTestMode = true;
                 testWithBars = e.Args.Contains("--test-with-bars", StringComparer.OrdinalIgnoreCase); // 窗口级 E2E：恢复 AppBar 注册/Z 序（fixes #35），其余守卫保持
-                string testDir = Path.Combine(Path.GetTempPath(), "SideDesk-test");
-                try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性
+                string testDir = ParseTestDirArg(e.Args) ?? Path.Combine(Path.GetTempPath(), "SideDesk-test");
+                try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性（显式 --test-dir 时清的是本会话自己的目录）
                 Services.LocalDbService.DirOverride = testDir;
                 Settings.DirOverride = testDir;
-                SideDesk.Windows.ProgramCategoryManager.DirOverride = testDir; // 全限定：避免与 Application.Windows 属性撞名
+                SideDesk.Services.ProgramCategoryManager.DirOverride = testDir; // 全限定：避免与 Application.Windows 属性撞名
                 Framework.RuntimeLog.DirOverride = Path.Combine(testDir, "Logs");
                 Framework.RuntimeConfig.DirOverride = testDir; // 同上：否则模板会写进测试所运行的真实 bin 目录（副作用泄漏）
             }
@@ -158,12 +160,17 @@ namespace SideDesk
             // 启动耗时度量：从 OnStartup 入口到首个侧栏窗口 ApplyLayout 完成
             var bootWatch = System.Diagnostics.Stopwatch.StartNew();
 
-            // 清理残留 AppBar：杀掉其他 SideDesk 进程（test-mode 跳过——可能误杀真实实例）
+            // 清理残留 AppBar：回收其他 SideDesk 实例（test-mode 跳过——可能误杀真实实例）。
+            // 渲染恢复自重启链经 --render-recovery-pid 传入旧实例 PID，先等其自行退出再判残留（#532）
             if (!Framework.RuntimeMode.IsTestMode)
-                CleanupStaleAppBar();
+                StaleInstanceReclaimer.Reclaim(StaleInstanceReclaimer.ParseRenderRecoveryPid(e.Args), () => ResetWorkArea());
 
-            // 加载上次保存的设置
+            // 加载上次保存的设置与程序注册表（#334：均前移至服务首次构造之前，确保构造注入拿到完整实例）
             AppSettings = Settings.Load();
+            ProgramRegistry = ProgramRegistryManager.Load();
+            // 登记到组合根（#334 + #618）：Service/ViewModel 构造注入取用，替代 App 壳静态定位；与集成测试宿主
+            // 同走 AppBootstrap.RegisterRuntimeInstances 这一单一出处——组合根新增运行时登记时测试宿主不再静默脱队
+            Composition.AppBootstrap.RegisterRuntimeInstances(AppSettings, ProgramRegistry);
 
             // 运行时日志：应用级别配置（Settings.LogLevel，环境变量 SIDESK_LOG_LEVEL 优先）
             Framework.RuntimeLog.ApplyConfig(AppSettings.LogLevel);
@@ -221,9 +228,6 @@ namespace SideDesk
             // 拉取云端登记的变量集（个人 + 已加入团队）并入聚合计算；未登录/后端不可达时静默跳过（test-mode 跳过——不发网络请求）
             if (!Framework.RuntimeMode.IsTestMode)
                 _ = Composition.AppContainer.Resolve<Services.VariableSetService>().PullRemoteAsync();
-
-            // 加载程序注册表
-            ProgramRegistry = ProgramRegistryManager.Load();
 
             // 加载外部插件
             try
@@ -351,7 +355,14 @@ namespace SideDesk
             try
             {
                 if (AppSettings.EnableHttpServer)
-                    Composition.AppContainer.Resolve<Services.HttpServerService>().Start(AppSettings.HttpServerPort);
+                {
+                    // SIDESK_HTTP_PORT 环境变量优先于 Settings（#707 多会话 E2E 端口隔离 / 运维端口冲突自救；
+                    // 与 RuntimeConfig 的 SIDESK_* 同族语义，但 HTTP 端口归属 Settings 有 UI，故只在显式覆盖时让位）
+                    int httpPort = AppSettings.HttpServerPort;
+                    if (int.TryParse(Environment.GetEnvironmentVariable("SIDESK_HTTP_PORT"), out var envPort) && envPort > 0)
+                        httpPort = envPort;
+                    Composition.AppContainer.Resolve<Services.HttpServerService>().Start(httpPort);
+                }
             }
             catch (Exception ex)
             {
@@ -385,7 +396,7 @@ namespace SideDesk
             try
             {
                 if (!AppSettings.EnableTitleLock && !AppSettings.TitleLockUserOptOut && !Framework.RuntimeMode.IsTestMode
-                    && SideDesk.Windows.TitleLockRuleManager.GetAll()?.Count > 0)
+                    && SideDesk.Services.TitleLockRuleManager.GetAll()?.Count > 0)
                 {
                     AppSettings.EnableTitleLock = true;
                     AppSettings.Save();
@@ -463,6 +474,26 @@ namespace SideDesk
                     _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => Environment.Exit(0));
                 }, TaskScheduler.Default);
             }
+        }
+
+        /// <summary>
+        /// 解析 --test-dir 指定的数据目录（#707 多会话 E2E 隔离）：支持 `--test-dir=&lt;path&gt;`（单参）
+        /// 与 `--test-dir &lt;path&gt;`（空格双参，--test-timeout 同款）两种形式；未指定返回 null。
+        /// </summary>
+        private static string? ParseTestDirArg(string[] args)
+        {
+            const string prefix = "--test-dir=";
+            foreach (var a in args)
+            {
+                if (a.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    var v = a[prefix.Length..].Trim('"');
+                    return string.IsNullOrWhiteSpace(v) ? null : v;
+                }
+            }
+            var value = args.SkipWhile(a => !string.Equals(a, "--test-dir", StringComparison.OrdinalIgnoreCase))
+                .Skip(1).FirstOrDefault();
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim('"');
         }
 
         /// <summary>静默下载完成后触发：在主窗口通知条提示新版本就绪，点击打开设置→关于页手动应用重启</summary>
@@ -1092,7 +1123,7 @@ namespace SideDesk
         {
             var openHandles = new List<IntPtr>();
             var seen = new HashSet<IntPtr>();
-            foreach (var grp in QuickGroupManager.GetAll())
+            foreach (var grp in Composition.AppContainer.Resolve<QuickGroupService>().GetAll())
             {
                 if (grp?.Items == null) continue;
                 foreach (var it in grp.Items)
@@ -1514,14 +1545,14 @@ namespace SideDesk
 
                 // 5) 团队云盘源（仅存本机，服务端无副本，直接删）
                 int driveRemoved = 0;
-                foreach (var s in S3SourceManager.GetAll().Where(x => x.CorpId == corpId).ToList())
+                foreach (var s in Composition.AppContainer.Resolve<S3SourceService>().GetAll().Where(x => x.CorpId == corpId).ToList())
                 {
-                    S3SourceManager.Delete(s.Id);
+                    Composition.AppContainer.Resolve<S3SourceService>().Delete(s.Id);
                     driveRemoved++;
                 }
-                foreach (var s in WebDavSourceManager.GetAll().Where(x => x.CorpId == corpId).ToList())
+                foreach (var s in Composition.AppContainer.Resolve<WebDavSourceService>().GetAll().Where(x => x.CorpId == corpId).ToList())
                 {
-                    WebDavSourceManager.Delete(s.Id);
+                    Composition.AppContainer.Resolve<WebDavSourceService>().Delete(s.Id);
                     driveRemoved++;
                 }
 
@@ -2062,41 +2093,6 @@ namespace SideDesk
             {
                 window.UnregisterAppBar();
                 window.Close();
-            }
-        }
-
-        /// <summary>
-        /// 清理崩溃残留的 AppBar 区域：终止其他同名进程 + 重置工作区
-        /// </summary>
-        private static void CleanupStaleAppBar()
-        {
-            try
-            {
-                var currentPid = System.Diagnostics.Process.GetCurrentProcess().Id;
-                var staleProcesses = System.Diagnostics.Process.GetProcessesByName("SideDesk")
-                    .Where(p => p.Id != currentPid)
-                    .ToList();
-
-                if (staleProcesses.Count > 0)
-                {
-                    Framework.RuntimeLog.Debug($"[AppBar] found {staleProcesses.Count} stale SideDesk processes, cleaning up...");
-                    foreach (var p in staleProcesses)
-                    {
-                        try { p.Kill(); p.WaitForExit(3000); }
-                        catch { }
-                        finally { p.Dispose(); }
-                    }
-
-                    // 等待系统释放 AppBar 区域
-                    System.Threading.Thread.Sleep(500);
-
-                    // 重置所有显示器的工作区为完整区域
-                    ResetWorkArea();
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[AppBar] failed to clean stale processes: {ex.Message}");
             }
         }
 
@@ -2824,21 +2820,7 @@ namespace SideDesk
         /// <param name="afterOpen">窗口显示后执行的回调（如导航到指定页面）</param>
         public void OpenSettings(Action<SettingsWindow>? afterOpen = null)
         {
-            foreach (Window w in Windows)
-            {
-                if (w is SettingsWindow existing)
-                {
-                    existing.Show();
-                    existing.Activate();
-                    afterOpen?.Invoke(existing);
-                    return;
-                }
-            }
-
-            var settings = new SettingsWindow();
-            settings.Show();
-            settings.Activate();
-            afterOpen?.Invoke(settings);
+            SettingsWindow.Open(afterOpen: afterOpen);   // 全进程单例（#467）：去重收敛到 SettingsWindow.Open
         }
 
         #region 系统托盘图标

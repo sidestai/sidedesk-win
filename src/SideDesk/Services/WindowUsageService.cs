@@ -1,5 +1,4 @@
 using System;
-using SideDesk.Windows;
 
 namespace SideDesk.Services
 {

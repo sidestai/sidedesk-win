@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SideDesk.Models;
 using SideDesk.ViewModels;
 using Xunit;
+using SideDesk.Services;
 
 namespace SideDesk.Tests;
 
@@ -36,6 +37,7 @@ public class DataTemplateEditorViewModelTests
         public bool DataConnectionModeChosen { get; set; }
         public int CdpDebugPort { get; set; } = 9222;
         public string HiddenBrowserMode { get; set; } = "headless";
+        public bool EnableAutoLaunchHiddenBrowser { get; set; } = true;
         public void Save() { }
         public bool ExtensionInstalled => false;
         public string? ExtensionVersion => null;

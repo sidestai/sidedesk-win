@@ -61,7 +61,7 @@ $rxCall = [regex]'\w*[Rr]esource\w*\s*\('
 $rxPascalStr = [regex]'"([A-Z][A-Za-z0-9]*)"'   # 资源键一律 PascalCase 无空格，借此区别于普通文案
 $refs = @{}
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
-    if ($f.FullName -match '\\(bin|obj)\\') { continue }
+    if ($f.FullName -match '[\\/](bin|obj)[\\/]') { continue }
     $text = Read-Utf8 $f.FullName
     foreach ($line in ($text -split "`n")) {
         if ($line.TrimStart().StartsWith('//')) { continue }   # 注释里的示例不算引用
@@ -83,7 +83,7 @@ Write-Host '[3/4] C# 构造文本元素的前景色（WARN 级）...'
 $rxCtor = [regex]'new\s+(?:Emoji\.Wpf\.|System\.Windows\.Controls\.)?TextBlock\s*[\{\r]'
 $warnCount = 0
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
-    if ($f.FullName -match '\\(bin|obj)\\') { continue }
+    if ($f.FullName -match '[\\/](bin|obj)[\\/]') { continue }
     $lines = (Read-Utf8 $f.FullName) -split "`n"
     for ($i = 0; $i -lt $lines.Count; $i++) {
         if (-not $rxCtor.IsMatch($lines[$i])) { continue }
@@ -148,9 +148,16 @@ $emojiExempt = @(
     # 与 EmojiTextBox 的调色板同性质
     'src/SideDesk/Services/ClipboardService.cs',
     # 数据轮询：emoji 出现在 RuntimeLog.Debug($"[DataPolling] ✓/✗/🧹 …") 的**日志行**里，不是界面图标
+    # （#333 按职责拆 partial 后主文件与各分文件同此豁免）
     'src/SideDesk/Services/DataPollingService.cs',
+    'src/SideDesk/Services/DataPollingService.Extension.cs',
+    'src/SideDesk/Services/DataPollingService.Api.cs',
+    'src/SideDesk/Services/DataPollingService.Browser.cs',
+    'src/SideDesk/Services/DataPollingService.AppMode.cs',
     # 云空间：CloudSpace.Icon 是**持久化字段**（内置「元桌云盘」默认 ☁️，用户可改），含编辑 VM 的默认值
     'src/SideDesk/Models/CloudSpace.cs',
+    # 云空间服务（#339 迁出）：GetBuiltinSpaces 内置预设 Icon = "☁️" 是落盘字段默认值，非界面图标
+    'src/SideDesk/Services/CloudSpaceService.cs',
     'src/SideDesk/ViewModels/CloudSpaceEditorViewModels.cs',
     # 数字员工：DigitalEmployee.Emoji 是**种子数据字段**（呈现在员工卡上）
     'src/SideDesk/Models/DigitalEmployee.cs',
@@ -168,7 +175,7 @@ $emojiExempt = @(
 )
 $emojiCounts = [ordered]@{}
 foreach ($f in (Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs')) {
-    if ($f.FullName -match '\\(bin|obj)\\') { continue }
+    if ($f.FullName -match '[\\/](bin|obj)[\\/]') { continue }
     if ($emojiExempt -contains (Rel $f.FullName)) { continue }
     $c = Get-EmojiCount (Read-Utf8 $f.FullName)
     if ($c -gt 0) { $emojiCounts[(Rel $f.FullName)] = $c }

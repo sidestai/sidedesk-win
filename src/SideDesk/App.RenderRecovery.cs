@@ -36,51 +36,59 @@ public partial class App
         }
 
         /// <summary>
-        /// 渲染线程死亡后的进程级恢复：重启自身还原侧栏。带重启环回保护——
-        /// 60s 内连续重启超过 3 次即判定为驱动持续重置 / 死循环，放弃重启只留证据，避免刷屏与反复拉起。
+        /// 渲染线程死亡后的进程级恢复：重启自身还原侧栏。带重启环回保护（双层窗口，口径见 RenderRecoveryPolicy）——
+        /// 突发窗口内 60s 连打满 3 次、或绝对窗口内 600s 累计满 6 次，即判定为驱动持续重置 / 死循环，
+        /// 放弃重启只留证据，避免刷屏与反复拉起。
         /// </summary>
         private void RestartForRenderRecovery()
         {
             if (_renderRecoveryInitiated) return; // 只恢复一次
             _renderRecoveryInitiated = true;
 
-            // 环回保护：跨进程用标记文件统计近 60s 内的重启次数（重启后进程内状态会丢失）。
+            // 环回保护：跨进程用标记文件统计重启次数（重启后进程内状态会丢失）——突发窗口 + 绝对窗口双层，
+            // 判定口径统一由 RenderRecoveryPolicy 给出（#532）。
             // 放在 SideDesk 目录而非 Logs：ClearDebugLogsOnStartup 每次启动会清空 Logs 下非豁免文件，
             // 标记若在其中会被新进程启动即删掉，导致计数永远归零、环回保护失效。
             string markerPath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideDesk", "render-recovery.marker");
             long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            int recentCount = 0;
+
+            string? markerContent = null;
             try
             {
-                if (File.Exists(markerPath))
-                {
-                    var parts = File.ReadAllText(markerPath).Split('|');
-                    if (parts.Length == 2 && long.TryParse(parts[0], out long lastUnix) && int.TryParse(parts[1], out int cnt))
-                        recentCount = (nowUnix - lastUnix <= 60) ? cnt : 0;
-                }
+                if (File.Exists(markerPath)) markerContent = File.ReadAllText(markerPath);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"Render marker read failed: {ex.Message}");
+            }
 
-            if (recentCount >= 3)
+            // 判定收敛口径统一由 RenderRecoveryPolicy 给出（突发窗口 + 绝对窗口双层，见 #532）
+            var decision = RenderRecoveryPolicy.Decide(markerContent, nowUnix);
+            if (!decision.AllowRestart)
             {
                 Framework.RuntimeLog.Error("Render",
-                    $"render thread failure repeated {recentCount + 1} times within 60s, suppressing auto-restart to avoid loop (check GPU driver / display transition)");
+                    $"render thread failure repeated (burst={decision.Next.BurstCount}/{RenderRecoveryPolicy.MaxRestartsPerBurst} in {RenderRecoveryPolicy.BurstWindowSeconds}s, " +
+                    $"window={decision.Next.WindowCount}/{RenderRecoveryPolicy.MaxRestartsPerWindow} in {RenderRecoveryPolicy.AbsoluteWindowSeconds}s), " +
+                    "suppressing auto-restart to avoid loop (check GPU driver / display transition)");
                 return;
             }
 
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(markerPath)!);
-                File.WriteAllText(markerPath, $"{nowUnix}|{recentCount + 1}");
+                File.WriteAllText(markerPath, RenderRecoveryPolicy.Serialize(decision.Next));
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"Render marker write failed: {ex.Message}");
+            }
 
             Framework.RuntimeLog.Warn("Render",
                 "render thread failure (UCEERR_RENDERTHREADFAILURE) — WPF render thread unrecoverable in-process; restarting to restore sidebar");
 
             // 先注销 AppBar + 恢复工作区（渲染线程已死，勿触碰 WPF 窗口对象，仅走 Win32 注销），
-            // 避免退出后工作区残留 band；新进程启动时的 CleanupStaleAppBar 再兜底一次。
+            // 避免退出后工作区残留 band；新进程启动时的 StaleInstanceReclaimer 再兜底一次。
             try
             {
                 Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
@@ -91,17 +99,25 @@ public partial class App
             }
             catch { }
 
-            // 拉起新实例，随后硬退出本进程（Environment.Exit 不走 OnExit 的 WPF 关停链路，渲染线程已死无法优雅关闭）
+            // 拉起新实例，随后硬退出本进程（Environment.Exit 不走 OnExit 的 WPF 关停链路，渲染线程已死无法优雅关闭）。
+            // 命令行带上本进程 PID 作为握手凭据：新实例的启动期回收据此识别「自重启的上游」，
+            // 改为等其自行退出而非立即 Kill——渲染线程已死时 Environment.Exit 可能长时间阻塞，
+            // 抢在其前面 Kill 会让本进程退出码变成 TerminateProcess(-1)=0xffffffff（#532）。
             try
             {
                 var exe = Environment.ProcessPath;
-                if (!string.IsNullOrEmpty(exe))
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
-                else
+                if (string.IsNullOrEmpty(exe))
                 {
                     Framework.RuntimeLog.Error("Render", "cannot resolve exe path, abort render-recovery restart");
                     return;
                 }
+
+                var psi = new System.Diagnostics.ProcessStartInfo(exe)
+                {
+                    UseShellExecute = true,
+                    Arguments = $"--render-recovery-pid={Environment.ProcessId}",
+                };
+                System.Diagnostics.Process.Start(psi);
             }
             catch (Exception ex)
             {

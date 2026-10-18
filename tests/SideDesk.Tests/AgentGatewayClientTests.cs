@@ -7,9 +7,11 @@ namespace SideDesk.Tests;
 /// AgentGatewayClient 单测（#65）：本地前缀检查语义（与边车 TASK_PREFIXES 对齐）。
 /// 下发/SSE 走真机冒烟（边车 + 真实 claude），不在单测拉起子进程。
 /// </summary>
-[Collection("AiConfigSeam")]   // 与 TavernAiPluginE2ETests 串行：共享 AIConfigManager 内存态，避免并行改写选中模型导致偶发（fixes #215）
+[Collection("AiConfigSeam")]   // 与 TavernAiPluginE2ETests 串行：共享 AppContainer 内的 AIConfigService 实例，避免并行改写选中模型导致偶发（fixes #215）
 public class AgentGatewayClientTests
 {
+    // 测试宿主没有 App.OnStartup 的装配：BuildDispatchPayload 内部经 AppContainer.Resolve 取 AIConfigService，需先登记
+    static AgentGatewayClientTests() => SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.AIConfigService());
     [Theory]
     [InlineData("任务 修复登录bug", true)]
     [InlineData("任务：写个脚本", true)]
@@ -70,7 +72,7 @@ public class AgentGatewayClientTests
         {
             // 不硬编码 "deepseek"——本机选中的模型可能是自定义模型（#301），
             // 按 SelectedModelId 动态取期望值，验证行为而非特定配置
-            var expectedProvider = SideDesk.Models.AIConfigManager.GetConfig().SelectedModelId ?? "deepseek";
+            var expectedProvider = SideDesk.Composition.AppContainer.Resolve<SideDesk.Services.AIConfigService>().GetConfig().SelectedModelId ?? "deepseek";
             Assert.Equal(expectedProvider, chat["provider"]);
             Assert.StartsWith("sk-", (string)chat["apiKey"]!);
         }
@@ -118,4 +120,116 @@ public class AgentGatewayClientTests
         var (completed, _) = AgentGatewayClient.ClassifyOutcome(new AgentGatewayClient.AgentEvent("mystery", null, null, 0));
         Assert.False(completed);
     }
+
+    #region 会话事件解析（#363 /sessions）
+
+    [Theory]
+
+    [InlineData("{\"kind\":\"text_delta\",\"arg\":\"你好\"}", "text_delta", "你好")]
+
+    [InlineData("{\"kind\":\"tool_call\",\"arg\":\"Bash, Read\"}", "tool_call", "Bash, Read")]
+
+    [InlineData("{\"kind\":\"session_init\",\"arg\":\"sess-1\"}", "session_init", "sess-1")]
+
+    [InlineData("{\"kind\":\"failed\",\"arg\":\"boom\"}", "failed", "boom")]
+
+    public void 会话事件解析_kind与arg(string payload, string kind, string arg)
+
+    {
+
+        var ev = AgentGatewayClient.ParseSessionEventLine("data: " + payload);
+
+        Assert.NotNull(ev);
+
+        Assert.Equal(kind, ev.Kind);
+
+        Assert.Equal(arg, ev.Arg);
+
+    }
+
+
+
+    [Fact]
+
+    public void 会话事件解析_done带耗时与轮数()
+
+    {
+
+        var ev = AgentGatewayClient.ParseSessionEventLine("data: {\"kind\":\"done\",\"seconds\":2.5,\"turns\":3}");
+
+        Assert.NotNull(ev);
+
+        Assert.Equal(2.5, ev.Seconds);
+
+        Assert.Equal(3, ev.Turns);
+
+    }
+
+    [Fact]
+
+    public void 会话事件解析_permission_request带选项与requestId()
+
+    {
+
+        var payload = "{\"kind\":\"permission_request\",\"arg\":\"bash\",\"requestId\":\"perm-1\",\"options\":[{\"optionId\":\"allow-once\",\"kind\":\"allow_once\",\"name\":\"Allow once\"},{\"optionId\":\"allow-session\",\"kind\":\"allow_session\",\"name\":\"Allow session\"}]}";
+
+        var ev = AgentGatewayClient.ParseSessionEventLine("data: " + payload);
+
+        Assert.NotNull(ev);
+
+        Assert.Equal("permission_request", ev.Kind);
+
+        Assert.Equal("bash", ev.Arg);
+
+        Assert.Equal("perm-1", ev.RequestId);
+
+        Assert.NotNull(ev.Options);
+
+        Assert.Equal(2, ev.Options!.Count);
+
+        Assert.Equal("allow-once", ev.Options[0].OptionId);
+
+        Assert.Equal("Allow once", ev.Options[0].Name);
+
+    }
+
+    [Fact]
+
+    public void 会话事件解析_permission_request无选项时Options为null()
+
+    {
+
+        var ev = AgentGatewayClient.ParseSessionEventLine("data: {\"kind\":\"permission_request\",\"arg\":\"tool\",\"requestId\":\"r1\"}");
+
+        Assert.NotNull(ev);
+
+        Assert.Null(ev.Options);
+
+        Assert.Equal("r1", ev.RequestId);
+
+    }
+
+
+
+    [Theory]
+
+    [InlineData("data: {\"kind\":\"mystery\"}")]   // 未知 kind 不落白名单
+
+    [InlineData("data: not-json")]                    // 坏 JSON
+
+    [InlineData(": comment")]                         // SSE 注释行
+
+    [InlineData("")]                                  // 空行
+
+    [InlineData("event: message")]                    // 非 data 行
+
+    public void 会话事件解析_非事件行返回null(string line)
+
+    {
+
+        Assert.Null(AgentGatewayClient.ParseSessionEventLine(line));
+
+    }
+
+    #endregion
 }

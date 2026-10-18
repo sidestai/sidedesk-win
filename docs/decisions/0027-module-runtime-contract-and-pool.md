@@ -73,7 +73,7 @@ public interface IModuleRuntime : IDisposable
 
 判据的分工因此变得可读：**池只认 spec，对后端一无所知** —— 换后端不改池、不改调用方。
 
-> ⚠️ `SeedGrantFamilies` 的判据是 **null 与否，不是空不空**。`dsh` 声明的能力族本来就是空集
+> ⚠️ `SeedGrantFamilies` 的判据是 **null 与否，不是空不空**。官方随包模块可能声明空能力族
 > （不消费任何宿主能力），用"非空才种子"会把它漏掉 —— 而漏掉的后果是它运行时恒拒（fail-closed）。
 
 ### 2.4 `ModuleRuntimePool`：唯一在飞记账处
@@ -91,9 +91,9 @@ ADR-0019 §5「同判据两实现」）、失败投影订阅，全部在 `Wire` 
 
 ### 2.5 接线：真实消费者
 
-`DshModuleService` 与 `PomodoroModuleService` 从 `new ModuleSidecarHost(...)` 改为
+`PomodoroModuleService` 从 `new ModuleSidecarHost(...)` 改为
 `pool.Acquire<ModuleSidecarHost>(spec)`，`Dispose`/`ShutdownKeepSnapshot` 改为 `Release`。
-**这是本 ADR 与 ADR-0026 的关键区别**：沙箱层不再是零消费者 —— 统一契约由两个在产的随包模块
+**这是本 ADR 与 ADR-0026 的关键区别**：沙箱层不再是零消费者 —— 统一契约由在产的随包模块
 日常行走，而不是被测试单独喂养。
 
 `AppBootstrap`（ADR-0025 的唯一装配处）登记池；消费方经 `ModuleRuntimePool.Current`

@@ -36,7 +36,7 @@ public class ToolsSettingsViewModelTests
 
         public (bool Enabled, bool Running, int Port) Status { get; set; }
 
-        public (string Level, bool KeyboardLog) Diag { get; set; } = ("Info", false);
+        public (string Level, bool KeyboardLog, bool HttpLog) Diag { get; set; } = ("Info", false, true);
 
         public string EffectiveLevel { get; set; } = "Info";
 
@@ -51,6 +51,8 @@ public class ToolsSettingsViewModelTests
         public List<string> AppliedLevels { get; } = new();
 
         public List<bool> KeyboardLogWrites { get; } = new();
+
+        public List<bool> HttpLogWrites { get; } = new();
 
         public bool TitleLockEnabled
         {
@@ -90,7 +92,7 @@ public class ToolsSettingsViewModelTests
 
         public (bool Enabled, bool Running, int Port) HttpServerStatus => Status;
 
-        public (string Level, bool KeyboardLog) Diagnostics => Diag;
+        public (string Level, bool KeyboardLog, bool HttpLog) Diagnostics => Diag;
 
         public string ApplyLogLevel(string level)
         {
@@ -99,6 +101,8 @@ public class ToolsSettingsViewModelTests
         }
 
         public void SetKeyboardLog(bool enabled) => KeyboardLogWrites.Add(enabled);
+
+        public void SetHttpLog(bool enabled) => HttpLogWrites.Add(enabled);
 
         public void OpenLogFolder()
         {
@@ -135,7 +139,7 @@ public class ToolsSettingsViewModelTests
             Usage = true,
             AutoStart = true,
             Status = (true, true, 8080),
-            Diag = ("Warn", true),
+            Diag = ("Warn", true, false),
         };
 
         var vm = new ToolsSettingsViewModel(seam);
@@ -148,12 +152,14 @@ public class ToolsSettingsViewModelTests
         Assert.True(vm.AutoStartEnabled);
         Assert.Equal("Warn", vm.LogLevel);
         Assert.True(vm.KeyboardLogEnabled);
+        Assert.False(vm.HttpLogEnabled);
         Assert.Equal(Lang.TF("settings.httpServerRunning", 8080), vm.HttpStatusText);
 
         // 加载过程不应触发任何落盘（等价于整改前的 _isLoading 抑制）
         Assert.Empty(seam.Calls);
         Assert.Empty(seam.AppliedLevels);
         Assert.Empty(seam.KeyboardLogWrites);
+        Assert.Empty(seam.HttpLogWrites);
     }
 
     [Fact]
@@ -243,7 +249,7 @@ public class ToolsSettingsViewModelTests
     [Fact]
     public void 日志级别_未知值回落Info()
     {
-        var seam = new SpySeam { Diag = ("Verbose", false) };
+        var seam = new SpySeam { Diag = ("Verbose", false, true) };
         var vm = new ToolsSettingsViewModel(seam);
 
         Assert.Equal("Info", vm.LogLevel);
@@ -319,5 +325,58 @@ public class ToolsSettingsViewModelTests
         Assert.False(vm.TitleLockEnabled);
         Assert.Equal(Lang.T("common.stopped"), vm.HttpStatusText);
         Assert.Empty(seam.Calls);
+    }
+
+    // ---------- 第三方模块区（#708；独立段 VM，接缝单独替身） ----------
+
+    private sealed class ModuleToolsSpySeam : SideDesk.ViewModels.IModuleToolsSeam
+    {
+        public List<SideDesk.ViewModels.ModuleToolRowViewModel> Rows { get; set; } = new();
+
+        public IReadOnlyList<SideDesk.ViewModels.ModuleToolRowViewModel> ScanMountable() => Rows;
+    }
+
+    [Fact]
+    public void 第三方模块区_只列声明了工具或悬浮形态的模块()
+    {
+        // 过源在接缝实现（ModuleToolsSeam.ScanMountable）：形态判定/目录扫描在那边，
+        // 段 VM 只管装配与可见性——这里钉住接缝契约（非 tool/overlay 不进列表）
+        var seam = new ModuleToolsSpySeam();
+        var section = new SideDesk.ViewModels.ModuleToolsSectionViewModel(seam);
+        Assert.Empty(section.Rows);                        // 无模块：空且整区隐藏
+        Assert.False(section.HasAny);
+
+        seam.Rows = new List<SideDesk.ViewModels.ModuleToolRowViewModel>
+        {
+            new(new SideDesk.Models.ModuleManifest { Id = "tool-and-overlay", Mounts = new List<string> { "tool", "overlay", "card" } }),
+        };
+
+        section.Load();
+
+        var row = Assert.Single(section.Rows);
+        Assert.Equal("tool-and-overlay", row.Manifest.Id);
+        Assert.True(row.HasTool);
+        Assert.True(row.HasOverlay);
+        Assert.True(section.HasAny);
+    }
+
+    [Fact]
+    public void 第三方模块区_开窗命令回调页面钩子并回传清单()
+    {
+        var seam = new ModuleToolsSpySeam
+        {
+            Rows = new List<SideDesk.ViewModels.ModuleToolRowViewModel>
+            {
+                new(new SideDesk.Models.ModuleManifest { Id = "t", Mounts = new List<string> { "tool" } }),
+            },
+        };
+        var section = new SideDesk.ViewModels.ModuleToolsSectionViewModel(seam);
+        SideDesk.Models.ModuleManifest? opened = null;
+        section.OpenModuleTool = m => opened = m;
+
+        section.OpenToolCommand.Execute(section.Rows[0]);
+
+        Assert.NotNull(opened);
+        Assert.Equal("t", opened!.Id);
     }
 }

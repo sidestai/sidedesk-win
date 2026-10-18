@@ -20,6 +20,7 @@
 - 一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（Release 下被编译剔除 = 线上静默）
 - 级别语义与 category 命名见 `docs/observability.md`；新代码用双参形态 `RuntimeLog.Info("category", "message")`
 - 空 `catch { }` 禁止新增；存量触碰某文件时顺手补 `catch (Exception ex) { RuntimeLog.Warn(...); }`
+  - **有门禁**：`tools/check-silent-catch.ps1`（棘轮只减不增）；确需静默的在 `catch` 行写 `// 静默: <理由>`（单行可加，对冻结巨类净增 0 行）
 - 用户可见报错走 UI（ThemedMessageBox），日志是诊断面不是报错面
 
 ## 修复纪律：修机制，不补症状
@@ -33,6 +34,10 @@
 ## 巨型文件策略
 
 App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.cs（~110KB）已按功能拆出 partial（如 `SettingsWindow.MyData.cs`）；像设置页这种「整页」级改动，则新建 `Views/XxxSettingsPage.xaml` + `ViewModels/XxxSettingsViewModel.cs`（[UI-2] #72）。**在这些类上新增功能时，新建 partial 文件**而不是写回主文件；partial 命名：`<类>.<功能域>.cs`。
+
+拆 partial **不解除** `check-ui-decoupling` 的**类聚合**棘轮（`classLines`）：按 partial 归并后的类行数同样只减不增。切分片能让「单文件冻结」好看，但类本身没变小——那叫切片，不叫拆分。
+
+行数与耦合是两道独立的棘轮（`classDomainFanout`，#385）：一个类横跨的**领域数**（清单见 `docs/domains.json`）同样只减不增——哪怕行数没涨，把别的领域的活引进来也会红。真正的拆分方向是「把该领域的活还给该领域」；动手前先按 `docs/domains.md` 的聚类审查法给成员分组，按组迁移，不要按文件行数切。
 
 ## 提交
 
@@ -49,7 +54,7 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 
 ## 分支
 
-- 主开发分支 `main`；大改动走特性分支（如 `restructure/ai-coding-layout`）
+- 主开发分支 `dev`；稳定后 dev→main 晋升发布；大改动走特性分支（如 `restructure/ai-coding-layout`）
 
 ## 语言规范（2026-09-20 立：#38 英文标题教训）
 
@@ -67,5 +72,46 @@ App.xaml.cs（~160KB）、SettingsWindow.xaml.cs（~330KB）、MainWindow.xaml.c
 **不强制中文**（技术标识符，英文是惯例）：分支名、代码标识符（类/方法/变量）、文件名、
 日志消息（RuntimeLog 输出，混合现状可接受——日志面向诊断不面向协作审查）。
 
-审计强制：audit-flywheel.ps1 B7 检测最近 issue/PR 标题非中文（含自动生成内容），
+审计强制：audit-flywheel.ps1 标题语言检查检测最近 issue/PR 标题非中文（含自动生成内容），
 发现即列入 [AUDIT] 报告。AI 协作者注意：默认输出常是英文，生成任何上述场景内容前自查。
+
+## AI 协作声明（2026-10-09 立）
+
+**每个 issue 的正文必须写明产出它的模型与 AI coding 工具**——纯人工编写的填「无」。统一格式（issue 模板已带此节，审计按字段名机械匹配）：
+
+    ## AI 协作声明
+
+    - 模型：
+    - AI 工具：
+
+| 字段 | 写什么 | 例 |
+|---|---|---|
+| 模型 | 产出/修改内容所用的大模型；多模型协作时写主要那个 | `Claude Fable 5.1`、`GPT-5`、`Qwen3-Coder` |
+| AI 工具 | 承载它的 coding agent / IDE 插件 | `Claude Code`、`Qoder`、`Cursor`、`Copilot`、`无（人工编写）` |
+
+**为什么**：issue 是缺口的归因入口。不写模型/工具，「这类漏是不是某个工具特有的」「换了模型之后这类漏少了没有」就永远问不出来——归因只能靠回忆，而回忆不可审计。
+
+**适用范围**：
+
+- 新建 issue；脚本/CI 自动创建的同样适用，写生成它的脚本与模型（如「模型：无（脚本生成）／AI 工具：audit-flywheel.ps1」）
+- 存量 issue 不追认；被再次编辑或关联新 PR 时顺手补上
+- 只约束 issue；PR 侧的产出信息由 commit 尾部的 `Co-Authored-By` trailer 承载。**例外**：PR 正文／评论里的「会话消耗声明」同样受本节约束，见下方子节
+
+**审计**：`tools/audit-flywheel.ps1` 的「AI 协作声明」检测规则生效日（2026-10-09）之后新建的 open issue，缺字段即 finding。
+
+### 会话消耗声明（2026-10-10 立，教训见 #621）
+
+定时任务与 AI 会话在 PR 正文／评论里声明「本会话消耗多少 token」时（`gitub-*` 类定时任务 skill 强制要求），**写的必须是真实消耗**，且按输入／输出拆开：
+
+| 口径 | 取法 |
+|---|---|
+| 输入缓存命中 | Σ `message.usage.cache_read_input_tokens` |
+| 输入未命中 | Σ `message.usage.input_tokens` + `message.usage.cache_creation_input_tokens` |
+| 输出 | Σ `message.usage.output_tokens` |
+
+- 数据源：本会话 transcript（`~/.claude/projects/<项目目录>/<sessionId>.jsonl`），逐条 assistant 消息的 `message.usage`，**按 `message.id` 去重**（同一次 API 响应会重复写多条）后累计。
+- **禁止**拿 `get_usage` 的「上下文占用」充当消耗——那是写作时刻的窗口填充量，与累计消耗差 1~2 个数量级（#621 实测：第五轮正文写 98,031，真实消耗 3,039,402）。窗口占用不是不能写，但要**标明是窗口占用**，与消耗分列，不得混称「token 消耗」。
+- 命中量级常远大于上下文窗口，属正常：每次请求都重发完整上下文，缓存命中部分按折扣计费但 token 数照计。这正是「消耗」与「窗口占用」的量纲差异。
+- 声明格式：`本会话 token 消耗：缓存命中输入 X／未命中输入 Y／输出 Z，合计 N（会话内 M 次请求）`
+
+**审计**：机器只能判**字段完整性**——PR 正文出现会话消耗声明时须同时含「缓存命中／未命中／输出」三类字段（`tools/audit-flywheel.ps1` 会话消耗声明检查）；数值真伪判不了（CI 里没有会话 transcript，判据不假装能判），如实写明。

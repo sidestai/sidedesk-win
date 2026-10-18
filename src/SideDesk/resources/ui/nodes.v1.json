@@ -236,6 +236,78 @@
       "bindable": {},
       "events": []
     },
+    "ConfirmBar": {
+      "summary": "内联确认条（宿主自绘）：一句话 + 确认/取消两个按钮，就地嵌在内容里。agent 界面里「要不要执行这条命令」这类问询是高频动作，而模态确认框在卡片的连续交互里太重。它只负责表态：两个按钮各派一个动作名，后续怎么变由数据源驱动",
+      "children": false,
+      "props": { "text": "textToken", "color": "colorToken", "border": "colorToken", "radius": "radiusToken", "margin": "thickness" },
+      "bindable": {},
+      "events": [ "confirm", "cancel" ]
+    },
+    "Image": {
+      "summary": "图片（宿主自绘）：**v1 只接本地文件路径**（{path} 给绝对路径），不接 URL——让卡片去取网络会把宿主变成任意远端的取图器（ADR-0028 出口白名单）。要远程图请让数据源先落盘再给路径。加载失败退化成弱化提示，不静默；decodeWidth 限宽解码防大图吃内存",
+      "children": false,
+      "props": { "file": "textToken", "height": "number", "decodeWidth": "number", "stretch": { "kind": "choice", "values": [ "Uniform", "UniformToFill", "Fill", "None" ] }, "margin": "thickness" },
+      "bindable": {},
+      "events": []
+    },
+    "Tree": {
+      "summary": "层级列表（宿主自绘）：集合每项自带 depth（0=根）与 label，按 depth 缩进渲染，点一行派 select 动作（带该行 label）。**v1 不做折叠**——折叠树要递归集合协议；现在用数据源展开子树 + Collapsible 包 Repeat 也能表达",
+      "children": false,
+      "props": { "margin": "thickness" },
+      "bindable": {},
+      "events": [ "select" ],
+      "requires": { "repeat": [ "source", "as" ] }
+    },
+    "Select": {
+      "summary": "下拉选择（宿主自绘）：选项来源与 Repeat 同款（repeat.source/as），每项按约定字段 label（显示）与 value（取值）来。选中变化派 change 动作并**带值**——宿主不用猜用户选了哪一项。selected 给当前值以便回显",
+      "children": false,
+      "props": { "selected": "textToken", "size": "sizeToken", "margin": "thickness" },
+      "bindable": {},
+      "events": [ "change" ],
+      "requires": { "repeat": [ "source", "as" ] }
+    },
+    "CodeBlock": {
+      "summary": "代码块（宿主自绘）：等宽 + 轻量高亮 + 一键复制。agent 的工具输出大半是代码/补丁/日志，Markdown 里的代码块只有等宽、没着色也没复制入口。language 是 choice 白名单——声明了不支持的取值由校验器先拒",
+      "children": false,
+      "props": { "text": "textToken", "language": { "kind": "choice", "values": ["text", "csharp", "javascript", "typescript", "python", "json", "bash"] } },
+      "bindable": {},
+      "events": []
+    },
+    "AnsiText": {
+      "summary": "ANSI 文本（宿主自绘）：把带 SGR 转义的终端输出渲染成着色文本。16 色**语义归并**到宿主令牌（红→status.danger、绿→status.success、其余→accent）——能看出哪儿红哪儿绿，不是像素级复刻终端主题",
+      "children": false,
+      "props": { "text": "textToken" },
+      "bindable": {},
+      "events": []
+    },
+    "Diff": {
+      "summary": "统一 diff（宿主自绘）：逐行着色——+ 行 status.success、- 行 status.danger、@@ 头 accent、上下文行弱化；+++/--- 是文件头不算增删",
+      "children": false,
+      "props": { "text": "textToken" },
+      "bindable": {},
+      "events": []
+    },
+    "TextBox": {
+      "summary": "文本输入（宿主自绘）：声明式此前的**唯一输入通道缺口**——用户打字终于表达得了。submit（回车）立即把值交给宿主；input（文本变化）**300ms 防抖**（跨进程模块通道经不起逐键往返）。值经元素 Tag 与带值动作两条通道交给宿主（动作名本身不携带参数，ADR-0017 §1）。placeholder 在 v1 落到 ToolTip",
+      "children": false,
+      "props": { "text": "textToken", "placeholder": "textToken", "size": "sizeToken" },
+      "bindable": {},
+      "events": [ "submit", "input" ]
+    },
+    "Markdown": {
+      "summary": "Markdown 富文本（宿主自绘）：复用随包的原生渲染器（标题/列表/引用/表格/代码块/图片/数学）。DSH 那类 agent 界面的助手消息整篇是 Markdown —— 元桌缺的从来不是渲染器，是这个入口",
+      "children": false,
+      "props": { "text": "textToken" },
+      "bindable": {},
+      "events": []
+    },
+    "Collapsible": {
+      "summary": "可折叠容器（宿主自绘）：标题常显、内容默认收起，点标题展开 —— 工具调用过程、长列表分组这类「先给结论、详情按需展开」的区块用它。open 是**构建时**初值（与 if 同口径），之后展开/收起归控件自己管",
+      "children": true,
+      "props": { "label": "textToken", "open": "bool" },
+      "bindable": {},
+      "events": []
+    },
     "Section": {
       "summary": "带小标题的分组（如 CPU / 内存 / 网络 三块）。标题的颜色与字号由声明给出 —— 渲染器不替声明决定外观，否则同一份 YAML 在不同卡片上会长得不一样",
       "children": true,
@@ -244,13 +316,15 @@
       "events": []
     },
     "Repeat": {
-      "summary": "按数据源展开子节点。repeat.source 是数据源里的集合路径，repeat.as 是子作用域名（子节点用 {as.field} 引用该字段）。**字段值由数据源算好**（如活跃度该用哪个颜色语义名），YAML 不做运算。columns 给数字则按 N 列铺开（热力图/表头），否则纵向或横向线性排列。squareCells 配合 columns 做方形铺排（月度热力图）：列距始终平分全宽，格子内容是 min(列距, cellCap) 的正方形（cellCap 含子项 margin，0=不限）",
+      "summary": "按数据源展开子节点。repeat.source 是数据源里的集合路径，repeat.as 是子作用域名（子节点用 {as.field} 引用该字段）。**字段值由数据源算好**（如活跃度该用哪个颜色语义名），YAML 不做运算。columns 给数字则按 N 列铺开（热力图/表头），否则纵向或横向线性排列。squareCells 配合 columns 做方形铺排（月度热力图）：列距始终平分全宽，格子内容是 min(列距, cellCap) 的正方形（cellCap 含子项 margin，0=不限）。virtualize 把容器换成**布局虚拟化**（只实现视口内的项，需同时给 height 有界高度；与 columns/squareCells 互斥）——省的是布局不是构造，元素树仍全部建好",
       "children": true,
       "props": {
         "spacing": "number",
         "columns": "columnSpec",
         "squareCells": "bool",
         "cellCap": "number",
+        "virtualize": "bool",
+        "height": "number",
         "orientation": { "kind": "choice", "values": ["vertical", "horizontal"] },
         "align": "align",
         "margin": "thickness"

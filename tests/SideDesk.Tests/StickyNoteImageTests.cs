@@ -19,10 +19,10 @@ public class StickyNoteImageTests
     public void SaveImage_落盘并返回同源Markdown引用_同内容去重_删除回收孤儿()
     {
         var noteId = Guid.NewGuid().ToString("N");
-        var dir = Path.Combine(StickyNoteImageService.NoteImagesRoot, noteId);
+        var dir = Path.Combine(NoteImageService.GetImagesRoot(NoteImageKind.StickyNote), noteId);
         try
         {
-            var md = StickyNoteImageService.SaveImage(noteId, Png);
+            var md = NoteImageService.SaveImage(NoteImageKind.StickyNote, noteId, Png);
 
             // 返回同虚拟主机（sd-mdview.local）的引用——预览页据此喂图，CSP img-src 'self' 已放行
             Assert.StartsWith($"![](https://sd-mdview.local/note-images/{noteId}/", md);
@@ -34,14 +34,14 @@ public class StickyNoteImageTests
             Assert.True(File.Exists(file), "图片文件应落盘到 note-images/<noteId>/");
 
             // 同内容去重：再次保存返回相同引用且目录内仍只有一个文件
-            var md2 = StickyNoteImageService.SaveImage(noteId, Png);
+            var md2 = NoteImageService.SaveImage(NoteImageKind.StickyNote, noteId, Png);
             Assert.Equal(md, md2);
             Assert.Single(Directory.GetFiles(dir));
         }
         finally
         {
             // 删除回收（孤儿清理）
-            StickyNoteImageService.DeleteNoteImages(noteId);
+            NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId);
             Assert.False(Directory.Exists(dir), "便签删除后应回收全部图片目录");
         }
     }
@@ -50,7 +50,7 @@ public class StickyNoteImageTests
     public void DeleteNoteImages_无目录时不抛异常()
     {
         // 不存在的 noteId 调用应安全无操作（便签可能从未粘贴过图片）
-        var ex = Record.Exception(() => StickyNoteImageService.DeleteNoteImages(Guid.NewGuid().ToString("N")));
+        var ex = Record.Exception(() => NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, Guid.NewGuid().ToString("N")));
         Assert.Null(ex);
     }
 }

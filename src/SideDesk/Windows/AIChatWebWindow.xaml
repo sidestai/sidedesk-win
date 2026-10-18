@@ -22,7 +22,7 @@
             <!-- 自定义标题栏：彩色 emoji 标题 + 按住拖动 + 关闭按钮 -->
             <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <emoji:TextBlock Text="🤖 AI Chat"
-                                 FontSize="13" FontWeight="SemiBold"
+                                 FontSize="{DynamicResource FontSizeNormal}" FontWeight="SemiBold"
                                  Foreground="#E6E6F0"
                                  VerticalAlignment="Center"
                                  Margin="12,8,0,8"/>

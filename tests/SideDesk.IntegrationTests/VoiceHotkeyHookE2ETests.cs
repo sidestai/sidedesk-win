@@ -20,6 +20,7 @@ namespace SideDesk.IntegrationTests;
 /// <para>⚠️ 真桌面瞬时侵入（钩子全局 + 注入按键 ~1s），跑在用户活桌面时有极小干扰窗口。</para>
 /// </summary>
 [Trait("Category", "Integration")]
+[Trait("Resource", "Desktop")]
 public class VoiceHotkeyHookE2ETests : IDisposable
 {
     private static readonly AutoResetEvent _pumpReady = new(false);
@@ -63,7 +64,12 @@ public class VoiceHotkeyHookE2ETests : IDisposable
     }
 
     [Fact]
-    public void CtrlB注入_触发VoiceStart_且取证日志落盘()
+    // Linux/Wine 上跑不了：钩子本身是通的（取证：注入后回调确实收到 vk=162 与 vk=66
+    // 两个事件），卡在修饰键状态 —— Wine 在 VK_LCONTROL 按下那一刻报 ctrl=False
+    // （Windows 报 True），应用的热键状态机据此认为 Ctrl 没按下，VoiceStartRequested
+    // 始终不触发。
+    [Trait("Category", "RequiresWindows")]
+    public async Task CtrlB注入_触发VoiceStart_且取证日志落盘()
     {
         var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -79,6 +85,7 @@ public class VoiceHotkeyHookE2ETests : IDisposable
             SideDesk.Composition.AppContainer.Resolve<GlobalHotkeyService>().VoiceStartRequested += () => started.TrySetResult(true);
             SideDesk.Composition.AppContainer.Resolve<GlobalHotkeyService>().Start();
             _pumpReady.Set();
+            _pumpDispatcher = Dispatcher.CurrentDispatcher;
             Dispatcher.Run();
         });
         _pumpThread.SetApartmentState(ApartmentState.STA);
@@ -91,7 +98,8 @@ public class VoiceHotkeyHookE2ETests : IDisposable
         KeyboardInjector.SendCtrlB();
 
         // ---- 断言 1：VoiceStartRequested 在 5s 内触发（FireOnUI 无 App → 钩子线程直调）----
-        Assert.True(started.Task.Wait(5000),
+        var triggered = await Task.WhenAny(started.Task, Task.Delay(5000)) == started.Task;
+        Assert.True(triggered,
             "VoiceStartRequested 未触发；回调收到的按键: [" + string.Join(" | ", _seen) + "]");
 
         // ---- 断言 2：#151 取证日志落盘（前台进程名）----

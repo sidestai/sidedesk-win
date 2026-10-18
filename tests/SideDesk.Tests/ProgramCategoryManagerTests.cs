@@ -1,4 +1,4 @@
-using SideDesk.Windows;
+using SideDesk.Services;
 using Xunit;
 
 namespace SideDesk.Tests

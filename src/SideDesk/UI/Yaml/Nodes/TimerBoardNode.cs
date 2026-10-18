@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using SideDesk.Models;
 
 namespace SideDesk.UI.Yaml.Nodes;
@@ -56,6 +57,29 @@ public sealed class TimerBoardNode
         if (ts.TotalHours >= 1)
             return $"{ts.Hours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}";
         return $"{ts.Minutes:D2}:{ts.Seconds:D2}";
+    }
+
+    /// <summary>
+    /// 启动计时器显示刷新（#340 契约统一：NativeModePanel 与 QuickGroupWidgetBuilder 各有一份，这里唯一）。
+    /// 每 <paramref name="interval"/> 刷一次文本；计时停止自动停。可选 <paramref name="lifecycleOwner"/>
+    /// 在 Unloaded 时停止定时器，避免 DispatcherTimer 泄漏。
+    /// </summary>
+    public static DispatcherTimer StartTimerUpdate(TimerItem timer, TextBlock display, TimeSpan interval, FrameworkElement? lifecycleOwner = null)
+    {
+        var dispatcherTimer = new DispatcherTimer { Interval = interval };
+        dispatcherTimer.Tick += (s, e) =>
+        {
+            if (!timer.IsRunning || timer.StartTime == null)
+            {
+                dispatcherTimer.Stop();
+                return;
+            }
+            display.Text = FormatTimeSpan(timer.GetElapsed());
+        };
+        dispatcherTimer.Start();
+        if (lifecycleOwner != null)
+            lifecycleOwner.Unloaded += (s, e) => dispatcherTimer.Stop();
+        return dispatcherTimer;
     }
 
     /// <summary>开始/停止圆钮的两态外观（内容换图标、底色换语义色）—— 宿主在自己的点击处理器里调它</summary>

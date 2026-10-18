@@ -1,0 +1,127 @@
+﻿{
+  "_readme": "标签体系单一事实源（#582）。本文件登记本仓使用的**全部**标签（分组 / 名称 / 颜色 / 描述 / 来源），仓库实际状态由 tools/sync-labels.ps1 同步与对账：清单有仓库无、颜色或描述漂移、仓库有清单无，三种都算漂移（-Check exit 1）。改标签请改本文件再 -Apply，不要在 UI 上点——UI 上点出来的标签没有任何东西认它。颜色为 6 位十六进制、不带 #；描述 ≤ 100 字符。规范与用法见 docs/workflow.md「issue 模板与标签规范」节。",
+  "version": 1,
+  "groups": [
+    {
+      "id": "type",
+      "title": "类型：每个 issue 恰好一个，由 issue 模板自动带（issue-guard 缺则自动补）",
+      "labels": [
+        {
+          "name": "bug",
+          "color": "d73a4a",
+          "description": "缺陷：实际行为与预期不符",
+          "source": "模板「缺陷报告」（.github/ISSUE_TEMPLATE/bug.md）"
+        },
+        {
+          "name": "enhancement",
+          "color": "a2eeef",
+          "description": "功能需求：新增能力或改进体验",
+          "source": "模板「功能需求」（feature.md）"
+        },
+        {
+          "name": "refactor",
+          "color": "1D76DB",
+          "description": "重构：外部行为不变的结构改善",
+          "source": "模板「重构与结构改进」（refactor.md）"
+        },
+        {
+          "name": "documentation",
+          "color": "0075ca",
+          "description": "文档与规范缺口：文档过时/对象未登记/规则缺 CI 检查",
+          "source": "模板「文档与规范缺口」（doc-gap.md）"
+        }
+      ]
+    },
+    {
+      "id": "priority",
+      "title": "优先级：每个 issue 恰好一个，建时定（issue-guard 缺则留言提醒）",
+      "labels": [
+        {
+          "name": "P0",
+          "color": "B60205",
+          "description": "致命：阻断使用或丢数据，立即处理"
+        },
+        {
+          "name": "P1",
+          "color": "D93F0B",
+          "description": "重要：影响主流程，本批次必修"
+        },
+        {
+          "name": "P2",
+          "color": "FBCA04",
+          "description": "改进：值得做，可排期"
+        },
+        {
+          "name": "P3",
+          "color": "0E8A16",
+          "description": "低：锦上添花，空闲时做"
+        }
+      ]
+    },
+    {
+      "id": "state",
+      "title": "状态",
+      "labels": [
+        {
+          "name": "deferred",
+          "color": "5319E7",
+          "description": "显式延后：正文必须注明解锁条件"
+        },
+        {
+          "name": "needs-template",
+          "color": "F9D0C4",
+          "description": "正文未按任何模板填写（机器自动打，补齐后自动撤）",
+          "source": "issue-guard（tools/check-issue-template.ps1）"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "title": "来源：由自动化流程打的标签",
+      "labels": [
+        {
+          "name": "dependencies",
+          "color": "0366d6",
+          "description": "依赖升级 PR（Dependabot 与其替代流程专用）",
+          "source": ".github/dependabot.yml（labels 字段；2026-10-10 前该标签在仓库里根本不存在，依赖 PR 一个标签都没打上，本批补建。sync-labels.ps1 会交叉校验 dependabot.yml 引用的标签都登记在本文件）"
+        }
+      ]
+    },
+    {
+      "id": "github-default",
+      "title": "GitHub 默认标签：本仓流程不使用，保留占位（不要手动打；确有用途先改本文件再同步）",
+      "labels": [
+        {
+          "name": "duplicate",
+          "color": "cfd3d7",
+          "description": "重复：已有同内容的 issue/PR"
+        },
+        {
+          "name": "invalid",
+          "color": "e4e669",
+          "description": "不成立：描述不成立或不在本仓范围"
+        },
+        {
+          "name": "wontfix",
+          "color": "ffffff",
+          "description": "不修：确认按设计如此或不予处理"
+        },
+        {
+          "name": "question",
+          "color": "d876e3",
+          "description": "提问：需要进一步澄清（本仓问题跟踪走 issue 模板，不用本标签）"
+        },
+        {
+          "name": "good first issue",
+          "color": "7057ff",
+          "description": "新手友好（本仓不招募外部贡献者，保留占位）"
+        },
+        {
+          "name": "help wanted",
+          "color": "008672",
+          "description": "需要外部协助（本仓不招募外部贡献者，保留占位）"
+        }
+      ]
+    }
+  ]
+}

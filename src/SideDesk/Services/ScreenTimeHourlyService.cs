@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using SideDesk.Windows;
+using SideDesk.Models;
 
 namespace SideDesk.Services
 {

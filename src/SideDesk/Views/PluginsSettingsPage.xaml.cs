@@ -26,6 +26,7 @@ public partial class PluginsSettingsPage : UserControl
 
         Func<Window?> owner = () => Window.GetWindow(this);
         _viewModel.ConfirmDelete = (message, title) => ThemedMessageBox.Confirm(owner(), message, title);
+        _viewModel.ConfirmImport = (message, title) => ThemedMessageBox.Confirm(owner(), message, title);   // #438 导入权限确认
         _viewModel.ShowMessage = (title, message) => ThemedMessageBox.Show(owner(), message, title);
         _viewModel.PickZipFile = () =>
         {
@@ -36,7 +37,7 @@ public partial class PluginsSettingsPage : UserControl
             };
             return dlg.ShowDialog() == true ? dlg.FileName : null;
         };
-        _viewModel.OpenMarket = () => MarketWindow.Open("/plugin-market", Lang.T("market.pluginMarketEmoji"));
+        _viewModel.OpenMarket = () => PluginMarketWindow.Open(owner());
         _viewModel.OpenModuleAuth = () =>
         {
             new ModuleAuthorizationWindow { Owner = owner() }.ShowDialog();
@@ -49,10 +50,6 @@ public partial class PluginsSettingsPage : UserControl
     /// <summary>供宿主设置窗口调用（导航到本页时触发刷新）</summary>
     public PluginSettingsViewModel ViewModel => _viewModel;
 
-    /// <summary>插件启停/删除后即时重渲染所有主窗口的原生面板（禁用即显示「插件未加载」，启用即加载 UI）</summary>
-    private static void RefreshHostPanels()
-    {
-        foreach (Window window in Application.Current.Windows)
-            if (window is MainWindow mw) mw.RefreshNativePanels();
-    }
+    /// <summary>插件启停/删除后即时重渲染所有主窗口的原生面板</summary>
+    private static void RefreshHostPanels() => MainWindow.RefreshAllNativePanels();
 }

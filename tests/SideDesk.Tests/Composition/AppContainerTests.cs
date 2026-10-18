@@ -104,4 +104,20 @@ public class AppContainerTests : IDisposable
         AppContainer.Register(new SideDesk.Services.UI.DialogService());
         Assert.NotNull(AppContainer.Resolve<SideDesk.Services.UI.DialogService>());
     }
+
+    [Fact]
+    public void RegisterRuntimeInstances_同时登记Settings与ProgramRegistryManager()
+    {
+        // #618 机制层：运行时实例登记抽成单一出处后，生产（App.OnStartup）与集成测试宿主
+        // （TestCompositionInit）共调本函数——本用例钉住它的登记面：新增运行时登记只改这一处，
+        // 两边自动跟随；若有人把登记改回内联语句或漏登记，这里先红。
+        AppContainer.Clear();
+        var settings = new Settings();
+        var registry = new SideDesk.Models.ProgramRegistryManager();
+
+        AppBootstrap.RegisterRuntimeInstances(settings, registry);
+
+        Assert.Same(settings, AppContainer.Resolve<Settings>());
+        Assert.Same(registry, AppContainer.Resolve<SideDesk.Models.ProgramRegistryManager>());
+    }
 }

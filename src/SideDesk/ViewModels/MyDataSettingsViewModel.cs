@@ -2,12 +2,13 @@ using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using SideDesk.Framework;
+using SideDesk.Services;
 
 namespace SideDesk.ViewModels;
 
 /// <summary>
-/// 设置-我的数据页（[UI-2] #72 Stage 4d 第十六批）：六类数据的概述卡片
-/// （便签 / 剪贴板 / 每日活跃 / 数据变量 / 待办 / 每日屏幕时长），点击卡片打开对应详情窗口，
+/// 设置-我的数据页（[UI-2] #72 Stage 4d 第十六批）：七类数据的概述卡片
+/// （便签 / 剪贴板 / 每日活跃 / 数据变量 / 待办 / 每日屏幕时长 / 笔记），点击卡片打开对应详情窗口，
 /// 底部另有「查看我的数据看板」入口。
 /// <para>
 /// 整改前这些卡片由 <c>SettingsWindow.MyData.cs</c> 的 <c>BuildMyDataCards</c> 命令式搭建、
@@ -39,6 +40,8 @@ public sealed class MyDataSettingsViewModel : ViewModelBase
             "M2.2,2.2 L9.8,2.2 L9.8,9.8 L2.2,9.8 Z M4.2,6.2 L5.6,7.6 L8.2,4.6"));
         Cards.Add(new MyDataCardViewModel(this, "screentime", Lang.T("common.dailyScreenTime"),
             "M6,1.6 A4.4,4.4 0 1,1 5.99,1.6 M6,3.6 L6,6.2 L8,7.6"));
+        Cards.Add(new MyDataCardViewModel(this, "notes", Lang.T("common.notes"),
+            "M3,1.8 L9,1.8 L9,10.2 L3,10.2 Z M4.4,4.2 L7.6,4.2 M4.4,6 L7.6,6 M4.4,7.8 L6.4,7.8"));
 
         OpenDashboardCommand = new RelayCommand(() => OpenDashboard());
 
@@ -55,7 +58,7 @@ public sealed class MyDataSettingsViewModel : ViewModelBase
 
     // ==================== 卡片 ====================
 
-    /// <summary>六张概述卡片</summary>
+    /// <summary>七张概述卡片</summary>
     public ObservableCollection<MyDataCardViewModel> Cards { get; } = new();
 
     /// <summary>打开「我的数据看板」入口</summary>
@@ -95,6 +98,10 @@ public sealed class MyDataSettingsViewModel : ViewModelBase
             : Lang.TF("todo.pendingCompletedSummary", s.TodoPending, s.TodoDone);
 
         CardOf("screentime").Summary = s.ScreenTimeText;
+
+        CardOf("notes").Summary = s.NotesCount == 0
+            ? Lang.T("settings.noNotes")
+            : Lang.TF("settings.templatesSummary", s.NotesCount, s.NotesLatest);
     }
 
     private MyDataCardViewModel CardOf(string kind)
@@ -104,9 +111,9 @@ public sealed class MyDataSettingsViewModel : ViewModelBase
 
     /// <summary>
     /// 创建某类详情窗口的 VM。便签详情需要页面提供「打开便签编辑浮窗」的方式，
-    /// 变量详情需要页面提供「创建变量集」窗口，故两者经参数注入。
+    /// 笔记详情需要页面提供「打开笔记编辑浮窗」的方式，变量详情需要页面提供「创建变量集」窗口，故经参数注入。
     /// </summary>
-    public MyDataDetailViewModelBase CreateDetail(string kind, Action<StickyRowData, Action> openStickyEditor, Func<bool> showCreateSetDialog)
+    public MyDataDetailViewModelBase CreateDetail(string kind, Action<StickyRowData, Action> openStickyEditor, Func<bool> showCreateSetDialog, Action<NoteRowData, Action>? openNoteEditor = null)
         => kind switch
         {
             "sticky" => new StickyDetailViewModel(_seam, openStickyEditor),
@@ -115,6 +122,7 @@ public sealed class MyDataSettingsViewModel : ViewModelBase
             "variable" => new VariableDetailViewModel(_seam, showCreateSetDialog),
             "todo" => new TodoDetailViewModel(_seam),
             "screentime" => new ScreenTimeDetailViewModel(_seam),
+            "notes" => new NotesDetailViewModel(_seam, openNoteEditor ?? ((_, _) => { })),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "未知的详情类型"),
         };
 

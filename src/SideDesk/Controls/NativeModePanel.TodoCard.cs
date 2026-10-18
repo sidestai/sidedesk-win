@@ -72,7 +72,7 @@ public partial class NativeModePanel
     /// <summary>一行待办的宿主行为：勾选落库与重绘、点击开详情、右键菜单（删除 / 隐藏外框）</summary>
     private void WireTodoRow(PanelItem item, TodoItem todo, FrameworkElement row, CheckBox check, FrameworkElement textHost)
     {
-        check.Style = GetTodoCheckBoxStyle();   // 样式键留在主文件（新文件主题耦合额度为 0）
+        ApplyTodoCheckBoxStyle(check);   // 样式键留在主文件（新文件主题耦合额度为 0）
         check.Checked += (_, _) => SetTodoDone(item, todo, done: true);
         check.Unchecked += (_, _) => SetTodoDone(item, todo, done: false);
 
@@ -88,19 +88,10 @@ public partial class NativeModePanel
         };
         menu.Items.Add(del);
 
-        var hideMi = new MenuItem
-        {
-            Header = Framework.Lang.T("common.hideModuleFrame"),
-            IsCheckable = true,
-            IsChecked = item.HideFrame
-        };
-        hideMi.Click += (_, _) =>
-        {
-            item.HideFrame = hideMi.IsChecked;
-            CardCtx.ConfigManager?.Save();
-            RenderPanels();
-        };
-        menu.Items.Add(hideMi);
+        // ― + 卡片视觉快捷（#470 统一形状）
+        menu.Items.Add(new Separator());
+        menu.Items.Add(BuildHideFrameMenuItem(item));
+        menu.Items.Add(BuildPinMenuItem(item));
         row.ContextMenu = menu;
     }
 

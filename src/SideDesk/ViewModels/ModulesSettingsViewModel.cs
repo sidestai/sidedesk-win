@@ -15,7 +15,7 @@ namespace SideDesk.ViewModels;
 /// 整改前这些控件的处理器与列表构建散在 <c>SettingsWindow.xaml.cs</c> 的「数据看板 - 数据模版管理」区
 /// （约 1100 行，含命令式建模板行 UI），初值由 <c>RefreshModulesPage()</c> 填充，
 /// 模板列表靠 <c>templateListPanel.Children.Add(...)</c> 逐行拼，零测试覆盖。
-/// 现在：设置与服务调用经 <see cref="IModulesSeam"/> 注入替身；连接方式选择对话框、
+/// 现在：设置与服务调用经 <see cref="Services.IModulesSeam"/> 注入替身；连接方式选择对话框、
 /// 模板编辑器窗口、CDP 结果窗、市场入口、帮助链接、确认与提示框经属性注入，VM 不碰 WPF 与磁盘。
 /// </para>
 /// <para>
@@ -23,13 +23,13 @@ namespace SideDesk.ViewModels;
 /// ② 模板行的来源标签颜色由行的两个布尔（团队 / 市场）驱动，而非命令式 SetResourceReference。
 /// </para>
 /// </summary>
-public sealed class ModulesSettingsViewModel : ViewModelBase
+public sealed partial class ModulesSettingsViewModel : ViewModelBase
 {
-    private readonly IModulesSeam _seam;
+    private readonly Services.IModulesSeam _seam;
 
-    public ModulesSettingsViewModel(IModulesSeam? seam = null)
+    public ModulesSettingsViewModel(Services.IModulesSeam? seam = null)
     {
-        _seam = seam ?? new ModulesSeam();
+        _seam = seam ?? new Services.ModulesSeam();
 
         OpenDataModeHelpCommand = new AsyncRelayCommand(OpenDataModeHelpAsync);
         UpdateExtensionCommand = new AsyncRelayCommand(UpdateExtensionAsync);
@@ -215,6 +215,7 @@ public sealed class ModulesSettingsViewModel : ViewModelBase
         IsExtensionMode = mode != "cdp";
         IsCdpMode = mode == "cdp";
         HiddenBrowserIndex = _seam.HiddenBrowserMode == "hidden" ? 1 : 0;
+        AutoLaunchHiddenBrowser = _seam.EnableAutoLaunchHiddenBrowser;
         _suppress = false;
 
         CdpSectionVisible = mode == "cdp";

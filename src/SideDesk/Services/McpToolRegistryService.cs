@@ -47,6 +47,7 @@ namespace SideDesk.Services
 
         private readonly System.Threading.Timer? _pollTimer;
         private readonly object _lock = new();
+        private readonly Settings _settings;
         private List<McpToolDef> _tools = new();
         private string _hash = "";
         private bool _seeded;
@@ -71,8 +72,9 @@ namespace SideDesk.Services
         /// <summary>清单变化时触发（需要重建 MCP Server / 刷新 AI 工具列表）</summary>
         public event Action? RegistryChanged;
 
-        internal McpToolRegistryService()
+        internal McpToolRegistryService(Settings settings)
         {
+            _settings = settings;
             // 清单变更以 WebSocket 推送为主（OnRegistryChangedPush），轮询仅作兜底（推送丢失/未连接时每 10 分钟拉一次）
             _pollTimer = new System.Threading.Timer(_ =>
             {
@@ -128,8 +130,7 @@ namespace SideDesk.Services
         {
             try
             {
-                var app = (App)Application.Current;
-                var token = app.AppSettings.AccountToken;
+                var token = _settings.AccountToken;
 
                 if (string.IsNullOrEmpty(token))
                 {
@@ -268,8 +269,7 @@ namespace SideDesk.Services
                 var updatedAt = data.Value<string>("updatedAt") ?? "";
 
                 // 未登录 → 立即生效；已登录 → 仅保存（云端清单优先），登出后自动启用
-                var app = (App)Application.Current;
-                if (string.IsNullOrEmpty(app.AppSettings.AccountToken))
+                if (string.IsNullOrEmpty(_settings.AccountToken))
                     ApplyLocalPresetOrClear();
 
                 return (true, $"已更新 {tools.Count} 个工具定义（配置版本 v{version}，更新于 {updatedAt}）");

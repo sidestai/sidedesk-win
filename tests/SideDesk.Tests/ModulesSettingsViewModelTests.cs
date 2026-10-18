@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SideDesk.Models;
 using SideDesk.ViewModels;
 using Xunit;
+using SideDesk.Services;
 
 namespace SideDesk.Tests;
 
@@ -29,6 +30,7 @@ public class ModulesSettingsViewModelTests
         public bool ModeChosen { get; set; }
         public int Port { get; set; } = 9222;
         public string HiddenMode { get; set; } = "headless";
+        public bool HiddenAutoLaunch { get; set; } = true;
         public bool Installed { get; set; }
         public string? Version { get; set; }
         public bool UpdateInstalls { get; set; }
@@ -64,6 +66,12 @@ public class ModulesSettingsViewModelTests
         {
             get => HiddenMode;
             set { Calls.Add("hidden:" + value); HiddenMode = value; }
+        }
+
+        public bool EnableAutoLaunchHiddenBrowser
+        {
+            get => HiddenAutoLaunch;
+            set { Calls.Add("autoLaunch:" + value); HiddenAutoLaunch = value; }
         }
 
         public void Save() => Calls.Add("save");

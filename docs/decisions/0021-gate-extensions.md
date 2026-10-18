@@ -13,7 +13,7 @@ ADR-0017 量过：**没有任何门禁读 YAML** —— `check-i18n` 只遍历 `
 `check-registry` 是 `*.cs`+`*.md`，解耦/接线/主题只扫 `*.cs`，样式扫 `*.cs`+`*.xaml`。
 直接把界面搬到 YAML = **用"13 语言覆盖静默退化 + 主题字面量失控"换格式统一，且没有红灯**。
 
-今天 `gates` job 的门禁表在 `.github/workflows/ci.yml:113-120`（六道 + `check-ui-yaml.ps1`）。
+`gates` 作业的门禁表现已是 `tools/run-gates.ps1` 的 `$GateCatalog` 单一出处（#603 起；#611 拆文件后由 `.github/workflows/verify.yml` 调用）。
 
 ### 门禁自身的既有纪律（本 ADR 沿用，不新发明）
 
@@ -59,7 +59,7 @@ ADR-0017 量过：**没有任何门禁读 YAML** —— `check-i18n` 只遍历 `
 
 - **形态**：每条门禁自带 `-SelfTest`，内含**单变量夹具**（每个夹具只违反一条规则）
   与**一份合法样例**（防误报）。`check-ui-yaml.ps1` 已是此形态，可直接照抄结构。
-- **落点**：加进 `.github/workflows/ci.yml` 的 `$gates` 数组。
+- **落点**：加进 `tools/run-gates.ps1` 的 `$GateCatalog`（清单唯一出处），并同步 AGENTS.md / docs/workflow.md。
 - **代码位置**：新门禁脚本放 `tools/`（与既有七道一致）。
   **产品代码放 `src/SideDesk/UI/`**（不是 `Framework/`）—— `check-pr.ps1` 规定改 `Framework/**` 必须附 ADR，
   放 `UI/` 可避免此后每个 UI PR 都背 ADR 义务（ADR-0017 已定，此处重申）。

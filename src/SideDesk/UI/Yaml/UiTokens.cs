@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace SideDesk.UI.Yaml;
 
@@ -29,5 +30,23 @@ internal static class UiTokens
     {
         var key = UiCardHost.Registries.ResourceKey("brush", semantic);
         if (key != null) el.SetResourceReference(prop, key);
+    }
+
+    /// <summary>
+    /// 同上，但给**富文本元素**用（<see cref="System.Windows.Documents.TextElement"/>：Paragraph / Run / Span）。
+    /// 它们不是 <see cref="FrameworkElement"/> 而是 <c>FrameworkContentElement</c>——两套基类各有一条
+    /// <c>SetResourceReference</c>，所以这里得单独重载一次（代码块 / ANSI / Diff 三个节点都靠它上色）。
+    /// </summary>
+    public static void SetBrush(System.Windows.FrameworkContentElement el, DependencyProperty prop, string semantic)
+    {
+        var key = UiCardHost.Registries.ResourceKey("brush", semantic);
+        if (key != null) el.SetResourceReference(prop, key);
+    }
+
+    /// <summary>样式语义名（<c>button.standard</c>/<c>button.primary</c>/<c>textBox.global</c>）→ Style 资源</summary>
+    public static Style? Style(string semantic)
+    {
+        var key = UiCardHost.Registries.ResourceKey("style", semantic);
+        return key == null ? null : System.Windows.Application.Current?.TryFindResource(key) as Style;
     }
 }

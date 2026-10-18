@@ -1,0 +1,21 @@
+﻿{
+  "_readme": "check-domain-direction.ps1 生成的基线；只减不增。重新生成：-UpdateBaseline（会在 diff 里可见）",
+  "generatedAt": "2026-10-10",
+  "totals": {
+    "scannedClasses": 158,
+    "violatingClasses": 11,
+    "directions": 15
+  },
+  "perClass": {
+    "WebDavSource": 1,
+    "AIToolService": 1,
+    "PluginTheme": 1,
+    "WindowConfig": 5,
+    "HtmlThemeTokens": 1,
+    "NotificationSyncService": 1,
+    "DigitalEmployee": 1,
+    "S3Source": 1,
+    "StickyDesktopService": 1,
+    "DataPollingService": 1
+  }
+}

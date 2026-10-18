@@ -1,0 +1,80 @@
+name: PR 正文机器维护
+
+# 职责（#638）：PR 正文的机器一致性维护，两个作业——
+#   ref-sync（同仓全作者）：commit messageHeadline 提及的 #N 若正文未登记，push 时自动补「关联 #N」。
+#     为什么必须前置到 push：check-pr 的「PR 正文过时」判据（commit 有 #N 正文无）会判红，
+#     PR 永远到不了绿，等合并步再补就是鸡生蛋（2026-10-11 #634/#628 实测）。
+#   anchor（dependabot 专属）：给 Dependabot PR 代写「关联 #201」锚点（#201，原
+#     dependabot-pr-body.yml 逻辑原样搬入——GITHUB_TOKEN 建的 PR 正文为空，门禁要求关联声明）。
+#
+# 安全姿态（继承原 dependabot-pr-body.yml 的论证）：pull_request_target + 只调 gh API 读写正文、
+# **绝不 checkout / 执行 PR 分支代码**，故无不可信代码执行面；且 ref-sync 仅同仓 PR 生效（fork 排除）。
+# 幂等：正文已含全部引用即零动作；body 编辑触发的是 edited 事件，不在触发器列表，无自激循环。
+# 工作流总数不变（删 dependabot-pr-body.yml 增本文件，maxWorkflows 棘轮不动）。
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ref-sync:
+    name: 同步 commit 引用到正文（缺则补「关联 #N」）
+    # 同仓才允许写正文（fork 的 PR 由人维护正文）
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点
+    steps:
+      - name: 补登记（幂等；只调 API，不检出代码）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $detail = gh pr view $env:PR --repo $env:REPO --json commits,body | ConvertFrom-Json
+          $refs = @($detail.commits.messageHeadline | Select-String -Pattern '#(\d+)' -AllMatches `
+            | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+          if ($refs.Count -eq 0) { Write-Host 'commit 无 #N 引用，无需登记'; exit 0 }
+          $missing = @($refs | Where-Object { $detail.body -notmatch "#$_(\D|$)" })
+          if ($missing.Count -eq 0) { Write-Host '正文已含全部提交引用'; exit 0 }
+          $append = "`n`n---`n`n" + (($missing | ForEach-Object { "关联 #$_" }) -join '；') `
+            + '（自动登记：commit message 提及但正文未列，见 #638）'
+          $tmp = Join-Path $env:RUNNER_TEMP 'pr-body-sync.md'
+          [System.IO.File]::WriteAllText($tmp, $detail.body + $append, [System.Text.UTF8Encoding]::new($false))
+          gh pr edit $env:PR --repo $env:REPO --body-file $tmp
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::正文补写失败'; exit 1 }
+          Write-Host "已补登记：$($missing -join ', ')"
+
+  anchor:
+    name: 给依赖升级 PR 补关联锚点
+    # 只处理 dependabot 自己开的 PR；gh pr edit 的作者是 github-actions[bot]，
+    # 不会再次命中本条件，因此无自触发循环（#201 原注释原样保留）。
+    if: github.actor == 'dependabot[bot]'
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点
+    steps:
+      - name: 补写正文（幂等）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          $body = gh pr view $env:PR --repo $env:REPO --json body --jq '.body'
+          if ($body -match '关联 #201') {
+            Write-Host "正文已含关联锚点，跳过"
+            exit 0
+          }
+          $newBody = $body + "`n`n---`n`n关联 #201（依赖升级 PR 的关联锚点：门禁 tools/check-pr.ps1 要求每个 PR 声明 issue 关联，本类 PR 由 workflow 代写，来由见 #201）"
+          $tmp = Join-Path $env:RUNNER_TEMP ('pr-anchor-' + $env:PR + '.md')
+          [System.IO.File]::WriteAllText($tmp, $newBody, [System.Text.UTF8Encoding]::new($false))
+          gh pr edit $env:PR --repo $env:REPO --body-file $tmp
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host "已补全 PR #$($env:PR) 正文"

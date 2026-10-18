@@ -1,10 +1,11 @@
-﻿// ============================================================================
+// ============================================================================
 // SettingsWindow.xaml.cs — 设置主窗体（~325KB 巨文件，全库最大）
 // 已拆 partial：MyData / Voice
 // 开发者页（API 密钥 / 环境体检 / 测试面板）已迁 Views/DeveloperSettingsPage.xaml + ViewModels/DeveloperSettingsViewModel.cs
 // 插件页（列表 / 启停 / 删除 / 导入 / 市场入口）已迁 Views/PluginsSettingsPage.xaml + ViewModels/PluginSettingsViewModel.cs；大模型页（多组 API Key / 云同步）已迁 Views/LlmKeysSettingsPage.xaml + ViewModels/LlmKeysSettingsViewModel.cs；关于页（版本 / 自动更新 / 支持链接）已迁 Views/AboutSettingsPage.xaml + ViewModels/AboutSettingsViewModel.cs；程序管理页（系统安装应用 / 已注册程序 / 浏览器配置）已迁 Views/ProgramManagerSettingsPage.xaml + ViewModels/ProgramManagerSettingsViewModel.cs；好友页（好友列表 / 请求 / 搜索 / 好友码）已迁 Views/FriendsSettingsPage.xaml + ViewModels/FriendsSettingsViewModel.cs；云空间页（列表 / 打开 / 编辑 / 删除）已迁 Views/CloudSpaceSettingsPage.xaml + ViewModels/CloudSpaceSettingsViewModel.cs，两个编辑器窗口见 Views/CloudSpaceEditWindow.xaml 与 Views/S3SourceEditWindow.xaml；团队页（团队 / 申请 / 邀请）已迁 Views/TeamsSettingsPage.xaml + ViewModels/TeamsSettingsViewModel.cs，三处输入共用 Views/TextInputWindow.xaml；该页共用的 RefreshCorpSelector / BuildAvatarCircle 等仍留在本文件；工具页（标题锁定 / MCP / HTTP 服务 / 用量统计 / 开机自启 + 诊断区）已迁 Views/ToolsSettingsPage.xaml + ViewModels/ToolsSettingsViewModel.cs，原 SettingsWindow.Diagnostics.cs 分片随之删除；外观页（主题模式 / 配色主题 / 透明度 / 隐藏标题 / 通知条 / 卡片边框色 / 卡片字号）已迁 Views/AppearanceSettingsPage.xaml + ViewModels/AppearanceSettingsViewModel.cs（停靠配置与虚拟桌面那一族属通用页，未随本批迁出）；数据看板页（数据连接方式 / 扩展插件 / CDP 自检 / 数据模板列表与市场）已迁 Views/ModulesSettingsPage.xaml + ViewModels/ModulesSettingsViewModel.cs，两个子窗口见 Views/DataTemplateEditorWindow.xaml（新建模板编辑器）与 Views/CdpTestResultWindow.xaml（CDP 自检结果），原 SettingsWindow.DataTemplates.cs 分片随之删除；通用页（界面语言 / AI 对话模式 / MCP 工具配置 / 软件渲染 / 虚拟桌面 / 停靠配置 / AI 推荐提示窗）已迁 Views/GeneralSettingsPage.xaml + ViewModels/GeneralSettingsViewModel.cs（seam 见 ViewModels/GeneralSeam.cs）；快捷键页（Ctrl+数字 切换窗口 / 语音输入热键录制 / 识别引擎 / 出字位置 / 回改上限）已迁 Views/ShortcutsSettingsPage.xaml + ViewModels/ShortcutsSettingsViewModel.cs（seam 见 ViewModels/ShortcutsSeam.cs），原 SettingsWindow.Voice.cs 分片随之整体删除；微屏窗口页（窗口列表 / 显示开关 / ⋯ 操作 / 导入微屏 / 我的分享 / 窗口结构编辑器）已迁 Views/WindowsSettingsPage.xaml + ViewModels/WindowsSettingsViewModel.cs（seam 见 ViewModels/WindowsSeam.cs），两个子窗口见 Views/WindowStructureEditorWindow.xaml（结构编辑器，含树拖拽与卡片级分享）与 Views/MySharesWindow.xaml（我的分享，取消分享）；面板类型名映射 GetPanelTypeName 因通知文案复用仍在本类（2026-10-05 拆至 Views/SettingsWindow.PanelTypeNames.cs 分片，internal）；我的数据页（六类概述卡片 / 便签·剪贴板·每日活跃·数据变量·待办·屏幕时长六类详情 / 我的数据看板窗口与添加后台数据项窗口 / 变量集创建）已迁 Views/MyDataSettingsPage.xaml + ViewModels/MyDataSettingsViewModel.cs（seam 见 ViewModels/MyDataSeam.cs），详情共用 Views/MyDataDetailWindow.xaml，变量集见 Views/VariableSetEditWindow.xaml，看板见 Views/DashboardListWindow.xaml 与 Views/AddBackgroundDashItemWindow.xaml，原 SettingsWindow.MyData.cs 与 SettingsWindow.MyData.Sticky.cs 两个分片随之删除；设置窗口实例与 RefreshDashboardViews 外部刷新入口仍留在本文件
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
 // ============================================================================
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,12 +16,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using SideDesk.Controls;
 using SideDesk.Models;
 using SideDesk.Services;
-using SideDesk.Windows;
 using System.Text;
 using Velopack;
-
 namespace SideDesk
 {
     public partial class SettingsWindow : Window
@@ -304,19 +304,18 @@ namespace SideDesk
                     var headerText = new System.Windows.Controls.TextBlock
                     {
                         Text = Framework.Lang.T("common.team"),
-                        FontSize = 12,
-                        Foreground = (System.Windows.Media.Brush)FindResource("BrushTextMuted"),
+                        FontSize = Services.ThemeTokens.FontSize(12),
+
                         VerticalAlignment = VerticalAlignment.Center
-                    };
+                    }.Res(Control.ForegroundProperty, "BrushTextMuted");
                     System.Windows.Controls.DockPanel.SetDock(headerText, System.Windows.Controls.Dock.Left);
                     headerPanel.Children.Add(headerText);
                     headerPanel.Children.Add(new System.Windows.Shapes.Rectangle
                     {
                         Height = 1,
-                        Fill = (System.Windows.Media.Brush)FindResource("BrushBorder"),
                         VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(8, 0, 0, 0)
-                    });
+                    }.Res(System.Windows.Shapes.Shape.FillProperty, "BrushBorder"));
                     corpSelectorCombo.Items.Add(new ComboBoxItem { Content = headerPanel, IsEnabled = false, Tag = "__group_header__" });
                 }
 
@@ -375,11 +374,11 @@ namespace SideDesk
                 Width = size,
                 Height = size,
                 CornerRadius = new CornerRadius(size / 2),
-                BorderBrush = (Brush)FindResource("BrushInputBG"), // 与面板背景同色，堆叠时形成间隔
+                // 与面板背景同色，堆叠时形成间隔
                 BorderThickness = new Thickness(1.5),
                 ClipToBounds = true,
                 VerticalAlignment = VerticalAlignment.Center
-            };
+            }.Res(Border.BorderBrushProperty, "BrushInputBG");
 
             // 占位内容：首字（或 +N）
             var placeholder = new TextBlock
@@ -391,9 +390,8 @@ namespace SideDesk
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            border.Background = isMore
-                ? (Brush)FindResource("BrushTextMuted")
-                : new SolidColorBrush(HashToColor(name));
+            if (isMore) border.SetResourceReference(Control.BackgroundProperty, "BrushTextMuted");
+            else border.Background = new SolidColorBrush(HashToColor(name));
             border.Child = placeholder;
 
             // 有头像 URL 时后台下载，成功后切回 UI 线程替换为图片
@@ -415,7 +413,7 @@ namespace SideDesk
                             bi.EndInit();
                         }
                         if (bi.CanFreeze) bi.Freeze();
-                        await Dispatcher.InvokeAsync(() =>
+                        await UiDispatch.RunAsync(() =>
                         {
                             border.Background = new ImageBrush(bi);
                             border.Child = null;
@@ -524,7 +522,7 @@ namespace SideDesk
         {
             if (!Dispatcher.CheckAccess())
             {
-                Dispatcher.BeginInvoke(new Action(RefreshDashboardViews));
+                UiDispatch.Post(new Action(RefreshDashboardViews));
                 return;
             }
             // 看板列表已迁「我的数据」页的看板窗口（[UI-2] #72 Stage 4d 第十六批）：交给页面 VM

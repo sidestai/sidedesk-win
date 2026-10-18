@@ -31,7 +31,7 @@ public sealed class ClipboardSource : IUiDataSource
         switch (path)
         {
             case "cb.items": value = Ordered(_item); return true;
-            // 布尔槽位按 "true"/"false" 字符串判（Ordinal）—— 与 DshSource 的既有约定一致
+            // 布尔槽位按 "true"/"false" 字符串判（Ordinal）—— 与既有数据源的约定一致
             case "cb.editMode": value = _editMode ? "true" : "false"; return true;
             default: value = null; return false;
         }

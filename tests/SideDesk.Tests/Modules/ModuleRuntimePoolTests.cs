@@ -95,6 +95,9 @@ public class ModuleRuntimePoolTests : IDisposable
 
         public event Action<string, System.Text.Json.JsonElement?>? EventReceived;
         public event Action<ModuleRuntimeFault>? Faulted;
+#pragma warning disable CS0067 // 测试替身不触发命令声明（接口成员必须实现）
+        public event Action<IReadOnlyList<ModuleCommandDecl>>? CommandsDeclared;
+#pragma warning restore CS0067
 
         public Task StartAsync(int handshakeTimeoutMs = 5000)
         {
@@ -152,7 +155,7 @@ public class ModuleRuntimePoolTests : IDisposable
         var bus = new ModuleApiBus();
         pool.ApiBus = bus;
 
-        // 种子用**空集**：这正是 dsh 的形态 —— 判据是"是否显式给出"，不是"空不空"。
+        // 种子用**空集**——官方随包模块可能声明空能力族：判据是"是否显式给出"，不是"空不空"。
         // 用空集还能断言池真的调了 EnsureSeeded（漏调的后果是运行时恒拒，fail-closed）。
         var rt = (FakeRuntime)pool.Acquire(Spec("fake-mod", ModuleTrustTier.Trusted, seed: Array.Empty<string>()));
 

@@ -42,8 +42,82 @@ Framework.RuntimeLog.Debug($"[LegacyTag] ...");                   // 单参（�
 - 启动耗时：`app.log` 首行 `boot done in {N}ms (first bar shown)`
 - 插件加载：`[PluginLoader] loaded N plugins in Xms` + 每插件耗时
 
+## 测试观测通道（TestKit）
+
+E2E 与进程内测试对日志的三件消费基建（`tests/SideDesk.TestKit`，不改动 RuntimeLog 本体）：
+
+| 件 | 能力 | 用法要点 |
+|---|---|---|
+| **LogTail** | 日志增量通道：锚点 `Mark()` / 增量 `Since(mark)` / 等待 `WaitForLine` / `WaitForEntry(category, contains)` | 等日志里程碑代替裸 sleep；跨进程读**会话专属目录**下 `Logs\app.log`（#707 起每会话一个 GUID 目录，权威路径是 `ProcessHost.LogsDir`），`FileShare.ReadWrite` 打开，未写完的半行自动丢弃 |
+| **E2e** | E2E 场景入口：`E2e.Run(用例名, async s => { … })` 一行起进程→跑体→失败自动取证→清理 | 「一个用例一个进程」的标准形态；需要跨用例共用进程/等自退出的场景直接用 E2eSession |
+| **E2eSession** | 真进程统一会话：ProcessHost + LogTail + 取证 三合一，`await using` 自动清理 | `await using var s = await E2eSession.StartAsync(nameof(用例));`；`s.Logs` / `s.Http` / `s.WsPort` / `s.WaitForExitAsync()` / `s.Capture()` |
+| **FailureCapture** | 失败取证落盘：app.log 尾 300 行 + crash.log 全文 + WindowProbe 窗口 Z 序快照 | 落 `%TEMP%\sidedesk-testkit\artifacts-<用例名>-<时间戳>\`（**不放会话数据目录内**：ProcessHost.Dispose 即回收该目录，取证活不过用例结束）；单步采集失败不盖掉用例本体异常 |
+
+标准失败取证模式（用 `E2e.Run` 时已内置，不必手写）：
+
+```csharp
+await using var s = await E2eSession.StartAsync(nameof(我的用例));
+try { /* 驱动与断言 */ }
+catch (Exception ex) { s.Capture(ex.Message); throw; }
+```
+
+验收用例：`tests/SideDesk.Tests/LogTailTests.cs`（文件层）+ `tests/SideDesk.IntegrationTests/E2eInfraTests.cs`（真进程链）。
+
+### 阶梯③（真 Windows）远程触发与取证出口
+
+`tools/e2e-service/`（#739）把集成档封装成环回 HTTP 服务，部署在 docker Windows 节点上——
+这是 `RequiresWindows` 用例在 Wine 之外唯一的执行点，也是它们的取证出口：
+
+| 端点 | 取证内容 |
+|---|---|
+| `POST /run` | 同步等到终态，返回计数（total/passed/failed/skipped）+ 失败用例名与消息 + TRX/日志路径 |
+| `GET /jobs/{id}` | 单个作业快照（状态、退出码、耗时、失败明细） |
+| `GET /jobs` | 全部作业，看队列 |
+
+作业产物落 guest 的 `--work-dir`（默认 `C:\e2e-artifacts\<id>\`）：`results.trx`（主判据，
+语言无关）、`stdout.log`/`stderr.log`（原始输出）。被测套件自身的失败取证（app.log 尾部 +
+crash.log + 窗口 Z 序快照）仍由 TestKit 的 `FailureCapture` 落各会话目录。
+
+## 用例级取证：已被实测排除的路径（别再走一遍）
+
+#660 要求「崩在用例中途时点到具体用例」。2026-10-16 逐条实测，**三条便宜路径全部不通**：
+
+| 路径 | 实测结果 | 结论 |
+|---|---|---|
+| `xunit.runner.json` 的 `diagnosticMessages: true` | 吐 **0 行**到测试输出 | vstest 的 console logger 不转发 xunit 的诊断消息，无效 |
+| `--logger "console;verbosity=detailed"` | 有逐用例行 | **但汇总行格式被换掉**（`测试总数/通过数/总时间` 取代 `已通过! - 失败: …，总计: …`），会连带打断 `assess-test-run.ps1` 的判据与 verify.yml 的 `min_total` 护栏 |
+| 从正常 verbosity 的日志里读 | 只打印**失败**用例行 | 「崩之前最后完成的是哪条」读不出来 |
+
+**顺带修掉一处静默失效**：`tests/SideDesk.IntegrationTests/xunit.runner.json` 长期存在但
+**从未进过输出目录**（csproj 没写 `CopyToOutputDirectory`，默认 glob 不带它；xunit.runner.visualstudio
+只在测试程序集旁找）。里面的 `parallelizeTestCollections: false` 是死重——真正关并行的是
+`IntegrationAssemblyInfo.cs` 的 `CollectionBehavior` 特性，改配置也不会有任何反应。
+已加显式复制 + `XunitRunnerConfigTests` 自守卫（摘掉复制声明即红，附修法）。
+
+**剩下的路**：自定义 xunit `TestFramework`（需串起
+`TestFramework→Executor→TestAssemblyRunner→TestCollectionRunner→TestClassRunner→TestMethodRunner→TestRunner→TestInvoker`
+的覆写链，约 150 行），或给每个测试类挂 `BeforeAfterTestAttribute`（约 120 处改动）。
+**性价比存疑**：已知崩溃点在 .NET 线程池的 IO 完成回调（`IPEndPoint.Create(SocketAddress)` 拿到非法长度），
+**不在任何用例体内**——per-test 起止大概率只得到「某条 BEGIN 没有 END」，而这一点用
+`assess-test-run.ps1` 的 `run-aborted` + 汇总计数已能推断。真正该做的是根治那个崩溃本身。
+
+## UI 线程投递：死调度器会静默吞回调（#740）
+
+`Application.Current` 非 null **不代表**它的 Dispatcher 还能执行回调。`Application` 是进程级对象、
+绑定在创建它的线程上；该线程退出后对象仍在，但 `Dispatcher.Thread.IsAlive == false`，此时
+`BeginInvoke` **不抛异常却永不执行**（Windows 11 / .NET 10 实测）。
+
+- **症状**：事件/回调"发了但没人收到"，日志里调用点正常返回、订阅方永不触发；极难归因。
+- **判据**：投递前查 `Dispatcher.Thread.IsAlive`，**不要**用 `HasShutdownStarted`——线程
+  `Join`/自然退出后它仍是 false，挡不住这个形态。
+- **唯一入口**：`Framework/UiDispatch`（#340）已内置该兜底（不活则退化为同步执行）。
+  **新代码不要直写** `Application.Current.Dispatcher.BeginInvoke`——那会绕过兜底；
+  `GlobalHotkeyService.FireOnUI` 曾因自持一份投递实现而落进这个坑（#740）。
+- **为什么测试里高发**：集成程序集里十余个兄弟测试类各自 `new SideDesk.App()` 于一次性 STA 线程，
+  `Application.Current` 的线程归属**取决于调度顺序**——单跑绿、混跑红。回归守门：
+  `tests/SideDesk.Tests/UiDispatchTests.cs`。
+
 ## 已知边界（跟踪于 GitHub Issues，异步操作）
 
-- 日志无用户出口、keyboard.log 无开关（UI 迭代解锁）
 - 60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）
-- 存量 ~320 处空 catch 未补痕（按文件触碰时渐进，见 conventions）
+- 存量无痕 catch 以 `tools/catch-baseline.json` 为准（`tools/check-silent-catch.ps1` 棘轮只减不增；新增须补诊断或写 `// 静默: <理由>`，见 conventions 日志节）。此处不写死计数：它正是棘轮要往下压的数。

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
 
@@ -101,6 +102,33 @@ public interface IModuleRuntime : IDisposable
     event Action<string, JsonElement?>? EventReceived;
 
     /// <summary>
+    /// 模块声明自己提供的命令集（ADR-0031 P2：通知帧 <c>commands.declare</c>，握手后任意时刻可整集重声明）。
+    /// **后台线程触发**（帧泵）；订阅方（ModuleCommandRouter）负责登记命令总线。
+    ///
+    /// <para><b>默认实现是空事件</b>：无上行通道的后端（WASM，ABI v1）零成本满足契约——
+    /// 「永不触发」与 <see cref="EventReceived"/> 的沙箱缺口同性质，缺口记录在案而非各处补样板。
+    /// 有上行通道的后端（Sidecar）以自有 public event 覆盖。</para>
+    /// </summary>
+    event Action<IReadOnlyList<ModuleCommandDecl>>? CommandsDeclared
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
+    /// 模块下发的 UI 声明（模块 UI 通道：通知帧 <c>ui.declare</c>，params.yaml = <c>sideui/v1</c> 文本）。
+    /// **后台线程触发**；订阅方（UI 层）负责白名单校验与渲染——服务层只透传文本，不反向依赖 UI。
+    ///
+    /// <para>与 <see cref="CommandsDeclared"/> 同款的默认空实现：无上行通道的后端（WASM，ABI v1）
+    /// 零成本满足契约；有上行通道的后端（Sidecar）以自有 public event 覆盖。</para>
+    /// </summary>
+    event Action<string>? UiDeclared
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
     /// 边界失败的**统一投影**（轴一：<see cref="ModuleRuntimeFault.Kind"/>；轴二：<see cref="ModuleRuntimeFault.Recoverable"/>）。
     /// 与 <see cref="InvokeAsync"/> 抛的异常是同一个事实的两种消费方式：异常给调用点，
     /// 本事件给**关心所有运行时**的观察者（池的审计、降级态渲染）。
@@ -108,6 +136,12 @@ public interface IModuleRuntime : IDisposable
     /// </summary>
     event Action<ModuleRuntimeFault>? Faulted;
 }
+
+/// <summary>
+/// 一条模块命令声明（ADR-0031 P2，commands.declare 通知帧的解析形状）：
+/// Name 为短名（总线拼全名 moduleId.name）、ParamsSchema 为 JSON Schema 子集（可空）。
+/// </summary>
+public sealed record ModuleCommandDecl(string Name, string Description, JsonElement? ParamsSchema = null);
 
 /// <summary>
 /// 启动一个模块运行时所需的**全部声明**（ADR-0027 §分层可组合环境）：
@@ -135,7 +169,7 @@ public sealed record ModuleRuntimeSpec
     /// <summary>
     /// 官方随包模块的授权种子（能力族）。**null = 不种子**（第三方模块：授权从未决起步 =
     /// 运行时恒拒，fail-closed）；**显式给出（哪怕空集）** = 随包官方模块，种成"已授权"
-    /// —— 判据是 null 与否，不是空不空：<c>dsh</c> 声明的能力族本来就是空集。
+    /// —— 判据是 null 与否，不是空不空：官方随包模块可能声明**空**能力族。
     /// </summary>
     public IReadOnlyList<string>? SeedGrantFamilies { get; init; }
 

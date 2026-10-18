@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { SessionSpec } from "./sessions/types.ts";
 
 /** 调用通道规格：kind = cli | acp | mcp；command/args 为启动形态（任务文本由适配器注入）。 */
 export interface ChannelSpec {
@@ -32,6 +33,11 @@ export interface AgentDef {
    * 已知安装目录兜底；路径清单与 C# 侧模块探测判据互为镜像，改动两处同步。
    */
   resolveDirs?: string[];
+  /**
+   * 交互会话通道（#363）：声明即表示该引擎支持 /sessions 多轮会话。
+   * 与 channels（一次性任务）并存、互不干扰；批 1 仅 claude。
+   */
+  session?: SessionSpec;
 }
 
 /**
@@ -49,6 +55,9 @@ export const AGENTS: AgentDef[] = [
     aliases: ["claude", "claude code", "克劳德"],
     cliExes: ["claude", "claude.cmd"],
     channels: [{ kind: "cli", command: "claude", args: "-p --output-format stream-json --verbose" }],
+    // 交互会话：双向 stream-json（stdin 逐轮 user 帧）；权限档同一次性通道读 tuning agent.permissionMode
+    // resumeArgs（#592）：claude 的 --resume <session_id> 是 CLI 既有开关，id 来自 session_init 事件
+    session: { kind: "claude-stream-json", command: "claude", args: "-p --input-format stream-json --output-format stream-json --verbose", resumeArgs: "--resume {id}" },
   },
   {
     id: "codex",
@@ -105,6 +114,24 @@ export const AGENTS: AgentDef[] = [
     channels: [{ kind: "cli", command: "workbuddy", args: "" }],
   },
   {
+    // pi coding agent（#363 批 2）：RPC 模式 JSONL 双向会话；cliExes 含 pi/pi.cmd 双名（npm 垫片）
+    id: "pi",
+    displayName: "Pi",
+    aliases: ["pi"],
+    cliExes: ["pi", "pi.cmd"],
+    channels: [{ kind: "cli", command: "pi", args: "--mode json" }],
+    session: { kind: "pi-rpc", command: "pi", args: "--mode rpc --no-session" },
+  },
+  {
+    // opencode（#363 批 2）：serve 模式 HTTP + SSE 会话；cliExes 含 opencode/opencode.cmd
+    id: "opencode",
+    displayName: "OpenCode",
+    aliases: ["opencode", "open code"],
+    cliExes: ["opencode", "opencode.cmd"],
+    channels: [{ kind: "cli", command: "opencode", args: "run" }],
+    session: { kind: "opencode-http", command: "opencode", args: "serve --hostname 127.0.0.1" },
+  },
+  {
     // DeepSeek DSH 桌面版（#175）：官方 agent harness 的 ACP v1 服务器（nightly 通道，
     // 协议演进中——升级 DSH 后先跑 test/acp.test.ts 再发版）。启动器是 Electron-as-node 的
     // dsh.cmd，无需外部 node；免鉴权（共享 ~/.dsh 匿名凭据），prompt 走标准 ContentBlock[]。
@@ -117,6 +144,8 @@ export const AGENTS: AgentDef[] = [
     // command 用 dsh.cmd：通道解析只探 ch.command 一个名字（cliExes 的其余名字仅用于 isInstalled），
     // Windows 侧真实文件名带扩展名——写 dsh 会在 resolveDirs 里探 bin\dsh 落空退回裸 spawn（ENOENT 实测）
     channels: [{ kind: "acp", command: "dsh.cmd", args: "--profile acp", permission: "allow", promptBlocks: true }],
+    // 批 3：会话模式走前端权限确认（permission 字段只在 ChannelSpec，会话适配器上抛 permission_request 事件）
+    session: { kind: "acp", command: "dsh.cmd", args: "--profile acp", promptBlocks: true },
   },
 ];
 

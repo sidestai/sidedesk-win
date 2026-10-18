@@ -32,7 +32,11 @@ namespace SideDesk.Tests.Ui
         // 而测试宿主没有 App.OnStartup 的装配 —— 在静态构造里登记一次（幂等，且这些服务的构造无副作用）。
         static UiRendererTests()
         {
-            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
+            SideDesk.Composition.AppContainer.Register(new SideDesk.Settings());   // #334：DataPollingService 构造注入 Settings
+            SideDesk.Composition.AppContainer.Register(new SideDesk.Models.ProgramRegistryManager());   // #334：DataPollingService 构造注入 ProgramRegistryManager
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService(
+                SideDesk.Composition.AppContainer.Resolve<SideDesk.Settings>(),
+                SideDesk.Composition.AppContainer.Resolve<SideDesk.Models.ProgramRegistryManager>()));
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.BackendWebSocketService());   // DataPollingService 的构造会订阅后端 WS（#270 批次 1）
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.Plugins.PluginLoaderService());
         }
@@ -44,7 +48,13 @@ namespace SideDesk.Tests.Ui
         {
             // 双保险：AppContainerTests 会 Clear() 全局登记（它自身用例需要隔离），并行跑时可能清掉静态构造里
             // 的注册 —— 每个用例执行前再登记一次（幂等），使渲染期解析容器始终可用。
-            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService());
+            if (!SideDesk.Composition.AppContainer.IsRegistered<SideDesk.Settings>())
+                SideDesk.Composition.AppContainer.Register(new SideDesk.Settings());
+            if (!SideDesk.Composition.AppContainer.IsRegistered<SideDesk.Models.ProgramRegistryManager>())
+                SideDesk.Composition.AppContainer.Register(new SideDesk.Models.ProgramRegistryManager());
+            SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.DataPollingService(
+                SideDesk.Composition.AppContainer.Resolve<SideDesk.Settings>(),
+                SideDesk.Composition.AppContainer.Resolve<SideDesk.Models.ProgramRegistryManager>()));
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.BackendWebSocketService());   // DataPollingService 的构造会订阅后端 WS（#270 批次 1）
             SideDesk.Composition.AppContainer.Register(() => new SideDesk.Services.Plugins.PluginLoaderService());
             Exception? error = null;
@@ -168,7 +178,19 @@ namespace SideDesk.Tests.Ui
                 ["List"] = typeof(StackPanel),
                 ["Badge"] = typeof(System.Windows.Controls.Border),
                 ["CalendarGrid"] = typeof(StackPanel),
-                ["FileDrop"] = typeof(System.Windows.Controls.Border)
+                ["FileDrop"] = typeof(System.Windows.Controls.Border),
+                // #657 批 1/2 新增的六枚
+                ["Markdown"] = typeof(FlowDocumentScrollViewer),
+                ["Collapsible"] = typeof(Expander),
+                ["TextBox"] = typeof(TextBox),
+                ["CodeBlock"] = typeof(StackPanel),
+                ["AnsiText"] = typeof(FlowDocumentScrollViewer),
+                ["Diff"] = typeof(FlowDocumentScrollViewer),
+                // #657 批 2 的后四枚（Select/Tree 无 repeat 时走「缺 source/as」的弱化分支，类型不变）
+                ["ConfirmBar"] = typeof(System.Windows.Controls.Border),
+                ["Image"] = typeof(System.Windows.Controls.Grid),
+                ["Tree"] = typeof(StackPanel),
+                ["Select"] = typeof(ComboBox)
             };
             // 与注册表逐字对齐 —— 新增节点若忘了补这里的期望类型，测试会先红
             Assert.Equal(expected.Keys.OrderBy(x => x, StringComparer.Ordinal),

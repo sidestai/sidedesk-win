@@ -5,10 +5,15 @@
 #   [2] services：Services/ 下公有类 ↔ registry.services（双向）
 #   [3] logCategories：代码实际使用的 RuntimeLog 分类 ↔ registry.logCategories（双向）
 #   [4] docRef：注册表条目引用的文档必须存在（指向已删/改名文档 = ERROR）
+#   [9] 孤儿服务：registry.services 类全库零外部引用 = ERROR（新增服务必须接线；
+#       存量豁免在 tools/wiring-baseline.json 棘轮，只减不增——#459）
 # 原则：注册表只登记身份与指针（id/文件/文档锚点），不登记状态（体量等必腐数据）。
 # 输出：控制台摘要；任一 ERROR 则 exit 1（CI 第五道门禁）。
 # 用法：powershell -ExecutionPolicy Bypass -File tools\check-registry.ps1
+# 判据自检：powershell -ExecutionPolicy Bypass -File tools\check-registry.ps1 -SelfTest
 # =============================================================================
+param([switch]$SelfTest)
+
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -18,6 +23,94 @@ $RegistryP = Join-Path $Root 'docs\registry.json'
 
 function Read-Utf8([string]$path) { [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
 
+# 排除判据一律按**相对仓库根、且带前导分隔符**的路径算（#664）：
+#   · 用绝对路径匹配 → 检出本身落在含这些段的目录下时（最常见的是 `.claude/worktrees/<name>`）
+#     整段会被**静默排空**，本地报「校验 0 条 / ERROR: 0」，只有 CI 才报错；
+#   · 补前导 `/` 是因为排除正则形如 `[\\/]bin[\\/]`——相对路径的首段（`.claude/…`）前面没有分隔符，
+#     不补就会漏掉仓库内真正该排除的 `.claude/` 快照（阴性对照见 -SelfTest）。
+function Rel([string]$full, [string]$root) {
+    '/' + $full.Substring($root.Length).TrimStart('\', '/')
+}
+
+# git 子模块名单（.gitmodules 单一事实源）：子模块是独立仓库（#686），其文档里的路径引用
+# 相对**子模块自身根**书写，主仓根解析必假红（#720 实测：Vcode/README.md 的 tools/*.py 三连红，
+# 本地因子模块未检出而假绿）。子模块内容独立演进，主仓判据无从校验——与排除 .claude 同款语义。
+function Select-SubmoduleDirs([string]$scanRoot) {
+    $gm = Join-Path $scanRoot '.gitmodules'
+    if (-not (Test-Path $gm)) { return @() }
+    $dirs = @()
+    foreach ($line in Get-Content -LiteralPath $gm) {
+        if ($line -match '^\s*path\s*=\s*(.+?)\s*$') { $dirs += $Matches[1].Replace('\', '/') }
+    }
+    # 逐项输出（勿写 `return ,$dirs`）：管道摊平 + 调用方 @() 是正确的一对；
+    # 逗号防摊平会让调用方拿到「数组的数组」——单元素时字符串化侥幸通过（SelfTest 曾因此假绿），
+    # 多子模块时 foreach 拿到整个数组、永不匹配（#720 修复第一版实测踩中）。
+    return $dirs
+}
+
+# docPaths 的扫描范围（抽成函数是为了能被 -SelfTest 直接驱动；回归点在这里，不在调用处）
+function Select-DocFiles([string]$scanRoot) {
+    $subDirs = @(Select-SubmoduleDirs $scanRoot)
+    @(Get-ChildItem -Path $scanRoot -Recurse -Include '*.md' -File |
+        Where-Object {
+            $rel = Rel $_.FullName $scanRoot
+            $relNorm = $rel.Replace('\', '/')
+            $inSub = $false
+            foreach ($sd in $subDirs) {
+                # Rel 带前导斜杠（/Vcode/README.md），子模块名也补前导对齐
+                $sdNorm = '/' + $sd.Trim('/')
+                if ($relNorm -eq $sdNorm -or $relNorm.StartsWith("$sdNorm/")) { $inSub = $true; break }
+            }
+            -not $inSub -and
+            $rel -notmatch '[\\/](bin|obj|\.git|node_modules|_PACK|\.claude)[\\/]' -and $_.Name -ne 'MY-NOTES.md'
+        })
+}
+
+# ---------- 判据自检（不联网、不碰仓库；建临时树拿正负对照） ----------
+if ($SelfTest) {
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('reg-selftest-' + [guid]::NewGuid().ToString('N'))
+    try {
+        # 阳性对照：检出根本身落在 `.claude/worktrees/<name>` 下（Claude Code 工作树的常态）时，
+        # 仓库内的 .md **必须**仍被看见——修 #664 之前的判据在这里会静默返回 0 条。
+        $wt = Join-Path $tmp '.claude/worktrees/wt'
+        New-Item -ItemType Directory -Path (Join-Path $wt 'docs') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $wt 'docs/a.md') -Value 'x' -Encoding UTF8
+        $hit = @(Select-DocFiles $wt)
+        if ($hit.Count -ne 1) {
+            Write-Host ("  SelfTest 失败：检出位于 .claude/ 下时扫描范围被静默排空（期望 1 份 .md，实得 {0}）" -f $hit.Count)
+            exit 1
+        }
+
+        # 阴性对照：仓库**内部**的 .claude/ 快照仍须被排除（这条是原有意图，不能被 #664 的修法破坏）
+        $snap = Join-Path $wt '.claude/old'
+        New-Item -ItemType Directory -Path $snap -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $snap 'b.md') -Value 'x' -Encoding UTF8
+        $hit2 = @(Select-DocFiles $wt)
+        if ($hit2.Count -ne 1) {
+            Write-Host ("  SelfTest 失败：仓库内 .claude/ 快照未被排除（期望 1 份 .md，实得 {0}）" -f $hit2.Count)
+            exit 1
+        }
+
+        # 阴性对照：git 子模块目录内的 .md 不扫（#720：子模块文档的路径引用相对子模块自身根，
+        # 主仓根解析必假红；子模块独立演进、主仓无从校验）。**必须两个子模块**——单子模块时
+        # Select-SubmoduleDirs 的返回形状问题会靠字符串化侥幸通过（#720 修复第一版实测踩中）。
+        Set-Content -LiteralPath (Join-Path $wt '.gitmodules') -Value "[submodule `"Vcode`"]`n`tpath = Vcode`n`n[submodule `"KTH`"]`n`tpath = KTH"
+        New-Item -ItemType Directory -Path (Join-Path $wt 'Vcode') -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path $wt 'KTH') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $wt 'Vcode/README.md') -Value 'x' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $wt 'KTH/README.md') -Value 'x' -Encoding UTF8
+        $hit3 = @(Select-DocFiles $wt)
+        if ($hit3.Count -ne 1) {
+            Write-Host ("  SelfTest 失败：子模块目录内 .md 未被排除（期望仍 1 份 .md，实得 {0}）" -f $hit3.Count)
+            exit 1
+        }
+
+        Write-Host '  SelfTest 通过：检出位置无关（.claude/worktrees 下仍扫得到）+ 内层 .claude/ 与子模块目录均排除'
+    }
+    finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    exit 0
+}
+
 $errors = New-Object System.Collections.Generic.List[string]
 $infos  = New-Object System.Collections.Generic.List[string]
 
@@ -25,7 +118,7 @@ if (-not (Test-Path $RegistryP)) { Write-Error "registry.json 不存在"; exit 1
 $reg = (Read-Utf8 $RegistryP) | ConvertFrom-Json
 
 # ---------------------------------------------------------------------------
-Write-Host "[1/8] settings：Settings.cs 公有属性 ↔ 注册表 ..."
+Write-Host "[1/9] settings：Settings.cs 公有属性 ↔ 注册表 ..."
 $settingsCode = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($m in [regex]::Matches((Read-Utf8 (Join-Path $SrcDir 'Settings.cs')),
         '(?m)^\s*public\s+[\w<>?\[\],\. ]+?\s+(\w+)\s*\{\s*get;')) {
@@ -38,10 +131,10 @@ foreach ($n in $settingsReg) { if (-not $settingsCode.Contains($n)) { $errors.Ad
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $settingsCode.Count, $settingsReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[2/8] services：Services/ 公有类 ↔ 注册表 ..."
+Write-Host "[2/9] services：Services/ 公有类 ↔ 注册表 ..."
 $svcCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $svcFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'Services') -Recurse -Include '*.cs' |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+    Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 foreach ($f in $svcFiles) {
     foreach ($m in [regex]::Matches((Read-Utf8 $f.FullName),
             'public\s+(?:static\s+|sealed\s+|abstract\s+){0,2}(?:partial\s+)?class\s+(\w+)')) {
@@ -55,10 +148,10 @@ foreach ($n in $svcReg) { if (-not $svcCode.Contains($n)) { $errors.Add("[servic
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $svcCode.Count, $svcReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[3/8] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
+Write-Host "[3/9] logCategories：RuntimeLog 分类使用 ↔ 注册表 ..."
 $catsCode = New-Object 'System.Collections.Generic.HashSet[string]'
-$allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })
-$allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+$allCs = @(Get-ChildItem -Path $SrcDir -Recurse -Include '*.cs' | Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj|tests)[\\/]' })
+$allCs += @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Include '*.cs' | Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 # 分类名的字符类**必须含点**：既有 44 个分类恰好都不带点，于是 `[A-Za-z0-9_]+` 这个隐含约束
 # 一直没暴露；一旦出现 `ui.yaml` 这类带命名空间的分类名，检测器就看不见它，
 # 反过来把注册表里那条判成"注册表有而代码未用（死分类清理）" —— 一个**假判决**。
@@ -77,14 +170,14 @@ foreach ($n in $catsReg) { if (-not $catsCode.Contains($n)) { $errors.Add("[logC
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $catsCode.Count, $catsReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[4/8] uiTypes：UI/ 公有类型 ↔ 注册表 ..."
+Write-Host "[4/9] uiTypes：UI/ 公有类型 ↔ 注册表 ..."
 # 口径与 services 段不同是**有意的**（见 docs/registry.md「各节的口径差异」）：
 # services 收 class；UI 层是 ADR-0017 引入的声明式 UI 层，其契约面大量由 record 承载
 # （NodeSpec/PresetSpec/PropSpec/UiNode/CardEntry），只收 class 会让 AI 感知入口在整层缺角。
 # 两节都不收 enum/interface —— 它们不是可定位对象。
 $uiCode = New-Object 'System.Collections.Generic.HashSet[string]'
 $uiFiles = @(Get-ChildItem -Path (Join-Path $SrcDir 'UI') -Recurse -Include '*.cs' |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+    Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 foreach ($f in $uiFiles) {
     foreach ($m in [regex]::Matches((Read-Utf8 $f.FullName),
             'public\s+(?:(?:static|sealed|abstract|readonly|partial)\s+)*(?:record\s+struct|class|record|struct)\s+(\w+)')) {
@@ -98,7 +191,7 @@ foreach ($n in $uiReg) { if (-not $uiCode.Contains($n)) { $errors.Add("[uiTypes]
 Write-Host ("    代码 {0} 个 / 注册表 {1} 个" -f $uiCode.Count, $uiReg.Count)
 
 # ---------------------------------------------------------------------------
-Write-Host "[5/8] docRef：注册表引用的文档存在性 ..."
+Write-Host "[5/9] docRef：注册表引用的文档存在性 ..."
 $docRefCount = 0
 foreach ($s in @($reg.settings) + @($reg.services)) {
     if ($s.PSObject.Properties['docRef'] -and $s.docRef) {
@@ -152,11 +245,12 @@ foreach ($a in @($reg.resources.assets) + @($reg.resources.contracts)) {
 Write-Host ("    校验 docRef/source {0} 条" -f $docRefCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[6/8] docPaths：文档中的 src/ 路径引用存在性 ..."
+Write-Host "[6/9] docPaths：文档中的 src/ 路径引用存在性 ..."
 # 扫描全部 .md 文件中的 src/ tools/ tests/ plugins/ 路径引用，验证文件存在
 # 防文档引用了已移动/删除的文件（映射表纪律的自动化兜底）
-$mdFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.md' -File |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj|\.git|node_modules|_PACK)\\' -and $_.Name -ne 'MY-NOTES.md' })
+# \.claude 排除：仓库内的 worktree 副本（gitignored）是旧提交快照，其路径引用对本仓库无意义，误扫必红。
+# 注意这条**只该排除仓库内部**的 .claude/——检出本身位于 `.claude/worktrees/<name>` 时不能连自己也排掉（#664）。
+$mdFiles = Select-DocFiles $Root
 $rxSrcPath = [regex]'(?:src|tools|tests|plugins)/[\w\-./]+\.(?:csproj|xaml|ps1|py|json|cs)'
 $docPathCount = 0
 foreach ($f in $mdFiles) {
@@ -175,9 +269,9 @@ foreach ($f in $mdFiles) {
 Write-Host ("    校验路径引用 {0} 条" -f $docPathCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[7/8] 插件引用红线：ProjectReference 必须 Private=false + ExcludeAssets=runtime ..."
+Write-Host "[7/9] 插件引用红线：ProjectReference 必须 Private=false + ExcludeAssets=runtime ..."
 $pluginCsprojs = @(Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter '*.csproj' |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+    Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
 $pluginRefCount = 0
 foreach ($f in $pluginCsprojs) {
     $txt = Read-Utf8 $f.FullName
@@ -195,7 +289,7 @@ foreach ($f in $pluginCsprojs) {
 Write-Host ("    检查 {0} 个插件工程 {1} 处引用" -f $pluginCsprojs.Count, $pluginRefCount)
 
 # ---------------------------------------------------------------------------
-Write-Host "[8/8] 裸 Debug.WriteLine 红线：Release 下被剔除的日志禁止作为唯一日志 ..."
+Write-Host "[8/9] 裸 Debug.WriteLine 红线：Release 下被剔除的日志禁止作为唯一日志 ..."
 $bareDbgCount = 0
 $scanFiles = @($allCs)
 foreach ($f in $scanFiles) {
@@ -215,6 +309,60 @@ foreach ($f in $scanFiles) {
 }
 if ($bareDbgCount -eq 0) { Write-Host "    全库零裸 Debug.WriteLine" }
 else { Write-Host "    发现 $bareDbgCount 处裸 Debug.WriteLine" }
+
+# ---------------------------------------------------------------------------
+Write-Host "[9/9] 孤儿服务：services 零外部引用检测（wiring-baseline 棘轮，#459）..."
+# 接线闭环第一层（#459）：登记了身份但没有消费方的服务 = 接线缺口。
+# 判定口径：src + plugins 全库 .cs（排除 bin/obj、排除自身声明文件）零类名引用 → 孤儿。
+# 局限（有意）：只抓零引用真孤儿；「有服务间引用但无用户可达入口」的半接线（#431/#432 形态）
+# 机械不可判，归 docs/workflow.md「功能接线闭环」规范层。
+$wiringBaselineP = Join-Path $PSScriptRoot 'wiring-baseline.json'
+$orphanBase = @{}
+if (Test-Path $wiringBaselineP) {
+    $wb = (Read-Utf8 $wiringBaselineP) | ConvertFrom-Json
+    if ($wb.orphans) {
+        foreach ($p in $wb.orphans.PSObject.Properties) { $orphanBase[$p.Name] = $true }
+    }
+}
+$wireFiles = @()
+foreach ($b in @('src', 'plugins')) {
+    $wireFiles += @(Get-ChildItem -Path (Join-Path $Root $b) -Recurse -Include '*.cs' -File |
+        Where-Object { (Rel $_.FullName $Root) -notmatch '[\\/](bin|obj)[\\/]' })
+}
+$svcNameList = @($svcReg)
+$alt = '(?:\b(?:' + (($svcNameList | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\b)'
+$rxSvc = [regex]$alt
+$hitFiles = @{}
+foreach ($f in $wireFiles) {
+    # #602：归一到正斜杠再比较——$f.FullName 是 OS 原生分隔符（Linux 为 /），若此处不归一而
+    # $ownRel 强转 \，Linux 下两边永不匹配，服务自身声明文件被误判为「外部引用」→ 恒零孤儿（静默全绿）。
+    $rel = ($f.FullName.Substring($Root.Length + 1).ToLower() -replace '\\', '/')
+    foreach ($m in $rxSvc.Matches((Read-Utf8 $f.FullName))) {
+        if (-not $hitFiles.ContainsKey($m.Value)) { $hitFiles[$m.Value] = New-Object 'System.Collections.Generic.HashSet[string]' }
+        [void]$hitFiles[$m.Value].Add($rel)
+    }
+}
+$newOrphanCount = 0; $baseOrphanCount = 0; $ratchetCount = 0
+foreach ($s in $reg.services) {
+    $n = $s.name
+    $ownRel = if ($s.file) { ($s.file -replace '\\', '/').ToLower() } else { '' }
+    $hits = $hitFiles[$n]
+    $hasExternal = $false
+    if ($hits) {
+        foreach ($h in $hits) { if ($h -ne $ownRel -or $ownRel -eq '') { $hasExternal = $true; break } }
+    }
+    if (-not $hasExternal) {
+        if ($orphanBase.ContainsKey($n)) { $baseOrphanCount++ }
+        else {
+            $errors.Add("[孤儿服务] $n 登记后全库零外部引用——新增服务必须接线（UI 入口/MCP 工具/宿主生命周期消费），确属后台类则登记 tools/wiring-baseline.json 豁免")
+            $newOrphanCount++
+        }
+    } elseif ($orphanBase.ContainsKey($n)) {
+        Write-Host "    棘轮下降：$n 已有外部引用，可从 wiring-baseline.json 移除"
+        $ratchetCount++
+    }
+}
+Write-Host ("    服务 {0} 个 / 基线豁免仍在孤儿态 {1} / 新孤儿 {2} / 可下降 {3}" -f $svcNameList.Count, $baseOrphanCount, $newOrphanCount, $ratchetCount)
 
 # ---------------------------------------------------------------------------
 Write-Host ''

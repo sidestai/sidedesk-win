@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 namespace SideDesk.Services.Plugins;
 
 /// <summary>
-/// HTML 插件的 AI 代理桥（issue #187）：宿主用已配置的对话模型（AIConfigManager，与 AI 对话
+/// HTML 插件的 AI 代理桥（issue #187）：宿主用已配置的对话模型（AIConfigService，与 AI 对话
 /// 同一服务商与密钥）替插件执行 chat completions，密钥绝不下发插件页面。
 ///
 /// <para><b>为什么必须由宿主代理</b>：WebView2 沙箱 CSP connect-src 'self' 阻断插件直连外部 API，
@@ -99,7 +99,7 @@ internal static class HtmlPluginAiBridge
         return null;
     }
 
-    /// <summary>构造 OpenAI 兼容 chat/completions 请求体（与 AIChatDialog.CallApiAsync 同形状）</summary>
+    /// <summary>构造 OpenAI 兼容 chat/completions 请求体（与 AIChatApi.CallWithToolsAsync 同形状）</summary>
     internal static string BuildRequestBody(AiChatRequest request, string modelId)
     {
         var body = new JObject
@@ -153,13 +153,13 @@ internal static class HtmlPluginAiBridge
         string url, apiKey, modelId;
         try
         {
-            var model = Models.AIConfigManager.GetSelectedModel();
-            var cfg = Models.AIConfigManager.GetConfig();
-            apiKey = Models.AIConfigManager.GetApiKeyFor(model.Id);
+            var model = Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel();
+            var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
+            apiKey = Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(model.Id);
             if (string.IsNullOrWhiteSpace(model.ApiBaseUrl) || string.IsNullOrWhiteSpace(apiKey))
                 return (null, "宿主未配置 AI 模型或 API 密钥（SideDesk 设置 → 大模型）");
             modelId = string.IsNullOrEmpty(cfg.CustomModelId) ? model.DefaultModelId : cfg.CustomModelId;
-            url = Models.AIConfigManager.BuildChatCompletionsUrl(model.ApiBaseUrl);
+            url = AIConfigService.BuildChatCompletionsUrl(model.ApiBaseUrl);
         }
         catch (Exception ex)
         {

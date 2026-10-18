@@ -18,36 +18,12 @@ namespace SideDesk.UI.Yaml;
 public static partial class UiRenderer
 {
     /// <summary>
-    /// 宿主自绘节点 + 预设的**统一分派**（ADR-0017 §5 / ADR-0022 §3）：Renderer 侧只剩一行入口，
-    /// 新节点在这里长 —— 巨类基线对 UiRenderer 只减不增，宿主节点的分派本就是独立演进线。
+    /// 宿主自绘节点 + 预设的**统一分派**（ADR-0017 §5 / ADR-0022 §3）：本处只查
+    /// <see cref="HostNodeBuilders"/>（分派表见 <c>UiHostNodeRegistry.cs</c>）——
+    /// 搬出去后本文件不再随节点数增长（它在文件行数冻结名单里，只减不增）。
     /// </summary>
-    private static UIElement? RenderHostNode(UiNode node, Ctx ctx, string source, string path, string here) => node.Type switch
-    {
-        "Preset" => RenderPreset(node, ctx, source, path),
-        "SignalLightBoard" => RenderSignalLightBoard(node, ctx, here),
-        "Carousel" => RenderCarousel(node, ctx, here),
-        "RatioBar" => RenderRatioBar(node, ctx, here),
-        "PieChart" => RenderPieChart(node, ctx, here),
-        "PomodoroTimer" => RenderPomodoroTimer(node, ctx, here),
-        "StickyBoard" => RenderStickyBoard(node, ctx, here),
-        "DeskNoteBoard" => RenderDeskNoteBoard(node, ctx, here),
-        "TodoBoard" => RenderTodoBoard(node, ctx, here),
-        "WebView" => RenderWebView(node, ctx, here),
-        "ClipboardBoard" => RenderClipboardBoard(node, ctx, here),
-        "ClipboardHistoryBoard" => RenderClipboardHistoryBoard(node, ctx, here),
-        "CheckInBoard" => RenderCheckInBoard(node, ctx, here),
-        "EmployeeBoard" => RenderEmployeeBoard(node, ctx, here),
-        "PluginHost" => RenderPluginHost(node, ctx, here),
-        "FriendBoard" => RenderFriendBoard(node, ctx, here),
-        "TimerBoard" => RenderTimerBoard(node, ctx, here),
-        "CountdownBoard" => RenderCountdownBoard(node, ctx, here),
-        "FileAreaBoard" => RenderFileAreaBoard(node, ctx, here),
-        "List" => RenderList(node, ctx, source, here),
-        "Badge" => RenderBadge(node, ctx, here),
-        "CalendarGrid" => RenderCalendarGrid(node, ctx, here),
-        "FileDrop" => RenderFileDrop(node, ctx, here),
-        _ => null,   // 不可达：入口 switch 已白名单这几个
-    };
+    private static UIElement? RenderHostNode(UiNode node, Ctx ctx, string source, string path, string here)
+        => HostNodeBuilders.TryGetValue(node.Type, out var build) ? build(node, ctx, source, path, here) : null;
 
     /// <summary>
     /// 预设展开与渲染（ADR-0022 §3）：参数 → 骨架占位符替换 → 递归 RenderNode。

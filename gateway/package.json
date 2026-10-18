@@ -8,7 +8,9 @@
     "check": "tsc -p tsconfig.json",
     "build": "npm run check",
     "start": "node src/server.ts",
-    "test": "node --test"
+    "mcp": "node src/mcp-server.ts",
+    "dedup": "node src/dedup/cli.ts",
+    "test": "node --test 'test/*.test.ts'"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

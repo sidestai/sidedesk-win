@@ -24,13 +24,13 @@ public class PluginManifestTests
     private static readonly string[] LegacyEmojiIcons = { "⏰", "👋", "🌐", "🧹" };
 
     /// <summary>宿主当前支持的权限 token（与 HtmlPluginAiBridge.HasPermission 同源，扩权时同步）</summary>
-    private static readonly string[] KnownPermissions = { "ai" };
+    private static readonly string[] KnownPermissions = { "ai", "commands" };
 
     private const int SupportedApiVersion = 1;
 
     private static string PluginsRoot()
     {
-        // 以 SideDesk.slnx 为锚定位仓库根（与 DshSidecarTests.ExePath 同法，避免 climbing 撞上 bin 内同名目录）
+        // 以 SideDesk.slnx 为锚定位仓库根（避免 climbing 撞上 bin 内同名目录）
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         for (var i = 0; i < 8 && dir != null; i++, dir = dir.Parent)
         {

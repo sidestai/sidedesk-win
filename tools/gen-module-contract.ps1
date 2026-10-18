@@ -9,7 +9,7 @@
 # 用法：
 #   powershell -File tools/gen-module-contract.ps1                       # 重新生成 pomodoro（写盘）
 #   powershell -File tools/gen-module-contract.ps1 -Check                # 校验漂移（不一致 exit 1）
-#   powershell -File tools/gen-module-contract.ps1 -Module dsh [-Check]  # 指定模块（contracts/<Module>/v1/）
+#   powershell -File tools/gen-module-contract.ps1 -Module <id> [-Check]  # 指定模块（contracts/<Module>/v1/）
 #
 # ⚠️ 手改 gen/*.g.cs 是明确的错——CI 会以 -Check 拒绝。改契约 = 改 contracts/ 源 → 重跑本脚本。
 # =============================================================================
@@ -34,7 +34,7 @@ $methods = (Read-Utf8 (Join-Path $V1 ($Module + '.methods.schema.json')) | Conve
 $errorsD = (Read-Utf8 (Join-Path $V1 ($Module + '.errors.schema.json')) | ConvertFrom-Json).properties
 $eventsD = (Read-Utf8 (Join-Path $V1 ($Module + '.events.schema.json')) | ConvertFrom-Json).properties
 
-# 类名从 moduleId 派生（单一事实源）："pomodoro" → PomodoroContract，"dsh" → DshContract
+# 类名从 moduleId 派生（单一事实源）："pomodoro" → PomodoroContract
 $ClassName = (ConvertName $proto.moduleId) + 'Contract'
 $Out  = Join-Path $V1 ('gen\' + $ClassName + '.g.cs')
 

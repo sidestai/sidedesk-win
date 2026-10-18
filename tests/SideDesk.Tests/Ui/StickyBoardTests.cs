@@ -15,10 +15,10 @@ using Xunit;
 namespace SideDesk.Tests.Ui;
 
 /// <summary>
-/// 便签卡的自绘节点与数据源（[UI-2] #72 Stage 4e 批次）。钉住四件事：
+/// 便签卡的自绘节点与数据源（[UI-2] #72 Stage 4e 批次）。钉住五件事：
 /// ① 行视觉逐项对齐旧实现（行高 22 / 18×18 透明 ✕ / 末端省略号 / tooltip 200 字截断）；
 /// ② 位置契约 <c>Rows[i] ↔ 第 i 条便签</c>；③ 编辑模式下的 hover 显隐（绑定模式下 ✕ 从不出现）；
-/// ④ 真卡片声明端到端渲染。断言前先让元素成形（Measure/Arrange）。
+/// ④ 真卡片声明端到端渲染；⑤ 按压态（已钉选 = 黄色便签显示中）整行背景切换。断言前先让元素成形（Measure/Arrange）。
 /// </summary>
 public class StickyBoardTests
 {
@@ -72,10 +72,12 @@ public class StickyBoardTests
             var longContent = new string('字', 250);
             var el = StickyBoardNode.Create(new List<StickyNote> { Note(longContent, 1) }, editMode: false);
             var board = (StickyBoardNode)((StackPanel)el).Tag;
-            var (row, del, pin) = board.Rows[0];
+            var (row, del) = board.Rows[0];
 
-            Assert.Equal(22d, row.Height);
-            Assert.Equal(new Thickness(2, 1, 2, 1), row.Margin);
+            // 行 = Border（按压开关）：行高 22 / 外边距 2,1,2,1（与旧实现同）
+            var border = Assert.IsType<Border>(row);
+            Assert.Equal(22d, border.Height);
+            Assert.Equal(new Thickness(2, 1, 2, 1), border.Margin);
 
             // 删除按钮：18×18 / 透明底 / 无边框 / 默认折叠（hover 才显形）
             Assert.Equal(18d, del.Width);
@@ -85,18 +87,30 @@ public class StickyBoardTests
             Assert.Equal(Visibility.Collapsed, del.Visibility);
             Assert.Equal(Lang.T("common.delete"), del.ToolTip);
 
-            // 钉选切换按钮（issue #300）：13×13 checkbox 观感小方块，默认未钉选 → tooltip 为「钉选到桌面」
-            Assert.Equal(13d, pin.Width);
-            Assert.Equal(13d, pin.Height);
-            Assert.Equal(new Thickness(1), pin.BorderThickness);
-            Assert.Equal(Lang.T("sticky.pinToDesktop"), pin.ToolTip);
-
             // 预览文本：可渲染彩色 emoji 的控件（便签内容可含 emoji）、末端省略号、tooltip 截断 200 字 + ...
-            // 行内子元素顺序（DockPanel.Children）：[0]=✕删除(Dock.Right) [1]=钉选(Dock.Left) [2]=预览文本
-            var text = Assert.IsType<Emoji.Wpf.TextBlock>(Assert.IsType<DockPanel>(row).Children[2]);
+            // Border.Child = DockPanel，其子元素顺序：[0]=✕删除(Dock.Right) [1]=预览文本（checkbox 已移除）
+            var text = Assert.IsType<Emoji.Wpf.TextBlock>(Assert.IsType<DockPanel>(border.Child).Children[1]);
             Assert.Equal(new string('字', 30) + "…", text.Text);   // 模型 Preview：首行 30 字 + 省略号
             Assert.Equal(TextTrimming.CharacterEllipsis, text.TextTrimming);
             Assert.Equal(new string('字', 200) + "...", Assert.IsType<string>(text.ToolTip));
+        });
+    }
+
+    [Fact]
+    public void 按压态_已钉选整行背景切换_未钉选保持透明()
+    {
+        Sta(() =>
+        {
+            // 未钉选（黄色便签未显示）= 常态：整行 Border 保持构造时的透明底
+            var off = StickyBoardNode.Create(new List<StickyNote> { Note("A", 1) }, editMode: false);
+            var offRow = Assert.IsType<Border>(((StickyBoardNode)((StackPanel)off).Tag).Rows[0].Row);
+            Assert.Same(System.Windows.Media.Brushes.Transparent, offRow.Background);
+
+            // 已钉选（黄色便签正在桌面显示）= 按下态：背景改走 accent 资源引用（脱离透明默认值）
+            var pinned = new StickyNote { Content = "B", UpdatedAt = DateTime.Now, Pinned = true };
+            var on = StickyBoardNode.Create(new List<StickyNote> { pinned }, editMode: false);
+            var onRow = Assert.IsType<Border>(((StickyBoardNode)((StackPanel)on).Tag).Rows[0].Row);
+            Assert.NotSame(System.Windows.Media.Brushes.Transparent, onRow.Background);
         });
     }
 
@@ -107,7 +121,7 @@ public class StickyBoardTests
         {
             var el = StickyBoardNode.Create(new List<StickyNote> { Note("A", 1) }, editMode: true);
             var board = (StickyBoardNode)((StackPanel)el).Tag;
-            var (row, del, _) = board.Rows[0];
+            var (row, del) = board.Rows[0];
 
             Assert.Equal(Visibility.Collapsed, del.Visibility);
             Raise(row, UIElement.MouseEnterEvent);
@@ -117,7 +131,7 @@ public class StickyBoardTests
 
             var el2 = StickyBoardNode.Create(new List<StickyNote> { Note("A", 1) }, editMode: false);
             var board2 = (StickyBoardNode)((StackPanel)el2).Tag;
-            var (row2, del2, _) = board2.Rows[0];
+            var (row2, del2) = board2.Rows[0];
             Raise(row2, UIElement.MouseEnterEvent);
             Assert.Equal(Visibility.Collapsed, del2.Visibility);   // 绑定模式下 ✕ 从不出现
         });
@@ -143,6 +157,23 @@ public class StickyBoardTests
         // 排序口径只有一份：静态方法与实例取值必须同序
         Assert.Equal(StickyNoteSource.Ordered(item).Select(n => n.Id),
                      ordered.Select(n => n.Id));
+    }
+
+    [Fact]
+    public void tooltip清洗_去图片网址与折叠标签与多余空行()
+    {
+        // 图片 ![alt](url) → 仅留 alt 文字；无 alt 则整段移除（不露网址）
+        Assert.Equal("哈哈", StickyBoardNode.BuildTooltip("哈哈![](https://x/y.png)"));
+        Assert.Equal("图注", StickyBoardNode.BuildTooltip("![图注](https://x/y.png)"));
+
+        // 折叠块标记 <details>/<summary> 移除、summary 内文字保留
+        Assert.Equal("d\n正文", StickyBoardNode.BuildTooltip("<details open>\n<summary>d</summary>\n正文\n</details>"));
+
+        // 多余空行折叠为单换行、首尾空白去除
+        Assert.Equal("a\nb", StickyBoardNode.BuildTooltip("a\n\n\nb\n\n"));
+
+        // 空/纯空白内容 → 无 tooltip
+        Assert.Null(StickyBoardNode.BuildTooltip("   "));
     }
 
     [Fact]

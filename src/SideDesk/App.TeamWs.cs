@@ -84,9 +84,9 @@ public partial class App : Application
                         if (!string.IsNullOrEmpty(d.TeamId)) local.Add(d.TeamId!);
                     foreach (var v in WindowConfigs.VariableSets)
                         if (!string.IsNullOrEmpty(v.TeamId)) local.Add(v.TeamId!);
-                    foreach (var s in S3SourceManager.GetAll())
+                    foreach (var s in Composition.AppContainer.Resolve<S3SourceService>().GetAll())
                         if (!string.IsNullOrEmpty(s.CorpId)) local.Add(s.CorpId!);
-                    foreach (var s in WebDavSourceManager.GetAll())
+                    foreach (var s in Composition.AppContainer.Resolve<WebDavSourceService>().GetAll())
                         if (!string.IsNullOrEmpty(s.CorpId)) local.Add(s.CorpId!);
                     if (!string.IsNullOrEmpty(AppSettings.SelectedCorpId)) local.Add(AppSettings.SelectedCorpId!);
                 });

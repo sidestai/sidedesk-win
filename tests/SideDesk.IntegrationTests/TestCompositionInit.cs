@@ -16,10 +16,21 @@ namespace SideDesk.IntegrationTests;
 /// 那里测的是节点渲染，登记面越窄越能暴露「忘记登记」。）</para>
 ///
 /// <para>登记项全部是**延迟工厂**，因此本初始化不构造任何服务、不产生副作用。</para>
+///
+/// <para><b>Settings 与 ProgramRegistryManager 走 RegisterRuntimeInstances 单一出处</b>（#618）：这两项是
+/// **运行时实例**（生产由 <c>App.OnStartup</c> 从磁盘 Load 后登记），不在 <c>RegisterDefaults</c> 的延迟工厂清单里。
+/// 为使「登记生产默认清单」在它们身上也自动成立，生产与测试宿主同调 <c>AppBootstrap.RegisterRuntimeInstances</c>——
+/// 将来新增运行时登记只改那一处，两边自动跟随，从根上消灭「测试宿主静默脱队」（#285/#618 同形态复发）。
+/// 测试宿主给**内存实例**而不是 <c>Settings.Load()</c> / <c>ProgramRegistryManager.Load()</c>：测试进程不该
+/// 读写真实用户目录（同 <c>SideDesk.Tests/Ui/UiRendererTests</c> 的既有做法）。</para>
 /// </summary>
 internal static class TestCompositionInit
 {
     [ModuleInitializer]
     internal static void RegisterProductionDefaults()
-        => SideDesk.Composition.AppBootstrap.RegisterDefaults();
+    {
+        SideDesk.Composition.AppBootstrap.RegisterDefaults();
+        // #618：与生产同走 RegisterRuntimeInstances 单一出处——取内存实例而非 Load()（测试进程不读写真实用户目录）
+        SideDesk.Composition.AppBootstrap.RegisterRuntimeInstances(new SideDesk.Settings(), new SideDesk.Models.ProgramRegistryManager());
+    }
 }

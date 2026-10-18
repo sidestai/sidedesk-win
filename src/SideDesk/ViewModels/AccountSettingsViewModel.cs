@@ -11,7 +11,7 @@ namespace SideDesk.ViewModels;
 /// 整改前这些控件的处理器与状态判定散在 <c>SettingsWindow.xaml.cs</c> 的账户区（约 600 行），
 /// 初值由 <c>LoadCurrentSettings()</c> 触发 <c>RefreshAccountUI()</c>，宿主还直接订阅了
 /// <c>CloudSyncService.StatusChanged</c> 更新页内提示文本，零测试覆盖。
-/// 现在：账号与云同步读写经 <see cref="IAccountSeam"/> 注入替身；确认框 / 提示框 / 选文件 /
+/// 现在：账号与云同步读写经 <see cref="Services.IAccountSeam"/> 注入替身；确认框 / 提示框 / 选文件 /
 /// 密码输入 / UI 线程投递 / 头像解码经属性注入（页面 code-behind 接线），VM 不碰 WPF 与磁盘。
 /// </para>
 /// <para>
@@ -22,11 +22,11 @@ namespace SideDesk.ViewModels;
 /// </summary>
 public sealed class AccountSettingsViewModel : ViewModelBase
 {
-    private readonly IAccountSeam _seam;
+    private readonly Services.IAccountSeam _seam;
 
-    public AccountSettingsViewModel(IAccountSeam? seam = null)
+    public AccountSettingsViewModel(Services.IAccountSeam? seam = null)
     {
-        _seam = seam ?? new AccountSeam();
+        _seam = seam ?? new Services.AccountSeam();
 
         AccountActionCommand = new AsyncRelayCommand(AccountActionAsync);
         SyncNowCommand = new AsyncRelayCommand(SyncNowAsync);

@@ -29,8 +29,8 @@ namespace SideDesk.Tests
         {
             LocalDbService.DirOverride = null;
             Settings.DirOverride = null;
-            Windows.ProgramCategoryManager.DirOverride = null;
-            Windows.ProgramCategoryManager.ResetCacheForTests();
+            Services.ProgramCategoryManager.DirOverride = null;
+            Services.ProgramCategoryManager.ResetCacheForTests();
             _env.Dispose();
         }
 
@@ -136,36 +136,36 @@ namespace SideDesk.Tests
         [Fact]
         public void ProgramCategory_SetGet_Roundtrip()
         {
-            Windows.ProgramCategoryManager.DirOverride = _env.RootPath;
-            Windows.ProgramCategoryManager.ResetCacheForTests();
+            Services.ProgramCategoryManager.DirOverride = _env.RootPath;
+            Services.ProgramCategoryManager.ResetCacheForTests();
 
-            Assert.Equal("", Windows.ProgramCategoryManager.GetCategory("chrome.exe")); // 未配置
-            Windows.ProgramCategoryManager.SetCategory("chrome.exe", "工作");
-            Assert.Equal("工作", Windows.ProgramCategoryManager.GetCategory("chrome.exe"));
-            Assert.Single(Windows.ProgramCategoryManager.GetAll());
+            Assert.Equal("", Services.ProgramCategoryManager.GetCategory("chrome.exe")); // 未配置
+            Services.ProgramCategoryManager.SetCategory("chrome.exe", "工作");
+            Assert.Equal("工作", Services.ProgramCategoryManager.GetCategory("chrome.exe"));
+            Assert.Single(Services.ProgramCategoryManager.GetAll());
         }
 
         [Fact]
         public void ProgramCategory_PersistsAcrossRestart()
         {
-            Windows.ProgramCategoryManager.DirOverride = _env.RootPath;
-            Windows.ProgramCategoryManager.ResetCacheForTests();
-            Windows.ProgramCategoryManager.SetCategory("game.exe", "娱乐");
+            Services.ProgramCategoryManager.DirOverride = _env.RootPath;
+            Services.ProgramCategoryManager.ResetCacheForTests();
+            Services.ProgramCategoryManager.SetCategory("game.exe", "娱乐");
 
             // 模拟重启：清内存缓存 → 从磁盘重载
-            Windows.ProgramCategoryManager.ResetCacheForTests();
-            Assert.Equal("娱乐", Windows.ProgramCategoryManager.GetCategory("game.exe"));
+            Services.ProgramCategoryManager.ResetCacheForTests();
+            Assert.Equal("娱乐", Services.ProgramCategoryManager.GetCategory("game.exe"));
         }
 
         [Fact]
         public void ProgramCategory_SetEmpty_RemovesRule()
         {
-            Windows.ProgramCategoryManager.DirOverride = _env.RootPath;
-            Windows.ProgramCategoryManager.ResetCacheForTests();
-            Windows.ProgramCategoryManager.SetCategory("tmp.exe", "学习");
-            Windows.ProgramCategoryManager.SetCategory("tmp.exe", "");   // 置空 = 删除
-            Assert.Equal("", Windows.ProgramCategoryManager.GetCategory("tmp.exe"));
-            Assert.Empty(Windows.ProgramCategoryManager.GetAll());
+            Services.ProgramCategoryManager.DirOverride = _env.RootPath;
+            Services.ProgramCategoryManager.ResetCacheForTests();
+            Services.ProgramCategoryManager.SetCategory("tmp.exe", "学习");
+            Services.ProgramCategoryManager.SetCategory("tmp.exe", "");   // 置空 = 删除
+            Assert.Equal("", Services.ProgramCategoryManager.GetCategory("tmp.exe"));
+            Assert.Empty(Services.ProgramCategoryManager.GetAll());
         }
 
         // ---------- ThemeManager：真实主题工件 ----------

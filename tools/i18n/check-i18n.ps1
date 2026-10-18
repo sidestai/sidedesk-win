@@ -183,8 +183,8 @@ foreach ($x in $phIssues) {
 
 # ---------------------------------------------------------------------------
 Write-Host "[4/5] 代码字面量键 ↔ 词典键 双向孤儿检测 ..."
-$csFiles  = @(Get-ChildItem -Path $Root -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })   # tests 为单测夹具，非用户可见产品代码
-$xamlFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.xaml' | Where-Object { $_.FullName -notmatch '\\(bin|obj|tests)\\' })   # tests 为单测夹具，非用户可见产品代码
+$csFiles  = @(Get-ChildItem -Path $Root -Recurse -Include '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|tests)[\\/]' })   # tests 为单测夹具，非用户可见产品代码
+$xamlFiles = @(Get-ChildItem -Path $Root -Recurse -Include '*.xaml' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|tests)[\\/]' })   # tests 为单测夹具，非用户可见产品代码
 
 $usedSem = New-Object System.Collections.Generic.HashSet[string]
 $litNotFound = New-Object System.Collections.Generic.List[object]   # 代码字面量无法映射到词典
@@ -246,7 +246,7 @@ $languageSelfNames = @('简体中文', '繁體中文', 'English', '日本語', '
 function Test-Whitelisted([string]$line) {
     if ($line -match '(?i)\b(Log|Logger|Debug\.WriteLine|Trace\.|Console\.(Write|Error)|AppendLog|AddLog|NotifyLog)\s*\(') { return $true }
     if ($line -match '(?i)(https?://|\.md|\.txt|protocol|agreement|privacy|terms|license|\.csproj|\.sln)') { return $true }
-    if ($line -match '[A-Za-z]:\\\\|\\\\\\\\') { return $true }   # 文件路径字符串
+    if ($line -match '[A-Za-z]:\\\\|\\\\\\[\\/]') { return $true }   # 文件路径字符串
     return $false
 }
 $hardcoded = New-Object System.Collections.Generic.List[object]
@@ -337,6 +337,6 @@ foreach ($lvl in @('ERROR', 'WARN', 'INFO')) {
 [System.IO.File]::WriteAllText($ReportP, $md.ToString(), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("报告已写出: {0}" -f $ReportP)
 # 成功路径也必须显式 exit 0：脚本被 & 串行调用时，不 exit 会让 $LASTEXITCODE 保留上一道的值，
-# 把上一道的失败误算到本道头上（其余四道门禁本就都有显式 exit）。
+# 把上一道的失败误算到本道头上（其余各道门禁本就都有显式 exit）。
 if ($errN -gt 0 -or $warnN -gt 0) { exit 1 }
 exit 0

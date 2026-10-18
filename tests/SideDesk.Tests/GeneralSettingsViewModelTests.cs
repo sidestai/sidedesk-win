@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SideDesk.ViewModels;
 using Xunit;
+using SideDesk.Services;
 
 namespace SideDesk.Tests;
 
@@ -25,6 +26,7 @@ public class GeneralSettingsViewModelTests
         public bool PerVirtualDesktop { get; set; }
         public bool SoftwareRender { get; set; }
         public string AiMode { get; set; } = "web";
+        public string AgentEngineId { get; set; } = "";
         public string Lang { get; set; } = "auto";
         public bool Floating { get; set; }
         public bool VdAvailable { get; set; }
@@ -51,6 +53,12 @@ public class GeneralSettingsViewModelTests
         {
             get => AiMode;
             set { Calls.Add("aiMode:" + value); AiMode = value; }
+        }
+
+        public string AgentEngine
+        {
+            get => AgentEngineId;
+            set { Calls.Add("agentEngine:" + value); AgentEngineId = value; }
         }
 
         public string Language
@@ -189,6 +197,15 @@ public class GeneralSettingsViewModelTests
 
         Assert.Contains("aiMode:auto", f.Seam.Calls);
         Assert.Contains("save", f.Seam.Calls);
+    }
+
+    [Fact]
+    public void AI模式_三个内置项()
+    {
+        var f = new Fixture();
+        var vm = f.Build();
+
+        Assert.Equal(new[] { "client", "web", "auto" }, vm.AiModeOptions.Select(o => o.Tag).ToArray());
     }
 
     [Fact]

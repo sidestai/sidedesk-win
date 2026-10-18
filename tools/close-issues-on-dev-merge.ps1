@@ -16,7 +16,7 @@
 # 一份（$CloseKeywordPattern），SelfTest 的固定用例守着它。
 #
 # 为什么自带 SelfTest：这是"静默失效看不出来"的一类代码——正则少写一个字符就永远
-# 匹配不到，而"匹配不到"的正常表现恰好是"今天没有要关的 issue"。ci.yml 的 gates 作业
+# 匹配不到，而"匹配不到"的正常表现恰好是"今天没有要关的 issue"。verify.yml 的 gates 作业
 # 每次跑一遍自检（不联网、毫秒级），改动这条正则会立刻显形。
 #
 # 用法：
@@ -35,6 +35,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+# gh 调用统一走带重试的入口（#484：出口秒级抖动不该一次即红；顺带绕开
+# PS 5.1 下 2>&1 + EAP=Stop 把 gh stderr 升级为终止性错误的陷阱——issue 关闭一步实锤）
+. "$PSScriptRoot/gh-invoke.ps1"
 
 # 关闭关键字：与 check-pr.ps1 [3]/[4] 同一条（漂移会导致「CI 放行的关不掉 / 关错」）
 $CloseKeywordPattern = '(?i)(?:fixes|closes|resolves)\s+#(\d+)'
@@ -109,9 +113,9 @@ if (-not $Repo) {
 Write-Summary "### 合并进 dev 自动闭环 issue（PR #$prNum）"
 Write-Summary ''
 
-$prJson = gh pr view $prNum --repo $Repo --json number,state,mergeCommit,body,commits 2>$null
-if ($LASTEXITCODE -ne 0 -or -not $prJson) {
-    Write-Host "::error::读取 PR #$prNum 失败（gh 退出码 $LASTEXITCODE）"
+$prJson = Invoke-Gh @('pr','view',"$prNum",'--repo',$Repo,'--json','number,state,mergeCommit,body,commits')
+if ($null -eq $prJson -or -not $prJson) {
+    Write-Host "::error::读取 PR #$prNum 失败（gh 三次重试后仍失败）"
     exit 1
 }
 $pr = $prJson | ConvertFrom-Json
@@ -123,7 +127,9 @@ if ("$($pr.state)" -ne 'MERGED') {
 }
 
 $text = "$($pr.body)"
-foreach ($c in $pr.commits) { $text += "`n" + $c.messageHeadline }
+# #616：与头部注释 / docs/workflow.md / check-pr.ps1 的「全部 commit message」口径对齐——
+# 连 messageBody 一起读，fixes #N 写在 commit 正文（而非标题行）也能闭环（#601 曾因此被误挡）。
+foreach ($c in $pr.commits) { $text += "`n" + $c.messageHeadline + "`n" + $c.messageBody }
 
 $targets = @((Get-CloseTargets $text) | Sort-Object)
 if ($targets.Count -eq 0) {
@@ -136,12 +142,13 @@ if ($pr.mergeCommit -and $pr.mergeCommit.oid) { $sha = ("$($pr.mergeCommit.oid)"
 
 $closedCount = 0; $skipped = 0; $failed = 0
 foreach ($n in $targets) {
-    $state = (gh issue view $n --repo $Repo --json state -q '.state' 2>$null | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or -not $state) {
+    $stateRaw = Invoke-Gh @('issue','view',"$n",'--repo',$Repo,'--json','state','-q','.state')
+    if ($null -eq $stateRaw -or -not $stateRaw.Trim()) {
         Write-Summary "- #$n 读取失败（编号可能不是 issue）——跳过"
         $skipped++
         continue
     }
+    $state = $stateRaw.Trim()
     if ($state -ne 'OPEN') {
         Write-Summary "- #$n 已是 $state（人工关过或本就无关）——跳过"
         $skipped++
@@ -159,11 +166,11 @@ foreach ($n in $targets) {
 自动闭环的依据只是「PR 声明了 fixes #$n」——若该修复实际未生效，重开本 issue 并说明。
 注意：**合入 dev ≠ 已发布**，发布随 dev→main 晋升（见 docs/workflow.md 闭环与回收节）。
 "@
-    gh issue comment $n --repo $Repo --body $comment 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Summary "- #$n 留言失败（gh 退出码 $LASTEXITCODE）"; $failed++; continue }
+    $commentRes = Invoke-Gh @('issue','comment',"$n",'--repo',$Repo,'--body',$comment)
+    if ($null -eq $commentRes) { Write-Summary "- #$n 留言失败（gh 三次重试后仍失败）"; $failed++; continue }
 
-    gh issue close $n --repo $Repo --reason completed 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Summary "- #$n 关闭失败（gh 退出码 $LASTEXITCODE）"; $failed++; continue }
+    $closeRes = Invoke-Gh @('issue','close',"$n",'--repo',$Repo,'--reason','completed')
+    if ($null -eq $closeRes) { Write-Summary "- #$n 关闭失败（gh 三次重试后仍失败）"; $failed++; continue }
 
     Write-Summary "- #$n 已关闭"
     $closedCount++

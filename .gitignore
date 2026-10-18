@@ -3,6 +3,8 @@
 bin/
 obj/
 _PACK/
+# #588：dotnet publish 的输出目录（可随时复现、体积大）——不入库，防构建产物被误提交
+[Pp]ublish/
 
 # IDE / 工具
 *.user
@@ -28,7 +30,11 @@ MY-NOTES.md
 .workbuddy/
 gateway/node_modules/
 gateway/dist/
+gateway/.cache/
 *_wpftmp.csproj
+
+# E2E 测试服务作业产物（TRX / 原始日志 / job.json；#739）——随时可复现，不入库
+artifacts/
 
 # 插件分发产物（tools/pack-plugins.ps1 生成，随时可复现，不入库）
 dist/

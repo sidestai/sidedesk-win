@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -6,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using SideDesk.Controls;
 using SideDesk.Models;
 using SideDesk.Services;
 
@@ -117,10 +119,9 @@ namespace SideDesk
                 breadcrumbPanel.Children.Add(new TextBlock
                 {
                     Text = "›",
-                    Foreground = (Brush)FindResource("BrushTextMuted"),
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(6, 0, 6, 0)
-                });
+                }.Res(Control.ForegroundProperty, "BrushTextMuted"));
                 breadcrumbPanel.Children.Add(CreateCrumbButton(_pathStack[i].Name, i));
             }
         }
@@ -131,12 +132,11 @@ namespace SideDesk
             var btn = new Button
             {
                 Content = text,
-                Style = (Style)FindResource("GhostButtonStyle"),
                 Padding = new Thickness(6, 2, 6, 2),
-                FontSize = 12,
+                FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal,
                 IsEnabled = !isCurrent
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             int targetLevel = level;
             btn.Click += async (_, _) =>
             {
@@ -151,6 +151,25 @@ namespace SideDesk
 
         #region 事件处理
 
+        /// <summary>解除授权（#444）：清 token 回未授权态——此前 ClearAuth 全库零调用，授权后无解绑入口只能手改配置</summary>
+        private async void Unauthorize_Click(object sender, RoutedEventArgs e)
+        {
+            if (!ThemedMessageBox.Confirm(this,
+                    Framework.Lang.T("cloudDrive.unauthorizeConfirm"),
+                    Framework.Lang.T("cloudDrive.unauthorize")))
+                return;
+
+            uploadBtn.IsEnabled = false;
+            await Task.Run(() => Composition.AppContainer.Resolve<BaiduPanService>().ClearAuth());
+            fileListView.ItemsSource = null;
+            _pathStack.Clear();
+            quotaText.Text = "";
+            breadcrumbPanel.Children.Clear();
+            statusText.Text = "";
+            ShowPanel(notAuthPanel);
+            uploadBtn.IsEnabled = true;
+        }
+
         /// <summary>授权登录</summary>
         private async void Authorize_Click(object sender, RoutedEventArgs e)
         {
@@ -164,9 +183,9 @@ namespace SideDesk
                 statusText.Text = Framework.Lang.T("cloudDrive.authorizationSucceeded");
 
                 // 授权成功后自动添加云空间条目（若尚未存在）
-                if (!CloudSpaceManager.GetAll().Exists(s => s.Name == "百度网盘"))
+                if (!Composition.AppContainer.Resolve<CloudSpaceService>().GetAll().Exists(s => s.Name == "百度网盘"))
                 {
-                    CloudSpaceManager.Add(new CloudSpace
+                    Composition.AppContainer.Resolve<CloudSpaceService>().Add(new CloudSpace
                     {
                         Name = "百度网盘",
                         Url = "baidupan://",
@@ -233,7 +252,7 @@ namespace SideDesk
 
                 bool ok = await Task.Run(() =>
                     Composition.AppContainer.Resolve<BaiduPanService>().UploadFileAsync(path, remoteDir,
-                        percent => Dispatcher.BeginInvoke(() => uploadProgress.Value = percent)));
+                        percent => UiDispatch.Post(() => uploadProgress.Value = percent)));
 
                 if (ok) successCount++;
                 else
@@ -271,20 +290,20 @@ namespace SideDesk
                 SizeToContent = SizeToContent.Height, // 高度随内容自适应，避免固定高度裁切底部按钮
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this, ResizeMode = ResizeMode.NoResize,
-                Background = (Brush)FindResource("BrushBG")
-            };
+            }.Res(Control.BackgroundProperty, "BrushBG");
             inputDialog.SourceInitialized += (s, ev) => App.UpdateWindowDwmTheme(inputDialog);
             var panel = new StackPanel { Margin = new Thickness(16) };
             panel.Children.Add(new TextBlock
             {
                 Text = Framework.Lang.T("cloudDrive.folderName"), Foreground = (Brush)FindResource("BrushTextMain"),
-                FontSize = 12, Margin = new Thickness(0, 0, 0, 6)
+                FontSize = Services.ThemeTokens.FontSize(12), Margin = new Thickness(0, 0, 0, 6)
             });
             var nameBox = new TextBox { Style = (Style)FindResource("GlobalTextBoxStyle") };
+
             panel.Children.Add(nameBox);
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 64, IsDefault = true, Style = (Style)FindResource("PrimaryButtonStyle"), Margin = new Thickness(0, 0, 8, 0) };
-            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 64, IsCancel = true, Style = (Style)FindResource("StandardButtonStyle") };
+            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 64, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 64, IsCancel = true }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
             btnRow.Children.Add(okBtn);
             btnRow.Children.Add(cancelBtn);
             panel.Children.Add(btnRow);
@@ -343,7 +362,7 @@ namespace SideDesk
 
             bool ok = await Task.Run(() =>
                 Composition.AppContainer.Resolve<BaiduPanService>().DownloadFileAsync(dlink, saveDlg.FileName,
-                    percent => Dispatcher.BeginInvoke(() =>
+                    percent => UiDispatch.Post(() =>
                     {
                         uploadProgress.Value = percent;
                         uploadProgressText.Text = Framework.Lang.TF("cloudDrive.downloading", percent);

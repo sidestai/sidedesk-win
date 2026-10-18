@@ -82,5 +82,33 @@ namespace SideDesk.Tests
         [Fact]
         public void SameRect_OtherMonitorBand_NotSame()
             => Assert.False(AppBarWindow.SameRect(Rect(0, 0, 105, 1400), Rect(3440, 0, 3545, 1400)));
+
+        // ---------- 浮窗贴靠基准（#466：悬停展开不得改变浮窗落点） ----------
+
+        [Fact]
+        public void 浮窗左缘_收缩态_保持原行为()
+        {
+            // 左停靠收缩：内缘 = Left + 收缩宽（105）
+            Assert.Equal(105, FlyoutAnchor.FlyoutLeft(DockEdge.Left, 0, 105, 105, 420));
+            // 右停靠收缩：内缘 = Left（外缘 1080 − 105），浮窗再左移自身宽度
+            Assert.Equal(555, FlyoutAnchor.FlyoutLeft(DockEdge.Right, 975, 105, 105, 420));
+        }
+
+        [Fact]
+        public void 浮窗左缘_悬停展开_不随视觉宽度漂移()
+        {
+            // 左停靠展开：Left 不变、Width 200 → 内缘仍是 105（按实时 Width 算会给出 200）
+            Assert.Equal(105, FlyoutAnchor.FlyoutLeft(DockEdge.Left, 0, 200, 105, 420));
+            // 右停靠展开：外缘固定 1080、向内延伸 → Left=880、Width=200；内缘 = 1080 − 105 = 975
+            Assert.Equal(555, FlyoutAnchor.FlyoutLeft(DockEdge.Right, 880, 200, 105, 420));
+        }
+
+        [Fact]
+        public void 收缩内缘_右停靠以外缘为不动侧()
+            => Assert.Equal(975, FlyoutAnchor.CollapsedInnerEdge(DockEdge.Right, 880, 200, 105));
+
+        [Fact]
+        public void 收缩内缘_左停靠以Left为不动侧()
+            => Assert.Equal(105, FlyoutAnchor.CollapsedInnerEdge(DockEdge.Left, 0, 200, 105));
     }
 }

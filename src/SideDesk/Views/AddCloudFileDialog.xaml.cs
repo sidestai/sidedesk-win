@@ -27,11 +27,11 @@ public partial class AddCloudFileDialog : Window
         cloudSpaceCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("cloudDrive.selectDrivePlaceholder"), Tag = null });
         int builtinIndex = -1;
         int index = 1;
-        foreach (var space in CloudSpaceManager.GetAll())
+        foreach (var space in Composition.AppContainer.Resolve<CloudSpaceService>().GetAll())
         {
             cloudSpaceCombo.Items.Add(new ComboBoxItem
             {
-                Content = $"{space.Icon} {CloudSpaceManager.GetDisplayName(space)}",
+                Content = $"{space.Icon} {Composition.AppContainer.Resolve<CloudSpaceService>().GetDisplayName(space)}",
                 Tag = space
             });
             // 默认选中内置云空间（元桌云盘）

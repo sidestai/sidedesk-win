@@ -88,30 +88,11 @@ public class PluginConfig
 
     /// <summary>按宿主当前语言解析的显示名称（nameI18n 精确匹配 → 区域变体前缀匹配 → 回落 Name）</summary>
     [JsonIgnore]
-    public string DisplayName => ResolveI18n(NameI18n, Name);
+    public string DisplayName => PluginTextI18n.Resolve(NameI18n, Name);
 
     /// <summary>按宿主当前语言解析的显示描述（descriptionI18n 精确匹配 → 区域变体前缀匹配 → 回落 Description）</summary>
     [JsonIgnore]
-    public string DisplayDescription => ResolveI18n(DescriptionI18n, Description);
-
-    /// <summary>
-    /// 多语言字段解析：先按 Lang.Current 精确匹配（如 en），再按前缀匹配区域变体
-    /// （词典键 zh 可命中宿主语言 zh-CN/zh-TW），均无则回落默认字段。
-    /// </summary>
-    private static string ResolveI18n(Dictionary<string, string>? map, string fallback)
-    {
-        if (map == null || map.Count == 0) return fallback;
-        var lang = Framework.Lang.Current;
-        if (map.TryGetValue(lang, out var exact) && !string.IsNullOrWhiteSpace(exact)) return exact;
-        foreach (var kv in map)
-        {
-            if (!string.IsNullOrWhiteSpace(kv.Key)
-                && lang.StartsWith(kv.Key, StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(kv.Value))
-                return kv.Value;
-        }
-        return fallback;
-    }
+    public string DisplayDescription => PluginTextI18n.Resolve(DescriptionI18n, Description);
 }
 
 /// <summary>

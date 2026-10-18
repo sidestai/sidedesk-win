@@ -47,7 +47,7 @@ public static partial class UiRenderer
 
     public static readonly IReadOnlySet<string> RenderableTypes =
         new HashSet<string>(StringComparer.Ordinal)
-        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle", "SignalLightBoard", "Carousel", "RatioBar", "PieChart", "PomodoroTimer", "StickyBoard", "DeskNoteBoard", "TodoBoard", "WebView", "ClipboardBoard", "ClipboardHistoryBoard", "CheckInBoard", "EmployeeBoard", "PluginHost", "FriendBoard", "TimerBoard", "CountdownBoard", "FileAreaBoard", "List", "Badge", "CalendarGrid", "FileDrop" };
+        { "Stack", "Grid", "Section", "Repeat", "Box", "Text", "Icon", "Meter", "MetricCard", "Button", "Toggle", "SignalLightBoard", "Carousel", "RatioBar", "PieChart", "PomodoroTimer", "StickyBoard", "DeskNoteBoard", "TodoBoard", "WebView", "ClipboardBoard", "ClipboardHistoryBoard", "CheckInBoard", "EmployeeBoard", "PluginHost", "FriendBoard", "TimerBoard", "CountdownBoard", "FileAreaBoard", "List", "Badge", "CalendarGrid", "FileDrop", "Markdown", "Collapsible", "TextBox", "CodeBlock", "AnsiText", "Diff", "ConfirmBar", "Image", "Tree", "Select" };
 
     // 日志分类 ui.yaml 须登记在 docs/registry.json 的 logCategories。
     // 分类名**必须写成调用点的字面量**（不能用 const 中转）：check-registry 的分类检测
@@ -125,7 +125,7 @@ public static partial class UiRenderer
             "Grid" => RenderGrid(node, ctx, source, here),
             "Section" => RenderSection(node, ctx, source, here),
             "Box" => RenderBox(node, ctx, source, here),
-            "SignalLightBoard" or "Carousel" or "RatioBar" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "DeskNoteBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard" or "List" or "Badge" or "CalendarGrid" or "FileDrop" or "Preset"
+            "SignalLightBoard" or "Carousel" or "RatioBar" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "DeskNoteBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard" or "List" or "Badge" or "CalendarGrid" or "FileDrop" or "Markdown" or "Collapsible" or "TextBox" or "CodeBlock" or "AnsiText" or "Diff" or "ConfirmBar" or "Image" or "Tree" or "Select" or "Preset"
                 => RenderHostNode(node, ctx, source, path, here),
             "Repeat" => RenderRepeat(node, ctx, source, here),
             "Text" => RenderText(node, ctx, source, here),

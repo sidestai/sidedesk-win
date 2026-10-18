@@ -81,8 +81,8 @@ public partial class ExtensionEditorWindow : Window
         Height = 700;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = (Brush)Application.Current.FindResource("BrushDialogBG");
-        Foreground = (Brush)Application.Current.FindResource("BrushTextMain");
+        this.SetResourceReference(Control.BackgroundProperty, "BrushDialogBG");
+        this.SetResourceReference(Control.ForegroundProperty, "BrushTextMain");
         SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(this);
 
         if (existing != null)
@@ -127,8 +127,7 @@ public partial class ExtensionEditorWindow : Window
             Content = Framework.Lang.T("advanced.testRun"),
             Padding = new Thickness(14, 6, 14, 6),
             Margin = new Thickness(0, 0, 8, 0),
-            Style = (Style)FindResource("StandardButtonStyle")
-        };
+        }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
         testRunBtn.Click += async (s, e) => await TestRunAsync();
         rightBtns.Children.Add(testRunBtn);
 
@@ -136,8 +135,7 @@ public partial class ExtensionEditorWindow : Window
         {
             Content = Framework.Lang.T("common.save"),
             Padding = new Thickness(14, 6, 14, 6),
-            Style = (Style)FindResource("PrimaryButtonStyle")
-        };
+        }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
         saveBtn.Click += Save_Click;
         rightBtns.Children.Add(saveBtn);
         topBar.Children.Add(rightBtns);
@@ -147,10 +145,8 @@ public partial class ExtensionEditorWindow : Window
         {
             Text = Framework.Lang.T("advanced.editorTitle"),
             FontWeight = FontWeights.Bold,
-            FontSize = (double)FindResource("FontSizeSubtitle"),
-            Foreground = (Brush)FindResource("BrushTextMain"),
             VerticalAlignment = VerticalAlignment.Center
-        };
+        }.Res(Control.FontSizeProperty, "FontSizeSubtitle").Res(Control.ForegroundProperty, "BrushTextMain");
         DockPanel.SetDock(title, Dock.Left);
         topBar.Children.Add(title);
 
@@ -180,10 +176,8 @@ public partial class ExtensionEditorWindow : Window
 
     private void UpdateModeButtons()
     {
-        var primary = (Style)FindResource("PrimaryButtonStyle");
-        var standard = (Style)FindResource("StandardButtonStyle");
-        _simpleModeBtn.Style = _jsonMode ? standard : primary;
-        _jsonModeBtn.Style = _jsonMode ? primary : standard;
+        _simpleModeBtn.SetResourceReference(FrameworkElement.StyleProperty, _jsonMode ? "StandardButtonStyle" : "PrimaryButtonStyle");
+        _jsonModeBtn.SetResourceReference(FrameworkElement.StyleProperty, _jsonMode ? "PrimaryButtonStyle" : "StandardButtonStyle");
     }
 
     // ===== 简单模式主面板 =====
@@ -232,24 +226,20 @@ public partial class ExtensionEditorWindow : Window
             var icon = new Emoji.Wpf.TextBlock
             {
                 Text = meta.Emoji,
-                FontSize = 20,
+                FontSize = Services.ThemeTokens.FontSize(20),
                 Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
             var name = new Emoji.Wpf.TextBlock
             {
                 Text = Framework.Lang.T(meta.NameKey),
-                FontSize = (double)FindResource("FontSizeNormal"),
                 FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("BrushTextMain")
-            };
+            }.Res(Control.FontSizeProperty, "FontSizeNormal").Res(Control.ForegroundProperty, "BrushTextMain");
             var desc = new TextBlock
             {
                 Text = Framework.Lang.T(meta.DescKey),
-                FontSize = (double)FindResource("FontSizeSmall"),
-                Foreground = (Brush)FindResource("BrushTextMuted"),
                 TextWrapping = TextWrapping.Wrap
-            };
+            }.Res(Control.FontSizeProperty, "FontSizeSmall").Res(Control.ForegroundProperty, "BrushTextMuted");
             var textStack = new StackPanel();
             textStack.Children.Add(name);
             textStack.Children.Add(desc);
@@ -266,12 +256,10 @@ public partial class ExtensionEditorWindow : Window
                 Margin = new Thickness(0, 0, 10, 10),
                 CornerRadius = Services.ThemeTokens.Radius(10),
                 BorderThickness = new Thickness(1.5),
-                Background = (Brush)FindResource("BrushInputBG"),
-                BorderBrush = (Brush)FindResource("BrushBorder"),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Child = inner,
                 Tag = type
-            };
+            }.Res(Control.BackgroundProperty, "BrushInputBG").Res(Border.BorderBrushProperty, "BrushBorder");
             border.MouseLeftButtonUp += (s, e) => SelectType((string)border.Tag!);
             _cardBorders[type] = border;
             _cardsPanel.Children.Add(border);
@@ -297,23 +285,25 @@ public partial class ExtensionEditorWindow : Window
         foreach (var (t, form) in _formPanels)
             form.Visibility = t == type ? Visibility.Visible : Visibility.Collapsed;
 
-        var accent = (Brush)FindResource("BrushAccent");
-        var normalBorder = (Brush)FindResource("BrushBorder");
         foreach (var (t, border) in _cardBorders)
         {
             bool active = t == type;
+            if (!active)
+            {
+                border.SetResourceReference(Border.BorderBrushProperty, "BrushBorder");
+                border.Opacity = 0.85;
+                continue;
+            }
+            border.Opacity = 1.0;
             try
             {
                 var color = (Color)ColorConverter.ConvertFromString(TypeMeta[t].Color)!;
-                border.BorderBrush = active
-                    ? new SolidColorBrush(color)
-                    : normalBorder;
+                border.BorderBrush = new SolidColorBrush(color);
             }
             catch
             {
-                border.BorderBrush = active ? accent : normalBorder;
+                border.SetResourceReference(Border.BorderBrushProperty, "BrushAccent");
             }
-            border.Opacity = active ? 1.0 : 0.85;
         }
         UpdatePreview();
     }
@@ -332,11 +322,9 @@ public partial class ExtensionEditorWindow : Window
         var rawLabel = new TextBlock
         {
             Text = Framework.Lang.T("advanced.rawJson"),
-            FontSize = (double)FindResource("FontSizeSubtitle"),
             FontWeight = FontWeights.Bold,
-            Foreground = (Brush)FindResource("BrushTextMain"),
             VerticalAlignment = VerticalAlignment.Center
-        };
+        }.Res(Control.FontSizeProperty, "FontSizeSubtitle").Res(Control.ForegroundProperty, "BrushTextMain");
         DockPanel.SetDock(rawLabel, Dock.Left);
         toolBar.Children.Add(rawLabel);
 
@@ -346,15 +334,13 @@ public partial class ExtensionEditorWindow : Window
             Content = Framework.Lang.T("advanced.format"),
             Padding = new Thickness(12, 4, 12, 4),
             Margin = new Thickness(0, 0, 8, 0),
-            Style = (Style)FindResource("GhostButtonStyle")
-        };
+        }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
         formatBtn.Click += FormatJson_Click;
         var copyBtn = new Button
         {
             Content = Framework.Lang.T("common.copy"),
             Padding = new Thickness(12, 4, 12, 4),
-            Style = (Style)FindResource("GhostButtonStyle")
-        };
+        }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
         copyBtn.Click += (s, e) => { try { Clipboard.SetText(_jsonBox.Text); } catch { } };
         toolBtns.Children.Add(formatBtn);
         toolBtns.Children.Add(copyBtn);
@@ -364,9 +350,8 @@ public partial class ExtensionEditorWindow : Window
         // 底部状态
         _jsonStatus = new TextBlock
         {
-            FontSize = (double)FindResource("FontSizeSmall"),
             Margin = new Thickness(0, 6, 0, 0)
-        };
+        }.Res(Control.FontSizeProperty, "FontSizeSmall");
         DockPanel.SetDock(_jsonStatus, Dock.Bottom);
         dock.Children.Add(_jsonStatus);
 
@@ -374,17 +359,15 @@ public partial class ExtensionEditorWindow : Window
         _jsonBox = new TextBox
         {
             FontFamily = new FontFamily("Consolas"),
-            FontSize = (double)FindResource("FontSizeNormal"),
             AcceptsReturn = true,
             AcceptsTab = true,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Style = (Style)FindResource("GlobalTextBoxStyle"),
             // 覆盖样式内置的 Height=36，填满剩余空间；顶部对齐避免文本居中悬浮，上内边距留白
             Height = double.NaN,
             VerticalContentAlignment = VerticalAlignment.Top,
             Padding = new Thickness(6, 8, 6, 8)
-        };
+        }.Res(Control.FontSizeProperty, "FontSizeNormal").Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
         _jsonBox.TextChanged += (s, e) => ValidateJsonSilent();
         dock.Children.Add(_jsonBox);
 
@@ -524,15 +507,15 @@ public partial class ExtensionEditorWindow : Window
         // 所属团队（仅登录时展示）：选择结果回写到所属分组（团队信息存于分组级）
         if (_teamCombo != null && !string.IsNullOrEmpty(_groupId))
         {
-            var group = QuickGroupManager.GetAll().FirstOrDefault(g => g.Id == _groupId);
+            var group = Composition.AppContainer.Resolve<Services.QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == _groupId);
             if (group != null)
             {
                 var selTeam = _teamCombo.SelectedItem as ComboBoxItem;
                 group.TeamId = selTeam?.Tag as string;
                 group.TeamName = string.IsNullOrEmpty(group.TeamId) ? null : selTeam?.Content?.ToString();
                 group.OwnerType = string.IsNullOrEmpty(group.TeamId) ? "personal" : "team";
-                QuickGroupManager.UpdateGroup(group);
-                QuickGroupManager.Save();
+                Composition.AppContainer.Resolve<Services.QuickGroupService>().UpdateGroup(group);
+                Composition.AppContainer.Resolve<Services.QuickGroupService>().Save();
             }
         }
 

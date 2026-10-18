@@ -8,7 +8,7 @@
 ## 主工程
 
 ```powershell
-dotnet build SideDesk.slnx -c Debug                     # 主工程 + SystemCleaner 插件
+dotnet build SideDesk.slnx -c Debug                     # 3 源工程（SideDesk + SystemCleaner + PomodoroSidecar）+ 3 测试工程
 dotnet build src/SideDesk/SideDesk.csproj -c Release    # 发布构建
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=en   # 国际版后端域名
 ```
@@ -25,7 +25,7 @@ dotnet build plugins/DeskClock/DeskClock.csproj -c Debug           # → _PACK/m
 dotnet build plugins/HelloWorld/HelloWorld.csproj -c Debug         # → _PACK/market-samples/HelloWorld/
 ```
 
-DeskClock/HelloWorld 未加入 slnx（市场样例，按需单独构建）；HelloWorldHtml 无 csproj（纯静态）。
+DeskClock/HelloWorld 未加入 slnx（市场样例，按需单独构建）；DeskPet/HelloWorldHtml/TavernAI 无 csproj（纯静态 HTML 或打包样例）。SystemCleaner 进宿主 bin，其余进 _PACK 市场样例。
 
 ## i18n 工具链
 
@@ -41,7 +41,9 @@ powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1  # 一致性�
 | **staging（内测）** | `git tag v1.0.626-beta && git push origin v1.0.626-beta`（或 Actions 手动触发） | 不签 | prerelease Release + artifact（名称带 staging） |
 | **production** | `git tag v1.0.626 && git push origin v1.0.626` | `VPK_SIGN_PARAMS`（未配则警告出未签名包） | 正式 Release（自动 changelog） |
 
-流程：Release 构建 → 读 exe FileVersion 前三段作 packVersion → `vpk pack` → artifact（90 天）+ GitHub Release（永久，staging 标 Pre-release）。
+流程：Release 构建 → 读 exe FileVersion 前三段作 packVersion → `vpk pack` → artifact（**1 天**，仅作打包到发布之间的中转）+ GitHub Release（永久，staging 标 Pre-release）。
+
+> artifact 保留期原为默认 90 天（无 `retention-days` 即继承仓库默认），2026-10-07 因私有仓存储超配额改为 1 天（#372）。留档职责在 GitHub Release，artifact 不再承担。
 
 - Environments 审批门（production 需主人批准后才能跑）：**待管理员**在 settings→Environments 建 `staging`/`production` 后，取消 release.yml 中 `environment:` 行注释
 - 已知边界：beta 包为**手动安装内测**——应用内更新源单一（Constants.cs 指向生产 CDN），beta 自动更新通道切换需应用侧改造（后续 issue）
@@ -67,12 +69,10 @@ vpk pack --packId com.desktxp.sidedesk --packDir src\SideDesk\bin\Release\net10.
 - **release.yml 自动**：打包前用 `tools/whisper-downloader` 把模型下载进 `packDir/models/`（SDK 从 Microsoft Foundry 目录拉取，首个 CI 运行约 25s）
 - **本地手工打包**：先执行
   ```powershell
-  dotnet run --project tools/whisper-downloader -- src\SideDeskin\Release
-et10.0-windows10.0.19041\models
+  dotnet run --project tools/whisper-downloader -- src\SideDesk\bin\Release\net10.0-windows10.0.19041\models
   ```
   再照常 `vpk pack`（模型目录无 .xml/.pdb，现有 --exclude 不误伤）
-- **开发机跑 Debug**：同样命令把目标目录换成 `src\SideDeskin\Debug
-et10.0-windows10.0.19041\models` 即可
+- **开发机跑 Debug**：同样命令把目标目录换成 `src\SideDesk\bin\Debug\net10.0-windows10.0.19041\models` 即可
   （运行时 `ModelCacheDir` 固定指向 `{exe目录}/models`；无模型时自动回落系统 SAPI，功能不中断）
 - 模型文件**不入 git**；Velopack delta 对未变化的模型文件不重传（更新包不重复 132MB）
 

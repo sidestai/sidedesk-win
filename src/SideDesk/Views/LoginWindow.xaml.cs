@@ -1,3 +1,4 @@
+using SideDesk.Framework;
 using System;
 using System.Text;
 using System.Text.Json;
@@ -70,7 +71,7 @@ namespace SideDesk
 
             LastToken = token;
             LastUserName = null;
-            Dispatcher.Invoke(() =>
+            UiDispatch.Send(() =>
             {
                 try { LoginSucceeded?.Invoke(); } catch { }
                 try { DialogResult = true; } catch { }
@@ -168,7 +169,7 @@ namespace SideDesk
                     // DialogResult 仅模态打开时有效，非模态会抛异常，用 try 兼容两种打开方式
                     try
                     {
-                        Dispatcher.Invoke(() =>
+                        UiDispatch.Send(() =>
                         {
                             try { LoginSucceeded?.Invoke(); } catch { }
                             try { DialogResult = true; } catch { }

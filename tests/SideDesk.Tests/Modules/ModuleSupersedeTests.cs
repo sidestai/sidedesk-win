@@ -75,7 +75,7 @@ public class ModuleSupersedeTests : IDisposable
         ModuleAuthorizationStore.Superseded += handler;
         try
         {
-            ModuleAuthorizationStore.SetSupersedeConsent("newmod", "dsh.state", "dsh");
+            ModuleAuthorizationStore.SetSupersedeConsent("newmod", "sample.state", "sample");
         }
         finally
         {
@@ -84,8 +84,8 @@ public class ModuleSupersedeTests : IDisposable
 
         // ADR-0019 §3「旧提供方被通知」：v1 形态 = 事件 + 审计日志
         Assert.Equal("newmod", gotModule);
-        Assert.Equal("dsh.state", gotCapability);
-        Assert.Equal("dsh", gotPrevious);
+        Assert.Equal("sample.state", gotCapability);
+        Assert.Equal("sample", gotPrevious);
     }
 
     [Fact]
@@ -102,12 +102,12 @@ public class ModuleSupersedeTests : IDisposable
     public void 撤销接管_只移除目标能力()
     {
         ModuleAuthorizationStore.SetSupersedeConsent("newmod", "pomodoro.state", "pomodoro");
-        ModuleAuthorizationStore.SetSupersedeConsent("newmod", "dsh.state", "dsh");
+        ModuleAuthorizationStore.SetSupersedeConsent("newmod", "sample.state", "sample");
         ModuleAuthorizationStore.RevokeSupersedeConsent("newmod", "pomodoro.state");
 
         var rest = ModuleAuthorizationStore.ListSupersedeConsents("newmod");
         Assert.Single(rest);
-        Assert.Equal("dsh.state", rest[0].Capability);
+        Assert.Equal("sample.state", rest[0].Capability);
     }
 
     [Fact]
@@ -166,10 +166,10 @@ public class ModuleSupersedeTests : IDisposable
     [Fact]
     public void 声明接管却没提供该能力_报无效声明()
     {
-        // supersedes 声明了 pomodoro.state，provides 里却是 dsh.state —— 一条永远不生效的接管声明
+        // supersedes 声明了 pomodoro.state，provides 里却是 sample.state —— 一条永远不生效的接管声明
         var errors = CapabilityRegistry.Validate("newmod",
-            declared: new[] { "pomodoro.state", "dsh.state" },
-            provided: new[] { "dsh.state" },
+            declared: new[] { "pomodoro.state", "sample.state" },
+            provided: new[] { "sample.state" },
             supersedes: new[] { "pomodoro.state" });
 
         Assert.Contains(errors, e => e.StartsWith("capability_supersede_invalid"));
@@ -179,7 +179,6 @@ public class ModuleSupersedeTests : IDisposable
     public void 提供方查询_命中具体条目与能力族()
     {
         Assert.Equal("pomodoro", CapabilityRegistry.ProviderOf("pomodoro.state"));
-        Assert.Equal("dsh", CapabilityRegistry.ProviderOf("dsh.state"));
         Assert.Equal("host", CapabilityRegistry.ProviderOf("timer.arm"));   // 经能力族 timer.* 命中
         Assert.Null(CapabilityRegistry.ProviderOf("nope.nope"));
     }
