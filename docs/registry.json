@@ -491,7 +491,7 @@
     {
       "name": "CloudDriveService",
       "file": "src/SideDesk/Services/CloudDriveService.cs",
-      "summary": "元桌云盘服务：封装云盘文件管理 API。 上传流程：获取 STS 临时凭证 → OSS V1 签名直传 → POST /cloud-drive/register 入库。",
+      "summary": "微屏云盘服务：封装云盘文件管理 API。 上传流程：获取 STS 临时凭证 → OSS V1 签名直传 → POST /cloud-drive/register 入库。",
       "docRef": ""
     },
     {
@@ -569,7 +569,7 @@
     {
       "name": "DriveBackends",
       "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "存储后端解析器：按云空间配置查找外部存储后端（S3 / WebDAV）； 返回 null 表示非外部存储源（内置元桌云盘或无法解析）",
+      "summary": "存储后端解析器：按云空间配置查找外部存储后端（S3 / WebDAV）； 返回 null 表示非外部存储源（内置微屏云盘或无法解析）",
       "docRef": ""
     },
     {
@@ -771,9 +771,9 @@
       "docRef": ""
     },
     {
-      "name": "MetadeskDriveBackend",
+      "name": "SideDeskDriveBackend",
       "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "元桌云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）",
+      "summary": "微屏云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）",
       "docRef": ""
     },
     {
@@ -1127,7 +1127,7 @@
     {
       "name": "S3DriveBackend",
       "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "S3 存储源后端：客户端直连用户自己的 S3 桶（无需元桌登录）",
+      "summary": "S3 存储源后端：客户端直连用户自己的 S3 桶（无需微屏登录）",
       "docRef": ""
     },
     {
@@ -1259,7 +1259,7 @@
     {
       "name": "WebDavDriveBackend",
       "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需元桌登录）",
+      "summary": "WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需微屏登录）",
       "docRef": ""
     },
     {

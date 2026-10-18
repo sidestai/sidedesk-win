@@ -2862,12 +2862,12 @@ namespace SideDesk
                 contextMenu.Items.Add(softwareRenderItem);
 
                 contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                contextMenu.Items.Add(Framework.Lang.T("nativePanel.exitMetadeskScreen"), null, (s, e) => CloseAll());
+                contextMenu.Items.Add(Framework.Lang.T("nativePanel.exitSideDeskScreen"), null, (s, e) => CloseAll());
 
                 _notifyIcon = new System.Windows.Forms.NotifyIcon
                 {
                     Icon = appIcon ?? System.Drawing.SystemIcons.Application,
-                    Text = Framework.Lang.T("common.metadeskScreen"),
+                    Text = Framework.Lang.T("common.sideDeskScreen"),
                     Visible = true,
                     ContextMenuStrip = contextMenu
                 };

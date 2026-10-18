@@ -3,7 +3,7 @@ using Newtonsoft.Json;
 
 namespace SideDesk.Models
 {
-    /// <summary>S3 存储源：用户配置的 Amazon S3（或 S3 兼容协议）桶，可作为元桌主存储使用</summary>
+    /// <summary>S3 存储源：用户配置的 Amazon S3（或 S3 兼容协议）桶，可作为微屏主存储使用</summary>
     public class S3Source
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");

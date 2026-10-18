@@ -295,7 +295,7 @@
       "events": [ "submit", "input" ]
     },
     "Markdown": {
-      "summary": "Markdown 富文本（宿主自绘）：复用随包的原生渲染器（标题/列表/引用/表格/代码块/图片/数学）。DSH 那类 agent 界面的助手消息整篇是 Markdown —— 元桌缺的从来不是渲染器，是这个入口",
+      "summary": "Markdown 富文本（宿主自绘）：复用随包的原生渲染器（标题/列表/引用/表格/代码块/图片/数学）。DSH 那类 agent 界面的助手消息整篇是 Markdown —— 微屏缺的从来不是渲染器，是这个入口",
       "children": false,
       "props": { "text": "textToken" },
       "bindable": {},

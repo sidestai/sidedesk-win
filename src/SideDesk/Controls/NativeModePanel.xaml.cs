@@ -2855,7 +2855,7 @@ namespace SideDesk.Controls
                 return;
             }
 
-            // 外部存储源（S3/WebDAV）：文件夹定位到云盘窗口打开，文件走认证下载后打开（无需元桌登录）
+            // 外部存储源（S3/WebDAV）：文件夹定位到云盘窗口打开，文件走认证下载后打开（无需微屏登录）
             var externalBackend = DriveBackends.ResolveBySpaceId(fileItem.CloudSpaceId);
             if (externalBackend != null)
             {
@@ -2878,11 +2878,11 @@ namespace SideDesk.Controls
                 return;
             }
 
-            // 元桌云盘文件（内置空间 + 有文件记录 ID）：向后端请求预签名直链，下载到临时目录后用默认程序打开
-            var metadeskSpace = string.IsNullOrEmpty(fileItem.CloudSpaceId)
+            // 微屏云盘文件（内置空间 + 有文件记录 ID）：向后端请求预签名直链，下载到临时目录后用默认程序打开
+            var sideDeskSpace = string.IsNullOrEmpty(fileItem.CloudSpaceId)
                 ? null
                 : Composition.AppContainer.Resolve<CloudSpaceService>().GetAll().Find(sp => sp.Id == fileItem.CloudSpaceId);
-            if (metadeskSpace != null && metadeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
+            if (sideDeskSpace != null && sideDeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
             {
                 _ = DownloadAndOpenCloudFileAsync(
                     savePath => Composition.AppContainer.Resolve<CloudDriveService>().DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
@@ -3096,7 +3096,7 @@ namespace SideDesk.Controls
         /// <summary>处理文件拖拽到文件夹（本地目录执行复制；云目录则上传到对应云盘目录）</summary>
         private void HandleDropOnFolder(object sender, DragEventArgs e, FileAreaItem folderItem, PanelItem panelItem, Grid? cloudIconGrid = null)
         {
-            // 云目录：上传到对应云盘目录（外部存储源直连无需登录；内置元桌云盘需登录）
+            // 云目录：上传到对应云盘目录（外部存储源直连无需登录；内置微屏云盘需登录）
             if (folderItem.IsCloudFile)
             {
                 var folderBackend = DriveBackends.ResolveBySpaceId(folderItem.CloudSpaceId);
@@ -3201,7 +3201,7 @@ namespace SideDesk.Controls
                 parentId = backend.RootId;
             }
 
-            // 上传前预检：元桌云盘查登录态，外部存储源（S3/WebDAV）试探目录连通性/凭证，
+            // 上传前预检：微屏云盘查登录态，外部存储源（S3/WebDAV）试探目录连通性/凭证，
             // 拦截“注定失败”的上传（未登录/连不上/凭证无效），避免进度环走完才静默失败。
             string? probeError = backend != null
                 ? await backend.ProbeWritableAsync(parentId)

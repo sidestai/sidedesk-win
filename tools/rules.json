@@ -14,6 +14,12 @@
       "enforcement": ["tools/i18n/check-i18n.ps1"]
     },
     {
+      "id": "product-name-single-source",
+      "title": "宿主产品名单一事实源：中文「微屏」/ 英文 SideDesk，不得回写旧名",
+      "source": "docs/i18n.md「产品名与术语」节 / issue #753",
+      "enforcement": ["tools/i18n/check-i18n.ps1"]
+    },
+    {
       "id": "plugin-projectreference-redline",
       "title": "插件工程引用主工程必须 Private=false + ExcludeAssets=runtime",
       "source": "AGENTS.md 红线 3",

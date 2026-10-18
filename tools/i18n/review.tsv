@@ -108,7 +108,7 @@
 ☁️ 来自云盘	☁️ From Cloud Drive	cloudDrive.fromCloudDrive	en.json,LangEn
 ☁️ 全部文件	☁️ All Files	cloudDrive.allFiles	en.json,LangEn
 ☁️ 添加云文件	☁️ Add Cloud File	cloudDrive.addCloudFileEmoji	en.json,LangEn
-☁️ 元桌云盘	☁️ MetaDesk Drive	cloudDrive.metadeskDriveEmoji	en.json,LangEn
+☁️ 微屏云盘	☁️ SideDesk Drive	cloudDrive.sideDeskDriveEmoji	en.json,LangEn
 ☁️ 云端登记的变量集	☁️ Cloud-registered Variable Sets	settings.cloudRegisteredVariableSets	LangEn
 ✉️ {0} 邀请您加入团队「{1}」	✉️ {0} invited you to join team "{1}"	nativePanel.teamInviteNotification	LangEn
 ✎ 编辑	✎ Edit	common.editEmoji	en.json,LangEn
@@ -1023,7 +1023,7 @@ WebView2 初始化失败: {0}	WebView2 initialization failed: {0}	common.webview
 团队组件边框颜色	Team component border color	settings.teamComponentBorderColor	en.json,LangEn
 团队组件库	Team Component Library	common.teamComponentLibrary	en.json,LangEn
 退出	Exit	common.exit	en.json,LangEn
-退出 元桌小屏	Exit MetaDesk Screen	nativePanel.exitMetadeskScreen	en.json,LangEn
+退出 微屏	Exit SideDesk	nativePanel.exitSideDeskScreen	en.json,LangEn
 退出登录	Log Out	common.logOut	en.json,LangEn
 拖入文件	Drop files here	nativePanel.dropFilesHere	en.json,LangEn
 拖拽调整模块高度（双击恢复自动高度）	Drag to adjust module height (double-click to restore auto height)	nativePanel.dragToAdjustHeightHint	en.json,LangEn
@@ -1245,8 +1245,8 @@ WebView2 初始化失败: {0}	WebView2 initialization failed: {0}	common.webview
 与另一个语音快捷键相同，请换一个	Same as the other voice hotkey, please choose another	settings.voiceHotkeyDuplicate	en.json,LangEn
 语音初始化失败：{0}	Voice initialization failed: {0}	nativePanel.voiceInitializationFailed	en.json,LangEn
 语音输入功能初始化失败：{0}\n\n{1}	Voice input initialization failed: {0}\n\n{1}	nativePanel.voiceInputInitializationFailed	en.json,LangEn
-元桌小屏	MetaDesk Screen	common.metadeskScreen	en.json,LangEn
-元桌云盘	MetaDesk Drive	cloudDrive.metadeskDrive	en.json,LangEn
+微屏	SideDesk	common.sideDeskScreen	en.json,LangEn
+微屏云盘	SideDesk Drive	cloudDrive.sideDeskDrive	en.json,LangEn
 员工列表	Employee List	digitalEmployee.employeeList	en.json,LangEn
 员工信息	Employee Info	digitalEmployee.employeeInfo	en.json,LangEn
 原标题：{0}	Original title: {0}	window.originalTitle	en.json,LangEn

@@ -84,7 +84,7 @@ namespace SideDesk.Services
     #endregion
 
     /// <summary>
-    /// 元桌云盘服务：封装云盘文件管理 API。
+    /// 微屏云盘服务：封装云盘文件管理 API。
     /// 上传流程：获取 STS 临时凭证 → OSS V1 签名直传 → POST /cloud-drive/register 入库。
     /// </summary>
     public sealed class CloudDriveService
@@ -173,7 +173,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>
-        /// 上传前预检：登录态探测（元桌云盘对已登录用户目录默认可写，无目录级只读概念）。
+        /// 上传前预检：登录态探测（微屏云盘对已登录用户目录默认可写，无目录级只读概念）。
         /// 返回 null=放行；非 null=拦截原因（已本地化）。STS/网络类失败由 UploadFileAsync 的 LastUploadError 兜底提示。
         /// </summary>
         public Task<string?> ProbeUploadAsync()
@@ -480,7 +480,7 @@ namespace SideDesk.Services
 
         #region 下载（私有桶：后端预签名直链）
 
-        // 元桌云盘桶为私有 ACL、STS 角色 uploader 只授 PutObject，客户端无法直接下载；
+        // 微屏云盘桶为私有 ACL、STS 角色 uploader 只授 PutObject，客户端无法直接下载；
         // 下载改由后端 GET /cloud-drive/presign 用只读凭证签发限时直链，客户端普通 GET 即可。
 
         /// <summary>GET /cloud-drive/presign?fileId=xxx — 请求文件的限时下载直链（后端校验归属后签名）</summary>
@@ -542,7 +542,7 @@ namespace SideDesk.Services
             }
         }
 
-        /// <summary>按文件记录 ID 请求预签名直链并下载到本地（元桌云盘文件的统一下载入口）</summary>
+        /// <summary>按文件记录 ID 请求预签名直链并下载到本地（微屏云盘文件的统一下载入口）</summary>
         public async Task<bool> DownloadViaPresignedUrlAsync(string fileId, string savePath, Action<double>? progress = null)
         {
             string? url = await RequestPresignedUrlAsync(fileId).ConfigureAwait(false);
@@ -551,7 +551,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>
-        /// 元桌云盘为私有桶，不提供匿名直链（浏览器打开必 AccessDenied），一律返回 null：
+        /// 微屏云盘为私有桶，不提供匿名直链（浏览器打开必 AccessDenied），一律返回 null：
         /// 云盘窗口据此走 SaveFileDialog + DownloadToFileAsync（内部请求预签名直链）流程。
         /// </summary>
         public string? BuildDownloadUrl(CloudDriveFile file) => null;

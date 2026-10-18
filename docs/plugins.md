@@ -334,7 +334,7 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 - [ ] 非法声明改一行就能复现"被拒 + 日志点名"，而不是靠猜
 - [ ] 卸载即撤：目录删掉、卡片回落提示、授权记账一并抹除（重装不继承旧授权）
 
-**参考实现**：[Vcode](https://github.com/MrKop-git/Vcode)（Rust，DeepSeek DSH 的元桌模块）——
+**参考实现**：[Vcode](https://github.com/MrKop-git/Vcode)（Rust，DeepSeek DSH 的微屏模块）——
 `ui.rs` 是声明载荷、`protocol.rs` 是帧通道、`e2e-protocol.py`（在该仓的 `tools/` 下）是扮演宿主的协议驱动。
 
 **这些保证钉在哪**（改协议/改白名单时会先红的地方）：本仓 `ModuleUiChainTests`
@@ -343,12 +343,12 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 对话回合（`dsh.ask`）→状态回传→引擎产物落盘；集成档，产物由 verify.yml 前置步骤交叉编译，#689）、
 以及 Vcode 仓自己的协议驱动脚本（真进程跑协议）。
 
-### 元桌声明式 UI 的能力边界（模块作者看这里）
+### 微屏声明式 UI 的能力边界（模块作者看这里）
 
 模块能声明的就是 `nodes.v1.json` 白名单里的东西——**超出白名单的写法会被宿主拒绝**（校验器与 CI 同一份判据）。
 当前边界与其成因：
 
-| 你有这个需求 | 元桌现状 | 备注 |
+| 你有这个需求 | 微屏现状 | 备注 |
 |---|---|---|
 | 布局（行/列/网格/重复/分组） | ✅ `Stack` `Grid` `Repeat` `Box` `Section` | 够用 |
 | 纯文本 / 图标 / 徽标 / 进度 | ✅ `Text` `Icon` `Badge` `Meter` `RatioBar` `PieChart` `MetricCard` | 够用 |

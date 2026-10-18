@@ -28,10 +28,10 @@ public class CloudSpaceService
         Load();
     }
 
-    /// <summary>系统内置云空间预设（元桌云盘，不可删除/编辑）</summary>
+    /// <summary>系统内置云空间预设（微屏云盘，不可删除/编辑）</summary>
     private List<CloudSpace> GetBuiltinSpaces() => new()
     {
-        new CloudSpace { Name = "元桌云盘", Url = "内置", Icon = "☁️", Note = "元桌内置云存储服务", IsBuiltin = true },
+        new CloudSpace { Name = "微屏云盘", Url = "内置", Icon = "☁️", Note = "微屏内置云存储服务", IsBuiltin = true },
     };
 
     private void Load()
@@ -142,7 +142,7 @@ public class CloudSpaceService
 
     /// <summary>云空间显示名称（内置项按当前语言翻译，用户项用原名；存储的 Name 保持不变仅作标识）</summary>
     public string GetDisplayName(CloudSpace space)
-        => space.IsBuiltin ? Framework.Lang.T("cloudDrive.metadeskDrive") : space.Name;
+        => space.IsBuiltin ? Framework.Lang.T("cloudDrive.sideDeskDrive") : space.Name;
 
     /// <summary>云空间描述行（内置项显示翻译后的说明，用户项显示地址）</summary>
     public string GetDisplayUrl(CloudSpace space)

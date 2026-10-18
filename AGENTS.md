@@ -1,4 +1,4 @@
-﻿# AGENTS.md — SideDesk（元桌微屏）
+﻿# AGENTS.md — SideDesk（微屏）
 
 Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘 + 双模式插件系统（native DLL + HTML/WebView2）。
 技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。测试见 `tests/` 三层结构。
@@ -76,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ├── plugins/                   6 个插件（三身份分发判定见 docs/plugins.md「分发路径判定」；SystemCleaner 进宿主 bin；DeskClock/DeskPet/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
 ├── sidedesk-admin-backend/    git 子模块：管理后台后端（NestJS）
 ├── sidedesk-admin-frontend/   git 子模块：管理后台前端（Vue）
-├── Vcode/                     git 子模块：元桌后端宿主模块 sidecar
+├── Vcode/                     git 子模块：微屏后端宿主模块 sidecar
 ├── KTH/                       git 子模块：企业级 LLM API 网关（Rust）
 ├── tools/i18n/                词典生成与校验脚本
 └── docs/                      领域文档（见下表；英文版 docs/en/，中文为单一事实源）

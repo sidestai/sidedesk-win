@@ -327,9 +327,9 @@
     "key": "cloudDrive.authorizationSucceededEmoji",
     "en": "✅ Authorization succeeded"
   },
-  "您可以关闭此页面，返回元桌继续使用百度网盘。": {
+  "您可以关闭此页面，返回微屏继续使用百度网盘。": {
     "key": "cloudDrive.authorizationSuccessHint",
-    "en": "You can close this page and return to Metadesk to continue using Baidu Netdisk."
+    "en": "You can close this page and return to SideDesk to continue using Baidu Netdisk."
   },
   "❌ 授权失败": {
     "key": "cloudDrive.authorizationFailed",
@@ -925,7 +925,7 @@
   },
   "🔗 {0} 取消了微屏「{1}」的分享，已从您的本机移除": {
     "key": "nativePanel.shareCancelledBarNotice",
-    "en": "🔗 {0} cancelled sharing of the MetaDesk Screen “{1}”. It was removed from this device."
+    "en": "🔗 {0} cancelled sharing of the SideDesk “{1}”. It was removed from this device."
   },
   "🔗 {0} 取消了卡片「{1}」的分享，已从您的微屏移除": {
     "key": "nativePanel.shareCancelledItemNotice",
@@ -933,7 +933,7 @@
   },
   "🗑️ {0} 删除了团队「{1}」的微屏「{2}」，已从您的本机移除": {
     "key": "nativePanel.teamBarDeletedNotice",
-    "en": "🗑️ {0} deleted the MetaDesk Screen “{2}” of team “{1}”. It was removed from this device."
+    "en": "🗑️ {0} deleted the SideDesk “{2}” of team “{1}”. It was removed from this device."
   },
   "👥 团队「{0}」已解散，团队卡片、云盘与数据已从本机移除": {
     "key": "nativePanel.teamDisbandedNotice",
@@ -953,15 +953,15 @@
   },
   "🆕 {0} 在团队「{1}」新建了微屏「{2}」": {
     "key": "nativePanel.teamBarCreatedNotice",
-    "en": "🆕 {0} created the MetaDesk Screen “{2}” in team “{1}”"
+    "en": "🆕 {0} created the SideDesk “{2}” in team “{1}”"
   },
   "✏️ {0} 将团队「{1}」的微屏「{2}」重命名为「{3}」": {
     "key": "nativePanel.teamBarRenamedNotice",
-    "en": "✏️ {0} renamed the MetaDesk Screen “{2}” of team “{1}” to “{3}”"
+    "en": "✏️ {0} renamed the SideDesk “{2}” of team “{1}” to “{3}”"
   },
   "♻️ {0} 恢复了团队「{1}」的微屏「{2}」": {
     "key": "nativePanel.teamBarRestoredNotice",
-    "en": "♻️ {0} restored the MetaDesk Screen “{2}” of team “{1}”"
+    "en": "♻️ {0} restored the SideDesk “{2}” of team “{1}”"
   },
   "➕ {0} 在团队「{1}」新增了卡片「{2}」": {
     "key": "nativePanel.teamItemCreatedNotice",
@@ -973,7 +973,7 @@
   },
   "📂 {0} 将团队「{1}」的卡片「{2}」移动到了微屏「{3}」": {
     "key": "nativePanel.teamItemRelocatedNotice",
-    "en": "📂 {0} moved the card “{2}” of team “{1}” to the MetaDesk Screen “{3}”"
+    "en": "📂 {0} moved the card “{2}” of team “{1}” to the SideDesk “{3}”"
   },
   "✏️ {0} 将团队「{1}」的卡片「{2}」重命名为「{3}」": {
     "key": "nativePanel.teamItemRenamedNotice",

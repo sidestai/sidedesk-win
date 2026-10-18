@@ -8,15 +8,15 @@ using SideDesk.Models;
 namespace SideDesk.Services
 {
     /// <summary>
-    /// 云盘驱动后端抽象：元桌云盘（服务端）与 S3 存储源共用同一套文件管理语义，
+    /// 云盘驱动后端抽象：微屏云盘（服务端）与 S3 存储源共用同一套文件管理语义，
     /// 使云盘窗口可在不同存储源之间无差别切换。
-    /// 文件夹/文件统一用 CloudDriveFile 表示，Id 语义由后端自定义（元桌=服务端记录 ID，S3=对象 key/前缀）。
+    /// 文件夹/文件统一用 CloudDriveFile 表示，Id 语义由后端自定义（微屏=服务端记录 ID，S3=对象 key/前缀）。
     /// </summary>
     public interface IDriveBackend
     {
-        /// <summary>根目录 ID（元桌为 "0"，S3 为配置的根前缀）</summary>
+        /// <summary>根目录 ID（微屏为 "0"，S3 为配置的根前缀）</summary>
         string RootId { get; }
-        /// <summary>是否要求元桌账号登录（S3 直连不需要）</summary>
+        /// <summary>是否要求微屏账号登录（S3 直连不需要）</summary>
         bool RequiresLogin { get; }
         Task<List<CloudDriveFile>?> ListFilesAsync(string parentId);
         Task<bool> UploadFileAsync(string localPath, string parentId, Action<double>? progress);
@@ -33,8 +33,8 @@ namespace SideDesk.Services
         string? LastUploadError { get; }
     }
 
-    /// <summary>元桌云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）</summary>
-    public sealed class MetadeskDriveBackend : IDriveBackend
+    /// <summary>微屏云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）</summary>
+    public sealed class SideDeskDriveBackend : IDriveBackend
     {
         public string RootId => "0";
         public bool RequiresLogin => true;
@@ -54,7 +54,7 @@ namespace SideDesk.Services
         public Task<long> GetTotalUsedBytesAsync()
             => Composition.AppContainer.Resolve<CloudDriveService>().GetTotalUsedBytesAsync();
 
-        /// <summary>元桌云盘桶为私有 ACL，不提供匿名直链，打开/下载一律走 STS 签名 GET</summary>
+        /// <summary>微屏云盘桶为私有 ACL，不提供匿名直链，打开/下载一律走 STS 签名 GET</summary>
         public string? BuildOpenUrl(CloudDriveFile file) => null;
 
         public async Task<bool> DownloadToFileAsync(CloudDriveFile file, string savePath, Action<double>? progress)
@@ -70,7 +70,7 @@ namespace SideDesk.Services
             => Composition.AppContainer.Resolve<CloudDriveService>().ProbeUploadAsync();
     }
 
-    /// <summary>S3 存储源后端：客户端直连用户自己的 S3 桶（无需元桌登录）</summary>
+    /// <summary>S3 存储源后端：客户端直连用户自己的 S3 桶（无需微屏登录）</summary>
     public sealed class S3DriveBackend : IDriveBackend
     {
         private readonly S3StorageService _s3;
@@ -119,7 +119,7 @@ namespace SideDesk.Services
             => _s3.ProbeWritableAsync(parentId);
     }
 
-    /// <summary>WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需元桌登录）</summary>
+    /// <summary>WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需微屏登录）</summary>
     public sealed class WebDavDriveBackend : IDriveBackend
     {
         private readonly WebDavStorageService _dav;
@@ -170,7 +170,7 @@ namespace SideDesk.Services
     }
 
     /// <summary>存储后端解析器：按云空间配置查找外部存储后端（S3 / WebDAV）；
-    /// 返回 null 表示非外部存储源（内置元桌云盘或无法解析）</summary>
+    /// 返回 null 表示非外部存储源（内置微屏云盘或无法解析）</summary>
     public static class DriveBackends
     {
         public static IDriveBackend? Resolve(CloudSpace? space)

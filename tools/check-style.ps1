@@ -154,7 +154,7 @@ $emojiExempt = @(
     'src/SideDesk/Services/DataPollingService.Api.cs',
     'src/SideDesk/Services/DataPollingService.Browser.cs',
     'src/SideDesk/Services/DataPollingService.AppMode.cs',
-    # 云空间：CloudSpace.Icon 是**持久化字段**（内置「元桌云盘」默认 ☁️，用户可改），含编辑 VM 的默认值
+    # 云空间：CloudSpace.Icon 是**持久化字段**（内置「微屏云盘」默认 ☁️，用户可改），含编辑 VM 的默认值
     'src/SideDesk/Models/CloudSpace.cs',
     # 云空间服务（#339 迁出）：GetBuiltinSpaces 内置预设 Icon = "☁️" 是落盘字段默认值，非界面图标
     'src/SideDesk/Services/CloudSpaceService.cs',
