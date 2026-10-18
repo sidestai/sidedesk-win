@@ -1,11 +1,11 @@
 ﻿{
   "_readme": "check-complexity.ps1 生成的基线；只减不增。键 = 相对路径::方法名（同名重载加 #n）。重新生成：-UpdateBaseline（会在 diff 里可见）",
-  "generatedAt": "2026-10-10",
+  "generatedAt": "2026-10-18",
   "threshold": 20,
   "totals": {
-    "files": 501,
-    "methods": 6265,
-    "violations": 49
+    "files": 674,
+    "methods": 6564,
+    "violations": 47
   },
   "perMethod": {
     "src/SideDesk/Controls/NativeModePanel.xaml.cs::HandleDropOnCloudFolder": 21,
@@ -14,7 +14,6 @@
     "src/SideDesk/Controls/RichNoteEditor.cs::MakeCollapseBlock": 24,
     "src/SideDesk/Controls/WindowUsagePanel.cs::DrawPieChart": 22,
     "src/SideDesk/Services/AgentGateway/AgentGatewayClient.cs::DispatchAsync": 55,
-    "src/SideDesk/Services/Modules/ModuleSidecarHost.cs::OnRequestAsync": 21,
     "src/SideDesk/Services/Plugins/HtmlPluginAiBridge.cs::TryParseParams": 23,
     "src/SideDesk/Services/Plugins/HtmlPluginHost.cs::Core_WebMessageReceived": 25,
     "src/SideDesk/Services/Plugins/PluginLoaderService.cs::LoadPluginFromDirectory": 23,
@@ -37,13 +36,12 @@
     "src/SideDesk/Services/NotificationSyncService.cs::MergeServerRows": 27,
     "src/SideDesk/Services/QuickGroupUIService.cs::OpenQuickItem": 33,
     "src/SideDesk/Services/ThemeManager.cs::ApplyTheme": 23,
-    "src/SideDesk/Services/WindowLogger.cs::TryGetBrowserUrl": 30,
     "src/SideDesk/Services/WindowsSeam.cs::LoadMySharesAsync": 22,
     "src/SideDesk/UI/Yaml/UiDocument.cs::Convert": 22,
     "src/SideDesk/UI/Yaml/UiDocumentValidator.cs::CheckPropValue": 37,
     "src/SideDesk/UI/Yaml/UiDocumentValidator.cs::WalkNode": 70,
     "src/SideDesk/ViewModels/AddBackgroundDashItemViewModel.cs::SaveAsync": 40,
-    "src/SideDesk/ViewModels/LlmKeysSettingsViewModel.cs::SaveAsync#2": 25,
+    "src/SideDesk/ViewModels/LlmKeysSettingsViewModel.cs::SaveAsync#2": 24,
     "src/SideDesk/ViewModels/NotificationTestViewModel.cs::Send": 22,
     "src/SideDesk/Views/AddShortcutDialog.xaml.cs::Ok_Click": 53,
     "src/SideDesk/Views/MainWindow.xaml.cs::DoImportShareAsync": 41,
@@ -54,7 +52,7 @@
     "src/SideDesk/App.BackendWs.cs::OnBackendWsMessage": 67,
     "src/SideDesk/App.DashboardWs.cs::HandleAddDashboardItem": 55,
     "src/SideDesk/App.xaml.cs::FetchAndSaveUserInfoAsync": 21,
-    "src/SideDesk/App.xaml.cs::OnStartup": 57,
+    "src/SideDesk/App.xaml.cs::OnStartup": 56,
     "src/SideDesk/App.xaml.cs::PurgeTeamDataLocal": 21,
     "src/SideDesk/App.xaml.cs::ValidateAccountTokenAsync": 22
   }

@@ -1,4 +1,4 @@
-﻿﻿﻿# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
+﻿﻿# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -372,7 +372,7 @@ public 分支 09-24 的推送是手工所为，工作流从未跑过。已随本
 | 其余（package / reclaim / audit / prune / close-issues / notify 等） | 一步一事（Restore / Publish / Package / 上传×3 / 判定 / SDK 断言 / 集成测试 / 契约漂移×2 / 收尾清扫…）；`build-test` 的「构建 + 单测」原名就承诺了两件事，已拆成「构建（Debug）」+「单测（--no-build）」——编译失败与测试失败可归因 |
 | close-issues / notify / release / issue-dedup / pr-body | **本来就合规**（各步一事）——别再按印象"整改"一遍 |
 
-**规范**：一个 `run:` 块 = 一件事；一组同类的检查（十道门禁、边车三查）由上一条清单拥有并由
+**规范**：一个 `run:` 块 = 一件事；一组同类的检查（门禁脚本、边车三查）由上一条清单拥有并由
 脚本逐条执行 + 逐条上报（见上一节）。**有意丢弃某一步的结论必须显式声明**——写
 `# 结论丢弃: <理由>`（`audit.yml` 的「飞轮健康审计」即此形态：审计脚本 `exit 1` 表示"有 finding"，
 属正常态，与崩溃同码不可分）。
@@ -492,7 +492,7 @@ powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumbe
 
 **机制**：`tools/run-gates.ps1` 收拢「清单 / 执行 / 上报」三件事：
 
-- **清单**：脚本内的 `$GateCatalog` 是十道门禁的**唯一出处**（workflow 不再硬编码脚本路径）。
+- **清单**：脚本内的 `$GateCatalog` 是门禁清单的**唯一出处**（workflow 不再硬编码脚本路径；道数以它为准，文档不再复述计数——#683 教训）。
   新增门禁 = 往清单加一行；`-SelfTest` 会断言每条脚本真实存在，改名漏改清单即变红。
 - **执行**：逐道串行、`::group::` 分区、退出码每次显式归零防串味——语义与改动前的内联 step 一致，
   只是从 workflow 搬进了脚本。
@@ -517,7 +517,7 @@ powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumbe
 **本地用法**：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 跑十道（无 token 则不上报）
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 一键跑全部门禁（无 token 则不上报）
 powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1 -SelfTest # 判据阳性对照
 ```
 
@@ -973,7 +973,7 @@ CI 红的时候，默认动作是「重跑一下看看」。这条规范要对�
 dotnet test SideDesk.slnx -c Debug
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
-powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 十道门禁一键跑（清单唯一出处；本地无 GH_TOKEN 则不上报 PR check）
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 门禁一键跑（清单唯一出处；本地无 GH_TOKEN 则不上报 PR check）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过（ERROR/WARN 零容忍）
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（八段双向孤儿检测，2026-10-02 起含 UI 层与 ADR 索引）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）

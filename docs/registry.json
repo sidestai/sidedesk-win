@@ -2089,8 +2089,8 @@
       "summary": "第三方模块安装链路与模块声明式 UI 通道（#657）：兑现 ADR-0019 §6 的挂账——模块 zip 包（module.json 清单 + entry）装到 %LocalAppData%\\SideDesk\\modules\\<id>\\，安全解压/取最浅清单复用插件同一份判据；导入只校验形态，授权仍走安装期第一时刻（缺省 undecided=运行期恒拒），卸载即清账（ModuleAuthorizationStore.Remove）。UI 侧：通知帧 ui.declare（params.yaml=sideui/v1 文本）经 UI 层 UiCardHost.LoadFromText 白名单校验后渲染；数据仍走 state 投影，服务层只透传文本（方向纪律）"
     },
     {
-      "name": "ADR-0033",
-      "file": "docs/decisions/0033-hotkey-family-governance.md",
+      "name": "ADR-0035",
+      "file": "docs/decisions/0035-hotkey-family-governance.md",
       "summary": "钩子家族治理与回调零 I/O 纪律（#472）：四套低级钩子（GlobalHotkeyService 全局热键 / KeyboardHookService 鼠键计数 / AIChatDialog 会话 Esc / FloatingContextWindow 取词）职责与生命周期互异——冻结共存格局不合并；LL 钩子回调内禁止任何磁盘 I/O（KeyboardHookService 的日志与计数落盘改为内存队列 + 800ms 后台刷新，跨天只置脏标记）；Ctrl+1~9 键位映射收敛到单一实现 GlobalHotkeyService.TryWindowSwitchIndex，两个触发点（全局钩子可选吞键 / 窗口级 KeyDown）共用解析"
     },
     {

@@ -316,7 +316,7 @@ later green — the same family as `run: ./foo.ps1` having its exit code eaten b
 | the rest (package / reclaim / audit / prune / close-issues / notify …) | one job per step (Restore / Publish / Package / upload×3 / verdict / SDK assert / integration tests / contract drift×2 / cleanup…); `build-test`'s "build + unit tests" promised two things in its own name — now "build (Debug)" + "unit tests (--no-build)", so compile failures and test failures are attributable |
 | close-issues / notify / release / issue-dedup / pr-body | **already compliant** (one concern per step) — do not "remediate" them again from memory |
 
-**Norm**: one `run:` block = one job; a homogeneous *set* of checks (the ten gates, the sidecar's three)
+**Norm**: one `run:` block = one job; a homogeneous *set* of checks (the gate scripts, the sidecar's three)
 is owned by a catalog and executed + reported item by item by a script (see the previous section).
 **Deliberately discarding a step's conclusion must be declared** — write `# 结论丢弃: <reason>`
 (`audit.yml`'s "flywheel health audit" is that shape: the audit script's `exit 1` means "there are
@@ -437,7 +437,7 @@ coarse granularity and cannot attribute per gate; (3) historical reds cannot be 
 
 **Mechanism**: `tools/run-gates.ps1` owns all three concerns — catalog, execution, reporting:
 
-- **Catalog**: `$GateCatalog` inside the script is the **single source** for the ten gates (the workflow no
+- **Catalog**: `$GateCatalog` inside the script is the **single source** for the gate list (counts live with it; prose no longer repeats them — #683 lesson; the workflow no
   longer hardcodes script paths). Adding a gate = one line in the catalog; `-SelfTest` asserts every
   listed script actually exists, so a rename that misses the catalog turns red.
 - **Execution**: serial, `::group::` sections, exit code explicitly zeroed before each gate — identical
@@ -468,7 +468,7 @@ coarse granularity and cannot attribute per gate; (3) historical reds cannot be 
 **Local usage**:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # run all ten (no token = no reporting)
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # run all gates (no token = no reporting)
 powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1 -SelfTest # criteria self-test
 ```
 

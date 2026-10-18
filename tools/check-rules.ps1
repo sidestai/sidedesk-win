@@ -10,7 +10,8 @@
 #   [2/6] 完整性：enforcement 为空却未写 humanReason
 #   [3/6] 正查：enforcement 指向的脚本真实存在
 #   [4/6] 反查：tools/ 下每个 check-*.ps1 都已登记（防「造了门禁没人知道」）
-#   [5/6] 交叉：ci.yml gates 数组里的脚本都已登记（防「接线了但没进规范」）
+#   [5/6] 交叉：run-gates $GateCatalog 里的脚本都已登记，且与 /test 技能清单集合相等
+#         （防「接线了但没进规范」；#683——旧判据钉的 ci.yml 已在 #611 删除）
 #   [6/6] 审计编号不外泄：docs/ 不得复述 audit-flywheel.ps1 的 `# B<N>` 检查项编号
 #         （复述即第二份拷贝，#702 实测漂过 6 组，#683 同病）
 #
@@ -28,7 +29,7 @@ $ErrorActionPreference = 'Stop'
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $RulesPath = Join-Path $PSScriptRoot 'rules.json'
-$CiPath = Join-Path $Root '.github/workflows/ci.yml'
+$CatalogPath = Join-Path $Root 'tools/run-gates.ps1'   # 门禁清单唯一出处（#683：旧判据钉的 ci.yml 已在 #611 删除）
 
 $errors = New-Object System.Collections.Generic.List[string]
 
@@ -147,11 +148,11 @@ foreach ($u in $unregistered) {
 Write-Host "    检出 $($scripts.Count) 个 check-*.ps1，未登记 $($unregistered.Count) 个"
 
 # ---------------------------------------------------------------------------
-Write-Host '[5/6] 交叉：ci.yml gates 数组 与 /test 技能清单 均已登记且互相一致 ...'
-# 门禁清单在仓库里有多份拷贝（ci.yml / .claude/commands/test.md / 各文档），历史
+Write-Host '[5/6] 交叉：run-gates $GateCatalog 与 /test 技能清单 均已登记且互相一致 ...'
+# 门禁清单在仓库里有多份拷贝（run-gates.ps1 $GateCatalog / .claude/commands/test.md / 各文档），历史
 # 证明它们会各自漂移——2026-10-10 实测 CONTRIBUTING.md 与 test.md 都停在「九道」，
 # 且漏了 check-silent-catch（它当时已是第十道）。此处把能机械比对的**两份**钉死：
-# ci.yml 的 gates 数组 与 /test 技能的脚本清单，二者须集合相等，否则「本地等价命令」
+# $GateCatalog（清单唯一出处）与 /test 技能的脚本清单，二者须集合相等，否则「本地等价命令」
 # 已经不等价于 CI —— 这正是「提交前跑 /test 全绿、CI 却红」的成因之一。
 $TestSkillPath = Join-Path $Root '.claude/commands/test.md'
 # 只取**第一个**代码块：/test 技能里后面还有一个「可选：回收残留进程」的块，那是
@@ -171,24 +172,24 @@ function Get-GateList([string]$path, [string]$pattern) {
     }
     return , $out
 }
-if (-not (Test-Path $CiPath)) {
-    $errors.Add("[ci] 找不到 $CiPath")
+if (-not (Test-Path $CatalogPath)) {
+    $errors.Add("[清单] 找不到 $CatalogPath —— 门禁清单唯一出处缺失")
 } else {
     $gates = New-Object System.Collections.Generic.List[string]
     $inArray = $false
-    foreach ($line in ((Read-Utf8 $CiPath) -split "`n")) {
-        if ($line -match '\$gates\s*=\s*@\(') { $inArray = $true; continue }
+    foreach ($line in ((Read-Utf8 $CatalogPath) -split "`n")) {
+        if ($line -match '\$GateCatalog\s*=\s*@\(') { $inArray = $true; continue }
         if ($inArray) {
             if ($line -match '^\s*\)') { break }
-            $m = [regex]::Match($line, "'([^']+\.ps1)'")
+            $m = [regex]::Match($line, "Script\s*=\s*'([^']+\.ps1)'")
             if ($m.Success) { [void]$gates.Add($m.Groups[1].Value) }
         }
     }
     $notReg = @($gates | Where-Object { -not $registered.Contains($_) })
     foreach ($n in $notReg) {
-        $errors.Add("[ci] ci.yml 的 gates 数组含 $n，但登记表未收录——门禁接了线却没进规范")
+        $errors.Add("[清单] run-gates $GateCatalog 含 $n，但登记表未收录——门禁接了线却没进规范")
     }
-    Write-Host "    ci.yml gates 数组 $($gates.Count) 项，未登记 $($notReg.Count) 项"
+    Write-Host "    $GateCatalog $($gates.Count) 项，未登记 $($notReg.Count) 项"
 
     if (-not (Test-Path $TestSkillPath)) {
         $errors.Add("[test技能] 找不到 $TestSkillPath —— 它是「本地等价命令」的载体，缺了就没法与 CI 对齐")
@@ -196,8 +197,8 @@ if (-not (Test-Path $CiPath)) {
         $skillGates = Get-GateList $TestSkillPath '-File\s+(tools/[^\s]+\.ps1)'
         $onlyInCi = @($gates | Where-Object { $skillGates -notcontains $_ })
         $onlyInSkill = @($skillGates | Where-Object { $gates -notcontains $_ })
-        foreach ($x in $onlyInCi) { $errors.Add("[不一致] $x 在 ci.yml 的 gates 里，却不在 /test 技能清单——本地等价命令与 CI 不等价") }
-        foreach ($x in $onlyInSkill) { $errors.Add("[不一致] $x 在 /test 技能清单里，却不在 ci.yml 的 gates 里") }
+        foreach ($x in $onlyInCi) { $errors.Add("[不一致] $x 在 run-gates $GateCatalog 里，却不在 /test 技能清单——本地等价命令与 CI 不等价") }
+        foreach ($x in $onlyInSkill) { $errors.Add("[不一致] $x 在 /test 技能清单里，却不在 run-gates $GateCatalog 里") }
         Write-Host "    /test 技能清单 $($skillGates.Count) 项；差异 $($onlyInCi.Count + $onlyInSkill.Count) 项"
     }
 }

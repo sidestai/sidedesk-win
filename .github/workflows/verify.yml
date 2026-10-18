@@ -1,6 +1,6 @@
 name: 验证
 
-# 职责（#611 单一职责拆分）：**验证一个提交是否可合并**——构建 / 单测 / 集成测试 / 十道脚本门禁 /
+# 职责（#611 单一职责拆分）：**验证一个提交是否可合并**——构建 / 单测 / 集成测试 / 十五道脚本门禁 /
 # TS 边车 / PR 联动审计。打包产物是另一个职责（package.yml），回收运行历史是第三个（reclaim.yml）。
 #
 # 本文件自 ci.yml 拆出。#427 曾把 build.yml 并进 ci.yml，理由是「触发器完全相同，无理由分两个
@@ -365,7 +365,7 @@ jobs:
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
   gates:
-    # Linux 原生档（#635 阶梯①，承接 #549 的收尾）：十道门禁 / node TS 边车 / 脚本自检都**不依赖
+    # Linux 原生档（#635 阶梯①，承接 #549 的收尾）：门禁 / node TS 边车 / 脚本自检都**不依赖
     # Windows 运行时**——门禁脚本已全部改走 REST（check-pr #568 / run-gates #603，自带「不依赖
     # gh CLI」自检），node 由 setup-node 自带。原先钉 `wine-ci` 的理由「VPS 缺 pwsh / node，
     # setup-node 会卡住」已被实测证伪：VPS 上 gates 十六步全绿（run 38066529410，2m27s）。
@@ -453,7 +453,7 @@ jobs:
       # 该脚本额外把**每道门禁的结论**用 Checks API 上报为独立的 check run（`门禁/<短名>`），
       # PR 的 Checks 列表因此逐道可见——门禁一红不必再翻 job 日志找是哪一道。
       # 语义不变：串行、::group:: 分区、退出码归零防串味；上报是配角，失败只告警。
-      - name: 门禁十项（逐道上报为 PR check；清单与判据见 tools/run-gates.ps1）
+      - name: 门禁十五项（逐道上报为 PR check；清单与判据见 tools/run-gates.ps1）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

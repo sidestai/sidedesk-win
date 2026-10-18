@@ -221,6 +221,10 @@ public class WindowLogger : IDisposable
     }
 
     /// <summary>尝试从浏览器地址栏（UI Automation）取当前网址；取不到返回 null（UiaWorker 线程执行）。</summary>
+    /// <remarks>
+    /// 按浏览器家族分派到各自的地址栏探测（各家的 AutomationId / Name 都不一样，混在一个方法里
+    /// 就是 30 个决策点的意大利面）。本方法只留「取根元素 → 选家族 → 兜异常」三步。
+    /// </remarks>
     private static string? ReadUrlFromUia(IntPtr hwnd, string processName)
     {
         try
@@ -228,84 +232,99 @@ public class WindowLogger : IDisposable
             var element = AutomationElement.FromHandle(hwnd);
             if (element == null)
                 return null;
-
-            // Chrome / Edge / Brave / Vivaldi
-            if (processName.ToLowerInvariant() == "chrome" || processName.ToLowerInvariant() == "msedge" || processName.ToLowerInvariant() == "brave" || processName.ToLowerInvariant() == "vivaldi")
-            {
-                var cond = new OrCondition(
-                    new PropertyCondition(AutomationElement.NameProperty, "Address and search bar"),
-                    new PropertyCondition(AutomationElement.NameProperty, Framework.Lang.T("window.addressAndSearchBar")),
-                    new PropertyCondition(AutomationElement.AutomationIdProperty, "addressEditBox")
-                );
-
-                var addrBar = element.FindFirst(TreeScope.Descendants, cond);
-                if (addrBar != null)
-                {
-                    if (addrBar.TryGetCurrentPattern(ValuePattern.Pattern, out object pattern))
-                    {
-                        return ((ValuePattern)pattern).Current.Value;
-                    }
-                }
-
-                // Fallback: search by ControlType.Edit
-                var editCond = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit);
-                var edits = element.FindAll(TreeScope.Descendants, editCond);
-                for (int i = 0; i < edits.Count; i++)
-                {
-                    var edit = edits[i];
-                    string name = edit.Current.Name ?? "";
-                    string nameLower = name.ToLowerInvariant();
-                    if (nameLower.Contains("address") || nameLower.Contains("search") || nameLower.Contains("url")
-                        || name.Contains("地址") || name.Contains("搜索"))
-                    {
-                        if (edit.TryGetCurrentPattern(ValuePattern.Pattern, out object p))
-                        {
-                            string val = ((ValuePattern)p).Current.Value;
-                            if (!string.IsNullOrEmpty(val) && (val.StartsWith("http") || val.StartsWith("file")))
-                                return val;
-                        }
-                    }
-                }
-            }
-            // Firefox
-            else if (processName.ToLowerInvariant() == "firefox" || processName.ToLowerInvariant() == "waterfox")
-            {
-                var cond = new OrCondition(
-                    new PropertyCondition(AutomationElement.NameProperty, "Search or enter address"),
-                    new PropertyCondition(AutomationElement.AutomationIdProperty, "urlbar-input")
-                );
-                var addrBar = element.FindFirst(TreeScope.Descendants, cond);
-                if (addrBar != null && addrBar.TryGetCurrentPattern(ValuePattern.Pattern, out object pattern))
-                {
-                    return ((ValuePattern)pattern).Current.Value;
-                }
-
-                // Fallback
-                var docCond = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document);
-                var doc = element.FindFirst(TreeScope.Descendants, docCond);
-                if (doc != null)
-                {
-                    string val = doc.Current.Name;
-                    if (!string.IsNullOrEmpty(val) && val.StartsWith("http"))
-                        return val;
-                }
-            }
-            // Opera
-            else if (processName.ToLowerInvariant() == "opera")
-            {
-                var cond = new PropertyCondition(AutomationElement.NameProperty, "Address field");
-                var addrBar = element.FindFirst(TreeScope.Descendants, cond);
-                if (addrBar != null && addrBar.TryGetCurrentPattern(ValuePattern.Pattern, out object pattern))
-                {
-                    return ((ValuePattern)pattern).Current.Value;
-                }
-            }
+            return ReadUrlByFamily(element, processName.ToLowerInvariant());
         }
         catch (Exception ex)
         {
             Framework.RuntimeLog.Debug($"[WindowLogger] UIA 异常：{ex.GetType().Name}: {ex.Message}");
         }
         return null;
+    }
+
+    /// <summary>按进程名选浏览器家族；不认识返回 null（宁可不取网址，也不猜地址栏）。</summary>
+    private static string? ReadUrlByFamily(AutomationElement element, string processName)
+    {
+        switch (processName)
+        {
+            case "chrome":
+            case "msedge":
+            case "brave":
+            case "vivaldi":
+                return ReadChromiumAddressBar(element);
+            case "firefox":
+            case "waterfox":
+                return ReadFirefoxAddressBar(element);
+            case "opera":
+                return ReadAddressBarByCondition(element,
+                    new PropertyCondition(AutomationElement.NameProperty, "Address field"));
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>Chromium 系（Chrome / Edge / Brave / Vivaldi）：先认地址栏，再退到 ControlType.Edit 模糊匹配。</summary>
+    private static string? ReadChromiumAddressBar(AutomationElement element)
+    {
+        var cond = new OrCondition(
+            new PropertyCondition(AutomationElement.NameProperty, "Address and search bar"),
+            new PropertyCondition(AutomationElement.NameProperty, Framework.Lang.T("window.addressAndSearchBar")),
+            new PropertyCondition(AutomationElement.AutomationIdProperty, "addressEditBox")
+        );
+        var direct = ReadAddressBarByCondition(element, cond);
+        return direct ?? ReadChromiumAddressBarFallback(element);
+    }
+
+    /// <summary>
+    /// Chromium 兜底：地址栏认不出来时遍历 Edit 控件，按名称含 address/search/url/地址/搜索 认，
+    /// 且只接受 http/file 开头的值（避免把搜索建议、输入法候选当成网址）。
+    /// </summary>
+    private static string? ReadChromiumAddressBarFallback(AutomationElement element)
+    {
+        var editCond = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit);
+        var edits = element.FindAll(TreeScope.Descendants, editCond);
+        for (int i = 0; i < edits.Count; i++)
+        {
+            string val = ReadAddressCandidate(edits[i]);
+            if (val != null) return val;
+        }
+        return null;
+    }
+
+    /// <summary>单个 Edit 控件够不够格当地址栏：名字像地址栏且值是 http/file 开头才收，否则 null。</summary>
+    private static string? ReadAddressCandidate(AutomationElement edit)
+    {
+        string name = edit.Current.Name ?? "";
+        string nameLower = name.ToLowerInvariant();
+        bool looksLikeAddressBar = nameLower.Contains("address") || nameLower.Contains("search") || nameLower.Contains("url")
+            || name.Contains("地址") || name.Contains("搜索");
+        if (!looksLikeAddressBar || !edit.TryGetCurrentPattern(ValuePattern.Pattern, out object p))
+            return null;
+        string val = ((ValuePattern)p).Current.Value;
+        return !string.IsNullOrEmpty(val) && (val.StartsWith("http") || val.StartsWith("file")) ? val : null;
+    }
+
+    /// <summary>Firefox / Waterfox：地址栏 ID 稳定，认不出时退到 Document 名称（含标题里的 URL）。</summary>
+    private static string? ReadFirefoxAddressBar(AutomationElement element)
+    {
+        var direct = ReadAddressBarByCondition(element, new OrCondition(
+            new PropertyCondition(AutomationElement.NameProperty, "Search or enter address"),
+            new PropertyCondition(AutomationElement.AutomationIdProperty, "urlbar-input")));
+        if (direct != null) return direct;
+
+        var doc = element.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+        if (doc == null) return null;
+        string val = doc.Current.Name;
+        return !string.IsNullOrEmpty(val) && val.StartsWith("http") ? val : null;
+    }
+
+    /// <summary>按条件找地址栏并读 ValuePattern；找不到或没有该模式返回 null。</summary>
+    private static string? ReadAddressBarByCondition(AutomationElement element, Condition condition)
+    {
+        var addrBar = element.FindFirst(TreeScope.Descendants, condition);
+        if (addrBar == null || !addrBar.TryGetCurrentPattern(ValuePattern.Pattern, out object pattern))
+            return null;
+        return ((ValuePattern)pattern).Current.Value;
     }
 
     public void Dispose()

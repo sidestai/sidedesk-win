@@ -352,22 +352,7 @@ namespace SideDesk
             }
 
             // 启动内置 HTTP Server (127.0.0.1:HttpServerPort)，默认开启
-            try
-            {
-                if (AppSettings.EnableHttpServer)
-                {
-                    // SIDESK_HTTP_PORT 环境变量优先于 Settings（#707 多会话 E2E 端口隔离 / 运维端口冲突自救；
-                    // 与 RuntimeConfig 的 SIDESK_* 同族语义，但 HTTP 端口归属 Settings 有 UI，故只在显式覆盖时让位）
-                    int httpPort = AppSettings.HttpServerPort;
-                    if (int.TryParse(Environment.GetEnvironmentVariable("SIDESK_HTTP_PORT"), out var envPort) && envPort > 0)
-                        httpPort = envPort;
-                    Composition.AppContainer.Resolve<Services.HttpServerService>().Start(httpPort);
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[HttpServer] start error: {ex.Message}");
-            }
+            StartHttpServerIfEnabled();
 
             // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装；test-mode 跳过——不装键盘钩子）
             try
@@ -473,6 +458,26 @@ namespace SideDesk
                     // test-mode 数据目录是一次性临时目录，强退无持久化风险。
                     _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => Environment.Exit(0));
                 }, TaskScheduler.Default);
+            }
+        }
+
+        /// <summary>
+        /// 启动内置 HTTP Server（127.0.0.1）。`SIDESK_HTTP_PORT` 环境变量优先于 Settings
+        /// （#707 多会话 E2E 端口隔离 / 运维端口冲突自救）；失败只记日志、不阻断启动。
+        /// </summary>
+        private void StartHttpServerIfEnabled()
+        {
+            if (!AppSettings.EnableHttpServer) return;
+            try
+            {
+                int httpPort = AppSettings.HttpServerPort;
+                if (int.TryParse(Environment.GetEnvironmentVariable("SIDESK_HTTP_PORT"), out var envPort) && envPort > 0)
+                    httpPort = envPort;
+                Composition.AppContainer.Resolve<Services.HttpServerService>().Start(httpPort);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[HttpServer] start error: {ex.Message}");
             }
         }
 
