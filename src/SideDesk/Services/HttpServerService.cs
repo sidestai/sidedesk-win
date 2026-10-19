@@ -174,8 +174,18 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Framework.RuntimeLog.Debug($"[HttpServer] request handling error: {ex.Message}");
-                try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
+                // 500 原先只落 Debug（默认门槛 Info 不落盘）且响应体为空，瞬态异常现场无从回溯：
+                // 升 Error 落盘 + 异常消息进响应体（本机 127.0.0.1 服务，无泄露面）
+                Framework.RuntimeLog.Error("HttpServer", ex);
+                try
+                {
+                    WriteJson(context.Response, 500, new JObject { ["error"] = ex.Message }.ToString());
+                }
+                catch
+                {
+                    // 静默: 响应已起头或连接已断，写 500 体失败后无更多诊断可做，只需关连接
+                    try { context.Response.Close(); } catch { } // 静默: Close 再失败即连接已死，无诊断价值
+                }
             }
         }
 

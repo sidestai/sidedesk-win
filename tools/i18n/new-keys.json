@@ -361,5 +361,6 @@
   "声明了工具或悬浮形态的第三方模块在这里打开：工具面板在窗口中承载，悬浮窗常驻桌面。": { "key": "settings.thirdPartyModulesHint", "en": "Third-party modules that declared the tool or overlay mount open here: tool panels are hosted in a window, overlays stay on the desktop." },
   "打开工具面板": { "key": "settings.openToolPanel", "en": "Open tool panel" },
   "打开悬浮窗": { "key": "settings.openOverlayWindow", "en": "Open overlay window" },
-  "已装模块均未声明卡片形态": { "key": "moduleUi.noCardMountModules", "en": "No installed module declares the card mount" }
+  "已装模块均未声明卡片形态": { "key": "moduleUi.noCardMountModules", "en": "No installed module declares the card mount" },
+  "打开满血 AI 助手": { "key": "nativePanel.openFullAiAssistant", "en": "Open Full-Powered AI Assistant" }
 }

@@ -968,6 +968,7 @@
   "nativePanel.onShortBreak": "짧은 휴식 중",
   "nativePanel.openAiChat": "🤖 AI 대화 열기",
   "nativePanel.openBackendHint": "클릭하여 디지털 직원 백엔드 보기 →",
+  "nativePanel.openFullAiAssistant": "Open Full-Powered AI Assistant",
   "nativePanel.openLocation": "파일 위치 열기",
   "nativePanel.openTeleportFailed": "창 텔레포트 도구 열기 실패: {0}",
   "nativePanel.overdue": "✔ 기한 도달",

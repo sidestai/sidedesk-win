@@ -895,6 +895,7 @@
   "打开文件": "notification.openFile",
   "打开日志目录": "settings.diagnosticsOpenLog",
   "打开注册页失败：{0}": "login.openRegisterPageFailed",
+  "打开满血 AI 助手": "nativePanel.openFullAiAssistant",
   "打开百度": "settings.openBaiduLabel",
   "打开窗口瞬移工具失败：{0}": "nativePanel.openTeleportFailed",
   "打开网页": "notification.openWebPage",

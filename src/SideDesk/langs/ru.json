@@ -968,6 +968,7 @@
   "nativePanel.onShortBreak": "Короткий перерыв",
   "nativePanel.openAiChat": "🤖 Открыть ИИ-чат",
   "nativePanel.openBackendHint": "Нажмите, чтобы открыть бэкенд цифрового сотрудника →",
+  "nativePanel.openFullAiAssistant": "Open Full-Powered AI Assistant",
   "nativePanel.openLocation": "Открыть расположение файла",
   "nativePanel.openTeleportFailed": "Не удалось открыть инструмент телепортации окон: {0}",
   "nativePanel.overdue": "✔ Просрочено",

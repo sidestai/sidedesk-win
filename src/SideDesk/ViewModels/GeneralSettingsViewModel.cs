@@ -490,6 +490,7 @@ public sealed class DockSideViewModel : ViewModelBase
         _isLeft = isLeft;
         Title = title;
         ApplyWidthCommand = new RelayCommand(ApplyWidth);
+        ApplyHoverWidthCommand = new RelayCommand(ApplyHoverWidth);
     }
 
     /// <summary>子块标题（左侧栏 / 右侧栏）</summary>
@@ -528,6 +529,8 @@ public sealed class DockSideViewModel : ViewModelBase
     public bool HoverWidthVisible => HoverOn;
 
     public RelayCommand ApplyWidthCommand { get; }
+
+    public RelayCommand ApplyHoverWidthCommand { get; }
 
     /// <summary>按状态填充（直接写字段加通知，避免加载期触发写入回调）</summary>
     public void Apply(Services.MonitorDockState state)

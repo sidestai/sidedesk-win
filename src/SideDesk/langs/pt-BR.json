@@ -968,6 +968,7 @@
   "nativePanel.onShortBreak": "Em pausa curta",
   "nativePanel.openAiChat": "🤖 Abrir chat de IA",
   "nativePanel.openBackendHint": "Clique para abrir o backend do funcionário digital →",
+  "nativePanel.openFullAiAssistant": "Open Full-Powered AI Assistant",
   "nativePanel.openLocation": "Abrir local do arquivo",
   "nativePanel.openTeleportFailed": "Falha ao abrir a ferramenta de teletransporte de janelas: {0}",
   "nativePanel.overdue": "✔ Vencido",

@@ -968,6 +968,7 @@
   "nativePanel.onShortBreak": "短休息中",
   "nativePanel.openAiChat": "🤖 開啟AI對話",
   "nativePanel.openBackendHint": "按一下檢視數位員工後台 →",
+  "nativePanel.openFullAiAssistant": "Open Full-Powered AI Assistant",
   "nativePanel.openLocation": "開啟所在位置",
   "nativePanel.openTeleportFailed": "開啟視窗瞬移工具失敗：{0}",
   "nativePanel.overdue": "✔ 已到期",
