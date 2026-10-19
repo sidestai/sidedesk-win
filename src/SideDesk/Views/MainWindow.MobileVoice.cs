@@ -100,7 +100,7 @@ namespace SideDesk
                     if (Framework.AppSettings.Instance.FloatingContextEnabled)
                         ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
 
-                    PasteTextToForeground(text);
+                    VoiceTextPaster.PasteToForeground(text);
                 }
                 catch (Exception ex)
                 {
@@ -131,7 +131,7 @@ namespace SideDesk
                     if (Framework.AppSettings.Instance.FloatingContextEnabled)
                         ShowFloatingContext(FloatingContextSource.Voice, Framework.Lang.T("settings.aiPicks"), text, "voice");
 
-                    PasteTextToForeground(text);
+                    VoiceTextPaster.PasteToForeground(text);
                 }
                 catch (Exception ex)
                 {

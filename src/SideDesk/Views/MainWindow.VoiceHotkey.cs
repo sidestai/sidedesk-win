@@ -18,6 +18,11 @@ namespace SideDesk
         {
             Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceStartRequested += VoiceHotkey_OnStart;
             Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceStopRequested += VoiceHotkey_OnStop;
+            Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceCancelRequested += VoiceHotkey_OnCancel;
+
+            // ESC 取消判定接缝（#781）：钩子线程读录音计量（VoiceOrbButton 静态，线程安全），
+            // 据此决定 ESC 是否作为取消吞掉。静态读静态，不捕获窗口实例，多主窗口下重复赋值亦幂等。
+            Services.GlobalHotkeyService.VoiceRecordingProvider = () => Controls.VoiceOrbButton.AnyRecording;
 
             // 常驻订阅语音面板事件：识别文本实时刷新浮动窗（热键/按钮长按均适用）；按钮松开后显示并复制
             var panel = VoiceHotkeyPanel;
@@ -32,6 +37,7 @@ namespace SideDesk
             {
                 Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceStartRequested -= VoiceHotkey_OnStart;
                 Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceStopRequested -= VoiceHotkey_OnStop;
+                Composition.AppContainer.Resolve<Services.GlobalHotkeyService>().VoiceCancelRequested -= VoiceHotkey_OnCancel;
                 var p = VoiceHotkeyPanel;
                 if (p != null)
                 {
@@ -134,11 +140,38 @@ namespace SideDesk
 
                 // Agent 网关桥（#65/#80）：auto 模式下全量文本先经边车三分类
                 // （PASTE/CHAT/AGENT），paste/失败回退粘贴；prefix 模式维持前缀门。
-                RouteOrPaste(toPaste, PasteTextToForeground);
+                RouteOrPaste(toPaste, VoiceTextPaster.PasteToForeground);
             }
             catch (Exception ex)
             {
                 Framework.RuntimeLog.Debug($"[VoiceHotkey] stop error: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// ESC 取消语音聆听（#781）：仅处理本窗口正在录音的会话——停引擎关麦、丢弃累计文本、
+        /// 清理注入会话并隐藏 AI推荐 浮动窗（不粘贴/不路由/不复制）。多主窗口下各窗口只取消自己的会话。
+        /// </summary>
+        private async void VoiceHotkey_OnCancel()
+        {
+            try
+            {
+                var panel = VoiceHotkeyPanel;
+                if (panel == null || !panel.IsVoiceRecording) return;   // 非本窗口录音，交给对应窗口处理
+
+                _lastVoiceStopAt = DateTime.UtcNow;   // 压制同键切换紧随的启动事件（与停止路径一致）
+                // 取消 = 停止并丢弃：复用三条既有停止路径（各自按会话类型自卫，仅活跃的一条真正收尾），
+                // 返回文本一律丢弃——不粘贴/不路由/不触发 VoiceButtonSessionCompleted，即「取消」语义（#781）。
+                await panel.StopVoiceFromHotkeyAsync();
+                await panel.StopVoiceFromButtonAsync();
+                await panel.StopVoiceFromRemoteAsync();
+                CancelVoiceInjection();               // 清理注入会话（丢弃，不粘贴到目标窗口）
+                TryHideFloatingContextByEscape();     // 隐藏 AI推荐 浮动窗
+                Framework.RuntimeLog.Info("[VoiceHotkey] ESC 取消语音聆听 (#781)");
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[VoiceHotkey] cancel error: {ex.Message}");
             }
         }
 
@@ -190,46 +223,6 @@ namespace SideDesk
                 if (mode != "chat" && mode != "agent")
                     UiDispatch.Post(() => fallback(text));
             });
-        }
-
-        /// <summary>把文本粘贴到当前前台窗口的焦点位置（记录前台窗口 → 剪贴板 → 模拟 Ctrl+V → 恢复原剪贴板文本）</summary>
-        private static void PasteTextToForeground(string text)
-        {
-            IntPtr fg = NativeMethods.GetForegroundWindow();
-            string? prevClip = null;
-            try { if (Clipboard.ContainsText()) prevClip = Clipboard.GetText(); } catch { }
-
-            Clipboard.SetText(text);
-            try
-            {
-                // 确保粘贴目标是触发前的前台窗口（期间 SideDesk 自身窗口不应抢占焦点）
-                if (fg != IntPtr.Zero) NativeMethods.SetForegroundWindow(fg);
-                SendCtrlV();
-            }
-            finally
-            {
-                // 延迟恢复剪贴板，给前台应用完成粘贴留出时间
-                _ = System.Threading.Tasks.Task.Delay(800).ContinueWith(_ =>
-                {
-                    UiDispatch.Post(new Action(() =>
-                    {
-                        try
-                        {
-                            if (prevClip != null) Clipboard.SetText(prevClip);
-                        }
-                        catch { }
-                    }));
-                });
-            }
-        }
-
-        /// <summary>模拟按下并释放 Ctrl+V</summary>
-        private static void SendCtrlV()
-        {
-            NativeMethods.keybd_event(NativeMethods.VK_CONTROL_KEY, 0, 0, UIntPtr.Zero);
-            NativeMethods.keybd_event(NativeMethods.VK_V_KEY, 0, 0, UIntPtr.Zero);
-            NativeMethods.keybd_event(NativeMethods.VK_V_KEY, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
-            NativeMethods.keybd_event(NativeMethods.VK_CONTROL_KEY, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
         }
     }
 }
