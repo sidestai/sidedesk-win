@@ -10,6 +10,7 @@ namespace SideDesk.Services
     /// 全局快捷键服务：低级键盘钩子实现两类全局热键。
     /// 1) Ctrl+1~9 切换窗口标签（命中会吞掉按键，可能与浏览器等应用冲突，默认关闭）；
     /// 2) 语音输入热键（默认启动/停止均为 Ctrl+B，同一键切换开始/结束，组合键可在设置中修改）。
+    /// 另外：语音聆听中按 ESC 取消录音（#781）——仅在录音态吞掉 ESC 并触发 <see cref="VoiceCancelRequested"/>。
     /// </summary>
     public sealed class GlobalHotkeyService
     {
@@ -29,6 +30,7 @@ namespace SideDesk.Services
         private const int VK_CONTROL = 0x11;
         private const int VK_SHIFT = 0x10;
         private const int VK_MENU = 0x12;
+        private const int VK_ESCAPE = 0x1B;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct KBDLLHOOKSTRUCT
@@ -64,6 +66,16 @@ namespace SideDesk.Services
 
         /// <summary>停止语音识别热键被按下</summary>
         public event Action? VoiceStopRequested;
+
+        /// <summary>聆听中按下 ESC 请求取消语音会话（#781）：仅在录音态命中，命中即吞掉 ESC</summary>
+        public event Action? VoiceCancelRequested;
+
+        /// <summary>
+        /// 录音态判定接缝（#781）：钩子回调在**钩子线程**调用，据此决定 ESC 是否作为「取消语音」吞掉。
+        /// 实现必须线程安全且零 I/O（读 Interlocked 计量即可，禁止跨线程访问 WPF 对象）。
+        /// null = 无语音会话（ESC 原样放行）。生产由 MainWindow 订阅时接到 NativeModePanel.AnyVoiceRecording。
+        /// </summary>
+        internal static Func<bool>? VoiceRecordingProvider;
 
         internal GlobalHotkeyService() { }
 
@@ -134,6 +146,17 @@ namespace SideDesk.Services
                 // 设置读取走接缝（测试注入优先，生产回落 App）——#151 E2E 实证：此处残留 App 直读
                 // 会让测试宿主（无 App）整个语音分支静默跳过
                 var settings = SettingsProvider?.Invoke() ?? ReadSnapshotFromApp();
+
+                // ESC 取消语音聆听（#781）：仅当有语音会话正在录音、且是无修饰键的单独 ESC 首按时，
+                // 才吞掉按键并投递取消；非录音态一律放行（ESC 在其它应用/窗口的行为不受影响）。
+                // 录音态经 VoiceRecordingProvider 读 Interlocked 计量（线程安全、零 I/O），不触碰 WPF 对象。
+                if (data.vkCode == VK_ESCAPE && firstDown
+                    && !ctrlDown && !altDown && !shiftDown
+                    && (VoiceRecordingProvider?.Invoke() ?? false))
+                {
+                    FireOnUI(() => VoiceCancelRequested?.Invoke());
+                    return (IntPtr)1;
+                }
 
                 // 语音输入热键：停止组合更具体，优先匹配；修饰键必须完全一致（避免 Ctrl+Alt+B 同时命中 Ctrl+B）。
                 // 启动/停止组合相同时视为切换键：先通知停止再通知启动，由订阅方按录音状态决定行为。

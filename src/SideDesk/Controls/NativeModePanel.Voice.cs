@@ -263,8 +263,8 @@ namespace SideDesk.Controls
             }
         }
 
-        /// <summary>圆钮再点一次停止录音，返回本轮累计文本（远程会话进行中时忽略，避免误停远程识别）</summary>
-        private async Task<string> StopVoiceFromButtonAsync()
+        /// <summary>圆钮再点一次停止录音，返回本轮累计文本（远程会话进行中时忽略，避免误停远程识别）。internal 供 ESC 取消编排复用：调用后丢弃返回文本即「取消」(#781)。</summary>
+        internal async Task<string> StopVoiceFromButtonAsync()
         {
             if (!_voiceSession || _voiceSessionByHotkey || _voiceSessionByRemote) return "";
             if (_voiceStatusRef != null)
