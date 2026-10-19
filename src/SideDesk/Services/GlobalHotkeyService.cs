@@ -147,70 +147,85 @@ namespace SideDesk.Services
                 // 会让测试宿主（无 App）整个语音分支静默跳过
                 var settings = SettingsProvider?.Invoke() ?? ReadSnapshotFromApp();
 
-                // ESC 取消语音聆听（#781）：仅当有语音会话正在录音、且是无修饰键的单独 ESC 首按时，
-                // 才吞掉按键并投递取消；非录音态一律放行（ESC 在其它应用/窗口的行为不受影响）。
-                // 录音态经 VoiceRecordingProvider 读 Interlocked 计量（线程安全、零 I/O），不触碰 WPF 对象。
-                if (data.vkCode == VK_ESCAPE && firstDown
-                    && !ctrlDown && !altDown && !shiftDown
-                    && (VoiceRecordingProvider?.Invoke() ?? false))
-                {
-                    FireOnUI(() => VoiceCancelRequested?.Invoke());
+                // 三类热键各自抽成 Try* 方法（#781 降 HookCallback 圈复杂度，逻辑与顺序不变）：
+                // 命中即返回 true，本方法吞掉按键（return 1）；全不命中则放行给下一钩子/前台应用。
+                // ESC 取消语音优先于语音启停热键——录音态下 ESC 是「取消」而非普通按键。
+                if (TryHandleVoiceCancelEscape(data.vkCode, firstDown, ctrlDown, altDown, shiftDown))
                     return (IntPtr)1;
-                }
-
-                // 语音输入热键：停止组合更具体，优先匹配；修饰键必须完全一致（避免 Ctrl+Alt+B 同时命中 Ctrl+B）。
-                // 启动/停止组合相同时视为切换键：先通知停止再通知启动，由订阅方按录音状态决定行为。
-                if (settings is { EnableVoiceInputHotkey: true })
-                {
-                    // 修饰键读 GetAsyncKeyState（实时态）：LL 钩子回调里 GetKeyState 的同步态
-                    // 对 SendInput 注入序列不可靠（#151 E2E 实证——注入的 Ctrl 读不到）
-
-                    bool sameCombo = string.Equals(settings.VoiceStartHotkey, settings.VoiceStopHotkey, StringComparison.OrdinalIgnoreCase);
-                    bool stopHit = TryMatchHotkey(settings.VoiceStopHotkey, data.vkCode, ctrlDown, altDown, shiftDown);
-                    bool startHit = stopHit && sameCombo
-                        || TryMatchHotkey(settings.VoiceStartHotkey, data.vkCode, ctrlDown, altDown, shiftDown);
-
-                    // 诊断 sink（#151）：内存回调零 I/O —— LL 钩子回调内禁止磁盘写入
-                    //（慢回调会被系统摘钩——E2E 排障实证）。默认 null = 生产零开销。
-                    if (data.vkCode == 0x42)
-                        HookDiagnosticSink?.Invoke(
-                            $"first={firstDown} ctrl={ctrlDown} alt={altDown} shift={shiftDown} stop={stopHit} start={startHit}");
-                    if (stopHit || startHit)
-                    {
-                        // 重复仍整体吞掉（前台应用吃不到按住期间的残余 Ctrl+B），仅首按触发（#82）
-                        if (firstDown)
-                        {
-                            // 取证插桩（#151）：误触发排查需要知道触发时的前台应用——
-                            // Ctrl+B 是浏览器/编辑器的加粗快捷键，这里按设计全局吞掉，用户感知即"没按语音键却聆听了"
-                            var fg = startHit ? ForegroundExeName() : null;
-                            if (stopHit) FireOnUI(() => VoiceStopRequested?.Invoke());
-                            if (startHit) FireOnUI(() =>
-                            {
-                                // 取证写盘在派发后的 UI 线程做（不在钩子回调内——零 I/O 纪律，#151）
-                                Framework.RuntimeLog.Info($"[GlobalHotkey] voice start hotkey fired, foreground={fg}");
-                                VoiceStartRequested?.Invoke();
-                            });
-                        }
-                        return (IntPtr)1;
-                    }
-                }
-
-                if (settings is { EnableWindowSwitchHotkey: true })
-                {
-                    // ctrlDown 用入口计算的实时态（上提值，见 HookCallback 顶部）
-                    if (ctrlDown)
-                    {
-                        if (TryWindowSwitchIndex(data.vkCode, out int index))
-                        {
-                            int idx = index;
-                            if (firstDown) // 按住 Ctrl+1~9 连发防抖（#82）
-                                FireOnUI(() => (Application.Current as App)?.SwitchWindowTabByHotkey(idx));
-                            return (IntPtr)1; // 吞掉按键，阻止传递给前台应用
-                        }
-                    }
-                }
+                if (TryHandleVoiceHotkey(settings, data.vkCode, firstDown, ctrlDown, altDown, shiftDown))
+                    return (IntPtr)1;
+                if (TryHandleWindowSwitch(settings, data.vkCode, firstDown, ctrlDown))
+                    return (IntPtr)1;
             }
             return NativeMethods.CallNextHookEx(_hookId, nCode, wParam, lParam);
+        }
+
+        /// <summary>
+        /// ESC 取消语音聆听（#781）：仅当有语音会话正在录音、且是无修饰键的单独 ESC 首按时命中，
+        /// 投递取消并返回 true（调用方吞掉按键）；非录音态返回 false 放行（ESC 在其它应用/窗口行为不受影响）。
+        /// 录音态经 <see cref="VoiceRecordingProvider"/> 读 Interlocked 计量（线程安全、零 I/O），不触碰 WPF 对象。
+        /// </summary>
+        private bool TryHandleVoiceCancelEscape(uint vkCode, bool firstDown, bool ctrlDown, bool altDown, bool shiftDown)
+        {
+            if (vkCode != VK_ESCAPE || !firstDown || ctrlDown || altDown || shiftDown) return false;
+            if (!(VoiceRecordingProvider?.Invoke() ?? false)) return false;
+            FireOnUI(() => VoiceCancelRequested?.Invoke());
+            return true;
+        }
+
+        /// <summary>
+        /// 语音输入热键（#781 从 HookCallback 抽出）：停止组合更具体，优先匹配；修饰键必须完全一致
+        /// （避免 Ctrl+Alt+B 同时命中 Ctrl+B）。启动/停止组合相同时视为切换键：先通知停止再通知启动，
+        /// 由订阅方按录音状态决定行为。命中启停组合返回 true（吞掉按键，含按住期间的重复）。
+        /// </summary>
+        private bool TryHandleVoiceHotkey(HotkeySettingsSnapshot? settings, uint vkCode, bool firstDown, bool ctrlDown, bool altDown, bool shiftDown)
+        {
+            if (settings is not { EnableVoiceInputHotkey: true }) return false;
+
+            // 修饰键读 GetAsyncKeyState（实时态）：LL 钩子回调里 GetKeyState 的同步态
+            // 对 SendInput 注入序列不可靠（#151 E2E 实证——注入的 Ctrl 读不到）
+            bool sameCombo = string.Equals(settings.VoiceStartHotkey, settings.VoiceStopHotkey, StringComparison.OrdinalIgnoreCase);
+            bool stopHit = TryMatchHotkey(settings.VoiceStopHotkey, vkCode, ctrlDown, altDown, shiftDown);
+            bool startHit = stopHit && sameCombo
+                || TryMatchHotkey(settings.VoiceStartHotkey, vkCode, ctrlDown, altDown, shiftDown);
+
+            // 诊断 sink（#151）：内存回调零 I/O —— LL 钩子回调内禁止磁盘写入
+            //（慢回调会被系统摘钩——E2E 排障实证）。默认 null = 生产零开销。
+            if (vkCode == 0x42)
+                HookDiagnosticSink?.Invoke(
+                    $"first={firstDown} ctrl={ctrlDown} alt={altDown} shift={shiftDown} stop={stopHit} start={startHit}");
+
+            if (!stopHit && !startHit) return false;
+
+            // 重复仍整体吞掉（前台应用吃不到按住期间的残余 Ctrl+B），仅首按触发（#82）
+            if (firstDown)
+            {
+                // 取证插桩（#151）：误触发排查需要知道触发时的前台应用——
+                // Ctrl+B 是浏览器/编辑器的加粗快捷键，这里按设计全局吞掉，用户感知即"没按语音键却聆听了"
+                var fg = startHit ? ForegroundExeName() : null;
+                if (stopHit) FireOnUI(() => VoiceStopRequested?.Invoke());
+                if (startHit) FireOnUI(() =>
+                {
+                    // 取证写盘在派发后的 UI 线程做（不在钩子回调内——零 I/O 纪律，#151）
+                    Framework.RuntimeLog.Info($"[GlobalHotkey] voice start hotkey fired, foreground={fg}");
+                    VoiceStartRequested?.Invoke();
+                });
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 窗口切换热键 Ctrl+1~9（#781 从 HookCallback 抽出）：命中返回 true（吞掉按键，阻止传递给前台应用）。
+        /// ctrlDown 用入口计算的实时态（见 HookCallback 顶部）。
+        /// </summary>
+        private bool TryHandleWindowSwitch(HotkeySettingsSnapshot? settings, uint vkCode, bool firstDown, bool ctrlDown)
+        {
+            if (settings is not { EnableWindowSwitchHotkey: true } || !ctrlDown) return false;
+            if (!TryWindowSwitchIndex(vkCode, out int index)) return false;
+            int idx = index;
+            if (firstDown) // 按住 Ctrl+1~9 连发防抖（#82）
+                FireOnUI(() => (Application.Current as App)?.SwitchWindowTabByHotkey(idx));
+            return true;
         }
 
         [DllImport("user32.dll")]
