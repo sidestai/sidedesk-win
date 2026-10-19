@@ -4,9 +4,9 @@
              xmlns:l="clr-namespace:SideDesk.Framework"
              xmlns:vm="clr-namespace:SideDesk.ViewModels">
     <!-- Agent 工具市场页：搜索 + 卡片列表（厂商/通道/描述 + 安装探测 + npm 安装/官网引导）。
-         MarketCard/StatusBadge 样式在市场窗口资源统一定义（三页共用） -->
+         MarketCard/StatusBadge 样式在全局 Themes/Styles.xaml 统一定义（三页共用） -->
     <UserControl.Resources>
-        <!-- 「已安装」徽标（基于窗口级 StatusBadge） -->
+        <!-- 「已安装」徽标（基于全局 StatusBadge） -->
         <Style x:Key="InstalledBadge" TargetType="Border" BasedOn="{StaticResource StatusBadge}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsInstalled}" Value="True">
@@ -15,7 +15,7 @@
             </Style.Triggers>
         </Style>
 
-        <!-- 「已接入」徽标：gateway AGENTS 注册表内的工具（默认收起） -->
+        <!-- 「已接入」徽标：gateway AGENTS 注册表内的工具（默认收起，基于全局 StatusBadge） -->
         <Style x:Key="GatewayBadge" TargetType="Border" BasedOn="{StaticResource StatusBadge}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding InGatewayRegistry}" Value="True">

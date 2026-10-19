@@ -978,6 +978,7 @@
   "nativePanel.onShortBreak": "短い休憩中",
   "nativePanel.openAiChat": "🤖 AIチャットを開く",
   "nativePanel.openBackendHint": "クリックしてデジタル社員バックエンドを表示 →",
+  "nativePanel.openFullAiAssistant": "Open Full-Powered AI Assistant",
   "nativePanel.openLocation": "ファイルの場所を開く",
   "nativePanel.openTeleportFailed": "ウィンドウテレポートツールを開くに失敗: {0}",
   "nativePanel.overdue": "✔ 期限切れ",

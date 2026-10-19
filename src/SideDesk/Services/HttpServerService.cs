@@ -174,8 +174,8 @@ namespace SideDesk.Services
             }
             catch (Exception ex)
             {
-                Framework.RuntimeLog.Debug($"[HttpServer] request handling error: {ex.Message}");
-                try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
+                Framework.RuntimeLog.Error("HttpServer", ex);
+                WriteErrorResponse(context.Response, ex);
             }
         }
 

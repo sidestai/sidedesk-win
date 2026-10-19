@@ -1490,5 +1490,9 @@
   "已装模块均未声明卡片形态": {
     "key": "moduleUi.noCardMountModules",
     "en": "No installed module declares the card mount"
+  },
+  "打开满血 AI 助手": {
+    "key": "nativePanel.openFullAiAssistant",
+    "en": "Open Full-Powered AI Assistant"
   }
 }

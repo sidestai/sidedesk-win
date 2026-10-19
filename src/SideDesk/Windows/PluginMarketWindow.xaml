@@ -9,7 +9,8 @@
         Background="{DynamicResource BrushDialogBG}"
         Foreground="{DynamicResource BrushTextMain}">
     <!-- 市场窗口：插件 / 模型 / Agent 工具三 Tab 壳。
-         Tab 用 RadioButton 排他选中，激活态反色全部由 MarketTabButton 样式触发器承担（主题资源键，骨架零外观代码） -->
+         Tab 用 RadioButton 排他选中，激活态反色全部由 MarketTabButton 样式触发器承担（主题资源键，骨架零外观代码）。
+         三页共用的 MarketCard/StatusBadge/DescriptionText 在全局 Themes/Styles.xaml（页内模板的 StaticResource 看不见窗口级资源） -->
     <Window.Resources>
         <!-- 市场页签按钮：仿全局 WindowTabButton 外观（圆角/悬停/按压），激活=BrushTextMain 反色底 -->
         <Style x:Key="MarketTabButton" TargetType="RadioButton">
@@ -44,43 +45,6 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-        </Style>
-
-        <!-- 市场卡片：输入底 + 描边 + 大圆角（三个市场页共用） -->
-        <Style x:Key="MarketCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
-            <Setter Property="Padding" Value="16,12"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
-        </Style>
-
-        <!-- 状态徽标基座：默认收起，各页 BasedOn 后按自身状态属性挂显隐触发器 -->
-        <Style x:Key="StatusBadge" TargetType="Border">
-            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusSmall}"/>
-            <Setter Property="Padding" Value="8,2"/>
-            <Setter Property="Margin" Value="0,0,8,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Visibility" Value="Collapsed"/>
-        </Style>
-
-        <!-- 描述块：无描述时收起 -->
-        <Style x:Key="DescriptionText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
-            <Setter Property="Foreground" Value="{DynamicResource BrushTextSec}"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="MaxHeight" Value="40"/>
-            <Setter Property="Margin" Value="0,2,0,0"/>
-            <Setter Property="Visibility" Value="Visible"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding HasDescription}" Value="False">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </DataTrigger>
-            </Style.Triggers>
         </Style>
     </Window.Resources>
 

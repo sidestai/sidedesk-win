@@ -978,6 +978,7 @@
   "nativePanel.onShortBreak": "On short break",
   "nativePanel.openAiChat": "🤖 Open AI Chat",
   "nativePanel.openBackendHint": "Click to open the digital employee backend →",
+  "nativePanel.openFullAiAssistant": "Open Full-Powered AI Assistant",
   "nativePanel.openLocation": "Open file location",
   "nativePanel.openTeleportFailed": "Failed to open the window teleport tool: {0}",
   "nativePanel.overdue": "✔ Overdue",

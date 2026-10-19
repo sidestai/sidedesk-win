@@ -978,6 +978,7 @@
   "nativePanel.onShortBreak": "Kısa molada",
   "nativePanel.openAiChat": "🤖 Yapay Zeka Sohbetini Aç",
   "nativePanel.openBackendHint": "Dijital çalışan arka ucunu açmak için tıklayın →",
+  "nativePanel.openFullAiAssistant": "Open Full-Powered AI Assistant",
   "nativePanel.openLocation": "Dosya konumunu aç",
   "nativePanel.openTeleportFailed": "Pencere ışınlanma aracı açılamadı: {0}",
   "nativePanel.overdue": "✔ Süresi geçti",

@@ -144,6 +144,7 @@ public sealed class ModuleManifest
         }
     }
 
+
     /// <summary>按宿主当前语言解析的显示名称（精确匹配 → 区域前缀匹配 → 回落 Name）</summary>
     [JsonIgnore]
     public string DisplayName => Services.Plugins.PluginTextI18n.Resolve(NameI18n, Name);

@@ -46,7 +46,7 @@
     "src/SideDesk/ViewModels/AddBackgroundDashItemViewModel.cs": 517,
     "src/SideDesk/ViewModels/AppearanceSettingsViewModel.cs": 540,
     "src/SideDesk/ViewModels/FriendsSettingsViewModel.cs": 599,
-    "src/SideDesk/ViewModels/GeneralSettingsViewModel.cs": 550,
+    "src/SideDesk/ViewModels/GeneralSettingsViewModel.cs": 480,
     "src/SideDesk/ViewModels/LlmKeysSettingsViewModel.cs": 580,
     "src/SideDesk/ViewModels/ModulesSettingsViewModel.cs": 556,
     "src/SideDesk/ViewModels/MyDataDetailViewModels.cs": 557,

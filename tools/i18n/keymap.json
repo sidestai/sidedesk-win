@@ -1988,5 +1988,6 @@
   "，提前{0}分钟": "nativePanel.minutesEarly",
   "，提前{0}分钟提醒": "nativePanel.remindMinutesEarly",
   "；已登录，当前优先使用账号云端清单": "settings.mcpLoggedInStatusSuffix",
-  "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix"
+  "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix",
+  "打开满血 AI 助手": "nativePanel.openFullAiAssistant"
 }

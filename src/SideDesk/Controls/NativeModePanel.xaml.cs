@@ -7066,7 +7066,6 @@ namespace SideDesk.Controls
                 (Framework.Lang.T("nativePanel.windowTitleLocker"), (Action)ShowTitleLockTool),
                 (Framework.Lang.T("market.pluginEditor"), (Action)ShowPluginEditorTool),
                 (Framework.Lang.T("nativePanel.usageStatistics"), () => UsageStatsButton_Click(this, new RoutedEventArgs())),
-                // 后续可以在这里添加更多工具
             };
 
             foreach (var (header, action) in availableTools)
@@ -7079,6 +7078,7 @@ namespace SideDesk.Controls
                 mi.Click += (s, ev) => act();
                 menu.Items.Add(mi);
             }
+            UI.VcodeToolEntry.TryAppend(menu);
         }
 
         /// <summary>
