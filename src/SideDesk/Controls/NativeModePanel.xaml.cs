@@ -7359,8 +7359,8 @@ namespace SideDesk.Controls
             //    录音态隐藏 Logo 与文字，显示随音量震动的声波柱；状态从右侧气泡弹出
             var orb = new VoiceOrbButton();
             orb.Tooltip = Framework.Lang.TF("nativePanel.voiceHotkeyLine", VoiceStartHotkeyDisplay);
-            // 方形圆角按钮撑满容器宽（不再居中窄圆钮），左右留 4px 边距避免贴面板边缘
-            orb.Element.Margin = new Thickness(4, 6, 4, 2);
+            // 方形圆角按钮撑满容器宽（不再居中窄圆钮）；背景框已左右铺满（#776），圆钮不再另留左右边距以最大化中间可用宽度
+            orb.Element.Margin = new Thickness(0, 6, 0, 2);
 
             // ② 快捷键提示（显示设置里的预置启动热键；修改见 设置-快捷键）
             var hotkeyText = new TextBlock
