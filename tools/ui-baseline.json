@@ -58,7 +58,7 @@
     "src/SideDesk/Views/AIChatDialog.cs": 646,
     "src/SideDesk/Views/ExtensionEditorWindow.cs": 545,
     "src/SideDesk/Views/ExtensionEditorWindow.Forms.cs": 803,
-    "src/SideDesk/Views/MainWindow.xaml.cs": 2017,
+    "src/SideDesk/Views/MainWindow.xaml.cs": 2016,
     "src/SideDesk/Views/QuickGroupDialogs.cs": 557,
     "src/SideDesk/Views/QuickGroupWidgetBuilder.cs": 755,
     "src/SideDesk/Views/SettingsWindow.xaml.cs": 536,
@@ -71,7 +71,7 @@
     "DataPollingService": 2439,
     "ExtensionEditorWindow": 1348,
     "LocalDbService": 1697,
-    "MainWindow": 2909,
+    "MainWindow": 2908,
     "NativeModePanel": 12543,
     "QuickGroupDialogs": 1429,
     "QuickGroupUIService": 1181

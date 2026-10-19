@@ -1474,14 +1474,11 @@ namespace SideDesk
 
         #region 通知条（右侧 5px 竖条）
 
-        /// <summary>根据设置应用通知条的显示/隐藏（设置变更后热重载调用）。</summary>
-        public void ApplyNotificationStrip()
-        {
-            var app = (App)Application.Current;
-            notificationStrip.Visibility = app.AppSettings.ShowNotificationStrip
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        }
+        /// <summary>裁定通知条显隐（设置变更、增删通知段后调用）：仅当设置开启且存在通知段时才占位显示，否则收起让左侧卡片铺满整个 bar 宽度。</summary>
+        public void ApplyNotificationStrip() =>
+            notificationStrip.Visibility = ((App)Application.Current).AppSettings.ShowNotificationStrip
+                && notificationStripPanel.Children.Count > 0
+                ? Visibility.Visible : Visibility.Collapsed;
 
         /// <summary>向通知条添加一个彩色通知段（从上往下堆叠）。</summary>
         /// <param name="brush">通知段颜色</param>
@@ -1504,12 +1501,14 @@ namespace SideDesk
                 segment.MouseLeftButtonUp += (s, e) => onClick();
             }
             notificationStripPanel.Children.Add(segment);
+            ApplyNotificationStrip();
         }
 
         /// <summary>清空通知条上的所有通知段。</summary>
         public void ClearStripNotifications()
         {
             notificationStripPanel.Children.Clear();
+            ApplyNotificationStrip();
         }
 
         #endregion
