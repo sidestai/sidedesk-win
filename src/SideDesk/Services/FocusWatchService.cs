@@ -23,8 +23,9 @@ namespace SideDesk.Services
     /// 原生控件（Edit/RichEdit/Scintilla 等）经 GetGUIThreadInfo 快速识别并跨进程读取文本；
     /// 浏览器 / Electron 等自绘界面回落 UIA（FocusedElement + ValuePattern/TextPattern）。
     /// 焦点或内容变化时触发 <see cref="FocusChanged"/>（焦点丢失时传 null）。
-    /// 轮询在后台线程执行（UIA/WM_GETTEXT 跨进程调用对微信等应用可能阻塞数秒，
-    /// 若在 UI 线程执行会导致整个界面卡顿）；检测带超时保护，连续超时的进程进入退避期；
+    /// 轮询在后台线程执行（WM_GETTEXT 跨进程调用对微信等应用可能阻塞数秒，若在 UI 线程执行会导致整个界面卡顿）；
+    /// 跨进程检测（含 UIA）统一经 <see cref="UiaWorker"/> 单 STA 线程串行执行——多线程并发重入 UIA
+    /// 会触发 Edge/Chromium 提供程序竞态崩溃（#750）；检测带超时保护，连续超时/故障的进程进入退避期；
     /// 事件经 Dispatcher 回 UI 线程派发。必须在 UI 线程上 Start（用于捕获 Dispatcher）。
     /// </summary>
     public sealed class FocusWatchService
@@ -123,18 +124,27 @@ namespace SideDesk.Services
 
                 try
                 {
-                    // 检测带超时保护：超时后放弃本轮结果，底层 COM 调用无法中止，由后台线程自然返回
-                    string? sig = null;
-                    FocusContext? detected = null;
-                    bool uiaFault = false;
-                    var detectTask = System.Threading.Tasks.Task.Run(() => DetectInputBox(fg, out sig, out detected, out uiaFault));
-                    if (!detectTask.Wait(DetectTimeoutMs))
+                    // 检测带超时保护：超时后放弃本轮结果，底层 COM 调用无法中止，由工作线程自然返回再继续排队后续调用
+                    var outcome = UiaWorker.Run(() => DetectInputBoxCore(fg), DetectTimeoutMs, out object? raw);
+                    if (outcome == UiaWorker.Outcome.Ok && raw is DetectResult r)
+                    {
+                        signature = r.Signature;
+                        ctx = r.Context;
+                        faulted = r.UiaFault;
+                    }
+                    else if (outcome == UiaWorker.Outcome.Timeout)
+                    {
                         timedOut = true;
-                    signature = sig;
-                    ctx = detected;
-                    faulted = uiaFault;
+                    }
+                    else
+                    {
+                        faulted = true;
+                    }
                 }
-                catch { /* 检测失败静默降级 */ }
+                catch (Exception ex)
+                {
+                    Framework.RuntimeLog.Debug($"[FocusWatch] 检测调度异常：{ex.GetType().Name}: {ex.Message}");
+                }
 
                 // 超时或 UIA 提供程序故障：本轮结果不派发，计入退避计数避免对故障进程高频重试
                 if (timedOut || faulted)
@@ -173,23 +183,28 @@ namespace SideDesk.Services
                     }), DispatcherPriority.Background);
                 }
             }
-            catch { /* 轮询异常静默降级 */ }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[FocusWatch] 轮询异常：{ex.GetType().Name}: {ex.Message}");
+            }
             finally
             {
                 Interlocked.Exchange(ref _polling, 0);
             }
         }
 
-        /// <summary>检测前台窗口的焦点输入框；命中时输出上下文与签名，否则输出 null（后台线程执行，供 Task.Run 包装 out 参数）</summary>
-        private static void DetectInputBox(IntPtr fg, out string? signature, out FocusContext? ctx, out bool uiaFault)
+        /// <summary>单次检测结果三元组（在 UiaWorker 线程上产出）</summary>
+        private sealed class DetectResult
         {
-            ctx = DetectInputBoxCore(fg, out signature, out uiaFault);
+            public string? Signature;
+            public FocusContext? Context;
+            public bool UiaFault;
         }
 
-        private static FocusContext? DetectInputBoxCore(IntPtr fg, out string? signature, out bool uiaFault)
+        /// <summary>检测前台窗口的焦点输入框；命中时输出上下文与签名，否则签名/上下文为 null（UiaWorker 线程执行）</summary>
+        private static DetectResult DetectInputBoxCore(IntPtr fg)
         {
-            signature = null;
-            uiaFault = false;
+            var result = new DetectResult();
 
             // 1. 原生控件快速路径
             try
@@ -205,8 +220,9 @@ namespace SideDesk.Services
                     if (IsNativeEditClass(cls.ToString()))
                     {
                         string text = ReadControlText(info.hwndFocus);
-                        signature = $"native:{info.hwndFocus}|{text}";
-                        return new FocusContext { WindowTitle = GetWindowTitle(fg), Text = text };
+                        result.Signature = $"native:{info.hwndFocus}|{text}";
+                        result.Context = new FocusContext { WindowTitle = GetWindowTitle(fg), Text = text };
+                        return result;
                     }
                 }
             }
@@ -231,20 +247,22 @@ namespace SideDesk.Services
                         }
                         catch { id = focused.GetHashCode().ToString(); }
 
-                        signature = $"uia:{id}|{text}";
-                        return new FocusContext { WindowTitle = GetWindowTitle(fg), Text = text };
+                        result.Signature = $"uia:{id}|{text}";
+                        result.Context = new FocusContext { WindowTitle = GetWindowTitle(fg), Text = text };
+                        return result;
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 // UIA 元素随时可能失效（ElementNotAvailable）；系统客户端提供程序（UIAutomationClientSideProviders）
-                // 在焦点元素消失时也会内部抛 NullReferenceException（提供程序自身竞态缺陷，属 first-chance 噪音），
+                // 在焦点元素消失时也会内部抛 NullReferenceException（提供程序自身竞态缺陷），
                 // 此处标记故障交轮询层退避收敛，避免对故障进程每 500ms 高频重试
-                uiaFault = true;
+                result.UiaFault = true;
+                Framework.RuntimeLog.Debug($"[FocusWatch] UIA 兜底故障：{ex.GetType().Name}: {ex.Message}");
             }
 
-            return null;
+            return result;
         }
 
         /// <summary>原生编辑类控件类名判定</summary>

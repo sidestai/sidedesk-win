@@ -1,6 +1,6 @@
 name: 验证
 
-# 职责（#611 单一职责拆分）：**验证一个提交是否可合并**——构建 / 单测 / 集成测试 / 十道脚本门禁 /
+# 职责（#611 单一职责拆分）：**验证一个提交是否可合并**——构建 / 单测 / 集成测试 / 十五道脚本门禁 /
 # TS 边车 / PR 联动审计。打包产物是另一个职责（package.yml），回收运行历史是第三个（reclaim.yml）。
 #
 # 本文件自 ci.yml 拆出。#427 曾把 build.yml 并进 ci.yml，理由是「触发器完全相同，无理由分两个
@@ -281,6 +281,31 @@ jobs:
         with:
           set-safe-directory: false
 
+      # ── Vcode 真模块联调前置（#689）──────────────────────────────────
+      # VcodeModuleUiChainTests 的被测产物是**真 vcode.exe**：只能从 Vcode 子模块交叉编译
+      # （`cargo build --release --target x86_64-pc-windows-gnu`，runner 自带 cargo + mingw-w64），
+      # 编好放进 `dist/vcode-e2e/`（用例的产物判据认这个位置，VCODE_E2E_PKG 可覆盖）。
+      # 只 init Vcode 一个子模块：其余三个（admin 前后端 / KTH）与本档无关，且走的是
+      # `.gitmodules` 的 SSH URL（Vcode 是私有仓，runner 本机密钥是唯一稳定凭据——checkout 的
+      # GITHUB_TOKEN 够不到 MrKop-git/*）。引擎规格 engine.json **不在这里给**——由用例装包时
+      # 补写（换引擎=换数据，替身启动器是用例私有事实）。
+      - name: 构建 Vcode 真模块产物（联调用例前置）
+        run: |
+          set -euo pipefail
+          git submodule update --init Vcode
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v cargo >/dev/null || { echo "::error::runner 缺 cargo（Vcode 交叉编译不可用）"; exit 1; }
+          rustup target list --installed | grep -q x86_64-pc-windows-gnu \
+            || rustup target add x86_64-pc-windows-gnu
+          command -v x86_64-w64-mingw32-gcc >/dev/null \
+            || { echo "::error::runner 缺 mingw-w64（Vcode 交叉编译不可用）"; exit 1; }
+          mkdir -p dist/vcode-e2e
+          cargo build --release --target x86_64-pc-windows-gnu \
+            --manifest-path Vcode/Cargo.toml --target-dir dist/vcode-build
+          cp dist/vcode-build/x86_64-pc-windows-gnu/release/vcode.exe \
+             Vcode/module.json Vcode/card.sideui.json dist/vcode-e2e/
+          ls -la dist/vcode-e2e/
+
       # ⚠️ **必须构建整个解决方案，不能只构建测试项目**（2026-10-10 实测，CI 上是确定性失败
       # 而非偶发）：集成档要断言 `bin/…/modules/PomodoroSidecar/*.exe` 与
       # `resources/ui/cards/*.yaml` 随包存在，而这些产物来自两个**独立项目**（其 OutputPath
@@ -340,7 +365,7 @@ jobs:
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
   gates:
-    # Linux 原生档（#635 阶梯①，承接 #549 的收尾）：十道门禁 / node TS 边车 / 脚本自检都**不依赖
+    # Linux 原生档（#635 阶梯①，承接 #549 的收尾）：门禁 / node TS 边车 / 脚本自检都**不依赖
     # Windows 运行时**——门禁脚本已全部改走 REST（check-pr #568 / run-gates #603，自带「不依赖
     # gh CLI」自检），node 由 setup-node 自带。原先钉 `wine-ci` 的理由「VPS 缺 pwsh / node，
     # setup-node 会卡住」已被实测证伪：VPS 上 gates 十六步全绿（run 38066529410，2m27s）。
@@ -428,7 +453,7 @@ jobs:
       # 该脚本额外把**每道门禁的结论**用 Checks API 上报为独立的 check run（`门禁/<短名>`），
       # PR 的 Checks 列表因此逐道可见——门禁一红不必再翻 job 日志找是哪一道。
       # 语义不变：串行、::group:: 分区、退出码归零防串味；上报是配角，失败只告警。
-      - name: 门禁十项（逐道上报为 PR check；清单与判据见 tools/run-gates.ps1）
+      - name: 门禁十五项（逐道上报为 PR check；清单与判据见 tools/run-gates.ps1）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

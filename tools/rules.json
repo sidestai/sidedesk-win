@@ -5,19 +5,41 @@
       "id": "rules-gate-consistency",
       "title": "规范与门禁必须双向一致：每条规范都有执行方式（门禁或显式人工兜底），每个门禁脚本都登记在案",
       "source": "AGENTS.md 红线 2 / docs/workflow.md 能力↔文档映射表",
-      "enforcement": ["tools/check-rules.ps1"]
+      "enforcement": [
+        "tools/check-rules.ps1"
+      ]
+    },
+    {
+      "id": "gate-must-have-selftest",
+      "title": "门禁脚本必须自带 -SelfTest，且同时写阳性与阴性两类对照",
+      "source": "docs/conventions.md「门禁脚本必须有自检」节 / issue #769",
+      "enforcement": [
+        "tools/check-selftest.ps1"
+      ]
     },
     {
       "id": "i18n-no-hardcoded-text",
       "title": "禁止硬编码用户可见文案：C# 用 Lang.T/TF，XAML 用 {l:T}",
       "source": "AGENTS.md 红线 1 / docs/i18n.md",
-      "enforcement": ["tools/i18n/check-i18n.ps1"]
+      "enforcement": [
+        "tools/i18n/check-i18n.ps1"
+      ]
+    },
+    {
+      "id": "product-name-single-source",
+      "title": "宿主产品名单一事实源：中文「微屏」/ 英文 SideDesk，不得回写旧名",
+      "source": "docs/i18n.md「产品名与术语」节 / issue #753",
+      "enforcement": [
+        "tools/i18n/check-i18n.ps1"
+      ]
     },
     {
       "id": "plugin-projectreference-redline",
       "title": "插件工程引用主工程必须 Private=false + ExcludeAssets=runtime",
       "source": "AGENTS.md 红线 3",
-      "enforcement": ["tools/check-registry.ps1"]
+      "enforcement": [
+        "tools/check-registry.ps1"
+      ]
     },
     {
       "id": "file-scoped-namespace",
@@ -30,13 +52,17 @@
       "id": "runtimelog-only",
       "title": "日志一律 Framework.RuntimeLog，禁止裸 Debug.WriteLine 作为唯一日志",
       "source": "AGENTS.md 红线 5",
-      "enforcement": ["tools/check-registry.ps1"]
+      "enforcement": [
+        "tools/check-registry.ps1"
+      ]
     },
     {
       "id": "object-registration",
       "title": "新对象（Settings 设置项 / Services 公有类 / UI 公有类型 / RuntimeLog 分类）必须登记 docs/registry.json",
       "source": "AGENTS.md 红线 6 / docs/registry.md",
-      "enforcement": ["tools/check-registry.ps1"]
+      "enforcement": [
+        "tools/check-registry.ps1"
+      ]
     },
     {
       "id": "issue-tracking-async",
@@ -49,7 +75,9 @@
       "id": "giant-class-domain-review",
       "title": "巨型类改动按领域×职责聚类审查，不按行数切片",
       "source": "AGENTS.md 红线 8 / docs/domains.md",
-      "enforcement": ["tools/check-ui-decoupling.ps1"]
+      "enforcement": [
+        "tools/check-ui-decoupling.ps1"
+      ]
     },
     {
       "id": "chinese-collaboration-content",
@@ -62,85 +90,121 @@
       "id": "svg-icons-no-emoji",
       "title": "图标一律 SVG（Path/Geometry），禁止 emoji 作图标",
       "source": "AGENTS.md 红线 10",
-      "enforcement": ["tools/check-style.ps1", "tools/check-wiring.ps1"]
+      "enforcement": [
+        "tools/check-style.ps1",
+        "tools/check-wiring.ps1"
+      ]
     },
     {
       "id": "workflow-lifecycle",
       "title": "工作流有生命周期：新开须登记映射表 + 默认自托管 + retention-days ≤ 7；废弃按四件套回收",
       "source": "AGENTS.md 红线 11 / docs/workflow.md 工作流生命周期节",
-      "enforcement": ["tools/check-cost.ps1"]
+      "enforcement": [
+        "tools/check-cost.ps1"
+      ]
+    },
+    {
+      "id": "e2e-via-service",
+      "title": "E2E 测试一律经 E2E 服务跑，禁止本机直跑（CI 非桌面 runner 例外）",
+      "source": "AGENTS.md 红线 12 / docs/workflow.md「E2E 测试执行」节",
+      "enforcement": [],
+      "humanReason": "判定对象是「E2E 跑在谁的桌面上」——执行位置不在仓库里，CI 无法机械判定某次 dotnet test 是不是在开发者活桌面上跑的。可机械化的只有「入口存在且被文档指向」（E2E 服务与触发脚本已在 workflow.md 映射表登记）。靠 review 兜底：PR 若新增/修改 E2E 用例而证据来自本机直跑，评审要求改附服务触发结果；E2E 服务本身在 #739 落地并实测。若要机械化，应先给服务加「触发者身份 + 执行位置」审计日志，再据此判定，属后续 issue。"
     },
     {
       "id": "ui-visual-theme-symmetry",
       "title": "UI 视觉：主题键对称 + 资源键存在性",
       "source": "ADR-0011 / docs/ui-componentization.md",
-      "enforcement": ["tools/check-style.ps1"]
+      "enforcement": [
+        "tools/check-style.ps1"
+      ]
     },
     {
       "id": "wiring-closure",
       "title": "接线闭环：随包资源进包 + WebView2 宿主释放登记",
       "source": "docs/workflow.md 功能接线闭环 / #459",
-      "enforcement": ["tools/check-wiring.ps1"]
+      "enforcement": [
+        "tools/check-wiring.ps1"
+      ]
     },
     {
       "id": "skin-skeleton-coupling",
       "title": "皮肤耦合：骨架由程序控制、样式由皮肤控制；魔法字符串与硬编码视觉值只减不增",
       "source": "ADR-0011 / docs/ui-componentization.md",
-      "enforcement": ["tools/check-theme-coupling.ps1"]
+      "enforcement": [
+        "tools/check-theme-coupling.ps1"
+      ]
     },
     {
       "id": "yaml-declaration-whitelist",
       "title": "YAML 声明界面：节点/令牌/预设白名单 + 样式聚合 lint",
       "source": "ADR-0021 / ADR-0022",
-      "enforcement": ["tools/check-ui-yaml.ps1"]
+      "enforcement": [
+        "tools/check-ui-yaml.ps1"
+      ]
     },
     {
       "id": "module-manifest-consistency",
       "title": "模块清单：plugin.json 的能力与图标声明一致性",
       "source": "ADR-0019 §5",
-      "enforcement": ["tools/check-module-manifest.ps1"]
+      "enforcement": [
+        "tools/check-module-manifest.ps1"
+      ]
     },
     {
       "id": "silent-catch-ratchet",
       "title": "无痕吞异常：catch 块既无诊断痕迹也无显式静默标记 → 只减不增",
       "source": "#379 / docs/observability.md",
-      "enforcement": ["tools/check-silent-catch.ps1"]
+      "enforcement": [
+        "tools/check-silent-catch.ps1"
+      ]
     },
     {
       "id": "ci-cost-gate",
       "title": "GitHub 计费面：artifact 保留期 / Git LFS / 托管作业棘轮",
       "source": "#372 / #374",
-      "enforcement": ["tools/check-cost.ps1"]
+      "enforcement": [
+        "tools/check-cost.ps1"
+      ]
     },
     {
       "id": "pr-linkage-audit",
       "title": "PR 联动审计：正文 issue 关联 / Framework 须 ADR / commit fixes 同步 / fixes 虚报",
       "source": "docs/workflow.md 开发飞轮 / [FLY-4]",
-      "enforcement": ["tools/check-pr.ps1"]
+      "enforcement": [
+        "tools/check-pr.ps1"
+      ]
     },
     {
       "id": "naming-directory-consistency",
       "title": "命名与落点一致：*Service→Services/、*ViewModel→ViewModels/、*Page→Views/、*Panel→Controls/、*Dialog→Views|Windows",
       "source": "docs/ui-componentization.md UI 目录职责边界",
-      "enforcement": ["tools/check-naming.ps1"]
+      "enforcement": [
+        "tools/check-naming.ps1"
+      ]
     },
     {
       "id": "method-cyclomatic-complexity",
       "title": "方法圈复杂度上限（超阈值记违规，存量棘轮只减不增）",
       "source": "#567",
-      "enforcement": ["tools/check-complexity.ps1"]
+      "enforcement": [
+        "tools/check-complexity.ps1"
+      ]
     },
     {
       "id": "domain-dependency-direction",
       "title": "领域依赖方向：底层领域与服务不得反向依赖 UI 领域（扇出看数量，本门禁看方向）",
       "source": "docs/architecture.md 分层 / docs/domains.md",
-      "enforcement": ["tools/check-domain-direction.ps1"]
+      "enforcement": [
+        "tools/check-domain-direction.ps1"
+      ]
     },
     {
       "id": "antipattern-scan",
       "title": "反模式扫描：循环内物化集合 / 三层嵌套循环 / 循环内字符串累加（存量棘轮只减不增）",
       "source": "#567",
-      "enforcement": ["tools/check-antipattern.ps1"]
+      "enforcement": [
+        "tools/check-antipattern.ps1"
+      ]
     },
     {
       "id": "ci-failure-attribution-protocol",
@@ -148,6 +212,22 @@
       "source": "docs/workflow.md CI 失败处置节 / #576",
       "enforcement": [],
       "humanReason": "判定对象是「会话有没有做归因」这个动作、以及「该 PR 上是否存在归因注释」，两者都不在代码仓库里，CI 无法机械判定；由 auto-fix 唤醒的会话执行，人肉 review 兜底。"
+    },
+    {
+      "id": "issue-template-required",
+      "title": "issue 模板必填小节：模板 frontmatter required 即判据，open/edit 校验正文，不合规打/撤 needs-template",
+      "source": "docs/workflow.md issue 模板与标签规范 / #582",
+      "enforcement": [
+        "tools/check-issue-template.ps1"
+      ]
+    },
+    {
+      "id": "ps1-encoding-bom",
+      "title": "PowerShell 脚本编码：含非 ASCII 的 .ps1 必须带 UTF-8 BOM（PowerShell 5.1 按 BOM 判编码，否则按 ANSI 解，中文乱码乃至语法崩）",
+      "source": "docs/workflow.md「E2E 测试执行」节 / docs/conventions.md 编码约定 / 2026-10-18 实测（FakeVcodeAcpAgent.ps1 与 run-gates.ps1 等 11 个脚本）",
+      "enforcement": [
+        "tools/check-ps1-encoding.ps1"
+      ]
     }
   ]
 }

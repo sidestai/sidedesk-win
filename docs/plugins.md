@@ -259,6 +259,31 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 不静默回退。绑定槽 `{path}` 的数据来自模块的 `state` 事件投影（UI 通道传声明，不传每帧数据）。
 服务层只透传声明文本，校验与渲染都在 UI 层（方向门禁）。
 
+### 模块外部调用桥（ADR-0031 §6 / #742）
+
+除了卡片动作，外部调用方（宿主按钮、`sd.exe invoke`、127.0.0.1:19193 的 HTTP 端点）还可以用
+**外部词法** `module::<moduleId>::<method>` 直接调模块自己的方法——经
+`ModuleInvocationRouter`（`Services/Modules/`）唯一归一化为模块方法调用，与卡片动作走同一条链路。
+
+调用前做一次**只读三态检查**给出四态终态，调用点据此引导：
+
+| 终态 | 时机 | 引导 |
+|---|---|---|
+| `not_installed` | 清单不在模块目录 | 插件页第三方模块区 |
+| `artifact_missing` | 清单在但 `entry` 产物不在 | 提示重装 |
+| `spawn_failed` | 进程起不来 / 握手失败 | 提示并按原因重试 |
+| `module_error` | 模块回了业务错误 | 原样展示码与文案 |
+
+「未授权」不是这四个之一——ADR-0019 授权的是能力族，不是能不能被调；未授权在模块真去要能力时
+由 `ModuleApiBus` 回 2002。
+
+宿主侧暴露命令 `host.module-invoke`（`sd.exe invoke host.module-invoke` 或 HTTP POST 到总线端点），
+参数 "{ "invocation": "module::vcode::open", "value": "..." }"。
+
+**AI 助手按钮接管**：把设置里的 AI 助手模式值直接写成外部词法（如 `module::vcode::open`），
+宿主侧栏「问 AI」按钮就会改走模块外部调用桥（`ModuleAiChatEntry`），模块没装则引导 + 回落内置逻辑
+——不必实现任何接口，装上了就能被点名（#742）。
+
 ### 交付与联调（模块作者按这份清单自测）
 
 **打包形状**：zip 根（或单层子目录）放 `module.json` 与 `entry` 指向的可执行文件——两个文件就够，
@@ -269,11 +294,14 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 | 字段 | 作用 | 缺省 |
 |---|---|---|
 | `id` | 目录名 / 虚拟主机名 / 授权记账键（小写字母数字与连字符） | **必填** |
-| `entry` | 入口可执行文件名（相对模块目录） | **必填** |
+| `kind` | **运行时形态**（#767，单选）：`exe` = 独立进程 sidecar / `dll` = 宿主进程内 .NET DLL / `html` = WebView2 沙箱。宿主按 kind 分派到三套加载器之一，清单层统一到 `module.json`（老 `plugin.json` 由 `ModuleCatalog` 兼容读取，见下）| `exe` |
+| `entry` | 入口文件名（相对模块目录）；语义按 `kind` 分派：exe = 可执行文件 / dll = 程序集文件 / html = 通常留空 | **必填**（html 除外） |
+| `typeName` | 仅 `kind=dll`：`IPlugin` 实现类全名（如 `SystemCleaner.Plugin`）；缺失时扫描 dll 里所有 IPlugin 实现，多实现拒绝 | 无（扫描） |
+| `moduleHtml` / `settingsHtml` | 仅 `kind=html`：主界面 / 设置页 HTML 相对路径（至少给一个） | 无 |
 | `name` / `nameI18n` | 显示名；`nameI18n` 是 `{语言代码: 文本}` | 回落 `id` |
 | `version` | 版本 | `1.0.0` |
 | `description` / `descriptionI18n` / `author` | 清单页展示 | 空 |
-| `capabilities` | 声明**消费**的能力族（授权按族判，ADR-0019） | `[]` |
+| `capabilities` | 声明**消费**的能力族（授权按族判，ADR-0019）；老 `plugin.json` 的 `permissions` 数组由宿主兼容映射到此字段（`capabilities` 非空则忽略 `permissions`） | `[]` |
 | `provides` / `supersedes` | 声明**提供**的能力 / 接管旧提供方 | `[]` |
 | `mounts` | **挂载形态声明**（#708，安装期多选）：本模块以什么形态出现在宿主里，取值白名单 `card` / `background` / `tool` / `overlay`（见下表）；与运行时声明 `ui.declare` 分工——mounts 决定挂载点与激活策略，ui.declare 决定界面长什么样 | `[]`（不挂任何 UI 面） |
 | `icon` | 模块目录内 `.svg` 相对路径（矢量随主题填色） | 无图标 |
@@ -309,19 +337,21 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 - [ ] 非法声明改一行就能复现"被拒 + 日志点名"，而不是靠猜
 - [ ] 卸载即撤：目录删掉、卡片回落提示、授权记账一并抹除（重装不继承旧授权）
 
-**参考实现**：[Vcode](https://github.com/MrKop-git/Vcode)（Rust，DeepSeek DSH 的元桌模块）——
+**参考实现**：[Vcode](https://github.com/MrKop-git/Vcode)（Rust，DeepSeek DSH 的微屏模块）——
 `ui.rs` 是声明载荷、`protocol.rs` 是帧通道、`e2e-protocol.py`（在该仓的 `tools/` 下）是扮演宿主的协议驱动。
 
 **这些保证钉在哪**（改协议/改白名单时会先红的地方）：本仓 `ModuleUiChainTests`
 （装上→声明→渲染→动作回环→卸载，走生产入口）、`JsonDeclarationTests`（**真模块发出来的**声明载荷）、
+`VcodeModuleUiChainTests`（**真 vcode.exe** 过宿主 UI 链路的联调：zip 导入→真声明渲染→输入框回车
+对话回合（`dsh.ask`）→状态回传→引擎产物落盘；集成档，产物由 verify.yml 前置步骤交叉编译，#689）、
 以及 Vcode 仓自己的协议驱动脚本（真进程跑协议）。
 
-### 元桌声明式 UI 的能力边界（模块作者看这里）
+### 微屏声明式 UI 的能力边界（模块作者看这里）
 
 模块能声明的就是 `nodes.v1.json` 白名单里的东西——**超出白名单的写法会被宿主拒绝**（校验器与 CI 同一份判据）。
 当前边界与其成因：
 
-| 你有这个需求 | 元桌现状 | 备注 |
+| 你有这个需求 | 微屏现状 | 备注 |
 |---|---|---|
 | 布局（行/列/网格/重复/分组） | ✅ `Stack` `Grid` `Repeat` `Box` `Section` | 够用 |
 | 纯文本 / 图标 / 徽标 / 进度 | ✅ `Text` `Icon` `Badge` `Meter` `RatioBar` `PieChart` `MetricCard` | 够用 |

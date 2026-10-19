@@ -105,9 +105,9 @@
 - 候选 `settings.pleaseEnterTheRequest`
   - 保留 [请输入网址] (Please enter the request URL)
   - 改名 [请输入请求网址] (Please enter the request URL) => `settings.pleaseEnterTheRequest2`
-- 候选 `cloudDrive.metadeskDrive`
-  - 保留 [元桌云盘] (MetaDesk Drive)
-  - 改名 [☁️ 元桌云盘] (☁️ MetaDesk Drive) => `cloudDrive.metadeskDriveMetadeskDrive`
+- 候选 `cloudDrive.sideDeskDrive`
+  - 保留 [微屏云盘] (SideDesk Drive)
+  - 改名 [☁️ 微屏云盘] (☁️ SideDesk Drive) => `cloudDrive.sideDeskDriveSideDeskDrive`
 - 候选 `nativePanel.editStyle`
   - 保留 [编辑样式] (Edit Style)
   - 改名 [编辑样式 - ] (Edit Style - ) => `nativePanel.editStyleEditStyle`

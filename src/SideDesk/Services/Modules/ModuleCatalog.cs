@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using SideDesk.Models;
 
 namespace SideDesk.Services.Modules;
@@ -14,6 +15,10 @@ namespace SideDesk.Services.Modules;
 ///
 /// <para><b>与随包模块的分工</b>：随包模块（pomodoro）的清单由静态门禁查（check-module-manifest），
 /// 本类只管装进来的——两者判据同源，落点不同。</para>
+///
+/// <para><b>兼容老清单</b>（#767 三步走第 1 步）：目录内缺失 <c>module.json</c> 时回落 <c>plugin.json</c>；
+/// 读到老清单时按 <c>mode</c>/<c>entry</c> 后缀推断 <see cref="ModuleKind"/>，并把 <c>permissions</c>
+/// 数组映射到 <see cref="ModuleManifest.Capabilities"/>（若后者为空）。显式字段永远优先——只在缺失时兜底。</para>
 /// </summary>
 public sealed class ModuleCatalog
 {
@@ -56,22 +61,67 @@ public sealed class ModuleCatalog
         return ReadManifest(Path.Combine(ModulesDir, dirName));
     }
 
-    /// <summary>读单个模块目录的清单；缺失/坏 JSON/缺 id 返回 null。</summary>
+    /// <summary>
+    /// 读单个模块目录的清单；缺失/坏 JSON/缺 id 返回 null。
+    /// 双文件名扫描（#767）：<c>module.json</c> 优先，缺失时回落 <c>plugin.json</c>。
+    /// </summary>
     public static ModuleManifest? ReadManifest(string moduleDir)
     {
         var path = Path.Combine(moduleDir, "module.json");
+        var isLegacy = false;
+        if (!File.Exists(path))
+        {
+            path = Path.Combine(moduleDir, "plugin.json");
+            isLegacy = true;
+        }
         if (!File.Exists(path)) return null;
         try
         {
-            var m = JsonConvert.DeserializeObject<ModuleManifest>(File.ReadAllText(path));
+            var text = File.ReadAllText(path);
+            var m = JsonConvert.DeserializeObject<ModuleManifest>(text);
             if (m == null || string.IsNullOrWhiteSpace(m.Id)) return null;
             m.SourceDirectory = moduleDir;
+            if (isLegacy) ApplyLegacyCompat(m, text);
             return m;
         }
         catch (Exception ex)
         {
             Framework.RuntimeLog.Warn("Modules", $"[catalog] 清单解析失败 {path}: {ex.Message}");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// 老 <c>plugin.json</c> 字段兼容映射（#767 第 1 步，宿主先兼容、作者后迁移）：
+    /// <list type="bullet">
+    /// <item><c>kind</c> 缺失时按 <c>mode</c>/<c>entry</c> 后缀推断（<see cref="ModuleKinds.Infer"/>）</item>
+    /// <item><c>capabilities</c> 为空且老清单里有 <c>permissions</c> 数组时，逐项搬过来</item>
+    /// </list>
+    /// 兼容失败只记 Debug 日志不阻断加载——坏老清单该走"跳过并点名"的主路径，不该在这里二次抛异常。
+    /// </summary>
+    private static void ApplyLegacyCompat(ModuleManifest m, string rawJson)
+    {
+        try
+        {
+            var jo = JObject.Parse(rawJson);
+            if (string.IsNullOrEmpty(m.KindRaw))
+            {
+                var mode = jo["mode"]?.ToString();
+                var inferred = ModuleKinds.Infer(mode, m.Entry);
+                m.KindRaw = ModuleKinds.ToToken(inferred);
+            }
+            if (m.Capabilities.Count == 0 && jo["permissions"] is JArray perms)
+            {
+                foreach (var p in perms)
+                {
+                    var s = p?.ToString();
+                    if (!string.IsNullOrWhiteSpace(s)) m.Capabilities.Add(s!);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Debug("Modules", $"[catalog] plugin.json 兼容映射失败（不阻断加载）：{ex.Message}");
         }
     }
 }

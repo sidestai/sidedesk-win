@@ -200,13 +200,12 @@ namespace SideDesk.Services
                 : null;
 
         /// <summary>事件统一投递到 UI 线程：无 WPF Application（测试宿主）时**同步直调**——
-        /// 生产行为不变（BeginInvoke 回 UI 线程），测试里事件在钩子线程即时可达（#151）。</summary>
-        private static void FireOnUI(Action action)
-        {
-            var app = Application.Current;
-            if (app != null) app.Dispatcher.BeginInvoke(action);
-            else action();
-        }
+        /// 生产行为不变（BeginInvoke 回 UI 线程），测试里事件在钩子线程即时可达（#151）。
+        ///
+        /// <para>投递走 <see cref="Framework.UiDispatch.Post"/>（#340 的调度单一入口），不再直写
+        /// <c>Application.Current.Dispatcher.BeginInvoke</c>：后者在「<c>Application.Current</c> 非 null
+        /// 但其宿主线程已退出」时会**静默吞掉**回调（#740 根因），UiDispatch 有死调度器兜底。</para></summary>
+        private static void FireOnUI(Action action) => Framework.UiDispatch.Post(action);
 
         /// <summary>前台窗口的进程名（取证用；异常时返回 "?"——取证失败不影响热键本身）。</summary>
         private static string ForegroundExeName()

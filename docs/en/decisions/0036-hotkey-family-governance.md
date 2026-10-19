@@ -1,4 +1,4 @@
-# ADR-0033: Hotkey family governance and the zero-I/O callback rule (#472)
+# ADR-0036: Hotkey family governance and the zero-I/O callback rule (#472)
 
 ## Status
 

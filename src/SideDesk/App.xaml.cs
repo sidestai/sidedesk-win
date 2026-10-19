@@ -136,13 +136,15 @@ namespace SideDesk
 
             // 测试模式（--test-mode）：数据目录隔离到 %TEMP%\SideDesk-test + 跳过 GUI/钩子/自启/更新等副作用（ADR-0004）。
             // 必须在 Settings.Load / 日志初始化 / 任何服务拿路径之前完成 DirOverride 布置。
+            // --test-dir=<path> 显式指定数据目录（#707 多会话 E2E 各自隔离，TestKit 每会话 GUID 目录）；
+            // 缺省维持固定目录，向后兼容既有测试与手工验证。
             bool testWithBars = false;
             if (e.Args.Contains("--test-mode", StringComparer.OrdinalIgnoreCase))
             {
                 Framework.RuntimeMode.IsTestMode = true;
                 testWithBars = e.Args.Contains("--test-with-bars", StringComparer.OrdinalIgnoreCase); // 窗口级 E2E：恢复 AppBar 注册/Z 序（fixes #35），其余守卫保持
-                string testDir = Path.Combine(Path.GetTempPath(), "SideDesk-test");
-                try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性
+                string testDir = ParseTestDirArg(e.Args) ?? Path.Combine(Path.GetTempPath(), "SideDesk-test");
+                try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性（显式 --test-dir 时清的是本会话自己的目录）
                 Services.LocalDbService.DirOverride = testDir;
                 Settings.DirOverride = testDir;
                 SideDesk.Services.ProgramCategoryManager.DirOverride = testDir; // 全限定：避免与 Application.Windows 属性撞名
@@ -350,15 +352,7 @@ namespace SideDesk
             }
 
             // 启动内置 HTTP Server (127.0.0.1:HttpServerPort)，默认开启
-            try
-            {
-                if (AppSettings.EnableHttpServer)
-                    Composition.AppContainer.Resolve<Services.HttpServerService>().Start(AppSettings.HttpServerPort);
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[HttpServer] start error: {ex.Message}");
-            }
+            StartHttpServerIfEnabled();
 
             // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装；test-mode 跳过——不装键盘钩子）
             try
@@ -465,6 +459,46 @@ namespace SideDesk
                     _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => Environment.Exit(0));
                 }, TaskScheduler.Default);
             }
+        }
+
+        /// <summary>
+        /// 启动内置 HTTP Server（127.0.0.1）。`SIDESK_HTTP_PORT` 环境变量优先于 Settings
+        /// （#707 多会话 E2E 端口隔离 / 运维端口冲突自救）；失败只记日志、不阻断启动。
+        /// </summary>
+        private void StartHttpServerIfEnabled()
+        {
+            if (!AppSettings.EnableHttpServer) return;
+            try
+            {
+                int httpPort = AppSettings.HttpServerPort;
+                if (int.TryParse(Environment.GetEnvironmentVariable("SIDESK_HTTP_PORT"), out var envPort) && envPort > 0)
+                    httpPort = envPort;
+                Composition.AppContainer.Resolve<Services.HttpServerService>().Start(httpPort);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[HttpServer] start error: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 解析 --test-dir 指定的数据目录（#707 多会话 E2E 隔离）：支持 `--test-dir=&lt;path&gt;`（单参）
+        /// 与 `--test-dir &lt;path&gt;`（空格双参，--test-timeout 同款）两种形式；未指定返回 null。
+        /// </summary>
+        private static string? ParseTestDirArg(string[] args)
+        {
+            const string prefix = "--test-dir=";
+            foreach (var a in args)
+            {
+                if (a.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    var v = a[prefix.Length..].Trim('"');
+                    return string.IsNullOrWhiteSpace(v) ? null : v;
+                }
+            }
+            var value = args.SkipWhile(a => !string.Equals(a, "--test-dir", StringComparison.OrdinalIgnoreCase))
+                .Skip(1).FirstOrDefault();
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim('"');
         }
 
         /// <summary>静默下载完成后触发：在主窗口通知条提示新版本就绪，点击打开设置→关于页手动应用重启</summary>
@@ -2833,12 +2867,12 @@ namespace SideDesk
                 contextMenu.Items.Add(softwareRenderItem);
 
                 contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                contextMenu.Items.Add(Framework.Lang.T("nativePanel.exitMetadeskScreen"), null, (s, e) => CloseAll());
+                contextMenu.Items.Add(Framework.Lang.T("nativePanel.exitSideDeskScreen"), null, (s, e) => CloseAll());
 
                 _notifyIcon = new System.Windows.Forms.NotifyIcon
                 {
                     Icon = appIcon ?? System.Drawing.SystemIcons.Application,
-                    Text = Framework.Lang.T("common.metadeskScreen"),
+                    Text = Framework.Lang.T("common.sideDeskScreen"),
                     Visible = true,
                     ContextMenuStrip = contextMenu
                 };

@@ -25,6 +25,8 @@
 # 退出码：ERROR>0 → 1（WARN 只报告）
 # 用法：powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1
 # =============================================================================
+param([switch]$SelfTest)
+
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -69,6 +71,41 @@ function ConvertTo-Regex([string]$glob) {
     }
     [void]$sb.Append('$')
     return $sb.ToString()
+}
+
+# 判据自检（纯函数，不扫仓库）：glob → 正则的转换是本门禁最容易写错的一环
+# （**/ 的可选前缀语义、* 与 ? 的边界），故专测它。自检块放在所有扫描之前，
+# 依赖的函数就近定义，不依赖后续初始化的变量。
+if ($SelfTest) {
+    Write-Host '=== check-wiring -SelfTest（阳性对照 + 阴性对照）==='
+    $fail = 0
+    function Assert-Case([string]$Name, [bool]$Ok, [string]$Detail) {
+        if ($Ok) { Write-Host ('  ok   ' + $Name) }
+        else { Write-Host ('  FAIL ' + $Name + '：' + $Detail); $script:fail++ }
+    }
+    function Test-PatternMatches([string]$pattern, [string[]]$files) {
+        $rx = ConvertTo-Regex $pattern
+        foreach ($f in $files) { if ($f -match $rx) { return $true } }
+        return $false
+    }
+
+    # ---- 阳性对照：该匹配的必须匹配（不误报"死模式"）----
+    Assert-Case '精确路径匹配（阳性）' (Test-PatternMatches 'resources/ui/index.html' @('resources/ui/index.html')) '期望 true'
+    Assert-Case '单星匹配同层文件（阳性）' (Test-PatternMatches 'resources/*.json' @('resources/a.json')) '期望 true'
+    Assert-Case '双星匹配多层（阳性）' (Test-PatternMatches 'resources/**/*.js' @('resources/a/b/c.js')) '期望 true'
+    Assert-Case '双星匹配零层（阳性，#740 实测漏过）' (Test-PatternMatches 'resources/mdview/**/*' @('resources/mdview/index.html')) '期望 true（**/ 必须能匹配零层目录）'
+
+    # ---- 阴性对照：不该匹配的必须不匹配（否则"死模式"永远说没事）----
+    Assert-Case '不同目录不匹配（阴性）' (-not (Test-PatternMatches 'resources/*.json' @('other/a.json'))) '期望 false'
+    Assert-Case '单星不跨层（阴性）' (-not (Test-PatternMatches 'resources/*.js' @('resources/a/b.js'))) '期望 false'
+
+    # ---- 边界：? 恰好匹配一个字符 ----
+    Assert-Case '? 匹配单字符（边界）' (Test-PatternMatches 'a?.txt' @('ab.txt')) '期望 true'
+    Assert-Case '? 不匹配两字符（边界）' (-not (Test-PatternMatches 'a?.txt' @('abc.txt'))) '期望 false'
+
+    if ($fail -gt 0) { Write-Host ('::error::SelfTest 失败 {0} 例' -f $fail); exit 1 }
+    Write-Host '    SelfTest 全绿（4 阳性 + 2 阴性 + 2 边界）'
+    exit 0
 }
 $patternRx = $patterns | ForEach-Object { ConvertTo-Regex ($_ -replace '\\', '/') }
 

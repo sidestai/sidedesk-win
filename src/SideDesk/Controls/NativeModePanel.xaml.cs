@@ -23,6 +23,7 @@ using System.Runtime.InteropServices;
 using SideDesk.Models;
 using SideDesk.Services;
 using SideDesk.Services.Plugins;
+using SideDesk.Services.Modules;
 using SideDesk.UI.Yaml;
 using SideDesk.UI.Yaml.Cards;
 using SideDesk.UI.Yaml.Nodes;
@@ -2854,7 +2855,7 @@ namespace SideDesk.Controls
                 return;
             }
 
-            // 外部存储源（S3/WebDAV）：文件夹定位到云盘窗口打开，文件走认证下载后打开（无需元桌登录）
+            // 外部存储源（S3/WebDAV）：文件夹定位到云盘窗口打开，文件走认证下载后打开（无需微屏登录）
             var externalBackend = DriveBackends.ResolveBySpaceId(fileItem.CloudSpaceId);
             if (externalBackend != null)
             {
@@ -2877,11 +2878,11 @@ namespace SideDesk.Controls
                 return;
             }
 
-            // 元桌云盘文件（内置空间 + 有文件记录 ID）：向后端请求预签名直链，下载到临时目录后用默认程序打开
-            var metadeskSpace = string.IsNullOrEmpty(fileItem.CloudSpaceId)
+            // 微屏云盘文件（内置空间 + 有文件记录 ID）：向后端请求预签名直链，下载到临时目录后用默认程序打开
+            var sideDeskSpace = string.IsNullOrEmpty(fileItem.CloudSpaceId)
                 ? null
                 : Composition.AppContainer.Resolve<CloudSpaceService>().GetAll().Find(sp => sp.Id == fileItem.CloudSpaceId);
-            if (metadeskSpace != null && metadeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
+            if (sideDeskSpace != null && sideDeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
             {
                 _ = DownloadAndOpenCloudFileAsync(
                     savePath => Composition.AppContainer.Resolve<CloudDriveService>().DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
@@ -3095,7 +3096,7 @@ namespace SideDesk.Controls
         /// <summary>处理文件拖拽到文件夹（本地目录执行复制；云目录则上传到对应云盘目录）</summary>
         private void HandleDropOnFolder(object sender, DragEventArgs e, FileAreaItem folderItem, PanelItem panelItem, Grid? cloudIconGrid = null)
         {
-            // 云目录：上传到对应云盘目录（外部存储源直连无需登录；内置元桌云盘需登录）
+            // 云目录：上传到对应云盘目录（外部存储源直连无需登录；内置微屏云盘需登录）
             if (folderItem.IsCloudFile)
             {
                 var folderBackend = DriveBackends.ResolveBySpaceId(folderItem.CloudSpaceId);
@@ -3200,7 +3201,7 @@ namespace SideDesk.Controls
                 parentId = backend.RootId;
             }
 
-            // 上传前预检：元桌云盘查登录态，外部存储源（S3/WebDAV）试探目录连通性/凭证，
+            // 上传前预检：微屏云盘查登录态，外部存储源（S3/WebDAV）试探目录连通性/凭证，
             // 拦截“注定失败”的上传（未登录/连不上/凭证无效），避免进度环走完才静默失败。
             string? probeError = backend != null
                 ? await backend.ProbeWritableAsync(parentId)
@@ -5207,6 +5208,12 @@ namespace SideDesk.Controls
         {
             var app = (App)Application.Current;
             var mode = app.AppSettings.AIChatMode ?? "auto";
+
+            // 模块模式接管（#742）：AI 助手模式值写成 module::<id>::<method> 时，
+            // 点击经模块外部调用桥处理（模块没装则引导 + 回落内置逻辑）
+            if (Services.Modules.ModuleAiChatEntry.TryTakeOver(mode))
+                return;
+
             bool loggedIn = !string.IsNullOrEmpty(app.AppSettings.AccountToken);
             // 默认网页版（未登录/未注册也直接打开）；auto：已登录用网页版，未登录用本地化；也可手动强制指定本地化（保护隐私）
             bool useWeb = mode == "web" || (mode == "auto" && loggedIn);
@@ -7352,8 +7359,8 @@ namespace SideDesk.Controls
             //    录音态隐藏 Logo 与文字，显示随音量震动的声波柱；状态从右侧气泡弹出
             var orb = new VoiceOrbButton();
             orb.Tooltip = Framework.Lang.TF("nativePanel.voiceHotkeyLine", VoiceStartHotkeyDisplay);
-            // 方形圆角按钮撑满容器宽（不再居中窄圆钮），左右留 4px 边距避免贴面板边缘
-            orb.Element.Margin = new Thickness(4, 6, 4, 2);
+            // 方形圆角按钮撑满容器宽（不再居中窄圆钮）；背景框已左右铺满（#776），圆钮不再另留左右边距以最大化中间可用宽度
+            orb.Element.Margin = new Thickness(0, 6, 0, 2);
 
             // ② 快捷键提示（显示设置里的预置启动热键；修改见 设置-快捷键）
             var hotkeyText = new TextBlock

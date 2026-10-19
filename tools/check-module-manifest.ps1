@@ -54,6 +54,10 @@ foreach ($p in ((Read-Utf8 $CapRegPath) | ConvertFrom-Json).capabilities.PSObjec
 # card=左侧卡片 / background=无界面后台（启动即拉）/ tool=工具页面板 / overlay=悬浮窗。
 $MountWhitelist = @('card', 'background', 'tool', 'overlay')
 
+# 运行时形态白名单（#767）——与宿主侧 Models/ModuleKind.cs 同源两实现（改枚举必须同步两侧）。
+# exe=独立进程 sidecar（缺省）/ dll=宿主进程内 .NET DLL / html=WebView2 沙箱。
+$KindWhitelist = @('dll', 'exe', 'html')
+
 # ---------- 核心校验（真实清单与夹具共用同一实现） ----------
 function Test-Manifests {
     param($Manifests, [System.Collections.Generic.List[string]]$Errs)
@@ -176,6 +180,43 @@ function Test-Manifests {
             }
         }
     }
+
+    # [7] kind 运行时形态（#767）：白名单内 + 按 kind 校验字段完整性。
+    #   与宿主侧 Models/ModuleKind.cs 同源两实现；kind 缺失时宿主回落 exe，但门禁要求显式声明
+    #   （静态查仓库里的应比运行时更严——省得作者忘了写靠回落兜底）。
+    foreach ($m in $Manifests) {
+        $k = [string]$m.Kind
+        if ([string]::IsNullOrWhiteSpace($k)) {
+            [void]$Errs.Add("$($m.Rel): 缺少 kind 字段（#767：dll / exe / html 三值之一）")
+            continue
+        }
+        if ($KindWhitelist -notcontains $k) {
+            [void]$Errs.Add("$($m.Rel): kind '$k' 不在白名单内（$($KindWhitelist -join ' / ')，#767）")
+            continue
+        }
+        $entry = [string]$m.Entry
+        switch ($k) {
+            'dll' {
+                if ([string]::IsNullOrWhiteSpace($entry)) {
+                    [void]$Errs.Add("$($m.Rel): kind=dll 但缺 entry（应为 .dll 程序集文件名）")
+                } elseif (-not $entry.EndsWith('.dll')) {
+                    [void]$Errs.Add("$($m.Rel): kind=dll 但 entry '$entry' 不是 .dll 后缀")
+                }
+            }
+            'exe' {
+                if ([string]::IsNullOrWhiteSpace($entry)) {
+                    [void]$Errs.Add("$($m.Rel): kind=exe 但缺 entry（应为可执行文件名）")
+                }
+            }
+            'html' {
+                $mh = [string]$m.ModuleHtml
+                $sh = [string]$m.SettingsHtml
+                if ([string]::IsNullOrWhiteSpace($mh) -and [string]::IsNullOrWhiteSpace($sh)) {
+                    [void]$Errs.Add("$($m.Rel): kind=html 但 moduleHtml / settingsHtml 都缺（至少给一个）")
+                }
+            }
+        }
+    }
 }
 
 # ---------- card 声明文件交叉校验（#708 [6b]；独立于 Test-Manifests，便于临时文件自检） ----------
@@ -195,14 +236,19 @@ function Test-CardDeclaration {
 if ($SelfTest) {
     Write-Host '=== 阳性对照（每条规则各必须变红）==='
 
-    function New-M { param($rel, $id, $domain, $provides, $methods, $events, $capabilities, $mounts = @(), $dir = $null)
+    function New-M { param($rel, $id, $domain, $provides, $methods, $events, $capabilities, $mounts = @(), $dir = $null,
+                           $kind = 'exe', $entry = 'x.exe', $moduleHtml = $null, $settingsHtml = $null)
         [pscustomobject]@{ Rel = $rel; Id = $id; I18nDomain = $domain
                            Provides = @($provides | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                            Methods  = @($methods  | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                            Events   = @($events   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                            Capabilities = @($capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
                            Mounts = @($mounts | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-                           Dir = $dir }
+                           Dir = $dir
+                           Kind = $kind
+                           Entry = $entry
+                           ModuleHtml = $moduleHtml
+                           SettingsHtml = $settingsHtml }
     }
 
     # 合法样例：两个互不相干的模块（a 消费宿主能力 log.write —— 消费合法；b 提供 pomodoro.state —— owner=pomodoro）
@@ -227,7 +273,13 @@ if ($SelfTest) {
         @{ name = '提供宿主能力';      m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('timer.start') @() @() @('timer.*')) ) },
         @{ name = '提供他人能力';      m = @( (New-M 'plugins/a/plugin.json' 'a' $null @('pomodoro.state') @() @() @('pomodoro.state')) ) },
         @{ name = '挂载形态白名单外'; m = @( (New-M 'Vcode/module.json' 'vcode' $null @() @() @() @() @('wiget')) ) },
-        @{ name = '挂载形态重复';     m = @( (New-M 'Vcode/module.json' 'vcode' $null @() @() @() @() @('card','card')) ) }
+        @{ name = '挂载形态重复';     m = @( (New-M 'Vcode/module.json' 'vcode' $null @() @() @() @() @('card','card')) ) },
+        @{ name = 'kind 白名单外';    m = @( (New-M 'plugins/a/plugin.json' 'a' $null @() @() @() @() @() $null 'widget') ) },
+        @{ name = 'kind 缺失';        m = @( (New-M 'plugins/a/plugin.json' 'a' $null @() @() @() @() @() $null '') ) },
+        @{ name = 'kind=dll 缺 entry'; m = @( (New-M 'plugins/a/plugin.json' 'a' $null @() @() @() @() @() $null 'dll' '') ) },
+        @{ name = 'kind=dll entry 后缀错'; m = @( (New-M 'plugins/a/plugin.json' 'a' $null @() @() @() @() @() $null 'dll' 'a.exe') ) },
+        @{ name = 'kind=exe 缺 entry'; m = @( (New-M 'plugins/a/plugin.json' 'a' $null @() @() @() @() @() $null 'exe' '') ) },
+        @{ name = 'kind=html 缺两个 html'; m = @( (New-M 'plugins/a/plugin.json' 'a' $null @() @() @() @() @() $null 'html' '') ) }
     )
 
     $bad = 0
@@ -287,6 +339,15 @@ foreach ($f in (Get-ChildItem -Path (Join-Path $Root 'plugins') -Recurse -Filter
         Capabilities = @($j.capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         Mounts     = @($j.mounts   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         Dir        = $f.DirectoryName
+        # kind 缺失时按 mode/entry 后缀推断（与宿主侧 ModuleKinds.Infer 同源两实现，#767）
+        Kind       = if ([string]::IsNullOrWhiteSpace([string]$j.kind)) {
+                        if ([string]$j.mode -eq 'html') { 'html' }
+                        elseif (([string]$j.entry).EndsWith('.dll')) { 'dll' }
+                        else { 'exe' }
+                     } else { [string]$j.kind }
+        Entry      = [string]$j.entry
+        ModuleHtml = [string]$j.moduleHtml
+        SettingsHtml = [string]$j.settingsHtml
     }
 }
 
@@ -306,6 +367,14 @@ foreach ($f in (Get-ChildItem -Path $Root -Directory |
         Capabilities = @($j.capabilities | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         Mounts     = @($j.mounts   | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         Dir        = [System.IO.Path]::GetDirectoryName($f)
+        Kind       = if ([string]::IsNullOrWhiteSpace([string]$j.kind)) {
+                        if ([string]$j.mode -eq 'html') { 'html' }
+                        elseif (([string]$j.entry).EndsWith('.dll')) { 'dll' }
+                        else { 'exe' }
+                     } else { [string]$j.kind }
+        Entry      = [string]$j.entry
+        ModuleHtml = [string]$j.moduleHtml
+        SettingsHtml = [string]$j.settingsHtml
     }
 }
 

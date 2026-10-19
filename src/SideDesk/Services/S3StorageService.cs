@@ -409,7 +409,7 @@ namespace SideDesk.Services
 
         #endregion
 
-        /// <summary>带进度上报的 HTTP 内容（与元桌云盘上传相同策略：百分比变化才回调）</summary>
+        /// <summary>带进度上报的 HTTP 内容（与微屏云盘上传相同策略：百分比变化才回调）</summary>
         private sealed class ProgressStreamContent : HttpContent
         {
             private readonly Stream _stream;

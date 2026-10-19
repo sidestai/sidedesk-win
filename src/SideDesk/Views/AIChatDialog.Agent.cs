@@ -206,10 +206,10 @@ public partial class AIChatDialog
         switch (ev.Kind)
         {
             case "session_init":
+                // 状态栏就绪 + 记下引擎侧会话 id 作恢复锚点（没有它这条记录恢复不了）
                 if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
-                // 记下恢复锚点（引擎侧会话 id）：没有它这条记录恢复不了
-                if (ev.Arg is { Length: > 0 } engineSid && _agentSessionId is { } recSid)
-                    AgentSessionStore.SetEngineSessionId(recSid, engineSid);
+                if (ev.Arg is { Length: > 0 } sid && _agentSessionId is { } rid)
+                    AgentSessionStore.SetEngineSessionId(rid, sid);
                 break;
             case "text_delta":
                 AppendAgentText(ev.Arg ?? "");
@@ -230,21 +230,7 @@ public partial class AIChatDialog
                 ShowAgentPermissionBar(ev);
                 break;
             case "done":
-                // 记录本轮答复（供恢复时重绘）：流式文本优先，引擎只给整条时用 arg
-                if (_agentSessionId is { } doneSid)
-                {
-                    var finalText = _agentStreamText.Length > 0 ? _agentStreamText : (ev.Arg ?? "");
-                    if (finalText.Length > 0) AgentSessionStore.AppendMessage(doneSid, _agentEngine ?? "", "assistant", finalText);
-                }
-                // 引擎只给最终结果而未流式时兜底成一条完整气泡
-                if (_agentStreamMsg == null && !string.IsNullOrEmpty(ev.Arg))
-                    AddMessage("assistant", ev.Arg);
-                // 回合统计进状态栏（秒数缺省=引擎未报，回退就绪态）
-                if (_statusText != null)
-                    _statusText.Text = ev.Seconds is { } sec
-                        ? Framework.Lang.TF("aiChat.agentTurnDone", sec.ToString("0.0"), ev.Turns)
-                        : Framework.Lang.T("common.ready");
-                ResetAgentTurnUi();
+                ApplyAgentDone(ev);
                 break;
             case "failed":
                 AddMessage("system", Framework.Lang.TF("aiChat.agentFailed", ev.Arg ?? "-"));
@@ -254,6 +240,20 @@ public partial class AIChatDialog
                 ResetAgentTurnUi();
                 break;
         }
+    }
+
+    /// <summary>回合终态：落库答复（流式优先，引擎只给整条时用 arg）、兜底气泡、状态栏统计、复位回合 UI。</summary>
+    private void ApplyAgentDone(AgentGatewayClient.SessionEvent ev)
+    {
+        if (_agentSessionId is { } sid)
+        {
+            var text = _agentStreamText.Length > 0 ? _agentStreamText : (ev.Arg ?? "");
+            if (text.Length > 0) AgentSessionStore.AppendMessage(sid, _agentEngine ?? "", "assistant", text);
+        }
+        if (_agentStreamMsg == null && !string.IsNullOrEmpty(ev.Arg)) AddMessage("assistant", ev.Arg);
+        if (_statusText != null)
+            _statusText.Text = ev.Seconds is { } sec ? Framework.Lang.TF("aiChat.agentTurnDone", sec.ToString("0.0"), ev.Turns) : Framework.Lang.T("common.ready");
+        ResetAgentTurnUi();
     }
 
     private void ShowAgentPermissionBar(AgentGatewayClient.SessionEvent ev)

@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（142 条）
+## de（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -65,6 +65,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -149,7 +159,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（142 条）
+## es（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -212,6 +222,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -296,7 +316,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（142 条）
+## fr（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -359,6 +379,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -443,7 +473,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（142 条）
+## it（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -506,6 +536,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -590,7 +630,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（142 条）
+## ja（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -653,6 +693,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -737,7 +787,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（142 条）
+## ko（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -800,6 +850,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -884,7 +944,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（142 条）
+## pl（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -947,6 +1007,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -1031,7 +1101,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（142 条）
+## pt-BR（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1094,6 +1164,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -1178,7 +1258,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（142 条）
+## ru（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1241,6 +1321,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -1325,7 +1415,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（142 条）
+## tr（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1388,6 +1478,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
@@ -1472,7 +1572,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（135 条）
+## zh-TW（145 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1528,6 +1628,16 @@
 | `modelMarket.throughputLabel` | 吞吐 | Speed |
 | `modelMarket.ttftLabel` | 首 token | TTFT |
 | `modelMarket.updatedAt` | 数据更新于 {0} | Data updated {0} |
+| `moduleInvoke.artifactMissing` | 模块已安装但入口产物缺失：{0} | Module installed but its entry file is missing: {0} |
+| `moduleInvoke.badName` | 模块或方法名不合法：{0} | Invalid module or method name: {0} |
+| `moduleInvoke.badScheme` | 不是模块调用词法：{0} | Not a module invocation: {0} |
+| `moduleInvoke.badSyntax` | 模块调用词法格式错误（应为 {0}<id>::<method>） | Malformed module invocation (expected {0}<id>::<method>) |
+| `moduleInvoke.empty` | 调用词法为空 | Invocation is empty |
+| `moduleInvoke.failed` | 模块调用失败 | Module invocation failed |
+| `moduleInvoke.moduleError` | 模块返回错误：{0}（错误码 {1}）{2} | Module returned an error: {0} (code {1}) {2} |
+| `moduleInvoke.notInstalled` | 模块未安装：{0} | Module not installed: {0} |
+| `moduleInvoke.ok` | 模块调用成功 | Module invocation succeeded |
+| `moduleInvoke.spawnFailed` | 模块进程无法启动：{0}（{1}） | Module process failed to start: {0} ({1}) |
 | `moduleUi.declarationRejected` | 模块 {0} 声明的界面未通过校验（已拒绝，详见日志）。 | The UI declared by module {0} failed validation (rejected; see the log). |
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |

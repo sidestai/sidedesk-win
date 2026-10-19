@@ -40,9 +40,32 @@ public sealed class ModuleManifest
     [JsonProperty("author")]
     public string Author { get; set; } = "";
 
-    /// <summary>入口可执行文件名（相对模块目录；宿主按 modules/&lt;id&gt;/ 约定定位）</summary>
+    /// <summary>入口文件名（相对模块目录；宿主按 modules/&lt;id&gt;/ 约定定位）。
+    /// 语义按 <see cref="Kind"/> 分派：exe = 可执行文件、dll = 程序集文件、html = 通常留空（走 ModuleHtml/SettingsHtml）。</summary>
     [JsonProperty("entry")]
     public string Entry { get; set; } = "";
+
+    /// <summary>
+    /// 运行时形态原始字符串（#767）：<c>exe</c> / <c>dll</c> / <c>html</c>；缺失或未知回落 <c>exe</c>。
+    /// 保留原字符串以便未知值也能进日志（宽松解析，坏一个字段不炸整份清单）。
+    /// </summary>
+    [JsonProperty("kind")]
+    public string? KindRaw { get; set; }
+
+    /// <summary>
+    /// 仅 <see cref="ModuleKind.Dll"/>：IPlugin 实现类全名（如 <c>SystemCleaner.Plugin</c>）。
+    /// 缺失时加载器扫描 dll 里所有 IPlugin 实现——恰好一个才加载，多实现拒绝（歧义即错）。
+    /// </summary>
+    [JsonProperty("typeName")]
+    public string? TypeName { get; set; }
+
+    /// <summary>仅 <see cref="ModuleKind.Html"/>：主界面 HTML 相对路径（如 <c>index.html</c>）。</summary>
+    [JsonProperty("moduleHtml")]
+    public string? ModuleHtml { get; set; }
+
+    /// <summary>仅 <see cref="ModuleKind.Html"/>：设置页 HTML 相对路径（可选）。</summary>
+    [JsonProperty("settingsHtml")]
+    public string? SettingsHtml { get; set; }
 
     /// <summary>声明消费的能力族（消费面，ADR-0019 §1；授权判据在 ModuleApiBus 一处）</summary>
     [JsonProperty("capabilities")]
@@ -103,6 +126,24 @@ public sealed class ModuleManifest
 
     /// <summary>是否挂了指定形态（各消费点的统一判定入口）。</summary>
     public bool HasMount(ModuleMountKind kind) => MountKinds.Contains(kind);
+
+    /// <summary>
+    /// 解析后的运行时形态（#767）：<see cref="KindRaw"/> 命中白名单则用它；
+    /// 缺失或未知一律回落 <see cref="ModuleKind.Exe"/>（保持向后兼容——现有 module.json 一字不改也能跑）。
+    /// 未知值记 Debug 日志便于排查（与 <see cref="MountKinds"/> 同口径）。
+    /// </summary>
+    [JsonIgnore]
+    public ModuleKind Kind
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(KindRaw)) return ModuleKind.Exe;
+            if (ModuleKinds.TryParse(KindRaw, out var k)) return k;
+            Framework.RuntimeLog.Debug("Modules", $"[manifest] {Id}: 未知 kind '{KindRaw}'（回落 exe）");
+            return ModuleKind.Exe;
+        }
+    }
+
 
     /// <summary>按宿主当前语言解析的显示名称（精确匹配 → 区域前缀匹配 → 回落 Name）</summary>
     [JsonIgnore]

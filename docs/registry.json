@@ -1,4 +1,4 @@
-﻿{
+{
   "_readme": "代码对象注册表：AI 感知入口 + CI 一致性基线（tools/check-registry.ps1 双向孤儿检测）。格式与注册流程见 docs/registry.md。只登记身份与指针，不登记状态（体量/版本等必腐数据不入表）。",
   "settings": [
     {
@@ -491,7 +491,7 @@
     {
       "name": "CloudDriveService",
       "file": "src/SideDesk/Services/CloudDriveService.cs",
-      "summary": "元桌云盘服务：封装云盘文件管理 API。 上传流程：获取 STS 临时凭证 → OSS V1 签名直传 → POST /cloud-drive/register 入库。",
+      "summary": "微屏云盘服务：封装云盘文件管理 API。 上传流程：获取 STS 临时凭证 → OSS V1 签名直传 → POST /cloud-drive/register 入库。",
       "docRef": ""
     },
     {
@@ -569,7 +569,7 @@
     {
       "name": "DriveBackends",
       "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "存储后端解析器：按云空间配置查找外部存储后端（S3 / WebDAV）； 返回 null 表示非外部存储源（内置元桌云盘或无法解析）",
+      "summary": "存储后端解析器：按云空间配置查找外部存储后端（S3 / WebDAV）； 返回 null 表示非外部存储源（内置微屏云盘或无法解析）",
       "docRef": ""
     },
     {
@@ -771,9 +771,9 @@
       "docRef": ""
     },
     {
-      "name": "MetadeskDriveBackend",
+      "name": "SideDeskDriveBackend",
       "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "元桌云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）",
+      "summary": "微屏云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）",
       "docRef": ""
     },
     {
@@ -829,6 +829,24 @@
       "file": "src/SideDesk/Services/Modules/ModuleUiRuntime.cs",
       "summary": "第三方模块的 UI 宿主侧运行器（#657 批 2）：起模块运行时（池 Acquire，第三方不种子授权=fail-closed）、订阅 ui.declare 声明与 state 事件，持有最新声明文本与状态包；一枚卡一枚运行器（ForCard 按卡片项 Id 复用，RetreatAll 面板不可见时撤退）。只摆数据不碰 UI（方向纪律）。",
       "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
+    },
+    {
+      "name": "ModuleInvocationRouter",
+      "file": "src/SideDesk/Services/Modules/ModuleInvocationRouter.cs",
+      "summary": "模块外部调用桥（#742）：把外部词法 module::<id>::<method> 归一化为模块方法调用，调用前做只读四态检查（未装/产物缺失/进程起不来/模块业务错误），未装引导出口经进程级静态回调接线；ListInvocable 供外部入口列候选。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "ModuleInvocationHostCommand",
+      "file": "src/SideDesk/Services/Modules/ModuleInvocationHostCommand.cs",
+      "summary": "把模块外部调用桥挂上统一命令总线的宿主入口（#742）：注册 host.module-invoke，参数 {invocation, value?}，四态结果原样透出（ok/not_installed/artifact_missing/spawn_failed/module_error），让 sd.exe invoke 与 127.0.0.1:19193 现成外部面今天就能调 module::vcode::open。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "ModuleAiChatEntry",
+      "file": "src/SideDesk/Services/Modules/ModuleAiChatEntry.cs",
+      "summary": "「AI 助手按钮的模块接管」落点（#742/#743）：把按钮的模式值与模块外部调用桥接起来，解决 Settings.cs 那句悬空承诺（IAiAssistantModeProvider 从未存在）；模式值直接写成 module::<id>::<method>，未装时引导 + 回落内置逻辑，ListModes 列出可调候选。",
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "CapabilityRegistry",
@@ -1109,7 +1127,7 @@
     {
       "name": "S3DriveBackend",
       "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "S3 存储源后端：客户端直连用户自己的 S3 桶（无需元桌登录）",
+      "summary": "S3 存储源后端：客户端直连用户自己的 S3 桶（无需微屏登录）",
       "docRef": ""
     },
     {
@@ -1241,7 +1259,7 @@
     {
       "name": "WebDavDriveBackend",
       "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需元桌登录）",
+      "summary": "WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需微屏登录）",
       "docRef": ""
     },
     {
@@ -2077,8 +2095,8 @@
       "summary": "第三方模块安装链路与模块声明式 UI 通道（#657）：兑现 ADR-0019 §6 的挂账——模块 zip 包（module.json 清单 + entry）装到 %LocalAppData%\\SideDesk\\modules\\<id>\\，安全解压/取最浅清单复用插件同一份判据；导入只校验形态，授权仍走安装期第一时刻（缺省 undecided=运行期恒拒），卸载即清账（ModuleAuthorizationStore.Remove）。UI 侧：通知帧 ui.declare（params.yaml=sideui/v1 文本）经 UI 层 UiCardHost.LoadFromText 白名单校验后渲染；数据仍走 state 投影，服务层只透传文本（方向纪律）"
     },
     {
-      "name": "ADR-0033",
-      "file": "docs/decisions/0033-hotkey-family-governance.md",
+      "name": "ADR-0036",
+      "file": "docs/decisions/0036-hotkey-family-governance.md",
       "summary": "钩子家族治理与回调零 I/O 纪律（#472）：四套低级钩子（GlobalHotkeyService 全局热键 / KeyboardHookService 鼠键计数 / AIChatDialog 会话 Esc / FloatingContextWindow 取词）职责与生命周期互异——冻结共存格局不合并；LL 钩子回调内禁止任何磁盘 I/O（KeyboardHookService 的日志与计数落盘改为内存队列 + 800ms 后台刷新，跨天只置脏标记）；Ctrl+1~9 键位映射收敛到单一实现 GlobalHotkeyService.TryWindowSwitchIndex，两个触发点（全局钩子可选吞键 / 窗口级 KeyDown）共用解析"
     },
     {
@@ -2090,6 +2108,11 @@
       "name": "ADR-0033",
       "file": "docs/decisions/0033-instance-lifecycle-contract.md",
       "summary": "实例生命周期契约（#532）：渲染恢复自重启以 --render-recovery-pid 握手，新实例先等旧实例自行退出（保留其退出码 0）再判残留——修掉启动期无条件 Process.Kill() 造成的 0xffffffff 退出码；环回保护改双层窗口（突发 60s/3 次 + 绝对 600s/6 次），使任意失败间隔的重启链都收敛；标记格式升级为 windowStart|windowCount|lastUnix|burstCount 并兼容旧两段格式；等待与重启判定外置为可测纯函数 RenderRecoveryPolicy / StaleInstancePolicy"
+    },
+    {
+      "name": "ADR-0035",
+      "file": "docs/decisions/0035-ui-dispatch-dead-dispatcher.md",
+      "summary": "UI 线程投递的死调度器兜底与单一入口（#740）：Application.Current 非 null ≠ 其 Dispatcher 可执行——宿主线程退出后 BeginInvoke 不抛却永不执行（静默吞回调）；判据用 Dispatcher.Thread.IsAlive（非 HasShutdownStarted，后者 Join 后仍 false），不活则退化为同步执行；投递一律经 Framework/UiDispatch，禁止直写 Dispatcher.BeginInvoke；GlobalHotkeyService.FireOnUI 收口到 UiDispatch.Post。修掉集成档顺序相关失败（单独绿混跑红）"
     }
   ],
   "resources": {

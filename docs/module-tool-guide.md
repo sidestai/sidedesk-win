@@ -273,7 +273,7 @@ function pushState() {
 
 **打包**：`your-module.js` 用 `pkg` / `nexe` 打成 `your-module.exe`，与 `module.json` 一起 zip 到 `%LocalAppData%\SideDesk\modules\your-module\`。
 
-**参考实现**：Rust 版看 [Vcode](https://github.com/MrKop-git/Vcode)（`ui.rs` 是声明载荷、`protocol.rs` 是帧通道、`tools/e2e-protocol.py` 是扮演宿主的协议驱动，可以脱离 SideDesk 单跑测试）。
+**参考实现**：Rust 版看 [Vcode](https://github.com/MrKop-git/Vcode)（`ui.rs` 是声明载荷、`protocol.rs` 是帧通道、Vcode 仓 tools 目录下的 `e2e-protocol.py` 是扮演宿主的协议驱动，可以脱离 SideDesk 单跑测试）。
 
 ---
 
@@ -290,7 +290,7 @@ function pushState() {
 | 关掉面板再打开，之前推的 state 丢了 | 关窗即杀进程，运行时撤退——这是设计不是 bug | 每次开窗从头 `ui.declare` + 推 state；想跨会话持久化走 `store.*` 能力 |
 | 宿主日志报"能力被拒" | `capabilities` 没声明用到的能力族，或用户没授权 | 缺省授权是 `undecided` = 恒拒（fail-closed）；能力清单见 ADR-0019 |
 
-**协议驱动测试**：不想起宿主手动点，可以用 Vcode 仓的 `tools/e2e-protocol.py` 当假宿主，把 sidecar 拉起来喂帧看回复。
+**协议驱动测试**：不想起宿主手动点，可以用 Vcode 仓 tools 目录下的 `e2e-protocol.py` 当假宿主，把 sidecar 拉起来喂帧看回复。
 
 **宿主日志位置**：`%LocalAppData%\SideDesk\logs\`（滚动文件），过滤 `Modules` 分类。
 

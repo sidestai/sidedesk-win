@@ -1,33 +1,31 @@
 ﻿{
   "_readme": "check-antipattern.ps1 生成的基线；只减不增。键 = 模式:相对路径（per-file 计数，不按行号）。重新生成：-UpdateBaseline（会在 diff 里可见）",
-  "generatedAt": "2026-10-10",
+  "generatedAt": "2026-10-18",
   "totals": {
-    "all": 41,
-    "materialize": 14,
+    "all": 39,
+    "materialize": 12,
     "nesting": 27,
     "concat": 0,
-    "files": 501
+    "files": 674
   },
   "keys": {
-    "deep-nesting:src/SideDesk/Services/AIToolService.cs": 7,
-    "materialize-in-loop:src/SideDesk/Controls/NativeModePanel.AddCards.cs": 2,
-    "deep-nesting:src/SideDesk/Controls/RichNoteEditor.Search.cs": 2,
-    "deep-nesting:src/SideDesk/Views/QuickGroupPanelBuilder.cs": 1,
-    "materialize-in-loop:src/SideDesk/Services/WebSocketServerService.cs": 1,
-    "deep-nesting:src/SideDesk/Controls/MarkdownPreviewControl.cs": 4,
-    "materialize-in-loop:src/SideDesk/Services/DataPollingService.AppMode.cs": 2,
-    "materialize-in-loop:src/SideDesk/Services/BackendWebSocketService.cs": 1,
-    "deep-nesting:src/SideDesk/Services/CloudSyncService.Structure.cs": 1,
-    "deep-nesting:src/SideDesk/Services/StickyDesktopService.Snap.cs": 1,
-    "deep-nesting:src/SideDesk/Services/CloudSyncService.Payload.cs": 1,
     "materialize-in-loop:src/SideDesk/Services/S3StorageService.cs": 2,
-    "deep-nesting:src/SideDesk/Services/CloudSyncService.RowsPull.cs": 1,
-    "deep-nesting:src/SideDesk/Services/MarkdownFlowRenderer.Tables.cs": 1,
-    "deep-nesting:src/SideDesk/Services/FlowDocumentMarkdownWriter.cs": 2,
-    "materialize-in-loop:src/SideDesk/UI/Yaml/UiRegistries.cs": 5,
-    "deep-nesting:src/SideDesk/Services/ModulesSeam.cs": 1,
-    "materialize-in-loop:src/SideDesk/Models/WindowConfig.cs": 1,
+    "materialize-in-loop:src/SideDesk/Services/DataPollingService.AppMode.cs": 2,
     "deep-nesting:src/SideDesk/Controls/StickyLink.cs": 2,
-    "deep-nesting:src/SideDesk/Views/WsClientsWindow.xaml.cs": 3
+    "deep-nesting:src/SideDesk/Views/QuickGroupPanelBuilder.cs": 1,
+    "materialize-in-loop:src/SideDesk/Services/BackendWebSocketService.cs": 1,
+    "deep-nesting:src/SideDesk/Services/ModulesSeam.cs": 1,
+    "materialize-in-loop:src/SideDesk/Controls/NativeModePanel.AddCards.cs": 2,
+    "materialize-in-loop:src/SideDesk/UI/Yaml/UiRegistries.cs": 5,
+    "deep-nesting:src/SideDesk/Services/AIToolService.cs": 7,
+    "deep-nesting:src/SideDesk/Controls/MarkdownPreviewControl.cs": 4,
+    "deep-nesting:src/SideDesk/Controls/RichNoteEditor.Search.cs": 2,
+    "deep-nesting:src/SideDesk/Services/FlowDocumentMarkdownWriter.cs": 2,
+    "deep-nesting:src/SideDesk/Services/CloudSyncService.Payload.cs": 1,
+    "deep-nesting:src/SideDesk/Services/MarkdownFlowRenderer.Tables.cs": 1,
+    "deep-nesting:src/SideDesk/Views/WsClientsWindow.xaml.cs": 3,
+    "deep-nesting:src/SideDesk/Services/CloudSyncService.RowsPull.cs": 1,
+    "deep-nesting:src/SideDesk/Services/CloudSyncService.Structure.cs": 1,
+    "deep-nesting:src/SideDesk/Services/StickyDesktopService.Snap.cs": 1
   }
 }

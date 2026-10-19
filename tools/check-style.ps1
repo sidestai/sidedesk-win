@@ -15,7 +15,7 @@
 # 退出码：ERROR>0 → 1（WARN 不阻断，作为报告供人审）
 # 用法：powershell -ExecutionPolicy Bypass -File tools/check-style.ps1
 # =============================================================================
-param([switch]$UpdateBaseline)
+param([switch]$UpdateBaseline, [switch]$SelfTest)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -154,7 +154,7 @@ $emojiExempt = @(
     'src/SideDesk/Services/DataPollingService.Api.cs',
     'src/SideDesk/Services/DataPollingService.Browser.cs',
     'src/SideDesk/Services/DataPollingService.AppMode.cs',
-    # 云空间：CloudSpace.Icon 是**持久化字段**（内置「元桌云盘」默认 ☁️，用户可改），含编辑 VM 的默认值
+    # 云空间：CloudSpace.Icon 是**持久化字段**（内置「微屏云盘」默认 ☁️，用户可改），含编辑 VM 的默认值
     'src/SideDesk/Models/CloudSpace.cs',
     # 云空间服务（#339 迁出）：GetBuiltinSpaces 内置预设 Icon = "☁️" 是落盘字段默认值，非界面图标
     'src/SideDesk/Services/CloudSpaceService.cs',
@@ -216,6 +216,35 @@ else {
 }
 
 # ---------------------------------------------------------------------------
+# 判据自检（纯函数，不扫仓库）：emoji 判定与主题键对称性的正负对照。
+# 这两条是纯函数，可直接构造输入；扫描循环本身只读真实仓库，不在此测。
+if ($SelfTest) {
+    Write-Host '=== check-style -SelfTest（阳性对照 + 阴性对照）==='
+    $fail = 0
+    function Assert-Case([string]$Name, [bool]$Ok, [string]$Detail) {
+        if ($Ok) { Write-Host ('  ok   ' + $Name) }
+        else { Write-Host ('  FAIL ' + $Name + '：' + $Detail); $script:fail++ }
+    }
+
+    # ---- 阳性对照：非 emoji 的普通文本必须零命中（不误报）----
+    Assert-Case '普通中文不是 emoji（阳性）' ((Get-EmojiCount '"保存成功"') -eq 0) ('期望 0，实得 {0}' -f (Get-EmojiCount '"保存成功"'))
+    Assert-Case 'ASCII 字母不是 emoji（阳性）' ((Get-EmojiCount '"Save"') -eq 0) ('期望 0，实得 {0}' -f (Get-EmojiCount '"Save"'))
+    Assert-Case 'BMP 普通符号不是 emoji（阳性）' ((Get-EmojiCount '"→ ← ✓"') -eq 0) ('期望 0，实得 {0}' -f (Get-EmojiCount '"→ ← ✓"'))
+
+    # ---- 阴性对照：彩色 emoji 必须被检出 ----
+    Assert-Case '番茄 emoji 被检出（阴性）' ((Get-EmojiCount '"🍅"') -eq 1) ('期望 1，实得 {0}' -f (Get-EmojiCount '"🍅"'))
+    Assert-Case '云 emoji（BMP 单点）被检出（阴性）' ((Get-EmojiCount '"☁️"') -ge 1) ('期望 ≥1，实得 {0}' -f (Get-EmojiCount '"☁️"'))
+    Assert-Case '注释里的 emoji 不计（阴性/边界）' ((Get-EmojiCount '# 🍅 只是注释') -eq 0) ('期望 0（只看字符串字面量），实得 {0}' -f (Get-EmojiCount '# 🍅 只是注释'))
+
+    # ---- 边界：转义形式的 emoji 码点也要能判 ----
+    Assert-Case '码点 0x1F345 判定为 emoji（边界）' ((Test-EmojiCp 0x1F345) -eq $true) '期望 true'
+    Assert-Case '码点 0x4E2D（中）不是 emoji（边界）' ((Test-EmojiCp 0x4E2D) -eq $false) '期望 false'
+
+    if ($fail -gt 0) { Write-Host ('::error::SelfTest 失败 {0} 例' -f $fail); exit 1 }
+    Write-Host '    SelfTest 全绿（3 阳性 + 3 阴性 + 2 边界）'
+    exit 0
+}
+
 Write-Host ''
 Write-Host '=== 问题摘要 ==='
 Write-Host ("    ERROR: {0} | WARN: {1}" -f $errors.Count, $warns.Count)

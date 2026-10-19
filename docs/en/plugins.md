@@ -186,6 +186,32 @@ read data from the module's `state` event projection (the UI channel carries dec
 The service layer passes declaration text through only; validation and rendering live in the UI layer
 (direction gate).
 
+### Module external-invocation bridge (ADR-0031 §6 / #742)
+
+Besides card actions, an external caller (host button, `sd.exe invoke`, the 127.0.0.1:19193 HTTP endpoint)
+can call a module's own methods directly with the **external lexeme** `module::<moduleId>::<method>` — via
+`ModuleInvocationRouter` (`Services/Modules/`), the single normalization point, down the same chain as card actions.
+
+Before the call a **read-only three-state check** yields one of four terminal states, which tells the caller where to guide:
+
+| Terminal state | When | Guide |
+|---|---|---|
+| `not_installed` | manifest absent from the modules dir | third-party module area of the settings page |
+| `artifact_missing` | manifest present but `entry` artifact gone | prompt reinstall |
+| `spawn_failed` | process fails to start / handshake fails | prompt and retry by cause |
+| `module_error` | the module returned a business error | surface the code and message as-is |
+
+Not authorized is not one of these four — ADR-0019 authorizes capability families, not whether a module can be
+called; when a module actually asks for a capability, `ModuleApiBus` returns 2002.
+
+The host exposes command `host.module-invoke` (`sd.exe invoke host.module-invoke` or HTTP POST to the bus
+endpoint), with the argument `{ "invocation": "module::vcode::open", "value": "..." }`.
+
+**AI-assistant button takeover**: write the AI-assistant mode value in Settings directly as an external lexeme
+(e.g. `module::vcode::open`); the sidebar Ask-AI button then routes through the module external-invocation bridge
+(`ModuleAiChatEntry`). If the module is not installed it guides and falls back to built-in logic — no interface
+to implement, it is callable once installed (#742).
+
 ### Delivery & integration (the checklist a module author self-tests against)
 
 **Package shape**: a zip whose root (or a single wrapping directory) holds `module.json` and the executable

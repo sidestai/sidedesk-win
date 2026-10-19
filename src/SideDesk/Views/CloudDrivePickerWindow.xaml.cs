@@ -74,13 +74,13 @@ namespace SideDesk
     public partial class CloudDrivePickerWindow : Window
     {
         private readonly ObservableCollection<PickerTreeNode> _roots = new();
-        /// <summary>当前存储后端（默认内置元桌云盘）</summary>
+        /// <summary>当前存储后端（默认内置微屏云盘）</summary>
         private readonly IDriveBackend _backend;
 
         /// <summary>确认选择的结果（未确认为 null）</summary>
         public List<CloudDriveFile>? SelectedFiles { get; private set; }
 
-        public CloudDrivePickerWindow() : this(new MetadeskDriveBackend()) { }
+        public CloudDrivePickerWindow() : this(new SideDeskDriveBackend()) { }
 
         /// <summary>以指定存储后端浏览选择（S3 / WebDAV 等）</summary>
         public CloudDrivePickerWindow(IDriveBackend backend)

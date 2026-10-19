@@ -795,17 +795,18 @@ if (-not $agentsLine -or -not $skillLine) {
 Write-Host "=== [D] E2E 冒烟（仅 CI 环境） ==="
 # 显式跑集成套件防腐烂：Category=Integration 被有意排除出默认门禁（95162f6，防 GUI 污染桌面），
 # 但"显式跑"若无任何周期执行点必然腐烂（ProcessHost.Process 恒 null 泄漏长期未发现即例证）。
-# 仅在 CI 跑（GITHUB_ACTIONS）：本地执行会拉起真实 GUI 进程污染桌面。#32（test-mode）合入后由常规 CI 接管。
+# 仅在 CI 跑（GITHUB_ACTIONS）：本作业落 [self-hosted, Linux]（**非桌面** runner），属红线 12 的 CI 例外。
 if ($env:GITHUB_ACTIONS -eq 'true') {
     & dotnet test (Join-Path $Root 'SideDesk.slnx') -c Debug --filter "Category=Integration" --nologo 2>&1 | Select-Object -Last 3 | Write-Host
     if ($LASTEXITCODE -ne 0) {
         $findings.Add("E2E 集成套件（Category=Integration）失败——长期无执行点的套件会腐烂，失败项须修或在用例内显式跳过环境依赖")
-        $suggestions.Add("本地复现：dotnet test SideDesk.slnx -c Debug --filter Category=Integration（注意会拉起真实 SideDesk 进程）")
+        # 复现入口指向 E2E 服务（红线 12 / #744）：不得建议本机直跑——那会拉起真实 SideDesk.exe 污染活桌面
+        $suggestions.Add("经 E2E 服务复现：pwsh tools/invoke-e2e-service.ps1 -Suite All（禁止本机直跑，见 AGENTS.md 红线 12 / docs/workflow.md「E2E 测试执行」节）")
     } else {
         Write-Host "    E2E 冒烟通过"
     }
 } else {
-    Write-Host "    非 CI 环境跳过（避免在本地桌面拉起真实 GUI 进程）"
+    Write-Host "    非 CI 环境跳过（红线 12：E2E 禁止本机跑，一律经 E2E 服务）"
 }
 
 # ---------------------------------------------------------------------------
@@ -816,12 +817,22 @@ Write-Host "=== [E] 成本审计（#375） ==="
 # 只有周期性查实际占用才拦得住这一类；两者是同一件事的两半，缺一不可。
 $costScript = Join-Path $Root 'tools\check-cost.ps1'
 if (Test-Path $costScript) {
-    $costOut = & $costScript -Api 2>&1
-    $costRc = $LASTEXITCODE
-    $costOut | ForEach-Object { Write-Host "    $_" }
-    if ($costRc -ne 0) {
-        $findings.Add("Actions 存储占用越过告警线——超额度会直接产生费用，极端情况下冻结全部作业（#372 的成因）")
-        $suggestions.Add("看明细：powershell -File tools/check-cost.ps1 -Api；回收入口：手动触发 prune.yml")
+    # 隔离（#711）：子脚本的终止性错误会向上冒泡并终止本脚本——而摘要打印与 -CreateIssue 建单
+    # 全在这一步之后，一炸就等于整份审计从未跑过（findings 与建单一起丢）。单点失败只准吃掉
+    # [E] 这一段，绝不准吃掉整份报告。
+    try {
+        $costOut = & $costScript -Api 2>&1
+        $costRc = $LASTEXITCODE
+        $costOut | ForEach-Object { Write-Host "    $_" }
+        if ($costRc -ne 0) {
+            # 不再断言「一定越线」：check-cost.ps1 -Api 的 ERROR 也可能是清点不全（token 缺权限），
+            # 具体是哪一条看上方输出，这里只负责把「这一段没过」如实登记。
+            $findings.Add("成本审计（check-cost.ps1 -Api）报错——存储占用越线或清点不全（详见上方 [Api] 输出）；超额度会直接产生费用并冻结作业（#372）")
+            $suggestions.Add("看明细：pwsh -File tools/check-cost.ps1 -Api；越线回收入口：手动触发 prune.yml")
+        }
+    } catch {
+        $findings.Add(("成本审计（check-cost.ps1 -Api）抛异常中断：{0}——本次占用统计缺失，其余审计结论照常有效（#711）" -f $_.Exception.Message))
+        $suggestions.Add("本地复现：pwsh -File tools/check-cost.ps1 -Api；见 #711")
     }
 } else {
     Write-Host "    tools/check-cost.ps1 不存在，跳过（它应在 tools/ 下，见 #375）"

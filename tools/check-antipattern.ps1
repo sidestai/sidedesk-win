@@ -1,4 +1,4 @@
-# =============================================================================
+﻿# =============================================================================
 # check-antipattern.ps1 — 反模式文本门禁（#567）
 #
 # 判据：只做「文本形状无歧义」的三类模式，任何需要猜语义的一律不做：
@@ -20,7 +20,8 @@
 #     字符串里的 "foreach { } .ToList()" 都不会误命中。
 #   - 循环体范围靠**花括号配对**真实推导，不靠缩进；单语句体（无花括号）扫到本级 `;`。
 #   - `do { } while(...)` 的尾部 while 单独识别，不作为新循环体，避免吞掉后续代码。
-#   - 循环体头部里的 .ToList()（`foreach (var x in list.ToList())`）不算 —— 体从 `{` 起算。
+#   - 循环头部里的 .ToList()（`foreach (var x in list.ToList())` 快照惯用法）不算 —— 体从 `{` 起算；
+#     该豁免泛化到任意循环头部（嵌套内层头部同样豁免，#728：头部豁免是防误报口径，不分层级）。
 #
 # 基线：tools/antipattern-baseline.json，**由本脚本 -UpdateBaseline 生成**（不手抄——手抄必腐）。
 #   键 = `模式:相对路径` → 该文件该模式的命中计数（per-file 计数，**不按行号**）。
@@ -155,6 +156,13 @@ function Get-AntipatternHits([string]$text) {
     foreach ($lp in $loops) {
         foreach ($mm in $RxMaterialize.Matches($masked, $lp.BodyStart)) {
             if ($mm.Index -ge $lp.BodyEnd) { continue }
+            # 循环头部豁免（#728）：物化落在任意循环（含嵌套内层）的头部域 [Kw, BodyStart)
+            # 即「迭代的是快照本身」的惯用法——[绿] 夹具口径泛化到嵌套头部，防误报。
+            $inHeader = $false
+            foreach ($lp2 in $loops) {
+                if ($mm.Index -ge $lp2.Kw -and $mm.Index -lt $lp2.BodyStart) { $inHeader = $true; break }
+            }
+            if ($inHeader) { continue }
             if (-not $seenMat.Add($mm.Index)) { continue }
             # 提前退出语句（`if (n<=0) return ms.ToArray();`）：物化只在退出时执行一次，非每迭代 ⇒ 不算。
             # 判据纯文本：本语句起点（体首到命中点间最近的 ; { } 之后）到命中点之间出现 return/break/throw。
@@ -228,6 +236,7 @@ if ($SelfTest) {
         @{ Name = '[红]  for 体内 ToArray';               Code = 'void F(){ for(int i=0;i<n;i++){ var y = a.ToArray(); G(y); } }';        Expect = @{ 'materialize-in-loop' = 1 } }
         @{ Name = '[红]  while 体内 ToDictionary';        Code = 'void F(){ while(c){ var d = q.ToDictionary(z=>z.K); G(d); } }';        Expect = @{ 'materialize-in-loop' = 1 } }
         @{ Name = '[绿]  头部 ToList 不算（防误报）';     Code = 'void F(){ foreach(var x in list.ToList()){ G(x); } }';                  Expect = @{} }
+        @{ Name = '[绿]  嵌套内层头部 ToList 不算（快照惯用法，防误报）'; Code = 'void F(){ foreach(var x in a){ foreach(var y in b.ToList()){ G(y); } } }'; Expect = @{} }
         @{ Name = '[绿]  while 条件里 ToList 不算（防误报）'; Code = 'void F(){ while(q.ToList().Count>0){ A(); } }';                     Expect = @{} }
         @{ Name = '[红]  do 体内 ToList';                 Code = 'void F(){ do { x = a.ToList(); } while(cond); }';                      Expect = @{ 'materialize-in-loop' = 1 } }
         @{ Name = '[红]  双层嵌套里外都算（去重）';       Code = 'void F(){ foreach(var x in a){ foreach(var y in b){ var z = y.Items.ToList(); } } }'; Expect = @{ 'materialize-in-loop' = 1 } }   # 唯一偏移，只计 1
