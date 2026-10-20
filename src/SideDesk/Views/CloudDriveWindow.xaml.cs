@@ -186,12 +186,12 @@ namespace SideDesk
             bool isCurrent = level == _pathStack.Count - 1;
             var btn = new Button
             {
-                Content = new Emoji.Wpf.TextBlock { Text = text }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle"),
+                Content = new Emoji.Wpf.TextBlock { Text = text },
                 Padding = new Thickness(6, 2, 6, 2),
                 FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal,
                 IsEnabled = !isCurrent
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             int targetLevel = level;
             btn.Click += async (_, _) =>
             {
