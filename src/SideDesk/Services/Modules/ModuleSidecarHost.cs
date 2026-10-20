@@ -389,6 +389,14 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         if (State == ModuleRuntimeState.Ready)
         {
             var reqId = idEl.GetString() ?? "";
+
+            // 宿主内置帧（#774）：挂载形态的固有权利，不占能力注册表条目——必须拦在 ApiBus 之前。
+            if (method is "ui.open" or "ui.close")
+            {
+                await ModuleUiFrameHandler.HandleAsync(ModuleId, method, reqId, root, WriteFrameAsync).ConfigureAwait(false);
+                return;
+            }
+
             if (ApiBus == null)
             {
                 WriteFrameAsync(new
@@ -435,31 +443,9 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         catch { }
     }
 
-    /// <summary>
-    /// 解析 commands.declare 通知帧：params.commands = [{name, description?, paramsSchema?}]。
-    /// 坏条目跳过（缺 name / 非法形态），全坏返回 null —— 声明校验的终判在 CommandBus.Declare（name_invalid 只记审计）。
-    /// </summary>
-    private static List<ModuleCommandDecl>? ParseCommandDecls(System.Text.Json.JsonElement root)
-    {
-        if (!root.TryGetProperty("params", out var p) || p.ValueKind != System.Text.Json.JsonValueKind.Object
-            || !p.TryGetProperty("commands", out var cmds) || cmds.ValueKind != System.Text.Json.JsonValueKind.Array)
-            return null;
-        List<ModuleCommandDecl>? decls = null;
-        foreach (var c in cmds.EnumerateArray())
-        {
-            if (c.ValueKind != System.Text.Json.JsonValueKind.Object
-                || !c.TryGetProperty("name", out var n) || n.ValueKind != System.Text.Json.JsonValueKind.String)
-                continue;
-            decls ??= new List<ModuleCommandDecl>();
-            decls.Add(new ModuleCommandDecl(
-                n.GetString()!,
-                c.TryGetProperty("description", out var d) && d.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? d.GetString()! : "",
-                c.TryGetProperty("paramsSchema", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Object
-                    ? s.Clone() : null));
-        }
-        return decls;
-    }
+    /// <summary>给模块发通知帧（无 id，#774 的 `ui.lifecycle`）；非 Ready 静默丢弃，实现见处理器。</summary>
+    public void SendNotification(string method, object? parameters) =>
+        ModuleUiFrameHandler.Notify(State == ModuleRuntimeState.Ready, WriteFrameAsync, method, parameters);
 
     private void WriteFrameAsync(object frame)
     {

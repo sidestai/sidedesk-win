@@ -162,6 +162,10 @@ public static class AppBootstrap
     /// </summary>
     private static void WireUiCallbacks()
     {
+        // 模块窗口系统（#774）：ui.open / ui.close 帧的处理权交 UI 层单实例宿主。
+        // 服务层不引用 Windows/，故经 ModuleSurfaceBridge 接缝注入（与下面几个回调同一套做法）。
+        Windows.ModuleSurfaceHost.Register();
+
         PluginInstallPipeline.UiDispatcher = action =>
         {
             var dispatcher = Application.Current?.Dispatcher;

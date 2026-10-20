@@ -825,6 +825,12 @@
       "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
     },
     {
+      "name": "ModuleSurfaceBridge",
+      "file": "src/SideDesk/Services/Modules/ModuleSurfaceBridge.cs",
+      "summary": "模块窗口系统的服务层接缝（#774）：ui.open / ui.close 帧归一为 ModuleSurfaceRequest，交 UI 侧处理器（ModuleSurfaceHost）并取回恰好一个终态。错误码 4201/4202/4203/-32602 的唯一定义处。未装配时宿主回 -32603，不做假装成功的兜底。UI 侧实现是 Windows/ModuleSurfaceHost（该目录不在注册表扫描段，故不单独登记；协议见 docs/module-window-protocol.md）。",
+      "docRef": "docs/module-window-protocol.md"
+    },
+        {
       "name": "ModuleUiRuntime",
       "file": "src/SideDesk/Services/Modules/ModuleUiRuntime.cs",
       "summary": "第三方模块的 UI 宿主侧运行器（#657 批 2）：起模块运行时（池 Acquire，第三方不种子授权=fail-closed）、订阅 ui.declare 声明与 state 事件，持有最新声明文本与状态包；一枚卡一枚运行器（ForCard 按卡片项 Id 复用，RetreatAll 面板不可见时撤退）。只摆数据不碰 UI（方向纪律）。",

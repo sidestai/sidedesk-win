@@ -33,7 +33,7 @@ public partial class ModuleSidecarHost
     /// <summary>commands.declare 落点：解析声明并转交订阅者（ModuleCommandRouter 接总线）。</summary>
     private void HandleCommandDeclaration(System.Text.Json.JsonElement root)
     {
-        var decls = ParseCommandDecls(root);
+        var decls = ModuleCommandDeclParser.Parse(root);
         if (decls is not { Count: > 0 })
         {
             Framework.RuntimeLog.Debug("Modules", "[sidecar] commands.declare 无有效声明（忽略）");

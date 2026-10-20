@@ -320,6 +320,11 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 与 `background` 的差别是后者宿主启动即拉。白名单两处同源：静态门禁
 `check-module-manifest.ps1` 与运行时 `Models/ModuleMounts.cs`（ADR-0019 §5 口径），改枚举须同步两侧。
 
+**窗口的开关与生命周期**：声明了 `tool`/`overlay` 之后，模块可以**自己**请求开窗
+（`ui.open`）、关窗（`ui.close`），并会收到 `ui.lifecycle` 的 opened / focused / closed 通知——
+不需要任何 `capabilities` 声明（这是挂载形态的固有权利）。帧形状、错误码（4201/4202/4203）、
+单实例语义与 `activation` 深度链接约定见 [`docs/module-window-protocol.md`](module-window-protocol.md)。
+
 **声明与状态怎么给**（这就是模块"画界面"的全部）：
 
 1. 握手（`initialize`）成功后，发通知帧 `ui.declare`，`params.json` = 一段 `sideui/v1` **JSON 文本**

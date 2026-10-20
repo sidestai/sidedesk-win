@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using SideDesk.Models;
@@ -22,6 +23,12 @@ public abstract class ModuleSurfaceWindow : Controls.ThemedWindow
     /// <summary>挂载面运行时（构造时取得；关闭时撤退）。</summary>
     protected ModuleUiRuntime Runtime { get; }
 
+    /// <summary>
+    /// 挂载面 token（`"tool"` / `"overlay"`）：`ui.lifecycle` 帧用它告诉模块「哪个面变了」，
+    /// 字面与 `module.json` 的 mounts 白名单同源（<see cref="ModuleMounts"/>）。
+    /// </summary>
+    public abstract string SurfaceToken { get; }
+
     /// <summary>模块清单（标题等展示字段用）。</summary>
     protected ModuleManifest Manifest { get; }
 
@@ -39,6 +46,8 @@ public abstract class ModuleSurfaceWindow : Controls.ThemedWindow
         Closed += (_, _) =>
         {
             Runtime.Changed -= OnRuntimeChanged;
+            // closed 必须发在 Retreat **之前**：后者会释放运行时（含边车连接），之后模块永远收不到。
+            EmitLifecycle("closed");
             ModuleUiRuntime.Retreat(_surfaceKey);
         };
     }
@@ -49,6 +58,14 @@ public abstract class ModuleSurfaceWindow : Controls.ThemedWindow
         Runtime.Changed += OnRuntimeChanged;
         Rebuild();
     }
+
+    /// <summary>
+    /// 给模块发一帧 `ui.lifecycle`（#774）。边车已退时静默（<see cref="ModuleUiRuntime.NotifyLifecycle"/> 返回 false）。
+    /// </summary>
+    /// <param name="evt">opened / focused / closed / hidden。</param>
+    /// <param name="activation">深度链接载荷（仅 opened/focused 可能带）。</param>
+    internal void EmitLifecycle(string evt, JsonElement? activation = null)
+        => Runtime.NotifyLifecycle(SurfaceToken, evt, activation);
 
     /// <summary>帧泵线程回调：切回 UI 线程重渲染；调度失败（Dispatcher 已停摆）只记日志。</summary>
     private void OnRuntimeChanged()
@@ -91,6 +108,9 @@ public sealed class ModuleToolWindow : ModuleSurfaceWindow
     /// <summary>工具面键前缀（与 <see cref="ModuleUiRuntime.ForSurface"/> 的键约定对齐）。</summary>
     public const string SurfacePrefix = "tool:";
 
+    /// <inheritdoc />
+    public override string SurfaceToken => ModuleMounts.Tool;
+
     public ModuleToolWindow(ModuleManifest manifest)
         : base(manifest, SurfacePrefix + manifest.Id)
     {
@@ -112,6 +132,9 @@ public sealed class ModuleOverlayWindow : ModuleSurfaceWindow
 {
     /// <summary>悬浮面键前缀（与 <see cref="ModuleUiRuntime.ForSurface"/> 的键约定对齐）。</summary>
     public const string SurfacePrefix = "overlay:";
+
+    /// <inheritdoc />
+    public override string SurfaceToken => ModuleMounts.Overlay;
 
     public ModuleOverlayWindow(ModuleManifest manifest)
         : base(manifest, SurfacePrefix + manifest.Id)

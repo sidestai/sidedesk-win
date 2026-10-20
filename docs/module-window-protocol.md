@@ -2,7 +2,7 @@
 
 **读者**：第三方模块作者（sidecar 二进制，任意语言）。
 **目标**：定义「宿主如何打开一个已加载模块的窗口」以及「模块如何主动请求开/关自己的窗口」的帧协议，含单实例与深度链接语义。
-**前提**：你的模块已声明 `mounts` 含 `tool` 或 `overlay`，sidecar 握手（`initialize`）已通过。基础对接见 `docs/module-tool-guide.md`。
+**前提**：你的模块已声明 `mounts` 含 `tool` 或 `overlay`，sidecar 握手（`initialize`）已通过。基础对接见 `docs/plugins.md`（模块协议与声明式 UI 全节）。
 
 > 本协议是 `sidecar/v1` 的扩展帧族，全部走同一条 NDJSON/JSON-RPC 2.0 通道（stdin/stdout，UTF-8，一行一帧）。
 > 未实现本协议的模块仍可按旧方式工作（宿主开窗后只收 `ui.declare`，不发生命周期帧）——**向后兼容，不强制升级**。
@@ -13,7 +13,7 @@
 
 | 帧 | 方向 | 类型 | 用途 |
 |---|---|---|---|
-| `ui.declare` | 模块 → 宿主 | 通知（无 `id`） | 声明/更新 sideui/v1 界面（**已有**，见 module-tool-guide） |
+| `ui.declare` | 模块 → 宿主 | 通知（无 `id`） | 声明/更新 sideui/v1 界面（**已有**，见 `docs/plugins.md`） |
 | `ui.lifecycle` | 宿主 → 模块 | 通知（无 `id`） | 窗口生命周期事件：opened / focused / closed / hidden |
 | `ui.open` | 模块 → 宿主 | 请求（有 `id`） | 模块请求宿主打开或聚焦自己的窗口 |
 | `ui.close` | 模块 → 宿主 | 请求（有 `id`） | 模块请求宿主关闭自己的窗口 |
@@ -52,7 +52,7 @@
 | `opened` | 窗口**首次创建**并 Show（此前不存在） | 初始化界面数据；若有 `activation` 按深度链接跳转 |
 | `focused` | 窗口**已存在**，被再次激活（用户点任务栏/宿主单实例聚焦/`ui.open` 命中已有窗口） | 刷新易变数据；若有 `activation` 按深度链接跳转；**不要**重建整个界面 |
 | `hidden` | 窗口被最小化或失去前台（可选实现，宿主可选择不发） | 暂停高频轮询/动画 |
-| `closed` | 窗口关闭（用户点 ✕ / `ui.close` / 宿主撤退运行时） | 保存草稿；停止后台任务；**sidecar 进程随后会被回收**（工具形态关窗即撤，见 module-tool-guide §一） |
+| `closed` | 窗口关闭（用户点 ✕ / `ui.close` / 宿主撤退运行时） | 保存草稿；停止后台任务；**sidecar 进程随后会被回收**（工具形态关窗即撤） |
 
 ### 时序示例（用户点开工具面板）
 
@@ -98,7 +98,7 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `params.surface` | string | 否 | `"tool"` 或 `"overlay"`。缺省 = 模块 `mounts` 里声明的第一个 UI 形态（按 card→tool→overlay 优先级取首个非 card 值；只声明 card 则回 `"tool"`） |
+| `params.surface` | string | 否 | `"tool"` 或 `"overlay"`。缺省 = `mounts` 数组里**第一个**可承载窗口的形态（数组顺序即优先级）。两者都没声明 = `4201`（见下方错误表） |
 | `params.activation` | object? | 否 | 深度链接载荷，宿主原样透传进 `ui.lifecycle` 的 `activation`。模块自定义键值 |
 
 ### 宿主回复
@@ -263,6 +263,19 @@ send_request("ui.open", { surface: "tool", activation: { page: "confirm", id: ta
 7. **向后兼容**：模块未实现本协议时，`ui.lifecycle` 发了也没人处理（通知帧无回复，不产生 pending）；`ui.open/close` 模块不会发。旧模块零影响。
 
 ---
+
+## 八·补、实现备注（宿主侧，与正文的两处有意偏离）
+
+落地时（#774）有两处偏离上面正文，都是为了避免"协议正确但用起来有坑"，此处显式记下：
+
+| 偏离 | 正文写的是 | 实现取的是 | 为什么 |
+|---|---|---|---|
+| `ui.close` 不带 `surface` | 按与 `ui.open` 相同的缺省规则解析 | **恰好一个存活窗口时关它**；两个都在/都不在时才走缺省规则 | 模块只声明了 `overlay` 却按缺省解析成 `tool` 时，会回 `closed:false` 而它自己的窗口还开着——幂等语义没错，但用户看到的是"关不掉" |
+| `opened` 的发送时机 | 窗口 `ContentRendered` 之后 | `Show()` 之后**立即** | `ContentRendered` 晚于本帧的 `result`，模块会先拿到 result 再拿到 opened，无从判断窗口是否真建起来了。立即发保证「先 opened，后 result」 |
+
+另一处**判据边界**（不是偏离）：正文 §三 的缺省规则原文末尾有「只声明 card 则回 `tool`」，与 §三 错误表的
+「纯 card 模块请求开窗 = `4201`」自相矛盾。实现按**错误表**——回 `"tool"` 会造出一个模块没声明过的窗口，
+比明确拒绝更糟。正文已同步删去那半句。
 
 ## 九、版本与变更
 
