@@ -208,7 +208,7 @@ public class FileAreaBoardNodeTests
             Assert.Contains("cid-1", (string)node.Rows[0].Name.ToolTip!);
 
             // CloudIcon 的三档尺寸：基础图标用传入尺寸，云标记取 0.45 倍且不低于 8
-            var grid = FileAreaBoardNode.CloudIcon(isFolder: true, iconSize: 28);
+            var grid = FileAreaBoardNode.CloudIcon(Item("云目录", folder: true, cloud: true), 28);
             var icon = Assert.IsType<System.Windows.Shapes.Path>(grid.Children[0]);
             var mark = Assert.IsType<System.Windows.Shapes.Path>(grid.Children[1]);
             Assert.Equal(28d, icon.Width);
