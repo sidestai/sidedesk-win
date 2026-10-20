@@ -190,23 +190,11 @@ public sealed class FileAreaBoardNode
         return p;
     }
 
-    public static Grid CloudIcon(bool isFolder, double iconSize)
-    {
-        var grid = new Grid
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        var cloudBase = VecIcon(isFolder ? "folder" : "file", iconSize);
-        cloudBase.HorizontalAlignment = HorizontalAlignment.Center;
-        cloudBase.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(cloudBase);
-        var cloudMark = VecIcon("cloud", Math.Max(8, iconSize * 0.45));
-        cloudMark.HorizontalAlignment = HorizontalAlignment.Right;
-        cloudMark.VerticalAlignment = VerticalAlignment.Bottom;
-        grid.Children.Add(cloudMark);
-        return grid;
-    }
+    // 文件项图标的取图逻辑（位图优先 + 矢量回退 + 云标记）已抽到 FileAreaIcons，避免本巨类继续膨胀（ADR-0011 只减不增）
+
+    /// <summary>云文件/云目录图标：委托 <see cref="FileAreaIcons.Cloud"/>（保留 public 签名供宿主复用）。</summary>
+    public static Grid CloudIcon(FileAreaItem fileItem, double iconSize)
+        => FileAreaIcons.Cloud(fileItem, iconSize);
 
     private UIElement BuildIconItem(FileAreaItem fileItem, bool isLarge, bool editMode)
     {
@@ -222,10 +210,10 @@ public sealed class FileAreaBoardNode
             Tag = isFolder ? "__folder__" : null   // 宿主的落点判定按这个标记识别目录项
         };
 
-        var cloudIconGrid = isCloud ? CloudIcon(isFolder, iconSize) : null;
+        var cloudIconGrid = isCloud ? CloudIcon(fileItem, iconSize) : null;
         FrameworkElement iconElement = cloudIconGrid != null
             ? cloudIconGrid
-            : VecIcon(isFolder ? "folder" : "file", iconSize);
+            : FileAreaIcons.Element(fileItem, iconSize);
         // 图标套一层图标大小的 Grid：编辑模式的删除按钮才能贴着图标右缘（而非整个单元格）
         var iconHolder = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
         iconHolder.Children.Add(iconElement);
@@ -396,7 +384,6 @@ public sealed class FileAreaBoardNode
     /// <summary>浮层内的一项：圆角行 + 图标 + 名称（点击打开、拖放与云右键菜单归宿主）</summary>
     private static (Border Element, FileAreaItem Item, bool IsCloud, Grid? CloudIcon) BuildPopupItem(FileAreaItem fileItem)
     {
-        var isFolder = fileItem.IsFolder;
         var isCloud = fileItem.IsCloudFile;
 
         var row = new Border
@@ -412,10 +399,10 @@ public sealed class FileAreaBoardNode
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        var cloudIconGrid = isCloud ? CloudIcon(isFolder, 15) : null;
+        var cloudIconGrid = isCloud ? CloudIcon(fileItem, 15) : null;
         FrameworkElement iconEl = cloudIconGrid != null
             ? cloudIconGrid
-            : VecIcon(isFolder ? "folder" : "file", UiTokens.Font("large"), 7);
+            : FileAreaIcons.Element(fileItem, UiTokens.Font("large"), 7);
         sp.Children.Add(iconEl);
         var nameText = new Emoji.Wpf.TextBlock
         {
@@ -484,10 +471,10 @@ public sealed class FileAreaBoardNode
             VerticalAlignment = VerticalAlignment.Center,
             Cursor = Cursors.Hand
         };
-        var cloudIconGrid = isCloud ? CloudIcon(isFolder, 15) : null;
+        var cloudIconGrid = isCloud ? CloudIcon(fileItem, 15) : null;
         FrameworkElement iconEl = cloudIconGrid != null
             ? cloudIconGrid
-            : VecIcon(isFolder ? "folder" : "file", UiTokens.Font("large"), 5);
+            : FileAreaIcons.Element(fileItem, UiTokens.Font("large"), 5);
         iconNamePanel.Children.Add(iconEl);
         iconNamePanel.Children.Add(nameBlock);
 
