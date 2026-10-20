@@ -178,4 +178,45 @@ public class ModuleSidecarHostTests
         Assert.False(ex.Recoverable);
         Assert.Contains("capability_supersede_pending", ex.Message);
     }
+
+    /// <summary>
+    /// **释放即真的退出**（#772 的回归钉子）：`Dispose` 返回后，模块目录必须已经能删。
+    ///
+    /// <para>缺陷形态：`KillProc` 只发 `Kill` 不等退出，`Dispose` 立刻返回，调用方紧接着
+    /// `Directory.Delete` 就撞 `The process cannot access the file ... being used by another
+    /// process`。生产侧同一路径是设置页「卸载模块」按钮；测试侧是 `VcodeModuleUiChainTests`
+    /// 的收尾断言（实测 8 跑 7 红）。</para>
+    ///
+    /// <para><b>为什么这条能稳定复现</b>：它把「删目录」放在 `Dispose` 之后**紧接着**做，
+    /// 中间不给操作系统任何喘息——正是缺陷的最小形态。修复前必红，修复后必绿。</para>
+    /// </summary>
+    [Fact]
+    public async Task 释放即退出_Dispose后模块目录可立即删除()
+    {
+        // 造一个一次性模块目录：假模块脚本与它的 cwd 都在里面，删除时同样受占用影响
+        var dir = Path.Combine(Path.GetTempPath(), "sidecar-release-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 边车进程的「入口文件」= 一份脚本副本，进程会锁住它（与真模块锁 vcode.exe 同形）
+            var entry = Path.Combine(dir, "FakeModule.ps1");
+            File.Copy(FakeModulePath, entry);
+
+            var host = new ModuleSidecarHost("powershell.exe",
+                $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{entry}\" -Mode ok");
+            await host.StartAsync(handshakeTimeoutMs: 15000);
+            Assert.Equal(ModuleRuntimeState.Ready, host.State);
+
+            host.Dispose();
+
+            // 关键断言：不给任何缓冲，立刻删
+            Directory.Delete(dir, recursive: true);
+            Assert.False(Directory.Exists(dir));
+        }
+        finally
+        {
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
+            catch (IOException) { /* 静默: 清理失败不影响用例判定（临时目录由系统兜底） */ }
+        }
+    }
 }

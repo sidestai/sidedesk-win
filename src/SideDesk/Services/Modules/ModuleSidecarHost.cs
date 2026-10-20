@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
@@ -7,19 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace SideDesk.Services.Modules;
-
-/// <summary>
-/// 一次模块调用的回复：业务失败（<see cref="IsError"/>，码段语义见 ADR-0018 §6）与
-/// 成功 result 严格分流 —— 调用方永远拿到明确形态，没有"看起来像成功"的第三种。
-/// </summary>
-public sealed class ModuleReply
-{
-    public bool IsError { get; init; }
-    public System.Text.Json.JsonElement? Result { get; init; }
-    public int ErrorCode { get; init; }
-    public string ErrorMessage { get; init; } = "";
-    public System.Text.Json.JsonElement? ErrorData { get; init; }
-}
 
 /// <summary>
 /// 模块 Sidecar 宿主（ADR-0018 第一批）：一个长驻子进程 + stdio 上的 NDJSON/JSON-RPC 2.0。
@@ -52,6 +39,10 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
     private readonly ConcurrentDictionary<string, TaskCompletionSource<ModuleReply>> _pending = new();
     private readonly ConcurrentQueue<string> _stderrTail = new();
     private readonly SidecarReaperProxy _reaper = new();
+
+    /// <summary>杀进程后等它退出的上界（毫秒）。Kill 是异步的，不等会让紧随的删目录撞文件占用（#772）。
+    /// internal 是为回归用例压小上界用（ADR-0003 测试缝隙），不是产品旋钮。</summary>
+    internal static int KillWaitMs = 5000;
 
     private Process? _proc;
     private StreamWriter? _stdin;
@@ -275,6 +266,8 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
 
     // ---------- 帧泵 ----------
 
+
+    
     private async Task PumpStdout(Process proc)
     {
         try
@@ -315,23 +308,7 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
                 SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 未知响应 id {id}（迟到/伪造）");
                 return;
             }
-            if (root.TryGetProperty("error", out var err))
-            {
-                // 业务失败（轴一右侧）：code/message/data 保真上抛 —— 调用方按码段映射 UI。
-                tcs.TrySetResult(new ModuleReply
-                {
-                    IsError = true,
-                    ErrorCode = err.TryGetProperty("code", out var c) ? c.GetInt32() : 0,
-                    ErrorMessage = err.TryGetProperty("message", out var m) ? (m.GetString() ?? "") : "",
-                    ErrorData = err.TryGetProperty("data", out var d) ? d.Clone() : null,
-                });
-                return;
-            }
-            tcs.TrySetResult(new ModuleReply
-            {
-                IsError = false,
-                Result = root.TryGetProperty("result", out var r) ? r.Clone() : (System.Text.Json.JsonElement?)null,
-            });
+            tcs.TrySetResult(ModuleReply.FromFrame(root));
             return;
         }
 
@@ -475,11 +452,32 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         Exited?.Invoke(exitCode);
     }
 
+    /// <summary>
+    /// 结束边车进程，并**等它真的退出**再返回（#772）：Kill 是异步的，「边车已释放」不等于
+    /// 「文件已可删」——不等，调用方紧随的删目录就会撞文件占用（实测 `VcodeModuleUiChainTests`
+    /// 8 跑 7 红；生产侧是设置页「卸载模块」按钮随机报「删除失败」）。带上界是防卡在不可中断
+    /// IO 上把卸载一起挂死；超时继续走，删目录那步有自己的失败口径。完整叙事见 #772。
+    /// </summary>
     private void KillProc()
     {
-        try { if (_proc is { HasExited: false }) _proc.Kill(entireProcessTree: true); } catch { }
-        try { _proc?.Dispose(); } catch { }
+        var proc = _proc;
         _proc = null;
+        if (proc == null) return;
+        try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }   // 静默: 已退出/权限不足，下一行 WaitForExit 会给出结论
+        try
+        {
+            if (!proc.WaitForExit(KillWaitMs))
+                SideDesk.Framework.RuntimeLog.Warn("Modules",
+                    $"[sidecar] 进程 {SafePid(proc)} 在 {KillWaitMs}ms 内未退出（继续释放，删目录可能撞占用）");
+        }
+        catch { }   // 静默: 等待期异常（句柄已失效等）不该让释放路径抛给 UI
+        try { proc.Dispose(); } catch { }
+    }
+
+    /// <summary>取 pid 用于日志（进程可能已 Dispose，取不到就写 <c>?</c>）。</summary>
+    private static string SafePid(Process proc)
+    {
+        try { return proc.Id.ToString(); } catch { return "?"; }
     }
 
     private static string Truncate(string s) => s.Length <= 200 ? s : s[..200] + "…";
