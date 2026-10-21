@@ -936,7 +936,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 |---|---|---|
 | issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：必需小节齐 + 有实质内容 + 模板自带验收标准，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建即归类**（当期批次或待排期池，见「里程碑使用规范」）+ **打一个类型标签 + 恰好一个优先级标签**（「标签使用规范」）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规）；**回复/处置走「issue 回复与核对规范」五项核对 + 证据链格式** | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` || 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
-| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 会话隔离数据目录 `--test-dir` + `--test-with-bars` 窗口级，见 ADR-0004；#707 起动态端口 + 进程归属标记，不再无差别杀 SideDesk）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」）/E2eScheduler（多会话调度锁，#707））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration；**集成/E2E 一律经 E2E 服务跑**（红线 12：#744——`tools/e2e-service/` + `tools/invoke-e2e-service.ps1`，见「E2E 测试执行」节；禁止本机直跑；CI 的 `build-test-integration` 为非桌面 runner，属例外）；**阶梯③（真 Windows）远程触发入口** `tools/e2e-service/`（环回 HTTP E2E 测试服务）+ `tools/provision-e2e-service.ps1`（guest 供给，见「新开一个工作流的清单」第 1 条阶梯③））；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
+| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 会话隔离数据目录 `--test-dir` + `--test-with-bars` 窗口级，见 ADR-0004；#707 起动态端口 + 进程归属标记，不再无差别杀 SideDesk）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」）/E2eScheduler（多会话调度锁，#707））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration；**集成/E2E 一律经 E2E 服务跑**（红线 12：#744——`tools/e2e-service/` + `tools/invoke-e2e-service.ps1`，见「E2E 测试执行」节；禁止本机直跑；CI 的 `build-test-integration` 为非桌面 runner，属例外）；**阶梯③（真 Windows）远程触发入口** `tools/e2e-service/`（环回 HTTP E2E 测试服务）+ `tools/provision-e2e-service.ps1`（guest 供给，见「新开一个工作流的清单」第 1 条阶梯③））；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配；**运行结论判定见下「测试运行判定」** | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 close-issues.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，PR 正文结构检查判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
@@ -945,6 +945,39 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | nuget/npm 版本升级走自研链（`dep-upgrade.yml` 的 deps 作业 → `tools/dep-upgrade.ps1`，滚动 PR + 变更说明，判据由 `-SelfTest` 兜底）；安全告警与 Actions 版本仍归 Dependabot。详见「依赖升级环（#426）」节 | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
+
+### 测试运行判定（#660）：汇总行全过后的宿主崩溃不判测试失败
+
+`run-wine.sh` 的退出码是两档 .NET 作业的唯一结论来源，但**退出码非零 ≠ 测试失败**。Wine 下实测存在
+「用例全过、测试主机随后在 socket IO 完成回调里崩」的情形（#660：汇总行明写 `已通过! - 失败: 0，通过: 900`，
+紧接着 `wine: Unhandled exception 0xe0434352` → 落盘退出码 1 → PR 无辜转红）。
+
+**判据只写一份**：`tools/tests/assess-test-run.ps1`（纯函数，`-SelfTest` 不联网自检 18 个内置样例）。
+把「vstest 汇总行 + 进程退出码 + 中止标记」机械映射成七种结论：
+
+| 结论 | 条件 | 退出码语义 |
+|---|---|---|
+| `clean-pass` | 汇总行全过（失败 0、账目齐、无中止标记）+ 退出码 0 | 照常 |
+| `test-failed` | 汇总行失败数 > 0 | **照常判红**（即便退出码 0） |
+| `all-passed-then-host-crash` | 全过（失败 0、通过 > 0、账目齐、**无中止标记**）+ 退出码非 0 | **归 0**，打 `::warning::`——整轮跑完了，崩在收尾之后 |
+| `run-aborted` | **有中止标记**（测试主机崩溃 / vstest 主动中止） | 强制非 0 |
+| `incomplete-run` | 账目不齐（失败+通过+已跳过 ≠ 总计） | 强制非 0 |
+| `empty-run` | 汇总行总计为 0 | 强制非 0（一条用例都没跑，不放行） |
+| `no-summary` | 找不到汇总行 | 保持原退出码（构建调用/真挂死/被 timeout 杀） |
+
+⚠️ **为什么必须先看中止标记**（实测 run `38816542227` / PR #712）：汇总行的「总计」是
+**已完成数、不是发现总数**。单测全量约 1875 条，那次只跑 **1123** 条就崩，汇总行却写
+`失败: 0，通过: 1123，总计: 1123`——自洽到**账目核对恒真、拦不住**。不看中止标记就会判
+`all-passed-then-host-crash` 归 0，把 750 条没跑的用例静默吞成假绿。当时是 verify.yml 的
+`min_total=1500` 护栏兜住的，**不是判据本身**——判据必须自己挡住这一类。
+
+**账目核对**（失败+通过+已跳过 == 总计）挡的是「汇总行自身残缺」；挡不住上面那种
+「整轮被截断但汇总自洽」，那是中止标记的职责。两道都要。
+
+`run-wine.sh` 只取它的结论（细节 9）；**pwsh 缺失或自检不过时 fail closed**——不给结论、
+保持原退出码，绝不让腐烂的判据静默放出假绿（本仓对假绿敏感，见 #596/#597）。
+
+本地自检：`pwsh -NoProfile -File tools/tests/assess-test-run.ps1 -SelfTest`
 
 ## 功能接线闭环（新功能必须有消费方，#459）
 
