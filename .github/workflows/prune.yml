@@ -8,6 +8,13 @@ name: 资源回收
 on:
   schedule:
     - cron: '23 3 * * 1'   # 每周一 03:23 UTC（audit 02:23 之后一小时）
+  # dev 直达触发（#714）：本文件只在 dev 上，而 schedule 只认默认分支、workflow_run 也要求文件
+  # 在默认分支——两者都空转，且**连手动触发都够不着**：从未在默认分支存在过的工作流不被 GitHub
+  # 注册，`gh workflow list` 里查不到、`gh workflow run prune.yml --ref dev` 也 404（#714 实测）。
+  # 加 push 有两个作用：① dev 每次推进就补跑一次回收（幂等，只删过期项）；② 让工作流被注册，
+  # 从此 workflow_dispatch 可用。**真正的修复仍是把它带到默认分支**，本条只是兜底。
+  push:
+    branches: [dev]
   workflow_dispatch:
     inputs:
       retention_days:
@@ -49,6 +56,47 @@ jobs:
           $sizeAfter = [long](gh api "repos/$($env:REPO)/actions/caches?per_page=100" --jq '[.actions_caches[].size_in_bytes] | add // 0')
           Write-Host "  删除 $deleted 个；剩余 $after 个 / $([math]::Floor($sizeAfter / 1MB)) MB"
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### 缓存回收`n`n- 删除 **$deleted** 个`n- 剩余 **$after** 个 / **$([math]::Floor($sizeAfter / 1MB))** MB"
+
+      # 同 key 重复占用盘点（#714）：actions/cache 对同一 key 本应「先写者赢」，但并发 save 会留下
+      # 多条同 key 条目——2026-10-10 实测一个 node-cache-* key 被写了 12 遍、7246.7 MB，是当日
+      # 7908.9 MB 超配额的主体。写入方是 setup-node 的内置 cache（verify.yml 与 dep-upgrade.yml
+      # 共用同一 cache-dependency-path，算出同一个 key），竞态改不动；而**总量判据只在越线时才红**，
+      # 重复堆积在越线之前就该被看见，故在这里点名。
+      # 判据：按 key 分组，条数 > 1 即为浪费；浪费量 = 合计 − 保留最大的一条。
+      # 只报不删：重复条目里可能有正在被 restore 的，回收动作交「回收过期缓存」按访问时间兜底。
+      - name: 盘点缓存同 key 重复占用
+        run: |
+          $rows = @(gh api "repos/$($env:REPO)/actions/caches?per_page=100" --jq '.actions_caches[] | "\(.key)|\(.size_in_bytes)"')
+          $groups = @{}
+          foreach ($r in $rows) {
+            $t = "$r".Trim(); if ($t -eq '') { continue }
+            $i = $t.LastIndexOf('|'); if ($i -lt 1) { continue }
+            $k = $t.Substring(0, $i); $n = 0L
+            if (-not [long]::TryParse($t.Substring($i + 1), [ref]$n)) { continue }
+            if (-not $groups.ContainsKey($k)) { $groups[$k] = New-Object System.Collections.Generic.List[long] }
+            [void]$groups[$k].Add($n)
+          }
+          $dupes = @(); $wastedMB = 0.0
+          foreach ($k in @($groups.Keys)) {
+            $s = @($groups[$k] | Sort-Object -Descending)
+            if ($s.Count -le 1) { continue }
+            $w = [long](($s | Measure-Object -Sum).Sum) - $s[0]
+            $wastedMB += $w / 1MB
+            $dupes += [pscustomobject]@{ Key = $k; Count = $s.Count; MB = [math]::Round($w / 1MB, 1) }
+          }
+          $wastedMB = [math]::Round($wastedMB, 1)
+          if ($dupes.Count -eq 0) {
+            Write-Host "  无同 key 重复条目"
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### 缓存同 key 重复占用`n`n- 无"
+            exit 0
+          }
+          Write-Host "  $($dupes.Count) 个 key 有重复条目，合计浪费 $wastedMB MB"
+          foreach ($d in ($dupes | Sort-Object -Property MB -Descending)) {
+            Write-Host ("    {0} MB / {1} 条  {2}" -f $d.MB, $d.Count, $d.Key)
+          }
+          $md = "### 缓存同 key 重复占用`n`n浪费 **$wastedMB MB**（$($dupes.Count) 个 key）`n`n| key | 条数 | 浪费 MB |`n|---|---|---|"
+          foreach ($d in ($dupes | Sort-Object -Property MB -Descending)) { $md += "`n| ``$($d.Key)`` | $($d.Count) | $($d.MB) |" }
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $md
 
       - name: 回收过期 artifact
         run: |

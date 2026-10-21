@@ -440,6 +440,11 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 （#697 实测：该阶段审计 0 次自动运行，分支生命周期检查从未点名过 closed-unmerged 的孤儿分支）。补救两条路：
 audit.yml 已加 `push: branches: [dev]` 触发（dev 每次合并推进即补跑一次，#697 起）；dev 长期
 不晋升时仍可手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
+
+**而且「手动触发」这条补救对某些文件是失效的（#714 实测）**：`workflow_run` 同样要求文件在默认分支；
+更狠的是，**从未在默认分支存在过的工作流不会被 GitHub 注册**——`gh workflow list` 里查不到，
+`gh workflow run <file> --ref dev` 也 404。`prune.yml`/`reclaim.yml` 正是这个状态：零次运行、
+够不着（#611 拆分后只落在 dev，而 main 停在拆分前的旧工作流集）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
 
 ## 绿灯即回收：PR 失败 run 的即时回收（#574）

@@ -375,6 +375,11 @@ answer "what is checked, at what threshold". A `tools/check-rules.ps1` criterion
 (measured in #697: zero automatic audit runs during that phase; the branch-lifecycle check never flagged the closed-unmerged orphan branches). Two remedies:
 audit.yml now also triggers on `push: branches: [dev]` (every merge into dev runs one audit, since #697); and while dev stays unpromoted you can still
 trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
+
+**And the "trigger it manually" remedy is dead for some files (#714, measured):** `workflow_run` likewise requires the file on the default branch;
+worse, **a workflow that has never existed on the default branch never gets registered by GitHub** — it is absent from `gh workflow list`, and
+`gh workflow run <file> --ref dev` returns 404. `prune.yml`/`reclaim.yml` are exactly in that state: zero runs, unreachable (they landed only on dev
+after the #611 split, while main still holds the pre-split workflow set).
 The audit tool itself must be injection-tested (two past silent failures: a wrong gh field name; inverted jq parentheses swallowing stderr).
 
 ## Green-light reclamation: immediate recycling of a PR's failed runs (#574)
