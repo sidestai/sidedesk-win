@@ -7,6 +7,7 @@
 | 文档 | 主题 | 何时读 |
 |---|---|---|
 | [architecture.md](architecture.md)（[英](en/architecture.md)） | 分层结构、数据流、插件管线、i18n 管线 | 改架构、理清模块边界 |
+| [backend-framework-audit.md](backend-framework-audit.md)（[英](en/backend-framework-audit.md)） | 后端框架化候选清单：可测信号、逐个能力体检、建议批次 | 决定"哪块业务该被微屏自己的后端框架收编" |
 | [build.md](build.md)（[英](en/build.md)） | 构建命令、ApiRegion 开关、插件构建、vpk 打包 | 构建失败、发版 |
 | [i18n.md](i18n.md)（[英](en/i18n.md)） | 多语言全流程：键命名/词典生成/校验/回退链 | 改任何用户可见文案 |
 | [plugins.md](plugins.md)（[英](en/plugins.md)） | 插件系统：native DLL + HTML 双模式、工程规范 | 写插件、改插件宿主 |
