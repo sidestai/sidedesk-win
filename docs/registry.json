@@ -1,4 +1,4 @@
-{
+﻿{
   "_readme": "代码对象注册表：AI 感知入口 + CI 一致性基线（tools/check-registry.ps1 双向孤儿检测）。格式与注册流程见 docs/registry.md。只登记身份与指针，不登记状态（体量/版本等必腐数据不入表）。",
   "settings": [
     {
@@ -375,6 +375,12 @@
   ],
   "services": [
     {
+      "name": "AIConfigService",
+      "file": "src/SideDesk/Services/AIConfigService.cs",
+      "summary": "AI 配置管理服务（#339 Models 去 ActiveRecord）：原 AIConfigManager 静态门面改为实例服务，管理对话模型选中态、API Key、自定义模型目录；主存储 SQLite（local_app_state KV）回退 aiconfig.json；BuildChatCompletionsUrl 纯函数保持 static；ApplyMarketModel 供模型市场一键应用（切厂商 + 写 CustomModelId 覆盖）。",
+      "docRef": ""
+    },
+    {
       "name": "AIToolService",
       "file": "src/SideDesk/Services/AIToolService.cs",
       "summary": "AI 工具服务：为 AI Chat 提供 Function Calling 工具定义和执行能力。 工具逻辑与 MCP Server 共享同一套底层操作。",
@@ -397,6 +403,36 @@
       "file": "src/SideDesk/Services/AgentGateway/AgentGatewayClient.cs",
       "summary": "Agent 网关边车客户端（#65/#67）：拉起 gateway/（Node+TS≥7，node 原生跑 .ts，零 npm 运行时依赖）子进程，HTTP+SSE 通信；路由与 ACP/MCP/CLI 三通道的唯一事实源在边车（gateway/src/registry.ts）。本类管进程生命周期/探活/下发/SSE 事件接收与人话通知映射；语音桥 LooksLikeTask 前缀检查决定'路由下发 or 照常粘贴'；任务级 [provider] 令牌从本地密钥库（AIConfigService）取 key 经 env 临时注入子进程（不落 agent 配置）；#363 起含 /sessions 交互会话客户端（AgentGatewayClient.Sessions.cs：CreateSession/Prompt/SSE 订阅/释放；批 3：RespondPermission 权限应答、ListSessions 会话列表）。",
       "docRef": ""
+    },
+    {
+      "name": "AgentSessionStore",
+      "file": "src/SideDesk/Services/AgentGateway/AgentSessionStore.cs",
+      "summary": "Agent 会话记录存储（#592）：把「引擎侧会话 id（恢复锚点）+ 消息记录」落到应用数据目录 agent-sessions.json，供会话列表与恢复使用；带保留上限（最近 30 段 × 每段 200 条，纯函数 Trim 可单测）与 DirOverride 测试缝隙（ADR-0003）。记录的家在宿主侧——边车不持有用户数据，只负责按注册表声明拼 resume 参数（gateway/src/sessions/resume.ts）。",
+      "docRef": ""
+    },
+    {
+      "name": "AgentToolInstall",
+      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
+      "summary": "安装声明：kind=npm（可执行，package 为 npm 全局包名）/ manual（仅官网引导，pip 包 v1 按 manual 处理）；displayCommand 与真实执行共用同一拼接来源",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "AgentToolMarketCatalog",
+      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
+      "summary": "Agent 工具市场目录信封（= agent-tool-market.json 同构）：条目含厂商/探测锚点/安装声明/接入通道；Parse/Filter 纯函数",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "AgentToolMarketCatalogEntry",
+      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
+      "summary": "Agent 工具市场条目：detectExes 为本机探测锚点；channels/inGatewayRegistry 仅展示口径，与 gateway AGENTS 注册表互为镜像但不驱动路由",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "AgentToolMarketService",
+      "file": "src/SideDesk/Services/Market/AgentToolMarketService.cs",
+      "summary": "Agent 工具市场目录四层加载链（同模型市场口径，缓存/端点独立）：未过期缓存→远程 /api/agent-tool-market/list→过期缓存→随包 resources/agent-tool-market.json；探测只读 PATH（不动 EnvScanService.ToolTable），npm 安装委托 AgentCliInstaller",
+      "docRef": "docs/plugins.md"
     },
     {
       "name": "ApiKeyInfo",
@@ -459,6 +495,18 @@
       "docRef": "docs/product-and-developer-docs.md"
     },
     {
+      "name": "BrowserProfileService",
+      "file": "src/SideDesk/Services/BrowserProfileService.cs",
+      "summary": "浏览器 Profile 管理服务（#335 Models 去 ActiveRecord）：原 BrowserProfileManager 静态门面改为实例服务，读写 browser_profiles.json，管理浏览器可执行文件与 Profile 条目。",
+      "docRef": ""
+    },
+    {
+      "name": "CapabilityRegistry",
+      "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
+      "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
       "name": "CdpBrowserService",
       "file": "src/SideDesk/Services/CdpBrowserService.cs",
       "summary": "CDP 浏览器服务 - 管理隐藏浏览器实例，通过 Chrome DevTools Protocol 获取网页元素值",
@@ -495,10 +543,28 @@
       "docRef": ""
     },
     {
+      "name": "CloudSpaceService",
+      "file": "src/SideDesk/Services/CloudSpaceService.cs",
+      "summary": "云空间管理服务（#339 Models 去 ActiveRecord）：原 CloudSpaceManager 静态门面改为实例服务，主存储 SQLite（local_app_state KV，原 cloud-spaces.json），首次运行自动填充内置预设。",
+      "docRef": ""
+    },
+    {
       "name": "CloudSyncService",
       "file": "src/SideDesk/Services/CloudSyncService.cs",
       "summary": "云同步服务（事件驱动模型）： - 启动时对账：推送本地未同步结构 → 拉取服务端全量结构补齐本地 → 拉取行级数据； - 运行中：本地编辑通过行级推送接口即时更新服务端，远端变更通过 WebSocket 通知后拉取； - 退出/手动同步时做",
       "docRef": "docs/architecture.md"
+    },
+    {
+      "name": "CommandBus",
+      "file": "src/SideDesk/Services/Commands/CommandBus.cs",
+      "summary": "统一命令总线（ADR-0031，#384）：任意提供方（native 插件/HTML 插件/sidecar 模块/宿主）注册命令到统一目录，任意调用方按全名 provider.command 横向调用——跨语言无需代码引用。防护：hop 深度>4（互调环）+ per-provider 在飞≤16 + 超时双保险 + 全量审计（分类 Commands）+ provider 注销在飞调用 4104 终态。与 ModuleApiBus 共存零迁移。同文件域的接口（ICommandProvider/ICommandRegistry）与目录形状（CommandDescriptor/CommandProviderKind）见 ADR-0031 与源码注释。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "CommandBusHttpService",
+      "file": "src/SideDesk/Services/Commands/CommandBusHttpService.cs",
+      "summary": "命令总线 HTTP 端点（ADR-0031 P3，#399）：回环原始套接字仅绑 127.0.0.1（与 HttpServerService 同款零依赖），端口 RuntimeConfig bus.port（env SIDESK_BUS_PORT > 文件 > 默认 19193）。路由 GET /commands、GET /commands/{name}、POST /commands/{name}/invoke（callerId=cli）。管理查询面，与 McpServerService（MCP 协议面）分立。",
+      "docRef": "docs/decisions/0031-command-bus.md"
     },
     {
       "name": "DailyActivityService",
@@ -549,16 +615,16 @@
       "docRef": ""
     },
     {
-      "name": "DialogService",
-      "file": "src/SideDesk/Services/UI/DialogService.cs",
-      "summary": "对话框统一入口：集中解析 owner 窗口，收口散落的 new XxxDialog{Owner=...}.ShowDialog() 与裸 MessageBox.Show。消息类委托给已有 ThemedMessageBox（不重复实现渲染），窗口类负责 owner 解析与结果返回。",
-      "docRef": ""
-    },
-    {
       "name": "DiagnosticsService",
       "file": "src/SideDesk/Services/DiagnosticsService.cs",
       "summary": "诊断包导出服务：把日志 + 版本 + 环境 + 插件清单打成 zip，供用户报障时一键附上。纯只读（不改设置、不删日志），无网络出口；设置页入口与日志级别/键盘日志开关见 src/SideDesk/Views/ToolsSettingsPage.xaml 与 ViewModels/ToolsSettingsViewModel.cs。",
       "docRef": "docs/observability.md"
+    },
+    {
+      "name": "DialogService",
+      "file": "src/SideDesk/Services/UI/DialogService.cs",
+      "summary": "对话框统一入口：集中解析 owner 窗口，收口散落的 new XxxDialog{Owner=...}.ShowDialog() 与裸 MessageBox.Show。消息类委托给已有 ThemedMessageBox（不重复实现渲染），窗口类负责 owner 解析与结果返回。",
+      "docRef": ""
     },
     {
       "name": "DigitalEmployeeApiService",
@@ -573,39 +639,21 @@
       "docRef": ""
     },
     {
-      "name": "FaviconService",
-      "file": "src/SideDesk/Services/FaviconService.cs",
-      "summary": "网站 favicon 查询/下载/缓存服务，兼作本地文件图标（exe/图片）的加载工具。 下载的 favicon 持久化到本地，网址→本地图标路径建立索引，避免重复拉取远端图标。",
+      "name": "EnvScanService",
+      "file": "src/SideDesk/Services/EnvScanService.cs",
+      "summary": "AI 环境体检服务（#61）：CLI 编码工具/运行时依赖探测（PATH 目录扫描纯函数 + 命中后并行 --version 限流取版；qoder/workbuddy/豆包/trae 另带 GUI 版安装探测：注册表卸载项关键词 + 已知安装路径）+ AI 相关硬件扫描（WMI CPU/GPU + GlobalMemoryStatusEx 内存 + nvidia-smi 精确显存）+ 纯文本报告生成器。UI 见 Views/EnvScanWindow（设置-开发者页入口）。",
       "docRef": ""
     },
     {
-      "name": "NoteImageService",
-      "file": "src/SideDesk/Services/NoteImageService.cs",
-      "summary": "笔记图片存取（合并原 StickyNoteImageService / DeskNoteImageService 双胞胎）：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/{note-images|desk-note-images}/<noteId>/<hash>.png，正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 MarkdownFlowRenderer 反解为本地路径加载；笔记删除时回收孤儿图片。NoteImageKind 枚举区分便签/记事。",
-      "docRef": "docs/markdown-preview.md"
+      "name": "ExplorerShellWatcher",
+      "file": "src/SideDesk/Services/ExplorerShellWatcher.cs",
+      "summary": "系统 explorer 状态可观测性：轮询任务栏存在/响应性与 PID，产出消失/重启/挂起事件，驱动 AppBar 重注册与 rect 重处理",
+      "docRef": ""
     },
     {
-      "name": "MarkdownFlowRenderer",
-      "file": "src/SideDesk/Services/MarkdownFlowRenderer.cs",
-      "summary": "Markdig AST → WPF FlowDocument（#349 便签 Markdown 原生渲染去 WebView2）：标题/列表/表格/代码/引用/图片/链接全走 WPF 矢量元素；公式委托 MathFlowRenderer；mermaid 围栏放 Tag 标记占位容器由 MermaidRenderEngine 异步填图；sd-mdview.local 图片 URL 反解本地路径",
-      "docRef": "docs/markdown-preview.md"
-    },
-    {
-      "name": "MathFlowRenderer",
-      "file": "src/SideDesk/Services/MathFlowRenderer.cs",
-      "summary": "LaTeX 公式渲染（#349 替代 KaTeX）：WpfMath（XamlMath）原生排版，行内/块级公式 → FormulaControl（InlineUIContainer/BlockUIContainer）；解析失败降级等宽源码 Run/Paragraph，不抛到调用方",
-      "docRef": "docs/markdown-preview.md"
-    },
-    {
-      "name": "MermaidRenderEngine",
-      "file": "src/SideDesk/Services/MermaidRenderEngine.cs",
-      "summary": "mermaid 图渲染引擎（#349）：懒加载单例隐藏 WebView2 跑 mermaid.js → SVG → SharpVectors → DrawingImage（按源码 SHA256 缓存）；仅含 mermaid 围栏的便签才拉起引擎，正文预览零 WebView2 成本；失败/超时降级等宽源码",
-      "docRef": "docs/markdown-preview.md"
-    },
-    {
-      "name": "StickyDesktopService",
-      "file": "src/SideDesk/Services/StickyDesktopService.cs",
-      "summary": "便签钉选到桌面（#300）：把选中的便签以黄色便签悬浮窗（topmost、窄边框、可调尺寸、可直接编辑）常驻屏幕；管理开/关/幂等重建、几何（位置+尺寸）防抖落盘、取消钉选回调。几何解析走纯函数 ResolveGeometry 便于单测。",
+      "name": "FaviconService",
+      "file": "src/SideDesk/Services/FaviconService.cs",
+      "summary": "网站 favicon 查询/下载/缓存服务，兼作本地文件图标（exe/图片）的加载工具。 下载的 favicon 持久化到本地，网址→本地图标路径建立索引，避免重复拉取远端图标。",
       "docRef": ""
     },
     {
@@ -633,9 +681,9 @@
       "docRef": ""
     },
     {
-      "name": "GatewayModelEntry",
-      "file": "src/SideDesk/Services/GatewayModelCatalogService.cs",
-      "summary": "网关模型目录条目（modelId + 展示名），语音模型选择器模型级展示的数据形状。",
+      "name": "FriendUser",
+      "file": "src/SideDesk/Services/FriendService.cs",
+      "summary": "好友用户信息",
       "docRef": ""
     },
     {
@@ -645,9 +693,9 @@
       "docRef": ""
     },
     {
-      "name": "FriendUser",
-      "file": "src/SideDesk/Services/FriendService.cs",
-      "summary": "好友用户信息",
+      "name": "GatewayModelEntry",
+      "file": "src/SideDesk/Services/GatewayModelCatalogService.cs",
+      "summary": "网关模型目录条目（modelId + 展示名），语音模型选择器模型级展示的数据形状。",
       "docRef": ""
     },
     {
@@ -661,6 +709,12 @@
       "file": "src/SideDesk/Services/Plugins/HtmlPluginAdapter.cs",
       "summary": "HTML 组件模式插件的适配器：把 HtmlPluginHost 包装成 ISideDeskPlugin， 使安装/市场/挂载/启停/卸载全部复用现有 DLL 插件链路（零改动）。",
       "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "HtmlPluginCommandBridge",
+      "file": "src/SideDesk/Services/Plugins/HtmlPluginCommandBridge.cs",
+      "summary": "HTML 插件命令桥（ADR-0031 P2，#389）：window.sideDesk.registerCommand 声明 → CommandBus（需 plugin.json permissions 含 commands，默认拒绝）；横向调用经 ExecuteScriptAsync 下行 __sdCommandCall、回包 command.respond 完成 pending；导航 Reset（可复用）/Dispose（终态）摘除 provider。WebView 往返以委托注入（纯逻辑可单测）。",
+      "docRef": "docs/html-plugin-spec.md"
     },
     {
       "name": "HtmlPluginHost",
@@ -681,6 +735,12 @@
       "docRef": ""
     },
     {
+      "name": "InputProbe",
+      "file": "src/SideDesk/Services/InputProbe.cs",
+      "summary": "输入/菜单事件探针（观测性基建，#693）：把「一次点击从进进程到触发业务」的三层链路落进日志——窗口消息（WM_LBUTTONDOWN/UP/MOUSEACTIVATE 是否抵达弹出层）、WPF 输入（MenuItem 的 PreviewMouseDown/Up）、业务触发（MenuItem.Click / ButtonBase.Click）。走全局类处理器零侵入菜单构建代码；默认关闭，经 SIDEDESK_INPUT_PROBE=1 或 test-mode 打开（开启时放开 RuntimeLog.MinLevel 到 Debug）。日志分类为字面量 \"InputProbe\"，与 E2E 的 ReadAppLog 断言同一条通道。",
+      "docRef": "docs/workflow.md"
+    },
+    {
       "name": "InstalledApp",
       "file": "src/SideDesk/Services/InstalledAppsService.cs",
       "summary": "",
@@ -696,12 +756,6 @@
       "name": "ItemOwnerInfo",
       "file": "src/SideDesk/Services/TeamService.cs",
       "summary": "模块归属信息（批量查创建者/团队）",
-      "docRef": ""
-    },
-    {
-      "name": "ExplorerShellWatcher",
-      "file": "src/SideDesk/Services/ExplorerShellWatcher.cs",
-      "summary": "系统 explorer 状态可观测性：轮询任务栏存在/响应性与 PID，产出消失/重启/挂起事件，驱动 AppBar 重注册与 rect 重处理",
       "docRef": ""
     },
     {
@@ -747,6 +801,18 @@
       "docRef": "docs/architecture.md"
     },
     {
+      "name": "MarkdownFlowRenderer",
+      "file": "src/SideDesk/Services/MarkdownFlowRenderer.cs",
+      "summary": "Markdig AST → WPF FlowDocument（#349 便签 Markdown 原生渲染去 WebView2）：标题/列表/表格/代码/引用/图片/链接全走 WPF 矢量元素；公式委托 MathFlowRenderer；mermaid 围栏放 Tag 标记占位容器由 MermaidRenderEngine 异步填图；sd-mdview.local 图片 URL 反解本地路径",
+      "docRef": "docs/markdown-preview.md"
+    },
+    {
+      "name": "MathFlowRenderer",
+      "file": "src/SideDesk/Services/MathFlowRenderer.cs",
+      "summary": "LaTeX 公式渲染（#349 替代 KaTeX）：WpfMath（XamlMath）原生排版，行内/块级公式 → FormulaControl（InlineUIContainer/BlockUIContainer）；解析失败降级等宽源码 Run/Paragraph，不抛到调用方",
+      "docRef": "docs/markdown-preview.md"
+    },
+    {
       "name": "McpServerService",
       "file": "src/SideDesk/Services/McpServerService.cs",
       "summary": "MCP (Model Context Protocol) 服务端：通过 HTTP/SSE 传输暴露 SideDesk 核心功能， 供 AI 助手或外部工具调用。监听端口 19192。",
@@ -771,10 +837,16 @@
       "docRef": ""
     },
     {
-      "name": "SideDeskDriveBackend",
-      "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "微屏云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）",
-      "docRef": ""
+      "name": "MermaidRenderEngine",
+      "file": "src/SideDesk/Services/MermaidRenderEngine.cs",
+      "summary": "mermaid 图渲染引擎（#349）：懒加载单例隐藏 WebView2 跑 mermaid.js → SVG → SharpVectors → DrawingImage（按源码 SHA256 缓存）；仅含 mermaid 围栏的便签才拉起引擎，正文预览零 WebView2 成本；失败/超时降级等宽源码",
+      "docRef": "docs/markdown-preview.md"
+    },
+    {
+      "name": "MicGainNormalizer",
+      "file": "src/SideDesk/Services/Voice/MicGainNormalizer.cs",
+      "summary": "麦克风增益归一化（ADR-0014）：把过轻的输入抬到识别器与分段器都舒服的电平。产品控制不了用户麦克风电平，过轻的输入后果是双重的——分段器的固定绝对阈值(250)落在语音电平内部导致段边界切在词中间，且模型本身精度明显下降（实测同一段音频 +14dB 让 CER 从 18.5% 降到 6.2%）。三条硬约束：增益必须慢变（否则抹平能量对比、分段失效）、只放大不衰减（下限 1.0，电平正常的麦克风原样通过）、只在像语音的块上更新电平估计（否则底噪被一起放大）。施加增益后硬限幅，宁可削顶也不回绕。参数见 tuning.json 的 voice.gain。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
     },
     {
       "name": "MobileVoiceService",
@@ -783,10 +855,118 @@
       "docRef": ""
     },
     {
+      "name": "ModelBenchmark",
+      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
+      "summary": "公开测评跑分项：名称/分数/来源（official|第三方）/出处 URL",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModelMarketCatalog",
+      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
+      "summary": "模型市场目录信封（= model-market.json 同构）：条目含 TTFT/吞吐/价格/跑分；Parse/Filter/Sort 纯函数（缺失值沉底）",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModelMarketCatalogEntry",
+      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
+      "summary": "模型市场条目：providerId 关联内置厂商目录、TTFT/吞吐/输入输出价/跑分列表/上下文窗口等可空指标",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModelMarketService",
+      "file": "src/SideDesk/Services/Market/ModelMarketService.cs",
+      "summary": "模型市场目录四层加载链：未过期缓存(30min)→远程 /api/model-market/list→过期缓存→随包 resources/model-market.json；传输层可注入 stub 便于单测",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModuleAiChatEntry",
+      "file": "src/SideDesk/Services/Modules/ModuleAiChatEntry.cs",
+      "summary": "「AI 助手按钮的模块接管」落点（#742/#743）：把按钮的模式值与模块外部调用桥接起来，解决 Settings.cs 那句悬空承诺（IAiAssistantModeProvider 从未存在）；模式值直接写成 module::<id>::<method>，未装时引导 + 回落内置逻辑，ListModes 列出可调候选。",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModuleApiBus",
+      "file": "src/SideDesk/Services/Modules/ModuleApiBus.cs",
+      "summary": "宿主能力 API Bus（#162，ADR-0019 §2 调用时刻）：模块上行 method 请求的路由——授权检查（声明能力族覆盖）→ 宿主能力实现（log/store/test/http，http 族受 ADR-0023 约束）→ 审计。默认实例 ModuleApiBus.Default，ModuleSidecarHost.ApiBus 挂接。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
+      "name": "ModuleAuthorizationStore",
+      "file": "src/SideDesk/Services/Modules/ModuleAuthorizationStore.cs",
+      "summary": "模块授权存储（#163，ADR-0019 §2 安装时刻）：module-authorizations.json（LocalAppData，不进云同步）；模块级授予/拒绝 + 能力族快照；损坏 fail-closed。v1 官方随包模块缺省授予（trust 口径），安装 UI 另批。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
+      "name": "ModuleBackgroundStarter",
+      "file": "src/SideDesk/Services/Modules/ModuleBackgroundStarter.cs",
+      "summary": "后台模块启动器（#708，mounts 含 background 的消费点）：宿主启动后扫描已装模块，把声明了后台形态的模块启动即拉——后台模块没有渲染时机，不主动拉就只能等被调用；fire-and-forget，单个失败只进日志不阻塞启动。",
+      "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "ModuleCatalog",
+      "file": "src/SideDesk/Services/Modules/ModuleCatalog.cs",
+      "summary": "已装第三方模块的目录视图（%LocalAppData%\\SideDesk\\modules\\<id>\\module.json）：扫描/读清单，坏清单跳过并点名。第三方模块不进仓库，身份与能力全在清单里（ADR-0019 §5 同一份判据复检）。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
+      "name": "ModuleCommandRouter",
+      "file": "src/SideDesk/Services/Modules/ModuleCommandRouter.cs",
+      "summary": "模块命令路由器（ADR-0031 P2，#389）：IModuleRuntime.CommandsDeclared（sidecar 通知帧 commands.declare）→ CommandBus 注册；横向调用经 command.invoke 下发运行时，ModuleReply 业务错误经 flatten 透传错误码。池 Acquire/Release 一处接线/摘除（ModuleRuntimePool.CommandRouter）；WASM 不可信层恒不接线（ABI v1 无上行通道）。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "ModuleFault",
+      "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
+      "summary": "边界失败统一投影（ADR-0027 §2.2）：SidecarFailureKind 与 WasmFailureKind 收敛成一条轴一 ModuleFaultKind；轴二 Recoverable 按后端如实分布不拉平；Detail 保留 stderr 尾 / trap 码取证——跨后端调用方只依赖本类。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
+    },
+    {
+      "name": "ModuleInstallService",
+      "file": "src/SideDesk/Services/Modules/ModuleInstallService.cs",
+      "summary": "第三方模块的本地 zip 导入/卸载（#657 批 1）：安全解压与「取最浅清单」复用 PluginInstallPipeline 的同一份实现；卸载连带抹除授权记账（ModuleAuthorizationStore.Remove）。授权本身不在此处（安装期授权 UI，ADR-0019 §2 第一时刻）。",
+      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
+    },
+    {
+      "name": "ModuleInvocationHostCommand",
+      "file": "src/SideDesk/Services/Modules/ModuleInvocationHostCommand.cs",
+      "summary": "把模块外部调用桥挂上统一命令总线的宿主入口（#742）：注册 host.module-invoke，参数 {invocation, value?}，四态结果原样透出（ok/not_installed/artifact_missing/spawn_failed/module_error），让 sd.exe invoke 与 127.0.0.1:19193 现成外部面今天就能调 module::vcode::open。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
+      "name": "ModuleInvocationRouter",
+      "file": "src/SideDesk/Services/Modules/ModuleInvocationRouter.cs",
+      "summary": "模块外部调用桥（#742）：把外部词法 module::<id>::<method> 归一化为模块方法调用，调用前做只读四态检查（未装/产物缺失/进程起不来/模块业务错误），未装引导出口经进程级静态回调接线；ListInvocable 供外部入口列候选。",
+      "docRef": "docs/decisions/0031-command-bus.md"
+    },
+    {
       "name": "ModuleReply",
       "file": "src/SideDesk/Services/Modules/ModuleSidecarHost.cs",
       "summary": "模块调用的一次回复：业务失败（IsError，码段语义见 ADR-0018 §6）与成功 result 严格分流，没有\"看起来像成功\"的第三种形态。",
       "docRef": ""
+    },
+    {
+      "name": "ModuleRowChanges",
+      "file": "src/SideDesk/Services/RowChangeTracker.cs",
+      "summary": "某模块下的全部待推送变更",
+      "docRef": ""
+    },
+    {
+      "name": "ModuleRuntimePool",
+      "file": "src/SideDesk/Services/Modules/ModuleRuntimePool.cs",
+      "summary": "模块运行时池（ADR-0027）：可信 Sidecar 与不可信 WASM 的唯一在飞记账处——按层配额（超限抛 ModuleRuntimeQuotaException）+ 失败审计 + 统一释放；Acquire 一处接线（授权种子/能力总线/握手期能力校验）。不复用实例（终结后不可信）。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
+    },
+    {
+      "name": "ModuleRuntimeQuotaException",
+      "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
+      "summary": "池的按层配额拒绝（ADR-0027 §2.4）：可恢复的边界失败（带层/上限/在飞数），绝不退化成空结果（ADR-0018 §6 硬规则 3）。",
+      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
+    },
+    {
+      "name": "ModuleSandboxException",
+      "file": "src/SideDesk/Services/Modules/ModuleSandboxException.cs",
+      "summary": "WASM 沙箱的边界失败异常（ADR-0026 §4）：WasmFailureKind 六类 + Recoverable 轴二 + TrapCode 取证；与 ModuleSidecarException 同构，但轴一的分布不同（沙箱里确定性失败占压倒多数）。",
+      "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
     },
     {
       "name": "ModuleSidecarException",
@@ -801,148 +981,28 @@
       "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
     },
     {
-      "name": "PomodoroModuleService",
-      "file": "src/SideDesk/Services/Modules/PomodoroModuleService.cs",
-      "summary": "番茄钟边车运行器（P3，ADR-0018 懒激活）：一卡一边车，拉起 PomodoroSidecar 并重放现场；模块事件镜像进 PomodoroSettings（CloudSync/AIToolService 零改动），阶段结束回调宿主做提醒/每日活跃。",
-      "docRef": "contracts/pomodoro/v1/README.md"
-    },
-    {
-      "name": "PomodoroSnapshot",
-      "file": "src/SideDesk/Services/Modules/PomodoroSnapshot.cs",
-      "summary": "番茄钟边车状态快照（contracts/pomodoro/v1 State 投影 + Ready/Failure 连接态）；可变对象，服务就地更新，UI 每 Changed 重读。",
-      "docRef": "contracts/pomodoro/v1/README.md"
-    },
-    {
-      "name": "ModuleCatalog",
-      "file": "src/SideDesk/Services/Modules/ModuleCatalog.cs",
-      "summary": "已装第三方模块的目录视图（%LocalAppData%\\SideDesk\\modules\\<id>\\module.json）：扫描/读清单，坏清单跳过并点名。第三方模块不进仓库，身份与能力全在清单里（ADR-0019 §5 同一份判据复检）。",
-      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
-    },
-    {
-      "name": "ModuleInstallService",
-      "file": "src/SideDesk/Services/Modules/ModuleInstallService.cs",
-      "summary": "第三方模块的本地 zip 导入/卸载（#657 批 1）：安全解压与「取最浅清单」复用 PluginInstallPipeline 的同一份实现；卸载连带抹除授权记账（ModuleAuthorizationStore.Remove）。授权本身不在此处（安装期授权 UI，ADR-0019 §2 第一时刻）。",
-      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
-    },
-    {
       "name": "ModuleSurfaceBridge",
       "file": "src/SideDesk/Services/Modules/ModuleSurfaceBridge.cs",
       "summary": "模块窗口系统的服务层接缝（#774）：ui.open / ui.close 帧归一为 ModuleSurfaceRequest，交 UI 侧处理器（ModuleSurfaceHost）并取回恰好一个终态。错误码 4201/4202/4203/-32602 的唯一定义处。未装配时宿主回 -32603，不做假装成功的兜底。UI 侧实现是 Windows/ModuleSurfaceHost（该目录不在注册表扫描段，故不单独登记；协议见 docs/module-window-protocol.md）。",
       "docRef": "docs/module-window-protocol.md"
     },
-        {
+    {
       "name": "ModuleUiRuntime",
       "file": "src/SideDesk/Services/Modules/ModuleUiRuntime.cs",
       "summary": "第三方模块的 UI 宿主侧运行器（#657 批 2）：起模块运行时（池 Acquire，第三方不种子授权=fail-closed）、订阅 ui.declare 声明与 state 事件，持有最新声明文本与状态包；一枚卡一枚运行器（ForCard 按卡片项 Id 复用，RetreatAll 面板不可见时撤退）。只摆数据不碰 UI（方向纪律）。",
       "docRef": "docs/decisions/0034-third-party-module-install-and-declarative-ui.md"
     },
     {
-      "name": "ModuleInvocationRouter",
-      "file": "src/SideDesk/Services/Modules/ModuleInvocationRouter.cs",
-      "summary": "模块外部调用桥（#742）：把外部词法 module::<id>::<method> 归一化为模块方法调用，调用前做只读四态检查（未装/产物缺失/进程起不来/模块业务错误），未装引导出口经进程级静态回调接线；ListInvocable 供外部入口列候选。",
-      "docRef": "docs/decisions/0031-command-bus.md"
-    },
-    {
-      "name": "ModuleInvocationHostCommand",
-      "file": "src/SideDesk/Services/Modules/ModuleInvocationHostCommand.cs",
-      "summary": "把模块外部调用桥挂上统一命令总线的宿主入口（#742）：注册 host.module-invoke，参数 {invocation, value?}，四态结果原样透出（ok/not_installed/artifact_missing/spawn_failed/module_error），让 sd.exe invoke 与 127.0.0.1:19193 现成外部面今天就能调 module::vcode::open。",
-      "docRef": "docs/decisions/0031-command-bus.md"
-    },
-    {
-      "name": "ModuleAiChatEntry",
-      "file": "src/SideDesk/Services/Modules/ModuleAiChatEntry.cs",
-      "summary": "「AI 助手按钮的模块接管」落点（#742/#743）：把按钮的模式值与模块外部调用桥接起来，解决 Settings.cs 那句悬空承诺（IAiAssistantModeProvider 从未存在）；模式值直接写成 module::<id>::<method>，未装时引导 + 回落内置逻辑，ListModes 列出可调候选。",
-      "docRef": "docs/plugins.md"
-    },
-    {
-      "name": "CapabilityRegistry",
-      "file": "src/SideDesk/Services/Modules/CapabilityRegistry.cs",
-      "summary": "宿主能力注册表运行时视图（ADR-0019 §1）：读 resources/capabilities.v1.json，握手期能力子集校验（wildcard 能力族覆盖 + provider 归属）；与 check-module-manifest.ps1 同判据两实现。",
-      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
-    },
-    {
-      "name": "SidecarBackoffPolicy",
-      "file": "src/SideDesk/Services/Modules/SidecarBackoffPolicy.cs",
-      "summary": "边车重启退避策略（ADR-0018 §5）：指数退避延迟表 + 熔断阈值判定；纯逻辑无进程副作用，决策与执行分离（进程操作在 PomodoroModuleService）。",
-      "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
-    },
-    {
-      "name": "ModuleApiBus",
-      "file": "src/SideDesk/Services/Modules/ModuleApiBus.cs",
-      "summary": "宿主能力 API Bus（#162，ADR-0019 §2 调用时刻）：模块上行 method 请求的路由——授权检查（声明能力族覆盖）→ 宿主能力实现（log/store/test/http，http 族受 ADR-0023 约束）→ 审计。默认实例 ModuleApiBus.Default，ModuleSidecarHost.ApiBus 挂接。",
-      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
-    },
-    {
-      "name": "ModuleSandboxException",
-      "file": "src/SideDesk/Services/Modules/ModuleSandboxException.cs",
-      "summary": "WASM 沙箱的边界失败异常（ADR-0026 §4）：WasmFailureKind 六类 + Recoverable 轴二 + TrapCode 取证；与 ModuleSidecarException 同构，但轴一的分布不同（沙箱里确定性失败占压倒多数）。",
-      "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
-    },
-    {
-      "name": "WasmModuleHost",
-      "file": "src/SideDesk/Services/Modules/WasmModuleHost.cs",
-      "summary": "不可信模块的 WASM 沙箱宿主（#286 / ADR-0026，ADR-0018 §未决里「另立项」的那层）：单一对称 ABI（一个导入 sideDesk.request + 三个导出），资源全硬上限，抢占走 epoch（Wasmtime 48 的 Store 无燃料 API）；能力请求一律路由进 ModuleApiBus——与 Sidecar 层同一套三时刻判据，沙箱层不实现也不另设白名单。",
-      "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
-    },
-    {
-      "name": "ModuleRuntimePool",
-      "file": "src/SideDesk/Services/Modules/ModuleRuntimePool.cs",
-      "summary": "模块运行时池（ADR-0027）：可信 Sidecar 与不可信 WASM 的唯一在飞记账处——按层配额（超限抛 ModuleRuntimeQuotaException）+ 失败审计 + 统一释放；Acquire 一处接线（授权种子/能力总线/握手期能力校验）。不复用实例（终结后不可信）。",
-      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
-    },
-    {
-      "name": "CommandBus",
-      "file": "src/SideDesk/Services/Commands/CommandBus.cs",
-      "summary": "统一命令总线（ADR-0031，#384）：任意提供方（native 插件/HTML 插件/sidecar 模块/宿主）注册命令到统一目录，任意调用方按全名 provider.command 横向调用——跨语言无需代码引用。防护：hop 深度>4（互调环）+ per-provider 在飞≤16 + 超时双保险 + 全量审计（分类 Commands）+ provider 注销在飞调用 4104 终态。与 ModuleApiBus 共存零迁移。同文件域的接口（ICommandProvider/ICommandRegistry）与目录形状（CommandDescriptor/CommandProviderKind）见 ADR-0031 与源码注释。",
-      "docRef": "docs/decisions/0031-command-bus.md"
-    },
-    {
-      "name": "ModuleCommandRouter",
-      "file": "src/SideDesk/Services/Modules/ModuleCommandRouter.cs",
-      "summary": "模块命令路由器（ADR-0031 P2，#389）：IModuleRuntime.CommandsDeclared（sidecar 通知帧 commands.declare）→ CommandBus 注册；横向调用经 command.invoke 下发运行时，ModuleReply 业务错误经 flatten 透传错误码。池 Acquire/Release 一处接线/摘除（ModuleRuntimePool.CommandRouter）；WASM 不可信层恒不接线（ABI v1 无上行通道）。",
-      "docRef": "docs/decisions/0031-command-bus.md"
-    },
-    {
-      "name": "HtmlPluginCommandBridge",
-      "file": "src/SideDesk/Services/Plugins/HtmlPluginCommandBridge.cs",
-      "summary": "HTML 插件命令桥（ADR-0031 P2，#389）：window.sideDesk.registerCommand 声明 → CommandBus（需 plugin.json permissions 含 commands，默认拒绝）；横向调用经 ExecuteScriptAsync 下行 __sdCommandCall、回包 command.respond 完成 pending；导航 Reset（可复用）/Dispose（终态）摘除 provider。WebView 往返以委托注入（纯逻辑可单测）。",
-      "docRef": "docs/html-plugin-spec.md"
-    },
-    {
-      "name": "CommandBusHttpService",
-      "file": "src/SideDesk/Services/Commands/CommandBusHttpService.cs",
-      "summary": "命令总线 HTTP 端点（ADR-0031 P3，#399）：回环原始套接字仅绑 127.0.0.1（与 HttpServerService 同款零依赖），端口 RuntimeConfig bus.port（env SIDESK_BUS_PORT > 文件 > 默认 19193）。路由 GET /commands、GET /commands/{name}、POST /commands/{name}/invoke（callerId=cli）。管理查询面，与 McpServerService（MCP 协议面）分立。",
-      "docRef": "docs/decisions/0031-command-bus.md"
-    },
-    {
-      "name": "ModuleFault",
-      "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
-      "summary": "边界失败统一投影（ADR-0027 §2.2）：SidecarFailureKind 与 WasmFailureKind 收敛成一条轴一 ModuleFaultKind；轴二 Recoverable 按后端如实分布不拉平；Detail 保留 stderr 尾 / trap 码取证——跨后端调用方只依赖本类。",
-      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
-    },
-    {
-      "name": "ModuleRuntimeQuotaException",
-      "file": "src/SideDesk/Services/Modules/ModuleFault.cs",
-      "summary": "池的按层配额拒绝（ADR-0027 §2.4）：可恢复的边界失败（带层/上限/在飞数），绝不退化成空结果（ADR-0018 §6 硬规则 3）。",
-      "docRef": "docs/decisions/0027-module-runtime-contract-and-pool.md"
-    },
-    {
-      "name": "ModuleAuthorizationStore",
-      "file": "src/SideDesk/Services/Modules/ModuleAuthorizationStore.cs",
-      "summary": "模块授权存储（#163，ADR-0019 §2 安装时刻）：module-authorizations.json（LocalAppData，不进云同步）；模块级授予/拒绝 + 能力族快照；损坏 fail-closed。v1 官方随包模块缺省授予（trust 口径），安装 UI 另批。",
-      "docRef": "docs/decisions/0019-capability-whitelist-and-naming.md"
-    },
-    {
-      "name": "ModuleRowChanges",
-      "file": "src/SideDesk/Services/RowChangeTracker.cs",
-      "summary": "某模块下的全部待推送变更",
-      "docRef": ""
-    },
-    {
       "name": "MouseHookService",
       "file": "src/SideDesk/Services/KeyboardHookService.cs",
       "summary": "低级鼠标钩子服务：全局鼠标移动距离计数，支持持久化",
       "docRef": ""
+    },
+    {
+      "name": "NoteImageService",
+      "file": "src/SideDesk/Services/NoteImageService.cs",
+      "summary": "笔记图片存取（合并原 StickyNoteImageService / DeskNoteImageService 双胞胎）：粘贴/拖入的图片落盘到 %LocalAppData%/SideDesk/{note-images|desk-note-images}/<noteId>/<hash>.png，正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 MarkdownFlowRenderer 反解为本地路径加载；笔记删除时回收孤儿图片。NoteImageKind 枚举区分便签/记事。",
+      "docRef": "docs/markdown-preview.md"
     },
     {
       "name": "NotificationActionService",
@@ -967,6 +1027,24 @@
       "file": "src/SideDesk/Services/OAuthLoginService.cs",
       "summary": "桌面客户端「系统浏览器登录」：OAuth2 授权码 + PKCE(S256) + Loopback 回环（RFC 8252）。 流程： 1) 生成 code_verifier / code_challenge(S256) / state； ",
       "docRef": ""
+    },
+    {
+      "name": "OnboardingService",
+      "file": "src/SideDesk/Services/OnboardingService.cs",
+      "summary": "首次使用引导多步通知编排：欢迎页/侧栏玩法/装点什么/调成你的样子（issue #40）",
+      "docRef": "docs/workflow.md"
+    },
+    {
+      "name": "OwnershipContext",
+      "file": "src/SideDesk/Services/MyDataSeam.cs",
+      "summary": "数据归属上下文（P3 #341 Seam 迁出）：团队名表与卡片创作者表，供我的数据页各详情行显示归属信息；随 IMyDataSeam 从 ViewModels/ 迁入 Services/。",
+      "docRef": ""
+    },
+    {
+      "name": "PcmFormatConverter",
+      "file": "src/SideDesk/Services/Voice/PcmFormatConverter.cs",
+      "summary": "音频格式转换器（ADR-0016 的 L1）：把任意外部格式归一到规范格式（VoiceFormat.Canonical，16kHz/单声道/PCM16 小端）。本仓库此前**零重采样代码**——16k/16bit/mono 是**假设**不是转换，靠 WaveInEvent.WaveFormat 声明；这在 WinMM 下侥幸成立（直接向设备请求该格式），但换 WASAPI（端点给 48k/2ch/float32）或接在线 ASR（格式由服务定）时立刻撞墙。两条硬性质：**恒等必须逐字节相同**（输入已是规范格式时只做副本，不做解码-编码往返，否则「格式收口」变成行为变化）；**不支持的组合必须抛 NotSupportedException**（不猜、不「尽力而为」——那会表现为识别出乱码文本，比直接失败难查得多）。重采样用 NAudio 的 WdlResamplingSampleProvider（WDL 多相滤波），随现有 NAudio 2.4.0 传递引用进来，零新增依赖。降混是**等权平均**而非取一路（反相双声道归零，测试用这一点区分两种实现）。f32 只做转换边界的中间态，规范格式坚持 int16：六组护栏测试全建立在 int16 量级假设上，且音频回调线程零分配是硬要求。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
     },
     {
       "name": "PluginBuildError",
@@ -1047,64 +1125,34 @@
       "docRef": "docs/plugins.md"
     },
     {
-      "name": "ModelMarketCatalog",
-      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
-      "summary": "模型市场目录信封（= model-market.json 同构）：条目含 TTFT/吞吐/价格/跑分；Parse/Filter/Sort 纯函数（缺失值沉底）",
-      "docRef": "docs/plugins.md"
-    },
-    {
-      "name": "ModelMarketCatalogEntry",
-      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
-      "summary": "模型市场条目：providerId 关联内置厂商目录、TTFT/吞吐/输入输出价/跑分列表/上下文窗口等可空指标",
-      "docRef": "docs/plugins.md"
-    },
-    {
-      "name": "ModelBenchmark",
-      "file": "src/SideDesk/Services/Market/ModelMarketCatalog.cs",
-      "summary": "公开测评跑分项：名称/分数/来源（official|第三方）/出处 URL",
-      "docRef": "docs/plugins.md"
-    },
-    {
-      "name": "ModelMarketService",
-      "file": "src/SideDesk/Services/Market/ModelMarketService.cs",
-      "summary": "模型市场目录四层加载链：未过期缓存(30min)→远程 /api/model-market/list→过期缓存→随包 resources/model-market.json；传输层可注入 stub 便于单测",
-      "docRef": "docs/plugins.md"
-    },
-    {
-      "name": "AgentSessionStore",
-      "file": "src/SideDesk/Services/AgentGateway/AgentSessionStore.cs",
-      "summary": "Agent 会话记录存储（#592）：把「引擎侧会话 id（恢复锚点）+ 消息记录」落到应用数据目录 agent-sessions.json，供会话列表与恢复使用；带保留上限（最近 30 段 × 每段 200 条，纯函数 Trim 可单测）与 DirOverride 测试缝隙（ADR-0003）。记录的家在宿主侧——边车不持有用户数据，只负责按注册表声明拼 resume 参数（gateway/src/sessions/resume.ts）。",
-      "docRef": ""
-    },
-    {
-      "name": "AgentToolMarketCatalog",
-      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
-      "summary": "Agent 工具市场目录信封（= agent-tool-market.json 同构）：条目含厂商/探测锚点/安装声明/接入通道；Parse/Filter 纯函数",
-      "docRef": "docs/plugins.md"
-    },
-    {
-      "name": "AgentToolMarketCatalogEntry",
-      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
-      "summary": "Agent 工具市场条目：detectExes 为本机探测锚点；channels/inGatewayRegistry 仅展示口径，与 gateway AGENTS 注册表互为镜像但不驱动路由",
-      "docRef": "docs/plugins.md"
-    },
-    {
-      "name": "AgentToolInstall",
-      "file": "src/SideDesk/Services/Market/AgentToolMarketCatalog.cs",
-      "summary": "安装声明：kind=npm（可执行，package 为 npm 全局包名）/ manual（仅官网引导，pip 包 v1 按 manual 处理）；displayCommand 与真实执行共用同一拼接来源",
-      "docRef": "docs/plugins.md"
-    },
-    {
-      "name": "AgentToolMarketService",
-      "file": "src/SideDesk/Services/Market/AgentToolMarketService.cs",
-      "summary": "Agent 工具市场目录四层加载链（同模型市场口径，缓存/端点独立）：未过期缓存→远程 /api/agent-tool-market/list→过期缓存→随包 resources/agent-tool-market.json；探测只读 PATH（不动 EnvScanService.ToolTable），npm 安装委托 AgentCliInstaller",
-      "docRef": "docs/plugins.md"
-    },
-    {
       "name": "PluginVersion",
       "file": "src/SideDesk/Services/Plugins/PluginVersion.cs",
       "summary": "宽松语义化版本比较：按 . 分段取前 3 段数字，忽略预发布/构建后缀",
       "docRef": "docs/plugins.md"
+    },
+    {
+      "name": "PomodoroModuleService",
+      "file": "src/SideDesk/Services/Modules/PomodoroModuleService.cs",
+      "summary": "番茄钟边车运行器（P3，ADR-0018 懒激活）：一卡一边车，拉起 PomodoroSidecar 并重放现场；模块事件镜像进 PomodoroSettings（CloudSync/AIToolService 零改动），阶段结束回调宿主做提醒/每日活跃。",
+      "docRef": "contracts/pomodoro/v1/README.md"
+    },
+    {
+      "name": "PomodoroSnapshot",
+      "file": "src/SideDesk/Services/Modules/PomodoroSnapshot.cs",
+      "summary": "番茄钟边车状态快照（contracts/pomodoro/v1 State 投影 + Ready/Failure 连接态）；可变对象，服务就地更新，UI 每 Changed 重读。",
+      "docRef": "contracts/pomodoro/v1/README.md"
+    },
+    {
+      "name": "ProgramCategoryManager",
+      "file": "src/SideDesk/Services/ProgramCategoryManager.cs",
+      "summary": "程序分类管理器（P3 #341 Windows/ 非 UI 类型迁出）：维护 进程名→类别 匹配规则，持久化到 program_categories.json；提供 GetDisplayName 按 i18n 显示分类名。纯数据 ProgramCategory 见 Models/ProgramCategory.cs。",
+      "docRef": ""
+    },
+    {
+      "name": "QuickGroupService",
+      "file": "src/SideDesk/Services/QuickGroupService.cs",
+      "summary": "快捷分组管理服务（#335 Models 去 ActiveRecord）：原 QuickGroupManager 静态门面改为实例服务，操作代理到 WindowConfigManager 内的快捷面板（Type=QuickGroup）。WindowConfigManager 为可变引用，经 Init 注入。",
+      "docRef": ""
     },
     {
       "name": "QuickGroupUIService",
@@ -1137,10 +1185,22 @@
       "docRef": ""
     },
     {
+      "name": "S3SourceService",
+      "file": "src/SideDesk/Services/S3SourceService.cs",
+      "summary": "S3 存储源管理服务（#339 Models 去 ActiveRecord）：原 S3SourceManager 静态门面改为实例服务，主存储 SQLite（local_app_state KV），密钥字段 DPAPI 加密落库；Encrypt/Decrypt 纯函数保持 static。",
+      "docRef": ""
+    },
+    {
       "name": "S3StorageService",
       "file": "src/SideDesk/Services/S3StorageService.cs",
       "summary": "S3 存储服务：基于 AWS Signature V4 的 S3（及兼容协议）操作封装。 支持列目录（前缀 + 分隔符模拟文件夹）、上传、下载、删除、新建文件夹、容量统计与连接测试。",
       "docRef": ""
+    },
+    {
+      "name": "SapiVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/SapiVoiceRecognizer.cs",
+      "summary": "SAPI 兜底识别引擎（System.Speech，SAPI 5.3 遗留层）：零下载可用，新装缺语音组件时由工厂判定不可用",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
     },
     {
       "name": "ScreenGeometry",
@@ -1155,6 +1215,54 @@
       "docRef": ""
     },
     {
+      "name": "SenseVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/SenseVoiceRecognizer.cs",
+      "summary": "SenseVoice-Small int8 本地识别引擎（sherpa-onnx，五家横评主力）：麦克风采集/远程流泵→能量分段→段级转写，ITN+标点原生",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
+    },
+    {
+      "name": "ServiceSeam",
+      "file": "src/SideDesk/Services/ServiceSeam.cs",
+      "summary": "服务层的静态接缝：宿主启动时注入服务层需要的运行时依赖（当前设置 / UI 线程编组）。面向静态方法链（GetToken→CreateRequest），与面向 VM 的 I*Seam 接口族不同用途（#670）。",
+      "docRef": ""
+    },
+    {
+      "name": "SideDeskDriveBackend",
+      "file": "src/SideDesk/Services/IDriveBackend.cs",
+      "summary": "微屏云盘后端：包装现有 CloudDriveService（STS + OSS 直传 + 服务端入库）",
+      "docRef": ""
+    },
+    {
+      "name": "SidecarBackoffPolicy",
+      "file": "src/SideDesk/Services/Modules/SidecarBackoffPolicy.cs",
+      "summary": "边车重启退避策略（ADR-0018 §5）：指数退避延迟表 + 熔断阈值判定；纯逻辑无进程副作用，决策与执行分离（进程操作在 PomodoroModuleService）。",
+      "docRef": "docs/decisions/0018-module-sidecar-runtime.md"
+    },
+    {
+      "name": "SpeechNoiseSuppressor",
+      "file": "src/SideDesk/Services/Voice/SpeechNoiseSuppressor.cs",
+      "summary": "谱减降噪（ADR-0015）：逐频带维纳式增益，最保守的一环——削过头会让人声失真并产生音乐噪声，反而拉高 CER，所以默认衰减封顶 -12dB 且只放大不放大任何东西（增益恒 ≤1）。**透明性是有测试保证的硬要求**：噪声底为 0（未学到）或全带高信噪比时增益恒为 1，此时逐样本精确还原输入——干净环境下必须完全不存在。逐带信噪比做时域平滑（snrSmooth）以抑制音乐噪声，同时因信噪比本身很大而不牺牲语音起音。噪声估计只在非语音帧上更新，判决取自 SpeechVad 的上一帧结果（降噪在 VAD 上游，一帧闭环）。**产品默认关**（ADR-0015 §处置）：收益无证据（干净录音上 A/B 中性），且 SpectralBands 一次只处理 480 样本，生产块长下只有前 30ms 被降噪——'关'是能说清的状态，'意外只覆盖 30%'不是。构造参数 enabledOverride 可绕过 tuning（测试用它显式开启；不显式开启的话透明度用例会因为没启动而假绿）。参数见 tuning.json 的 voice.ns。",
+      "docRef": "docs/decisions/0015-voice-frontend.md"
+    },
+    {
+      "name": "SpeechPolishOptions",
+      "file": "src/SideDesk/Services/Voice/SpeechTextPolisher.cs",
+      "summary": "整理文字的词表与开关（ADR-0014）：Interjections（句首单字语气词）/ FillerPhrases（多字水词，仅在整分句即它或连续重复时删）/ RepeatCollapseWords（叠字折叠白名单）三层职责分离，另有标点规整开关。词表可由 tuning.json 的 voice.polish 段覆盖。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "SpeechTextPolisher",
+      "file": "src/SideDesk/Services/Voice/SpeechTextPolisher.cs",
+      "summary": "整理文字的规则层（ADR-0014，对标微信 PC「整理文字」）：纯函数去口头语与结巴重复、规整标点，永不联网，是 LLM 不可用时的兜底。三层词表职责分离——句首单字语气词逐个剥（只收「不可能是词首」的字，故不含「额」）、多字水词仅在整分句即它或连续重复时删（故不误伤「那个项目」）、叠字词按白名单折叠（故不误伤「谢谢」「刚刚」）。整句被剥空时回落原文，绝不返回空串。同文件内 SpeechPolishOptions 持词表并提供 FromTuning()（tuning.json 的 voice.polish 段，缺失或空数组都回落内置默认）。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
+    },
+    {
+      "name": "SpeechVad",
+      "file": "src/SideDesk/Services/Voice/SpeechVad.cs",
+      "summary": "语音活动检测（ADR-0015）：逐带噪声底 + 频谱信噪比判决，取代 VoiceSegmenter 写死的宽带能量阈值（AbsoluteFloor=250 在低电平麦克风上会落在语音电平内部，导致段边界切在词中间）。相对旧判据的真实改进是**逐带**——有色噪声（交流哼声、风扇低频）只抬高它所在频带的底，不会把语音一起淹掉。判据是'能量显著高于背景'而非'像不像人声'，因此稳态纯音会被正确判成背景。收敛是安全阀：只统计'判为非语音'的帧数，一开场就连续说话时永不收敛，分段器因此回落能量判据、行为与加 VAD 之前一致。挂起 4 帧避免词间停顿被切碎。参数见 tuning.json 的 voice.vad。",
+      "docRef": "docs/decisions/0015-voice-frontend.md"
+    },
+    {
       "name": "SquareHitTriangle",
       "file": "src/SideDesk/Services/DetailsBlock.cs",
       "summary": "折叠块（details）三角图标：自绘三角几何 + 整块方形布局盒参与命中测试的叶子 Shape。public 是撤销单元 XamlWriter 序列化 InlineUIContainer 的硬要求（#793）。",
@@ -1164,6 +1272,18 @@
       "name": "StatRow",
       "file": "src/SideDesk/Services/ScreenTimeHourlyService.cs",
       "summary": "单条统计行：period 为时间桶标识（小时 \"08:00\" / 日期 / 月份 / 年份）",
+      "docRef": ""
+    },
+    {
+      "name": "StickyDesktopService",
+      "file": "src/SideDesk/Services/StickyDesktopService.cs",
+      "summary": "便签钉选到桌面（#300）：把选中的便签以黄色便签悬浮窗（topmost、窄边框、可调尺寸、可直接编辑）常驻屏幕；管理开/关/幂等重建、几何（位置+尺寸）防抖落盘、取消钉选回调。几何解析走纯函数 ResolveGeometry 便于单测。",
+      "docRef": ""
+    },
+    {
+      "name": "StickyNoteService",
+      "file": "src/SideDesk/Services/StickyNoteService.cs",
+      "summary": "便签管理服务（#339 Models 去 ActiveRecord）：原 StickyNoteManager 静态门面改为实例服务，主存储 SQLite（local_global_note 表），首次访问时从旧 sticky-notes.json 一次性迁入。",
       "docRef": ""
     },
     {
@@ -1239,15 +1359,33 @@
       "docRef": ""
     },
     {
+      "name": "TextEditPlanner",
+      "file": "src/SideDesk/Services/Voice/TextEditPlan.cs",
+      "summary": "文本编辑计划器（ADR-0014）：给定「已注入文本」与「目标文本」，算出最小回退重打方案（最长公共前缀 + 尾部整体重打，不做编辑距离）——退格数因此可预测、可封顶。退格切点避开 UTF-16 代理对，防止删掉半个字符。返回 TooLarge 供调用方降级为松手粘贴。",
+      "docRef": ""
+    },
+    {
       "name": "ThemeManager",
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "JSON 自定义主题管理器。 扫描 resources/themes/*.json，把其中定义的颜色解析并覆盖到应用程序级资源字典， 从而在保留 XAML 主题底座（DarkTheme/LightTheme）的前提下实现\"一套 JSON =",
       "docRef": "docs/decisions/0007-theme-v2-style.md"
     },
     {
+      "name": "TitleLockRuleManager",
+      "file": "src/SideDesk/Services/TitleLockRuleManager.cs",
+      "summary": "标题锁定规则管理器（P3 #341 Windows/ 非 UI 类型迁出）：主存储 SQLite（local_app_state KV，原 title-lock-rules.json），提供规则增删查改与 FindMatch 匹配。纯数据 TitleLockRule/TitleMatchMode 见 Models/TitleLockRule.cs。",
+      "docRef": ""
+    },
+    {
       "name": "TodoCheckState",
       "file": "src/SideDesk/Services/TodoCheckBox.cs",
       "summary": "便签待办项勾选态（挂 InlineUIContainer.Tag）：回写据此产出 - [ ] / - [x]。public 是撤销单元 XamlWriter 序列化 Tag 的硬要求；状态保持 field 避免引用环进撤销快照（#793）。",
+      "docRef": ""
+    },
+    {
+      "name": "UiWarmup",
+      "file": "src/SideDesk/Services/UiWarmup.cs",
+      "summary": "场景预热（分级懒加载 Tier 1）：资源分三级——Tier 0 启动必须 / Tier 1 进场景即预热 / Tier 2 真用到才加载；本类承载 Tier 1，登记与触发分离、幂等、Background 优先级、失败只记日志。反例：语音模型 240MB 与 mermaid 8.4MB 永不预热",
       "docRef": ""
     },
     {
@@ -1275,70 +1413,10 @@
       "docRef": ""
     },
     {
-      "name": "WebDavDriveBackend",
-      "file": "src/SideDesk/Services/IDriveBackend.cs",
-      "summary": "WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需微屏登录）",
+      "name": "VoiceDecodeScheduler",
+      "file": "src/SideDesk/Services/Voice/VoiceDecodeScheduler.cs",
+      "summary": "语音解码调度器（ADR-0014）：把定稿解码与中间结果解码排到同一条串行链上——sherpa-onnx 共享识别器不支持并发 Decode，并发只会互相饿死。定稿永不丢弃、严格保序；中间结果同一时刻至多保留最新一个（价值随时间衰减）；新定稿到达时作废在途中间结果。",
       "docRef": ""
-    },
-    {
-      "name": "WebDavStorageService",
-      "file": "src/SideDesk/Services/WebDavStorageService.cs",
-      "summary": "WebDAV 存储服务：基于标准 WebDAV 协议（PROPFIND/PUT/GET/MKCOL/DELETE + Basic 认证）的直连封装。 目录层级为服务器真实目录；路径模型与 S3 后端一致：根 \"\"，文件夹以 / 结尾，文件为",
-      "docRef": ""
-    },
-    {
-      "name": "WebSocketServerService",
-      "file": "src/SideDesk/Services/WebSocketServerService.cs",
-      "summary": "",
-      "docRef": ""
-    },
-    {
-      "name": "EnvScanService",
-      "file": "src/SideDesk/Services/EnvScanService.cs",
-      "summary": "AI 环境体检服务（#61）：CLI 编码工具/运行时依赖探测（PATH 目录扫描纯函数 + 命中后并行 --version 限流取版；qoder/workbuddy/豆包/trae 另带 GUI 版安装探测：注册表卸载项关键词 + 已知安装路径）+ AI 相关硬件扫描（WMI CPU/GPU + GlobalMemoryStatusEx 内存 + nvidia-smi 精确显存）+ 纯文本报告生成器。UI 见 Views/EnvScanWindow（设置-开发者页入口）。",
-      "docRef": ""
-    },
-    {
-      "name": "WebShareService",
-      "file": "src/SideDesk/Services/WebShareService.cs",
-      "summary": "网页弹窗分享服务（#57）：分享渠道表（微信/企业微信/QQ/飞书/钉钉）+ 本机进程检测 + 分享动作规划（钉钉/飞书官方 scheme，其余剪贴板+唤起）+ 页内悬浮分享按钮的注入脚本生成。纯逻辑层，剪贴板/启动等副作用由 WebViewWindow 执行。",
-      "docRef": ""
-    },
-    {
-      "name": "WebView2Shared",
-      "file": "src/SideDesk/Services/WebView2Shared.cs",
-      "summary": "WebView2 共享环境：所有“默认” WebView2 控件统一使用 %LocalAppData%\\SideDesk\\WebView2.Shared 作为用户数据目录（缓存 / Cookie / localStorage / 网页登录态",
-      "docRef": ""
-    },
-    {
-      "name": "WindowUsageService",
-      "file": "src/SideDesk/Services/WindowUsageService.cs",
-      "summary": "窗口使用时长采集服务：按需启动 WindowLogger，后台每 5 秒轮询前台窗口并写入日志， 供 WindowUsageStats / WindowUsagePanel 统计与展示。仅在“使用时长分析”开启时运行。",
-      "docRef": ""
-    },
-    {
-      "name": "WsClientInfo",
-      "file": "src/SideDesk/Services/WebSocketServerService.cs",
-      "summary": "本地 WebSocket 服务端：程序启动时监听 127.0.0.1:19191， 供浏览器扩展 / 外部程序与 SideDesk 双向通信。 传输层为原始 TcpListener + 自实现 RFC 6455（WsProtocol/WsConnection），不走 http.sys（Wine 下可用，且无需 URL ACL）。",
-      "docRef": ""
-    },
-    {
-      "name": "WhisperVoiceRecognizer",
-      "file": "src/SideDesk/Services/Voice/WhisperVoiceRecognizer.cs",
-      "summary": "Whisper 本地离线识别引擎（Foundry Local，whisper-tiny 随包预置）：麦克风采集/远程流泵→能量分段→段级转写",
-      "docRef": "docs/decisions/0006-whisper-asr.md"
-    },
-    {
-      "name": "SenseVoiceRecognizer",
-      "file": "src/SideDesk/Services/Voice/SenseVoiceRecognizer.cs",
-      "summary": "SenseVoice-Small int8 本地识别引擎（sherpa-onnx，五家横评主力）：麦克风采集/远程流泵→能量分段→段级转写，ITN+标点原生",
-      "docRef": "docs/decisions/0006-whisper-asr.md"
-    },
-    {
-      "name": "SapiVoiceRecognizer",
-      "file": "src/SideDesk/Services/Voice/SapiVoiceRecognizer.cs",
-      "summary": "SAPI 兜底识别引擎（System.Speech，SAPI 5.3 遗留层）：零下载可用，新装缺语音组件时由工厂判定不可用",
-      "docRef": "docs/decisions/0006-whisper-asr.md"
     },
     {
       "name": "VoiceEngineFactory",
@@ -1347,15 +1425,21 @@
       "docRef": "docs/decisions/0006-whisper-asr.md"
     },
     {
-      "name": "VoiceSegmenter",
-      "file": "src/SideDesk/Services/Voice/VoiceSegmenter.cs",
-      "summary": "能量阈值语音分段器（纯逻辑）：16k/16bit/mono PCM→整段语音，供 Whisper 段级批量转写",
-      "docRef": "docs/decisions/0006-whisper-asr.md"
+      "name": "VoiceFormat",
+      "file": "src/SideDesk/Services/Voice/AudioFormatInfo.cs",
+      "summary": "规范音频格式的唯一引用点（ADR-0016）：16kHz / 单声道 / PCM16 小端。本类之前这条冻结协议只写在 IVoiceRecognizer.StartStream 的注释里，实际散落成十余处裸字面量（new WaveFormat(16000,16,1)、SpeechAudioFormatInfo(16000,…)、BitConverter.ToInt16 + /32768f、16000*2*FrameMs/1000）——注释挡不住复制粘贴，新代码一律引用本类。FrameMs/FrameBytes **刻意沿用 VoiceSegmenter 里的定义**而不搬过来：分段器承载六组护栏测试，Phase 1 的验收之一是它零行变更，反向定义会破坏那条证明。同文件的 AudioFormatInfo（record struct）是格式的运行期描述，用在所有格式边界上；**不要登记它**——check-registry 的服务正则只收 class，登记 record struct 会触发孤儿检测。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
     },
     {
-      "name": "VoiceDecodeScheduler",
-      "file": "src/SideDesk/Services/Voice/VoiceDecodeScheduler.cs",
-      "summary": "语音解码调度器（ADR-0014）：把定稿解码与中间结果解码排到同一条串行链上——sherpa-onnx 共享识别器不支持并发 Decode，并发只会互相饿死。定稿永不丢弃、严格保序；中间结果同一时刻至多保留最新一个（价值随时间衰减）；新定稿到达时作废在途中间结果。",
+      "name": "VoiceFrontEnd",
+      "file": "src/SideDesk/Services/Voice/VoiceFrontEnd.cs",
+      "summary": "语音前端管线（ADR-0016）：采集 + 留档 + 降噪 + 增益 + 分段的**唯一**实现。本类之前，SenseVoice 与 Whisper 两个识别器各自手抄了同一套接线（WaveInEvent 初始化块、回调三连处理、流泵、StopMic、失败路径），Reset 序列抄了 4 遍且顺序不一致，且四份拷贝里只有一份带会话留档——于是 SIDESK_VOICE_CAPTURE_DIR 在 Whisper 档下静默失效。链序逐字对齐原实现：先留档**原始**音频（语料要麦克风原样）→ 降噪（用上一帧 VAD 判决，一帧闭环）→ 增益 → 分段。两个不变量：Reset() 是整库唯一的 VoiceSegmenter.Reset() 调用点且显式再调一次 VAD Reset（冗余但有意，见 ADR-0016 不变量 1）；StopCapturing() 的顺序不可换（停源 → 等泵排空 → 冲刷，否则丢尾部音频）。Dispose 不冲刷——释放路径触发 SegmentReady 是行为变化。",
+      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
+    },
+    {
+      "name": "VoiceInjectionSession",
+      "file": "src/SideDesk/Services/Voice/VoiceInjectionSession.cs",
+      "summary": "模式 a 注入会话（ADR-0014）：把流式快照边说边打进目标应用输入框，像微信那样。只用一个「已注入文本」字符串账本，按 TextEditPlanner 算退格与重打，因此不需要知道目标应用里光标的绝对位置。三种结局：正常完成／降级（单向，改为松手粘贴剩余部分）／挂起（目标不在前台或有输入法组合态时不动账本、下帧再试）。任务前缀必须在第一次落字之前判掉。同文件内的 VoiceTargetWindow 为窗口守卫（internal）。",
       "docRef": ""
     },
     {
@@ -1365,22 +1449,16 @@
       "docRef": ""
     },
     {
-      "name": "VoiceStabilizer",
-      "file": "src/SideDesk/Services/Voice/VoiceStabilizer.cs",
-      "summary": "语音文本水位线状态机（ADR-0014）：把「临时块 / 整段权威 / 窗口部分结果」三路归并成单调演进的 VoiceTranscript 快照。段内临时块做尾-首去重叠后追加；段结束时用整段权威结果整体替换（抹平切分误差）；窗口部分结果整体替换未定稿尾部并丢弃陈旧 revision。CommittedLength 之前的文本不再变动，供注入与落库安全消费。",
-      "docRef": ""
+      "name": "VoicePolishLlmClient",
+      "file": "src/SideDesk/Services/Voice/VoicePolishLlmClient.cs",
+      "summary": "整理文字的 LLM 增强层（ADR-0014）：把规则层结果交给已选中的对话模型按 resources/prompts/voice-polish.md 润色。复用 AIConfigService 的模型与密钥，不新增配置入口。任何失败（未配置密钥/网络错/超时/返回不合法）一律返回 null，调用方回落规则层——整理文字不能因为 AI 不可用而不可用。结果做长度、提示词回声、列表化三道守卫，挡住「模型复述提示词」与「模型顺手改写」这两种最伤用户的坏输出。",
+      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
     },
     {
-      "name": "TextEditPlanner",
-      "file": "src/SideDesk/Services/Voice/TextEditPlan.cs",
-      "summary": "文本编辑计划器（ADR-0014）：给定「已注入文本」与「目标文本」，算出最小回退重打方案（最长公共前缀 + 尾部整体重打，不做编辑距离）——退格数因此可预测、可封顶。退格切点避开 UTF-16 代理对，防止删掉半个字符。返回 TooLarge 供调用方降级为松手粘贴。",
-      "docRef": ""
-    },
-    {
-      "name": "VoiceInjectionSession",
-      "file": "src/SideDesk/Services/Voice/VoiceInjectionSession.cs",
-      "summary": "模式 a 注入会话（ADR-0014）：把流式快照边说边打进目标应用输入框，像微信那样。只用一个「已注入文本」字符串账本，按 TextEditPlanner 算退格与重打，因此不需要知道目标应用里光标的绝对位置。三种结局：正常完成／降级（单向，改为松手粘贴剩余部分）／挂起（目标不在前台或有输入法组合态时不动账本、下帧再试）。任务前缀必须在第一次落字之前判掉。同文件内的 VoiceTargetWindow 为窗口守卫（internal）。",
-      "docRef": ""
+      "name": "VoiceSegmenter",
+      "file": "src/SideDesk/Services/Voice/VoiceSegmenter.cs",
+      "summary": "能量阈值语音分段器（纯逻辑）：16k/16bit/mono PCM→整段语音，供 Whisper 段级批量转写",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
     },
     {
       "name": "VoiceSessionRecorder",
@@ -1389,99 +1467,21 @@
       "docRef": "docs/voice-ab-wechat.md"
     },
     {
-      "name": "MicGainNormalizer",
-      "file": "src/SideDesk/Services/Voice/MicGainNormalizer.cs",
-      "summary": "麦克风增益归一化（ADR-0014）：把过轻的输入抬到识别器与分段器都舒服的电平。产品控制不了用户麦克风电平，过轻的输入后果是双重的——分段器的固定绝对阈值(250)落在语音电平内部导致段边界切在词中间，且模型本身精度明显下降（实测同一段音频 +14dB 让 CER 从 18.5% 降到 6.2%）。三条硬约束：增益必须慢变（否则抹平能量对比、分段失效）、只放大不衰减（下限 1.0，电平正常的麦克风原样通过）、只在像语音的块上更新电平估计（否则底噪被一起放大）。施加增益后硬限幅，宁可削顶也不回绕。参数见 tuning.json 的 voice.gain。",
-      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
-    },
-    {
-      "name": "SpeechVad",
-      "file": "src/SideDesk/Services/Voice/SpeechVad.cs",
-      "summary": "语音活动检测（ADR-0015）：逐带噪声底 + 频谱信噪比判决，取代 VoiceSegmenter 写死的宽带能量阈值（AbsoluteFloor=250 在低电平麦克风上会落在语音电平内部，导致段边界切在词中间）。相对旧判据的真实改进是**逐带**——有色噪声（交流哼声、风扇低频）只抬高它所在频带的底，不会把语音一起淹掉。判据是'能量显著高于背景'而非'像不像人声'，因此稳态纯音会被正确判成背景。收敛是安全阀：只统计'判为非语音'的帧数，一开场就连续说话时永不收敛，分段器因此回落能量判据、行为与加 VAD 之前一致。挂起 4 帧避免词间停顿被切碎。参数见 tuning.json 的 voice.vad。",
-      "docRef": "docs/decisions/0015-voice-frontend.md"
-    },
-    {
-      "name": "VoiceFrontEnd",
-      "file": "src/SideDesk/Services/Voice/VoiceFrontEnd.cs",
-      "summary": "语音前端管线（ADR-0016）：采集 + 留档 + 降噪 + 增益 + 分段的**唯一**实现。本类之前，SenseVoice 与 Whisper 两个识别器各自手抄了同一套接线（WaveInEvent 初始化块、回调三连处理、流泵、StopMic、失败路径），Reset 序列抄了 4 遍且顺序不一致，且四份拷贝里只有一份带会话留档——于是 SIDESK_VOICE_CAPTURE_DIR 在 Whisper 档下静默失效。链序逐字对齐原实现：先留档**原始**音频（语料要麦克风原样）→ 降噪（用上一帧 VAD 判决，一帧闭环）→ 增益 → 分段。两个不变量：Reset() 是整库唯一的 VoiceSegmenter.Reset() 调用点且显式再调一次 VAD Reset（冗余但有意，见 ADR-0016 不变量 1）；StopCapturing() 的顺序不可换（停源 → 等泵排空 → 冲刷，否则丢尾部音频）。Dispose 不冲刷——释放路径触发 SegmentReady 是行为变化。",
-      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
-    },
-    {
-      "name": "VoiceFormat",
-      "file": "src/SideDesk/Services/Voice/AudioFormatInfo.cs",
-      "summary": "规范音频格式的唯一引用点（ADR-0016）：16kHz / 单声道 / PCM16 小端。本类之前这条冻结协议只写在 IVoiceRecognizer.StartStream 的注释里，实际散落成十余处裸字面量（new WaveFormat(16000,16,1)、SpeechAudioFormatInfo(16000,…)、BitConverter.ToInt16 + /32768f、16000*2*FrameMs/1000）——注释挡不住复制粘贴，新代码一律引用本类。FrameMs/FrameBytes **刻意沿用 VoiceSegmenter 里的定义**而不搬过来：分段器承载六组护栏测试，Phase 1 的验收之一是它零行变更，反向定义会破坏那条证明。同文件的 AudioFormatInfo（record struct）是格式的运行期描述，用在所有格式边界上；**不要登记它**——check-registry 的服务正则只收 class，登记 record struct 会触发孤儿检测。",
-      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
-    },
-    {
-      "name": "PcmFormatConverter",
-      "file": "src/SideDesk/Services/Voice/PcmFormatConverter.cs",
-      "summary": "音频格式转换器（ADR-0016 的 L1）：把任意外部格式归一到规范格式（VoiceFormat.Canonical，16kHz/单声道/PCM16 小端）。本仓库此前**零重采样代码**——16k/16bit/mono 是**假设**不是转换，靠 WaveInEvent.WaveFormat 声明；这在 WinMM 下侥幸成立（直接向设备请求该格式），但换 WASAPI（端点给 48k/2ch/float32）或接在线 ASR（格式由服务定）时立刻撞墙。两条硬性质：**恒等必须逐字节相同**（输入已是规范格式时只做副本，不做解码-编码往返，否则「格式收口」变成行为变化）；**不支持的组合必须抛 NotSupportedException**（不猜、不「尽力而为」——那会表现为识别出乱码文本，比直接失败难查得多）。重采样用 NAudio 的 WdlResamplingSampleProvider（WDL 多相滤波），随现有 NAudio 2.4.0 传递引用进来，零新增依赖。降混是**等权平均**而非取一路（反相双声道归零，测试用这一点区分两种实现）。f32 只做转换边界的中间态，规范格式坚持 int16：六组护栏测试全建立在 int16 量级假设上，且音频回调线程零分配是硬要求。",
-      "docRef": "docs/decisions/0016-voice-audio-source-seam.md"
-    },
-    {
-      "name": "SpeechNoiseSuppressor",
-      "file": "src/SideDesk/Services/Voice/SpeechNoiseSuppressor.cs",
-      "summary": "谱减降噪（ADR-0015）：逐频带维纳式增益，最保守的一环——削过头会让人声失真并产生音乐噪声，反而拉高 CER，所以默认衰减封顶 -12dB 且只放大不放大任何东西（增益恒 ≤1）。**透明性是有测试保证的硬要求**：噪声底为 0（未学到）或全带高信噪比时增益恒为 1，此时逐样本精确还原输入——干净环境下必须完全不存在。逐带信噪比做时域平滑（snrSmooth）以抑制音乐噪声，同时因信噪比本身很大而不牺牲语音起音。噪声估计只在非语音帧上更新，判决取自 SpeechVad 的上一帧结果（降噪在 VAD 上游，一帧闭环）。**产品默认关**（ADR-0015 §处置）：收益无证据（干净录音上 A/B 中性），且 SpectralBands 一次只处理 480 样本，生产块长下只有前 30ms 被降噪——'关'是能说清的状态，'意外只覆盖 30%'不是。构造参数 enabledOverride 可绕过 tuning（测试用它显式开启；不显式开启的话透明度用例会因为没启动而假绿）。参数见 tuning.json 的 voice.ns。",
-      "docRef": "docs/decisions/0015-voice-frontend.md"
-    },
-    {
-      "name": "SpeechTextPolisher",
-      "file": "src/SideDesk/Services/Voice/SpeechTextPolisher.cs",
-      "summary": "整理文字的规则层（ADR-0014，对标微信 PC「整理文字」）：纯函数去口头语与结巴重复、规整标点，永不联网，是 LLM 不可用时的兜底。三层词表职责分离——句首单字语气词逐个剥（只收「不可能是词首」的字，故不含「额」）、多字水词仅在整分句即它或连续重复时删（故不误伤「那个项目」）、叠字词按白名单折叠（故不误伤「谢谢」「刚刚」）。整句被剥空时回落原文，绝不返回空串。同文件内 SpeechPolishOptions 持词表并提供 FromTuning()（tuning.json 的 voice.polish 段，缺失或空数组都回落内置默认）。",
-      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
-    },
-    {
-      "name": "VoicePolishLlmClient",
-      "file": "src/SideDesk/Services/Voice/VoicePolishLlmClient.cs",
-      "summary": "整理文字的 LLM 增强层（ADR-0014）：把规则层结果交给已选中的对话模型按 resources/prompts/voice-polish.md 润色。复用 AIConfigService 的模型与密钥，不新增配置入口。任何失败（未配置密钥/网络错/超时/返回不合法）一律返回 null，调用方回落规则层——整理文字不能因为 AI 不可用而不可用。结果做长度、提示词回声、列表化三道守卫，挡住「模型复述提示词」与「模型顺手改写」这两种最伤用户的坏输出。",
-      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
-    },
-    {
-      "name": "SpeechPolishOptions",
-      "file": "src/SideDesk/Services/Voice/SpeechTextPolisher.cs",
-      "summary": "整理文字的词表与开关（ADR-0014）：Interjections（句首单字语气词）/ FillerPhrases（多字水词，仅在整分句即它或连续重复时删）/ RepeatCollapseWords（叠字折叠白名单）三层职责分离，另有标点规整开关。词表可由 tuning.json 的 voice.polish 段覆盖。",
-      "docRef": "docs/decisions/0014-voice-streaming-typing.md"
-    },
-    {
-      "name": "UiWarmup",
-      "file": "src/SideDesk/Services/UiWarmup.cs",
-      "summary": "场景预热（分级懒加载 Tier 1）：资源分三级——Tier 0 启动必须 / Tier 1 进场景即预热 / Tier 2 真用到才加载；本类承载 Tier 1，登记与触发分离、幂等、Background 优先级、失败只记日志。反例：语音模型 240MB 与 mermaid 8.4MB 永不预热",
+      "name": "VoiceStabilizer",
+      "file": "src/SideDesk/Services/Voice/VoiceStabilizer.cs",
+      "summary": "语音文本水位线状态机（ADR-0014）：把「临时块 / 整段权威 / 窗口部分结果」三路归并成单调演进的 VoiceTranscript 快照。段内临时块做尾-首去重叠后追加；段结束时用整段权威结果整体替换（抹平切分误差）；窗口部分结果整体替换未定稿尾部并丢弃陈旧 revision。CommittedLength 之前的文本不再变动，供注入与落库安全消费。",
       "docRef": ""
     },
     {
-      "name": "OnboardingService",
-      "file": "src/SideDesk/Services/OnboardingService.cs",
-      "summary": "首次使用引导多步通知编排：欢迎页/侧栏玩法/装点什么/调成你的样子（issue #40）",
-      "docRef": "docs/workflow.md"
+      "name": "WasmModuleHost",
+      "file": "src/SideDesk/Services/Modules/WasmModuleHost.cs",
+      "summary": "不可信模块的 WASM 沙箱宿主（#286 / ADR-0026，ADR-0018 §未决里「另立项」的那层）：单一对称 ABI（一个导入 sideDesk.request + 三个导出），资源全硬上限，抢占走 epoch（Wasmtime 48 的 Store 无燃料 API）；能力请求一律路由进 ModuleApiBus——与 Sidecar 层同一套三时刻判据，沙箱层不实现也不另设白名单。",
+      "docRef": "docs/decisions/0026-wasm-sandbox-layer.md"
     },
     {
-      "name": "QuickGroupService",
-      "file": "src/SideDesk/Services/QuickGroupService.cs",
-      "summary": "快捷分组管理服务（#335 Models 去 ActiveRecord）：原 QuickGroupManager 静态门面改为实例服务，操作代理到 WindowConfigManager 内的快捷面板（Type=QuickGroup）。WindowConfigManager 为可变引用，经 Init 注入。",
-      "docRef": ""
-    },
-    {
-      "name": "BrowserProfileService",
-      "file": "src/SideDesk/Services/BrowserProfileService.cs",
-      "summary": "浏览器 Profile 管理服务（#335 Models 去 ActiveRecord）：原 BrowserProfileManager 静态门面改为实例服务，读写 browser_profiles.json，管理浏览器可执行文件与 Profile 条目。",
-      "docRef": ""
-    },
-    {
-      "name": "CloudSpaceService",
-      "file": "src/SideDesk/Services/CloudSpaceService.cs",
-      "summary": "云空间管理服务（#339 Models 去 ActiveRecord）：原 CloudSpaceManager 静态门面改为实例服务，主存储 SQLite（local_app_state KV，原 cloud-spaces.json），首次运行自动填充内置预设。",
-      "docRef": ""
-    },
-    {
-      "name": "StickyNoteService",
-      "file": "src/SideDesk/Services/StickyNoteService.cs",
-      "summary": "便签管理服务（#339 Models 去 ActiveRecord）：原 StickyNoteManager 静态门面改为实例服务，主存储 SQLite（local_global_note 表），首次访问时从旧 sticky-notes.json 一次性迁入。",
-      "docRef": ""
-    },
-    {
-      "name": "S3SourceService",
-      "file": "src/SideDesk/Services/S3SourceService.cs",
-      "summary": "S3 存储源管理服务（#339 Models 去 ActiveRecord）：原 S3SourceManager 静态门面改为实例服务，主存储 SQLite（local_app_state KV），密钥字段 DPAPI 加密落库；Encrypt/Decrypt 纯函数保持 static。",
+      "name": "WebDavDriveBackend",
+      "file": "src/SideDesk/Services/IDriveBackend.cs",
+      "summary": "WebDAV 存储源后端：客户端直连标准 WebDAV 服务器（无需微屏登录）",
       "docRef": ""
     },
     {
@@ -1491,22 +1491,34 @@
       "docRef": ""
     },
     {
-      "name": "AIConfigService",
-      "file": "src/SideDesk/Services/AIConfigService.cs",
-      "summary": "AI 配置管理服务（#339 Models 去 ActiveRecord）：原 AIConfigManager 静态门面改为实例服务，管理对话模型选中态、API Key、自定义模型目录；主存储 SQLite（local_app_state KV）回退 aiconfig.json；BuildChatCompletionsUrl 纯函数保持 static；ApplyMarketModel 供模型市场一键应用（切厂商 + 写 CustomModelId 覆盖）。",
+      "name": "WebDavStorageService",
+      "file": "src/SideDesk/Services/WebDavStorageService.cs",
+      "summary": "WebDAV 存储服务：基于标准 WebDAV 协议（PROPFIND/PUT/GET/MKCOL/DELETE + Basic 认证）的直连封装。 目录层级为服务器真实目录；路径模型与 S3 后端一致：根 \"\"，文件夹以 / 结尾，文件为",
       "docRef": ""
     },
     {
-      "name": "ProgramCategoryManager",
-      "file": "src/SideDesk/Services/ProgramCategoryManager.cs",
-      "summary": "程序分类管理器（P3 #341 Windows/ 非 UI 类型迁出）：维护 进程名→类别 匹配规则，持久化到 program_categories.json；提供 GetDisplayName 按 i18n 显示分类名。纯数据 ProgramCategory 见 Models/ProgramCategory.cs。",
+      "name": "WebShareService",
+      "file": "src/SideDesk/Services/WebShareService.cs",
+      "summary": "网页弹窗分享服务（#57）：分享渠道表（微信/企业微信/QQ/飞书/钉钉）+ 本机进程检测 + 分享动作规划（钉钉/飞书官方 scheme，其余剪贴板+唤起）+ 页内悬浮分享按钮的注入脚本生成。纯逻辑层，剪贴板/启动等副作用由 WebViewWindow 执行。",
       "docRef": ""
     },
     {
-      "name": "TitleLockRuleManager",
-      "file": "src/SideDesk/Services/TitleLockRuleManager.cs",
-      "summary": "标题锁定规则管理器（P3 #341 Windows/ 非 UI 类型迁出）：主存储 SQLite（local_app_state KV，原 title-lock-rules.json），提供规则增删查改与 FindMatch 匹配。纯数据 TitleLockRule/TitleMatchMode 见 Models/TitleLockRule.cs。",
+      "name": "WebSocketServerService",
+      "file": "src/SideDesk/Services/WebSocketServerService.cs",
+      "summary": "",
       "docRef": ""
+    },
+    {
+      "name": "WebView2Shared",
+      "file": "src/SideDesk/Services/WebView2Shared.cs",
+      "summary": "WebView2 共享环境：所有“默认” WebView2 控件统一使用 %LocalAppData%\\SideDesk\\WebView2.Shared 作为用户数据目录（缓存 / Cookie / localStorage / 网页登录态",
+      "docRef": ""
+    },
+    {
+      "name": "WhisperVoiceRecognizer",
+      "file": "src/SideDesk/Services/Voice/WhisperVoiceRecognizer.cs",
+      "summary": "Whisper 本地离线识别引擎（Foundry Local，whisper-tiny 随包预置）：麦克风采集/远程流泵→能量分段→段级转写",
+      "docRef": "docs/decisions/0006-whisper-asr.md"
     },
     {
       "name": "WindowFinder",
@@ -1521,28 +1533,22 @@
       "docRef": ""
     },
     {
+      "name": "WindowUsageService",
+      "file": "src/SideDesk/Services/WindowUsageService.cs",
+      "summary": "窗口使用时长采集服务：按需启动 WindowLogger，后台每 5 秒轮询前台窗口并写入日志， 供 WindowUsageStats / WindowUsagePanel 统计与展示。仅在“使用时长分析”开启时运行。",
+      "docRef": ""
+    },
+    {
       "name": "WindowUsageStats",
       "file": "src/SideDesk/Services/WindowUsageStats.cs",
       "summary": "窗口使用时长统计（P3 #341 Windows/ 非 UI 类型迁出）：解析 WindowLogger 日志，计算各程序使用时长/子项/活跃分钟；纯数据 WindowRecord/AppUsageItem/AppUsageSubItem 见 Models/WindowUsageData.cs。",
       "docRef": ""
     },
     {
-      "name": "OwnershipContext",
-      "file": "src/SideDesk/Services/MyDataSeam.cs",
-      "summary": "数据归属上下文（P3 #341 Seam 迁出）：团队名表与卡片创作者表，供我的数据页各详情行显示归属信息；随 IMyDataSeam 从 ViewModels/ 迁入 Services/。",
+      "name": "WsClientInfo",
+      "file": "src/SideDesk/Services/WebSocketServerService.cs",
+      "summary": "本地 WebSocket 服务端：程序启动时监听 127.0.0.1:19191， 供浏览器扩展 / 外部程序与 SideDesk 双向通信。 传输层为原始 TcpListener + 自实现 RFC 6455（WsProtocol/WsConnection），不走 http.sys（Wine 下可用，且无需 URL ACL）。",
       "docRef": ""
-    },
-    {
-      "name": "InputProbe",
-      "file": "src/SideDesk/Services/InputProbe.cs",
-      "summary": "输入/菜单事件探针（观测性基建，#693）：把「一次点击从进进程到触发业务」的三层链路落进日志——窗口消息（WM_LBUTTONDOWN/UP/MOUSEACTIVATE 是否抵达弹出层）、WPF 输入（MenuItem 的 PreviewMouseDown/Up）、业务触发（MenuItem.Click / ButtonBase.Click）。走全局类处理器零侵入菜单构建代码；默认关闭，经 SIDEDESK_INPUT_PROBE=1 或 test-mode 打开（开启时放开 RuntimeLog.MinLevel 到 Debug）。日志分类为字面量 \"InputProbe\"，与 E2E 的 ReadAppLog 断言同一条通道。",
-      "docRef": "docs/workflow.md"
-    },
-    {
-      "name": "ModuleBackgroundStarter",
-      "file": "src/SideDesk/Services/Modules/ModuleBackgroundStarter.cs",
-      "summary": "后台模块启动器（#708，mounts 含 background 的消费点）：宿主启动后扫描已装模块，把声明了后台形态的模块启动即拉——后台模块没有渲染时机，不主动拉就只能等被调用；fire-and-forget，单个失败只进日志不阻塞启动。",
-      "docRef": "docs/plugins.md"
     }
   ],
   "uiTypes": [

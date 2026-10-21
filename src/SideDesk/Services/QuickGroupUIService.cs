@@ -48,8 +48,8 @@ namespace SideDesk.Services
         private Border? _dragIndicator;
         private readonly HashSet<IntPtr> _quickItemHandles = new();
         private readonly List<Views.ItemButtonRef> _itemButtonRefs = new();
-        private DispatcherTimer? _foregroundWatcher;
-        private DispatcherTimer? _longTermWatcher;
+        private IServiceTimer? _foregroundWatcher;
+        private IServiceTimer? _longTermWatcher;
 
         /// <summary>
         /// 本服务实例绑定的分组 Id（1:1 面板绑定模式）。

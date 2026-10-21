@@ -329,8 +329,7 @@ FROM local_screen_time_hourly";
         {
             try
             {
-                var app = (SideDesk.App)System.Windows.Application.Current;
-                return app?.AppSettings?.AccountToken ?? "";
+                return ServiceSeam.Settings.AccountToken ?? "";
             }
             catch { return ""; }
         }

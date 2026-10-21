@@ -140,8 +140,8 @@ public partial class QuickGroupUIService
                 return;
             }
             LogDebug("watcher: (re)started");
-            _foregroundWatcher = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
-            _foregroundWatcher.Tick += (s, e) => RefreshActiveHighlight();
+            _foregroundWatcher = ServiceSeam.TimerFactory(
+                TimeSpan.FromMilliseconds(700), RefreshActiveHighlight);
             _foregroundWatcher.Start();
             RefreshActiveHighlight();
         }
@@ -149,8 +149,8 @@ public partial class QuickGroupUIService
         private void EnsureLongTermWatcher()
         {
             if (_longTermWatcher != null) return;
-            _longTermWatcher = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-            _longTermWatcher.Tick += (s, e) => ScanLongTermWindows();
+            _longTermWatcher = ServiceSeam.TimerFactory(
+                TimeSpan.FromSeconds(3), ScanLongTermWindows);
             _longTermWatcher.Start();
             try { ScanLongTermWindows(); } catch { }
         }

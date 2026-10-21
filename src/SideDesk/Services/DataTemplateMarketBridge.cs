@@ -91,7 +91,7 @@ public static class DataTemplateMarketBridge
                 Framework.RuntimeLog.Debug("[DataTemplateMarket] failed to fetch template details or it has been removed");
                 return;
             }
-            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            ServiceSeam.UiPost(() =>
             {
                 try
                 {
@@ -102,7 +102,7 @@ public static class DataTemplateMarketBridge
                 {
                     Framework.RuntimeLog.Debug($"[DataTemplateMarket] failed to open config dialog: {ex.Message}");
                 }
-            }));
+            });
         });
         return (200, "{\"ok\":true}");
     }
@@ -136,7 +136,7 @@ public static class DataTemplateMarketBridge
         manager.SaveUserTemplate(tpl);
 
         // 落地 UI：当前活跃的侧边栏面板新增数据卡片
-        System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+        ServiceSeam.UiPost(() =>
         {
             try
             {
@@ -147,7 +147,7 @@ public static class DataTemplateMarketBridge
             {
                 Framework.RuntimeLog.Debug($"[DataTemplateMarket] failed to add module: {ex.Message}");
             }
-        }));
+        });
         return (200, "{\"ok\":true}");
     }
 

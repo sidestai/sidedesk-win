@@ -339,8 +339,7 @@ namespace SideDesk.Services
             string token;
             try
             {
-                var app = (App?)System.Windows.Application.Current;
-                token = app?.AppSettings?.AccountToken ?? "";
+                token = ServiceSeam.Settings.AccountToken ?? "";
             }
             catch (Exception ex)
             {

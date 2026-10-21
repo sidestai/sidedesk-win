@@ -7,8 +7,6 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Threading;
 using Newtonsoft.Json.Linq;
 using SideDesk.Models;
 using NJson = Newtonsoft.Json;
@@ -81,7 +79,7 @@ namespace SideDesk.Services
         private bool _pushingRows;
 
         /// <summary>即时行推送防抖定时器（2秒内的多次编辑合并为一次推送）</summary>
-        private DispatcherTimer? _rowPushDebounceTimer;
+        private IServiceTimer? _rowPushDebounceTimer;
 
         /// <summary>同步状态变化通知（状态, 说明文本），供 UI 显示</summary>
         public event Action<CloudSyncState, string>? StatusChanged;
@@ -139,8 +137,8 @@ namespace SideDesk.Services
         {
             if (_reconciling) return false;
 
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
+            if (!ServiceSeam.TryGetWindowConfigs("CloudSync.Reconcile", out var configs)) return false;
             if (string.IsNullOrEmpty(settings.AccountToken))
             {
                 StatusChanged?.Invoke(CloudSyncState.NotLoggedIn, Framework.Lang.T("cloudDrive.cannotSyncNotLogged"));
@@ -148,7 +146,7 @@ namespace SideDesk.Services
             }
 
             // 内存结构不属于当前账号作用域（或仍为未归属的 local）：上传即等于让服务端清空该账号全部窗口 —— 整次对账作废
-            if (MustRejectStructureUpload(app.WindowConfigs, settings))
+            if (MustRejectStructureUpload(configs, settings))
             {
                 Framework.RuntimeLog.Debug("[CloudSync] reconcile skipped: structure upload unsafe (scope stale or still 'local' while authenticated)");
                 return false;
@@ -161,14 +159,14 @@ namespace SideDesk.Services
                 // 1) 推送本地未同步的结构与行级离线变更（先推后拉，避免全量拉取覆盖本地新数据）
                 if (pushLocal)
                 {
-                    await UploadStructureAsync(settings, app.WindowConfigs).ConfigureAwait(false);
-                    await PushAllRowsAsync(app.WindowConfigs, settings).ConfigureAwait(false);
+                    await UploadStructureAsync(settings, configs).ConfigureAwait(false);
+                    await PushAllRowsAsync(configs, settings).ConfigureAwait(false);
                 }
 
                 // 2) 拉取全量结构并合并，新建的模块需要全量拉取行数据（增量 since 拉不到旧行）
                 var newPanels = new List<PanelItem>();
                 var pulledItemServerIds = new HashSet<string>();
-                bool structureChanged = await PullAndMergeStructureAsync(app.WindowConfigs, settings, newPanels, pulledItemServerIds).ConfigureAwait(false);
+                bool structureChanged = await PullAndMergeStructureAsync(configs, settings, newPanels, pulledItemServerIds).ConfigureAwait(false);
                 foreach (var np in newPanels)
                 {
                     if (RowChangeTracker.IsRowSyncable(np.Type) && !string.IsNullOrEmpty(np.ServerId))
@@ -177,11 +175,11 @@ namespace SideDesk.Services
 
                 // 2.5) 清理已失效的共享组件（弥补离线时错过 WS 取消通知的场景）
                 if (pushLocal)
-                    structureChanged |= await CleanupRevokedSharesAsync(app.WindowConfigs, settings, pulledItemServerIds).ConfigureAwait(false);
+                    structureChanged |= await CleanupRevokedSharesAsync(configs, settings, pulledItemServerIds).ConfigureAwait(false);
 
                 // 3) 拉取行级数据 + 团队模块数据
-                await PullAllRowsAsync(app.WindowConfigs, settings).ConfigureAwait(false);
-                await PullTeamItemsAsync(app.WindowConfigs).ConfigureAwait(false);
+                await PullAllRowsAsync(configs, settings).ConfigureAwait(false);
+                await PullTeamItemsAsync(configs).ConfigureAwait(false);
 
                 settings.LastCloudSyncTime = DateTime.Now;
                 settings.Save();
@@ -192,13 +190,13 @@ namespace SideDesk.Services
                     // local dock 覆盖账号 dock，而「窗口已存在→回填模块」分支不碰 dock → 该 bar
                     // 无标签、不渲染，只能等重启 Load() 的 RepairDockMembership 才可见。
                     // 故结构变更后先自愈 dock 成员（尊重 ShowInTabs），再落盘与刷新，免重启立即可见。
-                    app.WindowConfigs.RepairDockMembership();
-                    System.Windows.Application.Current?.Dispatcher?.Invoke(() => app.WindowConfigs.Save());
-                    app.RefreshAllMainWindows();
+                    configs.RepairDockMembership();
+                    ServiceSeam.UiInvoke(() => configs.Save());
+                    ServiceSeam.RefreshAllWindows();
                     // 结构变更可能增删数据看板项：重新登记轮询（否则新项要等重启才进入轮询/任务清单）
-                    Composition.AppContainer.Resolve<DataPollingService>().SyncFromConfigs(app.WindowConfigs);
+                    Composition.AppContainer.Resolve<DataPollingService>().SyncFromConfigs(configs);
                     // 结构变更可能增删窗口，同步刷新所有窗口的顶部标签栏
-                    app.RefreshAllWindowTabs();
+                    ServiceSeam.RefreshAllWindowTabs();
                 }
 
                 StatusChanged?.Invoke(CloudSyncState.Success, Framework.Lang.TF("cloudDrive.synced", settings.LastCloudSyncTime));
@@ -221,8 +219,8 @@ namespace SideDesk.Services
         {
             if (_syncing) return false;
 
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
+            if (!ServiceSeam.TryGetWindowConfigs("CloudSync.SyncNow", out var configs)) return false;
 
             if (string.IsNullOrEmpty(settings.AccountToken))
             {
@@ -231,7 +229,7 @@ namespace SideDesk.Services
             }
 
             // 同 ReconcileAsync：严禁把旧作用域或仍未归属的 local 结构当作该账号的全量上报
-            if (MustRejectStructureUpload(app.WindowConfigs, settings))
+            if (MustRejectStructureUpload(configs, settings))
             {
                 Framework.RuntimeLog.Debug("[CloudSync] sync skipped: structure upload unsafe (scope stale or still 'local' while authenticated)");
                 return false;
@@ -241,7 +239,7 @@ namespace SideDesk.Services
             StatusChanged?.Invoke(CloudSyncState.Syncing, Framework.Lang.T("cloudDrive.syncing"));
             try
             {
-                if (!await UploadStructureAsync(settings, app.WindowConfigs).ConfigureAwait(false))
+                if (!await UploadStructureAsync(settings, configs).ConfigureAwait(false))
                 {
                     StatusChanged?.Invoke(CloudSyncState.Failed, Framework.Lang.T("cloudDrive.syncFailedUpload"));
                     return false;
@@ -251,8 +249,8 @@ namespace SideDesk.Services
                 settings.Save();
 
                 // 行级数据同步：推送本地变更行 + 拉取服务端最新行
-                await PushAllRowsAsync(app.WindowConfigs, settings).ConfigureAwait(false);
-                await PullAllRowsAsync(app.WindowConfigs, settings).ConfigureAwait(false);
+                await PushAllRowsAsync(configs, settings).ConfigureAwait(false);
+                await PullAllRowsAsync(configs, settings).ConfigureAwait(false);
 
                 StatusChanged?.Invoke(CloudSyncState.Success, Framework.Lang.TF("cloudDrive.synced", settings.LastCloudSyncTime));
                 return true;
@@ -286,8 +284,7 @@ namespace SideDesk.Services
                 // 仍指向已删实例（且其 Panels 已被清空），仅重绘永远停在旧对象上 → 免重启重绑定：
                 // 先自愈 dock 成员（确保并入后的目标 bar 在 dock 中），再重设 mgr + 重切活动窗口。
                 mgr.RepairDockMembership();
-                var appUi = System.Windows.Application.Current as App;
-                appUi?.ReloadAllWindowsUiFromCurrentConfigs();
+                ServiceSeam.ReloadWindowsUiFromConfigs();
             }
 
             // 显式删除墓碑：本地库中 deleted_at 非空且尚未确认上报的窗口/模块。
@@ -331,8 +328,7 @@ namespace SideDesk.Services
         /// </summary>
         public async Task<bool> DeleteOnServerAsync(string type, string serverId)
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             // 仅登录状态且开启了云同步，才将删除发送到服务器
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken) || string.IsNullOrEmpty(serverId)) return false;
 
@@ -369,8 +365,8 @@ namespace SideDesk.Services
         /// </summary>
         public async Task<bool> CreateBarOnServerAsync(WindowConfig win)
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
+            if (!ServiceSeam.TryGetWindowConfigs("CloudSync.CreateBar", out var configs)) return false;
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return false;
 
             try
@@ -395,7 +391,7 @@ namespace SideDesk.Services
                 if (!resp.IsSuccessStatusCode) return false;
 
                 // 响应格式与全量同步一致，复用映射回写逻辑
-                ApplyServerIdMappings(responseJson, settings, app.WindowConfigs);
+                ApplyServerIdMappings(responseJson, settings, configs);
                 return true;
             }
             catch (Exception ex)
@@ -415,8 +411,7 @@ namespace SideDesk.Services
         public async Task<bool?> UpdateItemOwnershipAsync(PanelItem item, WindowConfig? win = null)
         {
             LastOwnershipError = null;
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return null;
 
             // 窗口尚未同步：先把整个窗口（含模块）提交，corpId 随载荷一并落库
@@ -496,8 +491,7 @@ namespace SideDesk.Services
         /// </summary>
         public async Task PullTeamItemsAsync(WindowConfigManager mgr)
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             if (string.IsNullOrEmpty(settings.AccountToken)) return;
             // 仅当选中了某个团队时才拉取
             if (string.IsNullOrEmpty(settings.SelectedCorpId)) return;
@@ -540,7 +534,7 @@ namespace SideDesk.Services
 
                 if (changed)
                 {
-                    System.Windows.Application.Current?.Dispatcher?.Invoke(() => mgr.Save());
+                    ServiceSeam.UiInvoke(() => mgr.Save());
                     Framework.RuntimeLog.Debug("[CloudSync] team module data updated to latest server version");
                 }
             }

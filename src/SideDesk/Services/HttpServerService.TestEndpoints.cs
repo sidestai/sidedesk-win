@@ -123,7 +123,7 @@ public sealed partial class HttpServerService
         };
 
         // 通知渲染需在 UI 线程执行
-        System.Windows.Application.Current?.Dispatcher.Invoke(
+        ServiceSeam.UiInvoke(
             () => Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload));
 
         WriteJson(resp, 200, new JObject { ["ok"] = true }.ToString());

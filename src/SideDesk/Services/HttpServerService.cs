@@ -515,8 +515,7 @@ namespace SideDesk.Services
         {
             try
             {
-                var app = (SideDesk.App)System.Windows.Application.Current;
-                var token = app?.AppSettings?.AccountToken;
+                var token = ServiceSeam.Settings.AccountToken;
                 if (string.IsNullOrEmpty(token)) return (false, "未登录，未同步到服务器");
 
                 // 带 corpId 时需与本人所在团队的加密 ID 一致才提交服务端

@@ -68,8 +68,7 @@ namespace SideDesk.Services
 
         private static string GetToken()
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            return app.AppSettings.AccountToken ?? "";
+            return ServiceSeam.Settings.AccountToken ?? "";
         }
 
         private static HttpRequestMessage CreateRequest(HttpMethod method, string url, string? jsonBody = null)

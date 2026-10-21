@@ -35,16 +35,15 @@ namespace SideDesk.Services
 
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
+        /// <summary>设置（**组合根注入**）——服务层不掏 App 单例：那样不可测，也看不出依赖（#670）。</summary>
+        private readonly Settings _settings;
+
         /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）。</summary>
-        internal ApiKeyService() { }
+        internal ApiKeyService(Settings settings) => _settings = settings;
 
-        private static string GetToken()
-        {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            return app.AppSettings.AccountToken ?? "";
-        }
+        private string GetToken() => _settings.AccountToken ?? "";
 
-        private static HttpRequestMessage CreateRequest(HttpMethod method, string url)
+        private HttpRequestMessage CreateRequest(HttpMethod method, string url)
         {
             var req = new HttpRequestMessage(method, url);
             req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + GetToken());

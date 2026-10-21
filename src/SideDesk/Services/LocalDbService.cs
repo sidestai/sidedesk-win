@@ -72,8 +72,8 @@ public static partial class LocalDbService
     /// </summary>
     public static string CurrentScope()
     {
-        var settings = ((SideDesk.App)System.Windows.Application.Current)?.AppSettings;
-        if (!string.IsNullOrEmpty(settings?.AccountUserId)) return "u:" + settings.AccountUserId;
+        var settings = ServiceSeam.Settings;
+        if (!string.IsNullOrEmpty(settings.AccountUserId)) return "u:" + settings.AccountUserId;
         return "local";
     }
 

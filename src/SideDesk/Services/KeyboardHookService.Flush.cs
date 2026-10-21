@@ -24,7 +24,7 @@ namespace SideDesk.Services
         /// <summary>钩子回调内调用（**零 I/O**）：日志行入内存队列；隐私闸门关闭时连内存都不进。</summary>
         private void EnqueueLog(string line)
         {
-            if (((SideDesk.App)System.Windows.Application.Current)?.AppSettings?.KeyboardLogEnabled != true) return;
+            if (!ServiceSeam.Settings.KeyboardLogEnabled) return;
             _logQueue.Enqueue(line);
         }
 
@@ -43,7 +43,7 @@ namespace SideDesk.Services
             try
             {
                 if (!_logQueue.IsEmpty
-                    && ((SideDesk.App)System.Windows.Application.Current)?.AppSettings?.KeyboardLogEnabled == true)
+                    && ServiceSeam.Settings.KeyboardLogEnabled)
                 {
                     var sb = new System.Text.StringBuilder();
                     while (_logQueue.TryDequeue(out var line)) sb.AppendLine(line);

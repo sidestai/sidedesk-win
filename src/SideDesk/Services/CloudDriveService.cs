@@ -103,8 +103,7 @@ namespace SideDesk.Services
             {
                 try
                 {
-                    var app = (SideDesk.App)System.Windows.Application.Current;
-                    var selected = app?.AppSettings?.SelectedCorpId;
+                    var selected = ServiceSeam.Settings.SelectedCorpId;
                     return string.IsNullOrEmpty(selected) ? "123" : selected;
                 }
                 catch { return "123"; }
@@ -120,8 +119,7 @@ namespace SideDesk.Services
 
         private static string GetToken()
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            return app.AppSettings.AccountToken ?? "";
+            return ServiceSeam.Settings.AccountToken ?? "";
         }
 
         private static HttpRequestMessage CreateRequest(HttpMethod method, string url)

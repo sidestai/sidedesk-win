@@ -150,8 +150,7 @@ public sealed partial class CloudSyncService
         /// </summary>
         public async Task<int> RestoreSettingsAsync()
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
 
             if (string.IsNullOrEmpty(settings.AccountToken)) return -1;
 
@@ -419,8 +418,9 @@ public sealed partial class CloudSyncService
             // 键名沿用 windows.json，与恢复路径（写回后 ReimportJsonIfExists 导入 db）保持一致
             try
             {
-                if (Application.Current is App app && app.WindowConfigs != null)
-                    files["windows.json"] = NJson.JsonConvert.SerializeObject(app.WindowConfigs, NJson.Formatting.Indented);
+                var cfg = ServiceSeam.WindowConfigs();
+                if (cfg != null)
+                    files["windows.json"] = NJson.JsonConvert.SerializeObject(cfg, NJson.Formatting.Indented);
             }
             catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"serialize windows.json failed: {ex.Message}"); }
 
@@ -471,8 +471,7 @@ public sealed partial class CloudSyncService
         /// </summary>
         public async Task PushResourcePosAsync(string resourceType, List<string> serverIds, string? corpId = null)
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             if (string.IsNullOrEmpty(settings.AccountToken)) return;
             if (serverIds == null || serverIds.Count == 0) return;
 
@@ -510,8 +509,7 @@ public sealed partial class CloudSyncService
         {
             if (!string.IsNullOrEmpty(item.ServerId)) return item.ServerId;
 
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             if (string.IsNullOrEmpty(settings.AccountToken) || string.IsNullOrEmpty(barServerId)) return null;
 
             try
