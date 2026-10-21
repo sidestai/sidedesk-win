@@ -225,4 +225,44 @@ public sealed class ModuleUiChainTests : IDisposable
                         "无值动作的行为变了");
         });
     }
+
+    /// <summary>
+    /// #691 回归：声明帧从**帧泵线程**到达时，render 回调必须被调度回 UI 线程、卡片自动重绘。
+    ///
+    /// <para>此前的掩盖法：既有用例的 render 回调是空函数（`() => { }`），在哪个线程被调都看不出异样；
+    /// 本用例的回调做 DispatcherObject 亲和操作（把重建结果挂进 UI 线程拥有的容器）——
+    /// 若仍被在后台线程原地调用，VerifyAccess 抛出后被「不炸泵」吞掉，容器永远是空的 → 红。
+    /// 这正是真机「卡片永久停在等待声明」的最小复现。</para>
+    /// </summary>
+    [Fact]
+    public void 声明到达_渲染回调自动回UI线程_卡片无需人工重绘()
+    {
+        InstallFakeModule();
+        var item = Card();
+
+        Sta(() =>
+        {
+            var uiThreadId = Thread.CurrentThread.ManagedThreadId;
+            int? renderThreadId = null;
+            var host = new ContentControl();
+
+            void Render()
+            {
+                renderThreadId = Thread.CurrentThread.ManagedThreadId;
+                var built = ModuleUiCardBuilder.Build(item, Render);
+                host.Content = built.Content;   // DispatcherObject 亲和：跨线程到这行必抛
+            }
+
+            Render();   // 首次构建：声明未达 → 等待态
+
+            // 声明从边车帧泵线程到达后：回调应自动跑、把真声明渲染的卡挂上
+            // （Border = sideui/v1 的渲染根；TextBlock 提示态是显式降级的另一种形态）
+            Assert.True(PumpUntil(() => host.Content is Border, 30000),
+                "声明到达后卡片未自动重绘（render 回调没跑，或没经 UI 线程调度——#691 复发）");
+            Assert.Equal(uiThreadId, renderThreadId);
+
+            // 渲染出来的确实是声明内容（假模块状态包的 statusText），不是提示占位
+            Assert.Contains(Walk((DependencyObject)host.Content!).OfType<TextBlock>(), t => t.Text == "fake ready");
+        });
+    }
 }
