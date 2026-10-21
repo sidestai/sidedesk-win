@@ -1595,12 +1595,12 @@ namespace SideDesk.Controls
             // 绑定模式下标题栏是面板调序拖拽手柄，编辑模式时显示移动光标（与其他卡片标题栏一致）
             _quickGroupUIService.IsEditMode = _isEditMode;
 
-            // 分组删除时门面已移除对应面板，这里只需保存并重绘
-            _quickGroupUIService.OnGroupDeleted = (gid) =>
-            {
-                _configManager?.Save();
-                RenderPanels();
-            };
+            // 分组删除/增删项/改显示模式后统一保存并整面板重绘：服务内部容器与分组视图捕获的 contentPanel
+            // 可能因模态添加对话框打开期间的重绘（云同步广播/bar 切换/主题切换）而游离，走服务自身增量追加会
+            // 落空（#803：加了项不显示、重启才出现），故一律交回本面板从在树上的面板 + 已持久化数据重建。
+            Action saveAndRender = () => { _configManager?.Save(); RenderPanels(); };
+            _quickGroupUIService.OnGroupDeleted = (gid) => saveAndRender();
+            _quickGroupUIService.OnItemsChanged = () => saveAndRender();
 
             // 可调高包装内置到分组卡片内（标题栏固定、内容区限高滚动、手柄在卡片内底部、背景连贯），
             // 避免外层回退包装使手柄悬浮在卡片下方间隙中、固定高度时出现透明空隙；
