@@ -677,7 +677,7 @@
     {
       "name": "HttpServerService",
       "file": "src/SideDesk/Services/HttpServerService.cs",
-      "summary": "内置轻量 HTTP Server：基于 System.Net.HttpListener 实现，无需额外依赖。 监听 http://127.0.0.1:{port}/，提供基础状态查询与通知推送接口，供外部工具/脚本调用。 默认开启，端口可在",
+      "summary": "内置轻量 HTTP Server：基于回环原始套接字（LoopbackHttpListener）实现，无需额外依赖。 监听 http://127.0.0.1:{port}/，提供基础状态查询与通知推送接口，供外部工具/脚本调用。 默认开启，端口可在",
       "docRef": ""
     },
     {
@@ -911,7 +911,7 @@
     {
       "name": "CommandBusHttpService",
       "file": "src/SideDesk/Services/Commands/CommandBusHttpService.cs",
-      "summary": "命令总线 HTTP 端点（ADR-0031 P3，#399）：HttpListener 仅绑 127.0.0.1（与 HttpServerService 同款零依赖），端口 RuntimeConfig bus.port（env SIDESK_BUS_PORT > 文件 > 默认 19193）。路由 GET /commands、GET /commands/{name}、POST /commands/{name}/invoke（callerId=cli）。管理查询面，与 McpServerService（MCP 协议面）分立。",
+      "summary": "命令总线 HTTP 端点（ADR-0031 P3，#399）：回环原始套接字仅绑 127.0.0.1（与 HttpServerService 同款零依赖），端口 RuntimeConfig bus.port（env SIDESK_BUS_PORT > 文件 > 默认 19193）。路由 GET /commands、GET /commands/{name}、POST /commands/{name}/invoke（callerId=cli）。管理查询面，与 McpServerService（MCP 协议面）分立。",
       "docRef": "docs/decisions/0031-command-bus.md"
     },
     {

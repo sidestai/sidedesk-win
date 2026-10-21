@@ -233,7 +233,7 @@ namespace SideDesk.Services
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
 
             // 启动本地 HTTP 监听
-            var listener = new HttpListener();
+            var listener = new LoopbackHttpListener();
             listener.Prefixes.Add($"http://localhost:{CallbackPort}/");
             try
             {

@@ -143,8 +143,9 @@ public class FileAreaBoardNodeTests
             var largeStack = Assert.IsType<StackPanel>(large.Rows[0].Element);
             Assert.True(large.Rows[0].IsIconLayout);
             Assert.Equal(new Thickness(4), largeStack.Margin);
-            // 图标自 #252 起是矢量 Path（随主题填色），尺寸由 Width/Height 给定
-            var largeIcon = Assert.IsType<System.Windows.Shapes.Path>(
+            // 图标自 #787 起优先随包位图（System.Windows.Controls.Image），缺图才回退矢量 Path；
+            // 两种形态都必须按传入尺寸给 Width——这里断言的是尺寸契约，不是实现形态
+            var largeIcon = Assert.IsAssignableFrom<FrameworkElement>(
                 Assert.IsType<Grid>(largeStack.Children[0]).Children[0]);
             Assert.Equal(48d, largeIcon.Width);
             Assert.Equal(32d, large.Rows[0].Name.MaxHeight);
@@ -152,7 +153,7 @@ public class FileAreaBoardNodeTests
 
             var (_, small) = NodeOf(FileAreaBoardNode.Create(items, "SmallIcons", 2, editMode: false));
             var smallStack = Assert.IsType<StackPanel>(small.Rows[0].Element);
-            var smallIcon = Assert.IsType<System.Windows.Shapes.Path>(
+            var smallIcon = Assert.IsAssignableFrom<FrameworkElement>(
                 Assert.IsType<Grid>(smallStack.Children[0]).Children[0]);
             Assert.Equal(28d, smallIcon.Width);
             Assert.Equal(16d, small.Rows[0].Name.MaxHeight);
@@ -207,11 +208,18 @@ public class FileAreaBoardNodeTests
             Assert.Contains("百度网盘", (string)node.Rows[0].Name.ToolTip!);
             Assert.Contains("cid-1", (string)node.Rows[0].Name.ToolTip!);
 
-            // CloudIcon 的三档尺寸：基础图标用传入尺寸，云标记取 0.45 倍且不低于 8
-            var grid = FileAreaBoardNode.CloudIcon(Item("云目录", folder: true, cloud: true), 28);
-            var icon = Assert.IsType<System.Windows.Shapes.Path>(grid.Children[0]);
-            var mark = Assert.IsType<System.Windows.Shapes.Path>(grid.Children[1]);
-            Assert.Equal(28d, icon.Width);
+            // 云**目录**自 #787 起用自带云语义的 folder-cloud 位图，不再叠加云标记——
+            // 只有**云文件**才「类型图标 + 右下角云标记」。两条各自断言，防止语义回退成旧行为
+            var dirGrid = FileAreaBoardNode.CloudIcon(Item("云目录", folder: true, cloud: true), 28);
+            var dirIcon = Assert.IsAssignableFrom<FrameworkElement>(dirGrid.Children[0]);
+            Assert.Equal(28d, dirIcon.Width);
+            Assert.Single(dirGrid.Children);   // 目录不叠云标
+
+            // 云文件：基础图标 + 云标记，标记取 0.45 倍且不低于 8
+            var fileGrid = FileAreaBoardNode.CloudIcon(Item("云.txt", cloud: true), 28);
+            var fileIcon = Assert.IsAssignableFrom<FrameworkElement>(fileGrid.Children[0]);
+            var mark = Assert.IsType<System.Windows.Shapes.Path>(fileGrid.Children[1]);
+            Assert.Equal(28d, fileIcon.Width);
             Assert.Equal(Math.Max(8, 28 * 0.45), mark.Width, 3);
             Assert.Equal(HorizontalAlignment.Right, mark.HorizontalAlignment);
             Assert.Equal(VerticalAlignment.Bottom, mark.VerticalAlignment);

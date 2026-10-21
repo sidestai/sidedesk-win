@@ -14,9 +14,9 @@ using SideDesk.Models;
 namespace SideDesk.Services
 {
     /// <summary>
-    /// 内置轻量 HTTP Server：基于 System.Net.HttpListener 实现，无需额外依赖。
-    /// 监听 http://127.0.0.1:{port}/，提供基础状态查询与通知推送接口，供外部工具/脚本调用。
-    /// 默认开启，端口可在「设置 → 工具」中修改（默认 19195）。
+    /// 内置轻量 HTTP Server：基于回环原始套接字（<see cref="LoopbackHttpListener"/>，不依赖 http.sys——
+    /// 成因见其类注释与 #662）实现。监听 http://127.0.0.1:{port}/，提供基础状态查询与通知推送接口，
+    /// 供外部工具/脚本调用。默认开启，端口可在「设置 → 工具」中修改（默认 19195）。
     /// </summary>
     public sealed partial class HttpServerService
     {
@@ -27,7 +27,7 @@ namespace SideDesk.Services
         public const int DefaultPort = 19195;
         private const string Host = "127.0.0.1";
 
-        private HttpListener? _listener;
+        private LoopbackHttpListener? _listener;
         private CancellationTokenSource? _cts;
         private volatile bool _running;
 
@@ -49,7 +49,7 @@ namespace SideDesk.Services
 
             try
             {
-                _listener = new HttpListener();
+                _listener = new LoopbackHttpListener();
                 _listener.Prefixes.Add($"http://{Host}:{port}/");
                 _listener.Start();
                 _cts = new CancellationTokenSource();
@@ -86,7 +86,7 @@ namespace SideDesk.Services
         {
             while (!token.IsCancellationRequested && _listener != null && _listener.IsListening)
             {
-                HttpListenerContext context;
+                LoopbackHttpContext context;
                 try
                 {
                     context = await _listener.GetContextAsync().ConfigureAwait(false);
@@ -107,7 +107,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>处理单个 HTTP 请求</summary>
-        private async Task HandleRequestAsync(HttpListenerContext context)
+        private async Task HandleRequestAsync(LoopbackHttpContext context)
         {
             try
             {
@@ -180,7 +180,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>AI Chat 相关端点分发</summary>
-        private async Task HandleAiChatAsync(HttpListenerContext context, string method, string path)
+        private async Task HandleAiChatAsync(LoopbackHttpContext context, string method, string path)
         {
             var req = context.Request;
             var resp = context.Response;
@@ -288,7 +288,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>转发 chat/completions：模型地址与密钥均来自本机配置，网页侧拿不到明文密钥</summary>
-        private async Task ProxyCompletionsAsync(HttpListenerContext context)
+        private async Task ProxyCompletionsAsync(LoopbackHttpContext context)
         {
             var req = context.Request;
             var resp = context.Response;
@@ -362,7 +362,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>数据变量相关端点分发（外部程序查询/设置 SideDesk 变量值）</summary>
-        private async Task HandleVariableAsync(HttpListenerContext context, string method, string path)
+        private async Task HandleVariableAsync(LoopbackHttpContext context, string method, string path)
         {
             var req = context.Request;
             var resp = context.Response;
@@ -570,7 +570,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>读取请求体</summary>
-        private static async Task<string> ReadBodyAsync(HttpListenerRequest req)
+        private static async Task<string> ReadBodyAsync(LoopbackHttpRequest req)
         {
             using var reader = new StreamReader(req.InputStream, req.ContentEncoding ?? Encoding.UTF8);
             return await reader.ReadToEndAsync();
@@ -584,7 +584,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>添加 CORS 响应头（网页版页面跨域访问本机服务）</summary>
-        private static void AddCorsHeaders(HttpListenerResponse resp)
+        private static void AddCorsHeaders(LoopbackHttpResponse resp)
         {
             try
             {
@@ -596,7 +596,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>写出 JSON 响应</summary>
-        private static void WriteJson(HttpListenerResponse resp, int statusCode, string json)
+        private static void WriteJson(LoopbackHttpResponse resp, int statusCode, string json)
         {
             resp.StatusCode = statusCode;
             resp.ContentType = "application/json; charset=utf-8";

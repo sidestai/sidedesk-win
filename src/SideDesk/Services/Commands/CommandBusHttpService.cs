@@ -12,7 +12,7 @@ namespace SideDesk.Services.Commands;
 
 /// <summary>
 /// 命令总线 HTTP 端点（ADR-0031 P3，#399）：把 <see cref="CommandBus"/> 目录与调用暴露在
-/// 127.0.0.1（HttpListener，与 HttpServerService 同款零依赖），供 sd.exe CLI / 脚本 / 外部工具
+/// 127.0.0.1（回环原始套接字，与 HttpServerService 同款零依赖），供 sd.exe CLI / 脚本 / 外部工具
 /// 查询与调用——**管理查询面**，与 McpServerService（MCP 协议面，供 AI）分立。
 ///
 /// <para>路由：GET /commands（目录）、GET /commands/{name}（单条）、POST /commands/{name}/invoke
@@ -34,7 +34,7 @@ public sealed class CommandBusHttpService
     };
 
     private readonly CommandBus _bus;
-    private HttpListener? _listener;
+    private LoopbackHttpListener? _listener;
     private CancellationTokenSource? _cts;
     private volatile bool _running;
 
@@ -53,7 +53,7 @@ public sealed class CommandBusHttpService
         Stop();
         try
         {
-            _listener = new HttpListener();
+            _listener = new LoopbackHttpListener();
             _listener.Prefixes.Add($"http://{Host}:{port}/");
             _listener.Start();
             _cts = new CancellationTokenSource();
@@ -87,7 +87,7 @@ public sealed class CommandBusHttpService
         var listener = _listener!;
         while (!token.IsCancellationRequested)
         {
-            HttpListenerContext ctx;
+            LoopbackHttpContext ctx;
             try { ctx = await listener.GetContextAsync().ConfigureAwait(false); }
             catch (Exception) { break; } // 静默: Stop() 关闭监听触发的 GetContextAsync 异常，正常退出路径
 
@@ -95,7 +95,7 @@ public sealed class CommandBusHttpService
         }
     }
 
-    private async Task HandleAsync(HttpListenerContext ctx)
+    private async Task HandleAsync(LoopbackHttpContext ctx)
     {
         try
         {
@@ -143,7 +143,7 @@ public sealed class CommandBusHttpService
         }
     }
 
-    private async Task HandleInvokeAsync(HttpListenerContext ctx, string command)
+    private async Task HandleInvokeAsync(LoopbackHttpContext ctx, string command)
     {
         JsonElement? args;
         try
@@ -180,7 +180,7 @@ public sealed class CommandBusHttpService
         paramsSchema = d.ParamsSchema,
     }, JsonOpts);
 
-    private static async Task WriteJsonAsync(HttpListenerContext ctx, int status, string json)
+    private static async Task WriteJsonAsync(LoopbackHttpContext ctx, int status, string json)
     {
         ctx.Response.StatusCode = status;
         ctx.Response.ContentType = "application/json; charset=utf-8";

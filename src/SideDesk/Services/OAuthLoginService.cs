@@ -16,7 +16,7 @@ namespace SideDesk.Services
     /// 桌面客户端「系统浏览器登录」：OAuth2 授权码 + PKCE(S256) + Loopback 回环（RFC 8252）。
     /// 流程：
     ///   1) 生成 code_verifier / code_challenge(S256) / state；
-    ///   2) 起临时 <see cref="HttpListener"/> 监听 http://127.0.0.1:{随机端口}/callback；
+    ///   2) 起临时 <see cref="LoopbackHttpListener"/> 监听 http://127.0.0.1:{随机端口}/callback；
     ///   3) <see cref="Process.Start(string)"/>(UseShellExecute) 用系统默认浏览器打开后端授权入口
     ///      {ServerBaseUrl}/api/oauth/authorize?...（后端校验后 302 到前端授权页，用户登录/授权）；
     ///   4) 前端回跳 loopback /callback?code&amp;state → 校验 state → 返回「可关闭此页」HTML；
@@ -39,7 +39,7 @@ namespace SideDesk.Services
         /// </summary>
         public static async Task<string?> LoginAsync(CancellationToken cancellationToken = default)
         {
-            HttpListener? listener = null;
+            LoopbackHttpListener? listener = null;
             try
             {
                 // 1) PKCE + state
@@ -113,13 +113,13 @@ namespace SideDesk.Services
 
         // ══════════════════════ Loopback 监听 ══════════════════════
 
-        /// <summary>绑定一个 127.0.0.1 随机可用端口并启动 HttpListener；连续失败返回 null（触发降级）</summary>
-        private static HttpListener? StartLoopbackListener(out int port)
+        /// <summary>绑定一个 127.0.0.1 随机可用端口并启动回环监听器；连续失败返回 null（触发降级）</summary>
+        private static LoopbackHttpListener? StartLoopbackListener(out int port)
         {
             for (int attempt = 0; attempt < 5; attempt++)
             {
                 int p = FindFreeLoopbackPort();
-                var listener = new HttpListener();
+                var listener = new LoopbackHttpListener();
                 try
                 {
                     listener.Prefixes.Add($"http://127.0.0.1:{p}/");
@@ -183,7 +183,7 @@ namespace SideDesk.Services
         /// 等待浏览器回跳 /callback：校验 state（防 CSRF）后返回授权码 code，并回「可关闭此页」HTML。
         /// 非回调路径（如 /favicon.ico）404 后继续等待；state 不匹配 / 缺 code / error → 返回 null；超时由 token 取消触发。
         /// </summary>
-        private static async Task<string?> WaitForCallbackAsync(HttpListener listener, string expectedState, CancellationToken token)
+        private static async Task<string?> WaitForCallbackAsync(LoopbackHttpListener listener, string expectedState, CancellationToken token)
         {
             // GetContextAsync 无法直接取消：用一个「随 token 取消而完成」的信号任务与之竞速
             var cancelSignal = Task.Delay(Timeout.Infinite, token);
@@ -198,7 +198,7 @@ namespace SideDesk.Services
                     return null;
                 }
 
-                HttpListenerContext ctx;
+                LoopbackHttpContext ctx;
                 try { ctx = await getCtx.ConfigureAwait(false); }
                 catch (Exception ex)
                 {
@@ -421,7 +421,7 @@ namespace SideDesk.Services
         }
 
         /// <summary>写出 HTML 响应</summary>
-        private static void WriteHtml(HttpListenerResponse resp, int statusCode, string html)
+        private static void WriteHtml(LoopbackHttpResponse resp, int statusCode, string html)
         {
             try
             {

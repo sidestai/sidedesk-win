@@ -14,7 +14,7 @@ public sealed partial class HttpServerService
     /// 原先 500 只落 Debug（默认门槛 Info 不落盘）且响应体为空，瞬态异常现场无从回溯——
     /// 调用方已升 Error 落盘，这里补上可读的响应体。
     /// </summary>
-    private static void WriteErrorResponse(HttpListenerResponse response, Exception ex)
+    private static void WriteErrorResponse(LoopbackHttpResponse response, Exception ex)
     {
         try
         {
