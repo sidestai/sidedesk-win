@@ -168,10 +168,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "写 https.proxy 失败：$LASTEXITCODE" }
           }
           $effective = git config --global --get http.proxy
+          # get 在键不存在时返回非 0（实测此 runner 返回 1；unset 返回 5）——都是「直连」的正常态。
+          # 判据改为「读到了值才校验」，不再猜具体码。
+          if ($effective -and $LASTEXITCODE -ne 0) { throw "读取 http.proxy 失败：$LASTEXITCODE" }
           Write-Host "git 全局 http.proxy = $(if ($effective) { $effective } else { '(空，直连)' })"
-          # 结论丢弃: unset 在键不存在时返回 5，是正常态；本步的正确结论看下面的校验
+          # 本步结论以下面两条为准（上面每条命令已逐条判过，不靠 $LASTEXITCODE 兜底）
           if ($route -and $effective -ne $route) { throw "代理对齐失败：期望 $route，实际 $effective" }
           if (-not $route -and $effective) { throw "代理未清空：仍为 $effective" }
+          # 结论丢弃: 上面每条命令的 $LASTEXITCODE 已逐条判定并 throw，此处归零仅防遗留码（get 的 5）误判整步失败
+          exit 0
 
       - uses: actions/checkout@v7
         with:
