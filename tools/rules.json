@@ -214,6 +214,7 @@
       "humanReason": "判定对象是「会话有没有做归因」这个动作、以及「该 PR 上是否存在归因注释」，两者都不在代码仓库里，CI 无法机械判定；由 auto-fix 唤醒的会话执行，人肉 review 兜底。"
     },
     {
+
       "id": "issue-template-required",
       "title": "issue 模板必填小节：模板 frontmatter required 即判据，open/edit 校验正文，不合规打/撤 needs-template",
       "source": "docs/workflow.md issue 模板与标签规范 / #582",
@@ -228,6 +229,19 @@
       "enforcement": [
         "tools/check-ps1-encoding.ps1"
       ]
-    }
+    },
+    {
+
+      "id": "issue-template-guard",
+      "title": "issue 模板：必需小节齐 + 每节有实质内容，否则 needs-template 标签 + 留言 + 红灯；补齐复检自动撤",
+      "source": "AGENTS.md 红线 7 / docs/workflow.md issue 模板与标签规范",
+      "enforcement": ["tools/check-issue-template.ps1"]
+    },
+    {
+      "id": "issue-reply-checklist",
+      "title": "issue 回复前五项核对（模板实质内容 / 标签 / 重复性 / 单一职责 / 引文档读全节防漂移）+ 回复带证据链与入手路径",
+      "source": "docs/workflow.md issue 回复与核对规范 / #682",
+      "enforcement": [],
+      "humanReason": "判定对象是回复的语义质量（证据够不够、像不像重复、该不该拆），机器判不了语义；已机械化的部分各有兜底——①模板小节由 tools/check-issue-template.ps1 判，②标签由 issue-guard nits 提醒，③查重有 issue-dedup.yml 相似度提示，④⑤纯评审判断（同 check-cost [6] 对「单一职责」的边界声明）。由 AI 会话按清单自查 + 评审兜底。"    }
   ]
 }

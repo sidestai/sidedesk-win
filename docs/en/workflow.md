@@ -661,6 +661,46 @@ Mechanisms:
 - **Self-test in CI**: `tools/sync-labels.ps1 -SelfTest` (manifest invariants + 6 bad-manifest cases +
   comparison function + dependabot cross-check, offline) runs in verify.yml's gates job.
 
+## Issue reply & checklist conventions (reply-side checklist, #682, 2026-10-14)
+
+The intake side has the template guard (#582); the reply side had nothing: what to check and how to
+write when replying to or triaging an issue lived only in session habits. Handling #680/#681 hit four
+pitfalls — replies with conclusions but no evidence chain (hard for the requester to act on), quoting
+the docs after reading only half a section and mis-reporting an **already-documented interim state**
+as a fresh gap (a grep truncation skipped the ⚠️ "effective timing" note), skipping the duplication
+check (overlap with #657 went unmentioned), and skipping the label and single-responsibility checks.
+This section writes the checklist down. Same discipline as "GitHub usage conventions": **separate
+what is machine-judgeable from what is not** — never pretend a semantic judgement is enforced.
+
+### Five checks before replying (③④⑤ apply to filing issues too)
+
+| # | What to check | Source of criteria | Machine-judgeable? |
+|---|---|---|---|
+| ① | **Template & substance**: which sections are missing; does each have real content | `tools/check-issue-template.ps1` (offline `-BodyFile` judge-only; before the guard goes live, backfill with `-IssueNumber`, see the ⚠️ "effective timing" note above) | ✅ yes |
+| ② | **Labels**: exactly one type + one priority; if missing, **remind the requester to add** (priority is their call — repliers do not set it); `needs-template` is machine-owned, **humans must not touch it** | "Label system" / "Label usage conventions" above; issue-guard nits remind about missing priority | ✅ partial (type & `needs-template` are machine-handled; priority via reminder) |
+| ③ | **Duplication**: compare against open/closed issues, PRs, and ADRs; tabulate the nearest matches with an explicit **done / not-yet-done** boundary; when the same disease recurs, cite the earlier issue before filing a new one | `docs/issue-dedup.md` (vector-similarity hints) + manual search | ⚠️ semantics no — dedup only gives similarity; "duplicate vs. related" is a review judgement |
+| ④ | **Single responsibility**: one issue = one concern; when acceptance criteria or change surfaces differ, **split the issue or stage it** (the #657 batch 1/2/3 pattern) | "PR splitting guidance" below (one PR = one issue or a small batch of closely related ones) | ⚠️ no (same boundary check-cost [6] states for "single responsibility": granularity is a review judgement) |
+| ⑤ | **Quote the docs without drift**: before concluding from a rule, **read the whole section** (including ⚠️ notes / effective-timing / fallback notes) — a truncated grep is not a reading; when docs and reality disagree, follow "Fix methodology": first ask why no mechanism caught it, fix the mechanism, then fix the content | "Fix methodology" above | ⚠️ no |
+
+### How to write the reply (evidence-chain format)
+
+- **Conclusion first, evidence attached**: verbatim machine output (command + raw output block),
+  criteria-by-criteria mapping (which file, which section), clickable file links (full blob URLs —
+  a bare path for the reader to hunt down is no evidence);
+- **Give an action path**: what is missing, what to fill in, how to re-verify (copy-pasteable commands);
+- **When a mechanism is not firing, state the root cause and the fallback command**: never leave just
+  a conclusion or "contact the maintainer";
+- **List open questions separately**: ambiguous referents, dead attachments, internal tension in the
+  proposal ("upgrade / merge / keep the old way" mixed together) go in a distinct "to clarify" list,
+  not mixed into the check results.
+
+### Landing surface
+
+- `tools/rules.json` entry `issue-reply-checklist`: empty enforcement + humanReason (reply semantic
+  quality is not machine-judgeable; the mechanized parts are covered by `check-issue-template` /
+  issue-guard nits / `issue-dedup.yml` respectively); the same change also registers
+  `check-issue-template.ps1`, which was missing from the registry (visible via check-rules [4/5]).
+
 ## GitHub usage conventions (labels / milestones / reviews / merge methods, #606, 2026-10-10)
 
 Every judgement about an issue or a PR rides on some GitHub mechanism, yet these were only sparsely

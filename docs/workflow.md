@@ -192,7 +192,7 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/workflows/issue-dedup.yml` | `docs/issue-dedup.md`（issue 查重：事件层自动评论；#583） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
-| `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + GitHub 使用规范节） |
+| `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + issue 回复与核对规范节 + GitHub 使用规范节） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture/E2eScheduler 多会话调度）+ E2E 执行入口（`tools/e2e-service/` 服务 / `tools/invoke-e2e-service.ps1` 触发 / `tools/provision-e2e-service.ps1` 供给） | 本文档（测试环 + 「E2E 测试执行」节） |
@@ -709,6 +709,39 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
 - **自检进 CI**：`tools/sync-labels.ps1 -SelfTest`（清单不变量 + 6 个坏清单用例 + 比对函数 +
   dependabot 交叉校验，不联网）随 verify.yml 的 gates 作业执行。
 
+## issue 回复与核对规范（回复出口清单，#682，2026-10-14）
+
+入口有模板门禁（#582），出口此前没有：回复/处置 issue 时核什么、怎么写，只存在于会话约定里。
+#680/#681 处置实测踩了四个坑——回复只有结论没有证据链（提出者难入手）、引文档只读半截把**已登记
+的临时态**误报成新缺口（grep 截断漏掉 ⚠️「生效时机」段）、漏判重（与 #657 的重叠面没指出）、漏标签
+与单一职责核查——本节把清单成文。与「GitHub 使用规范」同一条纪律：**判得了 / 判不了分开写**，
+语义判断不假装被机器管住。
+
+### 回复前五项核对（缺一不发；建 issue 前同样适用 ③④⑤）
+
+| # | 核对什么 | 判据出处 | 判得了？ |
+|---|---|---|---|
+| ① | **模板与实质内容**：缺哪节、每节是否有实质内容 | `tools/check-issue-template.ps1`（离线 `-BodyFile` 只判不写；guard 未生效期用 `-IssueNumber` 手工补跑兜底，见上节 ⚠️「生效时机」段） | ✅ 机器判 |
+| ② | **标签**：类型 + 优先级各恰好一个，缺了**提醒提出者补**（优先级是需求侧判断，回复方不代打）；`needs-template` 机器专属，**人不要手动动它** | 本文档「标签体系」/「标签使用规范」；issue-guard 的 nits 会提醒缺优先级 | ✅ 部分（类型与 `needs-template` 机器管；优先级靠提醒） |
+| ③ | **重复性**：对照 open/已闭环 issue、PR、ADR 判重；近亲列对照表，写清「**已兑现 / 未做**」边界；同病复发引用前例再立新 issue | `docs/issue-dedup.md`（向量相似度提示）+ 人工搜索 | ⚠️ 判不了语义——dedup 只给相似度，「重复还是关联」是评审判断 |
+| ④ | **单一职责**：一个 issue 一件事；验收面/改动面不同的多件事建议**拆 issue 或分批立项**（#657 批 1/2/3 惯例） | 本文档「PR 拆分指引」（一个 PR = 一个 issue 或一小批紧密相关的 issue） | ⚠️ 判不了（同 check-cost [6] 对「单一职责」的边界声明：粒度是评审判断） |
+| ⑤ | **引文档防漂移**：引规范下结论前**读全节**（含 ⚠️ 注记 / 生效时机 / 兜底段）——grep 截断不算读过；发现文档与实况不符走「修复方法论」：先反查机制为什么没拦住，修机制再补内容 | 本文档「修复方法论」节 | ⚠️ 判不了 |
+
+### 回复怎么写（证据链格式）
+
+- **结论先行，证据跟上**：机器输出原文（命令 + 原样输出块）、逐条判据对照（哪个文件哪一节）、
+  可点击文件链接（blob 全链——只写路径让人自己找，等于没给）；
+- **给入手路径**：缺什么、补什么、补完怎么复检（命令可直接复制执行）；
+- **机制不生效时写根因与兜底命令**：不许只丢结论或「请联系维护者」；
+- **待澄清单列**：指代不明、配图失效、方案内在张力（「升级 / 合并 / 保留旧有」三种策略混写这类）
+  逐条列出请提出者定夺，不混进核查结论里。
+
+### 落地面
+
+- `tools/rules.json` 的 `issue-reply-checklist` 条目：enforcement 空 + humanReason（回复语义质量
+  机器判不了；已机械化的部分分别由 `check-issue-template` / issue-guard nits / `issue-dedup.yml`
+  兜底）；同批补登记 `check-issue-template.ps1`（此前漏登记，check-rules [4/5] 可见）。
+
 ## GitHub 使用规范（标签 / 里程碑 / 评审 / 合并方式，#606，2026-10-10）
 
 issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此前只有零散记录：标签是一张 4 行表、
@@ -896,7 +929,7 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 
 | 环 | 规范 | 落点 |
 |---|---|---|
-| issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：必需小节齐 + 有实质内容 + 模板自带验收标准，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建即归类**（当期批次或待排期池，见「里程碑使用规范」）+ **打一个类型标签 + 恰好一个优先级标签**（「标签使用规范」）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规） | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` || 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
+| issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：必需小节齐 + 有实质内容 + 模板自带验收标准，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建即归类**（当期批次或待排期池，见「里程碑使用规范」）+ **打一个类型标签 + 恰好一个优先级标签**（「标签使用规范」）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规）；**回复/处置走「issue 回复与核对规范」五项核对 + 证据链格式** | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` || 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
 | 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 会话隔离数据目录 `--test-dir` + `--test-with-bars` 窗口级，见 ADR-0004；#707 起动态端口 + 进程归属标记，不再无差别杀 SideDesk）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」）/E2eScheduler（多会话调度锁，#707））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration；**集成/E2E 一律经 E2E 服务跑**（红线 12：#744——`tools/e2e-service/` + `tools/invoke-e2e-service.ps1`，见「E2E 测试执行」节；禁止本机直跑；CI 的 `build-test-integration` 为非桌面 runner，属例外）；**阶梯③（真 Windows）远程触发入口** `tools/e2e-service/`（环回 HTTP E2E 测试服务）+ `tools/provision-e2e-service.ps1`（guest 供给，见「新开一个工作流的清单」第 1 条阶梯③））；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
