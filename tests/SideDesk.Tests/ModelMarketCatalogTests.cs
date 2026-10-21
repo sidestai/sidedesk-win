@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using SideDesk.Services.Market;
 using Xunit;
@@ -181,5 +183,25 @@ public class ModelMarketCatalogTests
         };
         var sorted = ModelMarketCatalog.Sort(list, ModelSortKey.Name);
         Assert.Equal(new[] { "2", "1" }, sorted.Select(e => e.Id).ToArray());
+    }
+
+    /// <summary>随包清单钉住（#678）：随包资源随构建拷进测试输出目录（check-wiring 保证进包），
+    /// 这里按运行时同款路径读取并校验「中转优先」后的形状。</summary>
+    [Fact]
+    public void 随包清单_全为中转行且id唯一()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "resources", "model-market.json");
+        Assert.True(File.Exists(path), $"随包清单缺失：{path}");
+        var cat = ModelMarketCatalog.Parse(File.ReadAllText(path));
+
+        Assert.Equal(12, cat.Models.Count);
+        Assert.All(cat.Models, m => Assert.Equal("kth-relay", m.ProviderId));
+        Assert.Equal(cat.Models.Count, cat.Models.Select(m => m.Id).Distinct().Count());
+        // 实测性能数据必须齐备（市场按 TTFT/吞吐排序的输入）
+        Assert.All(cat.Models, m =>
+        {
+            Assert.True(m.TtftMs is > 0 and < 60_000, $"{m.Id} ttftMs 异常");
+            Assert.True(m.TokensPerSec is > 0 and < 500, $"{m.Id} tokensPerSec 异常");
+        });
     }
 }
