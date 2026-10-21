@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using System.Windows;
 using SideDesk.Models;
@@ -139,6 +139,9 @@ public static class AppBootstrap
         // fire-and-forget，test-mode 守卫在服务自身（集成测试宿主也调本方法）。
         // 拉起点排在调用桥之后：后台模块活着即可能被外部词法调用，路由先就位再拉起。
         Services.Modules.ModuleBackgroundStarter.StartAll();
+
+        // 输入/菜单探针（#693）：排查「悬停正常但点不动」的输入断链，启用策略见 InputProbe
+        Services.InputProbe.InstallFromEnvironment();
 
         WireUiCallbacks();
     }

@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // App.xaml.cs — 启动装配 / 主题切换 / 全局热键 / 托盘 / 多语言初始化（~157KB 巨文件）
 // 导航地图：docs/file-map.md ｜ 约定：新增功能拆 partial（App.<功能域>.cs），勿回填本文件
 // ============================================================================
@@ -209,9 +209,6 @@ namespace SideDesk
 
             // 网络请求日志开关（默认开启；日志写入 %LocalAppData%\SideDesk\Logs\http.log）；开发模式强制开启
             Services.HttpLog.Enabled = Framework.RuntimeMode.IsDev || AppSettings.HttpLogEnabled;
-
-            // 输入/菜单事件探针（#693）：排查「悬停正常但点不动」这类输入断链；启用策略见 InputProbe
-            Services.InputProbe.InstallFromEnvironment();
 
             // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动（test-mode 跳过）
             if (!Framework.RuntimeMode.IsTestMode)
