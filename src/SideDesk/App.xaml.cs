@@ -138,19 +138,7 @@ namespace SideDesk
             // 必须在 Settings.Load / 日志初始化 / 任何服务拿路径之前完成 DirOverride 布置。
             // --test-dir=<path> 显式指定数据目录（#707 多会话 E2E 各自隔离，TestKit 每会话 GUID 目录）；
             // 缺省维持固定目录，向后兼容既有测试与手工验证。
-            bool testWithBars = false;
-            if (e.Args.Contains("--test-mode", StringComparer.OrdinalIgnoreCase))
-            {
-                Framework.RuntimeMode.IsTestMode = true;
-                testWithBars = e.Args.Contains("--test-with-bars", StringComparer.OrdinalIgnoreCase); // 窗口级 E2E：恢复 AppBar 注册/Z 序（fixes #35），其余守卫保持
-                string testDir = ParseTestDirArg(e.Args) ?? Path.Combine(Path.GetTempPath(), "SideDesk-test");
-                try { if (Directory.Exists(testDir)) Directory.Delete(testDir, true); } catch { } // 每次启动清空，保证确定性（显式 --test-dir 时清的是本会话自己的目录）
-                Services.LocalDbService.DirOverride = testDir;
-                Settings.DirOverride = testDir;
-                SideDesk.Services.ProgramCategoryManager.DirOverride = testDir; // 全限定：避免与 Application.Windows 属性撞名
-                Framework.RuntimeLog.DirOverride = Path.Combine(testDir, "Logs");
-                Framework.RuntimeConfig.DirOverride = testDir; // 同上：否则模板会写进测试所运行的真实 bin 目录（副作用泄漏）
-            }
+            bool testWithBars = ApplyTestMode(e);
 
             // 运行时配置层：exe 旁无 runtime-config.json 时写默认模板（自文档化；已存在不覆盖）——issue #39
             // 必须在 DirOverride 布置之后（test-mode 下模板写入隔离目录，不污染产品目录）
@@ -183,36 +171,12 @@ namespace SideDesk
 #endif
             Framework.RuntimeLog.Info("startup", $"SideDesk starting: v{typeof(App).Assembly.GetName().Version} apiRegion={apiRegion} mode={Framework.RuntimeMode.Name}");
 
-            // 渲染管线回退：必须在任何窗口创建前设置（支持 --software-rendering 启动参数、设置项、虚拟/远程主显示自动检测）
-            if (!Framework.RuntimeMode.IsTestMode)
-                ApplyRenderingModeFallback(e.Args);
-
-            // 开机自启：按设置同步注册表 Run 项（每次启动同步，可自动修正 exe 路径变化；test-mode 跳过——不动真实注册表）
-            if (!Framework.RuntimeMode.IsTestMode)
-                Services.AutoStartService.Apply(Framework.AppSettings.Instance.RunAtStartup);
-
             // 多语言：按已保存的语言偏好初始化（auto/zh-CN/en）
             Framework.Lang.Init(AppSettings.Language ?? Framework.Lang.Auto);
 
-            // 旧日志文件迁移到统一的 Logs 目录（需在各类日志器写入前执行；test-mode 跳过——不做破坏性文件操作）
-            if (!Framework.RuntimeMode.IsTestMode)
-                MigrateLogsToLogsFolder();
+            ApplyRenderAndAutostart(e.Args);
 
-            // 每次启动清空上一次运行留下的调试日志（日志已改为固定名、不再按天分文件）
-            // 例外：windowlog_*.txt 是「使用时长/屏幕时长」功能的历史数据，保留不清
-            if (!Framework.RuntimeMode.IsTestMode)
-                ClearDebugLogsOnStartup();
-
-            // 窗口使用时长原始日志 windowlog_*.txt 仅保留最近 7 天，清理更早的（数据已聚合入库，与开关状态无关）
-            if (!Framework.RuntimeMode.IsTestMode)
-                Services.ScreenTimeHourlyService.PruneOldWindowLogs();
-
-            // 网络请求日志开关（默认开启；日志写入 %LocalAppData%\SideDesk\Logs\http.log）；开发模式强制开启
-            Services.HttpLog.Enabled = Framework.RuntimeMode.IsDev || AppSettings.HttpLogEnabled;
-
-            // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动（test-mode 跳过）
-            if (!Framework.RuntimeMode.IsTestMode)
-                _ = Task.Run(() => { var _ = Services.DeviceIdService.DeviceId; });
+            InitLoggingCleanup();
 
             // 加载窗口配置
             WindowConfigs = WindowConfigManager.Load();
@@ -239,24 +203,7 @@ namespace SideDesk
                 Framework.RuntimeLog.Debug($"[PluginLoader] startup loading error: {ex.Message}");
             }
 
-            // 应用主题
-            ApplyTheme(AppSettings.ThemeMode);
-
-            // —— 环境适应层（issue #48）：系统偏好 + 文本缩放 + 尺寸档位 + 高对比度 ——
-            Framework.SystemPreferences.Init();
-            Framework.SystemPreferences.Changed += OnSystemPreferencesChanged;
-            Framework.Motion.ApplyToResources();
-
-            // 恢复用户上次选择的 JSON 自定义主题（若配置了且文件有效）
-            if (!string.IsNullOrWhiteSpace(Framework.AppSettings.Instance.CurrentTheme))
-            {
-                Services.ThemeManager.RestoreFromName(Framework.AppSettings.Instance.CurrentTheme);
-            }
-
-            Services.ThemeManager.UpdateTierFromSettings();
-            Services.ThemeManager.ApplyFontScale();
-            if (Framework.SystemPreferences.HighContrast)
-                Services.ThemeManager.ApplyHighContrast(); // 高对比度接管在主题之后（优先级最高）
+            InitThemeEnvironment();
 
             // 首次启动（无任何显示器配置）：默认主显示器左侧停靠，保持旧默认行为
             if (AppSettings.Monitors.Count == 0)
@@ -294,129 +241,14 @@ namespace SideDesk
             if (!Framework.RuntimeMode.IsTestMode)
                 InitNotifyIcon();
 
-            // 启动本地 WebSocket 服务端 (127.0.0.1:19191)，无条件启动：
-            // 除浏览器插件外，插件市场 / 插件编辑器也依赖此桥与宿主通信
-            try
-            {
-                Composition.AppContainer.Resolve<WebSocketServerService>().MessageReceived += OnWebSocketMessageReceived;
-                Composition.AppContainer.Resolve<WebSocketServerService>().Start();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[WebSocketServer] start error: {ex.Message}");
-            }
-
-            // 订阅后端 WebSocket 消息（好友请求等通知），无论哪条登录路径都生效
-            try
-            {
-                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().MessageReceived -= OnBackendWsMessage;
-                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().MessageReceived += OnBackendWsMessage;
-                // 连接建立（登录 / 断线重连）后补拉待处理的团队申请与邀请，离线期间错过的也能进通知中心
-                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Connected -= OnBackendWsConnected;
-                Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Connected += OnBackendWsConnected;
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[BackendWS] message subscription error: {ex.Message}");
-            }
-
-            // 订阅通知服务事件：队列就绪的通知转发到所有已加载的主窗口渲染
-            try
-            {
-                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationReady -= OnNotificationReady;
-                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationReady += OnNotificationReady;
-                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationUpdated -= OnNotificationUpdated;
-                Composition.AppContainer.Resolve<Services.NotificationService>().NotificationUpdated += OnNotificationUpdated;
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[Notification] notification service subscription error: {ex.Message}");
-            }
-
-            // 启动 MCP Server (127.0.0.1:19192)，仅在开启时（test-mode 跳过——E2E 不覆盖 MCP）
-            try
-            {
-                if (AppSettings.EnableMcpServer && !Framework.RuntimeMode.IsTestMode)
-                    Composition.AppContainer.Resolve<Services.McpServerService>().Start();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[McpServer] start error: {ex.Message}");
-            }
-
-            // 同步服务端 MCP 工具注册表（登录态生效；未登录自动回退内置工具；test-mode 跳过）
-            if (!Framework.RuntimeMode.IsTestMode)
-            {
-                try { _ = Composition.AppContainer.Resolve<Services.McpToolRegistryService>().SyncAsync(); }
-                catch { }
-            }
-
-            // 启动内置 HTTP Server (127.0.0.1:HttpServerPort)，默认开启
-            StartHttpServerIfEnabled();
-
-            // 启动全局热键钩子（窗口切换热键 / 语音输入热键，任一开启即安装；test-mode 跳过——不装键盘钩子）
-            try
-            {
-                if (!Framework.RuntimeMode.IsTestMode)
-                    GlobalHotkeyService.RefreshState();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[GlobalHotkey] start error: {ex.Message}");
-            }
-
-            // 启动窗口使用时长采集（仅在开启“使用时长分析”时；test-mode 跳过——不监控真实窗口）
-            try
-            {
-                if (SideDesk.Framework.AppSettings.Instance.ShowUsageStats && !Framework.RuntimeMode.IsTestMode)
-                    Composition.AppContainer.Resolve<Services.WindowUsageService>().Start();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[WindowUsage] start error: {ex.Message}");
-            }
-
-            // 已配置标题锁定规则、但总开关还是旧默认值关闭、且用户从未主动关过 → 自动开启，
-            // 避免"规则保存了却永远不执行"的陷阱（尊重主动关闭：TitleLockUserOptOut；test-mode 跳过）
-            try
-            {
-                if (!AppSettings.EnableTitleLock && !AppSettings.TitleLockUserOptOut && !Framework.RuntimeMode.IsTestMode
-                    && SideDesk.Services.TitleLockRuleManager.GetAll()?.Count > 0)
-                {
-                    AppSettings.EnableTitleLock = true;
-                    AppSettings.Save();
-                    Framework.RuntimeLog.Info("TitleLock", "auto-enabled on startup: rules configured and user never opted out");
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Warn("TitleLock", $"auto-enable check error: {ex.Message}");
-            }
-
-            // 启动时恢复上次保存的标题锁定规则（仅在功能开启时；test-mode 跳过——不碰外部窗口）
-            try
-            {
-                if (AppSettings.EnableTitleLock && !Framework.RuntimeMode.IsTestMode)
-                {
-                    int restored = TaskbarOverlayManager.RestoreLocksFromRules();
-                    Framework.RuntimeLog.Debug($"[TitleLock] restored lock rules on startup, matched {restored} windows");
-                }
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[TitleLock] failed to restore lock rules on startup: {ex.Message}");
-            }
-
-            // 启动云同步（仅在已登录且已开启时；未开启时不做任何行级/结构同步；test-mode 跳过——不发网络请求）
-            try
-            {
-                if (AppSettings.EnableCloudSync && !string.IsNullOrEmpty(AppSettings.AccountToken) && !Framework.RuntimeMode.IsTestMode)
-                    Composition.AppContainer.Resolve<Services.CloudSyncService>().Start();
-            }
-            catch (Exception ex)
-            {
-                Framework.RuntimeLog.Debug($"[CloudSync] start error: {ex.Message}");
-            }
+            // 启动期服务装配（#749）：开服务/订事件迁至独立 Services 类，App 只保留状态与 UI 归属它的启动步骤
+            new Composition.StartupServiceBootstrapper(
+                AppSettings,
+                OnWebSocketMessageReceived,
+                OnBackendWsMessage,
+                OnBackendWsConnected,
+                OnNotificationReady,
+                OnNotificationUpdated).StartServices();
 
             // 启动时验证 Token 有效性（延迟 2 秒，避免阻塞启动流程；test-mode 跳过）
             if (!Framework.RuntimeMode.IsTestMode)

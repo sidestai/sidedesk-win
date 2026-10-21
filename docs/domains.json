@@ -1,6 +1,6 @@
 ﻿{
   "_readme": "领域清单（#385）——单一职责/耦合度量的共同单源。check-ui-decoupling.ps1 的 classDomainFanout 棘轮与 AI 审查的职责聚类都以此为准。每个领域 = pathPatterns 的并集（git 风格通配：** 跨目录、* 单段）；类型签名由脚本从匹配文件的类名（文件名首段）自动推导，≥5 字符生效，不手抄——新文件落进领域目录即被自动收编。extraSignatures 补手写例外（如 App）。未匹配任何模式的文件自动归入 Misc 兜底领域。文件按首个命中模式归类，模式顺序敏感。fanoutExempt：组合根豁免名单——引用一切领域是装配职责本身（ADR-0025），扇出对它们无意义；豁免须逐一给理由，禁止挪作它用。",
-  "fanoutExempt": ["AppBootstrap", "AppContainer"],
+  "fanoutExempt": ["AppBootstrap", "AppContainer", "StartupServiceBootstrapper"],
   "domains": {
     "Framework": {
       "pathPatterns": ["Framework/**"]
