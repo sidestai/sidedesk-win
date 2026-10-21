@@ -109,6 +109,20 @@ jobs:
           # #532 复盘修正：本步骤**只选路由，不是门禁**——此前三巡全败即 exit 1，把「探针假阴性」
           # 误判成「出口持久故障」并判整个 build 死刑（实测同一节点稍后 checkout 正常）。改为不阻断。
           $proxyUrl = $env:RUNNER_HTTPS_PROXY
+
+          # #731：变量活性对账——仓变量指向的端口若**无监听**，探针去测它只会多耗 30s，
+          # 且日志里看不出「变量写错端口」这个真正病因（2026-10-16 实测：变量指 10800，
+          # 实际 clash 在 7897，端口无人核对）。这里先判一次，无监听即降级直连并警告。
+          if ($proxyUrl) {
+            $hp = ([uri]$proxyUrl).Host; $pp = ([uri]$proxyUrl).Port
+            $alive = $false
+            try { $alive = [bool](Test-NetConnection -ComputerName $hp -Port $pp -InformationLevel Quiet -WarningAction SilentlyContinue) } catch { $alive = $false }
+            if (-not $alive) {
+              Write-Host "::warning::RUNNER_HTTPS_PROXY 指向 $hp`:$pp，但该端口无监听——降级直连（#731：仓变量与实际代理端口漂移）"
+              $proxyUrl = $null
+            } else { Write-Host "代理端口 $hp`:$pp 有监听" }
+          }
+
           $resolved = $null
           foreach ($round in 1..3) {
             Write-Host "== 第 $round/3 巡 =="
@@ -128,6 +142,36 @@ jobs:
           # （runner 用它设 http.proxy），不是 HTTPS_PROXY。工作流级 RUNNER_HTTPS_PROXY 指向仓变量里的
           # 死代理时，探针选中直连也没用：checkout 照撞死代理（2026-10-11 实测红）。GITHUB_ENV 覆盖工作流级 env。
           "RUNNER_HTTPS_PROXY=$resolved" >> $env:GITHUB_ENV
+          # 供下一步「git 全局代理对齐」读取（GITHUB_ENV 跨步骤传递）
+          "SIDEDESK_EGRESS_ROUTE=$resolved" >> $env:GITHUB_ENV
+
+      # #719 根因（2026-10-21 实测）：探测说「git 直连 => OK」，checkout 却报「Proxy CONNECT aborted」。
+      # 自托管 runner 的持久工作区把代理固化在 **git 全局配置**里（runner 进程启动时按
+      # RUNNER_HTTPS_PROXY 写入 ~/.gitconfig 的 http.proxy）。那份配置在 checkout 之前就存在，
+      # GITHUB_ENV 覆盖工作流 env 对它无效——探针选直连也照样撞死代理。
+      # 故把选中的路由**显式写回 git 全局配置**：这一步只做这一件事，结论必须显形。
+      - name: git 全局代理对齐（#719：清 runner 遗留的 http.proxy，按探测结果重设）
+        if: runner.environment == 'self-hosted'
+        shell: pwsh
+        run: |
+          $route = $env:SIDEDESK_EGRESS_ROUTE
+          # 每条 git config 后显式判 $LASTEXITCODE（#605「一步一事」）：默认分支只取末条退出码，
+          # 不判就会把前面几条的失败吞掉。unset 在键不存在时返回 5，是正常态，单独放行。
+          git config --global --unset-all http.proxy 2>$null
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { throw "清除 http.proxy 失败：$LASTEXITCODE" }
+          git config --global --unset-all https.proxy 2>$null
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { throw "清除 https.proxy 失败：$LASTEXITCODE" }
+          if ($route) {
+            git config --global http.proxy $route
+            if ($LASTEXITCODE -ne 0) { throw "写 http.proxy 失败：$LASTEXITCODE" }
+            git config --global https.proxy $route
+            if ($LASTEXITCODE -ne 0) { throw "写 https.proxy 失败：$LASTEXITCODE" }
+          }
+          $effective = git config --global --get http.proxy
+          Write-Host "git 全局 http.proxy = $(if ($effective) { $effective } else { '(空，直连)' })"
+          # 结论丢弃: unset 在键不存在时返回 5，是正常态；本步的正确结论看下面的校验
+          if ($route -and $effective -ne $route) { throw "代理对齐失败：期望 $route，实际 $effective" }
+          if (-not $route -and $effective) { throw "代理未清空：仍为 $effective" }
 
       - uses: actions/checkout@v7
         with:
