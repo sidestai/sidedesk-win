@@ -1533,6 +1533,12 @@
       "docRef": ""
     },
     {
+      "name": "InputProbe",
+      "file": "src/SideDesk/Services/InputProbe.cs",
+      "summary": "输入/菜单事件探针（观测性基建，#693）：把「一次点击从进进程到触发业务」的三层链路落进日志——窗口消息（WM_LBUTTONDOWN/UP/MOUSEACTIVATE 是否抵达弹出层）、WPF 输入（MenuItem 的 PreviewMouseDown/Up）、业务触发（MenuItem.Click / ButtonBase.Click）。走全局类处理器零侵入菜单构建代码；默认关闭，经 SIDEDESK_INPUT_PROBE=1 或 test-mode 打开（开启时放开 RuntimeLog.MinLevel 到 Debug）。日志分类为字面量 \"InputProbe\"，与 E2E 的 ReadAppLog 断言同一条通道。",
+      "docRef": "docs/workflow.md"
+    },
+    {
       "name": "ModuleBackgroundStarter",
       "file": "src/SideDesk/Services/Modules/ModuleBackgroundStarter.cs",
       "summary": "后台模块启动器（#708，mounts 含 background 的消费点）：宿主启动后扫描已装模块，把声明了后台形态的模块启动即拉——后台模块没有渲染时机，不主动拉就只能等被调用；fire-and-forget，单个失败只进日志不阻塞启动。",
@@ -1949,7 +1955,8 @@
     "Whisper",
     "Theme",
     "A11y",
-    "ui.yaml"
+    "ui.yaml",
+    "InputProbe"
   ],
   "decisions": [
     {

@@ -210,6 +210,9 @@ namespace SideDesk
             // 网络请求日志开关（默认开启；日志写入 %LocalAppData%\SideDesk\Logs\http.log）；开发模式强制开启
             Services.HttpLog.Enabled = Framework.RuntimeMode.IsDev || AppSettings.HttpLogEnabled;
 
+            // 输入/菜单事件探针（#693）：排查「悬停正常但点不动」这类输入断链；启用策略见 InputProbe
+            Services.InputProbe.InstallFromEnvironment();
+
             // 后台预计算设备唯一 ID（CPU ID + MAC 指纹）：WMI 查询较慢，放线程池避免阻塞启动（test-mode 跳过）
             if (!Framework.RuntimeMode.IsTestMode)
                 _ = Task.Run(() => { var _ = Services.DeviceIdService.DeviceId; });
