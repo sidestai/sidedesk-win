@@ -1155,6 +1155,12 @@
       "docRef": ""
     },
     {
+      "name": "SquareHitTriangle",
+      "file": "src/SideDesk/Services/DetailsBlock.cs",
+      "summary": "折叠块（details）三角图标：自绘三角几何 + 整块方形布局盒参与命中测试的叶子 Shape。public 是撤销单元 XamlWriter 序列化 InlineUIContainer 的硬要求（#793）。",
+      "docRef": ""
+    },
+    {
       "name": "StatRow",
       "file": "src/SideDesk/Services/ScreenTimeHourlyService.cs",
       "summary": "单条统计行：period 为时间桶标识（小时 \"08:00\" / 日期 / 月份 / 年份）",
@@ -1237,6 +1243,12 @@
       "file": "src/SideDesk/Services/ThemeManager.cs",
       "summary": "JSON 自定义主题管理器。 扫描 resources/themes/*.json，把其中定义的颜色解析并覆盖到应用程序级资源字典， 从而在保留 XAML 主题底座（DarkTheme/LightTheme）的前提下实现\"一套 JSON =",
       "docRef": "docs/decisions/0007-theme-v2-style.md"
+    },
+    {
+      "name": "TodoCheckState",
+      "file": "src/SideDesk/Services/TodoCheckBox.cs",
+      "summary": "便签待办项勾选态（挂 InlineUIContainer.Tag）：回写据此产出 - [ ] / - [x]。public 是撤销单元 XamlWriter 序列化 Tag 的硬要求；状态保持 field 避免引用环进撤销快照（#793）。",
+      "docRef": ""
     },
     {
       "name": "VariableSetInfo",

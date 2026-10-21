@@ -25,7 +25,7 @@ public static partial class MarkdownFlowRenderer
             Background = ctx.CodeBgBrush,
             Padding = new Thickness(8, 6, 8, 6),
             Margin = new Thickness(0, 4, 0, 6),
-            Tag = new FlowBlockMeta("code", Info: string.IsNullOrEmpty(info) ? null : info),
+            Tag = new FlowBlockMeta("code", 0, string.IsNullOrEmpty(info) ? null : info),
         };
         return p;
     }

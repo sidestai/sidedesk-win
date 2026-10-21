@@ -14,8 +14,18 @@ using WBlock = System.Windows.Documents.Block;
 
 namespace SideDesk.Services;
 
-/// <summary>块级结构标记（挂在 <see cref="System.Windows.Documents.Block.Tag"/>）：供 <c>FlowDocumentMarkdownWriter</c> 无损回写还原标题级别 / 围栏语言 / 引用 / 分割线 / 列表有序性。渲染视觉不读它，纯元数据（对 #349 只读预览惰性无副作用）。</summary>
-internal sealed record FlowBlockMeta(string Kind, int Level = 0, string? Info = null);
+/// <summary>块级结构标记（挂在 <see cref="System.Windows.Documents.Block.Tag"/>）：供 <c>FlowDocumentMarkdownWriter</c> 无损回写还原标题级别 / 围栏语言 / 引用 / 分割线 / 列表有序性。渲染视觉不读它，纯元数据（对 #349 只读预览惰性无副作用）。
+/// 必须 public 且带无参构造 + 可写属性：hr/代码块的 BlockUIContainer 是撤销单元的对象节点，XamlWriter.Save 会序列化其 Tag，
+/// 非公共类型 / 无法回读的类型都会抛 InvalidOperationException（#793）。</summary>
+public sealed record FlowBlockMeta
+{
+    public string Kind { get; set; } = string.Empty;
+    public int Level { get; set; }
+    public string? Info { get; set; }
+
+    public FlowBlockMeta() { }
+    public FlowBlockMeta(string kind, int level = 0, string? info = null) { Kind = kind; Level = level; Info = info; }
+}
 
 /// <summary>
 /// Markdig AST → WPF FlowDocument（#349 便签/记事 Markdown 预览去 WebView2）：
@@ -140,7 +150,7 @@ public static partial class MarkdownFlowRenderer
             Foreground = ctx.FgBrush,
             // 标题上下边距收紧，与正文行距一致（issue #356「行距再近 20%」；预览/编辑已同口径，不再区分）
             Margin = new Thickness(0, level <= 2 ? 6 : 3, 0, 2),
-            Tag = new FlowBlockMeta("h", Level: level),
+            Tag = new FlowBlockMeta("h", level),
         };
         AppendInlines(h.Inline, p.Inlines, ctx);
         return p;

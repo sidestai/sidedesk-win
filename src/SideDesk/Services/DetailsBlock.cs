@@ -30,8 +30,10 @@ internal sealed class DetailsState
 /// <summary>三角图标（叶子 Shape）：自绘三角几何 + 整块方形布局盒参与命中测试——三角是尖角小图形、
 /// 仅靠几何填充区太难点中；<c>Path</c> 是密封类无法覆写命中，故直接继承非密封的 <see cref="Shape"/>：
 /// <c>DefiningGeometry</c> 给三角、<c>HitTestCore</c> 让布局盒内任意点都命中（外观仍只是三角）。
-/// 保持叶子元素，不往 InlineUIContainer 里塞容器（可编辑 RichTextBox 输入/渲染时宿主容器易触发 WPF 内部异常）。</summary>
-internal sealed class SquareHitTriangle : Shape
+/// 保持叶子元素，不往 InlineUIContainer 里塞容器（可编辑 RichTextBox 输入/渲染时宿主容器易触发 WPF 内部异常）。
+/// 必须 public：可编辑 RichTextBox 删除/覆盖含三角的选区时，WPF 撤销单元会对 InlineUIContainer 调 XamlWriter.Save，
+/// 非公共类型直接抛 InvalidOperationException（#793）。</summary>
+public sealed class SquareHitTriangle : Shape
 {
     private Geometry _data = Geometry.Empty;
 
