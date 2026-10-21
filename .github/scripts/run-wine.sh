@@ -176,6 +176,14 @@ rcfile="$inner.rc"   # dotnet.exe 退出码的落盘通道（见细节 7）；�
   echo "export NUGET_PACKAGES='$NUGET_WIN'"
   echo 'unset WINEDLLOVERRIDES'
   echo 'unset DOTNET_ROOT DOTNET_HOST_PATH'   # 见细节 3
+  # #660 取证：测试主机（vstest）偶发 NullReferenceException 崩溃时，.NET 默认只打一行
+  # 无堆栈的「Unhandled exception」，取不到现场。CI_CAPTURE_CRASH=1 时让运行时落 minidump
+  # （含线程栈）。平时不开：dump 体积与导出耗时都不小。
+  if [ "${CI_CAPTURE_CRASH:-0}" = "1" ]; then
+    echo 'export DOTNET_DbgEnableMiniDump=1'
+    echo 'export DOTNET_DbgMiniDumpType=3'
+    echo "export DOTNET_DbgMiniDumpName='$WINEPREFIX/drive_c/crash-%p.dmp'"
+  fi
   printf " '%s' 'C:\\\\Program Files\\\\dotnet\\\\dotnet.exe'" "$WINE"   # 不用 exec：wine 退出后还要把 $? 落盘（见细节 7）
   for a in "${win_args[@]}"; do printf ' %q' "$a"; done
   printf " > '%s' 2>&1\n" "$DOTNET_LOG"      # 见细节 2
