@@ -23,7 +23,7 @@ namespace SideDesk.Models
         }
 
         /// <summary>
-        /// 获取预览文字：取第一行，最多30字，无内容时返回"(空)"
+        /// 获取预览文字：取清洗后的首个非空行，最多30字，无内容时返回"(空)"
         /// </summary>
         [JsonIgnore]
         public string Preview
@@ -32,8 +32,9 @@ namespace SideDesk.Models
             {
                 if (string.IsNullOrWhiteSpace(Content))
                     return Framework.Lang.T("sticky.empty");
-                string firstLine = Content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                    .FirstOrDefault() ?? "";
+                string firstLine = NotePreviewText.FirstLine(Content);
+                if (firstLine.Length == 0)
+                    return Framework.Lang.T("sticky.empty");   // 首行全是标记（如仅 <details>）：视同空预览
                 return firstLine.Length > 30 ? firstLine.Substring(0, 30) + "…" : firstLine;
             }
         }
