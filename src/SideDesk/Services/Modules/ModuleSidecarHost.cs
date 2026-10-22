@@ -158,8 +158,7 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
 
             _ = Task.Run(() => PumpStdout(_proc));
             _ = Task.Run(() => PumpStderr(_proc));
-            _proc.Exited += (_, _) => OnExited(_proc.ExitCode);
-            _proc.EnableRaisingEvents = true;
+            WatchExit(_proc);   // #660：不用 Exited 事件，见方法注释
 
             await HandshakeAsync(handshakeTimeoutMs).ConfigureAwait(false);
             Volatile.Write(ref _state, (int)ModuleRuntimeState.Ready);
@@ -436,7 +435,20 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
 
     // ---------- 退出 ----------
 
-    private void OnExited(int exitCode)
+    /// <summary>等进程退出后广播终态（#660）：不用 EnableRaisingEvents+Exited——那条路靠 RegisteredWaitHandle
+    /// 在线程池回调，Wine 下连起停 powershell 子进程后会被它以无栈 FailFast 杀进程（三条同跑必崩、单跑全绿）。</summary>
+    private void WatchExit(System.Diagnostics.Process proc) => _ = Task.Run(async () =>
+    {
+        try { await proc.WaitForExitAsync().ConfigureAwait(false); }
+        catch (Exception) { }   // 静默: 进程已释放——退出信号无意义，Dispose 路径自会广播
+        int code;   // 取 ExitCode 在已释放时会抛；本方法落在线程池上，外溢即 FailFast（#660）
+        try { code = proc.ExitCode; }
+        catch (Exception) { code = -1; }   // 静默: 拿不到退出码就按 -1，终态照常广播
+        OnExitedCode(code);
+    });
+
+    /// <summary>退出后的终态广播本体（真实退出与宿主主动释放共用）。</summary>
+    private void OnExitedCode(int exitCode)
     {
         Volatile.Write(ref _state, (int)ModuleRuntimeState.Exited);
         // 硬规则 2：进程死亡时所有 pending 以边界失败完成 —— 半路死亡是被检出的状态。
@@ -496,13 +508,11 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
     {
         if (_disposed) return;
         _disposed = true;
-        // 宿主主动释放也是「进程退出」：显式走一次终态广播（pending 兜底 + Faulted/Exited）。
-        // 不依赖 Process.Exited —— Kill 后紧跟 Dispose 可能吞掉待发事件，观察者（池/命令路由）
-        // 必须确定收到摘除信号（ADR-0031 P2：provider_gone 终态是硬规则）。
-        // 失败路径（StartAsync catch）已单独 RaiseFault，且彼时非 Ready，不会重复广播。
+        // 主动释放也是「进程退出」：显式广播一次终态（ADR-0031 P2 的 provider_gone 硬规则）。
+        // 失败路径（StartAsync catch）已单独 RaiseFault 且彼时非 Ready，不会重复广播。
         var wasReady = State == ModuleRuntimeState.Ready;
         KillProc();
-        if (wasReady) OnExited(0);
+        if (wasReady) OnExitedCode(0);   // 主动释放：没有真实退出码可读，按 0 广播
         _reaper.Dispose();
     }
 

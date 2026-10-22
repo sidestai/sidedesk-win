@@ -24,6 +24,13 @@ on:
   # 故本工作流必须保留 workflow_dispatch——拆文件时曾把它单独留给 package.yml，那会让依赖 PR
   # 只跑打包检查、避开单测与门禁。
   workflow_dispatch:
+    inputs:
+      # #660 取证用：手动触发时打开崩溃 minidump（默认关，dump 体积大）。
+      # 只在 workflow_dispatch 上暴露——push/PR 事件不会带 input，一律走默认 false。
+      capture_crash:
+        description: '打开崩溃 minidump（#660 取证用）'
+        type: boolean
+        default: false
 
 # 无工作流级 `defaults.run.shell`（#611 × #553）：本文件三个作业**全部在 Linux 上**且各自显式声明
 # shell（build-test / build-test-integration 用 bash、gates 用 pwsh），原先那份 Windows PS 5.1 模板
@@ -64,6 +71,9 @@ jobs:
   # VPS 没有装 Wine，`[self-hosted, Linux]` 匹配不到能跑的节点；两台并存也让本档与集成档并行。
   build-test:
     runs-on: [self-hosted, Linux, wine-ci]
+    # #660 取证开关：手动触发且勾了 capture_crash 时才开；push/PR 事件无 inputs，恒为 false。
+    env:
+      CI_CAPTURE_CRASH: ${{ inputs.capture_crash && '1' || '0' }}
     # 兜底：本档多个步骤走 run-wine.sh，都会中 ntsync 挂起（实测 24 分钟零输出、零 CPU，
     # 进程卡在 wchan=ntsync_schedule）。给整档一个上限，免得「标记进行中」地挂到默认 6 小时。
     # 25 → 35：两个步骤的重试从 2 次提到 4 次（见各步注释，缓解 #660 / #662），实测单次
