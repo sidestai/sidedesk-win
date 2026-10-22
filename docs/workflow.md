@@ -52,23 +52,23 @@ gh pr merge <N> --squash     # 再合并（单 issue 小 PR）
 GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delete head branches」
 一样，是 owner 一劳永逸的一次操作）。
 
-⚠️ **开分支保护前要先补一件事**：验证与打包两个工作流（verify.yml / package.yml）对纯文档 PR（`**.md` / `docs/**`）是
-`paths-ignore` 跳过的，一旦"必需检查"生效，这类 PR 会因为**没有任何 check**
-而永远卡在 "Expected — Waiting for status to be reported"（各环规范表 CI 行
-早已记下这条）。两种解法，二选一：
-
-- 给必需检查配 **paths-filter + 一个常绿的空任务**（文档 PR 也能凑齐必需项）；
-- 或者把 `gates` 这类**只在 src/tests 变更时才跑**的作业从必需列表里去掉，
-  只留一个对所有 PR 都必然运行的检查。
+✅ **开分支保护的前置条件已补齐（#590，2026-10-12）**：`verify.yml` 的 `pull_request` 不再带
+`paths-ignore`——新增 `change-scan` 作业（变更扫描，自托管 Linux，秒级）作为纯文档 PR 的
+**常绿记录作业**，三个重作业（build-test / build-test-integration / gates）由它的 `has_code`
+输出门控（含非 `.md` / 非 `docs/**` 文件即为 true，语义等价旧 paths-ignore）。纯文档 PR 自此
+也有「CI 记录」，合并前置条件③在验证侧不再有例外；owner 现可对 `main` / `dev` 开
+**Require status checks**（把 `change-scan` 设为必需即可；重作业在文档 PR 下被跳过，
+而 skipped 对必需检查计为通过）。「零记录」的另一支（栈式 base / 冲突态）由「零 check-run」判据可见化（#626）。
 
 **审计**：合并顺序检查按 `mergedAt` 与每个 check 的 `startedAt/completedAt` 对时间线反查
 （同名 check 只算最后一次，避免 `cancel-in-progress` 顶掉的旧 run 造成假阳性）。
 
 ## 自动合并（#638）：全绿 PR 的机器收尾
 
-「合并」这一环对**判据内**的 PR 由机器执行：reclaim.yml 的 `auto-merge` 收尾作业在「三个主作业全
-success 的这次运行」上逐项复核（与 reclaim 同一判定时刻哲学），全满足即
-`gh pr merge --squash --delete-branch`——合并即触发 close-issues.yml（关 issue）与 notify.yml（通知），删分支一步完成。
+「合并」这一环对**判据内**的 PR 由机器执行：reclaim.yml 的 `auto-merge` 收尾作业在「验证链全
+绿的这次 run」上逐项复核（skipped 计绿——#590 后文档 PR 只有 change-scan 一条记录；与 reclaim
+同一判定时刻哲学），全满足即
+`gh pr merge --squash --delete-branch`——合并即触发 pr-merge.yml（关 issue + 通知），删分支一步完成。
 **这是对「合并 = 仓库主人最终确认」的显式修订**：判据内的 PR 以 CI 为评审，人闸后移至
 「合并后 review」——发现问题走 revert PR；`Request changes` 仍是硬阻断（判据含），Approve 不再是前置。
 
@@ -421,18 +421,19 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 
 ## GitHub 资源生命周期（audit-flywheel.ps1 B 组，2026-09-20 补齐）
 
-| 检查什么 | 阈值 |
+| 查什么 | 阈值 |
 |---|---|
-| open issue 无里程碑/无标签 | 即时 |
-| 里程碑完结但无回顾 issue | 即时 |
-| stale PR（审查队列积压信号） | 开放超 14 天未更新 |
-| 已合并未删分支 / 无 PR 挂靠孤儿分支 | 即时 |
-| 飞轮断链：open issue 无任何 PR 引用（僵尸候选） | 超 7 天 |
-| 标签使用口径：有标签但优先级不恰好一个（0 个或多于一个） | 即时 |
-| 里程碑使用口径：批次型超一个 / 池型超一个 / 命名不符两式 | 即时 |
-| 评审口径：非 Draft PR 开放超 3 天零评审 / 打回后未在原分支返工 | 即时 |
-| PR 正文结构：非 Draft PR 缺模板节（关联 issue / 变更说明 / 自查清单） | 即时 |
-| PR 分类完整：类型非一个 / 优先级非一个 / 无里程碑归属（与 issue 侧对称，#612）；**含 Draft**——草稿不豁免分类 | 即时 |
+| open issue 无里程碑/无标签| 即时 |
+| 里程碑完结但无回顾 issue| 即时 |
+| stale PR（审查队列积压信号）| 开放超 14 天未更新 |
+| 已合并未删分支 / 无 PR 挂靠孤儿分支| 即时 |
+| 飞轮断链：open issue 无任何 PR 引用（僵尸候选）| 超 7 天 |
+| 标签使用口径：有标签但优先级不恰好一个（0 个或多于一个）| 即时 |
+| 里程碑使用口径：批次型超一个 / 池型超一个 / 命名不符两式| 即时 |
+| 评审口径：非 Draft PR 开放超 3 天零评审 / 打回后未在原分支返工| 即时 |
+| PR 正文结构：非 Draft PR 缺模板节（关联 issue / 变更说明 / 自查清单）| 即时 |
+| PR 分类完整：类型非一个 / 优先级非一个 / 无里程碑归属（与 issue 侧的里程碑与标签判据对称，#612）；**含 Draft**——草稿不豁免分类| 即时 |
+| 开放**非 Draft** PR 的 head SHA 上零 check-run——合并前置条件③的「安静的空白」（paths-ignore 支已由 change-scan 终结 #590；栈式 base / 冲突态仍可能零记录，本判据把它变红灯，#626）| 即时 |
 
 ⚠️ **本表刻意不带检查项编号**：脚本内部的 `# B<N>` 是 `tools/audit-flywheel.ps1` 的实现标识，不在文档复述——
 复述就是第二份拷贝，会随脚本增删检查项而漂移（#702 实测漂过 6 组，#683 同病）。要按编号定位检查项，

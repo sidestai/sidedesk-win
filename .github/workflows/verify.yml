@@ -17,7 +17,10 @@ on:
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
     branches: ['**']
-    paths-ignore: ['**.md', 'docs/**']
+    # #590：pull_request 不再带 paths-ignore——纯文档 PR 也必须触发本工作流以拿到「一条 CI 记录」
+    # （合并前置条件③：一条 check 都没有就合并 = 绕过门禁；旧例外由 change-scan 常绿记录作业终结）。
+    # 重作业（build-test / build-test-integration / gates）改由 change-scan 的 has_code 门控，
+    # 语义等价旧 paths-ignore（全为 `.md` / `docs/**` 时不跑）。push 保留 paths-ignore：主干文档提交无需验证。
   # #426/#611：依赖升级链（dep-upgrade.yml）用 GITHUB_TOKEN 开 PR，而**该令牌建的 PR 不会触发
   # pull_request 工作流**，于是它建完 PR 后用 workflow_dispatch 主动补跑一次本工作流，让 check 落在
   # 同一个 commit 上（否则那个 PR 没有任何验证记录，按「合并前置条件」不可合并）。
@@ -61,6 +64,50 @@ env:
 
 jobs:
 
+  # ── 作业零：变更扫描（#590：每个 PR 必跑，秒级——纯文档 PR 的「CI 记录面」）───────
+  # 为什么存在：合并前置条件③要求「有 CI 记录」，而旧 paths-ignore 把纯文档 PR 整体跳过——
+  # 零 check，使该前置条件永不成立，分支保护也因此开不了（必需检查对无 check 的 PR 永远
+  # "Waiting for status"）。本作业就是 #590 方案一的「常绿空作业」：它自己即文档 PR 的记录；
+  # 重作业按它的 has_code 门控（true = 含非文档文件）。取不到文件清单时**保守当有代码**——
+  # 宁浪费一次全套验证，不让代码变更被误判成文档而绕过。
+  change-scan:
+    name: 变更扫描（每 PR 必跑：文档 PR 的 CI 记录面 #590）
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 5
+    outputs:
+      has_code: ${{ steps.scan.outputs.has_code }}
+    steps:
+      - name: 判定本次变更是否含非文档文件（`.md` 与 `docs/**` 之外都算）
+        id: scan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -uo pipefail
+          has_code=true
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              # --paginate：大 PR 的文件清单默认 30/页，不翻页会把尾部代码文件漏判成纯文档
+              files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename' 2>/dev/null)
+              if [ -z "$files" ]; then
+                echo '::warning::PR 文件清单取不到——保守按「有代码」跑全套验证'
+              else
+                non_doc=$(printf '%s\n' "$files" | grep -vE '\.md$|^docs/' || true)
+                if [ -z "$non_doc" ]; then
+                  has_code=false
+                  echo "纯文档 PR（$(printf '%s\n' "$files" | wc -l) 个文件全为 .md/docs/**）——重作业不跑，本作业即 CI 记录"
+                else
+                  echo "含 $(printf '%s\n' "$non_doc" | wc -l) 个非文档文件——重作业照常跑"
+                fi
+              fi
+              ;;
+            *)
+              echo "event=$GITHUB_EVENT_NAME（push/dispatch）——按「有代码」处理（push 已由 paths-ignore 挡过文档）"
+              ;;
+          esac
+          echo "has_code=$has_code" >> "$GITHUB_OUTPUT"
+
   # ── 作业一：构建 + 单测（自托管 Linux + Wine，#553 起）──────────────────
   # 为什么能在 Linux 上跑 .NET 的 Windows 目标：
   #   编译侧 `net10.0-windows` + `UseWPF` 本身跨平台（targeting pack 走 NuGet）；
@@ -71,6 +118,10 @@ jobs:
   # VPS 没有装 Wine，`[self-hosted, Linux]` 匹配不到能跑的节点；两台并存也让本档与集成档并行。
   build-test:
     runs-on: [self-hosted, Linux, wine-ci]
+    # #590：重作业由 change-scan 门控（等价旧 paths-ignore 语义；文档 PR 下本作业被跳过，
+    # 跳过对必需检查计为通过——分支保护可开）
+    needs: change-scan
+    if: needs.change-scan.outputs.has_code == 'true'
     # #660 取证开关：手动触发且勾了 capture_crash 时才开；push/PR 事件无 inputs，恒为 false。
     env:
       CI_CAPTURE_CRASH: ${{ inputs.capture_crash && '1' || '0' }}
@@ -122,7 +173,9 @@ jobs:
 
           # #731：变量活性对账——仓变量指向的端口若**无监听**，探针去测它只会多耗 30s，
           # 且日志里看不出「变量写错端口」这个真正病因（2026-10-16 实测：变量指 10800，
-          # 实际 clash 在 7897，端口无人核对）。这里先判一次，无监听即降级直连并警告。
+          # 实际代理在 7897，端口无人核对）。这里先判一次，无监听即降级直连并警告。
+          # 2026-10-22：出口从本机 clash 改为远程 socks5（仓变量 RUNNER_HTTPS_PROXY）；
+          # 对账与协议无关——[uri] 解析 socks5:// 同样取得到 Host/Port。
           if ($proxyUrl) {
             $hp = ([uri]$proxyUrl).Host; $pp = ([uri]$proxyUrl).Port
             $alive = $false
@@ -352,6 +405,9 @@ jobs:
   # 注意 Xvfb 是必须的：run-wine.sh 在无 DISPLAY 时自动起虚拟显示（无显示环境下建窗口全崩）。
   build-test-integration:
     runs-on: [self-hosted, Linux, wine-ci]
+    # #590：由 change-scan 门控（同 build-test）
+    needs: change-scan
+    if: needs.change-scan.outputs.has_code == 'true'
     # 测试那步自带 300s×3 兜底，这里防的是别的步骤（构建）挂住。
     timeout-minutes: 25
     defaults:
@@ -464,7 +520,10 @@ jobs:
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
   gates:
-    # Linux 原生档（#635 阶梯①，承接 #549 的收尾）：门禁 / node TS 边车 / 脚本自检都**不依赖
+    # #590：由 change-scan 门控（同 build-test）——文档 PR 不跑门禁脚本，但 change-scan 已提供记录面
+    needs: change-scan
+    if: needs.change-scan.outputs.has_code == 'true'
+    # Linux 原生档（#635 阶梯①，承接 #549 的收尾）：十道门禁 / node TS 边车 / 脚本自检都**不依赖
     # Windows 运行时**——门禁脚本已全部改走 REST（check-pr #568 / run-gates #603，自带「不依赖
     # gh CLI」自检），node 由 setup-node 自带。原先钉 `wine-ci` 的理由「VPS 缺 pwsh / node，
     # setup-node 会卡住」已被实测证伪：VPS 上 gates 十六步全绿（run 38066529410，2m27s）。

@@ -15,7 +15,8 @@
 ## Auto-merge (#638): machine finishing for green PRs
 
 For PRs **inside the criteria**, the merge step itself is executed by machine: reclaim.yml's `auto-merge`
-finishing job re-checks every criterion on the run where all three main jobs succeeded (same
+finishing job re-checks every criterion on the run where the verification chain is fully green (skipped counts as green — after #590 a
+documentation PR carries just the change-scan record; same
 "green run is the decision moment" philosophy as `reclaim`), and when all pass runs
 `gh pr merge --squash --delete-branch` — the merge itself triggers close-issues.yml (issue closing) + notify.yml
 (notification), and branch deletion happens in the same step. **This is an explicit amendment to
@@ -70,14 +71,13 @@ but the merge didn't wait for it.
 Rules written in docs rely on self-discipline; branch protection is GitHub refusing the merge — use both together
 (like "Automatically delete head branches", this is a one-time, set-and-forget owner action).
 
-⚠️ **One thing to fix before enabling branch protection**: the verification and packaging workflows (`verify.yml` / `package.yml`) skip pure-documentation PRs
-(`**.md` / `docs/**`) via `paths-ignore`. Once "required checks" take effect, such PRs would be stuck forever at
-"Expected — Waiting for status to be reported" because they have **no checks at all** (the per-ring standards table's CI row
-already records this). Two fixes, pick one:
-
-- Pair the required checks with a **paths-filter plus an always-green no-op job** (documentation PRs also satisfy the required set);
-- Or drop jobs like `gates` that **only run on src/tests changes** from the required list,
-  keeping only one check that necessarily runs for every PR.
+✅ **The thing to fix before enabling branch protection is done (#590, 2026-10-12)**: `verify.yml`'s `pull_request` trigger no longer
+carries `paths-ignore` — a new `change-scan` job (change scan, self-hosted Linux, seconds) serves as the **always-green record job**
+for pure-documentation PRs, and the three heavy jobs (build-test / build-test-integration / gates) are gated by its `has_code`
+output (true when any non-`.md` / non-`docs/**` file changes — semantically equivalent to the old paths-ignore). Documentation PRs
+now "have a CI record", so the precondition has no exception on the verification side; the owner can now enable **Require status
+checks** for `main` / `dev` (making `change-scan` required suffices — the heavy jobs are skipped on documentation PRs, and skipped
+counts as passing for required checks). The other zero-record branch (stacked base / conflict state) is made visible by the zero-check-run judgement (#626).
 
 **Audit**: the merge-order check reconstructs the timeline from `mergedAt` versus each check's `startedAt/completedAt`
 (same-named checks count only the last run, avoiding false positives from runs superseded by `cancel-in-progress`).
@@ -107,7 +107,7 @@ The boundary "dev is the integration branch, main is the release line" cannot li
 | When `base=main`, head must be `dev` / `release/*` / `hotfix/*` | ERROR | The mechanical form of step 7: main is the release line; routine work based on main aligns unaccepted branches with the release line |
 | base must be a long-lived branch (`dev`/`main`/`release/*`) or a work branch | ERROR | Blocks "base landed on some temporary/wild branch"; **a work branch as base = a stacked PR and is explicitly allowed** (see "stacked PR discipline"; #573/#578 are exactly that shape — a blanket "base must be dev" would misfire) |
 | Work-branch names must carry a type prefix (`feat`/`fix`/`chore`/`docs`/`refactor`/`perf`/`test`/`ci`) | ERROR | Blocks session-generated names (`claude/*` and friends — actually observed in this repo on 2026-10-10) and ad-hoc names |
-| Branch names should carry the related issue number (`feat/574-summary`) | WARN | Complements body linkage; a soft convention, so it does not fail the build |
+| WARN | Complements body linkage; a soft convention, so it does not fail the build |
 | More than **100** commits behind base | WARN | "Cut from main" measured `behind=381`, while normal dev drift is ~100/week (ten-plus merges/day) — the threshold separates the two. It **cannot tell where the branch was cut from** (the API does not expose the creation baseline), only signals "probably not cut from base / long out of sync" |
 
 **Existing deviation**: when this criterion first landed (2026-10-10), open PR #553 (`base=main`, head=`ci/self-hosted-wine-split`) has the "based on the release line" shape and will be flagged red — per the flow it should be `gh pr edit 553 --base dev` and rebased onto dev (the branch name only triggers the WARN, no rename needed). See #579.
@@ -354,7 +354,7 @@ Mechanism notes:
 
 ## GitHub resource lifecycle (audit-flywheel.ps1 group B, completed 2026-09-20)
 
-| What it finds | Threshold |
+| What is checked | What it finds | Threshold |
 |---|---|
 | open issue without milestone/label | immediate |
 | milestone completed without a retrospective issue | immediate |
@@ -365,7 +365,8 @@ Mechanism notes:
 | milestone usage: more than one batch / more than one pool / a name matching neither form | immediate |
 | review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch | immediate |
 | PR body structure: a non-Draft PR missing a template section (linked issue / change note / self-check list) | immediate |
-| incomplete PR classification: type not exactly one / priority not exactly one / no milestone (symmetric with the issue side, #612); **includes Drafts** — a draft does not exempt classification | immediate |
+| incomplete PR classification: type not exactly one / priority not exactly one / no milestone (mirrors the issue-side milestone and label criteria, #612); **includes Drafts** — a draft does not exempt classification | immediate |
+| an open **non-Draft** PR with zero check-runs on its head SHA — the "silent blank" of merge precondition ③ (the paths-ignore branch was ended by change-scan #590; stacked-base / conflict-state zero records are made visible by this check, #626) | immediate |
 
 ⚠️ **This table deliberately carries no check-item numbers**: the `# B<N>` markers inside the script are
 implementation identifiers of `tools/audit-flywheel.ps1` and are not restated in the docs — restating them
@@ -588,7 +589,7 @@ them meant clicking the UI), and "`deferred` must state the unlock condition" wa
 
 | Template | Type label | Required sections (frontmatter `required`) |
 |---|---|---|
-| Bug report `bug.md` | `bug` | 要解决的问题 / 复现步骤 / 期望行为 / 实际行为 / 环境 / AI 协作声明 |
+| `bug` | 要解决的问题 / 复现步骤 / 期望行为 / 实际行为 / 环境 / AI 协作声明 |
 | Feature request `feature.md` | `enhancement` | 要解决的问题 / 方案设想 / 验收标准 / AI 协作声明 |
 | Refactor & structural improvement `refactor.md` | `refactor` | 要解决的问题 / 重构范围 / 行为不变的证据 / AI 协作声明 |
 | Doc & rule gap `doc-gap.md` | `documentation` | 缺口在哪 / 影响 / 修正方案 / AI 协作声明 |
@@ -788,7 +789,7 @@ scheduling, a pool is classification:
 
 | Kind | Naming | Open count | What it holds |
 |---|---|---|---|
-| Batch | `v<version> <topic>` (e.g. `v1.2 飞轮加固`) | **exactly one** | Issues to be delivered in the current batch and accepted by the owner |
+| `v<version> <topic>` (e.g. `v1.2 飞轮加固`) | **exactly one** |
 | Pool | `backlog <description>` (e.g. `backlog 待排期`) | **at most one** | Real backlog items outside the batch — multi-phase umbrellas, legacy awaiting a decision. It means "**classified but not scheduled**", not a dumping ground; several pools just hide "unclassified" somewhere else |
 
 | Stage | Rule |
@@ -852,7 +853,7 @@ assignment: the queue could not be ordered and the batch board could not show wo
 | Labels | **Same classification as issues**: one type label + exactly one priority label. `dependencies` is a *source*, not a classification, and does **not** replace them. **Applies to Drafts too** | The queue must be orderable and the batch board must show what is still in flight — an unclassified PR is a black box | **the PR-classification check** (includes Drafts) |
 | Milestone | **Same assignment as issues**: into the current batch or the backlog pool (see "Milestone usage"); normally inherited from the linked issue. **Applies to Drafts too** | A PR missing from the board leaves the batch showing only half the truth | **the PR-classification check** (includes Drafts) |
 | Review | **Required** (the three states above) | It is the one ring CI cannot replace | the review-usage check (zero reviews / rejected without rework) |
-| Body | **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture | **the PR-body-structure check** (judged from non-Draft) |
+| **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture |
 | State | **Start as a Draft**; flip to Ready only once self-check passes and CI is fully green | Draft does not enter formal review; flipping to Ready while red drags unverified work into the review queue | red/incomplete checks are reported by the red-CI-no-consumer check (for all open PRs); "when it flipped" is not checkable (client-side) |
 | auto-fix monitor | The session that opened it must enable it | see "After opening a PR" | not checkable (client capability) |
 
