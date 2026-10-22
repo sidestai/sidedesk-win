@@ -117,6 +117,34 @@ crash.log + 窗口 Z 序快照）仍由 TestKit 的 `FailureCapture` 落各会�
   `Application.Current` 的线程归属**取决于调度顺序**——单跑绿、混跑红。回归守门：
   `tests/SideDesk.Tests/UiDispatchTests.cs`。
 
+## 失败取证回传 CI（观测性闭环）
+
+取证本身已有（`TestKit.FailureCapture` 落 app.log 尾部 + crash.log + 窗口 Z 序快照；
+输入链路探针落三层留痕），但它们**只写在 runner 的临时目录里**——CI 从不回传，
+人看着红灯却拿不到任何证据，取证等于白做。这一节补的就是回传。
+
+**采集器**：`tools/tests/collect-e2e-artifacts.ps1`（纯本地文件操作，不联网；`-SelfTest` 伪造布局自检）。
+
+采集面（跨 Wine 前缀 / 跨用户名解析）：
+
+| 来源 | 内容 |
+|---|---|
+| `<temp>/sidedesk-testkit/artifacts-*/` | FailureCapture 的取证包 |
+| `<temp>/SideDesk-test*/Logs/` | test-mode 应用日志（app.log / crash.log） |
+| `<temp>/sidedesk-testkit/run-trace.log` | 用例时间线（若已引入） |
+
+⚠️ **落点在 `<temp>/sidedesk-testkit/` 下面**，不是 `<temp>/` 一层（自检先于接线暴露过这一点）。
+⚠️ Wine 下 C# 的 `Path.GetTempPath()` 解析到 `<前缀>/drive_c/users/<用户>/AppData/Local/Temp`，
+而采集脚本跑在 **Linux 侧**，故按「前缀 + 用户名」猜，不能直接用 `$env:TEMP`。
+
+**两层输出**：
+1. **作业日志里的摘要**——每份日志尾 N 行 + 取证包清单（含失败原因）+ 窗口快照存在性。红了**第一眼可见**，不必先想「证据在哪」。
+2. `-OutDir` 下的**完整包**——由 `verify.yml` 的 `actions/upload-artifact` 回传（`retention-days: 7`，`continue-on-error: true`：出口抖动不盖掉原本的失败结论）。
+
+**只在 `if: failure()` 时跑**：取证是给红灯用的，绿灯不必留。集成档放在收尾清扫**之前**——先取证据再动手回收。
+
+自检：`pwsh -NoProfile -File tools/tests/collect-e2e-artifacts.ps1 -SelfTest`
+
 ## 已知边界（跟踪于 GitHub Issues，异步操作）
 
 - 60+ 处裸 SendAsync 未走 HttpLog（无日志无关联 ID）

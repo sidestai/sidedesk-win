@@ -321,6 +321,28 @@ jobs:
         shell: pwsh
         run: tools/gen-module-contract.ps1 -Check
 
+      # 失败取证回传（观测性闭环）：取证本身已有（TestKit.FailureCapture 的取证包、
+      # test-mode 的 app.log/crash.log），但只落在 runner 的临时目录里，红了人看不到——
+      # 等于取证白做。这里收进稳定目录，并把关键证据**打进作业日志**（第一眼可见）。
+      # 只在失败时跑：取证是给红灯用的，绿灯不必留。
+      - name: 汇集取证产物（失败留痕）
+        if: failure()
+        shell: pwsh
+        run: tools/tests/collect-e2e-artifacts.ps1 -OutDir artifacts/e2e-forensics
+
+      # 完整包回传（日志尾巴摘要已打进上一步的作业日志，这里是补充：整份日志 + 窗口快照）。
+      # continue-on-error：出口抖动导致上传失败时，不得盖掉原本的失败结论（本 runner 出口
+      # 已两次抖出 checkout 红，见 #501/#705）。
+      - name: 上传取证产物
+        if: failure()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: e2e-forensics-${{ github.job }}
+          path: artifacts/e2e-forensics
+          retention-days: 7
+          if-no-files-found: ignore
+
   # ── 作业二：集成测试（自托管 Linux + Wine + Xvfb，#553 起）──────────────
   # 这批用 `--test-mode` 起**真实的 SideDesk.exe**（AppBar、全局键盘钩子、ProcessReaper、
   # WPF 绑定/Dispatcher）。实测 Wine + Xvfb 下 131/137 —— 剩余 6 条按 `RequiresWindows` trait
@@ -406,6 +428,24 @@ jobs:
           done
           echo "::error::集成测试连续 3 次都没通过"
           exit 1
+
+      # 失败取证回传（观测性闭环，同 build-test）：集成档跑真进程，取证面最全
+      # （FailureCapture 的取证包 + test-mode 的 app.log/crash.log）。放在清扫**之前**——
+      # 先取证据再动手回收，避免清扫截断仍在写的日志。
+      - name: 汇集取证产物（失败留痕）
+        if: failure()
+        shell: pwsh
+        run: tools/tests/collect-e2e-artifacts.ps1 -OutDir artifacts/e2e-forensics
+
+      - name: 上传取证产物
+        if: failure()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: e2e-forensics-${{ github.job }}
+          path: artifacts/e2e-forensics
+          retention-days: 7
+          if-no-files-found: ignore
 
       # 收尾清扫（飞轮的 E2E 收尾环）：失败/崩溃路径也要回收残留（testhost 被 kill 时
       # Reaper 作业兜底，但脚本级双保险覆盖"作业生效前的历史残留"）。脚本永远 exit 0，

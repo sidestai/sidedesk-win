@@ -179,6 +179,8 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 | 能力（改动触发点） | 归属文档 |
 |---|---|
 | `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | 本文档（CI 环：验证链 / 门禁清单 / PR 联动审计）+ `AGENTS.md` 常用命令——职责**只做验证**（build-test + gates）；#611 起自 ci.yml 拆出；#603 起 `run-gates.ps1` 是十六道门禁的**清单唯一出处**并逐道上报为 PR 的独立 check；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点） |
+
+| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | 本文档（CI 环：验证链 / 门禁清单 / PR 联动审计）+ `AGENTS.md` 常用命令——职责**只做验证**（build-test + gates）；#611 起自 ci.yml 拆出；#603 起 `run-gates.ps1` 是十五道门禁的**清单唯一出处**并逐道上报为 PR 的独立 check；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点）；**失败取证回传**（两档 .NET 作业 `if: failure()` 汇集取证 + 上传 artifact，判据与采集面见 `docs/observability.md`「失败取证回传 CI」） |
 | `.github/workflows/package.yml` | 本文档（CI 环）+ `docs/build.md` 打包节——职责**只出包**（restore/publish/zip/上传；#427 时从 build.yml 并入 ci.yml，#611 再独立成文件） |
 | `.github/workflows/reclaim.yml` / `tools/reclaim-stale-runs.ps1` | 本文档「绿灯即回收」节——职责**只回收**被取代的失败 run（#574）；#611 起改 `workflow_run` 触发（拆文件后 `needs` 跨不了工作流）；#638 起含收尾作业 auto-merge（全绿即自动合并，infra 豁免） |
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节）——职责**只审计**（#103） |
