@@ -1,13 +1,15 @@
 name: issue 闭环
 
-# 职责（#611 单一职责拆分）：**PR 合进 dev 的那一刻，按 PR 正文与提交里的关闭关键字闭环 issue**
+# 职责（#611 单一职责拆分）：**PR 合进 dev 或 main 的那一刻，按 PR 正文与提交里的关闭关键字闭环 issue**
 # （#109——GitHub 原生 `fixes #N` 只在默认分支生效，本仓日常合并走 dev，关键字全是空转）。
+# #724：main 也必须匹配。热修/晋升 PR（base=main）同样写 `fixes #N`，而 docs/workflow.md 两处承诺
+# 「进 main 亦自动关」——只匹配 dev 会让热修路径的闭环静默落空，且是文档主动承诺了不存在的行为。
 # 另一半职责（dev PR 清零 → 企业微信验收通知）见 notify.yml（#427 曾把两者合成一个工作流）。
 
 on:
   pull_request:
     types: [closed]
-    branches: [dev]
+    branches: [dev, main]   # #724：热修/晋升 PR（base=main）同样要闭环
   issues:
     types: [opened, edited]
   workflow_dispatch:
