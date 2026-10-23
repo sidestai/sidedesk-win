@@ -106,3 +106,29 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ## 提交规范
 
 中文 conventional commits：`feat:` / `fix:` / `docs:` / `refactor:` / `chore:` + 中文描述。
+### 分支基点三查（建 PR 前必做）
+
+`git checkout -B <branch> origin/dev` **可能失败而你不自知**——工作区脏、rebase 残留等都会让它
+中止，但随后的 `git commit` 照样成功。若此时用 `git branch -f <branch> HEAD` 补救，
+基点就落在**上一个分支的尖端**而非 `origin/dev`。
+
+后果不是「PR 多带了几个提交」那么简单：基点错了意味着**目标分支上最新落地的修复不在你的 PR 里**。
+2026-10-23 实测——#790 的分支基在 #818 之前，CI 跑的是 #660 修复前的 `ModuleSidecarHost`，
+测试主机照旧崩在 `RegisteredWaitHandle.PerformCallback`。**若那个 PR 被合并，#660 的修复会被静默回退。**
+
+建 PR 前逐项确认，三条都过才推：
+
+```bash
+git branch --show-current                      # ① 真的在目标分支上（不是上一条）
+git rev-list --count origin/dev..HEAD          # ② 提交数 = 你这次实际做的（多出来就是基点错了）
+git diff --stat origin/dev...HEAD              # ③ 改动面 = 你这次改的文件（混进无关文件即基点错了）
+```
+
+②③ 跑完再 `git push`。**`git checkout -B` 之后任何一次「正在中止」的提示都不许忽略。**
+
+### 暂存区只放该放的
+
+`git add -A` 会把你调试用的临时脚本（`.py` / `.ps1` / 草稿 `.md`）一并带上。提交前用
+`git status --short` 逐行看一遍；rebase / amend 之后尤其要看——上一轮的未跟踪文件会在
+`rebase --continue` 时被顺手收进提交。临时文件用 `.` 前缀命名，并在同一会话内删掉。
+
