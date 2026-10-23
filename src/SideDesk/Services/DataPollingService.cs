@@ -40,10 +40,10 @@ public partial class DataPollingService : IDisposable
     private readonly object _itemsLock = new();
 
     // 每个去重后数据源一个定时器：相同看板（同一数据源）只起一个轮询实例，不同看板各跑各的
-    private readonly Dictionary<string, DispatcherTimer> _timers = new();
+    private readonly Dictionary<string, IServiceTimer> _timers = new();
     // “是否允许远程调试?”确认弹窗自动允许：开启数据卡片时每 5 秒扫一次，检测到就模拟点击“允许”；
     // _lastRemoteDebugNotified 限流气泡通知（15 秒内只提一次）
-    private DispatcherTimer? _remoteDebugPromptTimer;
+    private IServiceTimer? _remoteDebugPromptTimer;
     private DateTime _lastRemoteDebugNotified = DateTime.MinValue;
     // 正在轮询中的数据项（防重叠：上一次抓取未完成时跳过本轮，避免重复建连/重复打开页面）
     private static readonly ConcurrentDictionary<string, byte> _pollingItems = new();
@@ -505,18 +505,14 @@ public partial class DataPollingService : IDisposable
             {
                 var interval = Math.Max(item.RefreshIntervalSeconds, 10);
                 var capturedItem = item;
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(interval) };
-                timer.Tick += async (s, e) =>
+                // Tick 体与原事件处理器逐字一致：判重走 ConcurrentDictionary（线程安全），换线程同样成立
+                var timer = ServiceSeam.TimerFactory(TimeSpan.FromSeconds(interval), () => _ = Task.Run(async () =>
                 {
-                    // 上一次抓取还没跑完（如等待页面加载）则跳过本轮，避免重叠执行
-                    if (!_pollingItems.TryAdd(capturedItem.Id, 0)) return;
-                    try
-                    {
-                        await PollItemAsync(capturedItem);
-                    }
+                    if (!_pollingItems.TryAdd(capturedItem.Id, 0)) return;   // 上次未跑完则跳过本轮，防重叠
+                    try { await PollItemAsync(capturedItem); }
                     catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] scheduled poll failed {capturedItem.Label}: {ex.Message}"); }
                     finally { _pollingItems.TryRemove(capturedItem.Id, out _); }
-                };
+                }));
                 timer.Start();
                 _timers[item.Id] = timer;
             }
@@ -524,8 +520,8 @@ public partial class DataPollingService : IDisposable
             // 数据卡片开启（存在数据项）时启动远程调试确认弹窗扫描；没有数据项则停掉
             if (_remoteDebugPromptTimer == null)
             {
-                _remoteDebugPromptTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-                _remoteDebugPromptTimer.Tick += (s, e) => _ = Task.Run(ScanRemoteDebugPrompt);
+                _remoteDebugPromptTimer = ServiceSeam.TimerFactory(
+                    TimeSpan.FromSeconds(5), () => _ = Task.Run(ScanRemoteDebugPrompt));
             }
             if (items.Count > 0) _remoteDebugPromptTimer.Start();
             else _remoteDebugPromptTimer.Stop();

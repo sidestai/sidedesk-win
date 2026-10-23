@@ -1,4 +1,4 @@
-# win-ci 节点（阶梯③ docker Windows，#635）供给脚本——在 guest 内以管理员运行（#631）。
+﻿# win-ci 节点（阶梯③ docker Windows，#635）供给脚本——在 guest 内以管理员运行（#631）。
 #
 # 为什么需要：windows-ci-vm 的机器级 PATH 里没有 git，actions/checkout 便降级走
 # 「REST 下载归档」路径，该路径用 Expand-Archive 解压，遇到归档里的 .claude 目录项时

@@ -9,7 +9,7 @@
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
-        Title="{l:T common.metadeskScreen}"
+        Title="{l:T common.sideDeskScreen}"
         WindowStyle="None"
         AllowsTransparency="True"
         ResizeMode="NoResize"
@@ -82,7 +82,7 @@
                             Margin="2,0"/>
                 </Grid>
                 <!-- 产品名：与切换按钮同列(互斥显示)，空间不足时尾部省略，优先保证序号完整 -->
-                <TextBlock x:Name="singleWindowTitle" Grid.Column="1" Text="{l:T common.metadeskScreen}"
+                <TextBlock x:Name="singleWindowTitle" Grid.Column="1" Text="{l:T common.sideDeskScreen}"
                            VerticalAlignment="Center" HorizontalAlignment="Left" Margin="2,0,6,0"
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource BrushTextMain}" FontSize="{DynamicResource FontSizeSmallPlus}"/>
@@ -164,11 +164,12 @@
 
         <!-- AI推荐浮动窗已改为独立无边框顶层小窗（FloatingContextWindow），不再占用主窗口内 Canvas 层 -->
 
-        <!-- 通知条（窗口最右侧约 5px 宽的竖条，展示各种颜色的通知提醒；占据独立布局列，显示时左侧内容区收缩；各通知段可悬停提示、点击处理） -->
+        <!-- 通知条（窗口最右侧约 5px 宽的竖条，展示各种颜色的通知提醒；占据独立布局列，显示时左侧内容区收缩；各通知段可悬停提示、点击处理）
+             默认 Collapsed：无通知段时收起该列，让左侧卡片占满整个 bar 宽度；显隐由 ApplyNotificationStrip 按「设置开启且有通知段」统一裁定 -->
         <Border x:Name="notificationStrip" Grid.Column="1" Grid.Row="1"
                 Width="5"
                 Background="{DynamicResource BrushBorder}"
-                Visibility="Visible">
+                Visibility="Collapsed">
             <StackPanel x:Name="notificationStripPanel" Orientation="Vertical"/>
         </Border>
     </Grid>

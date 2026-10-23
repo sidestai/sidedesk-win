@@ -73,15 +73,40 @@ public static class ModuleUiCardBuilder
         return menu;
     }
 
-    /// <summary>声明首次到达后请求一次重绘（整集替换语义下后续声明由同一路径再次进入）。</summary>
+    /// <summary>
+    /// 声明首次到达后请求一次重绘（整集替换语义下后续声明由同一路径再次进入）。
+    ///
+    /// <para>#691：<see cref="ModuleUiRuntime.Changed"/> 是**帧泵线程**广播（声明帧/状态帧都在边车
+    /// 读线程上到达），而 <paramref name="render"/> 是面板的 UI 线程入口（RenderPanels 这类
+    /// DispatcherObject 操作直接 VerifyAccess）——此前回调在后台线程原地执行，抛的
+    /// InvalidOperationException 被「不炸泵」的 try/catch 吞掉后，卡片永久停在「等待声明」。
+    /// 故在构建时捕获当前 Dispatcher（生产=UI 线程；测试=STA 泵线程），回调经它调度回去。</para>
+    /// </summary>
     private static void SubscribeFirstDeclaration(ModuleUiRuntime runtime, Action render)
     {
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         Action? handler = null;
         handler = () =>
         {
             if (runtime.Declaration == null) return;
             runtime.Changed -= handler;
-            render();
+            // 回调内兜异常：保持「不炸泵」语义（原先由 HandleUiDeclaration 的 catch 兜住）；
+            // 调度本身也要兜——窗口已关（Dispatcher 停摆）时 InvokeAsync 会抛。
+            try
+            {
+                dispatcher.InvokeAsync(() =>
+                {
+                    try { render(); }
+                    catch (Exception ex)
+                    {
+                        Framework.RuntimeLog.Warn("Modules", $"[moduleUi] 渲染回调失败：{ex.Message}");
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Warn("Modules", $"[moduleUi] 渲染回调调度失败（Dispatcher 已停摆？）：{ex.Message}");
+            }
         };
         runtime.Changed += handler;
     }

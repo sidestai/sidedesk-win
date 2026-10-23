@@ -37,7 +37,7 @@ public static partial class StickyDesktopService
         public string LastContent = "";              // 最近一次加载/保存的 Markdown，Open 刷新时据此判是否需重载
         public Action Persist = static () => { };   // 写盘（ConfigManager.Save）
         public Action Unpinned = static () => { };  // 用户关窗 → 通知宿主取消钉选
-        public DispatcherTimer? SaveTimer;
+        public IServiceTimer? SaveTimer;
         public bool SuppressText;                    // 程序回填文本时抑制 TextChanged（防误标脏）
         public TextBlock? Title;                     // 顶栏左侧实时标题（取正文第一行）
         public bool UserClosed;                      // 用户主动关窗（✕ / Alt+F4）置 true；应用退出的批量关窗保持 false → win.Closed 据此决定是否通知宿主记 DeskClosed（#490 后续）
@@ -385,12 +385,11 @@ public static partial class StickyDesktopService
     {
         if (e.SaveTimer == null)
         {
-            e.SaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(SaveDebounceMs) };
-            e.SaveTimer.Tick += (_, _) =>
+            e.SaveTimer = ServiceSeam.TimerFactory(TimeSpan.FromMilliseconds(SaveDebounceMs), () =>
             {
                 e.SaveTimer?.Stop();
                 try { e.Persist(); } catch { }
-            };
+            });
         }
         e.SaveTimer.Stop();
         e.SaveTimer.Start();

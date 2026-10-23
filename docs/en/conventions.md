@@ -9,6 +9,16 @@
 - Comments in Chinese (`///` XML docs and inline comments); public APIs must have a `///` summary
 - `Nullable` + `ImplicitUsings` are enabled globally; new code writes no redundant usings
 - 4-space indent; UTF-8 (see `.editorconfig`)
+- **A `.ps1` containing non-ASCII must carry a UTF-8 BOM**: Windows PowerShell 5.1 decides a
+  script encoding by its BOM; without one it decodes as ANSI (the local code page), so Chinese
+  literals and comments turn into mojibake - at best garbled output, at worst a **syntax error**
+  (eaten string quotes, broken block structure) and the process dies on startup. Gate:
+  `tools/check-ps1-encoding.ps1`, zero tolerance. Measured 2026-10-18: `FakeVcodeAcpAgent.ps1`
+  broke inside `session/prompt` and surfaced on the Vcode side as "`acpState=failed` /
+  `initialize` timeout" - **it looked like the module ACP client was broken**, but the stand-in
+  simply never started. The same day, 9 gate scripts (including `tools/run-gates.ps1`) and
+  `tools/provision-win-node.ps1` had the same defect: the documented
+  `powershell -File tools/run-gates.ps1` failed to parse outright under 5.1.
 - TODO format is uniformly `// TODO(context): description` (context = date or related feature domain); bare TODOs are forbidden; delete on fix, do not use TODO to track requirements
 
 ## XAML
@@ -31,6 +41,40 @@ Applies to any problem (bug / doc inconsistency / broken process chain / missing
 - **Manually fixing only the current instance is forbidden** — first trace back "what mechanism is missing that let this happen" (missing rule? missing check? missing mapping? missing gate?), **fix the mechanism, and only after the mechanism is fixed patch the current instance**
 - Doc scenario: trace back using the "capability ↔ doc mapping table" in `docs/workflow.md`
 - General methodology and examples: see the "fix methodology" section of `docs/workflow.md`
+
+## Gate scripts must carry self-tests (established 2026-10-18: #769)
+
+**Every gate script must implement `-SelfTest`, and it must contain both a positive and a negative control.**
+
+| Control | Requirement | What breaks without it |
+|---|---|---|
+| **Positive** | valid input must produce **zero errors** | "the judge always returns an error" also looks green — the gate appears to work while it false-positives everywhere |
+| **Negative** | each kind of invalid input gets a case that must **be caught** | "the judge always returns nothing" also looks green — the gate appears to work while checking nothing |
+
+**Both are required.** A gate with only negative controls passes even when the judge is broken-but-always-erroring; a gate with only positive controls passes even when the judge always returns empty.
+
+### Why this rule exists (the same shape, three rounds in a row)
+
+| Instance | Shape |
+|---|---|
+| #760 | the first version used `return ,$list`, so PowerShell returned the whole List as one element — "1 ADR in Chinese" (actually 36) |
+| #760 | error text came out as the List type name |
+| #763 | an `if/continue` short-circuit meant the second judge never saw a sample; only the first was reported |
+| #602 | the orphan detector did not normalize path separators on Linux — **permanently "zero orphans", silently green** |
+
+The common thread: **the judge was wrong but could not turn itself red.** #602 is the clearest case — it sat silently green for a long time because nobody had ever written a positive control.
+
+### Enforcement
+
+- Gate: `tools/check-selftest.ps1` (the 17th gate; its own `-SelfTest` has 1 positive + 3 negative + 1 boundary case)
+- Registry: `gate-must-have-selftest` in `tools/rules.json`
+- Reference implementation: `tools/check-registry.ps1 -SelfTest`
+
+### Boundaries (what this cannot judge)
+
+- **It cannot judge whether a control is correct** — an assertion existing in the source does not make it a real positive control. That layer is review's job
+- **It cannot judge coverage** — 10 judges with a control on only 1 of them still passes
+- **It reads shape, not semantics**: a positive assertion written as a tautology passes (catching that would require executing the gate and injecting mutations, which introduces a gate-that-runs-gates recursion)
 
 ## Giant file strategy
 
@@ -69,6 +113,25 @@ The repo's baseline blobs for C# / dictionary JSON etc. are **CRLF**, while the 
 **Not required to be Chinese** (technical identifiers, where English is the convention): branch names, code identifiers (class/method/variable), file names, log messages (RuntimeLog output; a mixed state is acceptable—logs face diagnostics, not collaboration review).
 
 Audit enforcement: the audit-flywheel.ps1 title-language check detects recent issue/PR titles that are not Chinese (including auto-generated content) and lists them in the [AUDIT] report when found. AI collaborators note: default output is often English; self-check before generating any of the above content.
+
+### Coverage policy for English docs (established 2026-10-18: #392 decision made permanent)
+
+`docs/en/` is **filled in on demand, not mirrored wholesale** — it deliberately does **not** track every
+document one-to-one (#392, point 4). The gate therefore only requires a **subset relation**:
+
+| Rule | Meaning |
+|---|---|
+| `docs/en/` ⊆ `docs/` | An English version may only translate a document that actually exists in Chinese. **The reverse is not required**: Chinese present / English absent is a normal state (not yet translated) |
+| The `NNNN` number matches across both sides | When an ADR is renumbered, the English file must be renamed too, otherwise you get "English 0035 / Chinese 0036" |
+
+**Why not full reconciliation**: Chinese is the single source of truth and English follows it. Turning
+"which files are missing" into a red gate would force every content change to also ship a translation,
+and translation quality does not improve through automation — the result is machine-translated filler,
+which is worse than an honest gap.
+
+**This policy previously existed only in the body of issue #392, in no standing document** — so the
+question "should the English directory be reconciled?" had no answer to point at. It lives here now,
+so the gate and the document share one source.
 
 ## AI collaboration disclosure (established 2026-10-09)
 

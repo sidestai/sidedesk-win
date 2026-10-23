@@ -142,8 +142,7 @@ public sealed partial class CloudSyncService
             string? corpId = null;
             try
             {
-                var app = (SideDesk.App)System.Windows.Application.Current;
-                corpId = app?.AppSettings?.SelectedCorpId;
+                corpId = ServiceSeam.Settings.SelectedCorpId;
             }
             catch (Exception ex) { Framework.RuntimeLog.Warn("CloudSync", $"read SelectedCorpId failed: {ex.Message}"); }
 

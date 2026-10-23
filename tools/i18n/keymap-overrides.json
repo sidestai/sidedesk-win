@@ -366,7 +366,7 @@
     "misc.noInfo": "window.noInfo",
     "data.browserRemoteDebuggingAllowed": "window.remoteDebuggingAllowed",
 
-    "cloudDrive.metadeskDriveMetadeskDrive": "cloudDrive.metadeskDriveEmoji",
+    "cloudDrive.sideDeskDriveSideDeskDrive": "cloudDrive.sideDeskDriveEmoji",
     "cloudDrive.fileIdFileId": "cloudDrive.fileIdEmoji",
     "cloudDrive.addCloudFileAdd": "cloudDrive.addCloudFileEmoji",
     "cloudDrive.newFolderNewFolder": "cloudDrive.newFolderEmoji",

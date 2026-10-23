@@ -27,7 +27,7 @@ public sealed class VariableSetService
     // 云端登记的变量集（其他设备/团队成员创建；同名时本地定义优先）
     private readonly List<VariableSet> _remoteSets = new();
     private readonly object _lock = new();
-    private DispatcherTimer? _timer;
+    private IServiceTimer? _timer;
     private bool _recomputePending;
 
     internal VariableSetService() { }
@@ -40,8 +40,7 @@ public sealed class VariableSetService
         Rebuild();
 
         // 兜底定时重算：源变量陆续上线、通配符匹配集变化时也能及时更新
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _timer.Tick += (s, e) => RecomputeAll();
+        _timer = ServiceSeam.TimerFactory(TimeSpan.FromSeconds(5), RecomputeAll);
         _timer.Start();
     }
 
@@ -189,9 +188,9 @@ public sealed class VariableSetService
         // 合并高频更新事件：同一轮消息循环只重算一次
         if (_recomputePending) return;
         _recomputePending = true;
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null) { _recomputePending = false; return; }
-        _ = dispatcher.InvokeAsync(() =>
+        // 没有 UI 线程就直接放弃这一轮（并复位合并标志）——这个分流是语义，不能只发个 no-op
+        if (!ServiceSeam.HasUiThread()) { _recomputePending = false; return; }
+        ServiceSeam.UiPost(() =>
         {
             _recomputePending = false;
             RecomputeAll();

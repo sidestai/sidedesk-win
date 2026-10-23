@@ -22,7 +22,7 @@
 # （原第 8 条「WS 桥的 http.sys 升级 ×1」已随 #614 摘除——传输层不再走 http.sys，覆盖恢复）
 # 一律按 trait 排除、**不整类排除** —— 整类排除会连带丢掉同类里本来能跑的用例。
 #
-# ── 六个必须保留的细节（少一个都会以极难反查的方式失败）──────────────
+# ── 七个必须保留的细节（少一个都会以极难反查的方式失败）──────────────
 # 1. **必须在 pty 下运行**：PowerShell 的 ConsoleHost 需要控制台。纯管道下
 #    `ConsoleHost.CreateSingletonInstance()` 抛 HostException、被 PowerShell 自己
 #    catch 掉，随后解引用 null → FailFast；症状是「侧车子进程莫名 Exited」。
@@ -51,6 +51,9 @@
 # 7. **dotnet.exe 的退出码走落盘，不信 wine → script → bash 链**：该链间歇性返回假非零——
 #    测试汇总「已通过! 失败: 0」也会被判「未过」（#646，run 38113158519 / 38151062972）。
 #    inner 里 wine 退出后把 $? 写进 rcfile，脚本尾部读出作唯一判据；script 的 rc 仅对照打印。
+# 9. **汇总行全过后的宿主崩溃不判测试失败**：见脚本尾部「细节 9」块（#660）。
+#    判据单源在 tools/tests/assess-test-run.ps1，此处只取结论、据此调整退出码；
+#    pwsh 缺失时保持原退出码，绝不无判据放行。
 set -euo pipefail
 
 REPO_DIR="${REPO_DIR:-$PWD}"
@@ -173,6 +176,14 @@ rcfile="$inner.rc"   # dotnet.exe 退出码的落盘通道（见细节 7）；�
   echo "export NUGET_PACKAGES='$NUGET_WIN'"
   echo 'unset WINEDLLOVERRIDES'
   echo 'unset DOTNET_ROOT DOTNET_HOST_PATH'   # 见细节 3
+  # #660 取证：测试主机（vstest）偶发 NullReferenceException 崩溃时，.NET 默认只打一行
+  # 无堆栈的「Unhandled exception」，取不到现场。CI_CAPTURE_CRASH=1 时让运行时落 minidump
+  # （含线程栈）。平时不开：dump 体积与导出耗时都不小。
+  if [ "${CI_CAPTURE_CRASH:-0}" = "1" ]; then
+    echo 'export DOTNET_DbgEnableMiniDump=1'
+    echo 'export DOTNET_DbgMiniDumpType=3'
+    echo "export DOTNET_DbgMiniDumpName='$WINEPREFIX/drive_c/crash-%p.dmp'"
+  fi
   printf " '%s' 'C:\\\\Program Files\\\\dotnet\\\\dotnet.exe'" "$WINE"   # 不用 exec：wine 退出后还要把 $? 落盘（见细节 7）
   for a in "${win_args[@]}"; do printf ' %q' "$a"; done
   printf " > '%s' 2>&1\n" "$DOTNET_LOG"      # 见细节 2
@@ -211,5 +222,47 @@ fi
 if [ "$real_rc" != "$rc" ]; then
   echo "::warning::退出码链路漂移：script 链路 rc=$rc，dotnet.exe 落盘 rc=$real_rc（以落盘为准，#646）"
 fi
-echo "dotnet.exe 退出码：$real_rc（script 链路 rc：$rc）"
+# ── 细节 9：汇总行全过后的宿主崩溃不判测试失败（#660）────────────────
+# 实测：单测档用例**全过**（汇总行 `已通过! - 失败: 0，通过: 900`），测试主机随后在
+# socket IO 完成回调里抛 `ArgumentException: The supplied System.Net.SocketAddress is an
+# invalid size for the System.Net.IPEndPoint end point.` → 整个运行中止 → 落盘退出码 1
+# → PR 无辜转红，且只有原生栈、没有「崩在哪条用例」的取证（run 38314516712 / 本机复现）。
+# 判据只写一份在 tools/tests/assess-test-run.ps1（纯函数 + 不联网 -SelfTest），
+# 这里只取它的结论、据此决定退出码语义；pwsh 不可用时**保持原退出码**（宁可保守不假绿）。
+verdict=""
+if command -v pwsh >/dev/null 2>&1; then
+  verdict="$(
+    pwsh -NoProfile -ExecutionPolicy Bypass -File "$REPO_DIR/tools/tests/assess-test-run.ps1" \
+      -LogFile "$DOTNET_LOG" -ExitCode "$real_rc" 2>/dev/null \
+      | sed -n 's/^VERDICT: //p' | tail -n 1
+  )" || true
+fi
+case "$verdict" in
+  all-passed-then-host-crash)
+    echo "::warning::汇总行显示用例全过（失败 0、通过 > 0、账目齐、无中止标记），但进程退出码 $real_rc 非 0 —— 整轮已跑完、崩在收尾之后，不判测试失败（#660）"
+    real_rc=0
+    ;;
+  run-aborted)
+    # 汇总行的「总计」是已完成数、不是发现总数：有中止标记时它只反映跑完的那部分。
+    # 放行会把没跑的用例静默吞成假绿（实测 run 38816542227：全量约 1875 只跑 1123）。
+    echo "::error::运行被中止（测试主机崩溃 / vstest 主动中止），汇总行只反映跑完的那部分——不放行（#660 判据）"
+    [ "$real_rc" != 0 ] || real_rc=1
+    ;;
+  empty-run|incomplete-run)
+    echo "::error::汇总行账目不可信（empty-run=总计 0；incomplete-run=失败+通过+已跳过 ≠ 总计，有条目没跑完），不放行（#660 判据）"
+    [ "$real_rc" != 0 ] || real_rc=1
+    ;;
+  no-summary)
+    if [ "$real_rc" != 0 ]; then
+      echo "::warning::没有汇总行且退出码 $real_rc —— 未跑到测试收尾（构建调用/真挂死/被 timeout 杀），按原退出码判"
+    fi
+    ;;
+  test-failed|clean-pass)
+    : ;;   # 结论已由汇总行本身说明，不额外改退出码
+  *)
+    echo "::warning::未取得判定结论（pwsh 不可用或 assess-test-run.ps1 缺失），保持原退出码 $real_rc"
+    ;;
+esac
+
+echo "dotnet.exe 退出码：$real_rc（script 链路 rc：$rc；判定：${verdict:-未取得}）"
 exit "$real_rc"

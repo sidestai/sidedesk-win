@@ -1,4 +1,4 @@
-﻿﻿﻿# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
+# 开发飞轮（issue → AI 实现 → 文档 → 代码 → 测试 → CI → 回到 issue）
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -14,7 +14,7 @@
 │                    ↓                                           │
 │ ⑥ 提交信息带 fixes #N → push → 开 Draft PR（base=dev，#579）      │
 │                    ↓                                           │
-│ ⑦ CI 门禁（verify.yml）：单测全量 / Release / 国际版构建 / 十五道门禁 / 边车 / PR 审计 │
+│ ⑦ CI 门禁（verify.yml）：单测全量 / Release / 国际版构建 / 全部门禁 / 边车 / PR 审计 │
 │                    ↓ CI 跑完且全绿（不是 pending、不是红灯）   │
 │ ⑧ 自测+CI 绿 → Draft 转 Ready（自动合并类：CI 绿即合）         │
 │                    ↓ 打回则回 ③（原分支继续提交）              │
@@ -52,23 +52,23 @@ gh pr merge <N> --squash     # 再合并（单 issue 小 PR）
 GitHub 侧拒绝合并——两者要一起上（本条与「Automatically delete head branches」
 一样，是 owner 一劳永逸的一次操作）。
 
-⚠️ **开分支保护前要先补一件事**：验证与打包两个工作流（verify.yml / package.yml）对纯文档 PR（`**.md` / `docs/**`）是
-`paths-ignore` 跳过的，一旦"必需检查"生效，这类 PR 会因为**没有任何 check**
-而永远卡在 "Expected — Waiting for status to be reported"（各环规范表 CI 行
-早已记下这条）。两种解法，二选一：
-
-- 给必需检查配 **paths-filter + 一个常绿的空任务**（文档 PR 也能凑齐必需项）；
-- 或者把 `gates` 这类**只在 src/tests 变更时才跑**的作业从必需列表里去掉，
-  只留一个对所有 PR 都必然运行的检查。
+✅ **开分支保护的前置条件已补齐（#590，2026-10-12）**：`verify.yml` 的 `pull_request` 不再带
+`paths-ignore`——新增 `change-scan` 作业（变更扫描，自托管 Linux，秒级）作为纯文档 PR 的
+**常绿记录作业**，三个重作业（build-test / build-test-integration / gates）由它的 `has_code`
+输出门控（含非 `.md` / 非 `docs/**` 文件即为 true，语义等价旧 paths-ignore）。纯文档 PR 自此
+也有「CI 记录」，合并前置条件③在验证侧不再有例外；owner 现可对 `main` / `dev` 开
+**Require status checks**（把 `change-scan` 设为必需即可；重作业在文档 PR 下被跳过，
+而 skipped 对必需检查计为通过）。「零记录」的另一支（栈式 base / 冲突态）由「零 check-run」判据可见化（#626）。
 
 **审计**：合并顺序检查按 `mergedAt` 与每个 check 的 `startedAt/completedAt` 对时间线反查
 （同名 check 只算最后一次，避免 `cancel-in-progress` 顶掉的旧 run 造成假阳性）。
 
 ## 自动合并（#638）：全绿 PR 的机器收尾
 
-「合并」这一环对**判据内**的 PR 由机器执行：reclaim.yml 的 `auto-merge` 收尾作业在「三个主作业全
-success 的这次运行」上逐项复核（与 reclaim 同一判定时刻哲学），全满足即
-`gh pr merge --squash --delete-branch`——合并即触发 close-issues.yml（关 issue）与 notify.yml（通知），删分支一步完成。
+「合并」这一环对**判据内**的 PR 由机器执行：reclaim.yml 的 `auto-merge` 收尾作业在「验证链全
+绿的这次 run」上逐项复核（skipped 计绿——#590 后文档 PR 只有 change-scan 一条记录；与 reclaim
+同一判定时刻哲学），全满足即
+`gh pr merge --squash --delete-branch`——合并即触发 pr-merge.yml（关 issue + 通知），删分支一步完成。
 **这是对「合并 = 仓库主人最终确认」的显式修订**：判据内的 PR 以 CI 为评审，人闸后移至
 「合并后 review」——发现问题走 revert PR；`Request changes` 仍是硬阻断（判据含），Approve 不再是前置。
 
@@ -178,7 +178,9 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 
 | 能力（改动触发点） | 归属文档 |
 |---|---|
-| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | 本文档（CI 环：验证链 / 门禁清单 / PR 联动审计）+ `AGENTS.md` 常用命令——职责**只做验证**（build-test + gates）；#611 起自 ci.yml 拆出；#603 起 `run-gates.ps1` 是十五道门禁的**清单唯一出处**并逐道上报为 PR 的独立 check；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点） |
+| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | 本文档（CI 环：验证链 / 门禁清单 / PR 联动审计）+ `AGENTS.md` 常用命令——职责**只做验证**（build-test + gates）；#611 起自 ci.yml 拆出；#603 起 `run-gates.ps1` 是十六道门禁的**清单唯一出处**并逐道上报为 PR 的独立 check；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点） |
+
+| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | 本文档（CI 环：验证链 / 门禁清单 / PR 联动审计）+ `AGENTS.md` 常用命令——职责**只做验证**（build-test + gates）；#611 起自 ci.yml 拆出；#603 起 `run-gates.ps1` 是十五道门禁的**清单唯一出处**并逐道上报为 PR 的独立 check；#579 起 `check-pr` 增 [5]/[6]（分支落点/命名/基点）；**失败取证回传**（两档 .NET 作业 `if: failure()` 汇集取证 + 上传 artifact，判据与采集面见 `docs/observability.md`「失败取证回传 CI」） |
 | `.github/workflows/package.yml` | 本文档（CI 环）+ `docs/build.md` 打包节——职责**只出包**（restore/publish/zip/上传；#427 时从 build.yml 并入 ci.yml，#611 再独立成文件） |
 | `.github/workflows/reclaim.yml` / `tools/reclaim-stale-runs.ps1` | 本文档「绿灯即回收」节——职责**只回收**被取代的失败 run（#574）；#611 起改 `workflow_run` 触发（拆文件后 `needs` 跨不了工作流）；#638 起含收尾作业 auto-merge（全绿即自动合并，infra 豁免） |
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | 本文档（飞轮自动升级节）——职责**只审计**（#103） |
@@ -192,7 +194,7 @@ PR 创建后，**发起该 PR 的 AI 会话必须立刻为它打开 auto-fix 监
 | `.github/workflows/release.yml` | `docs/build.md` 发布节 + 本文档（发布环） |
 | `.github/workflows/issue-dedup.yml` | `docs/issue-dedup.md`（issue 查重：事件层自动评论；#583） |
 | `.github/dependabot.yml` | 本文档（依赖环） |
-| `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + GitHub 使用规范节） |
+| `.github/CODEOWNERS` / PR 模板 / `.github/ISSUE_TEMPLATE/`（+ `tools/check-issue-template.ps1`） / `.github/labels.json`（+ `tools/sync-labels.ps1`） / 里程碑 | 本文档（issue 模板与标签规范节 + issue 回复与核对规范节 + GitHub 使用规范节） |
 | 网址图标抓取/渲染（favicon，含反爬兜底） | `docs/decisions/0009-favicon-cdp-fallback.md`（降级链与 CDP 取证） |
 | `Framework/RuntimeLog` / `RuntimeMode` | `docs/observability.md` |
 | `tests/` 测试基建行为（TestKit：TempEnv/ProcessHost/ProcessReaper/LogTail/E2eSession/FailureCapture/E2eScheduler 多会话调度）+ E2E 执行入口（`tools/e2e-service/` 服务 / `tools/invoke-e2e-service.ps1` 触发 / `tools/provision-e2e-service.ps1` 供给） | 本文档（测试环 + 「E2E 测试执行」节） |
@@ -372,7 +374,7 @@ public 分支 09-24 的推送是手工所为，工作流从未跑过。已随本
 | 其余（package / reclaim / audit / prune / close-issues / notify 等） | 一步一事（Restore / Publish / Package / 上传×3 / 判定 / SDK 断言 / 集成测试 / 契约漂移×2 / 收尾清扫…）；`build-test` 的「构建 + 单测」原名就承诺了两件事，已拆成「构建（Debug）」+「单测（--no-build）」——编译失败与测试失败可归因 |
 | close-issues / notify / release / issue-dedup / pr-body | **本来就合规**（各步一事）——别再按印象"整改"一遍 |
 
-**规范**：一个 `run:` 块 = 一件事；一组同类的检查（十道门禁、边车三查）由上一条清单拥有并由
+**规范**：一个 `run:` 块 = 一件事；一组同类的检查（门禁脚本、边车三查）由上一条清单拥有并由
 脚本逐条执行 + 逐条上报（见上一节）。**有意丢弃某一步的结论必须显式声明**——写
 `# 结论丢弃: <理由>`（`audit.yml` 的「飞轮健康审计」即此形态：审计脚本 `exit 1` 表示"有 finding"，
 属正常态，与崩溃同码不可分）。
@@ -419,18 +421,19 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 
 ## GitHub 资源生命周期（audit-flywheel.ps1 B 组，2026-09-20 补齐）
 
-| 检查什么 | 阈值 |
+| 查什么 | 阈值 |
 |---|---|
-| open issue 无里程碑/无标签 | 即时 |
-| 里程碑完结但无回顾 issue | 即时 |
-| stale PR（审查队列积压信号） | 开放超 14 天未更新 |
-| 已合并未删分支 / 无 PR 挂靠孤儿分支 | 即时 |
-| 飞轮断链：open issue 无任何 PR 引用（僵尸候选） | 超 7 天 |
-| 标签使用口径：有标签但优先级不恰好一个（0 个或多于一个） | 即时 |
-| 里程碑使用口径：批次型超一个 / 池型超一个 / 命名不符两式 | 即时 |
-| 评审口径：非 Draft PR 开放超 3 天零评审 / 打回后未在原分支返工 | 即时 |
-| PR 正文结构：非 Draft PR 缺模板节（关联 issue / 变更说明 / 自查清单） | 即时 |
-| PR 分类完整：类型非一个 / 优先级非一个 / 无里程碑归属（与 issue 侧对称，#612）；**含 Draft**——草稿不豁免分类 | 即时 |
+| open issue 无里程碑/无标签| 即时 |
+| 里程碑完结但无回顾 issue| 即时 |
+| stale PR（审查队列积压信号）| 开放超 14 天未更新 |
+| 已合并未删分支 / 无 PR 挂靠孤儿分支| 即时 |
+| 飞轮断链：open issue 无任何 PR 引用（僵尸候选）| 超 7 天 |
+| 标签使用口径：有标签但优先级不恰好一个（0 个或多于一个）| 即时 |
+| 里程碑使用口径：批次型超一个 / 池型超一个 / 命名不符两式| 即时 |
+| 评审口径：非 Draft PR 开放超 3 天零评审 / 打回后未在原分支返工| 即时 |
+| PR 正文结构：非 Draft PR 缺模板节（关联 issue / 变更说明 / 自查清单）| 即时 |
+| PR 分类完整：类型非一个 / 优先级非一个 / 无里程碑归属（与 issue 侧的里程碑与标签判据对称，#612）；**含 Draft**——草稿不豁免分类| 即时 |
+| 开放**非 Draft** PR 的 head SHA 上零 check-run——合并前置条件③的「安静的空白」（paths-ignore 支已由 change-scan 终结 #590；栈式 base / 冲突态仍可能零记录，本判据把它变红灯，#626）| 即时 |
 
 ⚠️ **本表刻意不带检查项编号**：脚本内部的 `# B<N>` 是 `tools/audit-flywheel.ps1` 的实现标识，不在文档复述——
 复述就是第二份拷贝，会随脚本增删检查项而漂移（#702 实测漂过 6 组，#683 同病）。要按编号定位检查项，
@@ -440,6 +443,11 @@ Dependabot 有三件事，可替代性不同，结论是**补而不替**（「�
 （#697 实测：该阶段审计 0 次自动运行，分支生命周期检查从未点名过 closed-unmerged 的孤儿分支）。补救两条路：
 audit.yml 已加 `push: branches: [dev]` 触发（dev 每次合并推进即补跑一次，#697 起）；dev 长期
 不晋升时仍可手动触发：`gh workflow run audit.yml --ref dev`（或本地 `powershell -File tools/audit-flywheel.ps1`）。
+
+**而且「手动触发」这条补救对某些文件是失效的（#714 实测）**：`workflow_run` 同样要求文件在默认分支；
+更狠的是，**从未在默认分支存在过的工作流不会被 GitHub 注册**——`gh workflow list` 里查不到，
+`gh workflow run <file> --ref dev` 也 404。`prune.yml`/`reclaim.yml` 正是这个状态：零次运行、
+够不着（#611 拆分后只落在 dev，而 main 停在拆分前的旧工作流集）。
 审计工具自身须注入验证（曾两例静默失效：gh 字段名写错、jq 括号反致 stderr 被吞）。
 
 ## 绿灯即回收：PR 失败 run 的即时回收（#574）
@@ -492,7 +500,7 @@ powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumbe
 
 **机制**：`tools/run-gates.ps1` 收拢「清单 / 执行 / 上报」三件事：
 
-- **清单**：脚本内的 `$GateCatalog` 是十道门禁的**唯一出处**（workflow 不再硬编码脚本路径）。
+- **清单**：脚本内的 `$GateCatalog` 是门禁清单的**唯一出处**（workflow 不再硬编码脚本路径；道数以它为准，文档不再复述计数——#683 教训）。
   新增门禁 = 往清单加一行；`-SelfTest` 会断言每条脚本真实存在，改名漏改清单即变红。
 - **执行**：逐道串行、`::group::` 分区、退出码每次显式归零防串味——语义与改动前的内联 step 一致，
   只是从 workflow 搬进了脚本。
@@ -517,7 +525,7 @@ powershell -ExecutionPolicy Bypass -File tools/reclaim-stale-runs.ps1 -PullNumbe
 **本地用法**：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 跑十道（无 token 则不上报）
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 一键跑全部门禁（无 token 则不上报）
 powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1 -SelfTest # 判据阳性对照
 ```
 
@@ -709,6 +717,39 @@ issue 是飞轮的入口，而入口此前没有机制守着：模板只是"摆�
 - **自检进 CI**：`tools/sync-labels.ps1 -SelfTest`（清单不变量 + 6 个坏清单用例 + 比对函数 +
   dependabot 交叉校验，不联网）随 verify.yml 的 gates 作业执行。
 
+## issue 回复与核对规范（回复出口清单，#682，2026-10-14）
+
+入口有模板门禁（#582），出口此前没有：回复/处置 issue 时核什么、怎么写，只存在于会话约定里。
+#680/#681 处置实测踩了四个坑——回复只有结论没有证据链（提出者难入手）、引文档只读半截把**已登记
+的临时态**误报成新缺口（grep 截断漏掉 ⚠️「生效时机」段）、漏判重（与 #657 的重叠面没指出）、漏标签
+与单一职责核查——本节把清单成文。与「GitHub 使用规范」同一条纪律：**判得了 / 判不了分开写**，
+语义判断不假装被机器管住。
+
+### 回复前五项核对（缺一不发；建 issue 前同样适用 ③④⑤）
+
+| # | 核对什么 | 判据出处 | 判得了？ |
+|---|---|---|---|
+| ① | **模板与实质内容**：缺哪节、每节是否有实质内容 | `tools/check-issue-template.ps1`（离线 `-BodyFile` 只判不写；guard 未生效期用 `-IssueNumber` 手工补跑兜底，见上节 ⚠️「生效时机」段） | ✅ 机器判 |
+| ② | **标签**：类型 + 优先级各恰好一个，缺了**提醒提出者补**（优先级是需求侧判断，回复方不代打）；`needs-template` 机器专属，**人不要手动动它** | 本文档「标签体系」/「标签使用规范」；issue-guard 的 nits 会提醒缺优先级 | ✅ 部分（类型与 `needs-template` 机器管；优先级靠提醒） |
+| ③ | **重复性**：对照 open/已闭环 issue、PR、ADR 判重；近亲列对照表，写清「**已兑现 / 未做**」边界；同病复发引用前例再立新 issue | `docs/issue-dedup.md`（向量相似度提示）+ 人工搜索 | ⚠️ 判不了语义——dedup 只给相似度，「重复还是关联」是评审判断 |
+| ④ | **单一职责**：一个 issue 一件事；验收面/改动面不同的多件事建议**拆 issue 或分批立项**（#657 批 1/2/3 惯例） | 本文档「PR 拆分指引」（一个 PR = 一个 issue 或一小批紧密相关的 issue） | ⚠️ 判不了（同 check-cost [6] 对「单一职责」的边界声明：粒度是评审判断） |
+| ⑤ | **引文档防漂移**：引规范下结论前**读全节**（含 ⚠️ 注记 / 生效时机 / 兜底段）——grep 截断不算读过；发现文档与实况不符走「修复方法论」：先反查机制为什么没拦住，修机制再补内容 | 本文档「修复方法论」节 | ⚠️ 判不了 |
+
+### 回复怎么写（证据链格式）
+
+- **结论先行，证据跟上**：机器输出原文（命令 + 原样输出块）、逐条判据对照（哪个文件哪一节）、
+  可点击文件链接（blob 全链——只写路径让人自己找，等于没给）；
+- **给入手路径**：缺什么、补什么、补完怎么复检（命令可直接复制执行）；
+- **机制不生效时写根因与兜底命令**：不许只丢结论或「请联系维护者」；
+- **待澄清单列**：指代不明、配图失效、方案内在张力（「升级 / 合并 / 保留旧有」三种策略混写这类）
+  逐条列出请提出者定夺，不混进核查结论里。
+
+### 落地面
+
+- `tools/rules.json` 的 `issue-reply-checklist` 条目：enforcement 空 + humanReason（回复语义质量
+  机器判不了；已机械化的部分分别由 `check-issue-template` / issue-guard nits / `issue-dedup.yml`
+  兜底）；同批补登记 `check-issue-template.ps1`（此前漏登记，check-rules [4/5] 可见）。
+
 ## GitHub 使用规范（标签 / 里程碑 / 评审 / 合并方式，#606，2026-10-10）
 
 issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此前只有零散记录：标签是一张 4 行表、
@@ -896,17 +937,50 @@ issue 与 PR 的每个判断都用 GitHub 的某个机制承载，而它们此�
 
 | 环 | 规范 | 落点 |
 |---|---|---|
-| issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：必需小节齐 + 有实质内容 + 模板自带验收标准，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建即归类**（当期批次或待排期池，见「里程碑使用规范」）+ **打一个类型标签 + 恰好一个优先级标签**（「标签使用规范」）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规） | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` || 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
+| issue | 异步单独操作，禁止与代码提交捆绑；**必须按模板填写**（模板表见「issue 模板与标签规范」节：必需小节齐 + 有实质内容 + 模板自带验收标准，否则 issue-guard 打 `needs-template` 并留言指出缺哪几节）；**创建即归类**（当期批次或待排期池，见「里程碑使用规范」）+ **打一个类型标签 + 恰好一个优先级标签**（「标签使用规范」）；**正文写明产出它的模型与 AI 工具**（「AI 协作声明」节，模板已带，缺节即判不合规）；**回复/处置走「issue 回复与核对规范」五项核对 + 证据链格式** | `.github/ISSUE_TEMPLATE/`（+ config.yml 禁空白）+ `tools/check-issue-template.ps1` || 分支 | `feat/#N-xxx` / `fix/#N-xxx`（类型前缀白名单见「分支落点与 PR 生命周期」节），**从 dev 切**（日常开发合入 dev，稳定后 dev→main PR 最终验收）；**base 落点与命名由 `check-pr.ps1` [5]/[6] 机械校验** | `docs/workflow.md`（分支落点节）+ `tools/check-pr.ps1` |
 | 实现 | AGENTS.md 红线（i18n/日志/命名空间/巨文件拆 partial） | `AGENTS.md` |
-| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 会话隔离数据目录 `--test-dir` + `--test-with-bars` 窗口级，见 ADR-0004；#707 起动态端口 + 进程归属标记，不再无差别杀 SideDesk）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」）/E2eScheduler（多会话调度锁，#707））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration；**集成/E2E 一律经 E2E 服务跑**（红线 12：#744——`tools/e2e-service/` + `tools/invoke-e2e-service.ps1`，见「E2E 测试执行」节；禁止本机直跑；CI 的 `build-test-integration` 为非桌面 runner，属例外）；**阶梯③（真 Windows）远程触发入口** `tools/e2e-service/`（环回 HTTP E2E 测试服务）+ `tools/provision-e2e-service.ps1`（guest 供给，见「新开一个工作流的清单」第 1 条阶梯③））；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配 | `tests/`、ADR-0003/0004 |
+| 测试 | 分层：**单测**（tests/SideDesk.Tests，默认跑）/ **TestKit**（tests/SideDesk.TestKit，共享基建：TempEnv/WaitFor/ProcessHost（`--test-mode` 会话隔离数据目录 `--test-dir` + `--test-with-bars` 窗口级，见 ADR-0004；#707 起动态端口 + 进程归属标记，不再无差别杀 SideDesk）/WindowProbe（Z 序/topmost 断言+取证 Dump）/FakeGameWindow（模拟全屏游戏，issue #35 全屏让位 E2E）/E2e.Run+E2eSession+LogTail+FailureCapture（E2E 场景入口·真进程统一会话·日志等待通道·失败取证落盘，见 docs/observability.md「测试观测通道」）/E2eScheduler（多会话调度锁，#707））/ **集成测试**（tests/SideDesk.IntegrationTests，Trait=Integration；**集成/E2E 一律经 E2E 服务跑**（红线 12：#744——`tools/e2e-service/` + `tools/invoke-e2e-service.ps1`，见「E2E 测试执行」节；禁止本机直跑；CI 的 `build-test-integration` 为非桌面 runner，属例外）；**阶梯③（真 Windows）远程触发入口** `tools/e2e-service/`（环回 HTTP E2E 测试服务）+ `tools/provision-e2e-service.ps1`（guest 供给，见「新开一个工作流的清单」第 1 条阶梯③））；路径缝隙：五类 `internal DirOverride`（ADR-0003）；InternalsVisibleTo 已配；**运行结论判定见下「测试运行判定」** | `tests/`、ADR-0003/0004 |
 | 文档 | 单文件单主题；行为变化同步对应篇目 | `docs/INDEX.md` |
 | 提交 | 中文 conventional commits + `fixes #N`（dev 流程：合并进 dev 时由 close-issues.yml 先闭环；进 main 亦自动关）；**PR 正文也必须用 `fixes/closes #N` 列出全部应关 issue**（合并时以 PR 正文为关闭依据）；**每次 push 到已开 PR 的分支后同步更新 PR 正文变更说明**（过时的正文 = 主人看不到真实全貌） | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | 验收载体：模板自带自查单；CODEOWNERS 自动 request 仓库主人（**生效前提：CODEOWNERS 已进默认分支**——在那之前的 PR 需手动 `gh pr edit N --add-reviewer gozhhu`）；**Draft 起步**（方向先可见、不进正式评审），自测 + CI 绿后转 Ready 并指定 reviewer（时机属纪律，CI 判不了）；**三种 review 状态与评论处置见「评审（review）规范」节**；**PR 与 issue 同款分类**（一个类型 + 恰好一个优先级 + 归批次或池，**Draft 不豁免**，见「PR 属性面」）；**正文三节齐全（关联 issue / 变更说明 / 自查清单，PR 正文结构检查判）**；**保持小而短命**——大批量拆批次 PR，合并周期越短正文越不易过时 | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | 验证与打包拆成两个工作流（#611 单一职责）：`verify.yml` 跑下面这些 + `package.yml` 出包；十五道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern）——由 `tools/run-gates.ps1` 统一执行**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603，见「门禁逐道上报为 PR check」节）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/verify.yml`（README 徽章） |
+| CI | 验证与打包拆成两个工作流（#611 单一职责）：`verify.yml` 跑下面这些 + `package.yml` 出包；十六道脚本门禁（check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern / check-ps1-encoding）——由 `tools/run-gates.ps1` 统一执行**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603，见「门禁逐道上报为 PR check」节）+ 单测 / Release / 国际版构建 / TS 边车（tsc + node --test）/ **PR 联动审计**（check-pr，仅 PR 事件；gh 调用与「检测代码变更」的 API 调用均带重试，#484；产物上传带失败重试，#488） | `.github/workflows/verify.yml`（README 徽章） |
 | 合并 | **仓库主人最终确认**；可打回返工（原分支继续提交）；**前置：CI 已跑完且全绿**（见「合并前置条件」节） | — |
 | 发布 | 三环境：`v*-beta*`→staging（不签/prerelease）；`v*`→production（签名/正式条目）；生产审批门=Environments（待管理员启用） | `.github/workflows/release.yml` |
 | 依赖 | nuget/npm 版本升级走自研链（`dep-upgrade.yml` 的 deps 作业 → `tools/dep-upgrade.ps1`，滚动 PR + 变更说明，判据由 `-SelfTest` 兜底）；安全告警与 Actions 版本仍归 Dependabot。详见「依赖升级环（#426）」节 | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | 贡献 | PR 界面自动展示贡献指引 | `CONTRIBUTING.md` |
+
+### 测试运行判定（#660）：汇总行全过后的宿主崩溃不判测试失败
+
+`run-wine.sh` 的退出码是两档 .NET 作业的唯一结论来源，但**退出码非零 ≠ 测试失败**。Wine 下实测存在
+「用例全过、测试主机随后在 socket IO 完成回调里崩」的情形（#660：汇总行明写 `已通过! - 失败: 0，通过: 900`，
+紧接着 `wine: Unhandled exception 0xe0434352` → 落盘退出码 1 → PR 无辜转红）。
+
+**判据只写一份**：`tools/tests/assess-test-run.ps1`（纯函数，`-SelfTest` 不联网自检 18 个内置样例）。
+把「vstest 汇总行 + 进程退出码 + 中止标记」机械映射成七种结论：
+
+| 结论 | 条件 | 退出码语义 |
+|---|---|---|
+| `clean-pass` | 汇总行全过（失败 0、账目齐、无中止标记）+ 退出码 0 | 照常 |
+| `test-failed` | 汇总行失败数 > 0 | **照常判红**（即便退出码 0） |
+| `all-passed-then-host-crash` | 全过（失败 0、通过 > 0、账目齐、**无中止标记**）+ 退出码非 0 | **归 0**，打 `::warning::`——整轮跑完了，崩在收尾之后 |
+| `run-aborted` | **有中止标记**（测试主机崩溃 / vstest 主动中止） | 强制非 0 |
+| `incomplete-run` | 账目不齐（失败+通过+已跳过 ≠ 总计） | 强制非 0 |
+| `empty-run` | 汇总行总计为 0 | 强制非 0（一条用例都没跑，不放行） |
+| `no-summary` | 找不到汇总行 | 保持原退出码（构建调用/真挂死/被 timeout 杀） |
+
+⚠️ **为什么必须先看中止标记**（实测 run `38816542227` / PR #712）：汇总行的「总计」是
+**已完成数、不是发现总数**。单测全量约 1875 条，那次只跑 **1123** 条就崩，汇总行却写
+`失败: 0，通过: 1123，总计: 1123`——自洽到**账目核对恒真、拦不住**。不看中止标记就会判
+`all-passed-then-host-crash` 归 0，把 750 条没跑的用例静默吞成假绿。当时是 verify.yml 的
+`min_total=1500` 护栏兜住的，**不是判据本身**——判据必须自己挡住这一类。
+
+**账目核对**（失败+通过+已跳过 == 总计）挡的是「汇总行自身残缺」；挡不住上面那种
+「整轮被截断但汇总自洽」，那是中止标记的职责。两道都要。
+
+`run-wine.sh` 只取它的结论（细节 9）；**pwsh 缺失或自检不过时 fail closed**——不给结论、
+保持原退出码，绝不让腐烂的判据静默放出假绿（本仓对假绿敏感，见 #596/#597）。
+
+本地自检：`pwsh -NoProfile -File tools/tests/assess-test-run.ps1 -SelfTest`
 
 ## 功能接线闭环（新功能必须有消费方，#459）
 
@@ -973,9 +1047,9 @@ CI 红的时候，默认动作是「重跑一下看看」。这条规范要对�
 dotnet test SideDesk.slnx -c Debug
 dotnet build SideDesk.slnx -c Release
 dotnet build src/SideDesk/SideDesk.csproj -c Debug -p:ApiRegion=en
-powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 十道门禁一键跑（清单唯一出处；本地无 GH_TOKEN 则不上报 PR check）
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # 门禁一键跑（清单唯一出处；本地无 GH_TOKEN 则不上报 PR check）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # exit 0 才算过（ERROR/WARN 零容忍）
-powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（八段双向孤儿检测，2026-10-02 起含 UI 层与 ADR 索引）
+powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1     # exit 0 才算过（双向孤儿检测；2026-10-02 起含 UI 层与 ADR 索引，段数以脚本内编号为准）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1        # exit 0 才算过（UI 视觉：主题键对称 + 资源键存在性）
 powershell -ExecutionPolicy Bypass -File tools/check-wiring.ps1       # exit 0 才算过（接线：随包资源进包 + WebView2 宿主释放登记）
 powershell -ExecutionPolicy Bypass -File tools/check-ui-decoupling.ps1  # exit 0 才算过（UI 解耦：巨类冻结 + 类聚合行数 + 领域扇出 + 计数只减不增，领域清单 docs/domains.json）

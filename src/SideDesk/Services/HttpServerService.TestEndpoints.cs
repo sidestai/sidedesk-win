@@ -15,7 +15,7 @@ namespace SideDesk.Services;
 public sealed partial class HttpServerService
 {
     /// <summary>/test/* 总分发（#514 起多路由：lang + 领域侧自注册）。生产（非 test-mode）一律 404。</summary>
-    private static async Task HandleTestRouteAsync(HttpListenerContext context, string method, string path)
+    private static async Task HandleTestRouteAsync(LoopbackHttpContext context, string method, string path)
     {
         switch (path)
         {
@@ -35,10 +35,10 @@ public sealed partial class HttpServerService
     }
 
     /// <summary>/test/* 扩展路由注册表：领域侧经 ModuleInitializer 自注册（键=完整路径）。test-mode 守卫由各处理器自持。</summary>
-    internal static readonly System.Collections.Generic.Dictionary<string, Func<HttpListenerContext, string, Task>> ExtraTestRoutes = new();
+    internal static readonly System.Collections.Generic.Dictionary<string, Func<LoopbackHttpContext, string, Task>> ExtraTestRoutes = new();
 
     /// <summary>语言切换 E2E：真实应用进程里驱动 Lang.Apply（#157 刷新链路的入口）。</summary>
-    private static async Task HandleTestLangAsync(HttpListenerContext context, string method)
+    private static async Task HandleTestLangAsync(LoopbackHttpContext context, string method)
     {
         var resp = context.Response;
 
@@ -96,7 +96,7 @@ public sealed partial class HttpServerService
     }
 
     /// <summary>POST /notify → 通知栏推送（走真实渲染链路；实现在 partial，主文件冻结只减不增）。</summary>
-    private static void HandleNotifyAsync(HttpListenerContext context)
+    private static void HandleNotifyAsync(LoopbackHttpContext context)
     {
         var req = context.Request;
         var resp = context.Response;
@@ -123,7 +123,7 @@ public sealed partial class HttpServerService
         };
 
         // 通知渲染需在 UI 线程执行
-        System.Windows.Application.Current?.Dispatcher.Invoke(
+        ServiceSeam.UiInvoke(
             () => Composition.AppContainer.Resolve<NotificationService>().Enqueue(payload));
 
         WriteJson(resp, 200, new JObject { ["ok"] = true }.ToString());

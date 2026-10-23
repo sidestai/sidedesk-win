@@ -28,7 +28,6 @@ namespace SideDesk
     {
         private WindowConfigManager? _configManager;
         private DockWindowState? _dockState;
-        private DispatcherTimer? _hoverTimer;
 
         /// <summary>标题栏是否处于鼠标悬停态（多窗口时悬停展开切换按钮，平时仅显示当前序号+产品名）</summary>
         private bool _isTitleBarHovered = false;
@@ -162,65 +161,15 @@ namespace SideDesk
         public void UpdateFriendOnlineStatus(string userId, bool online)
             => sidebarPanel.UpdateFriendOnlineStatus(userId, online);
 
-        /// <summary>
-        /// 重新加载悬停浮动配置：按当前 DockSide 从设置读取该侧的开关与宽度，
-        /// 动态启动或停止悬停计时器。可在设置变更后热重载调用。
-        /// </summary>
-        public void ReloadHoverConfig()
-        {
-            var app = (App)Application.Current;
-            var cfg = app.GetEffectiveMonitorConfig(ScreenIndex, app.GetCurrentDesktopId());
-            // 按停靠侧读取对应的开关与展开宽度
-            bool enabled = DockSide == DockEdge.Left
-                ? cfg.LeftHoverEnabled
-                : cfg.RightHoverEnabled;
-            int width = DockSide == DockEdge.Left
-                ? cfg.LeftHoverWidth
-                : cfg.RightHoverWidth;
+        /// <summary>悬停展开/收起驱动（实为独立小类，见 AppBarHoverTimer——巨类聚合上限下不做成 partial）。</summary>
+        private Windows.AppBarHoverTimer? _hover;
 
-            if (enabled)
-            {
-                ExpandedWidth = width;
-                if (_hoverTimer == null)
-                {
-                    _hoverTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
-                    _hoverTimer.Tick += HoverTimer_Tick;
-                    _hoverTimer.Start();
-                }
-            }
-            else
-            {
-                // 禁用：若正处于展开态先收回，再停止计时器
-                // 收回宽度仅在 AppBar 已注册时安全，保持与 HoverTimer_Tick 一致的守护
-                if (IsAppBarRegistered)
-                {
-                    SetHoverExpanded(false);
-                }
-                if (_hoverTimer != null)
-                {
-                    _hoverTimer.Stop();
-                    _hoverTimer.Tick -= HoverTimer_Tick;
-                    _hoverTimer = null;
-                }
-            }
-        }
-
-        private void HoverTimer_Tick(object? sender, EventArgs e)
-        {
-            if (!IsAppBarRegistered) return;
-            var hwnd = new WindowInteropHelper(this).Handle;
-            if (hwnd == IntPtr.Zero) return;
-            if (!NativeMethods.GetCursorPos(out var p)) return;
-            if (!NativeMethods.GetWindowRect(hwnd, out var r)) return;
-            bool inside = p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
-            SetHoverExpanded(inside);
-        }
+        /// <summary>重新加载悬停浮动配置：按停靠侧的开关与宽度动态起停悬停计时器（设置变更后热重载）。</summary>
+        public void ReloadHoverConfig() => (_hover ??= new Windows.AppBarHoverTimer(this)).ReloadConfig();
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            _hoverTimer?.Stop();
-            if (_hoverTimer != null) _hoverTimer.Tick -= HoverTimer_Tick;
-            _hoverTimer = null;
+            _hover?.Dispose();
             base.OnClosing(e);
         }
 
@@ -1474,14 +1423,11 @@ namespace SideDesk
 
         #region 通知条（右侧 5px 竖条）
 
-        /// <summary>根据设置应用通知条的显示/隐藏（设置变更后热重载调用）。</summary>
-        public void ApplyNotificationStrip()
-        {
-            var app = (App)Application.Current;
-            notificationStrip.Visibility = app.AppSettings.ShowNotificationStrip
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        }
+        /// <summary>裁定通知条显隐（设置变更、增删通知段后调用）：仅当设置开启且存在通知段时才占位显示，否则收起让左侧卡片铺满整个 bar 宽度。</summary>
+        public void ApplyNotificationStrip() =>
+            notificationStrip.Visibility = ((App)Application.Current).AppSettings.ShowNotificationStrip
+                && notificationStripPanel.Children.Count > 0
+                ? Visibility.Visible : Visibility.Collapsed;
 
         /// <summary>向通知条添加一个彩色通知段（从上往下堆叠）。</summary>
         /// <param name="brush">通知段颜色</param>
@@ -1504,12 +1450,14 @@ namespace SideDesk
                 segment.MouseLeftButtonUp += (s, e) => onClick();
             }
             notificationStripPanel.Children.Add(segment);
+            ApplyNotificationStrip();
         }
 
         /// <summary>清空通知条上的所有通知段。</summary>
         public void ClearStripNotifications()
         {
             notificationStripPanel.Children.Clear();
+            ApplyNotificationStrip();
         }
 
         #endregion

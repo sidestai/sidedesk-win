@@ -19,7 +19,7 @@ public class HelloWorldPlugin : ISideDeskPlugin, INotifyPropertyChanged
 
     private static readonly string[] Greetings =
     {
-        "你好，元桌！",
+        "你好，微屏！",
         "今天也要加油鸭～",
         "写插件其实很简单！",
         "改改这段文案，变成你的插件吧"

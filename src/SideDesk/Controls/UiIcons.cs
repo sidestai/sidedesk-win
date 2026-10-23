@@ -1,6 +1,10 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using SideDesk.UI.Yaml;
 
@@ -116,4 +120,53 @@ internal static class UiIcons
 
     /// <summary>已登记的语义名（供测试钉住覆盖面，避免改名后静默回退到方块）。</summary>
     public static IReadOnlyCollection<string> Names => Paths.Keys;
+
+    /// <summary>随包位图图标目录（<c>{BaseDirectory}/resources/ui/icons</c>，.ico 多尺寸）。</summary>
+    private static string IconsDir => System.IO.Path.Combine(AppContext.BaseDirectory, "resources", "ui", "icons");
+
+    /// <summary>位图图标缓存（语义名 → 最大帧；缺失/失败记 null 避免重复探测）。</summary>
+    private static readonly Dictionary<string, ImageSource?> BitmapCache = new();
+
+    /// <summary>读取随包 <c>{name}.ico</c> 的最大尺寸帧（缓存）；文件缺失或解码失败返回 null。</summary>
+    private static ImageSource? LoadBitmapIcon(string name)
+    {
+        if (BitmapCache.TryGetValue(name, out var cached)) return cached;
+        ImageSource? source = null;
+        var file = System.IO.Path.Combine(IconsDir, name + ".ico");
+        if (System.IO.File.Exists(file))
+        {
+            try
+            {
+                var decoder = new IconBitmapDecoder(new Uri(file), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                source = decoder.Frames.OrderByDescending(f => f.PixelWidth).FirstOrDefault();
+            }
+            catch (Exception)
+            {
+                // 静默: 位图图标解码失败时回退矢量图形，不阻断界面渲染
+                source = null;
+            }
+        }
+        BitmapCache[name] = source;
+        return source;
+    }
+
+    /// <summary>
+    /// 位图图标元素（<c>resources/ui/icons/{name}.ico</c>，如 file/folder/folder-cloud/image/media/text）。
+    /// 资源缺失返回 null，由调用方回退 <see cref="Create"/> 的矢量图形。
+    /// </summary>
+    public static Image? TryCreateImage(string name, double size)
+    {
+        var source = LoadBitmapIcon(name);
+        if (source == null) return null;
+        var image = new Image
+        {
+            Source = source,
+            Width = size,
+            Height = size,
+            Stretch = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return image;
+    }
 }

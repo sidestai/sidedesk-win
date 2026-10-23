@@ -377,11 +377,10 @@ public sealed partial class CloudSyncService
                 {
                     // 先硬删引用行再 Save：Save 内的 TombstoneMissing 找不到这些行，墓碑无从生成
                     if (revokedItemUids.Count > 0) LocalDbService.HardDeleteRows(null, revokedItemUids);
-                    System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                    ServiceSeam.UiInvoke(() =>
                     {
                         mgr.Save();
-                        var app = (SideDesk.App)System.Windows.Application.Current;
-                        app.RemoveSharedWindowsByIds(removedWindowIds);
+                        ServiceSeam.RemoveSharedWindowsByIds(removedWindowIds);
                     });
                 }
                 return changed;

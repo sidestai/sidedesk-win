@@ -731,7 +731,7 @@ public class WindowConfigManager
         if (Windows.Count == 0)
         {
             // 播种文案按编译区域切换：中文构建用中文，国际构建（API_REGION_EN）用英文；
-            // 产品英文名跟随 i18n 惯例 common.metadeskScreen = SideDesk，元桌浏览器英文名为 MetaDesk
+            // 产品英文名跟随 i18n 惯例 common.sideDeskScreen = SideDesk；元桌浏览器是另一条产品线，刻意不跟随
 #if API_REGION_EN
             const string noteHowTo = "How to use SideDesk\n· Right-click the sidebar to add or edit modules\n· Drag a module's title bar to reorder\n· Change theme, language and dock side in Settings";
             const string noteWelcome = "Welcome to SideDesk!\nA smart sidebar that lives on the edge of your screen: notes, todos, shortcuts, timers... always within reach, no window switching.";

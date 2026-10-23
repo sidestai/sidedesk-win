@@ -29,13 +29,12 @@ namespace SideDesk.Services
         /// <summary>拉取服务端通知列表并合并进本地通知中心（WS 连接成功后调用）</summary>
         public async Task SyncAsync()
         {
-            var app = System.Windows.Application.Current as App;
-            if (app == null || string.IsNullOrEmpty(app.AppSettings.AccountToken)) return;
+            if (string.IsNullOrEmpty(ServiceSeam.Settings.AccountToken)) return;
 
             try
             {
                 using var req = new HttpRequestMessage(HttpMethod.Get, Constants.URLs.ServerBaseUrl + "/api/notification/list?limit=100");
-                req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + app.AppSettings.AccountToken);
+                req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + ServiceSeam.Settings.AccountToken);
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 Framework.RuntimeLog.Debug($"[NotificationSync] {(int)resp.StatusCode}: {json}");
@@ -165,10 +164,9 @@ namespace SideDesk.Services
         {
             try
             {
-                var app = System.Windows.Application.Current as App;
-                if (app == null || string.IsNullOrEmpty(app.AppSettings.AccountToken)) return;
+                if (string.IsNullOrEmpty(ServiceSeam.Settings.AccountToken)) return;
                 using var req = new HttpRequestMessage(HttpMethod.Post, Constants.URLs.ServerBaseUrl + path);
-                req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + app.AppSettings.AccountToken);
+                req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + ServiceSeam.Settings.AccountToken);
                 req.Content = new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json");
                 using var resp = await HttpLog.SendAsync(_http, req).ConfigureAwait(false);
                 var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);

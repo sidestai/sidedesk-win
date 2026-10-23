@@ -115,6 +115,31 @@ but `Dispatcher.Thread.IsAlive == false` and `BeginInvoke` **does not throw yet 
   scheduling order** — green alone, red in a mixed run. Regression guard:
   `tests/SideDesk.Tests/UiDispatchTests.cs`.
 
+## Failure forensics upload to CI (closing the observability loop)
+
+The forensics themselves already exist (`TestKit.FailureCapture` writes an app.log tail + crash.log + WindowProbe Z-order snapshot; the input-chain probe writes three-layer traces), but they are **only written into the runner's temp directories** — CI never uploads them, so a red job yields no evidence and the forensics work is wasted. This section is the upload half.
+
+**Collector**: `tools/tests/collect-e2e-artifacts.ps1` (purely local file operations, no network; `-SelfTest` fabricates a layout and self-checks).
+
+Collection surface (resolved across Wine prefixes / user names):
+
+| Source | Content |
+|---|---|
+| `<temp>/sidedesk-testkit/artifacts-*/` | FailureCapture forensics packages |
+| `<temp>/SideDesk-test*/Logs/` | test-mode app logs (app.log / crash.log) |
+| `<temp>/sidedesk-testkit/run-trace.log` | test timeline (once introduced) |
+
+⚠️ **The landing spot is under `<temp>/sidedesk-testkit/`**, not directly under `<temp>/` (the self-check caught this before wiring).
+⚠️ Under Wine, C#'s `Path.GetTempPath()` resolves to `<prefix>/drive_c/users/<user>/AppData/Local/Temp`, while the collector runs on the **Linux side** — so it guesses from "prefix + user name" and cannot just use `$env:TEMP`.
+
+**Two output layers**:
+1. **Summary in the job log** — tail of each log + the package list (with failure reasons) + window-snapshot presence. Visible **at first glance** on red, without having to wonder where the evidence is.
+2. **Full package** under `-OutDir` — uploaded by `verify.yml` via `actions/upload-artifact` (`retention-days: 7`, `continue-on-error: true`: egress flakiness must not mask the original failure conclusion).
+
+**Runs only on `if: failure()`** — forensics are for red jobs; green runs need not keep them. In the integration tier it sits **before** the cleanup step: gather evidence before tearing anything down.
+
+Self-check: `pwsh -NoProfile -File tools/tests/collect-e2e-artifacts.ps1 -SelfTest`
+
 ## Known boundaries (tracked in GitHub Issues, async operation)
 
 - 60+ bare SendAsync not routed through HttpLog (no log, no correlation ID)

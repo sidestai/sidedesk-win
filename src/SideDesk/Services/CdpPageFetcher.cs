@@ -42,7 +42,7 @@ internal static class CdpPageFetcher
     internal static int ResolvePort()
     {
         if (PortOverride > 0) return PortOverride;
-        try { return (System.Windows.Application.Current as App)?.AppSettings?.CdpDebugPort ?? 0; }
+        try { return ServiceSeam.Settings.CdpDebugPort; }
         catch { return 0; }
     }
 

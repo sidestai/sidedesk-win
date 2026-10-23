@@ -1,4 +1,4 @@
-﻿# AGENTS.md — SideDesk（元桌微屏）
+# AGENTS.md — SideDesk（微屏）
 
 Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板/AI 助手/云盘 + 双模式插件系统（native DLL + HTML/WebView2）。
 技术栈：**WPF, net10.0-windows10.0.19041**（混用 WinForms）、WebView2、SQLite、Roslyn（运行时插件编译）、Velopack（自动升级）。测试见 `tests/` 三层结构。
@@ -21,7 +21,7 @@ Windows 桌面侧边栏工具：AppBar 常驻侧栏 + 便签/待办/数据看板
 dotnet build SideDesk.slnx -c Debug                    # 4 源工程 + 3 测试工程
 dotnet test SideDesk.slnx -c Debug --filter "Category!=Integration"  # 单测（E2E 禁止本机跑，一律经 E2E 服务，见红线 12）
 dotnet build src/SideDesk/SideDesk.csproj -p:ApiRegion=zh   # 后端区域开关 zh|en（见 Constants.cs）
-powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1            # 十道门禁一键跑（清单唯一出处 tools/run-gates.ps1；CI 里逐道上报为 PR check，#603）
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1            # 门禁一键跑（清单唯一出处 tools/run-gates.ps1；道数以它为准，文档不复述；CI 里逐道上报为 PR check，#603）
 powershell -ExecutionPolicy Bypass -File tools/i18n/check-i18n.ps1   # i18n 门禁（ERROR/WARN 任一>0 即失败）
 powershell -ExecutionPolicy Bypass -File tools/check-registry.ps1       # 注册表门禁（新对象未登记即失败）
 powershell -ExecutionPolicy Bypass -File tools/check-style.ps1          # UI 视觉门禁（主题键对称 + 资源键存在性）
@@ -45,13 +45,13 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ## 红线（违反即返工）
 
 1. **禁止硬编码用户可见文案**：C# 用 `Lang.T/TF`，XAML 用 `{l:T}`；流程见 `docs/i18n.md`。
-2. 提交前必须过 CI `gates` 作业的**十五道**脚本门禁（清单与用法见「常用命令」；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），第十一道「规范↔门禁一致性」于 #570 落地，第十二至十五道「命名 / 圈复杂度 / 领域依赖方向 / 反模式」于 #567 落地）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致，2026-10-02 起为八段）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）、`check-rules.ps1`（规范↔门禁双向一致，登记表 `tools/rules.json`）、`check-naming.ps1`（命名↔目录一致）、`check-complexity.ps1`（方法圈复杂度）、`check-domain-direction.ps1`（领域依赖方向）、`check-antipattern.ps1`（反模式）——任一 ERROR 即失败。CI 侧由 `tools/run-gates.ps1` 统一执行这十五道**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603——红在哪道从 PR 的 Checks 列表直接可见；脚本是该清单的唯一出处）。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
+2. 提交前必须过 CI `gates` 作业的**全部**脚本门禁（清单与用法见「常用命令」；道数以 `tools/run-gates.ps1` 的 `$GateCatalog` 为准，文档不复述；两条第九道在 2026-10-07 同日落地——空 catch（#379）与成本审计（#375），第十一道「规范↔门禁一致性」于 #570 落地，第十二至十五道「命名 / 圈复杂度 / 领域依赖方向 / 反模式」于 #567 落地）：`check-i18n.ps1`（ERROR/WARN 零容忍）、`check-registry.ps1`（注册表双向一致；段数以脚本内编号为准，文档不复述）、`check-style.ps1`、`check-wiring.ps1`、`check-ui-decoupling.ps1`、`check-theme-coupling.ps1`、`check-ui-yaml.ps1`、`check-module-manifest.ps1`、`check-silent-catch.ps1`（无痕 catch 只减不增）、`check-cost.ps1`（成本审计）、`check-rules.ps1`（规范↔门禁双向一致，登记表 `tools/rules.json`）、`check-naming.ps1`（命名↔目录一致）、`check-complexity.ps1`（方法圈复杂度）、`check-domain-direction.ps1`（领域依赖方向）、`check-antipattern.ps1`（反模式）、`check-ps1-encoding.ps1`（含非 ASCII 的 .ps1 必须带 BOM，0容忍）、`check-selftest.ps1`（门禁脚本必须带 -SelfTest，且阳性+阴性对照齐备）——任一 ERROR 即失败。CI 侧由 `tools/run-gates.ps1` 统一执行这些门禁**并逐道上报为 PR 的独立 check**（`门禁/<短名>`，#603——红在哪道从 PR 的 Checks 列表直接可见；脚本是该清单的唯一出处）。另有 `check-pr.ps1`（PR 联动审计）只在 CI 的 PR 事件跑，需 GH_TOKEN 与 PR 号。
 
 3. 插件工程引用主工程必须 `Private=false` + `ExcludeAssets=runtime`（插件从宿主解析依赖）。
 4. 新代码用 file-scoped namespace（`namespace SideDesk.X;`），注释用中文。
 5. 日志一律 `Framework.RuntimeLog`（Release 可用）；**禁止新增裸 `Debug.WriteLine` 作为唯一日志**（它 Release 下被编译剔除）。
-6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / **`src/SideDesk/UI/` 下的公有 class/record/struct** / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制，该门禁 2026-10-02 起含 UI 层与 ADR 索引八段检测）；注册表只登记身份与指针，不登记体量等必腐状态。各节口径差异见 `docs/registry.md`。
-7. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。**建 issue 必须按模板填写**（小节齐 + 有实质内容，`close-issues.yml` 的 issue-guard 强制：不合规打 `needs-template` + 留言 + 红灯；模板与判据见 `docs/workflow.md`「issue 模板与标签规范」节）。**issue 正文须写明产出它的模型与 AI 工具**（issue 模板已带该节，纯人工编写填「无」；见 `docs/conventions.md`「AI 协作声明」节）。**标签以 `.github/labels.json` 为单一事实源**（`tools/sync-labels.ps1 -Check/-Apply`；改标签改文件，别在 UI 上点）。
+6. **新对象必须注册**：新增 Settings 设置项 / Services 公有类 / **`src/SideDesk/UI/` 下的公有 class/record/struct** / RuntimeLog 分类，必须同步登记 `docs/registry.json`（AI 感知入口 + CI 门禁 `tools/check-registry.ps1` 强制，该门禁 2026-10-02 起含 UI 层与 ADR 索引检测（段数见脚本内编号））；注册表只登记身份与指针，不登记体量等必腐状态。各节口径差异见 `docs/registry.md`。
+7. 问题跟踪走 **GitHub Issues，异步单独操作**：发现问题先建 issue（不与代码提交捆绑）；修复提交用 `fixes #N` 关联；**禁止在代码提交里新增/更新问题登记文件**（docs/issues.md 已废除，教训：跟踪与变更同流 = 先射箭后画靶）。**建 issue 必须按模板填写**（小节齐 + 有实质内容，`close-issues.yml` 的 issue-guard 强制：不合规打 `needs-template` + 留言 + 红灯；模板与判据见 `docs/workflow.md`「issue 模板与标签规范」节）。**issue 正文须写明产出它的模型与 AI 工具**（issue 模板已带该节，纯人工编写填「无」；见 `docs/conventions.md`「AI 协作声明」节）。**标签以 `.github/labels.json` 为单一事实源**（`tools/sync-labels.ps1 -Check/-Apply`；改标签改文件，别在 UI 上点）。**回复/处置 issue 按 `docs/workflow.md`「issue 回复与核对规范」五项核对 + 证据链格式**（模板实质内容 / 标签 / 重复性 / 单一职责 / 引文档读全节防漂移；回复带机器输出原文、判据对照与入手命令）。
 8. 巨型类改动按**领域×职责聚类审查**（方法见 `docs/domains.md` 聚类审查法）：拆的是职责不是切片——新建 partial 只解决文件大小，跨领域的活要还给该领域（扇出棘轮 `check-ui-decoupling [6/6]`）；不要继续膨胀主文件。
 9. **仓库协作内容必须中文**：commit / issue / PR 标题与正文、文档、注释、workflow 名——含**脚本与 CI 自动生成的内容**（场景清单见 `docs/conventions.md` 语言规范节）；分支名/代码标识符/日志消息不强制。AI 默认英文输出，生成前自查。改中文主题文档/ADR 时同步 `docs/en/` 对应英文版（中文为单一事实源，见 #392）。
 10. **图标一律 SVG（Path/Geometry），禁止 emoji 作图标**（2026-09-30 定）：品牌图标进 `Controls/BrandIcons.cs`（矢量 path，随主题填色）；存量 emoji 图标（番茄 🍅 状态行等）随触批迁移，不新增。
@@ -76,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ├── plugins/                   6 个插件（三身份分发判定见 docs/plugins.md「分发路径判定」；SystemCleaner 进宿主 bin；DeskClock/DeskPet/HelloWorld 进 _PACK 市场样例；HelloWorldHtml/TavernAI 无 csproj，后者为 aiChat 桥参考实现）
 ├── sidedesk-admin-backend/    git 子模块：管理后台后端（NestJS）
 ├── sidedesk-admin-frontend/   git 子模块：管理后台前端（Vue）
-├── Vcode/                     git 子模块：元桌后端宿主模块 sidecar
+├── Vcode/                     git 子模块：微屏后端宿主模块 sidecar
 ├── KTH/                       git 子模块：企业级 LLM API 网关（Rust）
 ├── tools/i18n/                词典生成与校验脚本
 └── docs/                      领域文档（见下表；英文版 docs/en/，中文为单一事实源）
@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 | 改 WASM 沙箱 / 不可信模块 / 模块运行时契约与池 | `docs/wasm-sandbox.md`（ADR-0027：统一契约 `IModuleRuntime` + 运行时池 `ModuleRuntimePool`） |
 | 改便签 Markdown 渲染 / 随包前端库 | `docs/markdown-preview.md`（含 mermaid/KaTeX/Prism 的取用与契约） |
 | 代码风格/命名/提交规范 | `docs/conventions.md` |
-| 建/改 issue、issue 查重（向量相似度） | `docs/issue-dedup.md` |
+| 建/改/回 issue（回复核对清单）、issue 查重（向量相似度） | `docs/workflow.md`「issue 回复与核对规范」+ `docs/issue-dedup.md` |
 | 写/改界面、拆组件、加 ViewModel | `docs/ui-componentization.md` |
 | 找功能入口、巨文件导航 | `docs/file-map.md` |
 | 审巨类 / 拆类 / 职责聚类审查 | `docs/domains.md`（领域清单 + 聚类审查法，不按行数排序） |
@@ -106,3 +106,29 @@ powershell -ExecutionPolicy Bypass -File tools/tests/cleanup-test-processes.ps1 
 ## 提交规范
 
 中文 conventional commits：`feat:` / `fix:` / `docs:` / `refactor:` / `chore:` + 中文描述。
+### 分支基点三查（建 PR 前必做）
+
+`git checkout -B <branch> origin/dev` **可能失败而你不自知**——工作区脏、rebase 残留等都会让它
+中止，但随后的 `git commit` 照样成功。若此时用 `git branch -f <branch> HEAD` 补救，
+基点就落在**上一个分支的尖端**而非 `origin/dev`。
+
+后果不是「PR 多带了几个提交」那么简单：基点错了意味着**目标分支上最新落地的修复不在你的 PR 里**。
+2026-10-23 实测——#790 的分支基在 #818 之前，CI 跑的是 #660 修复前的 `ModuleSidecarHost`，
+测试主机照旧崩在 `RegisteredWaitHandle.PerformCallback`。**若那个 PR 被合并，#660 的修复会被静默回退。**
+
+建 PR 前逐项确认，三条都过才推：
+
+```bash
+git branch --show-current                      # ① 真的在目标分支上（不是上一条）
+git rev-list --count origin/dev..HEAD          # ② 提交数 = 你这次实际做的（多出来就是基点错了）
+git diff --stat origin/dev...HEAD              # ③ 改动面 = 你这次改的文件（混进无关文件即基点错了）
+```
+
+②③ 跑完再 `git push`。**`git checkout -B` 之后任何一次「正在中止」的提示都不许忽略。**
+
+### 暂存区只放该放的
+
+`git add -A` 会把你调试用的临时脚本（`.py` / `.ps1` / 草稿 `.md`）一并带上。提交前用
+`git status --short` 逐行看一遍；rebase / amend 之后尤其要看——上一轮的未跟踪文件会在
+`rebase --continue` 时被顺手收进提交。临时文件用 `.` 前缀命名，并在同一会话内删掉。
+

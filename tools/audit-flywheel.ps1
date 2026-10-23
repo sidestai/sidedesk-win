@@ -8,7 +8,7 @@ param(
     # #537：audit.yml（拆文件前是 weekly.yml）传 -CreateIssue，但本脚本 param() 一直没有该开关（2026-09-22 合并丢参），
     # 传参即报「找不到参数」→ 自动建 issue 路径静默失效。补回并实现。
     [switch]$CreateIssue,
-    # #606：使用口径判据（B15/B16/B17）的自检——不联网、不读仓库，只用固定夹具跑下方 Test-* 纯函数。
+    # #606：使用口径判据（B15/B16/B17）与 #626 零 CI 记录判据（B21）的自检——不联网、不读仓库，只用固定夹具跑下方 Test-* 纯函数。
     # 为什么必须有：判据写坏的典型表现恰好是「今天没有不合规项」，与真合规外观完全相同（B11 的教训）。
     [switch]$SelfTest
 )
@@ -186,6 +186,28 @@ function Test-SessionConsumptionDisclosure {
     return $out
 }
 
+function Test-ZeroCiRecords {
+    # 输入：PR 对象数组（number / isDraft / checkRuns）。checkRuns = head SHA 上的 check-run 条数；
+    # $null = 取不到该 PR 的 check-runs（审计自身未生效，必须报——同 B11/B12，不静默跳过）。
+    # 判据（#626）：开放的**非 Draft** PR 必须至少有一条 CI 记录——合并前置条件③「一条 check 都没有
+    # 就合并 = 绕过门禁」。零记录此前是「安静的空白」：纯文档 PR 命中 paths-ignore（该支已由 #590 的
+    # change-scan 常绿记录作业终结）、栈式 base / 冲突态也可能零 run，而 B6 管不到（「无 check」不是红灯）。
+    # 本判据把空白变红灯；Draft 豁免（判据起点定为非 Draft，验收期未到）。
+    param([array]$PullRequests)
+    $out = @()
+    foreach ($pr in @($PullRequests)) {
+        if ($pr.isDraft) { continue }
+        if ($null -eq $pr.checkRuns) {
+            $out += "PR #$($pr.number) 取 head SHA 的 check-runs 失败——零 CI 记录审计对本条未生效"
+            continue
+        }
+        if ([int]$pr.checkRuns -eq 0) {
+            $out += "PR #$($pr.number) head SHA 上零 check-run——未验证状态不可见（合并前置条件③不成立；归因路径：paths-ignore／栈式 base／冲突态，见 #626）"
+        }
+    }
+    return $out
+}
+
 # ---------------------------------------------------------------------------
 # #606/#612/#621 自检：固定夹具跑使用口径判据（不联网、不读仓库）
 if ($SelfTest) {
@@ -323,11 +345,21 @@ if ($SelfTest) {
         @{ number = 33; body = '**本会话 token 消耗**：缓存命中输入 1 ／未命中输入 2 ／输出 3' },
         @{ number = 34; body = '本会话 token 消耗约 2.0×10⁵（窗口占用）' }))
 
+    # B21（#626）：零 CI 记录的「安静的空白」必须变红灯
+    Check '非 Draft 零 check-run → 1 条（安静的空白可见化）' 1 (Test-ZeroCiRecords -PullRequests @(
+        @{ number = 60; isDraft = $false; checkRuns = 0 }))
+    Check '非 Draft 有 check-run → 0 条' 0 (Test-ZeroCiRecords -PullRequests @(
+        @{ number = 61; isDraft = $false; checkRuns = 7 }))
+    Check 'Draft 零 check-run 不判 → 0 条（判据起点为非 Draft，#626）' 0 (Test-ZeroCiRecords -PullRequests @(
+        @{ number = 62; isDraft = $true; checkRuns = 0 }))
+    Check '取 check-run 失败必须报 → 1 条（不静默跳过，同 B11/B12 口径）' 1 (Test-ZeroCiRecords -PullRequests @(
+        @{ number = 63; isDraft = $false; checkRuns = $null }))
+
     if ($fails.Count -gt 0) {
         Write-Host ("自检失败 {0} 项：{1}" -f $fails.Count, ($fails -join '；')) -ForegroundColor Red
         exit 1
     }
-    Write-Host '自检通过：五条使用口径判据在固定夹具上给出预期结论' -ForegroundColor Green
+    Write-Host '自检通过：六族判据（使用口径 B15-B20 + 零 CI 记录 B21）在固定夹具上给出预期结论' -ForegroundColor Green
     exit 0
 }
 
@@ -741,6 +773,29 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
         $findings.Add("$($usageMissing -join '/') 取数据失败——GitHub 使用口径审计本次未生效")
     }
 
+    # B21: 零 CI 记录的开放非 Draft PR（#626）——把「安静的空白」变红灯。
+    # 口径 = head SHA 上的 check-run 条数（与 #626 正文的核验表同源）。#590 落地后每条 PR 至少应有
+    # change-scan 一条记录；命中即「栈式 base／冲突态／触发失效」之一，都需人工归因（#576 纪律）。
+    $zeroCiObjs = @()
+    $openPrRaw = gh pr list -R $Repo --state open --json number,isDraft,headRefOid 2>$null
+    if ([string]::IsNullOrWhiteSpace($openPrRaw)) {
+        $findings.Add('B21 取开放 PR 失败（gh pr list --state open 无输出）——零 CI 记录审计本次未生效')
+    } else {
+        foreach ($pr in @($openPrRaw | ConvertFrom-Json)) {
+            $runsRaw = gh api "repos/$Repo/commits/$($pr.headRefOid)/check-runs" 2>$null
+            $total = $null
+            if (-not [string]::IsNullOrWhiteSpace($runsRaw)) {
+                try { $total = [int](($runsRaw | ConvertFrom-Json).total_count) } catch { $total = $null }
+            }
+            $zeroCiObjs += @{ number = $pr.number; isDraft = $pr.isDraft; checkRuns = $total }
+        }
+        $zeroCiFindings = @(Test-ZeroCiRecords -PullRequests $zeroCiObjs | Where-Object { $_ })
+        foreach ($f in $zeroCiFindings) { $findings.Add($f) }
+        if ($zeroCiFindings.Count -gt 0) {
+            $suggestions.Add('零记录 PR 先核 verify 是否被触发（gh pr checks N）；栈式 base 可推一次提交或改 base 重触发；归因路径见 #626')
+        }
+    }
+
 } else {
     Write-Host "    gh CLI 不可用，跳过 GitHub 内容检查"
 }
@@ -764,7 +819,8 @@ $rules = @(
     @{ DocRule = '非 Draft PR 必须有评审信号；打回须在原分支返工'; CICheck = 'audit-flywheel.ps1 B17'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = '非 Draft PR 正文须含模板三节（关联 issue / 变更说明 / 自查清单）'; CICheck = 'audit-flywheel.ps1 B18'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
     @{ DocRule = 'PR 与 issue 同款分类：一个类型 + 恰好一个优先级 + 归属里程碑'; CICheck = 'audit-flywheel.ps1 B20'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
-    @{ DocRule = 'PR 会话 token 消耗声明须含缓存命中/未命中/输出三字段'; CICheck = 'audit-flywheel.ps1 B19'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
+    @{ DocRule = 'PR 会话 token 消耗声明须含缓存命中/未命中/输出三字段'; CICheck = 'audit-flywheel.ps1 B19'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) },
+    @{ DocRule = '合并前置条件③：开放非 Draft PR 必须有 CI 记录（零记录 = 绕过门禁，#626）'; CICheck = 'audit-flywheel.ps1 B21'; ScriptExists = (Test-Path (Join-Path $Root 'tools\audit-flywheel.ps1')) }
 )
 foreach ($r in $rules) {
     if (-not $r.ScriptExists) {
@@ -853,7 +909,10 @@ Write-Host "=========================================="
 # 自动建 issue（#537）：audit.yml 以 -CreateIssue 调用；同标题已开着则跳过（避免每周重复开单）
 if ($CreateIssue -and $findings.Count -gt 0) {
     $title = "飞轮健康审计：$($findings.Count) 项缺口（weekly 自动）"
-    $existing = @(gh issue list --repo $Repo --state open --json title,number 2>$null | ConvertFrom-Json | Where-Object { $_.title -eq $title } | ForEach-Object { $_.number })
+    # 判重必须按**前缀**而非全等：标题里带缺口数，每轮数字都在变（实测 17 / 13 / 11），
+    # -eq 永远匹配不上，于是每推一次就多开一张单——2026-10-23 一天内开出 #825 / #827 两张重复单。
+    # 语义要的是「已有一张开着的审计单就复用」，数字只是给标题看的。
+    $existing = @(gh issue list --repo $Repo --state open --json title,number 2>$null | ConvertFrom-Json | Where-Object { $_.title -like '飞轮健康审计：*' } | ForEach-Object { $_.number })
     if ($existing.Count -gt 0) {
         Write-Host ("    已有开着的审计 issue #{0}，跳过创建" -f $existing[0]) -ForegroundColor DarkGray
     } else {

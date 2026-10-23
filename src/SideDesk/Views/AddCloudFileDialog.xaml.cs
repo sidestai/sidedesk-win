@@ -34,7 +34,7 @@ public partial class AddCloudFileDialog : Window
                 Content = $"{space.Icon} {Composition.AppContainer.Resolve<CloudSpaceService>().GetDisplayName(space)}",
                 Tag = space
             });
-            // 默认选中内置云空间（元桌云盘）
+            // 默认选中内置云空间（微屏云盘）
             if (builtinIndex < 0 && space.IsBuiltin) builtinIndex = index;
             index++;
         }
@@ -101,7 +101,7 @@ public partial class AddCloudFileDialog : Window
     /// <summary>云盘选中项 → FileAreaItem（external=true 表示外部存储源：打开时走各自后端的认证下载）</summary>
     private static FileAreaItem BuildFromDriveFile(CloudSpace space, CloudDriveFile file, bool external = false)
     {
-        // 元桌云盘桶为私有 ACL，不存匿名直链快照：Path 存对象键（打开时据此签名下载，
+        // 微屏云盘桶为私有 ACL，不存匿名直链快照：Path 存对象键（打开时据此签名下载，
         // 编辑别名对话框可显示/复制），CloudUrl 保持 null
         string? downloadUrl = external ? null : Composition.AppContainer.Resolve<CloudDriveService>().BuildDownloadUrl(file);
         return new FileAreaItem

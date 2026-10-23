@@ -3,7 +3,7 @@ using Newtonsoft.Json;
 
 namespace SideDesk.Models
 {
-    /// <summary>WebDAV 存储源：用户配置的标准 WebDAV 服务器，可作为元桌主存储使用</summary>
+    /// <summary>WebDAV 存储源：用户配置的标准 WebDAV 服务器，可作为微屏主存储使用</summary>
     public class WebDavSource
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");

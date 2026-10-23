@@ -5,6 +5,8 @@
 | Document | Topic | When to read |
 |---|---|---|
 | [architecture.md](architecture.md) | Layering, data flow, plugin pipeline, i18n pipeline | Changing architecture, clarifying module boundaries |
+| [backend-framework-audit.md](backend-framework-audit.md) | Backend-framework candidates: measurable signals, a per-capability audit, suggested batches | Deciding which business code should be recruited by SideDesk's own backend framework |
+| [backend-framework-audit.md](backend-framework-audit.md) | Backend-framework candidates: measurable signals, per-capability audit, suggested batches | Deciding which business capability should be recruited by SideDesk's own backend framework |
 | [build.md](build.md) | Build commands, ApiRegion switch, plugin builds, vpk packaging | Build failures, releases |
 | [i18n.md](i18n.md) | Full i18n flow: key naming / dictionary generation / validation / fallback chain | Touching any user-visible text |
 | [plugins.md](plugins.md) | Plugin system: native DLL + HTML dual mode, project conventions | Writing plugins, changing the plugin host |

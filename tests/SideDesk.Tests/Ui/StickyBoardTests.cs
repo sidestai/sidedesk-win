@@ -177,6 +177,23 @@ public class StickyBoardTests
     }
 
     [Fact]
+    public void 列表名称清洗_去标记取首个非空行()
+    {
+        // 折叠块/标题/列表/待办/图片/链接标记都不进名称（#797）
+        Assert.Equal("折叠", NotePreviewText.FirstLine("<details>\n<summary>折叠</summary>\n正文"));
+        Assert.Equal("标题", NotePreviewText.FirstLine("# 标题\n正文"));
+        Assert.Equal("已完成的事", NotePreviewText.FirstLine("- [x] 已完成的事"));
+        Assert.Equal("截图", NotePreviewText.FirstLine("![截图](https://x/y.png)\n说明"));
+        Assert.Equal("文档", NotePreviewText.FirstLine("[文档](https://x/y)"));
+        // 首行全是标记 → 跳过取下一行；全为标记 → 空串
+        Assert.Equal("正文", NotePreviewText.FirstLine("<details>\n正文"));
+        Assert.Equal("", NotePreviewText.FirstLine("<details>\n</details>"));
+
+        // 卡片列表名称（Preview）同口径
+        Assert.Equal("折叠", new StickyNote { Content = "<details>\n<summary>折叠</summary>" }.Preview);
+    }
+
+    [Fact]
     public void 真卡片声明_通过校验并渲染出节点与标题()
     {
         Sta(() =>

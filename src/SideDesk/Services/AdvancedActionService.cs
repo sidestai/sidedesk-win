@@ -121,7 +121,7 @@ namespace SideDesk.Services
             {
                 if (!string.IsNullOrEmpty(cfg.BrowserId))
                 {
-                    var profile = ((App)Application.Current).ProgramRegistry.GetProfileById(cfg.BrowserId, cfg.ProfileId);
+                    var profile = ServiceSeam.ProgramRegistry?.GetProfileById(cfg.BrowserId, cfg.ProfileId);
                     userDataDir = profile?.Directory;
                 }
                 else if (cfg.ProfileId.StartsWith("legacy:", StringComparison.Ordinal))
@@ -135,7 +135,7 @@ namespace SideDesk.Services
             string? exePath = null;
             if (!string.IsNullOrEmpty(cfg.BrowserId))
             {
-                var browser = ((App)Application.Current).ProgramRegistry.GetBrowserById(cfg.BrowserId);
+                var browser = ServiceSeam.ProgramRegistry?.GetBrowserById(cfg.BrowserId);
                 if (browser != null && File.Exists(browser.ExePath)) exePath = browser.ExePath;
             }
             else if (cfg.UseAppMode || userDataDir != null)
@@ -346,10 +346,10 @@ namespace SideDesk.Services
                 // 延迟恢复剪贴板，给前台应用完成粘贴留出时间
                 _ = Task.Delay(800).ContinueWith(_ =>
                 {
-                    Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                    ServiceSeam.UiPost(() =>
                     {
                         try { Clipboard.SetText(prevClip); } catch { }
-                    }));
+                    });
                 });
             }
         }
@@ -531,7 +531,7 @@ namespace SideDesk.Services
                 Framework.RuntimeLog.Warn($"[AdvancedAction] ShowBubble not injected; message: {text}");
                 return;
             }
-            Application.Current?.Dispatcher.BeginInvoke(new Action(() => ShowBubble(text)));
+            ServiceSeam.UiPost(() => ShowBubble(text));
         }
     }
 }

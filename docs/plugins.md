@@ -294,11 +294,14 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 | 字段 | 作用 | 缺省 |
 |---|---|---|
 | `id` | 目录名 / 虚拟主机名 / 授权记账键（小写字母数字与连字符） | **必填** |
-| `entry` | 入口可执行文件名（相对模块目录） | **必填** |
+| `kind` | **运行时形态**（#767，单选）：`exe` = 独立进程 sidecar / `dll` = 宿主进程内 .NET DLL / `html` = WebView2 沙箱。宿主按 kind 分派到三套加载器之一，清单层统一到 `module.json`（老 `plugin.json` 由 `ModuleCatalog` 兼容读取，见下）| `exe` |
+| `entry` | 入口文件名（相对模块目录）；语义按 `kind` 分派：exe = 可执行文件 / dll = 程序集文件 / html = 通常留空 | **必填**（html 除外） |
+| `typeName` | 仅 `kind=dll`：`IPlugin` 实现类全名（如 `SystemCleaner.Plugin`）；缺失时扫描 dll 里所有 IPlugin 实现，多实现拒绝 | 无（扫描） |
+| `moduleHtml` / `settingsHtml` | 仅 `kind=html`：主界面 / 设置页 HTML 相对路径（至少给一个） | 无 |
 | `name` / `nameI18n` | 显示名；`nameI18n` 是 `{语言代码: 文本}` | 回落 `id` |
 | `version` | 版本 | `1.0.0` |
 | `description` / `descriptionI18n` / `author` | 清单页展示 | 空 |
-| `capabilities` | 声明**消费**的能力族（授权按族判，ADR-0019） | `[]` |
+| `capabilities` | 声明**消费**的能力族（授权按族判，ADR-0019）；老 `plugin.json` 的 `permissions` 数组由宿主兼容映射到此字段（`capabilities` 非空则忽略 `permissions`） | `[]` |
 | `provides` / `supersedes` | 声明**提供**的能力 / 接管旧提供方 | `[]` |
 | `mounts` | **挂载形态声明**（#708，安装期多选）：本模块以什么形态出现在宿主里，取值白名单 `card` / `background` / `tool` / `overlay`（见下表）；与运行时声明 `ui.declare` 分工——mounts 决定挂载点与激活策略，ui.declare 决定界面长什么样 | `[]`（不挂任何 UI 面） |
 | `icon` | 模块目录内 `.svg` 相对路径（矢量随主题填色） | 无图标 |
@@ -317,6 +320,11 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 与 `background` 的差别是后者宿主启动即拉。白名单两处同源：静态门禁
 `check-module-manifest.ps1` 与运行时 `Models/ModuleMounts.cs`（ADR-0019 §5 口径），改枚举须同步两侧。
 
+**窗口的开关与生命周期**：声明了 `tool`/`overlay` 之后，模块可以**自己**请求开窗
+（`ui.open`）、关窗（`ui.close`），并会收到 `ui.lifecycle` 的 opened / focused / closed 通知——
+不需要任何 `capabilities` 声明（这是挂载形态的固有权利）。帧形状、错误码（4201/4202/4203）、
+单实例语义与 `activation` 深度链接约定见 [`docs/module-window-protocol.md`](module-window-protocol.md)。
+
 **声明与状态怎么给**（这就是模块"画界面"的全部）：
 
 1. 握手（`initialize`）成功后，发通知帧 `ui.declare`，`params.json` = 一段 `sideui/v1` **JSON 文本**
@@ -334,7 +342,7 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 - [ ] 非法声明改一行就能复现"被拒 + 日志点名"，而不是靠猜
 - [ ] 卸载即撤：目录删掉、卡片回落提示、授权记账一并抹除（重装不继承旧授权）
 
-**参考实现**：[Vcode](https://github.com/MrKop-git/Vcode)（Rust，DeepSeek DSH 的元桌模块）——
+**参考实现**：[Vcode](https://github.com/MrKop-git/Vcode)（Rust，DeepSeek DSH 的微屏模块）——
 `ui.rs` 是声明载荷、`protocol.rs` 是帧通道、`e2e-protocol.py`（在该仓的 `tools/` 下）是扮演宿主的协议驱动。
 
 **这些保证钉在哪**（改协议/改白名单时会先红的地方）：本仓 `ModuleUiChainTests`
@@ -343,12 +351,12 @@ zip 根（或单层子目录）含 `module.json` 与 `entry` 指向的可执行�
 对话回合（`dsh.ask`）→状态回传→引擎产物落盘；集成档，产物由 verify.yml 前置步骤交叉编译，#689）、
 以及 Vcode 仓自己的协议驱动脚本（真进程跑协议）。
 
-### 元桌声明式 UI 的能力边界（模块作者看这里）
+### 微屏声明式 UI 的能力边界（模块作者看这里）
 
 模块能声明的就是 `nodes.v1.json` 白名单里的东西——**超出白名单的写法会被宿主拒绝**（校验器与 CI 同一份判据）。
 当前边界与其成因：
 
-| 你有这个需求 | 元桌现状 | 备注 |
+| 你有这个需求 | 微屏现状 | 备注 |
 |---|---|---|
 | 布局（行/列/网格/重复/分组） | ✅ `Stack` `Grid` `Repeat` `Box` `Section` | 够用 |
 | 纯文本 / 图标 / 徽标 / 进度 | ✅ `Text` `Icon` `Badge` `Meter` `RatioBar` `PieChart` `MetricCard` | 够用 |

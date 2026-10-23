@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using System.Windows;
 using SideDesk.Models;
@@ -35,7 +35,7 @@ public static class AppBootstrap
         // SystemMetricsService：构造即起 2 秒采样的定时器（进程级，随进程退出结束）
         AppContainer.Register(() => new SystemMetricsService());
         // ApiKeyService：无字段状态，但持有 static HttpClient，仍按延迟构造登记
-        AppContainer.Register(() => new ApiKeyService());
+        AppContainer.Register(() => new ApiKeyService(AppContainer.Resolve<Settings>()));
         // CdpBrowserService：持实例池与缓存的 CDP 连接（IDisposable），按延迟构造登记
         AppContainer.Register(() => new CdpBrowserService());
         // WindowUsageService / ScreenTimeHourlyService：采集与落库互相联动（见 WindowUsageService.Start/Stop），
@@ -140,6 +140,9 @@ public static class AppBootstrap
         // 拉起点排在调用桥之后：后台模块活着即可能被外部词法调用，路由先就位再拉起。
         Services.Modules.ModuleBackgroundStarter.StartAll();
 
+        // 输入/菜单探针（#693）：排查「悬停正常但点不动」的输入断链，启用策略见 InputProbe
+        Services.InputProbe.InstallFromEnvironment();
+
         WireUiCallbacks();
     }
 
@@ -154,6 +157,14 @@ public static class AppBootstrap
     {
         AppContainer.Register(settings);
         AppContainer.Register(programRegistry);
+        // 服务层的静态接缝（#670）：宿主手里那份设置注入一次。
+        // 静态方法链（GetToken → CreateRequest）要读设置，改成构造注入会级联几十处调用者；
+        // 而"服务层要、宿主才知道"的依赖，仓内既有做法就是启动注入（见 WireUiCallbacks）。
+        ServiceSeam.Settings = settings;
+        ServiceSeam.ProgramRegistry = programRegistry;
+        // 编组接缝的真实现：有 Dispatcher 就走它，没有就**沿用既有语义**（`?.` 短路 = 什么都不做）
+        ServiceSeam.UiInvoke = action => System.Windows.Application.Current?.Dispatcher.Invoke(action);
+        ServiceSeam.UiPost = action => System.Windows.Application.Current?.Dispatcher.BeginInvoke(action);
     }
 
     /// <summary>
@@ -162,6 +173,10 @@ public static class AppBootstrap
     /// </summary>
     private static void WireUiCallbacks()
     {
+        // 模块窗口系统（#774）：ui.open / ui.close 帧的处理权交 UI 层单实例宿主。
+        // 服务层不引用 Windows/，故经 ModuleSurfaceBridge 接缝注入（与下面几个回调同一套做法）。
+        Windows.ModuleSurfaceHost.Register();
+
         PluginInstallPipeline.UiDispatcher = action =>
         {
             var dispatcher = Application.Current?.Dispatcher;
@@ -214,6 +229,7 @@ public static class AppBootstrap
         DataTemplateMarketBridge.AddDataTemplateFromMarket = tpl =>
             Controls.NativeModePanel.Instance?.AddDataTemplateFromMarket(tpl);
 
+
         // ---- ModuleInvocationRouter 进程级 UI 出口（#742）----
         // 未装/产物缺失/起不来时的引导与提示，收口在组合根一处接线（实例属性优先，回落静态——
         // 入口不止一处：宿主按钮、命令总线 host.module-invoke、将来的自定义 scheme）。
@@ -226,5 +242,19 @@ public static class AppBootstrap
             });
         ModuleInvocationRouter.ShowNoticeGlobal = (message, title) =>
             ThemedMessageBox.Show(Application.Current?.MainWindow, message, title);
+
+        // ---- 服务层接缝的宿主实现（#670）----
+        // 计时器：宿主在有 UI 线程时仍走 DispatcherTimer（**与既有行为一致**：Tick 在 UI 线程上）；
+        // 缺省是线程池实现，单测里不需要 UI 线程。
+        ServiceSeam.TimerFactory = DispatcherServiceTimer.Create;
+        ServiceSeam.HasUiThread = () => System.Windows.Application.Current?.Dispatcher != null;
+        // 窗口配置与两个 UI 刷新动作：都**现取** App，不捕获实例（WindowConfigs 加载期会被整体替换）
+        ServiceSeam.WindowConfigs = () => (Application.Current as App)?.WindowConfigs;
+        ServiceSeam.RefreshAllWindows = () => (Application.Current as App)?.RefreshAllMainWindows();
+        ServiceSeam.ReloadWindowsUiFromConfigs =
+            () => (Application.Current as App)?.ReloadAllWindowsUiFromCurrentConfigs();
+        ServiceSeam.RefreshAllWindowTabs = () => (Application.Current as App)?.RefreshAllWindowTabs();
+        ServiceSeam.RemoveSharedWindowsByIds =
+            ids => (Application.Current as App)?.RemoveSharedWindowsByIds(ids);
     }
 }

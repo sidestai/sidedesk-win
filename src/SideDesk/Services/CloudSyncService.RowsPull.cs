@@ -43,7 +43,7 @@ public sealed partial class CloudSyncService
 
             if (anyChanged)
             {
-                System.Windows.Application.Current?.Dispatcher?.Invoke(() => mgr.Save());
+                ServiceSeam.UiInvoke(() => mgr.Save());
                 Framework.RuntimeLog.Debug("[CloudSync] row pull completed, local data updated");
             }
         }
@@ -51,24 +51,22 @@ public sealed partial class CloudSyncService
         /// <summary>对单个模块做一次全量行拉取（不带 since），用于 reference 分享导入后初始化共享数据。</summary>
         public async Task<bool> PullItemFullAsync(PanelItem p)
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return false;
             bool changed = await PullPanelRows(p, settings, forceFull: true).ConfigureAwait(false);
             if (changed)
-                System.Windows.Application.Current?.Dispatcher?.Invoke(() => app.WindowConfigs.Save());
+                ServiceSeam.UiInvoke(() => ServiceSeam.WindowConfigs()?.Save());
             return changed;
         }
 
         /// <summary>对单个模块做一次全量行拉取（不带 since）并按增量合并语义合并（不会整体删除未返回的本地行），用于 WS 实时刷新。</summary>
         public async Task<bool> PullItemMergeFullAsync(PanelItem p)
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return false;
             bool changed = await PullPanelRows(p, settings, fullMerge: true).ConfigureAwait(false);
             if (changed)
-                System.Windows.Application.Current?.Dispatcher?.Invoke(() => app.WindowConfigs.Save());
+                ServiceSeam.UiInvoke(() => ServiceSeam.WindowConfigs()?.Save());
             return changed;
         }
 
@@ -79,8 +77,7 @@ public sealed partial class CloudSyncService
         /// </summary>
         public async Task<bool> PullSharedItemMetaAsync(PanelItem p)
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return false;
             if (string.IsNullOrEmpty(p.ServerId)) return false;
             try
@@ -117,8 +114,7 @@ public sealed partial class CloudSyncService
         /// </summary>
         public async Task<bool> PullSharedSourceBarAsync(WindowConfig win)
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return false;
             if (string.IsNullOrEmpty(win.SourceBarId)) return false;
             try
@@ -519,11 +515,11 @@ public sealed partial class CloudSyncService
         {
             try
             {
-                var app = (SideDesk.App)System.Windows.Application.Current;
-                if (app?.WindowConfigs == null || string.IsNullOrEmpty(p.ServerId)) return;
+                var cfg = ServiceSeam.WindowConfigs();
+                if (cfg == null || string.IsNullOrEmpty(p.ServerId)) return;
                 string json = rows.ToString(NJson.Formatting.None);
                 bool mirrored = false;
-                foreach (var win in app.WindowConfigs.Windows)
+                foreach (var win in cfg.Windows)
                 {
                     foreach (var q in EnumeratePanelsRecursive(win.Panels))
                     {
@@ -537,7 +533,7 @@ public sealed partial class CloudSyncService
                 if (mirrored)
                 {
                     Framework.RuntimeLog.Debug($"[CloudSync] mirrored row data to other views of the same module ({p.Type})");
-                    app.RefreshAllMainWindows();
+                    ServiceSeam.RefreshAllWindows();
                 }
             }
             catch (Exception ex)

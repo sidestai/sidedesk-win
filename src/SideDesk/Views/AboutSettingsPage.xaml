@@ -32,7 +32,7 @@
                 </Style>
             </Image.Style>
         </Image>
-        <TextBlock Text="{l:T common.metadeskScreen}"
+        <TextBlock Text="{l:T common.sideDeskScreen}"
                    FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
                    Foreground="{DynamicResource BrushTextMain}"
                    Margin="0,0,0,8"/>

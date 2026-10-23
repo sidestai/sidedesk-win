@@ -270,6 +270,8 @@ internal static class FlowDocumentMarkdownWriter
                 sb.Append(')');
                 break;
             }
+            case InlineUIContainer iuc when iuc.Child is SquareHitTriangle:
+                break;   // 折叠块三角图标：纯交互视觉（展开/折叠开关），回写不产出文本——显式忽略而非落 default 隐式跳过
             case InlineUIContainer iuc when iuc.Child is Image img:
                 sb.Append("![](").Append(img.Tag as string ?? string.Empty).Append(')');
                 break;

@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（151 条）
+## de（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -80,6 +80,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -158,7 +159,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（151 条）
+## es（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -236,6 +237,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -314,7 +316,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（151 条）
+## fr（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -392,6 +394,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -470,7 +473,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（151 条）
+## it（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -548,6 +551,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -626,7 +630,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（151 条）
+## ja（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -704,6 +708,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -782,7 +787,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（151 条）
+## ko（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -860,6 +865,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -938,7 +944,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（151 条）
+## pl（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1016,6 +1022,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1094,7 +1101,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（151 条）
+## pt-BR（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1172,6 +1179,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1250,7 +1258,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（151 条）
+## ru（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1328,6 +1336,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1406,7 +1415,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（151 条）
+## tr（152 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1484,6 +1493,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |
@@ -1562,7 +1572,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## zh-TW（144 条）
+## zh-TW（145 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1633,6 +1643,7 @@
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
+| `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
 | `notes.detailsTitle` | 笔记 · 详情 | Note · Details |
 | `onboarding.step2.body` | 鼠标悬停侧栏可浮动展开加宽，右键侧栏打开菜单 | Hover the sidebar edge to expand it; right-click to open the menu |

@@ -1,6 +1,6 @@
 name: 验证
 
-# 职责（#611 单一职责拆分）：**验证一个提交是否可合并**——构建 / 单测 / 集成测试 / 十道脚本门禁 /
+# 职责（#611 单一职责拆分）：**验证一个提交是否可合并**——构建 / 单测 / 集成测试 / 十五道脚本门禁 /
 # TS 边车 / PR 联动审计。打包产物是另一个职责（package.yml），回收运行历史是第三个（reclaim.yml）。
 #
 # 本文件自 ci.yml 拆出。#427 曾把 build.yml 并进 ci.yml，理由是「触发器完全相同，无理由分两个
@@ -17,13 +17,23 @@ on:
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
     branches: ['**']
-    paths-ignore: ['**.md', 'docs/**']
+    # #590：pull_request 不再带 paths-ignore——纯文档 PR 也必须触发本工作流以拿到「一条 CI 记录」
+    # （合并前置条件③：一条 check 都没有就合并 = 绕过门禁；旧例外由 change-scan 常绿记录作业终结）。
+    # 重作业（build-test / build-test-integration / gates）改由 change-scan 的 has_code 门控，
+    # 语义等价旧 paths-ignore（全为 `.md` / `docs/**` 时不跑）。push 保留 paths-ignore：主干文档提交无需验证。
   # #426/#611：依赖升级链（dep-upgrade.yml）用 GITHUB_TOKEN 开 PR，而**该令牌建的 PR 不会触发
   # pull_request 工作流**，于是它建完 PR 后用 workflow_dispatch 主动补跑一次本工作流，让 check 落在
   # 同一个 commit 上（否则那个 PR 没有任何验证记录，按「合并前置条件」不可合并）。
   # 故本工作流必须保留 workflow_dispatch——拆文件时曾把它单独留给 package.yml，那会让依赖 PR
   # 只跑打包检查、避开单测与门禁。
   workflow_dispatch:
+    inputs:
+      # #660 取证用：手动触发时打开崩溃 minidump（默认关，dump 体积大）。
+      # 只在 workflow_dispatch 上暴露——push/PR 事件不会带 input，一律走默认 false。
+      capture_crash:
+        description: '打开崩溃 minidump（#660 取证用）'
+        type: boolean
+        default: false
 
 # 无工作流级 `defaults.run.shell`（#611 × #553）：本文件三个作业**全部在 Linux 上**且各自显式声明
 # shell（build-test / build-test-integration 用 bash、gates 用 pwsh），原先那份 Windows PS 5.1 模板
@@ -54,6 +64,50 @@ env:
 
 jobs:
 
+  # ── 作业零：变更扫描（#590：每个 PR 必跑，秒级——纯文档 PR 的「CI 记录面」）───────
+  # 为什么存在：合并前置条件③要求「有 CI 记录」，而旧 paths-ignore 把纯文档 PR 整体跳过——
+  # 零 check，使该前置条件永不成立，分支保护也因此开不了（必需检查对无 check 的 PR 永远
+  # "Waiting for status"）。本作业就是 #590 方案一的「常绿空作业」：它自己即文档 PR 的记录；
+  # 重作业按它的 has_code 门控（true = 含非文档文件）。取不到文件清单时**保守当有代码**——
+  # 宁浪费一次全套验证，不让代码变更被误判成文档而绕过。
+  change-scan:
+    name: 变更扫描（每 PR 必跑：文档 PR 的 CI 记录面 #590）
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 5
+    outputs:
+      has_code: ${{ steps.scan.outputs.has_code }}
+    steps:
+      - name: 判定本次变更是否含非文档文件（`.md` 与 `docs/**` 之外都算）
+        id: scan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -uo pipefail
+          has_code=true
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              # --paginate：大 PR 的文件清单默认 30/页，不翻页会把尾部代码文件漏判成纯文档
+              files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename' 2>/dev/null)
+              if [ -z "$files" ]; then
+                echo '::warning::PR 文件清单取不到——保守按「有代码」跑全套验证'
+              else
+                non_doc=$(printf '%s\n' "$files" | grep -vE '\.md$|^docs/' || true)
+                if [ -z "$non_doc" ]; then
+                  has_code=false
+                  echo "纯文档 PR（$(printf '%s\n' "$files" | wc -l) 个文件全为 .md/docs/**）——重作业不跑，本作业即 CI 记录"
+                else
+                  echo "含 $(printf '%s\n' "$non_doc" | wc -l) 个非文档文件——重作业照常跑"
+                fi
+              fi
+              ;;
+            *)
+              echo "event=$GITHUB_EVENT_NAME（push/dispatch）——按「有代码」处理（push 已由 paths-ignore 挡过文档）"
+              ;;
+          esac
+          echo "has_code=$has_code" >> "$GITHUB_OUTPUT"
+
   # ── 作业一：构建 + 单测（自托管 Linux + Wine，#553 起）──────────────────
   # 为什么能在 Linux 上跑 .NET 的 Windows 目标：
   #   编译侧 `net10.0-windows` + `UseWPF` 本身跨平台（targeting pack 走 NuGet）；
@@ -64,6 +118,13 @@ jobs:
   # VPS 没有装 Wine，`[self-hosted, Linux]` 匹配不到能跑的节点；两台并存也让本档与集成档并行。
   build-test:
     runs-on: [self-hosted, Linux, wine-ci]
+    # #590：重作业由 change-scan 门控（等价旧 paths-ignore 语义；文档 PR 下本作业被跳过，
+    # 跳过对必需检查计为通过——分支保护可开）
+    needs: change-scan
+    if: needs.change-scan.outputs.has_code == 'true'
+    # #660 取证开关：手动触发且勾了 capture_crash 时才开；push/PR 事件无 inputs，恒为 false。
+    env:
+      CI_CAPTURE_CRASH: ${{ inputs.capture_crash && '1' || '0' }}
     # 兜底：本档多个步骤走 run-wine.sh，都会中 ntsync 挂起（实测 24 分钟零输出、零 CPU，
     # 进程卡在 wchan=ntsync_schedule）。给整档一个上限，免得「标记进行中」地挂到默认 6 小时。
     # 25 → 35：两个步骤的重试从 2 次提到 4 次（见各步注释，缓解 #660 / #662），实测单次
@@ -109,6 +170,22 @@ jobs:
           # #532 复盘修正：本步骤**只选路由，不是门禁**——此前三巡全败即 exit 1，把「探针假阴性」
           # 误判成「出口持久故障」并判整个 build 死刑（实测同一节点稍后 checkout 正常）。改为不阻断。
           $proxyUrl = $env:RUNNER_HTTPS_PROXY
+
+          # #731：变量活性对账——仓变量指向的端口若**无监听**，探针去测它只会多耗 30s，
+          # 且日志里看不出「变量写错端口」这个真正病因（2026-10-16 实测：变量指 10800，
+          # 实际代理在 7897，端口无人核对）。这里先判一次，无监听即降级直连并警告。
+          # 2026-10-22：出口从本机 clash 改为远程 socks5（仓变量 RUNNER_HTTPS_PROXY）；
+          # 对账与协议无关——[uri] 解析 socks5:// 同样取得到 Host/Port。
+          if ($proxyUrl) {
+            $hp = ([uri]$proxyUrl).Host; $pp = ([uri]$proxyUrl).Port
+            $alive = $false
+            try { $alive = [bool](Test-NetConnection -ComputerName $hp -Port $pp -InformationLevel Quiet -WarningAction SilentlyContinue) } catch { $alive = $false }
+            if (-not $alive) {
+              Write-Host "::warning::RUNNER_HTTPS_PROXY 指向 $hp`:$pp，但该端口无监听——降级直连（#731：仓变量与实际代理端口漂移）"
+              $proxyUrl = $null
+            } else { Write-Host "代理端口 $hp`:$pp 有监听" }
+          }
+
           $resolved = $null
           foreach ($round in 1..3) {
             Write-Host "== 第 $round/3 巡 =="
@@ -128,6 +205,41 @@ jobs:
           # （runner 用它设 http.proxy），不是 HTTPS_PROXY。工作流级 RUNNER_HTTPS_PROXY 指向仓变量里的
           # 死代理时，探针选中直连也没用：checkout 照撞死代理（2026-10-11 实测红）。GITHUB_ENV 覆盖工作流级 env。
           "RUNNER_HTTPS_PROXY=$resolved" >> $env:GITHUB_ENV
+          # 供下一步「git 全局代理对齐」读取（GITHUB_ENV 跨步骤传递）
+          "SIDEDESK_EGRESS_ROUTE=$resolved" >> $env:GITHUB_ENV
+
+      # #719 根因（2026-10-21 实测）：探测说「git 直连 => OK」，checkout 却报「Proxy CONNECT aborted」。
+      # 自托管 runner 的持久工作区把代理固化在 **git 全局配置**里（runner 进程启动时按
+      # RUNNER_HTTPS_PROXY 写入 ~/.gitconfig 的 http.proxy）。那份配置在 checkout 之前就存在，
+      # GITHUB_ENV 覆盖工作流 env 对它无效——探针选直连也照样撞死代理。
+      # 故把选中的路由**显式写回 git 全局配置**：这一步只做这一件事，结论必须显形。
+      - name: git 全局代理对齐（#719：清 runner 遗留的 http.proxy，按探测结果重设）
+        if: runner.environment == 'self-hosted'
+        shell: pwsh
+        run: |
+          $route = $env:SIDEDESK_EGRESS_ROUTE
+          # 每条 git config 后显式判 $LASTEXITCODE（#605「一步一事」）：默认分支只取末条退出码，
+          # 不判就会把前面几条的失败吞掉。unset 在键不存在时返回 5，是正常态，单独放行。
+          git config --global --unset-all http.proxy 2>$null
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { throw "清除 http.proxy 失败：$LASTEXITCODE" }
+          git config --global --unset-all https.proxy 2>$null
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { throw "清除 https.proxy 失败：$LASTEXITCODE" }
+          if ($route) {
+            git config --global http.proxy $route
+            if ($LASTEXITCODE -ne 0) { throw "写 http.proxy 失败：$LASTEXITCODE" }
+            git config --global https.proxy $route
+            if ($LASTEXITCODE -ne 0) { throw "写 https.proxy 失败：$LASTEXITCODE" }
+          }
+          $effective = git config --global --get http.proxy
+          # get 在键不存在时返回非 0（实测此 runner 返回 1；unset 返回 5）——都是「直连」的正常态。
+          # 判据改为「读到了值才校验」，不再猜具体码。
+          if ($effective -and $LASTEXITCODE -ne 0) { throw "读取 http.proxy 失败：$LASTEXITCODE" }
+          Write-Host "git 全局 http.proxy = $(if ($effective) { $effective } else { '(空，直连)' })"
+          # 本步结论以下面两条为准（上面每条命令已逐条判过，不靠 $LASTEXITCODE 兜底）
+          if ($route -and $effective -ne $route) { throw "代理对齐失败：期望 $route，实际 $effective" }
+          if (-not $route -and $effective) { throw "代理未清空：仍为 $effective" }
+          # 结论丢弃: 上面每条命令的 $LASTEXITCODE 已逐条判定并 throw，此处归零仅防遗留码（get 的 5）误判整步失败
+          exit 0
 
       - uses: actions/checkout@v7
         with:
@@ -262,6 +374,28 @@ jobs:
         shell: pwsh
         run: tools/gen-module-contract.ps1 -Check
 
+      # 失败取证回传（观测性闭环）：取证本身已有（TestKit.FailureCapture 的取证包、
+      # test-mode 的 app.log/crash.log），但只落在 runner 的临时目录里，红了人看不到——
+      # 等于取证白做。这里收进稳定目录，并把关键证据**打进作业日志**（第一眼可见）。
+      # 只在失败时跑：取证是给红灯用的，绿灯不必留。
+      - name: 汇集取证产物（失败留痕）
+        if: failure()
+        shell: pwsh
+        run: tools/tests/collect-e2e-artifacts.ps1 -OutDir artifacts/e2e-forensics
+
+      # 完整包回传（日志尾巴摘要已打进上一步的作业日志，这里是补充：整份日志 + 窗口快照）。
+      # continue-on-error：出口抖动导致上传失败时，不得盖掉原本的失败结论（本 runner 出口
+      # 已两次抖出 checkout 红，见 #501/#705）。
+      - name: 上传取证产物
+        if: failure()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: e2e-forensics-${{ github.job }}
+          path: artifacts/e2e-forensics
+          retention-days: 7
+          if-no-files-found: ignore
+
   # ── 作业二：集成测试（自托管 Linux + Wine + Xvfb，#553 起）──────────────
   # 这批用 `--test-mode` 起**真实的 SideDesk.exe**（AppBar、全局键盘钩子、ProcessReaper、
   # WPF 绑定/Dispatcher）。实测 Wine + Xvfb 下 131/137 —— 剩余 6 条按 `RequiresWindows` trait
@@ -271,6 +405,9 @@ jobs:
   # 注意 Xvfb 是必须的：run-wine.sh 在无 DISPLAY 时自动起虚拟显示（无显示环境下建窗口全崩）。
   build-test-integration:
     runs-on: [self-hosted, Linux, wine-ci]
+    # #590：由 change-scan 门控（同 build-test）
+    needs: change-scan
+    if: needs.change-scan.outputs.has_code == 'true'
     # 测试那步自带 300s×3 兜底，这里防的是别的步骤（构建）挂住。
     timeout-minutes: 25
     defaults:
@@ -348,6 +485,24 @@ jobs:
           echo "::error::集成测试连续 3 次都没通过"
           exit 1
 
+      # 失败取证回传（观测性闭环，同 build-test）：集成档跑真进程，取证面最全
+      # （FailureCapture 的取证包 + test-mode 的 app.log/crash.log）。放在清扫**之前**——
+      # 先取证据再动手回收，避免清扫截断仍在写的日志。
+      - name: 汇集取证产物（失败留痕）
+        if: failure()
+        shell: pwsh
+        run: tools/tests/collect-e2e-artifacts.ps1 -OutDir artifacts/e2e-forensics
+
+      - name: 上传取证产物
+        if: failure()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: e2e-forensics-${{ github.job }}
+          path: artifacts/e2e-forensics
+          retention-days: 7
+          if-no-files-found: ignore
+
       # 收尾清扫（飞轮的 E2E 收尾环）：失败/崩溃路径也要回收残留（testhost 被 kill 时
       # Reaper 作业兜底，但脚本级双保险覆盖"作业生效前的历史残留"）。脚本永远 exit 0，
       # 只杀本仓库路径下的实例——不碰用户安装实例（#54）。
@@ -365,6 +520,9 @@ jobs:
   # 只做纯静态校验 —— 墙钟因此从「串行相加」变成「取两者较大」。
   # 注意：作业二不跑构建，checkout 是干净的（无 bin/obj），门禁遍历天然更快。
   gates:
+    # #590：由 change-scan 门控（同 build-test）——文档 PR 不跑门禁脚本，但 change-scan 已提供记录面
+    needs: change-scan
+    if: needs.change-scan.outputs.has_code == 'true'
     # Linux 原生档（#635 阶梯①，承接 #549 的收尾）：十道门禁 / node TS 边车 / 脚本自检都**不依赖
     # Windows 运行时**——门禁脚本已全部改走 REST（check-pr #568 / run-gates #603，自带「不依赖
     # gh CLI」自检），node 由 setup-node 自带。原先钉 `wine-ci` 的理由「VPS 缺 pwsh / node，
@@ -453,7 +611,7 @@ jobs:
       # 该脚本额外把**每道门禁的结论**用 Checks API 上报为独立的 check run（`门禁/<短名>`），
       # PR 的 Checks 列表因此逐道可见——门禁一红不必再翻 job 日志找是哪一道。
       # 语义不变：串行、::group:: 分区、退出码归零防串味；上报是配角，失败只告警。
-      - name: 门禁十项（逐道上报为 PR check；清单与判据见 tools/run-gates.ps1）
+      - name: 门禁十五项（逐道上报为 PR check；清单与判据见 tools/run-gates.ps1）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

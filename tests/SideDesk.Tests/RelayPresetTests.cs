@@ -100,9 +100,28 @@ public class RelayPresetTests : IDisposable
     }
 
     [Fact]
-    public void 中转下发_带baseUrl与生效模型_模型级选中优先()
+    public void 市场应用中转模型_有Key生效_无Key提示先配()
     {
-        var ai = AppContainer.Resolve<AIConfigService>();
+        // 无 Key：应用失败（市场行「请先配置 API Key」提示的来源），但选中已切到该行
+        var svc = new AIConfigService { DirOverride = _dir };
+        Assert.False(svc.ApplyMarketModel("kth-relay", "glm-5.3-flash"));
+        Assert.Equal("kth-relay", svc.GetConfig().SelectedModelId);
+        Assert.Equal("glm-5.3-flash", svc.GetConfig().CustomModelId);
+
+        // 有 Key：应用成功（Key 已在）；应用默认款时模型覆盖清空（ApplyMarketModel 既有语义）
+        var cfg = svc.GetConfig();
+        cfg.ApiKeys = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["kth-relay"] = "mrkop-test"
+        };
+        svc.SaveConfig(cfg);
+        Assert.True(svc.ApplyMarketModel("kth-relay", "glm-5.3"));
+        Assert.Equal(string.Empty, svc.GetConfig().CustomModelId);
+    }
+
+    [Fact]
+    public void 中转下发_带baseUrl与生效模型_模型级选中优先()
+    {        var ai = AppContainer.Resolve<AIConfigService>();
         ai.DirOverride = _dir;
         try
         {

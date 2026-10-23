@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:SideDesk.Framework"
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
-        Title="{l:T cloudDrive.metadeskDrive}" Height="560" Width="780"
+        Title="{l:T cloudDrive.sideDeskDrive}" Height="560" Width="780"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BrushBG}"
         Foreground="{DynamicResource BrushTextMain}"
@@ -37,7 +37,7 @@
                     FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMuted}"
                     VerticalAlignment="Center" Margin="0,0,6,0"/>
             <StackPanel x:Name="titleRow" Orientation="Horizontal" VerticalAlignment="Center">
-                <emoji:TextBlock x:Name="titleText" Text="{l:T cloudDrive.metadeskDriveEmoji}"
+                <emoji:TextBlock x:Name="titleText" Text="{l:T cloudDrive.sideDeskDriveEmoji}"
                            FontSize="{DynamicResource FontSizeSubtitle}"
                            FontWeight="Bold"
                            Foreground="{DynamicResource BrushTextMain}"

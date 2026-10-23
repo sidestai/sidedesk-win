@@ -4,9 +4,9 @@
              xmlns:l="clr-namespace:SideDesk.Framework"
              xmlns:vm="clr-namespace:SideDesk.ViewModels">
     <!-- 模型市场页：搜索 + 厂商/区域/排序筛选 + 卡片列表（性能/价格/跑分 + 一键应用）。
-         MarketCard/StatusBadge 样式在市场窗口资源统一定义（三页共用） -->
+         MarketCard/StatusBadge 样式在全局 Themes/Styles.xaml 统一定义（三页共用） -->
     <UserControl.Resources>
-        <!-- 「使用中」徽标（基于窗口级 StatusBadge） -->
+        <!-- 「使用中」徽标（基于全局 StatusBadge） -->
         <Style x:Key="AppliedBadge" TargetType="Border" BasedOn="{StaticResource StatusBadge}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsApplied}" Value="True">

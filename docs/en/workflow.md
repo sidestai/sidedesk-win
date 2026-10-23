@@ -1,4 +1,4 @@
-# Development Flywheel (issue → AI implementation → docs → code → tests → CI → back to issue)
+﻿# Development Flywheel (issue → AI implementation → docs → code → tests → CI → back to issue)
 
 > **English edition.** Source of truth: [workflow.md](../workflow.md) (Chinese). Translated 2026-10-07. The Chinese version is authoritative; this translation follows on a best-effort basis.
 
@@ -8,14 +8,15 @@
 4. **Tests land with the code** in `tests/` (new logic must ship tests; pure functions preferred).
 5. **Docs updated with the code** (behavior changes sync the corresponding `docs/` page).
 6. **Commit message carries `fixes #N`** → push → open a **Draft PR** (`base=dev`, #579).
-7. **CI gates** (verify.yml): full unit tests / Release / international build / the fifteen script gates.
+7. **CI gates** (verify.yml): full unit tests / Release / international build / the sixteen script gates.
 8. Self-check + CI green → flip the Draft to **Ready for review** (auto-merge class: green is the trigger, see "Auto-merge (#638)" below) — a rejection means rework: back to step 3 on the same branch, commit again, push again.
 9. **Merge = machine for the auto-merge class; the repo owner's confirmation for everything else** → issue closes automatically → next issue. (Precondition: CI has finished and is all green.)
 
 ## Auto-merge (#638): machine finishing for green PRs
 
 For PRs **inside the criteria**, the merge step itself is executed by machine: reclaim.yml's `auto-merge`
-finishing job re-checks every criterion on the run where all three main jobs succeeded (same
+finishing job re-checks every criterion on the run where the verification chain is fully green (skipped counts as green — after #590 a
+documentation PR carries just the change-scan record; same
 "green run is the decision moment" philosophy as `reclaim`), and when all pass runs
 `gh pr merge --squash --delete-branch` — the merge itself triggers close-issues.yml (issue closing) + notify.yml
 (notification), and branch deletion happens in the same step. **This is an explicit amendment to
@@ -70,14 +71,13 @@ but the merge didn't wait for it.
 Rules written in docs rely on self-discipline; branch protection is GitHub refusing the merge — use both together
 (like "Automatically delete head branches", this is a one-time, set-and-forget owner action).
 
-⚠️ **One thing to fix before enabling branch protection**: the verification and packaging workflows (`verify.yml` / `package.yml`) skip pure-documentation PRs
-(`**.md` / `docs/**`) via `paths-ignore`. Once "required checks" take effect, such PRs would be stuck forever at
-"Expected — Waiting for status to be reported" because they have **no checks at all** (the per-ring standards table's CI row
-already records this). Two fixes, pick one:
-
-- Pair the required checks with a **paths-filter plus an always-green no-op job** (documentation PRs also satisfy the required set);
-- Or drop jobs like `gates` that **only run on src/tests changes** from the required list,
-  keeping only one check that necessarily runs for every PR.
+✅ **The thing to fix before enabling branch protection is done (#590, 2026-10-12)**: `verify.yml`'s `pull_request` trigger no longer
+carries `paths-ignore` — a new `change-scan` job (change scan, self-hosted Linux, seconds) serves as the **always-green record job**
+for pure-documentation PRs, and the three heavy jobs (build-test / build-test-integration / gates) are gated by its `has_code`
+output (true when any non-`.md` / non-`docs/**` file changes — semantically equivalent to the old paths-ignore). Documentation PRs
+now "have a CI record", so the precondition has no exception on the verification side; the owner can now enable **Require status
+checks** for `main` / `dev` (making `change-scan` required suffices — the heavy jobs are skipped on documentation PRs, and skipped
+counts as passing for required checks). The other zero-record branch (stacked base / conflict state) is made visible by the zero-check-run judgement (#626).
 
 **Audit**: the merge-order check reconstructs the timeline from `mergedAt` versus each check's `startedAt/completedAt`
 (same-named checks count only the last run, avoiding false positives from runs superseded by `cancel-in-progress`).
@@ -107,7 +107,7 @@ The boundary "dev is the integration branch, main is the release line" cannot li
 | When `base=main`, head must be `dev` / `release/*` / `hotfix/*` | ERROR | The mechanical form of step 7: main is the release line; routine work based on main aligns unaccepted branches with the release line |
 | base must be a long-lived branch (`dev`/`main`/`release/*`) or a work branch | ERROR | Blocks "base landed on some temporary/wild branch"; **a work branch as base = a stacked PR and is explicitly allowed** (see "stacked PR discipline"; #573/#578 are exactly that shape — a blanket "base must be dev" would misfire) |
 | Work-branch names must carry a type prefix (`feat`/`fix`/`chore`/`docs`/`refactor`/`perf`/`test`/`ci`) | ERROR | Blocks session-generated names (`claude/*` and friends — actually observed in this repo on 2026-10-10) and ad-hoc names |
-| Branch names should carry the related issue number (`feat/574-summary`) | WARN | Complements body linkage; a soft convention, so it does not fail the build |
+| WARN | Complements body linkage; a soft convention, so it does not fail the build |
 | More than **100** commits behind base | WARN | "Cut from main" measured `behind=381`, while normal dev drift is ~100/week (ten-plus merges/day) — the threshold separates the two. It **cannot tell where the branch was cut from** (the API does not expose the creation baseline), only signals "probably not cut from base / long out of sync" |
 
 **Existing deviation**: when this criterion first landed (2026-10-10), open PR #553 (`base=main`, head=`ci/self-hosted-wine-split`) has the "based on the release line" shape and will be flagged red — per the flow it should be `gh pr edit 553 --base dev` and rebased onto dev (the branch name only triggers the WARN, no rename needed). See #579.
@@ -164,7 +164,9 @@ When you change a capability in the left column, you **must** sync the doc on th
 | Capability (change trigger) | Owning document |
 |---|---|
 | `.github/workflows/audit.yml` / `tools/audit-flywheel.ps1` | This document (flywheel auto-upgrade section) |
-| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | This document (CI ring: verification chain / gate list / PR-linked audit) + `AGENTS.md` common commands — responsibility is **verification only** (build-test + gates); split out of ci.yml since #611; `run-gates.ps1` is the single source of the fifteen-gate list since #603 and reports each gate as an independent PR check; `check-pr` gains [5]/[6] (branch placement / naming / baseline) since #579 |
+| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | This document (CI ring: verification chain / gate list / PR-linked audit) + `AGENTS.md` common commands — responsibility is **verification only** (build-test + gates); split out of ci.yml since #611; `run-gates.ps1` is the single source of the sixteen-gate list since #603 and reports each gate as an independent PR check; `check-pr` gains [5]/[6] (branch placement / naming / baseline) since #579 |
+
+| `.github/workflows/verify.yml` / `tools/run-gates.ps1` / `tools/check-pr.ps1` | This document (CI ring: verification chain / gate list / PR-linked audit) + `AGENTS.md` common commands — responsibility is **verification only** (build-test + gates); split out of ci.yml since #611; `run-gates.ps1` is the single source of the fifteen-gate list since #603 and reports each gate as an independent PR check; `check-pr` gains [5]/[6] (branch placement / naming / baseline) since #579; **failure-forensics upload** (both .NET jobs collect forensics on `if: failure()` and upload an artifact — criteria and collection surface in `docs/en/observability.md` "Failure forensics upload to CI") |
 | `tools/rules.json` / `tools/check-rules.ps1` | The capability↔doc mapping section of this document (the same reverse-lookup, for rules↔gates) — register when a rule or a gate is added; `check-rules.ps1` enforces bidirectionality (#570) |
 | `.github/workflows/build.yml` | `docs/build.md` (build section) + this document (CI ring — dev/main build & PR build check; the artifact the notification ring links to) |
 | `.github/workflows/release.yml` | `docs/build.md` release section + this document (release ring) |
@@ -316,7 +318,7 @@ later green — the same family as `run: ./foo.ps1` having its exit code eaten b
 | the rest (package / reclaim / audit / prune / close-issues / notify …) | one job per step (Restore / Publish / Package / upload×3 / verdict / SDK assert / integration tests / contract drift×2 / cleanup…); `build-test`'s "build + unit tests" promised two things in its own name — now "build (Debug)" + "unit tests (--no-build)", so compile failures and test failures are attributable |
 | close-issues / notify / release / issue-dedup / pr-body | **already compliant** (one concern per step) — do not "remediate" them again from memory |
 
-**Norm**: one `run:` block = one job; a homogeneous *set* of checks (the ten gates, the sidecar's three)
+**Norm**: one `run:` block = one job; a homogeneous *set* of checks (the gate scripts, the sidecar's three)
 is owned by a catalog and executed + reported item by item by a script (see the previous section).
 **Deliberately discarding a step's conclusion must be declared** — write `# 结论丢弃: <reason>`
 (`audit.yml`'s "flywheel health audit" is that shape: the audit script's `exit 1` means "there are
@@ -352,7 +354,7 @@ Mechanism notes:
 
 ## GitHub resource lifecycle (audit-flywheel.ps1 group B, completed 2026-09-20)
 
-| What it finds | Threshold |
+| What is checked | What it finds | Threshold |
 |---|---|
 | open issue without milestone/label | immediate |
 | milestone completed without a retrospective issue | immediate |
@@ -363,7 +365,8 @@ Mechanism notes:
 | milestone usage: more than one batch / more than one pool / a name matching neither form | immediate |
 | review usage: non-Draft PR open >3 days with zero reviews / rejected without rework on the original branch | immediate |
 | PR body structure: a non-Draft PR missing a template section (linked issue / change note / self-check list) | immediate |
-| incomplete PR classification: type not exactly one / priority not exactly one / no milestone (symmetric with the issue side, #612); **includes Drafts** — a draft does not exempt classification | immediate |
+| incomplete PR classification: type not exactly one / priority not exactly one / no milestone (mirrors the issue-side milestone and label criteria, #612); **includes Drafts** — a draft does not exempt classification | immediate |
+| an open **non-Draft** PR with zero check-runs on its head SHA — the "silent blank" of merge precondition ③ (the paths-ignore branch was ended by change-scan #590; stacked-base / conflict-state zero records are made visible by this check, #626) | immediate |
 
 ⚠️ **This table deliberately carries no check-item numbers**: the `# B<N>` markers inside the script are
 implementation identifiers of `tools/audit-flywheel.ps1` and are not restated in the docs — restating them
@@ -375,6 +378,11 @@ answer "what is checked, at what threshold". A `tools/check-rules.ps1` criterion
 (measured in #697: zero automatic audit runs during that phase; the branch-lifecycle check never flagged the closed-unmerged orphan branches). Two remedies:
 audit.yml now also triggers on `push: branches: [dev]` (every merge into dev runs one audit, since #697); and while dev stays unpromoted you can still
 trigger it manually: `gh workflow run audit.yml --ref dev` (or locally `powershell -File tools/audit-flywheel.ps1`).
+
+**And the "trigger it manually" remedy is dead for some files (#714, measured):** `workflow_run` likewise requires the file on the default branch;
+worse, **a workflow that has never existed on the default branch never gets registered by GitHub** — it is absent from `gh workflow list`, and
+`gh workflow run <file> --ref dev` returns 404. `prune.yml`/`reclaim.yml` are exactly in that state: zero runs, unreachable (they landed only on dev
+after the #611 split, while main still holds the pre-split workflow set).
 The audit tool itself must be injection-tested (two past silent failures: a wrong gh field name; inverted jq parentheses swallowing stderr).
 
 ## Green-light reclamation: immediate recycling of a PR's failed runs (#574)
@@ -437,7 +445,7 @@ coarse granularity and cannot attribute per gate; (3) historical reds cannot be 
 
 **Mechanism**: `tools/run-gates.ps1` owns all three concerns — catalog, execution, reporting:
 
-- **Catalog**: `$GateCatalog` inside the script is the **single source** for the ten gates (the workflow no
+- **Catalog**: `$GateCatalog` inside the script is the **single source** for the gate list (counts live with it; prose no longer repeats them — #683 lesson; the workflow no
   longer hardcodes script paths). Adding a gate = one line in the catalog; `-SelfTest` asserts every
   listed script actually exists, so a rename that misses the catalog turns red.
 - **Execution**: serial, `::group::` sections, exit code explicitly zeroed before each gate — identical
@@ -468,7 +476,7 @@ coarse granularity and cannot attribute per gate; (3) historical reds cannot be 
 **Local usage**:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # run all ten (no token = no reporting)
+powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1           # run all gates (no token = no reporting)
 powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1 -SelfTest # criteria self-test
 ```
 
@@ -581,7 +589,7 @@ them meant clicking the UI), and "`deferred` must state the unlock condition" wa
 
 | Template | Type label | Required sections (frontmatter `required`) |
 |---|---|---|
-| Bug report `bug.md` | `bug` | 要解决的问题 / 复现步骤 / 期望行为 / 实际行为 / 环境 / AI 协作声明 |
+| `bug` | 要解决的问题 / 复现步骤 / 期望行为 / 实际行为 / 环境 / AI 协作声明 |
 | Feature request `feature.md` | `enhancement` | 要解决的问题 / 方案设想 / 验收标准 / AI 协作声明 |
 | Refactor & structural improvement `refactor.md` | `refactor` | 要解决的问题 / 重构范围 / 行为不变的证据 / AI 协作声明 |
 | Doc & rule gap `doc-gap.md` | `documentation` | 缺口在哪 / 影响 / 修正方案 / AI 协作声明 |
@@ -660,6 +668,46 @@ Mechanisms:
   so dependency PRs carried no label at all — and "no label" checks only looked at issues, **never at PRs**.
 - **Self-test in CI**: `tools/sync-labels.ps1 -SelfTest` (manifest invariants + 6 bad-manifest cases +
   comparison function + dependabot cross-check, offline) runs in verify.yml's gates job.
+
+## Issue reply & checklist conventions (reply-side checklist, #682, 2026-10-14)
+
+The intake side has the template guard (#582); the reply side had nothing: what to check and how to
+write when replying to or triaging an issue lived only in session habits. Handling #680/#681 hit four
+pitfalls — replies with conclusions but no evidence chain (hard for the requester to act on), quoting
+the docs after reading only half a section and mis-reporting an **already-documented interim state**
+as a fresh gap (a grep truncation skipped the ⚠️ "effective timing" note), skipping the duplication
+check (overlap with #657 went unmentioned), and skipping the label and single-responsibility checks.
+This section writes the checklist down. Same discipline as "GitHub usage conventions": **separate
+what is machine-judgeable from what is not** — never pretend a semantic judgement is enforced.
+
+### Five checks before replying (③④⑤ apply to filing issues too)
+
+| # | What to check | Source of criteria | Machine-judgeable? |
+|---|---|---|---|
+| ① | **Template & substance**: which sections are missing; does each have real content | `tools/check-issue-template.ps1` (offline `-BodyFile` judge-only; before the guard goes live, backfill with `-IssueNumber`, see the ⚠️ "effective timing" note above) | ✅ yes |
+| ② | **Labels**: exactly one type + one priority; if missing, **remind the requester to add** (priority is their call — repliers do not set it); `needs-template` is machine-owned, **humans must not touch it** | "Label system" / "Label usage conventions" above; issue-guard nits remind about missing priority | ✅ partial (type & `needs-template` are machine-handled; priority via reminder) |
+| ③ | **Duplication**: compare against open/closed issues, PRs, and ADRs; tabulate the nearest matches with an explicit **done / not-yet-done** boundary; when the same disease recurs, cite the earlier issue before filing a new one | `docs/issue-dedup.md` (vector-similarity hints) + manual search | ⚠️ semantics no — dedup only gives similarity; "duplicate vs. related" is a review judgement |
+| ④ | **Single responsibility**: one issue = one concern; when acceptance criteria or change surfaces differ, **split the issue or stage it** (the #657 batch 1/2/3 pattern) | "PR splitting guidance" below (one PR = one issue or a small batch of closely related ones) | ⚠️ no (same boundary check-cost [6] states for "single responsibility": granularity is a review judgement) |
+| ⑤ | **Quote the docs without drift**: before concluding from a rule, **read the whole section** (including ⚠️ notes / effective-timing / fallback notes) — a truncated grep is not a reading; when docs and reality disagree, follow "Fix methodology": first ask why no mechanism caught it, fix the mechanism, then fix the content | "Fix methodology" above | ⚠️ no |
+
+### How to write the reply (evidence-chain format)
+
+- **Conclusion first, evidence attached**: verbatim machine output (command + raw output block),
+  criteria-by-criteria mapping (which file, which section), clickable file links (full blob URLs —
+  a bare path for the reader to hunt down is no evidence);
+- **Give an action path**: what is missing, what to fill in, how to re-verify (copy-pasteable commands);
+- **When a mechanism is not firing, state the root cause and the fallback command**: never leave just
+  a conclusion or "contact the maintainer";
+- **List open questions separately**: ambiguous referents, dead attachments, internal tension in the
+  proposal ("upgrade / merge / keep the old way" mixed together) go in a distinct "to clarify" list,
+  not mixed into the check results.
+
+### Landing surface
+
+- `tools/rules.json` entry `issue-reply-checklist`: empty enforcement + humanReason (reply semantic
+  quality is not machine-judgeable; the mechanized parts are covered by `check-issue-template` /
+  issue-guard nits / `issue-dedup.yml` respectively); the same change also registers
+  `check-issue-template.ps1`, which was missing from the registry (visible via check-rules [4/5]).
 
 ## GitHub usage conventions (labels / milestones / reviews / merge methods, #606, 2026-10-10)
 
@@ -741,7 +789,7 @@ scheduling, a pool is classification:
 
 | Kind | Naming | Open count | What it holds |
 |---|---|---|---|
-| Batch | `v<version> <topic>` (e.g. `v1.2 飞轮加固`) | **exactly one** | Issues to be delivered in the current batch and accepted by the owner |
+| `v<version> <topic>` (e.g. `v1.2 飞轮加固`) | **exactly one** |
 | Pool | `backlog <description>` (e.g. `backlog 待排期`) | **at most one** | Real backlog items outside the batch — multi-phase umbrellas, legacy awaiting a decision. It means "**classified but not scheduled**", not a dumping ground; several pools just hide "unclassified" somewhere else |
 
 | Stage | Rule |
@@ -805,7 +853,7 @@ assignment: the queue could not be ordered and the batch board could not show wo
 | Labels | **Same classification as issues**: one type label + exactly one priority label. `dependencies` is a *source*, not a classification, and does **not** replace them. **Applies to Drafts too** | The queue must be orderable and the batch board must show what is still in flight — an unclassified PR is a black box | **the PR-classification check** (includes Drafts) |
 | Milestone | **Same assignment as issues**: into the current batch or the backlog pool (see "Milestone usage"); normally inherited from the linked issue. **Applies to Drafts too** | A PR missing from the board leaves the batch showing only half the truth | **the PR-classification check** (includes Drafts) |
 | Review | **Required** (the three states above) | It is the one ring CI cannot replace | the review-usage check (zero reviews / rejected without rework) |
-| Body | **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture | **the PR-body-structure check** (judged from non-Draft) |
+| **All three template sections**: `## 关联 issue` (with `fixes/closes #N`) · `## 变更说明` · `## 自查清单` | The body is the acceptance basis; a missing section means the owner cannot see the whole picture |
 | State | **Start as a Draft**; flip to Ready only once self-check passes and CI is fully green | Draft does not enter formal review; flipping to Ready while red drags unverified work into the review queue | red/incomplete checks are reported by the red-CI-no-consumer check (for all open PRs); "when it flipped" is not checkable (client-side) |
 | auto-fix monitor | The session that opened it must enable it | see "After opening a PR" | not checkable (client capability) |
 
@@ -883,15 +931,39 @@ clarity, not as a pretend gate.
 |---|---|---|
 | Issue | Asynchronous standalone action, never bundled with code commits; **must follow a template** (see "Issue templates & label system": all required sections present + substantive + the template's own acceptance criteria, otherwise issue-guard applies `needs-template` and comments on the missing sections); **classified at creation** (current batch or the backlog pool — see "Milestone usage") + **one type label + exactly one priority label** ("Label usage"); **state the model and AI coding tool that produced it** (the "AI 协作声明" section, carried by the templates; missing = non-compliant) | `.github/ISSUE_TEMPLATE/` (+ config.yml blocks blanks) + `tools/check-issue-template.ps1` || Branch | `feat/#N-xxx` / `fix/#N-xxx` (type-prefix whitelist in the branch placement & PR lifecycle section), cut **from dev** (daily work merges into dev; once stable, a dev→main PR is final acceptance); **base placement and naming are machine-checked by `check-pr.ps1` [5]/[6]** | This document (branch placement section) + `tools/check-pr.ps1` |
 | Implementation | AGENTS.md red lines (i18n/logging/namespaces/split giant files into partials) | `AGENTS.md` |
-| Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` session-isolated data dir via `--test-dir` + `--test-with-bars` window-level, see ADR-0004; since #707 dynamic ports + process ownership marking — no longer indiscriminately kills SideDesk) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E) / E2e.Run+E2eSession+LogTail+FailureCapture (E2E scenario entry, unified real-process session, log-wait channel, failure forensics on disk — see docs/en/observability.md "Test observability channel") / E2eScheduler (multi-session scheduling lock, #707)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration; **all integration/E2E tests go through the E2E service** (red line 12: #744 — `tools/e2e-service/` + `tools/invoke-e2e-service.ps1`, see the "Running E2E tests" section; running locally is forbidden; CI's `build-test-integration` on a non-desktop runner is the exception)); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured | `tests/`, ADR-0003/0004 |
+| Test | Layered: **unit** (tests/SideDesk.Tests, runs by default) / **TestKit** (tests/SideDesk.TestKit, shared infra: TempEnv/WaitFor/ProcessHost (`--test-mode` session-isolated data dir via `--test-dir` + `--test-with-bars` window-level, see ADR-0004; since #707 dynamic ports + process ownership marking — no longer indiscriminately kills SideDesk) / WindowProbe (Z-order/topmost assertions + forensic dump) / FakeGameWindow (simulates a fullscreen game, issue #35 fullscreen-yield E2E) / E2e.Run+E2eSession+LogTail+FailureCapture (E2E scenario entry, unified real-process session, log-wait channel, failure forensics on disk — see docs/en/observability.md "Test observability channel") / E2eScheduler (multi-session scheduling lock, #707)) / **integration** (tests/SideDesk.IntegrationTests, Trait=Integration; **all integration/E2E tests go through the E2E service** (red line 12: #744 — `tools/e2e-service/` + `tools/invoke-e2e-service.ps1`, see the "Running E2E tests" section; running locally is forbidden; CI's `build-test-integration` on a non-desktop runner is the exception)); path seams: five `internal DirOverride` classes (ADR-0003); InternalsVisibleTo configured; **run verdict** — see "Test-run verdict" below | `tests/`, ADR-0003/0004 |
 | Docs | One file one topic; behavior changes sync the corresponding page | `docs/INDEX.md` |
 | Commit | Chinese conventional commits + `fixes #N` (dev flow: closing happens via issue-close-on-dev-merge.yml when landing in dev; landing in main auto-closes too); **the PR body must also list every issue to close with `fixes/closes #N`** (the body is the closing basis at merge time); **update the PR body after every push to an open PR's branch** (a stale body hides the true picture from the owner) | `.github/PULL_REQUEST_TEMPLATE.md` |
 | PR | The acceptance vehicle: template carries the self-check list; CODEOWNERS auto-requests the repo owner (**works only once CODEOWNERS is on the default branch** — before that, manually `gh pr edit N --add-reviewer gozhhu`); **start as a Draft** (direction visible early, no formal review yet), flip to Ready and request a reviewer once self-check + CI are green (timing is discipline, CI cannot check it); **the three review states and how to handle comments are in "Review conventions"**; **classified exactly like issues** (one type + exactly one priority + a batch/pool milestone — **Drafts are not exempt**, see "What a PR carries"); **all three body sections present (linked issue / change note / self-check list, judged by the PR-body-structure check)**; **keep them small and short-lived** — split big batches; the shorter the merge cycle, the less stale the body | `.github/PULL_REQUEST_TEMPLATE.md` / `CODEOWNERS` |
-| CI | Verification and packaging are two workflows (#611, single responsibility): `verify.yml` runs the following, `package.yml` produces the package; fifteen script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern) — run by `tools/run-gates.ps1`, which also **reports each gate as its own PR check** (`门禁/<short name>`, #603, see the per-gate check reporting section) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/verify.yml` (README badge) |
+| CI | Verification and packaging are two workflows (#611, single responsibility): `verify.yml` runs the following, `package.yml` produces the package; sixteen script gates (check-i18n / check-registry / check-style / check-wiring / check-ui-decoupling / check-theme-coupling / check-ui-yaml / check-module-manifest / check-silent-catch / check-cost / check-rules / check-naming / check-complexity / check-domain-direction / check-antipattern / check-ps1-encoding) — run by `tools/run-gates.ps1`, which also **reports each gate as its own PR check** (`门禁/<short name>`, #603, see the per-gate check reporting section) + unit tests / Release / international build / TS sidecar (tsc + node --test) / **PR-linked audit** (check-pr, PR events only) | `.github/workflows/verify.yml` (README badge) |
 | Merge | **The repo owner's final confirmation**; rework allowed (keep committing on the original branch); **precondition: CI finished and green** (see "Pre-merge condition") | — |
 | Release | Three environments: `v*-beta*`→staging (unsigned/prerelease); `v*`→production (signed/official entries); production approval gate = Environments (pending admin enablement) | `.github/workflows/release.yml` |
 | Dependencies | nuget/npm version upgrades go through the self-built chain (`dep-upgrade.yml`'s `deps` job → `tools/dep-upgrade.ps1`: rolling PR + change notes, criteria covered by `-SelfTest`); security alerts and Actions updates stay with Dependabot. See the "Dependency upgrade ring (#426)" section | `tools/dep-upgrade.ps1` + `.github/dependabot.yml` |
 | Contributing | The PR UI auto-shows contribution guidance | `CONTRIBUTING.md` |
+
+### Test-run verdict (#660): a host crash after an all-passing summary is not a test failure
+
+`run-wine.sh`'s exit code is the sole source of truth for both .NET job tiers, but **a non-zero exit code ≠ test failure**. Under Wine we have observed "all tests pass, then the test host crashes in a socket IO completion callback" (#660: the summary explicitly says `Passed! - Failed: 0, Passed: 900`, immediately followed by `wine: Unhandled exception 0xe0434352` → the on-disk exit code becomes 1 → the PR turns red for no reason).
+
+**The judgment lives in exactly one place**: `tools/tests/assess-test-run.ps1` (pure function; `-SelfTest` self-checks 18 built-in samples without network). It mechanically maps "vstest summary line + process exit code + abort marker" to one of seven verdicts:
+
+| Verdict | Condition | Exit-code semantics |
+|---|---|---|
+| `clean-pass` | summary all-passing (0 failed, books balance, no abort marker) + exit code 0 | as-is |
+| `test-failed` | summary has failed > 0 | **still red** (even when exit code is 0) |
+| `all-passed-then-host-crash` | all-passing (0 failed, > 0 passed, books balance, **no abort marker**) + non-zero exit code | **forced to 0**, with a `::warning::` — the full run finished; the crash came during teardown |
+| `run-aborted` | **abort marker present** (test host crashed / vstest aborted the run) | forced non-zero |
+| `incomplete-run` | books do not balance (failed+passed+skipped ≠ total) | forced non-zero |
+| `empty-run` | summary total is 0 | forced non-zero (not a single test ran; do not pass) |
+| `no-summary` | no summary line found | keep the original exit code (build invocation / real hang / killed by timeout) |
+
+⚠️ **Why the abort marker must be checked first** (observed in run `38816542227` / PR #712): the summary's "total" is the **completed count, not the discovered count**. The unit suite is ~1875 tests; that run completed only **1123** before crashing, yet the summary read `Failed: 0, Passed: 1123, Total: 1123` — self-consistent enough that **book balancing always passes and cannot catch it**. Without the abort marker this would be judged `all-passed-then-host-crash` and forced green, silently swallowing the coverage of 750 tests that never ran. What caught it that time was verify.yml's `min_total=1500` guard, **not the judgment itself** — the judgment must block this class on its own.
+
+**Book balancing** (failed+passed+skipped == total) catches a *self-inconsistent* summary; it cannot catch a run that was truncated while the summary stayed consistent — that is the abort marker's job. Both defenses are required.
+
+`run-wine.sh` only consumes its verdict (detail 9); when **pwsh is missing or the self-check fails it fails closed** — no verdict, original exit code kept. It will never let a rotted judgment silently emit a false green (this repo is sensitive to false greens, see #596/#597).
+
+Local self-check: `pwsh -NoProfile -File tools/tests/assess-test-run.ps1 -SelfTest`
 
 ## Handling CI failures: attribute and file, don't just rerun (ruled 2026-10-10, #576)
 

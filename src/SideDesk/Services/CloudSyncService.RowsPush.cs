@@ -27,26 +27,26 @@ public sealed partial class CloudSyncService
         /// </summary>
         public void NotifyRowsChanged()
         {
-            var app = (SideDesk.App)System.Windows.Application.Current;
-            var settings = app.AppSettings;
+            var settings = ServiceSeam.Settings;
             // 未开启云同步：行级数据不提交服务器
             if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return;
 
             // 防抖：重置 2 秒定时器（触发非常频繁，不打日志；真正推送时才有日志）
             if (_rowPushDebounceTimer == null)
             {
-                _rowPushDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-                _rowPushDebounceTimer.Tick += async (_, _) =>
+                _rowPushDebounceTimer = ServiceSeam.TimerFactory(TimeSpan.FromSeconds(2), () => _ = Task.Run(async () =>
                 {
                     _rowPushDebounceTimer!.Stop();
                     // 定时器排队期间开关可能被关闭：触发时再次检查
                     if (!settings.EnableCloudSync || string.IsNullOrEmpty(settings.AccountToken)) return;
+                    var cfg = ServiceSeam.WindowConfigs();
+                    if (cfg == null) return;
                     try
                     {
                         // 存在尚未取得 ServerId 的行同步模块（如新建模块）时，先上传结构获取 ServerId，
                         // 否则行推送会被跳过，新建模块的行数据无法实时更新到服务端
                         bool needStructure = false;
-                        foreach (var win in app.WindowConfigs.Windows)
+                        foreach (var win in cfg.Windows)
                         {
                             foreach (var p in EnumeratePanelsRecursive(win.Panels))
                             {
@@ -61,16 +61,16 @@ public sealed partial class CloudSyncService
                         if (needStructure)
                         {
                             Framework.RuntimeLog.Debug("[CloudSync] unsynced modules exist, uploading structure first to obtain ServerId");
-                            await UploadStructureAsync(settings, app.WindowConfigs).ConfigureAwait(false);
+                            await UploadStructureAsync(settings, cfg).ConfigureAwait(false);
                         }
 
-                        await PushAllRowsAsync(app.WindowConfigs, settings).ConfigureAwait(false);
+                        await PushAllRowsAsync(cfg, settings).ConfigureAwait(false);
                     }
                     catch (Exception ex)
                     {
                         Framework.RuntimeLog.Debug($"[CloudSync] instant row push failed: {ex.Message}");
                     }
-                };
+                }));
             }
             _rowPushDebounceTimer.Stop();
             _rowPushDebounceTimer.Start();
@@ -455,13 +455,13 @@ public sealed partial class CloudSyncService
                 _rowSnapshots[p.Id] = json;
             }
             Framework.RuntimeLog.Debug($"[CloudSync] aligned {group.Count} views of the same module, {mergedRows.Count} rows in total");
-            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+            ServiceSeam.UiInvoke(() =>
             {
-                var app = (SideDesk.App)System.Windows.Application.Current;
-                app.WindowConfigs.Save();
-                app.RefreshAllMainWindows();
+                var cfg = ServiceSeam.WindowConfigs();
+                cfg?.Save();
+                ServiceSeam.RefreshAllWindows();
                 // 行合并可能新增数据看板项（如分享/模板行落地）：重新登记轮询，免重启生效
-                Composition.AppContainer.Resolve<DataPollingService>().SyncFromConfigs(app.WindowConfigs);
+                if (cfg != null) Composition.AppContainer.Resolve<DataPollingService>().SyncFromConfigs(cfg);
             });
         }
 

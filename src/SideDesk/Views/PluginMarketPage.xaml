@@ -4,9 +4,9 @@
              xmlns:l="clr-namespace:SideDesk.Framework"
              xmlns:vm="clr-namespace:SideDesk.ViewModels">
     <!-- 插件市场页：搜索 + 刷新 + 卡片列表（安装/更新/卸载/启停）。
-         MarketCard/StatusBadge/DescriptionText 样式在市场窗口资源统一定义（三页共用） -->
+         MarketCard/StatusBadge/DescriptionText 样式在全局 Themes/Styles.xaml 统一定义（三页共用） -->
     <UserControl.Resources>
-        <!-- 插件状态徽标（基于窗口级 StatusBadge，按 State 显隐） -->
+        <!-- 插件状态徽标（基于全局 StatusBadge，按 State 显隐） -->
         <Style x:Key="PluginStatusBadge" TargetType="Border" BasedOn="{StaticResource StatusBadge}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="UpdateAvailable">

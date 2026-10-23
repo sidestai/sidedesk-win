@@ -131,11 +131,7 @@ public sealed class StickyBoardNode
     internal static string? BuildTooltip(string? content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var s = content;
-        // 图片 ![alt](url) → 仅保留 alt 文字（去掉网址与图片语法）
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"!\[([^\]]*)\]\([^)]*\)", "$1");
-        // 折叠块标记 <details ...> / <summary ...> / </...> → 去掉标记、保留 summary 内文字
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"</?(?:details|summary)\b[^>]*>", "");
+        var s = Models.NotePreviewText.StripMarkup(content);   // 与列表名称同一清洗口径（#797）
         // 多余空行（连续换行）→ 单个换行；再去首尾空白
         s = System.Text.RegularExpressions.Regex.Replace(s, @"(?:\r?\n[ \t]*){2,}", "\n").Trim();
         if (s.Length == 0) return null;

@@ -5,6 +5,10 @@ namespace SideDesk.Models
     /// <summary>云空间条目：用户配置的网盘/云存储快捷入口</summary>
     public class CloudSpace
     {
+        /// <summary>内置「微屏云盘」的固定 Id（#790）：内置空间必须跨安装/迁移保持同一个 Id，
+        /// 否则文件区里导入的云文件（按 CloudSpaceId 回查空间）会在重建后失配，点击静默无反应。</summary>
+        public const string BuiltinSideDeskId = "builtin-sidedesk-cloud";
+
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
         /// <summary>显示名称</summary>
         public string Name { get; set; } = "";

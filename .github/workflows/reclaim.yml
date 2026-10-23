@@ -13,6 +13,14 @@ name: 回收
 # ⚠️ `workflow_run.workflows` 匹配的是工作流的 **name:**（不是文件名）：改了 name 就**静默失效**
 #    （本工作流永不触发，且没有任何红灯）。check-cost 判据 [6] 会校验这里的每一项都能对上某个
 #    工作流的 name，就是为了不让这类静默失效发生。
+#
+# ⚠️⚠️ **本文件只在 dev 上时整条触发链是死的（#714）**：`workflow_run` 要求工作流文件存在于**默认
+#    分支**才生效，而默认分支 main 停在 #611 拆分前的旧工作流集，本文件从未在那里存在过——实测
+#    `gh workflow list` 查不到、运行史 `404 Not Found`（零次运行）。后果是 #574「失败 run 回收」
+#    与 #638「全绿自动合并」**实际一次都没跑过**。
+#    与 prune.yml 不同，这里**没有**可行的兜底：jobs 的 `if` 依赖 `github.event.workflow_run.*`，
+#    改成 push/pull_request 触发只会让条件判空、作业全部跳过。**真修是把本文件带到默认分支**
+#    （dev→main 晋升），在此之前请手动收尾（gh pr merge / gh run delete）。
 
 on:
   workflow_run:

@@ -175,10 +175,24 @@ public sealed class VoiceOrbButton : IDisposable
     /// <summary>鼠标悬停提示（由面板注入，含当前热键文案）。</summary>
     public object? Tooltip { get => _orb.ToolTip; set => _orb.ToolTip = value; }
 
+    // 录音态进程级计量（#781）：SetRecording 是所有录音路径（热键/按钮/远程）的视觉总闸，
+    // 在此维护计数，供全局键盘钩子在**钩子线程**判定「是否有语音在录音」以决定 ESC 是否取消。
+    // 钩子回调不能跨线程访问 WPF 对象，故用 Interlocked 静态计量而非遍历控件树。
+    private static int _activeRecordingOrbs;
+
+    /// <summary>是否有任一语音圆钮处于录音态（线程安全，供全局钩子跨线程读取，#781）。</summary>
+    public static bool AnyRecording => System.Threading.Volatile.Read(ref _activeRecordingOrbs) > 0;
+
     /// <summary>进入/退出录音态的视觉切换。</summary>
     public void SetRecording(bool on)
     {
         if (_disposed) return;
+        // 仅真实跳变维护计量，重复调用（如停止路径与 Completed 都置 false）不会让计数漂移（#781）
+        if (_recording != on)
+        {
+            if (on) System.Threading.Interlocked.Increment(ref _activeRecordingOrbs);
+            else System.Threading.Interlocked.Decrement(ref _activeRecordingOrbs);
+        }
         _recording = on;
         _centerLabel.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         _waveCanvas.Visibility = on ? Visibility.Visible : Visibility.Collapsed;

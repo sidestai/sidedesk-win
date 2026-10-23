@@ -179,7 +179,7 @@ internal sealed class BackendApiClient
 
     /// <summary>读当前账号 token。取不到（非 WPF 宿主 / 未登录）返回空串，不抛。</summary>
     private static string GetToken()
-        => (System.Windows.Application.Current as SideDesk.App)?.AppSettings.AccountToken ?? "";
+        => ServiceSeam.Settings.AccountToken ?? "";
 }
 
 /// <summary>

@@ -15,12 +15,12 @@ using SideDesk.Services;
 namespace SideDesk
 {
     /// <summary>云盘文件管理窗口：文件夹层级浏览、上传、新建目录、下载、删除。
-    /// 支持两种存储后端：元桌云盘（默认）与用户配置的 S3 存储源（客户端直连）</summary>
+    /// 支持两种存储后端：微屏云盘（默认）与用户配置的 S3 存储源（客户端直连）</summary>
     public partial class CloudDriveWindow : Window
     {
         /// <summary>面包屑路径栈：空 = 根目录；每项为 (folderId, folderName)</summary>
         private readonly List<(string Id, string Name)> _pathStack = new();
-        /// <summary>当前存储后端（元桌云盘 / S3 源）</summary>
+        /// <summary>当前存储后端（微屏云盘 / S3 源）</summary>
         private readonly IDriveBackend _backend;
         private bool _uploading;
 
@@ -38,7 +38,7 @@ namespace SideDesk
             InitializeComponent();
             SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(this);
 
-            _backend = new MetadeskDriveBackend();
+            _backend = new SideDeskDriveBackend();
 
             // 标题栏显示当前团队名（个人模式显示“个人”）
             var app = (App)Application.Current;
@@ -50,7 +50,7 @@ namespace SideDesk
             Loaded += async (_, _) => await LoadFilesAsync(updateCapacity: true);
         }
 
-        /// <summary>以 S3 存储源打开（客户端直连，无需元桌登录）；可选定位到指定目录</summary>
+        /// <summary>以 S3 存储源打开（客户端直连，无需微屏登录）；可选定位到指定目录</summary>
         public CloudDriveWindow(S3Source source, string? initialFolderId = null, string? initialFolderName = null) : this()
         {
             _backend = new S3DriveBackend(source);
@@ -60,7 +60,7 @@ namespace SideDesk
             PushInitialFolder(initialFolderId, initialFolderName);
         }
 
-        /// <summary>以 WebDAV 存储源打开（客户端直连，无需元桌登录）；可选定位到指定目录</summary>
+        /// <summary>以 WebDAV 存储源打开（客户端直连，无需微屏登录）；可选定位到指定目录</summary>
         public CloudDriveWindow(WebDavSource source, string? initialFolderId = null, string? initialFolderName = null) : this()
         {
             _backend = new WebDavDriveBackend(source);
@@ -85,7 +85,7 @@ namespace SideDesk
                 _pathStack.Add((initialFolderId, initialFolderName));
         }
 
-        /// <summary>当前所在目录 ID（元桌 "0" = 根目录；S3 = 根前缀）</summary>
+        /// <summary>当前所在目录 ID（微屏 "0" = 根目录；S3 = 根前缀）</summary>
         private string CurrentParentId => _pathStack.Count > 0 ? _pathStack[^1].Id : _backend.RootId;
 
         private bool IsLoggedIn
@@ -97,7 +97,7 @@ namespace SideDesk
             }
         }
 
-        /// <summary>当前后端是否可操作（元桌云盘需登录，S3 源直连即可）</summary>
+        /// <summary>当前后端是否可操作（微屏云盘需登录，S3 源直连即可）</summary>
         private bool CanOperate => !_backend.RequiresLogin || IsLoggedIn;
 
         #region 文件列表加载
@@ -186,12 +186,12 @@ namespace SideDesk
             bool isCurrent = level == _pathStack.Count - 1;
             var btn = new Button
             {
-                Content = new Emoji.Wpf.TextBlock { Text = text }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle"),
+                Content = new Emoji.Wpf.TextBlock { Text = text },
                 Padding = new Thickness(6, 2, 6, 2),
                 FontSize = Services.ThemeTokens.FontSize(12),
                 FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal,
                 IsEnabled = !isCurrent
-            };
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
             int targetLevel = level;
             btn.Click += async (_, _) =>
             {
@@ -372,7 +372,7 @@ namespace SideDesk
                 ThemedMessageBox.Show(this, Framework.Lang.T("cloudDrive.createFolderFailedExists"), Framework.Lang.T("common.operationFailed"));
         }
 
-        /// <summary>右键菜单 - 下载（元桌云盘打开直链；S3 源认证下载到本地）</summary>
+        /// <summary>右键菜单 - 下载（微屏云盘打开直链；S3 源认证下载到本地）</summary>
         private async void Download_Click(object sender, RoutedEventArgs e)
         {
             if (fileListView.SelectedItem is not CloudDriveFile file) return;

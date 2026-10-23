@@ -838,9 +838,9 @@
                                    "AddCloudFileDialog.xaml"
                                ]
                  },
-    "☁️ 元桌云盘":  {
-                    "en":  "☁️ MetaDesk Drive",
-                    "key":  "cloudDrive.metadeskDriveEmoji",
+    "☁️ 微屏云盘":  {
+                    "en":  "☁️ SideDesk Drive",
+                    "key":  "cloudDrive.sideDeskDriveEmoji",
                     "domain":  "cloudDrive",
                     "sources":  "en.json,LangEn",
                     "files":  "CloudDriveWindow.xaml"
@@ -9144,9 +9144,9 @@
                              "App.xaml.cs"
                          ]
            },
-    "退出 元桌小屏":  {
-                    "en":  "Exit MetaDesk Screen",
-                    "key":  "nativePanel.exitMetadeskScreen",
+    "退出 微屏":  {
+                    "en":  "Exit SideDesk",
+                    "key":  "nativePanel.exitSideDeskScreen",
                     "domain":  "nativePanel",
                     "sources":  "en.json,LangEn",
                     "files":  "App.xaml.cs"
@@ -11209,9 +11209,9 @@
                                    "sources":  "en.json,LangEn",
                                    "files":  "Controls\\NativeModePanel.xaml.cs"
                                },
-    "元桌小屏":  {
-                 "en":  "MetaDesk Screen",
-                 "key":  "common.metadeskScreen",
+    "微屏":  {
+                 "en":  "SideDesk",
+                 "key":  "common.sideDeskScreen",
                  "domain":  "common",
                  "sources":  "en.json,LangEn",
                  "files":  [
@@ -11222,9 +11222,9 @@
                                "SettingsWindow.xaml"
                            ]
              },
-    "元桌云盘":  {
-                 "en":  "MetaDesk Drive",
-                 "key":  "cloudDrive.metadeskDrive",
+    "微屏云盘":  {
+                 "en":  "SideDesk Drive",
+                 "key":  "cloudDrive.sideDeskDrive",
                  "domain":  "cloudDrive",
                  "sources":  "en.json,LangEn",
                  "files":  [

@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // NativeModePanel.xaml.cs — 原生模式面板（~11.5k 行巨文件）
 // 已拆 partial：CheckIn(签到) / Countdown(倒计时) / Pomodoro(番茄钟) / ScreenTime(屏幕时长)
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
@@ -1595,12 +1595,12 @@ namespace SideDesk.Controls
             // 绑定模式下标题栏是面板调序拖拽手柄，编辑模式时显示移动光标（与其他卡片标题栏一致）
             _quickGroupUIService.IsEditMode = _isEditMode;
 
-            // 分组删除时门面已移除对应面板，这里只需保存并重绘
-            _quickGroupUIService.OnGroupDeleted = (gid) =>
-            {
-                _configManager?.Save();
-                RenderPanels();
-            };
+            // 分组删除/增删项/改显示模式后统一保存并整面板重绘：服务内部容器与分组视图捕获的 contentPanel
+            // 可能因模态添加对话框打开期间的重绘（云同步广播/bar 切换/主题切换）而游离，走服务自身增量追加会
+            // 落空（#803：加了项不显示、重启才出现），故一律交回本面板从在树上的面板 + 已持久化数据重建。
+            Action saveAndRender = () => { _configManager?.Save(); RenderPanels(); };
+            _quickGroupUIService.OnGroupDeleted = (gid) => saveAndRender();
+            _quickGroupUIService.OnItemsChanged = () => saveAndRender();
 
             // 可调高包装内置到分组卡片内（标题栏固定、内容区限高滚动、手柄在卡片内底部、背景连贯），
             // 避免外层回退包装使手柄悬浮在卡片下方间隙中、固定高度时出现透明空隙；
@@ -2855,7 +2855,7 @@ namespace SideDesk.Controls
                 return;
             }
 
-            // 外部存储源（S3/WebDAV）：文件夹定位到云盘窗口打开，文件走认证下载后打开（无需元桌登录）
+            // 外部存储源（S3/WebDAV）：文件夹定位到云盘窗口打开，文件走认证下载后打开（无需微屏登录）
             var externalBackend = DriveBackends.ResolveBySpaceId(fileItem.CloudSpaceId);
             if (externalBackend != null)
             {
@@ -2878,11 +2878,7 @@ namespace SideDesk.Controls
                 return;
             }
 
-            // 元桌云盘文件（内置空间 + 有文件记录 ID）：向后端请求预签名直链，下载到临时目录后用默认程序打开
-            var metadeskSpace = string.IsNullOrEmpty(fileItem.CloudSpaceId)
-                ? null
-                : Composition.AppContainer.Resolve<CloudSpaceService>().GetAll().Find(sp => sp.Id == fileItem.CloudSpaceId);
-            if (metadeskSpace != null && metadeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
+            if (Services.CloudFileResolver.IsBuiltinCloudFile(fileItem))
             {
                 _ = DownloadAndOpenCloudFileAsync(
                     savePath => Composition.AppContainer.Resolve<CloudDriveService>().DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
@@ -3037,10 +3033,7 @@ namespace SideDesk.Controls
             ctx.Items.Add(openMi);
 
             var copyLinkMi = new MenuItem { Header = Framework.Lang.T("nativePanel.copyLink") };
-            copyLinkMi.Click += (s, e) =>
-            {
-                try { Clipboard.SetText(fileItem.CloudUrl ?? fileItem.Path); } catch { }
-            };
+            copyLinkMi.Click += (s, e) => Services.CloudFileResolver.CopyLinkOrNotify(fileItem);
             ctx.Items.Add(copyLinkMi);
 
             if (!string.IsNullOrEmpty(fileItem.CloudFileId))
@@ -3096,7 +3089,7 @@ namespace SideDesk.Controls
         /// <summary>处理文件拖拽到文件夹（本地目录执行复制；云目录则上传到对应云盘目录）</summary>
         private void HandleDropOnFolder(object sender, DragEventArgs e, FileAreaItem folderItem, PanelItem panelItem, Grid? cloudIconGrid = null)
         {
-            // 云目录：上传到对应云盘目录（外部存储源直连无需登录；内置元桌云盘需登录）
+            // 云目录：上传到对应云盘目录（外部存储源直连无需登录；内置微屏云盘需登录）
             if (folderItem.IsCloudFile)
             {
                 var folderBackend = DriveBackends.ResolveBySpaceId(folderItem.CloudSpaceId);
@@ -3201,7 +3194,7 @@ namespace SideDesk.Controls
                 parentId = backend.RootId;
             }
 
-            // 上传前预检：元桌云盘查登录态，外部存储源（S3/WebDAV）试探目录连通性/凭证，
+            // 上传前预检：微屏云盘查登录态，外部存储源（S3/WebDAV）试探目录连通性/凭证，
             // 拦截“注定失败”的上传（未登录/连不上/凭证无效），避免进度环走完才静默失败。
             string? probeError = backend != null
                 ? await backend.ProbeWritableAsync(parentId)
@@ -7066,7 +7059,6 @@ namespace SideDesk.Controls
                 (Framework.Lang.T("nativePanel.windowTitleLocker"), (Action)ShowTitleLockTool),
                 (Framework.Lang.T("market.pluginEditor"), (Action)ShowPluginEditorTool),
                 (Framework.Lang.T("nativePanel.usageStatistics"), () => UsageStatsButton_Click(this, new RoutedEventArgs())),
-                // 后续可以在这里添加更多工具
             };
 
             foreach (var (header, action) in availableTools)
@@ -7079,6 +7071,7 @@ namespace SideDesk.Controls
                 mi.Click += (s, ev) => act();
                 menu.Items.Add(mi);
             }
+            UI.VcodeToolEntry.TryAppend(menu);
         }
 
         /// <summary>
@@ -7359,8 +7352,8 @@ namespace SideDesk.Controls
             //    录音态隐藏 Logo 与文字，显示随音量震动的声波柱；状态从右侧气泡弹出
             var orb = new VoiceOrbButton();
             orb.Tooltip = Framework.Lang.TF("nativePanel.voiceHotkeyLine", VoiceStartHotkeyDisplay);
-            // 方形圆角按钮撑满容器宽（不再居中窄圆钮），左右留 4px 边距避免贴面板边缘
-            orb.Element.Margin = new Thickness(4, 6, 4, 2);
+            // 方形圆角按钮撑满容器宽（不再居中窄圆钮）；背景框已左右铺满（#776），圆钮不再另留左右边距以最大化中间可用宽度
+            orb.Element.Margin = new Thickness(0, 6, 0, 2);
 
             // ② 快捷键提示（显示设置里的预置启动热键；修改见 设置-快捷键）
             var hotkeyText = new TextBlock

@@ -66,6 +66,10 @@ public sealed class ModuleUiRuntime : IDisposable
     /// <summary>卡片面键前缀：<see cref="RetreatAll" /> 只撤退卡片面，不连带工具/悬浮窗。</summary>
     public const string CardPrefix = "card:";
 
+    /// <summary>挂载面键的形态与模块 id 之间的分隔符（`tool:&lt;id&gt;`）——单实例注册表与
+    /// <see cref="ForSurface"/> 共用这一个口径，两处各写一遍必然漂移。</summary>
+    public const string SurfaceKeySeparator = ":";
+
     /// <summary>单个挂载面撤退：释放运行器并摘出注册表（工具面板/悬浮窗关闭时用）。</summary>
     public static void Retreat(string surfaceKey)
     {
@@ -196,6 +200,29 @@ public sealed class ModuleUiRuntime : IDisposable
             if (host == null) return null;
         }
         return await host.InvokeAsync(action, value == null ? null : new { value }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 给模块发一帧 `ui.lifecycle` 通知（#774）：opened / focused / closed。
+    ///
+    /// <para>**只发不收**：通知帧没有 id，模块回了也会被当残缺帧丢弃（协议 §一 硬规则 3）。
+    /// 边车未起/已退时静默返回 false——窗口可能在边车死后才关闭（撤退顺序），那不是错误。</para>
+    /// </summary>
+    /// <param name="surface">挂载面 token（`"tool"` / `"overlay"`）。</param>
+    /// <param name="evt">生命周期事件名。</param>
+    /// <param name="activation">深度链接载荷（仅 opened/focused 可能带）；null = 不带该字段。</param>
+    internal bool NotifyLifecycle(string surface, string evt, System.Text.Json.JsonElement? activation)
+    {
+        var host = _host;
+        if (host == null) return false;
+        var payload = new Dictionary<string, object?>
+        {
+            ["surface"] = surface,
+            ["event"] = evt,
+        };
+        if (activation.HasValue) payload["activation"] = activation.Value;
+        host.SendNotification("ui.lifecycle", payload);
+        return true;
     }
 
     /// <summary>声明帧（后台线程）：换掉最新声明并通知。</summary>

@@ -1,10 +1,9 @@
 ﻿# =============================================================================
-# run-gates.ps1 — 十道脚本门禁的统一入口 + 逐道上报为 PR 的独立 check（#603）
+# run-gates.ps1 — 十六道脚本门禁的统一入口 + 逐道上报为 PR 的独立 check（#603）
 #
 # 为什么需要它：门禁原先塞在**一个 step** 里串行跑（拆文件前在 ci.yml，现由 verify.yml 的 gates 作业调用），PR 的 Checks
 # 列表上只留一条 `gates`。门禁一红，从列表看不出是**哪一道**，必须点进 job 日志翻 ::group::
-# 分区——十道门禁的原子信息被一个 step 的聚合结论吞掉了，而门禁数量只会越长越贵
-# （八道 → 十道 → …）。代价落在三处：
+# 分区——门禁的原子信息被一个 step 的聚合结论吞掉了，而门禁数量只会越长越贵。代价落在三处：
 #   ① 人 —— `gh pr checks <N>` 只回一条 `gates failure`，定位要跳日志；
 #   ② 自动化 —— auto-fix / 审计拿到同一个粒度，无法只针对红的那道做归因；
 #   ③ 审计 —— 历史红灯无法按门禁归类做趋势。
@@ -33,7 +32,7 @@
 #   自动跳过上报、只做执行与日志——本地等价命令不必带开关，也不会误发 check。
 #
 # 用法：
-#   powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1            # 本地：跑十道，不上报
+#   powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1            # 本地：跑全部，不上报
 #   powershell -ExecutionPolicy Bypass -File tools/run-gates.ps1 -SelfTest  # 阳性对照
 # 退出码：0 = 全部门禁通过；1 = 有门禁未通过（上报失败不改变这个结论）
 # =============================================================================
@@ -68,7 +67,14 @@ $GateCatalog = @(
     [pscustomobject]@{ Name = '门禁/YAML 声明';   Script = 'tools/check-ui-yaml.ps1' },
     [pscustomobject]@{ Name = '门禁/模块清单';    Script = 'tools/check-module-manifest.ps1' },
     [pscustomobject]@{ Name = '门禁/空 catch';    Script = 'tools/check-silent-catch.ps1' },
-    [pscustomobject]@{ Name = '门禁/成本审计';    Script = 'tools/check-cost.ps1' }
+    [pscustomobject]@{ Name = '门禁/成本审计';    Script = 'tools/check-cost.ps1' },
+    [pscustomobject]@{ Name = '门禁/规则一致性';  Script = 'tools/check-rules.ps1' },
+    [pscustomobject]@{ Name = '门禁/命名';        Script = 'tools/check-naming.ps1' },
+    [pscustomobject]@{ Name = '门禁/圈复杂度';    Script = 'tools/check-complexity.ps1' },
+    [pscustomobject]@{ Name = '门禁/领域方向';    Script = 'tools/check-domain-direction.ps1' },
+    [pscustomobject]@{ Name = '门禁/反模式';      Script = 'tools/check-antipattern.ps1' },
+    [pscustomobject]@{ Name = '门禁/PS 编码';     Script = 'tools/check-ps1-encoding.ps1' },
+    [pscustomobject]@{ Name = '门禁/自检对照';    Script = 'tools/check-selftest.ps1' }
 )
 
 # =============================================================================
@@ -282,7 +288,7 @@ if ($SelfTest) {
 
     # --- 清单：改名漏登记必须在这里现形（否则要等 CI 上红才知道） ---
     $missing = @($GateCatalog | Where-Object { -not (Test-Path (Join-Path $Root $_.Script)) })
-    Assert-Ok ("清单十道脚本均存在（缺 {0} 道）" -f $missing.Count) ($missing.Count -eq 0)
+    Assert-Ok ("清单全部脚本均存在（缺 {0} 道）" -f $missing.Count) ($missing.Count -eq 0)
     Assert-Ok '清单 check 名唯一' (@($GateCatalog.Name | Sort-Object -Unique).Count -eq $GateCatalog.Count)
     $badNames = @($GateCatalog | Where-Object { $_.Name -notmatch '^门禁/' })
     Assert-Ok '清单 check 名统一「门禁/」前缀' ($badNames.Count -eq 0)

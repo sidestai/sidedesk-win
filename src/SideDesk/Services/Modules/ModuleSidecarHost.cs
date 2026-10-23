@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
@@ -7,19 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace SideDesk.Services.Modules;
-
-/// <summary>
-/// 一次模块调用的回复：业务失败（<see cref="IsError"/>，码段语义见 ADR-0018 §6）与
-/// 成功 result 严格分流 —— 调用方永远拿到明确形态，没有"看起来像成功"的第三种。
-/// </summary>
-public sealed class ModuleReply
-{
-    public bool IsError { get; init; }
-    public System.Text.Json.JsonElement? Result { get; init; }
-    public int ErrorCode { get; init; }
-    public string ErrorMessage { get; init; } = "";
-    public System.Text.Json.JsonElement? ErrorData { get; init; }
-}
 
 /// <summary>
 /// 模块 Sidecar 宿主（ADR-0018 第一批）：一个长驻子进程 + stdio 上的 NDJSON/JSON-RPC 2.0。
@@ -52,6 +39,10 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
     private readonly ConcurrentDictionary<string, TaskCompletionSource<ModuleReply>> _pending = new();
     private readonly ConcurrentQueue<string> _stderrTail = new();
     private readonly SidecarReaperProxy _reaper = new();
+
+    /// <summary>杀进程后等它退出的上界（毫秒）。Kill 是异步的，不等会让紧随的删目录撞文件占用（#772）。
+    /// internal 是为回归用例压小上界用（ADR-0003 测试缝隙），不是产品旋钮。</summary>
+    internal static int KillWaitMs = 5000;
 
     private Process? _proc;
     private StreamWriter? _stdin;
@@ -167,8 +158,7 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
 
             _ = Task.Run(() => PumpStdout(_proc));
             _ = Task.Run(() => PumpStderr(_proc));
-            _proc.Exited += (_, _) => OnExited(_proc.ExitCode);
-            _proc.EnableRaisingEvents = true;
+            WatchExit(_proc);   // #660：不用 Exited 事件，见方法注释
 
             await HandshakeAsync(handshakeTimeoutMs).ConfigureAwait(false);
             Volatile.Write(ref _state, (int)ModuleRuntimeState.Ready);
@@ -275,6 +265,8 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
 
     // ---------- 帧泵 ----------
 
+
+    
     private async Task PumpStdout(Process proc)
     {
         try
@@ -315,23 +307,7 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
                 SideDesk.Framework.RuntimeLog.Debug("Modules", $"[sidecar] 未知响应 id {id}（迟到/伪造）");
                 return;
             }
-            if (root.TryGetProperty("error", out var err))
-            {
-                // 业务失败（轴一右侧）：code/message/data 保真上抛 —— 调用方按码段映射 UI。
-                tcs.TrySetResult(new ModuleReply
-                {
-                    IsError = true,
-                    ErrorCode = err.TryGetProperty("code", out var c) ? c.GetInt32() : 0,
-                    ErrorMessage = err.TryGetProperty("message", out var m) ? (m.GetString() ?? "") : "",
-                    ErrorData = err.TryGetProperty("data", out var d) ? d.Clone() : null,
-                });
-                return;
-            }
-            tcs.TrySetResult(new ModuleReply
-            {
-                IsError = false,
-                Result = root.TryGetProperty("result", out var r) ? r.Clone() : (System.Text.Json.JsonElement?)null,
-            });
+            tcs.TrySetResult(ModuleReply.FromFrame(root));
             return;
         }
 
@@ -389,6 +365,14 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         if (State == ModuleRuntimeState.Ready)
         {
             var reqId = idEl.GetString() ?? "";
+
+            // 宿主内置帧（#774）：挂载形态的固有权利，不占能力注册表条目——必须拦在 ApiBus 之前。
+            if (method is "ui.open" or "ui.close")
+            {
+                await ModuleUiFrameHandler.HandleAsync(ModuleId, method, reqId, root, WriteFrameAsync).ConfigureAwait(false);
+                return;
+            }
+
             if (ApiBus == null)
             {
                 WriteFrameAsync(new
@@ -435,31 +419,9 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         catch { }
     }
 
-    /// <summary>
-    /// 解析 commands.declare 通知帧：params.commands = [{name, description?, paramsSchema?}]。
-    /// 坏条目跳过（缺 name / 非法形态），全坏返回 null —— 声明校验的终判在 CommandBus.Declare（name_invalid 只记审计）。
-    /// </summary>
-    private static List<ModuleCommandDecl>? ParseCommandDecls(System.Text.Json.JsonElement root)
-    {
-        if (!root.TryGetProperty("params", out var p) || p.ValueKind != System.Text.Json.JsonValueKind.Object
-            || !p.TryGetProperty("commands", out var cmds) || cmds.ValueKind != System.Text.Json.JsonValueKind.Array)
-            return null;
-        List<ModuleCommandDecl>? decls = null;
-        foreach (var c in cmds.EnumerateArray())
-        {
-            if (c.ValueKind != System.Text.Json.JsonValueKind.Object
-                || !c.TryGetProperty("name", out var n) || n.ValueKind != System.Text.Json.JsonValueKind.String)
-                continue;
-            decls ??= new List<ModuleCommandDecl>();
-            decls.Add(new ModuleCommandDecl(
-                n.GetString()!,
-                c.TryGetProperty("description", out var d) && d.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? d.GetString()! : "",
-                c.TryGetProperty("paramsSchema", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Object
-                    ? s.Clone() : null));
-        }
-        return decls;
-    }
+    /// <summary>给模块发通知帧（无 id，#774 的 `ui.lifecycle`）；非 Ready 静默丢弃，实现见处理器。</summary>
+    public void SendNotification(string method, object? parameters) =>
+        ModuleUiFrameHandler.Notify(State == ModuleRuntimeState.Ready, WriteFrameAsync, method, parameters);
 
     private void WriteFrameAsync(object frame)
     {
@@ -473,7 +435,20 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
 
     // ---------- 退出 ----------
 
-    private void OnExited(int exitCode)
+    /// <summary>等进程退出后广播终态（#660）：不用 EnableRaisingEvents+Exited——那条路靠 RegisteredWaitHandle
+    /// 在线程池回调，Wine 下连起停 powershell 子进程后会被它以无栈 FailFast 杀进程（三条同跑必崩、单跑全绿）。</summary>
+    private void WatchExit(System.Diagnostics.Process proc) => _ = Task.Run(async () =>
+    {
+        try { await proc.WaitForExitAsync().ConfigureAwait(false); }
+        catch (Exception) { }   // 静默: 进程已释放——退出信号无意义，Dispose 路径自会广播
+        int code;   // 取 ExitCode 在已释放时会抛；本方法落在线程池上，外溢即 FailFast（#660）
+        try { code = proc.ExitCode; }
+        catch (Exception) { code = -1; }   // 静默: 拿不到退出码就按 -1，终态照常广播
+        OnExitedCode(code);
+    });
+
+    /// <summary>退出后的终态广播本体（真实退出与宿主主动释放共用）。</summary>
+    private void OnExitedCode(int exitCode)
     {
         Volatile.Write(ref _state, (int)ModuleRuntimeState.Exited);
         // 硬规则 2：进程死亡时所有 pending 以边界失败完成 —— 半路死亡是被检出的状态。
@@ -489,11 +464,32 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
         Exited?.Invoke(exitCode);
     }
 
+    /// <summary>
+    /// 结束边车进程，并**等它真的退出**再返回（#772）：Kill 是异步的，「边车已释放」不等于
+    /// 「文件已可删」——不等，调用方紧随的删目录就会撞文件占用（实测 `VcodeModuleUiChainTests`
+    /// 8 跑 7 红；生产侧是设置页「卸载模块」按钮随机报「删除失败」）。带上界是防卡在不可中断
+    /// IO 上把卸载一起挂死；超时继续走，删目录那步有自己的失败口径。完整叙事见 #772。
+    /// </summary>
     private void KillProc()
     {
-        try { if (_proc is { HasExited: false }) _proc.Kill(entireProcessTree: true); } catch { }
-        try { _proc?.Dispose(); } catch { }
+        var proc = _proc;
         _proc = null;
+        if (proc == null) return;
+        try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }   // 静默: 已退出/权限不足，下一行 WaitForExit 会给出结论
+        try
+        {
+            if (!proc.WaitForExit(KillWaitMs))
+                SideDesk.Framework.RuntimeLog.Warn("Modules",
+                    $"[sidecar] 进程 {SafePid(proc)} 在 {KillWaitMs}ms 内未退出（继续释放，删目录可能撞占用）");
+        }
+        catch { }   // 静默: 等待期异常（句柄已失效等）不该让释放路径抛给 UI
+        try { proc.Dispose(); } catch { }
+    }
+
+    /// <summary>取 pid 用于日志（进程可能已 Dispose，取不到就写 <c>?</c>）。</summary>
+    private static string SafePid(Process proc)
+    {
+        try { return proc.Id.ToString(); } catch { return "?"; }
     }
 
     private static string Truncate(string s) => s.Length <= 200 ? s : s[..200] + "…";
@@ -512,13 +508,11 @@ public sealed partial class ModuleSidecarHost : IModuleRuntime
     {
         if (_disposed) return;
         _disposed = true;
-        // 宿主主动释放也是「进程退出」：显式走一次终态广播（pending 兜底 + Faulted/Exited）。
-        // 不依赖 Process.Exited —— Kill 后紧跟 Dispose 可能吞掉待发事件，观察者（池/命令路由）
-        // 必须确定收到摘除信号（ADR-0031 P2：provider_gone 终态是硬规则）。
-        // 失败路径（StartAsync catch）已单独 RaiseFault，且彼时非 Ready，不会重复广播。
+        // 主动释放也是「进程退出」：显式广播一次终态（ADR-0031 P2 的 provider_gone 硬规则）。
+        // 失败路径（StartAsync catch）已单独 RaiseFault 且彼时非 Ready，不会重复广播。
         var wasReady = State == ModuleRuntimeState.Ready;
         KillProc();
-        if (wasReady) OnExited(0);
+        if (wasReady) OnExitedCode(0);   // 主动释放：没有真实退出码可读，按 0 广播
         _reaper.Dispose();
     }
 

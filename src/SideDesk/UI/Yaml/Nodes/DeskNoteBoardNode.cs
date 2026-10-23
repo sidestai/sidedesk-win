@@ -71,7 +71,7 @@ public sealed class DeskNoteBoardNode
             FontSize = UiTokens.Font("small"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            ToolTip = note.Content?.Length > 200 ? note.Content.Substring(0, 200) + "..." : note.Content
+            ToolTip = StickyBoardNode.BuildTooltip(note.Content)   // 与便签卡片同一清洗口径（#797）
         };
         UiTokens.SetBrush(text, TextBlock.ForegroundProperty, "text.main");
         row.Children.Add(text);

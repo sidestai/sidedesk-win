@@ -48,8 +48,8 @@ namespace SideDesk.Services
         private Border? _dragIndicator;
         private readonly HashSet<IntPtr> _quickItemHandles = new();
         private readonly List<Views.ItemButtonRef> _itemButtonRefs = new();
-        private DispatcherTimer? _foregroundWatcher;
-        private DispatcherTimer? _longTermWatcher;
+        private IServiceTimer? _foregroundWatcher;
+        private IServiceTimer? _longTermWatcher;
 
         /// <summary>
         /// 本服务实例绑定的分组 Id（1:1 面板绑定模式）。
@@ -72,6 +72,8 @@ namespace SideDesk.Services
 
         /// <summary>分组被删除时触发，参数为 groupId；用于 1:1 面板绑定模式下通知上层移除 PanelItem</summary>
         public Action<string>? OnGroupDeleted { get; set; }
+        /// <summary>增删项/改显示模式后请求宿主整面板重绘刷新：绑定容器与视图捕获的 contentPanel 可能因模态添加期间宿主重绘而游离，走服务自身增量会落空（#803）</summary>
+        public Action? OnItemsChanged { get; set; }
 
         /// <summary>宿主面板是否处于编辑模式（NativeModePanel 构建 widget 时设置；绑定模式下标题栏显示移动光标）</summary>
         public bool IsEditMode { get; set; }
@@ -710,18 +712,16 @@ namespace SideDesk.Services
         /// <summary>增量增删项后刷新分组标题栏计数</summary>
         public void UpdateGroupTitleCount(string groupId) => PanelBuilder.UpdateGroupTitleCount(groupId);
 
-        /// <summary>将新增快捷项刷新到 UI</summary>
-        public void AddNewItemToUI(QuickItem newItem, string groupId, UniformGrid? contentPanel) => PanelBuilder.AddNewItemToUI(newItem, groupId, contentPanel);
+        /// <summary>将新增快捷项刷新到 UI（宿主接管刷新优先：捕获的 contentPanel 可能已游离，#803）</summary>
+        public void AddNewItemToUI(QuickItem newItem, string groupId, UniformGrid? contentPanel) => NotifyOrRebuild(() => PanelBuilder.AddNewItemToUI(newItem, groupId, contentPanel));
 
         /// <summary>将新建分组追加到 UI</summary>
         public void AddGroupToUI(QuickGroup group) => _container.Children.Add(PanelBuilder.BuildGroupPanel(group));
 
         /// <summary>重建当前分组视图（显示模式切换、增删项后使用）</summary>
-        public void RefreshGroupView()
-        {
-            if (!string.IsNullOrEmpty(_boundGroupId)) LoadSingleGroup(_boundGroupId);
-            else LoadGroups();
-        }
+        public void RefreshGroupView() => NotifyOrRebuild(() => { if (!string.IsNullOrEmpty(_boundGroupId)) LoadSingleGroup(_boundGroupId); else LoadGroups(); });
+
+        private void NotifyOrRebuild(Action rebuild) { if (OnItemsChanged != null) OnItemsChanged(); else rebuild(); }   // 宿主接管则整面板重绘，绕开游离捕获（#803）
 
         /// <summary>项内容渲染（委托控件构建器）</summary>
         public object BuildItemContent(QuickItem item, HorizontalAlignment align) => WidgetBuilder.BuildItemContent(item, align);

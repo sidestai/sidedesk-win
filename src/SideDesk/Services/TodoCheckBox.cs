@@ -6,8 +6,10 @@ using System.Windows.Shapes;
 
 namespace SideDesk.Services;
 
-/// <summary>待办项勾选态：挂在 InlineUIContainer.Tag 上，回写时据此产出 "- [ ]" / "- [x]"（同 FlowBlockMeta / DetailsState 的增量挂标签思路）</summary>
-internal sealed class TodoCheckState
+/// <summary>待办项勾选态：挂在 InlineUIContainer.Tag 上，回写时据此产出 "- [ ]" / "- [x]"（同 FlowBlockMeta / DetailsState 的增量挂标签思路）。
+/// 必须 public：撤销单元对含勾选框的选区调 XamlWriter.Save 时会序列化 Tag，非公共类型抛 InvalidOperationException（#793）；
+/// 状态字段保持 field（非 property），XamlWriter 只写 property，避免把 Container/Box 的引用环写进撤销快照。</summary>
+public sealed class TodoCheckState
 {
     public bool Checked;
     public Path? Box;                       // 矢量方框：切换时换几何

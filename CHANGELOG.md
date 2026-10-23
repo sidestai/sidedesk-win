@@ -1,6 +1,6 @@
 # 更新日志（CHANGELOG）
 
-本文件记录 SideDesk（元桌微屏）的重要变更，按**里程碑 / 阶段**组织。变更类型沿用 conventional commits 语义（`feat` / `fix` / `refactor` / `docs` / `chore` / `perf` / `test`），条目后括号为 GitHub issue / PR 号。
+本文件记录 SideDesk（微屏）的重要变更，按**里程碑 / 阶段**组织。变更类型沿用 conventional commits 语义（`feat` / `fix` / `refactor` / `docs` / `chore` / `perf` / `test`），条目后括号为 GitHub issue / PR 号。
 
 ## 版本号口径
 

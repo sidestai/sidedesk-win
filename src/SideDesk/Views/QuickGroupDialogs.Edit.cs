@@ -429,7 +429,7 @@ internal sealed partial class QuickGroupDialogs
                     _host.TrackWindowHandle(info.Hwnd);
                 }
                 Composition.AppContainer.Resolve<QuickGroupService>().Save();
-                LoadGroups();
+                RefreshGroupView();
             }
         }
 }

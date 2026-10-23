@@ -1172,4 +1172,45 @@
         <Setter Property="ToolTip" Value="{l:T nativePanel.dragToAdjustHeightHint}" />
     </Style>
 
+    <!-- ===== 市场三页（插件/模型/Agent 工具）共用样式 =====
+         必须放全局字典：页内 DataTemplate 里的 StaticResource 只沿「模板定义处字典链 +
+         Application 资源」查找，看不见宿主 Window 的资源（放 Window.Resources 会在
+         行生成时抛「无法找到名为 MarketCard 的资源」）。 -->
+    <!-- 市场卡片：输入底 + 描边 + 大圆角（三个市场页共用） -->
+    <Style x:Key="MarketCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
+        <Setter Property="Padding" Value="16,12"/>
+        <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
+
+    <!-- 状态徽标基座：默认收起，各页 BasedOn 后按自身状态属性挂显隐触发器 -->
+    <Style x:Key="StatusBadge" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusSmall}"/>
+        <Setter Property="Padding" Value="8,2"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Visibility" Value="Collapsed"/>
+    </Style>
+
+    <!-- 描述块：无描述时收起 -->
+    <Style x:Key="DescriptionText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextSec}"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="MaxHeight" Value="40"/>
+        <Setter Property="Margin" Value="0,2,0,0"/>
+        <Setter Property="Visibility" Value="Visible"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasDescription}" Value="False">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
 </ResourceDictionary>

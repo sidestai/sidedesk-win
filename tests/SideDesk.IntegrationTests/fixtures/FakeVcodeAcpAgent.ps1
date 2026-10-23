@@ -1,4 +1,4 @@
-# FakeVcodeAcpAgent.ps1 — Vcode 联调用的 ACP 引擎替身（扮演 `dsh --profile acp` 那一侧）。
+﻿# FakeVcodeAcpAgent.ps1 — Vcode 联调用的 ACP 引擎替身（扮演 `dsh --profile acp` 那一侧）。
 #
 # 协议形状与 Vcode 仓 tools/fake-acp-agent.py 一致（后者是 Linux/CI 的 Python 版；
 # 本机宿主侧联调走 Wine，进程必须是 Windows 形态，故按同款行为移植成 PowerShell，
