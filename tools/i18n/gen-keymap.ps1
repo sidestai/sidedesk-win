@@ -62,7 +62,9 @@ function ConvertTo-OrderedJson([System.Collections.Specialized.OrderedDictionary
         [void]$sb.AppendLine($line)
     }
     [void]$sb.Append('}')
-    $sb.ToString()
+    # 同 gen-dicts.ps1：AppendLine 在 Windows 产 CRLF，入库 keymap.json 是 LF 正文，
+    # 归一化后重跑不再整文件漂移（conflict-report.md 入库即 CRLF，不在此列）
+    ($sb.ToString() -replace "`r`n", "`n")
 }
 
 # ---- C# 字符串字面量反转义 ----

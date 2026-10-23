@@ -60,7 +60,8 @@ function ConvertTo-OrderedJson([System.Collections.Specialized.OrderedDictionary
         [void]$sb.AppendLine($line)
     }
     [void]$sb.Append('}')
-    $sb.ToString()
+    # AppendLine 在 Windows 产 CRLF，入库词典是 LF 正文；归一化后重跑不整文件漂移
+    ($sb.ToString() -replace "`r`n", "`n")
 }
 function Sort-DictOrdinal([System.Collections.Specialized.OrderedDictionary]$dict) {
     $keys = @($dict.Keys)
