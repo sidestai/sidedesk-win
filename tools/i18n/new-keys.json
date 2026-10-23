@@ -1494,5 +1494,9 @@
   "打开满血 AI 助手": {
     "key": "nativePanel.openFullAiAssistant",
     "en": "Open Full-Powered AI Assistant"
+  },
+  "该文件没有可复制的分享链接（云文件请直接在文件区双击打开）": {
+    "key": "nativePanel.copyLinkUnavailable",
+    "en": "No shareable link for this item (open cloud files directly from the file area)"
   }
 }

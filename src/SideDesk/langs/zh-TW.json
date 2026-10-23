@@ -798,6 +798,7 @@
   "nativePanel.copyFailed": "複製失敗：{0}",
   "nativePanel.copyFileId": "複製檔案ID",
   "nativePanel.copyLink": "複製連結",
+  "nativePanel.copyLinkUnavailable": "No shareable link for this item (open cloud files directly from the file area)",
   "nativePanel.countdown": "⏳ 倒數計時",
   "nativePanel.countdownDuration": "倒數計時時間",
   "nativePanel.countdownEnded": "倒數計時結束",

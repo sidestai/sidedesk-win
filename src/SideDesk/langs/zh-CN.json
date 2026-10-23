@@ -798,6 +798,7 @@
   "nativePanel.copyFailed": "复制失败：{0}",
   "nativePanel.copyFileId": "复制文件ID",
   "nativePanel.copyLink": "复制链接",
+  "nativePanel.copyLinkUnavailable": "该文件没有可复制的分享链接（云文件请直接在文件区双击打开）",
   "nativePanel.countdown": "⏳ 倒计时",
   "nativePanel.countdownDuration": "倒计时时长",
   "nativePanel.countdownEnded": "倒计时结束",

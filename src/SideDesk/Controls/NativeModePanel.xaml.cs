@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // NativeModePanel.xaml.cs — 原生模式面板（~11.5k 行巨文件）
 // 已拆 partial：CheckIn(签到) / Countdown(倒计时) / Pomodoro(番茄钟) / ScreenTime(屏幕时长)
 // 导航地图：docs/file-map.md ｜ 新增功能继续拆 partial，勿回填本文件
@@ -2878,11 +2878,7 @@ namespace SideDesk.Controls
                 return;
             }
 
-            // 微屏云盘文件（内置空间 + 有文件记录 ID）：向后端请求预签名直链，下载到临时目录后用默认程序打开
-            var sideDeskSpace = string.IsNullOrEmpty(fileItem.CloudSpaceId)
-                ? null
-                : Composition.AppContainer.Resolve<CloudSpaceService>().GetAll().Find(sp => sp.Id == fileItem.CloudSpaceId);
-            if (sideDeskSpace != null && sideDeskSpace.IsBuiltin && !string.IsNullOrEmpty(fileItem.CloudFileId))
+            if (Services.CloudFileResolver.IsBuiltinCloudFile(fileItem))
             {
                 _ = DownloadAndOpenCloudFileAsync(
                     savePath => Composition.AppContainer.Resolve<CloudDriveService>().DownloadViaPresignedUrlAsync(fileItem.CloudFileId!, savePath, null),
@@ -3037,10 +3033,7 @@ namespace SideDesk.Controls
             ctx.Items.Add(openMi);
 
             var copyLinkMi = new MenuItem { Header = Framework.Lang.T("nativePanel.copyLink") };
-            copyLinkMi.Click += (s, e) =>
-            {
-                try { Clipboard.SetText(fileItem.CloudUrl ?? fileItem.Path); } catch { }
-            };
+            copyLinkMi.Click += (s, e) => Services.CloudFileResolver.CopyLinkOrNotify(fileItem);
             ctx.Items.Add(copyLinkMi);
 
             if (!string.IsNullOrEmpty(fileItem.CloudFileId))

@@ -31,7 +31,9 @@ public class CloudSpaceService
     /// <summary>系统内置云空间预设（微屏云盘，不可删除/编辑）</summary>
     private List<CloudSpace> GetBuiltinSpaces() => new()
     {
-        new CloudSpace { Name = "微屏云盘", Url = "内置", Icon = "☁️", Note = "微屏内置云存储服务", IsBuiltin = true },
+        // #790：Id 必须固定——内置空间按 CloudSpaceId 被文件区回查，Guid.NewGuid() 会让
+        // 重建（迁移/重装）后的旧导入项全部失配，点击云文件静默无反应。
+        new CloudSpace { Id = CloudSpace.BuiltinSideDeskId, Name = "微屏云盘", Url = "内置", Icon = "☁️", Note = "微屏内置云存储服务", IsBuiltin = true },
     };
 
     private void Load()
@@ -103,10 +105,19 @@ public class CloudSpaceService
         // 确保所有内置云空间始终存在
         foreach (var builtin in builtins)
         {
-            if (!_spaces.Exists(s => s.IsBuiltin && s.Name == builtin.Name))
+            var existing = _spaces.Find(s => s.IsBuiltin && s.Name == builtin.Name);
+            if (existing == null)
             {
                 _spaces.Insert(_spaces.FindIndex(s => s.IsBuiltin) < 0 ? 0 : _spaces.FindLastIndex(s => s.IsBuiltin) + 1, builtin);
                 changed = true;
+            }
+            else if (existing.Id != builtin.Id)
+            {
+                // #790：旧版本把内置空间存成了随机 Guid，统一迁到固定 Id。
+                var oldId = existing.Id;
+                existing.Id = builtin.Id;
+                changed = true;
+                Framework.RuntimeLog.Info("Cloud", $"[CloudSpace] 内置空间 Id 迁移：{oldId} -> {builtin.Id}");
             }
         }
         if (changed) SaveNoLock();

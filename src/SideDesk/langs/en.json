@@ -798,6 +798,7 @@
   "nativePanel.copyFailed": "Copy failed: {0}",
   "nativePanel.copyFileId": "Copy file ID",
   "nativePanel.copyLink": "Copy link",
+  "nativePanel.copyLinkUnavailable": "No shareable link for this item (open cloud files directly from the file area)",
   "nativePanel.countdown": "⏳ Countdown",
   "nativePanel.countdownDuration": "Countdown duration",
   "nativePanel.countdownEnded": "Countdown ended",
