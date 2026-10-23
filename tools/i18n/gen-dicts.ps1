@@ -281,6 +281,7 @@ foreach ($lang in $OtherLangs) {
     }
     [void]$md.AppendLine('')
 }
-Write-Utf8 (Join-Path $PSScriptRoot 'pending-translations.md') $md.ToString()
+# 待译清单入库是 LF，AppendLine 在 Windows 产 CRLF——归一化后才幂等（词典的尾部 `r`n 仍照旧写）
+Write-Utf8 (Join-Path $PSScriptRoot 'pending-translations.md') ($md.ToString() -replace "`r`n", "`n")
 
 Write-Host "完成。词典目录: $LangsDir"
