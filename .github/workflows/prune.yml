@@ -66,23 +66,27 @@ jobs:
       # 只报不删：重复条目里可能有正在被 restore 的，回收动作交「回收过期缓存」按访问时间兜底。
       - name: 盘点缓存同 key 重复占用
         run: |
-          $rows = @(gh api "repos/$($env:REPO)/actions/caches?per_page=100" --jq '.actions_caches[] | "\(.key)|\(.size_in_bytes)"')
+          $rows = @(gh api "repos/$($env:REPO)/actions/caches?per_page=100" --jq '.actions_caches[] | "\(.key)|\(.size_in_bytes)|\(.id)|\(.created_at)"')
           $groups = @{}
           foreach ($r in $rows) {
-            $t = "$r".Trim(); if ($t -eq '') { continue }
-            $i = $t.LastIndexOf('|'); if ($i -lt 1) { continue }
-            $k = $t.Substring(0, $i); $n = 0L
-            if (-not [long]::TryParse($t.Substring($i + 1), [ref]$n)) { continue }
-            if (-not $groups.ContainsKey($k)) { $groups[$k] = New-Object System.Collections.Generic.List[long] }
-            [void]$groups[$k].Add($n)
+            $parts = "$r".Trim() -split '\|'
+            if ($parts.Count -lt 4) { continue }
+            $k = $parts[0]; $n = 0L
+            if (-not [long]::TryParse($parts[1], [ref]$n)) { continue }
+            if (-not $groups.ContainsKey($k)) { $groups[$k] = New-Object System.Collections.Generic.List[object] }
+            [void]$groups[$k].Add([pscustomobject]@{ Id = $parts[2]; Size = $n; CreatedAt = $parts[3] })
           }
-          $dupes = @(); $wastedMB = 0.0
+          $dupes = @(); $wastedMB = 0.0; $toDelete = @()
           foreach ($k in @($groups.Keys)) {
-            $s = @($groups[$k] | Sort-Object -Descending)
-            if ($s.Count -le 1) { continue }
-            $w = [long](($s | Measure-Object -Sum).Sum) - $s[0]
+            # 按创建时间倒序：最新那份留下，其余都是重复写入的副本（#821）
+            $items = @($groups[$k] | Sort-Object -Property CreatedAt -Descending)
+            if ($items.Count -le 1) { continue }
+            $keep = $items[0]
+            $drop = @($items | Select-Object -Skip 1)
+            $w = [long](($drop | Measure-Object -Property Size -Sum).Sum)
             $wastedMB += $w / 1MB
-            $dupes += [pscustomobject]@{ Key = $k; Count = $s.Count; MB = [math]::Round($w / 1MB, 1) }
+            $dupes += [pscustomobject]@{ Key = $k; Count = $items.Count; MB = [math]::Round($w / 1MB, 1) }
+            $toDelete += $drop
           }
           $wastedMB = [math]::Round($wastedMB, 1)
           if ($dupes.Count -eq 0) {
@@ -96,6 +100,18 @@ jobs:
           }
           $md = "### 缓存同 key 重复占用`n`n浪费 **$wastedMB MB**（$($dupes.Count) 个 key）`n`n| key | 条数 | 浪费 MB |`n|---|---|---|"
           foreach ($d in ($dupes | Sort-Object -Property MB -Descending)) { $md += "`n| ``$($d.Key)`` | $($d.Count) | $($d.MB) |" }
+
+          # #821：不再「只报不删」。按访问时间的兜底永远够不到这些条目——它们每天都在被 restore，
+          # last_accessed_at 一直是新的，14 天窗口形同虚设（2026-10-23 实测：同 key 9 份共 10171 MB，
+          # prune 跑了 19 次一次没删到）。同 key 只保留最新一份是确定性的，不存在「删到正在用的」风险：
+          # 同 key 的条目内容一致，留哪一份对 restore 没有区别。
+          $removed = 0
+          foreach ($it in $toDelete) {
+            gh api -X DELETE "repos/$($env:REPO)/actions/caches/$($it.Id)" 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { $removed++ }
+          }
+          $md += "`n`n已删除重复条目 **$removed / $($toDelete.Count)** 个"
+          Write-Host "  已删除重复条目 $removed / $($toDelete.Count) 个"
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $md
 
       - name: 回收过期 artifact
