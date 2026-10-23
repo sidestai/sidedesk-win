@@ -909,7 +909,10 @@ Write-Host "=========================================="
 # 自动建 issue（#537）：audit.yml 以 -CreateIssue 调用；同标题已开着则跳过（避免每周重复开单）
 if ($CreateIssue -and $findings.Count -gt 0) {
     $title = "飞轮健康审计：$($findings.Count) 项缺口（weekly 自动）"
-    $existing = @(gh issue list --repo $Repo --state open --json title,number 2>$null | ConvertFrom-Json | Where-Object { $_.title -eq $title } | ForEach-Object { $_.number })
+    # 判重必须按**前缀**而非全等：标题里带缺口数，每轮数字都在变（实测 17 / 13 / 11），
+    # -eq 永远匹配不上，于是每推一次就多开一张单——2026-10-23 一天内开出 #825 / #827 两张重复单。
+    # 语义要的是「已有一张开着的审计单就复用」，数字只是给标题看的。
+    $existing = @(gh issue list --repo $Repo --state open --json title,number 2>$null | ConvertFrom-Json | Where-Object { $_.title -like '飞轮健康审计：*' } | ForEach-Object { $_.number })
     if ($existing.Count -gt 0) {
         Write-Host ("    已有开着的审计 issue #{0}，跳过创建" -f $existing[0]) -ForegroundColor DarkGray
     } else {
