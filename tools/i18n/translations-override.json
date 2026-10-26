@@ -533,7 +533,11 @@
     "agent.chatAnswerTitle": "음성 질문 답변",
     "settings.pluginPermissions": "권한: {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "이 항목에는 공유 링크가 없습니다. 클라우드 파일은 파일 영역에서 두 번 눌러 여세요",
+    "settings.automaticallyRunSidedeskAfter": "Windows 로그인 후 sidest 자동 실행",
+    "settings.fetchFailedBackendUnreachable": "가져오기 실패: 백엔드에 연결할 수 없습니다. sidest 서비스가 실행 중인지 확인한 후 다시 시도하세요.",
+    "settings.myDataOverview": "sidest가 수집한 개인 데이터 개요. 카드를 눌러 세부정보를 확인하세요."
   },
   "tr": {
     "common.collapseBlock": "Katlanabilir blok",
@@ -1069,7 +1073,11 @@
     "agent.chatAnswerTitle": "Sesli cevap",
     "settings.pluginPermissions": "İzinler: {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "Bu ögenin paylaşım bağlantısı yok (bulut dosyalarını Dosya Alanı'nda çift tıklayarak açın)",
+    "settings.automaticallyRunSidedeskAfter": "Windows'ta oturum açtıktan sonra sidest uygulamasını otomatik çalıştır",
+    "settings.fetchFailedBackendUnreachable": "Alınamadı: arka uç erişilemiyor. sidest hizmetinin çalıştığından emin olup yeniden deneyin.",
+    "settings.myDataOverview": "sidest tarafından toplanan kişisel verilere genel bakış. Ayrıntılar için bir karta dokunun."
   },
   "de": {
     "common.collapseBlock": "Einklappbarer Block",
@@ -1605,7 +1613,11 @@
     "agent.chatAnswerTitle": "Sprachantwort",
     "settings.pluginPermissions": "Berechtigungen: {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "Dieses Element hat keinen Freigabelink (öffne Cloud-Dateien direkt im Dateibereich per Doppelklick)",
+    "settings.automaticallyRunSidedeskAfter": "sidest nach dem Anmelden bei Windows automatisch starten",
+    "settings.fetchFailedBackendUnreachable": "Abruf fehlgeschlagen: Backend nicht erreichbar. Stellen Sie sicher, dass der sidest-Dienst läuft, und versuchen Sie es erneut.",
+    "settings.myDataOverview": "Übersicht der von sidest erfassten persönlichen Daten. Klicken Sie auf eine Karte für Details."
   },
   "ru": {
     "common.collapseBlock": "Сворачиваемый блок",
@@ -2141,7 +2153,11 @@
     "agent.chatAnswerTitle": "Голосовой ответ",
     "settings.pluginPermissions": "Разрешения: {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "У этого элемента нет ссылки общего доступа (открывайте облачные файлы двойным щелчком в области файлов)",
+    "settings.automaticallyRunSidedeskAfter": "Автоматически запускать sidest после входа в Windows",
+    "settings.fetchFailedBackendUnreachable": "Не удалось получить данные: бэкенд недоступен. Убедитесь, что служба sidest запущена, и повторите попытку.",
+    "settings.myDataOverview": "Обзор личных данных, собранных sidest. Нажмите на карточку, чтобы увидеть подробности."
   },
   "it": {
     "common.collapseBlock": "Blocco comprimibile",
@@ -2677,7 +2693,11 @@
     "agent.chatAnswerTitle": "Risposta vocale",
     "settings.pluginPermissions": "Autorizzazioni: {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "Questo elemento non ha un link di condivisione (apri i file cloud con doppio clic nell'Area file)",
+    "settings.automaticallyRunSidedeskAfter": "Avvia sidest automaticamente dopo l'accesso a Windows",
+    "settings.fetchFailedBackendUnreachable": "Recupero non riuscito: backend irraggiungibile. Assicurati che il servizio sidest sia in esecuzione e riprova.",
+    "settings.myDataOverview": "Panoramica dei dati personali raccolti da sidest. Fai clic su una scheda per i dettagli."
   },
   "zh-TW": {
     "addCard.catBasic": "基礎卡片",
@@ -3212,7 +3232,8 @@
     "agent.chatAnswerTitle": "語音問答回答",
     "settings.pluginPermissions": "權限：{0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "該檔案沒有可複製的分享連結（雲端檔案請直接在檔案區雙擊開啟）"
   },
   "ja": {
     "common.collapseBlock": "折りたたみブロック",
@@ -3748,7 +3769,11 @@
     "agent.chatAnswerTitle": "音声質問の回答",
     "settings.pluginPermissions": "権限：{0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "この項目には共有リンクがありません（クラウドファイルはファイルエリアでダブルクリックして開いてください）",
+    "settings.automaticallyRunSidedeskAfter": "Windows にサインインした後、sidest を自動的に起動する",
+    "settings.fetchFailedBackendUnreachable": "取得に失敗しました：バックエンドに接続できません。sidest サービスが実行中であることを確認してから再試行してください。",
+    "settings.myDataOverview": "sidest が収集した個人データの概要。カードをクリックして詳細を表示します。"
   },
   "pt-BR": {
     "common.collapseBlock": "Bloco recolhível",
@@ -4284,7 +4309,11 @@
     "agent.chatAnswerTitle": "Resposta por voz",
     "settings.pluginPermissions": "Permissões: {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "Este item não tem link de compartilhamento (abra os arquivos na nuvem com dois cliques na Área de arquivos)",
+    "settings.automaticallyRunSidedeskAfter": "Executar o sidest automaticamente após entrar no Windows",
+    "settings.fetchFailedBackendUnreachable": "Falha ao buscar: back-end inacessível. Verifique se o serviço sidest está em execução e tente novamente.",
+    "settings.myDataOverview": "Visão geral dos dados pessoais coletados pelo sidest. Clique em um card para ver detalhes."
   },
   "fr": {
     "common.collapseBlock": "Bloc repliable",
@@ -4820,7 +4849,11 @@
     "agent.chatAnswerTitle": "Réponse vocale",
     "settings.pluginPermissions": "Autorisations : {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "Cet élément n'a aucun lien de partage (ouvrez les fichiers cloud par un double-clic dans la Zone de fichiers)",
+    "settings.automaticallyRunSidedeskAfter": "Démarrer automatiquement sidest après la connexion à Windows",
+    "settings.fetchFailedBackendUnreachable": "Échec de la récupération : backend injoignable. Vérifiez que le service sidest est en cours d'exécution, puis réessayez.",
+    "settings.myDataOverview": "Aperçu des données personnelles collectées par sidest. Cliquez sur une carte pour plus de détails."
   },
   "es": {
     "common.collapseBlock": "Bloque plegable",
@@ -5356,7 +5389,11 @@
     "agent.chatAnswerTitle": "Respuesta de voz",
     "settings.pluginPermissions": "Permisos: {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "Este elemento no tiene un enlace de compartido (abre los archivos en la nube con doble clic en la Zona de archivos)",
+    "settings.automaticallyRunSidedeskAfter": "Ejecutar sidest automáticamente al iniciar sesión en Windows",
+    "settings.fetchFailedBackendUnreachable": "Error al obtener: backend inaccesible. Comprueba que el servicio de sidest esté en ejecución e inténtalo de nuevo.",
+    "settings.myDataOverview": "Resumen de los datos personales recopilados por sidest. Haz clic en una tarjeta para ver los detalles."
   },
   "pl": {
     "common.collapseBlock": "Blok zwijany",
@@ -5892,7 +5929,11 @@
     "agent.chatAnswerTitle": "Odpowiedź głosowa",
     "settings.pluginPermissions": "Uprawnienia: {0}",
     "aiChat.agentCancelled": "Turn cancelled (a new message starts a new session)",
-    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)"
+    "aiChat.agentTurnDone": "Done ({0}s · {1} turns)",
+    "nativePanel.copyLinkUnavailable": "Ten element nie ma linku udostępniania (otwieraj pliki w chmurze podwójnym kliknięciem w Obszarze plików)",
+    "settings.automaticallyRunSidedeskAfter": "Automatycznie uruchamiaj program sidest po zalogowaniu do systemu Windows",
+    "settings.fetchFailedBackendUnreachable": "Pobieranie nie powiodło się: backend niedostępny. Upewnij się, że usługa sidest jest uruchomiona, i spróbuj ponownie.",
+    "settings.myDataOverview": "Przegląd danych osobowych zbieranych przez program sidest. Kliknij kartę, aby zobaczyć szczegóły."
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }
