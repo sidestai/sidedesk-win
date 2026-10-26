@@ -79,7 +79,9 @@ function ConvertTo-OrderedJson([System.Collections.Specialized.OrderedDictionary
         [void]$sb.AppendLine($line)
     }
     [void]$sb.Append('}')
-    $sb.ToString()
+    # AppendLine 在 Windows 产 CRLF，入库词典是 LF 正文（只尾部留一个 `r`n）；
+    # 不归一化会让每次重跑把 14 个词典整文件标脏（各 1982 行假改动）
+    ($sb.ToString() -replace "`r`n", "`n")
 }
 
 function ConvertFrom-CSharpLiteral([string]$s) {
@@ -281,6 +283,7 @@ foreach ($lang in $OtherLangs) {
     }
     [void]$md.AppendLine('')
 }
-Write-Utf8 (Join-Path $PSScriptRoot 'pending-translations.md') $md.ToString()
+# 待译清单入库是 LF，AppendLine 在 Windows 产 CRLF——归一化后才幂等（词典的尾部 `r`n 仍照旧写）
+Write-Utf8 (Join-Path $PSScriptRoot 'pending-translations.md') ($md.ToString() -replace "`r`n", "`n")
 
 Write-Host "完成。词典目录: $LangsDir"

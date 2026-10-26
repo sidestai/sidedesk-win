@@ -425,7 +425,9 @@ foreach ($lvl in @('ERROR', 'WARN', 'INFO')) {
     foreach ($x in $grp) { [void]$md.AppendLine(('- [检查{0}] {1}' -f $x.Check, $x.Msg)) }
     [void]$md.AppendLine('')
 }
-[System.IO.File]::WriteAllText($ReportP, $md.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+# AppendLine 在 Windows 取 CRLF，而入库 blob 是 LF——不归一化会让每次跑门禁都把
+# 本文件整篇标脏（#103 去掉时间戳后剩下的另一半漂移源）。
+[System.IO.File]::WriteAllText($ReportP, ($md.ToString() -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("报告已写出: {0}" -f $ReportP)
 # 成功路径也必须显式 exit 0：脚本被 & 串行调用时，不 exit 会让 $LASTEXITCODE 保留上一道的值，
 # 把上一道的失败误算到本道头上（其余各道门禁本就都有显式 exit）。
