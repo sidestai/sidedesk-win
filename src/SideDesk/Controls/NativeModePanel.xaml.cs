@@ -146,6 +146,7 @@ namespace SideDesk.Controls
 
             // 订阅主题/语言切换（实现在 partial NativeModePanel.Appearance.cs——本巨类冻结只减不增）
             SubscribePanelEvents();
+            CardCtx.Refresh = RenderPanels;   // 卡片改完数据经上下文交还宿主重绘（见 PanelCardContext.Refresh）
         }
 
         /// <summary>
@@ -1899,6 +1900,7 @@ namespace SideDesk.Controls
                     lightContainer.Children[^1] is not System.Windows.Shapes.Shape shape) continue;
                 WireSignalLight(item, lights[i], shape, board);
             }
+            CardRowSort.AttachList(CardCtx, lightsPanel, lights, vertical: item.SignalLightVertical);   // 长按拖拽调序（#845）
 
             return WrapWidget(Framework.Lang.T("nativePanel.signalLight"), view.Element, item,
                 () => ShowSignalLightEditDialog(item), null, Framework.Lang.T("nativePanel.setSignalLight"));
@@ -5651,6 +5653,7 @@ namespace SideDesk.Controls
                     if (grid.Children[i] is not FrameworkElement cell) continue;
                     WireDashboardItemBehaviors(item, dashItem, cell, source);
                 }
+                CardRowSort.AttachList(CardCtx, grid, item.DashboardItems, vertical: cols <= 1);   // 长按拖拽调序（#845）
             }
 
             // ===== 外壳：SkipWrapper 直出内容，否则 ModuleControl + 卡片级菜单 =====

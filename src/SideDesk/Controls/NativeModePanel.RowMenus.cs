@@ -59,7 +59,7 @@ namespace SideDesk.Controls
             delMi.Click += (_, _) =>
             {
                 panel.CheckInItems?.Remove(ci);
-                ReindexCheckIn(panel);
+                CheckInCardSupport.ReindexCheckIn(panel);
                 CardCtx.ConfigManager?.Save();
                 RenderPanels();
             };

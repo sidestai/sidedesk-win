@@ -75,6 +75,7 @@ public partial class NativeModePanel
         // ===== 逐项接线 =====
         foreach (var row in board.Rows) WireFileAreaRow(item, row);
 
+        CardRowSort.AttachFileArea(CardCtx, board);   // 长按拖拽调序（#845）：文件区派生序，走 SortIndex 接管
         return WrapFileAreaModule(item, root);
     }
 
@@ -323,8 +324,11 @@ public partial class NativeModePanel
             // 被当成「添加到文件区」——设 Transparent 让整个文件夹项都能接收拖放
             element.Background = Brushes.Transparent;
 
+            // 长按调序（#845）拖的是行载荷不是文件：放行给列表容器，否则会被下面的 Drop 当成「拖文件进目录」吞掉
+            static bool IsRowSort(DragEventArgs e) => e.Data.GetDataPresent(RowDragSort.Format);
             element.DragEnter += (_, e) =>
             {
+                if (IsRowSort(e)) return;
                 if (!e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Handled = true; return; }
                 e.Effects = DragDropEffects.Copy;
                 if (row.IsIconLayout) element.Opacity = 0.6;
@@ -333,6 +337,7 @@ public partial class NativeModePanel
             };
             element.DragOver += (_, e) =>
             {
+                if (IsRowSort(e)) return;
                 if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effects = DragDropEffects.Copy;
                 e.Handled = true;
             };
@@ -343,6 +348,7 @@ public partial class NativeModePanel
             };
             element.Drop += (_, e) =>
             {
+                if (IsRowSort(e)) return;
                 if (row.IsIconLayout) element.Opacity = 1.0;
                 else element.Background = Brushes.Transparent;
                 HandleDropOnFolder(element, e, fileItem, item, row.CloudIcon);

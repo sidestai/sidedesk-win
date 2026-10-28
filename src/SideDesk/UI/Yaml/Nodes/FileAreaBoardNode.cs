@@ -154,7 +154,8 @@ public sealed class FileAreaBoardNode
             listBorder.Child = listContainer;
             node._listContainer = listContainer;
 
-            foreach (var fileItem in items.OrderByDescending(f => f.AddedAt))
+            // 显示序：手工序（拖过就接管）优先，否则按加入时间倒序 —— 判据见 Models.ManualOrder（#845）
+            foreach (var fileItem in ManualOrder.Apply(items, f => f.SortIndex, unsetGoesFirst: true, src => src.OrderByDescending(f => f.AddedAt)))
                 listContainer.Children.Add(isIconLayout
                     ? node.BuildIconItem(fileItem, layout == "LargeIcons", editMode)
                     : node.BuildListItem(fileItem, editMode));
@@ -340,7 +341,7 @@ public sealed class FileAreaBoardNode
         };
 
         var popupStack = new StackPanel { Orientation = Orientation.Vertical };
-        foreach (var fileItem in items.OrderByDescending(f => f.AddedAt))
+        foreach (var fileItem in ManualOrder.Apply(items, f => f.SortIndex, unsetGoesFirst: true, src => src.OrderByDescending(f => f.AddedAt)))
         {
             var item = BuildPopupItem(fileItem);
             popupStack.Children.Add(item.Element);

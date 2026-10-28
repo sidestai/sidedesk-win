@@ -23,4 +23,11 @@ internal sealed class PanelCardContext
 
     /// <summary>编辑模式（拖拽排序/删除入口的显隐）；宿主切换。</summary>
     public bool IsEditMode { get; set; }
+
+    /// <summary>
+    /// 卡片数据改动后的整卡重绘（宿主注入 <c>RenderPanels</c>）：卡片与共用接线（如
+    /// <see cref="CardRowSort"/>）改完数据经它交还宿主，不必自己拿到宿主的方法名。
+    /// 落盘不在此列 —— 由改动方显式调 <see cref="ConfigManager"/>.Save()，与存量卡片同口径。
+    /// </summary>
+    public Action? Refresh { get; set; }
 }

@@ -48,6 +48,7 @@ public partial class NativeModePanel
             // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ ordered[i]）
             for (var i = 0; i < board.Rows.Count && i < ordered.Count; i++)
                 WireTodoRow(item, ordered[i], board.Rows[i].Row, board.Rows[i].Check, board.Rows[i].TextHost);
+            CardRowSort.AttachDerived(CardCtx, view.Element, ordered, (t, i) => t.SortIndex = i);   // 长按拖拽调序（#845，只在「未完成在前」分组内生效）
 
             content = view.Element;
 

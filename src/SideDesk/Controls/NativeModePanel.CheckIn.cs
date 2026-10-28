@@ -10,6 +10,7 @@ using SideDesk.Models;
 using SideDesk.UI.Yaml;
 using SideDesk.UI.Yaml.Cards;
 using SideDesk.UI.Yaml.Nodes;
+using static SideDesk.Controls.CheckInCardSupport;   // 打卡纯函数辅助（#845 拆出，见 CheckInCardSupport）
 
 namespace SideDesk.Controls
 {
@@ -76,6 +77,8 @@ namespace SideDesk.Controls
                 // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ items[i]）
                 for (var i = 0; i < board.Rows.Count && i < items.Count; i++)
                     WireCheckInButton(item, board.Rows[i]);
+                // 长按拖拽调序（#845）：顺序镜像在 CheckInItem.SortIndex，移完须重排（加载/云拉取都按它排）
+                CardRowSort.AttachList(CardCtx, board.ButtonGrid, items, vertical: item.CheckInColumns <= 1, afterMove: () => ReindexCheckIn(item));
 
                 content = view.Element;
 
@@ -523,22 +526,11 @@ namespace SideDesk.Controls
             dialog.ShowDialog();
         }
 
-        // ==================== 辅助 ====================
-
-        /// <summary>按当前列表顺序重排 SortIndex（0..n-1），随行 content 持久化与云同步。</summary>
-        private static void ReindexCheckIn(PanelItem panel)
-        {
-            if (panel.CheckInItems == null) return;
-            for (int i = 0; i < panel.CheckInItems.Count; i++)
-                panel.CheckInItems[i].SortIndex = i;
-        }
-
         /// <summary>解析 hex 颜色为 Color，失败回退默认蓝。</summary>
         private static Color TryParseCheckInColor(string? hex)
         {
             try { return (Color)ColorConverter.ConvertFromString(hex ?? ""); }
             catch { return Color.FromRgb(0x4A, 0x90, 0xD9); }
         }
-
     }
 }
