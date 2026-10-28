@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+using SideDesk.Framework;
 
 namespace SideDesk.Controls;
 
@@ -172,6 +174,7 @@ internal static class RowDragSort
     {
         if (e.Data.GetData(Format) is not Payload p || !Accepts(st, p)) return;
         e.Handled = true;
+        e.Effects = DragDropEffects.Move;
         var rows = st.Opts.Rows();
         st.EnsureSnapshot(rows);
         var idx = st.InsertIndex >= 0
@@ -181,7 +184,12 @@ internal static class RowDragSort
         st.InsertIndex = -1;
         // 原地落下（插到自己前/后）＝顺序未变：不提交，省掉一次全卡重绘与云推送
         if (ReferenceEquals(p.Source, st.Container) && (idx == p.From || idx == p.From + 1)) return;
-        st.Opts.Commit(new Drop(p, idx));
+        var commit = st.Opts.Commit;
+        var drop = new Drop(p, idx);
+        // 延后到 DoDragDrop 卸载之后再改数据 + 整卡重绘：行拖拽的落点容器就是拖拽源本身
+        // （DoDragDrop(st.Container, …)）。此刻若同步提交，RenderPanels 会在 OLE 拖拽循环内重建
+        // 并销毁 st.Container，OLE 的光标清理随之错乱——松手后鼠标停在「禁用」态不恢复。
+        UiDispatch.Post(() => commit(drop), DispatcherPriority.Background);
     }
 
     private static bool Accepts(State st, Payload p) =>
