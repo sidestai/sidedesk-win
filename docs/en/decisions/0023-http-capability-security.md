@@ -46,8 +46,14 @@ Non-http/https schemes, non-absolute URLs, and resolution failures → denied wi
 
 ### 3. Methods and redirects
 
-- Only **GET / POST** (others → `http.method` 2007); request headers fixed in v1 (when a body is present, Content-Type is fixed to
-  `text/plain; charset=utf-8`), **module-custom headers are not accepted** (the injection surface is eliminated outright; when truly needed, add `http.headers` with per-header whitelisting, open)
+- Only **GET / POST** (others → `http.method` 2007)
+- **Request headers use a per-header allowlist** (#850, 2026-10-29): `http.fetch` accepts an optional `headers`
+  (string→string object) and permits only `authorization` / `content-type` / `accept`; anything else →
+  `http.denied` (2003, message carries `header_not_allowed`). Limits: at most 8 headers, each value ≤ 4 KiB,
+  each name ≤ 64 chars; **values containing CR/LF are rejected outright** (header injection surface).
+  Without a `content-type`, a request with a body still uses the fixed `text/plain; charset=utf-8`; content
+  headers are ignored when there is no body. The allowlist is closed by "what is allowed" rather than a
+  blocklist — adding a header means changing both this section and `ModuleApiBus.HeaderAllowList`
 - **Forbid automatic redirects**: a 3xx returns the status to the module as-is, for it to decide (the redirect target is still constrained by the same blocklist — because
   the module must fetch again, and validation happens at that hop)
 
@@ -62,12 +68,16 @@ Host capability calls and the NDJSON frame pump are **serial** (finish one frame
 - **Authorization**: `ModuleAuthorizationStore` grants the http family — **the official-module seed does not include it** (pomodoro seeds only timer/config);
   not granted → 2002 `capability_not_granted` (the existing #171 path)
 - **Audit**: every call `RuntimeLog.Info("[api-bus] http {module} {method} {url} → {status} {bytes}")` —
-  the full URL goes into the log (including the query string; the query string may carry credentials, v1 prioritizes audit visibility, noted on the record)
+  the full URL goes into the log (including the query string; the query string may carry credentials, v1 prioritizes audit visibility, noted on the record).
+  **Request headers are logged by name only, never by value** (#850): successful lines append
+  `hdr=[authorization,content-type]`, the `Authorization` value never reaches the log, and rejected
+  headers likewise appear by name only
 
 ### 6. Wire shape (ADR-0020 lesson: do not serialize C# records)
 
 ```json
-// Request: http.fetch { "url": "https://...", "method": "GET", "body": "…" }   // method/body optional
+// Request: http.fetch { "url": "https://...", "method": "GET", "body": "…", "headers": { "Authorization": "Bearer …" } }
+//          method / body / headers are all optional; headers accepts only authorization / content-type / accept
 // Success: { "status": 200, "contentType": "text/plain", "body": "…" }
 // Failure: error { "code": 2003..2008, "message": "http.denied: …" }   // 2008 = http.error transport failure
 ```
@@ -89,4 +99,10 @@ body is **UTF-8 text only** (binary/base64 open).
 
 - **DNS rebinding IP pinning**: needs connection-layer cooperation (SNI separation); do it when a real attack surface appears
 - **Per-module target whitelist** (the third dimension of the authorization UI: not just "may it http" but "which domains it may reach") → with #163's authorization UI
-- Binary body (base64), streaming, custom-header whitelisting, parallel processing → open when real demand appears
+- Binary body (base64), streaming, parallel processing → open when real demand appears
+
+## Change log
+
+| Date | Change | Related |
+|---|---|---|
+| 2026-10-29 | §3 closes the "request header allowlist" open item: `headers` parameter + authorization/content-type/accept per-header allowlist + injection-surface and length limits; §5 audit logs header names only; §6 wire shape gains `headers` | #850 |

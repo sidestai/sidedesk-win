@@ -45,8 +45,12 @@ API Bus v1（#169）实现了 log/test/store 三族，`http.fetch` **显式返�
 
 ### 3. 方法与重定向
 
-- 仅 **GET / POST**（其余 → `http.method` 2007）；请求头 v1 固定（带 body 时 Content-Type 固定
-  `text/plain; charset=utf-8`），**不接受模块自定义头**（注入面直接消灭；真需要时加 `http.headers` 且逐头白名单，未决）
+- 仅 **GET / POST**（其余 → `http.method` 2007）
+- **请求头走逐头白名单**（#850，2026-10-29）：`http.fetch` 接受可选 `headers`（string→string 对象），
+  只放行 `authorization` / `content-type` / `accept` 三者，其余 → `http.denied`（2003，消息带
+  `header_not_allowed`）。上限：最多 8 个头、单值 ≤ 4 KiB、头名 ≤ 64 字符；**值含 CR/LF 直接拒**（头注入面）。
+  未给 `content-type` 且带 body 时仍固定 `text/plain; charset=utf-8`；无 body 时内容头被忽略。
+  白名单按「允许什么」收口而非黑名单——加一个头要同时改本节与 `ModuleApiBus.HeaderAllowList`
 - **禁自动重定向**：3xx 把 status 原样返回给模块，由它自己决定（跳转目标仍受同一黑名单约束——因为
   模块得再发一次 fetch，校验在那一跳发生）
 
@@ -62,12 +66,15 @@ API Bus v1（#169）实现了 log/test/store 三族，`http.fetch` **显式返�
 - **授权**：`ModuleAuthorizationStore` 授予 http 族——**官方模块种子不含它**（pomodoro 只种子 timer/config）；
   未授予 → 2002 `capability_not_granted`（#171 既有路径）
 - **审计**：每次调用 `RuntimeLog.Info("[api-bus] http {module} {method} {url} → {status} {bytes}")`——
-  URL 全量入日志（含查询串；查询串可能带凭据，v1 取审计可见性优先，标注在案）
+  URL 全量入日志（含查询串；查询串可能带凭据，v1 取审计可见性优先，标注在案）。
+  **请求头只记名、不记值**（#850）：成功行追加 `hdr=[authorization,content-type]`，`Authorization` 的
+  值绝不入日志；头被拒时日志同样只出现头名
 
 ### 6. 线上形状（ADR-0020 教训：不序列化 C# record）
 
 ```json
-// 请求：http.fetch { "url": "https://...", "method": "GET", "body": "…" }   // method/body 可省
+// 请求：http.fetch { "url": "https://...", "method": "GET", "body": "…", "headers": { "Authorization": "Bearer …" } }
+//       method / body / headers 均可省；headers 只接受 authorization / content-type / accept
 // 成功：{ "status": 200, "contentType": "text/plain", "body": "…" }
 // 失败：error { "code": 2003..2008, "message": "http.denied: …" }   // 2008 = http.error 传输失败
 ```
@@ -89,4 +96,10 @@ body **仅 UTF-8 文本**（二进制/base64 未决）。
 
 - **DNS rebinding 钉 IP**：需要连接层配合（SNI 分离），出现真实攻击面再做
 - **逐模块目标白名单**（授权 UI 的第三维度：不只授"能不能 http"，还授"能到哪些域"）→ 随 #163 授权 UI
-- 二进制 body（base64）、流式、自定义头白名单、并行处理 → 真实需求出现再开
+- 二进制 body（base64）、流式、并行处理 → 真实需求出现再开
+
+## 变更记录
+
+| 日期 | 变更 | 关联 |
+|---|---|---|
+| 2026-10-29 | §3 收口「请求头白名单」未决项：`headers` 参数 + authorization/content-type/accept 逐头白名单 + 注入面与长度上限；§5 审计只记头名；§6 线上形状补 `headers` | #850 |

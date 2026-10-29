@@ -52,6 +52,19 @@ public class ModuleApiBusHttpTests : IDisposable
             JsonDocument.Parse(JsonSerializer.Serialize(payload)).RootElement);
     }
 
+    /// <summary>带 <c>headers</c> 参数的调用（#850）。</summary>
+    private static Task<ModuleApiBus.BusResult> InvokeWithHeadersAsync(
+        string url, string? method = null, string? body = null,
+        System.Collections.Generic.Dictionary<string, string>? headers = null)
+    {
+        var payload = new System.Collections.Generic.Dictionary<string, object?> { ["url"] = url };
+        if (method != null) payload["method"] = method;
+        if (body != null) payload["body"] = body;
+        if (headers != null) payload["headers"] = headers;
+        return ModuleApiBus.Default.InvokeAsync("http-mod", new[] { "http.*" }, "http.fetch",
+            JsonDocument.Parse(JsonSerializer.Serialize(payload)).RootElement);
+    }
+
     [Theory]
     [InlineData("http://127.0.0.1:9/x")]        // 环回字面 IP
     [InlineData("http://localhost/x")]           // localhost 主机名
@@ -129,6 +142,85 @@ public class ModuleApiBusHttpTests : IDisposable
         Assert.Equal(2002, r.ErrorCode);   // 授权闸优先——连黑名单都不必走
     }
 
+    [Fact]
+    public async Task 白名单头透传_Authorization与ContentType()
+    {
+        string? auth = null, contentType = null;
+        ModuleApiBus.HttpHandlerOverride = () => new CapturingHandler(
+            new HttpResponseMessage { StatusCode = HttpStatusCode.OK, Content = new StringContent("{}") },
+            req =>
+            {
+                auth = req.Headers.Authorization?.ToString();
+                contentType = req.Content?.Headers.ContentType?.MediaType;
+            });
+
+        var r = await InvokeWithHeadersAsync("https://example.com/v1/chat", method: "POST", body: "{}",
+            headers: new() { ["Authorization"] = "Bearer sk-test", ["Content-Type"] = "application/json" });
+
+        Assert.True(r.Ok, r.ErrorMessage);
+        Assert.Equal("Bearer sk-test", auth);
+        Assert.Equal("application/json", contentType);
+    }
+
+    [Fact]
+    public async Task 白名单外的头拒2003()
+    {
+        var r = await InvokeWithHeadersAsync("https://example.com/", headers: new() { ["X-Evil"] = "1" });
+        Assert.False(r.Ok);
+        Assert.Equal(2003, r.ErrorCode);
+        Assert.Contains("header_not_allowed", r.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task 头值含CRLF拒2003()
+    {
+        var r = await InvokeWithHeadersAsync("https://example.com/",
+            headers: new() { ["Authorization"] = "Bearer x\r\nX-Injected: 1" });
+        Assert.False(r.Ok);
+        Assert.Equal(2003, r.ErrorCode);
+    }
+
+    [Fact]
+    public async Task 头数量超上限拒2003()
+    {
+        var headers = new System.Collections.Generic.Dictionary<string, string>();
+        for (var i = 0; i < 9; i++) headers[$"H{i}"] = "v";
+        var r = await InvokeWithHeadersAsync("https://example.com/", headers: headers);
+        Assert.False(r.Ok);
+        Assert.Equal(2003, r.ErrorCode);
+    }
+
+    [Fact]
+    public async Task 头值超4KiB拒2003()
+    {
+        var r = await InvokeWithHeadersAsync("https://example.com/",
+            headers: new() { ["Authorization"] = new string('a', 5000) });
+        Assert.False(r.Ok);
+        Assert.Equal(2003, r.ErrorCode);
+    }
+
+    [Fact]
+    public async Task 审计只记头名不记值()
+    {
+        var logDir = Path.Combine(Path.GetTempPath(), "sd-http-log-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(logDir);
+        SideDesk.Framework.RuntimeLog.DirOverride = logDir;
+        try
+        {
+            await InvokeWithHeadersAsync("https://example.com/v1/chat", method: "POST", body: "{}",
+                headers: new() { ["Authorization"] = "Bearer sk-secret-value" });
+
+            var log = File.ReadAllText(SideDesk.Framework.RuntimeLog.FilePath);
+            Assert.Contains("hdr=[authorization]", log);
+            Assert.DoesNotContain("sk-secret-value", log);
+        }
+        finally
+        {
+            SideDesk.Framework.RuntimeLog.DirOverride = null;
+            Directory.Delete(logDir, true);
+        }
+    }
+
     private sealed class FakeHandler(HttpResponseMessage response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
@@ -136,6 +228,17 @@ public class ModuleApiBusHttpTests : IDisposable
         {
             if (request.RequestUri != null && request.RequestUri.Host == "intranet.example")
                 throw new HttpRequestException("不应发起连接（DNS/黑名单应在发送前拒绝）");
+            return Task.FromResult(response);
+        }
+    }
+
+    private sealed class CapturingHandler(HttpResponseMessage response, Action<HttpRequestMessage> capture)
+        : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            capture(request);
             return Task.FromResult(response);
         }
     }
