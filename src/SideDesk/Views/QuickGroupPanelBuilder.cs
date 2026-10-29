@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -150,45 +151,11 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
             VerticalAlignment = VerticalAlignment.Top
         };
 
-        contentPanel.DragOver += (s, ev) =>
-        {
-            if (ev.Data.GetDataPresent("QuickItemId"))
-            {
-                ev.Effects = DragDropEffects.Move;
-                ev.Handled = true;
-            }
-        };
-
-        contentPanel.Drop += (s, ev) =>
-        {
-            if (!ev.Data.GetDataPresent("QuickItemId")) return;
-            ev.Handled = true;
-            string draggedItemId = (string)ev.Data.GetData("QuickItemId");
-            string sourceGroupId = (string)ev.Data.GetData("QuickItemGroupId");
-
-            if (sourceGroupId == group.Id)
-            {
-                var items = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == group.Id)?.Items;
-                var dragged = items?.FirstOrDefault(i => i.Id == draggedItemId);
-                if (dragged != null && items != null)
-                {
-                    items.Remove(dragged);
-                    items.Add(dragged);
-                    Composition.AppContainer.Resolve<QuickGroupService>().ReindexItems(group.Id);
-                    Composition.AppContainer.Resolve<QuickGroupService>().Save();
-                    host.LoadGroups();
-                }
-                return;
-            }
-
-            var sourceGroup = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == sourceGroupId);
-            var draggedItem = sourceGroup?.Items.FirstOrDefault(i => i.Id == draggedItemId);
-            if (draggedItem == null) return;
-            Composition.AppContainer.Resolve<QuickGroupService>().RemoveItem(sourceGroupId, draggedItemId);
-            Composition.AppContainer.Resolve<QuickGroupService>().AddItem(group.Id, draggedItem);
-            Composition.AppContainer.Resolve<QuickGroupService>().Save();
-            host.LoadGroups();
-        };
+        // 长按拖拽调序（#840）：容器级挂载，落点按行/格中线算插入位——修掉旧实现「拖到哪都追加末尾」。
+        // 弹出菜单模式的项不在 contentPanel 里，另在 BuildPopupTriggerButton 给弹层挂一份；这里仍要挂，
+        // 否则「从别的组拖进一个弹出模式的组」会没有落点（旧实现是靠 contentPanel.Drop 兜的）。
+        // 竖向/网格判据取活值：分组菜单改列数只改 contentPanel.Columns，不重建面板。
+        AttachItemDragSort(contentPanel, group, () => isList || contentPanel.Columns <= 1);
 
         UIElement contentHost = contentPanel;
 
@@ -335,9 +302,60 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
         return border;
     }
 
-    /// <summary>弹出菜单模式触发按钮</summary>
-    private FrameworkElement BuildPopupTriggerButton(QuickGroup group)
+    /// <summary>快捷项行拖拽载荷：项 + 它当时所属的分组（跨组移动时要知道从哪儿摘）。</summary>
+    private sealed record ItemDrag(QuickItem Item, string GroupId);
+
+    /// <summary>
+    /// 给快捷项容器挂「长按拖拽调序」（#840/#845）。行 = 容器里 Tag 命中本组某个项 Id 的子元素，
+    /// 顺序按 <see cref="QuickGroup.Items"/>（组内子卡片模块的 Tag 不是项 Id，天然被排除在外）。
+    /// 同族标识让项可以跨组拖；落到哪一组、组内第几位全由落点算 —— 修掉旧实现「拖到哪都追加末尾」。
+    /// </summary>
+    private void AttachItemDragSort(Panel container, QuickGroup group, Func<bool> vertical)
     {
+        Controls.RowDragSort.Attach(container, new Controls.RowDragSort.Options
+        {
+            Family = "quickItem",
+            VerticalFlow = vertical,
+            Rows = () => ItemRows(container, group),
+            Commit = drop => CommitItemDrop(group, drop)
+        });
+    }
+
+    /// <summary>按数据顺序投影出「行元素 + 载荷」：没渲染出元素的项（弹出模式的项不在网格里）自然缺席。</summary>
+    private static IReadOnlyList<Controls.RowDragSort.Row> ItemRows(Panel container, QuickGroup group)
+    {
+        var byTag = new Dictionary<string, FrameworkElement>(container.Children.Count);
+        foreach (var child in container.Children)
+            if (child is FrameworkElement fe && fe.Tag is string tag) byTag[tag] = fe;
+        var rows = new List<Controls.RowDragSort.Row>(group.Items.Count);
+        foreach (var item in group.Items)
+            if (byTag.TryGetValue(item.Id, out var fe)) rows.Add(new Controls.RowDragSort.Row(fe, new ItemDrag(item, group.Id)));
+        return rows;
+    }
+
+    /// <summary>落点提交：同组按落点插入，跨组从源组摘除后按落点插入目标组；两边都重排序号再落盘重建。</summary>
+    private void CommitItemDrop(QuickGroup target, Controls.RowDragSort.Drop drop)
+    {
+        if (drop.Payload.Data is not ItemDrag drag) return;
+        var svc = Composition.AppContainer.Resolve<QuickGroupService>();
+        if (drag.GroupId == target.Id)
+        {
+            Controls.RowDragSort.Move(target.Items, target.Items.IndexOf(drag.Item), drop.InsertIndex);
+        }
+        else
+        {
+            var source = svc.GetAll().FirstOrDefault(g => g.Id == drag.GroupId);
+            if (source == null || !source.Items.Remove(drag.Item)) return;
+            target.Items.Insert(Math.Clamp(drop.InsertIndex, 0, target.Items.Count), drag.Item);
+            svc.ReindexItems(source.Id);
+        }
+        svc.ReindexItems(target.Id);
+        svc.Save();
+        host.LoadGroups();
+    }
+
+    /// <summary>弹出菜单模式触发按钮</summary>
+    private FrameworkElement BuildPopupTriggerButton(QuickGroup group)    {
         var triggerContent = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
         triggerContent.Children.Add(new Emoji.Wpf.TextBlock { Text = $"{group.Name} ({group.Items.Count})", VerticalAlignment = VerticalAlignment.Center });
         triggerContent.Children.Add(new Emoji.Wpf.TextBlock { Text = "▾", FontSize = UiTokens.Font("tiny", 10), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 1, 0, 0), Opacity = 0.75 });
@@ -370,6 +388,7 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
         var popupStack = new StackPanel { Orientation = Orientation.Vertical };
         foreach (var item in group.Items)
             popupStack.Children.Add(widgetBuilder.BuildItemButton(item, group.Id, listMode: true, afterClick: () => itemPopup.IsOpen = false));
+        AttachItemDragSort(popupStack, group, () => true);   // 弹出菜单恒为单列竖向
 
         var popupScroll = new ScrollViewer
         {

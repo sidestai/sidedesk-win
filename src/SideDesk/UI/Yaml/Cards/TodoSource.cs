@@ -30,7 +30,12 @@ public sealed class TodoSource : IUiDataSource
         }
     }
 
-    /// <summary>渲染顺序（未完成在前，已完成在后；LINQ 排序是稳定的，组内保持原顺序）—— 旧实现同点</summary>
+    /// <summary>
+    /// 渲染顺序 —— 节点与宿主 Wire 共用的唯一口径。「未完成在前」恒为主键（勾选完成仍照常沉底，
+    /// 拖拽也拖不跨组），组内默认保持原顺序（LINQ 排序稳定，旧实现同点）；拖过之后组内改由手工序接管
+    /// （<see cref="ManualOrder"/>，#845），新待办落在未完成组末尾（与新增走 <c>Add</c> 的既有口径一致）。
+    /// </summary>
     public static List<TodoItem> Ordered(PanelItem item) =>
-        (item.TodoItems ?? new List<TodoItem>()).OrderBy(t => t.IsDone).ToList();
+        ManualOrder.Apply(item.TodoItems ?? new List<TodoItem>(), t => t.SortIndex, unsetGoesFirst: false,
+                          src => src.OrderBy(t => t.IsDone), t => t.IsDone);
 }

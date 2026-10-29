@@ -44,6 +44,7 @@ public partial class NativeModePanel
         // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ ordered[i]）
         for (var i = 0; i < board.Rows.Count && i < ordered.Count; i++)
             WireStickyRow(item, ordered[i], board.Rows[i].Row, board.Rows[i].Delete);
+        CardRowSort.AttachDerived(CardCtx, view.Element, ordered, (n, i) => n.SortIndex = i);   // 长按拖拽调序（#845）
 
         // 开机/重绘恢复钉选（issue #300 + #486）：仅恢复「仍钉选且未被用户关闭」的便签——DeskClosed 由 ✕/侧栏收起置位并落盘，
         // 故重绘不会把用户关掉的便签弹回；Open 幂等（已开只刷新回调与内容），每次 RenderPanels 重放安全。

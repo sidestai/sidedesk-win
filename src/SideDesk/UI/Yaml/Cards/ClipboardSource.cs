@@ -37,7 +37,11 @@ public sealed class ClipboardSource : IUiDataSource
         }
     }
 
-    /// <summary>渲染顺序（收藏时间倒序，原样搬自旧实现的 OrderByDescending）—— 节点与宿主 Wire 共用的唯一口径</summary>
+    /// <summary>
+    /// 渲染顺序 —— 节点与宿主 Wire 共用的唯一口径。默认收藏时间倒序（原样搬自旧实现）；
+    /// 拖过之后改由手工序接管（<see cref="ManualOrder"/>，#845），新收藏仍落最前。
+    /// </summary>
     public static List<ClipboardSavedItem> Ordered(PanelItem item) =>
-        (item.ClipboardItems ?? new List<ClipboardSavedItem>()).OrderByDescending(c => c.SavedAt).ToList();
+        ManualOrder.Apply(item.ClipboardItems ?? new List<ClipboardSavedItem>(), c => c.SortIndex, unsetGoesFirst: true,
+                          src => src.OrderByDescending(c => c.SavedAt));
 }

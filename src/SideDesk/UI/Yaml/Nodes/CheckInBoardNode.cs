@@ -32,6 +32,7 @@ public sealed class CheckInBoardNode
     private const double CardRadius = 8;
 
     private readonly List<(FrameworkElement Overlay, TextBlock BadgeText, CheckInItem Item)> _rows = new();
+    private UniformGrid? _grid;
 
     private CheckInBoardNode() { }
 
@@ -47,12 +48,17 @@ public sealed class CheckInBoardNode
         foreach (var ci in items)
             grid.Children.Add(node.BuildButton(ci, style));
         panel.Children.Add(grid);
+        node._grid = grid;
         panel.Tag = node;   // 宿主 Wire 阶段取回实例（Rows 的位置对应）
         return panel;
     }
 
     /// <summary>按钮原语（宿主 Wire 用）：Overlay 挂点击与右键菜单，BadgeText 供打卡后原地刷新。</summary>
     public IReadOnlyList<(FrameworkElement Overlay, TextBlock BadgeText, CheckInItem Item)> Rows => _rows;
+
+    /// <summary>按钮网格（宿主 Wire 用）：网格孩子[i] ↔ items[i]，长按拖拽调序挂在它上面。
+    /// 名字不叫 <c>Grid</c> —— 那会在本文件里盖掉 <c>System.Windows.Controls.Grid</c> 类型名（SetColumn 就找不着了）。</summary>
+    public UniformGrid? ButtonGrid => _grid;
 
     /// <summary>
     /// 数据色（hex）→ 画刷；解析失败回落**主题强调色**，取不到主题（如测试宿主）时回落全透明。

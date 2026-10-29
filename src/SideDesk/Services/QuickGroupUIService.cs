@@ -760,9 +760,6 @@ namespace SideDesk.Services
         /// <summary>移除某快捷项的全部按钮引用</summary>
         void Views.IQuickGroupWidgetHost.RemoveItemButtons(QuickItem item) => _itemButtonRefs.RemoveAll(r => r.Item == item);
 
-        /// <summary>按按钮查引用</summary>
-        Views.ItemButtonRef? Views.IQuickGroupWidgetHost.FindItemButtonRef(Button btn) => _itemButtonRefs.FirstOrDefault(r => r.Button == btn);
-
         /// <summary>登记快捷项窗口句柄（选窗口对话框用）</summary>
         void Views.IQuickGroupDialogHost.TrackWindowHandle(IntPtr hwnd) => _quickItemHandles.Add(hwnd);
 

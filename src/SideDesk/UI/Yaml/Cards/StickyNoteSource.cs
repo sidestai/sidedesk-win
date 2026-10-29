@@ -37,7 +37,12 @@ public sealed class StickyNoteSource : IUiDataSource
         }
     }
 
-    /// <summary>渲染顺序（更新时间倒序，原样搬自旧实现的 OrderByDescending）——节点与宿主 Wire 共用的唯一口径</summary>
+    /// <summary>
+    /// 渲染顺序 —— 节点与宿主 Wire 共用的唯一口径。默认是更新时间倒序（原样搬自旧实现）；
+    /// 用户长按拖过之后改由手工序接管（<see cref="ManualOrder"/>，#845），新便签仍落在最前
+    /// （与新增走 <c>Insert(0)</c> 的既有口径一致）。
+    /// </summary>
     public static List<StickyNote> Ordered(PanelItem item) =>
-        (item.StickyNotes ?? new List<StickyNote>()).OrderByDescending(n => n.UpdatedAt).ToList();
+        ManualOrder.Apply(item.StickyNotes ?? new List<StickyNote>(), n => n.SortIndex, unsetGoesFirst: true,
+                          src => src.OrderByDescending(n => n.UpdatedAt));
 }

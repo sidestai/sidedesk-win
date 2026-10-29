@@ -70,6 +70,36 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
 
     // ---- 模块 Widget 构建 ----
 
+    /// <summary>
+    /// 快捷组内嵌模块（便签/记事/计时/倒计时精简列表）的长按拖拽调序（#845）：走容器级共用基元
+    /// <see cref="Controls.RowDragSort"/>。<b>行元素显式配对</b>——内嵌容器首个孩子常是「添加」按钮，
+    /// 且计时器行嵌在 <c>boardView</c> 内，故不能按 Children 位置配对（<c>CardRowSort.Project</c> 的假设不成立）。
+    /// 落点提交后就地重排承载列表 + 落盘 + 整组重绘（与各模块「添加/删除」同一口径）。
+    /// </summary>
+    private void AttachEmbeddedSort<T>(StackPanel container, List<T> items, List<UIElement> rowEls)
+    {
+        if (items.Count < 2) return;
+        Controls.RowDragSort.Attach(container, new Controls.RowDragSort.Options
+        {
+            Rows = () =>
+            {
+                var rows = new List<Controls.RowDragSort.Row>(Math.Min(rowEls.Count, items.Count));
+                for (var i = 0; i < rowEls.Count && i < items.Count; i++)
+                    rows.Add(new Controls.RowDragSort.Row(rowEls[i], items[i]!));
+                return rows;
+            },
+            Commit = drop =>
+            {
+                if (drop.Payload.Data is not T moved) return;
+                var from = items.IndexOf(moved);
+                if (from < 0) return;
+                Controls.RowDragSort.Move(items, from, drop.InsertIndex);
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
+                host.LoadGroups();
+            }
+        });
+    }
+
     /// <summary>构建卡片 widget（便签、计时器等）；面板类型不受支持时返回 null</summary>
     internal FrameworkElement? BuildModuleWidget(PanelItem panel, string groupId) => panel.Type switch
     {
@@ -131,8 +161,14 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         };
         container.Children.Add(addBtn);
 
+        var rowEls = new List<UIElement>(panel.StickyNotes.Count);
         foreach (var note in panel.StickyNotes)
-            container.Children.Add(BuildStickyNoteItem(note, panel));
+        {
+            var el = BuildStickyNoteItem(note, panel);
+            container.Children.Add(el);
+            rowEls.Add(el);
+        }
+        AttachEmbeddedSort(container, panel.StickyNotes, rowEls);
 
         return WrapWithThemeBackground(container);
     }
@@ -198,8 +234,14 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         };
         container.Children.Add(addBtn);
 
+        var rowEls = new List<UIElement>(panel.DeskNotes.Count);
         foreach (var note in panel.DeskNotes)
-            container.Children.Add(BuildDeskNoteItem(note, panel));
+        {
+            var el = BuildDeskNoteItem(note, panel);
+            container.Children.Add(el);
+            rowEls.Add(el);
+        }
+        AttachEmbeddedSort(container, panel.DeskNotes, rowEls);
 
         return WrapWithThemeBackground(container);
     }
@@ -272,9 +314,14 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         {
             var boardView = UI.Yaml.Nodes.TimerBoardNode.Create(panel.TimerItems, host.IsEditMode);
             var board = (UI.Yaml.Nodes.TimerBoardNode)((FrameworkElement)boardView).Tag;
+            var rowEls = new List<UIElement>(board.Rows.Count);
             for (var i = 0; i < board.Rows.Count && i < panel.TimerItems.Count; i++)
+            {
                 WireQuickTimerRow(panel, board.Rows[i]);
+                rowEls.Add(board.Rows[i].Card);   // 计时器行嵌在 boardView 内，按 Rows 顺序显式配对
+            }
             container.Children.Add(boardView);
+            AttachEmbeddedSort(container, panel.TimerItems, rowEls);
         }
 
         return WrapWithThemeBackground(container);
@@ -335,6 +382,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
             container.Children.Add(emptyText);
         }
 
+        var rowEls = new List<UIElement>(panel.CountdownItems.Count);
         foreach (var cd in panel.CountdownItems)
         {
             var remaining = cd.GetRemaining();
@@ -349,7 +397,9 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
             };
             UiTokens.SetBrush(line, TextBlock.ForegroundProperty, "text.main");
             container.Children.Add(line);
+            rowEls.Add(line);
         }
+        AttachEmbeddedSort(container, panel.CountdownItems, rowEls);
 
         return WrapWithThemeBackground(container);
     }
@@ -433,82 +483,9 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         if (scheduleUrlIconHeal)
             HealUrlIconAsync(btn, item, largeIcon);
 
-        // 长按拖拽
-        bool isDragging = false;
-        Controls.LongPressDrag.Attach(btn, () =>
-        {
-            if (isDragging) return;
-            isDragging = true;
-            btn.Opacity = 0.65;
-            try
-            {
-                var dragData = new DataObject("QuickItemId", item.Id);
-                dragData.SetData("QuickItemGroupId", groupId);
-                DragDrop.DoDragDrop(btn, dragData, DragDropEffects.Move);
-            }
-            finally { isDragging = false; btn.Opacity = 1; }
-        });
-
-        btn.DragEnter += (s, ev) =>
-        {
-            if (ev.Data.GetDataPresent("QuickItemId"))
-            {
-                ev.Effects = DragDropEffects.Move;
-                btn.BorderBrush = ActiveHighlightBorder;
-                ev.Handled = true;
-            }
-        };
-        btn.DragLeave += (s, ev) =>
-        {
-            if (ev.Data.GetDataPresent("QuickItemId"))
-            {
-                RestoreItemBorder(btn);
-                ev.Handled = true;
-            }
-        };
-        btn.Drop += (s, ev) =>
-        {
-            RestoreItemBorder(btn);
-            if (!ev.Data.GetDataPresent("QuickItemId")) return;
-            ev.Handled = true;
-
-            string draggedItemId = (string)ev.Data.GetData("QuickItemId");
-            string sourceGroupId = (string)ev.Data.GetData("QuickItemGroupId");
-
-            if (sourceGroupId == groupId)
-            {
-                var targetGroup = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == groupId);
-                var items = targetGroup?.Items;
-                if (items == null) return;
-                var dragged = items.FirstOrDefault(i => i.Id == draggedItemId);
-                if (dragged == null || dragged.Id == item.Id) return;
-
-                int targetIdx = items.IndexOf(item);
-                if (targetIdx < 0) return;
-                var pos = ev.GetPosition(btn);
-                bool singleColumn = targetGroup!.Columns <= 1 || listMode;
-                bool after = singleColumn ? pos.Y > btn.ActualHeight / 2 : pos.X > btn.ActualWidth / 2;
-
-                items.Remove(dragged);
-                int idx2 = items.IndexOf(item);
-                if (idx2 >= 0) items.Insert(after ? idx2 + 1 : idx2, dragged);
-                else items.Add(dragged);
-
-                Composition.AppContainer.Resolve<QuickGroupService>().ReindexItems(groupId);
-                Composition.AppContainer.Resolve<QuickGroupService>().Save();
-                host.LoadGroups();
-                return;
-            }
-
-            var sourceGroup = Composition.AppContainer.Resolve<QuickGroupService>().GetAll().FirstOrDefault(g => g.Id == sourceGroupId);
-            var draggedItem = sourceGroup?.Items.FirstOrDefault(i => i.Id == draggedItemId);
-            if (draggedItem == null) return;
-            Composition.AppContainer.Resolve<QuickGroupService>().RemoveItem(sourceGroupId, draggedItemId);
-            Composition.AppContainer.Resolve<QuickGroupService>().AddItem(groupId, draggedItem);
-            Composition.AppContainer.Resolve<QuickGroupService>().Save();
-            host.LoadGroups();
-        };
-
+        // 长按拖拽调序不在这里挂：整块交互（抓取、落点缺口、按落点插入、跨组移动）已收敛到容器级
+        // 共用基元 Controls.RowDragSort（见 QuickGroupPanelBuilder.AttachItemDragSort，#840/#845）。
+        // AllowDrop 仍留着 —— 按钮是命中元素，DragOver/Drop 从它冒泡到容器上的处理器。
         btn.Click += (s, ev) => { host.OpenQuickItem(item); afterClick?.Invoke(); };
 
         // 置顶标记小圆点
@@ -568,13 +545,6 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         btn.ContextMenu = menu;
 
         return panel;
-    }
-
-    /// <summary>拖拽结束后按真实高亮态恢复按钮边框</summary>
-    private void RestoreItemBorder(Button btn)
-    {
-        var r = host.FindItemButtonRef(btn);
-        btn.BorderBrush = (r != null && r.IsActive) ? ActiveHighlightBorder : Brushes.Transparent;
     }
 
     // ---- 项内容构建 ----

@@ -47,6 +47,7 @@ public partial class NativeModePanel
             // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ ordered[i]）
             for (var i = 0; i < board.Rows.Count && i < ordered.Count; i++)
                 WireClipboardRow(item, ordered[i], board.Rows[i]);
+            CardRowSort.AttachDerived(CardCtx, view.Element, ordered, (c, i) => c.SortIndex = i);   // 长按拖拽调序（#845）
 
             content = view.Element;
 
