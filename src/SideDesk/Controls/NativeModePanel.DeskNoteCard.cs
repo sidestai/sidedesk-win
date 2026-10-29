@@ -30,6 +30,7 @@ public partial class NativeModePanel
 
         for (var i = 0; i < board.Rows.Count && i < ordered.Count; i++)
             WireDeskNoteRow(item, ordered[i], board.Rows[i].Row, board.Rows[i].Delete);
+        CardRowSort.AttachDerived(CardCtx, view.Element, ordered, (n, i) => n.SortIndex = i);   // 长按拖拽调序（#845）
 
         UIElement content = view.Element;
         if (ordered.Count == 0)

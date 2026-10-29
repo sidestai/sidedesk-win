@@ -118,6 +118,8 @@ public class FileAreaItem
     public string? Alias { get; set; }
     public bool IsFolder { get; set; }          // 是否为文件夹
     public DateTime AddedAt { get; set; } = DateTime.Now;
+    /// <summary>手工排序序号（1..n；0 = 从未拖过）。非 0 时接管显示序，判据见 <see cref="ManualOrder"/>（#845）。</summary>
+    public int SortIndex { get; set; }
 
     // ===== 云文件相关（IsCloudFile=true 时有效）=====
     public bool IsCloudFile { get; set; }       // 是否为云文件（云盘导入）
@@ -126,14 +128,6 @@ public class FileAreaItem
     public string? CloudSpaceIcon { get; set; } // 云空间图标快照（emoji）
     public string? CloudFileId { get; set; }    // 云文件ID / 分享链接 / 提取码
     public string? CloudUrl { get; set; }       // 实际打开的链接（分享链接优先，否则云空间主页）
-}
-
-public class ClipboardSavedItem
-{
-    public string Id { get; set; } = Guid.NewGuid().ToString();
-    public string Content { get; set; } = "";
-    public string ContentType { get; set; } = "Text"; // Text, Image, File
-    public DateTime SavedAt { get; set; } = DateTime.Now;
 }
 
 /// <summary>
@@ -198,21 +192,6 @@ public class CountdownItem
         }
         return TimeSpan.FromSeconds(Math.Max(0, RemainingSeconds));
     }
-}
-
-/// <summary>
-/// 今日待办项
-/// </summary>
-public class TodoItem
-{
-    public string Id { get; set; } = Guid.NewGuid().ToString();
-    public string Text { get; set; } = "";
-    public string Description { get; set; } = "";  // 详细内容/备注
-    public bool IsDone { get; set; } = false;
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
-    public DateTime? DueTime { get; set; }               // 任务时间（可选）
-    public int RemindBeforeMinutes { get; set; } = -1;   // 提前多少分钟提醒；-1=不提醒，0=准时
-    public bool Reminded { get; set; } = false;          // 是否已提醒（防重复）
 }
 
 /// <summary>

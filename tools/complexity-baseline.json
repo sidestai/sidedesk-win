@@ -9,7 +9,7 @@
   },
   "perMethod": {
     "src/SideDesk/Controls/NativeModePanel.xaml.cs::HandleDropOnCloudFolder": 21,
-    "src/SideDesk/Controls/NativeModePanel.xaml.cs::lambda#91": 56,
+    "src/SideDesk/Controls/NativeModePanel.xaml.cs::lambda#92": 56,
     "src/SideDesk/Controls/NativeModePanel.xaml.cs::ShowAddDashboardItemDialog": 102,
     "src/SideDesk/Controls/RichNoteEditor.cs::MakeCollapseBlock": 24,
     "src/SideDesk/Controls/WindowUsagePanel.cs::DrawPieChart": 22,

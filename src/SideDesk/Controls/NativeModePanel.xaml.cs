@@ -146,6 +146,7 @@ namespace SideDesk.Controls
 
             // 订阅主题/语言切换（实现在 partial NativeModePanel.Appearance.cs——本巨类冻结只减不增）
             SubscribePanelEvents();
+            CardCtx.Refresh = RenderPanels;   // 卡片改完数据经上下文交还宿主重绘（见 PanelCardContext.Refresh）
         }
 
         /// <summary>
@@ -1190,18 +1191,11 @@ namespace SideDesk.Controls
             module.SetModuleContextMenu(groupContextMenu);
             module.Header.ContextMenu = groupContextMenu;
 
-            // 填充子面板内容
-            foreach (var child in item.ChildPanels)
-            {
-                if (child.IsPinned) continue; // 已置顶的子面板由 RenderPanels 提取到置顶区渲染
-                var widget = CreatePanelWidget(child);
-                if (widget == null) continue;
-                // 与顶层渲染一致：未走 WrapWidget 的自定义卡片（如快捷卡片）也附加可调高能力，
-                // 否则编辑模式下分组内的此类卡片没有底部拖拽手柄、无法调整高度（PanelHeight 也不生效）
-                if (widget is FrameworkElement cwfe && cwfe.Uid != "wrapHandled")
-                    widget = WrapResizable(cwfe, child);
-                contentPanel.Children.Add(widget);
-            }
+            // 填充子面板内容 + 挂分组内子卡片长按拖拽调序（#845，逻辑收敛到接线层 CardRowSort）：
+            // 渲染要用宿主的私有构造/包装方法，以委托注入；抓取源限定标题栏手柄（避开子卡片自身的行拖拽）。
+            CardRowSort.AttachGroupChildren(item, contentPanel, CreatePanelWidget, WrapResizable,
+                () => { _configManager?.Save(); RenderPanels(); },
+                src => IsWithinPanelDragHandle(src, contentPanel));
 
             // 展开/收起事件
             arrowBtn.Click += (s, e) =>
@@ -1899,6 +1893,7 @@ namespace SideDesk.Controls
                     lightContainer.Children[^1] is not System.Windows.Shapes.Shape shape) continue;
                 WireSignalLight(item, lights[i], shape, board);
             }
+            CardRowSort.AttachList(CardCtx, lightsPanel, lights, vertical: item.SignalLightVertical);   // 长按拖拽调序（#845）
 
             return WrapWidget(Framework.Lang.T("nativePanel.signalLight"), view.Element, item,
                 () => ShowSignalLightEditDialog(item), null, Framework.Lang.T("nativePanel.setSignalLight"));
@@ -5641,16 +5636,17 @@ namespace SideDesk.Controls
             // DataUpdated。不退订 = 每次重渲染多一份回调（泄漏 + 重复刷新）。
             ((FrameworkElement)view.Element).Unloaded += (_, _) => source.Dispose();
 
-            // ===== 行为：宿主把每项的菜单与点击接到渲染出的元素上 =====
-            // 位置对应是 Repeat 的契约：第 i 个孩子 = d.items 的第 i 项（模板只有一个 Box）。
-            if (view.Element is System.Windows.Controls.Panel grid && item.DashboardItems.Count > 0)
+            // ===== 行为：宿主把每项的菜单与点击接到渲染出的单元格上 =====
+            // Repeat 把各项包进它自己的列容器（UiRenderer.Repeat），故 body 根的孩子才是单元格容器。
+            var grid = CardRowSort.CellsContainer(view.Element);
+            if (grid != null && item.DashboardItems.Count > 0)
             {
                 for (int i = 0; i < grid.Children.Count && i < item.DashboardItems.Count; i++)
                 {
-                    var dashItem = item.DashboardItems[i];
-                    if (grid.Children[i] is not FrameworkElement cell) continue;
-                    WireDashboardItemBehaviors(item, dashItem, cell, source);
+                    if (grid.Children[i] is FrameworkElement cell)
+                        WireDashboardItemBehaviors(item, item.DashboardItems[i], cell, source);
                 }
+                CardRowSort.AttachList(CardCtx, grid, item.DashboardItems, vertical: cols <= 1);   // 长按拖拽调序（#845）
             }
 
             // ===== 外壳：SkipWrapper 直出内容，否则 ModuleControl + 卡片级菜单 =====

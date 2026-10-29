@@ -33,7 +33,8 @@ public sealed class DeskNoteSource : IUiDataSource
         }
     }
 
-    /// <summary>渲染顺序（更新时间倒序）</summary>
+    /// <summary>渲染顺序：默认更新时间倒序；拖过之后由手工序接管（<see cref="ManualOrder"/>，#845），新记事仍落最前。</summary>
     public static List<DeskNote> Ordered(PanelItem item) =>
-        (item.DeskNotes ?? new List<DeskNote>()).OrderByDescending(n => n.UpdatedAt).ToList();
+        ManualOrder.Apply(item.DeskNotes ?? new List<DeskNote>(), n => n.SortIndex, unsetGoesFirst: true,
+                          src => src.OrderByDescending(n => n.UpdatedAt));
 }

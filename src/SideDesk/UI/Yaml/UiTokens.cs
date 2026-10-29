@@ -25,6 +25,9 @@ internal static class UiTokens
         return v is double d ? d : fallback;
     }
 
+    /// <summary>卡片标题字号：随「卡片内字体大小」设置（基准 12 大 1 号），与 <c>ModuleControl</c> 卡片标题同口径（#853）</summary>
+    public static double CardTitleFont() => Framework.AppSettings.Instance.FS(13);
+
     /// <summary>语义色（<c>text.main</c>/<c>text.muted</c>/…）→ 资源引用（动态引用，随换肤生效）</summary>
     public static void SetBrush(FrameworkElement el, DependencyProperty prop, string semantic)
     {

@@ -47,6 +47,7 @@ public partial class NativeModePanel
             // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ items[i]）
             for (var i = 0; i < board.Rows.Count && i < items.Count; i++)
                 WireCountdownCard(item, board.Rows[i]);
+            CardRowSort.AttachList(CardCtx, view.Element, items);   // 长按拖拽调序（#845）
 
             content = view.Element;
 

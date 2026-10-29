@@ -60,7 +60,6 @@ internal interface IQuickGroupWidgetHost
     // ---- 项按钮追踪 ----
     void RegisterItemButton(ItemButtonRef r);
     void RemoveItemButtons(QuickItem item);
-    ItemButtonRef? FindItemButtonRef(Button btn);
 }
 
 /// <summary>

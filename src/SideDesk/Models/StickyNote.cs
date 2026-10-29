@@ -29,6 +29,12 @@ namespace SideDesk.Models
         /// </summary>
         public bool DeskClosed { get; set; }
 
+        /// <summary>
+        /// 手工排序序号（1..n；0 = 从未拖过）。非 0 时接管显示序，否则维持「更新时间倒序」——
+        /// 判据见 <see cref="ManualOrder"/>（#845）。
+        /// </summary>
+        public int SortIndex { get; set; }
+
         public StickyNote()
         {
             Id = Guid.NewGuid().ToString("N");
