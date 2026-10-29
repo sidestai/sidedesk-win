@@ -91,6 +91,80 @@ internal static class CardRowSort
             (f, i) => f.SortIndex = i);
     }
 
+    /// <summary>
+    /// 分组内子卡片（#845）：渲染子面板 + 挂长按拖拽调序。渲染要用宿主的私有构造/包装方法
+    /// （<c>CreatePanelWidget</c> / <c>WrapResizable</c>），故以委托注入，逻辑本体收在接线层——
+    /// 既不回填冻结巨类 <c>NativeModePanel</c>（红线 8），也让「子面板填充」与「调序接线」聚在一处。
+    ///
+    /// <para><b>抓取源限定标题栏手柄</b>：子卡片自身可能还带行拖拽（便签/待办/计时…挂在卡片内容区），
+    /// 外层分组若在子卡片任意位置都能抓，就会与内层抢同一次长按。故外层只在 <paramref name="grabSource"/>
+    /// 判定为「标题栏手柄」时抓取（与顶层卡片「拖标题栏调序」同口径），内外层各管一块命中区。</para>
+    ///
+    /// <para><b>落点回填</b>：置顶子面板被提取到置顶区、不在内容容器里，故按「已渲染槽位」回填新序
+    /// （置顶项原位不动），再落盘整卡重绘。</para>
+    /// </summary>
+    public static void AttachGroupChildren(PanelItem group, Panel contentPanel,
+        Func<PanelItem, UIElement?> createWidget, Func<FrameworkElement, PanelItem, UIElement> wrapResizable,
+        Action saveRefresh, Func<object?, bool> grabSource)
+    {
+        var rendered = new List<PanelItem>();
+        var slots = new List<int>();
+        var rowEls = new List<UIElement>();
+        var children = group.ChildPanels;
+        if (children == null) return;
+        for (var ci = 0; ci < children.Count; ci++)
+        {
+            var child = children[ci];
+            if (child.IsPinned) continue;                 // 置顶子面板由置顶区渲染，不在内容容器里
+            var widget = createWidget(child);
+            if (widget == null) continue;
+            // 与顶层渲染一致：未走 WrapWidget 的自定义卡片也附加可调高能力（否则编辑模式无底部手柄）
+            if (widget is FrameworkElement cwfe && cwfe.Uid != "wrapHandled")
+                widget = wrapResizable(cwfe, child);
+            contentPanel.Children.Add(widget);
+            rendered.Add(child);
+            slots.Add(ci);
+            rowEls.Add(widget);
+        }
+
+        RowDragSort.Attach(contentPanel, new RowDragSort.Options
+        {
+            Rows = () =>
+            {
+                var rows = new List<RowDragSort.Row>(rowEls.Count);
+                for (var i = 0; i < rowEls.Count && i < rendered.Count; i++)
+                    rows.Add(new RowDragSort.Row(rowEls[i], rendered[i]));
+                return rows;
+            },
+            VerticalFlow = () => true,
+            GrabSource = grabSource,
+            Commit = drop =>
+            {
+                if (drop.Payload.Data is not PanelItem moved) return;
+                var from = rendered.IndexOf(moved);
+                if (from < 0) return;
+                var newOrder = new List<PanelItem>(rendered);
+                RowDragSort.Move(newOrder, from, drop.InsertIndex);
+                for (var k = 0; k < slots.Count && k < newOrder.Count; k++)
+                    children[slots[k]] = newOrder[k];
+                saveRefresh();
+            }
+        });
+    }
+
+    /// <summary>
+    /// 取声明式卡片里「真正装各行单元格」的容器。<c>Repeat</c> 会把各项包进它自己的列容器
+    /// （StackPanel / UniformGrid，见 <c>UiRenderer.Repeat</c>），故 body 根的孩子才是单元格容器——
+    /// 返回根下第一个 <see cref="Panel"/> 孩子；根本身就是单元格容器（无 Repeat 包裹）时回落返回根。
+    /// </summary>
+    public static Panel? CellsContainer(UIElement? body)
+    {
+        if (body is not Panel root) return null;
+        foreach (var ch in root.Children)
+            if (ch is Panel p) return p;
+        return root;
+    }
+
     /// <summary>按位置配对容器孩子与数据（多出的一边自然缺席：空态提示等附属元素不参与调序）。</summary>
     private static List<RowDragSort.Row> Project<T>(Panel container, IReadOnlyList<T> data)
     {

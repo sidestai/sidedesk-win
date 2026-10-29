@@ -2,24 +2,29 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls.Primitives;
-using System.Windows.Threading;
-using SideDesk.Framework;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace SideDesk.Controls;
 
 /// <summary>
-/// 行项「长按拖拽调序」共用基元（#840/#845）：把「长按抓起一行 → 拖动时撑开落点缺口 → 松手按落点插入」
+/// 行项「长按拖拽调序」共用基元（#840/#845）：把「长按抓起一行 → 拖动时显示落点横杠 → 松手按落点插入」
 /// 收敛成一处，各卡片的行容器挂一次即可（<see cref="Attach"/>）。本基元**只负责交互与落点计算**，
 /// 不改数据：顺序落库、云同步、重绘全在调用方的 <see cref="Options.Commit"/> 里。
 ///
-/// <para><b>为什么不复用卡片级拖拽</b>：卡片级（<c>NativeModePanel.Drag.cs</c>）的落点判据是
-/// <c>dynamicContent</c> 的一维堆叠，指示条是 XAML 里的常驻覆盖元素。行容器有网格（多列 UniformGrid）、
-/// 弹层（Popup 内是独立可视树）等形态，没有可挂常驻指示条的父级。因此这里改用
-/// <b>「撑开落点行的 Margin」</b>作插入指示：不新增可视元素、不改容器 Children（拖拽中改 Children 会重排，
-/// 命中判据随之自反馈抖动），对任意容器形态都成立。</para>
+/// <para><b>为什么不用 OLE <c>DoDragDrop</c></b>：行容器小、且行元素为接收文件拖入普遍带 <c>AllowDrop</c>，
+/// 各自都是独立落点目标。指针每跨一行，WPF 的命中目标就变，于是只发 <c>DragEnter</c>/<c>DragLeave</c>、
+/// <b>从不</b>发 <c>DragOver</c>（它要求目标稳定）——落点确认不了，松手被判为落在目标外
+/// （<c>DoDragDrop</c> 返回 <c>None</c>），鼠标停在「禁用」态不恢复（#845）。改用<b>鼠标捕获</b>自驱：
+/// 抓起时 <c>CaptureMouse</c>，此后所有 <c>PreviewMouseMove</c>/<c>PreviewMouseLeftButtonUp</c> 都直达容器
+/// （即便指针移出容器甚至窗口），落点全程自算，无 OLE 光标、无禁用态残留。</para>
 ///
-/// <para><b>命中判据取快照</b>：行矩形在「抓起时」与「首次拖过某容器时」各量一次，之后只在行数变化时重量 ——
-/// 指示缺口本身就改 Margin，若每次 DragOver 都重新量取，落点会在行边界上来回跳。</para>
+/// <para><b>落点横杠用 Adorner 覆盖层</b>：不新增容器 Children、不改行 Margin（拖拽中改布局会让命中判据
+/// 自反馈抖动），对任意容器形态（竖向堆叠 / 多列 UniformGrid / Popup 独立可视树）都成立。</para>
+///
+/// <para><b>命中判据每次移动重量</b>：横杠是覆盖层、不改布局，故每次移动重新量各行矩形都安全
+/// （不像旧的「撑 Margin 缺口」那样会与量取互相反馈抖动），落点始终贴合所见布局。</para>
 ///
 /// <para><b>不要求编辑模式</b>：与卡片级拖拽同口径（#93），长按即抓取。等待期内松手 = 普通点击照常，
 /// 等待期内移动超系统阈值 = 判为划动取消（见 <see cref="LongPressDrag"/>）。文本框上的长按不抓取
@@ -27,11 +32,8 @@ namespace SideDesk.Controls;
 /// </summary>
 internal static class RowDragSort
 {
-    /// <summary>拖拽数据格式（与既有 <c>PanelItemId</c> / <c>QuickGroupId</c> / 文件拖入等格式互不相干）。</summary>
+    /// <summary>拖拽数据格式（供文件区等既有处理器识别「这是行拖拽而非文件拖入」；本基元自身走鼠标捕获，不用 OLE）。</summary>
     public const string Format = "SideDesk/RowSort";
-
-    /// <summary>落点缺口厚度（px）：撑开目标行的前缘或后缘外边距，让「插到哪」看得见。</summary>
-    internal const double GapPx = 6;
 
     /// <summary>被拖行的淡化不透明度（与卡片级拖拽、快捷项拖拽同一观感值）。</summary>
     private const double DragOpacity = 0.65;
@@ -43,7 +45,7 @@ internal static class RowDragSort
     /// <summary>一次落点：载荷 + 目标插入位（<b>目标容器</b>的行索引空间，0..行数；行数 = 插到末尾）。</summary>
     public sealed record Drop(Payload Payload, int InsertIndex);
 
-    /// <summary>一行：<see cref="Element"/> 是可视元素（量矩形、撑缺口用），<see cref="Data"/> 是它对应的载荷数据。
+    /// <summary>一行：<see cref="Element"/> 是可视元素（量矩形用），<see cref="Data"/> 是它对应的载荷数据。
     /// 两者一次投影出来，杜绝「行序」与「数据序」各算一遍而对不上的可能。</summary>
     public sealed record Row(UIElement Element, object Data);
 
@@ -65,14 +67,15 @@ internal static class RowDragSort
 
         /// <summary>附加资格判定（返回 false = 本次按压不抓取）。</summary>
         public Func<bool>? Enabled { get; init; }
+
+        /// <summary>按压源资格判定：收到 <c>LongPressDrag.PressInfo.OriginalSource</c>，返回 false = 不抓取。
+        /// 供「容器里的行本身还带各自的交互/内层拖拽」时用（如分组内子卡片只在<b>标题栏手柄</b>上抓取，
+        /// 避免与子卡片自己的行拖拽抢同一次长按）。</summary>
+        public Func<object?, bool>? GrabSource { get; init; }
     }
 
     private static readonly DependencyProperty StateProperty = DependencyProperty.RegisterAttached(
         "RowDragSortState", typeof(State), typeof(RowDragSort), new PropertyMetadata(null));
-
-    /// <summary>当前处于「撑开缺口」态的容器：拖拽结束（松手/Esc/拖出窗口）时统一收回 ——
-    /// 跨容器拖拽时目标容器不会走自己的 Drop，只靠各自清理会留下撑开的行。</summary>
-    private static readonly List<State> Gapped = new();
 
     /// <summary>
     /// 给一个行容器挂上长按拖拽调序（幂等：重复挂载只换参数，不重复订阅事件）。
@@ -82,10 +85,7 @@ internal static class RowDragSort
         if (container.GetValue(StateProperty) is State existing) { existing.Opts = options; return; }
         var st = new State(container, options);
         container.SetValue(StateProperty, st);
-        container.AllowDrop = true;
         LongPressDrag.Attach(container, info => StartDrag(st, info), info => CanGrab(st, info));
-        container.DragOver += (_, e) => OnDragOver(st, e);
-        container.Drop += (_, e) => OnDrop(st, e);
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ internal static class RowDragSort
 
     /// <summary>
     /// 就地移动一行：<paramref name="insertBefore"/> 是<b>移动前</b>列表里的落点索引（0..Count，Count = 移到末尾）。
-    /// 落在自己原位（<c>from</c> 或 <c>from+1</c>）时不动 —— 与 <see cref="OnDrop"/> 的无变化短路同一口径。
+    /// 落在自己原位（<c>from</c> 或 <c>from+1</c>）时不动 —— 与 <see cref="StartDrag"/> 的无变化短路同一口径。
     /// </summary>
     public static void Move<T>(IList<T> list, int from, int insertBefore)
     {
@@ -130,14 +130,21 @@ internal static class RowDragSort
 
     private static bool CanGrab(State st, LongPressDrag.PressInfo info)
     {
+        st.Cancel?.Invoke();   // 上一次拖拽若因意外没收到松手而卡住捕获，这里在下一次按下时强制收尾
         if (st.Opts.Enabled?.Invoke() == false) return false;
+        if (st.Opts.GrabSource?.Invoke(info.OriginalSource) == false) return false;
         // 文本框内长按 = 选字/定位光标，不抓取（TextBox 亦派生自 TextBoxBase）
         if (info.OriginalSource is TextBoxBase) return false;
         var rows = st.Opts.Rows();
-        if (rows.Count < 2) return false;                                   // 只有一项：无从调序
+        if (rows.Count < 2) return false;                                  // 只有一项：无从调序
         return RowIndexAt(rows, st.Container, info.Position) >= 0;          // 按在行间空白/非行元素上不抓取
     }
 
+    /// <summary>
+    /// 长按到点后抓起一行，进入<b>鼠标捕获</b>拖拽：此后所有鼠标移动/松手都直达容器（见类注释）。
+    /// 拖动时按落点画横杠，松手按横杠位置提交（原位落下则短路不提交）。
+    /// 同族（<see cref="Options.Family"/> 非空）时，指针移到<b>其他</b>合法容器上会把落点切到那里（跨组移动）。
+    /// </summary>
     private static void StartDrag(State st, LongPressDrag.PressInfo info)
     {
         if (!CanGrab(st, info)) return;
@@ -147,50 +154,136 @@ internal static class RowDragSort
         st.Snapshot(rows);
         var grabbed = rows[from].Element as FrameworkElement;
         if (grabbed != null) grabbed.Opacity = DragOpacity;
-        try
-        {
-            var payload = new Payload(st.Opts.Family, rows[from].Data, st.Container, from);
-            DragDrop.DoDragDrop(st.Container, new DataObject(Format, payload), DragDropEffects.Move);
-        }
-        finally
-        {
-            if (grabbed != null) grabbed.Opacity = 1;
-            ClearAllGaps();
-            st.InsertIndex = -1;
-        }
-    }
 
-    private static void OnDragOver(State st, DragEventArgs e)
-    {
-        if (e.Data.GetData(Format) is not Payload p || !Accepts(st, p)) return;   // 非本族行拖拽：放行给文件拖入等既有处理器
-        e.Effects = DragDropEffects.Move;
-        e.Handled = true;
-        var rows = st.Opts.Rows();
-        st.EnsureSnapshot(rows);
-        ApplyGap(st, rows, InsertIndexAt(st.Rects, e.GetPosition(st.Container), st.Opts.VerticalFlow()));
-    }
-
-    private static void OnDrop(State st, DragEventArgs e)
-    {
-        if (e.Data.GetData(Format) is not Payload p || !Accepts(st, p)) return;
-        e.Handled = true;
-        e.Effects = DragDropEffects.Move;
-        var rows = st.Opts.Rows();
-        st.EnsureSnapshot(rows);
-        var idx = st.InsertIndex >= 0
-            ? st.InsertIndex
-            : InsertIndexAt(st.Rects, e.GetPosition(st.Container), st.Opts.VerticalFlow());
-        ClearGap(st);
+        var payload = new Payload(st.Opts.Family, rows[from].Data, st.Container, from);
+        var win = Window.GetWindow(st.Container);
         st.InsertIndex = -1;
-        // 原地落下（插到自己前/后）＝顺序未变：不提交，省掉一次全卡重绘与云推送
-        if (ReferenceEquals(p.Source, st.Container) && (idx == p.From || idx == p.From + 1)) return;
-        var commit = st.Opts.Commit;
-        var drop = new Drop(p, idx);
-        // 延后到 DoDragDrop 卸载之后再改数据 + 整卡重绘：行拖拽的落点容器就是拖拽源本身
-        // （DoDragDrop(st.Container, …)）。此刻若同步提交，RenderPanels 会在 OLE 拖拽循环内重建
-        // 并销毁 st.Container，OLE 的光标清理随之错乱——松手后鼠标停在「禁用」态不恢复。
-        UiDispatch.Post(() => commit(drop), DispatcherPriority.Background);
+
+        // 落点横杠跟随「当前落点容器」：切到别的容器时把横杠挪过去（跨组移动）
+        State active = st;
+        AdornerLayer? barLayer = null;
+        InsertionAdorner? bar = null;
+        void EnsureBar(State target)
+        {
+            if (bar != null && ReferenceEquals(bar.AdornedElement, target.Container)) return;
+            if (bar != null && barLayer != null) barLayer.Remove(bar);
+            barLayer = AdornerLayer.GetAdornerLayer(target.Container);
+            bar = new InsertionAdorner(target.Container);
+            barLayer?.Add(bar);
+        }
+        EnsureBar(st);
+
+        var dragging = true;
+        bool weCaptured = false;       // 本次是否由容器自己抓取了鼠标（松手时由容器释放）
+        bool borrowedCapture = false;  // 本次是否借用子元素（Button）已有的捕获（松手时释放该捕获）
+
+        // 三个处理器先声明后赋值：Cleanup 要退订它们，而 onUp/onLost 又要调 Cleanup（本地函数可前向引用，
+        // 但局部变量不可，故先占位声明）。Cleanup 只在赋值后被调用，null! 占位安全。
+        MouseEventHandler onMove = null!;
+        MouseButtonEventHandler onUp = null!;
+        MouseEventHandler onLost = null!;
+
+        void Cleanup()
+        {
+            if (!dragging) return;
+            dragging = false;
+            st.Cancel = null;
+            st.Container.PreviewMouseMove -= onMove;
+            st.Container.RemoveHandler(UIElement.PreviewMouseLeftButtonUpEvent, onUp);
+            st.Container.RemoveHandler(UIElement.PreviewMouseUpEvent, onUp);
+            win?.RemoveHandler(UIElement.PreviewMouseUpEvent, onUp);
+            st.Container.LostMouseCapture -= onLost;
+            if (weCaptured && st.Container.IsMouseCaptured) st.Container.ReleaseMouseCapture();
+            else if (borrowedCapture && Mouse.Captured != null) Mouse.Capture(null);   // 归还借来的子元素捕获
+            if (grabbed != null) grabbed.Opacity = 1;
+            if (bar != null && barLayer != null) barLayer.Remove(bar);
+            st.InsertIndex = -1;
+            active.InsertIndex = -1;
+        }
+
+        /// <summary>本次移动的落点：指针下的合法容器（无则回落到源容器）+ 该容器坐标系里的插入位。
+        /// 横杠是 Adorner 覆盖层、不改布局，故每次移动重新量矩形都安全（不会像 Margin 缺口那样自反馈抖动）。</summary>
+        (State Target, int Index) Locate(MouseEventArgs e)
+        {
+            var target = win != null ? TargetAt(win, e.GetPosition(win), payload) : null;
+            if (target == null) target = st;
+            target.Snapshot(target.Opts.Rows());
+            var idx = InsertIndexAt(target.Rects, e.GetPosition(target.Container), target.Opts.VerticalFlow());
+            return (target, idx);
+        }
+
+        onMove = (_, e) =>
+        {
+            if (!dragging) return;
+            var (target, idx) = Locate(e);
+            if (!ReferenceEquals(target, active)) { active.InsertIndex = -1; active = target; EnsureBar(target); }
+            if (idx != active.InsertIndex)
+            {
+                active.InsertIndex = idx;
+                var (a, b) = BarLine(active, idx, active.Opts.VerticalFlow());
+                bar?.Show(a, b);
+            }
+            e.Handled = true;
+        };
+
+        onUp = (_, e) =>
+        {
+            if (!dragging) return;
+            var (target, idx) = Locate(e);
+            Cleanup();
+            e.Handled = true;
+            // 原地落下（插到自己前/后）＝顺序未变：不提交，省掉一次全卡重绘与云推送
+            var unchanged = ReferenceEquals(payload.Source, target.Container) && (idx == payload.From || idx == payload.From + 1);
+            if (!unchanged) target.Opts.Commit(new Drop(payload, idx));
+        };
+
+        // 捕获被外力夺走（如弹窗抢焦点）＝拖拽中断，不提交
+        onLost = (_, _) => Cleanup();
+
+        st.Container.PreviewMouseMove += onMove;
+        // 松手信号多路兜底、且都用 handledEventsToo:true——即便上游把它标了 Handled 也照收，
+        // 杜绝「捕获已抓到容器、却收不到松手」导致的卡死。窗口级 PreviewMouseUp 位于每条隧道路径上，
+        // 是最可靠的一路；容器级两路作补充。onUp 靠 dragging 幂等，先到者清理、后到者空转。
+        st.Container.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, onUp, true);
+        st.Container.AddHandler(UIElement.PreviewMouseUpEvent, onUp, true);
+        win?.AddHandler(UIElement.PreviewMouseUpEvent, onUp, true);
+        st.Container.LostMouseCapture += onLost;
+        st.Cancel = Cleanup;   // 万一所有松手路都没兜住，下一次按下时强制收尾（见 CanGrab）
+        // 快捷项行整块是 Button：按下即抢走鼠标捕获。别去夺它的捕获——
+        // · Mouse.Capture(容器) 直接转交会失败（IsMouseCaptured=False）；
+        // · 先 Mouse.Capture(null) 再 CaptureMouse() 虽能抓到容器，但中途易主会让鼠标设备不再向容器
+        //   投递 move/up：横杠不出、松手收不到、捕获卡死（#845 的真因，日志实证「后=True 却无 onMove/onUp」）。
+        // 正解：子元素已持捕获时**不夺**——容器是该子元素的祖先，捕获元素的 move/up 沿路由必经容器，
+        // 容器照样收得到；松手时在 Cleanup 里把这份借来的捕获释放掉。仅当无人持捕获时才由容器自己抓。
+        var hadCapture = Mouse.Captured;
+        if (hadCapture == null)
+        {
+            st.Container.CaptureMouse();
+            weCaptured = st.Container.IsMouseCaptured;
+        }
+        else if (!ReferenceEquals(hadCapture, st.Container))
+        {
+            borrowedCapture = true;
+        }
     }
+
+    /// <summary>指针下最近一个「能接收本次载荷」的行容器（沿树上溯）；找不到返回 null。</summary>
+    private static State? TargetAt(Window win, Point winPos, Payload payload)
+    {
+        for (var d = win.InputHitTest(winPos) as DependencyObject; d != null; d = ParentOf(d))
+            if (d is FrameworkElement fe && fe.GetValue(StateProperty) is State s && Accepts(s, payload))
+                return s;
+        return null;
+    }
+
+    /// <summary>
+    /// 上溯父级：命中测试可能落在 <see cref="System.Windows.Documents.Run"/> 等<b>内容元素</b>（非 Visual），
+    /// 对它调 <see cref="VisualTreeHelper.GetParent"/> 会抛「不是 Visual 或 Visual3D」——这类走逻辑树上溯。
+    /// </summary>
+    private static DependencyObject? ParentOf(DependencyObject d) =>
+        d is Visual or System.Windows.Media.Media3D.Visual3D
+            ? VisualTreeHelper.GetParent(d)
+            : LogicalTreeHelper.GetParent(d);
 
     private static bool Accepts(State st, Payload p) =>
         ReferenceEquals(p.Source, st.Container)
@@ -208,44 +301,32 @@ internal static class RowDragSort
         return -1;
     }
 
-    // ===== 落点指示：撑开目标行的前缘/后缘外边距 =====
+    // ===== 落点横杠：算出插入位对应的线段（容器坐标系，交给 InsertionAdorner 画） =====
 
-    private static void ApplyGap(State st, IReadOnlyList<Row> rows, int idx)
+    /// <summary>
+    /// 落点横杠的两端点（容器坐标系）。竖向流画一条横线在目标行的前/后缘；横向流画一条竖线在目标格左/右缘。
+    /// idx==0 贴首行前缘，idx==Count 贴末行后缘，其余取相邻两行边界的中点。
+    /// </summary>
+    private static (Point, Point) BarLine(State st, int idx, bool vertical)
     {
-        if (idx == st.InsertIndex) return;      // 缺口没换位置：不动（也避免反复触发布局）
-        ClearGap(st);
-        st.InsertIndex = idx;
-        var row = GapRow(rows, idx, out var leading);
-        if (row == null) return;
-        st.GapRow = row;
-        st.GapOriginal = row.Margin;
-        var m = row.Margin;
-        if (st.Opts.VerticalFlow()) { if (leading) m.Top += GapPx; else m.Bottom += GapPx; }
-        else { if (leading) m.Left += GapPx; else m.Right += GapPx; }
-        row.Margin = m;
-        Gapped.Add(st);
-    }
-
-    /// <summary>缺口挂在哪一行：插到第 idx 行之前 = 撑开它的前缘；插到末尾 = 撑开最后一行的后缘。</summary>
-    private static FrameworkElement? GapRow(IReadOnlyList<Row> rows, int idx, out bool leading)
-    {
-        leading = idx < rows.Count;
-        if (rows.Count == 0) return null;
-        return (leading ? rows[idx] : rows[^1]).Element as FrameworkElement;
-    }
-
-    private static void ClearGap(State st)
-    {
-        if (st.GapRow == null) return;
-        st.GapRow.Margin = st.GapOriginal;
-        st.GapRow = null;
-        Gapped.Remove(st);
-    }
-
-    private static void ClearAllGaps()
-    {
-        for (var i = Gapped.Count - 1; i >= 0; i--) ClearGap(Gapped[i]);
-        Gapped.Clear();
+        var rects = st.Rects;
+        var w = st.Container.ActualWidth;
+        var h = st.Container.ActualHeight;
+        if (rects.Count == 0) return vertical ? (new Point(0, 0), new Point(w, 0)) : (new Point(0, 0), new Point(0, h));
+        if (vertical)
+        {
+            var y = idx <= 0 ? rects[0].Top
+                  : idx >= rects.Count ? rects[^1].Bottom
+                  : (rects[idx - 1].Bottom + rects[idx].Top) / 2;
+            return (new Point(0, y), new Point(w, y));
+        }
+        else
+        {
+            var x = idx <= 0 ? rects[0].Left
+                  : idx >= rects.Count ? rects[^1].Right
+                  : (rects[idx - 1].Right + rects[idx].Left) / 2;
+            return (new Point(x, 0), new Point(x, h));
+        }
     }
 
     /// <summary>一个容器的挂载态（经附加属性挂在容器上，随元素一起被回收）。</summary>
@@ -255,8 +336,9 @@ internal static class RowDragSort
         public Options Opts { get; set; } = opts;
         public List<Rect> Rects { get; } = new();
         public int InsertIndex { get; set; } = -1;
-        public FrameworkElement? GapRow { get; set; }
-        public Thickness GapOriginal { get; set; }
+
+        /// <summary>进行中拖拽的强制收尾器（无进行中拖拽时为 null）。下一次按下时兜底调用，防捕获卡死。</summary>
+        public Action? Cancel { get; set; }
 
         /// <summary>量取各行在容器坐标系里的矩形（与 <see cref="Options.Rows"/> 同序）。</summary>
         public void Snapshot(IReadOnlyList<Row> rows)
@@ -269,11 +351,33 @@ internal static class RowDragSort
                 Rects.Add(new Rect(top, new Size(fe.ActualWidth, fe.ActualHeight)));
             }
         }
+    }
 
-        /// <summary>行数没变就沿用快照（见类注释：反复量取会与缺口互相反馈）。</summary>
-        public void EnsureSnapshot(IReadOnlyList<Row> rows)
+    /// <summary>
+    /// 落点横杠覆盖层：画在被拖容器上，纯视觉、不参与命中测试与布局。
+    /// 观感对齐既有拖拽指示条（<c>QuickGroupPanelBuilder.CreateDragIndicator</c> 的 DodgerBlue 3px）。
+    /// </summary>
+    private sealed class InsertionAdorner : Adorner
+    {
+        private static readonly Pen BarPen = MakePen();
+        private Point _a, _b;
+        private bool _visible;
+
+        public InsertionAdorner(UIElement adorned) : base(adorned) => IsHitTestVisible = false;
+
+        private static Pen MakePen()
         {
-            if (Rects.Count != rows.Count) Snapshot(rows);
+            var p = new Pen(Brushes.DodgerBlue, 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            p.Freeze();
+            return p;
+        }
+
+        public void Show(Point a, Point b) { _a = a; _b = b; _visible = true; InvalidateVisual(); }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            if (!_visible) return;
+            dc.DrawLine(BarPen, _a, _b);
         }
     }
 }

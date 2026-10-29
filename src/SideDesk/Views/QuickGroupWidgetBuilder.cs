@@ -70,6 +70,36 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
 
     // ---- 模块 Widget 构建 ----
 
+    /// <summary>
+    /// 快捷组内嵌模块（便签/记事/计时/倒计时精简列表）的长按拖拽调序（#845）：走容器级共用基元
+    /// <see cref="Controls.RowDragSort"/>。<b>行元素显式配对</b>——内嵌容器首个孩子常是「添加」按钮，
+    /// 且计时器行嵌在 <c>boardView</c> 内，故不能按 Children 位置配对（<c>CardRowSort.Project</c> 的假设不成立）。
+    /// 落点提交后就地重排承载列表 + 落盘 + 整组重绘（与各模块「添加/删除」同一口径）。
+    /// </summary>
+    private void AttachEmbeddedSort<T>(StackPanel container, List<T> items, List<UIElement> rowEls)
+    {
+        if (items.Count < 2) return;
+        Controls.RowDragSort.Attach(container, new Controls.RowDragSort.Options
+        {
+            Rows = () =>
+            {
+                var rows = new List<Controls.RowDragSort.Row>(Math.Min(rowEls.Count, items.Count));
+                for (var i = 0; i < rowEls.Count && i < items.Count; i++)
+                    rows.Add(new Controls.RowDragSort.Row(rowEls[i], items[i]!));
+                return rows;
+            },
+            Commit = drop =>
+            {
+                if (drop.Payload.Data is not T moved) return;
+                var from = items.IndexOf(moved);
+                if (from < 0) return;
+                Controls.RowDragSort.Move(items, from, drop.InsertIndex);
+                Composition.AppContainer.Resolve<QuickGroupService>().Save();
+                host.LoadGroups();
+            }
+        });
+    }
+
     /// <summary>构建卡片 widget（便签、计时器等）；面板类型不受支持时返回 null</summary>
     internal FrameworkElement? BuildModuleWidget(PanelItem panel, string groupId) => panel.Type switch
     {
@@ -131,8 +161,14 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         };
         container.Children.Add(addBtn);
 
+        var rowEls = new List<UIElement>(panel.StickyNotes.Count);
         foreach (var note in panel.StickyNotes)
-            container.Children.Add(BuildStickyNoteItem(note, panel));
+        {
+            var el = BuildStickyNoteItem(note, panel);
+            container.Children.Add(el);
+            rowEls.Add(el);
+        }
+        AttachEmbeddedSort(container, panel.StickyNotes, rowEls);
 
         return WrapWithThemeBackground(container);
     }
@@ -198,8 +234,14 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         };
         container.Children.Add(addBtn);
 
+        var rowEls = new List<UIElement>(panel.DeskNotes.Count);
         foreach (var note in panel.DeskNotes)
-            container.Children.Add(BuildDeskNoteItem(note, panel));
+        {
+            var el = BuildDeskNoteItem(note, panel);
+            container.Children.Add(el);
+            rowEls.Add(el);
+        }
+        AttachEmbeddedSort(container, panel.DeskNotes, rowEls);
 
         return WrapWithThemeBackground(container);
     }
@@ -272,9 +314,14 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
         {
             var boardView = UI.Yaml.Nodes.TimerBoardNode.Create(panel.TimerItems, host.IsEditMode);
             var board = (UI.Yaml.Nodes.TimerBoardNode)((FrameworkElement)boardView).Tag;
+            var rowEls = new List<UIElement>(board.Rows.Count);
             for (var i = 0; i < board.Rows.Count && i < panel.TimerItems.Count; i++)
+            {
                 WireQuickTimerRow(panel, board.Rows[i]);
+                rowEls.Add(board.Rows[i].Card);   // 计时器行嵌在 boardView 内，按 Rows 顺序显式配对
+            }
             container.Children.Add(boardView);
+            AttachEmbeddedSort(container, panel.TimerItems, rowEls);
         }
 
         return WrapWithThemeBackground(container);
@@ -335,6 +382,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
             container.Children.Add(emptyText);
         }
 
+        var rowEls = new List<UIElement>(panel.CountdownItems.Count);
         foreach (var cd in panel.CountdownItems)
         {
             var remaining = cd.GetRemaining();
@@ -349,7 +397,9 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
             };
             UiTokens.SetBrush(line, TextBlock.ForegroundProperty, "text.main");
             container.Children.Add(line);
+            rowEls.Add(line);
         }
+        AttachEmbeddedSort(container, panel.CountdownItems, rowEls);
 
         return WrapWithThemeBackground(container);
     }
