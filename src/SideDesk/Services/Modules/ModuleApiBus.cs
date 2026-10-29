@@ -199,6 +199,13 @@ public sealed class ModuleApiBus
     private const int ResponseCapBytes = 2 * 1024 * 1024;   // 2 MiB
     private const int RequestCapBytes = 64 * 1024;          // 64 KiB
 
+    // 请求头白名单（ADR-0023 §3，#850）：鉴权与内容协商三类，够接 OpenAI 兼容接口。
+    // 按白名单收口而非黑名单——注入面靠"允许什么"定义，不靠"禁止什么"。
+    private static readonly string[] HeaderAllowList = { "authorization", "content-type", "accept" };
+    private const int HeaderCapCount = 8;
+    private const int HeaderValueCapBytes = 4 * 1024;       // 单值 4 KiB
+    private const int HeaderNameCapChars = 64;
+
     /// <summary>共享客户端（禁自动重定向——3xx 原样返回，跳转由模块再发一次、经同一黑名单，ADR-0023 §3）。</summary>
     private static readonly System.Net.Http.HttpClient SharedHttp = CreateHttpClient(null);
 
@@ -241,12 +248,18 @@ public sealed class ModuleApiBus
         if (body != null && System.Text.Encoding.UTF8.GetByteCount(body) > RequestCapBytes)
             return BusResult.Fail(2006, $"http.request_too_large: 请求体超 {RequestCapBytes} 字节");
 
+        var headerError = ReadHeaders(args, out var headers);
+        if (headerError != null)
+        {
+            // 只记头名/原因，永不记值（Authorization 的值不能进日志）
+            SideDesk.Framework.RuntimeLog.Info("Modules", $"[api-bus] http {moduleId} {method} {uri.Host} → 拒（{headerError}）");
+            return BusResult.Fail(2003, $"http.denied: {headerError}");
+        }
+
         try
         {
             var client = HttpHandlerOverride != null ? CreateHttpClient(HttpHandlerOverride()) : SharedHttp;
-            using var req = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(method), uri);
-            if (body != null)
-                req.Content = new System.Net.Http.StringContent(body, System.Text.Encoding.UTF8, "text/plain");
+            using var req = BuildRequest(method, uri, body, headers);
 
             using var resp = await client.SendAsync(req, System.Net.Http.HttpCompletionOption.ResponseHeadersRead)
                 .ConfigureAwait(false);
@@ -256,7 +269,7 @@ public sealed class ModuleApiBus
                 bytes = await ReadCappedAsync(stream, ResponseCapBytes).ConfigureAwait(false);
 
             SideDesk.Framework.RuntimeLog.Info("Modules",
-                $"[api-bus] http {moduleId} {method} {uri} → {(int)resp.StatusCode} {bytes.Length}B");
+                $"[api-bus] http {moduleId} {method} {uri} → {(int)resp.StatusCode} {bytes.Length}B{HeaderNamesForAudit(headers)}");
             // 线上形状按契约小写（ADR-0023 §6 / ADR-0020 教训）
             return BusResult.Success(new { status = (int)resp.StatusCode, contentType, body = System.Text.Encoding.UTF8.GetString(bytes) });
         }
@@ -273,6 +286,78 @@ public sealed class ModuleApiBus
             SideDesk.Framework.RuntimeLog.Info("Modules", $"[api-bus] http {moduleId} {method} {uri} → 传输错误 {ex.Message}");
             return BusResult.Fail(2008, $"http.error: {ex.Message}");
         }
+    }
+
+    /// <summary>组装请求：body 走既有内容类型，白名单头按"内容头 / 请求头"分别挂上（#850）。</summary>
+    private static System.Net.Http.HttpRequestMessage BuildRequest(string method, Uri uri, string? body,
+        List<(string Name, string Value)> headers)
+    {
+        var req = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(method), uri);
+        if (body != null)
+            req.Content = new System.Net.Http.StringContent(body, System.Text.Encoding.UTF8, "text/plain");
+        foreach (var (name, value) in headers)
+        {
+            if (name == "content-type")
+            {
+                // 内容头只能在有 body 时覆盖（无 body 强塞会造出空体请求）
+                if (req.Content != null)
+                    req.Content.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(value);
+                continue;
+            }
+            // 请求头走 TryAddWithoutValidation：值的合法字符集已在上游按 CR/LF 与长度校验过
+            req.Headers.TryAddWithoutValidation(name, value);
+        }
+        return req;
+    }
+
+    /// <summary>
+    /// 解析可选的 <c>headers</c> 参数（ADR-0023 §3，#850）：string→string 对象，逐头白名单 +
+    /// 数量/长度上限 + 拒 CR/LF（头注入面）。返回 null 表示通过，否则是拒绝原因（调用方转 2003）。
+    /// </summary>
+    private static string? ReadHeaders(JsonElement args, out List<(string Name, string Value)> headers)
+    {
+        headers = new List<(string, string)>();
+        if (!args.TryGetProperty("headers", out var hEl) || hEl.ValueKind == JsonValueKind.Null)
+            return null;
+        if (hEl.ValueKind != JsonValueKind.Object)
+            return "headers 必须是对象";
+
+        var count = 0;
+        foreach (var p in hEl.EnumerateObject())
+        {
+            if (++count > HeaderCapCount)
+                return $"headers 超过 {HeaderCapCount} 个";
+
+            var name = p.Name;
+            if (name.Length == 0 || name.Length > HeaderNameCapChars)
+                return $"header 名长度非法（1..{HeaderNameCapChars}）: {name}";
+            if (p.Value.ValueKind != JsonValueKind.String)
+                return $"header 值必须是字符串: {name}";
+
+            var value = p.Value.GetString() ?? "";
+            if (System.Text.Encoding.UTF8.GetByteCount(value) > HeaderValueCapBytes)
+                return $"header 值超 {HeaderValueCapBytes} 字节: {name}";
+            if (value.Contains('\r') || value.Contains('\n'))
+                return $"header 值含 CR/LF: {name}";
+
+            var lower = name.ToLowerInvariant();
+            if (System.Array.IndexOf(HeaderAllowList, lower) < 0)
+                return $"header_not_allowed: {name}";
+            if (lower == "content-type" && !System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(value, out _))
+                return "content-type 值非法（无法解析为媒体类型）";   // 不回显值：拒绝原因会进日志
+
+            headers.Add((lower, value));
+        }
+        return null;
+    }
+
+    /// <summary>审计用的头名清单——**只记名、不记值**（Authorization 的值不得入日志，ADR-0023 §5）。</summary>
+    private static string HeaderNamesForAudit(List<(string Name, string Value)> headers)
+    {
+        if (headers.Count == 0) return "";
+        var names = new string[headers.Count];
+        for (var i = 0; i < headers.Count; i++) names[i] = headers[i].Name;
+        return $" hdr=[{string.Join(",", names)}]";
     }
 
     /// <summary>读流并封顶：超过 cap 抛特定标记（调用方转 2005）。</summary>
