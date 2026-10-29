@@ -128,12 +128,11 @@ internal sealed class QuickGroupPanelBuilder(IQuickGroupWidgetHost host, QuickGr
         DockPanel.SetDock(toggleBtn, Dock.Right);
         titleBar.Children.Add(toggleBtn);
 
-        // 分组名
+        // 分组名（#853：字重/字号对齐 ModuleControl 卡片标题——Normal 字重、随「卡片内字体大小」缩放）
         var titleText = new Emoji.Wpf.TextBlock
         {
             Text = $"{group.Name} ({group.Items.Count})",
-            FontSize = UiTokens.Font("body", 12),
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            FontSize = UiTokens.CardTitleFont(), VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(3, 0, 0, 0), Cursor = Cursors.Hand
         };
         UiTokens.SetBrush(titleText, TextBlock.ForegroundProperty, "text.main");
