@@ -30,6 +30,9 @@ internal sealed class LiveShotConfirmDialog : ThemedWindow
     public LiveShotConfirmDialog(string windowTitle, string? exePath, List<LiveShotRegion> regions)
     {
         _regions = regions;
+        // 预填窗口名作默认标题（仅构造时一次：删除区域走 RebuildList 重建，不会复活用户已清空的标题）
+        foreach (var r in _regions)
+            if (string.IsNullOrEmpty(r.Label)) r.Label = r.WindowTitle;
         Title = Framework.Lang.T("liveShot.confirmTitle");
         Width = 440;
         Height = 520;

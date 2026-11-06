@@ -114,9 +114,6 @@ internal static class LiveScreenshotCardBuilder
         }
     }
 
-    /// <summary>相对矩形信息文本（纯数字，非用户可见文案，不进 i18n）。</summary>
-    private static string RegionInfo(LiveShotRegion r) => $"{r.X}, {r.Y}　{r.Width}×{r.Height}";
-
     private static (UIElement Visual, RowRef Ref) BuildRow(LiveShotRegion region, PanelItem item, PanelCardContext ctx)
     {
         bool asIcon = region.AsIcon;
@@ -134,7 +131,13 @@ internal static class LiveScreenshotCardBuilder
         UiTokens.SetBrush(border, Border.BorderBrushProperty, "border");
 
         var image = new Image { Stretch = Stretch.Uniform };
-        var title = new TextBlock { Text = baseText, TextTrimming = TextTrimming.CharacterEllipsis };
+        var title = new TextBlock
+        {
+            Text = baseText,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            // 未输入标题则不占位（用户要求：无标题的行不显示标题）
+            Visibility = string.IsNullOrEmpty(baseText) ? Visibility.Collapsed : Visibility.Visible
+        };
         UiTokens.SetBrush(title, TextBlock.ForegroundProperty, "text.main");
         title.FontSize = UiTokens.Font("small");
         TextBlock? sub = null;
@@ -209,13 +212,8 @@ internal static class LiveScreenshotCardBuilder
         return (border, rowRef);
     }
 
-    /// <summary>卡片行主文字：用户描述标题优先，空则回退窗口标题→进程名→区域信息。</summary>
-    private static string DisplayLabel(LiveShotRegion r)
-    {
-        if (!string.IsNullOrWhiteSpace(r.Label)) return r.Label;
-        if (!string.IsNullOrWhiteSpace(r.WindowTitle)) return r.WindowTitle;
-        return string.IsNullOrWhiteSpace(r.ProcessName) ? RegionInfo(r) : r.ProcessName!;
-    }
+    /// <summary>卡片行主文字：仅用用户输入的描述标题；未输入则为空（行上不显示标题，不回退窗口名/坐标）。</summary>
+    private static string DisplayLabel(LiveShotRegion r) => r.Label?.Trim() ?? "";
 
     /// <summary>把一次抓取结果落到行上：关闭→清图+状态文案；最小化→保留最后一帧+状态文案；正常→上图+恢复标签。</summary>
     private static void ApplyCaptureState(RowRef row, bool alive, bool minimized, BitmapSource? bmp)
@@ -234,7 +232,8 @@ internal static class LiveScreenshotCardBuilder
         {
             row.Image.Source = bmp;
             row.Title.Text = row.BaseText;
-            // 正常态不显示坐标信息：副标题清空并折叠
+            // 恢复正常态：无标题则折叠标题，副标题清空并折叠（不显示坐标信息）
+            row.Title.Visibility = string.IsNullOrEmpty(row.BaseText) ? Visibility.Collapsed : Visibility.Visible;
             if (!row.AsIcon && row.Sub != null)
             {
                 row.Sub.Text = "";
@@ -243,10 +242,14 @@ internal static class LiveScreenshotCardBuilder
         }
     }
 
-    /// <summary>状态文案落点：图标模式占用主文字位（无副标题），完整模式落副标题并展开、主文字保持标签。</summary>
+    /// <summary>状态文案落点：图标模式占用主文字位（无副标题，强制展开），完整模式落副标题并展开、主文字保持标签。</summary>
     private static void SetStatusText(RowRef row, string status)
     {
-        if (row.AsIcon) row.Title.Text = status;
+        if (row.AsIcon)
+        {
+            row.Title.Text = status;
+            row.Title.Visibility = Visibility.Visible;
+        }
         else if (row.Sub != null)
         {
             row.Sub.Text = status;
