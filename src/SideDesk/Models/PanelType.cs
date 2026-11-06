@@ -34,4 +34,5 @@ public enum PanelType
     Dsh,             // 已弃用（DSH 迁至外部插件，走 Plugin 卡片）：保留占位以免挪动其后续枚值（持久化为整数），存量该型卡片不再渲染
     Notes,           // 记事（Markdown 笔记，独立于便签）
     ModuleUi,        // 第三方模块卡（#657 批 2）：渲染模块声明的 sideui/v1 布局
+    LiveScreenshot,  // 实时截屏（#860）：选定窗口的多个矩形区域，每 10 秒抓取刷新到卡片行
 }

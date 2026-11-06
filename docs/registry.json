@@ -1961,6 +1961,7 @@
     "WebSocketServer",
     "WebViewModePanel",
     "Whisper",
+    "liveshot",
     "startup",
     "ui.yaml",
     "update"
