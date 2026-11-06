@@ -384,6 +384,21 @@
         {
           "Id": "sd-panel-moduleui",
           "Type": 26
+        },
+        {
+          "Id": "sd-panel-livescreenshot",
+          "Type": 27,
+          "LiveShotItems": [
+            {
+              "Hwnd": 123456,
+              "WindowTitle": "sd-liveshot-title",
+              "ProcessName": "sd-liveshot-proc",
+              "X": 10,
+              "Y": 20,
+              "Width": 300,
+              "Height": 150
+            }
+          ]
         }
       ],
       "IsEditMode": true,

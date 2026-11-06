@@ -17,6 +17,12 @@ public partial class SelectWindowDialog : Window
     /// </summary>
     public List<(IntPtr Hwnd, string Title, string? ExePath, string? ProcessName, string? ClassName)> SelectedWindows { get; private set; } = new();
 
+    /// <summary>单选模式（#860「实时截屏」只选一个目标窗口）；默认多选，保持既有调用方行为不变。</summary>
+    public bool SingleSelect
+    {
+        set => windowListBox.SelectionMode = value ? SelectionMode.Single : SelectionMode.Extended;
+    }
+
     public SelectWindowDialog()
     {
         InitializeComponent();

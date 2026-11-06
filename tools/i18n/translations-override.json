@@ -2700,6 +2700,16 @@
     "settings.myDataOverview": "Panoramica dei dati personali raccolti da sidest. Fai clic su una scheda per i dettagli."
   },
   "zh-TW": {
+    "common.liveScreenshot": "實時截屏",
+    "nativePanel.addLiveShot": "添加截屏區域",
+    "liveShot.overlayHint": "在視窗「{0}」上拖動滑鼠框選，可框選多個區域",
+    "liveShot.regionCount": "已框選 {0} 個區域",
+    "liveShot.undo": "撤銷上一個",
+    "liveShot.confirmTitle": "確認截屏區域",
+    "liveShot.windowClosed": "視窗已關閉",
+    "liveShot.emptyHint": "點擊添加截屏區域",
+    "liveShot.previewUnavailable": "預覽暫不可用",
+    "liveShot.deleteRegion": "刪除區域",
     "addCard.catBasic": "基礎卡片",
     "addCard.catData": "數據與監控",
     "addCard.catEfficiency": "效率工具",
