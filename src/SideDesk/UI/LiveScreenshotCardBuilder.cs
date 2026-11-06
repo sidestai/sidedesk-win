@@ -175,7 +175,8 @@ internal static class LiveScreenshotCardBuilder
             imgBox.Child = image;
             stack.Children.Add(imgBox);
 
-            sub = new TextBlock { Text = RegionInfo(region), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
+            // 副标题仅在关闭/最小化时显示状态文案；正常态折叠（不显示坐标信息，省空间）
+            sub = new TextBlock { Text = "", Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
             UiTokens.SetBrush(sub, TextBlock.ForegroundProperty, "text.muted");
             sub.FontSize = UiTokens.Font("tiny");
             stack.Children.Add(sub);
@@ -233,15 +234,24 @@ internal static class LiveScreenshotCardBuilder
         {
             row.Image.Source = bmp;
             row.Title.Text = row.BaseText;
-            if (!row.AsIcon && row.Sub != null) row.Sub.Text = RegionInfo(row.Region);
+            // 正常态不显示坐标信息：副标题清空并折叠
+            if (!row.AsIcon && row.Sub != null)
+            {
+                row.Sub.Text = "";
+                row.Sub.Visibility = Visibility.Collapsed;
+            }
         }
     }
 
-    /// <summary>状态文案落点：图标模式占用主文字位（无副标题），完整模式落副标题、主文字保持标签。</summary>
+    /// <summary>状态文案落点：图标模式占用主文字位（无副标题），完整模式落副标题并展开、主文字保持标签。</summary>
     private static void SetStatusText(RowRef row, string status)
     {
         if (row.AsIcon) row.Title.Text = status;
-        else if (row.Sub != null) row.Sub.Text = status;
+        else if (row.Sub != null)
+        {
+            row.Sub.Text = status;
+            row.Sub.Visibility = Visibility.Visible;
+        }
     }
 
     /// <summary>空态：整块可点击触发添加流程（透明背景命中整个区域，手型光标）。</summary>
