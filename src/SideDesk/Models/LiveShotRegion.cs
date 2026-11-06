@@ -30,4 +30,10 @@ public class LiveShotRegion
 
     /// <summary>矩形高（物理像素）</summary>
     public int Height { get; set; }
+
+    /// <summary>用户给该区域起的描述标题（卡片展示用；空则回退窗口标题/进程名）</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>是否以「图标 + 文字」紧凑模式展示（false = 文字 + 换行 + 图片）</summary>
+    public bool AsIcon { get; set; }
 }

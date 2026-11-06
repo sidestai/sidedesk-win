@@ -2003,5 +2003,7 @@
   "删除区域": "liveShot.deleteRegion",
   "框选截屏区域": "liveShot.selectTitle",
   "无法截取该窗口，请重试": "liveShot.captureFailed",
-  "窗口已最小化，暂显示最后一帧": "liveShot.windowMinimized"
+  "窗口已最小化，暂显示最后一帧": "liveShot.windowMinimized",
+  "作为图标": "liveShot.asIcon",
+  "描述标题": "liveShot.labelHint"
 }

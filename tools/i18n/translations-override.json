@@ -2713,6 +2713,8 @@
     "liveShot.deleteRegion": "刪除區域",
     "liveShot.selectTitle": "框選截屏區域",
     "liveShot.captureFailed": "無法截取該視窗，請重試",
+    "liveShot.asIcon": "作為圖示",
+    "liveShot.labelHint": "描述標題",
     "addCard.catBasic": "基礎卡片",
     "addCard.catData": "數據與監控",
     "addCard.catEfficiency": "效率工具",

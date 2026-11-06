@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（165 条）
+## de（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -34,10 +34,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -172,7 +174,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（165 条）
+## es（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -204,10 +206,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -342,7 +346,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（165 条）
+## fr（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -374,10 +378,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -512,7 +518,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（165 条）
+## it（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -544,10 +550,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -682,7 +690,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（165 条）
+## ja（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -714,10 +722,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -852,7 +862,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（165 条）
+## ko（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -884,10 +894,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -1022,7 +1034,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（165 条）
+## pl（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1054,10 +1066,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -1192,7 +1206,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（165 条）
+## pt-BR（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1224,10 +1238,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -1362,7 +1378,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（165 条）
+## ru（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1394,10 +1410,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
@@ -1532,7 +1550,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（165 条）
+## tr（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1564,10 +1582,12 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |

@@ -122,8 +122,8 @@ internal sealed class LiveShotConfirmDialog : ThemedWindow
     {
         var border = new Border
         {
-            Padding = new Thickness(8),
-            Margin = new Thickness(0, 0, 0, 8),
+            Padding = new Thickness(6),
+            Margin = new Thickness(0, 0, 0, 6),
             CornerRadius = Services.ThemeTokens.Radius(4),
             BorderThickness = new Thickness(1)
         };
@@ -136,26 +136,55 @@ internal sealed class LiveShotConfirmDialog : ThemedWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var thumb = BuildThumbnail(r);
-        thumb.Margin = new Thickness(0, 0, 10, 0);
+        thumb.Margin = new Thickness(0, 0, 8, 0);
         Grid.SetColumn(thumb, 0);
         grid.Children.Add(thumb);
+
+        // 中列：可编辑描述标题（写回 r.Label）+ 一行「作为图标」勾选与相对矩形信息
+        var mid = new StackPanel();
+        var titleBox = new TextBox
+        {
+            Text = r.Label,
+            Style = UiTokens.Style("textBox.global"),
+            ToolTip = Framework.Lang.T("liveShot.labelHint"),
+            Margin = new Thickness(0, 0, 0, 4),
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        titleBox.TextChanged += (_, _) => r.Label = titleBox.Text;
+        mid.Children.Add(titleBox);
+
+        var optRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var iconCheck = new CheckBox
+        {
+            Content = Framework.Lang.T("liveShot.asIcon"),
+            IsChecked = r.AsIcon,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        UiTokens.SetBrush(iconCheck, Control.ForegroundProperty, "text.main");
+        iconCheck.Checked += (_, _) => r.AsIcon = true;
+        iconCheck.Unchecked += (_, _) => r.AsIcon = false;
+        optRow.Children.Add(iconCheck);
 
         // 相对矩形信息（纯数字 + 全角分隔，非用户可见文案，不进 i18n）
         var info = new TextBlock
         {
             Text = $"{r.X}, {r.Y}　{r.Width}×{r.Height}",
             VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap
+            Margin = new Thickness(8, 0, 0, 0)
         };
-        UiTokens.SetBrush(info, TextBlock.ForegroundProperty, "text.main");
-        info.FontSize = UiTokens.Font("small");
-        Grid.SetColumn(info, 1);
-        grid.Children.Add(info);
+        UiTokens.SetBrush(info, TextBlock.ForegroundProperty, "text.muted");
+        info.FontSize = UiTokens.Font("tiny");
+        optRow.Children.Add(info);
+        mid.Children.Add(optRow);
+
+        Grid.SetColumn(mid, 1);
+        grid.Children.Add(mid);
 
         var del = new Button
         {
             Content = Framework.Lang.T("common.delete"),
             Padding = new Thickness(8, 2, 8, 2),
+            Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
         var ds = UiTokens.Style("button.standard");

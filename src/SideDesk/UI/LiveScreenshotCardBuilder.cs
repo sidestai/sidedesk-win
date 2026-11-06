@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SideDesk.Controls;
 using SideDesk.Models;
@@ -34,7 +35,13 @@ internal static class LiveScreenshotCardBuilder
     {
         public required LiveShotRegion Region { get; init; }
         public required Image Image { get; init; }
-        public required TextBlock Sub { get; init; }
+        /// <summary>主文字：图标模式=右侧标签（状态时临时替换为状态文案）；完整模式=顶部标题（恒为标签）。</summary>
+        public required TextBlock Title { get; init; }
+        /// <summary>完整模式的副标题（区域信息/状态）；图标模式为 null。</summary>
+        public TextBlock? Sub { get; init; }
+        /// <summary>标签兜底文本（Label→窗口标题→进程名→区域信息），刷新恢复正常态时回填。</summary>
+        public required string BaseText { get; init; }
+        public bool AsIcon { get; init; }
     }
 
     /// <summary>构建卡片内容（不含外框；包裹由面板侧 WrapWidget 做）。</summary>
@@ -69,19 +76,7 @@ internal static class LiveScreenshotCardBuilder
                         return (Alive: alive, Minimized: minimized, Bmp: alive && !minimized ? LiveShotCapture.Capture(r) : null);
                     }).ToArray());
                 for (int i = 0; i < rows.Count; i++)
-                {
-                    // 最小化时不覆盖缩略图：最小化窗口截出来是退化的标题栏一条，
-                    // 保留最后一次好帧（与任务栏预览同为「最小化前缓存帧」的心智），仅换副标题提示
-                    if (!results[i].Alive)
-                        rows[i].Sub.Text = Framework.Lang.T("liveShot.windowClosed");
-                    else if (results[i].Minimized)
-                        rows[i].Sub.Text = Framework.Lang.T("liveShot.windowMinimized");
-                    else
-                    {
-                        rows[i].Image.Source = results[i].Bmp;
-                        rows[i].Sub.Text = RegionInfo(rows[i].Region);
-                    }
-                }
+                    ApplyCaptureState(rows[i], results[i].Alive, results[i].Minimized, results[i].Bmp);
             }
             catch (Exception ex)
             {
@@ -124,46 +119,71 @@ internal static class LiveScreenshotCardBuilder
 
     private static (UIElement Visual, RowRef Ref) BuildRow(LiveShotRegion region, PanelItem item, PanelCardContext ctx)
     {
+        bool asIcon = region.AsIcon;
+        string baseText = DisplayLabel(region);
+
+        // 收紧内边距/行距：图标模式几乎无留白，完整模式留 4px（用户要求别浪费宽度）
         var border = new Border
         {
-            Padding = new Thickness(8),
-            Margin = new Thickness(0, 0, 0, 8),
+            Padding = new Thickness(asIcon ? 2 : 4),
+            Margin = new Thickness(0, 0, 0, 4),
             CornerRadius = Services.ThemeTokens.Radius(4),
             BorderThickness = new Thickness(1)
         };
         UiTokens.SetBrush(border, Border.BackgroundProperty, "bg.panel");
         UiTokens.SetBrush(border, Border.BorderBrushProperty, "border");
 
-        var stack = new StackPanel();
-
-        var title = new TextBlock
-        {
-            Text = string.IsNullOrEmpty(region.WindowTitle) ? region.ProcessName ?? "" : region.WindowTitle,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 0, 0, 4)
-        };
+        var image = new Image { Stretch = Stretch.Uniform };
+        var title = new TextBlock { Text = baseText, TextTrimming = TextTrimming.CharacterEllipsis };
         UiTokens.SetBrush(title, TextBlock.ForegroundProperty, "text.main");
         title.FontSize = UiTokens.Font("small");
-        stack.Children.Add(title);
+        TextBlock? sub = null;
 
-        // 缩略图托底灰盒：抓不到帧（窗口关闭/受保护）时保留占位高度，避免行塌陷
-        var imgBox = new Border
+        if (asIcon)
         {
-            MinHeight = 60,
-            CornerRadius = Services.ThemeTokens.Radius(4),
-            ClipToBounds = true
-        };
-        UiTokens.SetBrush(imgBox, Border.BackgroundProperty, "bg.input");
-        var image = new Image { Stretch = Stretch.Uniform, MaxHeight = 160, HorizontalAlignment = HorizontalAlignment.Center };
-        imgBox.Child = image;
-        stack.Children.Add(imgBox);
+            // 图标模式：小图标 + 文字，单行最省空间
+            image.Width = 18;
+            image.Height = 18;
+            image.VerticalAlignment = VerticalAlignment.Center;
+            image.Margin = new Thickness(0, 0, 4, 0);
+            title.VerticalAlignment = VerticalAlignment.Center;
 
-        var sub = new TextBlock { Text = RegionInfo(region), Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
-        UiTokens.SetBrush(sub, TextBlock.ForegroundProperty, "text.muted");
-        sub.FontSize = UiTokens.Font("tiny");
-        stack.Children.Add(sub);
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(image, 0); grid.Children.Add(image);
+            Grid.SetColumn(title, 1); grid.Children.Add(title);
+            border.Child = grid;
+        }
+        else
+        {
+            // 完整模式：一行文字 + 换行 + 图片（+ 区域信息副标题）
+            title.Margin = new Thickness(0, 0, 0, 2);
+            var stack = new StackPanel();
+            stack.Children.Add(title);
 
-        border.Child = stack;
+            // 缩略图托底灰盒：抓不到帧（窗口关闭/受保护）时保留占位高度，避免行塌陷
+            var imgBox = new Border
+            {
+                MinHeight = 48,
+                CornerRadius = Services.ThemeTokens.Radius(4),
+                ClipToBounds = true
+            };
+            UiTokens.SetBrush(imgBox, Border.BackgroundProperty, "bg.input");
+            image.MaxHeight = 160;
+            image.HorizontalAlignment = HorizontalAlignment.Center;
+            imgBox.Child = image;
+            stack.Children.Add(imgBox);
+
+            sub = new TextBlock { Text = RegionInfo(region), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
+            UiTokens.SetBrush(sub, TextBlock.ForegroundProperty, "text.muted");
+            sub.FontSize = UiTokens.Font("tiny");
+            stack.Children.Add(sub);
+
+            border.Child = stack;
+        }
+
+        var rowRef = new RowRef { Region = region, Image = image, Title = title, Sub = sub, BaseText = baseText, AsIcon = asIcon };
 
         var menu = new ContextMenu();
         var refreshMi = new MenuItem { Header = Framework.Lang.T("common.refresh") };
@@ -171,20 +191,8 @@ internal static class LiveScreenshotCardBuilder
         {
             bool alive = LiveShotCapture.IsAlive(region);
             bool minimized = alive && NativeMethods.IsIconic(new IntPtr(region.Hwnd));
-            if (!alive)
-            {
-                image.Source = null;
-                sub.Text = Framework.Lang.T("liveShot.windowClosed");
-            }
-            else if (minimized)
-            {
-                sub.Text = Framework.Lang.T("liveShot.windowMinimized");
-            }
-            else
-            {
-                image.Source = LiveShotCapture.Capture(region);
-                sub.Text = RegionInfo(region);
-            }
+            var bmp = alive && !minimized ? LiveShotCapture.Capture(region) : null;
+            ApplyCaptureState(rowRef, alive, minimized, bmp);
         };
         var deleteMi = new MenuItem { Header = Framework.Lang.T("liveShot.deleteRegion") };
         deleteMi.Click += (_, _) =>
@@ -197,7 +205,43 @@ internal static class LiveScreenshotCardBuilder
         menu.Items.Add(deleteMi);
         border.ContextMenu = menu;
 
-        return (border, new RowRef { Region = region, Image = image, Sub = sub });
+        return (border, rowRef);
+    }
+
+    /// <summary>卡片行主文字：用户描述标题优先，空则回退窗口标题→进程名→区域信息。</summary>
+    private static string DisplayLabel(LiveShotRegion r)
+    {
+        if (!string.IsNullOrWhiteSpace(r.Label)) return r.Label;
+        if (!string.IsNullOrWhiteSpace(r.WindowTitle)) return r.WindowTitle;
+        return string.IsNullOrWhiteSpace(r.ProcessName) ? RegionInfo(r) : r.ProcessName!;
+    }
+
+    /// <summary>把一次抓取结果落到行上：关闭→清图+状态文案；最小化→保留最后一帧+状态文案；正常→上图+恢复标签。</summary>
+    private static void ApplyCaptureState(RowRef row, bool alive, bool minimized, BitmapSource? bmp)
+    {
+        if (!alive)
+        {
+            row.Image.Source = null;
+            SetStatusText(row, Framework.Lang.T("liveShot.windowClosed"));
+        }
+        else if (minimized)
+        {
+            // 保留最后一帧（最小化截出来是退化标题栏），仅换状态文案；看守定时器随后会还原沉底
+            SetStatusText(row, Framework.Lang.T("liveShot.windowMinimized"));
+        }
+        else
+        {
+            row.Image.Source = bmp;
+            row.Title.Text = row.BaseText;
+            if (!row.AsIcon && row.Sub != null) row.Sub.Text = RegionInfo(row.Region);
+        }
+    }
+
+    /// <summary>状态文案落点：图标模式占用主文字位（无副标题），完整模式落副标题、主文字保持标签。</summary>
+    private static void SetStatusText(RowRef row, string status)
+    {
+        if (row.AsIcon) row.Title.Text = status;
+        else if (row.Sub != null) row.Sub.Text = status;
     }
 
     /// <summary>空态：整块可点击触发添加流程（透明背景命中整个区域，手型光标）。</summary>
