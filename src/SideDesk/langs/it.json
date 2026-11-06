@@ -609,6 +609,7 @@
   "liveShot.selectTitle": "Select Capture Regions",
   "liveShot.undo": "Undo last",
   "liveShot.windowClosed": "Window closed",
+  "liveShot.windowMinimized": "Window minimized; showing last frame",
   "login.accountSwitchedRestartConfirm": "Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now?",
   "login.apiResponse": "Risposta dell'API",
   "login.loadPageFailed": "Caricamento della pagina di accesso non riuscito: {0}",

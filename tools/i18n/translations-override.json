@@ -2707,6 +2707,7 @@
     "liveShot.undo": "撤銷上一個",
     "liveShot.confirmTitle": "確認截屏區域",
     "liveShot.windowClosed": "視窗已關閉",
+    "liveShot.windowMinimized": "視窗已最小化，暫顯示最後一幀",
     "liveShot.emptyHint": "點擊添加截屏區域",
     "liveShot.previewUnavailable": "預覽暫不可用",
     "liveShot.deleteRegion": "刪除區域",

@@ -62,13 +62,25 @@ internal static class LiveScreenshotCardBuilder
             {
                 var snapshot = rows.Select(r => r.Region).ToArray();
                 var results = await System.Threading.Tasks.Task.Run(() =>
-                    snapshot.Select(r => (Alive: LiveShotCapture.IsAlive(r), Bmp: LiveShotCapture.IsAlive(r) ? LiveShotCapture.Capture(r) : null)).ToArray());
+                    snapshot.Select(r =>
+                    {
+                        bool alive = LiveShotCapture.IsAlive(r);
+                        bool minimized = alive && NativeMethods.IsIconic(new IntPtr(r.Hwnd));
+                        return (Alive: alive, Minimized: minimized, Bmp: alive && !minimized ? LiveShotCapture.Capture(r) : null);
+                    }).ToArray());
                 for (int i = 0; i < rows.Count; i++)
                 {
-                    rows[i].Image.Source = results[i].Bmp;
-                    rows[i].Sub.Text = results[i].Alive
-                        ? RegionInfo(rows[i].Region)
-                        : Framework.Lang.T("liveShot.windowClosed");
+                    // 最小化时不覆盖缩略图：最小化窗口截出来是退化的标题栏一条，
+                    // 保留最后一次好帧（与任务栏预览同为「最小化前缓存帧」的心智），仅换副标题提示
+                    if (!results[i].Alive)
+                        rows[i].Sub.Text = Framework.Lang.T("liveShot.windowClosed");
+                    else if (results[i].Minimized)
+                        rows[i].Sub.Text = Framework.Lang.T("liveShot.windowMinimized");
+                    else
+                    {
+                        rows[i].Image.Source = results[i].Bmp;
+                        rows[i].Sub.Text = RegionInfo(rows[i].Region);
+                    }
                 }
             }
             catch (Exception ex)
@@ -80,9 +92,31 @@ internal static class LiveScreenshotCardBuilder
 
         var timer = new DispatcherTimer { Interval = RefreshInterval };
         timer.Tick += (_, _) => Refresh();
-        root.Loaded += (_, _) => { timer.Start(); Refresh(); };
-        root.Unloaded += (_, _) => timer.Stop();
+        // 看守定时器：受监控窗口被最小化后，还原但立即沉到 Z 序底（不抢焦点、不移位、不改尺寸）。
+        // 使它保持非 iconic ⇒ 继续绘制 ⇒ 卡片能拿到实时帧，同时其它窗口盖在其上（贴合用户「最小化让别的到最上侧」的意图）。
+        // 350ms 高频只为尽快接住「刚最小化」的瞬间；未最小化时该 Tick 仅是若干次 IsIconic 空转检查。
+        var guard = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        guard.Tick += (_, _) => DemoteMinimized(item);
+        root.Loaded += (_, _) => { timer.Start(); guard.Start(); Refresh(); };
+        root.Unloaded += (_, _) => { timer.Stop(); guard.Stop(); };
         return root;
+    }
+
+    /// <summary>
+    /// 受监控窗口若被最小化，则还原但立即沉到 Z 序底（不抢焦点、不移位、不改尺寸）。
+    /// 目的：让它保持非 iconic（继续绘制 ⇒ 卡片拿实时帧），同时其它窗口盖在其上
+    /// （贴合用户「最小化只是想让别的窗口到最上侧」的意图，见 #860）。
+    /// </summary>
+    private static void DemoteMinimized(PanelItem item)
+    {
+        if (item.LiveShotItems == null) return;
+        foreach (var hwnd in item.LiveShotItems.Select(r => new IntPtr(r.Hwnd)).Distinct())
+        {
+            if (!NativeMethods.IsWindow(hwnd) || !NativeMethods.IsIconic(hwnd)) continue;
+            NativeMethods.ShowWindow(hwnd, NativeMethods.SW_SHOWNOACTIVATE);   // 还原但不抢焦点
+            NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_BOTTOM, 0, 0, 0, 0,
+                SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
+        }
     }
 
     /// <summary>相对矩形信息文本（纯数字，非用户可见文案，不进 i18n）。</summary>
@@ -135,9 +169,22 @@ internal static class LiveScreenshotCardBuilder
         var refreshMi = new MenuItem { Header = Framework.Lang.T("common.refresh") };
         refreshMi.Click += (_, _) =>
         {
-            var bmp = LiveShotCapture.IsAlive(region) ? LiveShotCapture.Capture(region) : null;
-            image.Source = bmp;
-            sub.Text = LiveShotCapture.IsAlive(region) ? RegionInfo(region) : Framework.Lang.T("liveShot.windowClosed");
+            bool alive = LiveShotCapture.IsAlive(region);
+            bool minimized = alive && NativeMethods.IsIconic(new IntPtr(region.Hwnd));
+            if (!alive)
+            {
+                image.Source = null;
+                sub.Text = Framework.Lang.T("liveShot.windowClosed");
+            }
+            else if (minimized)
+            {
+                sub.Text = Framework.Lang.T("liveShot.windowMinimized");
+            }
+            else
+            {
+                image.Source = LiveShotCapture.Capture(region);
+                sub.Text = RegionInfo(region);
+            }
         };
         var deleteMi = new MenuItem { Header = Framework.Lang.T("liveShot.deleteRegion") };
         deleteMi.Click += (_, _) =>

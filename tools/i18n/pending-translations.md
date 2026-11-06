@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（164 条）
+## de（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -44,6 +44,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -171,7 +172,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（164 条）
+## es（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -213,6 +214,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -340,7 +342,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（164 条）
+## fr（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -382,6 +384,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -509,7 +512,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（164 条）
+## it（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -551,6 +554,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -678,7 +682,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（164 条）
+## ja（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -720,6 +724,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -847,7 +852,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（164 条）
+## ko（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -889,6 +894,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1016,7 +1022,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（164 条）
+## pl（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1058,6 +1064,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1185,7 +1192,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（164 条）
+## pt-BR（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1227,6 +1234,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1354,7 +1362,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（164 条）
+## ru（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1396,6 +1404,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1523,7 +1532,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（164 条）
+## tr（165 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1565,6 +1574,7 @@
 | `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |

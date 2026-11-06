@@ -2002,5 +2002,6 @@
   "预览暂不可用": "liveShot.previewUnavailable",
   "删除区域": "liveShot.deleteRegion",
   "框选截屏区域": "liveShot.selectTitle",
-  "无法截取该窗口，请重试": "liveShot.captureFailed"
+  "无法截取该窗口，请重试": "liveShot.captureFailed",
+  "窗口已最小化，暂显示最后一帧": "liveShot.windowMinimized"
 }

@@ -19,4 +19,10 @@ internal static partial class NativeMethods
 
     /// <summary>PrintWindow 标志：走 DWM 完整内容渲染（非客户区 + DirectX 内容，Win8.1+）。</summary>
     internal const uint PW_RENDERFULLCONTENT = 0x00000002;
+
+    /// <summary>SetWindowPos 的 hwndInsertAfter：Z 序最底（沉底但不隐藏，窗口仍继续绘制）。</summary>
+    internal static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
+
+    /// <summary>ShowWindow：按最近尺寸/位置显示但**不抢焦点**（最小化窗口用它还原不会打断用户）。</summary>
+    internal const int SW_SHOWNOACTIVATE = 4;
 }

@@ -609,6 +609,7 @@
   "liveShot.selectTitle": "框選截屏區域",
   "liveShot.undo": "撤銷上一個",
   "liveShot.windowClosed": "視窗已關閉",
+  "liveShot.windowMinimized": "視窗已最小化，暫顯示最後一幀",
   "login.accountSwitchedRestartConfirm": "Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now?",
   "login.apiResponse": "介面回應",
   "login.loadPageFailed": "載入登入頁面失敗：{0}",

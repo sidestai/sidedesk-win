@@ -1510,6 +1510,7 @@
   "窗口同步到服务器失败": "cloudDrive.syncWindowFailed",
   "窗口尚未同步，请先执行一次云同步。": "nativePanel.windowNotSynced",
   "窗口已关闭": "liveShot.windowClosed",
+  "窗口已最小化，暂显示最后一帧": "liveShot.windowMinimized",
   "窗口标题锁定": "nativePanel.windowTitleLock",
   "窗口标题：{0}": "window.detailWindowTitle",
   "窗口类名：{0}": "window.detailClassName",
