@@ -32,7 +32,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -204,7 +204,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -376,7 +376,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -548,7 +548,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -720,7 +720,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -892,7 +892,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -1064,7 +1064,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -1236,7 +1236,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -1408,7 +1408,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -1580,7 +1580,7 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 实时截屏 | Live Screenshot |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |

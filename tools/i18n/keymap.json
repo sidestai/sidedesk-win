@@ -1991,7 +1991,7 @@
   "，提前{0}分钟提醒": "nativePanel.remindMinutesEarly",
   "；已登录，当前优先使用账号云端清单": "settings.mcpLoggedInStatusSuffix",
   "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix",
-  "实时截屏": "common.liveScreenshot",
+  "动态截屏": "common.liveScreenshot",
   "添加截屏区域": "nativePanel.addLiveShot",
   "在窗口「{0}」上拖动鼠标框选，可框选多个区域": "liveShot.overlayHint",
   "已框选 {0} 个区域": "liveShot.regionCount",
