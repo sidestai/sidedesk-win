@@ -23,6 +23,46 @@ internal static class LiveShotCapture
     internal static bool IsAlive(LiveShotRegion region) =>
         region.Hwnd != 0 && NativeMethods.IsWindow(new IntPtr(region.Hwnd));
 
+    /// <summary>
+    /// 抓取整个窗口（不裁剪）；失败返回 null。用于框选对话框的底图：把目标窗口一次性截下来，
+    /// 用户在这张静态图上画框——避免透明覆盖层对下层窗口的鼠标穿透（#860 反馈）。
+    /// 返回位图的 <c>PixelWidth/Height</c> 即窗口物理像素尺寸，图上坐标除以显示缩放就是
+    /// 「相对窗口左上」的物理像素，与 <see cref="LiveShotRegion"/> 存储口径一致。
+    /// </summary>
+    internal static BitmapSource? CaptureWindow(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !NativeMethods.IsWindow(hwnd)) return null;
+        if (!NativeMethods.GetWindowRect(hwnd, out var rc)) return null;
+        int ww = rc.Right - rc.Left, hh = rc.Bottom - rc.Top;
+        if (ww <= 0 || hh <= 0) return null;
+
+        IntPtr screenDc = NativeMethods.GetDC(IntPtr.Zero);
+        IntPtr memDc = NativeMethods.CreateCompatibleDC(screenDc);
+        IntPtr hBmp = NativeMethods.CreateCompatibleBitmap(screenDc, ww, hh);
+        IntPtr oldBmp = IntPtr.Zero;
+        try
+        {
+            oldBmp = NativeMethods.SelectObject(memDc, hBmp);
+            if (!NativeMethods.PrintWindow(hwnd, memDc, NativeMethods.PW_RENDERFULLCONTENT)) return null;
+            var full = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                hBmp, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            full.Freeze();
+            return full;
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Error("liveshot", ex);
+            return null;
+        }
+        finally
+        {
+            if (oldBmp != IntPtr.Zero) NativeMethods.SelectObject(memDc, oldBmp);
+            NativeMethods.DeleteObject(hBmp);
+            NativeMethods.DeleteDC(memDc);
+            NativeMethods.ReleaseDC(IntPtr.Zero, screenDc);
+        }
+    }
+
     /// <summary>抓取一个区域；窗口已关闭或抓取失败返回 null（调用方展示失效/重试）。</summary>
     internal static BitmapSource? Capture(LiveShotRegion region)
     {

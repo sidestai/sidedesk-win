@@ -2000,5 +2000,7 @@
   "窗口已关闭": "liveShot.windowClosed",
   "点击添加截屏区域": "liveShot.emptyHint",
   "预览暂不可用": "liveShot.previewUnavailable",
-  "删除区域": "liveShot.deleteRegion"
+  "删除区域": "liveShot.deleteRegion",
+  "框选截屏区域": "liveShot.selectTitle",
+  "无法截取该窗口，请重试": "liveShot.captureFailed"
 }

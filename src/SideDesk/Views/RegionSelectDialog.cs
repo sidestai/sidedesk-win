@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using SideDesk.Controls;
 using SideDesk.Models;
@@ -12,21 +13,25 @@ using SideDesk.UI.Yaml;
 namespace SideDesk.Views;
 
 /// <summary>
-/// 全屏框选覆盖窗（#860「实时截屏」第二步）：盖在已置前的目标窗口上，
-/// 鼠标拖出多个矩形（可右键/撤销钮撤掉最后一个），「完成」结束框选。
+/// 框选截屏区域对话框（#860 第二步）。
 /// <para>
-/// 坐标纪律：预览矩形画在本窗的 WPF 单位里；**提交时**经 TransformToDevice 换成
-/// 物理像素、再减去目标窗口 GetWindowRect 原点，得到「相对目标窗口」的矩形——
-/// 与 <see cref="LiveShotRegion"/> 的存储口径一致（窗口移动不错位）。
+/// 为什么不是透明覆盖层：早先的实现是一个 <c>AllowsTransparency</c> 的全屏覆盖窗，盖在目标窗口上
+/// 直接框选。但分层窗口按合成 alpha 做 OS 级命中，近全透明像素对鼠标「穿透」，框选时点击会落到
+/// 下方目标窗口（拖动目标窗口本身）。改为：先把目标窗口整幅截下来（<see cref="UI.LiveShotCapture.CaptureWindow"/>），
+/// 在这张<b>静态截图</b>上画框——本窗是不透明普通窗口，不存在穿透；内容也已冻结，框选更稳。
 /// </para>
 /// <para>
-/// 本窗是激活窗（要收 ESC/按键），与 #852 的被动悬浮窗不同：由用户显式发起框选，
-/// 抢焦点正是预期行为。Topmost 只为盖住目标窗口，ShowInTaskbar 关闭避免任务栏闪烁。
+/// 坐标纪律：底图 <c>PixelWidth/Height</c> 即目标窗口物理像素尺寸。用户在本窗 DIP 空间拖拽，
+/// 提交时除以显示缩放 <see cref="_scale"/> 换回位图像素，也就是「相对窗口左上」的物理像素——
+/// 与 <see cref="LiveShotRegion"/> 存储口径一致（窗口移动不错位）。
 /// </para>
 /// </summary>
-internal sealed class RegionSelectOverlay : ThemedWindow
+internal sealed class RegionSelectDialog : ThemedWindow
 {
-    private const double MinRegionDevicePx = 8;   // 小于该尺寸的拖痕视为误触丢弃
+    private const double MinRegionPx = 8;   // 小于该尺寸（物理像素）的拖痕视为误触丢弃
+
+    private readonly BitmapSource _bitmap;
+    private readonly double _scale;         // 位图像素 → 本窗 DIP 的显示缩放
 
     private readonly Canvas _canvas = new();
     private readonly List<LiveShotRegion> _regions = new();
@@ -38,7 +43,6 @@ internal sealed class RegionSelectOverlay : ThemedWindow
     private readonly IntPtr _targetHwnd;
     private readonly string _windowTitle;
     private readonly string? _processName;
-    private Point _targetOriginDevice;   // 目标窗口左上（物理像素），构造时取一次
 
     private Point _dragStart;
     private bool _dragging;
@@ -47,26 +51,29 @@ internal sealed class RegionSelectOverlay : ThemedWindow
     /// <summary>框选结果（相对目标窗口的物理像素矩形）；DialogResult=true 时非空。</summary>
     public IReadOnlyList<LiveShotRegion> Regions => _regions;
 
-    public RegionSelectOverlay(IntPtr targetHwnd, string windowTitle, string? processName)
+    public RegionSelectDialog(BitmapSource windowBitmap, string windowTitle, IntPtr targetHwnd, string? processName)
     {
+        _bitmap = windowBitmap;
         _targetHwnd = targetHwnd;
         _windowTitle = windowTitle;
         _processName = processName;
-        NativeMethods.GetWindowRect(targetHwnd, out var trc);
-        _targetOriginDevice = new Point(trc.Left, trc.Top);
 
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));   // 近全透明但可命中
-        Topmost = true;
-        ShowInTaskbar = false;
+        Title = Framework.Lang.T("liveShot.selectTitle");
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = SystemParameters.VirtualScreenLeft;
-        Top = SystemParameters.VirtualScreenTop;
-        Width = SystemParameters.VirtualScreenWidth;
-        Height = SystemParameters.VirtualScreenHeight;
-        CloseOnEscape = false;   // ESC 自己处理（要走 DialogResult）
+        ShowInTaskbar = false;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        CloseOnEscape = true;
+
+        // 显示缩放：整幅截图缩放到不超过工作区（预留工具栏与边距），且不放大小图（上限 1:1）
+        var work = SystemParameters.WorkArea;
+        double availW = Math.Max(200, work.Width - 48);
+        double availH = Math.Max(200, work.Height - 132);
+        _scale = Math.Min(availW / _bitmap.PixelWidth, availH / _bitmap.PixelHeight);
+        if (_scale > 1) _scale = 1;
+        if (_scale <= 0) _scale = 1;
+        double displayW = _bitmap.PixelWidth * _scale;
+        double displayH = _bitmap.PixelHeight * _scale;
 
         _countText = new TextBlock
         {
@@ -87,42 +94,64 @@ internal sealed class RegionSelectOverlay : ThemedWindow
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0),
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 420
+            MaxWidth = 460
         };
         UiTokens.SetBrush(hint, TextBlock.ForegroundProperty, "text.main");
         hint.FontSize = UiTokens.Font("smallPlus");
 
-        var toolbar = new StackPanel { Orientation = Orientation.Horizontal };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        actions.Children.Add(_countText);
+        actions.Children.Add(_undoButton);
+        actions.Children.Add(_doneButton);
+        actions.Children.Add(cancelButton);
+
+        var toolbar = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(hint, 0);
+        Grid.SetColumn(actions, 1);
         toolbar.Children.Add(hint);
-        toolbar.Children.Add(_countText);
-        toolbar.Children.Add(_undoButton);
-        toolbar.Children.Add(_doneButton);
-        toolbar.Children.Add(cancelButton);
+        toolbar.Children.Add(actions);
 
-        var toolbarBorder = new Border
+        // 截图 + 覆盖其上的画布（同尺寸）；画布带透明背景以便命中拖拽（普通窗口不穿透）
+        var imgGrid = new Grid { Width = displayW, Height = displayH };
+        var image = new Image
         {
-            Padding = new Thickness(12, 6, 12, 6),
-            Margin = new Thickness(0, 12, 0, 0),
-            CornerRadius = Services.ThemeTokens.Radius(4),
-            BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Top,
-            Child = toolbar
+            Source = _bitmap,
+            Stretch = Stretch.Fill,
+            Width = displayW,
+            Height = displayH
         };
-        UiTokens.SetBrush(toolbarBorder, Border.BackgroundProperty, "bg.panel");
-        UiTokens.SetBrush(toolbarBorder, Border.BorderBrushProperty, "border");
+        _canvas.Width = displayW;
+        _canvas.Height = displayH;
+        _canvas.Background = Brushes.Transparent;
+        _canvas.Cursor = Cursors.Cross;
+        imgGrid.Children.Add(image);
+        imgGrid.Children.Add(_canvas);
 
-        var root = new Grid();
-        root.Children.Add(_canvas);
-        root.Children.Add(toolbarBorder);
+        var imgBorder = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = Services.ThemeTokens.Radius(4),
+            ClipToBounds = true,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = imgGrid
+        };
+        UiTokens.SetBrush(imgBorder, Border.BorderBrushProperty, "border");
+
+        var root = new Grid { Margin = new Thickness(16) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(toolbar, 0);
+        Grid.SetRow(imgBorder, 1);
+        root.Children.Add(toolbar);
+        root.Children.Add(imgBorder);
         Content = root;
 
-        _canvas.Cursor = Cursors.Cross;
         _canvas.PreviewMouseLeftButtonDown += Canvas_MouseDown;
         _canvas.MouseMove += Canvas_MouseMove;
         _canvas.PreviewMouseLeftButtonUp += Canvas_MouseUp;
         _canvas.PreviewMouseRightButtonUp += (_, _) => UndoLast();
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Finish(false); };
 
         UpdateToolbarState();
     }
@@ -173,7 +202,7 @@ internal sealed class RegionSelectOverlay : ThemedWindow
         _canvas.ReleaseMouseCapture();
         var end = e.GetPosition(_canvas);
 
-        var region = ToTargetRelativeRegion(_dragStart, end);
+        var region = ToRegion(_dragStart, end);
         _canvas.Children.Remove(_preview);
         _preview = null;
         if (region == null) return;   // 误触级别的拖痕，丢弃
@@ -183,27 +212,28 @@ internal sealed class RegionSelectOverlay : ThemedWindow
         UpdateToolbarState();
     }
 
-    /// <summary>WPF 单位的两角 → 相对目标窗口的物理像素矩形；过小返回 null。</summary>
-    private LiveShotRegion? ToTargetRelativeRegion(Point a, Point b)
+    /// <summary>本窗 DIP 的两角 → 相对目标窗口的物理像素矩形；过小返回 null。</summary>
+    private LiveShotRegion? ToRegion(Point a, Point b)
     {
-        var src = PresentationSource.FromVisual(this)?.CompositionTarget;
-        if (src == null) return null;
-        var m = src.TransformToDevice;
-        // 本窗左上（物理像素）：TransformToDevice 只给缩放，平移取自身窗口矩形
-        NativeMethods.GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle(), out var orc);
-        double x1 = orc.Left + Math.Min(a.X, b.X) * m.M11;
-        double y1 = orc.Top + Math.Min(a.Y, b.Y) * m.M22;
-        double x2 = orc.Left + Math.Max(a.X, b.X) * m.M11;
-        double y2 = orc.Top + Math.Max(a.Y, b.Y) * m.M22;
+        double x1 = Math.Min(a.X, b.X) / _scale;
+        double y1 = Math.Min(a.Y, b.Y) / _scale;
+        double x2 = Math.Max(a.X, b.X) / _scale;
+        double y2 = Math.Max(a.Y, b.Y) / _scale;
+        int x = (int)Math.Round(x1), y = (int)Math.Round(y1);
         int w = (int)Math.Round(x2 - x1), h = (int)Math.Round(y2 - y1);
-        if (w < MinRegionDevicePx || h < MinRegionDevicePx) return null;
+        if (w < MinRegionPx || h < MinRegionPx) return null;
+        x = Math.Clamp(x, 0, _bitmap.PixelWidth - 1);
+        y = Math.Clamp(y, 0, _bitmap.PixelHeight - 1);
+        w = Math.Min(w, _bitmap.PixelWidth - x);
+        h = Math.Min(h, _bitmap.PixelHeight - y);
+        if (w < MinRegionPx || h < MinRegionPx) return null;
         return new LiveShotRegion
         {
             Hwnd = _targetHwnd.ToInt64(),
             WindowTitle = _windowTitle,
             ProcessName = _processName,
-            X = (int)Math.Round(x1 - _targetOriginDevice.X),
-            Y = (int)Math.Round(y1 - _targetOriginDevice.Y),
+            X = x,
+            Y = y,
             Width = w,
             Height = h
         };
@@ -211,20 +241,14 @@ internal sealed class RegionSelectOverlay : ThemedWindow
 
     private Rectangle AddCommittedRectVisual(LiveShotRegion r)
     {
-        var src = PresentationSource.FromVisual(this)?.CompositionTarget;
-        var m = src?.TransformToDevice ?? Matrix.Identity;
-        NativeMethods.GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle(), out var orc);
-        // 物理像素（相对目标窗口 + 目标原点）→ 本窗 WPF 单位
-        double leftWpf = (r.X + _targetOriginDevice.X - orc.Left) / m.M11;
-        double topWpf = (r.Y + _targetOriginDevice.Y - orc.Top) / m.M22;
         var rect = new Rectangle { StrokeThickness = 2, IsHitTestVisible = false };
         UiTokens.SetBrush(rect, Shape.StrokeProperty, "accent");
         var fill = TryMakeTranslucent("accent", 0x28);
         if (fill != null) rect.Fill = fill;
-        Canvas.SetLeft(rect, leftWpf);
-        Canvas.SetTop(rect, topWpf);
-        rect.Width = r.Width / m.M11;
-        rect.Height = r.Height / m.M22;
+        Canvas.SetLeft(rect, r.X * _scale);
+        Canvas.SetTop(rect, r.Y * _scale);
+        rect.Width = r.Width * _scale;
+        rect.Height = r.Height * _scale;
         _canvas.Children.Add(rect);
         return rect;
     }

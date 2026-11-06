@@ -191,14 +191,22 @@ internal static class LiveScreenshotCardBuilder
             if (pick.ShowDialog() != true || pick.SelectedWindows.Count == 0) return;
             var win = pick.SelectedWindows[0];
 
-            // 置前目标窗口，稍候让 DWM 完成前台切换再盖框选层
+            // 置前目标窗口，稍候让 DWM 完成前台切换，再把整幅窗口截下来当框选底图。
+            // 用静态截图而非透明覆盖层：覆盖层对下层窗口有鼠标穿透（#860 反馈），截图对话框无此问题。
             NativeMethods.SetForegroundWindow(win.Hwnd);
             await System.Threading.Tasks.Task.Delay(250);
 
-            var overlay = new RegionSelectOverlay(win.Hwnd, win.Title, win.ProcessName) { Owner = ctx.MainWindow };
-            if (overlay.ShowDialog() != true || overlay.Regions.Count == 0) return;
+            var shot = await System.Threading.Tasks.Task.Run(() => LiveShotCapture.CaptureWindow(win.Hwnd));
+            if (shot == null)
+            {
+                ThemedMessageBox.Show(ctx.MainWindow, Framework.Lang.T("liveShot.captureFailed"));
+                return;
+            }
 
-            var confirm = new LiveShotConfirmDialog(win.Title, win.ExePath, new List<LiveShotRegion>(overlay.Regions)) { Owner = ctx.MainWindow };
+            var picker = new RegionSelectDialog(shot, win.Title, win.Hwnd, win.ProcessName) { Owner = ctx.MainWindow };
+            if (picker.ShowDialog() != true || picker.Regions.Count == 0) return;
+
+            var confirm = new LiveShotConfirmDialog(win.Title, win.ExePath, new List<LiveShotRegion>(picker.Regions)) { Owner = ctx.MainWindow };
             if (confirm.ShowDialog() != true || confirm.Regions.Count == 0) return;
 
             item.LiveShotItems ??= new List<LiveShotRegion>();

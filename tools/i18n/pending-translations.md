@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（162 条）
+## de（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -34,12 +34,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -169,7 +171,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（162 条）
+## es（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -201,12 +203,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -336,7 +340,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（162 条）
+## fr（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -368,12 +372,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -503,7 +509,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（162 条）
+## it（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -535,12 +541,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -670,7 +678,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（162 条）
+## ja（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -702,12 +710,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -837,7 +847,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（162 条）
+## ko（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -869,12 +879,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -1004,7 +1016,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（162 条）
+## pl（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1036,12 +1048,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -1171,7 +1185,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（162 条）
+## pt-BR（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1203,12 +1217,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -1338,7 +1354,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（162 条）
+## ru（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1370,12 +1386,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
@@ -1505,7 +1523,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（162 条）
+## tr（164 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1537,12 +1555,14 @@
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
 | `common.liveScreenshot` | 实时截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
 | `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
 | `liveShot.deleteRegion` | 删除区域 | Delete region |
 | `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
 | `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
 | `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
 | `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
 | `liveShot.undo` | 撤销上一个 | Undo last |
 | `liveShot.windowClosed` | 窗口已关闭 | Window closed |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
