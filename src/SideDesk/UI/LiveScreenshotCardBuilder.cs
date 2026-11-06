@@ -191,10 +191,20 @@ internal static class LiveScreenshotCardBuilder
             if (pick.ShowDialog() != true || pick.SelectedWindows.Count == 0) return;
             var win = pick.SelectedWindows[0];
 
-            // 置前目标窗口，稍候让 DWM 完成前台切换，再把整幅窗口截下来当框选底图。
+            // 最小化的窗口 PrintWindow 只能截到标题栏一条（#860 反馈「截图非常小」），
+            // 故先 SW_RESTORE 还原再置前；还原后窗口要重排重绘，等待比单纯置前更久。
             // 用静态截图而非透明覆盖层：覆盖层对下层窗口有鼠标穿透（#860 反馈），截图对话框无此问题。
+            bool restored = false;
+            if (NativeMethods.IsIconic(win.Hwnd))
+            {
+                NativeMethods.ShowWindow(win.Hwnd, NativeMethods.SW_RESTORE);
+                restored = true;
+                // 等还原真正生效（IsIconic 转 false），最多 ~1s；固定延时对慢应用不够、对快应用又浪费
+                for (var i = 0; i < 20 && NativeMethods.IsIconic(win.Hwnd); i++)
+                    await System.Threading.Tasks.Task.Delay(50);
+            }
             NativeMethods.SetForegroundWindow(win.Hwnd);
-            await System.Threading.Tasks.Task.Delay(250);
+            await System.Threading.Tasks.Task.Delay(restored ? 300 : 250);
 
             var shot = await System.Threading.Tasks.Task.Run(() => LiveShotCapture.CaptureWindow(win.Hwnd));
             if (shot == null)
