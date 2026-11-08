@@ -21,6 +21,15 @@ public static partial class LocalDbService
             InsertRow(conn, p.Id, rowUid, rowType, content, order, now, sids.RowServerId, sids.DataServerId, scope);
         }
 
+        // 列表卡片通用写行：判空 + 顺序编号 + 整对象序列化（timer/countdown/signal/file/dashboard/shortcut/check_in/live_shot 同此形）
+        void InsertRows<T>(List<T>? items, string rowType, Func<T, string> idOf)
+        {
+            if (items == null) return;
+            int o = 0;
+            foreach (var it in items)
+                Insert(idOf(it), rowType, JsonConvert.SerializeObject(it), o++);
+        }
+
         if (p.StickyNotes != null)
         {
             int o = 0;
@@ -57,39 +66,14 @@ public static partial class LocalDbService
                 UpsertClipboardItem(conn, c, scope);
             }
         }
-        if (p.TimerItems != null)
-        {
-            int o = 0;
-            foreach (var t in p.TimerItems)
-                Insert(t.Id, "timer", JsonConvert.SerializeObject(t), o++);
-        }
-        if (p.CountdownItems != null)
-        {
-            int o = 0;
-            foreach (var c in p.CountdownItems)
-                Insert(c.Id, "countdown", JsonConvert.SerializeObject(c), o++);
-        }
-        if (p.SignalLights != null)
-        {
-            int o = 0;
-            foreach (var s in p.SignalLights)
-                Insert(s.Id, "signal_light", JsonConvert.SerializeObject(s), o++);
-        }
-        if (p.FileItems != null)
-        {
-            int o = 0;
-            foreach (var f in p.FileItems)
-                Insert(f.Id, "file_area", JsonConvert.SerializeObject(f), o++);
-        }
+        InsertRows(p.TimerItems, "timer", t => t.Id);
+        InsertRows(p.CountdownItems, "countdown", c => c.Id);
+        InsertRows(p.SignalLights, "signal_light", s => s.Id);
+        InsertRows(p.FileItems, "file_area", f => f.Id);
         // 番茄钟：单行记录（设置+运行状态），与其他行同步面板统一走行级存储
         if (p.Pomodoro != null)
             Insert(p.Pomodoro.Id, "pomodoro", JsonConvert.SerializeObject(p.Pomodoro), 0);
-        if (p.DashboardItems != null)
-        {
-            int o = 0;
-            foreach (var d in p.DashboardItems)
-                Insert(d.Id, "dashboard", JsonConvert.SerializeObject(d), o++);
-        }
+        InsertRows(p.DashboardItems, "dashboard", d => d.Id);
         // 数字员工/好友：引用 Id 列表包装为行对象（Id = 引用 Id）
         if (p.DigitalEmployeeIds != null)
         {
@@ -109,18 +93,10 @@ public static partial class LocalDbService
                     JsonConvert.SerializeObject(new FriendUserRow { Id = id.ToString(), UserId = id.ToString() }), o++);
         }
         // 快捷方式：每个快捷项一行（原 quickgroups.json 数据已迁入面板）
-        if (p.QuickItems != null)
-        {
-            int o = 0;
-            foreach (var q in p.QuickItems)
-                Insert(q.Id, "shortcut", JsonConvert.SerializeObject(q), o++);
-        }
+        InsertRows(p.QuickItems, "shortcut", q => q.Id);
         // 打卡：每个打卡项一行（含当日计数，跨天由客户端 EnsureTodayCount 清零）
-        if (p.CheckInItems != null)
-        {
-            int o = 0;
-            foreach (var c in p.CheckInItems)
-                Insert(c.Id, "check_in", JsonConvert.SerializeObject(c), o++);
-        }
+        InsertRows(p.CheckInItems, "check_in", c => c.Id);
+        // 实时截屏：每个截取区域一行（#866 从 item_data blob 迁到行级，与其余列表卡片同口径，走行级云同步）
+        InsertRows(p.LiveShotItems, "live_shot", r => r.Id);
     }
 }

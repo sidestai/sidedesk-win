@@ -10,6 +10,11 @@ namespace SideDesk.Models;
 /// </summary>
 public class LiveShotRegion
 {
+    /// <summary>行级存储的稳定标识（#866，local_item_row.row_uid + 云同步行主键）。
+    /// 构造即生成 Guid；从旧 item_data blob 载入的旧数据因 JSON 无 Id，保留初始化的新 Guid，
+    /// 首次落盘时即以它写 live_shot 行（一次性迁移，此后跨重启/跨设备稳定）。</summary>
+    public string Id { get; set; } = System.Guid.NewGuid().ToString();
+
     /// <summary>目标窗口句柄（IntPtr 存 long，JSON 友好）</summary>
     public long Hwnd { get; set; }
 

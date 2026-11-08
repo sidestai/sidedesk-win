@@ -127,6 +127,7 @@ public class RowChangeTracker
         PanelType.Friend => "friend_user",
         PanelType.QuickGroup => "shortcut",
         PanelType.CheckIn => "check_in",
+        PanelType.LiveScreenshot => "live_shot",
         _ => "unknown"
     };
 
@@ -138,7 +139,8 @@ public class RowChangeTracker
             or PanelType.Clipboard or PanelType.FileArea
             or PanelType.Pomodoro or PanelType.DataDashboard
             or PanelType.DigitalEmployee or PanelType.Friend
-            or PanelType.QuickGroup or PanelType.CheckIn => true,
+            or PanelType.QuickGroup or PanelType.CheckIn
+            or PanelType.LiveScreenshot => true,
         _ => false
     };
 }
