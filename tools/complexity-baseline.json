@@ -5,7 +5,7 @@
   "totals": {
     "files": 693,
     "methods": 6655,
-    "violations": 45
+    "violations": 44
   },
   "perMethod": {
     "src/SideDesk/Controls/NativeModePanel.xaml.cs::HandleDropOnCloudFolder": 21,
@@ -21,7 +21,7 @@
     "src/SideDesk/Services/AIToolService.cs::Tool_DeleteNote#2": 25,
     "src/SideDesk/Services/BrowserExtensionService.cs::CheckAndUpdateAsync": 21,
     "src/SideDesk/Services/ClipboardService.cs::OnClipboardChanged": 26,
-    "src/SideDesk/Services/CloudSyncService.RowsPull.cs::ApplyListDataToPanel": 31,
+    "src/SideDesk/Services/CloudSyncService.RowsPull.cs::ApplyListDataToPanel": 23,
     "src/SideDesk/Services/CloudSyncService.RowsPull.cs::MergeRowsIntoPanel": 24,
     "src/SideDesk/Services/CloudSyncService.RowsPull.cs::PullSharedSourceBarAsync": 34,
     "src/SideDesk/Services/CloudSyncService.RowsPush.cs::PushSiblingGroupAsync": 27,
@@ -30,7 +30,6 @@
     "src/SideDesk/Services/FaviconService.cs::GuessExt": 30,
     "src/SideDesk/Services/HttpServerService.cs::HandleAiChatAsync": 27,
     "src/SideDesk/Services/HttpServerService.cs::HandleVariableAsync": 38,
-    "src/SideDesk/Services/LocalDbService.SaveItemRows.cs::SaveItemRows": 29,
     "src/SideDesk/Services/NotificationSyncService.cs::BuildPayloadForEvent": 34,
     "src/SideDesk/Services/NotificationSyncService.cs::MergeServerRows": 27,
     "src/SideDesk/Services/QuickGroupUIService.cs::OpenQuickItem": 33,

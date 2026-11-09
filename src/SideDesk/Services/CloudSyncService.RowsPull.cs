@@ -420,6 +420,10 @@ public sealed partial class CloudSyncService
             return mergeChanged;
         }
 
+        /// <summary>行 JSON → 强类型列表：反序列化失败/为空回退空列表（各列表卡片同此形，收敛 ?? new() 分支）。</summary>
+        private static List<T> RowsJsonToList<T>(string json)
+            => NJson.JsonConvert.DeserializeObject<List<T>>(json) ?? new List<T>();
+
         /// <summary>将 JArray 行数据写回 PanelItem 的对应列表字段</summary>
         private static void ApplyListDataToPanel(PanelItem p, JArray rows)
         {
@@ -427,28 +431,28 @@ public sealed partial class CloudSyncService
             switch (p.Type)
             {
                 case PanelType.StickyNotes:
-                    p.StickyNotes = NJson.JsonConvert.DeserializeObject<List<StickyNote>>(json) ?? new();
+                    p.StickyNotes = RowsJsonToList<StickyNote>(json);
                     break;
                 case PanelType.Notes:
-                    p.DeskNotes = NJson.JsonConvert.DeserializeObject<List<DeskNote>>(json) ?? new();
+                    p.DeskNotes = RowsJsonToList<DeskNote>(json);
                     break;
                 case PanelType.TodoList:
-                    p.TodoItems = NJson.JsonConvert.DeserializeObject<List<TodoItem>>(json) ?? new();
+                    p.TodoItems = RowsJsonToList<TodoItem>(json);
                     break;
                 case PanelType.Timer:
-                    p.TimerItems = NJson.JsonConvert.DeserializeObject<List<TimerItem>>(json) ?? new();
+                    p.TimerItems = RowsJsonToList<TimerItem>(json);
                     break;
                 case PanelType.Countdown:
-                    p.CountdownItems = NJson.JsonConvert.DeserializeObject<List<CountdownItem>>(json) ?? new();
+                    p.CountdownItems = RowsJsonToList<CountdownItem>(json);
                     break;
                 case PanelType.SignalLight:
-                    p.SignalLights = NJson.JsonConvert.DeserializeObject<List<SignalLightItem>>(json) ?? new();
+                    p.SignalLights = RowsJsonToList<SignalLightItem>(json);
                     break;
                 case PanelType.Clipboard:
-                    p.ClipboardItems = NJson.JsonConvert.DeserializeObject<List<ClipboardSavedItem>>(json) ?? new();
+                    p.ClipboardItems = RowsJsonToList<ClipboardSavedItem>(json);
                     break;
                 case PanelType.FileArea:
-                    p.FileItems = NJson.JsonConvert.DeserializeObject<List<FileAreaItem>>(json) ?? new();
+                    p.FileItems = RowsJsonToList<FileAreaItem>(json);
                     break;
                 case PanelType.Pomodoro:
                     var pomodoros = NJson.JsonConvert.DeserializeObject<List<PomodoroSettings>>(json);
@@ -472,7 +476,7 @@ public sealed partial class CloudSyncService
                     }
                     break;
                 case PanelType.DataDashboard:
-                    p.DashboardItems = NJson.JsonConvert.DeserializeObject<List<DataDashboardItem>>(json) ?? new();
+                    p.DashboardItems = RowsJsonToList<DataDashboardItem>(json);
                     break;
                 case PanelType.DigitalEmployee:
                     var deRows = NJson.JsonConvert.DeserializeObject<List<DigitalEmployeeRow>>(json) ?? new();
@@ -490,6 +494,9 @@ public sealed partial class CloudSyncService
                 case PanelType.CheckIn:
                     var checkInItems = NJson.JsonConvert.DeserializeObject<List<CheckInItem>>(json) ?? new();
                     p.CheckInItems = checkInItems.OrderBy(c => c.SortIndex).ToList(); // 服务端按 id 返回，按 SortIndex 恢复顺序
+                    break;
+                case PanelType.LiveScreenshot:
+                    p.LiveShotItems = RowsJsonToList<LiveShotRegion>(json);
                     break;
             }
         }

@@ -301,6 +301,7 @@ public sealed partial class CloudSyncService
             jo.Remove("FriendUserIds");
             jo.Remove("QuickItems");
             jo.Remove("CheckInItems");
+            jo.Remove("LiveShotItems");
 
             foreach (var prop in jo.Properties().Where(pr => pr.Value.Type == JTokenType.Null).ToList())
                 prop.Remove();

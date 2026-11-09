@@ -240,7 +240,7 @@ public sealed partial class CloudSyncService
                     or "StickyNotes" or "DeskNotes" or "TodoItems" or "TimerItems" or "CountdownItems"
                     or "SignalLights" or "ClipboardItems" or "FileItems"
                     or "DashboardItems" or "DigitalEmployeeIds" or "FriendUserIds" or "QuickItems"
-                    or "CheckInItems") continue;
+                    or "CheckInItems" or "LiveShotItems") continue;
                 var targetProp = panel.GetType().GetProperty(prop.Name);
                 if (targetProp == null || !targetProp.CanWrite || prop.Value.Type == JTokenType.Null) continue;
                 try
