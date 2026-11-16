@@ -5,6 +5,7 @@
 // ============================================================================
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -212,59 +213,11 @@ public partial class App : Application
                 }
                 else if (evt == "friend_online" && data != null)
                 {
-                    var userId = (string?)data["userId"] ?? "";
-                    var userName = (string?)data["userName"] ?? Framework.Lang.T("common.friends");
-                    Dispatcher.Invoke(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (!mw.IsLoaded) continue;
-                            // 更新好友模块在线状态（按 encrypt2 密文匹配缓存项）
-                            if (!string.IsNullOrEmpty(userId))
-                                mw.UpdateFriendOnlineStatus(userId, true);
-                            mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.isOnline", userName));
-                        }
-                        // 设置窗口打开时同步刷新好友页的在线状态点
-                        foreach (Window w in Windows)
-                        {
-                            try
-                            {
-                                if (w is SettingsWindow sw && sw.IsLoaded)
-                                    sw.OnFriendStatusChanged();
-                            }
-                            catch (Exception ex)
-                            {
-                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
-                            }
-                        }
-                    });
+                    HandleFriendPresence(evt, true, data);
                 }
                 else if (evt == "friend_offline" && data != null)
                 {
-                    var userId = (string?)data["userId"] ?? "";
-                    var userName = (string?)data["userName"] ?? Framework.Lang.T("common.friends");
-                    Dispatcher.Invoke(() =>
-                    {
-                        foreach (var mw in _windows)
-                        {
-                            if (!mw.IsLoaded) continue;
-                            if (!string.IsNullOrEmpty(userId))
-                                mw.UpdateFriendOnlineStatus(userId, false);
-                            mw.ShowBubbleNotification(Framework.Lang.TF("nativePanel.wentOffline", userName));
-                        }
-                        foreach (Window w in Windows)
-                        {
-                            try
-                            {
-                                if (w is SettingsWindow sw && sw.IsLoaded)
-                                    sw.OnFriendStatusChanged();
-                            }
-                            catch (Exception ex)
-                            {
-                                Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
-                            }
-                        }
-                    });
+                    HandleFriendPresence(evt, false, data);
                 }
                 else if (evt == "friend_profile_updated" && data != null)
                 {
@@ -435,4 +388,67 @@ public partial class App : Application
                 Framework.RuntimeLog.Debug($"[App] backend WS message parse error: {ex.Message}");
             }
         }
+
+        // 好友最近一次上/下线状态（事件层去重）：好友端抖动重连会反复广播同态 online
+        // （服务端未察觉其离线，客户端收不到 offline），同态重复不是真实状态变化（#874）
+        private readonly Dictionary<string, bool> _friendPresence = new();
+
+        /// <summary>
+        /// 好友上/下线事件：更新各窗口好友模块在线状态并弹气泡提示，设置窗口打开时同步刷新好友页。
+        /// 自身回声（本人断网重连/多设备登录登出时服务端向好友圈广播，好友圈含本人）不是好友的
+        /// 真实状态变化：不弹提示也不触发面板全量重建（#874）。
+        /// </summary>
+        private void HandleFriendPresence(string evt, bool online, Newtonsoft.Json.Linq.JObject data)
+        {
+            var userId = (string?)data["userId"] ?? "";
+            if (IsSelfPresenceEvent(userId))
+            {
+                Framework.RuntimeLog.Debug($"[BackendWS] {evt} self-echo ignored: {userId}");
+                return;
+            }
+            // 同态重复事件（好友端抖动重连）：不提示也不重建面板，只有真实状态迁移才通知
+            if (!string.IsNullOrEmpty(userId))
+            {
+                lock (_friendPresence)
+                {
+                    if (_friendPresence.TryGetValue(userId, out var last) && last == online)
+                    {
+                        Framework.RuntimeLog.Debug($"[BackendWS] {evt} duplicate presence suppressed: {userId}");
+                        return;
+                    }
+                    _friendPresence[userId] = online;
+                }
+            }
+            var userName = (string?)data["userName"] ?? Framework.Lang.T("common.friends");
+            var bubbleKey = online ? "nativePanel.isOnline" : "nativePanel.wentOffline";
+            Dispatcher.Invoke(() =>
+            {
+                foreach (var mw in _windows)
+                {
+                    if (!mw.IsLoaded) continue;
+                    // 更新好友模块在线状态（按 encrypt2 密文匹配缓存项）
+                    if (!string.IsNullOrEmpty(userId))
+                        mw.UpdateFriendOnlineStatus(userId, online);
+                    mw.ShowBubbleNotification(Framework.Lang.TF(bubbleKey, userName));
+                }
+                // 设置窗口打开时同步刷新好友页的在线状态点
+                foreach (Window w in Windows)
+                {
+                    try
+                    {
+                        if (w is SettingsWindow sw && sw.IsLoaded)
+                            sw.OnFriendStatusChanged();
+                    }
+                    catch (Exception ex)
+                    {
+                        Framework.RuntimeLog.Debug($"[BackendWS] failed to refresh friend online status on settings window: {ex}");
+                    }
+                }
+            });
+        }
+
+        /// <summary>上下线事件是否指向本人：事件 userId 与登录账号同为 encrypt2 确定性密文，可直接比对。
+        /// 本人断网重连/多设备登录时服务端向好友圈广播（好友圈含本人），这类回声不是好友的真实状态变化（#874）。</summary>
+        private bool IsSelfPresenceEvent(string? userId)
+            => !string.IsNullOrEmpty(userId) && userId == AppSettings.AccountUserId;
 }

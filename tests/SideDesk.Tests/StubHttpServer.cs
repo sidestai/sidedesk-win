@@ -28,6 +28,9 @@ namespace SideDesk.Tests
         public int Port { get; }
         public string BaseUrl => $"http://127.0.0.1:{Port}/";
 
+        /// <summary>可选状态码覆写（默认 200）：负缓存等用例需要 401/404 这类非 200 应答。</summary>
+        public Func<StubRequest, int>? StatusFor { get; set; }
+
         /// <summary>收到的请求流水（路径 + 是否带 Cookie），失败诊断用。</summary>
         public IReadOnlyList<string> Log { get { lock (_log) return _log.ToArray(); } }
 
@@ -77,9 +80,11 @@ namespace SideDesk.Tests
                     var (path, headers, bodyPending) = ReadHead(stream);
                     Drain(stream, bodyPending);
 
-                    var (contentType, body) = _handler(new StubRequest(path, headers));
+                    var request = new StubRequest(path, headers);
+                    var (contentType, body) = _handler(request);
                     lock (_log) _log.Add($"{path} cookie={headers.GetValueOrDefault("Cookie") ?? "-"}");
-                    var head = $"HTTP/1.1 200 OK\r\nContent-Type: {contentType}\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";
+                    int status = StatusFor?.Invoke(request) ?? 200;
+                    var head = $"HTTP/1.1 {status} {Reason(status)}\r\nContent-Type: {contentType}\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";
                     stream.Write(Encoding.ASCII.GetBytes(head));
                     stream.Write(body);
                     stream.Flush();
@@ -87,6 +92,16 @@ namespace SideDesk.Tests
             }
             catch { /* 客户端提前断开：忽略 */ }
         }
+
+        private static string Reason(int status) => status switch
+        {
+            200 => "OK",
+            401 => "Unauthorized",
+            403 => "Forbidden",
+            404 => "Not Found",
+            500 => "Internal Server Error",
+            _ => "Status",
+        };
 
         /// <summary>
         /// 读满请求头（读到空行为止）并解析出请求行与头。**不能只读一次**：请求头常被切成多个 TCP

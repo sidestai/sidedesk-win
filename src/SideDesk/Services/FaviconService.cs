@@ -38,13 +38,6 @@ namespace SideDesk.Services
         // 仅用于后台异步加载；UI 线程的同步 LoadFileIcon（按钮渲染/预览）不走限流，避免阻塞界面。
         private static readonly SemaphoreSlim _extractThrottle = new(4, 4);
 
-        // 网址 favicon 重抓节流 + 失败负缓存：分组内多个网址项缓存图标同时失效时，
-        // 避免并发发起大量 HTTP 抓取；对确实抓不到 favicon 的网址记录失败时刻，TTL 内不再重试，
-        // 防止每次渲染都对同一失败网址重复抓取（呼应“缓存图标丢失时重新获取一次”的语义）。
-        private static readonly SemaphoreSlim _fetchThrottle = new(3, 3);
-        private static readonly Dictionary<string, DateTime> _fetchFailed = new();
-        private static readonly TimeSpan _fetchRetryInterval = TimeSpan.FromMinutes(10);
-
         public const string NormalUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"; // #51：自启隐藏浏览器与 HTTP 抓取共用——headless 默认 UA 含 HeadlessChrome，部分站点边缘层直接 403；实测可换出 WAF 挑战页再取真内容
         private static HttpClient CreateHttp()
         {
@@ -86,13 +79,14 @@ namespace SideDesk.Services
             catch { return null; }
         }
 
-        /// <summary>测试隔离：切换 DirOverride 后重载索引并清空内存缓存。</summary>
+        /// <summary>测试隔离：切换 DirOverride 后重载索引与负缓存并清空内存缓存。</summary>
         internal static void ResetCacheForTests()
         {
             lock (_index) { _index.Clear(); }
             lock (_iconCache) { _iconCache.Clear(); }
             lock (_fetchFailed) { _fetchFailed.Clear(); }
             foreach (var kv in LoadIndex()) lock (_index) { _index[kv.Key] = kv.Value; }
+            foreach (var kv in LoadFailed()) lock (_fetchFailed) { _fetchFailed[kv.Key] = kv.Value; }
         }
 
         /// <summary>
@@ -133,16 +127,25 @@ namespace SideDesk.Services
         /// 回退 /favicon.ico；下载到本地缓存并返回本地文件路径。失败返回 null。
         /// </summary>
         public static async Task<string?> FetchFaviconAsync(string url)
+            => (await FetchFaviconCoreAsync(url).ConfigureAwait(false)).Path;
+
+        /// <summary>
+        /// 抓取核心：返回本地路径与失败分级，并维护持久化负缓存（#874）。
+        /// 失败时任一网络类错误（不可达/超时/5xx）按瞬时记（短 TTL，断网期间不判死）；
+        /// 否则站点可达但拿不到图标（401/403/404 或无图标），按永久记（长 TTL）。成功清除记录。
+        /// </summary>
+        private static async Task<(string? Path, bool Permanent)> FetchFaviconCoreAsync(string url)
         {
             var key = NormalizeKey(url);
-            if (key == null) return null;
+            if (key == null) return (null, false);
 
             var cached = GetValidCachedOrPurge(url);
-            if (cached != null) return cached;
+            if (cached != null) return (cached, false);
 
+            var signals = new FetchSignals();
             // 候选列表：页面解析出的图标链接在前，/favicon.ico 兜底
             var candidates = new List<string>();
-            var parsed = await ResolvePageIconAsync(url);
+            var parsed = await ResolvePageIconAsync(url, signals);
             if (!string.IsNullOrEmpty(parsed)) candidates.Add(parsed);
             candidates.Add(key.TrimEnd('/') + "/favicon.ico");
 
@@ -151,7 +154,7 @@ namespace SideDesk.Services
             {
                 try
                 {
-                    byte[]? bytes = await DownloadIconAsync(favUrl);
+                    byte[]? bytes = await DownloadIconAsync(favUrl, signals);
                     if (bytes == null) continue;
                     string? ext = GuessExt(favUrl, bytes);
                     Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} len={bytes.Length} ext={(ext ?? "<reject>")}");
@@ -165,13 +168,26 @@ namespace SideDesk.Services
                         _index[key] = localPath;
                         SaveIndex();
                     }
-                    return localPath;
+                    ClearFailed(key);
+                    return (localPath, false);
                 }
-                catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} failed: {ex.Message}"); }
+                catch (Exception ex)
+                {
+                    signals.SawTransient = true;   // 本地落盘/解码类失败：按瞬时，稍后可重试
+                    Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} failed: {ex.Message}");
+                }
             }
 
             // 仅 SVG 图标站点兜底（#50）：栅格候选全灭 → CDP 浏览器栅格化为 PNG 落盘
-            return await TrySvgRasterFallbackAsync(key, svgCandidates);
+            var svgPath = await TrySvgRasterFallbackAsync(key, svgCandidates);
+            if (svgPath != null)
+            {
+                ClearFailed(key);
+                return (svgPath, false);
+            }
+            bool permanent = !signals.SawTransient;
+            RecordFailed(key, permanent);
+            return (null, permanent);
         }
 
         /// <summary>CDP 兜底抓取接缝（单测注入假抓取器）；默认让真实浏览器取字节（issue #49）。</summary>
@@ -181,11 +197,15 @@ namespace SideDesk.Services
         /// 解析页面声明的图标链接。直连抓页面；直连失败（空体/反爬页）或页面无图标声明时，
         /// 经 CDP 浏览器重抓同一页面再解析（部分站点对 .NET HttpClient 直连返回 202 空体）。
         /// </summary>
-        private static async Task<string?> ResolvePageIconAsync(string url)
+        private static async Task<string?> ResolvePageIconAsync(string url, FetchSignals signals)
         {
             string? html = null;
             try { html = await _http.GetStringAsync(url); }
-            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"page {url} fetch failed: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                signals.FromHttpException(ex);
+                Framework.RuntimeLog.Debug("Favicon", $"page {url} fetch failed: {ex.Message}");
+            }
 
             string? parsed = null;
             if (!string.IsNullOrWhiteSpace(html)) parsed = ParseFaviconLink(html, url);
@@ -205,7 +225,7 @@ namespace SideDesk.Services
         /// 下载图标字节。直连取到有效图片即用；直连失败或内容被判非图片（防爬页）时，
         /// 经 CDP 浏览器兜底重取同一 URL。
         /// </summary>
-        private static async Task<byte[]?> DownloadIconAsync(string favUrl)
+        private static async Task<byte[]?> DownloadIconAsync(string favUrl, FetchSignals signals)
         {
             try
             {
@@ -213,47 +233,15 @@ namespace SideDesk.Services
                 if (GuessExt(favUrl, bytes) != null) return bytes;
                 Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct 内容非图片 → cdp 兜底");
             }
-            catch (Exception ex) { Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct failed: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                signals.FromHttpException(ex);
+                Framework.RuntimeLog.Debug("Favicon", $"cand {favUrl} direct failed: {ex.Message}");
+            }
             
             if (!IsCdpModeAllowed()) return null;
             var viaCdp = await CdpFetchOverride(favUrl);
             return viaCdp?.Bytes;
-        }
-
-        /// <summary>
-        /// 后台节流抓取网站 favicon：命中本地缓存立即返回（不占限流额度），否则排队等信号量后再抓取。
-        /// 供“分组内多个网址项缓存图标同时失效需批量重抓”的场景使用，避免并发 HTTP 风暴；
-        /// 对抓取失败的网址在 _fetchRetryInterval 内不再重试，避免对无图标网址每次渲染重复请求。
-        /// </summary>
-        public static async Task<string?> FetchFaviconThrottledAsync(string url)
-        {
-            var cached = GetValidCachedOrPurge(url);
-            if (cached != null) return cached;
-
-            var key = NormalizeKey(url);
-            if (key == null) return null;
-
-            // TTL 内已失败过则跳过，避免对无 favicon 网址的重复抓取风暴
-            lock (_fetchFailed)
-            {
-                if (_fetchFailed.TryGetValue(key, out var ts) && DateTime.UtcNow - ts < _fetchRetryInterval)
-                {
-                    Framework.RuntimeLog.Debug("Favicon", $"throttled {key} suppressed (failed {(int)(DateTime.UtcNow - ts).TotalMinutes} min ago)");
-                    return null;
-                }
-            }
-
-            await _fetchThrottle.WaitAsync().ConfigureAwait(false);
-            string? path;
-            try { path = await FetchFaviconAsync(url).ConfigureAwait(false); }
-            finally { _fetchThrottle.Release(); }
-
-            lock (_fetchFailed)
-            {
-                if (string.IsNullOrEmpty(path)) _fetchFailed[key] = DateTime.UtcNow;
-                else _fetchFailed.Remove(key);
-            }
-            return path;
         }
 
         /// <summary>从页面 HTML 解析 &lt;link rel="icon"&gt; 的 href（支持相对路径/协议相对路径）。</summary>

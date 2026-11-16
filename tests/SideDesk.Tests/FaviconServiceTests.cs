@@ -290,5 +290,134 @@ namespace SideDesk.Tests
             }
             finally { FaviconService.CdpModeGateOverride = null; FaviconService.CdpSvgRasterOverride = originRaster; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
         }
+
+        // ---------- 失败负缓存持久化(#874)：失败落盘、重启后不再重抓；永久/瞬时分级 TTL ----------
+
+        private static string KeyOf(string url) => new Uri(url).GetLeftPart(UriPartial.Authority).ToLowerInvariant();
+
+        [Fact]
+        public async Task 永久失败401_落盘负缓存_重启后仍抑制不再抓取()
+        {
+            FaviconService.DirOverride = _dir;
+            FaviconService.ResetCacheForTests();
+            using var server = new StubHttpServer(_ => ("text/html", Encoding.UTF8.GetBytes("<html>denied</html>")));
+            server.StatusFor = _ => 401;
+            try
+            {
+                FaviconService.CdpModeGateOverride = () => false;
+                var key = KeyOf(server.BaseUrl);
+
+                Assert.Null(await FaviconService.FetchFaviconThrottledAsync(server.BaseUrl));
+                var failedFile = Path.Combine(_dir, "favicon-failed.json");
+                Assert.True(File.Exists(failedFile));                        // 失败已持久化
+                using (var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(failedFile)))
+                    Assert.True(doc.RootElement.GetProperty(key).GetProperty("Permanent").GetBoolean());  // 401 → 永久
+                Assert.True(FaviconService.IsKnownFailed(server.BaseUrl));
+                int requestsAfterFirst = server.Log.Count;
+                Assert.True(requestsAfterFirst > 0);
+
+                // 模拟重启：从盘上重载负缓存，长 TTL 内直接抑制，不再发任何 HTTP
+                FaviconService.ResetCacheForTests();
+                Assert.Null(await FaviconService.FetchFaviconThrottledAsync(server.BaseUrl));
+                Assert.Equal(requestsAfterFirst, server.Log.Count);
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task 瞬时失败_连接拒绝_记瞬时_短TTL内抑制_过期后允许重试()
+        {
+            FaviconService.DirOverride = _dir;
+            FaviconService.ResetCacheForTests();
+            try
+            {
+                FaviconService.CdpModeGateOverride = () => false;
+                var key = KeyOf(DeadUrl);
+                var failedFile = Path.Combine(_dir, "favicon-failed.json");
+
+                Assert.Null(await FaviconService.FetchFaviconThrottledAsync(DeadUrl));
+                Assert.True(File.Exists(failedFile));
+                DateTime firstTs;
+                using (var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(failedFile)))
+                {
+                    Assert.False(doc.RootElement.GetProperty(key).GetProperty("Permanent").GetBoolean()); // 网络类 → 瞬时
+                    firstTs = doc.RootElement.GetProperty(key).GetProperty("FailedAtUtc").GetDateTime();
+                }
+
+                // 短 TTL 内再调：被抑制，失败时刻不刷新
+                Assert.Null(await FaviconService.FetchFaviconThrottledAsync(DeadUrl));
+                using (var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(failedFile)))
+                    Assert.Equal(firstTs, doc.RootElement.GetProperty(key).GetProperty("FailedAtUtc").GetDateTime());
+
+                // 把失败时刻回拨 11 分钟（超过瞬时 10 分钟 TTL）→ 重载后应放行重试并刷新记录
+                var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(failedFile))!.AsObject();
+                node[key]!["FailedAtUtc"] = DateTime.UtcNow.AddMinutes(-11).ToString("o");
+                File.WriteAllText(failedFile, node.ToJsonString());
+                FaviconService.ResetCacheForTests();
+                Assert.False(FaviconService.IsKnownFailed(DeadUrl));   // 瞬时 TTL 过期 → 放行
+                Assert.Null(await FaviconService.FetchFaviconThrottledAsync(DeadUrl));   // 仍失败，但确实重试了
+                using (var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(failedFile)))
+                {
+                    var ts = doc.RootElement.GetProperty(key).GetProperty("FailedAtUtc").GetDateTime();
+                    Assert.True(DateTime.UtcNow - ts < TimeSpan.FromMinutes(1), "TTL 过期后应真实重试并刷新失败时刻");
+                }
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task 永久失败_终态_回拨30天仍不再抓取()
+        {
+            FaviconService.DirOverride = _dir;
+            FaviconService.ResetCacheForTests();
+            using var server = new StubHttpServer(_ => ("text/html", Encoding.UTF8.GetBytes("<html>denied</html>")));
+            server.StatusFor = _ => 401;
+            try
+            {
+                FaviconService.CdpModeGateOverride = () => false;
+                var key = KeyOf(server.BaseUrl);
+                var failedFile = Path.Combine(_dir, "favicon-failed.json");
+
+                Assert.Null(await FaviconService.FetchFaviconThrottledAsync(server.BaseUrl));
+                int requestsAfterFirst = server.Log.Count;
+
+                // 把失败时刻回拨 30 天：永久失败是终态，没有 TTL 过期一说，重载后仍抑制
+                var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(failedFile))!.AsObject();
+                node[key]!["FailedAtUtc"] = DateTime.UtcNow.AddDays(-30).ToString("o");
+                File.WriteAllText(failedFile, node.ToJsonString());
+                FaviconService.ResetCacheForTests();
+
+                Assert.True(FaviconService.IsKnownFailed(server.BaseUrl));
+                Assert.Null(await FaviconService.FetchFaviconThrottledAsync(server.BaseUrl));
+                Assert.Equal(requestsAfterFirst, server.Log.Count);   // 未发任何 HTTP
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
+
+        [Fact]
+        public async Task 失败后站点恢复_抓取成功_清除负缓存()
+        {
+            FaviconService.DirOverride = _dir;
+            FaviconService.ResetCacheForTests();
+            using var server = new StubHttpServer(req => req.Path.EndsWith(".png")
+                ? ("image/png", PngBytes)
+                : ("text/html", Encoding.UTF8.GetBytes("<head><link rel=\"icon\" href=\"/icon.png\"></head>")));
+            server.StatusFor = _ => 401;
+            try
+            {
+                FaviconService.CdpModeGateOverride = () => false;
+                var key = KeyOf(server.BaseUrl);
+                var failedFile = Path.Combine(_dir, "favicon-failed.json");
+
+                Assert.Null(await FaviconService.FetchFaviconAsync(server.BaseUrl));   // 先 401 → 记入负缓存
+                Assert.True(File.Exists(failedFile));
+
+                server.StatusFor = null;   // 站点恢复（手动添加快捷项等直接抓取路径不受 TTL 限制）
+                Assert.NotNull(await FaviconService.FetchFaviconAsync(server.BaseUrl));
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(failedFile));
+                Assert.False(doc.RootElement.TryGetProperty(key, out _));              // 成功即清除，自愈不被负缓存挡死
+            }
+            finally { FaviconService.CdpModeGateOverride = null; FaviconService.DirOverride = null; FaviconService.ResetCacheForTests(); }
+        }
     }
 }
