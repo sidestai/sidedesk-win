@@ -16,6 +16,8 @@
     <SolidColorBrush x:Key="BrushTextSec" Color="{StaticResource ColorTextSec}"/>
     <SolidColorBrush x:Key="BrushTextMuted" Color="{StaticResource ColorTextMuted}"/>
     <SolidColorBrush x:Key="BrushInputBG" Color="{StaticResource ColorInputBG}"/>
+    <!-- 置顶标记竖条：与 LightTheme 同名同值（check-style [1] 要求键对称，缺一边换肤即静默回退） -->
+    <SolidColorBrush x:Key="BrushPinMark" Color="#FFFF2E93"/>
 
     <!-- Premium Button Theme Resources -->
     <SolidColorBrush x:Key="BrushAccentText" Color="White"/>

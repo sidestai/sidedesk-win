@@ -448,14 +448,7 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
                 programIconPath = null;
         }
 
-        bool scheduleUrlIconHeal = false;
-        if (item.Type == "url"
-            && (item.Target ?? "").StartsWith("http", StringComparison.OrdinalIgnoreCase)
-            && (string.IsNullOrEmpty(item.Icon) || FaviconService.IsPathIcon(item.Icon)))
-        {
-            if (string.IsNullOrEmpty(item.Icon) || FaviconService.LoadFileIcon(item.Icon) == null)
-                scheduleUrlIconHeal = true;
-        }
+        bool scheduleUrlIconHeal = ShouldScheduleUrlIconHeal(item);
 
         if (largeIcon)
         {
@@ -682,6 +675,17 @@ internal sealed class QuickGroupWidgetBuilder(IQuickGroupWidgetHost host)
                 btn.Content = largeIcon ? BuildLargeIconContent(item) : BuildItemContent(item, HorizontalAlignment.Left);
             });
         });
+    }
+
+    /// <summary>网址项图标自愈预检：图标缺失/不可解码且不在失败负缓存中才调度重抓；
+    /// 已知失败的网址连抓取任务都不再发起（#874）。</summary>
+    private static bool ShouldScheduleUrlIconHeal(QuickItem item)
+    {
+        if (item.Type != "url") return false;
+        if (!(item.Target ?? "").StartsWith("http", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.IsNullOrEmpty(item.Icon) && !FaviconService.IsPathIcon(item.Icon)) return false;
+        if (!string.IsNullOrEmpty(item.Icon) && FaviconService.LoadFileIcon(item.Icon) != null) return false;
+        return !FaviconService.IsKnownFailed(item.Target!);
     }
 
     private void HealUrlIconAsync(Button btn, QuickItem item, bool largeIcon)

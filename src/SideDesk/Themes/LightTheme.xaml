@@ -16,6 +16,8 @@
     <SolidColorBrush x:Key="BrushTextSec" Color="{StaticResource ColorTextSec}"/>
     <SolidColorBrush x:Key="BrushTextMuted" Color="{StaticResource ColorTextMuted}"/>
     <SolidColorBrush x:Key="BrushInputBG" Color="{StaticResource ColorInputBG}"/>
+    <!-- 置顶标记竖条：两套皮肤同色，语义是「这张卡被钉住」，不随强调色漂移 -->
+    <SolidColorBrush x:Key="BrushPinMark" Color="#FFFF2E93"/>
 
     <!-- Premium Button Theme Resources -->
     <SolidColorBrush x:Key="BrushAccentText" Color="White"/>

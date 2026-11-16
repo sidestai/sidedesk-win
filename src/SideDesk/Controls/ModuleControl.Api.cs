@@ -71,11 +71,10 @@ public partial class ModuleControl
             AddCustomMenuItem(mi);
     }
 
-    /// <summary>获取显示标题（置顶卡片自动添加 📌 前缀）</summary>
+    /// <summary>获取显示标题（置顶标记由 <see cref="TryAppendPinMark"/> 以竖条单独呈现，不进文本）</summary>
     public virtual string GetDisplayTitle()
     {
-        var title = string.IsNullOrEmpty(Item.Title) ? DefaultTitle : Item.Title;
-        return Item.IsPinned ? $"⌖ {title}" : title;   // ⌖ 是文本字形不是彩色 emoji（红线 10 / issue #252）
+        return string.IsNullOrEmpty(Item.Title) ? DefaultTitle : Item.Title;
     }
 
     /// <summary>在标题栏左侧插入元素（如展开/收起箭头），Dock.Left</summary>

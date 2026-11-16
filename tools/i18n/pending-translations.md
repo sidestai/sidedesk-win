@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（152 条）
+## de（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -32,7 +32,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -79,6 +93,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -159,7 +174,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（152 条）
+## es（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -189,7 +204,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -236,6 +265,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -316,7 +346,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（152 条）
+## fr（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -346,7 +376,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -393,6 +437,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -473,7 +518,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（152 条）
+## it（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -503,7 +548,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -550,6 +609,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -630,7 +690,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（152 条）
+## ja（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -660,7 +720,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -707,6 +781,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -787,7 +862,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（152 条）
+## ko（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -817,7 +892,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -864,6 +953,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -944,7 +1034,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（152 条）
+## pl（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -974,7 +1064,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1021,6 +1125,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -1101,7 +1206,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（152 条）
+## pt-BR（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1131,7 +1236,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1178,6 +1297,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -1258,7 +1378,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（152 条）
+## ru（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1288,7 +1408,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1335,6 +1469,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |
@@ -1415,7 +1550,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（152 条）
+## tr（167 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1445,7 +1580,21 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
+| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
+| `liveShot.asIcon` | 作为图标 | As icon |
+| `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
+| `liveShot.confirmTitle` | 确认截屏区域 | Confirm Capture Regions |
+| `liveShot.deleteRegion` | 删除区域 | Delete region |
+| `liveShot.emptyHint` | 点击添加截屏区域 | Click to add a capture region |
+| `liveShot.labelHint` | 描述标题 | Description |
+| `liveShot.overlayHint` | 在窗口「{0}」上拖动鼠标框选，可框选多个区域 | Drag on window "{0}" to select regions; you can select several |
+| `liveShot.previewUnavailable` | 预览暂不可用 | Preview unavailable |
+| `liveShot.regionCount` | 已框选 {0} 个区域 | {0} region(s) selected |
+| `liveShot.selectTitle` | 框选截屏区域 | Select Capture Regions |
+| `liveShot.undo` | 撤销上一个 | Undo last |
+| `liveShot.windowClosed` | 窗口已关闭 | Window closed |
+| `liveShot.windowMinimized` | 窗口已最小化，暂显示最后一帧 | Window minimized; showing last frame |
 | `login.accountSwitchedRestartConfirm` | 已切换账号。本地数据按账号隔离，需重启应用加载新账号的数据。是否立即重启？ | Account switched. Local data is isolated per account. Restart the app to load the new account's data. Restart now? |
 | `login.loggedOutRestartConfirm` | 已退出登录。本地数据按账号隔离，需重启应用加载未登录（本地）数据。是否立即重启？ | Signed out. Local data is isolated per account. Restart the app to load the signed-out (local) data. Restart now? |
 | `login.sessionExpiredRestartConfirm` | 登录已失效。本地数据按账号隔离，请重启应用后重新登录。是否立即重启？ | Your session has expired. Local data is isolated per account. Please restart the app and sign in again. Restart now? |
@@ -1492,6 +1641,7 @@
 | `moduleUi.notInstalled` | 模块未安装或产物缺失：{0} | Module not installed or its files are missing: {0} |
 | `moduleUi.notPicked` | 未选择模块——右键本卡选择已装模块。 | No module selected — right-click this card to pick an installed module. |
 | `moduleUi.waitingDeclaration` | 等待模块声明界面… | Waiting for the module to declare its UI… |
+| `nativePanel.addLiveShot` | 添加截屏区域 | Add capture region |
 | `nativePanel.moduleUi` | 模块卡 | Module card |
 | `nativePanel.openFullAiAssistant` | 打开满血 AI 助手 | Open Full-Powered AI Assistant |
 | `notes.deleteNoteConfirm` | 确定删除笔记「{0}」？此操作不可撤销。 | Delete note "{0}"? This cannot be undone. |

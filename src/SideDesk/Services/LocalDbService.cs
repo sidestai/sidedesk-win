@@ -545,7 +545,8 @@ ON CONFLICT(local_uid) DO UPDATE SET
         nameof(PanelItem.DigitalEmployeeIds),
         nameof(PanelItem.FriendUserIds),
         nameof(PanelItem.QuickItems),
-        nameof(PanelItem.CheckInItems)
+        nameof(PanelItem.CheckInItems),
+        nameof(PanelItem.LiveShotItems)
     };
 
     private class PanelItemContractResolver : DefaultContractResolver
@@ -1286,6 +1287,10 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
                 QuickGroupService.SortByIndex(shortcuts); // 按 SortIndex 恢复用户自定义顺序（sort_order 仅镜像列表顺序）
                 p.QuickItems = shortcuts;
             }
+            // 实时截屏：有行则覆盖；无行保留 item_data 旧值（旧库升级首载兼容，#866 迁移）
+            var liveShots = RowsToList<LiveShotRegion>(rows, "live_shot");
+            if (liveShots != null)
+                p.LiveShotItems = liveShots;
 
             // 行同步类型面板无行时兜底空列表（区别于从未初始化的 null）；
             // 非行同步面板的列表属性保持 null（RowsToList 无匹配行时返回 null）
@@ -1307,6 +1312,7 @@ FROM local_item WHERE deleted_at IS NULL AND user_id=$scope ORDER BY sort_order,
                     case PanelType.Friend: p.FriendUserIds ??= new List<string>(); break;
                     case PanelType.QuickGroup: p.QuickItems ??= new List<QuickItem>(); break;
                     case PanelType.CheckIn: p.CheckInItems ??= new List<CheckInItem>(); break;
+                    case PanelType.LiveScreenshot: p.LiveShotItems ??= new List<LiveShotRegion>(); break;
                 }
             }
         }

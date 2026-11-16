@@ -43,6 +43,7 @@ namespace SideDesk.Controls
             new AddableCard("traffic", "common.signalLight", AddSignalLightPanel_Click, SideDesk.Models.PanelType.SignalLight, "addCard.catData"),
             new AddableCard("check", "common.checkIn", AddCheckInPanel_Click, SideDesk.Models.PanelType.CheckIn, "addCard.catTodo"),
             new AddableCard("image", "common.imageCarousel", AddImageCarouselPanel_Click, SideDesk.Models.PanelType.ImageCarousel, "addCard.catData"),
+            new AddableCard("image", "common.liveScreenshot", AddLiveScreenshotPanel_Click, SideDesk.Models.PanelType.LiveScreenshot, "addCard.catData"),
             new AddableCard("fire", "common.dailyActivity", AddDailyActivityPanel_Click, SideDesk.Models.PanelType.DailyActivity, "addCard.catTodo"),
             new AddableCard("calendar", "common.calendar", AddCalendarPanel_Click, SideDesk.Models.PanelType.Calendar, "addCard.catTime"),
             new AddableCard("user", "common.digitalEmployees", AddDigitalEmployeePanel_Click, SideDesk.Models.PanelType.DigitalEmployee, "addCard.catSocial", Hidden: true),   // 入口收敛（半退休，云同步仍保留类型）

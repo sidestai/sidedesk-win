@@ -101,6 +101,7 @@ public sealed partial class CloudSyncService
                     : p.FriendUserIds.Select(id => new FriendUserRow { Id = id.ToString(), UserId = id.ToString() }).ToList(),
                 PanelType.QuickGroup => p.QuickItems,
                 PanelType.CheckIn => p.CheckInItems,
+                PanelType.LiveScreenshot => p.LiveShotItems,
                 _ => null
             };
             if (list == null) return null;

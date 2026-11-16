@@ -1990,5 +1990,20 @@
   "，提前{0}分钟": "nativePanel.minutesEarly",
   "，提前{0}分钟提醒": "nativePanel.remindMinutesEarly",
   "；已登录，当前优先使用账号云端清单": "settings.mcpLoggedInStatusSuffix",
-  "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix"
+  "；未登录，当前已生效": "settings.mcpLoggedOutStatusSuffix",
+  "动态截屏": "common.liveScreenshot",
+  "添加截屏区域": "nativePanel.addLiveShot",
+  "在窗口「{0}」上拖动鼠标框选，可框选多个区域": "liveShot.overlayHint",
+  "已框选 {0} 个区域": "liveShot.regionCount",
+  "撤销上一个": "liveShot.undo",
+  "确认截屏区域": "liveShot.confirmTitle",
+  "窗口已关闭": "liveShot.windowClosed",
+  "点击添加截屏区域": "liveShot.emptyHint",
+  "预览暂不可用": "liveShot.previewUnavailable",
+  "删除区域": "liveShot.deleteRegion",
+  "框选截屏区域": "liveShot.selectTitle",
+  "无法截取该窗口，请重试": "liveShot.captureFailed",
+  "窗口已最小化，暂显示最后一帧": "liveShot.windowMinimized",
+  "作为图标": "liveShot.asIcon",
+  "描述标题": "liveShot.labelHint"
 }

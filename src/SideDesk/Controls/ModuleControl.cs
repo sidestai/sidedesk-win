@@ -124,21 +124,8 @@ namespace SideDesk.Controls
                 Foreground = GetBrush("BrushTextMain")
             };
 
-            if (IsEditMode)
-            {
-                _titleBlock.Cursor = Cursors.Hand;
-                _titleBlock.ToolTip = Framework.Lang.T("nativePanel.doubleClickToRename");
-                _titleBlock.MouseLeftButtonDown += (s, e) =>
-                {
-                    if (e.ClickCount == 2)
-                    {
-                        // 引用分享只读：禁止重命名
-                        if (EditBlocked) { ShowReadOnlyHint(_titleBlock); e.Handled = true; return; }
-                        OnRenamePanel?.Invoke(Item, DefaultTitle);
-                        e.Handled = true;
-                    }
-                };
-            }
+            AttachTitleEditBehavior();
+            TryAppendPinMark();
 
             // 右上角菜单按钮
             _menuBtn = new Button
