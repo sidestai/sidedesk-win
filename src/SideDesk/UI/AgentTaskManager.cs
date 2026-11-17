@@ -100,8 +100,9 @@ internal static class AgentTaskManager
         DockPanel.SetDock(st.RightTitle, Dock.Left);
         rightHead.Children.Add(st.RightTitle);
         var headBtns = new StackPanel { Orientation = Orientation.Horizontal };
-        var selectAllBtn = MakeButton(Lang.T("agentWatch.selectAll"), "button.standard", 70);
-        var clearAllBtn = MakeButton(Lang.T("agentWatch.clearAll"), "button.standard", 70);
+        // 头按钮字号收至 small（与右列行文字同级）、宽度自适应：固定宽+body 字号会裁切多语言标签
+        var selectAllBtn = MakeButton(Lang.T("agentWatch.selectAll"), "button.standard", double.NaN, "small");
+        var clearAllBtn = MakeButton(Lang.T("agentWatch.clearAll"), "button.standard", double.NaN, "small");
         clearAllBtn.Margin = new Thickness(6, 0, 0, 0);
         headBtns.Children.Add(selectAllBtn);
         headBtns.Children.Add(clearAllBtn);
@@ -268,6 +269,10 @@ internal static class AgentTaskManager
         return tb;
     }
 
-    private static Button MakeButton(string label, string style, double width)
-        => new() { Content = label, Width = width, Style = UiTokens.Style(style) };
+    private static Button MakeButton(string label, string style, double width, string? font = null)
+    {
+        var b = new Button { Content = label, Width = width, Style = UiTokens.Style(style) };
+        if (font != null) b.FontSize = UiTokens.Font(font);
+        return b;
+    }
 }
