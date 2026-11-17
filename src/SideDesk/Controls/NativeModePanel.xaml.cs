@@ -649,9 +649,9 @@ namespace SideDesk.Controls
                     if (mi is MenuItem menuItem)
                     {
                         var copy = new MenuItem { Header = menuItem.Header };
-                        // 复制点击事件（通过重新触发原始菜单项的 Click）
+                        // 重发 MenuItem.ClickEvent：它与 ButtonBase.ClickEvent 是不同路由事件实例，发后者不触发 Click 处理器（菜单点了没反应）
                         var original = menuItem;
-                        copy.Click += (s, e) => original.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, original));
+                        copy.Click += (s, e) => original.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, original));
                         items.Add(copy);
                     }
                 }
