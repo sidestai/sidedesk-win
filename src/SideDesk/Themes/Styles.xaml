@@ -43,12 +43,13 @@
     <SolidColorBrush x:Key="BrushStatusFriendBusy" Color="#F44336" />
     <SolidColorBrush x:Key="BrushStatusFriendOffline" Color="#9E9E9E" />
     <!-- AGENT 卡会话四态色（#877）：与好友状态色同属"刻意不随主题变"的语义色 ——
-         运行中绿 / 待处理橙 / 已完成蓝 / 停止红（应用未启动、配额耗尽等）在深浅主题下应是同一组颜色。
-         徽标以状态色为底，数字用固定深色 BrushStatusAgentBadgeText：四种底色亮度都居中，
-         深色数字在其上对比度均充足，且不随主题 accent 变化（text.onAccent 会随主题翻黑/白，不可靠）。 -->
+         运行中绿 / 待处理橙 / 已完成白 / 停止红（应用未启动、配额耗尽等）在深浅主题下应是同一组颜色。
+         已完成用中性白而非蓝：常驻蓝点抢眼，完成态只需弱提示（#877 反馈，点击即消的瞬态蓝另议）。
+         徽标以状态色为底，数字用固定深色 BrushStatusAgentBadgeText：绿/橙/红亮度居中、白底高亮，
+         深色数字对比度均充足，且不随主题 accent 变化（text.onAccent 会随主题翻黑/白，不可靠）。 -->
     <SolidColorBrush x:Key="BrushStatusAgentRunning" Color="#4CAF50" />
     <SolidColorBrush x:Key="BrushStatusAgentIdle" Color="#FFB300" />
-    <SolidColorBrush x:Key="BrushStatusAgentCompleted" Color="#2196F3" />
+    <SolidColorBrush x:Key="BrushStatusAgentCompleted" Color="#FFFFFF" />
     <SolidColorBrush x:Key="BrushStatusAgentOffline" Color="#F44336" />
     <SolidColorBrush x:Key="BrushStatusAgentBadgeText" Color="#141414" />
     <!-- 运行中徽标的旋转高光底（#877）：绿色底 + 一条亮带，RelativeTransform 的 RotateTransform

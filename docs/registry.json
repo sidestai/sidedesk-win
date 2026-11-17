@@ -449,7 +449,7 @@
     {
       "name": "AgentWatchService",
       "file": "src/SideDesk/Services/AgentWatchService.cs",
-      "summary": "外部 AI 编程工具会话监视服务（#877，进程级单例）：平台清单数据驱动——AgentPlatformCatalog 读随包 resources/agent-platforms.json + 用户覆盖 %LocalAppData%/SideDesk/agent-platforms.json 按 id 合并（Qoder CN/Claude/Codex/WorkBuddy，改 JSON 即可增删平台），JsonAgentPlatform 据描述符提供 handler 模板（{url} 替换）与扫描格式；jsonl 轮询（首个订阅者起 3s 定时器、末个退订停）+ HTTP /agent-event hook 推送实时覆盖运行状态（四态：运行/待处理/已完成/应用未启动；jsonl TurnEnded 与 hook 收尾事件→已完成）；JsonlSessionScanner 按 TranscriptFormat 分派（ClaudeJsonl=Qoder/Claude 的 user/assistant+stop_reason；WorkBuddyJsonl=WorkBuddy 的 message role/status+ai-title）；会话按平台+项目路径聚合成 AgentProject（运行数/完成数/总数/状态），ProjectsForCard 按勾选项目键过滤上卡；InstallHook/UninstallHook 合并写各产品 settings.json 的 hooks 字段（保留其余键并备份，绝不覆盖或回显密钥）。",
+      "summary": "外部 AI 编程工具会话监视服务（#877，进程级单例）：平台清单数据驱动——AgentPlatformCatalog 读随包 resources/agent-platforms.json + 用户覆盖 %LocalAppData%/SideDesk/agent-platforms.json 按 id 合并（Qoder CN/Claude/Codex/WorkBuddy，改 JSON 即可增删平台），JsonAgentPlatform 据描述符提供 handler 模板（{url} 替换）与扫描格式；jsonl 轮询（首个订阅者起 3s 定时器、末个退订停）+ HTTP /agent-event hook 推送实时覆盖运行状态（四态：运行/待处理/已完成/应用未启动；jsonl TurnEnded 与 hook 收尾事件→已完成）；JsonlSessionScanner 按 TranscriptFormat 分派（ClaudeJsonl=Qoder/Claude 的 user/assistant+stop_reason；WorkBuddyJsonl=WorkBuddy 的 message role/status+ai-title）；会话按平台+项目路径聚合成 AgentProject（运行数/完成数/总数/状态；显示名默认取路径末段，末段为纯时间戳时优先取最近会话 ai-title），ProjectsForCard 按勾选项目键过滤上卡；InstallHook/UninstallHook 合并写各产品 settings.json 的 hooks 字段（保留其余键并备份，绝不覆盖或回显密钥）。",
       "docRef": ""
     },
     {
@@ -1819,7 +1819,7 @@
     {
       "name": "AgentBoardNode",
       "file": "src/SideDesk/UI/Yaml/Nodes/AgentBoardNode.cs",
-      "summary": "AGENT 卡的宿主自绘节点（#877）：每行徽标（status.agent* 状态色底：运行绿/待处理橙/已完成蓝/停止红 + status.agentBadgeText 固定深色数字，数字取 BadgeCount，运行中叠 status.agentRunningSheen 旋转高光）+ 项目名 + 副行（平台·会话总数·时间），空列表给弱化提示；行点击与实时刷新归宿主，经 Rows 暴露徽标/数字/副行供 TryUpdate 就地更新",
+      "summary": "AGENT 卡的宿主自绘节点（#877）：每行徽标（status.agent* 状态色底：运行绿/待处理橙/已完成白/停止红 + status.agentBadgeText 固定深色数字，数字取 BadgeCount，运行中叠 status.agentRunningSheen 旋转高光）+ 项目名 + 副行（平台·会话总数·时间），空列表给弱化提示；行点击与实时刷新归宿主，经 Rows 暴露徽标/数字/副行供 TryUpdate 就地更新",
       "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
     },
     {

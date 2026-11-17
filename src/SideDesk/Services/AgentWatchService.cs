@@ -46,7 +46,7 @@ public sealed class AgentProject
     public string Platform = "";
     /// <summary>平台稳定标识。</summary>
     public string PlatformId = "";
-    /// <summary>项目显示名（项目路径末段）。</summary>
+    /// <summary>项目显示名：默认项目路径末段；末段为纯时间戳时优先取最近会话标题（ai-title，#877）。</summary>
     public string ProjectName = "";
     /// <summary>项目完整路径（行点击打开目录、跟踪键组成）。</summary>
     public string ProjectPath = "";
@@ -273,7 +273,7 @@ public sealed class AgentWatchService : IDisposable
             {
                 Platform = first.Platform,
                 PlatformId = first.PlatformId,
-                ProjectName = first.ProjectName,
+                ProjectName = ProjectDisplayName(list),
                 ProjectPath = first.ProjectPath,
                 RunningCount = running,
                 CompletedCount = completed,
@@ -290,6 +290,34 @@ public sealed class AgentWatchService : IDisposable
             .ThenByDescending(p => p.CompletedCount > 0)
             .ThenByDescending(p => p.LastActivity)
             .ToList();
+    }
+
+    /// <summary>
+    /// 项目显示名（#877）：文件夹名是纯时间戳（如 WorkBuddy 工作区 2026-11-13-21-30-25）时，
+    /// 优先取组内最近一条有标题会话的标题（ai-title）；否则保留文件夹名（Qoder/Claude 的真实项目名）。
+    /// 组已按「运行中→最近活动」排序，故首个非空标题即最近会话标题。跟踪键用 ProjectPath，不受显示名影响。
+    /// </summary>
+    private static string ProjectDisplayName(List<AgentSession> ordered)
+    {
+        string folder = ordered[0].ProjectName;
+        if (!IsTimestampName(folder)) return folder;
+        foreach (var s in ordered)
+            if (s.Title.Length > 0) return s.Title;
+        return folder;
+    }
+
+    /// <summary>纯时间戳目录名判定：只含数字与日期分隔符且数字位 ≥ 8（YYYYMMDD），避免误伤普通数字目录。</summary>
+    private static bool IsTimestampName(string name)
+    {
+        if (name.Length == 0) return false;
+        int digits = 0;
+        foreach (char c in name)
+        {
+            if (c >= '0' && c <= '9') { digits++; continue; }
+            if (c is '-' or '_' or '.' or ':' or ' ' or 'T' or 't') continue;
+            return false;
+        }
+        return digits >= 8;
     }
 
     private static bool SameSnapshot(IReadOnlyList<AgentSession> a, IReadOnlyList<AgentSession> b)

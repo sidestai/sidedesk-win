@@ -9,7 +9,7 @@ using SideDesk.Services;
 namespace SideDesk.UI.Yaml.Nodes;
 
 /// <summary>
-/// AGENT 卡的**项目行**宿主自绘节点（#877）：每行 = 运行数徽标（状态色底：运行绿/待处理橙/已完成蓝/停止红
+/// AGENT 卡的**项目行**宿主自绘节点（#877）：每行 = 运行数徽标（状态色底：运行绿/待处理橙/已完成白/停止红
 /// + 固定深色数字，数字取 BadgeCount，运行中再叠旋转高光）+ 项目名 + 副行（平台 · 会话总数 · 最近活动时间）；
 /// 无项目时给弱化空态提示。同平台同项目路径的会话聚合成一行。
 ///
@@ -83,7 +83,7 @@ public sealed class AgentBoardNode
     }
 
     /// <summary>
-    /// 徽标底色/数字/旋转态随状态切换：运行中=旋转高光绿底，待处理=橙底，已完成=蓝底，停止=红底；数字恒为固定深色。
+    /// 徽标底色/数字/旋转态随状态切换：运行中=旋转高光绿底，待处理=橙底，已完成=白底（中性弱提示），停止=红底；数字恒为固定深色。
     /// 旋转高光由常量表渐变克隆而来（克隆才有独立 RotateTransform 可供动画），离开运行态即停表并换纯色底。
     /// </summary>
     private static void ApplyBadgeStatus(Border badge, TextBlock text, AgentSessionStatus status)

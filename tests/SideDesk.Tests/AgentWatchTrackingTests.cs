@@ -26,12 +26,12 @@ public sealed class AgentWatchTrackingTests
         public override IReadOnlyList<AgentSession> Scan() => _sessions;
     }
 
-    private static AgentSession S(string id, AgentSessionStatus status, int minutesAgo, string project = "proj") => new()
+    private static AgentSession S(string id, AgentSessionStatus status, int minutesAgo, string project = "proj", string? title = null) => new()
     {
         Platform = "Test Platform",
         PlatformId = "test-platform",
         SessionId = id,
-        Title = id,
+        Title = title ?? id,
         ProjectName = project,
         ProjectPath = "/projects/" + project,
         Status = status,
@@ -144,5 +144,39 @@ public sealed class AgentWatchTrackingTests
             S("c", AgentSessionStatus.Running, 9, "gamma"));
         Assert.Equal(new[] { "gamma", "beta", "alpha" },
             service.ProjectsForCard(null).Select(p => p.ProjectName).ToArray());
+    }
+
+    [Fact]
+    public void 时间戳目录_优先取最近会话标题()
+    {
+        using var service = ServiceWith(
+            S("older", AgentSessionStatus.Idle, 5, "2026-11-13-21-30-25", "旧会话标题"),
+            S("newer", AgentSessionStatus.Idle, 1, "2026-11-13-21-30-25", "设计棉柔纸巾打孔工艺流程"));
+        Assert.Equal("设计棉柔纸巾打孔工艺流程", service.AllProjects.Single().ProjectName);
+    }
+
+    [Fact]
+    public void 时间戳目录_最近会话无标题_回退次近有标题()
+    {
+        using var service = ServiceWith(
+            S("older", AgentSessionStatus.Idle, 5, "2026-11-13-21-30-25", "有标题的旧会话"),
+            S("newer", AgentSessionStatus.Idle, 1, "2026-11-13-21-30-25", ""));
+        Assert.Equal("有标题的旧会话", service.AllProjects.Single().ProjectName);
+    }
+
+    [Fact]
+    public void 时间戳目录_全无标题_保留时间戳()
+    {
+        using var service = ServiceWith(
+            S("a", AgentSessionStatus.Idle, 1, "2026-11-13-21-30-25", ""));
+        Assert.Equal("2026-11-13-21-30-25", service.AllProjects.Single().ProjectName);
+    }
+
+    [Fact]
+    public void 普通目录名_保留文件夹名不取标题()
+    {
+        using var service = ServiceWith(
+            S("a", AgentSessionStatus.Idle, 1, "MINE", "某个会话标题"));
+        Assert.Equal("MINE", service.AllProjects.Single().ProjectName);
     }
 }
