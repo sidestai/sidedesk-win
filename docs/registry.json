@@ -405,9 +405,15 @@
       "docRef": ""
     },
     {
+      "name": "AgentProject",
+      "file": "src/SideDesk/Services/AgentWatchService.cs",
+      "summary": "AGENT 卡项目聚合（#877）：同平台同项目路径的会话归一行——平台/项目名与路径/运行中会话数/会话总数/最近活动/聚合状态；由 AgentWatchService.Aggregate 产出，类型直通给 AgentBoardNode 渲染（前缀运行数徽标）。",
+      "docRef": ""
+    },
+    {
       "name": "AgentSession",
       "file": "src/SideDesk/Services/AgentWatchService.cs",
-      "summary": "AGENT 卡会话快照（#877）：平台/会话 id/标题/项目名与路径/运行状态/最近活动时间；由 AgentWatchService 扫描 jsonl 与 hook 覆盖调和产出，类型直通给 AgentBoardNode 渲染。",
+      "summary": "AGENT 卡会话快照（#877）：平台/会话 id/标题/项目名与路径/运行状态/最近活动时间；由 AgentWatchService 扫描 jsonl 与 hook 覆盖调和产出，再按项目路径聚合成 AgentProject 上卡。",
       "docRef": ""
     },
     {
@@ -443,7 +449,7 @@
     {
       "name": "AgentWatchService",
       "file": "src/SideDesk/Services/AgentWatchService.cs",
-      "summary": "外部 AI 编程工具会话监视服务（#877，进程级单例）：聚合 Qoder CN/Claude/Codex 平台探测，jsonl 轮询（首个订阅者起 3s 定时器、末个退订停）+ HTTP /agent-event hook 推送实时覆盖运行状态；InstallHook/UninstallHook 合并写各产品 settings.json 的 hooks 字段（保留其余键并备份，绝不覆盖或回显密钥）。",
+      "summary": "外部 AI 编程工具会话监视服务（#877，进程级单例）：聚合 Qoder CN/Claude/Codex 平台探测，jsonl 轮询（首个订阅者起 3s 定时器、末个退订停）+ HTTP /agent-event hook 推送实时覆盖运行状态；会话按平台+项目路径聚合成 AgentProject（运行数/总数/状态），ProjectsForCard 按勾选项目键过滤上卡；InstallHook/UninstallHook 合并写各产品 settings.json 的 hooks 字段（保留其余键并备份，绝不覆盖或回显密钥）。",
       "docRef": ""
     },
     {
@@ -1813,13 +1819,13 @@
     {
       "name": "AgentBoardNode",
       "file": "src/SideDesk/UI/Yaml/Nodes/AgentBoardNode.cs",
-      "summary": "AGENT 卡的宿主自绘节点（#877）：每行状态圆点（色走 status.agent* 常量组）+ 会话标题 + 副行（状态·项目·时间），空列表给弱化提示；行点击与实时刷新归宿主，经 Rows 暴露圆点/副行供 TryUpdate 就地更新",
+      "summary": "AGENT 卡的宿主自绘节点（#877）：每行运行数徽标（bg.input 中性底 + status.agent* 状态色数字）+ 项目名 + 副行（平台·会话总数·时间），空列表给弱化提示；行点击与实时刷新归宿主，经 Rows 暴露徽标数字/副行供 TryUpdate 就地更新",
       "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
     },
     {
       "name": "AgentSource",
       "file": "src/SideDesk/UI/Yaml/Cards/AgentSource.cs",
-      "summary": "AGENT 卡片数据源（#877）：agent.items 直通 AgentWatchService.Sessions（FriendSource 同款 no-op Changed，刷新归宿主订阅）",
+      "summary": "AGENT 卡片数据源（#877）：agent.items 直通 AgentWatchService.ProjectsForCard（项目聚合，FriendSource 同款 no-op Changed，刷新归宿主订阅）",
       "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
     },
     {

@@ -9,8 +9,8 @@ namespace SideDesk.Models;
 public partial class PanelItem
 {
     /// <summary>
-    /// AGENT 卡片：勾选跟踪的会话键列表（<c>平台id:会话id</c>，见 Services.AgentWatchService.TrackKey）。
-    /// null = 未配置（显示全部会话，兼容存量卡片）；空列表 = 一个都不跟踪（卡片给空态提示）。
+    /// AGENT 卡片：勾选跟踪的项目键列表（<c>平台id:项目路径</c>，见 Services.AgentWatchService.ProjectKey）。
+    /// null = 未配置（显示全部项目，兼容存量卡片）；空列表 = 一个都不跟踪（卡片给空态提示）。
     /// </summary>
     public List<string>? AgentTracked { get; set; }
 }

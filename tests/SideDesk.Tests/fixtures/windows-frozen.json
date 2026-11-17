@@ -405,7 +405,7 @@
           "Type": 28,
           "Title": "sd-agent-title",
           "AgentTracked": [
-            "sd-platform:sd-session"
+            "sd-platform:/projects/sd"
           ]
         }
       ],

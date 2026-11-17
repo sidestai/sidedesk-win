@@ -4,14 +4,16 @@ title: "@common.agentCard"
 category: data
 # NOTE: no CJK anywhere in YAML, comments included (gate G1).
 #
-# AGENT card (issue 877): external AI coding tool sessions (Qoder CN first,
-# pluggable providers later). Self-drawn host node AgentBoardNode renders rows:
-# status dot + session title + sub line (status / project / last activity).
+# AGENT card (issue 877): external AI coding tool projects (Qoder CN first,
+# pluggable providers later). Sessions of the same platform+project path are
+# aggregated into one project row. Self-drawn host node AgentBoardNode renders
+# rows: running-count badge (neutral chip + status-colored number) + project
+# name + sub line (platform / session total / last activity).
 #
-# items is a TYPED binding: rows carry AgentSession objects. Realtime refresh is
-# host-side: NativeModePanel.AgentCard.cs subscribes AgentWatchService.Changed,
-# calls AgentBoardNode.TryUpdate for in-place updates, rebuilds when the session
-# set changes. Row click (open project folder) is wired by position too.
+# items is a TYPED binding: rows carry AgentProject objects. Realtime refresh is
+# host-side: AgentCardBuilder subscribes AgentWatchService.Changed, calls
+# AgentBoardNode.TryUpdate for in-place updates, rebuilds when the project set
+# changes. Row click (open project folder) is wired by position too.
 body:
   type: AgentBoard
   props:

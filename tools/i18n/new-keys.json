@@ -75,9 +75,9 @@
     "key": "nativePanel.manageTasks",
     "en": "Manage Tasks"
   },
-  "勾选要跟踪的任务，仅勾选的会话会显示在卡片上。": {
+  "勾选要跟踪的项目，仅勾选的项目会显示在卡片上。": {
     "key": "agentWatch.taskIntro",
-    "en": "Check the tasks to track; only checked sessions are shown on the card."
+    "en": "Check the projects to track; only checked projects are shown on the card."
   },
   "全部勾选": {
     "key": "agentWatch.selectAll",
@@ -91,12 +91,16 @@
     "key": "agentWatch.noSessions",
     "en": "No sessions for this platform yet"
   },
-  "未跟踪任何任务；在卡片菜单「管理任务」里勾选": {
+  "未跟踪任何项目；在卡片菜单「管理任务」里勾选": {
     "key": "agentWatch.trackedEmpty",
-    "en": "No tracked tasks; pick some via the card menu \"Manage Tasks\""
+    "en": "No tracked projects; pick some via the card menu \"Manage Tasks\""
   },
   "{0} 个会话": {
     "key": "agentWatch.sessionCount",
     "en": "{0} sessions"
+  },
+  "{0} 个项目": {
+    "key": "agentWatch.projectCount",
+    "en": "{0} projects"
   }
 }

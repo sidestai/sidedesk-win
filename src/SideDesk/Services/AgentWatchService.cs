@@ -37,6 +37,27 @@ public sealed class AgentSession
     public DateTime LastActivity;
 }
 
+/// <summary>外部 AI 编程工具的一个项目聚合（#877）：同平台同项目路径的会话归一行，卡片按项目展示。</summary>
+public sealed class AgentProject
+{
+    /// <summary>平台显示名（如 Qoder CN）。</summary>
+    public string Platform = "";
+    /// <summary>平台稳定标识。</summary>
+    public string PlatformId = "";
+    /// <summary>项目显示名（项目路径末段）。</summary>
+    public string ProjectName = "";
+    /// <summary>项目完整路径（行点击打开目录、跟踪键组成）。</summary>
+    public string ProjectPath = "";
+    /// <summary>运行中的会话数（卡片前缀徽标数字）。</summary>
+    public int RunningCount;
+    /// <summary>该项目会话总数。</summary>
+    public int TotalCount;
+    /// <summary>最近活动时间（取所属会话最大值）。</summary>
+    public DateTime LastActivity;
+    /// <summary>聚合状态：有运行中→运行中；全离线→离线；否则空闲。</summary>
+    public AgentSessionStatus Status;
+}
+
 /// <summary>平台检测信息（供 Hook 管理器界面展示）。</summary>
 /// <param name="Id">稳定标识。</param>
 /// <param name="DisplayName">显示名。</param>
@@ -73,21 +94,24 @@ public sealed class AgentWatchService : IDisposable
     /// <summary>最近一次快照（运行中在前，其余按最近活动倒序）。</summary>
     public IReadOnlyList<AgentSession> Sessions { get; private set; } = Array.Empty<AgentSession>();
 
-    /// <summary>最近一次全量扫描（同序但不截断）；任务管理面按平台列全量会话用。</summary>
+    /// <summary>最近一次全量扫描（同序但不截断）；项目聚合与管理面全量取数的来源。</summary>
     public IReadOnlyList<AgentSession> AllSessions { get; private set; } = Array.Empty<AgentSession>();
 
-    /// <summary>跟踪键（平台id:会话id）：管理面勾选集合与卡片过滤共用的稳定标识。</summary>
-    public static string TrackKey(AgentSession s) => $"{s.PlatformId}:{s.SessionId}";
+    /// <summary>最近一次全量项目聚合（运行中在前，其余按最近活动倒序，不截断）；管理面按平台列全量项目用。</summary>
+    public IReadOnlyList<AgentProject> AllProjects { get; private set; } = Array.Empty<AgentProject>();
+
+    /// <summary>项目跟踪键（平台id:项目路径）：管理面勾选集合与卡片过滤共用的稳定标识。</summary>
+    public static string ProjectKey(AgentProject p) => $"{p.PlatformId}:{p.ProjectPath}";
 
     /// <summary>
-    /// 卡片应显示的会话：<paramref name="tracked"/> 为 null（未配置）时给截断快照（存量卡片显示全部）；
+    /// 卡片应显示的项目：<paramref name="tracked"/> 为 null（未配置）时给全部项目（存量卡片显示全部）；
     /// 否则只给勾选者，保持运行中在前的排序。
     /// </summary>
-    public IReadOnlyList<AgentSession> ForCard(IReadOnlyList<string>? tracked)
+    public IReadOnlyList<AgentProject> ProjectsForCard(IReadOnlyList<string>? tracked)
     {
-        if (tracked == null) return Sessions;
+        if (tracked == null) return AllProjects.Take(TotalLimit).ToList();
         var set = new HashSet<string>(tracked);
-        return AllSessions.Where(s => set.Contains(TrackKey(s))).Take(TotalLimit).ToList();
+        return AllProjects.Where(p => set.Contains(ProjectKey(p))).Take(TotalLimit).ToList();
     }
 
     /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）；测试可注入替身平台。</summary>
@@ -203,6 +227,7 @@ public sealed class AgentWatchService : IDisposable
                 .ThenByDescending(s => s.LastActivity)
                 .ToList();
             AllSessions = ordered;
+            AllProjects = Aggregate(ordered);
             var snapshot = ordered.Take(TotalLimit).ToList();
 
             if (SameSnapshot(Sessions, snapshot)) return;
@@ -214,6 +239,47 @@ public sealed class AgentWatchService : IDisposable
             Framework.RuntimeLog.Warn("agent.watch", $"会话轮询失败：{ex.Message}");
         }
         finally { Interlocked.Exchange(ref _scanning, 0); }
+    }
+
+    /// <summary>按（平台id, 项目路径）把会话聚合成项目；运行中在前，其余按最近活动倒序。</summary>
+    private static IReadOnlyList<AgentProject> Aggregate(IReadOnlyList<AgentSession> sessions)
+    {
+        var groups = new Dictionary<string, List<AgentSession>>();
+        foreach (var s in sessions)
+        {
+            string key = $"{s.PlatformId}:{s.ProjectPath}";
+            if (!groups.TryGetValue(key, out var list))
+            {
+                list = new List<AgentSession>();
+                groups[key] = list;
+            }
+            list.Add(s);
+        }
+
+        var projects = new List<AgentProject>();
+        foreach (var list in groups.Values)
+        {
+            var first = list[0];
+            int running = list.Count(s => s.Status == AgentSessionStatus.Running);
+            int offline = list.Count(s => s.Status == AgentSessionStatus.AppOffline);
+            projects.Add(new AgentProject
+            {
+                Platform = first.Platform,
+                PlatformId = first.PlatformId,
+                ProjectName = first.ProjectName,
+                ProjectPath = first.ProjectPath,
+                RunningCount = running,
+                TotalCount = list.Count,
+                LastActivity = list.Max(s => s.LastActivity),
+                Status = running > 0 ? AgentSessionStatus.Running
+                    : offline == list.Count ? AgentSessionStatus.AppOffline
+                    : AgentSessionStatus.Idle
+            });
+        }
+        return projects
+            .OrderByDescending(p => p.RunningCount > 0)
+            .ThenByDescending(p => p.LastActivity)
+            .ToList();
     }
 
     private static bool SameSnapshot(IReadOnlyList<AgentSession> a, IReadOnlyList<AgentSession> b)

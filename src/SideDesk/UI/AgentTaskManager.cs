@@ -14,12 +14,12 @@ using SideDesk.Views;
 namespace SideDesk.UI;
 
 /// <summary>
-/// AGENT 任务跟踪管理面（#877）：左列平台、右列该平台全部会话，checkbox 勾选要跟踪的任务；
+/// AGENT 项目跟踪管理面（#877）：左列平台、右列该平台全部项目，checkbox 勾选要跟踪的项目；
 /// 确定后勾选集合落 <see cref="PanelItem.AgentTracked"/>，卡片仅显示勾选者。
 ///
 /// <para><b>默认态</b>：未配置（null）时打开默认全勾选（与卡片「显示全部」的现状一致），
 /// 保存即把选择显式冻结；已配置时按存储集合回显。打开期间订阅
-/// <see cref="AgentWatchService.Changed"/>  live 刷新（新会话按默认勾选态出现），关闭退订。</para>
+/// <see cref="AgentWatchService.Changed"/>  live 刷新（新项目按默认勾选态出现），关闭退订。</para>
 ///
 /// <para>与 <see cref="AgentCardBuilder.ShowHookManager"/> 同款：UI 层自建 <see cref="ThemedWindow"/>，
 /// 颜色/字号/样式全走 token，不出现资源键字面量。</para>
@@ -39,7 +39,7 @@ internal static class AgentTaskManager
         public required TextBlock RightTitle { get; init; }
     }
 
-    /// <summary>打开管理面（模态）：左平台 / 右会话勾选；确定落库并重绘卡片。</summary>
+    /// <summary>打开管理面（模态）：左平台 / 右项目勾选；确定落库并重绘卡片。</summary>
     internal static void Show(PanelItem item, PanelCardContext ctx)
     {
         var service = Composition.AppContainer.Resolve<AgentWatchService>();
@@ -162,7 +162,7 @@ internal static class AgentTaskManager
         st.LeftList.Children.Clear();
         foreach (var p in st.Platforms)
         {
-            int count = st.Service.AllSessions.Count(s => s.PlatformId == p.Id);
+            int count = st.Service.AllProjects.Count(pr => pr.PlatformId == p.Id);
             st.LeftList.Children.Add(BuildPlatformRow(p, count, p.Id == st.SelectedId, () =>
             {
                 st.SelectedId = p.Id;
@@ -174,21 +174,21 @@ internal static class AgentTaskManager
 
     private static void RenderRight(State st)
     {
-        var sessions = st.Service.AllSessions.Where(s => s.PlatformId == st.SelectedId).ToList();
+        var projects = st.Service.AllProjects.Where(pr => pr.PlatformId == st.SelectedId).ToList();
         string name = st.Platforms.FirstOrDefault(p => p.Id == st.SelectedId)?.DisplayName ?? st.SelectedId;
-        st.RightTitle.Text = $"{name} · {Lang.TF("agentWatch.sessionCount", sessions.Count)}";
+        st.RightTitle.Text = $"{name} · {Lang.TF("agentWatch.projectCount", projects.Count)}";
         st.RightList.Children.Clear();
-        if (sessions.Count == 0)
+        if (projects.Count == 0)
         {
             var tip = MakeText(Lang.T("agentWatch.noSessions"), "small", "text.muted", wrap: true);
             tip.Margin = new Thickness(0, 8, 0, 8);
             st.RightList.Children.Add(tip);
             return;
         }
-        foreach (var s in sessions)
+        foreach (var pr in projects)
         {
-            string key = AgentWatchService.TrackKey(s);
-            st.RightList.Children.Add(BuildSessionRow(s, st.Checks.TryGetValue(key, out var v) ? v : st.DefaultChecked,
+            string key = AgentWatchService.ProjectKey(pr);
+            st.RightList.Children.Add(BuildProjectRow(pr, st.Checks.TryGetValue(key, out var v) ? v : st.DefaultChecked,
                 on => st.Checks[key] = on));
         }
     }
@@ -196,22 +196,22 @@ internal static class AgentTaskManager
     /// <summary>全选/全不选只作用于当前平台；其余平台的勾选保留在字典里。</summary>
     private static void SetPlatformChecks(State st, bool value)
     {
-        foreach (var s in st.Service.AllSessions.Where(s => s.PlatformId == st.SelectedId))
-            st.Checks[AgentWatchService.TrackKey(s)] = value;
+        foreach (var pr in st.Service.AllProjects.Where(pr => pr.PlatformId == st.SelectedId))
+            st.Checks[AgentWatchService.ProjectKey(pr)] = value;
         RenderRight(st);
     }
 
-    /// <summary>落库：勾选键集合（含打开期间新出现会话的默认态）写回卡片配置并重绘。</summary>
+    /// <summary>落库：勾选键集合（含打开期间新出现项目的默认态）写回卡片配置并重绘。</summary>
     private static void Save(PanelItem item, PanelCardContext ctx, State st)
     {
         var keys = new HashSet<string>(st.Checks.Keys);
-        foreach (var s in st.Service.AllSessions) keys.Add(AgentWatchService.TrackKey(s));
+        foreach (var pr in st.Service.AllProjects) keys.Add(AgentWatchService.ProjectKey(pr));
         item.AgentTracked = keys.Where(k => st.Checks.TryGetValue(k, out var v) ? v : st.DefaultChecked).ToList();
         ctx.ConfigManager?.Save();
         ctx.Refresh?.Invoke();
     }
 
-    /// <summary>左列平台行：显示名 + 会话数/未安装；选中行高亮，点击切换右列。</summary>
+    /// <summary>左列平台行：显示名 + 项目数/未安装；选中行高亮，点击切换右列。</summary>
     private static UIElement BuildPlatformRow(AgentPlatformInfo p, int count, bool selected, Action onSelect)
     {
         var border = new Border
@@ -224,7 +224,7 @@ internal static class AgentTaskManager
         UiTokens.SetBrush(border, Border.BackgroundProperty, selected ? "selection.bg" : "bg.dialog");
         var col = new StackPanel();
         col.Children.Add(MakeText(p.DisplayName, "small", "text.main", bold: true));
-        var sub = MakeText(p.IsInstalled ? Lang.TF("agentWatch.sessionCount", count) : Lang.T("agentWatch.notInstalled"),
+        var sub = MakeText(p.IsInstalled ? Lang.TF("agentWatch.projectCount", count) : Lang.T("agentWatch.notInstalled"),
             "tiny", "text.muted");
         sub.Margin = new Thickness(0, 1, 0, 0);
         col.Children.Add(sub);
@@ -233,12 +233,12 @@ internal static class AgentTaskManager
         return border;
     }
 
-    /// <summary>右列会话行：整行是一个 CheckBox（点文字也切换），内容 = 标题 + 状态副行。</summary>
-    private static UIElement BuildSessionRow(AgentSession s, bool isChecked, Action<bool> onToggle)
+    /// <summary>右列项目行：整行是一个 CheckBox（点文字也切换），内容 = 项目名 + 副行（平台·会话数·时间）。</summary>
+    private static UIElement BuildProjectRow(AgentProject p, bool isChecked, Action<bool> onToggle)
     {
         var col = new StackPanel();
-        col.Children.Add(MakeText(s.Title.Length > 0 ? s.Title : s.SessionId, "small", "text.main"));
-        var sub = MakeText(AgentBoardNode.FormatSub(s), "tiny", "text.muted");
+        col.Children.Add(MakeText(p.ProjectName.Length > 0 ? p.ProjectName : p.ProjectPath, "small", "text.main"));
+        var sub = MakeText(AgentBoardNode.FormatSub(p), "tiny", "text.muted");
         sub.Margin = new Thickness(0, 1, 0, 0);
         col.Children.Add(sub);
         var box = new CheckBox

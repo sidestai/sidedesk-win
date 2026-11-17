@@ -249,9 +249,9 @@ namespace SideDesk.Tests.Ui
                     // 好友列表：items 类型直通（List<FriendUser> 原对象），夹具给空列表 → 空态占位
                     if (type == "FriendBoard")
                         src2.Values["fr.items"] = new List<SideDesk.Services.FriendUser>();
-                    // AGENT 会话：items 类型直通（List<AgentSession> 原对象），夹具给空列表 → 空态提示
+                    // AGENT 项目：items 类型直通（List<AgentProject> 原对象），夹具给空列表 → 空态提示
                     if (type == "AgentBoard")
-                        src2.Values["ag.items"] = new List<SideDesk.Services.AgentSession>();
+                        src2.Values["ag.items"] = new List<SideDesk.Services.AgentProject>();
                     // 计时器：items 类型直通（List<TimerItem> 原对象）→ 空列表；editMode 是声明里的第二个槽位，须给值
                     if (type == "TimerBoard")
                     {

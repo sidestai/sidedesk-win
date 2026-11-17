@@ -8,9 +8,9 @@ using Xunit;
 namespace SideDesk.Tests;
 
 /// <summary>
-/// AGENT 卡任务跟踪过滤守卫（#877）：未配置（null）显示全部截断快照（兼容存量卡片）；
-/// 配置后仅勾选键生效且保持「运行中在前」排序；管理面取不截断的 <see cref="AgentWatchService.AllSessions"/>。
-/// 用固定会话的替身平台隔离，不触碰真实转录目录。
+/// AGENT 卡项目聚合与跟踪过滤守卫（#877）：同平台同项目路径的会话聚合成一行（运行数累加）；
+/// 未配置（null）显示全部项目（截断快照，兼容存量卡片）；配置后仅勾选键生效且保持「运行中在前」排序；
+/// 管理面取不截断的 <see cref="AgentWatchService.AllProjects"/>。用固定会话的替身平台隔离，不触碰真实转录目录。
 /// </summary>
 public sealed class AgentWatchTrackingTests
 {
@@ -26,14 +26,14 @@ public sealed class AgentWatchTrackingTests
         public override IReadOnlyList<AgentSession> Scan() => _sessions;
     }
 
-    private static AgentSession S(string id, AgentSessionStatus status, int minutesAgo) => new()
+    private static AgentSession S(string id, AgentSessionStatus status, int minutesAgo, string project = "proj") => new()
     {
         Platform = "Test Platform",
         PlatformId = "test-platform",
         SessionId = id,
         Title = id,
-        ProjectName = "proj",
-        ProjectPath = "",
+        ProjectName = project,
+        ProjectPath = "/projects/" + project,
         Status = status,
         LastActivity = DateTime.Now.AddMinutes(-minutesAgo)
     };
@@ -47,52 +47,71 @@ public sealed class AgentWatchTrackingTests
     }
 
     [Fact]
-    public void 跟踪键_平台与会话拼接()
+    public void 项目键_平台与项目路径拼接()
     {
-        Assert.Equal("test-platform:a", AgentWatchService.TrackKey(S("a", AgentSessionStatus.Idle, 1)));
+        var p = new AgentProject { PlatformId = "test-platform", ProjectPath = "/projects/proj" };
+        Assert.Equal("test-platform:/projects/proj", AgentWatchService.ProjectKey(p));
     }
 
     [Fact]
-    public void 未配置_显示全部且运行中在前()
+    public void 同项目会话聚合_运行数累加且状态取运行中()
     {
         using var service = ServiceWith(
-            S("a", AgentSessionStatus.Idle, 1),
-            S("b", AgentSessionStatus.Running, 5),
-            S("c", AgentSessionStatus.Idle, 0));
+            S("a", AgentSessionStatus.Running, 1),
+            S("b", AgentSessionStatus.Idle, 2));
 
-        var shown = service.ForCard(null);
-        Assert.Equal(new[] { "b", "c", "a" }, shown.Select(s => s.SessionId).ToArray());
+        var projects = service.AllProjects;
+        Assert.Single(projects);
+        Assert.Equal(1, projects[0].RunningCount);
+        Assert.Equal(2, projects[0].TotalCount);
+        Assert.Equal(AgentSessionStatus.Running, projects[0].Status);
     }
 
     [Fact]
-    public void 配置后_仅勾选生效且保持运行中在前()
+    public void 未配置_显示全部项目且运行中在前()
     {
         using var service = ServiceWith(
-            S("a", AgentSessionStatus.Idle, 1),
-            S("b", AgentSessionStatus.Running, 5),
-            S("c", AgentSessionStatus.Idle, 0));
+            S("a", AgentSessionStatus.Idle, 1, "alpha"),
+            S("b", AgentSessionStatus.Running, 5, "beta"),
+            S("c", AgentSessionStatus.Idle, 0, "gamma"));
 
-        var shown = service.ForCard(new List<string> { "test-platform:a", "test-platform:b" });
-        Assert.Equal(new[] { "b", "a" }, shown.Select(s => s.SessionId).ToArray());
+        var shown = service.ProjectsForCard(null);
+        Assert.Equal(new[] { "beta", "gamma", "alpha" }, shown.Select(p => p.ProjectName).ToArray());
+    }
+
+    [Fact]
+    public void 配置后_仅勾选项目生效且保持运行中在前()
+    {
+        using var service = ServiceWith(
+            S("a", AgentSessionStatus.Idle, 1, "alpha"),
+            S("b", AgentSessionStatus.Running, 5, "beta"),
+            S("c", AgentSessionStatus.Idle, 0, "gamma"));
+
+        var shown = service.ProjectsForCard(new List<string>
+        {
+            "test-platform:/projects/alpha",
+            "test-platform:/projects/beta"
+        });
+        Assert.Equal(new[] { "beta", "alpha" }, shown.Select(p => p.ProjectName).ToArray());
     }
 
     [Fact]
     public void 空勾选_一个都不显示()
     {
         using var service = ServiceWith(S("a", AgentSessionStatus.Idle, 1));
-        Assert.Empty(service.ForCard(new List<string>()));
+        Assert.Empty(service.ProjectsForCard(new List<string>()));
     }
 
     [Fact]
     public void 管理面全量不截断_卡片快照截断()
     {
-        var many = Enumerable.Range(0, 65).Select(i => S("s" + i, AgentSessionStatus.Idle, i)).ToArray();
+        var many = Enumerable.Range(0, 65).Select(i => S("s" + i, AgentSessionStatus.Idle, i, "p" + i)).ToArray();
         using var service = ServiceWith(many);
 
-        Assert.Equal(65, service.AllSessions.Count);
-        Assert.Equal(60, service.Sessions.Count);
-        // 勾选落在截断线之外的会话也能上卡（管理面全量里过滤）
-        var shown = service.ForCard(new List<string> { "test-platform:s64" });
-        Assert.Equal(new[] { "s64" }, shown.Select(s => s.SessionId).ToArray());
+        Assert.Equal(65, service.AllProjects.Count);
+        Assert.Equal(60, service.ProjectsForCard(null).Count);
+        // 勾选落在截断线之外的项目也能上卡（管理面全量里过滤）
+        var shown = service.ProjectsForCard(new List<string> { "test-platform:/projects/p64" });
+        Assert.Equal(new[] { "p64" }, shown.Select(p => p.ProjectName).ToArray());
     }
 }

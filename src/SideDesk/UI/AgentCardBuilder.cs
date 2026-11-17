@@ -21,7 +21,7 @@ namespace SideDesk.UI;
 /// <para>
 /// <b>刷新模型</b>：订阅 <see cref="AgentWatchService.Changed"/>（首个订阅者起轮询、末个退订停轮询），
 /// 事件可能在后台线程（轮询定时器），经 <see cref="UiDispatch.Post"/> 切回 UI 线程再动视觉；
-/// 会话集合不变时 <see cref="AgentBoardNode.TryUpdate"/> 就地更新状态点/副行，集合变化则重建板面。
+/// 项目集合不变时 <see cref="AgentBoardNode.TryUpdate"/> 就地更新徽标/副行，集合变化则重建板面。
 /// 内容 <c>Loaded</c> 挂订阅、<c>Unloaded</c> 退订——面板不可见即停，不做无谓扫描。
 /// </para>
 /// <para><b>状态只经 <see cref="PanelCardContext"/></b>：行点击是否响应取决于 <c>ctx.IsEditMode</c>。</para>
@@ -47,9 +47,9 @@ internal static class AgentCardBuilder
         {
             UiDispatch.Post(() =>
             {
-                var sessions = service.ForCard(item.AgentTracked);
-                if (node.TryUpdate(sessions)) return;
-                var fresh = AgentBoardNode.Create(sessions, item.AgentTracked != null);
+                var projects = service.ProjectsForCard(item.AgentTracked);
+                if (node.TryUpdate(projects)) return;
+                var fresh = AgentBoardNode.Create(projects, item.AgentTracked != null);
                 node = (AgentBoardNode)((FrameworkElement)fresh).Tag;
                 WireRowClicks(node, ctx);
                 root.Children.Clear();
@@ -63,7 +63,7 @@ internal static class AgentCardBuilder
         return root;
     }
 
-    /// <summary>卡片自定义菜单：管理任务（勾选跟踪哪些会话）+ 管理 Hook（安装/卸载推送）。</summary>
+    /// <summary>卡片自定义菜单：管理任务（勾选跟踪哪些项目）+ 管理 Hook（安装/卸载推送）。</summary>
     internal static ContextMenu BuildCardMenu(PanelItem item, PanelCardContext ctx)
     {
         var menu = new ContextMenu();
@@ -76,22 +76,22 @@ internal static class AgentCardBuilder
         return menu;
     }
 
-    /// <summary>行点击打开会话所属项目目录（编辑模式下不响应，与好友占位点击同点）。</summary>
+    /// <summary>行点击打开项目目录（编辑模式下不响应，与好友占位点击同点）。</summary>
     private static void WireRowClicks(AgentBoardNode node, PanelCardContext ctx)
     {
-        foreach (var (row, _, _, session) in node.Rows)
+        foreach (var (row, _, _, project) in node.Rows)
         {
             row.MouseLeftButtonUp += (_, _) =>
             {
                 if (ctx.IsEditMode) return;
-                if (!Directory.Exists(session.ProjectPath)) return;
+                if (!Directory.Exists(project.ProjectPath)) return;
                 try
                 {
-                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{session.ProjectPath}\"") { UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{project.ProjectPath}\"") { UseShellExecute = true });
                 }
                 catch (Exception ex)
                 {
-                    RuntimeLog.Warn("agent.watch", $"打开项目目录失败 {session.ProjectPath}：{ex.Message}");
+                    RuntimeLog.Warn("agent.watch", $"打开项目目录失败 {project.ProjectPath}：{ex.Message}");
                 }
             };
         }
