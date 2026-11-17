@@ -399,6 +399,11 @@
               "Height": 150
             }
           ]
+        },
+        {
+          "Id": "sd-panel-agent",
+          "Type": 28,
+          "Title": "sd-agent-title"
         }
       ],
       "IsEditMode": true,

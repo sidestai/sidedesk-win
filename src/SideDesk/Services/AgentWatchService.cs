@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+
+namespace SideDesk.Services;
+
+/// <summary>外部 AI 编程工具的会话运行状态。</summary>
+public enum AgentSessionStatus
+{
+    /// <summary>任务正在执行（hook 活动事件，或尾部消息处于工具调用进行中且近期有活动）。</summary>
+    Running,
+    /// <summary>会话存在但任务已收尾（或长时间无活动）。</summary>
+    Idle,
+    /// <summary>所属平台应用进程未启动。</summary>
+    AppOffline
+}
+
+/// <summary>外部 AI 编程工具的一条会话（任务）快照。</summary>
+public sealed class AgentSession
+{
+    /// <summary>平台显示名（如 Qoder CN）。</summary>
+    public string Platform = "";
+    /// <summary>平台稳定标识（如 qoder-cn，hook 覆盖按它定位）。</summary>
+    public string PlatformId = "";
+    /// <summary>会话唯一标识（平台内的会话 id）。</summary>
+    public string SessionId = "";
+    /// <summary>会话标题（首条用户消息摘要）。</summary>
+    public string Title = "";
+    /// <summary>项目显示名（项目路径末段）。</summary>
+    public string ProjectName = "";
+    /// <summary>项目完整路径（行点击打开目录用）。</summary>
+    public string ProjectPath = "";
+    /// <summary>运行状态。</summary>
+    public AgentSessionStatus Status;
+    /// <summary>最近活动时间（本地时间）。</summary>
+    public DateTime LastActivity;
+}
+
+/// <summary>平台检测信息（供 Hook 管理器界面展示）。</summary>
+/// <param name="Id">稳定标识。</param>
+/// <param name="DisplayName">显示名。</param>
+/// <param name="IsInstalled">本机是否已安装该产品。</param>
+/// <param name="HookInstalled">是否已安装本工具的 Hook。</param>
+/// <param name="HookSupported">是否支持一键安装 Hook。</param>
+public sealed record AgentPlatformInfo(string Id, string DisplayName, bool IsInstalled, bool HookInstalled, bool HookSupported);
+
+/// <summary>
+/// 外部 AI 编程工具会话监视服务（#877，进程级单例）：混合架构 ——
+/// **hook 推送**负责实时状态（各平台 Hook 把事件 POST 到内置 HTTP 服务的 /agent-event，
+/// 经 <see cref="ApplyHookEvent"/> 写入状态覆盖），**jsonl 轮询**负责会话发现/标题/兜底。
+/// 快照有变化时经 <see cref="Changed"/> 广播（后台线程触发，UI 侧需自行切回 Dispatcher）。
+///
+/// <para><b>按需轮询</b>：首个订阅者出现才起定时器（3 秒），最后一个订阅者退订即停 ——
+/// 没有 AGENT 卡片时零开销。状态覆盖与轮询的对账：hook 事件时间 ≥ jsonl 更新时间时覆盖生效，
+/// 否则以更新的 jsonl 为准（防陈旧覆盖 lingering）。</para>
+/// </summary>
+public sealed class AgentWatchService : IDisposable
+{
+    private const int IntervalMs = 3000;
+    private const int TotalLimit = 60;
+    private static readonly TimeSpan OverrideTtl = TimeSpan.FromHours(1);
+
+    private readonly IReadOnlyList<AgentPlatform> _platforms;
+    private readonly object _gate = new();
+    private Timer? _timer;
+    private Action? _changed;
+    private int _scanning; // Interlocked 防重入：上一轮未回来则放弃本轮
+
+    // hook 实时状态覆盖：key=(平台id, 会话id)，value=(状态, 事件时间)
+    private readonly Dictionary<(string, string), (AgentSessionStatus Status, DateTime Time)> _overrides = new();
+
+    /// <summary>最近一次快照（运行中在前，其余按最近活动倒序）。</summary>
+    public IReadOnlyList<AgentSession> Sessions { get; private set; } = Array.Empty<AgentSession>();
+
+    /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）；测试可注入替身平台。</summary>
+    internal AgentWatchService(IEnumerable<AgentPlatform>? platforms = null)
+    {
+        _platforms = (platforms ?? new AgentPlatform[] { new QoderPlatform(), new ClaudePlatform(), new CodexPlatform() }).ToList();
+    }
+
+    /// <summary>检测到的平台清单（含未安装者，界面据此渲染安装按钮）。</summary>
+    public IReadOnlyList<AgentPlatformInfo> Platforms
+    {
+        get
+        {
+            var list = new List<AgentPlatformInfo>();
+            foreach (var p in _platforms)
+            {
+                bool installed = p.IsInstalled;
+                list.Add(new AgentPlatformInfo(p.Id, p.DisplayName, installed,
+                    installed && p.HookSupported && p.HookInstalled, p.HookSupported));
+            }
+            return list;
+        }
+    }
+
+    /// <summary>为指定平台安装 Hook（合并写入其 settings.json，保留其余键）。</summary>
+    public bool InstallHook(string platformId)
+        => _platforms.FirstOrDefault(p => p.Id == platformId)?.InstallHook() ?? false;
+
+    /// <summary>卸载指定平台的 Hook（仅移除本工具标记的条目）。</summary>
+    public bool UninstallHook(string platformId)
+        => _platforms.FirstOrDefault(p => p.Id == platformId)?.UninstallHook() ?? false;
+
+    /// <summary>
+    /// 接收 hook 推送（HTTP /agent-event 调用）：按事件名映射运行态写入覆盖，并立即触发一次扫描对账。
+    /// 收尾类事件（Stop/QueryEnd/SessionEnd）→ 空闲；其余活动类事件 → 运行中。
+    /// </summary>
+    public void ApplyHookEvent(string platformId, string sessionId, string eventName)
+    {
+        if (string.IsNullOrEmpty(platformId) || string.IsNullOrEmpty(sessionId)) return;
+        var status = eventName is "Stop" or "QueryEnd" or "SessionEnd"
+            ? AgentSessionStatus.Idle
+            : AgentSessionStatus.Running;
+        lock (_gate)
+        {
+            _overrides[(platformId, sessionId)] = (status, DateTime.Now);
+        }
+        ScanOnce();
+    }
+
+    /// <summary>快照变化事件：首个订阅者触发立即扫描并起轮询，最后一个退订者停止轮询。</summary>
+    public event Action? Changed
+    {
+        add
+        {
+            lock (_gate)
+            {
+                bool first = _changed == null;
+                _changed += value;
+                if (first)
+                {
+                    ScanOnce();
+                    _timer ??= new Timer(_ => ScanOnce(), null, IntervalMs, IntervalMs);
+                }
+            }
+        }
+        remove
+        {
+            lock (_gate)
+            {
+                _changed -= value;
+                if (_changed == null)
+                {
+                    _timer?.Dispose();
+                    _timer = null;
+                }
+            }
+        }
+    }
+
+    private void ScanOnce()
+    {
+        if (Interlocked.Exchange(ref _scanning, 1) == 1) return;
+        try
+        {
+            var all = new List<AgentSession>();
+            foreach (var p in _platforms)
+            {
+                try { all.AddRange(p.Scan()); }
+                catch (Exception ex)
+                {
+                    Framework.RuntimeLog.Warn("agent.watch", $"平台 {p.DisplayName} 扫描失败：{ex.Message}");
+                }
+            }
+
+            var now = DateTime.Now;
+            lock (_gate)
+            {
+                // 对账：jsonl 比 hook 更新则丢弃覆盖；过期覆盖清理
+                foreach (var s in all)
+                {
+                    var key = (s.PlatformId, s.SessionId);
+                    if (!_overrides.TryGetValue(key, out var ov)) continue;
+                    if (s.Status == AgentSessionStatus.AppOffline) { _overrides.Remove(key); continue; }
+                    if (ov.Time >= s.LastActivity) s.Status = ov.Status;
+                    else _overrides.Remove(key);
+                }
+                foreach (var key in _overrides.Where(kv => now - kv.Value.Time > OverrideTtl).Select(kv => kv.Key).ToList())
+                    _overrides.Remove(key);
+            }
+
+            var snapshot = all
+                .OrderByDescending(s => s.Status == AgentSessionStatus.Running)
+                .ThenByDescending(s => s.LastActivity)
+                .Take(TotalLimit)
+                .ToList();
+
+            if (SameSnapshot(Sessions, snapshot)) return;
+            Sessions = snapshot;
+            _changed?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("agent.watch", $"会话轮询失败：{ex.Message}");
+        }
+        finally { Interlocked.Exchange(ref _scanning, 0); }
+    }
+
+    private static bool SameSnapshot(IReadOnlyList<AgentSession> a, IReadOnlyList<AgentSession> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+        {
+            if (a[i].Platform != b[i].Platform || a[i].SessionId != b[i].SessionId
+                || a[i].Status != b[i].Status || a[i].Title != b[i].Title
+                || a[i].LastActivity != b[i].LastActivity)
+                return false;
+        }
+        return true;
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _timer?.Dispose();
+            _timer = null;
+            _changed = null;
+        }
+    }
+}

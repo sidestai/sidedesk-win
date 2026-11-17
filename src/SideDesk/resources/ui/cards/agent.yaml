@@ -1,0 +1,18 @@
+schema: sideui/v1
+id: agent
+title: "@common.agentCard"
+category: data
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# AGENT card (issue 877): external AI coding tool sessions (Qoder CN first,
+# pluggable providers later). Self-drawn host node AgentBoardNode renders rows:
+# status dot + session title + sub line (status / project / last activity).
+#
+# items is a TYPED binding: rows carry AgentSession objects. Realtime refresh is
+# host-side: NativeModePanel.AgentCard.cs subscribes AgentWatchService.Changed,
+# calls AgentBoardNode.TryUpdate for in-place updates, rebuilds when the session
+# set changes. Row click (open project folder) is wired by position too.
+body:
+  type: AgentBoard
+  props:
+    items: "{agent.items}"

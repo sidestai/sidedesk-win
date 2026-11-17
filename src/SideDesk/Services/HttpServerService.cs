@@ -152,6 +152,7 @@ namespace SideDesk.Services
                     HandleNotifyAsync(context);
                     return;
                 }
+                if (method == "POST" && path == "/agent-event") { HandleAgentEvent(context); return; } // AGENT hook 推送（#877，partial AgentEvent）
 
                 // ═══════════ 数据变量（外部程序查询/设置变量值） ═══════════
                 if (path.StartsWith("/variable"))

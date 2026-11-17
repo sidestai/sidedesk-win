@@ -616,6 +616,7 @@ namespace SideDesk.Controls
                 PanelType.ModuleUi => BuildModuleUiCard(item),
                 PanelType.LiveScreenshot => WrapWidget(Framework.Lang.T("common.liveScreenshot"), SideDesk.UI.LiveScreenshotCardBuilder.Build(item, CardCtx), item, () => SideDesk.UI.LiveScreenshotCardBuilder.StartAddFlow(item, CardCtx), null, Framework.Lang.T("nativePanel.addLiveShot")),
                 PanelType.WebBaidu => BuildWebBaiduCard(item),
+                PanelType.Agent => WrapWidget(Framework.Lang.T("common.agentCard"), SideDesk.UI.AgentCardBuilder.Build(item, CardCtx), item, () => SideDesk.UI.AgentCardBuilder.ShowHookManager(CardCtx), null, Framework.Lang.T("nativePanel.manageHooks")),
                 PanelType.Group => BuildGroupWidget(item),
                 _ => null
             };
@@ -3666,6 +3667,7 @@ namespace SideDesk.Controls
         private void AddScreenTimePanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.ScreenTime);
         private void AddWebBaiduPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.WebBaidu);
         private void AddLiveScreenshotPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.LiveScreenshot);
+        private void AddAgentPanel_Click(object sender, RoutedEventArgs e) => AddPanel(PanelType.Agent);
 
         /// <summary>打开团队卡片库，选择团队共享卡片添加到当前窗口（数据共享互通）</summary>
         private void AddFromTeamLibrary_Click(object sender, RoutedEventArgs e)
