@@ -79,7 +79,7 @@ internal static class AgentCardBuilder
     /// <summary>行点击打开项目目录（编辑模式下不响应，与好友占位点击同点）。</summary>
     private static void WireRowClicks(AgentBoardNode node, PanelCardContext ctx)
     {
-        foreach (var (row, _, _, project) in node.Rows)
+        foreach (var (row, _, _, _, project) in node.Rows)
         {
             row.MouseLeftButtonUp += (_, _) =>
             {

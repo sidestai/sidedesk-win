@@ -1819,7 +1819,7 @@
     {
       "name": "AgentBoardNode",
       "file": "src/SideDesk/UI/Yaml/Nodes/AgentBoardNode.cs",
-      "summary": "AGENT 卡的宿主自绘节点（#877）：每行运行数徽标（bg.input 中性底 + status.agent* 状态色数字）+ 项目名 + 副行（平台·会话总数·时间），空列表给弱化提示；行点击与实时刷新归宿主，经 Rows 暴露徽标数字/副行供 TryUpdate 就地更新",
+      "summary": "AGENT 卡的宿主自绘节点（#877）：每行运行数徽标（status.agent* 状态色底：运行绿/待处理橙/停止红 + status.agentBadgeText 固定深色数字，运行中叠 status.agentRunningSheen 旋转高光）+ 项目名 + 副行（平台·会话总数·时间），空列表给弱化提示；行点击与实时刷新归宿主，经 Rows 暴露徽标/数字/副行供 TryUpdate 就地更新",
       "docRef": "docs/decisions/0017-yaml-ui-declaration.md"
     },
     {

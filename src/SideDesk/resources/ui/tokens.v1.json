@@ -78,6 +78,8 @@
     "status.agentRunning": "BrushStatusAgentRunning",
     "status.agentIdle": "BrushStatusAgentIdle",
     "status.agentOffline": "BrushStatusAgentOffline",
+    "status.agentBadgeText": "BrushStatusAgentBadgeText",
+    "status.agentRunningSheen": "BrushAgentRunningSheen",
     "timer.running": "BrushTimerRunning",
     "timer.stopped": "BrushTimerStopped",
     "countdown.running": "BrushCountdownRunning",
