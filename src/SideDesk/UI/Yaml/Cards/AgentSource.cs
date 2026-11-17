@@ -12,11 +12,14 @@ namespace SideDesk.UI.Yaml.Cards;
 public sealed class AgentSource : IUiDataSource
 {
     private readonly AgentWatchService _service;
+    private readonly IReadOnlyList<string>? _tracked;
 
     /// <param name="service">监视服务；默认经组合根取用（ADR-0025），测试可传替身</param>
-    public AgentSource(AgentWatchService? service = null)
+    /// <param name="tracked">卡片勾选跟踪的会话键；null = 未配置（显示全部）</param>
+    public AgentSource(AgentWatchService? service = null, IReadOnlyList<string>? tracked = null)
     {
         _service = service ?? Composition.AppContainer.Resolve<AgentWatchService>();
+        _tracked = tracked;
     }
 
     /// <summary>列表变化走宿主的就地更新/重建，本源不做增量通知（与 FriendSource 同款）</summary>
@@ -27,7 +30,7 @@ public sealed class AgentSource : IUiDataSource
         switch (path)
         {
             case "agent.items":
-                value = _service.Sessions;
+                value = _service.ForCard(_tracked);
                 return true;
             default:
                 value = null;

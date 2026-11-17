@@ -403,7 +403,10 @@
         {
           "Id": "sd-panel-agent",
           "Type": 28,
-          "Title": "sd-agent-title"
+          "Title": "sd-agent-title",
+          "AgentTracked": [
+            "sd-platform:sd-session"
+          ]
         }
       ],
       "IsEditMode": true,

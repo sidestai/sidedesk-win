@@ -616,7 +616,7 @@ namespace SideDesk.Controls
                 PanelType.ModuleUi => BuildModuleUiCard(item),
                 PanelType.LiveScreenshot => WrapWidget(Framework.Lang.T("common.liveScreenshot"), SideDesk.UI.LiveScreenshotCardBuilder.Build(item, CardCtx), item, () => SideDesk.UI.LiveScreenshotCardBuilder.StartAddFlow(item, CardCtx), null, Framework.Lang.T("nativePanel.addLiveShot")),
                 PanelType.WebBaidu => BuildWebBaiduCard(item),
-                PanelType.Agent => WrapWidget(Framework.Lang.T("common.agentCard"), SideDesk.UI.AgentCardBuilder.Build(item, CardCtx), item, () => SideDesk.UI.AgentCardBuilder.ShowHookManager(CardCtx), null, Framework.Lang.T("nativePanel.manageHooks")),
+                PanelType.Agent => WrapWidget(Framework.Lang.T("common.agentCard"), SideDesk.UI.AgentCardBuilder.Build(item, CardCtx), item, null, SideDesk.UI.AgentCardBuilder.BuildCardMenu(item, CardCtx)),
                 PanelType.Group => BuildGroupWidget(item),
                 _ => null
             };

@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 2014 |
-| en | 2014 |
-| de | 2014 |
-| es | 2014 |
-| fr | 2014 |
-| it | 2014 |
-| ja | 2014 |
-| ko | 2014 |
-| pl | 2014 |
-| pt-BR | 2014 |
-| ru | 2014 |
-| tr | 2014 |
-| zh-TW | 2014 |
-| keymap 语义键(唯一) | 2014 |
+| zh-CN | 2021 |
+| en | 2021 |
+| de | 2021 |
+| es | 2021 |
+| fr | 2021 |
+| it | 2021 |
+| ja | 2021 |
+| ko | 2021 |
+| pl | 2021 |
+| pt-BR | 2021 |
+| ru | 2021 |
+| tr | 2021 |
+| zh-TW | 2021 |
+| keymap 语义键(唯一) | 2021 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 159）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 161）
 
-### INFO（159）
+### INFO（161）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -35,8 +35,10 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeKeys
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typePaste
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeScript
+- [检查4] 词典键未被静态引用（可能动态拼接）: agentWatch.empty
 - [检查4] 词典键未被静态引用（可能动态拼接）: agentWatch.installFailed
 - [检查4] 词典键未被静态引用（可能动态拼接）: agentWatch.installSuccess
+- [检查4] 词典键未被静态引用（可能动态拼接）: agentWatch.trackedEmpty
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep

@@ -32,7 +32,7 @@ internal static class AgentCardBuilder
     internal static UIElement Build(PanelItem item, PanelCardContext ctx)
     {
         var service = Composition.AppContainer.Resolve<AgentWatchService>();
-        var view = UiCardHost.Build("agent", new AgentSource(service), null, out var reason);
+        var view = UiCardHost.Build("agent", new AgentSource(service, item.AgentTracked), null, out var reason);
         if (view == null)
             return DeclFailedTip(reason);
 
@@ -47,9 +47,9 @@ internal static class AgentCardBuilder
         {
             UiDispatch.Post(() =>
             {
-                var sessions = service.Sessions;
+                var sessions = service.ForCard(item.AgentTracked);
                 if (node.TryUpdate(sessions)) return;
-                var fresh = AgentBoardNode.Create(sessions);
+                var fresh = AgentBoardNode.Create(sessions, item.AgentTracked != null);
                 node = (AgentBoardNode)((FrameworkElement)fresh).Tag;
                 WireRowClicks(node, ctx);
                 root.Children.Clear();
@@ -61,6 +61,19 @@ internal static class AgentCardBuilder
         root.Loaded += (_, _) => { service.Changed -= OnChanged; service.Changed += OnChanged; };
         root.Unloaded += (_, _) => service.Changed -= OnChanged;
         return root;
+    }
+
+    /// <summary>卡片自定义菜单：管理任务（勾选跟踪哪些会话）+ 管理 Hook（安装/卸载推送）。</summary>
+    internal static ContextMenu BuildCardMenu(PanelItem item, PanelCardContext ctx)
+    {
+        var menu = new ContextMenu();
+        var tasksMi = new MenuItem { Header = Lang.T("nativePanel.manageTasks") };
+        tasksMi.Click += (_, _) => AgentTaskManager.Show(item, ctx);
+        var hooksMi = new MenuItem { Header = Lang.T("nativePanel.manageHooks") };
+        hooksMi.Click += (_, _) => ShowHookManager(ctx);
+        menu.Items.Add(tasksMi);
+        menu.Items.Add(hooksMi);
+        return menu;
     }
 
     /// <summary>行点击打开会话所属项目目录（编辑模式下不响应，与好友占位点击同点）。</summary>

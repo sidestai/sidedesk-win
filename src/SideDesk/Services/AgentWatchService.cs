@@ -73,6 +73,23 @@ public sealed class AgentWatchService : IDisposable
     /// <summary>最近一次快照（运行中在前，其余按最近活动倒序）。</summary>
     public IReadOnlyList<AgentSession> Sessions { get; private set; } = Array.Empty<AgentSession>();
 
+    /// <summary>最近一次全量扫描（同序但不截断）；任务管理面按平台列全量会话用。</summary>
+    public IReadOnlyList<AgentSession> AllSessions { get; private set; } = Array.Empty<AgentSession>();
+
+    /// <summary>跟踪键（平台id:会话id）：管理面勾选集合与卡片过滤共用的稳定标识。</summary>
+    public static string TrackKey(AgentSession s) => $"{s.PlatformId}:{s.SessionId}";
+
+    /// <summary>
+    /// 卡片应显示的会话：<paramref name="tracked"/> 为 null（未配置）时给截断快照（存量卡片显示全部）；
+    /// 否则只给勾选者，保持运行中在前的排序。
+    /// </summary>
+    public IReadOnlyList<AgentSession> ForCard(IReadOnlyList<string>? tracked)
+    {
+        if (tracked == null) return Sessions;
+        var set = new HashSet<string>(tracked);
+        return AllSessions.Where(s => set.Contains(TrackKey(s))).Take(TotalLimit).ToList();
+    }
+
     /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）；测试可注入替身平台。</summary>
     internal AgentWatchService(IEnumerable<AgentPlatform>? platforms = null)
     {
@@ -181,11 +198,12 @@ public sealed class AgentWatchService : IDisposable
                     _overrides.Remove(key);
             }
 
-            var snapshot = all
+            var ordered = all
                 .OrderByDescending(s => s.Status == AgentSessionStatus.Running)
                 .ThenByDescending(s => s.LastActivity)
-                .Take(TotalLimit)
                 .ToList();
+            AllSessions = ordered;
+            var snapshot = ordered.Take(TotalLimit).ToList();
 
             if (SameSnapshot(Sessions, snapshot)) return;
             Sessions = snapshot;

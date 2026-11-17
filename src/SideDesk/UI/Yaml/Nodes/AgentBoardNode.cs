@@ -15,18 +15,18 @@ namespace SideDesk.UI.Yaml.Nodes;
 /// 后调 <see cref="TryUpdate"/> 就地更新（会话集合不变时），集合变化则重建（与好友卡「就地更新暴露的子元素」同款）。</para>
 ///
 /// <para>颜色与字号全走 token（<c>status.agent*</c> / <c>text.main</c> / <c>text.muted</c>、
-/// <c>bodyPlus</c> / <c>small</c>）。</para>
+/// <c>small</c> / <c>tiny</c>）；行用 DockPanel 末子填充，文字按卡片真实宽度省略。</para>
 /// </summary>
 public sealed class AgentBoardNode
 {
-    private const double DotSize = 10;
+    private const double DotSize = 8;
 
     private readonly List<(FrameworkElement Row, Border Dot, TextBlock Sub, AgentSession Session)> _rows = new();
 
     private AgentBoardNode() { }
 
-    /// <summary>工厂：按会话列表建行；空列表给空态提示。</summary>
-    public static UIElement Create(IReadOnlyList<AgentSession> sessions)
+    /// <summary>工厂：按会话列表建行；空列表给空态提示（已配置跟踪但无勾选/无匹配时换跟踪空态文案）。</summary>
+    public static UIElement Create(IReadOnlyList<AgentSession> sessions, bool trackedConfigured = false)
     {
         var node = new AgentBoardNode();
         var panel = new StackPanel();
@@ -34,7 +34,7 @@ public sealed class AgentBoardNode
         {
             var empty = new TextBlock
             {
-                Text = Framework.Lang.T("agentWatch.empty"),
+                Text = Framework.Lang.T(trackedConfigured ? "agentWatch.trackedEmpty" : "agentWatch.empty"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 8, 0, 8)
             };
@@ -107,10 +107,11 @@ public sealed class AgentBoardNode
 
     private UIElement BuildRow(AgentSession s)
     {
-        var row = new StackPanel
+        // DockPanel 末子填充：文字列拿到卡片真实剩余宽度，省略号随窄栏生效（固定 MaxWidth 会溢出窄卡）
+        var row = new DockPanel
         {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 4, 0, 4),
+            LastChildFill = true,
+            Margin = new Thickness(0, 2, 0, 2),
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = s.ProjectPath
         };
@@ -121,20 +122,20 @@ public sealed class AgentBoardNode
             Height = DotSize,
             CornerRadius = new CornerRadius(DotSize / 2),
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0),
+            Margin = new Thickness(0, 0, 6, 0),
             ToolTip = StatusLabel(s.Status)
         };
         UiTokens.SetBrush(dot, Border.BackgroundProperty, StatusSemantic(s.Status));
+        DockPanel.SetDock(dot, Dock.Left);
         row.Children.Add(dot);
 
         var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var title = new TextBlock
         {
             Text = s.Title.Length > 0 ? s.Title : s.SessionId,
-            FontSize = UiTokens.Font("bodyPlus"),
+            FontSize = UiTokens.Font("small"),
             FontWeight = FontWeights.SemiBold,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 220
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
         UiTokens.SetBrush(title, TextBlock.ForegroundProperty, "text.main");
         col.Children.Add(title);
@@ -142,10 +143,9 @@ public sealed class AgentBoardNode
         var sub = new TextBlock
         {
             Text = FormatSub(s),
-            FontSize = UiTokens.Font("small"),
-            Margin = new Thickness(0, 2, 0, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 220
+            FontSize = UiTokens.Font("tiny"),
+            Margin = new Thickness(0, 1, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
         UiTokens.SetBrush(sub, TextBlock.ForegroundProperty, "text.muted");
         col.Children.Add(sub);

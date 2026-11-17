@@ -1,5 +1,12 @@
 {
   "ko": {
+    "nativePanel.manageTasks": "작업 관리",
+    "agentWatch.taskIntro": "추적할 작업에 체크하세요. 체크된 세션만 카드에 표시됩니다.",
+    "agentWatch.selectAll": "모두 선택",
+    "agentWatch.clearAll": "모두 해제",
+    "agentWatch.noSessions": "이 플랫폼에는 세션이 없습니다",
+    "agentWatch.trackedEmpty": "추적 중인 작업이 없습니다. 카드 메뉴 \"작업 관리\"에서 선택하세요",
+    "agentWatch.sessionCount": "세션 {0}개",
     "common.collapseBlock": "접기 블록",
     "common.findNext": "다음 일치",
     "common.findPrevious": "이전 일치",
@@ -558,6 +565,13 @@
     "agentWatch.installFailed": "Hook 설치 실패"
   },
   "tr": {
+    "nativePanel.manageTasks": "Görevleri yönet",
+    "agentWatch.taskIntro": "İzlenecek görevleri işaretleyin; yalnızca işaretlenen oturumlar kartta gösterilir.",
+    "agentWatch.selectAll": "Tümünü seç",
+    "agentWatch.clearAll": "Tümünü kaldır",
+    "agentWatch.noSessions": "Bu platform için henüz oturum yok",
+    "agentWatch.trackedEmpty": "İzlenen görev yok; kart menüsünden «Görevleri yönet» ile seçin",
+    "agentWatch.sessionCount": "{0} oturum",
     "common.collapseBlock": "Katlanabilir blok",
     "common.findNext": "Sonraki eşleşme",
     "common.findPrevious": "Önceki eşleşme",
@@ -1116,6 +1130,13 @@
     "agentWatch.installFailed": "Hook kurulumu başarısız"
   },
   "de": {
+    "nativePanel.manageTasks": "Aufgaben verwalten",
+    "agentWatch.taskIntro": "Markieren Sie die zu verfolgenden Aufgaben; nur markierte Sitzungen werden auf der Karte angezeigt.",
+    "agentWatch.selectAll": "Alle auswählen",
+    "agentWatch.clearAll": "Alle abwählen",
+    "agentWatch.noSessions": "Noch keine Sitzungen für diese Plattform",
+    "agentWatch.trackedEmpty": "Keine verfolgten Aufgaben; wählen Sie welche über das Kartenmenü „Aufgaben verwalten“",
+    "agentWatch.sessionCount": "{0} Sitzungen",
     "common.collapseBlock": "Einklappbarer Block",
     "common.findNext": "Nächster Treffer",
     "common.findPrevious": "Vorheriger Treffer",
@@ -1674,6 +1695,13 @@
     "agentWatch.installFailed": "Hook-Installation fehlgeschlagen"
   },
   "ru": {
+    "nativePanel.manageTasks": "Управление задачами",
+    "agentWatch.taskIntro": "Отметьте задачи для отслеживания; на карточке показываются только отмеченные сеансы.",
+    "agentWatch.selectAll": "Выбрать все",
+    "agentWatch.clearAll": "Снять все",
+    "agentWatch.noSessions": "Для этой платформы пока нет сеансов",
+    "agentWatch.trackedEmpty": "Нет отслеживаемых задач; выберите их в меню карточки «Управление задачами»",
+    "agentWatch.sessionCount": "Сеансов: {0}",
     "common.collapseBlock": "Сворачиваемый блок",
     "common.findNext": "Следующее совпадение",
     "common.findPrevious": "Предыдущее совпадение",
@@ -2232,6 +2260,13 @@
     "agentWatch.installFailed": "Не удалось установить хук"
   },
   "it": {
+    "nativePanel.manageTasks": "Gestisci attività",
+    "agentWatch.taskIntro": "Seleziona le attività da monitorare; solo le sessioni selezionate appaiono nella scheda.",
+    "agentWatch.selectAll": "Seleziona tutto",
+    "agentWatch.clearAll": "Deseleziona tutto",
+    "agentWatch.noSessions": "Ancora nessuna sessione per questa piattaforma",
+    "agentWatch.trackedEmpty": "Nessuna attività monitorata; scegline alcune dal menu della scheda «Gestisci attività»",
+    "agentWatch.sessionCount": "{0} sessioni",
     "common.collapseBlock": "Blocco comprimibile",
     "common.findNext": "Corrispondenza successiva",
     "common.findPrevious": "Corrispondenza precedente",
@@ -2790,6 +2825,13 @@
     "agentWatch.installFailed": "Installazione hook non riuscita"
   },
   "zh-TW": {
+    "nativePanel.manageTasks": "管理任務",
+    "agentWatch.taskIntro": "勾選要追蹤的任務，僅勾選的工作階段會顯示在卡片上。",
+    "agentWatch.selectAll": "全部勾選",
+    "agentWatch.clearAll": "全部取消勾選",
+    "agentWatch.noSessions": "該平台暫無工作階段",
+    "agentWatch.trackedEmpty": "未追蹤任何任務；在卡片選單「管理任務」裡勾選",
+    "agentWatch.sessionCount": "{0} 個工作階段",
     "common.liveScreenshot": "動態截屏",
     "nativePanel.addLiveShot": "添加截屏區域",
     "liveShot.overlayHint": "在視窗「{0}」上拖動滑鼠框選，可框選多個區域",
@@ -3359,6 +3401,13 @@
     "agentWatch.installFailed": "Hook 安裝失敗"
   },
   "ja": {
+    "nativePanel.manageTasks": "タスク管理",
+    "agentWatch.taskIntro": "追跡するタスクにチェックを入れてください。チェックしたセッションのみカードに表示されます。",
+    "agentWatch.selectAll": "すべて選択",
+    "agentWatch.clearAll": "すべて解除",
+    "agentWatch.noSessions": "このプラットフォームにはセッションがありません",
+    "agentWatch.trackedEmpty": "追跡中のタスクがありません。カードメニュー「タスク管理」で選択してください",
+    "agentWatch.sessionCount": "{0} 件のセッション",
     "common.collapseBlock": "折りたたみブロック",
     "common.findNext": "次の一致",
     "common.findPrevious": "前の一致",
@@ -3917,6 +3966,13 @@
     "agentWatch.installFailed": "Hook のインストールに失敗しました"
   },
   "pt-BR": {
+    "nativePanel.manageTasks": "Gerenciar tarefas",
+    "agentWatch.taskIntro": "Marque as tarefas a acompanhar; apenas as sessões marcadas aparecem no cartão.",
+    "agentWatch.selectAll": "Selecionar tudo",
+    "agentWatch.clearAll": "Desmarcar tudo",
+    "agentWatch.noSessions": "Ainda não há sessões para esta plataforma",
+    "agentWatch.trackedEmpty": "Nenhuma tarefa acompanhada; escolha algumas no menu do cartão \"Gerenciar tarefas\"",
+    "agentWatch.sessionCount": "{0} sessões",
     "common.collapseBlock": "Bloco recolhível",
     "common.findNext": "Próxima correspondência",
     "common.findPrevious": "Correspondência anterior",
@@ -4475,6 +4531,13 @@
     "agentWatch.installFailed": "Falha na instalação do hook"
   },
   "fr": {
+    "nativePanel.manageTasks": "Gérer les tâches",
+    "agentWatch.taskIntro": "Cochez les tâches à suivre ; seules les sessions cochées apparaissent sur la carte.",
+    "agentWatch.selectAll": "Tout sélectionner",
+    "agentWatch.clearAll": "Tout désélectionner",
+    "agentWatch.noSessions": "Aucune session pour cette plateforme",
+    "agentWatch.trackedEmpty": "Aucune tâche suivie ; choisissez-en via le menu de la carte « Gérer les tâches »",
+    "agentWatch.sessionCount": "{0} sessions",
     "common.collapseBlock": "Bloc repliable",
     "common.findNext": "Correspondance suivante",
     "common.findPrevious": "Correspondance précédente",
@@ -5033,6 +5096,13 @@
     "agentWatch.installFailed": "Échec de l'installation du hook"
   },
   "es": {
+    "nativePanel.manageTasks": "Gestionar tareas",
+    "agentWatch.taskIntro": "Marque las tareas a seguir; solo las sesiones marcadas se muestran en la tarjeta.",
+    "agentWatch.selectAll": "Seleccionar todo",
+    "agentWatch.clearAll": "Deseleccionar todo",
+    "agentWatch.noSessions": "Aún no hay sesiones para esta plataforma",
+    "agentWatch.trackedEmpty": "No hay tareas seguidas; elija algunas en el menú de la tarjeta «Gestionar tareas»",
+    "agentWatch.sessionCount": "{0} sesiones",
     "common.collapseBlock": "Bloque plegable",
     "common.findNext": "Coincidencia siguiente",
     "common.findPrevious": "Coincidencia anterior",
@@ -5591,6 +5661,13 @@
     "agentWatch.installFailed": "Error al instalar el hook"
   },
   "pl": {
+    "nativePanel.manageTasks": "Zarządzaj zadaniami",
+    "agentWatch.taskIntro": "Zaznacz zadania do śledzenia; tylko zaznaczone sesje są wyświetlane na karcie.",
+    "agentWatch.selectAll": "Zaznacz wszystko",
+    "agentWatch.clearAll": "Odznacz wszystko",
+    "agentWatch.noSessions": "Brak sesji dla tej platformy",
+    "agentWatch.trackedEmpty": "Brak śledzonych zadań; wybierz je w menu karty „Zarządzaj zadaniami”",
+    "agentWatch.sessionCount": "Sesje: {0}",
     "common.collapseBlock": "Blok zwijany",
     "common.findNext": "Następne dopasowanie",
     "common.findPrevious": "Poprzednie dopasowanie",
