@@ -34,6 +34,8 @@ public static class AppBootstrap
         // ---- 有状态服务：注册工厂，延迟到首次取用才构造 ----
         // SystemMetricsService：构造即起 2 秒采样的定时器（进程级，随进程退出结束）
         AppContainer.Register(() => new SystemMetricsService());
+        // AgentWatchService：外部 AI 编程工具会话监视（#877，按需轮询——首个订阅者才起定时器），按延迟构造登记
+        AppContainer.Register(() => new AgentWatchService());
         // ApiKeyService：无字段状态，但持有 static HttpClient，仍按延迟构造登记
         AppContainer.Register(() => new ApiKeyService(AppContainer.Resolve<Settings>()));
         // CdpBrowserService：持实例池与缓存的 CDP 连接（IDisposable），按延迟构造登记

@@ -48,6 +48,7 @@ namespace SideDesk.Controls
             new AddableCard("calendar", "common.calendar", AddCalendarPanel_Click, SideDesk.Models.PanelType.Calendar, "addCard.catTime"),
             new AddableCard("user", "common.digitalEmployees", AddDigitalEmployeePanel_Click, SideDesk.Models.PanelType.DigitalEmployee, "addCard.catSocial", Hidden: true),   // 入口收敛（半退休，云同步仍保留类型）
             new AddableCard("friends", "common.friends", AddFriendPanel_Click, SideDesk.Models.PanelType.Friend, "addCard.catSocial"),
+            new AddableCard("robot", "common.agentCard", AddAgentPanel_Click, SideDesk.Models.PanelType.Agent, "addCard.catData"),
             new AddableCard("search", "settings.baiduSearch", AddWebBaiduPanel_Click, SideDesk.Models.PanelType.WebBaidu, "addCard.catSocial"),
         };
 

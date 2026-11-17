@@ -38,6 +38,7 @@ public static partial class UiRenderer
         ["EmployeeBoard"] = (n, c, _, _, h) => RenderEmployeeBoard(n, c, h),
         ["PluginHost"] = (n, c, _, _, h) => RenderPluginHost(n, c, h),
         ["FriendBoard"] = (n, c, _, _, h) => RenderFriendBoard(n, c, h),
+        ["AgentBoard"] = (n, c, _, _, h) => RenderAgentBoard(n, c, h),
         ["TimerBoard"] = (n, c, _, _, h) => RenderTimerBoard(n, c, h),
         ["CountdownBoard"] = (n, c, _, _, h) => RenderCountdownBoard(n, c, h),
         ["FileAreaBoard"] = (n, c, _, _, h) => RenderFileAreaBoard(n, c, h),

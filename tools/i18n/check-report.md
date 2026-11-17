@@ -4,24 +4,24 @@
 
 | 语言 | 键数 |
 |---|---|
-| zh-CN | 1996 |
-| en | 1996 |
-| de | 1996 |
-| es | 1996 |
-| fr | 1996 |
-| it | 1996 |
-| ja | 1996 |
-| ko | 1996 |
-| pl | 1996 |
-| pt-BR | 1996 |
-| ru | 1996 |
-| tr | 1996 |
-| zh-TW | 1996 |
-| keymap 语义键(唯一) | 1996 |
+| zh-CN | 2023 |
+| en | 2023 |
+| de | 2023 |
+| es | 2023 |
+| fr | 2023 |
+| it | 2023 |
+| ja | 2023 |
+| ko | 2023 |
+| pl | 2023 |
+| pt-BR | 2023 |
+| ru | 2023 |
+| tr | 2023 |
+| zh-TW | 2023 |
+| keymap 语义键(唯一) | 2023 |
 
-## 问题汇总（ERROR 0 / WARN 0 / INFO 155）
+## 问题汇总（ERROR 0 / WARN 0 / INFO 161）
 
-### INFO（155）
+### INFO（161）
 
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catBasic
 - [检查4] 词典键未被静态引用（可能动态拼接）: addCard.catData
@@ -35,6 +35,10 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeKeys
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typePaste
 - [检查4] 词典键未被静态引用（可能动态拼接）: advanced.typeScript
+- [检查4] 词典键未被静态引用（可能动态拼接）: agentWatch.empty
+- [检查4] 词典键未被静态引用（可能动态拼接）: agentWatch.installFailed
+- [检查4] 词典键未被静态引用（可能动态拼接）: agentWatch.installSuccess
+- [检查4] 词典键未被静态引用（可能动态拼接）: agentWatch.trackedEmpty
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.hwSection
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionAgent
 - [检查4] 词典键未被静态引用（可能动态拼接）: aienv.report.sectionDep
@@ -98,6 +102,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataDashboard
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.dataTemplatesLegacy
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.extensionMessageReceived
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.isOnline
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.listeningEmoji
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.myDataDashboardLegacy
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.newTimer
@@ -116,6 +121,7 @@
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.timeoutSeconds
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.today
 - [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.voiceHoldToTalk
+- [检查4] 词典键未被静态引用（可能动态拼接）: nativePanel.wentOffline
 - [检查4] 词典键未被静态引用（可能动态拼接）: notes.deleteNote
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreen
 - [检查4] 词典键未被静态引用（可能动态拼接）: screenTime.deleteScreenConfirm

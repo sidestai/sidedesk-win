@@ -164,6 +164,15 @@
       "bindable": {},
       "events": []
     },
+    "AgentBoard": {
+      "summary": "AGENT 会话列表（宿主自绘节点，#877）：状态圆点（色走 status.agent* 常量组）+ 会话标题 + 副行（状态文字 · 项目名 · 最近活动时间）自包含；无会话时给弱化空态提示。**行点击（打开项目目录）与实时刷新不在这里** —— 由宿主订阅 AgentWatchService.Changed 后调 TryUpdate 就地更新（Rows[i].Dot/Sub ↔ items[i]），集合变化则重建",
+      "children": false,
+      "props": {
+        "items": "any"
+      },
+      "bindable": {},
+      "events": []
+    },
     "TimerBoard": {
       "summary": "计时器卡片（宿主自绘节点）：带边框的卡 / 名称 + 编辑字形 + 开始停止圆钮（矢量图标，圆钮自绘模板）/ Viewbox 包裹的时间显示（Consolas，运行态用强调色）/ 今日总计行自包含。**每秒刷新定时器、开关计时的落库与每日活跃回写、行右键菜单与编辑对话框都不在这里** —— 由宿主按位置 Wire（Rows[i] = (Card, TimeDisplay, Toggle, Edit)）",
       "children": false,
