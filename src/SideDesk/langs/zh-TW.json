@@ -98,6 +98,7 @@
   "agentWatch.redetect": "重新偵測",
   "agentWatch.selectAll": "全部勾選",
   "agentWatch.sessionCount": "{0} 個工作階段",
+  "agentWatch.status.completed": "已完成",
   "agentWatch.status.idle": "閒置",
   "agentWatch.status.offline": "應用程式未啟動",
   "agentWatch.status.running": "執行中",

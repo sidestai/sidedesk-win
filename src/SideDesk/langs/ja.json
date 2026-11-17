@@ -98,6 +98,7 @@
   "agentWatch.redetect": "再検出",
   "agentWatch.selectAll": "すべて選択",
   "agentWatch.sessionCount": "{0} 件のセッション",
+  "agentWatch.status.completed": "完了",
   "agentWatch.status.idle": "アイドル",
   "agentWatch.status.offline": "アプリ未起動",
   "agentWatch.status.running": "実行中",

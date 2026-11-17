@@ -735,6 +735,7 @@
   "已复制链接，请在 {0} 中粘贴": "Link copied - paste it in {0}",
   "已安装": "Installed",
   "已安装 {0}/{1} 项工具": "{0}/{1} tools installed",
+  "已完成": "Completed",
   "已导入 {0} 个数据看板项为模板": "Imported {0} dashboard items as templates",
   "已导出：{0}": "Exported: {0}",
   "已将窗口“{0}”从瞬移列表中移除\n窗口仍保持工具窗口样式，不会在任务栏显示": "Window \"{0}\" has been removed from the teleport list\nIt still keeps the tool-window style and will not show in the taskbar",

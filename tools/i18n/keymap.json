@@ -765,6 +765,7 @@
   "已复制链接，请在 {0} 中粘贴": "webpopup.summonHint",
   "已安装": "agentMarket.installed",
   "已安装 {0}/{1} 项工具": "aienv.summary",
+  "已完成": "agentWatch.status.completed",
   "已导入 {0} 个数据看板项为模板": "settings.importedDashboardItemsAs",
   "已导出：{0}": "settings.diagnosticsExported",
   "已将窗口“{0}”从瞬移列表中移除\n窗口仍保持工具窗口样式，不会在任务栏显示": "window.teleportRemovedNotice",

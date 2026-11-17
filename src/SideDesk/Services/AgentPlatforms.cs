@@ -107,7 +107,7 @@ internal abstract class AgentPlatform
         }
     }
 
-    /// <summary>注册的事件：活动类→运行中，收尾类→空闲（映射在 AgentWatchService.ApplyHookEvent）。</summary>
+    /// <summary>注册的事件：活动类→运行中，收尾类→已完成（映射在 AgentWatchService.ApplyHookEvent）。</summary>
     protected static readonly string[] HookEvents =
         { "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionStart", "SessionEnd", "QueryEnd" };
 
@@ -334,7 +334,8 @@ internal static class JsonlSessionScanner
             nextCache[file] = hit;
 
             var status = checkProcess && !appAlive ? AgentSessionStatus.AppOffline
-                : hit.TurnEnded || DateTime.Now - mtime > StaleAfter ? AgentSessionStatus.Idle
+                : hit.TurnEnded ? AgentSessionStatus.Completed
+                : DateTime.Now - mtime > StaleAfter ? AgentSessionStatus.Idle
                 : AgentSessionStatus.Running;
 
             string projectPath = hit.Cwd.Length > 0 ? hit.Cwd : projSlug;

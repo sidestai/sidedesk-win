@@ -77,6 +77,7 @@
     "status.friendOffline": "BrushStatusFriendOffline",
     "status.agentRunning": "BrushStatusAgentRunning",
     "status.agentIdle": "BrushStatusAgentIdle",
+    "status.agentCompleted": "BrushStatusAgentCompleted",
     "status.agentOffline": "BrushStatusAgentOffline",
     "status.agentBadgeText": "BrushStatusAgentBadgeText",
     "status.agentRunningSheen": "BrushAgentRunningSheen",

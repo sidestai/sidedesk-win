@@ -98,6 +98,7 @@
   "agentWatch.redetect": "다시 감지",
   "agentWatch.selectAll": "모두 선택",
   "agentWatch.sessionCount": "세션 {0}개",
+  "agentWatch.status.completed": "완료됨",
   "agentWatch.status.idle": "유휴",
   "agentWatch.status.offline": "앱 미실행",
   "agentWatch.status.running": "실행 중",

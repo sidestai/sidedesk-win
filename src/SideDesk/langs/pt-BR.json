@@ -98,6 +98,7 @@
   "agentWatch.redetect": "Redetectar",
   "agentWatch.selectAll": "Selecionar tudo",
   "agentWatch.sessionCount": "{0} sessões",
+  "agentWatch.status.completed": "Concluído",
   "agentWatch.status.idle": "Ocioso",
   "agentWatch.status.offline": "App não iniciado",
   "agentWatch.status.running": "Em execução",

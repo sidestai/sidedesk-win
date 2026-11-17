@@ -98,6 +98,7 @@
   "agentWatch.redetect": "Neu erkennen",
   "agentWatch.selectAll": "Alle auswählen",
   "agentWatch.sessionCount": "{0} Sitzungen",
+  "agentWatch.status.completed": "Abgeschlossen",
   "agentWatch.status.idle": "Leerlauf",
   "agentWatch.status.offline": "App nicht gestartet",
   "agentWatch.status.running": "Läuft",

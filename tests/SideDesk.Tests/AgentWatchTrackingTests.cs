@@ -114,4 +114,35 @@ public sealed class AgentWatchTrackingTests
         var shown = service.ProjectsForCard(new List<string> { "test-platform:/projects/p64" });
         Assert.Equal(new[] { "p64" }, shown.Select(p => p.ProjectName).ToArray());
     }
+
+    [Fact]
+    public void 已完成聚合_无运行时徽标取完成数_有运行时运行优先()
+    {
+        using var done = ServiceWith(
+            S("a", AgentSessionStatus.Completed, 1),
+            S("b", AgentSessionStatus.Completed, 2),
+            S("c", AgentSessionStatus.Idle, 3));
+        var p = done.AllProjects.Single();
+        Assert.Equal(AgentSessionStatus.Completed, p.Status);
+        Assert.Equal(2, p.CompletedCount);
+        Assert.Equal(2, p.BadgeCount);
+
+        using var mixed = ServiceWith(
+            S("a", AgentSessionStatus.Completed, 1),
+            S("b", AgentSessionStatus.Running, 2));
+        var q = mixed.AllProjects.Single();
+        Assert.Equal(AgentSessionStatus.Running, q.Status);
+        Assert.Equal(1, q.BadgeCount);   // 运行优先：数字取运行数而非完成数
+    }
+
+    [Fact]
+    public void 排序_运行在前其次已完成其余按活动()
+    {
+        using var service = ServiceWith(
+            S("a", AgentSessionStatus.Idle, 0, "alpha"),
+            S("b", AgentSessionStatus.Completed, 5, "beta"),
+            S("c", AgentSessionStatus.Running, 9, "gamma"));
+        Assert.Equal(new[] { "gamma", "beta", "alpha" },
+            service.ProjectsForCard(null).Select(p => p.ProjectName).ToArray());
+    }
 }

@@ -10,8 +10,10 @@ public enum AgentSessionStatus
 {
     /// <summary>任务正在执行（hook 活动事件，或尾部消息处于工具调用进行中且近期有活动）。</summary>
     Running,
-    /// <summary>会话存在但任务已收尾（或长时间无活动）。</summary>
+    /// <summary>会话存在但长时间无活动、回合未收尾（待处理）。</summary>
     Idle,
+    /// <summary>回合已收尾（jsonl TurnEnded 或 hook Stop/QueryEnd/SessionEnd）= 已完成。</summary>
+    Completed,
     /// <summary>所属平台应用进程未启动。</summary>
     AppOffline
 }
@@ -48,14 +50,18 @@ public sealed class AgentProject
     public string ProjectName = "";
     /// <summary>项目完整路径（行点击打开目录、跟踪键组成）。</summary>
     public string ProjectPath = "";
-    /// <summary>运行中的会话数（卡片前缀徽标数字）。</summary>
+    /// <summary>运行中的会话数（运行态徽标数字）。</summary>
     public int RunningCount;
+    /// <summary>已完成的会话数（完成态徽标数字）。</summary>
+    public int CompletedCount;
     /// <summary>该项目会话总数。</summary>
     public int TotalCount;
     /// <summary>最近活动时间（取所属会话最大值）。</summary>
     public DateTime LastActivity;
-    /// <summary>聚合状态：有运行中→运行中；全离线→离线；否则空闲。</summary>
+    /// <summary>聚合状态：有运行中→运行中；否则有已完成→已完成；全离线→离线；否则空闲。</summary>
     public AgentSessionStatus Status;
+    /// <summary>徽标数字：运行态取运行数，完成态取完成数，其余为 0（运行数）。</summary>
+    public int BadgeCount => Status == AgentSessionStatus.Completed ? CompletedCount : RunningCount;
 }
 
 /// <summary>平台检测信息（供 Hook 管理器界面展示）。</summary>
@@ -146,13 +152,13 @@ public sealed class AgentWatchService : IDisposable
 
     /// <summary>
     /// 接收 hook 推送（HTTP /agent-event 调用）：按事件名映射运行态写入覆盖，并立即触发一次扫描对账。
-    /// 收尾类事件（Stop/QueryEnd/SessionEnd）→ 空闲；其余活动类事件 → 运行中。
+    /// 收尾类事件（Stop/QueryEnd/SessionEnd）→ 已完成；其余活动类事件 → 运行中。
     /// </summary>
     public void ApplyHookEvent(string platformId, string sessionId, string eventName)
     {
         if (string.IsNullOrEmpty(platformId) || string.IsNullOrEmpty(sessionId)) return;
         var status = eventName is "Stop" or "QueryEnd" or "SessionEnd"
-            ? AgentSessionStatus.Idle
+            ? AgentSessionStatus.Completed
             : AgentSessionStatus.Running;
         lock (_gate)
         {
@@ -241,7 +247,7 @@ public sealed class AgentWatchService : IDisposable
         finally { Interlocked.Exchange(ref _scanning, 0); }
     }
 
-    /// <summary>按（平台id, 项目路径）把会话聚合成项目；运行中在前，其余按最近活动倒序。</summary>
+    /// <summary>按（平台id, 项目路径）把会话聚合成项目；运行中在前、其次已完成，其余按最近活动倒序。</summary>
     private static IReadOnlyList<AgentProject> Aggregate(IReadOnlyList<AgentSession> sessions)
     {
         var groups = new Dictionary<string, List<AgentSession>>();
@@ -261,6 +267,7 @@ public sealed class AgentWatchService : IDisposable
         {
             var first = list[0];
             int running = list.Count(s => s.Status == AgentSessionStatus.Running);
+            int completed = list.Count(s => s.Status == AgentSessionStatus.Completed);
             int offline = list.Count(s => s.Status == AgentSessionStatus.AppOffline);
             projects.Add(new AgentProject
             {
@@ -269,15 +276,18 @@ public sealed class AgentWatchService : IDisposable
                 ProjectName = first.ProjectName,
                 ProjectPath = first.ProjectPath,
                 RunningCount = running,
+                CompletedCount = completed,
                 TotalCount = list.Count,
                 LastActivity = list.Max(s => s.LastActivity),
                 Status = running > 0 ? AgentSessionStatus.Running
+                    : completed > 0 ? AgentSessionStatus.Completed
                     : offline == list.Count ? AgentSessionStatus.AppOffline
                     : AgentSessionStatus.Idle
             });
         }
         return projects
             .OrderByDescending(p => p.RunningCount > 0)
+            .ThenByDescending(p => p.CompletedCount > 0)
             .ThenByDescending(p => p.LastActivity)
             .ToList();
     }

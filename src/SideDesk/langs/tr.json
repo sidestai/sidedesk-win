@@ -98,6 +98,7 @@
   "agentWatch.redetect": "Yeniden algıla",
   "agentWatch.selectAll": "Tümünü seç",
   "agentWatch.sessionCount": "{0} oturum",
+  "agentWatch.status.completed": "Tamamlandı",
   "agentWatch.status.idle": "Boşta",
   "agentWatch.status.offline": "Uygulama çalışmıyor",
   "agentWatch.status.running": "Çalışıyor",

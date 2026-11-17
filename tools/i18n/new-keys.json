@@ -102,5 +102,9 @@
   "{0} 个项目": {
     "key": "agentWatch.projectCount",
     "en": "{0} projects"
+  },
+  "已完成": {
+    "key": "agentWatch.status.completed",
+    "en": "Completed"
   }
 }

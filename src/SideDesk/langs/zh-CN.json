@@ -98,6 +98,7 @@
   "agentWatch.redetect": "重新检测",
   "agentWatch.selectAll": "全部勾选",
   "agentWatch.sessionCount": "{0} 个会话",
+  "agentWatch.status.completed": "已完成",
   "agentWatch.status.idle": "空闲",
   "agentWatch.status.offline": "应用未启动",
   "agentWatch.status.running": "运行中",

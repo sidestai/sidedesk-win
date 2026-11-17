@@ -9,9 +9,9 @@ using SideDesk.Services;
 namespace SideDesk.UI.Yaml.Nodes;
 
 /// <summary>
-/// AGENT 卡的**项目行**宿主自绘节点（#877）：每行 = 运行数徽标（状态色底 + 固定深色数字，
-/// 运行中再叠旋转高光）+ 项目名 + 副行（平台 · 会话总数 · 最近活动时间）；无项目时给弱化空态提示。
-/// 同平台同项目路径的会话聚合成一行。
+/// AGENT 卡的**项目行**宿主自绘节点（#877）：每行 = 运行数徽标（状态色底：运行绿/待处理橙/已完成蓝/停止红
+/// + 固定深色数字，数字取 BadgeCount，运行中再叠旋转高光）+ 项目名 + 副行（平台 · 会话总数 · 最近活动时间）；
+/// 无项目时给弱化空态提示。同平台同项目路径的会话聚合成一行。
 ///
 /// <para><b>边界</b>：节点画行与空态；**行点击（打开项目目录）与实时刷新**归宿主 ——
 /// 节点把每行的徽标与副行经 <see cref="Rows"/> 暴露，宿主订阅 <see cref="AgentWatchService.Changed"/>
@@ -73,7 +73,7 @@ public sealed class AgentBoardNode
         {
             var p = projects[i];
             var (row, badge, badgeText, sub, _) = _rows[i];
-            badgeText.Text = p.RunningCount.ToString();
+            badgeText.Text = p.BadgeCount.ToString();
             ApplyBadgeStatus(badge, badgeText, p.Status);
             sub.Text = FormatSub(p);
             row.ToolTip = p.ProjectPath;
@@ -83,7 +83,7 @@ public sealed class AgentBoardNode
     }
 
     /// <summary>
-    /// 徽标底色/数字/旋转态随状态切换：运行中=旋转高光绿底，待处理=橙底，停止=红底；数字恒为固定深色。
+    /// 徽标底色/数字/旋转态随状态切换：运行中=旋转高光绿底，待处理=橙底，已完成=蓝底，停止=红底；数字恒为固定深色。
     /// 旋转高光由常量表渐变克隆而来（克隆才有独立 RotateTransform 可供动画），离开运行态即停表并换纯色底。
     /// </summary>
     private static void ApplyBadgeStatus(Border badge, TextBlock text, AgentSessionStatus status)
@@ -113,6 +113,7 @@ public sealed class AgentBoardNode
     {
         AgentSessionStatus.Running => "status.agentRunning",
         AgentSessionStatus.Idle => "status.agentIdle",
+        AgentSessionStatus.Completed => "status.agentCompleted",
         _ => "status.agentOffline"
     };
 
@@ -121,6 +122,7 @@ public sealed class AgentBoardNode
     {
         AgentSessionStatus.Running => Framework.Lang.T("agentWatch.status.running"),
         AgentSessionStatus.Idle => Framework.Lang.T("agentWatch.status.idle"),
+        AgentSessionStatus.Completed => Framework.Lang.T("agentWatch.status.completed"),
         _ => Framework.Lang.T("agentWatch.status.offline")
     };
 
@@ -158,7 +160,7 @@ public sealed class AgentBoardNode
         };
         var badgeText = new TextBlock
         {
-            Text = p.RunningCount.ToString(),
+            Text = p.BadgeCount.ToString(),
             FontSize = UiTokens.Font("tiny"),
             FontWeight = FontWeights.Bold,
             HorizontalAlignment = HorizontalAlignment.Center,
