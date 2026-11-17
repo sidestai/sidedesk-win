@@ -399,6 +399,14 @@
               "Height": 150
             }
           ]
+        },
+        {
+          "Id": "sd-panel-agent",
+          "Type": 28,
+          "Title": "sd-agent-title",
+          "AgentTracked": [
+            "sd-platform:/projects/sd"
+          ]
         }
       ],
       "IsEditMode": true,

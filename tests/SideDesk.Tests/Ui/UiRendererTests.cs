@@ -172,6 +172,7 @@ namespace SideDesk.Tests.Ui
                 ["EmployeeBoard"] = typeof(WrapPanel),
                 ["PluginHost"] = typeof(TextBlock),
                 ["FriendBoard"] = typeof(StackPanel),
+                ["AgentBoard"] = typeof(StackPanel),
                 ["TimerBoard"] = typeof(StackPanel),
                 ["CountdownBoard"] = typeof(StackPanel),
                 ["FileAreaBoard"] = typeof(System.Windows.Controls.Grid),
@@ -248,6 +249,9 @@ namespace SideDesk.Tests.Ui
                     // 好友列表：items 类型直通（List<FriendUser> 原对象），夹具给空列表 → 空态占位
                     if (type == "FriendBoard")
                         src2.Values["fr.items"] = new List<SideDesk.Services.FriendUser>();
+                    // AGENT 项目：items 类型直通（List<AgentProject> 原对象），夹具给空列表 → 空态提示
+                    if (type == "AgentBoard")
+                        src2.Values["ag.items"] = new List<SideDesk.Services.AgentProject>();
                     // 计时器：items 类型直通（List<TimerItem> 原对象）→ 空列表；editMode 是声明里的第二个槽位，须给值
                     if (type == "TimerBoard")
                     {
@@ -290,6 +294,7 @@ namespace SideDesk.Tests.Ui
                         "EmployeeBoard" => Node(type, props: new() { ["items"] = "{emp.items}" }),
                         "PluginHost" => Node(type, props: new() { ["pluginId"] = "{pl.pluginId}" }),
                         "FriendBoard" => Node(type, props: new() { ["items"] = "{fr.items}" }),
+                        "AgentBoard" => Node(type, props: new() { ["items"] = "{ag.items}" }),
                         "TimerBoard" => Node(type, props: new() { ["items"] = "{tm.items}", ["editMode"] = "{tm.editMode}" }),
                         "CountdownBoard" => Node(type, props: new() { ["items"] = "{cd.items}", ["editMode"] = "{cd.editMode}" }),
                         "FileAreaBoard" => Node(type, props: new()
@@ -299,7 +304,7 @@ namespace SideDesk.Tests.Ui
                         }),
                         _ => Node(type)
                     };
-                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard" or "DeskNoteBoard";
+                    var needsSource = type is "SignalLightBoard" or "Carousel" or "PieChart" or "PomodoroTimer" or "StickyBoard" or "TodoBoard" or "WebView" or "ClipboardBoard" or "ClipboardHistoryBoard" or "CheckInBoard" or "EmployeeBoard" or "PluginHost" or "FriendBoard" or "AgentBoard" or "TimerBoard" or "CountdownBoard" or "FileAreaBoard" or "DeskNoteBoard";
                     var view = UiRenderer.Build(Doc(node), Reg, needsSource ? src2 : null, null);
                     Assert.IsType(want, view.Element);
                 }
