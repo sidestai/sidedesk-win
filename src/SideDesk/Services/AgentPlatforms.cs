@@ -37,8 +37,8 @@ internal abstract class AgentPlatform
     /// <summary>会话转录目录。</summary>
     protected virtual string ProjectsDir => Path.Combine(ConfigDir, "projects");
 
-    /// <summary>本平台 settings.json 路径。</summary>
-    protected string SettingsPath => Path.Combine(ConfigDir, "settings.json");
+    /// <summary>本平台 settings.json 路径（数据驱动平台可覆写文件名）。</summary>
+    protected virtual string SettingsPath => Path.Combine(ConfigDir, "settings.json");
 
     /// <summary>扫描近期会话（后台线程调用）。</summary>
     public virtual IReadOnlyList<AgentSession> Scan()
@@ -107,9 +107,12 @@ internal abstract class AgentPlatform
         }
     }
 
-    /// <summary>注册的事件：活动类→运行中，收尾类→已完成（映射在 AgentWatchService.ApplyHookEvent）。</summary>
-    protected static readonly string[] HookEvents =
+    /// <summary>默认注册事件：活动类→运行中，收尾类→已完成（映射在 AgentWatchService.ApplyHookEvent）。</summary>
+    private static readonly string[] DefaultHookEvents =
         { "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionStart", "SessionEnd", "QueryEnd" };
+
+    /// <summary>本平台注册的 hook 事件（数据驱动平台可按清单覆写）。</summary>
+    protected virtual IReadOnlyList<string> HookEvents => DefaultHookEvents;
 
     /// <summary>本工具 Hook 条目的识别标记（安装/卸载/查重都靠它）。</summary>
     protected const string Marker = "sidedesk-agent-watch";
@@ -182,63 +185,22 @@ internal abstract class AgentPlatform
     }
 }
 
-/// <summary>Qoder CN：原生支持 http 型 hook，直接 POST 事件 JSON 到 SideDesk。</summary>
-internal sealed class QoderPlatform : AgentPlatform
-{
-    public override string Id => "qoder-cn";
-    public override string DisplayName => "Qoder CN";
-    protected override string ConfigDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".qoder-cn");
-    protected override string[] ProcessNames => new[] { "Qoder CN" };
-
-    protected override JObject BuildHandler(string url) => new()
-    {
-        ["type"] = "http",
-        ["url"] = url,
-        ["name"] = Marker,
-        ["async"] = true,
-        ["timeout"] = 5
-    };
-}
-
 /// <summary>
-/// Claude Code：hook 仅支持 command 型，用系统自带 curl 把 stdin 的事件 JSON 转发到 SideDesk。
-/// 与 Qoder 共用 jsonl 转录格式与事件名。进程跑在 node 里无法可靠识别，故不做进程存活判定。
+/// 转录解析格式（#877）：平台清单的 scanFormat 字段在已注册扫描器间选择。
+/// ClaudeJsonl = Qoder CN/Claude Code 同款（type:user/assistant + message.stop_reason）；
+/// WorkBuddyJsonl = WorkBuddy（type:message 带 role/status + ai-title）；none = 不扫描（如 Codex）。
+/// 异构格式需在此登记并补对应解析器，纯数据无法凭空造解析逻辑。
 /// </summary>
-internal sealed class ClaudePlatform : AgentPlatform
+internal enum TranscriptFormat
 {
-    public override string Id => "claude";
-    public override string DisplayName => "Claude Code";
-    protected override string ConfigDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-
-    protected override JObject BuildHandler(string url) => new()
-    {
-        ["type"] = "command",
-        ["command"] = $"curl -s -X POST -H \"Content-Type: application/json\" --data-binary @- {url}",
-        ["name"] = Marker,
-        ["async"] = true,
-        ["timeout"] = 5
-    };
-}
-
-/// <summary>Codex：仅检测安装（config.toml 的 notify 机制与 jsonl 格式均不同），暂不支持扫描与 Hook 安装。</summary>
-internal sealed class CodexPlatform : AgentPlatform
-{
-    public override string Id => "codex";
-    public override string DisplayName => "Codex";
-    protected override string ConfigDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
-    public override bool HookSupported => false;
-    public override bool IsInstalled => Directory.Exists(ConfigDir);
-    public override IReadOnlyList<AgentSession> Scan() => Array.Empty<AgentSession>();
-    protected override JObject BuildHandler(string url) => throw new NotSupportedException();
+    ClaudeJsonl,
+    WorkBuddyJsonl
 }
 
 /// <summary>
-/// jsonl 会话转录扫描器（Qoder CN / Claude Code 共用）：扫 <c>projects/&lt;slug&gt;/*.jsonl</c>，
-/// 头部取标题/项目路径，尾部取回合收尾状态，结合进程存活与更新时间判定运行态。
-/// 解析按（长度, 修改时间）缓存，未变化的文件不重复读盘。
+/// jsonl 会话转录扫描器：扫 <c>projects/&lt;slug&gt;/*.jsonl</c>，头部取标题/项目路径，尾部取回合收尾状态，
+/// 结合进程存活与更新时间判定运行态。按 <see cref="TranscriptFormat"/> 分派解析器
+/// （ClaudeJsonl = Qoder CN/Claude Code；WorkBuddyJsonl = WorkBuddy）。解析按（长度, 修改时间）缓存，未变化的文件不重复读盘。
 /// </summary>
 internal static class JsonlSessionScanner
 {
@@ -250,7 +212,8 @@ internal static class JsonlSessionScanner
     private static Dictionary<string, (long Len, DateTime Mtime, string Title, string Cwd, bool TurnEnded)> _cache = new();
     private static readonly object _cacheGate = new();
 
-    public static IReadOnlyList<AgentSession> Scan(string projectsDir, string[] processNames, string platformId, string platformName)
+    public static IReadOnlyList<AgentSession> Scan(string projectsDir, string[] processNames, string platformId, string platformName,
+        TranscriptFormat format = TranscriptFormat.ClaudeJsonl)
     {
         var result = new List<AgentSession>();
         if (!Directory.Exists(projectsDir)) return result;
@@ -275,7 +238,7 @@ internal static class JsonlSessionScanner
 
             foreach (var file in files)
             {
-                var s = ParseSession(file, Path.GetFileName(projDir), appAlive, checkProcess, platformId, platformName, nextCache);
+                var s = ParseSession(file, Path.GetFileName(projDir), appAlive, checkProcess, platformId, platformName, nextCache, format);
                 if (s != null) result.Add(s);
             }
         }
@@ -315,7 +278,8 @@ internal static class JsonlSessionScanner
 
     private static AgentSession? ParseSession(string file, string projSlug, bool appAlive, bool checkProcess,
         string platformId, string platformName,
-        Dictionary<string, (long Len, DateTime Mtime, string Title, string Cwd, bool TurnEnded)> nextCache)
+        Dictionary<string, (long Len, DateTime Mtime, string Title, string Cwd, bool TurnEnded)> nextCache,
+        TranscriptFormat format)
     {
         try
         {
@@ -328,7 +292,9 @@ internal static class JsonlSessionScanner
             lock (_cacheGate) { _cache.TryGetValue(file, out hit); }
             if (hit.Len != len || hit.Mtime != mtime)
             {
-                var (title, cwd, turnEnded) = ParseJsonl(file, len);
+                var (title, cwd, turnEnded) = format == TranscriptFormat.WorkBuddyJsonl
+                    ? ParseWorkBuddyJsonl(file, len)
+                    : ParseClaudeJsonl(file, len);
                 hit = (len, mtime, title, cwd, turnEnded);
             }
             nextCache[file] = hit;
@@ -362,7 +328,7 @@ internal static class JsonlSessionScanner
         }
     }
 
-    private static (string Title, string Cwd, bool TurnEnded) ParseJsonl(string file, long len)
+    private static (string Title, string Cwd, bool TurnEnded) ParseClaudeJsonl(string file, long len)
     {
         using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
@@ -460,13 +426,98 @@ internal static class JsonlSessionScanner
                 { text = tx.GetString() ?? ""; break; }
             }
         }
+        return FirstMeaningfulLine(text);
+    }
 
+    /// <summary>取首个非空、非 &lt; 前缀（系统提醒）行作标题，超 60 字截断。Claude/WorkBuddy 共用。</summary>
+    private static string FirstMeaningfulLine(string text)
+    {
         foreach (var rawLine in text.Split('\n'))
         {
             var line = rawLine.Trim();
             if (line.Length == 0 || line.StartsWith('<')) continue;
-            return line.Length <= 60 ? line : line[..60] + "…";
+            return Truncate(line);
         }
         return "";
     }
+
+    private static string Truncate(string s) => s.Length <= 60 ? s : s[..60] + "…";
+
+    // ===== WorkBuddy 格式（type:message 带 role/status；type:ai-title 直接给标题）=====
+
+    private static (string Title, string Cwd, bool TurnEnded) ParseWorkBuddyJsonl(string file, long len)
+    {
+        using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
+        var head = ReadChunk(fs, 0, (int)Math.Min(len, 32 * 1024));
+        var (title, cwd) = WorkBuddyHead(head);
+
+        long tailStart = Math.Max(0, len - 64 * 1024);
+        var tail = ReadChunk(fs, tailStart, (int)(len - tailStart));
+        var (tailCwd, turnEnded) = WorkBuddyTail(tail, tailStart > 0);
+        if (cwd.Length == 0) cwd = tailCwd;
+
+        return (title, cwd, turnEnded);
+    }
+
+    /// <summary>头部：标题优先 ai-title，回退首条 user 消息；cwd 取顶层（两者齐备即止）。</summary>
+    private static (string Title, string Cwd) WorkBuddyHead(string head)
+    {
+        string title = "", cwd = "";
+        foreach (var obj in EnumerateLines(head, skipFirstPartial: false))
+        {
+            if (cwd.Length == 0) TryReadCwd(obj, ref cwd);
+            if (title.Length == 0) title = WorkBuddyTitleFrom(obj);
+            if (title.Length > 0 && cwd.Length > 0) break;
+        }
+        return (title, cwd);
+    }
+
+    private static string WorkBuddyTitleFrom(JsonElement obj)
+    {
+        if (!obj.TryGetProperty("type", out var t)) return "";
+        string type = t.GetString() ?? "";
+        if (type == "ai-title")
+            return obj.TryGetProperty("aiTitle", out var at) && at.ValueKind == JsonValueKind.String
+                ? Truncate(at.GetString() ?? "") : "";
+        if (type == "message" && obj.TryGetProperty("role", out var r) && r.GetString() == "user"
+            && obj.TryGetProperty("content", out var content))
+            return ExtractWorkBuddyUserText(content);
+        return "";
+    }
+
+    /// <summary>WorkBuddy 用户内容块为 input_text（Claude 为 text），取首个有意义行。</summary>
+    private static string ExtractWorkBuddyUserText(JsonElement content)
+    {
+        if (content.ValueKind != JsonValueKind.Array) return "";
+        foreach (var block in content.EnumerateArray())
+        {
+            if (!block.TryGetProperty("type", out var bt) || bt.GetString() != "input_text") continue;
+            if (block.TryGetProperty("text", out var tx))
+                return FirstMeaningfulLine(tx.GetString() ?? "");
+        }
+        return "";
+    }
+
+    /// <summary>尾部倒序：首个 function_call/function_call_result→工具进行中（运行）；首个 message→assistant 且 status:completed 才算收尾。</summary>
+    private static (string Cwd, bool TurnEnded) WorkBuddyTail(string tail, bool skipFirstPartial)
+    {
+        string cwd = "";
+        bool turnEnded = true;
+        foreach (var obj in EnumerateLines(tail, skipFirstPartial).Reverse())
+        {
+            if (cwd.Length == 0) TryReadCwd(obj, ref cwd);
+            if (!obj.TryGetProperty("type", out var t)) continue;
+            string type = t.GetString() ?? "";
+            if (type == "function_call" || type == "function_call_result") { turnEnded = false; break; }
+            if (type != "message") continue;
+            turnEnded = WorkBuddyTurnEnded(obj);
+            break;
+        }
+        return (cwd, turnEnded);
+    }
+
+    private static bool WorkBuddyTurnEnded(JsonElement obj)
+        => obj.TryGetProperty("role", out var r) && r.GetString() == "assistant"
+            && obj.TryGetProperty("status", out var st) && st.GetString() == "completed";
 }

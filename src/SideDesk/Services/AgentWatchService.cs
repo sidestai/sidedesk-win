@@ -120,10 +120,10 @@ public sealed class AgentWatchService : IDisposable
         return AllProjects.Where(p => set.Contains(ProjectKey(p))).Take(TotalLimit).ToList();
     }
 
-    /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）；测试可注入替身平台。</summary>
+    /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）；平台清单数据驱动（随包+用户覆盖 JSON），测试可注入替身平台。</summary>
     internal AgentWatchService(IEnumerable<AgentPlatform>? platforms = null)
     {
-        _platforms = (platforms ?? new AgentPlatform[] { new QoderPlatform(), new ClaudePlatform(), new CodexPlatform() }).ToList();
+        _platforms = (platforms ?? AgentPlatformCatalog.Load()).ToList();
     }
 
     /// <summary>检测到的平台清单（含未安装者，界面据此渲染安装按钮）。</summary>

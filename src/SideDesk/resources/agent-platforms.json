@@ -1,0 +1,50 @@
+{
+  "platforms": [
+    {
+      "id": "qoder-cn",
+      "displayName": "Qoder CN",
+      "configDir": "~/.qoder-cn",
+      "processNames": [ "Qoder CN" ],
+      "hookSupported": true,
+      "scanFormat": "jsonl",
+      "handler": {
+        "type": "http",
+        "url": "{url}",
+        "name": "sidedesk-agent-watch",
+        "async": true,
+        "timeout": 5
+      }
+    },
+    {
+      "id": "claude",
+      "displayName": "Claude Code",
+      "configDir": "~/.claude",
+      "processNames": [],
+      "hookSupported": true,
+      "scanFormat": "jsonl",
+      "handler": {
+        "type": "command",
+        "command": "curl -s -X POST -H \"Content-Type: application/json\" --data-binary @- {url}",
+        "name": "sidedesk-agent-watch",
+        "async": true,
+        "timeout": 5
+      }
+    },
+    {
+      "id": "codex",
+      "displayName": "Codex",
+      "configDir": "~/.codex",
+      "processNames": [],
+      "hookSupported": false,
+      "scanFormat": "none"
+    },
+    {
+      "id": "workbuddy",
+      "displayName": "WorkBuddy",
+      "configDir": "~/.workbuddy",
+      "processNames": [ "workbuddy", "wbuddy" ],
+      "hookSupported": false,
+      "scanFormat": "workbuddy"
+    }
+  ]
+}

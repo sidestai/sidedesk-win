@@ -449,7 +449,7 @@
     {
       "name": "AgentWatchService",
       "file": "src/SideDesk/Services/AgentWatchService.cs",
-      "summary": "外部 AI 编程工具会话监视服务（#877，进程级单例）：聚合 Qoder CN/Claude/Codex 平台探测，jsonl 轮询（首个订阅者起 3s 定时器、末个退订停）+ HTTP /agent-event hook 推送实时覆盖运行状态（四态：运行/待处理/已完成/应用未启动；jsonl TurnEnded 与 hook 收尾事件→已完成）；会话按平台+项目路径聚合成 AgentProject（运行数/完成数/总数/状态），ProjectsForCard 按勾选项目键过滤上卡；InstallHook/UninstallHook 合并写各产品 settings.json 的 hooks 字段（保留其余键并备份，绝不覆盖或回显密钥）。",
+      "summary": "外部 AI 编程工具会话监视服务（#877，进程级单例）：平台清单数据驱动——AgentPlatformCatalog 读随包 resources/agent-platforms.json + 用户覆盖 %LocalAppData%/SideDesk/agent-platforms.json 按 id 合并（Qoder CN/Claude/Codex/WorkBuddy，改 JSON 即可增删平台），JsonAgentPlatform 据描述符提供 handler 模板（{url} 替换）与扫描格式；jsonl 轮询（首个订阅者起 3s 定时器、末个退订停）+ HTTP /agent-event hook 推送实时覆盖运行状态（四态：运行/待处理/已完成/应用未启动；jsonl TurnEnded 与 hook 收尾事件→已完成）；JsonlSessionScanner 按 TranscriptFormat 分派（ClaudeJsonl=Qoder/Claude 的 user/assistant+stop_reason；WorkBuddyJsonl=WorkBuddy 的 message role/status+ai-title）；会话按平台+项目路径聚合成 AgentProject（运行数/完成数/总数/状态），ProjectsForCard 按勾选项目键过滤上卡；InstallHook/UninstallHook 合并写各产品 settings.json 的 hooks 字段（保留其余键并备份，绝不覆盖或回显密钥）。",
       "docRef": ""
     },
     {
