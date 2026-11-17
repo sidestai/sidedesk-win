@@ -29,6 +29,9 @@ public sealed partial class HttpServerService
         using (var reader = new StreamReader(req.InputStream, req.ContentEncoding ?? Encoding.UTF8))
             body = reader.ReadToEnd();
 
+        // 打出事件原文便于排查 hook 推送（body 是会话/事件遥测，不含 settings.json 密钥）
+        Framework.RuntimeLog.Debug($"[HttpServer] /agent-event platform={platform} body={body}");
+
         try
         {
             var json = JObject.Parse(body);
