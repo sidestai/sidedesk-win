@@ -8,7 +8,7 @@ namespace SideDesk.Services;
 
 /// <summary>
 /// 平台描述符（#877）：一行 JSON 定义一个 AI 编程平台的可数据化部分——
-/// 标识/显示名/配置目录/进程名/是否支持 Hook/扫描格式/projects 子目录/settings 文件名/hook 事件/handler 模板。
+/// 标识/显示名/配置目录/hook 配置目录/进程名/是否支持 Hook/扫描格式/projects 子目录/settings 文件名/hook 事件/handler 模板。
 /// 转录解析逻辑不可数据化，由 <see cref="ScanFormat"/> 在已注册扫描器间选择（jsonl/workbuddy/none）。
 /// </summary>
 internal sealed class AgentPlatformDescriptor
@@ -16,6 +16,8 @@ internal sealed class AgentPlatformDescriptor
     public string Id = "";
     public string DisplayName = "";
     public string ConfigDir = "";
+    /// <summary>hook settings 所在目录（缺省回退 ConfigDir）：WorkBuddy 扫描 ~/.workbuddy 但 hook 须写 ~/.codebuddy。</summary>
+    public string HookConfigDir = "";
     public string[] ProcessNames = Array.Empty<string>();
     public bool HookSupported = true;
     public string ScanFormat = "jsonl";
@@ -34,6 +36,7 @@ internal sealed class AgentPlatformDescriptor
             Id = id!,
             DisplayName = o.Value<string>("displayName") ?? id!,
             ConfigDir = o.Value<string>("configDir") ?? "",
+            HookConfigDir = o.Value<string>("hookConfigDir") ?? "",
             ProcessNames = o["processNames"]?.Values<string>().OfType<string>().ToArray() ?? Array.Empty<string>(),
             HookSupported = o.Value<bool?>("hookSupported") ?? true,
             ScanFormat = o.Value<string>("scanFormat") ?? "jsonl",
@@ -63,7 +66,9 @@ internal sealed class JsonAgentPlatform : AgentPlatform
     protected override string[] ProcessNames => _d.ProcessNames;
     public override bool HookSupported => _d.HookSupported;
     protected override string ProjectsDir => Path.Combine(ConfigDir, _d.ProjectsSubDir);
-    protected override string SettingsPath => Path.Combine(ConfigDir, _d.SettingsFile);
+    // hook settings 目录可与扫描目录分离（WorkBuddy 扫 ~/.workbuddy、hook 写 ~/.codebuddy）；缺省回退扫描目录
+    protected override string SettingsPath => Path.Combine(HookDir, _d.SettingsFile);
+    private string HookDir => ExpandPath(string.IsNullOrEmpty(_d.HookConfigDir) ? _d.ConfigDir : _d.HookConfigDir);
     protected override IReadOnlyList<string> HookEvents => _d.HookEvents ?? base.HookEvents;
 
     public override IReadOnlyList<AgentSession> Scan() => _d.ScanFormat switch

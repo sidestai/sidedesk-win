@@ -142,7 +142,12 @@ internal abstract class AgentPlatform
     }
 
     private void SaveSettings(JObject settings)
-        => File.WriteAllText(SettingsPath, settings.ToString(Newtonsoft.Json.Formatting.Indented));
+    {
+        // hook 目录可能与扫描目录分离（WorkBuddy 写 ~/.codebuddy），首次安装时该目录或不存在
+        var dir = Path.GetDirectoryName(SettingsPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(SettingsPath, settings.ToString(Newtonsoft.Json.Formatting.Indented));
+    }
 
     private void BackupOnce()
     {

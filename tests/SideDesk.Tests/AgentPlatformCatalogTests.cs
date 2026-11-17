@@ -15,7 +15,8 @@ namespace SideDesk.Tests;
 /// </summary>
 public sealed class AgentPlatformCatalogTests
 {
-    private static string DescriptorJson(string id, string configDir, bool hookSupported, string scanFormat, JObject? handler = null)
+    private static string DescriptorJson(string id, string configDir, bool hookSupported, string scanFormat,
+        JObject? handler = null, string? hookConfigDir = null, string[]? hookEvents = null)
     {
         var o = new JObject
         {
@@ -26,11 +27,14 @@ public sealed class AgentPlatformCatalogTests
             ["scanFormat"] = scanFormat
         };
         if (handler != null) o["handler"] = handler;
+        if (hookConfigDir != null) o["hookConfigDir"] = hookConfigDir;
+        if (hookEvents != null) o["hookEvents"] = new JArray(hookEvents);
         return new JObject { ["platforms"] = new JArray { o } }.ToString();
     }
 
-    private static AgentPlatform Platform(string id, string configDir, bool hookSupported, string scanFormat, JObject? handler = null)
-        => AgentPlatformCatalog.FromJson(DescriptorJson(id, configDir, hookSupported, scanFormat, handler))[0];
+    private static AgentPlatform Platform(string id, string configDir, bool hookSupported, string scanFormat,
+        JObject? handler = null, string? hookConfigDir = null, string[]? hookEvents = null)
+        => AgentPlatformCatalog.FromJson(DescriptorJson(id, configDir, hookSupported, scanFormat, handler, hookConfigDir, hookEvents))[0];
 
     private static string TempDir()
     {
@@ -154,6 +158,115 @@ public sealed class AgentPlatformCatalogTests
     {
         Assert.True(Platform("t", "~", false, "none").IsInstalled);        // ~ → 用户目录（必存在）
         Assert.False(Platform("t", "~/.sidedesk-nonexistent-" + Guid.NewGuid().ToString("N"), false, "none").IsInstalled);
+    }
+
+    // ===== hook 配置目录与扫描目录分离（WorkBuddy：扫 ~/.workbuddy、hook 写 ~/.codebuddy）=====
+
+    [Fact]
+    public void 独立hook目录_安装写hook目录不碰扫描目录_保全其余键()
+    {
+        var scanDir = TempDir();
+        var hookDir = TempDir();
+        try
+        {
+            var hookSettings = Path.Combine(hookDir, "settings.json");
+            File.WriteAllText(hookSettings, "{\"enabledPlugins\":{\"x@y\":true},\"apiKey\":\"DUMMY-SECRET\"}");
+            var handler = new JObject { ["type"] = "http", ["url"] = "{url}", ["async"] = true };
+            var p = Platform("wb", scanDir, true, "workbuddy", handler, hookConfigDir: hookDir);
+
+            Assert.True(p.InstallHook());
+
+            var saved = JObject.Parse(File.ReadAllText(hookSettings));
+            Assert.Equal("DUMMY-SECRET", saved.Value<string>("apiKey"));        // 凭证保全
+            Assert.True(saved["enabledPlugins"]!["x@y"]!.Value<bool>());        // 其余键保全
+            var h = saved["hooks"]!["Stop"]![0]!["hooks"]![0]!;
+            Assert.Equal("http", h.Value<string>("type"));
+            Assert.Contains("platform=wb", h.Value<string>("url"));
+            Assert.True(p.HookInstalled);
+            Assert.True(File.Exists(hookSettings + ".sidedesk-bak"));           // 写前备份
+            Assert.False(File.Exists(Path.Combine(scanDir, "settings.json")));  // 扫描目录不被写
+        }
+        finally { Directory.Delete(scanDir, true); Directory.Delete(hookDir, true); }
+    }
+
+    [Fact]
+    public void 独立hook目录_卸载只删标记_保全其余键与外来hook()
+    {
+        var scanDir = TempDir();
+        var hookDir = TempDir();
+        try
+        {
+            var hookSettings = Path.Combine(hookDir, "settings.json");
+            File.WriteAllText(hookSettings,
+                "{\"apiKey\":\"DUMMY-SECRET\",\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"http\",\"url\":\"http://foreign\",\"name\":\"other-tool\"}]}]}}");
+            var handler = new JObject { ["type"] = "http", ["url"] = "{url}" };
+            var p = Platform("wb", scanDir, true, "workbuddy", handler, hookConfigDir: hookDir);
+
+            Assert.True(p.InstallHook());
+            Assert.True(p.HookInstalled);
+            Assert.True(p.UninstallHook());
+            Assert.False(p.HookInstalled);
+
+            var saved = JObject.Parse(File.ReadAllText(hookSettings));
+            Assert.Equal("DUMMY-SECRET", saved.Value<string>("apiKey"));
+            var stop = saved["hooks"]!["Stop"]!;
+            Assert.Single(stop);                                               // 外来 hook 保留
+            Assert.Equal("other-tool", stop[0]!["hooks"]![0]!.Value<string>("name"));
+        }
+        finally { Directory.Delete(scanDir, true); Directory.Delete(hookDir, true); }
+    }
+
+    [Fact]
+    public void hook目录不存在_安装时自动创建()
+    {
+        var scanDir = TempDir();
+        var hookDir = Path.Combine(Path.GetTempPath(), "sidedesk-agent-hookdir-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var handler = new JObject { ["type"] = "http", ["url"] = "{url}" };
+            var p = Platform("wb", scanDir, true, "workbuddy", handler, hookConfigDir: hookDir);
+            Assert.False(Directory.Exists(hookDir));
+
+            Assert.True(p.InstallHook());                                      // SaveSettings 自动建目录
+
+            Assert.True(Directory.Exists(hookDir));
+            Assert.True(File.Exists(Path.Combine(hookDir, "settings.json")));
+            Assert.True(p.HookInstalled);
+        }
+        finally { Directory.Delete(scanDir, true); if (Directory.Exists(hookDir)) Directory.Delete(hookDir, true); }
+    }
+
+    [Fact]
+    public void hookConfigDir缺省_回退configDir()
+    {
+        var dir = TempDir();
+        try
+        {
+            var handler = new JObject { ["type"] = "http", ["url"] = "{url}" };
+            var p = Platform("t", dir, true, "none", handler);                 // 不传 hookConfigDir
+            Assert.True(p.InstallHook());
+            Assert.True(File.Exists(Path.Combine(dir, "settings.json")));      // 写回 configDir（向后兼容）
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void 自定义hookEvents_按清单注册_不含默认QueryEnd()
+    {
+        var dir = TempDir();
+        try
+        {
+            var handler = new JObject { ["type"] = "http", ["url"] = "{url}" };
+            var events = new[] { "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionStart", "SessionEnd" };
+            var p = Platform("wb", dir, true, "workbuddy", handler, hookEvents: events);
+            Assert.True(p.InstallHook());
+
+            var hooks = JObject.Parse(File.ReadAllText(Path.Combine(dir, "settings.json")))["hooks"]!;
+            foreach (var ev in events) Assert.NotNull(hooks[ev]);
+            Assert.Null(hooks["QueryEnd"]);                                    // CodeBuddy 无此事件，不注册
+            Assert.Null(hooks["SubagentStop"]);
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     // ===== WorkBuddy 异构转录解析 =====
