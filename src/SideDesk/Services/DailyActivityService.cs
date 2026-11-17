@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -62,9 +63,29 @@ namespace SideDesk.Services
 
         private readonly ConcurrentDictionary<string, CacheEntry> _cache = new();
 
+        /// <summary>类型清单缓存（key=corpId；与数值同 TTL）——登录期多次重绘不再重复请求 types。</summary>
+        private readonly ConcurrentDictionary<string, (DateTime At, List<string> Types)> _typesCache = new();
+
+        /// <summary>每键并发闸：同键并发调用合并为一次请求，后到者等锁后读缓存（消除登录期重复拉取）。</summary>
+        private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new();
+
+        private string _tokenScope = "";
+
         internal DailyActivityService() { }
 
         private static string CacheKey(string? corpId, string type) => $"{corpId ?? ""}|{type}";
+
+        /// <summary>账号 token 变化（登录/登出/换号）即清缓存，避免上一账号的数据残留到 TTL 结束。</summary>
+        private void ResetCacheOnAccountChange()
+        {
+            string token = GetToken();
+            if (token == _tokenScope) return;
+            _tokenScope = token;
+            _cache.Clear();
+            _typesCache.Clear();
+        }
+
+        private SemaphoreSlim Gate(string key) => _gates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
 
         private static string GetToken()
         {
@@ -97,13 +118,34 @@ namespace SideDesk.Services
 
         /// <summary>
         /// GET /api/sidebar/daily-activity/types — 列出作用域内已有的全部类型。
-        /// corpId 为空=个人。失败返回 null。
+        /// corpId 为空=个人。失败返回 null。TTL 内读缓存；同作用域并发合并为一次请求。
         /// </summary>
         public async Task<List<string>?> ListTypesAsync(string? corpId)
         {
+            if (string.IsNullOrEmpty(GetToken())) return null;
+            ResetCacheOnAccountChange();
+            string key = corpId ?? "";
+            if (_typesCache.TryGetValue(key, out var hit) && DateTime.Now - hit.At < CacheTtl)
+                return new List<string>(hit.Types);
+
+            var gate = Gate("t|" + key);
+            await gate.WaitAsync().ConfigureAwait(false);
             try
             {
-                if (string.IsNullOrEmpty(GetToken())) return null;
+                // 等锁期间先到者可能已拉完：再查一次缓存，避免并发重复请求
+                if (_typesCache.TryGetValue(key, out hit) && DateTime.Now - hit.At < CacheTtl)
+                    return new List<string>(hit.Types);
+                var list = await FetchTypesAsync(corpId).ConfigureAwait(false);
+                if (list != null) _typesCache[key] = (DateTime.Now, list);
+                return list;
+            }
+            finally { gate.Release(); }
+        }
+
+        private static async Task<List<string>?> FetchTypesAsync(string? corpId)
+        {
+            try
+            {
                 var url = $"{BaseUrl}/api/sidebar/daily-activity/types";
                 if (!string.IsNullOrEmpty(corpId)) url += $"?corpId={Uri.EscapeDataString(corpId)}";
                 using var req = CreateRequest(HttpMethod.Get, url);
@@ -166,6 +208,7 @@ namespace SideDesk.Services
             try
             {
                 if (string.IsNullOrEmpty(GetToken())) return false;
+                ResetCacheOnAccountChange();
                 var body = JsonConvert.SerializeObject(new
                 {
                     corpId,
@@ -215,24 +258,40 @@ namespace SideDesk.Services
         /// </summary>
         public async Task<bool> EnsureLoadedAsync(string? corpId, string type, DateTime start, DateTime end)
         {
+            ResetCacheOnAccountChange();
             string key = CacheKey(corpId, type);
             string s = start.ToString("yyyy-MM-dd"), e = end.ToString("yyyy-MM-dd");
-            if (_cache.TryGetValue(key, out var entry)
-                && DateTime.Now - entry.FetchedAt < CacheTtl
-                && string.Compare(entry.Start, s, StringComparison.Ordinal) <= 0
-                && string.Compare(entry.End, e, StringComparison.Ordinal) >= 0)
-                return false;
+            if (IsFresh(key, s, e)) return false;
 
-            var values = await GetValuesAsync(corpId, type, start, end).ConfigureAwait(false);
-            if (values == null) return false; // 后端不可达/未登录：不缓存，下次渲染再试
+            var gate = Gate("v|" + key);
+            await gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                // 等锁期间先到者可能已拉完：再查一次，后到者不再发请求也不再触发重绘
+                if (IsFresh(key, s, e)) return false;
 
-            var newEntry = new CacheEntry { FetchedAt = DateTime.Now, Start = s, End = e };
-            foreach (var kv in values) newEntry.Values[kv.Key] = kv.Value;
-            _cache[key] = newEntry;
-            return true;
+                var values = await GetValuesAsync(corpId, type, start, end).ConfigureAwait(false);
+                if (values == null) return false; // 后端不可达/未登录：不缓存，下次渲染再试
+
+                var newEntry = new CacheEntry { FetchedAt = DateTime.Now, Start = s, End = e };
+                foreach (var kv in values) newEntry.Values[kv.Key] = kv.Value;
+                _cache[key] = newEntry;
+                return true;
+            }
+            finally { gate.Release(); }
         }
 
-        /// <summary>清除某作用域+类型的缓存（刷新菜单用）</summary>
-        public void Invalidate(string? corpId, string type) => _cache.TryRemove(CacheKey(corpId, type), out _);
+        private bool IsFresh(string key, string start, string end)
+            => _cache.TryGetValue(key, out var entry)
+                && DateTime.Now - entry.FetchedAt < CacheTtl
+                && string.Compare(entry.Start, start, StringComparison.Ordinal) <= 0
+                && string.Compare(entry.End, end, StringComparison.Ordinal) >= 0;
+
+        /// <summary>清除某作用域+类型的缓存（刷新菜单用）；类型清单同作用域一并失效。</summary>
+        public void Invalidate(string? corpId, string type)
+        {
+            _cache.TryRemove(CacheKey(corpId, type), out _);
+            _typesCache.TryRemove(corpId ?? "", out _);
+        }
     }
 }
