@@ -37,7 +37,9 @@ internal static class PanelRefreshOps
                 if (container[i] is not FrameworkElement fe || fe.Tag as string != panelId) continue;
                 var fresh = build();
                 if (fresh == null) return false;
-                container[i] = fresh;
+                // WPF UIElementCollection 索引器拒绝覆盖已占用槽位（#885），须先断开旧子级再插入
+                container.RemoveAt(i);
+                container.Insert(i, fresh);
                 return true;
             }
         }

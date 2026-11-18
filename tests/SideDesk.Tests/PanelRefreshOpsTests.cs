@@ -1,8 +1,6 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
-using System.Windows;
 using System.Windows.Controls;
 using SideDesk.Controls;
 using SideDesk.Models;
@@ -13,6 +11,7 @@ namespace SideDesk.Tests;
 /// <summary>
 /// 单卡定向刷新（#883）的纯操作：<see cref="PanelRefreshOps.FindById"/> 的面板查找口径
 /// 与 <see cref="PanelRefreshOps.SwapInPlace"/> 的原位替换语义（保持兄弟顺序、build 至多一次、失败不动容器）。
+/// 容器一律用真实 WPF <c>UIElementCollection</c>（#885：List 模拟会绕开其索引器拒绝覆盖的语义）。
 /// SwapInPlace 涉及 WPF 元素 → 建控件 + 交互 + 断言都在同一 STA 线程体内（同 RichNoteEditorTests 口径）。
 /// </summary>
 public class PanelRefreshOpsTests
@@ -71,7 +70,12 @@ public class PanelRefreshOpsTests
             var before = new Border { Tag = "前" };
             var old = new Border { Tag = "p1" };
             var after = new Border { Tag = "后" };
-            var container = new List<UIElement> { before, old, after };
+            // 真实 WPF 容器（#885 回归）：UIElementCollection 索引器拒绝覆盖已占用槽位
+            var panel = new StackPanel();
+            panel.Children.Add(before);
+            panel.Children.Add(old);
+            panel.Children.Add(after);
+            var container = panel.Children;
             var fresh = new Border { Tag = "p1" };
 
             Assert.True(PanelRefreshOps.SwapInPlace("p1", () => fresh, container));
@@ -87,14 +91,16 @@ public class PanelRefreshOpsTests
     {
         Sta(() =>
         {
-            var dynamic = new List<UIElement> { new Border { Tag = "别的卡" } };
+            var dynamicPanel = new StackPanel();
+            dynamicPanel.Children.Add(new Border { Tag = "别的卡" });
             var old = new Border { Tag = "p1" };
-            var pinned = new List<UIElement> { old };
+            var pinnedPanel = new StackPanel();
+            pinnedPanel.Children.Add(old);
             var fresh = new Border { Tag = "p1" };
 
-            Assert.True(PanelRefreshOps.SwapInPlace("p1", () => fresh, dynamic, pinned));
-            Assert.Same(fresh, pinned[0]);
-            Assert.Single(dynamic);
+            Assert.True(PanelRefreshOps.SwapInPlace("p1", () => fresh, dynamicPanel.Children, pinnedPanel.Children));
+            Assert.Same(fresh, pinnedPanel.Children[0]);
+            Assert.Single(dynamicPanel.Children);
         });
     }
 
@@ -103,7 +109,9 @@ public class PanelRefreshOpsTests
     {
         Sta(() =>
         {
-            var container = new List<UIElement> { new Border { Tag = "别的卡" } };
+            var panel = new StackPanel();
+            panel.Children.Add(new Border { Tag = "别的卡" });
+            var container = panel.Children;
             var built = 0;
 
             Assert.False(PanelRefreshOps.SwapInPlace("p1", () => { built++; return new Border(); }, container));
@@ -118,7 +126,9 @@ public class PanelRefreshOpsTests
         Sta(() =>
         {
             var old = new Border { Tag = "p1" };
-            var container = new List<UIElement> { old };
+            var panel = new StackPanel();
+            panel.Children.Add(old);
+            var container = panel.Children;
             var built = 0;
 
             Assert.False(PanelRefreshOps.SwapInPlace("p1", () => { built++; return null; }, container));
@@ -132,8 +142,10 @@ public class PanelRefreshOpsTests
     {
         Sta(() =>
         {
-            var container = new List<UIElement> { new Border(), new Border { Tag = 42 } };
-            Assert.False(PanelRefreshOps.SwapInPlace("p1", () => new Border(), container));
+            var panel = new StackPanel();
+            panel.Children.Add(new Border());
+            panel.Children.Add(new Border { Tag = 42 });
+            Assert.False(PanelRefreshOps.SwapInPlace("p1", () => new Border(), panel.Children));
         });
     }
 }
