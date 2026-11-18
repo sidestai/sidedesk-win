@@ -41,8 +41,14 @@ public class WindowsSettingsViewModelTests
         public Task<List<WindowRowData>> LoadTeamRowsAsync()
         {
             Calls.Add("loadTeam");
+            // 可控挂起：用于模拟构造 + OnPageShown 双触发的重叠刷新（默认同步完成）
+            if (TeamRowTasks != null && TeamRowTasks.Count > 0)
+                return TeamRowTasks.Dequeue().Task;
             return Task.FromResult(TeamRows);
         }
+
+        /// <summary>非空时按调用顺序 dequeue 一个挂起任务，测试据此控制两次刷新的完成时序</summary>
+        public Queue<TaskCompletionSource<List<WindowRowData>>>? TeamRowTasks { get; set; }
 
         public bool HasAccountToken => LoggedIn;
 
@@ -274,6 +280,37 @@ public class WindowsSettingsViewModelTests
         vm.EditWindow(vm.TeamRows[0]);
 
         Assert.Empty(f.OpenedEditors);   // 只读门控编辑（即便已 dock 有本地配置）
+    }
+
+    [Fact]
+    public async Task 并发刷新_旧世代结果被丢弃_不叠加重复团队行()
+    {
+        var f = new Fixture();
+        // 构造 + OnPageShown 双触发：两次刷新的团队 fetch 都挂起，模拟重叠
+        var tcsA = new TaskCompletionSource<List<WindowRowData>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcsB = new TaskCompletionSource<List<WindowRowData>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Seam.TeamRowTasks = new Queue<TaskCompletionSource<List<WindowRowData>>>();
+        f.Seam.TeamRowTasks.Enqueue(tcsA);
+        f.Seam.TeamRowTasks.Enqueue(tcsB);
+
+        // 旧世代 fetch 回的是未 dock 状态（显示 OFF）；新世代回的是已 dock 状态（显示 ON）
+        var rowOld = new WindowRowData("1", "常用", "只读", "-", null, "bar-1", "team", false, true)
+            { CorpId = "corp-1", CanEdit = false, CanDelete = false };
+        var rowNew = new WindowRowData("1", "常用", "只读", "3", "w-team", "bar-1", "team", true, true)
+            { CorpId = "corp-1", CanEdit = false, CanDelete = false };
+
+        var vm = f.Build();                 // ctor 触发刷新 A（gen=1，消费 tcsA，挂起）
+        var refreshB = vm.RefreshAsync();   // 刷新 B（gen=2，消费 tcsB，挂起）
+
+        tcsA.SetResult(new List<WindowRowData> { rowOld });   // 旧世代先回：必须被丢弃
+        tcsB.SetResult(new List<WindowRowData> { rowNew });   // 新世代后回：唯一生效
+        await refreshB;
+
+        Assert.Single(vm.TeamRows);                  // 不叠加成两行（修复前为 2）
+        Assert.Equal("常用", vm.TeamRows[0].Name);
+        Assert.Equal("1", vm.TeamRows[0].Index);
+        Assert.True(vm.TeamRows[0].ShowInTabs);      // 保留最后一次（已 dock）状态，而非旧世代 OFF
+        Assert.Equal("w-team", vm.TeamRows[0].LocalId);
     }
 
     [Fact]

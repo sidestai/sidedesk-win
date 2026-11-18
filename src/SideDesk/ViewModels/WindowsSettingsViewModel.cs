@@ -107,15 +107,26 @@ public sealed class WindowsSettingsViewModel : ViewModelBase
     /// <summary>切换到本页时调用：重读窗口列表</summary>
     public void OnPageShown() => _ = RefreshAsync();
 
+    // 刷新世代：构造与 OnPageShown 都会 fire-and-forget 触发 RefreshAsync，两次重叠时
+    // 旧实现的 Clear 在 await 之前、Add 在 await 之后，交错执行会把同一条团队 bar 叠加成两行
+    // （序号都为 1，显示状态一新一旧）。只认最新世代：先取数，落后即丢弃，再原子 Clear+Add。
+    private int _refreshGen;
+
     /// <summary>加载并显示所有窗口（本地 + 服务器团队窗口）</summary>
     public async Task RefreshAsync()
     {
+        int gen = ++_refreshGen;
+        var team = await _seam.LoadTeamRowsAsync();
+        if (gen != _refreshGen) return;   // 已被更新的刷新取代：丢弃本次结果，不触碰集合
+
+        // 取数完成后无 await，Clear+Add 在 UI 线程上原子执行，不会被另一次刷新交错
+        var local = _seam.LoadLocalRows();
         LocalRows.Clear();
-        foreach (var row in _seam.LoadLocalRows())
+        foreach (var row in local)
             LocalRows.Add(new WindowRowViewModel(row, _seam));
 
         TeamRows.Clear();
-        foreach (var row in await _seam.LoadTeamRowsAsync())
+        foreach (var row in team)
             TeamRows.Add(new WindowRowViewModel(row, _seam));
 
         HasLocalRows = LocalRows.Count > 0;
