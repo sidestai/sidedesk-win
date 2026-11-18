@@ -109,7 +109,7 @@ internal abstract class AgentPlatform
 
     /// <summary>默认注册事件：活动类→运行中，收尾类→已完成（映射在 AgentWatchService.ApplyHookEvent）。</summary>
     private static readonly string[] DefaultHookEvents =
-        { "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionStart", "SessionEnd", "QueryEnd" };
+        { "UserPromptSubmit", "Stop", "SessionStart", "SessionEnd", "QueryEnd" };
 
     /// <summary>本平台注册的 hook 事件（数据驱动平台可按清单覆写）。</summary>
     protected virtual IReadOnlyList<string> HookEvents => DefaultHookEvents;

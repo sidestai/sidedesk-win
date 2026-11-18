@@ -122,4 +122,26 @@ public sealed class AgentWatchHookTests
         }
         finally { dir.Delete(recursive: true); }
     }
+
+    [Fact]
+    public void 默认清单安装_只订阅生命周期事件_不含工具级事件()
+    {
+        var dir = Directory.CreateTempSubdirectory("agent-hook-test-");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "settings.json");
+            var platform = new TempPlatform(dir.FullName);   // 继承 DefaultHookEvents
+
+            Assert.True(platform.InstallHook());
+
+            var hooks = JObject.Parse(File.ReadAllText(path))["hooks"]!;
+            // 工具级事件不再订阅（#891）：每次工具调用都推送只会冗余重申运行态 + 刷屏
+            Assert.Null(hooks["PreToolUse"]);
+            Assert.Null(hooks["PostToolUse"]);
+            // 生命周期事件仍在：活动类→运行中，收尾类→已完成
+            foreach (var ev in new[] { "UserPromptSubmit", "Stop", "SessionStart", "SessionEnd", "QueryEnd" })
+                Assert.NotNull(hooks[ev]);
+        }
+        finally { dir.Delete(recursive: true); }
+    }
 }
