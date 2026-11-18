@@ -48,7 +48,7 @@ namespace SideDesk.Controls
                 dash.DashboardItems.AddRange(items);
                 _configManager.Save();
                 Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
-                RenderPanels();
+                RefreshSinglePanel(dash);
                 PromptDataConnectionModeIfNeeded();
                 return;
             }

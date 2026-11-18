@@ -17,9 +17,9 @@ namespace SideDesk.Controls;
 /// <c>Rows[i] ↔ 排序后第 i 条便签</c> 接线（节点与宿主同走 <see cref="StickyNoteSource.Ordered"/>，
 /// 排序口径只有一份）。</para>
 ///
-/// <para><b>与旧实现的一处差异（有意）</b>：旧的删除/保存回调走 <c>RefreshPanelStickyNotes</c>
-/// 局部重建行，迁后走宿主的 <see cref="NativeModePanel.RenderPanels"/> 全量重绘 —— 与番茄钟
-/// 阶段结束处理同一口径（整卡重绘是既有机制），语义等价且少一条局部刷新路径。</para>
+/// <para><b>刷新粒度（#883）</b>：删除/落盘等项级回调走宿主的 <c>RefreshSinglePanel</c> 只重建本卡，
+/// 其余卡保持滚动位置与运行状态（旧 <c>RefreshPanelStickyNotes</c> 局部路径迁移时曾并入全量重绘，
+/// #883 以单卡粒度恢复）；结构性变更仍走全量重绘。</para>
 ///
 /// <para><b>状态只经 <see cref="PanelCardContext"/></b>（<c>CardCtx</c>）：本分片不出现宿主的私有
 /// 状态名（check-ui-decoupling 规则 [5] 已把本文件登记进受检名单）。</para>
@@ -120,7 +120,7 @@ public partial class NativeModePanel
         Services.StickyDesktopService.Close(note.Id);   // 便签删除前先关掉它的桌面悬浮窗（issue #300）
         item.StickyNotes?.RemoveAll(n => n.Id == note.Id);
         CardCtx.ConfigManager?.Save();
-        RenderPanels();
+        RefreshSinglePanel(item);
     }
 
     /// <summary>
@@ -146,8 +146,8 @@ public partial class NativeModePanel
         Services.StickyDesktopService.Open(note,
             persist: () =>
             {
-                // 黄色便签编辑区防抖落盘：首次有内容即入库并整卡重绘（新行入列后 Open 幂等，改由通用回调接管）
-                if (!string.IsNullOrWhiteSpace(note.Content)) { Commit(); RenderPanels(); }
+                // 黄色便签编辑区防抖落盘：首次有内容即入库并定向重建本卡（新行入列后 Open 幂等，改由通用回调接管）
+                if (!string.IsNullOrWhiteSpace(note.Content)) { Commit(); RefreshSinglePanel(item); }
                 CardCtx.ConfigManager?.Save();
             },
             unpinned: () =>
@@ -157,7 +157,7 @@ public partial class NativeModePanel
                 Commit();
                 note.DeskClosed = true;   // 关窗即记录不被开机恢复（#486）；新建本就未 pin
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             },
             owner: OwnerWindow(), activate: true);   // 新建窗未钉选（不置顶），须 Activate 置前，否则 ShowActivated=false 会开在前景窗后面
     }

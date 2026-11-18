@@ -85,7 +85,7 @@ public partial class NativeModePanel
             cd.RemainingSeconds = cd.TotalSeconds;
             cd.IsFinished = false;
             CardCtx.ConfigManager?.Save();
-            RenderPanels();
+            RefreshSinglePanel(item);
         };
         cardMenu.Items.Add(resetMi);
         var deleteMi = new MenuItem { Header = Framework.Lang.T("common.delete") };

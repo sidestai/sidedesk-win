@@ -135,6 +135,6 @@ public partial class NativeModePanel
     {
         item.ClipboardItems?.RemoveAll(c => c.Id == clip.Id);
         CardCtx.ConfigManager?.Save();
-        RenderPanels();
+        RefreshSinglePanel(item);
     }
 }

@@ -151,8 +151,8 @@ namespace SideDesk.Controls
             return $"{url}&token={Uri.EscapeDataString(token)}";
         }
 
-        /// <summary>重新渲染原生模式面板（设置变更后调用）。</summary>
-        public void RefreshNativePanels() => nativePanel.RefreshLayout();
+        /// <summary>重新渲染原生模式面板（设置变更后调用）；panelId 非空时只重建该卡（#883）。</summary>
+        public void RefreshNativePanels(string? panelId = null) => nativePanel.RefreshLayout(panelId);
 
         /// <summary>好友资料变更通知（WS 推送）：转发给原生面板更新好友缓存。</summary>
         public void UpdateFriendProfile(string userId, string? nickName, string? avatar)

@@ -239,7 +239,7 @@ namespace SideDesk.Controls
                 panelItem.CountdownItems ??= new List<CountdownItem>();
                 panelItem.CountdownItems.Add(cd);
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(panelItem);
                 dialog.DialogResult = true;
             };
             cancelBtn.Click += (s, e) => dialog.DialogResult = false;
@@ -335,7 +335,7 @@ namespace SideDesk.Controls
                 cd.RemindPopup = popupChk.IsChecked ?? true;
                 cd.RemindAction = actionCombo.SelectedIndex switch { 1 => "Hibernate", 2 => "Shutdown", _ => "None" };
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(panelItem);
                 dialog.DialogResult = true;
             };
             cancelBtn.Click += (s, e) => dialog.DialogResult = false;

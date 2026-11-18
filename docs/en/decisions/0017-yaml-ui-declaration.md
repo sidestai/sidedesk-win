@@ -196,9 +196,11 @@ At the same time it brings a third refresh semantic — **in-place single-point 
 
 | Change scope | Refresh method | Precedent |
 |---|---|---|
-| whole-card data (low-frequency) | whole-card redraw (host `RenderPanels`) | notes / todos / favorites / check-in list changes |
+| whole-card data (low-frequency) | single-card targeted rebuild (host `RefreshSinglePanel`, #883); structural / global changes still use whole-window redraw (`RenderPanels`) | notes / todos / favorites / check-in list changes |
 | list data (shared, high-frequency) | in-place node rebuild (`Rebuild`) | clipboard history / Pomodoro snapshot |
 | single-point data (high-frequency, local) | in-place update of exposed child elements | check-in count (`BadgeText`) |
+
+> **#883 update (2026-11-18)**: the host implementation of "whole-card redraw" in the table above used to be `RenderPanels` — it destroys and rebuilds **every card in the whole window** and broadcasts to other sidebars showing the same bar, so item-level operations (deleting / checking one item) paid the whole-window cost. Item-level callbacks now go through `RefreshSinglePanel`: only the operated card's widget is rebuilt (card-owned resources are released per card via `PanelResourceRegistry`), the broadcast carries the card Id and receivers rebuild only that card; `RenderPanels` is kept for structural changes (add/remove/reorder cards) and global changes (theme / font size / tab switch). The pure lookup and in-place swap operations live in `PanelRefreshOps` (unit-testable, does not consume the host's frozen aggregate-line budget).
 
 The check-in card's coupling cleanup is also worth recording: its button builder has 2 theme-key uses (same key) and three font-size calls scaled by the font-size setting — the former maps to `text.main`, the latter to `tiny` / `small` / `body` respectively (values equal one by one, no 1px deviation). The only thing the theme gate counts is the badge's hardcoded corner radius 9; this batch rewrites it as "half the height" (the capsule's semantic expression), accurate and without introducing a new token for it.
 

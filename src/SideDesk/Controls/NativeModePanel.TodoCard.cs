@@ -85,7 +85,7 @@ public partial class NativeModePanel
         {
             item.TodoItems?.Remove(todo);
             CardCtx.ConfigManager?.Save();
-            RenderPanels();
+            RefreshSinglePanel(item);
         };
         menu.Items.Add(del);
 
@@ -100,7 +100,7 @@ public partial class NativeModePanel
     {
         todo.IsDone = done;
         CardCtx.ConfigManager?.Save();
-        RenderPanels();
+        RefreshSinglePanel(item);
     }
 
     /// <summary>弹出对话框添加新待办（自主文件迁来，状态改走 CardCtx）</summary>
@@ -112,7 +112,7 @@ public partial class NativeModePanel
         {
             panelItem.TodoItems.Add(dialog.Result);
             CardCtx.ConfigManager?.Save();
-            RenderPanels();
+            RefreshSinglePanel(panelItem);
         }
     }
 
@@ -123,7 +123,7 @@ public partial class NativeModePanel
         if (dialog.ShowDialog() == true)
         {
             CardCtx.ConfigManager?.Save();
-            RenderPanels();
+            RefreshSinglePanel(panelItem);
         }
     }
 }
