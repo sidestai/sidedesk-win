@@ -364,10 +364,10 @@ namespace SideDesk.Controls
                 if (result == MessageBoxResult.Yes && CardCtx.CurrentConfig != null)
                 {
                     CardCtx.CurrentConfig.Panels.Remove(panelItem);
-                    CardCtx.ConfigManager?.Save();
+                    CardCtx.ConfigManager?.Save(); RenderPanels(); return;
                 }
             }
-            RenderPanels();
+            RefreshSinglePanel(panelItem);
         }
 
     }
