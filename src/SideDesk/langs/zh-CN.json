@@ -571,6 +571,7 @@
   "data.dataPointIndex": "数据点 {0}",
   "data.dataPoints": "数据点位",
   "data.displayFormatSection": "看板显示内容格式",
+  "data.lastUpdatedAt": "最后更新时间：{0}",
   "data.manageTemplateList": "管理数据看板使用的模版列表，支持内置模版和自定义模版",
   "data.myTemplates": "我的数据模板",
   "data.myTemplatesHint": "列出我个人创建的模板与团队共享的模板",

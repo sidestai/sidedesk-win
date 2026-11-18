@@ -571,6 +571,7 @@
   "data.dataPointIndex": "Veri noktası {0}",
   "data.dataPoints": "Veri noktaları",
   "data.displayFormatSection": "Pano içerik görüntüleme biçimi",
+  "data.lastUpdatedAt": "Son güncelleme: {0}",
   "data.manageTemplateList": "Veri panosunun kullandığı şablon listesini yönetin; yerleşik ve özel şablonları destekler",
   "data.myTemplates": "Veri Şablonlarım",
   "data.myTemplatesHint": "Oluşturduğum şablonları ve ekibimin paylaştığı şablonları listeler",

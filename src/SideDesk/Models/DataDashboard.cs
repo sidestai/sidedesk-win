@@ -14,6 +14,9 @@ public class DataDashboardItem
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Label { get; set; } = "";          // 数据项文字（显示标签）
     public string Value { get; set; } = "--";        // 当前抓取到的值
+    // 运行期时间戳：值最近一次写入（轮询/手动/变量集重算）的时刻；不持久化不进云同步，重启后首次取数前为 null
+    [JsonIgnore]
+    public DateTime? LastUpdated { get; set; }
     public string TemplateId { get; set; } = "";     // 关联模板ID（空=自定义）
     // 自定义配置（模板为空时使用，或覆盖模板默认值）
     public string? BrowserId { get; set; }           // 选择的浏览器ID（null=默认第一个）

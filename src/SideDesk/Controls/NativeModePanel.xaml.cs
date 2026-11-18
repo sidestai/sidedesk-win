@@ -5729,6 +5729,7 @@ namespace SideDesk.Controls
             FrameworkElement cell, SideDesk.UI.Yaml.Cards.DataDashboardSource source)
         {
             cell.Cursor = Cursors.Hand;
+            DashboardTooltipOps.Attach(cell, capturedDash);   // 悬停显示最后更新时间（#888）
 
             var dashItemMenu = new ContextMenu();
 
@@ -5800,7 +5801,6 @@ namespace SideDesk.Controls
             cell.MouseLeftButtonUp += (_, _) =>
                 Composition.AppContainer.Resolve<Services.DataPollingService>().OpenItemUrlInAppMode(capturedDash);
         }
-
 
 
 

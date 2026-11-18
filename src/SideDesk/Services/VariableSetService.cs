@@ -225,6 +225,7 @@ public sealed class VariableSetService
             if (!string.Equals(item.Value, newValue, StringComparison.Ordinal))
             {
                 item.Value = newValue;
+                item.LastUpdated = DateTime.Now;   // 聚合值变化同样打戳（#888 悬停 tooltip）
                 // 经中央轮询服务广播更新：引用展示/格式渲染/信号灯均订阅该事件
                 Composition.AppContainer.Resolve<DataPollingService>().PublishUpdate(item.Id, newValue);
             }

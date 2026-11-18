@@ -571,6 +571,7 @@
   "data.dataPointIndex": "Punkt danych {0}",
   "data.dataPoints": "Punkty danych",
   "data.displayFormatSection": "Format zawartości pulpitu",
+  "data.lastUpdatedAt": "Ostatnia aktualizacja: {0}",
   "data.manageTemplateList": "Zarządzaj listą szablonów używanych przez pulpit danych; obsługuje szablony wbudowane i niestandardowe",
   "data.myTemplates": "Moje szablony danych",
   "data.myTemplatesHint": "Wyświetla szablony utworzone przeze mnie i udostępnione przez mój zespół",

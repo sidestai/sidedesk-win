@@ -225,8 +225,8 @@ public static partial class UiRenderer
         ApplyBrush(node, "border", ctx, box, Border.BorderBrushProperty, null);
         ApplyValueSlot(node, "borderWidth", ctx, here, v => box.BorderThickness = new Thickness(Num(v, 0)));
 
-        // tip 是文本槽位，可绑定
-        ApplyValueSlot(node, "tip", ctx, here, v => box.ToolTip = v);
+        // tip 是文本槽位，可绑定；空串归一为 null（WPF 对非 null 空串照样弹空框，#890）
+        ApplyValueSlot(node, "tip", ctx, here, v => box.ToolTip = string.IsNullOrEmpty(v) ? null : v);
 
         var kids = RenderChildren(node, ctx, source, here);
         if (kids.Count == 1) box.Child = kids[0];
@@ -459,7 +459,7 @@ public static partial class UiRenderer
             HorizontalContentAlignment = HorizontalAlignment.Center
         };
         ApplyValueSlot(node, "text", ctx, here, v => btn.Content = v);
-        ApplyValueSlot(node, "tip", ctx, here, v => btn.ToolTip = v);
+        ApplyValueSlot(node, "tip", ctx, here, v => btn.ToolTip = string.IsNullOrEmpty(v) ? null : v);
         ApplyBrush(node, "color", ctx, btn, Control.BackgroundProperty, DefaultAccentColor);
         ApplyBrush(node, "fg", ctx, btn, Control.ForegroundProperty, ctx.Reg.DefaultFor("MetricCard", "fg") ?? DefaultTextColor);
         ApplyFontSize(node, "size", ctx, btn, Control.FontSizeProperty, ctx.Reg.DefaultFor("MetricCard", "size"));

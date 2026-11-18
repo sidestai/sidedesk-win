@@ -117,8 +117,8 @@ public static partial class UiRenderer
 
         void Rebuild()
         {
-            if (subtree > 0) ctx.Rebinders.RemoveRange(mark, subtree);
-            subtree = 0;
+            // 旧重求值动作的清理只在**整段重建**分支做（见下 else）：增量追加必须保留已渲染项的
+            // 绑定闭包，否则现有项的值绑定被摘掉、只剩新尾巴有闭包 → 值更新冻结（#890）。
 
             // 绑定列数：每次重建重解析（用户改列数 → 数据源换值 → Changed → 这里换容器）。
             // Apply 内部"容器已是目标类型只改列数"，首渲染（Current 尚是 StackPanel）也会正确换装
@@ -155,8 +155,6 @@ public static partial class UiRenderer
                 Log($"{here} 的 repeat.source '{srcPath}' 取不到集合（数据源未提供）");
                 return;
             }
-
-            var before = ctx.Rebinders.Count;
 
             // ---- 增量判定（#657 批 2）----
             // 只认一种情况：**容器没换 + 旧快照逐项同引用地是新列表的前缀** → 只渲染尾巴。
@@ -211,9 +209,9 @@ public static partial class UiRenderer
             RenderItems(appendFrom);
             lastItems = new List<IUiDataSource>(items);   // **快照**：源可能返回活列表，直接存会把后续追加也算成"已渲染"
             lastPanel = panel;
-            // 本子树占的闭包数：全量路径从 before 起算（之前的已被 RemoveRange 摘掉）；
-            // 增量路径没摘过，整段子树从 mark 起算。
-            subtree = appendFrom > 0 ? ctx.Rebinders.Count - mark : ctx.Rebinders.Count - before;
+            // 本子树占的闭包数统一从 mark 起算：增量路径保留了已渲染项的闭包、只追加新尾巴；
+            // 整段路径已在 else 里把旧闭包摘到 mark、再全量重渲染。两者都 = Count - mark。
+            subtree = ctx.Rebinders.Count - mark;
         }
 
         ctx.Rebinders.Add(Rebuild);      // 集合变了要重建；按下标迭代，所以插在自己后面是安全的
