@@ -82,7 +82,7 @@ namespace SideDesk.Controls
             }
             _configManager?.Save();
             if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
-            RenderPanels();
+            if (dash != null) RefreshSinglePanel(dash); else RenderPanels();
             PromptDataConnectionModeIfNeeded();
         }
 
