@@ -48,6 +48,13 @@ public class WindowsSettingsViewModelTests
 
         public void SetShowInTabs(string localId, bool show) => Calls.Add($"show:{localId}:{show}");
 
+        public string? DockTeamBarResult { get; set; } = "docked-1";
+        public string? DockTeamBar(string serverId, string title, string? corpId)
+        {
+            Calls.Add($"dock:{serverId}:{corpId}");
+            return DockTeamBarResult;
+        }
+
         public void DeleteWindow(string? localId, string? serverId) => Calls.Add($"delete:{localId}:{serverId}");
 
         public string? GetWindowName(string localId) => Names.TryGetValue(localId, out var n) ? n : null;
@@ -108,8 +115,9 @@ public class WindowsSettingsViewModelTests
         public void AddLocal(string id, string name, string? serverId = null, bool showInTabs = true)
             => Seam.LocalRows.Add(new WindowRowData("1", name, "原生", "3", id, serverId, "personal", showInTabs, true));
 
-        public void AddTeam(string name)
-            => Seam.TeamRows.Add(new WindowRowData("1", name, "只读", "-", null, "bar-1", "team", false, false));
+        public void AddTeam(string name, bool canEdit = false, bool canDelete = false, string? localId = null, bool showInTabs = false)
+            => Seam.TeamRows.Add(new WindowRowData("1", name, canEdit ? "可编辑" : "只读", "-", localId, "bar-1", "team", showInTabs, true)
+                { CorpId = "corp-1", CanEdit = canEdit, CanDelete = canDelete });
     }
 
     [Fact]
@@ -180,9 +188,92 @@ public class WindowsSettingsViewModelTests
         Assert.True(vm.LocalRows[0].CanShare);
         Assert.False(vm.LocalRows[1].CanShare);      // 未同步到服务端
         Assert.True(vm.LocalRows[0].ToggleEnabled);
-        Assert.False(vm.TeamRows[0].CanShare);       // 团队窗口不提供分享
-        Assert.False(vm.TeamRows[0].ToggleEnabled);  // 团队窗口不能切换显示
+        Assert.False(vm.TeamRows[0].CanShare);       // 未 dock 团队窗口不提供分享
+        Assert.True(vm.TeamRows[0].ToggleEnabled);   // 只读只门控内容编辑，不门控显示
         Assert.False(vm.TeamRows[0].IsLocal);
+    }
+
+    [Fact]
+    public async Task 显示开关_未dock团队行触发显式dock并回写本地Id()
+    {
+        var f = new Fixture();
+        f.AddTeam("团队窗口");                 // 未 dock：LocalId=null
+        var vm = f.Build();
+        await vm.RefreshAsync();
+
+        vm.TeamRows[0].ShowInTabs = true;
+
+        Assert.Contains("dock:bar-1:corp-1", f.Seam.Calls);
+        Assert.Equal("docked-1", vm.TeamRows[0].LocalId);
+        Assert.True(vm.TeamRows[0].IsLocal);
+        Assert.True(vm.TeamRows[0].ShowInTabs);
+    }
+
+    [Fact]
+    public async Task 显示开关_dock失败则回退开关()
+    {
+        var f = new Fixture();
+        f.Seam.DockTeamBarResult = null;       // dock 失败
+        f.AddTeam("团队窗口");
+        var vm = f.Build();
+        await vm.RefreshAsync();
+
+        vm.TeamRows[0].ShowInTabs = true;
+
+        Assert.False(vm.TeamRows[0].ShowInTabs);   // 回退，避免「已勾选但实际未显示」的假状态
+        Assert.Null(vm.TeamRows[0].LocalId);
+        Assert.False(vm.TeamRows[0].IsLocal);
+    }
+
+    [Fact]
+    public async Task 显示开关_已dock团队行走本地写回不再dock()
+    {
+        var f = new Fixture();
+        f.AddTeam("团队窗口", localId: "w-team", showInTabs: false);  // 已 dock
+        var vm = f.Build();
+        await vm.RefreshAsync();
+
+        vm.TeamRows[0].ShowInTabs = true;
+
+        Assert.Contains("show:w-team:True", f.Seam.Calls);
+        Assert.DoesNotContain(f.Seam.Calls, c => c.StartsWith("dock:"));
+    }
+
+    [Fact]
+    public async Task 团队行_只读门控编辑删除_显示恒可用()
+    {
+        var f = new Fixture();
+        f.AddTeam("只读团队", canEdit: false, canDelete: false);
+        f.AddTeam("可编辑团队", canEdit: true, canDelete: true, localId: "w-team2");
+        var vm = f.Build();
+        await vm.RefreshAsync();
+
+        // 只读未 dock：显示可用，编辑/删除/分享均不可（权限 false 或 IsLocal=false）
+        Assert.True(vm.TeamRows[0].ToggleEnabled);
+        Assert.False(vm.TeamRows[0].CanEdit);
+        Assert.False(vm.TeamRows[0].CanDelete);
+        Assert.True(vm.TeamRows[0].IsTeam);
+        Assert.False(vm.TeamRows[0].CanShare);
+
+        // 可编辑已 dock：编辑/删除按服务端权限放开，显示可用
+        Assert.True(vm.TeamRows[1].CanEdit);
+        Assert.True(vm.TeamRows[1].CanDelete);
+        Assert.True(vm.TeamRows[1].IsLocal);
+        Assert.True(vm.TeamRows[1].ToggleEnabled);
+    }
+
+    [Fact]
+    public async Task 编辑_只读已dock团队行不触发()
+    {
+        var f = new Fixture();
+        f.AddTeam("只读团队", canEdit: false, localId: "w-team");
+        f.Seam.Names["w-team"] = "只读团队";
+        var vm = f.Build();
+        await vm.RefreshAsync();
+
+        vm.EditWindow(vm.TeamRows[0]);
+
+        Assert.Empty(f.OpenedEditors);   // 只读门控编辑（即便已 dock 有本地配置）
     }
 
     [Fact]
