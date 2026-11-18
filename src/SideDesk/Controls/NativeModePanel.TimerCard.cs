@@ -73,7 +73,7 @@ public partial class NativeModePanel
         item.TimerItems ??= new List<TimerItem>();
         item.TimerItems.Add(new TimerItem());
         CardCtx.ConfigManager?.Save();
-        RenderPanels();
+        RefreshSinglePanel(item);
     }
 
     /// <summary>一张计时器卡的宿主行为：右键菜单六项、开关点击（落库 + 每日活跃回写 + 启动每秒刷新）、编辑字形点击</summary>
@@ -125,7 +125,7 @@ public partial class NativeModePanel
                 if (timer.StoreToDailyActivity && segment.TotalSeconds > 0)
                     WriteTimerToDailyActivity(timer, segment);
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             }
         };
 

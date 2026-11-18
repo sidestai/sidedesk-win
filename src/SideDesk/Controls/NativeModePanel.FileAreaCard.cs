@@ -301,7 +301,7 @@ public partial class NativeModePanel
             {
                 item.FileItems!.Remove(fileItem);
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             };
         }
 
@@ -419,7 +419,7 @@ public partial class NativeModePanel
             });
         }
         CardCtx.ConfigManager?.Save();
-        RenderPanels();
+        RefreshSinglePanel(item);
         // 截止事件冒泡：文件已落入文件区，阻止继续传递到底层窗口（MainWindow.Window_Drop），
         // 避免重复弹出 FileDropDialog。仅当文件未被文件区接收时，底层窗口才会弹窗提示用户。
         e.Handled = true;

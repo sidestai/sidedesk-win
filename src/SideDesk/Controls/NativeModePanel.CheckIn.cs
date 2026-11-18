@@ -337,7 +337,7 @@ namespace SideDesk.Controls
 
             dialog.Content = root;
             // 关闭时统一提交并刷新卡片（预设/自定义/删除均已实时落库，这里保证卡片重绘反映最终状态）
-            dialog.Closed += (s, e) => { CardCtx.ConfigManager?.Save(); RenderPanels(); };
+            dialog.Closed += (s, e) => { CardCtx.ConfigManager?.Save(); RefreshSinglePanel(item); };
             dialog.ShowDialog();
         }
 
@@ -514,7 +514,7 @@ namespace SideDesk.Controls
                 }
                 ReindexCheckIn(panel);
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(panel);
                 dialog.Close();
             };
             cancelBtn.Click += (s, e) => dialog.Close();
