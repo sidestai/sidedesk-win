@@ -571,6 +571,7 @@
   "data.dataPointIndex": "Ponto de dados {0}",
   "data.dataPoints": "Pontos de dados",
   "data.displayFormatSection": "Formato do conteúdo do painel",
+  "data.lastUpdatedAt": "Última atualização: {0}",
   "data.manageTemplateList": "Gerencie a lista de modelos usada pelo painel de dados; suporta modelos integrados e personalizados",
   "data.myTemplates": "Meus modelos de dados",
   "data.myTemplatesHint": "Lista os modelos que criei e os compartilhados pela minha equipe",

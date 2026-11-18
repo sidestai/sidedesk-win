@@ -571,6 +571,7 @@
   "data.dataPointIndex": "Data Point {0}",
   "data.dataPoints": "Data Points",
   "data.displayFormatSection": "Dashboard Display Content Format",
+  "data.lastUpdatedAt": "Last updated: {0}",
   "data.manageTemplateList": "Manage the template list used by the data dashboard; supports built-in and custom templates",
   "data.myTemplates": "My Data Templates",
   "data.myTemplatesHint": "Lists templates I created and templates shared by my team",

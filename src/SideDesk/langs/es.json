@@ -571,6 +571,7 @@
   "data.dataPointIndex": "Punto de datos {0}",
   "data.dataPoints": "Puntos de datos",
   "data.displayFormatSection": "Formato de contenido del panel",
+  "data.lastUpdatedAt": "Última actualización: {0}",
   "data.manageTemplateList": "Gestione la lista de plantillas del panel de datos; admite plantillas integradas y personalizadas",
   "data.myTemplates": "Mis plantillas de datos",
   "data.myTemplatesHint": "Lista las plantillas que he creado y las compartidas por mi equipo",

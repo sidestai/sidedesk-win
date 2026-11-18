@@ -571,6 +571,7 @@
   "data.dataPointIndex": "データポイント {0}",
   "data.dataPoints": "データポイント",
   "data.displayFormatSection": "ダッシュボード表示内容の形式",
+  "data.lastUpdatedAt": "最終更新：{0}",
   "data.manageTemplateList": "データダッシュボードで使用するテンプレート一覧を管理。内蔵テンプレートとカスタムテンプレートに対応",
   "data.myTemplates": "マイデータテンプレート",
   "data.myTemplatesHint": "自分が作成したテンプレートとチームで共有されたテンプレートを一覧表示します",

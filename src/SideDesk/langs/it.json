@@ -571,6 +571,7 @@
   "data.dataPointIndex": "Punto dati {0}",
   "data.dataPoints": "Punti dati",
   "data.displayFormatSection": "Formato del contenuto della dashboard",
+  "data.lastUpdatedAt": "Ultimo aggiornamento: {0}",
   "data.manageTemplateList": "Gestisci l'elenco dei modelli usati dalla dashboard dati; supporta modelli integrati e personalizzati",
   "data.myTemplates": "I miei modelli dati",
   "data.myTemplatesHint": "Elenca i modelli creati da me e quelli condivisi dal mio team",

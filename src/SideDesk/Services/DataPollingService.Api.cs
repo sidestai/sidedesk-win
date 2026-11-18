@@ -94,7 +94,7 @@ public partial class DataPollingService
     /// <summary>更新数据项的值并触发事件（同一数据源的重复实例一并同步，保证多个窗口面板都收到更新）</summary>
     private void UpdateItemValue(DataDashboardItem item, string value)
     {
-        item.Value = value;
+        item.Value = value; item.LastUpdated = DateTime.Now;   // 打戳供悬停 tooltip 显示最后更新时间（#888）
 
         List<DataDashboardItem>? group = null;
         lock (_itemsLock)
@@ -106,7 +106,7 @@ public partial class DataPollingService
         {
             foreach (var dup in group)
             {
-                if (!ReferenceEquals(dup, item)) dup.Value = value;
+                if (!ReferenceEquals(dup, item)) { dup.Value = value; dup.LastUpdated = item.LastUpdated; }
                 DataUpdated?.Invoke(dup.Id, value);
             }
         }

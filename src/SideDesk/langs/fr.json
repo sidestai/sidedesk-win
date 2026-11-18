@@ -571,6 +571,7 @@
   "data.dataPointIndex": "Point de données {0}",
   "data.dataPoints": "Points de données",
   "data.displayFormatSection": "Format d'affichage du contenu du tableau de bord",
+  "data.lastUpdatedAt": "Dernière mise à jour : {0}",
   "data.manageTemplateList": "Gérez la liste des modèles utilisés par le tableau de bord de données ; modèles intégrés et personnalisés pris en charge",
   "data.myTemplates": "Mes modèles de données",
   "data.myTemplatesHint": "Liste les modèles que j'ai créés et ceux partagés par mon équipe",

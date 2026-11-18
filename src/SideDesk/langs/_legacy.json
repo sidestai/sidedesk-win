@@ -1164,6 +1164,7 @@
   "更新插件": "settings.updateExtension",
   "更新时间：{0}": "window.detailUpdatedAt",
   "更新管理器未初始化": "update.updateManagerNotInitialized",
+  "最后更新时间：{0}": "data.lastUpdatedAt",
   "最大值": "common.max",
   "最大化": "notes.maximize",
   "最大时长（秒）：": "nativePanel.maxDurationSeconds",

@@ -571,6 +571,7 @@
   "data.dataPointIndex": "Datenpunkt {0}",
   "data.dataPoints": "Datenpunkte",
   "data.displayFormatSection": "Anzeigeformat der Dashboard-Inhalte",
+  "data.lastUpdatedAt": "Zuletzt aktualisiert: {0}",
   "data.manageTemplateList": "Vorlagenliste des Daten-Dashboards verwalten; unterstützt integrierte und benutzerdefinierte Vorlagen",
   "data.myTemplates": "Meine Datenvorlagen",
   "data.myTemplatesHint": "Listet meine selbst erstellten Vorlagen und vom Team geteilte Vorlagen auf",
