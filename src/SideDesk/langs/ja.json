@@ -579,6 +579,7 @@
   "data.noTemplatesAddBackgroundFirst": "データテンプレートがありません。先に 設定-マイダッシュボード でバックグラウンドデータ項目を追加してください",
   "data.noTemplatesImportHint": "データテンプレートがありません。先にサイドバーの「データダッシュボード」カードでデータ項目を追加し、設定に戻してテンプレートとしてインポートしてください。",
   "data.noTemplatesOrSources": "現在利用可能なデータテンプレートまたはデータソースがありません。\n先に 設定-マイダッシュボード でバックグラウンドデータ項目を追加するか、データテンプレートを作成してください。",
+  "data.notYetUpdated": "未更新",
   "data.orUseVariableName": "または変数名を使用（実行中のデータ項目）",
   "data.orVariableMissing": "または変数なし",
   "data.refreshNow": "今すぐ更新",

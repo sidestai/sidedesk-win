@@ -714,6 +714,7 @@
   "尚未匹配到任何变量": "settings.noVariablesMatchedYet",
   "尚未同步": "common.notSyncedYet",
   "尚未授权百度网盘，点击下方按钮登录授权": "cloudDrive.baiduPanAuthHint",
+  "尚未更新": "data.notYetUpdated",
   "尚未配置 API Key，请在客户端 AI 设置或本页设置中填写": "aiChat.apiKeyMissingHint",
   "就绪": "common.ready",
   "居中": "nativePanel.center",

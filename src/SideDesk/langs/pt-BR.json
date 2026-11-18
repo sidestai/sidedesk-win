@@ -579,6 +579,7 @@
   "data.noTemplatesAddBackgroundFirst": "Nenhum modelo de dados. Adicione itens de dados em segundo plano em Configurações - Meu painel primeiro",
   "data.noTemplatesImportHint": "Nenhum modelo de dados. Adicione itens de dados no cartão \"Painel de dados\" da barra lateral primeiro e depois importe-os como modelos nas Configurações.",
   "data.noTemplatesOrSources": "Nenhum modelo de dados ou fonte de dados disponível.\nPrimeiro adicione itens de dados em segundo plano ou crie modelos em Configurações - Meu painel.",
+  "data.notYetUpdated": "Ainda não atualizado",
   "data.orUseVariableName": "Ou use um nome de variável (um item de dados em execução)",
   "data.orVariableMissing": "ou se a variável não existir",
   "data.refreshNow": "Atualizar agora",

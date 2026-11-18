@@ -40,9 +40,9 @@ public class DashboardTooltipOpsTests
     }
 
     [Fact]
-    public void BuildText_未更新显示占位符()
+    public void BuildText_未更新显示尚未更新文案()
     {
-        Assert.Equal(Framework.Lang.TF("data.lastUpdatedAt", "--"), DashboardTooltipOps.BuildText(null));
+        Assert.Equal(Framework.Lang.T("data.notYetUpdated"), DashboardTooltipOps.BuildText(null));
     }
 
     [Fact]

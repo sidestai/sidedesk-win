@@ -565,7 +565,8 @@
     "agentWatch.uninstallConfirm": "{0}의 Hook을 제거합니다(이 도구가 기록한 항목만 삭제하며, 나머지 설정은 모두 보존합니다). 계속하시겠습니까?",
     "agentWatch.installSuccess": "Hook 설치 성공",
     "agentWatch.installFailed": "Hook 설치 실패",
-    "data.lastUpdatedAt": "마지막 업데이트: {0}"
+    "data.lastUpdatedAt": "마지막 업데이트: {0}",
+    "data.notYetUpdated": "아직 업데이트되지 않음"
   },
   "tr": {
     "nativePanel.manageTasks": "Görevleri yönet",
@@ -1133,7 +1134,8 @@
     "agentWatch.uninstallConfirm": "{0} için hook kaldırılacak (yalnızca bu aracın yazdığı girdiler silinir, diğer tüm ayarlar korunur). Devam edilsin mi?",
     "agentWatch.installSuccess": "Hook başarıyla kuruldu",
     "agentWatch.installFailed": "Hook kurulumu başarısız",
-    "data.lastUpdatedAt": "Son güncelleme: {0}"
+    "data.lastUpdatedAt": "Son güncelleme: {0}",
+    "data.notYetUpdated": "Henüz güncellenmedi"
   },
   "de": {
     "nativePanel.manageTasks": "Aufgaben verwalten",
@@ -1701,7 +1703,8 @@
     "agentWatch.uninstallConfirm": "Der Hook für {0} wird deinstalliert (nur die von diesem Tool geschriebenen Einträge werden entfernt, alle anderen Einstellungen bleiben erhalten). Fortfahren?",
     "agentWatch.installSuccess": "Hook erfolgreich installiert",
     "agentWatch.installFailed": "Hook-Installation fehlgeschlagen",
-    "data.lastUpdatedAt": "Zuletzt aktualisiert: {0}"
+    "data.lastUpdatedAt": "Zuletzt aktualisiert: {0}",
+    "data.notYetUpdated": "Noch nicht aktualisiert"
   },
   "ru": {
     "nativePanel.manageTasks": "Управление задачами",
@@ -2269,7 +2272,8 @@
     "agentWatch.uninstallConfirm": "Хук для {0} будет удалён (удаляются только записи, добавленные этим инструментом, все остальные настройки сохраняются). Продолжить?",
     "agentWatch.installSuccess": "Хук успешно установлен",
     "agentWatch.installFailed": "Не удалось установить хук",
-    "data.lastUpdatedAt": "Последнее обновление: {0}"
+    "data.lastUpdatedAt": "Последнее обновление: {0}",
+    "data.notYetUpdated": "Ещё не обновлено"
   },
   "it": {
     "nativePanel.manageTasks": "Gestisci attività",
@@ -2837,7 +2841,8 @@
     "agentWatch.uninstallConfirm": "Il hook di {0} verrà disinstallato (verranno rimosse solo le voci scritte da questo strumento, preservando tutte le altre impostazioni). Continuare?",
     "agentWatch.installSuccess": "Hook installato correttamente",
     "agentWatch.installFailed": "Installazione hook non riuscita",
-    "data.lastUpdatedAt": "Ultimo aggiornamento: {0}"
+    "data.lastUpdatedAt": "Ultimo aggiornamento: {0}",
+    "data.notYetUpdated": "Non ancora aggiornato"
   },
   "zh-TW": {
     "nativePanel.manageTasks": "管理任務",
@@ -3416,7 +3421,8 @@
     "agentWatch.uninstallConfirm": "將解除安裝 {0} 的 Hook（僅移除本工具寫入的項目，保留其餘設定）。是否繼續？",
     "agentWatch.installSuccess": "Hook 安裝成功",
     "agentWatch.installFailed": "Hook 安裝失敗",
-    "data.lastUpdatedAt": "最後更新時間：{0}"
+    "data.lastUpdatedAt": "最後更新時間：{0}",
+    "data.notYetUpdated": "尚未更新"
   },
   "ja": {
     "nativePanel.manageTasks": "タスク管理",
@@ -3984,7 +3990,8 @@
     "agentWatch.uninstallConfirm": "{0} の Hook をアンインストールします（このツールが書き込んだ項目のみを削除し、他の設定はすべて保持します）。続行しますか？",
     "agentWatch.installSuccess": "Hook をインストールしました",
     "agentWatch.installFailed": "Hook のインストールに失敗しました",
-    "data.lastUpdatedAt": "最終更新：{0}"
+    "data.lastUpdatedAt": "最終更新：{0}",
+    "data.notYetUpdated": "未更新"
   },
   "pt-BR": {
     "nativePanel.manageTasks": "Gerenciar tarefas",
@@ -4552,7 +4559,8 @@
     "agentWatch.uninstallConfirm": "O hook de {0} será desinstalado (apenas as entradas gravadas por esta ferramenta serão removidas, preservando todas as outras configurações). Continuar?",
     "agentWatch.installSuccess": "Hook instalado com sucesso",
     "agentWatch.installFailed": "Falha na instalação do hook",
-    "data.lastUpdatedAt": "Última atualização: {0}"
+    "data.lastUpdatedAt": "Última atualização: {0}",
+    "data.notYetUpdated": "Ainda não atualizado"
   },
   "fr": {
     "nativePanel.manageTasks": "Gérer les tâches",
@@ -5120,7 +5128,8 @@
     "agentWatch.uninstallConfirm": "Le hook de {0} va être désinstallé (seules les entrées écrites par cet outil sont supprimées, tous les autres paramètres sont conservés). Continuer ?",
     "agentWatch.installSuccess": "Hook installé avec succès",
     "agentWatch.installFailed": "Échec de l'installation du hook",
-    "data.lastUpdatedAt": "Dernière mise à jour : {0}"
+    "data.lastUpdatedAt": "Dernière mise à jour : {0}",
+    "data.notYetUpdated": "Pas encore mis à jour"
   },
   "es": {
     "nativePanel.manageTasks": "Gestionar tareas",
@@ -5688,7 +5697,8 @@
     "agentWatch.uninstallConfirm": "Se desinstalará el hook de {0} (solo se eliminarán las entradas escritas por esta herramienta, conservando el resto de la configuración). ¿Continuar?",
     "agentWatch.installSuccess": "Hook instalado correctamente",
     "agentWatch.installFailed": "Error al instalar el hook",
-    "data.lastUpdatedAt": "Última actualización: {0}"
+    "data.lastUpdatedAt": "Última actualización: {0}",
+    "data.notYetUpdated": "Aún no actualizado"
   },
   "pl": {
     "nativePanel.manageTasks": "Zarządzaj zadaniami",
@@ -6256,7 +6266,8 @@
     "agentWatch.uninstallConfirm": "Hook dla {0} zostanie odinstalowany (usunięte zostaną tylko wpisy zapisane przez to narzędzie, z zachowaniem pozostałych ustawień). Kontynuować?",
     "agentWatch.installSuccess": "Hook zainstalowany pomyślnie",
     "agentWatch.installFailed": "Instalacja hooka nie powiodła się",
-    "data.lastUpdatedAt": "Ostatnia aktualizacja: {0}"
+    "data.lastUpdatedAt": "Ostatnia aktualizacja: {0}",
+    "data.notYetUpdated": "Jeszcze nie zaktualizowano"
   },
   "common.hideAllModuleFrames": "全部隱藏卡片外框"
 }

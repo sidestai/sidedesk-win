@@ -579,6 +579,7 @@
   "data.noTemplatesAddBackgroundFirst": "Veri şablonu yok. Lütfen önce Ayarlar - Panom'da arka plan veri öğeleri ekleyin",
   "data.noTemplatesImportHint": "Veri şablonu yok. Önce kenar çubuğundaki \"Veri Panosu\" kartına veri öğeleri ekleyin, sonra Ayarlar'da şablon olarak içe aktarın.",
   "data.noTemplatesOrSources": "Kullanılabilir veri şablonu veya veri kaynağı yok.\nLütfen önce Ayarlar - Panom'da arka plan veri öğeleri ekleyin veya şablon oluşturun.",
+  "data.notYetUpdated": "Henüz güncellenmedi",
   "data.orUseVariableName": "Veya bir değişken adı kullanın (çalışan bir veri öğesi)",
   "data.orVariableMissing": "veya değişken yoksa",
   "data.refreshNow": "Şimdi yenile",

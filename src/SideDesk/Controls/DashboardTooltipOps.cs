@@ -19,9 +19,11 @@ internal static class DashboardTooltipOps
         cell.ToolTipOpening += (_, _) => cell.ToolTip = BuildText(ResolveLastUpdated(item));
     }
 
-    /// <summary>tooltip 文本：本次运行尚未更新显示 "--"（与值的占位符一致）</summary>
+    /// <summary>tooltip 文本：本次运行尚未更新显示「尚未更新」（与值的 "--" 占位区分，避免误读为时间戳丢失）</summary>
     public static string BuildText(DateTime? lastUpdated) =>
-        Framework.Lang.TF("data.lastUpdatedAt", lastUpdated?.ToString("yyyy-MM-dd HH:mm:ss") ?? "--");
+        lastUpdated == null
+            ? Framework.Lang.T("data.notYetUpdated")
+            : Framework.Lang.TF("data.lastUpdatedAt", lastUpdated.Value.ToString("yyyy-MM-dd HH:mm:ss"));
 
     private static DateTime? ResolveLastUpdated(DataDashboardItem item) =>
         (string.IsNullOrEmpty(item.RefVarKey)
