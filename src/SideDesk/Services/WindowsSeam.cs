@@ -21,6 +21,15 @@ public sealed record WindowRowData(
 {
     /// <summary>本地窗口（可编辑结构 / 可分享 / 可删除）</summary>
     public bool IsLocal => !string.IsNullOrEmpty(LocalId);
+
+    /// <summary>团队加密串（团队 bar 显式 dock 时写入本地窗口 CorpId，供团队数据作用域 / 失权清理匹配）</summary>
+    public string? CorpId { get; init; }
+
+    /// <summary>能否编辑窗口内元素/卡片（只读团队 bar 为 false）；只门控编辑，不门控显示。本地窗口默认 true</summary>
+    public bool CanEdit { get; init; } = true;
+
+    /// <summary>能否删除（服务端按归属/团队权限判定）；本地个人窗口默认 true，团队 bar 取服务端 canDelete</summary>
+    public bool CanDelete { get; init; } = true;
 }
 
 /// <summary>「我的分享」的一行数据（服务端返回字段的原样快照，显示文案由 VM 组装）</summary>
@@ -65,6 +74,10 @@ public interface IWindowsSeam
 
     /// <summary>切换某本地窗口是否显示在顶部标签栏（同步两侧 dock 并刷新所有主窗口）</summary>
     void SetShowInTabs(string localId, bool show);
+
+    /// <summary>显式 dock 一条团队 bar 成本地团队窗口（建壳 + 进两侧 dock + 后台对账补齐模块），返回本地窗口 Id；
+    /// 未登录/无宿主返回 null。已 dock（按 ServerId 命中本地窗口）则幂等复用并置显示。只读团队 bar 同样可 dock——显示是本地偏好，不受内容只读限制</summary>
+    string? DockTeamBar(string serverId, string title, string? corpId);
 
     /// <summary>删除窗口（本地移除 + 补空 bar + 刷新主窗口 + 后端删除）</summary>
     void DeleteWindow(string? localId, string? serverId);
@@ -162,20 +175,36 @@ internal sealed class WindowsSeam : IWindowsSeam
             if (root["code"]?.ToObject<int>() == 200 && root["data"] is Newtonsoft.Json.Linq.JArray bars)
             {
                 var teamBars = bars.Where(b => b["ownerType"]?.ToString() == "team").ToList();
+                var mgr = Manager;
                 for (int ti = 0; ti < teamBars.Count; ti++)
                 {
                     var bar = teamBars[ti];
                     bool canEdit = bar["canEdit"]?.ToObject<bool>() ?? false;
+                    bool canDelete = bar["canDelete"]?.ToObject<bool>() ?? false;
+                    string? barServerId = bar["barServerId"]?.ToString();
+                    string title = bar["title"]?.ToString() ?? Lang.T("digitalEmployee.untitled");
+
+                    // 已 dock 的团队窗口：按 ServerId 命中本地窗口，复用其本地 Id / 显示状态 / 卡片数，与「我的窗口」一致可控；
+                    // 未 dock 的服务端 bar 则 LocalId=null，勾「显示」时由 VM 走 DockTeamBar 显式落地
+                    WindowConfig? localWin = null;
+                    if (mgr != null && !string.IsNullOrEmpty(barServerId))
+                        localWin = mgr.Windows.FirstOrDefault(w => w.ServerId == barServerId);
+
                     rows.Add(new WindowRowData(
                         Index: (ti + 1).ToString(),
-                        Name: bar["title"]?.ToString() ?? Lang.T("digitalEmployee.untitled"),
+                        Name: title,
                         TypeText: canEdit ? Lang.T("settings.editable") : Lang.T("common.readOnly"),
-                        ModuleText: "-",
-                        LocalId: null,
-                        ServerId: bar["barServerId"]?.ToString(),
+                        ModuleText: localWin != null ? (localWin.Panels?.Count ?? 0).ToString() : "-",
+                        LocalId: localWin?.Id,
+                        ServerId: barServerId,
                         OwnerType: "team",
-                        ShowInTabs: false,
-                        ToggleEnabled: false));
+                        ShowInTabs: localWin?.ShowInTabs ?? false,
+                        ToggleEnabled: true)   // 只读只门控内容编辑，不门控显示
+                    {
+                        CorpId = bar["corpId"]?.ToString(),
+                        CanEdit = canEdit,
+                        CanDelete = canDelete,
+                    });
                 }
             }
         }
@@ -213,6 +242,44 @@ internal sealed class WindowsSeam : IWindowsSeam
 
         mgr.Save();
         ApplyWindowStructureChange();
+    }
+
+    public string? DockTeamBar(string serverId, string title, string? corpId)
+    {
+        var app = Host;
+        var mgr = Manager;
+        if (app == null || mgr == null || string.IsNullOrEmpty(serverId)) return null;
+
+        // 已 dock：幂等复用本地窗口并置显示（避免重复建窗）
+        var existing = mgr.Windows.FirstOrDefault(w => w.ServerId == serverId);
+        if (existing != null)
+        {
+            SetShowInTabs(existing.Id, true);
+            return existing.Id;
+        }
+
+        // 显式建本地团队窗口壳（ServerId 命中服务端 bar），进两侧 dock 并落盘。
+        // 壳暂为空模块：结构上传走协议 v2（删除只认墓碑，缺席不解读为删除），且只读团队 bar 服务端 writable=false，
+        // 故空壳不会导致服务端误删团队模块；随后对账拉取把模块补齐。
+        var win = new WindowConfig
+        {
+            Id = Guid.NewGuid().ToString(),
+            ServerId = serverId,
+            Name = title,
+            OwnerType = "team",
+            CorpId = corpId,
+            ShowInTabs = true,
+        };
+        mgr.AddToAllDocks(win);
+        app.RefreshAllWindowTabs();
+
+        // 团队窗口不自动回灌（PullAndMergeStructureAsync 仅拦 localWin==null 的团队 bar）；此处壳已建、ServerId 已匹配，
+        // 对账拉取会把该团队 bar 的模块合并进来并拉行/团队数据。由用户勾「显示」显式触发，不违反「团队窗口不自动创建」红线。
+        // 后台对账（内部已 try/catch，失败仅置状态）：壳已可见，下次对账自愈补齐模块。
+        _ = Composition.AppContainer.Resolve<Services.CloudSyncService>().ReconcileAsync(pushLocal: false);
+
+        RuntimeLog.Debug($"[Settings] docked team bar '{title}' ({serverId}) -> local {win.Id}");
+        return win.Id;
     }
 
     public void DeleteWindow(string? localId, string? serverId)

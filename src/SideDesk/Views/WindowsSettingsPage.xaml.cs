@@ -52,7 +52,7 @@ public partial class WindowsSettingsPage : UserControl
         var menu = new ContextMenu();
         menu.SetResourceReference(FrameworkElement.StyleProperty, "DarkContextMenuStyle");
 
-        var editItem = new MenuItem { Header = Lang.T("common.edit"), IsEnabled = row.IsLocal };
+        var editItem = new MenuItem { Header = Lang.T("common.edit"), IsEnabled = row.IsLocal && row.CanEdit };
         editItem.Click += (_, _) => _viewModel.EditWindow(row);
         menu.Items.Add(editItem);
 
@@ -67,7 +67,7 @@ public partial class WindowsSettingsPage : UserControl
         {
             Header = Lang.T("common.delete"),
             Foreground = Brushes.IndianRed,
-            IsEnabled = row.IsLocal,
+            IsEnabled = row.IsLocal && row.CanDelete,
         };
         deleteItem.Click += async (_, _) => await _viewModel.DeleteWindowAsync(row);
         menu.Items.Add(deleteItem);

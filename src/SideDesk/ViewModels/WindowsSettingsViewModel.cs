@@ -107,15 +107,26 @@ public sealed class WindowsSettingsViewModel : ViewModelBase
     /// <summary>切换到本页时调用：重读窗口列表</summary>
     public void OnPageShown() => _ = RefreshAsync();
 
+    // 刷新世代：构造与 OnPageShown 都会 fire-and-forget 触发 RefreshAsync，两次重叠时
+    // 旧实现的 Clear 在 await 之前、Add 在 await 之后，交错执行会把同一条团队 bar 叠加成两行
+    // （序号都为 1，显示状态一新一旧）。只认最新世代：先取数，落后即丢弃，再原子 Clear+Add。
+    private int _refreshGen;
+
     /// <summary>加载并显示所有窗口（本地 + 服务器团队窗口）</summary>
     public async Task RefreshAsync()
     {
+        int gen = ++_refreshGen;
+        var team = await _seam.LoadTeamRowsAsync();
+        if (gen != _refreshGen) return;   // 已被更新的刷新取代：丢弃本次结果，不触碰集合
+
+        // 取数完成后无 await，Clear+Add 在 UI 线程上原子执行，不会被另一次刷新交错
+        var local = _seam.LoadLocalRows();
         LocalRows.Clear();
-        foreach (var row in _seam.LoadLocalRows())
+        foreach (var row in local)
             LocalRows.Add(new WindowRowViewModel(row, _seam));
 
         TeamRows.Clear();
-        foreach (var row in await _seam.LoadTeamRowsAsync())
+        foreach (var row in team)
             TeamRows.Add(new WindowRowViewModel(row, _seam));
 
         HasLocalRows = LocalRows.Count > 0;
@@ -139,10 +150,11 @@ public sealed class WindowsSettingsViewModel : ViewModelBase
     /// <summary>打开某行的操作菜单</summary>
     public void OpenMenu(WindowRowViewModel row, object? menuTarget) => OpenRowMenu(row, menuTarget);
 
-    /// <summary>编辑窗口结构（仅本地窗口）</summary>
+    /// <summary>编辑窗口结构（仅本地窗口；只读团队窗口不可编辑）</summary>
     public void EditWindow(WindowRowViewModel row)
     {
         if (string.IsNullOrEmpty(row.LocalId)) return;
+        if (!row.CanEdit) return;
         if (_seam.GetWindowName(row.LocalId) == null)
         {
             Alert(Lang.T("settings.noLocalConfigurationFound"), Lang.T("common.notice"), true);
@@ -178,7 +190,8 @@ public sealed class WindowsSettingsViewModel : ViewModelBase
     public MySharesViewModel CreateMyShares() => new(_seam);
 }
 
-/// <summary>窗口列表的一行：「显示」开关直接写回宿主（同步两侧 dock 并刷新主窗口）</summary>
+/// <summary>窗口列表的一行：「显示」开关直接写回宿主（同步两侧 dock 并刷新主窗口）；
+/// 未 dock 的团队 bar 勾「显示」即显式 dock 成本地团队窗口（只读只门控编辑，不门控显示）</summary>
 public sealed class WindowRowViewModel : ViewModelBase
 {
     private readonly IWindowsSeam _seam;
@@ -190,9 +203,12 @@ public sealed class WindowRowViewModel : ViewModelBase
         Name = data.Name;
         TypeText = data.TypeText;
         ModuleText = data.ModuleText;
-        LocalId = data.LocalId;
+        _localId = data.LocalId;
         ServerId = data.ServerId;
-        IsLocal = data.IsLocal;
+        IsTeam = data.OwnerType == "team";
+        CorpId = data.CorpId;
+        CanEdit = data.CanEdit;
+        CanDelete = data.CanDelete;
         ToggleEnabled = data.ToggleEnabled;
         _showInTabs = data.ShowInTabs;
     }
@@ -209,16 +225,40 @@ public sealed class WindowRowViewModel : ViewModelBase
     /// <summary>卡片数列</summary>
     public string ModuleText { get; }
 
-    /// <summary>本地窗口 Id（团队窗口为 null）</summary>
-    public string? LocalId { get; }
+    private string? _localId;
+    /// <summary>本地窗口 Id（未 dock 的团队 bar 为 null；dock 成功后就地回写）</summary>
+    public string? LocalId
+    {
+        get => _localId;
+        private set
+        {
+            if (SetProperty(ref _localId, value))
+            {
+                OnPropertyChanged(nameof(IsLocal));
+                OnPropertyChanged(nameof(CanShare));
+            }
+        }
+    }
 
     /// <summary>服务端 bar Id（未同步为 null）</summary>
     public string? ServerId { get; }
 
-    /// <summary>是否本地窗口</summary>
-    public bool IsLocal { get; }
+    /// <summary>是否本地窗口（已 dock）</summary>
+    public bool IsLocal => !string.IsNullOrEmpty(LocalId);
 
-    /// <summary>「显示」复选框可用（团队窗口不可切换）</summary>
+    /// <summary>是否团队窗口（团队 bar 的删除按服务端权限门控，不走本地个人窗删除路径）</summary>
+    public bool IsTeam { get; }
+
+    /// <summary>团队加密串（显式 dock 时写入本地窗口 CorpId）</summary>
+    public string? CorpId { get; }
+
+    /// <summary>能否编辑窗口内元素/卡片（只读团队 bar 为 false）；菜单「编辑」按此门控</summary>
+    public bool CanEdit { get; }
+
+    /// <summary>能否删除（服务端按归属/团队权限判定）；菜单「删除」按此门控</summary>
+    public bool CanDelete { get; }
+
+    /// <summary>「显示」复选框可用（团队窗口也可切换显示——只读只门控内容编辑，不门控显示）</summary>
     public bool ToggleEnabled { get; }
 
     /// <summary>菜单里是否提供「分享」（需已同步到服务端）</summary>
@@ -232,7 +272,25 @@ public sealed class WindowRowViewModel : ViewModelBase
         set
         {
             if (!SetProperty(ref _showInTabs, value)) return;
-            if (!string.IsNullOrEmpty(LocalId)) _seam.SetShowInTabs(LocalId, value);
+            if (!string.IsNullOrEmpty(LocalId))
+            {
+                _seam.SetShowInTabs(LocalId, value);
+            }
+            else if (IsTeam && !string.IsNullOrEmpty(ServerId) && value)
+            {
+                // 未 dock 的团队 bar：显式 dock（建本地团队窗口 + 进两侧 dock + 后台对账补齐模块），就地回写 LocalId
+                string? id = _seam.DockTeamBar(ServerId, Name, CorpId);
+                if (!string.IsNullOrEmpty(id))
+                {
+                    LocalId = id;
+                }
+                else
+                {
+                    // dock 失败：回退开关，避免「已勾选但实际未显示」的假状态
+                    _showInTabs = false;
+                    OnPropertyChanged(nameof(ShowInTabs));
+                }
+            }
         }
     }
 }

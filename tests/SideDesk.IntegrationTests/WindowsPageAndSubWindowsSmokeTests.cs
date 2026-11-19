@@ -38,6 +38,7 @@ public class WindowsPageAndSubWindowsSmokeTests
             => System.Threading.Tasks.Task.FromResult(new List<WindowRowData>());
         public bool HasAccountToken => false;
         public void SetShowInTabs(string localId, bool show) { }
+        public string? DockTeamBar(string serverId, string title, string? corpId) => null;
         public void DeleteWindow(string? localId, string? serverId) { }
         public string? GetWindowName(string localId) => "窗口";
         public bool IsLoggedIn => false;
