@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using Newtonsoft.Json.Linq;
 using SideDesk.Services;
 using Xunit;
@@ -141,6 +142,116 @@ public sealed class AgentWatchHookTests
             // 生命周期事件仍在：活动类→运行中，收尾类→已完成
             foreach (var ev in new[] { "UserPromptSubmit", "Stop", "SessionStart", "SessionEnd", "QueryEnd" })
                 Assert.NotNull(hooks[ev]);
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    /// <summary>模拟 #892 之前版本写下的存量配置：旧全清单（含 PreToolUse/PostToolUse）标记条目 + 用户既有 hook + 密钥。</summary>
+    private static string SeedStaleSettings(string dir)
+    {
+        JObject Marked() => new()
+        {
+            ["hooks"] = new JArray { new JObject { ["type"] = "http", ["url"] = "http://127.0.0.1:19195/agent-event?platform=test-platform", ["name"] = "sidedesk-agent-watch", ["async"] = true, ["timeout"] = 5 } }
+        };
+        var hooks = new JObject();
+        foreach (var ev in new[] { "UserPromptSubmit", "Stop", "SessionStart", "SessionEnd", "QueryEnd", "PreToolUse", "PostToolUse" })
+            hooks[ev] = new JArray { Marked() };
+        // 用户既有、不带标记的 hook 混在 Stop 里，对齐后必须仍在
+        ((JArray)hooks["Stop"]!).Add(new JObject { ["hooks"] = new JArray { new JObject { ["type"] = "command", ["command"] = "user-own-hook" } } });
+        var settings = new JObject
+        {
+            ["env"] = new JObject { ["ANTHROPIC_AUTH_TOKEN"] = Secret },
+            ["hooks"] = hooks,
+        };
+        var path = Path.Combine(dir, "settings.json");
+        File.WriteAllText(path, settings.ToString(Newtonsoft.Json.Formatting.Indented));
+        return path;
+    }
+
+    [Fact]
+    public void 存量Hook含已移除事件_对齐清掉_保留密钥与用户hook()
+    {
+        var dir = Directory.CreateTempSubdirectory("agent-hook-test-");
+        try
+        {
+            var path = SeedStaleSettings(dir.FullName);
+            var platform = new TempPlatform(dir.FullName);
+            Assert.True(platform.HookInstalled);          // 存量已安装（有标记）
+
+            Assert.True(platform.SyncHookEvents());       // 发生对齐写盘
+
+            var after = JObject.Parse(File.ReadAllText(path));
+            Assert.Null(after["hooks"]?["PreToolUse"]);   // 已移除事件的残留标记被清（#899）
+            Assert.Null(after["hooks"]?["PostToolUse"]);
+            foreach (var ev in new[] { "UserPromptSubmit", "Stop", "SessionStart", "SessionEnd", "QueryEnd" })
+                Assert.NotNull(after["hooks"]?[ev]);      // 当前订阅仍在
+            Assert.Contains("user-own-hook", after["hooks"]?["Stop"]?.ToString() ?? "");
+            Assert.Equal(Secret, after["env"]?["ANTHROPIC_AUTH_TOKEN"]?.Value<string>());
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void 对齐幂等_二次调用无变化不写盘()
+    {
+        var dir = Directory.CreateTempSubdirectory("agent-hook-test-");
+        try
+        {
+            var path = SeedStaleSettings(dir.FullName);
+            var platform = new TempPlatform(dir.FullName);
+            Assert.True(platform.SyncHookEvents());
+            var once = File.ReadAllText(path);
+            var writeTime = File.GetLastWriteTimeUtc(path);
+
+            Assert.False(platform.SyncHookEvents());      // 已对齐 → 不再写盘
+            Assert.Equal(once, File.ReadAllText(path));
+            Assert.Equal(writeTime, File.GetLastWriteTimeUtc(path));
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void 未安装Hook_对齐不动配置_不自动安装()
+    {
+        var dir = Directory.CreateTempSubdirectory("agent-hook-test-");
+        try
+        {
+            var path = SeedSettings(dir.FullName);        // 无本工具标记
+            var platform = new TempPlatform(dir.FullName);
+            var before = File.ReadAllText(path);
+
+            Assert.False(platform.SyncHookEvents());
+            Assert.Equal(before, File.ReadAllText(path));
+            Assert.False(platform.HookInstalled);         // 绝不自动安装
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void 收到hook推送_后台一次性对齐存量Hook()
+    {
+        var dir = Directory.CreateTempSubdirectory("agent-hook-test-");
+        try
+        {
+            var path = SeedStaleSettings(dir.FullName);
+            var platform = new TempPlatform(dir.FullName);
+            var service = new AgentWatchService(new[] { platform });
+
+            service.ApplyHookEvent("test-platform", "s1", "PreToolUse");   // 触发一次性后台对齐
+
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            var pruned = false;
+            while (DateTime.UtcNow < deadline)
+            {
+                try
+                {
+                    var hooks = JObject.Parse(File.ReadAllText(path))["hooks"];
+                    if (hooks?["PreToolUse"] == null) { pruned = true; break; }
+                }
+                catch (IOException) { /* 后台正在写盘，下一轮再读 */ }
+                Thread.Sleep(50);
+            }
+            Assert.True(pruned, "存量 PreToolUse 未在 5s 内被后台对齐清除");
         }
         finally { dir.Delete(recursive: true); }
     }
