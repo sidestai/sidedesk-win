@@ -77,7 +77,7 @@ public partial class NativeModePanel
     {
         item.DeskNotes?.RemoveAll(n => n.Id == note.Id);
         CardCtx.ConfigManager?.Save();
-        RenderPanels();
+        RefreshSinglePanel(item);
     }
 
     /// <summary>新建记事：不立即写入存储，输入内容或显式保存时才正式提交</summary>
@@ -104,7 +104,7 @@ public partial class NativeModePanel
             {
                 note.UpdatedAt = DateTime.Now;
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             },
             onCommitNew);
     }

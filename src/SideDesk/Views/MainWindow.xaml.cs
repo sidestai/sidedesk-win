@@ -141,8 +141,8 @@ namespace SideDesk
             UpdateUnreadBadge();
         }
 
-        /// <summary>重新渲染原生模式面板（设置变更后调用）。</summary>
-        public void RefreshNativePanels() => sidebarPanel.RefreshNativePanels();
+        /// <summary>重新渲染原生模式面板（设置变更后调用）；panelId 非空时只重建该卡（#883）。</summary>
+        public void RefreshNativePanels(string? panelId = null) => sidebarPanel.RefreshNativePanels(panelId);
 
         /// <summary>当前活动标签是否正在显示指定 bar（微屏）。用于卡片变更后定向刷新显示同一 bar 的其他侧边栏。</summary>
         internal bool IsShowingBar(string barId)

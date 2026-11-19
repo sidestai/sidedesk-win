@@ -40,6 +40,7 @@ public class WindowsSubViewModelsTests
         public Task<List<WindowRowData>> LoadTeamRowsAsync() => Task.FromResult(new List<WindowRowData>());
         public bool HasAccountToken => LoggedIn;
         public void SetShowInTabs(string localId, bool show) { }
+        public string? DockTeamBar(string serverId, string title, string? corpId) => null;
         public void DeleteWindow(string? localId, string? serverId) { }
         public string? GetWindowName(string localId) => "窗口";
         public bool IsLoggedIn => LoggedIn;

@@ -30,7 +30,7 @@ public static partial class UiRenderer
     {
         var box = new TextBox { AcceptsReturn = false, TextWrapping = TextWrapping.NoWrap };
         ApplyValueSlot(node, "text", ctx, here, v => box.Text = v);
-        ApplyValueSlot(node, "placeholder", ctx, here, v => box.ToolTip = v);
+        ApplyValueSlot(node, "placeholder", ctx, here, v => box.ToolTip = string.IsNullOrEmpty(v) ? null : v);
         ApplyFontSize(node, "size", ctx, box, Control.FontSizeProperty);
         ApplyCommon(box, node, ctx, here);
 

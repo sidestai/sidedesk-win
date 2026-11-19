@@ -304,34 +304,33 @@ namespace SideDesk.Controls
         /// <summary>
         /// 根据当前窗口配置渲染所有面板
         /// </summary>
-        /// <summary>外部触发重新渲染面板（例如设置变更后）。</summary>
-        public void RefreshLayout()
+        /// <summary>外部触发重新渲染（设置变更等）；panelId 非空时只重建该卡（#883），找不到则整窗重绘。</summary>
+        public void RefreshLayout(string? panelId = null)
         {
             // 全局刷新（设置变更）或被其他侧边栏广播触发的重渲染：仅本地重绘、不再回播，避免窗口间级联
             _suppressBarBroadcast = true;
-            try { RenderPanels(); }
+            try { var panel = panelId == null ? null : PanelRefreshOps.FindById(_currentWindowConfig, panelId); if (panel != null) RefreshSinglePanel(panel); else RenderPanels(); }
             finally { _suppressBarBroadcast = false; }
+        }
+
+        /// <summary>单卡定向刷新（#883）：只重建被操作卡的 widget，其余卡保持滚动位置与运行状态；未找到或构建失败兜底全量重绘。</summary>
+        private void RefreshSinglePanel(PanelItem panel)
+        {
+            _panelResources.DisposePanel(panel.Id);
+            if (!PanelRefreshOps.SwapInPlace(panel.Id, () => BuildPanelWidget(panel), dynamicContent.Children, pinnedContent.Children)) { RenderPanels(); return; }
+            Composition.AppContainer.Resolve<Services.CloudSyncService>().NotifyRowsChanged();
+            if (!_suppressBarBroadcast) BroadcastBarToOtherWindows(panel.Id);
         }
 
         private Emoji.Wpf.TextBlock? _pinnedPlaceholder; // 置顶区拖放目标占位提示（仅拖拽期间临时显示，复用实例避免重复创建）
 
-        /// <summary>卡片自持资源的释放登记（如 WebView 节点的 WebView2）：全量重绘前统一释放，避免浏览器进程泄漏。</summary>
-        /// 旧实现是一份 WebView2 实例清单（唯一生产者是百度卡），卡片迁进声明式后改由**卡片分片登记释放动作**——
-        /// 释放的驱动时点仍归宿主（全量重绘前），与旧语义一致。
-        private readonly List<Action> _panelDisposables = new();
+        /// <summary>卡片自持资源（如 WebView2）的释放登记，按卡片 Id 分桶：全量重绘前统一释放，定向刷新前只释放被重建的卡（#883）。</summary>
+        private readonly PanelResourceRegistry _panelResources = new();
 
-        /// <summary>登记一个卡片自持资源的释放动作（由卡片分片调用；宿主在全量重绘前统一执行）</summary>
-        internal void TrackPanelDisposable(Action dispose) => _panelDisposables.Add(dispose);
+        /// <summary>登记一个卡片自持资源的释放动作（由卡片分片调用；归属正在构建的卡）</summary>
+        internal void TrackPanelDisposable(Action dispose) => _panelResources.Track(dispose);
 
-        private void DisposePanelWebViews()
-        {
-            foreach (var dispose in _panelDisposables)
-            {
-                try { dispose(); }
-                catch (Exception ex) { Framework.RuntimeLog.Debug($"[NativeModePanel] failed to dispose card resource: {ex.Message}"); }
-            }
-            _panelDisposables.Clear();
-        }
+        private void DisposePanelWebViews() => _panelResources.DisposeAll();
 
         /// <summary>卡片字号换算（设计基准 12）：卡片内各处字号随 设置→外观→卡片内字体大小 同步缩放；标题用 FS(13) 即自动大 1 号</summary>
         private static double FS(double designSize) => Framework.AppSettings.Instance.FS(designSize);
@@ -477,12 +476,13 @@ namespace SideDesk.Controls
         /// 广播当前 bar（微屏）的变更：通知其他正在显示同一 bar 的侧边栏同步刷新，
         /// 使在任一侧边栏上对卡片的增删改都能实时反映到显示同一 bar 的其他侧边栏。
         /// 发起变更的本窗口已自行渲染，作为 except 排除，避免重复重绘。
+        /// panelId 非空时接收端只重建该卡（#883 项级变更），否则整窗重绘（结构性变更）。
         /// </summary>
-        private void BroadcastBarToOtherWindows()
+        private void BroadcastBarToOtherWindows(string? panelId = null)
         {
             var barId = _currentWindowConfig?.Id;
             if (string.IsNullOrEmpty(barId) || _mainWindow == null) return;
-            ((App)Application.Current).RefreshWindowsShowingBar(barId, _mainWindow);
+            ((App)Application.Current).RefreshWindowsShowingBar(barId, _mainWindow, panelId);
         }
 
         /// <summary>构建单个面板的可渲染 widget（可调高包装 + 面板 Id 标记 + 编辑模式拖拽手柄），供全量/增量渲染复用</summary>
@@ -586,6 +586,7 @@ namespace SideDesk.Controls
         /// </summary>
         private UIElement? CreatePanelWidget(PanelItem item)
             {
+                _panelResources.BuildingPanelId = item.Id;
                 return item.Type switch
                 {
                 PanelType.QuickGroup => BuildQuickGroupWidget(item),
@@ -1063,7 +1064,7 @@ namespace SideDesk.Controls
                 var newTitle = dialog.NewName;
                 item.Title = string.IsNullOrEmpty(newTitle) ? null : newTitle;
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             }
         }
 
@@ -1692,7 +1693,7 @@ namespace SideDesk.Controls
             if (string.IsNullOrWhiteSpace(content)) return;
             item.ClipboardItems.Add(new ClipboardSavedItem { Content = content, ContentType = type });
             _configManager?.Save();
-            RenderPanels();
+            RefreshSinglePanel(item);
         }
 
         /// <summary>弹出对话框列出当前剪贴板内容与历史记录，支持多选后批量收藏</summary>
@@ -1762,7 +1763,7 @@ namespace SideDesk.Controls
                     });
                 }
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             }
         }
 
@@ -1931,7 +1932,7 @@ namespace SideDesk.Controls
                 var owner = FindSignalLightOwner(light);
                 owner?.SignalLights?.Remove(light);
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(owner ?? item);
             };
             lightMenu.Items.Add(delLightMi);
             var editMi = new MenuItem { Header = Framework.Lang.T("nativePanel.setSignalLight") };
@@ -2682,11 +2683,11 @@ namespace SideDesk.Controls
                 if (result == MessageBoxResult.Yes && _currentWindowConfig != null)
                 {
                     _currentWindowConfig.Panels.Remove(panelItem);
-                    _configManager?.Save();
+                    _configManager?.Save(); RenderPanels(); return;
                 }
             }
 
-            RenderPanels();
+            RefreshSinglePanel(panelItem);
         }
 
         private void StartTimerUpdate(TimerItem timer, TextBlock timeDisplay, PanelItem panelItem, Button toggleBtn, FrameworkElement? lifecycleOwner = null)
@@ -2759,7 +2760,7 @@ namespace SideDesk.Controls
                 }
                 timer.StoreToDailyActivity = storeChk.IsChecked == true;
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(panelItem);
                 dialog.Close();
             };
 
@@ -2801,7 +2802,7 @@ namespace SideDesk.Controls
                     });
                 }
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             }
         }
 
@@ -2822,7 +2823,7 @@ namespace SideDesk.Controls
                     IsFolder = true
                 });
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             }
         }
 
@@ -2835,7 +2836,7 @@ namespace SideDesk.Controls
                 item.FileItems ??= new List<FileAreaItem>();
                 item.FileItems.AddRange(dialog.Results);
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
             }
         }
 
@@ -2938,7 +2939,7 @@ namespace SideDesk.Controls
         }
 
         /// <summary>向菜单加入「编辑别名」项：别名屏幕上优先显示，清空恢复原名</summary>
-        private void AddEditAliasMenuItem(ContextMenu ctx, FileAreaItem fileItem)
+        private void AddEditAliasMenuItem(ContextMenu ctx, FileAreaItem fileItem, PanelItem panelItem)
         {
             var aliasMi = new MenuItem { Header = Framework.Lang.T("nativePanel.editAlias") };
             aliasMi.Click += (s, e) =>
@@ -2949,7 +2950,7 @@ namespace SideDesk.Controls
                 var alias = dlg.Alias;
                 fileItem.Alias = (string.IsNullOrEmpty(alias) || alias == fileItem.Name) ? null : alias;
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(panelItem);
             };
             ctx.Items.Add(aliasMi);
         }
@@ -2962,7 +2963,7 @@ namespace SideDesk.Controls
         private ContextMenu BuildFileItemContextMenu(FileAreaItem fileItem, PanelItem panelItem, string filePath, bool isFolder)
         {
             var ctx = new ContextMenu();
-            AddEditAliasMenuItem(ctx, fileItem);
+            AddEditAliasMenuItem(ctx, fileItem, panelItem);
 
             var openMi = new MenuItem { Header = Framework.Lang.T("common.open") };
             openMi.Click += (s, e) =>
@@ -2997,7 +2998,7 @@ namespace SideDesk.Controls
             {
                 panelItem.FileItems?.Remove(fileItem);
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(panelItem);
             };
             ctx.Items.Add(removeMi);
 
@@ -3022,7 +3023,7 @@ namespace SideDesk.Controls
             var ctx = new ContextMenu();
 
             // 别名对云文件同样有效：屏幕上优先显示别名
-            AddEditAliasMenuItem(ctx, fileItem);
+            AddEditAliasMenuItem(ctx, fileItem, panelItem);
             ctx.Items.Add(new Separator());
 
             var openMi = new MenuItem { Header = Framework.Lang.T("common.open") };
@@ -3050,7 +3051,7 @@ namespace SideDesk.Controls
             {
                 panelItem.FileItems?.Remove(fileItem);
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(panelItem);
             };
             ctx.Items.Add(delMi);
 
@@ -3170,7 +3171,7 @@ namespace SideDesk.Controls
                 });
             }
             _configManager?.Save();
-            RenderPanels();
+            RefreshSinglePanel(item);
             e.Handled = true;
             return true;
         }
@@ -4026,7 +4027,7 @@ namespace SideDesk.Controls
                         item.DigitalEmployeeIds.Remove(captured.Id);
                     }
                     _configManager?.Save();
-                    RenderPanels();
+                    RefreshSinglePanel(item);
                 };
                 menu.Items.Add(mi);
             }
@@ -4290,7 +4291,7 @@ namespace SideDesk.Controls
             {
                 if (type != "screen")
                     Composition.AppContainer.Resolve<Services.DailyActivityService>().Invalidate(corpId, type);
-                RenderPanels();
+                RefreshSinglePanel(item);
             };
             module.AddCustomMenuItem(refreshMi);
 
@@ -4779,7 +4780,7 @@ namespace SideDesk.Controls
             {
                 item.FriendUserIds = checks.Where(c => c.cb.IsChecked == true).Select(c => c.f.UserId).ToList();
                 _configManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(item);
                 dialog.DialogResult = true;
             };
             cancelBtn.Click += (s, e) => dialog.DialogResult = false;
@@ -5670,7 +5671,7 @@ namespace SideDesk.Controls
                 item.DashboardItems.AddRange(newItem);
                 _configManager?.Save();
                 if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
-                RenderPanels();
+                RefreshSinglePanel(item);
                 PromptDataConnectionModeIfNeeded();
             }
 
@@ -5728,6 +5729,7 @@ namespace SideDesk.Controls
             FrameworkElement cell, SideDesk.UI.Yaml.Cards.DataDashboardSource source)
         {
             cell.Cursor = Cursors.Hand;
+            DashboardTooltipOps.Attach(cell, capturedDash);   // 悬停显示最后更新时间（#888）
 
             var dashItemMenu = new ContextMenu();
 
@@ -5778,7 +5780,7 @@ namespace SideDesk.Controls
                 bool refChanged = updatedGroup.Count != 1
                     || !string.Equals(oldRefVarKey, updatedGroup[0].RefVarKey, StringComparison.Ordinal);
                 if (refChanged)
-                    RenderPanels();
+                    RefreshSinglePanel(item);
                 else
                     source.Refresh();
             };
@@ -5790,7 +5792,7 @@ namespace SideDesk.Controls
                 item.DashboardItems?.Remove(capturedDash);
                 _configManager?.Save();
                 if (_configManager != null) Composition.AppContainer.Resolve<Services.DataPollingService>().SyncFromConfigs(_configManager);
-                RenderPanels();
+                RefreshSinglePanel(item);
             };
             dashItemMenu.Items.Add(dashItemDel);
             cell.ContextMenu = dashItemMenu;
@@ -5799,7 +5801,6 @@ namespace SideDesk.Controls
             cell.MouseLeftButtonUp += (_, _) =>
                 Composition.AppContainer.Resolve<Services.DataPollingService>().OpenItemUrlInAppMode(capturedDash);
         }
-
 
 
 

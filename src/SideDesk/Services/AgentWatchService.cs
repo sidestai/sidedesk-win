@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace SideDesk.Services;
 
@@ -93,6 +94,7 @@ public sealed class AgentWatchService : IDisposable
     private Timer? _timer;
     private Action? _changed;
     private int _scanning; // Interlocked 防重入：上一轮未回来则放弃本轮
+    private int _hooksSynced; // 存量 Hook 对齐只跑一次（#899）：首个 hook 推送触发，后台执行
 
     // hook 实时状态覆盖：key=(平台id, 会话id)，value=(状态, 事件时间)
     private readonly Dictionary<(string, string), (AgentSessionStatus Status, DateTime Time)> _overrides = new();
@@ -150,6 +152,13 @@ public sealed class AgentWatchService : IDisposable
     public bool UninstallHook(string platformId)
         => _platforms.FirstOrDefault(p => p.Id == platformId)?.UninstallHook() ?? false;
 
+    /// <summary>对所有已安装 Hook 的平台做存量事件对齐（#899）：清掉旧版本残留的已移除事件订阅。
+    /// 各平台内部已捕获异常并跳过未安装者；无变化不写盘。</summary>
+    public void SyncInstalledHooks()
+    {
+        foreach (var p in _platforms) p.SyncHookEvents();
+    }
+
     /// <summary>
     /// 接收 hook 推送（HTTP /agent-event 调用）：按事件名映射运行态写入覆盖，并立即触发一次扫描对账。
     /// 收尾类事件（Stop/QueryEnd/SessionEnd）→ 已完成；其余活动类事件 → 运行中。
@@ -157,6 +166,10 @@ public sealed class AgentWatchService : IDisposable
     public void ApplyHookEvent(string platformId, string sessionId, string eventName)
     {
         if (string.IsNullOrEmpty(platformId) || string.IsNullOrEmpty(sessionId)) return;
+        // 存量自愈（#899）：升级前安装的 Hook 仍带已移除事件（PreToolUse 等）的标记条目，
+        // 会持续推送冗余事件；收到首个推送时后台对齐一次磁盘清单（不阻塞 HTTP 响应线程）。
+        if (Interlocked.Exchange(ref _hooksSynced, 1) == 0)
+            Task.Run(SyncInstalledHooks);
         var status = eventName is "Stop" or "QueryEnd" or "SessionEnd"
             ? AgentSessionStatus.Completed
             : AgentSessionStatus.Running;

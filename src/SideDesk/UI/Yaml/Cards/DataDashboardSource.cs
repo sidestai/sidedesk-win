@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 using SideDesk.Services;
 
@@ -27,6 +28,11 @@ public sealed class DataDashboardSource : IUiDataSource, IDisposable
     private readonly int _columns;
     private readonly Action<string, string> _onUpdated;
     private bool _disposed;
+
+    // 项包装对象按数据项引用缓存（#890）：Repeat 的增量判定（#657 批 2）按 ReferenceEquals
+    // 逐项比前缀，每次 new ItemFields 会让它必然失败 → 任何数据更新都整段重建 cell，宿主建卡时
+    // 接的光标/右键菜单/点击/tooltip 全被甩掉。稳定引用后值更新只走重求值（不重建树），接线存活。
+    private readonly Dictionary<Models.DataDashboardItem, ItemFields> _fieldViews = new();
 
     public DataDashboardSource(IReadOnlyList<Models.DataDashboardItem> items, int columns)
     {
@@ -60,8 +66,18 @@ public sealed class DataDashboardSource : IUiDataSource, IDisposable
     public bool TryGetItems(string path, out IReadOnlyList<IUiDataSource> items)
     {
         if (path != "d.items") { items = Array.Empty<IUiDataSource>(); return false; }
-        var list = new List<IUiDataSource>();
-        foreach (var it in _items) list.Add(new ItemFields(it));
+        var list = new List<IUiDataSource>(_items.Count);
+        foreach (var it in _items)
+        {
+            if (!_fieldViews.TryGetValue(it, out var view)) { view = new ItemFields(it); _fieldViews[it] = view; }
+            list.Add(view);
+        }
+        // 修剪已移除项的缓存，避免长期运行积累死引用（项被删时 Repeat 因项数缩减本就会整段重建）
+        if (_fieldViews.Count > list.Count)
+        {
+            var live = new HashSet<Models.DataDashboardItem>(_items);
+            foreach (var key in _fieldViews.Keys.Where(k => !live.Contains(k)).ToList()) _fieldViews.Remove(key);
+        }
         items = list;
         return list.Count > 0;
     }

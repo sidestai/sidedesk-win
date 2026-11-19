@@ -61,7 +61,7 @@ namespace SideDesk.Controls
                 panel.CheckInItems?.Remove(ci);
                 CheckInCardSupport.ReindexCheckIn(panel);
                 CardCtx.ConfigManager?.Save();
-                RenderPanels();
+                RefreshSinglePanel(panel);
             };
             menu.Items.Add(delMi);
             menu.Items.Add(new Separator());

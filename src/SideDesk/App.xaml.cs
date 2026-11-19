@@ -1194,8 +1194,9 @@ namespace SideDesk
         /// <summary>
         /// 某个 bar（微屏）的组件被增删改后，刷新其他正在显示同一 bar 的侧边栏，使其同步呈现变更。
         /// 各侧边栏共享同一 WindowConfig 实例，故仅需重渲染即可反映变更；except 为发起变更的窗口（已自行渲染，跳过）。
+        /// panelId 非空时接收端只重建该卡（#883 项级变更），否则整窗重绘。
         /// </summary>
-        public void RefreshWindowsShowingBar(string barId, MainWindow? except)
+        public void RefreshWindowsShowingBar(string barId, MainWindow? except, string? panelId = null)
         {
             if (string.IsNullOrEmpty(barId)) return;
             Dispatcher.BeginInvoke(new Action(() =>
@@ -1204,7 +1205,7 @@ namespace SideDesk
                 {
                     if (!mw.IsLoaded || ReferenceEquals(mw, except)) continue;
                     if (mw.IsShowingBar(barId))
-                        mw.RefreshNativePanels();
+                        mw.RefreshNativePanels(panelId);
                 }
             }));
         }

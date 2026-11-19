@@ -66,15 +66,7 @@ internal abstract class AgentPlatform
         {
             var settings = LoadSettings() ?? new JObject();
             BackupOnce();
-            var hooks = StripMarker(settings["hooks"] as JObject ?? new JObject());
-            string url = HookUrl();
-            foreach (var ev in HookEvents)
-            {
-                var arr = hooks[ev] as JArray ?? new JArray();
-                arr.Add(new JObject { ["hooks"] = new JArray { BuildHandler(url) } });
-                hooks[ev] = arr;
-            }
-            settings["hooks"] = hooks;
+            settings["hooks"] = BuildDesiredHooks(settings["hooks"] as JObject ?? new JObject());
             SaveSettings(settings);
             return true;
         }
@@ -83,6 +75,48 @@ internal abstract class AgentPlatform
             Framework.RuntimeLog.Warn("agent.watch", $"{DisplayName} Hook 安装失败：{ex.Message}");
             return false;
         }
+    }
+
+    /// <summary>
+    /// 已安装 Hook 的存量自愈：把磁盘事件清单对齐到当前 <see cref="HookEvents"/>，清掉旧版本订阅、
+    /// 如今已移除的事件（如 #891 去掉的 PreToolUse/PostToolUse）残留标记条目（#899）。
+    /// 升级不会自动重装，残留条目会一直推送冗余事件；故收到 hook 推送时一次性对齐。
+    /// 无变化不写盘；未安装不动（绝不自动安装）。返回是否发生了写盘。
+    /// </summary>
+    public bool SyncHookEvents()
+    {
+        if (!HookSupported || !IsInstalled) return false;
+        try
+        {
+            var settings = LoadSettings();
+            if (settings == null || !HasMarkerHook(settings)) return false;
+            var existing = settings["hooks"] as JObject ?? new JObject();
+            var desired = BuildDesiredHooks(existing);
+            if (JToken.DeepEquals(desired, existing)) return false;
+            settings["hooks"] = desired;
+            SaveSettings(settings);
+            Framework.RuntimeLog.Debug($"[agent.watch] {DisplayName} Hook 事件清单已对齐当前订阅（清理存量残留）");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Framework.RuntimeLog.Warn("agent.watch", $"{DisplayName} Hook 对齐失败：{ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>去掉全部本工具标记条目后按当前订阅清单重建（安装与存量对齐共用）。</summary>
+    private JObject BuildDesiredHooks(JObject existing)
+    {
+        var hooks = StripMarker(existing);
+        string url = HookUrl();
+        foreach (var ev in HookEvents)
+        {
+            var arr = hooks[ev] as JArray ?? new JArray();
+            arr.Add(new JObject { ["hooks"] = new JArray { BuildHandler(url) } });
+            hooks[ev] = arr;
+        }
+        return hooks;
     }
 
     /// <summary>卸载 Hook（仅移除带本工具标记的条目，保留其余配置）。</summary>
@@ -109,7 +143,7 @@ internal abstract class AgentPlatform
 
     /// <summary>默认注册事件：活动类→运行中，收尾类→已完成（映射在 AgentWatchService.ApplyHookEvent）。</summary>
     private static readonly string[] DefaultHookEvents =
-        { "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionStart", "SessionEnd", "QueryEnd" };
+        { "UserPromptSubmit", "Stop", "SessionStart", "SessionEnd", "QueryEnd" };
 
     /// <summary>本平台注册的 hook 事件（数据驱动平台可按清单覆写）。</summary>
     protected virtual IReadOnlyList<string> HookEvents => DefaultHookEvents;
