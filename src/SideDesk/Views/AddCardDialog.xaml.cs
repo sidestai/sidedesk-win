@@ -68,6 +68,7 @@ public partial class AddCardDialog : Window
             FontSize = Services.ThemeTokens.FontSize(13),
             VerticalAlignment = VerticalAlignment.Center,
         }.Res(Control.ForegroundProperty, "BrushTextMain"));
+        btn.Content = content;   // 漏了这行按钮就是空壳：ContentPresenter 无内容可呈现（#897）
         btn.Click += (_, _) =>
         {
             entry.OnClick();
