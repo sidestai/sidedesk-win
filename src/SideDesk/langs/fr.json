@@ -579,6 +579,7 @@
   "data.noTemplatesAddBackgroundFirst": "Aucun modèle de données. Ajoutez d'abord des éléments de données d'arrière-plan dans Paramètres - Mon tableau de bord",
   "data.noTemplatesImportHint": "Aucun modèle de données. Ajoutez d'abord des éléments de données dans la carte « Tableau de bord de données » de la barre latérale, puis importez-les comme modèles dans les Paramètres.",
   "data.noTemplatesOrSources": "Aucun modèle ni source de données disponible.\nAjoutez d'abord des éléments de données d'arrière-plan ou créez des modèles dans Paramètres - Mon tableau de bord.",
+  "data.notYetUpdated": "Pas encore mis à jour",
   "data.orUseVariableName": "Ou utilisez un nom de variable (un élément de données en cours d'exécution)",
   "data.orVariableMissing": "ou si la variable est absente",
   "data.refreshNow": "Actualiser maintenant",

@@ -579,6 +579,7 @@
   "data.noTemplatesAddBackgroundFirst": "Sin plantillas de datos. Añada primero elementos de datos en segundo plano en Configuración - Mi panel",
   "data.noTemplatesImportHint": "Sin plantillas de datos. Añada primero elementos de datos en la tarjeta \"Panel de datos\" de la barra lateral y luego impórtelos como plantillas en Configuración.",
   "data.noTemplatesOrSources": "No hay plantillas ni fuentes de datos disponibles.\nPrimero añada elementos de datos en segundo plano o cree plantillas en Configuración - Mi panel.",
+  "data.notYetUpdated": "Aún no actualizado",
   "data.orUseVariableName": "O use un nombre de variable (un elemento de datos en ejecución)",
   "data.orVariableMissing": "o si la variable no existe",
   "data.refreshNow": "Actualizar ahora",

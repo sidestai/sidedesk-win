@@ -579,6 +579,7 @@
   "data.noTemplatesAddBackgroundFirst": "Keine Datenvorlagen. Bitte zuerst in Einstellungen - Mein Dashboard Hintergrund-Datenelemente hinzufügen",
   "data.noTemplatesImportHint": "Keine Datenvorlagen. Fügen Sie zuerst Datenelemente in der Karte \"Daten-Dashboard\" der Seitenleiste hinzu und importieren Sie sie dann in den Einstellungen als Vorlagen.",
   "data.noTemplatesOrSources": "Keine Datenvorlagen oder Datenquellen verfügbar.\nBitte fügen Sie zuerst in Einstellungen - Mein Dashboard Hintergrund-Datenelemente hinzu oder erstellen Sie Vorlagen.",
+  "data.notYetUpdated": "Noch nicht aktualisiert",
   "data.orUseVariableName": "Oder einen Variablennamen verwenden (ein laufendes Datenelement)",
   "data.orVariableMissing": "oder wenn die Variable fehlt",
   "data.refreshNow": "Jetzt aktualisieren",

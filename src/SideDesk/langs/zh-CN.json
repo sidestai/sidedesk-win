@@ -579,6 +579,7 @@
   "data.noTemplatesAddBackgroundFirst": "暂无数据模板，请先在 设置-我的看板 添加后台数据项",
   "data.noTemplatesImportHint": "暂无数据模板，请先在侧边栏“数据看板”卡片中添加数据项，再回到设置将其导入为模板。",
   "data.noTemplatesOrSources": "当前没有可用的数据模板或数据源。\n请先在 设置-我的看板 添加后台数据项或创建数据模板。",
+  "data.notYetUpdated": "尚未更新",
   "data.orUseVariableName": "或使用变量名（运行中的数据项）",
   "data.orVariableMissing": "或当该变量不存在",
   "data.refreshNow": "立即刷新",
