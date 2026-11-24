@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Bitte wählen Sie mindestens eine Variable aus oder geben Sie ein Platzhaltermuster ein.",
   "data.checkVariablesToAggregate": "Wählen Sie die zu aggregierenden Variablen aus",
   "data.chooseFromMyDashboard": "📊 Aus meinem Dashboard wählen",
+  "data.clickToOpenPageAndFix": "Klicken, um die Seite zu öffnen und das Problem zu beheben",
   "data.dataPointIndex": "Datenpunkt {0}",
   "data.dataPoints": "Datenpunkte",
   "data.displayFormatSection": "Anzeigeformat der Dashboard-Inhalte",

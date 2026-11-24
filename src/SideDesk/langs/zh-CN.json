@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "请至少勾选一个变量或填写通配符。",
   "data.checkVariablesToAggregate": "勾选要聚合的变量",
   "data.chooseFromMyDashboard": "📊 从我的数据看板选择",
+  "data.clickToOpenPageAndFix": "点击打开页面并处理异常",
   "data.dataPointIndex": "数据点 {0}",
   "data.dataPoints": "数据点位",
   "data.displayFormatSection": "看板显示内容格式",

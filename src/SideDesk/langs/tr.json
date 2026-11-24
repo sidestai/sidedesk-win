@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Lütfen en az bir değişkeni işaretleyin veya bir joker desen girin.",
   "data.checkVariablesToAggregate": "Birleştirilecek değişkenleri işaretleyin",
   "data.chooseFromMyDashboard": "📊 Panomdan seç",
+  "data.clickToOpenPageAndFix": "Sayfayı açıp sorunu çözmek için tıklayın",
   "data.dataPointIndex": "Veri noktası {0}",
   "data.dataPoints": "Veri noktaları",
   "data.displayFormatSection": "Pano içerik görüntüleme biçimi",

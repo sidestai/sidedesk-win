@@ -1,5 +1,6 @@
 {
   "ko": {
+    "data.clickToOpenPageAndFix": "페이지를 열고 문제를 해결하려면 클릭하세요",
     "nativePanel.manageTasks": "작업 관리",
     "agentWatch.taskIntro": "추적할 프로젝트에 체크하세요. 체크된 프로젝트만 카드에 표시됩니다.",
     "agentWatch.selectAll": "모두 선택",
@@ -569,6 +570,7 @@
     "data.notYetUpdated": "아직 업데이트되지 않음"
   },
   "tr": {
+    "data.clickToOpenPageAndFix": "Sayfayı açıp sorunu çözmek için tıklayın",
     "nativePanel.manageTasks": "Görevleri yönet",
     "agentWatch.taskIntro": "İzlenecek projeleri işaretleyin; yalnızca işaretlenen projeler kartta gösterilir.",
     "agentWatch.selectAll": "Tümünü seç",
@@ -1138,6 +1140,7 @@
     "data.notYetUpdated": "Henüz güncellenmedi"
   },
   "de": {
+    "data.clickToOpenPageAndFix": "Klicken, um die Seite zu öffnen und das Problem zu beheben",
     "nativePanel.manageTasks": "Aufgaben verwalten",
     "agentWatch.taskIntro": "Markieren Sie die zu verfolgenden Projekte; nur markierte Projekte werden auf der Karte angezeigt.",
     "agentWatch.selectAll": "Alle auswählen",
@@ -1707,6 +1710,7 @@
     "data.notYetUpdated": "Noch nicht aktualisiert"
   },
   "ru": {
+    "data.clickToOpenPageAndFix": "Нажмите, чтобы открыть страницу и устранить проблему",
     "nativePanel.manageTasks": "Управление задачами",
     "agentWatch.taskIntro": "Отметьте проекты для отслеживания; на карточке показываются только отмеченные проекты.",
     "agentWatch.selectAll": "Выбрать все",
@@ -2276,6 +2280,7 @@
     "data.notYetUpdated": "Ещё не обновлено"
   },
   "it": {
+    "data.clickToOpenPageAndFix": "Fai clic per aprire la pagina e risolvere il problema",
     "nativePanel.manageTasks": "Gestisci attività",
     "agentWatch.taskIntro": "Seleziona i progetti da monitorare; solo i progetti selezionati appaiono nella scheda.",
     "agentWatch.selectAll": "Seleziona tutto",
@@ -2845,6 +2850,7 @@
     "data.notYetUpdated": "Non ancora aggiornato"
   },
   "zh-TW": {
+    "data.clickToOpenPageAndFix": "點擊開啟頁面並處理異常",
     "nativePanel.manageTasks": "管理任務",
     "agentWatch.taskIntro": "勾選要追蹤的專案，僅勾選的專案會顯示在卡片上。",
     "agentWatch.selectAll": "全部勾選",
@@ -3425,6 +3431,7 @@
     "data.notYetUpdated": "尚未更新"
   },
   "ja": {
+    "data.clickToOpenPageAndFix": "クリックしてページを開き、問題を解決します",
     "nativePanel.manageTasks": "タスク管理",
     "agentWatch.taskIntro": "追跡するプロジェクトにチェックを入れてください。チェックしたプロジェクトのみカードに表示されます。",
     "agentWatch.selectAll": "すべて選択",
@@ -3994,6 +4001,7 @@
     "data.notYetUpdated": "未更新"
   },
   "pt-BR": {
+    "data.clickToOpenPageAndFix": "Clique para abrir a página e resolver o problema",
     "nativePanel.manageTasks": "Gerenciar tarefas",
     "agentWatch.taskIntro": "Marque os projetos a acompanhar; apenas os projetos marcados aparecem no cartão.",
     "agentWatch.selectAll": "Selecionar tudo",
@@ -4563,6 +4571,7 @@
     "data.notYetUpdated": "Ainda não atualizado"
   },
   "fr": {
+    "data.clickToOpenPageAndFix": "Cliquez pour ouvrir la page et résoudre le problème",
     "nativePanel.manageTasks": "Gérer les tâches",
     "agentWatch.taskIntro": "Cochez les projets à suivre ; seuls les projets cochés apparaissent sur la carte.",
     "agentWatch.selectAll": "Tout sélectionner",
@@ -5132,6 +5141,7 @@
     "data.notYetUpdated": "Pas encore mis à jour"
   },
   "es": {
+    "data.clickToOpenPageAndFix": "Haz clic para abrir la página y resolver el problema",
     "nativePanel.manageTasks": "Gestionar tareas",
     "agentWatch.taskIntro": "Marque los proyectos a seguir; solo los proyectos marcados se muestran en la tarjeta.",
     "agentWatch.selectAll": "Seleccionar todo",
@@ -5701,6 +5711,7 @@
     "data.notYetUpdated": "Aún no actualizado"
   },
   "pl": {
+    "data.clickToOpenPageAndFix": "Kliknij, aby otworzyć stronę i rozwiązać problem",
     "nativePanel.manageTasks": "Zarządzaj zadaniami",
     "agentWatch.taskIntro": "Zaznacz projekty do śledzenia; tylko zaznaczone projekty są wyświetlane na karcie.",
     "agentWatch.selectAll": "Zaznacz wszystko",

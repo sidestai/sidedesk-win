@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Zaznacz co najmniej jedną zmienną lub wpisz wzorzec wieloznaczny.",
   "data.checkVariablesToAggregate": "Zaznacz zmienne do agregacji",
   "data.chooseFromMyDashboard": "📊 Wybierz z mojego pulpitu",
+  "data.clickToOpenPageAndFix": "Kliknij, aby otworzyć stronę i rozwiązać problem",
   "data.dataPointIndex": "Punkt danych {0}",
   "data.dataPoints": "Punkty danych",
   "data.displayFormatSection": "Format zawartości pulpitu",

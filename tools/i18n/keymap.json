@@ -1407,6 +1407,7 @@
   "点击复制": "settings.clickToCopy",
   "点击复制 corpId（团队 ID）": "settings.apiKey.copyCorpIdHint",
   "点击开启": "window.clickToEnable",
+  "点击打开页面并处理异常": "data.clickToOpenPageAndFix",
   "点击按钮 1 分钟后再次提醒": "settings.notifyActionRemindLater",
   "点击按钮关闭本通知": "settings.notifyActionDismiss",
   "点击按钮即可模拟 WebSocket 推送对应通知，用于验证显示效果": "settings.notificationTestHint",

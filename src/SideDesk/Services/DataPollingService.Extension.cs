@@ -128,7 +128,7 @@ public partial class DataPollingService
             }
 
             // 4. Attach + Evaluate（后台 app 窗口可能被浏览器重新显示，取数前先再隐藏一次）
-            ReassertHiddenAppWindows(item.TargetUrl);
+            ReassertHiddenAppWindows(GetDashboardWindowKey(item), item.TargetUrl);
             var value = await EvaluateOnTargetAsync(conn.Client, targetId, item.SelectorType, item.Selector);
             if (value != "--") value = Models.DataDashboardItem.ApplyValueExtract(value, item.ExtractRegex, item.ExtractFormat);
             UpdateItemValue(item, value);
@@ -146,9 +146,10 @@ public partial class DataPollingService
     // ==================== 插件（extension）模式：经 WS(19191) 由浏览器扩展代取 ====================
 
     /// <summary>
-    /// 插件模式取数：向所有已连接扩展广播 fetch 请求，等待 fetchResult 应答（20 秒超时）。
+    /// 插件模式取数：广播 fetch 并汇总各扩展应答（20 秒超时）；任一扩展确认页面存在即停止等待，
+    /// 只有全部应答都表示未打开时才自动开窗，避免无关扩展抢先返回 tab_not_open 造成重复窗口。
     /// 扩展侧：页面已打开 → 直接刷新该页（回 error=reloading，值在加载完成后经主动推送到达）；
-    /// 页面未打开 → 回 error=tab_not_open，由本方法拉起目标浏览器独立隐藏新窗口（--new-window + profile）。
+    /// 页面未打开 → 回 error=tab_not_open，由本方法拉起目标浏览器独立隐藏 app 窗口（--app + profile）。
     /// 扩展未连接、失败或超时都保留当前值不清零——页面打开/刷新完成时扩展会按任务清单主动推送。
     /// </summary>
     private async Task PollViaExtensionAsync(DataDashboardItem item, Settings? appSettings, bool forceLaunch)
@@ -165,9 +166,11 @@ public partial class DataPollingService
             return;
         }
 
+        if (_disposed) return;
         var requestId = Guid.NewGuid().ToString("N");
-        var tcs = new TaskCompletionSource<(bool, string, string)>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _extensionFetchPending[requestId] = tcs;
+        var recipients = ws.ConnectedClientIds;
+        var request = new ExtensionFetchRequest(recipients);
+        _extensionFetchPending[requestId] = request;
         try
         {
             var msg = Newtonsoft.Json.JsonConvert.SerializeObject(new
@@ -179,17 +182,21 @@ public partial class DataPollingService
                 url = item.TargetUrl,
                 selector = item.Selector,
                 selectorType = string.IsNullOrEmpty(item.SelectorType) ? "css" : item.SelectorType,
+                groupKey = GetDashboardWindowKey(item),
+                urls = CollectGroupUrls(item, GetDashboardGroupKey(item)),
             });
-            await ws.BroadcastAsync(msg);
-            Framework.RuntimeLog.Debug($"[DataPolling] === extension fetch \"{item.Label}\" === requestId={requestId}, url={item.TargetUrl}");
+            await ws.BroadcastAsync(recipients, msg);
+            Framework.RuntimeLog.Debug($"[DataPolling] === extension fetch \"{item.Label}\" === requestId={requestId}, url={item.TargetUrl}, clients={request.ExpectedClientCount}");
 
-            var done = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(20)));
-            if (done != tcs.Task)
+            var done = await Task.WhenAny(request.Completion.Task, Task.Delay(TimeSpan.FromSeconds(20)));
+            if (done != request.Completion.Task)
             {
                 Framework.RuntimeLog.Debug($"[DataPolling] ✗ extension fetch timeout \"{item.Label}\" (requestId={requestId})");
+                UpdateItemError(item, "timeout");
                 return;
             }
-            var (ok, value, error) = await tcs.Task;
+
+            var (ok, value, error) = await request.Completion.Task;
             if (!ok)
             {
                 if (error == "reloading")
@@ -200,10 +207,12 @@ public partial class DataPollingService
                 else
                 {
                     Framework.RuntimeLog.Debug($"[DataPolling] ↷ extension fetch failed \"{item.Label}\": {error}");
-                    // 目标页未打开：拉起目标浏览器独立隐藏新窗口（--new-window + profile），
-                    // 加载完成后扩展按任务清单主动推送值
-                    if (error == "tab_not_open")
-                        TryAutoOpenForExtension(item, appSettings, forceLaunch);
+                    // 目标页未打开：拉起目标浏览器独立隐藏 app 窗口（--app + profile），
+                    // 加载完成后扩展按任务清单主动推送值；其余错误保留旧值并显示手动处理入口
+                    if (request.AllTabNotOpen)
+                        await TryAutoOpenForExtension(item, appSettings, forceLaunch);
+                    else
+                        UpdateItemError(item, string.IsNullOrEmpty(error) ? "fetch_failed" : error);
                 }
                 return;
             }
@@ -212,6 +221,7 @@ public partial class DataPollingService
         catch (Exception ex)
         {
             Framework.RuntimeLog.Debug($"[DataPolling] ✗ extension fetch error \"{item.Label}\": {ex.Message}");
+            UpdateItemError(item, "fetch_failed");
         }
         finally
         {
@@ -220,35 +230,37 @@ public partial class DataPollingService
     }
 
     /// <summary>
-    /// 插件模式目标页未打开时拉起浏览器：按「看板分组」开一个 --new-window 独立新窗口（带数据项配置的 profile user-data-dir，
-    /// 委托给已运行实例时扩展即在其中，页面加载完成后按任务清单推送值）；同组多个数据点一次开齐为该窗口的多 tab。
+    /// 插件模式目标页未打开时拉起浏览器：按「看板分组」开一个 --app 独立应用窗口（带数据项配置的 profile user-data-dir，
+    /// 委托给已运行实例时扩展即在其中，页面加载完成后按任务清单推送值）；首个页面由命令行打开，其余同组页面由扩展补到同一窗口。
     /// 新窗口经白名单快照 SW_HIDE 隐藏并记录句柄（点击数据项可恢复显示，程序退出/看板整组删除时统一关闭）。
     /// 尝试次数预算与 CDP 路径一致：每分组最多 MaxAutoOpenAttempts 次，手动「立即刷新」重置。
     /// </summary>
-    private void TryAutoOpenForExtension(DataDashboardItem item, Settings? appSettings, bool forceLaunch)
+    private async Task TryAutoOpenForExtension(DataDashboardItem item, Settings? appSettings, bool forceLaunch)
     {
-        if (appSettings == null || string.IsNullOrEmpty(item.TargetUrl)) return;
+        if (_disposed || appSettings == null || string.IsNullOrEmpty(item.TargetUrl)) return;
 
-        // 看板分组：同组多数据点共用一个窗口（多 URL = 多 tab）；无分组则按项独立开窗
-        var groupKey = GetDashboardGroupKey(item);
+        // 浏览器 + Profile + 看板分组共同确定复用边界，避免不同账号窗口互相顶替
+        var groupKey = GetDashboardWindowKey(item);
+        var dashboardGroupKey = GetDashboardGroupKey(item);
         var launchKey = $"extension|{groupKey}";
         var attempts = _autoLaunchDone.TryGetValue(launchKey, out var tried) ? tried : (byte)0;
         if (!forceLaunch && attempts >= MaxAutoOpenAttempts)
         {
             Framework.RuntimeLog.Debug($"[DataPolling] ↷ dashboard group {groupKey} auto-opened {MaxAutoOpenAttempts} times with no data (extension mode), no more auto-opens (right-click 'Refresh Data Now' to retry)");
+            UpdateItemError(item, "page_not_open");
             return;
         }
         _autoLaunchDone[launchKey] = forceLaunch ? (byte)1 : (byte)(attempts + 1);
 
-        // 之前拉起的隐藏窗口还活着 → 不重复开窗，只把可能被浏览器重新显示的窗口压回隐藏
-        ReassertHiddenAppWindows(item.TargetUrl);
-        lock (_appModeHiddenHwnds)
+        // 之前拉起的后台窗口若被浏览器重新显示，先压回隐藏；用户主动显示过的窗口不受影响
+        ReassertHiddenAppWindows(groupKey, item.TargetUrl);
+
+        // 已有同组自持进程窗口（隐藏或已显示）→ 直接复用；无效句柄会在查找时清理
+        if (DataDashboardWindowRegistry.FindReusable(groupKey) != null)
         {
-            if (_appModeHiddenHwnds.Values.Any(w => w.GroupKey == groupKey))
-            {
-                Framework.RuntimeLog.Debug($"[DataPolling] ↷ hidden window for dashboard group {groupKey} still alive, skip relaunch (extension mode)");
-                return;
-            }
+            Framework.RuntimeLog.Debug($"[DataPolling] ↷ owned window for dashboard group {groupKey} still alive, skip relaunch (extension mode)");
+            UpdateItemError(item, "page_not_open");
+            return;
         }
 
         if (!_launchingItems.TryAdd(launchKey, 0)) return; // 已有启动流程在执行
@@ -258,13 +270,22 @@ public partial class DataPollingService
             if (string.IsNullOrEmpty(exePath))
             {
                 Framework.RuntimeLog.Debug($"[DataPolling] ✗ extension auto-open skipped: browser exe not resolved for \"{item.Label}\"");
+                UpdateItemError(item, "browser_not_resolved");
                 return;
             }
             // 收集本看板分组当前全部数据点 URL（去重保序，触发项置首），一次开齐为同一窗口的多 tab
-            var groupUrls = CollectGroupUrls(item, groupKey);
-            if (LaunchAppModeProcess(exePath, userDataDir, item.TargetUrl!, hideWindow: true, useNewWindow: true,
-                    newWindowUrls: groupUrls, groupKey: groupKey) != null)
-                Framework.RuntimeLog.Debug($"[DataPolling] ✓ extension mode: dashboard group launched in hidden new window ({groupUrls.Count} tab(s)): {string.Join(", ", groupUrls)}");
+            var groupUrls = CollectGroupUrls(item, dashboardGroupKey);
+            var markedUrls = await PrepareExtensionWindowAsync(groupKey, groupUrls);
+            if (markedUrls == null)
+            {
+                UpdateItemError(item, "prepare_failed");
+                return;
+            }
+            if (LaunchAppModeProcess(exePath, userDataDir, item.TargetUrl!, hideWindow: true,
+                    newWindowUrls: markedUrls, groupKey: groupKey) != null)
+                Framework.RuntimeLog.Debug($"[DataPolling] ✓ extension mode: dashboard group launched in hidden app window ({groupUrls.Count} url(s)): {string.Join(", ", groupUrls)}");
+            else
+                UpdateItemError(item, "launch_failed");
         }
         finally
         {
@@ -275,6 +296,70 @@ public partial class DataPollingService
     /// <summary>数据项的看板分组键：有 DashboardGroupId 用之（同批多数据点共享）；否则按项独立（solo:Id）</summary>
     private static string GetDashboardGroupKey(DataDashboardItem item)
         => !string.IsNullOrEmpty(item.DashboardGroupId) ? item.DashboardGroupId! : ("solo:" + item.Id);
+
+    private static string GetDashboardWindowKey(DataDashboardItem item)
+        => $"{item.BrowserId}|{item.ProfileId}|{GetDashboardGroupKey(item)}";
+
+    private static async Task<List<string>?> PrepareExtensionWindowAsync(string groupKey, List<string> urls)
+    {
+        var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
+        if (!ws.IsRunning || ws.ClientCount == 0 || _disposed) return null;
+        var token = Guid.NewGuid().ToString("N");
+        await ws.BroadcastAsync(Newtonsoft.Json.JsonConvert.SerializeObject(new
+        {
+            type = "prepareDashboardWindow",
+            token,
+            groupKey,
+            urls,
+        }));
+        var marked = new List<string>();
+        foreach (var url in urls)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
+            var builder = new UriBuilder(uri);
+            var fragment = builder.Fragment.TrimStart('#');
+            builder.Fragment = string.IsNullOrEmpty(fragment)
+                ? $"sidedesk-window={token}"
+                : $"{fragment}&sidedesk-window={token}";
+            marked.Add(builder.Uri.ToString());
+        }
+        return marked;
+    }
+
+    private static async Task CloseExtensionWindowsAsync(IEnumerable<string>? groupKeys = null)
+    {
+        var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
+        if (!ws.IsRunning || ws.ClientCount == 0) return;
+        var recipients = ws.ConnectedClientIds;
+        if (recipients.Count == 0) return;
+        var requestId = Guid.NewGuid().ToString("N");
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = (completion, new HashSet<Guid>(recipients), new ConcurrentDictionary<Guid, byte>());
+        _dashboardClosePending[requestId] = pending;
+        try
+        {
+            await ws.BroadcastAsync(recipients, Newtonsoft.Json.JsonConvert.SerializeObject(new
+            {
+                type = "closeDashboardWindows",
+                requestId,
+                groupKeys = groupKeys?.ToArray() ?? Array.Empty<string>(),
+            }));
+            await Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromMilliseconds(750)));
+        }
+        finally
+        {
+            _dashboardClosePending.TryRemove(requestId, out _);
+        }
+    }
+
+    public static void HandleExtensionWindowsClosed(Guid clientId, string? requestId)
+    {
+        if (string.IsNullOrEmpty(requestId)
+            || !_dashboardClosePending.TryGetValue(requestId, out var pending)) return;
+        if (!pending.ExpectedClients.Contains(clientId)) return;
+        if (pending.Responded.TryAdd(clientId, 0) && pending.Responded.Count >= pending.ExpectedClients.Count)
+            pending.Completion.TrySetResult(true);
+    }
 
     /// <summary>收集同一看板分组下当前全部数据点的目标 URL（去重保序；触发项置首，跳过 API 型项）</summary>
     private List<string> CollectGroupUrls(DataDashboardItem item, string groupKey)
@@ -291,41 +376,28 @@ public partial class DataPollingService
         {
             if (!string.IsNullOrEmpty(other.ApiMethod)) continue; // API 型不经浏览器
             if (GetDashboardGroupKey(other) != groupKey) continue;
+            if (!string.Equals(other.BrowserId, item.BrowserId, StringComparison.Ordinal)
+                || !string.Equals(other.ProfileId, item.ProfileId, StringComparison.Ordinal)) continue;
             Add(other.TargetUrl);
         }
         return urls;
     }
 
-    /// <summary>关闭已无对应数据项的隐藏窗口（数据项/看板删除时清理）：
+    /// <summary>关闭已无对应数据项的自开窗口（数据项/看板删除时清理）：
     /// 看板分组窗口按「组是否仍有存活项」判断（组内部分删除时保留窗口，仅整组删除才关）；
     /// solo/CDP 窗口（GroupKey=url:..）按 URL 是否仍被引用判断。用户点击显示过的已移出记录，不受影响。</summary>
-    private void CloseOrphanedHiddenWindows()
+    private void CloseOrphanedAppModeWindows()
     {
-        var liveGroupKeys = new HashSet<string>(GetAllItems().Select(GetDashboardGroupKey), StringComparer.Ordinal);
+        var liveGroupKeys = new HashSet<string>(GetAllItems().Select(GetDashboardWindowKey), StringComparer.Ordinal);
         var liveUrls = new HashSet<string>(
             GetAllItems().Where(i => !string.IsNullOrEmpty(i.TargetUrl)).Select(i => i.TargetUrl!),
             StringComparer.OrdinalIgnoreCase);
 
-        List<IntPtr> targets;
-        lock (_appModeHiddenHwnds)
+        DataDashboardWindowRegistry.CloseOrphaned(liveGroupKeys, liveUrls, hwnd =>
         {
-            targets = _appModeHiddenHwnds
-                .Where(kv => !liveGroupKeys.Contains(kv.Value.GroupKey) && !kv.Value.Urls.Any(u => liveUrls.Contains(u)))
-                .Select(kv => kv.Key).ToList();
-            foreach (var hwnd in targets) _appModeHiddenHwnds.Remove(hwnd);
-        }
-        foreach (var hwnd in targets)
-        {
-            try
-            {
-                if (NativeMethods.IsWindow(hwnd))
-                {
-                    NativeMethods.SendMessage(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
-                    Framework.RuntimeLog.Debug($"[DataPolling] 🧹 hidden data window closed (item/dashboard removed): hwnd=0x{hwnd.ToInt64():X}");
-                }
-            }
-            catch { }
-        }
+            CloseOwnedWindow(hwnd);
+            Framework.RuntimeLog.Debug($"[DataPolling] 🧹 owned data window closed (item/dashboard removed): hwnd=0x{hwnd.ToInt64():X}");
+        });
     }
 
     /// <summary>应用扩展取回的值（提取规则与 CDP 路径一致），并同步全部重复实例</summary>
@@ -339,25 +411,32 @@ public partial class DataPollingService
 
     /// <summary>
     /// 处理扩展经 WS 回传的 fetchResult（App.BackendWs 调用）：
-    /// requestId 命中在途拉取请求则完成之（由 PollViaExtensionAsync 应用值）；
+    /// requestId 命中在途拉取请求则按客户端汇总应答（由 PollViaExtensionAsync 应用值）；
     /// 无 requestId 视为扩展主动推送（页面加载/刷新完成触发），按 varKey 定位数据项直接落值。
     /// </summary>
-    public void HandleExtensionFetchResult(string? requestId, string? varKey, bool success, string? value, string? error)
+    public void HandleExtensionFetchResult(Guid clientId, string? requestId, string? varKey, bool success, string? value, string? error)
     {
         if (!string.IsNullOrEmpty(requestId))
         {
-            if (_extensionFetchPending.TryRemove(requestId, out var tcs))
-                tcs.TrySetResult((success, value ?? "", error ?? ""));
+            if (_extensionFetchPending.TryGetValue(requestId, out var request))
+            {
+                request.Record(clientId, success, value ?? "", error ?? "");
+                if (request.Completion.Task.IsCompletedSuccessfully)
+                    _extensionFetchPending.TryRemove(requestId, out _);
+            }
             return; // 已消费/超时的拉取应答：不再按 varKey 重复落值
         }
-        if (!success || string.IsNullOrEmpty(varKey)) return;
+        if (string.IsNullOrEmpty(varKey)) return;
         var item = FindItemByVarKey(varKey);
         if (item == null)
         {
             Framework.RuntimeLog.Debug($"[DataPolling] extension push ignored: no item for varKey={varKey}");
             return;
         }
-        ApplyExtensionValue(item, value ?? "");
+        if (success)
+            ApplyExtensionValue(item, value ?? "");
+        else
+            UpdateItemError(item, string.IsNullOrEmpty(error) ? "fetch_failed" : error);
     }
 
     /// <summary>
@@ -381,9 +460,11 @@ public partial class DataPollingService
                     selector = i.Selector ?? "",
                     selectorType = string.IsNullOrEmpty(i.SelectorType) ? "css" : i.SelectorType,
                     refreshIntervalSeconds = i.RefreshIntervalSeconds,
+                    groupKey = GetDashboardWindowKey(i),
                 })
                 .ToList();
-            _ = ws.BroadcastAsync(Newtonsoft.Json.JsonConvert.SerializeObject(new { type = "syncTasks", tasks }));
+            var liveGroupKeys = GetAllItems().Select(GetDashboardWindowKey).Distinct(StringComparer.Ordinal).ToArray();
+            _ = ws.BroadcastAsync(Newtonsoft.Json.JsonConvert.SerializeObject(new { type = "syncTasks", tasks, liveGroupKeys }));
             Framework.RuntimeLog.Debug($"[DataPolling] syncTasks pushed to extensions: {tasks.Count} task(s)");
         }
         catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] syncTasks push failed: {ex.Message}"); }

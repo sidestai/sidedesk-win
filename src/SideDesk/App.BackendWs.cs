@@ -24,11 +24,18 @@ public partial class App : Application
         private void OnWebSocketMessageReceived(Guid clientId, string message)
         {
             Framework.RuntimeLog.Debug($"[App] ★★★ WS message received [{clientId}]: {message}");
+            Newtonsoft.Json.Linq.JObject obj;
+            try { obj = Newtonsoft.Json.Linq.JObject.Parse(message); }
+            catch (Exception ex) { Framework.RuntimeLog.Debug($"[App] WS message parse error: {ex.Message}"); return; }
+            if ((string?)obj["type"] == "dashboardWindowsClosed")
+            {
+                DataPollingService.HandleExtensionWindowsClosed(clientId, (string?)obj["requestId"]);
+                return;
+            }
             Dispatcher.Invoke(() =>
             {
                 try
                 {
-                    var obj = Newtonsoft.Json.Linq.JObject.Parse(message);
                     var msgType = (string?)obj["type"];
 
                     if (msgType == "fetchResult")
@@ -51,7 +58,7 @@ public partial class App : Application
                         else
                         {
                             // 数据轮询服务：在途拉取应答（requestId 命中）或扩展主动推送（无 requestId，按 varKey 落值）
-                            Composition.AppContainer.Resolve<DataPollingService>().HandleExtensionFetchResult(requestId, varKey, success, value, error);
+                            Composition.AppContainer.Resolve<DataPollingService>().HandleExtensionFetchResult(clientId, requestId, varKey, success, value, error);
                         }
 
                         return; // fetchResult 不弹窗，由回调更新UI

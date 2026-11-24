@@ -106,5 +106,6 @@
   "已完成": {
     "key": "agentWatch.status.completed",
     "en": "Completed"
-  }
+  },
+  "点击打开页面并处理异常": { "key": "data.clickToOpenPageAndFix", "en": "Click to open the page and resolve the issue" }
 }
