@@ -39,6 +39,13 @@ public class DashboardTooltipOpsTests
         m!.Invoke(svc, new object[] { item, value });
     }
 
+    private static void InvokeError(DataPollingService svc, DataDashboardItem item, string error)
+    {
+        var m = typeof(DataPollingService).GetMethod("UpdateItemError", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.NotNull(m);
+        m!.Invoke(svc, new object[] { item, error });
+    }
+
     [Fact]
     public void BuildText_未更新显示尚未更新文案()
     {
@@ -52,6 +59,24 @@ public class DashboardTooltipOpsTests
         // 期望串独立构造（不复制实现的 ToString 格式），钉住「年-月-日 时:分:秒」契约
         var expect = $"{ts.Year:D4}-{ts.Month:D2}-{ts.Day:D2} {ts.Hour:D2}:{ts.Minute:D2}:{ts.Second:D2}";
         Assert.Equal(Framework.Lang.TF("data.lastUpdatedAt", expect), DashboardTooltipOps.BuildText(ts));
+    }
+
+    [Fact]
+    public void BuildItemText_错误时显示错误码与手动处理提示()
+    {
+        var item = new DataDashboardItem { LastError = "timeout" };
+        var text = DashboardTooltipOps.BuildItemText(item);
+        Assert.Contains(Framework.Lang.T("common.failedToFetch"), text);
+        Assert.Contains("timeout", text);
+        Assert.Contains(Framework.Lang.T("data.clickToOpenPageAndFix"), text);
+    }
+
+    [Fact]
+    public void LastError_不进入持久化或云同步数据()
+    {
+        var item = new DataDashboardItem { LastError = "timeout" };
+        var json = Newtonsoft.Json.JsonConvert.SerializeObject(item);
+        Assert.DoesNotContain("LastError", json, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -89,6 +114,27 @@ public class DashboardTooltipOpsTests
         Assert.NotNull(dup.LastUpdated);
         Assert.Contains(item.Id, events);
         Assert.Contains(dup.Id, events);
+    }
+
+    [Fact]
+    public void UpdateItemError_重复实例同步错误且成功后清除()
+    {
+        using var svc = NewService();
+        var item = new DataDashboardItem { VarKey = "t.error.dup", Value = "7" };
+        var dup = new DataDashboardItem { VarKey = "t.error.dup", Value = "7" };
+        var groups = (Dictionary<string, List<DataDashboardItem>>)typeof(DataPollingService)
+            .GetField("_itemGroups", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(svc)!;
+        groups[DataPollingService.GetItemIdentity(item)] = new List<DataDashboardItem> { item, dup };
+
+        InvokeError(svc, item, "timeout");
+        Assert.Equal("timeout", item.LastError);
+        Assert.Equal("timeout", dup.LastError);
+        Assert.Equal("7", dup.Value);
+
+        InvokeUpdate(svc, item, "8");
+        Assert.Null(item.LastError);
+        Assert.Null(dup.LastError);
+        Assert.Equal("8", dup.Value);
     }
 
     [Fact]

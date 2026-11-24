@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Veuillez cocher au moins une variable ou saisir un motif générique.",
   "data.checkVariablesToAggregate": "Cochez les variables à agréger",
   "data.chooseFromMyDashboard": "📊 Choisir depuis mon tableau de bord",
+  "data.clickToOpenPageAndFix": "Cliquez pour ouvrir la page et résoudre le problème",
   "data.dataPointIndex": "Point de données {0}",
   "data.dataPoints": "Points de données",
   "data.displayFormatSection": "Format d'affichage du contenu du tableau de bord",

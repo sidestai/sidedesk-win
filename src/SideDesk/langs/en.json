@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Please check at least one variable or enter a wildcard pattern.",
   "data.checkVariablesToAggregate": "Check the variables to aggregate",
   "data.chooseFromMyDashboard": "📊 Choose from my dashboard",
+  "data.clickToOpenPageAndFix": "Click to open the page and resolve the issue",
   "data.dataPointIndex": "Data Point {0}",
   "data.dataPoints": "Data Points",
   "data.displayFormatSection": "Dashboard Display Content Format",

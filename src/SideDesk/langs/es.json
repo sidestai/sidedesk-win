@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Marca al menos una variable o introduce un patrón comodín.",
   "data.checkVariablesToAggregate": "Marca las variables que quieres agregar",
   "data.chooseFromMyDashboard": "📊 Elegir desde mi panel de datos",
+  "data.clickToOpenPageAndFix": "Haz clic para abrir la página y resolver el problema",
   "data.dataPointIndex": "Punto de datos {0}",
   "data.dataPoints": "Puntos de datos",
   "data.displayFormatSection": "Formato de contenido del panel",

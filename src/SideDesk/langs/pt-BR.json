@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Marque pelo menos uma variável ou insira um padrão curinga.",
   "data.checkVariablesToAggregate": "Marque as variáveis a agregar",
   "data.chooseFromMyDashboard": "📊 Escolher do meu painel",
+  "data.clickToOpenPageAndFix": "Clique para abrir a página e resolver o problema",
   "data.dataPointIndex": "Ponto de dados {0}",
   "data.dataPoints": "Pontos de dados",
   "data.displayFormatSection": "Formato do conteúdo do painel",

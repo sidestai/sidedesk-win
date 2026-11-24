@@ -1341,6 +1341,7 @@
   "点击后按下新的组合键即可修改": "Click here, then press a new key combination to change it",
   "点击复制 corpId（团队 ID）": "Click to copy corpId (team ID)",
   "点击开启": "Click to enable",
+  "点击打开页面并处理异常": "Click to open the page and resolve the issue",
   "点击按钮 1 分钟后再次提醒": "Click the button to remind again in 1 minute",
   "点击按钮关闭本通知": "Click the button to dismiss this notification",
   "点击按钮即可模拟 WebSocket 推送对应通知，用于验证显示效果": "Click a button to simulate a WebSocket-pushed notification and verify how it displays",

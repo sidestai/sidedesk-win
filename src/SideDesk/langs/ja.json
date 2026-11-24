@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "少なくとも 1 つの変数にチェックを入れるか、ワイルドカードを入力してください。",
   "data.checkVariablesToAggregate": "集計する変数にチェックを入れてください",
   "data.chooseFromMyDashboard": "📊 マイダッシュボードから選択",
+  "data.clickToOpenPageAndFix": "クリックしてページを開き、問題を解決します",
   "data.dataPointIndex": "データポイント {0}",
   "data.dataPoints": "データポイント",
   "data.displayFormatSection": "ダッシュボード表示内容の形式",

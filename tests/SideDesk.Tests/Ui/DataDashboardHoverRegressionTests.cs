@@ -168,6 +168,41 @@ public class DataDashboardHoverRegressionTests
         });
     }
 
+    [Fact]
+    public void 错误状态变化_惊叹号原地更新且cell不重建()
+    {
+        Sta(() =>
+        {
+            var item = new DataDashboardItem { VarKey = "a", Value = "42" };
+            var items = new List<DataDashboardItem> { item };
+            using var src = new DataDashboardSource(items, 1);
+            var node = Node("Repeat", children: new List<UiNode>
+            {
+                Node("Box", children: new List<UiNode>
+                {
+                    Node("Text", props: new() { ["text"] = "{item.value}" }),
+                    Node("Text", props: new() { ["text"] = "{item.errorMark}" }),
+                }),
+            }) with { RepeatSource = "d.items", RepeatAs = "item" };
+
+            var panel = Assert.IsType<StackPanel>(UiRenderer.Build(Doc(node), Reg, src, null).Element);
+            var cell = Assert.IsType<Border>(panel.Children[0]);
+            var content = Assert.IsType<StackPanel>(cell.Child);
+            var mark = Assert.IsType<TextBlock>(content.Children[1]);
+            Assert.Equal("", mark.Text);
+
+            item.LastError = "content_script_unavailable";
+            src.Refresh();
+            Assert.Same(cell, panel.Children[0]);
+            Assert.Equal("!", mark.Text);
+
+            item.LastError = null;
+            src.Refresh();
+            Assert.Same(cell, panel.Children[0]);
+            Assert.Equal("", mark.Text);
+        });
+    }
+
     // ---------- 根因二：tip / placeholder 缺省或空串 → ToolTip 为 null ----------
 
     [Fact]

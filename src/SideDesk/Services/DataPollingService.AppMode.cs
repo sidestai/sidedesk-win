@@ -27,36 +27,18 @@ public partial class DataPollingService
     {
         try
         {
-            // 启动前快照已有 page target：新窗口 URL 被重定向改写（登录/语言跳转）时，
-            // 也能按“新增 target”识别出我们打开的窗口
+            // 已有页面只用于复用取数，不能作为自有资源登记
             var beforeResult = await client.SendCommandAsync(Target.GetTargets());
             var beforePages = beforeResult.TargetInfos.Where(t => t.Type == "page").ToList();
-            var beforeIds = beforePages.Select(t => t.TargetId).ToList();
 
             // 已存在属于该 URL 的页面（上次打开的窗口还在、或页面停在登录重定向页）→ 直接复用，
             // 不再启动新窗口（避免每次超时都多弹一个窗口）
             var matches = beforePages.Where(t => PageBelongsToUrl(t.Url, url)).ToList();
             if (matches.Count > 0)
             {
-                // 历史失败遗留的重复窗口（修复前每次超时多弹一个）：保留一个，其余经 CDP 关掉
-                foreach (var extra in matches.Skip(1))
-                {
-                    try
-                    {
-                        await client.SendCommandAsync(Target.CloseTarget(extra.TargetId));
-                        Framework.RuntimeLog.Debug($"[DataPolling] 🧹 closing duplicate app-mode window: {extra.TargetId} ({extra.Url})");
-                    }
-                    catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] failed to close duplicate window: {ex.Message}"); }
-                }
+                // 已有页面可能属于用户：只复用取数，不最小化、不登记、不关闭任何匹配页面
                 var existing = matches[0];
-                lock (_openedAppTargetsLock) { _openedAppTargets.Add((client, existing.TargetId, url)); }
                 Framework.RuntimeLog.Debug($"[DataPolling] ✓ reusing existing app-mode page: {url} -> {existing.TargetId} (actual URL: {existing.Url})");
-                // 仅当页面位于单标签窗口（我们打开的 app 窗口）才最小化；
-                // 多标签窗口说明可能是用户自己在主浏览器开的页，不能把用户整个浏览器最小化
-                if (await IsSingleTabWindowAsync(client, existing.TargetId))
-                    await MinimizeTargetWindowAsync(client, existing.TargetId);
-                else
-                    Framework.RuntimeLog.Debug("[DataPolling] reused page is in a multi-tab window (not an app window), skipping hide to avoid affecting the user's browser");
                 return existing.TargetId;
             }
 
@@ -64,7 +46,6 @@ public partial class DataPollingService
             if (proc == null) return null;
 
             // app 窗口会在已运行的浏览器进程中打开，等待其页面出现在 CDP target 列表
-            var host = GetUrlHost(url);
             List<string>? lastUrls = null;
             for (int i = 0; i < 10; i++)
             {
@@ -73,18 +54,24 @@ public partial class DataPollingService
                 var pages = result.TargetInfos.Where(t => t.Type == "page" && !string.IsNullOrEmpty(t.Url)).ToList();
                 lastUrls = pages.Select(p => p.Url ?? "").ToList();
 
-                // 1) URL 归属匹配（含页面被重定向到登录页、回调参数指向目标 URL 的情形）
-                var found = pages.FirstOrDefault(t => PageBelongsToUrl(t.Url, url));
-                // 2) 归属匹配不上 → 按新增 target 识别，限同域名避免误抓用户另开的页面
-                if (found == null && host != null)
-                    found = pages.FirstOrDefault(t => !beforeIds.Any(id => id == t.TargetId) && GetUrlHost(t.Url ?? "") == host);
+                // 只认启动后新增且 URL 归属匹配的 target，不按同域名兜底误抓用户页面
+                var found = pages.FirstOrDefault(t => !beforePages.Any(p => p.TargetId == t.TargetId)
+                    && PageBelongsToUrl(t.Url, url));
                 if (found != null)
                 {
-                    // 记录本次打开的页面，关闭软件时经 CDP 关闭该窗口；点击数据项时也用它直接显示已打开的窗口
-                    lock (_openedAppTargetsLock) { _openedAppTargets.Add((client, found.TargetId, url)); }
+                    bool accepted;
+                    lock (_lifecycleLock)
+                    {
+                        accepted = !_disposed;
+                        if (accepted) lock (_openedAppTargetsLock) { _openedAppTargets.Add((client, found.TargetId, url)); }
+                    }
+                    if (!accepted)
+                    {
+                        try { await client.SendCommandAsync(Target.CloseTarget(found.TargetId)); } catch { }
+                        return null;
+                    }
                     Framework.RuntimeLog.Debug($"[DataPolling] ✓ app-mode page ready: {url} -> {found.TargetId} (actual URL: {found.Url})");
-                    // 稍候委托完成（启动进程退出）再判断是否需要 CDP 兜底：
-                    // 进程自持 → HideAppWindowWhenReadyAsync 已用 SW_HIDE 处理；已委托 → 监视器已 SW_HIDE，最小化仅作兜底
+                    // 稍候委托完成（启动进程退出）再判断是否需要 CDP 最小化兜底
                     for (int w = 0; w < 8; w++)
                     {
                         bool exitedNow;
@@ -112,33 +99,16 @@ public partial class DataPollingService
         }
     }
 
-    /// <summary>取 URL 的域名（无法解析时返回 null）</summary>
-    private static string? GetUrlHost(string url)
-        => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : null;
-
-    /// <summary>启动 app 模式浏览器进程（干净独立窗口，无地址栏/标签栏）。启动成功返回进程，失败返回 null。
-    /// hideWindow=true 时（数据卡片后台抓取）在窗口出现后用 ShowWindow(SW_HIDE) 隐藏，不占用屏幕。
-    /// hideFromTaskbar=true 时（点击数据项打开）在窗口出现后设为工具窗口样式，不在任务栏显示。
-    /// useNewWindow + newWindowUrls：一个 --new-window 窗口内开多个 URL 作为多 tab（同看板分组多数据点共用一窗）。</summary>
-    private static Process? LaunchAppModeProcess(string exePath, string userDataDir, string url, bool hideWindow = false, bool hideFromTaskbar = false, bool useNewWindow = false, IReadOnlyList<string>? newWindowUrls = null, string? groupKey = null)
+    /// <summary>启动 app 模式浏览器进程（无地址栏/标签栏的独立应用窗口）。启动成功返回进程，失败返回 null。
+    /// hideWindow=true 时在窗口出现后隐藏；newWindowUrls 用于登记同组全部 URL，其余页面由扩展补到同一窗口。</summary>
+    private static Process? LaunchAppModeProcess(string exePath, string userDataDir, string url, bool hideWindow = false, bool hideFromTaskbar = false, IReadOnlyList<string>? newWindowUrls = null, string? groupKey = null)
     {
         try
         {
-            // 窗口内实际承载的 URL 列表：--new-window 多 URL 时用传入组，否则单个 url
-            var winUrls = (useNewWindow && newWindowUrls != null && newWindowUrls.Count > 0)
+            var winUrls = newWindowUrls != null && newWindowUrls.Count > 0
                 ? newWindowUrls.ToList()
                 : new List<string> { url };
-            // --new-window：普通独立新窗口（插件模式用：页面在用户浏览器实例内加载，扩展内容脚本可注入并推送值；多 URL = 多 tab）；
-            // --app：无地址栏的干净应用窗口（CDP 模式用）
-            var args = useNewWindow
-                ? "--new-window " + string.Join(" ", winUrls.Select(u => $"\"{u}\""))
-                : $"--app=\"{url}\"";
-            // 后台抓取窗口：创建即落在屏幕外（-32000,-32000），消除“先可见再 SW_HIDE”的肉眼闪烁；
-            // 新建进程与委托给已运行浏览器的新窗口都会消费本次命令行；浏览器不认该开关时由监视器兜底
-            if (hideWindow)
-                args += " --window-position=-32000,-32000";
-            if (!string.IsNullOrEmpty(userDataDir))
-                args += $" --user-data-dir=\"{userDataDir}\"";
+            var args = BuildAppModeArguments(winUrls[0], hideWindow, userDataDir);
 
             var psi = new ProcessStartInfo
             {
@@ -149,29 +119,26 @@ public partial class DataPollingService
                 // STARTF_USESHOWWINDOW + SW_HIDE：浏览器若尊重启动显示状态则首帧即隐藏（与 off-screen 双保险）
                 WindowStyle = hideWindow ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal
             };
-            // 启动前快照该浏览器的已有窗口（每次启动各自持有，避免并发启动互相污染白名单）；
-            // 启动后新出现的同浏览器窗口即为我们打开的 app 窗口（隐藏或去任务栏都靠它识别）
-            List<IntPtr>? whitelist = null;
             var browserName = Path.GetFileNameWithoutExtension(exePath);
-            if (hideWindow || hideFromTaskbar)
-                whitelist = EnumerateBrowserWindows(browserName);
-
-            var proc = Process.Start(psi);
+            var tracker = new DataDashboardAppWindowTracker(
+                () => _disposed, HideWindowFromTaskbar, CloseOwnedWindow);
+            var whitelist = hideWindow ? tracker.EnumerateBrowserWindows(browserName) : null;
+            Process? proc;
+            lock (_lifecycleLock)
+            {
+                if (_disposed) return null;
+                proc = Process.Start(psi);
+                if (proc != null)
+                {
+                    _launchedBrowserProcesses.Add(proc);
+                    lock (_appModeWindowsLock) { _appModeWindows.Add((proc, url, groupKey ?? "")); }
+                }
+            }
             if (proc != null)
             {
-                _launchedProcesses.Add(proc);
-                lock (_appModeWindowsLock) { _appModeWindows.Add((proc, url)); }
-                if (hideWindow)
-                {
-                    // 双保险：进程自持 → 拿到窗口句柄直接隐藏；委托给已运行浏览器（进程退出）→ 枚举监视器兜底
-                    _ = Task.Run(() => HideAppWindowWhenReadyAsync(proc));
-                    _ = Task.Run(() => HideNewBrowserWindowsWatcherAsync(browserName, winUrls, groupKey ?? "", whitelist!));
-                }
-                else if (hideFromTaskbar)
-                {
-                    // 点击打开的窗口保持可见，但移除任务栏按钮（进程自持/委托两种情况都由枚举监视器覆盖）
-                    _ = Task.Run(() => ExcludeNewAppWindowFromTaskbarAsync(browserName, whitelist!));
-                }
+                _ = Task.Run(() => tracker.TrackProcessWindowAsync(proc, winUrls, groupKey ?? "", hideWindow));
+                if (whitelist != null)
+                    _ = Task.Run(() => tracker.TrackNewWindowAsync(browserName, winUrls, groupKey ?? "", whitelist));
             }
             Framework.RuntimeLog.Debug($"[DataPolling] launching in app mode: {exePath} {args}");
             return proc;
@@ -183,99 +150,16 @@ public partial class DataPollingService
         }
     }
 
-    /// <summary>轮询等待 app 窗口句柄出现，然后用 ShowWindow(SW_HIDE) 隐藏（数据卡片后台窗口，不占用屏幕）。
-    /// 窗口委托给已运行浏览器（启动进程自身退出）时拿不到本进程句柄，则放弃隐藏。</summary>
-    private static async Task HideAppWindowWhenReadyAsync(Process proc)
+    internal static string BuildAppModeArguments(string url, bool hideWindow, string userDataDir)
     {
-        try
+        var args = $"--app=\"{url}\" --no-restore-session";
+        if (hideWindow)
         {
-            for (int i = 0; i < 60; i++) // 最长约 9 秒
-            {
-                bool exited;
-                try { exited = proc.HasExited; } catch { exited = true; }
-                if (exited) return; // 已委托给运行中的浏览器，窗口不归本进程管
-                var hwnd = proc.MainWindowHandle;
-                if (hwnd != IntPtr.Zero)
-                {
-                    NativeMethods.ShowWindow(hwnd, NativeMethods.SW_HIDE);
-                    Framework.RuntimeLog.Debug("[DataPolling] 🙈 app-mode window hidden (background window of data module; click the data item to show again)");
-                    return;
-                }
-                await Task.Delay(i < 20 ? 50 : 200); // 前 1 秒高频，压缩隐藏前的可见残留
-            }
+            args += " --start-minimized --window-position=-32000,-32000";
         }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Debug($"[DataPolling] failed to hide app window: {ex.Message}");
-        }
-    }
-
-    /// <summary>判断窗口是否指定浏览器的顶层窗口：可见 + Chrome_WidgetWin_1 类 + 归属浏览器进程</summary>
-    private static bool IsBrowserTopWindow(IntPtr hwnd, string browserName)
-    {
-        if (!NativeMethods.IsWindowVisible(hwnd)) return false;
-        var cls = new StringBuilder(64);
-        NativeMethods.GetClassName(hwnd, cls, cls.Capacity);
-        if (cls.ToString() != "Chrome_WidgetWin_1") return false;
-        try
-        {
-            NativeMethods.GetWindowThreadProcessId(hwnd, out var pid);
-            if (pid == 0) return false;
-            using var p = Process.GetProcessById((int)pid);
-            return string.Equals(p.ProcessName, browserName, StringComparison.OrdinalIgnoreCase);
-        }
-        catch { return false; }
-    }
-
-    /// <summary>枚举指定浏览器当前可见的顶层窗口句柄（供启动前白名单）</summary>
-    private static List<IntPtr> EnumerateBrowserWindows(string browserName)
-    {
-        var list = new List<IntPtr>();
-        NativeMethods.EnumWindows((hwnd, _) =>
-        {
-            try { if (IsBrowserTopWindow(hwnd, browserName)) list.Add(hwnd); } catch { }
-            return true;
-        }, IntPtr.Zero);
-        return list;
-    }
-
-    /// <summary>app 模式启动后的新窗口监视器：短时间内反复枚举，把白名单之外新出现的浏览器窗口
-    /// 用 ShowWindow(SW_HIDE) 隐藏。不依赖启动进程句柄——窗口委托给已运行浏览器（进程已退出）也能藏住。
-    /// 白名单为本次启动的启动前快照，不受其他并发启动影响。</summary>
-    private static async Task HideNewBrowserWindowsWatcherAsync(string browserName, List<string> urls, string groupKey, List<IntPtr> whitelist)
-    {
-        try
-        {
-            for (int i = 0; i < 120; i++) // 最长约 18 秒，覆盖页面加载/委托延迟
-            {
-                NativeMethods.EnumWindows((hwnd, _) =>
-                {
-                    try
-                    {
-                        lock (_appModeHiddenHwnds) { if (_appModeHiddenHwnds.ContainsKey(hwnd)) return true; }
-                        if (whitelist.Contains(hwnd)) return true;
-                        if (!IsBrowserTopWindow(hwnd, browserName)) return true;
-                        NativeMethods.ShowWindow(hwnd, NativeMethods.SW_HIDE);
-                        lock (_appModeHiddenHwnds)
-                        {
-                            _appModeHiddenHwnds[hwnd] = new HiddenWindow
-                            {
-                                GroupKey = string.IsNullOrEmpty(groupKey) ? ("url:" + (urls.FirstOrDefault() ?? "")) : groupKey,
-                                Urls = new List<string>(urls)
-                            };
-                        }
-                        Framework.RuntimeLog.Debug($"[DataPolling] 🙈 newly opened app-mode window hidden (hwnd=0x{hwnd.ToInt64():X}, {urls.Count} tab(s)); click the data item to show again");
-                    }
-                    catch { }
-                    return true;
-                }, IntPtr.Zero);
-                await Task.Delay(i < 40 ? 50 : 200); // 前 2 秒高频：浏览器不认 off-screen 开关时尽快藏住，压缩闪烁
-            }
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Debug($"[DataPolling] app window watcher error: {ex.Message}");
-        }
+        if (!string.IsNullOrEmpty(userDataDir))
+            args += $" --user-data-dir=\"{userDataDir}\"";
+        return args;
     }
 
     /// <summary>移除窗口的任务栏按钮：加 WS_EX_TOOLWINDOW 并去掉 WS_EX_APPWINDOW。
@@ -287,99 +171,34 @@ public partial class DataPollingService
         NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE, ex);
     }
 
-    /// <summary>app 模式启动后的新窗口监视器（点击数据项打开场景）：把白名单之外新出现的浏览器窗口
-    /// 设为工具窗口样式（不进任务栏）。不依赖启动进程句柄——窗口委托给已运行浏览器也能覆盖。
-    /// 命中后继续重套样式约 2 秒，对抗浏览器初始化阶段可能重置扩展样式</summary>
-    private static async Task ExcludeNewAppWindowFromTaskbarAsync(string browserName, List<IntPtr> whitelist)
+    /// <summary>重新隐藏仍标记为后台窗口的自开窗口；用户点击显示过的窗口不再自动隐藏。</summary>
+    private static void ReassertHiddenAppWindows(string groupKey, string url)
     {
-        try
+        foreach (var hwnd in DataDashboardWindowRegistry.GetMatchingGroup(groupKey, u => UrlMatches(u, url), hiddenOnly: true))
         {
-            int styledPasses = 0;
-            for (int i = 0; i < 50; i++) // 最长约 10 秒，覆盖页面加载/委托延迟
-            {
-                bool styledAny = false;
-                NativeMethods.EnumWindows((hwnd, _) =>
-                {
-                    try
-                    {
-                        if (whitelist.Contains(hwnd)) return true;
-                        if (!IsBrowserTopWindow(hwnd, browserName)) return true;
-                        HideWindowFromTaskbar(hwnd);
-                        styledAny = true;
-                    }
-                    catch { }
-                    return true;
-                }, IntPtr.Zero);
-
-                if (styledAny)
-                {
-                    if (++styledPasses == 1)
-                        Framework.RuntimeLog.Debug("[DataPolling] 🙈 removed clicked app-mode window from taskbar (show/hide still managed by clicking the data item)");
-                    if (styledPasses >= 10) break; // 连续重套约 2 秒后停止
-                }
-                await Task.Delay(200);
-            }
-        }
-        catch (Exception ex)
-        {
-            Framework.RuntimeLog.Debug($"[DataPolling] app window taskbar-removal watcher error: {ex.Message}");
+            if (NativeMethods.IsWindowVisible(hwnd))
+                NativeMethods.ShowWindow(hwnd, NativeMethods.SW_HIDE);
         }
     }
 
-    /// <summary>重新隐藏被 SW_HIDE 藏过、又被浏览器重新显示出来的窗口（页面 JS focus/激活等）。
-    /// 用户点击数据项主动显示的窗口已从记录中移除，不受影响</summary>
-    private static void ReassertHiddenAppWindows(string url)
+    /// <summary>按浏览器、Profile 与看板分组显示自开窗口；只改显隐状态，不移除所有权记录。</summary>
+    private static bool ShowAppModeHwnds(string groupKey)
     {
-        List<IntPtr> targets;
-        lock (_appModeHiddenHwnds)
-        {
-            targets = _appModeHiddenHwnds.Where(kv => kv.Value.Urls.Any(u => UrlMatches(u, url))).Select(kv => kv.Key).ToList();
-        }
-        foreach (var hwnd in targets)
-        {
-            try
-            {
-                if (!NativeMethods.IsWindow(hwnd))
-                {
-                    lock (_appModeHiddenHwnds) { _appModeHiddenHwnds.Remove(hwnd); }
-                    continue;
-                }
-                if (NativeMethods.IsWindowVisible(hwnd))
-                    NativeMethods.ShowWindow(hwnd, NativeMethods.SW_HIDE);
-            }
-            catch { }
-        }
-    }
-
-    /// <summary>显示被新窗口监视器 SW_HIDE 隐藏的窗口（点击数据项时按网址匹配恢复）；无对应隐藏窗口返回 false</summary>
-    private static bool ShowHiddenAppHwnds(string url)
-    {
-        List<IntPtr> targets;
-        lock (_appModeHiddenHwnds)
-        {
-            targets = _appModeHiddenHwnds.Where(kv => kv.Value.Urls.Any(u => UrlMatches(u, url))).Select(kv => kv.Key).ToList();
-        }
-        if (targets.Count == 0) return false;
         bool shown = false;
-        foreach (var hwnd in targets)
+        foreach (var hwnd in DataDashboardWindowRegistry.GetMatchingGroup(groupKey))
         {
             try
             {
-                if (!NativeMethods.IsWindow(hwnd))
-                {
-                    lock (_appModeHiddenHwnds) { _appModeHiddenHwnds.Remove(hwnd); }
-                    continue;
-                }
-                BringOnScreenIfOffScreen(hwnd); // 创建时在屏幕外的窗口，恢复显示前先移回可见区域
+                BringOnScreenIfOffScreen(hwnd);
                 NativeMethods.ShowWindow(hwnd, NativeMethods.SW_SHOW);
                 NativeMethods.SetForegroundWindow(hwnd);
-                HideWindowFromTaskbar(hwnd); // 数据卡片窗口恢复显示后仍不进任务栏
-                lock (_appModeHiddenHwnds) { _appModeHiddenHwnds.Remove(hwnd); }
+                HideWindowFromTaskbar(hwnd);
+                DataDashboardWindowRegistry.MarkShown(hwnd);
                 shown = true;
             }
             catch { }
         }
-        if (shown) Framework.RuntimeLog.Debug($"[DataPolling] ✓ hidden app-mode window shown: {url}");
+        if (shown) Framework.RuntimeLog.Debug($"[DataPolling] ✓ owned app-mode window shown: {groupKey}");
         return shown;
     }
 
@@ -403,28 +222,6 @@ public partial class DataPollingService
         catch { }
     }
 
-    /// <summary>判断页面所在窗口是否为单标签窗口（app 模式窗口的特征）：
-    /// 同窗口内还有其他 page target 则返回 false（说明是用户的多标签浏览器窗口）</summary>
-    private static async Task<bool> IsSingleTabWindowAsync(DefaultProtocolClient client, Target.TargetIDType targetId)
-    {
-        try
-        {
-            var win = await client.SendCommandAsync(Browser.GetWindowForTarget(targetId));
-            var result = await client.SendCommandAsync(Target.GetTargets());
-            foreach (var p in result.TargetInfos.Where(t => t.Type == "page" && t.TargetId != targetId))
-            {
-                try
-                {
-                    var w2 = await client.SendCommandAsync(Browser.GetWindowForTarget(p.TargetId));
-                    if (Equals(w2.WindowId, win.WindowId)) return false;
-                }
-                catch { }
-            }
-            return true;
-        }
-        catch { return true; }
-    }
-
     /// <summary>经 CDP 把 app 窗口最小化隐藏（委托给已运行浏览器的窗口拿不到进程句柄，只能走窗口控制）。
     /// CDP 无真正的 hide，最小化是最佳近似；点击数据项时经 RestoreCdpHiddenTargetAsync 恢复</summary>
     private static async Task MinimizeTargetWindowAsync(DefaultProtocolClient client, Target.TargetIDType targetId)
@@ -444,7 +241,7 @@ public partial class DataPollingService
     }
 
     /// <summary>启动进程已退出（窗口委托给已运行浏览器）时经 CDP 最小化隐藏；
-    /// 进程还活着则 HideAppWindowWhenReadyAsync 已用 ShowWindow(SW_HIDE) 处理，跳过</summary>
+    /// 进程还活着则窗口追踪器已用 ShowWindow(SW_HIDE) 处理，跳过</summary>
     private static async Task HideDelegatedAppWindowAsync(DefaultProtocolClient client, Target.TargetIDType targetId, Process proc)
     {
         bool exited;
@@ -505,15 +302,18 @@ public partial class DataPollingService
     /// 若该网址的 app 窗口已经打开过，则直接把它切到前台，不再重复启动新窗口。</summary>
     public void OpenItemUrlInAppMode(DataDashboardItem item)
     {
-        var url = item?.TargetUrl;
+        var target = string.IsNullOrEmpty(item?.RefVarKey)
+            ? item
+            : FindItemByVarKey(item!.RefVarKey) ?? item;
+        var url = target?.TargetUrl;
         if (string.IsNullOrEmpty(url)) return;
-        _ = OpenOrShowAppModeAsync(item!);
+        _ = OpenOrShowAppModeAsync(target!);
     }
 
     /// <summary>先尝试显示已打开的 app 窗口；没有才启动新窗口，启动成功后记录 target 供下次复用。
-    /// 插件模式：优先复用之前 --new-window 拉起的窗口（含隐藏窗口，上面第 1/2 步已覆盖）；
+    /// 插件模式：优先复用之前 --app 拉起的窗口（含隐藏窗口，上面第 1/2 步已覆盖）；
     /// 其次请扩展把浏览器里已打开的匹配标签页切到前台（含用户自己开的页）；
-    /// 都没有才以 --new-window 新开可见窗口（与取数窗口同形态，便于直接查看页面出了什么问题）</summary>
+    /// 都没有才以 --app 新开可见窗口</summary>
     private async Task OpenOrShowAppModeAsync(DataDashboardItem item)
     {
         if (await TryShowOpenedAppWindowAsync(item)) return;
@@ -522,7 +322,7 @@ public partial class DataPollingService
         var isExtensionMode = string.Equals(appSettings?.DataConnectionMode, "extension", StringComparison.OrdinalIgnoreCase);
 
         // 插件模式：请扩展把已打开的匹配标签页切到前台（可能是用户自己开的页，避免重复开窗）
-        if (isExtensionMode && await RequestExtensionShowTabAsync(item.TargetUrl)) return;
+        if (isExtensionMode && await RequestExtensionShowTabAsync(item)) return;
 
         var (exePath, userDataDir, _) = ResolveBrowserConfig(item, _settings);
 
@@ -530,12 +330,36 @@ public partial class DataPollingService
         if (string.IsNullOrEmpty(userDataDir) && !string.IsNullOrEmpty(exePath))
             userDataDir = DetectDefaultUserDataDir(exePath);
 
-        // 优先用数据项配置的浏览器 + Profile 打开（复用登录态）；窗口不进任务栏。
-        // 插件模式用 --new-window（与取数窗口同形态），其余用 --app
-        if (!string.IsNullOrEmpty(exePath) && LaunchAppModeProcess(exePath, userDataDir, item.TargetUrl, hideFromTaskbar: true, useNewWindow: isExtensionMode) != null)
+        List<Target.TargetIDType>? beforeTargetIds = null;
+        if (!isExtensionMode)
+        {
+            var conn = GetConnection(GetConnectionKey(item));
+            if (conn?.Client != null)
+            {
+                try
+                {
+                    var targets = await conn.Client.SendCommandAsync(Target.GetTargets());
+                    beforeTargetIds = targets.TargetInfos.Where(t => t.Type == "page").Select(t => t.TargetId).ToList();
+                }
+                catch { }
+            }
+        }
+
+        // 插件模式用带归属标记的 --app；扩展只按标记认领，避免误关用户窗口
+        List<string>? markedUrls = null;
+        var groupKey = GetDashboardWindowKey(item);
+        if (isExtensionMode)
+        {
+            markedUrls = await PrepareExtensionWindowAsync(groupKey, new List<string> { item.TargetUrl });
+            if (markedUrls == null) return;
+        }
+
+        // 自动取数与手动查看统一用 --app，避免普通窗口被其他程序追加标签页
+        if (!string.IsNullOrEmpty(exePath) && LaunchAppModeProcess(exePath, userDataDir, item.TargetUrl, hideFromTaskbar: true,
+                newWindowUrls: markedUrls, groupKey: groupKey) != null)
         {
             // CDP target 记录仅对 CDP 模式有意义（插件模式下等不到 CDP 连接，白白耗时 8 秒）
-            if (!isExtensionMode) await RecordClickedAppTargetAsync(item);
+            if (!isExtensionMode) await RecordClickedAppTargetAsync(item, beforeTargetIds);
             return;
         }
 
@@ -548,10 +372,11 @@ public partial class DataPollingService
 
     /// <summary>插件模式：请扩展把匹配 URL 的已打开标签页切到前台（showTab/showTabResult，3 秒超时），
     /// 成功返回 true。用于点击数据项时直接展示取数页面（含登录态/报错现场），方便排查数据问题</summary>
-    private static async Task<bool> RequestExtensionShowTabAsync(string url)
+    private async Task<bool> RequestExtensionShowTabAsync(DataDashboardItem item)
     {
         var ws = Composition.AppContainer.Resolve<WebSocketServerService>();
-        if (!ws.IsRunning || ws.ClientCount == 0 || string.IsNullOrEmpty(url)) return false;
+        if (!ws.IsRunning || ws.ClientCount == 0 || string.IsNullOrEmpty(item.TargetUrl)) return false;
+        var url = item.TargetUrl;
 
         var requestId = Guid.NewGuid().ToString("N");
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -562,7 +387,9 @@ public partial class DataPollingService
             {
                 type = "showTab",
                 requestId,
-                url
+                url,
+                groupKey = GetDashboardWindowKey(item),
+                urls = CollectGroupUrls(item, GetDashboardGroupKey(item))
             }));
             var done = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(3)));
             var ok = done == tcs.Task && await tcs.Task;
@@ -591,16 +418,17 @@ public partial class DataPollingService
         var url = item.TargetUrl;
 
         // 1. 我们启动的 app 窗口进程还活着 → 直接激活显示（最小化则恢复）
-        List<(Process proc, string url)> procSnapshot;
-        lock (_appModeWindowsLock) { procSnapshot = new List<(Process, string)>(_appModeWindows); }
-        foreach (var (proc, procUrl) in procSnapshot)
+        var groupKey = GetDashboardWindowKey(item);
+        List<(Process proc, string url, string groupKey)> procSnapshot;
+        lock (_appModeWindowsLock) { procSnapshot = new List<(Process, string, string)>(_appModeWindows); }
+        foreach (var (proc, procUrl, procGroupKey) in procSnapshot)
         {
-            if (!UrlMatches(procUrl, url)) continue;
+            if (procGroupKey != groupKey || !UrlMatches(procUrl, url)) continue;
             bool exited;
             try { exited = proc.HasExited; } catch { exited = true; }
             if (exited)
             {
-                lock (_appModeWindowsLock) { _appModeWindows.Remove((proc, procUrl)); }
+                lock (_appModeWindowsLock) { _appModeWindows.Remove((proc, procUrl, procGroupKey)); }
                 continue;
             }
             try
@@ -610,11 +438,12 @@ public partial class DataPollingService
                 if (hwnd != IntPtr.Zero)
                 {
                     // 恢复最小化或被隐藏的窗口（数据卡片后台窗口默认以 SW_HIDE 隐藏）；
-                    // 从隐藏记录中移除，避免后续轮询的 ReassertHiddenAppWindows 把用户正在看的窗口又藏回去
+                    // 所有权独立登记，显示后仍供下次复用和退出清理
                     NativeMethods.ShowWindow(hwnd, NativeMethods.IsIconic(hwnd) ? NativeMethods.SW_RESTORE : NativeMethods.SW_SHOW);
                     NativeMethods.SetForegroundWindow(hwnd);
-                    HideWindowFromTaskbar(hwnd); // 数据卡片窗口重套去任务栏样式（防浏览器重置）
-                    lock (_appModeHiddenHwnds) { _appModeHiddenHwnds.Remove(hwnd); }
+                    HideWindowFromTaskbar(hwnd);
+                    DataDashboardWindowRegistry.Register(hwnd, groupKey, CollectGroupUrls(item, GetDashboardGroupKey(item)), isHidden: false, proc.Id);
+                    DataDashboardWindowRegistry.MarkShown(hwnd);
                     Framework.RuntimeLog.Debug($"[DataPolling] ✓ previously opened app window activated and shown: {url}");
                     return true;
                 }
@@ -622,8 +451,8 @@ public partial class DataPollingService
             catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] failed to activate app window: {ex.Message}"); }
         }
 
-        // 2. 委托给已运行浏览器的窗口被新窗口监视器 SW_HIDE 隐藏过 → 按句柄直接恢复显示
-        if (ShowHiddenAppHwnds(url)) return true;
+        // 2. 委托给已运行浏览器或尚未被进程路径登记的自开窗口 → 按句柄恢复显示
+        if (ShowAppModeHwnds(groupKey)) return true;
 
         // 3. 本服务经 CDP 记录过的 app 页面（如窗口被委托给已运行浏览器，启动进程已退出）
         List<(DefaultProtocolClient client, Target.TargetIDType targetId, string url)> snapshot;
@@ -654,7 +483,6 @@ public partial class DataPollingService
                     if (await BringTargetToFrontAsync(conn.Client, targetId))
                     {
                         await HideTargetWindowFromTaskbarAsync(conn.Client, targetId);
-                        lock (_openedAppTargetsLock) { _openedAppTargets.Add((conn.Client, targetId, url)); }
                         return true;
                     }
                 }
@@ -690,7 +518,7 @@ public partial class DataPollingService
     }
 
     /// <summary>点击启动 app 窗口后，若该浏览器已有 CDP 连接则等待页面出现并记录，供下次点击直接复用</summary>
-    private async Task RecordClickedAppTargetAsync(DataDashboardItem item)
+    private async Task RecordClickedAppTargetAsync(DataDashboardItem item, List<Target.TargetIDType>? beforeTargetIds)
     {
         try
         {
@@ -703,15 +531,18 @@ public partial class DataPollingService
                 conn = GetConnection(key);
                 if (conn?.Client == null) await Task.Delay(800);
             }
-            if (conn?.Client == null) return; // 浏览器未开 CDP 时无法跟踪，保持原行为
+            if (conn?.Client == null || beforeTargetIds == null) return; // 无启动前快照时不能证明 target 归属
 
             for (int i = 0; i < 10; i++)
             {
                 await Task.Delay(800);
-                var targetId = await FindTabByUrlStrictAsync(conn.Client, item.TargetUrl);
-                if (targetId != null)
+                var result = await conn.Client.SendCommandAsync(Target.GetTargets());
+                var target = result.TargetInfos.FirstOrDefault(t => t.Type == "page"
+                    && (beforeTargetIds == null || !beforeTargetIds.Contains(t.TargetId))
+                    && PageBelongsToUrl(t.Url, item.TargetUrl));
+                if (target != null)
                 {
-                    lock (_openedAppTargetsLock) { _openedAppTargets.Add((conn.Client, targetId, item.TargetUrl)); }
+                    lock (_openedAppTargetsLock) { _openedAppTargets.Add((conn.Client, target.TargetId, item.TargetUrl)); }
                     Framework.RuntimeLog.Debug($"[DataPolling] ✓ recorded clicked app window: {item.TargetUrl}");
                     return;
                 }

@@ -220,6 +220,12 @@ public class WindowLogger : IDisposable
         return raw as string;
     }
 
+    internal static string? TryReadBrowserUrlOnce(IntPtr hwnd, string processName)
+    {
+        var outcome = UiaWorker.Run(() => ReadUrlFromUia(hwnd, processName), 1000, out object? raw);
+        return outcome == UiaWorker.Outcome.Ok ? raw as string : null;
+    }
+
     /// <summary>尝试从浏览器地址栏（UI Automation）取当前网址；取不到返回 null（UiaWorker 线程执行）。</summary>
     /// <remarks>
     /// 按浏览器家族分派到各自的地址栏探测（各家的 AutomationId / Name 都不一样，混在一个方法里

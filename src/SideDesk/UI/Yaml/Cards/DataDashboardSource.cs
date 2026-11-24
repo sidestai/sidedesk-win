@@ -105,6 +105,7 @@ public sealed class DataDashboardSource : IUiDataSource, IDisposable
                 case "valueSize": value = (_it.ValueFontSize > 0 ? _it.ValueFontSize : 16).ToString(CultureInfo.InvariantCulture); return true;
                 case "valueBold": value = _it.ValueBold ? "bold" : "normal"; return true;
                 case "valueColor": value = ColorOrDefault(_it.ValueColor, "text.main"); return true;
+                case "errorMark": value = string.IsNullOrEmpty(ResolveDisplay(_it).LastError) ? "" : "!"; return true;
                 // ---- 对齐（Center/Right/其它=Left）----
                 case "align": value = _it.HorizontalAlignment switch { "Center" => "center", "Right" => "right", _ => "left" }; return true;
                 default: value = null; return false;

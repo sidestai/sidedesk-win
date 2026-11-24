@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "請至少勾選一個變數或填寫萬用字元。",
   "data.checkVariablesToAggregate": "勾選要彙總的變數",
   "data.chooseFromMyDashboard": "📊 從我的資料儀表板選擇",
+  "data.clickToOpenPageAndFix": "點擊開啟頁面並處理異常",
   "data.dataPointIndex": "資料點 {0}",
   "data.dataPoints": "資料點位",
   "data.displayFormatSection": "看板顯示內容格式",

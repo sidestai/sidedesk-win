@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Отметьте хотя бы одну переменную или введите шаблон с подстановочными знаками.",
   "data.checkVariablesToAggregate": "Отметьте переменные для агрегации",
   "data.chooseFromMyDashboard": "📊 Выбрать с моей панели данных",
+  "data.clickToOpenPageAndFix": "Нажмите, чтобы открыть страницу и устранить проблему",
   "data.dataPointIndex": "Точка данных {0}",
   "data.dataPoints": "Точки данных",
   "data.displayFormatSection": "Формат отображения содержимого панели",

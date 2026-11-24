@@ -223,9 +223,14 @@ public partial class DataPollingService
             };
 
             Framework.RuntimeLog.Debug($"[DataPolling] launching hidden browser: {exePath} {args}");
-            var process = Process.Start(psi);
+            Process? process;
+            lock (_lifecycleLock)
+            {
+                if (_disposed) return null;
+                process = Process.Start(psi);
+                if (process != null) _launchedBrowserProcesses.Add(process);
+            }
             if (process == null) return null;
-            _launchedProcesses.Add(process);
 
             // 等待 CDP 就绪并直接建立正式连接（全程只建立 1 条连接，
             // 避免“就绪探测 + 正式连接”重复建连触发多次浏览器弹窗）
@@ -245,7 +250,19 @@ public partial class DataPollingService
                 LaunchedProcess = process,
                 State = ConnectionState.Connected
             };
-            lock (_connections) { _connections[key] = conn; }
+            bool accepted;
+            lock (_lifecycleLock)
+            {
+                accepted = !_disposed;
+                if (accepted) lock (_connections) { _connections[key] = conn; }
+            }
+            if (!accepted)
+            {
+                client.Dispose();
+                try { process.Kill(); }
+                catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] failed to stop browser after shutdown: {ex.Message}"); }
+                return null;
+            }
             Framework.RuntimeLog.Debug($"[DataPolling] ✓ hidden browser launched: {key}, port={port}, mode={mode}");
             return conn;
         }

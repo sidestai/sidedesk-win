@@ -568,6 +568,7 @@
   "data.checkVariableOrWildcard": "Seleziona almeno una variabile o inserisci un modello con caratteri jolly.",
   "data.checkVariablesToAggregate": "Seleziona le variabili da aggregare",
   "data.chooseFromMyDashboard": "📊 Scegli dalla mia dashboard",
+  "data.clickToOpenPageAndFix": "Fai clic per aprire la pagina e risolvere il problema",
   "data.dataPointIndex": "Punto dati {0}",
   "data.dataPoints": "Punti dati",
   "data.displayFormatSection": "Formato del contenuto della dashboard",

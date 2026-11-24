@@ -51,6 +51,14 @@ body:
                 weight: "{item.valueBold}"
                 align: "{item.align}"
                 textAlign: "{item.align}"
+            - type: Text
+              props:
+                text: "{item.errorMark}"
+                color: status.danger
+                size: "{item.valueSize}"
+                weight: bold
+                align: "{item.align}"
+                textAlign: "{item.align}"
     - type: Text
       if: "{d.noItems}"
       props:
