@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "Pokaż lokalizację tego programu w Eksploratorze",
   "settings.showMessageBoxLabel": "Pokaż okno komunikatu",
   "settings.showNotificationBar": "Pokaż pasek powiadomień",
-  "settings.sidebarDockWidthHint": "Szerokość dokowania paska bocznego (5-500)",
+  "settings.sidebarDockWidthHint": "Szerokość dokowania paska bocznego (0-500)",
   "settings.sidebarWidth": "Szerokość paska bocznego",
   "settings.silentNotification": "Powiadomienie ciche",
   "settings.silentNotificationDemo": "Powiadomienie ciche",

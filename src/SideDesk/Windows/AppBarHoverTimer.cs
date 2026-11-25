@@ -47,9 +47,8 @@ public sealed class AppBarHoverTimer : IDisposable
             return;
         }
 
-        // 禁用：若正处于展开态先收回，再停计时器
-        // 收回宽度仅在 AppBar 已注册时安全，与 OnTick 的守护一致
-        if (_window.IsAppBarRegistered) _window.SetHoverExpanded(false);
+        // 禁用：若正处于展开态先收回；零宽模式未注册 AppBar 也可安全隐藏
+        _window.SetHoverExpanded(false);
         Stop();
     }
 
@@ -66,7 +65,7 @@ public sealed class AppBarHoverTimer : IDisposable
 
     private void OnTick(object? sender, EventArgs e)
     {
-        if (!_window.IsAppBarRegistered) return;
+        if (_window.AppBarWidth > 0 && !_window.IsAppBarRegistered) return;
         var hwnd = new WindowInteropHelper(_window).Handle;
         if (hwnd == IntPtr.Zero) return;
         if (!NativeMethods.GetCursorPos(out var p)) return;
@@ -74,6 +73,11 @@ public sealed class AppBarHoverTimer : IDisposable
 
         bool inside = p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
         if (!inside && IsOverOwnProcessWindow(p)) inside = true;
+        if (!inside && _window.AppBarWidth == 0)
+        {
+            var (_, monitor) = _window.GetTargetMonitorEx();
+            inside = AppBarDockMode.IsAtEdge(_window.DockSide, monitor.rcMonitor, monitor.rcWork, p);
+        }
 
         _window.SetHoverExpanded(inside);
     }

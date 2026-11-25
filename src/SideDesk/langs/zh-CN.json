@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "在资源管理器中显示本程序位置",
   "settings.showMessageBoxLabel": "弹出消息框",
   "settings.showNotificationBar": "显示通知条",
-  "settings.sidebarDockWidthHint": "侧边栏停靠宽度（5-500）",
+  "settings.sidebarDockWidthHint": "侧边栏停靠宽度（0-500）",
   "settings.sidebarWidth": "侧边栏宽度",
   "settings.silentNotification": "静默通知",
   "settings.silentNotificationDemo": "静默通知 (Silent)",
