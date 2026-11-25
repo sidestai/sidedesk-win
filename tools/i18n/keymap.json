@@ -320,7 +320,7 @@
   "使用该模型": "modelMarket.apply",
   "供外部程序调用后端接口（如设置数据变量值）。请求时携带 X-API-Key 请求头即可，无需登录 Token。注册用户均可创建。": "settings.apiKey.introHint",
   "侧栏这样用": "onboarding.step2.title",
-  "侧边栏停靠宽度（5-500）": "settings.sidebarDockWidthHint",
+  "侧边栏停靠宽度（0-500）": "settings.sidebarDockWidthHint",
   "侧边栏宽度": "settings.sidebarWidth",
   "侧边面板背景的透明度（0-100%）": "settings.panelOpacityHint",
   "便签": "common.stickyNotes",

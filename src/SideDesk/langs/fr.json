@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "Afficher l'emplacement de ce programme dans l'Explorateur",
   "settings.showMessageBoxLabel": "Afficher une boîte de message",
   "settings.showNotificationBar": "Afficher la barre de notifications",
-  "settings.sidebarDockWidthHint": "Largeur d'ancrage de la barre latérale (5-500)",
+  "settings.sidebarDockWidthHint": "Largeur d'ancrage de la barre latérale (0-500)",
   "settings.sidebarWidth": "Largeur de la barre latérale",
   "settings.silentNotification": "Notification silencieuse",
   "settings.silentNotificationDemo": "Notification silencieuse",

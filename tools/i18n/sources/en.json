@@ -313,7 +313,7 @@
   "使用统计": "Usage Statistics",
   "使用该模型": "Use this model",
   "供外部程序调用后端接口（如设置数据变量值）。请求时携带 X-API-Key 请求头即可，无需登录 Token。注册用户均可创建。": "Lets external programs call backend APIs (e.g. setting data variable values). Just send the X-API-Key request header; no login token required. Any registered user can create keys.",
-  "侧边栏停靠宽度（5-500）": "Docked sidebar width (5-500)",
+  "侧边栏停靠宽度（0-500）": "Docked sidebar width (0-500)",
   "侧边栏宽度": "Sidebar width",
   "侧边面板背景的透明度（0-100%）": "Opacity of the side panel background (0-100%)",
   "便签": "Sticky Notes",

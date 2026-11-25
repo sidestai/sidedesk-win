@@ -292,7 +292,7 @@ namespace SideDesk.Services
         /// &lt;90 紧凑(0.92) / 90-159 标准(1.0，历史默认外观) / ≥160 宽松(1.08)。
         /// 借鉴 Codex 容器查询（按容器宽度而非视口自适应）；档位取"停靠静息宽度"而非悬浮瞬态，避免悬停时抖动</summary>
         internal static double ComputeTierScale(int restingWidthDip)
-            => restingWidthDip < 90 ? 0.92 : restingWidthDip < 160 ? 1.0 : 1.08;
+            => restingWidthDip == 0 ? 1.0 : restingWidthDip < 90 ? 0.92 : restingWidthDip < 160 ? 1.0 : 1.08;
 
         /// <summary>按当前停靠侧设置宽度更新档位（启动与布局重建后调用；值未变则免动）</summary>
         public static void UpdateTierFromSettings()

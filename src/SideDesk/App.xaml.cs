@@ -2085,10 +2085,8 @@ namespace SideDesk
             foreach (var w in _windows)
             {
                 var cfg = GetEffectiveMonitorConfig(w.ScreenIndex, desktopId);
-                w.AppBarWidth = w.DockSide == DockEdge.Left
-                    ? cfg.LeftPanelWidth
-                    : cfg.RightPanelWidth;
-                w.PositionAppBar();
+                AppBarDockMode.ApplyWidth(w, w.DockSide == DockEdge.Left
+                    ? cfg.LeftPanelWidth : cfg.RightPanelWidth);
             }
         }
 

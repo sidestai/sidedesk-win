@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "Mostra la posizione di questo programma in Esplora file",
   "settings.showMessageBoxLabel": "Mostra finestra di messaggio",
   "settings.showNotificationBar": "Mostra barra delle notifiche",
-  "settings.sidebarDockWidthHint": "Larghezza di aggancio della barra laterale (5-500)",
+  "settings.sidebarDockWidthHint": "Larghezza di aggancio della barra laterale (0-500)",
   "settings.sidebarWidth": "Larghezza della barra laterale",
   "settings.silentNotification": "Notifica silenziosa",
   "settings.silentNotificationDemo": "Notifica silenziosa",

@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "Show this program's location in Explorer",
   "settings.showMessageBoxLabel": "Show message box",
   "settings.showNotificationBar": "Show notification bar",
-  "settings.sidebarDockWidthHint": "Docked sidebar width (5-500)",
+  "settings.sidebarDockWidthHint": "Docked sidebar width (0-500)",
   "settings.sidebarWidth": "Sidebar width",
   "settings.silentNotification": "Silent notification",
   "settings.silentNotificationDemo": "Silent notification",

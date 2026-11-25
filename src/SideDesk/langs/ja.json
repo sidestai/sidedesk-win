@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "エクスプローラーでこのプログラムの場所を表示",
   "settings.showMessageBoxLabel": "メッセージボックスを表示",
   "settings.showNotificationBar": "通知バーを表示",
-  "settings.sidebarDockWidthHint": "サイドバードッキング幅（5-500）",
+  "settings.sidebarDockWidthHint": "サイドバードッキング幅（0-500）",
   "settings.sidebarWidth": "サイドバーの幅",
   "settings.silentNotification": "サイレント通知",
   "settings.silentNotificationDemo": "サイレント通知",

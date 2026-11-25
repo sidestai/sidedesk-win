@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "Показать расположение программы в Проводнике",
   "settings.showMessageBoxLabel": "Показать окно сообщения",
   "settings.showNotificationBar": "Показывать полосу уведомлений",
-  "settings.sidebarDockWidthHint": "Ширина закреплённой боковой панели (5-500)",
+  "settings.sidebarDockWidthHint": "Ширина закреплённой боковой панели (0-500)",
   "settings.sidebarWidth": "Ширина боковой панели",
   "settings.silentNotification": "Тихое уведомление",
   "settings.silentNotificationDemo": "Тихое уведомление",

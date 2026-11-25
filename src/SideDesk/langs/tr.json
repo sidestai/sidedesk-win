@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "Bu programın konumunu Explorer'da göster",
   "settings.showMessageBoxLabel": "Mesaj kutusu göster",
   "settings.showNotificationBar": "Bildirim çubuğunu göster",
-  "settings.sidebarDockWidthHint": "Kenar çubuğu sabitleme genişliği (5-500)",
+  "settings.sidebarDockWidthHint": "Kenar çubuğu sabitleme genişliği (0-500)",
   "settings.sidebarWidth": "Kenar çubuğu genişliği",
   "settings.silentNotification": "Sessiz bildirim",
   "settings.silentNotificationDemo": "Sessiz bildirim",

@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "Programmspeicherort im Explorer anzeigen",
   "settings.showMessageBoxLabel": "Meldungsfenster anzeigen",
   "settings.showNotificationBar": "Benachrichtigungsstreifen anzeigen",
-  "settings.sidebarDockWidthHint": "Andockbreite der Seitenleiste (5-500)",
+  "settings.sidebarDockWidthHint": "Andockbreite der Seitenleiste (0-500)",
   "settings.sidebarWidth": "Seitenleistenbreite",
   "settings.silentNotification": "Stille Benachrichtigung",
   "settings.silentNotificationDemo": "Stille Benachrichtigung",

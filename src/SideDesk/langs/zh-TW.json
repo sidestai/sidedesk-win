@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "在檔案總管中顯示本程式位置",
   "settings.showMessageBoxLabel": "彈出訊息框",
   "settings.showNotificationBar": "顯示通知列",
-  "settings.sidebarDockWidthHint": "側邊欄固定寬度（5-500）",
+  "settings.sidebarDockWidthHint": "側邊欄固定寬度（0-500）",
   "settings.sidebarWidth": "側邊欄寬度",
   "settings.silentNotification": "靜默通知",
   "settings.silentNotificationDemo": "靜默通知 (Silent)",

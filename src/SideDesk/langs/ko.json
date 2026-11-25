@@ -1780,7 +1780,7 @@
   "settings.showInExplorer": "탐색기에서 이 프로그램 위치 열기",
   "settings.showMessageBoxLabel": "메시지 상자 표시",
   "settings.showNotificationBar": "알림 바 표시",
-  "settings.sidebarDockWidthHint": "사이드바 도킹 폭 (5-500)",
+  "settings.sidebarDockWidthHint": "사이드바 도킹 폭 (0-500)",
   "settings.sidebarWidth": "사이드바 너비",
   "settings.silentNotification": "무음 알림",
   "settings.silentNotificationDemo": "무음 알림 (Silent)",

@@ -55,7 +55,6 @@ namespace SideDesk
         private DispatcherTimer? _topmostWatchdog; // 常驻置顶看门狗：周期自检 topmost 位，兜底无消息的摘除路径（#52）
 
         #endregion
-
         #region Public Methods
 
         /// <summary>
@@ -64,6 +63,7 @@ namespace SideDesk
         public void RegisterAppBar()
         {
             if (IsAppBarRegistered) return;
+            if (AppBarWidth <= 0) { AppBarDockMode.ActivateZeroWidth(this); return; }
 
             _hwndSource = (HwndSource)PresentationSource.FromVisual(this);
             if (_hwndSource == null) return;
@@ -116,7 +116,6 @@ namespace SideDesk
 
             SubscribeShellWatcher(); // shell 可观测性接线拆至 AppBarWindow.Shell.cs
         }
-
         /// <summary>
         /// 注销 AppBar，释放保留的屏幕空间
         /// </summary>
@@ -153,14 +152,14 @@ namespace SideDesk
             _registeredHwnd = IntPtr.Zero;
             IsAppBarRegistered = false;
         }
-
         /// <summary>
-        /// 鼠标悬停展开/收回视觉宽度。仅调整窗口 Left/Width，不重新注册 AppBar。
+        /// 鼠标悬停展开/收回视觉宽度；正宽度仅调整 Left/Width，零宽模式显隐且不注册 AppBar。
         /// 右屏保持外侧边缘固定、向屏幕内侧延伸；左屏 Left 不变。
         /// </summary>
         public void SetHoverExpanded(bool expanded)
         {
-            if (!IsAppBarRegistered || expanded == _isHoverExpanded) return;
+            if ((!IsAppBarRegistered && AppBarWidth > 0) || expanded == _isHoverExpanded) return;
+            if (AppBarWidth == 0) { AppBarDockMode.SetExpanded(this, expanded); _isHoverExpanded = expanded; return; }
 
             var (monitorHandle, monitor) = GetTargetMonitorEx();
             GetMonitorDpi(monitorHandle, out double dpiX, out _);
@@ -185,7 +184,6 @@ namespace SideDesk
 
             _isHoverExpanded = expanded;
         }
-
         /// <summary>计算“贴着本侧边栏弹出”的浮窗左边缘 X 坐标（DIP，保证落在侧栏所在显示器）。
         /// 基准是收缩态占位宽（#466），几何细节见 FlyoutAnchor。</summary>
         public double GetFlyoutLeft(double flyoutWidth)
