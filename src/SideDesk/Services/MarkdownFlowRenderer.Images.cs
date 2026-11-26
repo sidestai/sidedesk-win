@@ -15,42 +15,79 @@ namespace SideDesk.Services;
 /// </summary>
 public static partial class MarkdownFlowRenderer
 {
+    internal const string ImageReferenceTagPrefix = "image-ref:";
+
     private static void AppendImage(LinkInline link, InlineCollection target, RenderContext ctx)
     {
         var url = link.Url ?? "";
         var alt = link.FirstChild is LiteralInline lit ? lit.Content.ToString() : "";
 
-        // 本地便签图：sd-mdview.local → 反解物理路径
-        var localPath = ResolveNoteImagePath(url);
-        var img = new Image
+        if (IsNoteImageUrl(url))
         {
-            Stretch = Stretch.Uniform,
-            MaxWidth = Math.Max(120, ctx.FontSize * 28),
-            Margin = new Thickness(0, 2, 0, 2),
-        };
-        if (localPath != null)
-        {
-            var src = LoadBitmap(localPath);
-            if (src != null) img.Source = src;
-            else img = null;
+            string? localPath = null;
+            try { localPath = ResolveNoteImagePath(url); }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Warn("StickyMarkdown", $"便签图片路径解析失败: {url} ({ex.Message})");
+            }
+            var src = localPath != null ? LoadBitmap(localPath) : null;
+            if (src == null)
+            {
+                if (localPath == null)
+                    Framework.RuntimeLog.Warn("StickyMarkdown", $"便签图片文件不可用: {url}");
+                target.Add(CreateImageFallback(url, alt, ctx.MutedBrush));
+                return;
+            }
+
+            var img = new Image
+            {
+                Source = src,
+                Tag = url,
+                Stretch = Stretch.Uniform,
+                MaxWidth = Math.Max(120, ctx.FontSize * 28),
+                Margin = new Thickness(0, 2, 0, 2),
+            };
+            target.Add(new InlineUIContainer(img) { BaselineAlignment = BaselineAlignment.Bottom });
+            return;
         }
-        else if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+
+        if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
         {
-            // 外链异步加载：失败降级 alt 文本
-            img.Source = null;
+            var img = new Image
+            {
+                Tag = url,
+                Stretch = Stretch.Uniform,
+                MaxWidth = Math.Max(120, ctx.FontSize * 28),
+                Margin = new Thickness(0, 2, 0, 2),
+            };
             _ = LoadExternalImageAsync(url, img);
+            target.Add(new InlineUIContainer(img) { BaselineAlignment = BaselineAlignment.Bottom });
         }
         else
         {
-            img = null;
+            target.Add(CreateImageFallback(url, alt, ctx.MutedBrush));
         }
+    }
 
-        if (img != null)
+    private static bool IsNoteImageUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        string.Equals(uri.Host, "sd-mdview.local", StringComparison.OrdinalIgnoreCase);
+
+    internal static InlineUIContainer CreateImageFallback(string url, string? alt, Brush? foreground = null)
+    {
+        var text = new TextBlock
         {
-            img.Tag = url;   // canonical markdown url，供 FlowDocumentMarkdownWriter 回写 ![](url)
-            target.Add(new InlineUIContainer(img) { BaselineAlignment = BaselineAlignment.Bottom });
-        }
-        else if (!string.IsNullOrEmpty(alt)) target.Add(new Run(alt) { Foreground = ctx.MutedBrush });
+            Text = Framework.Lang.T("market.imageLoadFailed"),
+            ToolTip = string.IsNullOrEmpty(alt) ? url : $"{alt}\n{url}",
+            TextWrapping = TextWrapping.Wrap,
+        };
+        if (foreground != null) text.Foreground = foreground;
+        else text.SetResourceReference(TextBlock.ForegroundProperty, "BrushTextMuted");
+        return new InlineUIContainer(text)
+        {
+            Tag = ImageReferenceTagPrefix + url,
+            BaselineAlignment = BaselineAlignment.Bottom,
+        };
     }
 
     /// <summary>sd-mdview.local/{note-images|desk-note-images}/… → 本地文件路径（不存在返回 null）。</summary>
@@ -95,9 +132,9 @@ public static partial class MarkdownFlowRenderer
             bmp.Freeze();
             return bmp;
         }
-        catch
+        catch (Exception ex)
         {
-            // 静默: 本地图解码失败降级 alt 文本（调用方已兜底），不值得日志噪音
+            Framework.RuntimeLog.Warn("StickyMarkdown", $"便签图片解码失败: {path} ({ex.Message})");
             return null;
         }
     }

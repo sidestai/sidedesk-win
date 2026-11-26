@@ -48,6 +48,12 @@ namespace SideDesk.Controls
         private void OnPasting(object? sender, System.Windows.DataObjectPastingEventArgs e)
         {
             if (_currentNote == null || e.DataObject?.GetDataPresent(DataFormats.Bitmap) != true) return;
+            if (string.IsNullOrWhiteSpace(_currentNote.Id))
+            {
+                Framework.RuntimeLog.Warn("StickyMarkdown", "便签尚无 Id，无法保存图片");
+                e.CancelCommand();
+                return;
+            }
             try
             {
                 // 优先读真实剪贴板位图（截图工具多走此路径），回退到事件携带的 IDataObject
@@ -77,6 +83,12 @@ namespace SideDesk.Controls
         private void OnDrop(object? sender, DragEventArgs e)
         {
             if (_currentNote == null || _contentBox == null) return;
+            if (string.IsNullOrWhiteSpace(_currentNote.Id))
+            {
+                Framework.RuntimeLog.Warn("StickyMarkdown", "便签尚无 Id，无法保存图片");
+                e.Handled = true;
+                return;
+            }
             try
             {
                 var refs = new System.Collections.Generic.List<string>();

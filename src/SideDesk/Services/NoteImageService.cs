@@ -18,9 +18,8 @@ public enum NoteImageKind
 /// <summary>
 /// 笔记图片存取（合并原 StickyNoteImageService / DeskNoteImageService 双胞胎）：
 /// 粘贴 / 拖入的图片落盘到 <c>%LocalAppData%\SideDesk\{note-images|desk-note-images}\&lt;noteId&gt;\&lt;hash&gt;.png</c>，
-/// 正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 <see cref="Controls.MarkdownPreviewHost"/>
-/// 经 <c>WebResourceRequested</c> 喂图。CSP <c>img-src 'self'</c> 已放行同主机，无需放宽
-/// （安全契约见 docs/markdown-preview.md）。笔记删除时回收全部图片，避免孤儿文件。
+/// 正文插入同虚拟主机（sd-mdview.local）的 Markdown 引用，由 <see cref="MarkdownFlowRenderer"/>
+/// 反解为本地路径直接加载（安全契约见 docs/markdown-preview.md）。笔记删除时回收全部图片，避免孤儿文件。
 /// </summary>
 public static class NoteImageService
 {
@@ -49,10 +48,10 @@ public static class NoteImageService
     /// </summary>
     public static string SaveImage(NoteImageKind kind, string noteId, byte[] pngBytes)
     {
+        var dir = GetNoteDirectory(kind, noteId);
         using var sha = SHA256.Create();
         var hash = BitConverter.ToString(sha.ComputeHash(pngBytes)).Replace("-", "").ToLowerInvariant();
         var name = hash.Substring(0, 16) + ".png";
-        var dir = Path.Combine(GetImagesRoot(kind), noteId);
         if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, name);
         if (!File.Exists(file)) File.WriteAllBytes(file, pngBytes);
@@ -102,12 +101,26 @@ public static class NoteImageService
         return ms.ToArray();
     }
 
+    private static string GetNoteDirectory(NoteImageKind kind, string noteId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
+        if (noteId is "." or ".." || Path.IsPathRooted(noteId) ||
+            noteId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new ArgumentException("noteId 必须是单层安全目录名", nameof(noteId));
+
+        var root = Path.GetFullPath(GetImagesRoot(kind));
+        var dir = Path.GetFullPath(Path.Combine(root, noteId));
+        if (!dir.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("noteId 不得越出图片根目录", nameof(noteId));
+        return dir;
+    }
+
     /// <summary>笔记删除时回收该笔记的全部图片（孤儿清理）。</summary>
     public static void DeleteNoteImages(NoteImageKind kind, string noteId)
     {
         try
         {
-            var dir = Path.Combine(GetImagesRoot(kind), noteId);
+            var dir = GetNoteDirectory(kind, noteId);
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
         catch (Exception ex)

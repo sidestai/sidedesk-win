@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -18,6 +19,9 @@ namespace SideDesk.Tests;
 public class MarkdownFlowRendererTests
 {
     private static FlowDocument Doc(string? md) => MarkdownFlowRenderer.ToFlowDocument(md);
+
+    private static readonly byte[] Png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
     /// <summary>
     /// UIElement（TextBlock/Rectangle 等）构造函数要求 STA 线程，而 xUnit 默认跑 MTA。
@@ -139,6 +143,68 @@ public class MarkdownFlowRendererTests
         Assert.NotNull(codeRun);
         Assert.Equal("$5", codeRun!.Text);
     }
+
+    [Fact]
+    public void 本地图片_真实Png渲染且回写保留引用() => RunOnSta(() =>
+    {
+        var noteId = Guid.NewGuid().ToString("N");
+        try
+        {
+            var md = NoteImageService.SaveImage(NoteImageKind.StickyNote, noteId, Png);
+            var doc = Doc(md);
+            var container = Assert.IsType<InlineUIContainer>(Assert.IsType<Paragraph>(doc.Blocks.First()).Inlines.FirstInline);
+            var image = Assert.IsType<Image>(container.Child);
+            Assert.NotNull(image.Source);
+            Assert.Equal(md, FlowDocumentMarkdownWriter.Write(doc));
+        }
+        finally { NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId); }
+    });
+
+    [Fact]
+    public void 本地图片缺失_空alt显示可见降级且回写保留引用() => RunOnSta(() =>
+    {
+        var md = $"![](https://sd-mdview.local/note-images/{Guid.NewGuid():N}/missing.png)";
+        var doc = Doc(md);
+        var container = Assert.IsType<InlineUIContainer>(Assert.IsType<Paragraph>(doc.Blocks.First()).Inlines.FirstInline);
+        var fallback = Assert.IsType<TextBlock>(container.Child);
+        Assert.Equal(Framework.Lang.T("market.imageLoadFailed"), fallback.Text);
+        Assert.Contains("missing.png", fallback.ToolTip?.ToString());
+        Assert.Equal(md, FlowDocumentMarkdownWriter.Write(doc));
+    });
+
+    [Theory]
+    [InlineData("https://sd-mdview.local/note-images//a.png")]
+    [InlineData("https://sd-mdview.local/note-images/../a.png")]
+    [InlineData("https://sd-mdview.local/other/a.png")]
+    public void 本地图片非法路径_拒绝解析且不留空白Image(string url)
+    {
+        Assert.Null(MarkdownFlowRenderer.ResolveNoteImagePath(url));
+        RunOnSta(() =>
+        {
+            var doc = Doc($"![]({url})");
+            var container = Assert.IsType<InlineUIContainer>(Assert.IsType<Paragraph>(doc.Blocks.First()).Inlines.FirstInline);
+            Assert.IsType<TextBlock>(container.Child);
+            Assert.Equal($"![]({url})", FlowDocumentMarkdownWriter.Write(doc));
+        });
+    }
+
+    [Fact]
+    public void 本地图片损坏_显示降级且不留空白Image() => RunOnSta(() =>
+    {
+        var noteId = Guid.NewGuid().ToString("N");
+        var dir = Path.Combine(NoteImageService.GetImagesRoot(NoteImageKind.StickyNote), noteId);
+        try
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "broken.png"), "not a png");
+            var md = $"![](https://sd-mdview.local/note-images/{noteId}/broken.png)";
+            var doc = Doc(md);
+            var container = Assert.IsType<InlineUIContainer>(Assert.IsType<Paragraph>(doc.Blocks.First()).Inlines.FirstInline);
+            Assert.IsType<TextBlock>(container.Child);
+            Assert.Equal(md, FlowDocumentMarkdownWriter.Write(doc));
+        }
+        finally { NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId); }
+    });
 
     [Fact]
     public void 自动链接_成Hyperlink()

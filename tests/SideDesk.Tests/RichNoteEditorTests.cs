@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Controls;
@@ -32,6 +33,9 @@ public class RichNoteEditorTests
     }
 
     private static RichNoteEditor NewEditor() => new("BrushTextMain", "BrushInputBG");
+
+    private static readonly byte[] Png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
     private static object? GetField(object target, string name) =>
         target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(target);
@@ -84,6 +88,44 @@ public class RichNoteEditorTests
         ed.Load($"看图 ![]({url})", "n1");
         Assert.Contains(url, ed.GetMarkdown());
         Assert.False(ed.IsEmpty);   // 图片让便签非空（即便无文字）
+    });
+
+    [Fact]
+    public void 粘贴Png_立即显示真实图片且回写保留引用() => Sta(() =>
+    {
+        var noteId = Guid.NewGuid().ToString("N");
+        try
+        {
+            var ed = NewEditor();
+            ed.Load("", noteId);
+            Invoke(ed, "InsertImageFromBytes", Png);
+            var rtb = (System.Windows.Controls.RichTextBox)GetField(ed, "_rtb")!;
+            var paragraph = Assert.IsType<System.Windows.Documents.Paragraph>(rtb.Document.Blocks.FirstBlock);
+            var container = paragraph.Inlines.OfType<System.Windows.Documents.InlineUIContainer>().First();
+            var image = Assert.IsType<System.Windows.Controls.Image>(container.Child);
+            Assert.NotNull(image.Source);
+            Assert.Contains($"note-images/{noteId}/", ed.GetMarkdown());
+        }
+        finally { NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId); }
+    });
+
+    [Fact]
+    public void 粘贴图片解码失败_显示可见降级且保留引用() => Sta(() =>
+    {
+        var noteId = Guid.NewGuid().ToString("N");
+        try
+        {
+            var ed = NewEditor();
+            ed.Load("", noteId);
+            Invoke(ed, "InsertImageFromBytes", new byte[] { 1, 2, 3 });
+            var rtb = (System.Windows.Controls.RichTextBox)GetField(ed, "_rtb")!;
+            var paragraph = Assert.IsType<System.Windows.Documents.Paragraph>(rtb.Document.Blocks.FirstBlock);
+            var container = paragraph.Inlines.OfType<System.Windows.Documents.InlineUIContainer>().First();
+            var fallback = Assert.IsType<System.Windows.Controls.TextBlock>(container.Child);
+            Assert.Equal(Framework.Lang.T("market.imageLoadFailed"), fallback.Text);
+            Assert.Contains($"note-images/{noteId}/", ed.GetMarkdown());
+        }
+        finally { NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId); }
     });
 
     [Fact]

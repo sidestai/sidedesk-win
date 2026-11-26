@@ -55,7 +55,10 @@ Native WPF rendering **executes no scripts and parses no HTML**:
 
 - Pasted / dragged-in images are written to disk at `%LocalAppData%\SideDesk\note-images\<noteId>\<hash>.png`, and `![](https://sd-mdview.local/note-images/<noteId>/<hash>.png)` is inserted into the body
 - `MarkdownFlowRenderer.ResolveNoteImagePath` reverse-resolves the virtual-host URL to a local path and loads it directly (not through WebView2)
-- Path-traversal protection: the resolved absolute path must fall within the `note-images` root directory
+- `sd-mdview.local` is resolved locally only. Missing files, empty note IDs, path traversal, or decode failures never fall through to external loading or insert an `Image` with `Source=null`
+- Local-image failures show diagnosable fallback text. The placeholder retains the original URL so rich-text round trips restore the original Markdown image reference
+- Path-traversal protection: the resolved absolute path must remain within the corresponding image root
+- Paste and drop reject empty note IDs, preventing invalid `note-images//...` references
 - Orphaned images are reclaimed when a note is deleted
 
 ## Interactions

@@ -46,6 +46,32 @@ public class StickyNoteImageTests
         }
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("..")]
+    [InlineData("../other")]
+    [InlineData("a/b")]
+    [InlineData("a\\b")]
+    [InlineData("C:\\temp")]
+    public void SaveImage_非法noteId拒绝落盘(string noteId)
+    {
+        Assert.Throws<ArgumentException>(() => NoteImageService.SaveImage(NoteImageKind.StickyNote, noteId, Png));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("..")]
+    [InlineData("../other")]
+    [InlineData("a/b")]
+    [InlineData("a\\b")]
+    [InlineData("C:\\temp")]
+    public void DeleteNoteImages_非法noteId安全拒绝(string noteId)
+    {
+        var ex = Record.Exception(() => NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId));
+        Assert.Null(ex);
+    }
+
     [Fact]
     public void DeleteNoteImages_无目录时不抛异常()
     {
