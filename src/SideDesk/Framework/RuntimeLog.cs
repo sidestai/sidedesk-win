@@ -10,7 +10,7 @@ namespace SideDesk.Framework
     /// - 所有级别始终双写 System.Diagnostics.Debug.WriteLine，调试器可见性不降级；
     ///   文件写入按 <see cref="MinLevel"/> 门控——默认 Info，Debug 级不落盘（线上安静，
     ///   存量纯调试输出迁移后行为等价；需要时经 Settings.LogLevel 或环境变量 SIDESK_LOG_LEVEL 打开）。
-    /// - 日志文件：%LocalAppData%\SideDesk\Logs\app.log，超过 8MB 滚动为 app.old.log（保留一份）。
+    /// - 日志文件：%LocalAppData%\SideDesk\Logs\app.log，超过 8MB 滚动为 app.1.log（保留一份，重复滚动覆盖旧备份）。
     /// - 不使用 [Conditional("DEBUG")]——那正是旧日志在 Release 全部消失的根因。
     /// - 崩溃走 <see cref="Crash"/>：单独写 crash.log 并滚动保留最近 5 份（不会被启动清理删除）。
     ///
@@ -137,7 +137,7 @@ namespace SideDesk.Framework
                 string dst = $"{baseNoExt}.{i + 1}{ext}";
                 if (File.Exists(src)) File.Move(src, dst);
             }
-            File.Move(path, $"{baseNoExt}.1{ext}");
+            File.Move(path, $"{baseNoExt}.1{ext}", overwrite: true);
         }
     }
 }
