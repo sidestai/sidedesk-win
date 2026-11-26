@@ -390,13 +390,21 @@
           "Type": 27,
           "LiveShotItems": [
             {
+              "Id": "sd-liveshot-id",
               "Hwnd": 123456,
               "WindowTitle": "sd-liveshot-title",
               "ProcessName": "sd-liveshot-proc",
               "X": 10,
               "Y": 20,
               "Width": 300,
-              "Height": 150
+              "Height": 150,
+              "Label": "sd-label",
+              "AsIcon": true,
+              "IsClickable": true,
+              "OriginDeviceId": "sd-device-id",
+              "TargetProcessId": 42,
+              "TargetProcessStartTimeTicks": 123456789,
+              "TargetWindowClass": "sd-window-class"
             }
           ]
         },

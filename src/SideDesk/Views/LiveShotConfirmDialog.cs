@@ -12,7 +12,7 @@ using SideDesk.UI.Yaml;
 namespace SideDesk.Views;
 
 /// <summary>
-/// 「实时截屏」第三步的确认对话框（#860）：列出刚框选的区域（缩略图 + 相对矩形），
+/// 「动态窗口」第三步的确认对话框（#860）：列出刚框选的区域（缩略图 + 相对矩形），
 /// 可逐个删除，「保存」后由调用方落库。
 /// <para>
 /// 继承 <see cref="ThemedWindow"/>（不是裸 <c>Window</c>）以随主题换肤并规避巨类门禁的
@@ -156,17 +156,31 @@ internal sealed class LiveShotConfirmDialog : ThemedWindow
         titleBox.TextChanged += (_, _) => r.Label = titleBox.Text;
         mid.Children.Add(titleBox);
 
-        var optRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var optRow = new WrapPanel();
         var iconCheck = new CheckBox
         {
             Content = Framework.Lang.T("liveShot.asIcon"),
             IsChecked = r.AsIcon,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
         };
         UiTokens.SetBrush(iconCheck, Control.ForegroundProperty, "text.main");
         iconCheck.Checked += (_, _) => r.AsIcon = true;
         iconCheck.Unchecked += (_, _) => r.AsIcon = false;
         optRow.Children.Add(iconCheck);
+
+        var clickCheck = new CheckBox
+        {
+            Content = Framework.Lang.T("liveShot.clickable"),
+            IsChecked = r.IsClickable,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0),
+            ToolTip = Framework.Lang.T("liveShot.clickHint")
+        };
+        UiTokens.SetBrush(clickCheck, Control.ForegroundProperty, "text.main");
+        clickCheck.Checked += (_, _) => r.IsClickable = true;
+        clickCheck.Unchecked += (_, _) => r.IsClickable = false;
+        optRow.Children.Add(clickCheck);
 
         // 相对矩形信息（纯数字 + 全角分隔，非用户可见文案，不进 i18n）
         var info = new TextBlock

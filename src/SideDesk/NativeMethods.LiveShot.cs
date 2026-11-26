@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace SideDesk;
 
 /// <summary>
-/// <see cref="NativeMethods"/> 的「实时截屏」分片（#860）。
+/// <see cref="NativeMethods"/> 的「动态窗口」分片（#860）。
 /// 主文件在**文件行数冻结**名单里（ADR-0011 只减不增），新 Win32 声明落在新分片。
 /// </summary>
 internal static partial class NativeMethods
@@ -25,4 +25,15 @@ internal static partial class NativeMethods
 
     /// <summary>ShowWindow：按最近尺寸/位置显示但**不抢焦点**（最小化窗口用它还原不会打断用户）。</summary>
     internal const int SW_SHOWNOACTIVATE = 4;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetClientRect(IntPtr hwnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool ScreenToClient(IntPtr hwnd, ref POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr ChildWindowFromPoint(IntPtr hwndParent, POINT point);
 }

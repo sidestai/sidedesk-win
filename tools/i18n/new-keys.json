@@ -107,5 +107,8 @@
     "key": "agentWatch.status.completed",
     "en": "Completed"
   },
-  "点击打开页面并处理异常": { "key": "data.clickToOpenPageAndFix", "en": "Click to open the page and resolve the issue" }
+  "点击打开页面并处理异常": { "key": "data.clickToOpenPageAndFix", "en": "Click to open the page and resolve the issue" },
+  "可点击": { "key": "liveShot.clickable", "en": "Clickable" },
+  "点击该区域会将点击发送到原窗口对应位置": { "key": "liveShot.clickHint", "en": "Click this area in the card to click the matching spot in the original window." },
+  "点击发送失败，请确认目标窗口仍可用": { "key": "liveShot.clickFailed", "en": "Click could not be sent; check that the target window is still available." }
 }

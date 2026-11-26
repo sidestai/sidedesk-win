@@ -21,7 +21,8 @@ internal static class LiveShotCapture
 {
     /// <summary>目标窗口是否仍存活（关闭/句柄失效即 false，行进入失效态）</summary>
     internal static bool IsAlive(LiveShotRegion region) =>
-        region.Hwnd != 0 && NativeMethods.IsWindow(new IntPtr(region.Hwnd));
+        region.Hwnd != 0 && NativeMethods.IsWindow(new IntPtr(region.Hwnd)) &&
+        (!region.IsClickable || LiveShotClickForwarder.IsTargetAlive(region));
 
     /// <summary>
     /// 抓取整个窗口（不裁剪）；失败返回 null。用于框选对话框的底图：把目标窗口一次性截下来，

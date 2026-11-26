@@ -43,6 +43,7 @@ internal sealed class RegionSelectDialog : ThemedWindow
     private readonly IntPtr _targetHwnd;
     private readonly string _windowTitle;
     private readonly string? _processName;
+    private readonly UI.LiveShotTargetIdentity? _targetIdentity;
 
     private Point _dragStart;
     private bool _dragging;
@@ -57,6 +58,7 @@ internal sealed class RegionSelectDialog : ThemedWindow
         _targetHwnd = targetHwnd;
         _windowTitle = windowTitle;
         _processName = processName;
+        _targetIdentity = UI.LiveShotTargetIdentity.Capture(_targetHwnd);
 
         Title = Framework.Lang.T("liveShot.selectTitle");
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -235,7 +237,11 @@ internal sealed class RegionSelectDialog : ThemedWindow
             X = x,
             Y = y,
             Width = w,
-            Height = h
+            Height = h,
+            OriginDeviceId = _targetIdentity?.DeviceId ?? "",
+            TargetProcessId = _targetIdentity?.ProcessId ?? 0,
+            TargetProcessStartTimeTicks = _targetIdentity?.ProcessStartTimeTicks ?? 0,
+            TargetWindowClass = _targetIdentity?.WindowClass ?? ""
         };
     }
 

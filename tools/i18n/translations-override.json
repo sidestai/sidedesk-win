@@ -1,5 +1,9 @@
 {
   "ko": {
+    "common.liveScreenshot": "동적 창",
+    "liveShot.clickFailed": "클릭을 전송하지 못했습니다. 대상 창을 계속 사용할 수 있는지 확인하세요.",
+    "liveShot.clickHint": "카드의 이 영역을 클릭하면 원본 창의 해당 위치를 클릭합니다.",
+    "liveShot.clickable": "클릭 가능",
     "data.clickToOpenPageAndFix": "페이지를 열고 문제를 해결하려면 클릭하세요",
     "nativePanel.manageTasks": "작업 관리",
     "agentWatch.taskIntro": "추적할 프로젝트에 체크하세요. 체크된 프로젝트만 카드에 표시됩니다.",
@@ -570,6 +574,10 @@
     "data.notYetUpdated": "아직 업데이트되지 않음"
   },
   "tr": {
+    "common.liveScreenshot": "Dinamik Pencere",
+    "liveShot.clickFailed": "Tıklama gönderilemedi; hedef pencerenin hâlâ kullanılabilir olduğunu kontrol edin.",
+    "liveShot.clickHint": "Karttaki bu alanı tıkladığınızda özgün penceredeki karşılık gelen nokta tıklanır.",
+    "liveShot.clickable": "Tıklanabilir",
     "data.clickToOpenPageAndFix": "Sayfayı açıp sorunu çözmek için tıklayın",
     "nativePanel.manageTasks": "Görevleri yönet",
     "agentWatch.taskIntro": "İzlenecek projeleri işaretleyin; yalnızca işaretlenen projeler kartta gösterilir.",
@@ -1140,6 +1148,10 @@
     "data.notYetUpdated": "Henüz güncellenmedi"
   },
   "de": {
+    "common.liveScreenshot": "Dynamisches Fenster",
+    "liveShot.clickFailed": "Der Klick konnte nicht gesendet werden; prüfen Sie, ob das Zielfenster noch verfügbar ist.",
+    "liveShot.clickHint": "Beim Klicken auf diesen Kartenbereich wird die entsprechende Stelle im Originalfenster angeklickt.",
+    "liveShot.clickable": "Anklickbar",
     "data.clickToOpenPageAndFix": "Klicken, um die Seite zu öffnen und das Problem zu beheben",
     "nativePanel.manageTasks": "Aufgaben verwalten",
     "agentWatch.taskIntro": "Markieren Sie die zu verfolgenden Projekte; nur markierte Projekte werden auf der Karte angezeigt.",
@@ -1710,6 +1722,10 @@
     "data.notYetUpdated": "Noch nicht aktualisiert"
   },
   "ru": {
+    "common.liveScreenshot": "Динамическое окно",
+    "liveShot.clickFailed": "Не удалось отправить нажатие; проверьте, доступно ли целевое окно.",
+    "liveShot.clickHint": "При нажатии этой области карточки нажимается соответствующее место в исходном окне.",
+    "liveShot.clickable": "Кликабельно",
     "data.clickToOpenPageAndFix": "Нажмите, чтобы открыть страницу и устранить проблему",
     "nativePanel.manageTasks": "Управление задачами",
     "agentWatch.taskIntro": "Отметьте проекты для отслеживания; на карточке показываются только отмеченные проекты.",
@@ -2280,6 +2296,10 @@
     "data.notYetUpdated": "Ещё не обновлено"
   },
   "it": {
+    "common.liveScreenshot": "Finestra dinamica",
+    "liveShot.clickFailed": "Impossibile inviare il clic; verifica che la finestra di destinazione sia ancora disponibile.",
+    "liveShot.clickHint": "Facendo clic su quest’area della scheda viene cliccato il punto corrispondente nella finestra originale.",
+    "liveShot.clickable": "Cliccabile",
     "data.clickToOpenPageAndFix": "Fai clic per aprire la pagina e risolvere il problema",
     "nativePanel.manageTasks": "Gestisci attività",
     "agentWatch.taskIntro": "Seleziona i progetti da monitorare; solo i progetti selezionati appaiono nella scheda.",
@@ -2859,8 +2879,11 @@
     "agentWatch.trackedEmpty": "未追蹤任何專案；在卡片選單「管理任務」裡勾選",
     "agentWatch.sessionCount": "{0} 個工作階段",
     "agentWatch.projectCount": "{0} 個專案",
-    "common.liveScreenshot": "動態截屏",
+    "common.liveScreenshot": "動態視窗",
     "nativePanel.addLiveShot": "添加截屏區域",
+    "liveShot.clickable": "可點擊",
+    "liveShot.clickHint": "點擊卡片中的此區域，會在原視窗中點擊對應的位置。",
+    "liveShot.clickFailed": "無法傳送點擊，請確認目標視窗仍可使用。",
     "liveShot.overlayHint": "在視窗「{0}」上拖動滑鼠框選，可框選多個區域",
     "liveShot.regionCount": "已框選 {0} 個區域",
     "liveShot.undo": "撤銷上一個",
@@ -3431,6 +3454,10 @@
     "data.notYetUpdated": "尚未更新"
   },
   "ja": {
+    "common.liveScreenshot": "動的ウィンドウ",
+    "liveShot.clickFailed": "クリックを送信できませんでした。対象ウィンドウがまだ使用可能か確認してください。",
+    "liveShot.clickHint": "カードのこの領域をクリックすると、元のウィンドウの該当する位置をクリックします。",
+    "liveShot.clickable": "クリック可能",
     "data.clickToOpenPageAndFix": "クリックしてページを開き、問題を解決します",
     "nativePanel.manageTasks": "タスク管理",
     "agentWatch.taskIntro": "追跡するプロジェクトにチェックを入れてください。チェックしたプロジェクトのみカードに表示されます。",
@@ -4001,6 +4028,10 @@
     "data.notYetUpdated": "未更新"
   },
   "pt-BR": {
+    "common.liveScreenshot": "Janela dinâmica",
+    "liveShot.clickFailed": "Não foi possível enviar o clique; verifique se a janela de destino ainda está disponível.",
+    "liveShot.clickHint": "Ao clicar nesta área do cartão, o local correspondente é clicado na janela original.",
+    "liveShot.clickable": "Clicável",
     "data.clickToOpenPageAndFix": "Clique para abrir a página e resolver o problema",
     "nativePanel.manageTasks": "Gerenciar tarefas",
     "agentWatch.taskIntro": "Marque os projetos a acompanhar; apenas os projetos marcados aparecem no cartão.",
@@ -4571,6 +4602,10 @@
     "data.notYetUpdated": "Ainda não atualizado"
   },
   "fr": {
+    "common.liveScreenshot": "Fenêtre dynamique",
+    "liveShot.clickFailed": "Impossible d’envoyer le clic ; vérifiez que la fenêtre cible est toujours disponible.",
+    "liveShot.clickHint": "Un clic sur cette zone de la carte clique sur le point correspondant dans la fenêtre d’origine.",
+    "liveShot.clickable": "Cliquable",
     "data.clickToOpenPageAndFix": "Cliquez pour ouvrir la page et résoudre le problème",
     "nativePanel.manageTasks": "Gérer les tâches",
     "agentWatch.taskIntro": "Cochez les projets à suivre ; seuls les projets cochés apparaissent sur la carte.",
@@ -5141,6 +5176,10 @@
     "data.notYetUpdated": "Pas encore mis à jour"
   },
   "es": {
+    "common.liveScreenshot": "Ventana dinámica",
+    "liveShot.clickFailed": "No se pudo enviar el clic; comprueba que la ventana de destino sigue disponible.",
+    "liveShot.clickHint": "Al hacer clic en esta zona de la tarjeta se pulsa el punto correspondiente en la ventana original.",
+    "liveShot.clickable": "Se puede hacer clic",
     "data.clickToOpenPageAndFix": "Haz clic para abrir la página y resolver el problema",
     "nativePanel.manageTasks": "Gestionar tareas",
     "agentWatch.taskIntro": "Marque los proyectos a seguir; solo los proyectos marcados se muestran en la tarjeta.",
@@ -5711,6 +5750,10 @@
     "data.notYetUpdated": "Aún no actualizado"
   },
   "pl": {
+    "common.liveScreenshot": "Dynamiczne okno",
+    "liveShot.clickFailed": "Nie udało się wysłać kliknięcia; sprawdź, czy okno docelowe jest nadal dostępne.",
+    "liveShot.clickHint": "Kliknięcie obszaru karty klika odpowiadające mu miejsce w oryginalnym oknie.",
+    "liveShot.clickable": "Klikalny",
     "data.clickToOpenPageAndFix": "Kliknij, aby otworzyć stronę i rozwiązać problem",
     "nativePanel.manageTasks": "Zarządzaj zadaniami",
     "agentWatch.taskIntro": "Zaznacz projekty do śledzenia; tylko zaznaczone projekty są wyświetlane na karcie.",

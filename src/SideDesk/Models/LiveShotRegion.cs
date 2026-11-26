@@ -1,7 +1,7 @@
 namespace SideDesk.Models;
 
 /// <summary>
-/// 「实时截屏」卡片的一个截取区域（#860）：目标窗口句柄 + 相对窗口左上角的矩形（物理像素）。
+/// 「动态窗口」卡片的一个截取区域（#860）：目标窗口句柄 + 相对窗口左上角的矩形（物理像素）。
 /// <para>
 /// 坐标存**窗口相对值**而非屏幕绝对值：窗口移动后区域不错位，周期抓取时先取
 /// GetWindowRect 再换算。窗口句柄重启后会失效——IsWindow 判假即行进入失效态，
@@ -41,4 +41,19 @@ public class LiveShotRegion
 
     /// <summary>是否以「图标 + 文字」紧凑模式展示（false = 文字 + 换行 + 图片）</summary>
     public bool AsIcon { get; set; }
+
+    /// <summary>点击截图区域时是否把点击转发给采集时的目标窗口（旧配置默认关闭）。</summary>
+    public bool IsClickable { get; set; }
+
+    /// <summary>采集设备指纹；云同步到其他设备后禁用点击，避免陈旧句柄误命中本地窗口。</summary>
+    public string OriginDeviceId { get; set; } = "";
+
+    /// <summary>采集时目标进程 ID。</summary>
+    public int TargetProcessId { get; set; }
+
+    /// <summary>采集时目标进程启动时间（Ticks），用于拒绝进程重启后的句柄复用。</summary>
+    public long TargetProcessStartTimeTicks { get; set; }
+
+    /// <summary>采集时窗口类名，与进程身份共同拒绝句柄复用。</summary>
+    public string TargetWindowClass { get; set; } = "";
 }
