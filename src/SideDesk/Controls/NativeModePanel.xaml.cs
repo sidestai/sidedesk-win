@@ -5525,9 +5525,7 @@ namespace SideDesk.Controls
         /// </summary>
         private void DisplaySettingsMenu_SubmenuOpened(object sender, RoutedEventArgs e)
         {
-            var menu = sender as MenuItem;
-            if (menu == null) return;
-
+            if (sender is not MenuItem menu || !ReferenceEquals(e.OriginalSource, sender)) return;
             menu.Items.Clear();
 
             // 工具显示开关（按窗口配置）：勾选 = 底部工具栏显示对应工具按钮
@@ -7035,9 +7033,7 @@ namespace SideDesk.Controls
         /// </summary>
         private void ToolsMenu_SubmenuOpened(object sender, RoutedEventArgs e)
         {
-            var menu = sender as MenuItem;
-            if (menu == null) return;
-            PopulateToolsMenu(menu);
+            if (sender is MenuItem menu && ReferenceEquals(e.OriginalSource, sender)) PopulateToolsMenu(menu);
         }
 
         /// <summary>
@@ -7083,7 +7079,7 @@ namespace SideDesk.Controls
         /// 每次展开重建，跟随语言切换）。</summary>
         private void AddModuleMenu_SubmenuOpened(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuItem m) PopulateAddModuleMenu(m);
+            if (sender is MenuItem m && ReferenceEquals(e.OriginalSource, sender)) PopulateAddModuleMenu(m);
         }
 
         public void PopulateAddModuleMenu(MenuItem menu)

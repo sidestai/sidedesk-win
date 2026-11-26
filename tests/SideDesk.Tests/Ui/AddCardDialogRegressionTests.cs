@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Shapes;
+using SideDesk.Controls;
 using SideDesk.UI;
 using Xunit;
 
@@ -56,6 +59,31 @@ public class AddCardDialogRegressionTests
             Assert.IsAssignableFrom<Path>(content.Children[0]);
             var label = Assert.IsType<TextBlock>(content.Children[1]);
             Assert.Equal("便签", label.Text);
+        });
+    }
+
+    [Theory]
+    [InlineData("nativePanel.addDataBlock")]
+    [InlineData("common.plugins")]
+    public void 添加卡片的三级子菜单展开_不会重建父菜单(string childKey)
+    {
+        Sta(() =>
+        {
+            // 绕过面板构造函数，避免安装键鼠钩子及加载用户配置；只验证实际事件处理器。
+            var panel = (NativeModePanel)RuntimeHelpers.GetUninitializedObject(typeof(NativeModePanel));
+            var menu = new MenuItem();
+            panel.PopulateAddModuleMenu(menu);
+            var child = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Framework.Lang.T(childKey)));
+            var before = menu.Items.Cast<object>().ToArray();
+            var handler = typeof(NativeModePanel).GetMethod("AddModuleMenu_SubmenuOpened",
+                BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+            handler.Invoke(panel, new object[] { menu, new RoutedEventArgs(MenuItem.SubmenuOpenedEvent, child) });
+
+            Assert.Equal(before, menu.Items.Cast<object>().ToArray());
+
+            handler.Invoke(panel, new object[] { menu, new RoutedEventArgs(MenuItem.SubmenuOpenedEvent, menu) });
+            Assert.NotSame(before[0], menu.Items[0]);
         });
     }
 }
