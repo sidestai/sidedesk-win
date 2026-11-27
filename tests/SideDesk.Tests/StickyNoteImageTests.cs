@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using SideDesk.Services;
 using Xunit;
 
@@ -44,6 +46,74 @@ public class StickyNoteImageTests
             NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId);
             Assert.False(Directory.Exists(dir), "便签删除后应回收全部图片目录");
         }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("..")]
+    [InlineData("../other")]
+    [InlineData("a/b")]
+    [InlineData("a\\b")]
+    [InlineData("C:\\temp")]
+    public void SaveImage_非法noteId拒绝落盘(string noteId)
+    {
+        Assert.Throws<ArgumentException>(() => NoteImageService.SaveImage(NoteImageKind.StickyNote, noteId, Png));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("..")]
+    [InlineData("../other")]
+    [InlineData("a/b")]
+    [InlineData("a\\b")]
+    [InlineData("C:\\temp")]
+    public void DeleteNoteImages_非法noteId安全拒绝(string noteId)
+    {
+        var ex = Record.Exception(() => NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId));
+        Assert.Null(ex);
+    }
+
+    [Fact]
+    public void EncodeClipboardPng_未使用Alpha通道按不透明编码()
+    {
+        var pixels = new byte[] { 10, 20, 30, 0, 40, 50, 60, 0 };
+        var source = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null, pixels, 8);
+        source.Freeze();
+
+        var decoded = DecodePng(NoteImageService.EncodeClipboardPng(source));
+        var actual = new byte[8];
+        decoded.CopyPixels(actual, 8, 0);
+
+        Assert.Equal(new byte[] { 10, 20, 30, 255, 40, 50, 60, 255 }, actual);
+    }
+
+    [Fact]
+    public void RestoreUnusedAlpha_修复旧截图但保留真实透明通道()
+    {
+        var hiddenRgb = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32,
+            null, new byte[] { 10, 20, 30, 0 }, 4);
+        hiddenRgb.Freeze();
+        var restored = NoteImageService.RestoreUnusedAlpha(hiddenRgb);
+        var restoredPixels = new byte[4];
+        restored.CopyPixels(restoredPixels, 4, 0);
+        Assert.Equal(new byte[] { 10, 20, 30, 255 }, restoredPixels);
+
+        var realAlpha = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32,
+            null, new byte[] { 10, 20, 30, 0, 40, 50, 60, 128 }, 8);
+        realAlpha.Freeze();
+        Assert.Same(realAlpha, NoteImageService.RestoreUnusedAlpha(realAlpha));
+    }
+
+    private static BitmapSource DecodePng(byte[] png)
+    {
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.StreamSource = new MemoryStream(png);
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
     }
 
     [Fact]

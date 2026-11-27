@@ -15,7 +15,7 @@ namespace SideDesk.Services;
 ///
 /// <para><b>结构还原</b>靠渲染侧挂的标记，不靠视觉反推：<see cref="Block.Tag"/>（<see cref="FlowBlockMeta"/>）还原
 /// 标题级别 / 围栏语言 / 引用 / 分割线 / 列表有序性；<c>Run.FontFamily==Consolas</c> 还原行内代码；
-/// <c>Image.Tag</c> 还原图片 URL；<c>Hyperlink.NavigateUri.OriginalString</c> 保真链接。</para>
+/// <c>Image.Tag</c> 或失败占位容器的 <c>image-ref:</c> 标记还原图片 URL；<c>Hyperlink.NavigateUri.OriginalString</c> 保真链接。</para>
 ///
 /// <para><b>归一化</b>：用户在 RichTextBox 里造出的、Markdown 子集表达不了的属性（颜色 / 字号 / 下划线 / 对齐等）
 /// 一律丢弃；空段落不产出（段落由 <c>\n\n</c> 分隔已足够）。因此往返在子集内稳定，子集外有损——这是既定取舍。</para>
@@ -275,6 +275,9 @@ internal static class FlowDocumentMarkdownWriter
             case InlineUIContainer iuc when iuc.Child is Image img:
                 sb.Append("![](").Append(img.Tag as string ?? string.Empty).Append(')');
                 break;
+            case InlineUIContainer iuc when (iuc.Tag as string) is { } imageRef && imageRef.StartsWith(MarkdownFlowRenderer.ImageReferenceTagPrefix, StringComparison.Ordinal):
+                sb.Append("![](").Append(imageRef.Substring(MarkdownFlowRenderer.ImageReferenceTagPrefix.Length)).Append(')');
+                break;
             case InlineUIContainer iuc when (iuc.Tag as string) is { } mt && mt.StartsWith(MarkdownFlowRenderer.MathTagPrefix, StringComparison.Ordinal):
                 sb.Append('$').Append(mt.Substring(MarkdownFlowRenderer.MathTagPrefix.Length)).Append('$');   // 行内公式还原 TeX
                 break;
@@ -336,6 +339,9 @@ internal static class FlowDocumentMarkdownWriter
             case LineBreak: sb.Append('\n'); break;
             case InlineUIContainer iuc when iuc.Child is Image img:
                 sb.Append("![](").Append(img.Tag as string ?? string.Empty).Append(')');
+                break;
+            case InlineUIContainer iuc when (iuc.Tag as string) is { } imageRef && imageRef.StartsWith(MarkdownFlowRenderer.ImageReferenceTagPrefix, StringComparison.Ordinal):
+                sb.Append("![](").Append(imageRef.Substring(MarkdownFlowRenderer.ImageReferenceTagPrefix.Length)).Append(')');
                 break;
             case Span span:
                 foreach (var i in span.Inlines) AppendPlainText(sb, i);
