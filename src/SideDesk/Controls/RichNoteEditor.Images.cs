@@ -44,7 +44,7 @@ public partial class RichNoteEditor
             try
             {
                 // 优先读真实剪贴板位图（截图工具多走此路径），回退到事件携带的 IDataObject
-                var bytes = Clipboard.GetImage() is { } src ? NoteImageService.EncodePng(src)
+                var bytes = Clipboard.GetImage() is { } src ? NoteImageService.EncodeClipboardPng(src)
                             : NoteImageService.ReadBitmapData(NoteImageKind.StickyNote, data);
                 if (bytes != null) InsertImageFromBytes(bytes);
             }

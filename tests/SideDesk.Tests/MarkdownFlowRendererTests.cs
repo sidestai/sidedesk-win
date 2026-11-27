@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using SideDesk.Services;
 using Xunit;
 
@@ -155,6 +156,26 @@ public class MarkdownFlowRendererTests
             var container = Assert.IsType<InlineUIContainer>(Assert.IsType<Paragraph>(doc.Blocks.First()).Inlines.FirstInline);
             var image = Assert.IsType<Image>(container.Child);
             Assert.NotNull(image.Source);
+            Assert.Equal(md, FlowDocumentMarkdownWriter.Write(doc));
+        }
+        finally { NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId); }
+    });
+
+    [Fact]
+    public void 旧版全透明截图_载入时恢复Alpha并显示真实像素() => RunOnSta(() =>
+    {
+        var noteId = Guid.NewGuid().ToString("N");
+        try
+        {
+            var source = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32,
+                null, new byte[] { 10, 20, 30, 0 }, 4);
+            var md = NoteImageService.SaveImage(NoteImageKind.StickyNote, noteId, NoteImageService.EncodePng(source));
+            var doc = Doc(md);
+            var container = Assert.IsType<InlineUIContainer>(Assert.IsType<Paragraph>(doc.Blocks.First()).Inlines.FirstInline);
+            var image = Assert.IsType<Image>(container.Child);
+            var pixels = new byte[4];
+            Assert.IsAssignableFrom<BitmapSource>(image.Source).CopyPixels(pixels, 4, 0);
+            Assert.Equal(new byte[] { 10, 20, 30, 255 }, pixels);
             Assert.Equal(md, FlowDocumentMarkdownWriter.Write(doc));
         }
         finally { NoteImageService.DeleteNoteImages(NoteImageKind.StickyNote, noteId); }

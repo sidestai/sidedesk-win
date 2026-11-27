@@ -120,7 +120,7 @@ public static partial class MarkdownFlowRenderer
         return File.Exists(full) ? full : null;
     }
 
-    private static BitmapImage? LoadBitmap(string path)
+    private static BitmapSource? LoadBitmap(string path)
     {
         try
         {
@@ -130,7 +130,7 @@ public static partial class MarkdownFlowRenderer
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.EndInit();
             bmp.Freeze();
-            return bmp;
+            return NoteImageService.RestoreUnusedAlpha(bmp);
         }
         catch (Exception ex)
         {

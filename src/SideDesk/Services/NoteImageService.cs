@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace SideDesk.Services;
@@ -82,7 +83,7 @@ public static class NoteImageService
     {
         try
         {
-            if (data.GetData(DataFormats.Bitmap) is BitmapSource src) return EncodePng(src);
+            if (data.GetData(DataFormats.Bitmap) is BitmapSource src) return EncodeClipboardPng(src);
         }
         catch (Exception ex)
         {
@@ -100,6 +101,47 @@ public static class NoteImageService
         enc.Save(ms);
         return ms.ToArray();
     }
+
+    /// <summary>剪贴板截图常把未使用的 Alpha 字节置 0；按不透明位图编码，避免内容被编码成全透明。</summary>
+    public static byte[] EncodeClipboardPng(BitmapSource src)
+    {
+        var bgra = ToBgra32(src);
+        int stride = checked(bgra.PixelWidth * 4);
+        var pixels = new byte[checked(stride * bgra.PixelHeight)];
+        bgra.CopyPixels(pixels, stride, 0);
+        for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
+        var opaque = BitmapSource.Create(bgra.PixelWidth, bgra.PixelHeight,
+            bgra.DpiX, bgra.DpiY, PixelFormats.Bgra32, null, pixels, stride);
+        opaque.Freeze();
+        return EncodePng(opaque);
+    }
+
+    /// <summary>修复旧版本已落盘的全透明截图：Alpha 全为 0 但 RGB 有内容，说明 Alpha 是未使用通道。</summary>
+    internal static BitmapSource RestoreUnusedAlpha(BitmapSource src)
+    {
+        if (src.Format.BitsPerPixel < 32) return src;
+        var bgra = ToBgra32(src);
+        int stride = checked(bgra.PixelWidth * 4);
+        var pixels = new byte[checked(stride * bgra.PixelHeight)];
+        bgra.CopyPixels(pixels, stride, 0);
+        bool hasHiddenRgb = false;
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            if (pixels[i + 3] != 0) return src;
+            if (pixels[i] != 0 || pixels[i + 1] != 0 || pixels[i + 2] != 0) hasHiddenRgb = true;
+        }
+        if (!hasHiddenRgb) return src;
+        for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
+        var restored = BitmapSource.Create(bgra.PixelWidth, bgra.PixelHeight,
+            bgra.DpiX, bgra.DpiY, PixelFormats.Bgra32, null, pixels, stride);
+        restored.Freeze();
+        return restored;
+    }
+
+    private static BitmapSource ToBgra32(BitmapSource src) =>
+        src.Format == PixelFormats.Bgra32
+            ? src
+            : new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
 
     private static string GetNoteDirectory(NoteImageKind kind, string noteId)
     {
