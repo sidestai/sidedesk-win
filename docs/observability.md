@@ -4,7 +4,7 @@
 
 | 通道 | 文件 | 级别/滚动 | 用途 |
 |---|---|---|---|
-| **RuntimeLog**（主力） | `%LocalAppData%\SideDesk\Logs\app.log` | Debug~Error；8MB→app.old.log | 应用全链路运行日志，Release 可用 |
+| **RuntimeLog**（主力） | `%LocalAppData%\SideDesk\Logs\app.log` | Debug~Error；8MB→app.1.log | 应用全链路运行日志，Release 可用 |
 | Crash | `...\Logs\crash.log` | 滚动保留 5 份，启动清理豁免 | 三兜底处理器（AppDomain/Dispatcher/TaskScheduler）的崩溃证据 |
 | HttpLog | `...\Logs\http.log` | 8MB 滚动；Authorization 脱敏；**8 位关联 ID** 配对 `-->`/`<--` | 后端请求/响应全量 |
 | 专项文件 | window/rendering/keyboard/lang-missing.log | 固定名，启动清空 | 各子系统独立诊断 |

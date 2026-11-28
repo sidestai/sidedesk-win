@@ -16,7 +16,7 @@ using SideDesk.Views;
 namespace SideDesk.UI;
 
 /// <summary>
-/// 「实时截屏」卡片的内容构建体（#860）。放在 UI 层而非 <see cref="NativeModePanel"/> 分片：
+/// 「动态窗口」卡片的内容构建体（#860）。放在 UI 层而非 <see cref="NativeModePanel"/> 分片：
 /// 面板类在巨类冻结名单里（ADR-0011 只减不增），新卡逻辑落这里，面板侧只留一行分派 + 一次包裹
 /// （与 <see cref="ModuleUiCardBuilder"/> 同款先例）。
 /// <para>
@@ -105,9 +105,10 @@ internal static class LiveScreenshotCardBuilder
     private static void DemoteMinimized(PanelItem item)
     {
         if (item.LiveShotItems == null) return;
-        foreach (var hwnd in item.LiveShotItems.Select(r => new IntPtr(r.Hwnd)).Distinct())
+        foreach (var group in item.LiveShotItems.GroupBy(r => r.Hwnd))
         {
-            if (!NativeMethods.IsWindow(hwnd) || !NativeMethods.IsIconic(hwnd)) continue;
+            var hwnd = new IntPtr(group.Key);
+            if (!NativeMethods.IsIconic(hwnd) || !group.All(r => LiveShotCapture.IsAlive(r))) continue;
             NativeMethods.ShowWindow(hwnd, NativeMethods.SW_SHOWNOACTIVATE);   // 还原但不抢焦点
             NativeMethods.SetWindowPos(hwnd, NativeMethods.HWND_BOTTOM, 0, 0, 0, 0,
                 SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
@@ -189,6 +190,31 @@ internal static class LiveScreenshotCardBuilder
 
         var rowRef = new RowRef { Region = region, Image = image, Title = title, Sub = sub, BaseText = baseText, AsIcon = asIcon };
 
+        if (region.IsClickable)
+        {
+            image.Cursor = System.Windows.Input.Cursors.Hand;
+            image.ToolTip = Framework.Lang.T("liveShot.clickHint");
+            image.MouseLeftButtonUp += (_, e) =>
+            {
+                if (e.ChangedButton != System.Windows.Input.MouseButton.Left ||
+                    image.Source is not BitmapSource bitmap) return;
+                if (NativeMethods.IsIconic(new IntPtr(region.Hwnd)))
+                {
+                    SetStatusText(rowRef, Framework.Lang.T("liveShot.windowMinimized"));
+                    return;
+                }
+                var displayPoint = e.GetPosition(image);
+                if (!LiveShotClickMapper.TryMap(displayPoint,
+                        new Size(image.ActualWidth, image.ActualHeight),
+                        new Size(bitmap.PixelWidth, bitmap.PixelHeight), region, out var windowPoint))
+                    return;
+                if (LiveShotClickForwarder.TryForward(region, windowPoint)) return;
+
+                Framework.RuntimeLog.Debug("liveshot", "区域点击未发送：目标窗口身份不匹配或窗口不可用");
+                SetStatusText(rowRef, Framework.Lang.T("liveShot.clickFailed"));
+            };
+        }
+
         var menu = new ContextMenu();
         var refreshMi = new MenuItem { Header = Framework.Lang.T("common.refresh") };
         refreshMi.Click += (_, _) =>
@@ -232,6 +258,7 @@ internal static class LiveScreenshotCardBuilder
         {
             row.Image.Source = bmp;
             row.Title.Text = row.BaseText;
+            row.Image.ToolTip = row.Region.IsClickable ? Framework.Lang.T("liveShot.clickHint") : null;
             // 恢复正常态：无标题则折叠标题，副标题清空并折叠（不显示坐标信息）
             row.Title.Visibility = string.IsNullOrEmpty(row.BaseText) ? Visibility.Collapsed : Visibility.Visible;
             if (!row.AsIcon && row.Sub != null)

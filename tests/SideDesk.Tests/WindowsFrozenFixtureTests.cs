@@ -31,6 +31,7 @@ public class WindowsFrozenFixtureTests
         typeof(TimerItem), typeof(CountdownItem), typeof(TodoItem), typeof(SignalLightItem),
         typeof(SignalLightCondition), typeof(PomodoroSettings), typeof(CheckInItem),
         typeof(FileAreaItem), typeof(ClipboardSavedItem), typeof(DataDashboardItem), typeof(QuickItem),
+        typeof(LiveShotRegion),
     };
 
     private static string FixturePath =>

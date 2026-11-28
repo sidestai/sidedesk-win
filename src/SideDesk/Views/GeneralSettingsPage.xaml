@@ -34,7 +34,7 @@
                                        FontSize="{DynamicResource FontSizeSmall}" Margin="0,4,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBox Width="70" TextAlignment="Center" Text="{Binding WidthText, Mode=TwoWay}">
+                            <TextBox Width="70" TextAlignment="Center" Text="{Binding WidthText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                                 <TextBox.Style>
                                     <Style TargetType="TextBox" BasedOn="{StaticResource GlobalTextBoxStyle}">
                                         <EventSetter Event="LostFocus" Handler="DockWidthBox_LostFocus"/>
@@ -87,7 +87,7 @@
                                        FontSize="{DynamicResource FontSizeSmall}" Margin="0,4,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBox Width="70" TextAlignment="Center" Text="{Binding HoverWidthText, Mode=TwoWay}">
+                            <TextBox Width="70" TextAlignment="Center" Text="{Binding HoverWidthText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                                 <TextBox.Style>
                                     <Style TargetType="TextBox" BasedOn="{StaticResource GlobalTextBoxStyle}">
                                         <EventSetter Event="LostFocus" Handler="DockHoverWidthBox_LostFocus"/>

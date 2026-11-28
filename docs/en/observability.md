@@ -6,7 +6,7 @@
 
 | Channel | File | Level/rotation | Purpose |
 |---|---|---|---|
-| **RuntimeLog** (primary) | `%LocalAppData%\SideDesk\Logs\app.log` | Debug~Error; 8MB→app.old.log | Full app lifecycle log, available in Release |
+| **RuntimeLog** (primary) | `%LocalAppData%\SideDesk\Logs\app.log` | Debug~Error; 8MB→app.1.log | Full app lifecycle log, available in Release |
 | Crash | `...\Logs\crash.log` | keeps 5 rotated files, exempt from startup cleanup | Crash evidence from the three fallback handlers (AppDomain/Dispatcher/TaskScheduler) |
 | HttpLog | `...\Logs\http.log` | 8MB rotation; Authorization redacted; **8-char correlation ID** pairs `-->`/`<--` | Full backend request/response |
 | Specialized files | window/rendering/keyboard/lang-missing.log | fixed names, cleared at startup | Independent diagnostics per subsystem |

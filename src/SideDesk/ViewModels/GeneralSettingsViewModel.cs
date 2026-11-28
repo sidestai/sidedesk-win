@@ -337,13 +337,13 @@ public sealed class GeneralSettingsViewModel : ViewModelBase
         card.RefreshVisibility();
     }
 
-    /// <summary>提交侧栏宽度（5-500，非法回退当前值）</summary>
+    /// <summary>提交侧栏宽度（0-500，0 为仅贴边浮动；非法回退当前值）</summary>
     internal void OnPanelWidth(MonitorCardViewModel card, bool left, string text)
     {
         if (_suppress) return;
         var state = CurrentState(card.MonitorIndex);
         int cur = state == null ? 0 : (left ? state.LeftWidth : state.RightWidth);
-        if (!int.TryParse((text ?? "").Trim(), out int w) || w < 5 || w > 500)
+        if (!int.TryParse((text ?? "").Trim(), out int w) || w < 0 || w > 500)
         {
             card.Side(left).WidthText = cur.ToString();
             return;

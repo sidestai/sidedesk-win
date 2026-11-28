@@ -56,7 +56,11 @@ StickyNote.Content（纯文本，DB 的 content TEXT 列不动）
 - 粘贴 / 拖入的图片落盘到 `%LocalAppData%\SideDesk\note-images\<noteId>\<hash>.png`，正文插入
   `![](https://sd-mdview.local/note-images/<noteId>/<hash>.png)`
 - `MarkdownFlowRenderer.ResolveNoteImagePath` 把虚拟主机 URL 反解为本地路径直接加载（不经 WebView2）
-- 路径越界防护：解析后的绝对路径必须落在 `note-images` 根目录内
+- `sd-mdview.local` 只走本地解析，文件缺失、noteId 为空、路径越界或解码失败时绝不误走外链，也不插入 `Source=null` 的空白 Image
+- 本地图片失败时显示可诊断的降级文本；占位容器保留原 URL，富文本回写仍还原原 Markdown 图片引用
+- 剪贴板截图的 DIB 常把未使用的 Alpha 字节置 0；粘贴时按不透明位图编码。旧版本已落盘的“Alpha 全 0 但 RGB 有内容”截图在载入时自动恢复，避免透明空白
+- 路径越界防护：解析后的绝对路径必须落在对应图片根目录内
+- 粘贴 / 拖入前拒绝空 noteId，避免生成 `note-images//...` 的非法引用
 - 便签删除时回收孤儿图片
 
 ## 交互

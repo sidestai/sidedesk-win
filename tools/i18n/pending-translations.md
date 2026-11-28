@@ -2,7 +2,7 @@
 
 由 gen-dicts.ps1 生成。各语言词典中这些键当前以英文值占位，翻译后写入 tools/i18n/translations-override.json 并重跑本脚本即可（键值覆盖、待译清单自动扣除）。
 
-## de（167 条）
+## de（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -32,7 +32,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -174,7 +173,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## es（167 条）
+## es（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -204,7 +203,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -346,7 +344,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## fr（167 条）
+## fr（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -376,7 +374,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -518,7 +515,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## it（167 条）
+## it（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -548,7 +545,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -690,7 +686,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ja（167 条）
+## ja（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -720,7 +716,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -862,7 +857,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ko（167 条）
+## ko（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -892,7 +887,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -1034,7 +1028,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pl（167 条）
+## pl（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1064,7 +1058,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -1206,7 +1199,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## pt-BR（167 条）
+## pt-BR（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1236,7 +1229,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -1378,7 +1370,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## ru（167 条）
+## ru（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1408,7 +1400,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |
@@ -1550,7 +1541,7 @@
 | `sticky.searchPlaceholder` | 搜索便签… | Search notes… |
 | `voice.polishText` | 整理文字 | Tidy up text |
 
-## tr（167 条）
+## tr（166 条）
 
 | 语义键 | 中文原文 | 英文 |
 |---|---|---|
@@ -1580,7 +1571,6 @@
 | `aiChat.agentUnavailable` | Agent 不可用：{0} | Agent unavailable: {0} |
 | `common.copySuffix` | {0} 副本 | {0} (Copy) |
 | `common.hideAllModuleFrames` | 全部隐藏卡片外框 | Hide all card frames |
-| `common.liveScreenshot` | 动态截屏 | Live Screenshot |
 | `common.todoItem` | 待办项 | To-do item |
 | `liveShot.asIcon` | 作为图标 | As icon |
 | `liveShot.captureFailed` | 无法截取该窗口，请重试 | Couldn't capture this window; please try again |

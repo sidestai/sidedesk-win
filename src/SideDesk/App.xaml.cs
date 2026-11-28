@@ -1015,6 +1015,9 @@ namespace SideDesk
             // 停止后端 WebSocket 客户端连接
             try { Composition.AppContainer.Resolve<Services.BackendWebSocketService>().Stop(); } catch { }
 
+            // 先释放数据轮询服务：退出清理指令仍需本地 WebSocket 通道送达扩展
+            try { Composition.AppContainer.Resolve<Services.DataPollingService>().Dispose(); } catch { }
+
             // 停止本地 WebSocket 服务端
             try
             {
@@ -1034,9 +1037,6 @@ namespace SideDesk
 
             // 停止窗口使用时长采集
             try { Composition.AppContainer.Resolve<Services.WindowUsageService>().Stop(); } catch { }
-
-            // 释放数据轮询服务：关闭看板打开的浏览器窗口/进程，避免退出后残留
-            try { Composition.AppContainer.Resolve<Services.DataPollingService>().Dispose(); } catch { }
 
             // 停止虚拟桌面服务
             try { VirtualDesktop?.Dispose(); } catch { }
@@ -2085,10 +2085,8 @@ namespace SideDesk
             foreach (var w in _windows)
             {
                 var cfg = GetEffectiveMonitorConfig(w.ScreenIndex, desktopId);
-                w.AppBarWidth = w.DockSide == DockEdge.Left
-                    ? cfg.LeftPanelWidth
-                    : cfg.RightPanelWidth;
-                w.PositionAppBar();
+                AppBarDockMode.ApplyWidth(w, w.DockSide == DockEdge.Left
+                    ? cfg.LeftPanelWidth : cfg.RightPanelWidth);
             }
         }
 

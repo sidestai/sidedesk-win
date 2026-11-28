@@ -233,6 +233,18 @@ public class GeneralSettingsPageSmokeTests
             var box = Collect<TextBox>(host)
                 .Single(t => PathOf(t, TextBox.TextProperty) == nameof(DockSideViewModel.WidthText));
             Assert.Same(side.ApplyWidthCommand, box.InputBindings.OfType<KeyBinding>().Single().Command);
+            var widthBinding = BindingOperations.GetBinding(box, TextBox.TextProperty)!;
+            Assert.Equal(BindingMode.TwoWay, widthBinding.Mode);
+            Assert.Equal(UpdateSourceTrigger.PropertyChanged, widthBinding.UpdateSourceTrigger);
+            box.Text = "0";
+            Assert.Equal("0", side.WidthText);
+
+            var hoverBox = Collect<TextBox>(host)
+                .Single(t => PathOf(t, TextBox.TextProperty) == nameof(DockSideViewModel.HoverWidthText));
+            var hoverBinding = BindingOperations.GetBinding(hoverBox, TextBox.TextProperty)!;
+            Assert.Equal(UpdateSourceTrigger.PropertyChanged, hoverBinding.UpdateSourceTrigger);
+            hoverBox.Text = "260";
+            Assert.Equal("260", side.HoverWidthText);
 
             var toggle = Collect<CheckBox>(host)
                 .Single(c => PathOf(c, ToggleButton.IsCheckedProperty) == nameof(DockSideViewModel.HoverOn));

@@ -11,6 +11,7 @@ namespace SideDesk.Tests
         // ---------- 尺寸档位（L2：容器宽度 → 密度档） ----------
 
         [Theory]
+        [InlineData(0, 1.0)]     // 零宽仅浮动：展开后保持标准密度
         [InlineData(85, 0.92)]    // 极窄（<90 紧凑档）
         [InlineData(89, 0.92)]
         [InlineData(90, 1.0)]     // 档界：90 起为标准

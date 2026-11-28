@@ -56,6 +56,8 @@ namespace SideDesk.Services
         public bool IsRunning => _running;
         /// <summary>当前连接的客户端数量</summary>
         public int ClientCount => _clients.Count;
+        /// <summary>当前连接客户端的稳定快照（用于一次请求只接受预期收件人应答）</summary>
+        public IReadOnlyCollection<Guid> ConnectedClientIds => _clients.Keys.ToArray();
 
         /// <summary>由组合根构造（<see cref="Composition.AppBootstrap"/>）：构造为空，监听器由 <c>Start()</c> 起。</summary>
 
@@ -229,19 +231,23 @@ namespace SideDesk.Services
         /// <summary>
         /// 向所有已连接客户端广播文本消息
         /// </summary>
-        public async Task BroadcastAsync(string message)
+        public Task BroadcastAsync(string message) => BroadcastAsync(ConnectedClientIds, message);
+
+        public async Task BroadcastAsync(IEnumerable<Guid> clientIds, string message)
         {
-            Framework.RuntimeLog.Debug($"[WebSocketServer] broadcasting, current client count={_clients.Count}");
-            foreach (var kv in _clients)
+            var recipients = clientIds.ToArray();
+            Framework.RuntimeLog.Debug($"[WebSocketServer] broadcasting, recipient count={recipients.Length}");
+            foreach (var clientId in recipients)
             {
+                if (!_clients.TryGetValue(clientId, out var conn)) continue;
                 try
                 {
-                    Framework.RuntimeLog.Debug($"[WebSocketServer] broadcast to client [{kv.Key}]: {message}");
-                    await kv.Value.SendTextAsync(message).ConfigureAwait(false);
+                    Framework.RuntimeLog.Debug($"[WebSocketServer] broadcast to client [{clientId}]: {message}");
+                    await conn.SendTextAsync(message).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
-                    Framework.RuntimeLog.Debug($"[WebSocketServer] broadcast failed [{kv.Key}]: {ex.Message}");
+                    Framework.RuntimeLog.Debug($"[WebSocketServer] broadcast failed [{clientId}]: {ex.Message}");
                 }
             }
         }

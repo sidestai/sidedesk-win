@@ -67,6 +67,27 @@ namespace SideDesk.Tests
         }
 
         [Fact]
+        public void RollIfNeeded_Keep1_ReplacesExistingBackupOnRepeatedRollover()
+        {
+            string dir = TempDir();
+            try
+            {
+                string p = Path.Combine(dir, "app.log");
+                string rolled = Path.Combine(dir, "app.1.log");
+                File.WriteAllText(p, new string('a', 200));
+                RuntimeLog.RollIfNeeded(p, ".log", 1, 100);
+
+                File.WriteAllText(p, new string('b', 300));
+                RuntimeLog.RollIfNeeded(p, ".log", 1, 100);
+
+                Assert.False(File.Exists(p));
+                Assert.Equal(300, File.ReadAllText(rolled).Length);
+                Assert.Equal('b', File.ReadAllText(rolled)[0]);
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        [Fact]
         public void RollIfNeeded_Keep5_ShiftsAndDeletesOldest()
         {
             string dir = TempDir();

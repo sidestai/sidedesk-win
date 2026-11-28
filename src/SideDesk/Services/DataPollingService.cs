@@ -48,8 +48,9 @@ public partial class DataPollingService : IDisposable
     // 正在轮询中的数据项（防重叠：上一次抓取未完成时跳过本轮，避免重复建连/重复打开页面）
     private static readonly ConcurrentDictionary<string, byte> _pollingItems = new();
 
-    // 插件（extension）模式取数：在途拉取请求 requestId -> 等待扩展 fetchResult 应答的 TCS
-    private static readonly ConcurrentDictionary<string, TaskCompletionSource<(bool ok, string value, string error)>> _extensionFetchPending = new();
+    // 插件（extension）模式取数：requestId -> 多扩展应答汇总请求
+    private static readonly ConcurrentDictionary<string, ExtensionFetchRequest> _extensionFetchPending = new();
+    private static readonly ConcurrentDictionary<string, (TaskCompletionSource<bool> Completion, HashSet<Guid> ExpectedClients, ConcurrentDictionary<Guid, byte> Responded)> _dashboardClosePending = new();
     // 已推送过数据任务清单的扩展连接（同一连接重复 register——切标签页触发——不重推；断线重连是新 clientId 自然重推）
     private static readonly ConcurrentDictionary<Guid, byte> _tasksPushedClients = new();
 
@@ -72,24 +73,16 @@ public partial class DataPollingService : IDisposable
     private static readonly ConcurrentDictionary<string, byte> _launchingItems = new();
 
     // 本服务拉起/打开的浏览器资源记录，关闭软件时统一清理：
-    // - _launchedProcesses：自启动的浏览器进程（隐藏浏览器 / app 模式独立实例；委托给已运行浏览器而自行退出的进程自然跳过，不会误杀用户浏览器）
-    // - _openedAppTargets：在浏览器中以 app 模式打开的页面 target（含网址，供点击时复用显示），退出时经 CDP 逐个关闭
-    private static readonly ConcurrentBag<Process> _launchedProcesses = new();
+    // - _launchedBrowserProcesses：自行启动且仍存活的浏览器进程（关闭窗口后仍未退出时结束）
+    // - _openedAppTargets：仅本次启动明确新增的 app 页面 target，退出时经 CDP 逐个关闭
+    private static readonly ConcurrentBag<Process> _launchedBrowserProcesses = new();
+    private static readonly object _lifecycleLock = new();
+    private static volatile bool _disposed;
     private static readonly List<(DefaultProtocolClient client, Target.TargetIDType targetId, string url)> _openedAppTargets = new();
     private static readonly object _openedAppTargetsLock = new();
     // 以 app 模式启动的窗口进程（含网址）：窗口属于我们启动的进程时直接用 Win32 激活显示，无需 CDP
-    private static readonly List<(Process proc, string url)> _appModeWindows = new();
+    private static readonly List<(Process proc, string url, string groupKey)> _appModeWindows = new();
     private static readonly object _appModeWindowsLock = new();
-    // app 模式隐藏新窗口（Win32）：--app 常委托给已运行浏览器、启动进程立即退出，拿不到进程窗口句柄；
-    // 改为每次启动各自快照白名单（互不干扰），启动后短轮询把新出现的同浏览器窗口 ShowWindow(SW_HIDE)。
-    // 记录被隐藏窗口（句柄 -> 窗口信息）：点击对应数据项时按网址/分组恢复显示。
-    // 一个窗口可承载同一看板分组的多个数据点（多 tab），故 Urls 为列表
-    private sealed class HiddenWindow
-    {
-        public string GroupKey = "";        // 看板分组键（有 DashboardGroupId 用之；否则 solo:<Id> 或 url:<首个URL>）
-        public List<string> Urls = new();   // 窗口内全部数据点 URL（多 tab）
-    }
-    private static readonly Dictionary<IntPtr, HiddenWindow> _appModeHiddenHwnds = new();
     // 经 CDP 窗口控制隐藏（最小化）的 app 窗口 target：委托给已运行浏览器的窗口无法用进程句柄隐藏，
     // 改用 CDP Browser.SetWindowBounds 最小化；点击数据项显示时先恢复窗口状态
     private static readonly ConcurrentDictionary<Target.TargetIDType, byte> _cdpHiddenTargets = new();
@@ -394,7 +387,7 @@ public partial class DataPollingService : IDisposable
         }
 
         // 数据项/看板删除：关闭已无对应数据项的隐藏窗口（看板分组按组存活判断；用户点击显示过的已移出记录，不受影响）
-        CloseOrphanedHiddenWindows();
+        CloseOrphanedAppModeWindows();
 
         RebuildTimers();
         Framework.RuntimeLog.Debug($"[DataPolling] SyncFromConfigs: {totalBefore} data items in total, {_items.Count} polling instances after dedup");
@@ -620,9 +613,17 @@ public partial class DataPollingService : IDisposable
         ConnectionStateChanged?.Invoke(key, state);
     }
 
-    /// <summary>释放所有资源：关闭本服务打开的 app 模式页面、杀死自启动的浏览器进程、断开连接</summary>
+    /// <summary>释放所有资源：关闭本服务打开的 app 页面和自开窗口、结束 CDP 隐藏浏览器进程、断开连接</summary>
     public void Dispose()
     {
+        lock (_lifecycleLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+        }
+        _extensionFetchPending.Clear();
+        try { CloseExtensionWindowsAsync().Wait(TimeSpan.FromSeconds(1)); }
+        catch (Exception ex) { Framework.RuntimeLog.Debug($"[DataPolling] extension window cleanup notify failed: {ex.Message}"); }
         foreach (var timer in _timers.Values)
             timer.Stop();
         _timers.Clear();
@@ -645,26 +646,18 @@ public partial class DataPollingService : IDisposable
             try { Task.WaitAll(closeTasks, TimeSpan.FromSeconds(2)); } catch { }
         }
 
-        // 杀死本服务拉起的浏览器进程（已委托退出的进程 HasExited=true，自然跳过）
-        foreach (var p in _launchedProcesses)
-        {
-            try { if (!p.HasExited) p.Kill(); } catch { }
-        }
+        // 关闭所有 SideDesk 自开窗口（含已显示窗口）；委托给已运行浏览器的窗口由扩展按 windowId 关闭
+        DataDashboardWindowRegistry.Shutdown(CloseOwnedWindow);
 
-        // 关闭本服务以隐藏方式打开的数据窗口（含插件模式 --new-window 拉起的；委托给已运行浏览器、
-        // 启动进程已退出的窗口只能按记录的句柄关，不能杀用户浏览器进程）
-        List<IntPtr> hiddenHwnds;
-        lock (_appModeHiddenHwnds)
-        {
-            hiddenHwnds = _appModeHiddenHwnds.Keys.ToList();
-            _appModeHiddenHwnds.Clear();
-        }
-        foreach (var hwnd in hiddenHwnds)
+        // 自行启动的进程先等待窗口正常退出；仍未退出才结束，避免 beforeunload/后台运行残留
+        var killDeadline = DateTime.UtcNow.AddSeconds(2);
+        foreach (var p in _launchedBrowserProcesses)
         {
             try
             {
-                if (NativeMethods.IsWindow(hwnd))
-                    NativeMethods.SendMessage(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                if (p.HasExited) continue;
+                p.WaitForExit((int)Math.Max(0, (killDeadline - DateTime.UtcNow).TotalMilliseconds));
+                if (!p.HasExited) p.Kill();
             }
             catch { }
         }
@@ -681,5 +674,11 @@ public partial class DataPollingService : IDisposable
             }
             _connections.Clear();
         }
+    }
+
+    private static void CloseOwnedWindow(IntPtr hwnd)
+    {
+        NativeMethods.SendMessageTimeout(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero,
+            NativeMethods.SMTO_ABORTIFHUNG, 1000, out _);
     }
 }

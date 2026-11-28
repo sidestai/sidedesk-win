@@ -17,6 +17,9 @@ public class DataDashboardItem
     // 运行期时间戳：值最近一次写入（轮询/手动/变量集重算）的时刻；不持久化不进云同步，重启后首次取数前为 null
     [JsonIgnore]
     public DateTime? LastUpdated { get; set; }
+    // 最近一次取数错误码；仅运行期使用，不持久化、不进云同步
+    [JsonIgnore]
+    public string? LastError { get; set; }
     public string TemplateId { get; set; } = "";     // 关联模板ID（空=自定义）
     // 自定义配置（模板为空时使用，或覆盖模板默认值）
     public string? BrowserId { get; set; }           // 选择的浏览器ID（null=默认第一个）

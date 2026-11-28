@@ -341,7 +341,7 @@ public class GeneralSettingsViewModelTests
     }
 
     [Fact]
-    public void 侧栏宽度_合法提交非法回退()
+    public void 侧栏宽度_零宽合法提交非法回退()
     {
         var f = new Fixture();
         f.Seam.Monitors.Add(Monitor(0, leftWidth: 120));
@@ -353,13 +353,27 @@ public class GeneralSettingsViewModelTests
         left.ApplyWidth();
         Assert.Contains("width:0:True:150", f.Seam.Calls);
 
-        left.WidthText = "3";                        // 低于下限
+        left.WidthText = "0";
+        left.ApplyWidth();
+        Assert.Contains("width:0:True:0", f.Seam.Calls);
+        Assert.Equal("0", left.WidthText);
+
+        left.WidthText = "-1";                       // 低于下限
+        left.ApplyWidth();
+        Assert.Equal("120", left.WidthText);
+
+        left.WidthText = "501";                      // 高于上限
         left.ApplyWidth();
         Assert.Equal("120", left.WidthText);
 
         left.WidthText = "abc";
         left.ApplyWidth();
         Assert.Equal("120", left.WidthText);
+
+        var right = vm.Monitors[0].Right;
+        right.WidthText = "0";
+        right.ApplyWidth();
+        Assert.Contains("width:0:False:0", f.Seam.Calls);
     }
 
     [Fact]

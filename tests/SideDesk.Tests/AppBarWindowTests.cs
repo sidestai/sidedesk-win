@@ -83,6 +83,34 @@ namespace SideDesk.Tests
         public void SameRect_OtherMonitorBand_NotSame()
             => Assert.False(AppBarWindow.SameRect(Rect(0, 0, 105, 1400), Rect(3440, 0, 3545, 1400)));
 
+        // ---------- 零宽贴边浮动（#908：不注册 AppBar，靠光标边缘判定展开） ----------
+
+        [Fact]
+        public void 零宽触发_仅左右边缘两像素内且避开任务栏()
+        {
+            var monitor = Rect(0, 0, 1920, 1080);
+            var work = Rect(0, 0, 1920, 1040);
+
+            Assert.True(AppBarDockMode.IsAtEdge(DockEdge.Left, monitor, work, new POINT { X = 0, Y = 100 }));
+            Assert.True(AppBarDockMode.IsAtEdge(DockEdge.Left, monitor, work, new POINT { X = 1, Y = 100 }));
+            Assert.False(AppBarDockMode.IsAtEdge(DockEdge.Left, monitor, work, new POINT { X = 2, Y = 100 }));
+            Assert.True(AppBarDockMode.IsAtEdge(DockEdge.Right, monitor, work, new POINT { X = 1919, Y = 100 }));
+            Assert.True(AppBarDockMode.IsAtEdge(DockEdge.Right, monitor, work, new POINT { X = 1918, Y = 100 }));
+            Assert.False(AppBarDockMode.IsAtEdge(DockEdge.Right, monitor, work, new POINT { X = 1917, Y = 100 }));
+            Assert.False(AppBarDockMode.IsAtEdge(DockEdge.Left, monitor, work, new POINT { X = 0, Y = 1040 }));
+        }
+
+        [Fact]
+        public void 零宽触发_副屏负坐标按对应显示器边缘判定()
+        {
+            var monitor = Rect(-1920, 0, 0, 1080);
+            var work = Rect(-1920, 0, 0, 1040);
+
+            Assert.True(AppBarDockMode.IsAtEdge(DockEdge.Left, monitor, work, new POINT { X = -1920, Y = 100 }));
+            Assert.True(AppBarDockMode.IsAtEdge(DockEdge.Right, monitor, work, new POINT { X = -1, Y = 100 }));
+            Assert.False(AppBarDockMode.IsAtEdge(DockEdge.Left, monitor, work, new POINT { X = 0, Y = 100 }));
+        }
+
         // ---------- 浮窗贴靠基准（#466：悬停展开不得改变浮窗落点） ----------
 
         [Fact]
