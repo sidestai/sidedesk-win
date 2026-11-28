@@ -388,7 +388,7 @@ jobs:
       # 已两次抖出 checkout 红，见 #501/#705）。
       - name: 上传取证产物
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: e2e-forensics-${{ github.job }}
@@ -495,7 +495,7 @@ jobs:
 
       - name: 上传取证产物
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: e2e-forensics-${{ github.job }}
