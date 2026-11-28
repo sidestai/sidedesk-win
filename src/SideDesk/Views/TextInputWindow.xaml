@@ -1,0 +1,25 @@
+<controls:ThemedWindow x:Class="SideDesk.Views.TextInputWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:SideDesk.Framework"
+        xmlns:controls="clr-namespace:SideDesk.Controls"
+        Width="360" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource BrushDialogBG}" Foreground="{DynamicResource BrushTextMain}">
+    <!--
+        单行文本输入弹窗（[UI-2] #72 Stage 4d 第八批）：用于团队页的三处输入
+        （创建团队填名称、加入团队填团队码、邀请成员填用户名）。
+        整改前这三处都 new RenameDialog(...)，会推高门禁计数 uiBareDialog（UI 层 new *Dialog( 只减不增），
+        故这里用 XAML 窗口 + 以 Window 结尾的类名（与 BaiduPanWindow / CloudDriveWindow 同类）。
+        标题与初始值由调用方传入（Lang 键的中文/英文在调用处解析）。
+    -->
+    <StackPanel Margin="16">
+        <TextBox x:Name="ValueBox" Style="{StaticResource GlobalTextBoxStyle}"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="{l:T common.ok}" Width="70" IsDefault="True" Margin="0,0,8,0"
+                    Style="{StaticResource PrimaryButtonStyle}" Click="Ok_Click"/>
+            <Button Content="{l:T common.cancel}" Width="70" IsCancel="True"
+                    Style="{StaticResource StandardButtonStyle}" Click="Cancel_Click"/>
+        </StackPanel>
+    </StackPanel>
+</controls:ThemedWindow>

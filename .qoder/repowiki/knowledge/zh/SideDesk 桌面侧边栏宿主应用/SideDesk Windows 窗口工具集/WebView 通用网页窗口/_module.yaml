@@ -1,0 +1,10 @@
+schema_version: 1
+module_path: window_utilities/webview_window
+title: WebView 通用网页窗口
+scope:
+    - Windows/WebViewWindow.xaml
+    - Windows/WebViewWindow.xaml.cs
+source_files: []
+depends_on: []
+related_to:
+    - path: app_ui

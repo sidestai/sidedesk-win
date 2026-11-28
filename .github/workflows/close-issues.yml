@@ -1,0 +1,99 @@
+name: issue 闭环
+
+# 职责（#611 单一职责拆分）：**PR 合进 dev 或 main 的那一刻，按 PR 正文与提交里的关闭关键字闭环 issue**
+# （#109——GitHub 原生 `fixes #N` 只在默认分支生效，本仓日常合并走 dev，关键字全是空转）。
+# #724：main 也必须匹配。热修/晋升 PR（base=main）同样写 `fixes #N`，而 docs/workflow.md 两处承诺
+# 「进 main 亦自动关」——只匹配 dev 会让热修路径的闭环静默落空，且是文档主动承诺了不存在的行为。
+# 另一半职责（dev PR 清零 → 企业微信验收通知）见 notify.yml（#427 曾把两者合成一个工作流）。
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [dev, main]   # #724：热修/晋升 PR（base=main）同样要闭环
+  issues:
+    types: [opened, edited]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 已合并进 dev 的 PR 编号
+        required: false
+        type: string
+      issue_number:
+        description: issue 编号（issue-guard 用，补跑存量 issue 的模板校验）
+        required: false
+        type: string
+      dry_run:
+        description: 只打印/列出，不实际执行
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: close-issues-dev-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || inputs.issue_number || 'dispatch' }}
+  cancel-in-progress: false
+
+jobs:
+  close-issues:
+    name: 解析关闭关键字并闭环 issue
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    # 迁自托管 Linux：本作业只 checkout + 跑 close-issues-on-dev-merge.ps1（pwsh + gh API），零 Windows 依赖
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点用 pwsh（不再是 Windows PS 5.1 模板）
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v7   # v4 系 node20 已废弃（#484），对齐其余 workflow 的 v7
+        with:
+          ref: dev
+          fetch-depth: 1
+
+      - name: 解析关闭关键字并闭环 issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $pr = '${{ github.event.pull_request.number }}'
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $pr = '${{ inputs.pr_number }}' }
+          $scriptArgs = @('-NoProfile', '-File', './tools/close-issues-on-dev-merge.ps1', '-PrNumber', $pr)
+          if ('${{ inputs.dry_run }}' -eq 'true') { $scriptArgs += '-DryRun' }
+          & pwsh @scriptArgs
+          exit $LASTEXITCODE
+
+  # #582：issue 模板校验。折进本文件而非新开工作流——`issues` 事件确是新触发器，但 cost 基线的
+  # maxWorkflows 棘轮只许收敛不许增长，且本工作流本就是「issue/PR 生命周期的事件响应」（见 #427）。
+  # #651 迁 Linux 池：本作业只 checkout + 跑 check-issue-template.ps1（pwsh + gh API），零 Windows
+  # 运行时依赖——曾放 win-ci（#582）换不来任何 Windows 能力，却让红线级门禁骑在唯一一台
+  # Windows VM 上：2026-10-12 该 VM crash-loop 约 7 小时，期间模板校验静默失效。
+  issue-guard:
+    name: issue 模板校验（新建/编辑 issue 即触发）
+    if: github.event_name == 'issues' || (github.event_name == 'workflow_dispatch' && github.event.inputs.issue_number != '')
+    runs-on: [self-hosted, Linux]
+    defaults:
+      run:
+        shell: pwsh   # Linux 节点用 pwsh 7（同本文件 close-issues 作业）
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v7
+        with:
+          # 判据（模板本体 + 校验脚本）以 dev 为准：github.event 上的默认分支可能是 main，
+          # 而 main 未必已经有这套机制（与 close-issues 取 dev 同一条理由）
+          ref: dev
+          fetch-depth: 1
+
+      - name: 校验并回写（不合规 → needs-template 标签 + 留言 + 红灯）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          # 内联脚本保持 ASCII：#582 落地时本档在 Windows（PS 5.1 无 BOM 会按 ANSI 误读中文）；
+          # #651 迁 pwsh 7 后 UTF-8 默认即正确，保持 ASCII 只是省一次编码心智，不再有硬约束
+          $n = '${{ github.event.issue.number }}'
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $n = '${{ github.event.inputs.issue_number }}' }
+          if ([string]::IsNullOrWhiteSpace($n)) { Write-Host 'no issue number - nothing to check'; exit 0 }
+          ./tools/check-issue-template.ps1 -IssueNumber $n -Action '${{ github.event.action }}'
+          exit $LASTEXITCODE

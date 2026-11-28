@@ -1,0 +1,334 @@
+<UserControl x:Class="SideDesk.Views.AccountSettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework">
+    <!--
+        设置-账户页（[UI-2] #72 Stage 4d 第十一批）：整改前是 SettingsWindow.xaml 的 pageAccount 段
+        加 SettingsWindow.xaml.cs 账户区（约 600 行）的处理器，初值由 LoadCurrentSettings() 触发。
+        现在整页在此声明，状态与流程在 ViewModels/AccountSettingsViewModel.cs，
+        宿主为设置窗口的 pageAccount。昵称悬停高亮由触发器实现（整改前是 MouseEnter/MouseLeave 改画刷）；
+        「恢复」按钮保留手动打开下拉菜单的行为（打开菜单是纯视图动作，由 code-behind 接线）。
+    -->
+    <StackPanel Margin="0,0,0,20">
+        <TextBlock Text="{l:T common.account}"
+                   FontSize="{DynamicResource FontSizeSubtitle}"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,0,0,24"/>
+
+        <!-- 个人资料卡片（含登录状态） -->
+        <Border Background="{DynamicResource BrushInputBG}"
+                BorderBrush="{DynamicResource BrushBorder}"
+                BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
+                Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <!-- 个人资料详情（仅登录后显示） -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ProfileVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <DockPanel>
+                        <!-- 进入个人后台：系统浏览器打开 web 控制台「我的」页（system/user-center），
+                             已登录时经交接码免登直达；随个人资料区仅登录后显示 -->
+                        <Button DockPanel.Dock="Right" Content="{l:T settings.enterUserConsole}"
+                                Command="{Binding OpenUserConsoleCommand}"
+                                Style="{DynamicResource GhostButtonStyle}"
+                                Padding="10,4" VerticalAlignment="Center" Cursor="Hand"/>
+                        <TextBlock Text="{l:T settings.profile}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}"
+                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Rectangle Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,12,0,12"/>
+                    <DockPanel>
+                        <!-- 头像（点击更换） -->
+                        <Border Width="64" Height="64" CornerRadius="32"
+                                Background="{DynamicResource BrushAccent}"
+                                DockPanel.Dock="Left" Margin="0,0,16,0"
+                                Cursor="Hand"
+                                ToolTip="{l:T settings.clickToChangeAvatar}">
+                            <Border.InputBindings>
+                                <MouseBinding MouseAction="LeftClick" Command="{Binding PickAvatarCommand}"/>
+                            </Border.InputBindings>
+                            <Grid>
+                                <TextBlock Text="{Binding AvatarFallbackText}"
+                                           Foreground="White" FontSize="26"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding AvatarHasImage}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Border CornerRadius="32">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding AvatarHasImage}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Border.Background>
+                                        <ImageBrush ImageSource="{Binding AvatarImage}" Stretch="UniformToFill"/>
+                                    </Border.Background>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <!-- 昵称编辑 -->
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{l:T common.nickname}"
+                                       Foreground="{DynamicResource BrushTextMuted}"
+                                       FontSize="{DynamicResource FontSizeSmall}" Margin="0,0,0,6"/>
+                            <!-- 展示态：默认只显示昵称，悬停浮现编辑提示与高亮，点击进入编辑 -->
+                            <Border Background="Transparent"
+                                    BorderBrush="Transparent" BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
+                                    Padding="8,6" MinHeight="30" Cursor="Hand"
+                                    ToolTip="{l:T settings.clickToChangeNickname}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEditingNickname}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Border.InputBindings>
+                                    <MouseBinding MouseAction="LeftClick" Command="{Binding BeginEditNicknameCommand}"/>
+                                </Border.InputBindings>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{l:T common.editEmoji}"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource BrushTextMuted}"
+                                               FontSize="{DynamicResource FontSizeSmall}" Margin="8,0,0,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding NicknameDisplay}"
+                                               VerticalAlignment="Center"
+                                               FontSize="{DynamicResource FontSizeNormal}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding NicknameIsSet}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
+                            </Border>
+                            <!-- 编辑态：点击进入后出现输入框 + 保存按钮 -->
+                            <DockPanel>
+                                <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEditingNickname}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
+                                <Button Content="{l:T common.cancel}" DockPanel.Dock="Right"
+                                        Command="{Binding CancelNicknameCommand}"
+                                        Style="{DynamicResource StandardButtonStyle}"
+                                        Padding="14,6" Height="30" Margin="8,0,0,0"/>
+                                <Button Content="{l:T common.save}" DockPanel.Dock="Right"
+                                        Command="{Binding SaveNicknameCommand}"
+                                        Style="{DynamicResource PrimaryButtonStyle}"
+                                        Padding="14,6" Height="30" Margin="8,0,0,0"/>
+                                <TextBox x:Name="NicknameBox"
+                                         Style="{StaticResource GlobalTextBoxStyle}"
+                                         Height="30" VerticalContentAlignment="Center"
+                                         Text="{Binding NicknameBoxText, Mode=TwoWay}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding SaveNicknameCommand}"/>
+                                        <KeyBinding Key="Escape" Command="{Binding CancelNicknameCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </DockPanel>
+                        </StackPanel>
+                    </DockPanel>
+                    <Rectangle Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,12,0,12"/>
+                </StackPanel>
+                <!-- 登录状态 -->
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{Binding ActionButtonText}"
+                            Command="{Binding AccountActionCommand}"
+                            IsEnabled="{Binding ActionEnabled}"
+                            Style="{DynamicResource PrimaryButtonStyle}"
+                            Padding="16,6" Height="32" VerticalAlignment="Center"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StatusText}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}"
+                                   FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding SubText}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   FontSize="{DynamicResource FontSizeSmallPlus}"
+                                   Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 云同步卡片 -->
+        <Border Background="{DynamicResource BrushInputBG}"
+                BorderBrush="{DynamicResource BrushBorder}"
+                BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" Padding="16">
+            <StackPanel>
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
+                              Style="{StaticResource RaycastSwitchStyle}"
+                              IsChecked="{Binding CloudSyncOn, Mode=TwoWay}"
+                              IsEnabled="{Binding CloudSyncSwitchEnabled}"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{l:T common.cloudSync}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}"
+                                   FontWeight="SemiBold"/>
+                        <TextBlock Text="{l:T settings.autoBackupHint}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   TextWrapping="Wrap" Margin="0,2,8,0"/>
+                    </StackPanel>
+                </DockPanel>
+                <Rectangle Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,12,0,12"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding CloudSyncStatusText}"
+                               Foreground="{DynamicResource BrushTextSec}"
+                               FontSize="{DynamicResource FontSizeNormal}"
+                               VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    <Button Grid.Column="1" Content="{l:T settings.syncNow}"
+                            Command="{Binding SyncNowCommand}"
+                            IsEnabled="{Binding SyncNowEnabled}"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Padding="14,6" Height="30"/>
+                </Grid>
+                <Rectangle Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,12,0,12"/>
+                <!-- 加密同步 -->
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center"
+                              Style="{StaticResource RaycastSwitchStyle}"
+                              IsChecked="{Binding EncryptSyncOn, Mode=TwoWay}"
+                              IsEnabled="{Binding EncryptSyncEnabled}"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{l:T common.encryptedSync}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}"/>
+                        <TextBlock Text="{l:T settings.encryptedSyncHint}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   TextWrapping="Wrap" Margin="0,2,8,0"/>
+                    </StackPanel>
+                </DockPanel>
+                <Rectangle Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,12,0,12"/>
+                <!-- 恢复设置 -->
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{l:T settings.restoreFromCloud}"
+                            Command="{Binding RestoreSettingsCommand}"
+                            IsEnabled="{Binding RestoreSettingsEnabled}"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Padding="14,6" Height="30"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{l:T settings.restoreSettings}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}"/>
+                        <TextBlock Text="{l:T settings.pullSettingsHint}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   TextWrapping="Wrap" Margin="0,2,8,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 本地备份 / 导出 -->
+        <Border Background="{DynamicResource BrushInputBG}"
+                BorderBrush="{DynamicResource BrushBorder}"
+                BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}" Padding="16" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Text="{l:T settings.backupExport}"
+                           Foreground="{DynamicResource BrushTextMain}"
+                           FontSize="{DynamicResource FontSizeNormal}"
+                           FontWeight="SemiBold"/>
+                <TextBlock Text="{l:T settings.localBackupHint}"
+                           Foreground="{DynamicResource BrushTextMuted}"
+                           FontSize="{DynamicResource FontSizeSmall}"
+                           TextWrapping="Wrap" Margin="0,2,0,0"/>
+                <Rectangle Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,12,0,12"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding BackupStatusText}"
+                               Foreground="{DynamicResource BrushTextSec}"
+                               FontSize="{DynamicResource FontSizeNormal}"
+                               VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Content="{l:T common.backup}" Command="{Binding BackupCommand}"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Padding="14,6" Height="30" Margin="0,0,8,0"/>
+                        <Button x:Name="restoreBtn" Tag="{Binding}"
+                                Click="RestoreButton_Click"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Padding="14,6" Height="30" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{l:T common.restore}" VerticalAlignment="Center"/>
+                                <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource BrushTextMain}"
+                                      StrokeThickness="1.3" Width="8" Height="4" Stretch="Uniform"
+                                      Margin="6,1,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <Button.ContextMenu>
+                                <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="{l:T settings.restoreLastBackup}"
+                                              Command="{Binding RestoreLastBackupCommand}"
+                                              IsEnabled="{Binding RestoreLastBackupEnabled}"/>
+                                    <MenuItem Header="{l:T settings.restoreFromFile}"
+                                              Command="{Binding RestoreFromFileCommand}"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Content="{l:T settings.exportConfiguration}" Command="{Binding ExportConfigCommand}"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Padding="14,6" Height="30"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

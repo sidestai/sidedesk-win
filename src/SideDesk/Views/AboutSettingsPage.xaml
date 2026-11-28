@@ -1,0 +1,172 @@
+<UserControl x:Class="SideDesk.Views.AboutSettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework">
+    <!--
+        设置-关于页（[UI-2] #72 Stage 4d 第四批）：整改前是 SettingsWindow.xaml 的 pageAbout 段
+        加 SettingsWindow.xaml.cs「自动更新」region 的命令式实现（版本号直读进程文件、更新流程直抓
+        VelopackUpdateService 单例、事件回写控件，零测试覆盖）。现在整页在此声明，
+        状态与更新流程在 ViewModels/AboutSettingsViewModel.cs，宿主为设置窗口的 pageAbout。
+        与整改前有意不同的一处：就绪提示文字原为硬编码 #FF22C55E（绿色），
+        主题没有成功色令牌、新文件也不允许新增硬编码色，改用 BrushAccent（PR 里已说明）。
+    -->
+    <StackPanel>
+        <TextBlock Text="{l:T settings.about}"
+                   FontSize="{DynamicResource FontSizeSubtitle}"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,0,0,24"/>
+
+        <!-- 产品图标：运行时从 exe 内嵌图标提取，提取失败保持隐藏不影响布局 -->
+        <Image Width="48" Height="48" Margin="0,0,0,12"
+               Source="{Binding IconSource}"
+               RenderOptions.BitmapScalingMode="HighQuality">
+            <Image.Style>
+                <Style TargetType="Image">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Image.Style>
+        </Image>
+        <TextBlock Text="{l:T common.sideDeskScreen}"
+                   FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,0,0,8"/>
+        <TextBlock Text="{Binding VersionText}"
+                   Foreground="{DynamicResource BrushTextSec}"
+                   FontSize="{DynamicResource FontSizeNormal}"
+                   Margin="0,0,0,4"/>
+        <TextBlock Text="{Binding FileVersionText}"
+                   Foreground="{DynamicResource BrushTextSec}"
+                   FontSize="{DynamicResource FontSizeNormal}"
+                   Margin="0,0,0,16"/>
+        <TextBlock Text="{l:T settings.appDescription}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeNormal}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,24"/>
+
+        <!-- 自动更新区域 -->
+        <Border Background="{DynamicResource BrushBG}" CornerRadius="{DynamicResource CornerRadiusLarge}"
+                BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <!-- 自动更新开关（切换即落盘，无命令） -->
+                <Grid Margin="0,0,0,12">
+                    <TextBlock Text="{l:T settings.automaticallyCheckAndDownload}"
+                               Foreground="{DynamicResource BrushTextMain}"
+                               FontSize="{DynamicResource FontSizeNormal}"
+                               VerticalAlignment="Center"/>
+                    <CheckBox HorizontalAlignment="Right"
+                              Style="{StaticResource RaycastSwitchStyle}"
+                              IsChecked="{Binding AutoUpdateEnabled, Mode=TwoWay}"/>
+                </Grid>
+                <Rectangle Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,0,0,12"/>
+
+                <!-- 检查更新按钮 + 状态文字 -->
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding StatusText}"
+                               Foreground="{DynamicResource BrushTextSec}"
+                               FontSize="{DynamicResource FontSizeNormal}"
+                               VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Content="{l:T common.checkForUpdates}"
+                            Command="{Binding CheckUpdateCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="14,6" Height="30"/>
+                </Grid>
+
+                <!-- 下载进度条（下载中才显示） -->
+                <StackPanel Margin="0,8,0,0">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DownloadProgressVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="{l:T settings.downloadingUpdate}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}"/>
+                        <TextBlock Text="{Binding ProgressText}"
+                                   HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource BrushAccent}"
+                                   FontSize="{DynamicResource FontSizeNormal}"
+                                   FontWeight="SemiBold"/>
+                    </Grid>
+                    <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}"
+                                 Height="6" Minimum="0" Maximum="100"
+                                 BorderThickness="0"
+                                 Background="{DynamicResource BrushInputBG}"
+                                 Foreground="{DynamicResource BrushAccent}"/>
+                </StackPanel>
+
+                <!-- 应用更新并重启（就绪或下载完成后显示） -->
+                <Grid Margin="0,12,0,0">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ApplyPanelVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{l:T settings.newVersionReadyRestart}"
+                               Foreground="{DynamicResource BrushAccent}"
+                               FontSize="{DynamicResource FontSizeNormal}"
+                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Content="{l:T settings.restartNowAndApply}"
+                            Command="{Binding ApplyUpdateCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="14,6" Height="30"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 支持链接：联系客服（弹微信客服二维码）+ 功能建议&微屏社区（浏览器外链）；仅中文语言显示 -->
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ShowSupportLinks}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <!-- Hyperlink 是内容元素（Inline），没有 Margin：边距照旧加在外层 TextBlock 上 -->
+            <TextBlock>
+                <Hyperlink Command="{Binding ContactSupportCommand}"
+                           Foreground="{DynamicResource BrushAccent}"
+                           FontSize="{DynamicResource FontSizeNormal}">
+                    <Run Text="{l:T settings.contactCustomerService}"/>
+                </Hyperlink>
+            </TextBlock>
+            <TextBlock Margin="24,0,0,0">
+                <Hyperlink Command="{Binding OpenCommunityCommand}"
+                           Foreground="{DynamicResource BrushAccent}"
+                           FontSize="{DynamicResource FontSizeNormal}">
+                    <Run Text="{l:T settings.feedbackCommunity}"/>
+                </Hyperlink>
+            </TextBlock>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

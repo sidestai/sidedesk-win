@@ -1,0 +1,1237 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:SideDesk.Framework"
+                    xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf">
+
+    <!-- ===== 圆角令牌（issue #46）：JSON 主题 v2 可整体缩放（ApplyTheme 覆盖四键）。
+         默认值 = 历史字面量主力值（4/6/8/10）——v1 主题与无主题时外观零变化 -->
+    <!-- 每日活跃热力图的色阶（P2 迁移时从 NativeModePanel.GetActivityLevelBrush 的硬编码 RGB
+         提升而来）。**刻意不随主题变** —— 所以放在这个与主题无关的样式表里，而不是 Dark/LightTheme：
+         深色浅色下同一份绿色梯度是设计意图。level 0 用的是主题的 BrushBorder（那一档**要**跟随主题）。 -->
+    <!-- 深色底上的正文（活跃度格子等）。旧实现用的是 Brushes.White，也是硬编码色；
+         这里提升为常量 —— 格子底色是常量，所以它上面的字也必须是常量。 -->
+    <SolidColorBrush x:Key="BrushTextOnDark" Color="#FFFFFF" />
+    <!-- 番茄钟品牌红（P3 Sidecar 迁移时从 NativeModePanel.Pomodoro 的 PomodoroRedBrush
+         字面量提升而来）：卡片底色是随包常量，不随主题（与 viz.* 同一节）。 -->
+    <SolidColorBrush x:Key="BrushPomodoro" Color="#E8564F" />
+    <!-- 数据可视化的随包常量色（P2 屏幕时长卡迁移时从 NativeModePanel.ScreenTimeCategoryColors
+         与列表行的硬编码 RGB 提升而来）。与 WindowUsagePanel 的同名表保持一致是既有约定 ——
+         那边的副本属存量重复，未在本轮扩大。 -->
+    <SolidColorBrush x:Key="BrushVizDuration" Color="#64C8FF" />
+    <SolidColorBrush x:Key="BrushVizAppBar" Color="#64B4FF" />
+    <SolidColorBrush x:Key="BrushCatEducation" Color="#64B4FF" />
+    <SolidColorBrush x:Key="BrushCatStudy" Color="#78DCA0" />
+    <SolidColorBrush x:Key="BrushCatWork" Color="#FFB450" />
+    <SolidColorBrush x:Key="BrushCatFun" Color="#FF6478" />
+    <SolidColorBrush x:Key="BrushCatLife" Color="#B48CFF" />
+    <SolidColorBrush x:Key="BrushCatSocial" Color="#FF8CC8" />
+    <SolidColorBrush x:Key="BrushCatUncategorized" Color="#828282" />
+    <!-- 透明底：可点击卡片的命中背景（不可见但接收鼠标）。旧实现是 Brushes.Transparent 字面量 -->
+    <SolidColorBrush x:Key="BrushTransparent" Color="Transparent" />
+
+    <SolidColorBrush x:Key="BrushActivityLevel1" Color="#0E4429" />
+    <SolidColorBrush x:Key="BrushActivityLevel2" Color="#006D32" />
+    <SolidColorBrush x:Key="BrushActivityLevel3" Color="#26A641" />
+    <SolidColorBrush x:Key="BrushActivityLevel4" Color="#39D353" />
+
+    <!-- 好友在线状态色（Stage 4e 批 11 从 GetFriendStatusBrush 的四个 Color.FromRgb 提升而来）：
+         与活跃度色阶同属"刻意不随主题变"的语义色 —— 在线/离开/忙碌/离线在深浅主题下应是同一组颜色。
+         提升的动机是可迁移性：颜色字面量会让「卡片迁进自绘节点」被主题门禁挡下
+         （新文件的耦合额度为 0），进常量表后节点只需引用语义名。 -->
+    <SolidColorBrush x:Key="BrushStatusFriendOnline" Color="#4CAF50" />
+    <SolidColorBrush x:Key="BrushStatusFriendAway" Color="#FFB300" />
+    <SolidColorBrush x:Key="BrushStatusFriendBusy" Color="#F44336" />
+    <SolidColorBrush x:Key="BrushStatusFriendOffline" Color="#9E9E9E" />
+    <!-- AGENT 卡会话四态色（#877）：与好友状态色同属"刻意不随主题变"的语义色 ——
+         运行中绿 / 待处理橙 / 已完成白 / 停止红（应用未启动、配额耗尽等）在深浅主题下应是同一组颜色。
+         已完成用中性白而非蓝：常驻蓝点抢眼，完成态只需弱提示（#877 反馈，点击即消的瞬态蓝另议）。
+         徽标以状态色为底，数字用固定深色 BrushStatusAgentBadgeText：绿/橙/红亮度居中、白底高亮，
+         深色数字对比度均充足，且不随主题 accent 变化（text.onAccent 会随主题翻黑/白，不可靠）。 -->
+    <SolidColorBrush x:Key="BrushStatusAgentRunning" Color="#4CAF50" />
+    <SolidColorBrush x:Key="BrushStatusAgentIdle" Color="#FFB300" />
+    <SolidColorBrush x:Key="BrushStatusAgentCompleted" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="BrushStatusAgentOffline" Color="#F44336" />
+    <SolidColorBrush x:Key="BrushStatusAgentBadgeText" Color="#141414" />
+    <!-- 运行中徽标的旋转高光底（#877）：绿色底 + 一条亮带，RelativeTransform 的 RotateTransform
+         由节点代码克隆后做 0→360 循环动画 → 亮带绕徽标旋转，提示"正在运行"。
+         色字面量只允许落在本常量表（节点新文件耦合额度为 0），故渐变定义在这里而非 C#。 -->
+    <LinearGradientBrush x:Key="BrushAgentRunningSheen" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#4CAF50" Offset="0" />
+        <GradientStop Color="#C8E6C9" Offset="0.5" />
+        <GradientStop Color="#4CAF50" Offset="1" />
+        <LinearGradientBrush.RelativeTransform>
+            <RotateTransform CenterX="0.5" CenterY="0.5" />
+        </LinearGradientBrush.RelativeTransform>
+    </LinearGradientBrush>
+    <!-- 计时器开关圆钮两态色（同批从主文件的 Brushes.IndianRed 与 rgb(52,152,219) 提升而来）：
+         stopped 的值必须与 WPF 的 IndianRed 逐位一致（#CD5C5C），否则外观会变 —— 有单测钉住。
+         注意 QuickGroupUIService 里的计时器卡副本仍用原写法，随它自己的批次迁移。 -->
+    <SolidColorBrush x:Key="BrushTimerRunning" Color="#3498DB" />
+    <SolidColorBrush x:Key="BrushTimerStopped" Color="#CD5C5C" />
+    <!-- 倒计时卡三态色（Stage 4e 批 14 随卡片迁移从 WPF 的 DarkOrange / OrangeRed 与
+         rgb(46,160,67) 提升而来）：色值与旧字面量逐位相同，否则圆钮与时间显示的外观会变 ——
+         有单测钉住。语义按状态命名而非颜色：运行 / 就绪（暂停与可启动共用）/ 已到期。 -->
+    <SolidColorBrush x:Key="BrushCountdownRunning" Color="#FF8C00" />
+    <SolidColorBrush x:Key="BrushCountdownReady" Color="#2EA043" />
+    <SolidColorBrush x:Key="BrushCountdownFinished" Color="#FF4500" />
+    <!-- 通用状态成功/危险色（issue #362 插件主题契约）：进度条/结果提示等「状态良好 / 超限告警」
+         语义位。色值取 ADR-0007 的 Codex 色阶令牌 green/red，深浅主题下保持不变（常量段的既有语义）。 -->
+    <SolidColorBrush x:Key="BrushStatusSuccess" Color="#40C977" />
+    <SolidColorBrush x:Key="BrushStatusDanger" Color="#FA423E" />
+
+    <CornerRadius x:Key="CornerRadiusSmall">4</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusMedium">6</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusLarge">8</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusXLarge">10</CornerRadius>
+
+    <!-- ===== 主题化弹出菜单（ContextMenu / MenuItem / Separator）=====
+         隐式（无 Key）样式会自动应用到全应用所有弹出菜单
+         （含 XAML 声明与代码动态创建的），并随深色/浅色主题切换。
+         MenuItem / Separator 的子样式放在 ContextMenu 的 Style.Resources 中，
+         只影响菜单内部，不会波及其他控件。 -->
+
+    <!-- 全局 MenuItem 样式：用 Emoji.Wpf.TextBlock 渲染 Header，使所有菜单项支持彩色 emoji。
+         显式设置对齐属性，避免主题默认样式里的 FindAncestor(ItemsControl) 继承绑定
+         在 ContextMenu 弹出层（脱离可视化树）中解析失败产生 Binding Error 4。 -->
+    <Style TargetType="MenuItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HeaderTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <emoji:TextBlock Text="{Binding}"
+                                     Foreground="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=MenuItem}}"
+                                     VerticalAlignment="Center" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 隐式 ContextMenu 样式：圆角、阴影、主题背景 -->
+    <Style TargetType="ContextMenu">
+        <Setter Property="Background" Value="{DynamicResource BrushContextMenuBG}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushContextMenuBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="MinWidth" Value="130" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <!-- 字体归皮肤（#125）：弹出菜单是独立视觉树、不继承 Window，字体必须挂在菜单自身；
+             FontFamily 是继承属性，菜单项自动跟随，无需逐项再设 -->
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <!-- MaxHeight 限屏高：条目超出工作区时由内部 ScrollViewer 滚动，避免弹出层越界被裁切 -->
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource CornerRadiusLarge}"
+                            Padding="{TemplateBinding Padding}"
+                            Margin="0,2,10,10"
+                            MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
+                            SnapsToDevicePixels="True">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.35" Color="Black" />
+                        </Border.Effect>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Resources>
+            <!-- 菜单分隔线（同时覆盖隐式查找与 Menu/ContextMenu 为 Separator 指定的 SeparatorStyleKey） -->
+            <ControlTemplate x:Key="MenuSeparatorTemplate" TargetType="Separator">
+                <Rectangle Height="1" Margin="10,4" Fill="{DynamicResource BrushSeparator}" SnapsToDevicePixels="True" />
+            </ControlTemplate>
+            <Style TargetType="Separator">
+                <Setter Property="Template" Value="{StaticResource MenuSeparatorTemplate}" />
+            </Style>
+            <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+                <Setter Property="Template" Value="{StaticResource MenuSeparatorTemplate}" />
+            </Style>
+
+            <!-- 菜单项样式：悬停高亮、子菜单箭头+弹出、可勾选对号、禁用态、emoji 标题 -->
+            <Style TargetType="MenuItem">
+                <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Padding" Value="12,7" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="HeaderTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <emoji:TextBlock Text="{Binding}"
+                                             Foreground="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=MenuItem}}"
+                                             VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuItem">
+                            <Grid>
+                                <Border x:Name="Root"
+                                        Background="{TemplateBinding Background}"
+                                        CornerRadius="{DynamicResource CornerRadiusSmall}"
+                                        Padding="{TemplateBinding Padding}"
+                                        Margin="2,1"
+                                        SnapsToDevicePixels="True">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <!-- 可勾选项的对号 -->
+                                        <Path x:Name="CheckMark"
+                                              Data="M0,4.5 L3.5,8 L9.5,0"
+                                              Stroke="{DynamicResource BrushAccent}"
+                                              StrokeThickness="1.6"
+                                              Stretch="None"
+                                              VerticalAlignment="Center"
+                                              Visibility="Collapsed" />
+                                        <ContentPresenter Grid.Column="1"
+                                                          ContentSource="Header"
+                                                          VerticalAlignment="Center"
+                                                          RecognizesAccessKey="True" />
+                                        <!-- 子菜单箭头 -->
+                                        <Path x:Name="Arrow"
+                                              Grid.Column="2"
+                                              Data="M0,0 L4,4 L0,8 Z"
+                                              Fill="{DynamicResource BrushTextSec}"
+                                              Stretch="None"
+                                              VerticalAlignment="Center"
+                                              Margin="10,0,0,0"
+                                              Visibility="Collapsed" />
+                                    </Grid>
+                                </Border>
+                                <!-- 子菜单弹出层：MaxHeight 限屏高，子项过多（如「添加卡片」）时内部 ScrollViewer 滚动 -->
+                                <Popup x:Name="PART_Popup"
+                                       AllowsTransparency="True"
+                                       Focusable="False"
+                                       Placement="Right"
+                                       HorizontalOffset="-6"
+                                       VerticalOffset="-9"
+                                       PopupAnimation="Fade"
+                                       IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <Border Background="{DynamicResource BrushContextMenuBG}"
+                                            BorderBrush="{DynamicResource BrushContextMenuBorder}"
+                                            BorderThickness="1"
+                                            CornerRadius="{DynamicResource CornerRadiusLarge}"
+                                            Padding="4"
+                                            Margin="0,2,10,10"
+                                            MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
+                                            SnapsToDevicePixels="True">
+                                        <Border.Effect>
+                                            <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.35" Color="Black" />
+                                        </Border.Effect>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushMenuItemHighlightBG}" />
+                                </Trigger>
+                                <Trigger Property="IsHighlighted" Value="True">
+                                    <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushMenuItemHighlightBG}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemSelectedBG}" />
+                                </Trigger>
+                                <Trigger Property="IsSubmenuOpen" Value="True">
+                                    <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushMenuItemHighlightBG}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger Property="Role" Value="SubmenuHeader">
+                                    <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Style.Resources>
+    </Style>
+
+    <!-- 兼容旧用法：显式设置 DarkContextMenuStyle / DarkMenuItemStyle 仍获得主题化菜单 -->
+    <Style x:Key="DarkContextMenuStyle" TargetType="ContextMenu" BasedOn="{StaticResource {x:Type ContextMenu}}" />
+    <Style x:Key="DarkMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" />
+
+    <!-- Ghost Button (Transparent with hover effect) -->
+    <Style x:Key="GhostButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="16,10" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemSelectedBG}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Quick Item Button (rounded, keeps per-item background color) -->
+    <Style x:Key="QuickItemButtonStyle" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.85" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.7" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Global ComboBox Item Style -->
+    <Style x:Key="GlobalComboBoxItemStyle" TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Margin" Value="2" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="Transparent"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource CornerRadiusSmall}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemSelectedBG}" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Global TextBox Style -->
+    <Style x:Key="GlobalTextBoxStyle" TargetType="TextBox">
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CaretBrush" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource BrushAccent}" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
+                            SnapsToDevicePixels="True">
+                        <ScrollViewer x:Name="PART_ContentHost" 
+                                      Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Global PasswordBox Style（与 GlobalTextBoxStyle 视觉一致） -->
+    <Style x:Key="GlobalPasswordBoxStyle" TargetType="PasswordBox">
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CaretBrush" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource BrushAccent}" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
+                            SnapsToDevicePixels="True">
+                        <ScrollViewer x:Name="PART_ContentHost" 
+                                      Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Global ComboBox Style -->
+    <Style x:Key="GlobalComboBoxStyle" TargetType="ComboBox">
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="12,0,36,0" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MaxDropDownHeight" Value="320" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource GlobalComboBoxItemStyle}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <ToggleButton x:Name="ToggleButton"
+                                      Background="{TemplateBinding Background}"
+                                      BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}"
+                                      Focusable="False"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                      ClickMode="Press">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Root"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="{DynamicResource CornerRadiusMedium}"
+                                            SnapsToDevicePixels="True">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="32" />
+                                            </Grid.ColumnDefinitions>
+                                            <Path x:Name="Arrow"
+                                                  Grid.Column="1"
+                                                  Width="9"
+                                                  Height="5"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Data="M0,0 L4.5,5 L9,0 Z"
+                                                  Fill="#FF9CA3AF"
+                                                  Stretch="Fill" />
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+                                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+                                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemSelectedBG}" />
+                                            <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource BrushTextMain}" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter x:Name="ContentSite"
+                                          IsHitTestVisible="False"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                          ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                          Margin="12,0,36,0"
+                                          VerticalAlignment="Center"
+                                          HorizontalAlignment="Left" />
+                        <Popup x:Name="PART_Popup"
+                               Placement="Bottom"
+                               IsOpen="{TemplateBinding IsDropDownOpen}"
+                               AllowsTransparency="True"
+                               Focusable="False"
+                               PopupAnimation="Slide">
+                            <Border Background="{DynamicResource BrushBG}"
+                                    BorderBrush="{DynamicResource BrushBorder}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource CornerRadiusLarge}"
+                                    Margin="0,4,0,0"
+                                    MinWidth="{TemplateBinding ActualWidth}"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <ScrollViewer Padding="3"
+                                              SnapsToDevicePixels="True"
+                                              CanContentScroll="True"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== DatePicker / Calendar 深色样式 ===== -->
+
+    <!-- 日期按钮（日历中每一天） -->
+    <Style x:Key="GlobalCalendarDayButtonStyle" TargetType="CalendarDayButton">
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="MinWidth" Value="30" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CalendarDayButton">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}"
+                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}" Margin="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                        </Trigger>
+                        <Trigger Property="IsToday" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushAccent}" />
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsInactive" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 月/年按钮（切换视图） -->
+    <Style x:Key="GlobalCalendarButtonStyle" TargetType="CalendarButton">
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="MinWidth" Value="42" />
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CalendarButton">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource CornerRadiusMedium}" Margin="2">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 日历容器（头部导航 + 星期栏 + 日期网格） -->
+    <Style x:Key="GlobalCalendarItemStyle" TargetType="CalendarItem">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CalendarItem">
+                    <ControlTemplate.Resources>
+                        <DataTemplate x:Key="{x:Static CalendarItem.DayTitleTemplateResourceKey}">
+                            <TextBlock Text="{Binding}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}"
+                                       Foreground="{DynamicResource BrushTextMuted}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4" />
+                        </DataTemplate>
+                    </ControlTemplate.Resources>
+                    <Border Background="{DynamicResource BrushBG}"
+                            BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                            CornerRadius="{DynamicResource CornerRadiusLarge}" Padding="6">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0" Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="PART_PreviousButton" Grid.Column="0" Focusable="False">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="b" Background="Transparent" CornerRadius="{DynamicResource CornerRadiusSmall}" Padding="8,4">
+                                                <Path Data="M6,0 L0,5 L6,10 Z" Fill="{DynamicResource BrushTextMain}"
+                                                      Width="6" Height="10" Stretch="Uniform" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <Button x:Name="PART_HeaderButton" Grid.Column="1" Focusable="False"
+                                        Foreground="{DynamicResource BrushTextMain}" FontWeight="SemiBold">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="b" Background="Transparent" CornerRadius="{DynamicResource CornerRadiusSmall}" Padding="6,4">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                  TextBlock.Foreground="{DynamicResource BrushTextMain}" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <Button x:Name="PART_NextButton" Grid.Column="2" Focusable="False">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="b" Background="Transparent" CornerRadius="{DynamicResource CornerRadiusSmall}" Padding="8,4">
+                                                <Path Data="M0,0 L6,5 L0,10 Z" Fill="{DynamicResource BrushTextMain}"
+                                                      Width="6" Height="10" Stretch="Uniform" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                            <Grid x:Name="PART_MonthView" Grid.Row="1" Visibility="Visible">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="*" />
+                                    <RowDefinition Height="*" /><RowDefinition Height="*" /><RowDefinition Height="*" /><RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                            </Grid>
+                            <Grid x:Name="PART_YearView" Grid.Row="1" Visibility="Hidden">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" /><RowDefinition Height="*" /><RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 日历整体 -->
+    <Style x:Key="GlobalCalendarStyle" TargetType="Calendar">
+        <Setter Property="Background" Value="{DynamicResource BrushBG}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="CalendarDayButtonStyle" Value="{StaticResource GlobalCalendarDayButtonStyle}" />
+        <Setter Property="CalendarButtonStyle" Value="{StaticResource GlobalCalendarButtonStyle}" />
+        <Setter Property="CalendarItemStyle" Value="{StaticResource GlobalCalendarItemStyle}" />
+    </Style>
+
+    <!-- DatePicker 内部文本框（去默认边框，深色文字） -->
+    <Style x:Key="GlobalDatePickerTextBoxStyle" TargetType="DatePickerTextBox">
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CaretBrush" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource BrushAccent}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DatePickerTextBox">
+                    <Grid>
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                        <TextBlock x:Name="PART_Watermark" Text="{l:T common.selectDate}" IsHitTestVisible="False"
+                                   Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center"
+                                   Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="PART_Watermark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- DatePicker 整体 -->
+    <Style x:Key="GlobalDatePickerStyle" TargetType="DatePicker">
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="CalendarStyle" Value="{StaticResource GlobalCalendarStyle}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DatePicker">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="34" />
+                            </Grid.ColumnDefinitions>
+                            <DatePickerTextBox x:Name="PART_TextBox" Grid.Column="0"
+                                               Style="{StaticResource GlobalDatePickerTextBoxStyle}"
+                                               Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <Button x:Name="PART_Button" Grid.Column="1" Focusable="False" Cursor="Hand">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="BtnRoot" Background="Transparent" CornerRadius="0,6,6,0">
+                                            <Path Width="15" Height="15" Stretch="Uniform"
+                                                  Stroke="{DynamicResource BrushTextMuted}" StrokeThickness="1.3"
+                                                  Data="M3,4 H15 V15 H3 Z M3,7 H15 M6,2 V5 M12,2 V5" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="BtnRoot" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                            <Popup x:Name="PART_Popup" AllowsTransparency="True"
+                                   Placement="Bottom" StaysOpen="False" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Global ListBoxItem Style -->
+    <Style x:Key="GlobalListBoxItemStyle" TargetType="ListBoxItem">
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Padding" Value="16,10" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Root"
+                            Padding="{TemplateBinding Padding}"
+                            CornerRadius="{DynamicResource CornerRadiusLarge}"
+                            Background="Transparent">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemSelectedBG}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Global ScrollBar Thumb Style -->
+    <Style x:Key="GlobalScrollBarThumbStyle" TargetType="Thumb">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="Root" Background="{DynamicResource BrushBorder}" CornerRadius="{DynamicResource CornerRadiusSmall}" Margin="2" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushTextSec}" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Global ScrollBar Style -->
+    <Style x:Key="GlobalScrollBarStyle" TargetType="ScrollBar">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextSec}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid>
+                        <Track x:Name="PART_Track" IsDirectionReversed="true">
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource GlobalScrollBarThumbStyle}" />
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Background="Transparent" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Background="Transparent" />
+                            </Track.DecreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                    <!-- #462：IsDirectionReversed=true 仅对垂直滚动条正确（WPF 默认水平模板为 False），
+                         水平方向不复位则拇指拖拽/轨道翻页方向与内容滚动相反（窗口标题锁定器等水平溢出界面方向错乱） -->
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Height" Value="10" />
+            </Trigger>
+            <Trigger Property="Orientation" Value="Vertical">
+                <Setter Property="Width" Value="10" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 隐式 ScrollBar 样式：全局应用 -->
+    <Style TargetType="ScrollBar" BasedOn="{StaticResource GlobalScrollBarStyle}" />
+
+    <!-- Raycast Switch Style (for SettingsWindow toggles) -->
+    <Style x:Key="RaycastSwitchStyle" TargetType="CheckBox">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Width="36" Height="20">
+                        <Border x:Name="Track"
+                                CornerRadius="{DynamicResource CornerRadiusXLarge}"
+                                Background="{DynamicResource BrushBorder}" />
+                        <Ellipse x:Name="Thumb"
+                                Width="16"
+                                Height="16"
+                                Margin="2,0,0,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Fill="White">
+                            <Ellipse.RenderTransform>
+                                <TranslateTransform X="0" />
+                            </Ellipse.RenderTransform>
+                        </Ellipse>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource BrushAccent}" />
+                            <!-- Storyboard 必须可冻结：Style.Seal 会强制 Freeze 内部时间线树，
+                                 而 DynamicResource 会让 Freezable 持有动态资源表达式导致不可冻结
+                                 （抛 InvalidOperationException「无法冻结此 Storyboard 时间线树」），
+                                 故时长用字面量而非 {DynamicResource UiAnimDuration}；
+                                 ReduceMotion 语义由代码侧 Motion.Fade 主通道保留。 -->
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Thumb" 
+                                                       Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                       To="16" Duration="0:0:0.2" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Thumb" 
+                                                       Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                       To="0" Duration="0:0:0.2" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Todo CheckBox Style (圆角勾选框，用于待办列表项) -->
+    <Style x:Key="TodoCheckBoxStyle" TargetType="CheckBox">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Width="14" Height="14">
+                        <Border x:Name="Box"
+                                Width="14" Height="14"
+                                CornerRadius="{DynamicResource CornerRadiusSmall}"
+                                Background="Transparent"
+                                BorderBrush="{DynamicResource BrushTextSec}"
+                                BorderThickness="1.5" />
+                        <Path x:Name="Check"
+                              Width="9" Height="9"
+                              Stretch="Uniform"
+                              Stroke="White"
+                              StrokeThickness="2"
+                              StrokeEndLineCap="Round"
+                              StrokeStartLineCap="Round"
+                              StrokeLineJoin="Round"
+                              Data="M 2,6 L 5,9 L 10,2"
+                              Opacity="0" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="#4CAF50" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="#4CAF50" />
+                            <Setter TargetName="Check" Property="Opacity" Value="1" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Dark CheckBox Style (暗色主题通用勾选框) -->
+    <Style x:Key="DarkCheckBoxStyle" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid Width="18" Height="18" Margin="0,0,8,0">
+                            <Border x:Name="Box"
+                                    Width="18" Height="18"
+                                    CornerRadius="{DynamicResource CornerRadiusSmall}"
+                                    Background="{DynamicResource BrushInputBG}"
+                                    BorderBrush="{DynamicResource BrushBorder}"
+                                    BorderThickness="1.5" />
+                            <Path x:Name="Check"
+                                  Width="10" Height="10"
+                                  Stretch="Uniform"
+                                  Stroke="White"
+                                  StrokeThickness="2.5"
+                                  StrokeEndLineCap="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  Data="M 2,5 L 4.5,7.5 L 9,2"
+                                  Opacity="0" />
+                        </Grid>
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource BrushAccent}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                            <Setter TargetName="Check" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Dark RadioButton Style (暗色主题通用单选钮，与 DarkCheckBoxStyle 风格一致) -->
+    <Style x:Key="DarkRadioButtonStyle" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Grid Width="18" Height="18" Margin="0,0,8,0">
+                            <Ellipse x:Name="Circle"
+                                     Width="18" Height="18"
+                                     Fill="{DynamicResource BrushInputBG}"
+                                     Stroke="{DynamicResource BrushBorder}"
+                                     StrokeThickness="1.5" />
+                            <Ellipse x:Name="Dot"
+                                     Width="9" Height="9"
+                                     Fill="{DynamicResource BrushAccent}"
+                                     Opacity="0" />
+                        </Grid>
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Circle" Property="Stroke" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Circle" Property="Stroke" Value="{DynamicResource BrushAccent}" />
+                            <Setter TargetName="Dot" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Standard Button Style (用于对话框确定/取消等) -->
+    <Style x:Key="StandardButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemMouseOver}" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource BrushListViewItemSelectedBG}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Primary Button Style (用于主操作按钮如"确定") -->
+    <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource BrushAccent}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource CornerRadiusMedium}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.85" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.7" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 卡片基础组件公共样式 ===== -->
+
+    <!-- 卡片外框 Border 样式 -->
+    <Style x:Key="ModuleBorder" TargetType="Border">
+        <Setter Property="Margin" Value="0,0,0,6" />
+        <Setter Property="Padding" Value="3" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!-- 卡片标题 TextBlock 样式 -->
+    <Style x:Key="ModuleHeaderTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+    </Style>
+
+    <!-- 卡片右上角菜单按钮样式 -->
+    <Style x:Key="ModuleMenuButton" TargetType="Button">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="4,0,4,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+
+    <!-- 卡片底部拖拽手柄样式 -->
+    <Style x:Key="ModuleResizeGrip" TargetType="Border">
+        <Setter Property="Height" Value="6" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="SizeNS" />
+        <Setter Property="Margin" Value="0,1,0,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="ToolTip" Value="{l:T nativePanel.dragToAdjustHeightHint}" />
+    </Style>
+
+    <!-- ===== 市场三页（插件/模型/Agent 工具）共用样式 =====
+         必须放全局字典：页内 DataTemplate 里的 StaticResource 只沿「模板定义处字典链 +
+         Application 资源」查找，看不见宿主 Window 的资源（放 Window.Resources 会在
+         行生成时抛「无法找到名为 MarketCard 的资源」）。 -->
+    <!-- 市场卡片：输入底 + 描边 + 大圆角（三个市场页共用） -->
+    <Style x:Key="MarketCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
+        <Setter Property="Padding" Value="16,12"/>
+        <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
+
+    <!-- 状态徽标基座：默认收起，各页 BasedOn 后按自身状态属性挂显隐触发器 -->
+    <Style x:Key="StatusBadge" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusSmall}"/>
+        <Setter Property="Padding" Value="8,2"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Visibility" Value="Collapsed"/>
+    </Style>
+
+    <!-- 描述块：无描述时收起 -->
+    <Style x:Key="DescriptionText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextSec}"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="MaxHeight" Value="40"/>
+        <Setter Property="Margin" Value="0,2,0,0"/>
+        <Setter Property="Visibility" Value="Visible"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasDescription}" Value="False">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

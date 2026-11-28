@@ -1,0 +1,152 @@
+<UserControl x:Class="SideDesk.Views.PluginMarketPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework"
+             xmlns:vm="clr-namespace:SideDesk.ViewModels">
+    <!-- 插件市场页：搜索 + 刷新 + 卡片列表（安装/更新/卸载/启停）。
+         MarketCard/StatusBadge/DescriptionText 样式在全局 Themes/Styles.xaml 统一定义（三页共用） -->
+    <UserControl.Resources>
+        <!-- 插件状态徽标（基于全局 StatusBadge，按 State 显隐） -->
+        <Style x:Key="PluginStatusBadge" TargetType="Border" BasedOn="{StaticResource StatusBadge}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="UpdateAvailable">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="HostTooOld">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="UpToDate">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 已装才显示的控件（启用开关 / 卸载按钮） -->
+        <Style x:Key="InstalledOnly" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInstalled}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 主按钮：安装/更新；HostTooOld 时禁用 -->
+        <Style x:Key="MarketActionButton" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="IsEnabled" Value="{Binding CanAct}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                    <Setter Property="IsEnabled" Value="False"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 卸载按钮（已装才显示） -->
+        <Style x:Key="MarketUninstallButton" TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+            <Setter Property="Content" Value="{l:T common.delete}"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInstalled}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 启用开关（已装才显示） -->
+        <Style x:Key="MarketEnableSwitch" TargetType="CheckBox" BasedOn="{StaticResource RaycastSwitchStyle}">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="IsChecked" Value="{Binding IsEnabled, Mode=TwoWay}"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInstalled}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="MarketRowTemplate" DataType="{x:Type vm:PluginMarketRowViewModel}">
+            <Border Style="{StaticResource MarketCard}">
+                <DockPanel LastChildFill="True">
+                    <!-- 右侧操作区 -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <CheckBox Style="{StaticResource MarketEnableSwitch}"/>
+                        <Button Style="{StaticResource MarketUninstallButton}"
+                                Command="{Binding DataContext.UninstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                CommandParameter="{Binding}"/>
+                        <Button Style="{StaticResource MarketActionButton}"
+                                Content="{Binding ActionText}"
+                                Command="{Binding DataContext.InstallOrUpdateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                CommandParameter="{Binding}"/>
+                    </StackPanel>
+
+                    <!-- 状态徽标 -->
+                    <Border Style="{StaticResource PluginStatusBadge}" DockPanel.Dock="Right">
+                        <TextBlock Text="{Binding StatusText}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextSec}"/>
+                    </Border>
+
+                    <!-- 左侧信息 -->
+                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}"
+                                   FontSize="{DynamicResource FontSizeNormalPlus}"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Meta}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextSec}"
+                                   Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Description}"
+                                   Style="{StaticResource DescriptionText}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16">
+        <!-- 顶部工具栏 -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Content="{l:T common.refresh}"
+                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
+                    Cursor="Hand" VerticalAlignment="Center"
+                    Command="{Binding RefreshCommand}"/>
+            <TextBox Style="{StaticResource GlobalTextBoxStyle}"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     VerticalAlignment="Center" Margin="0,0,10,0"
+                     MinWidth="200"/>
+        </DockPanel>
+
+        <!-- 状态行 -->
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding StatusText}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   Foreground="{DynamicResource BrushTextSec}"
+                   Margin="0,8,0,0"/>
+
+        <!-- 卡片列表 -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Rows}"
+                          ItemTemplate="{StaticResource MarketRowTemplate}">
+                <ItemsControl.Style>
+                    <Style TargetType="ItemsControl">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasRows}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ItemsControl.Style>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,13 @@
+# issue 模板选择器配置。
+#
+# blank_issues_enabled: false —— 「新建 issue 必须选择模板」的第一道机制：
+# 关掉「空白 issue」入口后，Web 路径只剩模板可选（没有模板就建不出 issue）。
+# 但 API/CLI 路径不吃这个开关（gh issue create --body 直接就是正文，且 gh 的
+# --template 与 --body/--body-file 互斥、本仓 AI 会话主路径就是 --body），
+# 那一路由 pr-merge.yml 的 issue-guard 作业兜底校验（tools/check-issue-template.ps1）。
+# 规范与豁免（机器人作者）见 docs/workflow.md「issue 模板与标签规范」节。
+blank_issues_enabled: false
+contact_links:
+  - name: 开发流程、issue 模板与标签规范
+    url: https://github.com/gozhhu/sidedesk-win/blob/dev/docs/workflow.md
+    about: 四个模板的必需小节、标签体系（类型/优先级/状态）、机器校验与豁免规则；提交前先读开发飞轮（issue → 分支 → 测试 → CI → 合并验收）

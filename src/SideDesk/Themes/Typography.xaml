@@ -1,0 +1,39 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- Typography System -->
+    <sys:Double x:Key="FontSizeTiny">10</sys:Double>
+    <sys:Double x:Key="FontSizeSmall">11</sys:Double>
+    <sys:Double x:Key="FontSizeSmallPlus">12</sys:Double>
+    <sys:Double x:Key="FontSizeNormal">13</sys:Double>
+    <sys:Double x:Key="FontSizeNormalPlus">14</sys:Double>
+    <sys:Double x:Key="FontSizeLarge">15</sys:Double>
+    <sys:Double x:Key="FontSizeLargePlus">16</sys:Double>
+    <sys:Double x:Key="FontSizeSubtitle">18</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">20</sys:Double>
+    <sys:Double x:Key="FontSizeHeader">24</sys:Double>
+    <sys:Double x:Key="FontSizeHero">32</sys:Double>
+
+    <!-- 全局字体（issue #46）：JSON 主题 v2 可覆盖（ApplyTheme 设置 FontFamilyMain）；
+         应用级隐式样式把此键挂到所有窗口/弹出菜单上，实现整站字体随主题切换 -->
+    <FontFamily x:Key="FontFamilyMain">Microsoft YaHei UI</FontFamily>
+
+    <!-- 隐式样式属于**皮肤层**（#125 骨架/皮肤分界）：窗口与 ToolTip 的字体在这里挂，
+         绝不能放进 App.xaml —— Application.Resources 的**直接项**优先级高于 MergedDictionaries，
+         骨架层每多一条同类型隐式样式，就会整条遮蔽皮肤层的同名样式
+         （ContextMenu 曾因此被遮蔽，右键菜单退化成 Windows 原生观感）。
+         ContextMenu / MenuItem 的字体不在此处挂：它们的样式在 Styles.xaml（后合并、同类型胜出），
+         挂这里会被后者遮蔽，故并进那边的样式里。 -->
+    <Style TargetType="Window">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
+    </Style>
+    <Style TargetType="ToolTip">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMain}" />
+    </Style>
+
+    <!-- 动效时长（issue #48 / #121）：SystemPreferences 检测到"减少动效"偏好时经 Motion.ApplyToResources 覆盖为 0。
+         注意：XAML Storyboard 不得用 DynamicResource 消费此键——Style.Seal 会强制 Freeze 时间线树，
+         而 DynamicResource 使 Freezable 不可冻结（抛「无法冻结此 Storyboard 时间线树」）；
+         XAML 侧动画时长请用字面量，ReduceMotion 语义走代码侧 Motion.Fade 主通道。 -->
+    <Duration x:Key="UiAnimDuration">0:0:0.2</Duration>
+</ResourceDictionary>

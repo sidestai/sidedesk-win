@@ -1,0 +1,22 @@
+schema: sideui/v1
+id: plugin
+title: "{pl.title}"
+category: interactive
+# NOTE: no CJK anywhere in YAML, comments included (gate G1).
+#
+# Stage 4e batch (issue 72): implements the node that was pre-planned in
+# nodes.v1.json as "PluginHost" (ADR-0017 s6: shipping a node = changing the
+# registry and UiRenderer.RenderableTypes together; the name therefore leaves
+# reserved.planned in the same commit). This is the second planned node to ship.
+#
+# The node hosts whatever UI the plugin created (loose XAML / native control /
+# HTML host control) and draws the three failure tips (no id / not loaded / UI
+# creation failed) itself. It deliberately owns no disposal: unloading is the
+# loader's job (UnloadPlugin detaches plugin UI, calls OnUnloaded and unloads the
+# assembly context).
+#
+# title is a BINDING: the panel's custom title wins, else the plugin display name.
+body:
+  type: PluginHost
+  props:
+    pluginId: "{pl.pluginId}"

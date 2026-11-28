@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hello World（HTML 模式）· 设置</title>
 <style>
+  /* 宿主向 :root 注入 --sd-* 主题变量（html-plugin-spec §7）；引用处写
+     var(--sd-x, var(--own))：新版宿主取注入值，旧版宿主自动回落下方自有主题。 */
   :root, [data-theme="dark"] {
     --bg: #16181d;
     --panel: #1e2128;
@@ -29,8 +31,8 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
   body {
-    background: var(--bg);
-    color: var(--ink);
+    background: var(--sd-bg-panel, var(--bg));
+    color: var(--sd-text-main, var(--ink));
     font-family: Georgia, "Palatino Linotype", "Songti SC", "SimSun", serif;
     display: flex; align-items: center; justify-content: center;
     transition: background .35s ease, color .35s ease;
@@ -38,8 +40,8 @@
 
   .card {
     width: min(440px, calc(100% - 48px));
-    background: var(--panel);
-    border: 1px dashed var(--line);
+    background: var(--sd-bg-dialog, var(--panel));
+    border: 1px dashed var(--sd-border, var(--line));
     border-radius: 14px;
     padding: 28px 30px 24px;
     transition: background .35s ease, border-color .35s ease;
@@ -48,35 +50,35 @@
   .kicker {
     font-family: Consolas, "Courier New", monospace;
     font-size: 10px; letter-spacing: .32em; text-transform: uppercase;
-    color: var(--muted);
+    color: var(--sd-text-muted, var(--muted));
   }
   h1 { font-size: 20px; margin: 10px 0 4px; }
-  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 18px; }
+  .hint { font-size: 12px; color: var(--sd-text-muted, var(--muted)); line-height: 1.6; margin-bottom: 18px; }
 
   label {
     display: block;
     font-family: Consolas, "Courier New", monospace;
     font-size: 10px; letter-spacing: .24em; text-transform: uppercase;
-    color: var(--muted);
+    color: var(--sd-text-muted, var(--muted));
     margin-bottom: 6px;
   }
   input[type="text"] {
     width: 100%;
     font-family: inherit; font-size: 15px;
-    color: var(--ink);
-    background: var(--input);
-    border: 1px solid var(--line);
+    color: var(--sd-text-main, var(--ink));
+    background: var(--sd-bg-input, var(--input));
+    border: 1px solid var(--sd-border, var(--line));
     border-radius: 10px;
     padding: 11px 14px;
     outline: none;
     transition: border-color .2s ease, background .35s ease;
   }
-  input[type="text"]:focus { border-color: var(--accent); }
+  input[type="text"]:focus { border-color: var(--sd-accent, var(--accent)); }
 
   .row { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
   button.save {
     font-family: inherit; font-size: 14px;
-    background: var(--accent); color: var(--accent-ink);
+    background: var(--sd-accent, var(--accent)); color: var(--sd-text-onAccent, var(--accent-ink));
     border: none; border-radius: 10px;
     padding: 10px 22px;
     cursor: pointer;
@@ -87,17 +89,17 @@
   button.save:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.22); }
   button.save:disabled { opacity: .55; cursor: default; transform: none; }
 
-  .status { font-size: 12px; color: var(--muted); min-height: 16px; }
-  .status.ok { color: var(--accent); }
+  .status { font-size: 12px; color: var(--sd-text-muted, var(--muted)); min-height: 16px; }
+  .status.ok { color: var(--sd-accent, var(--accent)); }
 </style>
 </head>
 <body>
   <div class="card">
     <div class="kicker">SideDesk · Html Plugin · Settings</div>
-    <h1>Hello World 设置</h1>
-    <p class="hint">配置经 window.sideDesk.setConfig 保存到插件私有存储，模块页下次创建时生效。</p>
+    <h1 id="title">Hello World 设置</h1>
+    <p class="hint" id="hint">配置经 window.sideDesk.setConfig 保存到插件私有存储，模块页下次创建时生效。</p>
 
-    <label for="userName">你的称呼</label>
+    <label for="userName" id="nameLabel">你的称呼</label>
     <input type="text" id="userName" maxlength="24" placeholder="朋友" autocomplete="off">
 
     <div class="row">
@@ -116,13 +118,44 @@
 
   var theme = new URLSearchParams(location.search).get('theme') || 'dark';
   applyTheme(theme);
+  // 语言：初始取 URL 上的 ?lang=，之后跟随宿主 languageChanged 事件
+  var lang = new URLSearchParams(location.search).get('lang') || 'zh-CN';
   window.sideDesk.onEvent(function (data, event) {
     if (event === 'themeChanged' && data && data.theme) applyTheme(data.theme);
+    if (event === 'languageChanged' && data && data.lang) { lang = data.lang; applyLang(); }
   });
 
   function applyTheme(t) {
     document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
   }
+
+  // 插件自带小词典：前缀匹配回落（zh 命中 zh-CN/zh-TW，其余回落 en）
+  var I18N = {
+    zh: {
+      title: 'Hello World 设置',
+      hint: '配置经 window.sideDesk.setConfig 保存到插件私有存储，模块页下次创建时生效。',
+      nameLabel: '你的称呼', placeholder: '朋友', save: '保存',
+      saved: '已保存 ✓', saveFailed: '保存失败：', loadFailed: '读取配置失败', unknown: '未知错误'
+    },
+    en: {
+      title: 'Hello World Settings',
+      hint: 'Config is saved to plugin private storage via window.sideDesk.setConfig; the module page picks it up on next creation.',
+      nameLabel: 'Your Name', placeholder: 'friend', save: 'Save',
+      saved: 'Saved ✓', saveFailed: 'Save failed: ', loadFailed: 'Failed to load config', unknown: 'unknown error'
+    }
+  };
+  function t() { return I18N[lang.toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en']; }
+
+  function applyLang() {
+    var d = t();
+    document.documentElement.setAttribute('lang', lang);
+    document.getElementById('title').textContent = d.title;
+    document.getElementById('hint').textContent = d.hint;
+    document.getElementById('nameLabel').textContent = d.nameLabel;
+    input.placeholder = d.placeholder;
+    saveBtn.textContent = d.save;
+  }
+  applyLang();
 
   function flash(text, ok) {
     status.textContent = text;
@@ -136,9 +169,9 @@
     saveBtn.disabled = true;
     try {
       await window.sideDesk.setConfig(cfg);
-      flash('已保存 ✓', true);
+      flash(t().saved, true);
     } catch (err) {
-      flash('保存失败：' + ((err && err.message) || '未知错误'), false);
+      flash(t().saveFailed + ((err && err.message) || t().unknown), false);
     }
     saveBtn.disabled = false;
   });
@@ -151,7 +184,7 @@
     .then(function (data) {
       if (data) { cfg = data; input.value = data.userName || ''; }
     })
-    .catch(function () { flash('读取配置失败', false); });
+    .catch(function () { flash(t().loadFailed, false); });
 })();
 </script>
 </body>

@@ -1,0 +1,114 @@
+﻿<Window x:Class="SideDesk.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:SideDesk.Framework"
+        xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
+        xmlns:views="clr-namespace:SideDesk.Views"
+        Title="{l:T common.settings}" Height="500" Width="700"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        PreviewKeyDown="SettingsWindow_PreviewKeyDown"
+        Background="{DynamicResource BrushBG}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        
+        <!-- 左侧导航栏 -->
+        <Border Grid.Column="0" Background="{DynamicResource BrushInputBG}" 
+                BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <!-- 顶部标题 + 团队切换 -->
+                <StackPanel DockPanel.Dock="Top" Margin="20,20,12,20">
+                    <DockPanel>
+                        <TextBlock Text="{l:T common.settings}" 
+                                   FontSize="{DynamicResource FontSizeTitle}" 
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource BrushTextMain}"
+                                   VerticalAlignment="Center"/>
+                        <ComboBox x:Name="corpSelectorCombo" DockPanel.Dock="Right"
+                                  Style="{StaticResource GlobalComboBoxStyle}"
+                                  Width="90" Margin="8,0,0,0"
+                                  VerticalAlignment="Center"
+                                  SelectionChanged="CorpSelector_Changed"/>
+                    </DockPanel>
+                </StackPanel>
+                
+                <!-- 导航列表 -->
+                <ListBox x:Name="navList" 
+                         Background="Transparent" 
+                         BorderThickness="0"
+                         Foreground="{DynamicResource BrushTextMain}"
+                         ItemContainerStyle="{StaticResource GlobalListBoxItemStyle}"
+                         SelectionChanged="Nav_Changed"
+                         Padding="8,0">
+                    <ListBoxItem Content="{l:T settings.general}" IsSelected="True"/>
+                    <ListBoxItem Content="{l:T common.screenWindow}"/>
+                    <ListBoxItem Content="{l:T common.account}"/>
+                    <ListBoxItem Content="{l:T common.team}"/>
+                    <ListBoxItem Content="{l:T common.friends}"/>
+                    <ListBoxItem Content="{l:T common.cloudSpace}"/>
+                    <ListBoxItem Content="{l:T common.appearance}"/>
+                    <ListBoxItem Content="{l:T settings.programManagement}"/>
+                    <ListBoxItem Content="{l:T common.plugins}"/>
+                    <ListBoxItem Content="{l:T common.tools}"/>
+                    <ListBoxItem Content="{l:T common.dataDashboard}"/>
+                    <ListBoxItem Content="{l:T common.myData}"/>
+                    <ListBoxItem Content="{l:T settings.llm.models}"/>
+                    <ListBoxItem Content="{l:T common.hotkeys}"/>
+                    <ListBoxItem Content="{l:T settings.about}"/>
+                    <ListBoxItem Content="{l:T common.developer}"/>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        
+        <!-- 右侧内容区 -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="30,20">
+            <Grid>
+                <!-- 常规页面 -->
+                <views:GeneralSettingsPage x:Name="pageGeneral"/>
+
+                <!-- 账户页面 -->
+                <views:AccountSettingsPage x:Name="pageAccount" Visibility="Collapsed"/>
+                <views:CloudSpaceSettingsPage x:Name="pageCloudSpaces" Visibility="Collapsed"/>
+
+                <!-- 团队页面（[UI-2] #72 Stage 4d 第八批：整页迁 Views/TeamsSettingsPage.xaml + ViewModel） -->
+                <views:TeamsSettingsPage x:Name="pageTeams" Visibility="Collapsed"/>
+
+                <!-- 好友页面（[UI-2] #72 Stage 4d 第六批：整页迁 Views/FriendsSettingsPage.xaml + ViewModel） -->
+                <views:FriendsSettingsPage x:Name="pageFriends" Visibility="Collapsed"/>
+
+                <!-- 外观页面（[UI-2] #72 Stage 4d 第十批：整页迁 Views/AppearanceSettingsPage.xaml + ViewModel） -->
+                <views:AppearanceSettingsPage x:Name="pageAppearance" Visibility="Collapsed"/>
+                
+                <!-- 程序管理页面（[UI-2] #72 Stage 4d 第五批：整页迁 Views/ProgramManagerSettingsPage.xaml + ViewModel） -->
+                <views:ProgramManagerSettingsPage x:Name="pageProgramManager" Visibility="Collapsed"/>
+                
+                <!-- 插件管理页面（[UI-2] #72 Stage 4d 第二批：整页迁 Views/PluginsSettingsPage.xaml） -->
+                <views:PluginsSettingsPage x:Name="pagePlugins" Visibility="Collapsed"/>
+                
+                <!-- 工具页面（[UI-2] #72 Stage 4d 第九批：整页迁 Views/ToolsSettingsPage.xaml + ViewModel） -->
+                <views:ToolsSettingsPage x:Name="pageTools" Visibility="Collapsed"/>
+                
+                <!-- 数据看板页面（[UI-2] #72 Stage 4d 第十二批：整页迁 Views/ModulesSettingsPage.xaml + ViewModel） -->
+                <views:ModulesSettingsPage x:Name="pageModules" Visibility="Collapsed"/>
+                <views:MyDataSettingsPage x:Name="pageMyData" Visibility="Collapsed"/>
+
+                <!-- 快捷键页面 -->
+                <views:ShortcutsSettingsPage x:Name="pageShortcuts" Visibility="Collapsed"/>
+
+                <!-- 微屏窗口管理页面 -->
+                <views:WindowsSettingsPage x:Name="pageWindows" Visibility="Collapsed"/>
+
+                <!-- 关于页面（[UI-2] #72 Stage 4d 第四批：整页迁 Views/AboutSettingsPage.xaml + ViewModel） -->
+                <views:AboutSettingsPage x:Name="pageAbout" Visibility="Collapsed"/>
+
+                <!-- 开发者页面（[UI-2] #72 Stage 4d：内容已迁 Views/DeveloperSettingsPage.xaml + ViewModel） -->
+                <views:DeveloperSettingsPage x:Name="pageDeveloper" Visibility="Collapsed"/>
+
+                <!-- 大模型页面（[UI-2] #72 Stage 4d：内容已迁 Views/LlmKeysSettingsPage.xaml + ViewModel） -->
+                <views:LlmKeysSettingsPage x:Name="pageLlmKeys" Visibility="Collapsed"/>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Window>

@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: services
+title: SideDesk 服务层（Services）
+scope:
+    - Services/
+source_files: []
+depends_on: []
+related_to:
+    - path: app_ui

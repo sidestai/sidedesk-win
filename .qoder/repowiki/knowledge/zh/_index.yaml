@@ -1,0 +1,259 @@
+# 知识卡导出索引文件
+schema_version: 1
+locale: zh-CN
+branch: main
+nodes_managed: true
+exported_at: "2026-09-20T01:58:05Z"
+modules:
+    "":
+        dir_name: SideDesk 桌面侧边栏宿主应用
+        title: SideDesk 桌面侧边栏宿主应用
+        scope:
+            - README.md
+            - .gitignore
+            - SideDesk.csproj
+            - SideDesk.slnx
+            - AssemblyInfo.cs
+            - Constants.cs
+            - Converters.cs
+            - Utilities.cs
+            - Commands.cs
+            - NativeMethods.cs
+            - Settings.cs
+            - TaskbarOverlayManager.cs
+            - ScreenCaptureLogger.cs
+            - WeChatRegionRecognizer.cs
+            - fix_dialog_bg.ps1
+            - fix_dynamic_resources.ps1
+        source_files: []
+        children:
+            - app_ui
+            - dialogs
+            - framework
+            - langs
+            - models
+            - plugins
+            - program_entry
+            - services
+            - themes
+            - ui_controls
+            - window_utilities
+        depends_on: []
+        related_to: []
+    app_ui:
+        dir_name: SideDesk WPF 侧边栏主界面与停靠窗口
+        title: SideDesk WPF 侧边栏主界面与停靠窗口
+        scope:
+            - App.xaml
+            - App.xaml.cs
+            - MainWindow.xaml
+            - MainWindow.xaml.cs
+            - AppBarWindow.cs
+            - AIChatDialog.cs
+            - DigitalEmployeeWindow.xaml
+            - DigitalEmployeeWindow.xaml.cs
+            - ExtensionWindow.xaml
+            - ExtensionWindow.xaml.cs
+            - LoginWindow.xaml
+            - LoginWindow.xaml.cs
+            - ScreenManagerWindow.xaml
+            - ScreenManagerWindow.xaml.cs
+            - SettingsWindow.xaml
+            - SettingsWindow.xaml.cs
+            - WsClientsWindow.xaml
+            - WsClientsWindow.xaml.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: services
+            - path: services/row_change_tracker
+            - path: themes
+            - path: window_utilities/webview_window
+    dialogs:
+        dir_name: SideDesk WPF 模态对话框与独立窗口集合
+        title: SideDesk WPF 模态对话框与独立窗口集合
+        scope:
+            - AddCloudFileDialog.xaml
+            - AddCloudFileDialog.xaml.cs
+            - AddShortcutDialog.xaml
+            - AddShortcutDialog.xaml.cs
+            - AddWindowDialog.xaml
+            - AddWindowDialog.xaml.cs
+            - ClipboardPickDialog.xaml
+            - ClipboardPickDialog.xaml.cs
+            - CloudDrivePickerWindow.xaml
+            - CloudDrivePickerWindow.xaml.cs
+            - CloudDriveWindow.xaml
+            - CloudDriveWindow.xaml.cs
+            - EditWindowDialog.xaml
+            - EditWindowDialog.xaml.cs
+            - FileDropDialog.xaml
+            - FileDropDialog.xaml.cs
+            - LockTitleDialog.xaml
+            - LockTitleDialog.xaml.cs
+            - RenameDialog.xaml
+            - RenameDialog.xaml.cs
+            - SelectWindowDialog.xaml
+            - SelectWindowDialog.xaml.cs
+            - TitleLockPickerWindow.xaml
+            - TitleLockPickerWindow.xaml.cs
+            - TodoDialog.xaml
+            - TodoDialog.xaml.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: window_utilities/team_library_window
+    framework:
+        dir_name: SideDesk 框架基础层（配置_国际化_UI工具）
+        title: SideDesk 框架基础层（配置/国际化/UI工具）
+        scope:
+            - Framework/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    langs:
+        dir_name: 多语言翻译资源（i18n JSON）
+        title: 多语言翻译资源（i18n JSON）
+        scope:
+            - langs/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    models:
+        dir_name: SideDesk 领域实体与持久化管理器
+        title: SideDesk 领域实体与持久化管理器
+        scope:
+            - Models/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins:
+        dir_name: SideDesk WPF 插件集合（SystemCleaner _ DeskClock _ HelloWorld）
+        title: SideDesk WPF 插件集合（SystemCleaner / DeskClock / HelloWorld）
+        scope:
+            - plugins/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    program_entry:
+        dir_name: SideDesk WPF 程序入口 (Program)
+        title: SideDesk WPF 程序入口 (Program)
+        scope:
+            - Program.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    services:
+        dir_name: SideDesk 服务层（Services）
+        title: SideDesk 服务层（Services）
+        scope:
+            - Services/
+        source_files: []
+        children:
+            - services/device_id_service
+            - services/http_log
+            - services/row_change_tracker
+            - services/theme_manager
+        depends_on: []
+        related_to:
+            - path: app_ui
+    services/device_id_service:
+        dir_name: 设备唯一标识服务
+        title: 设备唯一标识服务
+        scope:
+            - Services/DeviceIdService.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    services/http_log:
+        dir_name: HTTP 请求_响应日志记录器
+        title: HTTP 请求/响应日志记录器
+        scope:
+            - Services/HttpLog.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: window_utilities/team_library_window
+    services/row_change_tracker:
+        dir_name: 行级变更追踪器（RowChangeTracker）
+        title: 行级变更追踪器（RowChangeTracker）
+        scope:
+            - Services/RowChangeTracker.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: app_ui
+    services/theme_manager:
+        dir_name: JSON 自定义主题管理器
+        title: JSON 自定义主题管理器
+        scope:
+            - Services/ThemeManager.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: themes
+    themes:
+        dir_name: Sidedesk WPF 主题与控件样式资源集
+        title: Sidedesk WPF 主题与控件样式资源集
+        scope:
+            - Themes/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: app_ui
+            - path: services/theme_manager
+    ui_controls:
+        dir_name: 侧边栏 UI 控件集（WebView2_原生模式与浮窗面板）
+        title: 侧边栏 UI 控件集（WebView2/原生模式与浮窗面板）
+        scope:
+            - Controls/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    window_utilities:
+        dir_name: SideDesk Windows 窗口工具集
+        title: SideDesk Windows 窗口工具集
+        scope:
+            - Windows/
+        source_files: []
+        children:
+            - window_utilities/team_library_window
+            - window_utilities/webview_window
+        depends_on: []
+        related_to: []
+    window_utilities/team_library_window:
+        dir_name: 团队组件库窗口
+        title: 团队组件库窗口
+        scope:
+            - Windows/TeamLibraryWindow.xaml
+            - Windows/TeamLibraryWindow.xaml.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: dialogs
+            - path: services/http_log
+    window_utilities/webview_window:
+        dir_name: WebView 通用网页窗口
+        title: WebView 通用网页窗口
+        scope:
+            - Windows/WebViewWindow.xaml
+            - Windows/WebViewWindow.xaml.cs
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: app_ui

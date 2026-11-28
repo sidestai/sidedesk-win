@@ -1,0 +1,114 @@
+{
+  "AGENT 任务": {
+    "key": "common.agentCard",
+    "en": "AGENT Tasks"
+  },
+  "管理 Hook": {
+    "key": "nativePanel.manageHooks",
+    "en": "Manage Hooks"
+  },
+  "运行中": {
+    "key": "agentWatch.status.running",
+    "en": "Running"
+  },
+  "空闲": {
+    "key": "agentWatch.status.idle",
+    "en": "Idle"
+  },
+  "应用未启动": {
+    "key": "agentWatch.status.offline",
+    "en": "App not running"
+  },
+  "未检测到近期会话": {
+    "key": "agentWatch.empty",
+    "en": "No recent sessions detected"
+  },
+  "为本机已安装的 AI 编程工具安装 Hook，即可实时推送会话运行状态；未安装 Hook 时按会话记录轮询刷新。": {
+    "key": "agentWatch.hookIntro",
+    "en": "Install hooks for the AI coding tools detected on this machine to push session status in real time. Without hooks, status refreshes by polling session transcripts."
+  },
+  "Hook 已安装": {
+    "key": "agentWatch.hookInstalled",
+    "en": "Hook installed"
+  },
+  "未安装 Hook": {
+    "key": "agentWatch.hookNotInstalled",
+    "en": "Hook not installed"
+  },
+  "未检测到该产品": {
+    "key": "agentWatch.notInstalled",
+    "en": "Product not detected"
+  },
+  "暂不支持安装 Hook": {
+    "key": "agentWatch.hookUnsupported",
+    "en": "Hook installation not supported yet"
+  },
+  "安装 Hook": {
+    "key": "agentWatch.installHook",
+    "en": "Install Hook"
+  },
+  "卸载": {
+    "key": "agentWatch.uninstallHook",
+    "en": "Uninstall"
+  },
+  "重新检测": {
+    "key": "agentWatch.redetect",
+    "en": "Re-detect"
+  },
+  "将为 {0} 安装 Hook（合并写入其 settings.json 的 hooks 字段，保留其余配置并备份）。是否继续？": {
+    "key": "agentWatch.installConfirm",
+    "en": "This will install a hook for {0} (merged into the hooks field of its settings.json, preserving all other settings and creating a backup). Continue?"
+  },
+  "将卸载 {0} 的 Hook（仅移除本工具写入的条目，保留其余配置）。是否继续？": {
+    "key": "agentWatch.uninstallConfirm",
+    "en": "This will uninstall the hook for {0} (removing only the entries written by this tool, preserving all other settings). Continue?"
+  },
+  "Hook 安装成功": {
+    "key": "agentWatch.installSuccess",
+    "en": "Hook installed successfully"
+  },
+  "Hook 安装失败": {
+    "key": "agentWatch.installFailed",
+    "en": "Hook installation failed"
+  },
+  "管理任务": {
+    "key": "nativePanel.manageTasks",
+    "en": "Manage Tasks"
+  },
+  "勾选要跟踪的项目，仅勾选的项目会显示在卡片上。": {
+    "key": "agentWatch.taskIntro",
+    "en": "Check the projects to track; only checked projects are shown on the card."
+  },
+  "全部勾选": {
+    "key": "agentWatch.selectAll",
+    "en": "Select all"
+  },
+  "全部取消勾选": {
+    "key": "agentWatch.clearAll",
+    "en": "Clear all"
+  },
+  "该平台暂无会话": {
+    "key": "agentWatch.noSessions",
+    "en": "No sessions for this platform yet"
+  },
+  "未跟踪任何项目；在卡片菜单「管理任务」里勾选": {
+    "key": "agentWatch.trackedEmpty",
+    "en": "No tracked projects; pick some via the card menu \"Manage Tasks\""
+  },
+  "{0} 个会话": {
+    "key": "agentWatch.sessionCount",
+    "en": "{0} sessions"
+  },
+  "{0} 个项目": {
+    "key": "agentWatch.projectCount",
+    "en": "{0} projects"
+  },
+  "已完成": {
+    "key": "agentWatch.status.completed",
+    "en": "Completed"
+  },
+  "点击打开页面并处理异常": { "key": "data.clickToOpenPageAndFix", "en": "Click to open the page and resolve the issue" },
+  "可点击": { "key": "liveShot.clickable", "en": "Clickable" },
+  "点击该区域会将点击发送到原窗口对应位置": { "key": "liveShot.clickHint", "en": "Click this area in the card to click the matching spot in the original window." },
+  "点击发送失败，请确认目标窗口仍可用": { "key": "liveShot.clickFailed", "en": "Click could not be sent; check that the target window is still available." }
+}

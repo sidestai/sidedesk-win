@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hello World（HTML 模式）</title>
 <style>
-  /* 主题令牌：宿主经 ?theme= 与 themeChanged 事件下发，页面据此切换深浅色 */
+  /* 主题令牌：宿主经 ?theme= 与 themeChanged 事件下发，页面据此切换深浅色。
+     宿主同时向 :root 注入 --sd-* 变量（html-plugin-spec §7）；引用处写
+     var(--sd-x, var(--own))：新版宿主取注入值，旧版宿主自动回落下方自有主题。 */
   :root, [data-theme="dark"] {
     --bg: #16181d;
     --panel: #1e2128;
@@ -28,8 +30,8 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
   body {
-    background: var(--bg);
-    color: var(--ink);
+    background: var(--sd-bg-panel, var(--bg));
+    color: var(--sd-text-main, var(--ink));
     font-family: Georgia, "Palatino Linotype", "Songti SC", "SimSun", serif;
     display: flex; align-items: stretch; justify-content: stretch;
     overflow: hidden;
@@ -39,8 +41,8 @@
   .ticket {
     flex: 1;
     display: flex; flex-direction: column; justify-content: space-between;
-    background: var(--panel);
-    border: 1px dashed var(--line);
+    background: var(--sd-bg-dialog, var(--panel));
+    border: 1px dashed var(--sd-border, var(--line));
     border-radius: 14px;
     padding: 18px 20px;
     margin: 8px;
@@ -50,24 +52,24 @@
   .kicker {
     font-family: Consolas, "Courier New", monospace;
     font-size: 10px; letter-spacing: .32em; text-transform: uppercase;
-    color: var(--muted);
+    color: var(--sd-text-muted, var(--muted));
   }
 
   .greeting {
     font-size: 21px; line-height: 1.45; font-weight: 600;
     margin-top: 8px;
   }
-  .greeting em { font-style: normal; color: var(--accent); }
+  .greeting em { font-style: normal; color: var(--sd-accent, var(--accent)); }
 
   .counter-row {
     display: flex; align-items: flex-end; justify-content: space-between;
     gap: 12px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--sd-border, var(--line));
     padding-top: 12px;
   }
   .count-label {
     font-family: Consolas, "Courier New", monospace;
-    font-size: 10px; letter-spacing: .24em; color: var(--muted);
+    font-size: 10px; letter-spacing: .24em; color: var(--sd-text-muted, var(--muted));
     text-transform: uppercase; margin-bottom: 2px;
   }
   .count {
@@ -76,11 +78,11 @@
     font-variant-numeric: tabular-nums;
   }
   .count.bump { animation: bump .28s ease; }
-  @keyframes bump { 40% { transform: scale(1.14); color: var(--accent); } }
+  @keyframes bump { 40% { transform: scale(1.14); color: var(--sd-accent, var(--accent)); } }
 
   button.punch {
     font-family: inherit; font-size: 14px;
-    background: var(--accent); color: var(--accent-ink);
+    background: var(--sd-accent, var(--accent)); color: var(--sd-text-onAccent, var(--accent-ink));
     border: none; border-radius: 10px;
     padding: 10px 18px;
     cursor: pointer;
@@ -93,7 +95,7 @@
   .stub {
     display: flex; justify-content: space-between;
     font-family: Consolas, "Courier New", monospace;
-    font-size: 9px; letter-spacing: .18em; color: var(--muted);
+    font-size: 9px; letter-spacing: .18em; color: var(--sd-text-muted, var(--muted));
     margin-top: 10px;
   }
 </style>
@@ -107,7 +109,7 @@
     <div>
       <div class="counter-row">
         <div>
-          <div class="count-label">Punch Count</div>
+          <div class="count-label" id="countLabel">Punch Count</div>
           <div class="count" id="count">0</div>
         </div>
         <button class="punch" id="addBtn">+1</button>
@@ -123,30 +125,49 @@
 (function () {
   var countEl = document.getElementById('count');
   var greetingEl = document.getElementById('greeting');
+  var countLabelEl = document.getElementById('countLabel');
   var cfg = { count: 0, userName: '' };
   var saving = false;
 
   // 主题：初始取 URL 上的 ?theme=，之后跟随宿主 themeChanged 事件
   var theme = new URLSearchParams(location.search).get('theme') || 'dark';
   applyTheme(theme);
+  // 语言：初始取 URL 上的 ?lang=，之后跟随宿主 languageChanged 事件
+  var lang = new URLSearchParams(location.search).get('lang') || 'zh-CN';
   window.sideDesk.onEvent(function (data, event) {
     if (event === 'themeChanged' && data && data.theme) applyTheme(data.theme);
+    if (event === 'languageChanged' && data && data.lang) { lang = data.lang; applyLang(); }
   });
 
   function applyTheme(t) {
     document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
   }
 
+  // 插件自带小词典：前缀匹配回落（zh 命中 zh-CN/zh-TW，其余回落 en）
+  var I18N = {
+    zh: { hello: '你好，', friend: '朋友', end: '。', punch: '打卡次数' },
+    en: { hello: 'Hello, ', friend: 'friend', end: '', punch: 'Punch Count' }
+  };
+  function t() { return I18N[lang.toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en']; }
+
+  function applyLang() {
+    document.documentElement.setAttribute('lang', lang);
+    countLabelEl.textContent = t().punch;
+    render();
+  }
+
   function render() {
-    var name = (cfg.userName || '').trim() || '朋友';
+    var name = (cfg.userName || '').trim() || t().friend;
     greetingEl.innerHTML = '';
-    greetingEl.appendChild(document.createTextNode('你好，'));
+    greetingEl.appendChild(document.createTextNode(t().hello));
     var em = document.createElement('em');
     em.textContent = name;
     greetingEl.appendChild(em);
-    greetingEl.appendChild(document.createTextNode('。'));
+    greetingEl.appendChild(document.createTextNode(t().end));
     countEl.textContent = String(cfg.count | 0);
   }
+
+  applyLang();
 
   async function persist() {
     if (saving) return;

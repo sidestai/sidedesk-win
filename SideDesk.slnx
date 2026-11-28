@@ -1,4 +1,12 @@
 <Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj" />
+    <Project Path="tests/SideDesk.TestKit/SideDesk.TestKit.csproj" />
+    <Project Path="tests/SideDesk.Tests/SideDesk.Tests.csproj" />
+  </Folder>
   <Project Path="plugins/SystemCleaner/SystemCleaner.csproj" Id="eae0c89c-84f2-4a19-8164-1f4ab79fcd4e" />
-  <Project Path="SideDesk.csproj" />
+  <Project Path="src/PomodoroSidecar/PomodoroSidecar.csproj" />
+  <Project Path="src/SideDesk/SideDesk.csproj" />
+  <Project Path="src/sd/sd.csproj" />
 </Solution>

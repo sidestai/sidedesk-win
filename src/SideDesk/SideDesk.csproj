@@ -1,0 +1,188 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 自定义入口 Program.Main：Velopack 要求 VelopackApp.Run() 位于 Main 第一行（覆盖 App.xaml 生成的 Main） -->
+    <StartupObject>SideDesk.Program</StartupObject>
+    <TargetFramework>net10.0-windows10.0.19041</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>main.ico</ApplicationIcon>
+    <!-- Per-Monitor DPI Aware V2（app.manifest）：异 DPI 多屏下 Win32 坐标 API 返回真实物理坐标，
+         AppBar 的 ABM_SETPOS 工作区注册依赖此；缺失时副屏坐标虚拟化导致与最大化窗口重叠 -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+	<!-- 自动版本号：每次 build 重新生成，无需手动维护 -->
+	<!-- 第三段 = 距 2025-01-01 的天数（单调递增且不超 16 位段上限 65535）；第四段 = 构建时刻 HHmm（每次构建唯一） -->
+	<_BuildDays>$([System.Math]::Floor($([System.DateTime]::Now.Subtract($([System.DateTime]::Parse("2025-01-01"))).TotalDays)))</_BuildDays>
+	<_BuildHHmm>$([System.DateTime]::Now.ToString("HHmm"))</_BuildHHmm>
+	<!-- SemVer 三段式（vpk pack 的 packVersion 用此值，粒度到天） -->
+	<Version>1.0.$(_BuildDays)</Version>
+	<!-- Win32 文件版本（exe 属性、Inno 安装包文件名读此值，粒度到分钟、每次 build 递增） -->
+	<FileVersion>1.0.$(_BuildDays).$(_BuildHHmm)</FileVersion>
+	<AssemblyVersion>1.0.$(_BuildDays).$(_BuildHHmm)</AssemblyVersion>
+	<Deterministic>False</Deterministic>
+	<!-- 项目已使用 JSON 做 i18n，排除 NuGet 包卫星资源 DLL（Roslyn 等包的本地化消息） -->
+	<SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- RID 固定 win-x64：Foundry Local 原生运行时包（foundry_local.dll）只在 RID 特定资产里，restore 需要它（issue #44） -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- 输出路径不带 RID 后缀（保持 bin/<Cfg>/net10.0-windows10.0.19041/）：
+         五处硬编码该路径的打包/发布/命令脚本与插件输出路径（SystemCleaner.csproj OutputPath）零改动 -->
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+
+  <!-- API 域名区域开关：构建时传 -p:ApiRegion=zh 或 -p:ApiRegion=en 选择后端域名；不传默认 zh（见 Constants.cs） -->
+  <PropertyGroup>
+    <ApiRegion Condition="'$(ApiRegion)' == ''">zh</ApiRegion>
+  </PropertyGroup>
+  <Choose>
+    <When Condition="'$(ApiRegion)' == 'zh'">
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);API_REGION_ZH</DefineConstants>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(ApiRegion)' == 'en'">
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);API_REGION_EN</DefineConstants>
+      </PropertyGroup>
+    </When>
+    <Otherwise>
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);API_REGION_ZH</DefineConstants>
+      </PropertyGroup>
+    </Otherwise>
+  </Choose>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+
+  <!-- 单测可见性：仅暴露测试目标，见 docs/workflow.md -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="SideDesk.Tests" />
+    <InternalsVisibleTo Include="SideDesk.IntegrationTests" />
+    <!-- 模块契约生成物（ADR-0020）：contracts/ 中性源 → 两侧共同编译同一份常量文件（零漂移） -->
+    <Compile Include="..\..\contracts\pomodoro\v1\gen\PomodoroContract.g.cs" Link="Services\Modules\PomodoroContract.g.cs" />
+    <!-- 外观验收工具（tools/ui-render-harness）：ScreenTimeSource 的数据缝隙是 internal（ADR-0003 模式）。
+         ⚠️ 名字必须是该工程的 **AssemblyName**（= UiRenderHarness，见其 csproj）—— 写成带命名空间的
+         'SideDesk.UiRenderHarness' 会让友元不匹配，internal 成员对它表现为「不存在」（CS0117，
+         而不是直觉上的 CS0122 不可访问）—— 实测踩过。 -->
+    <InternalsVisibleTo Include="UiRenderHarness" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 微信客服二维码（设置→关于，仅中文语言显示；SDK 不自动包含 png，需显式声明） -->
+    <Resource Include="resources\wechat-support-qr.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 版本一律 pin 死（#98）：通配符（4.*/9.*/1.*…）会让 restore 结果随时间漂移——
+         编译耗时与构建结果都不可复现，且出问题无从归因。下面 pin 到的都是**当前已解析的版本**，
+         行为与改造前一致；升大版本（Roslyn 4→5、NAudio 2→3、gong 3→4 等）属另一件事，不混进来。 -->
+    <PackageReference Include="ChromeProtocol.Domains" Version="2.1.1.1367902" />  <!-- 原写 2.1.1：该版本源上并不存在，NuGet 做了近似匹配（NU1603） -->
+    <PackageReference Include="ChromeProtocol.Runtime" Version="2.1.1" />
+    <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
+    <PackageReference Include="Markdig" Version="1.4.0" />
+    <!-- Markdown 原生渲染（#349）：LaTeX → WPF 矢量（替代 KaTeX）；SVG → ImageSource（mermaid 引擎用） -->
+    <PackageReference Include="WpfMath" Version="2.1.0" />
+    <PackageReference Include="SharpVectors.Wpf" Version="1.8.6" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />   <!-- 原 4.* -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />          <!-- 原 9.*：随 TFM 对齐到 .NET 10 -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />     <!-- 原 1.* -->
+    <PackageReference Include="MinimalMcp" Version="0.1.0-alpha" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />                 <!-- 原 13.* -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />                          <!-- 原 1.6.* -->
+    <!-- 本地 Whisper 语音识别引擎（issue #44）：托管壳 + 进程内原生运行时（win-x64 12MB） -->
+    <PackageReference Include="Microsoft.AI.Foundry.Local" Version="2.0.1" />
+    <!-- SenseVoice 本地识别（#83 五家横评主力）：sherpa-onnx .NET 绑定 + win-x64 原生运行时 -->
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="1.13.8" />
+    <!-- 麦克风原始 PCM 采集（Whisper 需自行采集喂流；SAPI 走内置采集不需要） -->
+    <PackageReference Include="NAudio" Version="2.4.0" />                           <!-- 原 2.* -->
+    <PackageReference Include="gong-wpf-dragdrop" Version="3.2.1" />                <!-- 原 3.* -->
+    <PackageReference Include="Slions.VirtualDesktop" Version="6.9.2" />
+    <!-- System.Drawing.Common 与 System.Security.Cryptography.ProtectedData 已移除（#98）：
+         二者均为 net10.0-windows 下由框架提供的包，显式引用多余（NU1510 包剪裁判定） -->
+    <PackageReference Include="System.Management" Version="10.0.12" />              <!-- 原 9.* -->
+    <PackageReference Include="System.Speech" Version="10.0.12" />                  <!-- 原 9.* -->
+    <PackageReference Include="Velopack" Version="1.2.0" />
+    <!-- 声明式 UI 的 YAML 解析（#136，ADR-0017）：仓库此前无任何 YAML 解析器。
+         只用在 resources/ui 的注册表与（P1 起的）卡片声明上；校验器在运行期也要用它，
+         所以是产品依赖而非仅测试依赖。 -->
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <!-- WASM 沙箱（#286 / ADR-0026）：不可信模块的执行边界。Wasmtime 随包带 win-x64 原生
+         wasmtime.dll（与 foundry_local / sherpa-onnx 同类的 RID 特定资产，RID 已固定在上面声明）。 -->
+    <PackageReference Include="Wasmtime" Version="48.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="resources\themes\*.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="resources\sqlite-vec\vec0.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 数据层（#78）：提示词与调参改文件即生效，无需编译/重启 -->
+    <Content Include="resources\tuning.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 模型市场随包清单（远程清单不可用时的兜底数据源） -->
+    <Content Include="resources\model-market.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Agent 工具市场随包清单（同上兜底） -->
+    <Content Include="resources\agent-tool-market.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- AGENT 卡平台清单（#877 数据驱动）：随包默认，用户可在 %LocalAppData%/SideDesk/agent-platforms.json 覆盖/新增 -->
+    <Content Include="resources\agent-platforms.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 宿主能力注册表（ADR-0019 §1 唯一判据源）：运行期 CapabilityRegistry 与
+         静态门禁 check-module-manifest.ps1 读同一份 -->
+    <Content Include="resources\capabilities.v1.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="resources\prompts\*.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Agent 网关边车源码（node ≥22.6 原生跑 .ts，零 npm 运行时依赖；#65） -->
+    <Content Include="..\..\gateway\src\**\*.ts">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>gateway\src\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Content>
+    <Content Include="langs\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 便签 Markdown 渲染页与随包前端库（#87）：katex/prism/mermaid 全离线，不走 CDN -->
+    <Content Include="resources\mdview\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- 声明式 UI 的注册表（#136，ADR-0017）：YAML 的节点白名单与语义 token 表。
+         两者是门禁与渲染器的**同一份**判据源，必须随包 —— 运行时也要按它校验插件提交的 YAML。 -->
+    <Content Include="resources\ui\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="data-templates\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- WinRT 投影必须保留（勿再瘦身，否则 CDP 场景必崩）。
+       根因：Microsoft.Web.WebView2.Wpf.dll（WebView2 的 WPF 封装，App 必然加载）真实依赖
+       WinRT 投影 Microsoft.Windows.SDK.NET.dll(23.7MB) + WinRT.Runtime.dll(0.5MB)——二进制扫描确认它带
+       Windows.Foundation/Windows.Graphics(×4)/Windows.System/Windows.UI 的真实 typeref 及 WinRT.Runtime
+       assemblyref，并非空引用。
+       历史教训：曾有 StripWinRTProjection 目标在 CopyFilesToOutputDirectory/Publish 后物理删除这两文件省 24.2MB，
+       其判断依据「本工程零 WinRT 依赖」已失效——① 真正消费 WinRT 的是 WebView2 依赖而非本工程代码；
+       ② 曾误判 culprit 为 Slions.VirtualDesktop，实测 VirtualDesktop.dll 对 Microsoft.Windows.SDK.NET 0 命中。
+       删除后一旦 ChromeProtocol.Runtime 的 JsonProtocolSerialization 静态构造对所有已加载程序集调用
+       GetTypes()（CDP 首次发请求即触发），会强制解析 WebView2.Wpf 的 WinRT typeref →
+       FileNotFoundException(Microsoft.Windows.SDK.NET 10.0.17763.10) → ReflectionTypeLoadException → 进程崩溃。
+       故恢复 SDK 默认复制行为，保留两文件，不再删除。
+       注意：TFM 平台版本 19041 亦不可去，否则引用 Slions.VirtualDesktop 会 NU1202 还原失败。 -->
+
+</Project>

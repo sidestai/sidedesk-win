@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using SideDesk.Services.Plugins;
 
 namespace SystemCleaner;
 
@@ -35,7 +36,7 @@ public partial class SystemCleanerControl : UserControl
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SystemCleaner] CPU counter init failed: {ex.Message}");
+            SideDesk.Framework.RuntimeLog.Debug($"[SystemCleaner] CPU counter init failed: {ex.Message}");
         }
 
         txtCpuCores.Text = Environment.ProcessorCount.ToString();
@@ -63,30 +64,48 @@ public partial class SystemCleanerControl : UserControl
     }
 
     /// <summary>
-    /// 适配宿主主题：插件控件寄宿在 SideDesk 窗口内，可沿视觉树找到应用级主题画刷，
-    /// 文字/卡片背景/进度条轨道全部跟随主题，避免固定颜色与当前主题背景对比度过低；
-    /// 找不到资源时（如设计器预览）回退到深色硬编码值。
+    /// 经宿主插件主题契约（SideDesk.Services.Plugins.PluginTheme，ADR-0030）绑定全部视觉值：
+    /// 文字/卡片背景/进度条轨道/圆角按语义 token 建立动态引用，宿主换肤时自动刷新，无需重取；
+    /// token 在旧版宿主上不存在时静默跳过，元素回落到 XAML 默认值。
     /// </summary>
     private void ApplyHostTheme()
     {
-        var main = TryFindResource("BrushTextMain") as System.Windows.Media.Brush
-            ?? System.Windows.Media.Brushes.WhiteSmoke;
-        var muted = TryFindResource("BrushTextMuted") as System.Windows.Media.Brush
-            ?? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF));
-        var cardBG = TryFindResource("BrushInputBG") as System.Windows.Media.Brush
-            ?? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
-        var track = TryFindResource("BrushBorder") as System.Windows.Media.Brush
-            ?? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
-
         // 全部文字默认用次要色，再把标题与数值改为主色
-        foreach (var tb in FindTextBlocks(this)) tb.Foreground = muted;
+        foreach (var tb in FindTextBlocks(this)) PluginTheme.Bind(tb, TextBlock.ForegroundProperty, "text.muted");
         foreach (var tb in new[] { txtMemTitle, txtCpuTitle, txtTotalMemory, txtUsedMemory, txtAvailMemory, txtMemoryPercent, txtCpuPercent, txtCpuCores })
-            tb.Foreground = main;
+            PluginTheme.Bind(tb, TextBlock.ForegroundProperty, "text.main");
+        // 标题用正文Plus 字号，结果提示用小字号（原 13/11 字面量的令牌化）
+        PluginTheme.Bind(txtMemTitle, TextBlock.FontSizeProperty, "font:body");
+        PluginTheme.Bind(txtCpuTitle, TextBlock.FontSizeProperty, "font:body");
+        PluginTheme.Bind(txtCleanResult, TextBlock.FontSizeProperty, "font:small");
 
-        memoryCard.Background = cardBG;
-        cpuCard.Background = cardBG;
-        memoryBar.Background = track;
-        cpuBar.Background = track;
+        foreach (var card in new[] { memoryCard, cpuCard })
+        {
+            PluginTheme.Bind(card, Border.BackgroundProperty, "bg.input");
+            PluginTheme.Bind(card, Border.CornerRadiusProperty, "radius:card");
+        }
+        // 进度条轨道色；前景色由 Refresh* 按占用率在 accent / status.danger 间切换
+        PluginTheme.Bind(memoryBar, ProgressBar.BackgroundProperty, "border");
+        PluginTheme.Bind(cpuBar, ProgressBar.BackgroundProperty, "border");
+        BindBarForeground(memoryBar, "accent", false);
+        BindBarForeground(cpuBar, "status.success", false);
+
+        // 清理按钮挂宿主「主操作」语义样式（accent 底 + 圆角 + hover/pressed/disabled 三态）
+        btnCleanMemory.Style = PluginTheme.Style("button.primary");
+    }
+
+    /// <summary>进度条前景：正常走动态引用（随换肤刷新）；超限告警用 status.danger 快照（每 2 秒刷新时重取，等效跟随）</summary>
+    private static void BindBarForeground(ProgressBar bar, string normalToken, bool warning)
+    {
+        if (warning)
+        {
+            var danger = PluginTheme.GetBrush("status.danger");
+            if (danger != null) bar.Foreground = danger;
+        }
+        else
+        {
+            PluginTheme.Bind(bar, ProgressBar.ForegroundProperty, normalToken);
+        }
     }
 
     /// <summary>递归遍历视觉树找出所有 TextBlock</summary>
@@ -110,7 +129,7 @@ public partial class SystemCleanerControl : UserControl
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SystemCleaner] failed to refresh system info: {ex.Message}");
+            SideDesk.Framework.RuntimeLog.Debug($"[SystemCleaner] failed to refresh system info: {ex.Message}");
         }
     }
 
@@ -133,13 +152,8 @@ public partial class SystemCleanerControl : UserControl
             txtMemoryPercent.Text = $"{percent:F1}%";
             memoryBar.Value = percent;
 
-            // 使用率过高时变红色警告
-            if (percent > 85)
-                memoryBar.Foreground = new System.Windows.Media.SolidColorBrush(
-                    (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#EF5350"));
-            else
-                memoryBar.Foreground = new System.Windows.Media.SolidColorBrush(
-                    (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#4FC3F7"));
+            // 使用率过高时变红色告警（快照取色，下次刷新重取；正常态恢复动态引用）
+            BindBarForeground(memoryBar, "accent", percent > 85);
         }
     }
 
@@ -154,16 +168,11 @@ public partial class SystemCleanerControl : UserControl
             txtCpuPercent.Text = $"{cpuUsage:F1}%";
             cpuBar.Value = cpuUsage;
 
-            if (cpuUsage > 85)
-                cpuBar.Foreground = new System.Windows.Media.SolidColorBrush(
-                    (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#EF5350"));
-            else
-                cpuBar.Foreground = new System.Windows.Media.SolidColorBrush(
-                    (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#81C784"));
+            BindBarForeground(cpuBar, "status.success", cpuUsage > 85);
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[SystemCleaner] CPU read failed: {ex.Message}");
+            SideDesk.Framework.RuntimeLog.Debug($"[SystemCleaner] CPU read failed: {ex.Message}");
         }
     }
 
@@ -198,7 +207,7 @@ public partial class SystemCleanerControl : UserControl
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SystemCleaner] cleanup error: {ex.Message}");
+                SideDesk.Framework.RuntimeLog.Debug($"[SystemCleaner] cleanup error: {ex.Message}");
             }
         }).ContinueWith(_ =>
         {

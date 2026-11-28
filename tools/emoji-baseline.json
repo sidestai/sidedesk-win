@@ -1,0 +1,22 @@
+﻿{
+    "_readme":  "check-style.ps1 规则 [4] 生成的彩色 emoji 基线（只减不增，红线 10 / issue #252）。重新生成：-UpdateBaseline",
+    "generatedAt":  "2026-10-04",
+    "rule":  "字符串字面量内的彩色 emoji（1F000-1FAFF + 少数 BMP 彩色字形 + \\\\uXXXX/\\\\UXXXXXXXX 转义等价计数）",
+    "files":  {
+                  "src/SideDesk/Controls/NativeModePanel.xaml.cs":  5,
+                  "src/SideDesk/langs/de.json":  105,
+                  "src/SideDesk/langs/en.json":  104,
+                  "src/SideDesk/langs/es.json":  105,
+                  "src/SideDesk/langs/fr.json":  105,
+                  "src/SideDesk/langs/it.json":  105,
+                  "src/SideDesk/langs/ja.json":  105,
+                  "src/SideDesk/langs/ko.json":  105,
+                  "src/SideDesk/langs/pl.json":  105,
+                  "src/SideDesk/langs/pt-BR.json":  105,
+                  "src/SideDesk/langs/ru.json":  105,
+                  "src/SideDesk/langs/tr.json":  105,
+                  "src/SideDesk/langs/zh-CN.json":  105,
+                  "src/SideDesk/langs/zh-TW.json":  105,
+                  "src/SideDesk/langs/_legacy.json":  105
+              }
+}

@@ -1,0 +1,36 @@
+<UserControl x:Class="SideDesk.Controls.BubbleCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework"
+             xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
+             Focusable="False">
+    <!-- 气泡圆角小卡片：背景/边框/圆角/阴影全部走皮肤资源，代码后置只管文本与换行 -->
+    <Border Background="{DynamicResource BrushInputBG}"
+            BorderBrush="{DynamicResource BrushBorder}"
+            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusLarge}"
+            Padding="10,8">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.35" Color="Black"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <emoji:TextBlock x:Name="textContent" Grid.Column="0"
+                             FontSize="{DynamicResource FontSizeSmall}"
+                             Foreground="{DynamicResource BrushTextMain}"
+                             TextWrapping="Wrap"
+                             Margin="0,0,6,0"/>
+            <!-- 关闭小叉子：立即 dismiss 本卡片 -->
+            <Button x:Name="closeBtn" Grid.Column="1" Content="✕"
+                    Click="CloseBtn_Click"
+                    Width="18" Height="18" FontSize="{DynamicResource FontSizeTiny}" Padding="0"
+                    Background="Transparent"
+                    Foreground="{DynamicResource BrushTextMuted}"
+                    BorderThickness="0" Cursor="Hand"
+                    ToolTip="{l:T common.close}"
+                    VerticalAlignment="Top"/>
+        </Grid>
+    </Border>
+</UserControl>

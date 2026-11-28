@@ -1,0 +1,17 @@
+{
+  "id": "desk-pet",
+  "name": "桌宠",
+  "nameI18n": { "en": "Desk Pet" },
+  "version": "0.1.0",
+  "description": "AI 桌宠：形象随当前选中的大模型自动换装，会眨眼、打盹、卖萌，还能陪聊",
+  "descriptionI18n": { "en": "AI desk pet: its look follows the selected AI model. It blinks, naps, reacts to clicks, and chats." },
+  "author": "SideDesk 社区",
+  "mode": "html",
+  "moduleHtml": "module.html",
+  "settingsHtml": "settings.html",
+  "permissions": [ "ai" ],
+  "apiVersion": 1,
+  "icon": "assets/icon.svg",
+  "minHostVersion": "1.0.0",
+  "enabled": true
+}

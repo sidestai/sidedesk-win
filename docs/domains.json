@@ -1,0 +1,61 @@
+﻿{
+  "_readme": "领域清单（#385）——单一职责/耦合度量的共同单源。check-ui-decoupling.ps1 的 classDomainFanout 棘轮与 AI 审查的职责聚类都以此为准。每个领域 = pathPatterns 的并集（git 风格通配：** 跨目录、* 单段）；类型签名由脚本从匹配文件的类名（文件名首段）自动推导，≥5 字符生效，不手抄——新文件落进领域目录即被自动收编。extraSignatures 补手写例外（如 App）。未匹配任何模式的文件自动归入 Misc 兜底领域。文件按首个命中模式归类，模式顺序敏感。fanoutExempt：组合根豁免名单——引用一切领域是装配职责本身（ADR-0025），扇出对它们无意义；豁免须逐一给理由，禁止挪作它用。",
+  "fanoutExempt": ["AppBootstrap", "AppContainer", "StartupServiceBootstrapper"],
+  "domains": {
+    "Framework": {
+      "pathPatterns": ["Framework/**"]
+    },
+    "Composition": {
+      "pathPatterns": ["Composition/**"]
+    },
+    "Models": {
+      "pathPatterns": ["Models/**"]
+    },
+    "Shell": {
+      "pathPatterns": ["*.cs"],
+      "extraSignatures": ["App"]
+    },
+    "Plugins": {
+      "pathPatterns": ["Services/Plugins/**"]
+    },
+    "AgentGateway": {
+      "pathPatterns": ["Services/AgentGateway/**"]
+    },
+    "Modules": {
+      "pathPatterns": ["Services/Modules/**", "Services/ModulesSeam.cs"]
+    },
+    "Voice": {
+      "pathPatterns": ["Services/Voice/**", "Services/MobileVoiceService.cs", "Services/KeyTransitionFilter.cs"]
+    },
+    "AiTools": {
+      "pathPatterns": ["Services/AIConfigService.cs", "Services/AIToolService.cs", "Services/McpServerService.cs", "Services/McpToolRegistryService.cs"]
+    },
+    "Market": {
+      "pathPatterns": ["Services/Market/**", "Services/DataTemplateMarketBridge.cs", "Services/S3SourceService.cs", "Services/WebDavSourceService.cs"]
+    },
+    "CloudSync": {
+      "pathPatterns": ["Services/CloudSync*.cs", "Services/CloudSpace*.cs", "Services/CloudDrive*.cs", "Services/BaiduPan*.cs", "Services/S3StorageService.cs", "Services/WebDavStorageService.cs", "Services/IDriveBackend.cs", "Services/SyncEncryption.cs"]
+    },
+    "Data": {
+      "pathPatterns": ["Services/LocalDb*.cs", "Services/DataPolling*.cs", "Services/DailyActivity*.cs", "Services/MemoryStoreService.cs", "Services/RowChangeTracker.cs", "Services/ScreenTimeHourlyService.cs", "Services/WindowUsage*.cs", "Services/SystemMetricsService.cs", "Services/VariableSetService.cs", "Services/DataVariableService.cs", "Services/FocusWatchService.cs"]
+    },
+    "Collaboration": {
+      "pathPatterns": ["Services/DigitalEmployee*.cs", "Services/Friend*.cs", "Services/Team*.cs", "Services/QuickGroupService.cs"]
+    },
+    "Browser": {
+      "pathPatterns": ["Services/Browser*.cs", "Services/Cdp*.cs", "Services/Favicon*.cs"]
+    },
+    "Notification": {
+      "pathPatterns": ["Services/Notification*.cs", "Services/OnboardingService.cs"]
+    },
+    "Notes": {
+      "pathPatterns": ["Services/DeskNote*.cs", "Services/StickyNoteService.cs", "Services/StickyDesktopService*.cs", "Services/NoteImage*.cs", "Services/FlowDocument*.cs", "Services/Markdown*.cs", "Services/Mermaid*.cs", "Services/MathFlow*.cs"]
+    },
+    "Update": {
+      "pathPatterns": ["Services/VelopackUpdateService.cs", "Services/AgentCliInstaller.cs"]
+    },
+    "UI": {
+      "pathPatterns": ["Views/**", "Controls/**", "Windows/**", "Themes/**", "ViewModels/**", "UI/**", "Services/UI/**", "Services/ThemeManager.cs", "Services/UiWarmup.cs", "Services/QuickGroupUIService*.cs"]
+    }
+  }
+}

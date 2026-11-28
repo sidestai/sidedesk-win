@@ -1,0 +1,235 @@
+/* DeskPet 桌宠插件样式：主题令牌（宿主 ?theme= / themeChanged 下发）+ 宠物动画。
+   视觉全部为 SVG/CSS（红线 #10），配色经 CSS 变量由 skins.js 注入。
+   宿主同时向 :root 注入 --sd-* 变量（html-plugin-spec §7）；引用处写
+   var(--sd-x, var(--own))：新版宿主取注入值，旧版宿主自动回落下方自有主题。 */
+
+:root, [data-theme="dark"] {
+  --bg: #16181d;
+  --panel: #1e2128;
+  --ink: #e8e4d8;
+  --muted: #8a8fa0;
+  --accent: #e8b04b;
+  --line: rgba(232, 228, 216, 0.14);
+  --input: #121418;
+  --bubble: #262a33;
+  --bubble-ink: #e8e4d8;
+  --pet-shadow: rgba(0, 0, 0, 0.35);
+}
+[data-theme="light"] {
+  --bg: #f4f1e8;
+  --panel: #fffdf6;
+  --ink: #23252b;
+  --muted: #84806f;
+  --accent: #b96a2a;
+  --line: rgba(35, 37, 43, 0.14);
+  --input: #f4f1e8;
+  --bubble: #ffffff;
+  --bubble-ink: #23252b;
+  --pet-shadow: rgba(35, 37, 43, 0.18);
+}
+
+/* 宠物配色（skins.js 按 provider 注入的默认值，切肤时整体替换） */
+:root {
+  --pet-body: #8ec5ff;
+  --pet-body2: #5da2ea;
+  --pet-belly: #eaf4ff;
+  --pet-accent: #ffc94d;
+  --pet-ink: #2b3a55;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--sd-bg-panel, var(--bg));
+  color: var(--sd-text-main, var(--ink));
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  transition: background .35s ease, color .35s ease;
+}
+
+/* ---------- 舞台 ---------- */
+.stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  cursor: pointer;
+}
+#pet {
+  width: min(72%, 190px);
+  margin-bottom: 4px;
+  overflow: visible;
+}
+
+/* ---------- 气泡 ---------- */
+.bubble {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  max-width: 92%;
+  background: var(--bubble);
+  color: var(--bubble-ink);
+  border: 1px solid var(--sd-border, var(--line));
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+  max-height: 46%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  z-index: 3;
+}
+.bubble.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+.bubble .dots { display: inline-flex; gap: 4px; align-items: center; height: 14px; }
+.bubble .dots i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--sd-text-muted, var(--muted));
+  animation: dotjump 1s ease-in-out infinite;
+}
+.bubble .dots i:nth-child(2) { animation-delay: .16s; }
+.bubble .dots i:nth-child(3) { animation-delay: .32s; }
+@keyframes dotjump { 40% { transform: translateY(-5px); opacity: .5; } }
+
+/* ---------- 名牌 ---------- */
+.badge {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 76%;
+  background: var(--sd-bg-dialog, var(--panel));
+  border: 1px solid var(--sd-border, var(--line));
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 10.5px;
+  color: var(--sd-text-muted, var(--muted));
+  white-space: nowrap;
+  overflow: hidden;
+}
+.badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pet-body2); flex: none; transition: background .4s ease; }
+.badge b { color: var(--sd-text-main, var(--ink)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 聊天条 ---------- */
+.chatbar {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--sd-border, var(--line));
+  background: var(--sd-bg-dialog, var(--panel));
+}
+#chat-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--sd-text-main, var(--ink));
+  background: var(--sd-bg-input, var(--input));
+  border: 1px solid var(--sd-border, var(--line));
+  border-radius: 10px;
+  padding: 8px 12px;
+  outline: none;
+  transition: border-color .2s ease;
+}
+#chat-input:focus { border-color: var(--sd-accent, var(--accent)); }
+#chat-input::placeholder { color: var(--sd-text-muted, var(--muted)); }
+#chat-send {
+  flex: none;
+  width: 36px;
+  border: none;
+  border-radius: 10px;
+  background: var(--sd-accent, var(--accent));
+  color: var(--sd-bg-panel, var(--bg));
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .12s ease, opacity .2s ease;
+}
+#chat-send:hover { transform: translateY(-1px); }
+#chat-send:active { transform: translateY(1px); }
+#chat-send:disabled { opacity: .45; cursor: default; transform: none; }
+#chat-send svg { width: 16px; height: 16px; fill: currentColor; }
+
+/* ---------- 宠物动画（SVG 分层：#pet-motion 外层动作 / #pet-root 呼吸） ---------- */
+#pet-root {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: breathe 3.2s ease-in-out infinite;
+}
+@keyframes breathe { 50% { transform: scaleY(1.03); } }
+.sleep #pet-root { animation-duration: 5.6s; }
+
+/* 外层动作：弹跳 / 变身 / 摇摆 */
+#pet-motion {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+}
+.bounce #pet-motion { animation: bounce .55s ease; }
+@keyframes bounce {
+  0% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(-14px) scale(.96, 1.06); }
+  55% { transform: translateY(0) scale(1.06, .94); }
+  75% { transform: translateY(-5px) scale(1, 1); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+.morph #pet-motion { animation: morph .72s ease; }
+@keyframes morph {
+  0% { transform: rotate(0) scale(1); filter: brightness(1); }
+  50% { transform: rotate(180deg) scale(.82); filter: brightness(2) saturate(1.4); }
+  100% { transform: rotate(360deg) scale(1); filter: brightness(1); }
+}
+.wiggle #pet-motion { animation: wiggle .6s ease; }
+@keyframes wiggle {
+  25% { transform: rotate(4deg); }
+  60% { transform: rotate(-4deg); }
+  100% { transform: rotate(0); }
+}
+
+/* 尾巴 */
+#tail {
+  transform-box: fill-box;
+  transform-origin: 8% 92%;
+  animation: tailwag 3.4s ease-in-out infinite;
+}
+@keyframes tailwag { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-16deg); } }
+.excited #tail { animation-duration: .8s; }
+
+/* 眼睛三态：普通（睁眼）/ 开心（弯弧）/ 睡着（闭眼弧） */
+.eye { transform-box: fill-box; transform-origin: center; }
+.blinking .eye-open { transform: scaleY(0.08); }
+.eye-open { transition: transform 90ms ease; }
+.eye-happy, .eye-sleep { opacity: 0; }
+.happy .eye-open { opacity: 0; }
+.happy .eye-happy { opacity: 1; }
+.sleep .eye-open { opacity: 0; }
+.sleep .eye-sleep { opacity: 1; }
+
+/* Zzz：睡着时飘起 */
+#zzz text { opacity: 0; font-family: "Segoe UI", sans-serif; font-weight: 700; }
+.sleep #zzz text { animation: zzfloat 2.8s ease-in-out infinite; }
+.sleep #zzz text:nth-child(2) { animation-delay: .5s; }
+.sleep #zzz text:nth-child(3) { animation-delay: 1s; }
+@keyframes zzfloat {
+  0% { opacity: 0; transform: translate(0, 6px); }
+  35% { opacity: .9; }
+  100% { opacity: 0; transform: translate(10px, -14px); }
+}
+
+/* 耳朵抽动 */
+.ear-twitch path { transform-box: fill-box; transform-origin: 50% 100%; animation: twitch .4s ease; }
+@keyframes twitch { 40% { transform: rotate(-9deg); } }

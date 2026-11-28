@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/pomodoro/v1/pomodoro.errors.schema.json",
+  "title": "pomodoro 模块领域错误码（JSON-RPC error.code，1000–1999 段，ADR-0018 §6）",
+  "description": "data 三约定：kind 机器可读、retryable 布尔、userMessage 是 @key（词典键，非中文原文）。",
+  "type": "object",
+  "required": ["1001", "1002"],
+  "properties": {
+    "1001": {
+      "description": "mode.set/timer.arm 带了未知模式字符串。",
+      "kind": "invalid_mode",
+      "retryable": false,
+      "userMessage": "@pomodoro.errorInvalidMode"
+    },
+    "1002": {
+      "description": "config.set 参数越界（时长/间隔超界）。",
+      "kind": "invalid_config",
+      "retryable": false,
+      "userMessage": "@pomodoro.errorInvalidConfig"
+    }
+  },
+  "errorData": {
+    "type": "object",
+    "required": ["kind", "retryable", "userMessage"],
+    "properties": {
+      "kind": { "type": "string" },
+      "retryable": { "type": "boolean" },
+      "userMessage": { "type": "string", "pattern": "^@[A-Za-z0-9_.]+$" }
+    },
+    "additionalProperties": false
+  }
+}

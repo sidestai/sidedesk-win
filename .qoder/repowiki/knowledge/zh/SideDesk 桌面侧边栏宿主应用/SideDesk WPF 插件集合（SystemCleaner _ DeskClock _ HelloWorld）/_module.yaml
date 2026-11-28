@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: plugins
+title: SideDesk WPF 插件集合（SystemCleaner / DeskClock / HelloWorld）
+scope:
+    - plugins/
+source_files: []
+depends_on: []
+related_to: []

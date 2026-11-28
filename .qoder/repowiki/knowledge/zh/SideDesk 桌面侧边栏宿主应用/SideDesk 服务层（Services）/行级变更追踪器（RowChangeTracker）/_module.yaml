@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: services/row_change_tracker
+title: 行级变更追踪器（RowChangeTracker）
+scope:
+    - Services/RowChangeTracker.cs
+source_files: []
+depends_on: []
+related_to:
+    - path: app_ui

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <!-- 默认排除 Integration 类别（启动真实 GUI 进程的测试） -->
+    <!-- 显式跑集成测试：dotnet test --filter Category=Integration（会覆盖此排除） -->
+    <TestCaseFilter>Category!=Integration</TestCaseFilter>
+  </RunConfiguration>
+</RunSettings>

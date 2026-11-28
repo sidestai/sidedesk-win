@@ -1,0 +1,243 @@
+<controls:ThemedWindow x:Class="SideDesk.Windows.NotificationCenterWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
+        xmlns:l="clr-namespace:SideDesk.Framework"
+        xmlns:controls="clr-namespace:SideDesk.Controls"
+        xmlns:vm="clr-namespace:SideDesk.ViewModels"
+        xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
+        Title="{l:T common.notificationCenter}"
+        Width="380" Height="520"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="True"
+        Foreground="{DynamicResource BrushTextMain}">
+
+    <!-- 单条历史通知：语义标志（未读/展开/可展开/有无正文）→ 字重/截断/缩进全在这里，
+         ViewModel 不认识字体与颜色（[UI-2] #72 Stage 4b） -->
+    <controls:ThemedWindow.Resources>
+        <DataTemplate x:Key="NotificationItemTemplate" DataType="{x:Type vm:NotificationItemViewModel}">
+            <!-- 点击空白区切换展开（按钮点击由 Button 消费，见 code-behind 的 e.Handled 判断） -->
+            <Border Padding="10,8,10,8" CornerRadius="{DynamicResource CornerRadiusMedium}"
+                    Cursor="Hand" MouseLeftButtonUp="Item_MouseLeftButtonUp">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <!-- 必须默认 Transparent：Transparent 才可命中测试；同时给悬停高亮留出可覆盖的默认值 -->
+                        <Setter Property="Background" Value="Transparent" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource BrushInputBG}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+
+                <StackPanel Margin="0,0,0,2">
+                    <!-- 标题行用 Grid 列约束（* 列）：标题拿到有限宽，收起时省略号才生效 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 未读圆点（超一个月的陈旧未读不亮，判据在 ViewModel） -->
+                        <Ellipse Grid.Column="0" Width="6" Height="6" VerticalAlignment="Center"
+                                 Margin="0,0,6,0" Fill="{DynamicResource BrushAccent}">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsUnread}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+
+                        <!-- 标题：收起单行省略号 / 展开换行全文；未读加粗 -->
+                        <emoji:TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="11.5"
+                                         VerticalAlignment="Center">
+                            <emoji:TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource BrushTextMain}" />
+                                    <Setter Property="TextWrapping" Value="NoWrap" />
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="FontWeight" Value="Normal" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsUnread}" Value="True">
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                            <Setter Property="TextTrimming" Value="None" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </emoji:TextBlock.Style>
+                        </emoji:TextBlock>
+
+                        <!-- 展开箭头：用矢量折线（红线 #10：图标一律 Path/Geometry，不用字形/emoji） -->
+                        <Path Grid.Column="2" Width="8" Height="8" VerticalAlignment="Center"
+                              Margin="6,0,0,0" Stroke="{DynamicResource BrushTextMuted}"
+                              StrokeThickness="1.4" StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <!-- 收起：指向右；展开：指向下 -->
+                                    <Setter Property="Data" Value="M1,0 L5,4 L1,8" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsExpandable}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                            <Setter Property="Data" Value="M0,1 L4,5 L8,1" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+
+                        <TextBlock Grid.Column="3" Text="{Binding TimeText}" FontSize="9"
+                                   VerticalAlignment="Center" Margin="8,0,0,0"
+                                   Foreground="{DynamicResource BrushTextMuted}" />
+                    </Grid>
+
+                    <!-- 正文：收起时截断到 32px，展开显示全文 -->
+                    <emoji:TextBlock Text="{Binding Body}" FontSize="10.5">
+                        <emoji:TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}" />
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                <Setter Property="MaxHeight" Value="32" />
+                                <Setter Property="Margin" Value="0,2,0,0" />
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasBody}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <!-- 缩进对齐标题（让开圆点 6 + 间距 6） -->
+                                    <DataTrigger Binding="{Binding IsUnread}" Value="True">
+                                        <Setter Property="Margin" Value="12,2,0,0" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                        <Setter Property="MaxHeight" Value="{x:Static sys:Double.PositiveInfinity}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </emoji:TextBlock.Style>
+                    </emoji:TextBlock>
+
+                    <!-- 动作按钮行：展开且有条目时才占位 -->
+                    <ItemsControl ItemsSource="{Binding Buttons}">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Setter Property="Margin" Value="0,6,0,0" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsExpanded}" Value="True" />
+                                            <Condition Binding="{Binding HasButtons}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                    <DataTrigger Binding="{Binding IsUnread}" Value="True">
+                                        <Setter Property="Margin" Value="12,6,0,0" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:NotificationActionButtonViewModel}">
+                                <!-- 命令在窗口 VM 上：经 Window 的 DataContext 取，参数是本按钮 VM -->
+                                <Button Content="{Binding Label}" FontSize="10.5" Padding="10,4,10,4"
+                                        Margin="0,0,6,0" Style="{StaticResource GhostButtonStyle}"
+                                        Cursor="Hand"
+                                        Command="{Binding DataContext.RunActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </controls:ThemedWindow.Resources>
+
+    <Border Background="{DynamicResource BrushDialogBG}" BorderBrush="{DynamicResource BrushBorder}"
+            BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusXLarge}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- ===== 标题栏（自绘窗口边框，故自行处理拖动） ===== -->
+            <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <TextBlock Text="{l:T notification.notificationCenter}" FontSize="{DynamicResource FontSizeNormal}"
+                           FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,12,0,12"
+                           Foreground="{DynamicResource BrushTextMain}" />
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" Margin="0,0,10,0">
+                    <Button Content="{l:T common.clear}" Command="{Binding ClearAllCommand}"
+                            FontSize="{DynamicResource FontSizeSmall}" Padding="8,3,8,3"
+                            Style="{StaticResource GhostButtonStyle}" Cursor="Hand"
+                            ToolTip="{l:T notification.clearAllNotifications}" />
+
+                    <Button Width="26" Height="26" Margin="8,0,0,0" Padding="0"
+                            Style="{StaticResource GhostButtonStyle}" Cursor="Hand"
+                            ToolTip="{l:T common.close}" Click="CloseButton_Click">
+                        <!-- 矢量 ✕：不依赖字体字形渲染（✕ 字符在部分字体下不可见） -->
+                        <Path Data="M0,0 L8,8 M8,0 L0,8" Width="8" Height="8"
+                              Stroke="{DynamicResource BrushTextMain}" StrokeThickness="1.4"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- ===== 列表区 ===== -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled" Margin="8,0,8,8">
+                <Grid>
+                    <ItemsControl ItemsSource="{Binding Items}"
+                                  ItemTemplate="{StaticResource NotificationItemTemplate}">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
+                    </ItemsControl>
+
+                    <TextBlock Text="{l:T notification.noNotifications}"
+                               FontSize="{DynamicResource FontSizeSmallPlus}" HorizontalAlignment="Center"
+                               Margin="0,40,0,0" Foreground="{DynamicResource BrushTextMuted}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsEmpty}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</controls:ThemedWindow>

@@ -1,0 +1,15 @@
+{
+  "id": "tavern-ai-game",
+  "name": "酒馆 AI 游戏",
+  "version": "0.1.0",
+  "description": "酒馆式 AI 角色扮演游戏：剧本选择、沉浸叙事、世界状态追踪与自动存档。AI 调用经宿主桥代理，密钥永不下发插件。",
+  "author": "SideDesk 社区",
+  "mode": "html",
+  "moduleHtml": "module.html",
+  "settingsHtml": "settings.html",
+  "permissions": ["ai"],
+  "apiVersion": 1,
+  "icon": "assets/icon.svg",
+  "minHostVersion": "1.0.0",
+  "enabled": true
+}

@@ -1,0 +1,67 @@
+{
+  "schema": "sideui/v1",
+  "id": "vcode",
+  "title": "@nativePanel.moduleUi",
+  "category": "interactive",
+  "body": {
+    "type": "Box",
+    "props": { "color": "bg.panel", "radius": "card", "margin": "0,0,0,2" },
+    "children": [
+      {
+        "type": "Stack",
+        "props": { "spacing": 4, "margin": 8, "align": "center" },
+        "children": [
+          {
+            "type": "Button",
+            "if": "{failed}",
+            "props": { "label": "@common.retry", "size": "body" },
+            "events": { "click": "dsh.open" }
+          },
+          {
+            "type": "Button",
+            "if": "{ready}",
+            "props": { "label": "@common.open", "size": "body" },
+            "events": { "click": "dsh.open" }
+          },
+          {
+            "type": "Button",
+            "if": "{ready}",
+            "props": { "label": "@aienv.rescan", "size": "small" },
+            "events": { "click": "dsh.scan" }
+          },
+          {
+            "type": "Text",
+            "props": { "text": "{statusText}", "size": "small", "align": "center" }
+          },
+          {
+            "type": "TextBox",
+            "props": { "size": "small" },
+            "events": { "submit": "dsh.ask" }
+          },
+          {
+            "type": "Repeat",
+            "repeat": { "source": "messages", "as": "m" },
+            "children": [
+              { "type": "Text", "props": { "text": "{m.text}", "size": "small" } }
+            ]
+          },
+          {
+            "type": "Repeat",
+            "repeat": { "source": "tools", "as": "t" },
+            "children": [
+              { "type": "Text", "props": { "text": "{t.title}", "size": "small", "color": "text.muted" } }
+            ]
+          },
+          {
+            "type": "Repeat",
+            "repeat": { "source": "capabilities", "as": "c" },
+            "children": [
+              { "type": "Text", "props": { "text": "{c.title}", "size": "small", "color": "text.muted" } }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+

@@ -1,0 +1,248 @@
+<UserControl x:Class="SideDesk.Views.PluginsSettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SideDesk.Framework"
+             xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf">
+    <!--
+        设置-插件页（[UI-2] #72 Stage 4d 第二批）：整改前是 SettingsWindow.xaml 的 pagePlugins 段
+        加 SettingsWindow.xaml.cs 的「插件管理」region（命令式拼卡片，零零测试覆盖）。
+        现在整页在此声明，列表/启停/删除/导入流程在 ViewModels/PluginSettingsViewModel.cs，
+        宿主为设置窗口的 pagePlugins。
+    -->
+    <UserControl.Resources>
+        <!-- 插件卡片：输入底 + 描边 + 大圆角（整改前为 Border + ThemeTokens.Radius(8)） -->
+        <Style x:Key="PluginCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BrushInputBG}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadiusLarge}"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+
+        <!-- 插件行：右侧开关 + 删除 + 可选「设置」，左侧图标/名称/版本/作者/自述 -->
+        <DataTemplate x:Key="PluginRowTemplate">
+            <Border Style="{StaticResource PluginCard}">
+                <DockPanel LastChildFill="True">
+                    <CheckBox DockPanel.Dock="Right"
+                              Style="{StaticResource RaycastSwitchStyle}"
+                              IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                              Tag="{Binding Id}"
+                              VerticalAlignment="Center"/>
+                    <Button DockPanel.Dock="Right" Content="{l:T common.delete}"
+                            Style="{StaticResource GhostButtonStyle}" Padding="8,3"
+                            FontSize="{DynamicResource FontSizeSmall}"
+                            Margin="0,0,10,0" Cursor="Hand" VerticalAlignment="Center"
+                            ToolTip="{l:T settings.pluginUninstallHint}"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}"/>
+                    <!-- 「设置」入口：仅插件声明了有效 settingsHtml 时出现 -->
+                    <Button DockPanel.Dock="Right" Content="{l:T settings.pluginSettings}"
+                            ToolTip="{l:T settings.pluginSettingsHint}"
+                            Padding="8,3" FontSize="{DynamicResource FontSizeSmall}"
+                            Margin="0,0,10,0" VerticalAlignment="Center"
+                            Command="{Binding DataContext.OpenPluginSettingsCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSettingsPage}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                        <emoji:TextBlock Text="{Binding IconLine}"
+                                         FontSize="{DynamicResource FontSizeNormalPlus}"
+                                         FontWeight="Bold"
+                                         Foreground="{DynamicResource BrushTextMain}"/>
+                        <TextBlock Text="{Binding Meta}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding Description}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasDescription}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <!-- 权限徽标（#438）：声明了 permissions 才显示，明细列在卡片上 -->
+                        <TextBlock Text="{Binding PermissionsLine}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasPermissions}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- 第三方模块行（#657 批 1）：名称/版本/作者 + 自述 + 能力声明 + 授权状态，右侧卸载 -->
+        <DataTemplate x:Key="ModuleRowTemplate">
+            <Border Style="{StaticResource PluginCard}">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="{l:T common.delete}"
+                            Style="{StaticResource GhostButtonStyle}" Padding="8,3"
+                            FontSize="{DynamicResource FontSizeSmall}"
+                            Margin="0,0,10,0" Cursor="Hand" VerticalAlignment="Center"
+                            ToolTip="{l:T settings.moduleUninstallHint}"
+                            Command="{Binding DataContext.UninstallModuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}"/>
+                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="{DynamicResource FontSizeNormalPlus}"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource BrushTextMain}"/>
+                        <TextBlock Text="{Binding Meta}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding Description}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasDescription}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding CapabilitiesLine}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasCapabilities}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding AuthLine}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding MountsLine}"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Foreground="{DynamicResource BrushTextMuted}"
+                                   Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel Margin="0,0,0,20">
+        <DockPanel Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Command="{Binding OpenMarketCommand}"
+                    Style="{StaticResource GhostButtonStyle}" Padding="12,6" Cursor="Hand"
+                    VerticalAlignment="Center">
+                <emoji:TextBlock Text="{l:T market.pluginMarketEmoji}"/>
+            </Button>
+            <TextBlock Text="{l:T common.plugins}"
+                       FontSize="{DynamicResource FontSizeSubtitle}"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource BrushTextMain}"
+                       VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock Text="{l:T settings.pluginManageHint}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,16"/>
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Button Content="{l:T settings.refreshList}" Command="{Binding RefreshCommand}"
+                    Style="{StaticResource GhostButtonStyle}" Padding="12,6" Cursor="Hand"/>
+            <Button Command="{Binding ImportCommand}"
+                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
+                    Margin="8,0,0,0" Cursor="Hand"
+                    ToolTip="{l:T settings.importLocalZipHint}">
+                <emoji:TextBlock Text="{l:T settings.importPlugin}"/>
+            </Button>
+            <Button Content="{l:T settings.moduleAuthOpen}" Command="{Binding OpenModuleAuthCommand}"
+                    Style="{StaticResource GhostButtonStyle}" Padding="12,6"
+                    Margin="8,0,0,0" Cursor="Hand"/>
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding Plugins}" ItemTemplate="{StaticResource PluginRowTemplate}"/>
+        <TextBlock Text="{Binding EmptyText}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   Margin="0,8,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasEmptyText}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <!-- 第三方模块（#657 批 1）：zip 导入 / 清单 / 卸载 -->
+        <TextBlock Text="{l:T settings.moduleSectionTitle}"
+                   FontSize="{DynamicResource FontSizeSubtitle}"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource BrushTextMain}"
+                   Margin="0,20,0,8"/>
+        <TextBlock Text="{l:T settings.moduleSectionHint}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   FontSize="{DynamicResource FontSizeSmall}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,12"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Button Content="{l:T settings.moduleImport}" Command="{Binding ImportModuleCommand}"
+                    Style="{StaticResource GhostButtonStyle}" Padding="12,6" Cursor="Hand"/>
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding Modules}" ItemTemplate="{StaticResource ModuleRowTemplate}"/>
+        <TextBlock Text="{Binding ModuleEmptyText}"
+                   Foreground="{DynamicResource BrushTextMuted}"
+                   Margin="0,8,0,0">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasModuleEmptyText}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </StackPanel>
+</UserControl>

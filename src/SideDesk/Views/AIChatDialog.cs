@@ -1,0 +1,645 @@
+using SideDesk.Framework;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Shell;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SideDesk.Models;
+using SideDesk.Services;
+using SideDesk.Controls;
+namespace SideDesk
+{
+    public partial class AIChatDialog
+    {
+        private Window? _dialog;   // 以下 UI 控件引用由 Show() 构建、对话框 Closed 时释放回 null，各使用点先判空
+        private StackPanel? _chatStack;
+        private ScrollViewer? _chatScrollViewer;
+        private TextBox? _inputBox;
+        private ComboBox? _modelCombo;
+        private TextBlock? _statusText;
+        private Microsoft.Web.WebView2.Wpf.WebView2? _webView;
+        private UIElement? _inputPanel;
+        private Button? _sendBtn;
+        private bool _webModeReady = false;
+        private bool _startInWebMode;   // BuildContent 里 RefreshModelCombo 的结果，Show 尾部用（E2E 抽取改字段）
+        private const string WebModeTag = "__web__";
+        private IntPtr _escHookId = IntPtr.Zero;
+        private NativeMethods.LowLevelKeyboardProc? _escHookProc;
+        private HttpClient _httpClient = new HttpClient();
+        private List<Dictionary<string, string>> _messages = new List<Dictionary<string, string>>();
+        private bool _isProcessing = false;
+        private Window? _owner;
+
+        public bool IsOpen => _dialog != null && _dialog.IsLoaded;
+
+        /// <summary>构建对话框内容树（标题栏/模型下拉/消息区/输入区，含输入事件挂接）。
+        /// 从 Show 抽出（#363 E2E 基建）：集成测试离屏构建内容并驱动 Agent 模式逻辑，
+        /// 不创建可见窗口、不抢焦点；Show 自己只负责窗口壳、快捷键与显示。</summary>
+        internal System.Windows.Controls.Border BuildContent()
+        {
+            var dialog = _dialog ?? throw new InvalidOperationException(
+                "BuildContent 需先有宿主窗口（Show 建窗口壳或测试 AttachHostForTest 注入）");
+            // 根容器：自绘边框 + 背景（跟随主窗口主题）
+            var root = new System.Windows.Controls.Border
+            {
+                BorderThickness = new Thickness(1)
+            }.Res(Border.BorderBrushProperty, "BrushBorder");
+            root.SetBinding(System.Windows.Controls.Border.BackgroundProperty,
+                new System.Windows.Data.Binding("Background") { Source = _owner });
+
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 标题栏
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // ===== 自定义标题栏：emoji 标题 + 拖动 + 关闭 =====
+            var titleBar = new Grid { Background = System.Windows.Media.Brushes.Transparent };
+            titleBar.MouseLeftButtonDown += (s, e) =>
+            {
+                if (e.OriginalSource is Button) return; // 点在关闭按钮上时不拖动
+                if (e.ClickCount == 2) return;
+                if (e.LeftButton == MouseButtonState.Pressed) dialog.DragMove();
+            };
+            var titleText = new Emoji.Wpf.TextBlock
+            {
+                Text = "AI Chat",
+                FontSize = Services.ThemeTokens.FontSize(13), FontWeight = FontWeights.SemiBold,
+
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 8, 0, 2)   // 图标由下方 Inlines 内联（红线 10 / issue #252）
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
+            var titleIcon = SideDesk.Controls.UiIcons.Create("robot", 13); titleIcon.Margin = new Thickness(0, 0, 6, 0);
+            titleText.Inlines.InsertBefore(titleText.Inlines.FirstInline, new System.Windows.Documents.InlineUIContainer(titleIcon) { BaselineAlignment = System.Windows.BaselineAlignment.Center });
+            var closeBtn = new Button
+            {
+                Width = 26,
+                Height = 26,
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
+                Cursor = Cursors.Hand,
+                ToolTip = Framework.Lang.T("common.close"),
+                // 用矢量 Path 画 ✕，不依赖字体字形渲染
+                Content = new System.Windows.Shapes.Path
+                {
+                    Data = System.Windows.Media.Geometry.Parse("M0,0 L8,8 M8,0 L0,8"),
+                    StrokeThickness = 1.4,
+                    StrokeStartLineCap = System.Windows.Media.PenLineCap.Round,
+                    StrokeEndLineCap = System.Windows.Media.PenLineCap.Round,
+                    Width = 8,
+                    Height = 8
+                }.Res(System.Windows.Shapes.Shape.StrokeProperty, "BrushTextMain")
+            }.Res(FrameworkElement.StyleProperty, "GhostButtonStyle");
+            closeBtn.Click += (s, e) => dialog.Close();
+            titleBar.Children.Add(titleText);
+            titleBar.Children.Add(closeBtn);
+            Grid.SetRow(titleBar, 0);
+            grid.Children.Add(titleBar);
+
+            // Header: model selection + settings
+            var headerPanel = new DockPanel { Margin = new Thickness(10, 8, 10, 4) };
+
+            _modelCombo = new ComboBox
+            {
+                Width = 120,
+                Height = 26,
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalContentAlignment = VerticalAlignment.Center,
+            }.Res(FrameworkElement.StyleProperty, "GlobalComboBoxStyle");
+            // 下拉仅显示已配置的服务商 + 网页版，未配置的隐藏
+            _startInWebMode = RefreshModelCombo(null);
+
+            _modelCombo.SelectionChanged += (s, ev) =>
+            {
+                var selected = _modelCombo.SelectedItem as ComboBoxItem;
+                if (selected == null) return;
+                if (selected.Tag is string tag && IsAgentTag(tag))
+                {
+                    // Agent 模式（#363）：可插拔引擎会话，与网页版/本地服务商并列在下拉里
+                    SwitchToAgentMode(AgentEngineFromTag(tag));
+                }
+                else
+                {
+                    // 显式切离 Agent 模式（到网页版或本地服务商）：清除引擎记忆（回选只认显式选择）。
+                    // 程序性选择（构建期 fallback）不触发本事件——SelectionChanged 在构建之后才挂接
+                    AgentEnginePicker.ClearMemory(AgentSeam);
+                    if (Equals(selected.Tag, WebModeTag))
+                    {
+                        SwitchToWebMode();
+                    }
+                    else
+                    {
+                        var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
+                    cfg.SelectedModelId = selected.Tag.ToString();
+                        Composition.AppContainer.Resolve<AIConfigService>().SaveConfig(cfg);
+                        SwitchToClientMode();
+                    }
+                }
+            };
+            DockPanel.SetDock(_modelCombo, Dock.Left);
+            headerPanel.Children.Add(_modelCombo);
+
+            var settingsBtn = new Button
+            {
+                Content = Framework.Lang.T("common.settings"),
+                Width = 64,
+                Height = 28,
+                // StandardButtonStyle 默认 Padding=16,8，窄按钮下会把文字裁掉，这里局部覆盖
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 0, 0, 0),
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
+            settingsBtn.Click += (s, ev) => ShowSettingsDialog();
+            DockPanel.SetDock(settingsBtn, Dock.Right);
+            headerPanel.Children.Add(settingsBtn);
+
+            _statusText = new Emoji.Wpf.TextBlock
+            {
+                Text = Framework.Lang.T("common.ready"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0)
+            }.Res(Control.ForegroundProperty, "BrushTextSec");
+            headerPanel.Children.Add(_statusText);
+
+            Grid.SetRow(headerPanel, 1);
+            grid.Children.Add(headerPanel);
+
+            // Chat message area
+            _chatScrollViewer = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Padding = new Thickness(10),
+            }.Res(Control.ForegroundProperty, "BrushTextMain");
+            _chatStack = new StackPanel();
+            _chatScrollViewer.Content = _chatStack;
+
+            // 网页版承载控件：切换到“网页版”时显示，无需本地配置但需登录
+            _webView = new Microsoft.Web.WebView2.Wpf.WebView2 { Visibility = Visibility.Collapsed };
+
+            var contentHost = new Grid();
+            contentHost.Children.Add(_chatScrollViewer);
+            contentHost.Children.Add(_webView);
+            Grid.SetRow(contentHost, 2);
+            grid.Children.Add(contentHost);
+
+            // Input area
+            var inputPanel = new DockPanel { Margin = new Thickness(5) };
+            _inputPanel = inputPanel;
+            var sendBtn = new Button
+            {
+                Content = Framework.Lang.T("common.send"),
+                Width = 60,
+                MinHeight = 34,
+                Margin = new Thickness(5, 0, 0, 0),
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            _sendBtn = sendBtn;
+            DockPanel.SetDock(sendBtn, Dock.Right);
+            inputPanel.Children.Add(sendBtn);
+
+            _inputBox = new TextBox
+            {
+                Height = 34,
+                FontSize = Services.ThemeTokens.FontSize(14),
+                Padding = new Thickness(5, 3, 5, 3),
+                VerticalContentAlignment = VerticalAlignment.Center,
+            }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
+            inputPanel.Children.Add(_inputBox);
+            Grid.SetRow(inputPanel, 3);
+            grid.Children.Add(inputPanel);
+
+            root.Child = grid;
+            dialog.Content = root;
+
+            // Send message handler
+            Action sendMessage = async () => await SendMessageCore();
+
+            sendBtn.Click += (s, ev) =>
+            {
+                // Agent 回合进行中发送钮即取消钮（#363 批 1）
+                if (_agentEngine != null && _isProcessing) { CancelAgentTurn(); return; }
+                sendMessage();
+            };
+            _inputBox.KeyDown += (s, ev) =>
+            {
+                if (ev.Key == Key.Enter)
+                {
+                    sendMessage();
+                    ev.Handled = true;
+                }
+                // ESC 由窗口级 PreviewKeyDown 统一处理（关闭对话框）
+            };
+
+            return root;
+        }
+
+        public void Show(Window owner, double left, double top, double width, double height, string? submitText = null)
+        {
+            if (_dialog is { IsLoaded: true } openDialog)
+            {
+                openDialog.Activate();
+                return;
+            }
+
+            _owner = owner;
+            _messages.Clear();
+
+            _dialog = new Window
+            {
+                Title = "AI Chat",
+                Width = 500,
+                Height = height,
+                Left = left,  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
+                Top = top,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                ResizeMode = ResizeMode.CanResize,
+                WindowStyle = WindowStyle.None,   // 自定义标题栏（支持彩色 emoji）
+                Owner = owner
+            };
+            // 无边框窗口保留原生边缘拖拽调整大小；CaptionHeight=0 由自定义标题栏自行接管拖动
+            WindowChrome.SetWindowChrome(_dialog, new WindowChrome
+            {
+                CaptionHeight = 0,
+                ResizeBorderThickness = new Thickness(5),
+                CornerRadius = new CornerRadius(0),
+                GlassFrameThickness = new Thickness(0, 0, 0, 1)
+            });
+            _dialog.Loaded += (s, e) => HideFromTaskbar(_dialog);
+            _dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(_dialog, App.IsCurrentThemeLight());
+
+            _dialog.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextMain");
+
+            BuildContent();   // 内容树构建 + 挂接（E2E 基建抽取，含 dialog.Content 赋值）
+            // ESC：无论焦点在输入框还是其它控件，统一关闭对话框（网页版焦点在 WebView2 内时由 AcceleratorKeyPressed 兜底）
+            _dialog.PreviewKeyDown += (s, ev) =>
+            {
+                if (ev.Key == Key.Escape)
+                {
+                    ev.Handled = true;
+                    _dialog.Close();
+                }
+            };
+
+            _dialog.Closed += (s, ev) =>
+            {
+                UninstallEscapeHook();
+                CleanupAgentSession();   // Agent 会话随对话框终结（引擎进程由边车回收）
+                // 释放控件引用（含 WebView2），字段回到未构建状态
+                _dialog = null; _chatStack = null; _chatScrollViewer = null;
+                _inputBox = null; _modelCombo = null; _statusText = null;
+                _webView = null; _inputPanel = null; _sendBtn = null;
+                _webModeReady = false;
+            };
+
+            _dialog.Show();
+            InstallEscapeHook();
+            if (_startInWebMode) SwitchToWebMode();
+            _ = RefreshAgentEnginesAsync();   // Agent 引擎项异步追加进下拉（探测不阻塞打开）
+
+            // 外部提交内容：打开后直接作为用户消息发送（网页版无法注入，忽略）
+            if (!_startInWebMode && !string.IsNullOrWhiteSpace(submitText) && _inputBox is { } box)
+            {
+                box.Text = submitText;
+                _ = SendMessageCore();
+            }
+        }
+
+        /// <summary>向已打开的对话框提交并发送一条消息（仅本地模式有效）</summary>
+        public async Task<bool> SubmitText(string text)
+        {
+            if (_dialog is not { IsLoaded: true } dialog || _inputBox is not { } inputBox) return false;
+            dialog.Activate();
+            inputBox.Text = text ?? "";
+            return await SendMessageCore();
+        }
+
+        // ===== ESC 关闭：窗口级钩子兜底网页版（焦点在 WebView2 内时 WPF 收不到按键） =====
+        private const int WH_KEYBOARD_LL = 13;
+        private const int WM_KEYDOWN = 0x0100;
+        private const int VK_ESCAPE = 0x1B;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct KBDLLHOOKSTRUCT
+        {
+            public uint vkCode;
+            public uint scanCode;
+            public uint flags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        /// <summary>安装低级键盘钩子：本对话框为前台窗口且光标落在其区域内时，ESC 关闭对话框并吞掉按键</summary>
+        private void InstallEscapeHook()
+        {
+            if (_escHookId != IntPtr.Zero) return;
+            _escHookProc = EscapeHookCallback;
+            using Process curProcess = Process.GetCurrentProcess();
+            using ProcessModule curModule = curProcess.MainModule!;
+            _escHookId = NativeMethods.SetWindowsHookEx(
+                WH_KEYBOARD_LL, _escHookProc,
+                NativeMethods.GetModuleHandle(curModule.ModuleName), 0);
+        }
+
+        private void UninstallEscapeHook()
+        {
+            if (_escHookId != IntPtr.Zero)
+            {
+                NativeMethods.UnhookWindowsHookEx(_escHookId);
+                _escHookId = IntPtr.Zero;
+            }
+        }
+
+        private IntPtr EscapeHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            if (nCode >= 0 && wParam == (IntPtr)WM_KEYDOWN)
+            {
+                var data = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                if (data.vkCode == VK_ESCAPE && IsCursorOverDialog())
+                {
+                    Window? dlg = _dialog;
+                    UiDispatch.Post(() =>
+                    {
+                        try { dlg?.Close(); } catch { }
+                    });
+                    return (IntPtr)1; // 吞掉按键，不再传给网页/应用
+                }
+            }
+            return NativeMethods.CallNextHookEx(_escHookId, nCode, wParam, lParam);
+        }
+
+        /// <summary>本对话框为前台窗口且光标落在其窗口区域内</summary>
+        private bool IsCursorOverDialog()
+        {
+            Window? dlg = _dialog;
+            if (dlg == null) return false;
+            var helper = new System.Windows.Interop.WindowInteropHelper(dlg);
+            IntPtr hwnd = helper.Handle;
+            if (hwnd == IntPtr.Zero || NativeMethods.GetForegroundWindow() != hwnd) return false;
+            if (!NativeMethods.GetCursorPos(out var pt)) return false;
+            if (!NativeMethods.GetWindowRect(hwnd, out var r)) return false;
+            return pt.X >= r.Left && pt.X <= r.Right && pt.Y >= r.Top && pt.Y <= r.Bottom;
+        }
+
+        /// <summary>发送输入框当前内容；返回是否真正发起请求</summary>
+        private async Task<bool> SendMessageCore()
+        {
+            if (_inputBox is not { } inputBox || _sendBtn is not { } sendBtn || _statusText is not { } statusText) return false;   // 已关闭
+            string text = inputBox.Text.Trim();
+            if (string.IsNullOrEmpty(text) || _isProcessing)
+                return false;
+
+            // Agent 模式（#363）：走 gateway 会话，不碰本地 LLM 配置与 _messages
+            if (_agentEngine != null)
+                return await AgentSendCoreAsync(text);
+
+            var cfg = Composition.AppContainer.Resolve<AIConfigService>().GetConfig();
+            if (string.IsNullOrEmpty(Composition.AppContainer.Resolve<AIConfigService>().GetApiKeyFor(Composition.AppContainer.Resolve<AIConfigService>().GetSelectedModel().Id)))
+            {
+                AddMessage("system", Framework.Lang.T("aiChat.configureApiKeyFirst"));
+                return false;
+            }
+
+            AddMessage("user", text);
+            inputBox.Text = "";
+            inputBox.IsEnabled = false;
+            sendBtn.IsEnabled = false;
+            _isProcessing = true;
+            statusText.Text = Framework.Lang.T("aiChat.thinking");
+
+            var assistantMsg = AddMessage("assistant", "");
+            _messages.Add(new Dictionary<string, string> { { "role", "user" }, { "content", text } });
+
+            try
+            {
+                string response = await AIChatApi.CallWithToolsAsync(_httpClient, _messages, cfg, t => { if (_statusText != null) _statusText.Text = t; });
+                _messages.Add(new Dictionary<string, string> { { "role", "assistant" }, { "content", response } });
+                UpdateMessage(assistantMsg, response);
+                statusText.Text = Framework.Lang.T("common.ready");
+            }
+            catch (Exception ex)
+            {
+                UpdateMessage(assistantMsg, Framework.Lang.T("common.requestFailed") + ex.Message);
+                statusText.Text = Framework.Lang.T("common.error");
+            }
+            finally
+            {
+                inputBox.IsEnabled = true;
+                sendBtn.IsEnabled = true;
+                _isProcessing = false;
+                inputBox.Focus();
+            }
+            return true;
+        }
+
+        public void Activate()
+        {
+            if (_dialog is { IsLoaded: true } openDialog)   // 与 IsOpen 同一条件
+                openDialog.Activate();
+        }
+
+        private void HideFromTaskbar(Window window)
+        {
+            try
+            {
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                if (hwnd == IntPtr.Zero) return;
+                Type? clsid = Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"));
+                if (clsid == null) return;
+                if ((ITaskbarList?)Activator.CreateInstance(clsid) is not { } taskbarList) return;
+                taskbarList.HrInit(); taskbarList.DeleteTab(hwnd); Marshal.ReleaseComObject(taskbarList);
+            }
+            catch { }
+        }
+
+        [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface ITaskbarList
+        {
+            [PreserveSig] int HrInit();
+            [PreserveSig] int AddTab(IntPtr hwnd);
+            [PreserveSig] int DeleteTab(IntPtr hwnd);
+            [PreserveSig] int ActivateTab(IntPtr hwnd);
+            [PreserveSig] int SetActiveAlt(IntPtr hwnd);
+        }
+
+        public void Close()
+        {
+            if (_dialog is { IsLoaded: true } openDialog)   // 与 IsOpen 同一条件
+                openDialog.Close();
+        }
+
+        public void SyncPosition(double left, double top, double width, double height)
+        {
+            if (_dialog is { IsLoaded: true } openDialog)   // 与 IsOpen 同一条件
+            {
+                openDialog.Left = left;  // left 已经是 sidebar 右侧边缘的 X 坐标，直接使用
+                openDialog.Top = top;
+                openDialog.Height = height;
+            }
+        }
+
+        /// <summary>追加一条消息气泡；对话框未构建时返回 null（调用方需容忍）。</summary>
+        public TextBlock? AddMessage(string role, string message)
+        {
+            if (_chatStack is not { } chatStack)
+                return null;
+
+            var container = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+
+            HorizontalAlignment hAlign;
+            string prefix = "";
+            bool onAccent;   // 强调底白字 vs 输入底主色字
+
+            switch (role)
+            {
+                case "user":
+                    onAccent = true;
+                    hAlign = HorizontalAlignment.Right;
+                    prefix = Framework.Lang.T("aiChat.youPrefix");
+                    break;
+                case "assistant":
+                    onAccent = false;
+                    hAlign = HorizontalAlignment.Left;
+                    prefix = "AI: ";
+                    break;
+                default:
+                    onAccent = true;
+                    hAlign = HorizontalAlignment.Center;
+                    break;
+            }
+
+            var msgBorder = new System.Windows.Controls.Border
+            {
+                CornerRadius = Services.ThemeTokens.Radius(8),
+                Padding = new Thickness(10),
+                Margin = new Thickness(0),
+                HorizontalAlignment = hAlign,
+                MaxWidth = 380
+            };
+            if (onAccent) msgBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BrushAccent");
+            else msgBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "BrushInputBG");
+
+            var msgText = new Emoji.Wpf.TextBlock
+            {
+                Text = string.IsNullOrEmpty(message) ? "" : (prefix + message),
+                TextWrapping = TextWrapping.Wrap
+            };
+            if (onAccent) msgText.Foreground = System.Windows.Media.Brushes.White;   // 强调底白字，有意字面量
+            else msgText.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "BrushTextMain");
+
+            msgBorder.Child = msgText;
+            container.Children.Add(msgBorder);
+            chatStack.Children.Add(container);
+
+            _chatScrollViewer?.ScrollToBottom();
+            return msgText;
+        }
+
+        private void UpdateMessage(TextBlock? msgText, string message)
+        {
+            if (msgText != null)
+            {
+                string text = msgText.Text;
+                int colonIndex = text.IndexOf(':');
+                if (colonIndex > 0)
+                {
+                    msgText.Text = text.Substring(0, colonIndex + 2) + message;
+                }
+                else
+                {
+                    msgText.Text = message;
+                }
+            }
+            _chatScrollViewer?.ScrollToBottom();
+        }
+
+        /// <summary>重建服务商下拉：仅已配置的 + 网页版；返回是否选中网页版</summary>
+        private bool RefreshModelCombo(string? preferTag)
+        {
+            if (_modelCombo == null) return false;
+            if (string.IsNullOrEmpty(preferTag))
+                preferTag = (_modelCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString()
+                            ?? Composition.AppContainer.Resolve<AIConfigService>().GetConfig().SelectedModelId;
+
+            _modelCombo.Items.Clear();
+            foreach (var model in Composition.AppContainer.Resolve<AIConfigService>().GetConfiguredModels())
+                _modelCombo.Items.Add(new ComboBoxItem { Content = AIChatApi.GetModelDisplayContent(model), Tag = model.Id });
+            _modelCombo.Items.Add(new ComboBoxItem { Content = Framework.Lang.T("aiChat.webVersionEmoji"), Tag = WebModeTag });
+            // 引擎项重挂（探测缓存命中时幂等补挂，agent 项恒在 web 项之后）；装配细节见 Controls/AgentEnginePicker
+            AgentEnginePicker.AppendItems(_modelCombo, _agentEngineInfos);
+
+            for (int i = 0; i < _modelCombo.Items.Count; i++)
+            {
+                if (((ComboBoxItem)_modelCombo.Items[i]).Tag.ToString() == preferTag)
+                {
+                    _modelCombo.SelectedIndex = i;
+                    return preferTag == WebModeTag;
+                }
+            }
+            // 偏好项不在列表（未配置过）→ 回退网页版（agent 项排在最后，不能取末位，须定位 web 项）
+            for (int i = 0; i < _modelCombo.Items.Count; i++)
+            {
+                if (Equals(((ComboBoxItem)_modelCombo.Items[i]).Tag, WebModeTag)) { _modelCombo.SelectedIndex = i; break; }
+            }
+            return true;
+        }
+
+        /// <summary>切换到网页版：内嵌 WebView2 加载前端聊天页（无需本地配置，需登录）</summary>
+        private async void SwitchToWebMode()
+        {
+            // 对话框未构建（控件引用已释放）时不做事
+            if (_webView is not { } webView || _chatScrollViewer is not { } chatScroll) return;
+            if (_agentEngine != null) { CleanupAgentSession(); _agentEngine = null; }
+            chatScroll.Visibility = Visibility.Collapsed;
+            if (_inputPanel != null) _inputPanel.Visibility = Visibility.Collapsed;
+            webView.Visibility = Visibility.Visible;
+            if (_statusText != null) _statusText.Text = Framework.Lang.T("common.webVersion");
+
+            if (_webModeReady) return;
+            _webModeReady = true;
+            try
+            {
+                await webView.EnsureCoreWebView2Async(await SideDesk.Services.WebView2Shared.GetAsync());
+                webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
+                webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
+
+                // 与 AIChatWebWindow 一致的参数：proxy 本机代理 / token 登录态 / theme 宿主主题
+                var app = (App)Application.Current;
+                var proxy = $"http://127.0.0.1:{Composition.AppContainer.Resolve<Services.HttpServerService>().CurrentPort}";
+                var token = app.AppSettings.AccountToken ?? "";
+                var url = $"{Constants.URLs.FrontendBaseUrl}/#/ai-chat?proxy={Uri.EscapeDataString(proxy)}&token={Uri.EscapeDataString(token)}&theme={App.FrontendThemeParam}&lang={App.FrontendLangParam}&version={App.FrontendVersionParam}";
+                webView.CoreWebView2.Navigate(url);
+            }
+            catch (Exception ex)
+            {
+                Framework.RuntimeLog.Debug($"[AIChat] web mode WebView2 init failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>切换回客户端内置对话（本地已配置的服务商）</summary>
+        private void SwitchToClientMode()
+        {
+            if (_webView is not { } webView) return;
+            if (_agentEngine != null) { CleanupAgentSession(); _agentEngine = null; }
+            webView.Visibility = Visibility.Collapsed;
+            if (_chatScrollViewer != null) _chatScrollViewer.Visibility = Visibility.Visible;
+            if (_inputPanel != null) _inputPanel.Visibility = Visibility.Visible;
+            if (_statusText != null) _statusText.Text = Framework.Lang.T("common.ready");
+        }
+
+
+
+        /// <summary>截断过长的错误信息用于UI显示</summary>
+        private static string TruncateForDisplay(string text, int maxLen = 200)
+        {
+            if (string.IsNullOrEmpty(text)) return Framework.Lang.T("aiChat.noResponseContentPlaceholder");
+            return text.Length <= maxLen ? text : text.Substring(0, maxLen) + "...";
+        }
+    }
+}

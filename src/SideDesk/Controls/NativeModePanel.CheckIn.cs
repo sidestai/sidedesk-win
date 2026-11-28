@@ -1,0 +1,536 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using SideDesk.Models;
+using SideDesk.UI.Yaml;
+using SideDesk.UI.Yaml.Cards;
+using SideDesk.UI.Yaml.Nodes;
+using static SideDesk.Controls.CheckInCardSupport;   // 打卡纯函数辅助（#845 拆出，见 CheckInCardSupport）
+
+namespace SideDesk.Controls
+{
+    /// <summary>
+    /// 「打卡」卡片：多个打卡按钮，每点一次当日计数 +1（按钮右上角徽标显示数字），
+    /// 并以打卡内容文字为类型名镜像写入「每日活跃」当日数值（作用域跟随当前窗口）。
+    /// 弹出窗提供常用打卡预设一键添加 + 自定义（文字 / 图标 / 颜色）。
+    /// 数据结构与云同步遵循行级存储（row_type = check_in），与信号灯等卡片一致。
+    /// </summary>
+    public partial class NativeModePanel
+    {
+        /// <summary>常用打卡预设：(emoji 图标, 文字 i18n 键)。弹出窗一键添加。</summary>
+        private static readonly (string Icon, string TextKey)[] CheckInPresets =
+        {
+            ("💧", "nativePanel.presetDrinkWater"),
+            ("🧍", "nativePanel.presetStandUp"),
+            ("👀", "nativePanel.presetEyeRest"),
+            ("💊", "nativePanel.presetMedicine"),
+            ("🌬", "nativePanel.presetBreath"),
+            ("🚶", "nativePanel.presetWalk"),
+        };
+
+        /// <summary>自定义打卡时的备选配色（按已有数量循环取用）。</summary>
+        private static readonly string[] CheckInPalette =
+        {
+            "#3498DB", "#2ECC71", "#E67E22", "#9B59B6", "#1ABC9C", "#E74C3C", "#F39C12", "#16A085"
+        };
+
+        /// <summary>编辑弹窗里提供的快捷 emoji（免去手动输入图标的麻烦）。</summary>
+        private static readonly string[] CheckInEmojiChoices =
+        {
+            "💧", "☕", "🍎", "💊", "🏃", "🚶", "🧘", "👀",
+            "🌬", "💪", "✍", "📖", "🎯", "⏰", "🍵", "🥗"
+        };
+
+        /// <summary>按钮样式选项：(值, 文字 i18n 键)。右键「样式」子菜单使用，勾选当前值。</summary>
+        private static readonly (string Value, string TextKey)[] CheckInStyles =
+        {
+            ("TextOnly", "nativePanel.checkInStyleTextOnly"),
+            ("IconOnly", "nativePanel.checkInStyleIconOnly"),
+            ("IconTextVertical", "nativePanel.checkInStyleIconTextVertical"),
+            ("IconTextHorizontal", "nativePanel.checkInStyleIconTextHorizontal"),
+        };
+
+        // ==================== 卡片渲染 ====================
+
+        private UIElement BuildCheckInWidget(PanelItem item)
+        {
+            item.CheckInItems ??= new List<CheckInItem>();
+
+            var source = new CheckInSource(item);
+            var view = UiCardHost.Build("checkin", source, null, out var reason);
+
+            UIElement content;
+            if (view == null)
+            {
+                content = DeclFailedTip("checkin", reason);
+            }
+            else
+            {
+                var board = (CheckInBoardNode)((FrameworkElement)view.Element).Tag;
+                var items = item.CheckInItems;
+
+                // 宿主 Wire：位置对应是节点契约（Rows[i] ↔ items[i]）
+                for (var i = 0; i < board.Rows.Count && i < items.Count; i++)
+                    WireCheckInButton(item, board.Rows[i]);
+                // 长按拖拽调序（#845）：顺序镜像在 CheckInItem.SortIndex，移完须重排（加载/云拉取都按它排）
+                CardRowSort.AttachList(CardCtx, board.ButtonGrid, items, vertical: item.CheckInColumns <= 1, afterMove: () => ReindexCheckIn(item));
+
+                content = view.Element;
+
+                // 空态：点击提示直接打开添加弹窗
+                if (items.Count == 0)
+                {
+                    var stack = new StackPanel();
+                    stack.Children.Add(content);
+                    stack.Children.Add(BuildEmptyAddTip(
+                        Framework.Lang.T("nativePanel.addCheckIn"), () => ShowCheckInPickerDialog(item)));
+                    content = stack;
+                }
+            }
+
+            var module = WrapWidget(Framework.Lang.T("common.checkIn"), content, item,
+                () => ShowCheckInPickerDialog(item), null, Framework.Lang.T("nativePanel.addCheckIn"));
+
+            // 右键「列数」子菜单：1~4 列可选，勾选当前值（与文件区列数菜单一致）
+            if (module is ModuleControl mc)
+            {
+                var columnsMenu = new MenuItem { Header = Framework.Lang.T("common.columnCount") };
+                for (int col = 1; col <= 4; col++)
+                {
+                    int colCount = col;
+                    var colItem = new MenuItem
+                    {
+                        Header = Framework.Lang.TF("nativePanel.columnCountValue", colCount),
+                        IsCheckable = true,
+                        IsChecked = item.CheckInColumns == colCount
+                    };
+                    colItem.Click += (s, e) => { item.CheckInColumns = colCount; CardCtx.ConfigManager?.Save(); RenderPanels(); };
+                    columnsMenu.Items.Add(colItem);
+                }
+                mc.AddCustomMenuItem(columnsMenu);
+
+                // 右键「样式」子菜单：4 种按钮样式，勾选当前值（计数徽标在所有样式下始终显示）
+                string style = string.IsNullOrEmpty(item.CheckInStyle) ? "IconTextVertical" : item.CheckInStyle;
+                var styleMenu = new MenuItem { Header = Framework.Lang.T("common.style") };
+                foreach (var (value, textKey) in CheckInStyles)
+                {
+                    string capturedValue = value;
+                    var styleItem = new MenuItem
+                    {
+                        Header = Framework.Lang.T(textKey),
+                        IsCheckable = true,
+                        IsChecked = capturedValue == style
+                    };
+                    styleItem.Click += (s, e) => { item.CheckInStyle = capturedValue; CardCtx.ConfigManager?.Save(); RenderPanels(); };
+                    styleMenu.Items.Add(styleItem);
+                }
+                mc.AddCustomMenuItem(styleMenu);
+            }
+
+            return module;
+        }
+
+        /// <summary>一个打卡按钮的宿主行为：左键打卡并原地刷新徽标、右键编辑/删除</summary>
+        private void WireCheckInButton(PanelItem panel,
+            (FrameworkElement Overlay, TextBlock BadgeText, CheckInItem Item) row)
+        {
+            var ci = row.Item;
+
+            // 左键：打卡 +1（原地刷新徽标，避免整面板重绘造成闪烁）
+            row.Overlay.MouseLeftButtonUp += (_, e) =>
+            {
+                DoCheckIn(panel, ci);
+                row.BadgeText.Text = ci.TodayCount().ToString();
+                row.Overlay.ToolTip = Framework.Lang.TF("nativePanel.checkInTodayCount", ci.TodayCount());
+                e.Handled = true;
+            };
+
+            // 右键：编辑 / 删除 + 卡片视觉快捷（构建在 RowMenus 分片，#470）
+            row.Overlay.ContextMenu = BuildCheckInRowMenu(panel, ci);
+        }
+
+        /// <summary>构建单个打卡按钮卡片：图标 + 文字 + 右上角计数徽标；左键打卡、右键编辑/删除。</summary>
+        /// <summary>执行一次打卡：当日计数 +1，镜像写入「每日活跃」同名类型，持久化。</summary>
+        private void DoCheckIn(PanelItem panel, CheckInItem ci)
+        {
+            ci.EnsureTodayCount();
+            ci.Count++;
+
+            // 每日活跃：以打卡内容文字为类型名，当日数值 +1（作用域跟随当前窗口，后端不存在时自动建行）
+            string text = (ci.Text ?? "").Trim();
+            if (!string.IsNullOrEmpty(text))
+            {
+                string? corpId = CardCtx.CurrentConfig?.OwnerType == "team" ? CardCtx.CurrentConfig?.CorpId : null;
+                _ = Composition.AppContainer.Resolve<Services.DailyActivityService>().AddAsync(corpId, text, DateTime.Now, 1);
+            }
+
+            CardCtx.ConfigManager?.Save();
+        }
+
+        // ========== 添加 / 管理弹窗（Show 即弃：取色快照有意为之，不随换肤刷新，#368 豁免） ==========
+
+        /// <summary>打卡管理弹窗：常用预设一键添加 + 自定义 + 现有项编辑/删除。所有改动实时落库。</summary>
+        private void ShowCheckInPickerDialog(PanelItem item)
+        {
+            item.CheckInItems ??= new List<CheckInItem>();
+
+            var dialog = new Window
+            {
+                Title = Framework.Lang.T("nativePanel.addCheckIn"),
+                Width = 400,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = Window.GetWindow(this),
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
+            dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog, App.IsCurrentThemeLight());
+
+            var root = new StackPanel { Margin = new Thickness(20) };
+            // 列表容器需被上方预设/自定义按钮的回调引用，故提前声明（RenderList 局部函数在其后定义）
+            var listStack = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+
+            // ---- 常用打卡预设 ----
+            root.Children.Add(new TextBlock
+            {
+                Text = Framework.Lang.T("nativePanel.checkInPresets"),
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+            var presetPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+            foreach (var (icon, textKey) in CheckInPresets)
+            {
+                string label = Framework.Lang.T(textKey);
+                var chip = new Border
+                {
+                    CornerRadius = new CornerRadius(14),
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(10, 5, 10, 5),
+                    Margin = new Thickness(0, 0, 6, 6),
+                    Cursor = Cursors.Hand
+                }.Res(Border.BackgroundProperty, "BrushInputBG")
+                 .Res(Border.BorderBrushProperty, "BrushBorder");
+                var chipContent = new StackPanel { Orientation = Orientation.Horizontal };
+                chipContent.Children.Add(new Emoji.Wpf.TextBlock { Text = icon, FontSize = FS(14), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
+                chipContent.Children.Add(new TextBlock { Text = label, FontSize = FS(12), VerticalAlignment = VerticalAlignment.Center }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
+                chip.Child = chipContent;
+                string capturedIcon = icon;
+                chip.MouseLeftButtonUp += (s, e) =>
+                {
+                    AddCheckInItem(item, label, capturedIcon);
+                    RenderList();
+                };
+                presetPanel.Children.Add(chip);
+            }
+            root.Children.Add(presetPanel);
+
+            // ---- 自定义添加按钮 ----
+            var customBtn = new Button
+            {
+                Content = Framework.Lang.T("nativePanel.customCheckIn"),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(12, 4, 12, 4),
+                Margin = new Thickness(0, 0, 0, 12)
+            }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
+            customBtn.Click += (s, e) => { ShowCheckInEditor(item, null, dialog); RenderList(); };
+            root.Children.Add(customBtn);
+
+            // ---- 现有打卡项列表 ----
+            root.Children.Add(new TextBlock
+            {
+                Text = Framework.Lang.T("common.checkIn"),
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+            void RenderList()
+            {
+                listStack.Children.Clear();
+                if (item.CheckInItems.Count == 0)
+                {
+                    listStack.Children.Add(new TextBlock
+                    {
+                        Text = Framework.Lang.T("nativePanel.checkInPresets"),
+                        FontSize = FS(11),
+                        Opacity = 0.5
+                    }.Res(TextBlock.ForegroundProperty, "BrushTextMuted"));
+                    return;
+                }
+                for (int i = 0; i < item.CheckInItems.Count; i++)
+                {
+                    int idx = i;
+                    var ci = item.CheckInItems[i];
+                    var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+
+                    var idxLabel = new TextBlock { Text = $"{i + 1}.", Width = 22, VerticalAlignment = VerticalAlignment.Center };
+                    DockPanel.SetDock(idxLabel, Dock.Left);
+                    row.Children.Add(idxLabel);
+
+                    var rightBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    var editBtn = new Button
+                    {
+                        Content = "✎", Width = 22, Height = 22, FontSize = Services.ThemeTokens.FontSize(10),
+                        Background = Brushes.Transparent, Foreground = (Brush)FindResource("BrushTextSec"),
+
+                        BorderThickness = new Thickness(0), Padding = new Thickness(0),
+                        Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 4, 0),
+                        ToolTip = Framework.Lang.T("common.edit")
+                    }.Res(Control.ForegroundProperty, "BrushTextSec");
+                    editBtn.Click += (s, e) => { ShowCheckInEditor(item, ci, dialog); RenderList(); };
+                    rightBtns.Children.Add(editBtn);
+                    var delBtn = new Button
+                    {
+                        Content = "✕", Width = 22, Height = 22, FontSize = Services.ThemeTokens.FontSize(10),
+                        Background = Brushes.Transparent, Foreground = (Brush)FindResource("BrushTextMuted"),
+
+                        BorderThickness = new Thickness(0), Padding = new Thickness(0), Cursor = Cursors.Hand,
+                        ToolTip = Framework.Lang.T("common.delete")
+                    }.Res(Control.ForegroundProperty, "BrushTextMuted");
+                    delBtn.Click += (s, e) =>
+                    {
+                        item.CheckInItems.RemoveAt(idx);
+                        ReindexCheckIn(item);
+                        CardCtx.ConfigManager?.Save();
+                        RenderList();
+                    };
+                    rightBtns.Children.Add(delBtn);
+                    DockPanel.SetDock(rightBtns, Dock.Right);
+                    row.Children.Add(rightBtns);
+
+                    var swatch = new System.Windows.Shapes.Ellipse
+                    {
+                        Width = 14, Height = 14, Fill = new SolidColorBrush(TryParseCheckInColor(ci.Color)),
+                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
+                    };
+                    row.Children.Add(swatch);
+                    if (!string.IsNullOrEmpty(ci.Icon))
+                    {
+                        row.Children.Add(new Emoji.Wpf.TextBlock
+                        {
+                            Text = ci.Icon, FontSize = FS(14), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
+                        });
+                    }
+                    row.Children.Add(new TextBlock
+                    {
+                        Text = ci.Text, VerticalAlignment = VerticalAlignment.Center
+                    }.Res(TextBlock.ForegroundProperty, "BrushTextMain"));
+
+                    listStack.Children.Add(row);
+                }
+            }
+            RenderList();
+            root.Children.Add(listStack);
+
+            // ---- 完成 ----
+            var doneBtn = new Button
+            {
+                Content = Framework.Lang.T("common.ok"), Width = 70,
+                HorizontalAlignment = HorizontalAlignment.Right
+            }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            doneBtn.Click += (s, e) => dialog.Close();
+            root.Children.Add(doneBtn);
+
+            dialog.Content = root;
+            // 关闭时统一提交并刷新卡片（预设/自定义/删除均已实时落库，这里保证卡片重绘反映最终状态）
+            dialog.Closed += (s, e) => { CardCtx.ConfigManager?.Save(); RefreshSinglePanel(item); };
+            dialog.ShowDialog();
+        }
+
+        /// <summary>新增一个打卡项（预设/快捷添加用），配色按已有数量循环取用。</summary>
+        private void AddCheckInItem(PanelItem panel, string text, string icon)
+        {
+            panel.CheckInItems ??= new List<CheckInItem>();
+            var ci = new CheckInItem
+            {
+                Text = text,
+                Icon = icon,
+                Color = CheckInPalette[panel.CheckInItems.Count % CheckInPalette.Length],
+                SortIndex = panel.CheckInItems.Count
+            };
+            panel.CheckInItems.Add(ci);
+            ReindexCheckIn(panel);
+            CardCtx.ConfigManager?.Save();
+        }
+
+        /// <summary>
+        /// 单个打卡项编辑弹窗：文字 / 图标（含快捷 emoji）/ 颜色（预设色板 + hex）。
+        /// existing 为 null 时新建并追加；否则原地修改。点确定才写回（Save + RenderPanels）。
+        /// </summary>
+        private void ShowCheckInEditor(PanelItem panel, CheckInItem? existing, Window? owner = null)
+        {
+            panel.CheckInItems ??= new List<CheckInItem>();
+
+            var dialog = new Window
+            {
+                Title = existing == null ? Framework.Lang.T("nativePanel.customCheckIn") : Framework.Lang.T("common.edit"),
+                Width = 420,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = owner ?? Window.GetWindow(this),
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false
+            }.Res(Control.BackgroundProperty, "BrushDialogBG")
+             .Res(Control.ForegroundProperty, "BrushTextMain");
+            dialog.SourceInitialized += (s, e) => App.UpdateWindowDwmTheme(dialog, App.IsCurrentThemeLight());
+
+            var root = new StackPanel { Margin = new Thickness(20) };
+
+            string curColor = existing?.Color ?? CheckInPalette[panel.CheckInItems.Count % CheckInPalette.Length];
+
+            // 文字
+            var textRow = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var textLabel = new TextBlock { Text = Framework.Lang.T("nativePanel.checkInContent"), Width = 72, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(textLabel, Dock.Left);
+            textRow.Children.Add(textLabel);
+            var textBox = new TextBox { Text = existing?.Text ?? "" }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
+            textRow.Children.Add(textBox);
+            root.Children.Add(textRow);
+
+            // 图标（输入框 + 实时预览）
+            var iconRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var iconLabel = new TextBlock { Text = Framework.Lang.T("common.iconLabel"), Width = 72, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(iconLabel, Dock.Left);
+            iconRow.Children.Add(iconLabel);
+            var iconPreview = new Emoji.Wpf.TextBlock { Text = existing?.Icon ?? "", FontSize = FS(18), Width = 30, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(iconPreview, Dock.Right);
+            iconRow.Children.Add(iconPreview);
+            var iconBox = new TextBox { Text = existing?.Icon ?? "" }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
+            iconBox.TextChanged += (s, e) => iconPreview.Text = iconBox.Text;
+            iconRow.Children.Add(iconBox);
+            root.Children.Add(iconRow);
+
+            // 快捷 emoji
+            var emojiPanel = new WrapPanel { Margin = new Thickness(72, 0, 0, 10) };
+            foreach (var em in CheckInEmojiChoices)
+            {
+                var eb = new Button
+                {
+                    Content = new Emoji.Wpf.TextBlock { Text = em, FontSize = FS(15) },
+                    Width = 28, Height = 28, Margin = new Thickness(0, 0, 4, 4),
+                    Background = Brushes.Transparent,
+                    BorderThickness = new Thickness(1),
+                    Cursor = Cursors.Hand, Padding = new Thickness(0)
+                }.Res(Control.BorderBrushProperty, "BrushBorder");
+                string captured = em;
+                eb.Click += (s, e) => iconBox.Text = captured;
+                emojiPanel.Children.Add(eb);
+            }
+            root.Children.Add(emojiPanel);
+
+            // 颜色（色块按钮 + 预设色板弹出 + hex 输入）
+            var colorRow = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
+            var colorLabel = new TextBlock { Text = Framework.Lang.T("common.color"), Width = 72, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(colorLabel, Dock.Left);
+            colorRow.Children.Add(colorLabel);
+
+            var hexBox = new TextBox { Text = curColor, Width = 110, VerticalAlignment = VerticalAlignment.Center }.Res(FrameworkElement.StyleProperty, "GlobalTextBoxStyle");
+            var swatchWrapper = new Border { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            var swatch = new Border
+            {
+                Width = 28, Height = 28, CornerRadius = Services.ThemeTokens.Radius(4),
+                BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(TryParseCheckInColor(curColor)), Cursor = Cursors.Hand
+            }.Res(Border.BorderBrushProperty, "BrushBorder");
+            swatchWrapper.Child = swatch;
+
+            var popup = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = swatchWrapper,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                AllowsTransparency = true,
+                StaysOpen = false
+            };
+            var pickerPanel = new Border
+            {
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8)
+            }.Res(Border.BackgroundProperty, "BrushDialogBG")
+             .Res(Border.BorderBrushProperty, "BrushBorder");
+            var colorGrid = new WrapPanel { Width = 180 };
+            foreach (var c in CheckInPalette.Concat(new[] { "#FFFFFF", "#CCCCCC", "#666666", "#333333", "#34495E", "#1A1A2E" }))
+            {
+                var cell = new Border
+                {
+                    Width = 24, Height = 24, Margin = new Thickness(2), CornerRadius = Services.ThemeTokens.Radius(3),
+                    Background = new SolidColorBrush(TryParseCheckInColor(c)), Cursor = Cursors.Hand
+                };
+                string capturedColor = c;
+                cell.MouseLeftButtonUp += (s, e) =>
+                {
+                    curColor = capturedColor;
+                    hexBox.Text = capturedColor;
+                    swatch.Background = new SolidColorBrush(TryParseCheckInColor(capturedColor));
+                    popup.IsOpen = false;
+                };
+                colorGrid.Children.Add(cell);
+            }
+            pickerPanel.Child = colorGrid;
+            popup.Child = pickerPanel;
+            swatch.MouseLeftButtonUp += (s, e) => popup.IsOpen = !popup.IsOpen;
+            hexBox.TextChanged += (s, e) =>
+            {
+                var t = hexBox.Text.Trim();
+                if (!string.IsNullOrEmpty(t)) { curColor = t; swatch.Background = new SolidColorBrush(TryParseCheckInColor(t)); }
+            };
+
+            DockPanel.SetDock(swatchWrapper, Dock.Left);
+            colorRow.Children.Add(swatchWrapper);
+            colorRow.Children.Add(hexBox);
+            root.Children.Add(colorRow);
+
+            // 确定 / 取消
+            var btnPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var okBtn = new Button { Content = Framework.Lang.T("common.ok"), Width = 70, Margin = new Thickness(0, 0, 10, 0) }.Res(FrameworkElement.StyleProperty, "PrimaryButtonStyle");
+            var cancelBtn = new Button { Content = Framework.Lang.T("common.cancel"), Width = 70 }.Res(FrameworkElement.StyleProperty, "StandardButtonStyle");
+            okBtn.Click += (s, e) =>
+            {
+                string text = textBox.Text.Trim();
+                if (string.IsNullOrEmpty(text))
+                {
+                    MessageBox.Show(Framework.Lang.T("nativePanel.pleaseEnterCheckInContent"));
+                    return;
+                }
+                string icon = iconBox.Text.Trim();
+                if (existing == null)
+                {
+                    panel.CheckInItems.Add(new CheckInItem
+                    {
+                        Text = text,
+                        Icon = icon,
+                        Color = curColor,
+                        SortIndex = panel.CheckInItems.Count
+                    });
+                }
+                else
+                {
+                    existing.Text = text;
+                    existing.Icon = icon;
+                    existing.Color = curColor;
+                }
+                ReindexCheckIn(panel);
+                CardCtx.ConfigManager?.Save();
+                RefreshSinglePanel(panel);
+                dialog.Close();
+            };
+            cancelBtn.Click += (s, e) => dialog.Close();
+            btnPanel.Children.Add(okBtn);
+            btnPanel.Children.Add(cancelBtn);
+            root.Children.Add(btnPanel);
+
+            dialog.Content = root;
+            dialog.ShowDialog();
+        }
+
+        /// <summary>解析 hex 颜色为 Color，失败回退默认蓝。</summary>
+        private static Color TryParseCheckInColor(string? hex)
+        {
+            try { return (Color)ColorConverter.ConvertFromString(hex ?? ""); }
+            catch { return Color.FromRgb(0x4A, 0x90, 0xD9); }
+        }
+    }
+}

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>桌宠 · 设置</title>
+<style>
+  /* 宿主向 :root 注入 --sd-* 主题变量（html-plugin-spec §7）；引用处写
+     var(--sd-x, var(--own))：新版宿主取注入值，旧版宿主自动回落下方自有主题。 */
+  :root, [data-theme="dark"] {
+    --bg: #16181d;
+    --panel: #1e2128;
+    --ink: #e8e4d8;
+    --muted: #8a8fa0;
+    --accent: #e8b04b;
+    --accent-ink: #16181d;
+    --line: rgba(232, 228, 216, 0.14);
+    --input: #121418;
+    --danger: #e07a6a;
+  }
+  [data-theme="light"] {
+    --bg: #f4f1e8;
+    --panel: #fffdf6;
+    --ink: #23252b;
+    --muted: #84806f;
+    --accent: #b96a2a;
+    --accent-ink: #fffdf6;
+    --line: rgba(35, 37, 43, 0.14);
+    --input: #f4f1e8;
+    --danger: #b04a3a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--sd-bg-panel, var(--bg));
+    color: var(--sd-text-main, var(--ink));
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .35s ease, color .35s ease;
+  }
+
+  .card {
+    width: min(460px, calc(100% - 48px));
+    background: var(--sd-bg-dialog, var(--panel));
+    border: 1px dashed var(--sd-border, var(--line));
+    border-radius: 14px;
+    padding: 26px 30px 24px;
+    transition: background .35s ease, border-color .35s ease;
+  }
+
+  .kicker {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 10px; letter-spacing: .32em; text-transform: uppercase;
+    color: var(--sd-text-muted, var(--muted));
+  }
+  h1 { font-size: 20px; margin: 10px 0 4px; }
+  .hint { font-size: 12px; color: var(--sd-text-muted, var(--muted)); line-height: 1.6; margin-bottom: 16px; }
+
+  label {
+    display: block;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 10px; letter-spacing: .24em; text-transform: uppercase;
+    color: var(--sd-text-muted, var(--muted));
+    margin: 14px 0 6px;
+  }
+  input[type="text"], select {
+    width: 100%;
+    font-family: inherit; font-size: 14px;
+    color: var(--sd-text-main, var(--ink));
+    background: var(--sd-bg-input, var(--input));
+    border: 1px solid var(--sd-border, var(--line));
+    border-radius: 10px;
+    padding: 10px 13px;
+    outline: none;
+    transition: border-color .2s ease;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--sd-accent, var(--accent)); }
+
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+  button {
+    font-family: inherit; font-size: 14px;
+    border: none; border-radius: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0,0,0,.22);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  button:hover { transform: translateY(-1px); }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.22); }
+  button:disabled { opacity: .55; cursor: default; transform: none; }
+  button.save { background: var(--sd-accent, var(--accent)); color: var(--sd-text-onAccent, var(--accent-ink)); }
+  button.clear { background: transparent; color: var(--sd-status-danger, var(--danger)); border: 1px solid var(--sd-status-danger, var(--danger)); box-shadow: none; }
+
+  .status { font-size: 12px; color: var(--sd-text-muted, var(--muted)); min-height: 16px; }
+  .status.ok { color: var(--sd-accent, var(--accent)); }
+  .preview { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sd-text-muted, var(--muted)); margin-left: auto; }
+  .preview .chip {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--sd-border, var(--line));
+    background: var(--pet-body);
+    transition: background .3s ease;
+  }
+  :root { --pet-body: #8ec5ff; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="kicker">SideDesk · Desk Pet · Settings</div>
+    <h1 id="t-title">桌宠设置</h1>
+    <p class="hint" id="t-hint">形象跟随「设置 → 大模型」里当前选中的模型自动换装；保存后模块页会在约 12 秒内自动应用。</p>
+
+    <label for="petName" id="t-name-label">宠物名</label>
+    <input type="text" id="petName" maxlength="24" autocomplete="off">
+
+    <label for="skinMode" id="t-mode-label">形象模式</label>
+    <select id="skinMode">
+      <option value="auto" id="t-mode-auto">跟随选中的模型</option>
+      <option value="lock" id="t-mode-lock">锁定一套皮肤</option>
+    </select>
+
+    <div id="lockRow" style="display:none">
+      <label for="lockedSkin" id="t-skin-label">皮肤（服务商）</label>
+      <select id="lockedSkin"></select>
+    </div>
+
+    <div class="row">
+      <button class="save" id="saveBtn">保存</button>
+      <button class="clear" id="clearBtn">清空聊天记录</button>
+      <span class="status" id="status"></span>
+      <span class="preview"><span class="chip" id="skinChip"></span><span id="skinName"></span></span>
+    </div>
+  </div>
+
+<script src="assets/skins.js"></script>
+<script>
+(function () {
+  var LANG = new URLSearchParams(location.search).get('lang') || 'zh-CN';
+  var zh = LANG.toLowerCase().indexOf('zh') === 0;
+  var T = zh ? {
+    title: '桌宠设置',
+    hint: '形象跟随「设置 → 大模型」里当前选中的模型自动换装；保存后模块页会在约 12 秒内自动应用。',
+    nameLabel: '宠物名', modeLabel: '形象模式', skinLabel: '皮肤（服务商）',
+    auto: '跟随选中的模型', lock: '锁定一套皮肤',
+    save: '保存', saved: '已保存', clear: '清空聊天记录', cleared: '聊天记录已清空',
+    loadFail: '读取配置失败', custom: '自定义', lockedNeedsSkin: '请选择要锁定的皮肤',
+  } : {
+    title: 'Desk Pet Settings',
+    hint: 'The pet follows the model selected in Settings → AI Model. Changes apply to the module within ~12 seconds.',
+    nameLabel: 'Pet name', modeLabel: 'Look mode', skinLabel: 'Skin (provider)',
+    auto: 'Follow the selected model', lock: 'Lock one skin',
+    save: 'Save', saved: 'Saved', clear: 'Clear chat history', cleared: 'Chat history cleared',
+    loadFail: 'Failed to load config', custom: 'Custom', lockedNeedsSkin: 'Pick a skin to lock',
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var cfg = {};
+
+  $('t-title').textContent = T.title;
+  $('t-hint').textContent = T.hint;
+  $('t-name-label').textContent = T.nameLabel;
+  $('t-mode-label').textContent = T.modeLabel;
+  $('t-skin-label').textContent = T.skinLabel;
+  $('t-mode-auto').textContent = T.auto;
+  $('t-mode-lock').textContent = T.lock;
+  $('saveBtn').textContent = T.save;
+  $('clearBtn').textContent = T.clear;
+
+  // 皮肤下拉：内置 provider 表（含 custom）；未知 provider 由模块页哈希兜底，无需在此枚举
+  var providers = Object.keys(window.DeskPetSkins.PROVIDERS);
+  var labels = zh ? {
+    deepseek: '深度求索 (DeepSeek)', qwen: '通义千问', doubao: '豆包', wenxin: '文心一言',
+    hunyuan: '腾讯混元', glm: '智谱 GLM', kimi: 'Kimi', spark: '讯飞星火', minimax: 'MiniMax',
+    mimo: '小米 MiMo', tencentcloud: '腾讯云', openai: 'OpenAI', anthropic: 'Anthropic (Claude)',
+    google: 'Google Gemini', xai: 'xAI (Grok)', mistral: 'Mistral', cohere: 'Cohere',
+    groq: 'Groq', together: 'Together AI', perplexity: 'Perplexity', custom: T.custom,
+  } : {
+    deepseek: 'DeepSeek', qwen: 'Qwen', doubao: 'Doubao', wenxin: 'Wenxin', hunyuan: 'Hunyuan',
+    glm: 'Zhipu GLM', kimi: 'Kimi', spark: 'iFlytek Spark', minimax: 'MiniMax', mimo: 'Xiaomi MiMo',
+    tencentcloud: 'Tencent Cloud', openai: 'OpenAI', anthropic: 'Anthropic (Claude)',
+    google: 'Google Gemini', xai: 'xAI (Grok)', mistral: 'Mistral', cohere: 'Cohere',
+    groq: 'Groq', together: 'Together AI', perplexity: 'Perplexity', custom: T.custom,
+  };
+  var skinSelect = $('lockedSkin');
+  providers.forEach(function (id) {
+    var opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = labels[id] || id;
+    skinSelect.appendChild(opt);
+  });
+
+  function applyTheme(themeName) {
+    document.documentElement.setAttribute('data-theme', themeName === 'light' ? 'light' : 'dark');
+  }
+  applyTheme(new URLSearchParams(location.search).get('theme') || 'dark');
+  if (window.sideDesk) {
+    window.sideDesk.onEvent(function (data, event) {
+      if (event === 'themeChanged' && data && data.theme) applyTheme(data.theme);
+    });
+  }
+
+  function flash(text, ok) {
+    var s = $('status');
+    s.textContent = text;
+    s.className = 'status' + (ok ? ' ok' : '');
+    setTimeout(function () { s.textContent = ''; }, 2600);
+  }
+
+  function refreshLockRow() {
+    var locked = $('skinMode').value === 'lock';
+    $('lockRow').style.display = locked ? '' : 'none';
+    var id = locked ? skinSelect.value : '';
+    var skin = id ? window.DeskPetSkins.resolve(id) : window.DeskPetSkins.DEFAULT;
+    $('skinChip').style.background = skin.body;
+    $('skinName').textContent = locked ? (labels[skinSelect.value] || skinSelect.value) : '';
+  }
+
+  $('skinMode').addEventListener('change', refreshLockRow);
+  skinSelect.addEventListener('change', refreshLockRow);
+
+  $('saveBtn').addEventListener('click', async function () {
+    var mode = $('skinMode').value;
+    if (mode === 'lock' && !skinSelect.value) { flash(T.lockedNeedsSkin, false); return; }
+    cfg.petName = $('petName').value.trim();
+    cfg.skinMode = mode;
+    cfg.lockedSkin = mode === 'lock' ? skinSelect.value : cfg.lockedSkin || '';
+    $('saveBtn').disabled = true;
+    try {
+      await window.sideDesk.setConfig(cfg);
+      flash(T.saved, true);
+    } catch (err) {
+      flash((err && err.message) || 'error', false);
+    }
+    $('saveBtn').disabled = false;
+  });
+
+  $('clearBtn').addEventListener('click', async function () {
+    cfg.chatLog = [];
+    try {
+      await window.sideDesk.setConfig(cfg);
+      flash(T.cleared, true);
+    } catch (err) {
+      flash((err && err.message) || 'error', false);
+    }
+  });
+
+  window.sideDesk.getConfig().then(function (data) {
+    if (data) {
+      cfg = data;
+      $('petName').value = data.petName || '';
+      $('skinMode').value = data.skinMode === 'lock' ? 'lock' : 'auto';
+      if (data.lockedSkin) skinSelect.value = data.lockedSkin;
+    }
+    refreshLockRow();
+  }).catch(function () { flash(T.loadFail, false); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+schema_version: 1
+module_path: dialogs
+title: SideDesk WPF 模态对话框与独立窗口集合
+scope:
+    - AddCloudFileDialog.xaml
+    - AddCloudFileDialog.xaml.cs
+    - AddShortcutDialog.xaml
+    - AddShortcutDialog.xaml.cs
+    - AddWindowDialog.xaml
+    - AddWindowDialog.xaml.cs
+    - ClipboardPickDialog.xaml
+    - ClipboardPickDialog.xaml.cs
+    - CloudDrivePickerWindow.xaml
+    - CloudDrivePickerWindow.xaml.cs
+    - CloudDriveWindow.xaml
+    - CloudDriveWindow.xaml.cs
+    - EditWindowDialog.xaml
+    - EditWindowDialog.xaml.cs
+    - FileDropDialog.xaml
+    - FileDropDialog.xaml.cs
+    - LockTitleDialog.xaml
+    - LockTitleDialog.xaml.cs
+    - RenameDialog.xaml
+    - RenameDialog.xaml.cs
+    - SelectWindowDialog.xaml
+    - SelectWindowDialog.xaml.cs
+    - TitleLockPickerWindow.xaml
+    - TitleLockPickerWindow.xaml.cs
+    - TodoDialog.xaml
+    - TodoDialog.xaml.cs
+source_files: []
+depends_on: []
+related_to:
+    - path: window_utilities/team_library_window

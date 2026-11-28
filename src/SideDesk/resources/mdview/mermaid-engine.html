@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>mermaid engine</title>
+  <!-- 后台渲染引擎页（#349）：不占可视区，供 MermaidRenderEngine 的隐藏 WebView2 导航。
+       协议（chrome.webview.postMessage / message）：
+         宿主 → 页：{type:"render", id, source, dark?}
+         页 → 宿主：{type:"ready"} / {type:"svg", id, svg} / {type:"error", id, message} -->
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; }
+    #stage { position: absolute; left: -10000px; top: 0; width: 1200px; visibility: hidden; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script>
+    (function () {
+      'use strict';
+
+      function post(msg) {
+        if (window.chrome && chrome.webview) { chrome.webview.postMessage(msg); return; }
+        // 兜底：宿主若用 window.chrome.webview 之外的通道也能收
+        try { window.parent.postMessage(msg, '*'); } catch (e) { }
+      }
+
+      var scriptLoaded = false;
+      var loading = null;
+
+      function loadMermaid() {
+        if (scriptLoaded) return Promise.resolve();
+        if (loading) return loading;
+        loading = new Promise(function (resolve, reject) {
+          var s = document.createElement('script');
+          s.src = 'vendor/mermaid/mermaid.js';
+          s.onload = function () {
+            scriptLoaded = true;
+            resolve();
+          };
+          s.onerror = function () { reject(new Error('mermaid.js load failed')); };
+          document.head.appendChild(s);
+        });
+        return loading;
+      }
+
+      function waitFor(pred, budgetMs) {
+        var start = Date.now();
+        return new Promise(function (resolve, reject) {
+          (function loop() {
+            var ok = false;
+            try { ok = pred(); } catch (e) { ok = false; }
+            if (ok) { resolve(true); return; }
+            if (Date.now() - start > budgetMs) { reject(new Error('render timeout')); return; }
+            setTimeout(loop, 32);
+          })();
+        });
+      }
+
+      /** 渲染单条：注入 .mermaid 容器 → 触发 bundle 自扫描 → 抓 SVG → 清容器。 */
+      function renderOne(source, dark) {
+        if (dark) document.body.classList.add('vscode-dark');
+        else document.body.classList.remove('vscode-dark');
+
+        var stage = document.getElementById('stage');
+        var host = document.createElement('div');
+        host.className = 'mermaid';
+        host.textContent = source;
+        stage.appendChild(host);
+
+        // 两条路都给（同 app.js）：官方事件名 + body class 翻转兜底触发 MutationObserver
+        try { window.dispatchEvent(new Event('vscode.markdown.updateContent')); } catch (e) { }
+        document.body.classList.toggle('vscode-dark');
+        document.body.classList.toggle('vscode-dark');
+
+        return waitFor(function () {
+          return !!host.querySelector('svg');
+        }, 6000).then(function () {
+          var svgEl = host.querySelector('svg');
+          // 摘掉 mermaid 自带控制条（含硬编码文案/图标字体，引擎页用不上）
+          var bars = host.querySelectorAll('.mermaid-control-bar');
+          for (var i = 0; i < bars.length; i++) {
+            if (bars[i].parentNode) bars[i].parentNode.removeChild(bars[i]);
+          }
+          var svg = svgEl ? svgEl.outerHTML : '';
+          stage.removeChild(host);
+          return svg;
+        }).catch(function (e) {
+          try { stage.removeChild(host); } catch (e2) { }
+          throw e;
+        });
+      }
+
+      window.addEventListener('message', function (ev) {
+        var msg = ev.data;
+        if (!msg || msg.type !== 'render') return;
+        loadMermaid().then(function () {
+          return renderOne(msg.source, !!msg.dark);
+        }).then(function (svg) {
+          post({ type: 'svg', id: msg.id, svg: svg });
+        }).catch(function (e) {
+          post({ type: 'error', id: msg.id, message: (e && e.message) || 'render failed' });
+        });
+      });
+
+      // 宿主走 PostWebMessageAsJson 时走 chrome.webview 通道
+      if (window.chrome && chrome.webview) {
+        chrome.webview.addEventListener('message', function (ev) {
+          var msg = ev.data;
+          if (!msg || msg.type !== 'render') return;
+          loadMermaid().then(function () {
+            return renderOne(msg.source, !!msg.dark);
+          }).then(function (svg) {
+            post({ type: 'svg', id: msg.id, svg: svg });
+          }).catch(function (e) {
+            post({ type: 'error', id: msg.id, message: (e && e.message) || 'render failed' });
+          });
+        });
+      }
+
+      // 预加载 mermaid，加载完即报 ready（失败也报 ready，让宿主走降级而不是卡死）
+      loadMermaid().then(function () {
+        post({ type: 'ready' });
+      }).catch(function () {
+        post({ type: 'ready' });
+      });
+    })();
+  </script>
+</body>
+</html>
