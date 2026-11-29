@@ -31,10 +31,9 @@ namespace SideDesk.IntegrationTests;
 /// <c>fixtures/FakeVcodeAcpAgent.ps1</c>（Wine 下子进程须是 Windows 形态，与假侧车成例一致）。
 /// 「换引擎 = 换数据」在此被再次证明：包里 <c>engine.json</c> 指向测试启动器，Rust 一行没改。</para>
 ///
- /// <para><b>产物前置</b>：真 <c>vcode.exe</c> 由 Vcode 子模块交叉编译
-/// （<c>cargo build --release --target x86_64-pc-windows-gnu</c>）；CI 集成档有前置步骤把它放进
-/// <c>dist/vcode-e2e/</c>（见 verify.yml），本机联调自建后放同一位置（或 <c>VCODE_E2E_PKG</c> 覆盖）。
-/// 缺产物即红并写明构建命令（同 PluginModuleE2ETests 的 ExePath 成例）。</para>
+/// <para><b>产物前置</b>：真 <c>vcode.exe</c> 由外部构建流程提供，
+/// 放进 <c>dist/vcode-e2e/</c>（或用 <c>VCODE_E2E_PKG</c> 指定目录）。
+/// 缺产物即红并写明所需文件。</para>
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class VcodeModuleUiChainTests : IDisposable
@@ -91,9 +90,8 @@ public sealed class VcodeModuleUiChainTests : IDisposable
         var dir = Environment.GetEnvironmentVariable("VCODE_E2E_PKG")
                   ?? Path.Combine(RepoRoot(), "dist", "vcode-e2e");
         Assert.True(File.Exists(Path.Combine(dir, "vcode.exe")),
-            $"vcode.exe 不存在：{dir}（先 `git submodule update --init Vcode` 后在 Vcode 目录 " +
-            "`cargo build --release --target x86_64-pc-windows-gnu`，把 vcode.exe / module.json / " +
-            "card.sideui.json 放进该目录）");
+            $"vcode.exe 不存在：{dir}（请由外部构建流程提供 vcode.exe / module.json / " +
+            "card.sideui.json，并放入该目录）");
         Assert.True(File.Exists(Path.Combine(dir, "module.json")), $"module.json 不存在：{dir}");
         Assert.True(File.Exists(Path.Combine(dir, "card.sideui.json")), $"card.sideui.json 不存在：{dir}");
         return dir;

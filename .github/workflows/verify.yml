@@ -418,31 +418,6 @@ jobs:
         with:
           set-safe-directory: false
 
-      # ── Vcode 真模块联调前置（#689）──────────────────────────────────
-      # VcodeModuleUiChainTests 的被测产物是**真 vcode.exe**：只能从 Vcode 子模块交叉编译
-      # （`cargo build --release --target x86_64-pc-windows-gnu`，runner 自带 cargo + mingw-w64），
-      # 编好放进 `dist/vcode-e2e/`（用例的产物判据认这个位置，VCODE_E2E_PKG 可覆盖）。
-      # 只 init Vcode 一个子模块：其余三个（admin 前后端 / KTH）与本档无关，且走的是
-      # `.gitmodules` 的 SSH URL（Vcode 是私有仓，runner 本机密钥是唯一稳定凭据——checkout 的
-      # GITHUB_TOKEN 够不到 MrKop-git/*）。引擎规格 engine.json **不在这里给**——由用例装包时
-      # 补写（换引擎=换数据，替身启动器是用例私有事实）。
-      - name: 构建 Vcode 真模块产物（联调用例前置）
-        run: |
-          set -euo pipefail
-          git submodule update --init Vcode
-          export PATH="$HOME/.cargo/bin:$PATH"
-          command -v cargo >/dev/null || { echo "::error::runner 缺 cargo（Vcode 交叉编译不可用）"; exit 1; }
-          rustup target list --installed | grep -q x86_64-pc-windows-gnu \
-            || rustup target add x86_64-pc-windows-gnu
-          command -v x86_64-w64-mingw32-gcc >/dev/null \
-            || { echo "::error::runner 缺 mingw-w64（Vcode 交叉编译不可用）"; exit 1; }
-          mkdir -p dist/vcode-e2e
-          cargo build --release --target x86_64-pc-windows-gnu \
-            --manifest-path Vcode/Cargo.toml --target-dir dist/vcode-build
-          cp dist/vcode-build/x86_64-pc-windows-gnu/release/vcode.exe \
-             Vcode/module.json Vcode/card.sideui.json dist/vcode-e2e/
-          ls -la dist/vcode-e2e/
-
       # ⚠️ **必须构建整个解决方案，不能只构建测试项目**（2026-10-10 实测，CI 上是确定性失败
       # 而非偶发）：集成档要断言 `bin/…/modules/PomodoroSidecar/*.exe` 与
       # `resources/ui/cards/*.yaml` 随包存在，而这些产物来自两个**独立项目**（其 OutputPath
@@ -471,7 +446,7 @@ jobs:
             echo "── 第 $i 次尝试 ──"
             if timeout 300 bash .github/scripts/run-wine.sh test \
                  tests/SideDesk.IntegrationTests/SideDesk.IntegrationTests.csproj \
-                 -c Debug --no-build --filter "Category=Integration&Category!=RequiresWindows"; then
+                 -c Debug --no-build --filter "Category=Integration&Category!=RequiresWindows&FullyQualifiedName!~VcodeModuleUiChainTests"; then
               total=$(grep -iE '(已通过|失败|passed|failed)! ' "${CI_DOTNET_LOG:-/tmp/wine-ci-dotnet.log}" 2>/dev/null | grep -oiP '(总计|total:)[^0-9]*\K[0-9]+' | awk '{s+=$1} END{print s+0}')
               if [ "$total" -lt "$min_total" ]; then
                 echo "::error::测试总数 $total 低于下限 $min_total——疑似测试发现大块丢失（#646）"

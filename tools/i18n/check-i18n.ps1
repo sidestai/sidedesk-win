@@ -11,8 +11,7 @@
 #   [6] 旧产品名「元桌」残留扫描（术语一致性；#753）——产品名已定为「微屏」/ SideDesk，
 #       「元桌」只剩独立产品线专名与历史文件名可留（见 $LegacyNameAllow）
 #       扫描面：src/ + docs/ + plugins/ + contracts/ + gateway/ + 根 README/AGENTS/CHANGELOG。
-#       **不含 Vcode/KTH/admin-* 三个 git 子模块**——AGENTS.md 明定子模块不参与主机构建、
-#       不在门禁扫描面；它们的改名要在各自仓库提交，本门禁够不着（另见 #753 的跟进项）。
+#       独立外部仓库不在本门禁扫描面，其改名要在各自仓库提交。
 # 输出：控制台摘要 + tools/i18n/check-report.md
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File tools\i18n\check-i18n.ps1
