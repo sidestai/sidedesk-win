@@ -7,6 +7,16 @@
 A Windows desktop sidebar tool: AppBar-docked side panel + sticky notes / to-dos / data dashboards / AI assistant / cloud drives (S3/WebDAV/Baidu) + a plugin system.
 See [docs/product-and-developer-docs.md](docs/product-and-developer-docs.md) for the product introduction (Chinese; quick tour in its Appendix A).
 
+## 界面截图
+
+| 云盘 | 便签 |
+|:---:|:---:|
+| <img src="docs/images/cloud-storage.png" width="420" alt="云盘设置"> | <img src="docs/images/notes.png" width="420" alt="便签与更新说明"> |
+
+| 文件 | AI 助手 |
+|:---:|:---:|
+| <img src="docs/images/files.png" width="420" alt="文件面板与资源管理器"> | <img src="docs/images/ai-assistant.png" width="420" alt="AI 助手窗口"> |
+
 ## Tech Stack
 
 WPF (net10.0-windows10.0.19041, mixed with WinForms) · WebView2 · SQLite · Roslyn (in-app plugin compilation) · Velopack (auto-update)

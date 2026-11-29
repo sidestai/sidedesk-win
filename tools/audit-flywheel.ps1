@@ -142,7 +142,7 @@ function Test-PullRequestClassification {
 function Test-PullRequestBody {
     # 输入：PR 对象数组（number / isDraft / body）。
     # 判据见 workflow.md「PR 属性面」：**非 Draft** 的 PR 正文须含模板三节（语义节齐全即可，
-    # 标题文本包含即算，级别不限，同义写法如「变更记录」也认——与 check-issue-template 同口径：
+    # 标题文本包含即算，级别不限，同义写法如「变更记录」及英文模板标题也认——与 check-issue-template 同口径：
     # 判的是"有没有这一节"，不是"标题抄得准不准"）。
     # Draft 不判：它的定义就是"还在写"（Draft 起步的意义是不进正式验收）。
     # 为什么值得单列：check-pr.ps1 只认正文里的**关键字**（[1]/[3]/[4]），不认**结构**——
@@ -153,9 +153,9 @@ function Test-PullRequestBody {
         if ($pr.isDraft) { continue }
         $body = [string]$pr.body
         $missing = @()
-        if ($body -notmatch '(?m)^#{1,6}\s*关联') { $missing += '关联 issue' }
-        if ($body -notmatch '(?m)^#{1,6}\s*(变更说明|变更记录|改动说明)') { $missing += '变更说明' }
-        if ($body -notmatch '(?m)^#{1,6}\s*(自查|检查清单)') { $missing += '自查清单' }
+        if ($body -notmatch '(?m)^#{1,6}\s*(关联|related)') { $missing += '关联 issue' }
+        if ($body -notmatch '(?m)^#{1,6}\s*(变更说明|变更记录|改动说明|summary|changes)') { $missing += '变更说明' }
+        if ($body -notmatch '(?m)^#{1,6}\s*(自查|检查清单|self[- ]?check|checklist)') { $missing += '自查清单' }
         if ($missing.Count -gt 0) {
             $out += "PR #$($pr.number)（非 Draft）正文缺模板节：$($missing -join ' / ')——验收依据不完整（模板见 .github/PULL_REQUEST_TEMPLATE.md）"
         }
@@ -328,6 +328,10 @@ if ($SelfTest) {
         @{ number = 24; isDraft = $false; body = "### 关联 issue`n`n- fixes #1`n`n### 变更说明`n`nX`n`n### 自查清单`n`n- [x] Y" }))
     Check '同义标题「变更记录」算齐 → 0 条（#601 实测形态）' 0 (Test-PullRequestBody -PullRequests @(
         @{ number = 26; isDraft = $false; body = "## 关联 issue`n`n- fixes #1`n`n## 变更记录`n`nX`n`n## 自查`n`n- [x] Y" }))
+    Check '英文模板三节齐全 → 0 条' 0 (Test-PullRequestBody -PullRequests @(
+        @{ number = 27; isDraft = $false; body = "## Related issue(s)`n`n- Related #1`n`n## Summary`n`nUpdated docs`n`n## Self-check`n`n- [x] Docs checked" }))
+    Check '英文模板缺「Self-check」→ 1 条' 1 (Test-PullRequestBody -PullRequests @(
+        @{ number = 28; isDraft = $false; body = "## Related issue(s)`n`n- Related #1`n`n## Summary`n`nUpdated docs" }))
     $combined = @()
     $combined += @(Test-ReviewUsage -PullRequests @(
         @{ number = 25; isDraft = $false; createdAt = $old; labels = @(); reviews = @(); reviewDecision = ''; commits = @(@{ committedDate = $fresh }) }))
