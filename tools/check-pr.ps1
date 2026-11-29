@@ -1,7 +1,7 @@
 ﻿# =============================================================================
 # check-pr.ps1 — PR 联动审计（GitHub 内容纳入 CI，[FLY-4]）
 # 在 PR 事件时由 verify.yml 的 gates 作业调用，用 GITHUB_TOKEN 审计 GitHub 平台内容：
-#   [1] PR 正文必含 fixes/closes/关联 #N（防 PR 与 issue 断链）
+#   [1] PR 正文必含 fixes/closes/resolves/关联/Related #N（防 PR 与 issue 断链）
 #   [2] 修改 Framework/ 时 PR diff 须含 docs/decisions/（防架构决策丢失）
 #   [3] commit message 里的每个 fixes #N 必须出现在 PR 正文（防 PR 正文过时）
 #       ——机械执行"push 后更新 PR 正文"规则，不再依赖人肉记忆
@@ -73,6 +73,12 @@ function Get-BranchNamingVerdict {
     return $none
 }
 
+function Test-PrBodyIssueLink {
+    param([string]$Body)
+    $plain = $Body -replace '\*', ''
+    return $plain -match '(?i)(fixes|closes|resolves|关联|related)\s*[:：]?\s*#\d+'
+}
+
 if ($SelfTest) {
     Write-Host '=== 阳性对照（每条判据各必须命中，合法样例必须放行）==='
     $bad = 0
@@ -119,6 +125,23 @@ if ($SelfTest) {
             Write-Host ("  [绿] {0}" -f $c.name) -ForegroundColor Green
         } else {
             Write-Host ("  [漏] {0} —— 期望 ERROR={1}/WARN={2}，实得 ERROR={3}/WARN={4}" -f $c.name, $c.err, $c.warn, $gotErr, $gotWarn) -ForegroundColor Red
+            $bad++
+        }
+    }
+
+    $bodyLinkCases = @(
+        @{ name = 'fixes #1（关闭式关联）'; body = '- fixes #1'; want = $true },
+        @{ name = 'Related #1（英文 deferred 关联）'; body = '- Related #1'; want = $true },
+        @{ name = '关联 #1（中文 deferred 关联）'; body = '- 关联 #1'; want = $true },
+        @{ name = 'fixes #N（占位编号）— 须拒绝'; body = '- fixes #N'; want = $false },
+        @{ name = '无 issue 关联 — 须拒绝'; body = 'No related issue'; want = $false }
+    )
+    foreach ($c in $bodyLinkCases) {
+        $got = Test-PrBodyIssueLink -Body $c.body
+        if ($got -eq $c.want) {
+            Write-Host ("  [绿] {0}" -f $c.name) -ForegroundColor Green
+        } else {
+            Write-Host ("  [漏] {0} —— 期望「{1}」，实得「{2}」" -f $c.name, $c.want, $got) -ForegroundColor Red
             $bad++
         }
     }
@@ -182,10 +205,10 @@ if ($null -eq $pr) { Write-Host '::error::读取 PR 正文失败（REST 三次�
 $body = [string]$pr.body
 # #632：关键字与 #N 之间容忍 markdown 加粗(**)与全/半角冒号——先剥 * 再匹配，避免「**关联** #1」「关联：#1」被误判缺关联
 $plain = $body -replace '\*', ''
-$kwRx = '(?i)(fixes|closes|resolves|关联)\s*[:：]?\s*#\d+'
-$hasKeyword = $plain -match $kwRx
+$kwRx = '(?i)(fixes|closes|resolves|关联|related)\s*[:：]?\s*#\d+'
+$hasKeyword = Test-PrBodyIssueLink -Body $body
 if (-not $hasKeyword) {
-    $errors.Add("[PR正文] 缺少 issue 关联关键字（fixes/closes/关联 #N）——每个 PR 必须至少关联一个 issue（异步规范）")
+    $errors.Add("[PR正文] 缺少 issue 关联关键字（fixes/closes/resolves/关联/Related #N）——每个 PR 必须至少关联一个 issue（异步规范）")
 } else {
     $kwCount = ([regex]::Matches($plain, $kwRx)).Count
     Write-Host "    找到 $kwCount 个关联关键字"
