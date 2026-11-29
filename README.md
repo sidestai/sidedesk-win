@@ -4,6 +4,16 @@ A Windows desktop sidebar utility built with WPF (.NET 10). It provides a persis
 
 To get Mac version please visit: https://github.com/sidestai/sidedesk-mac
 
+## Screenshots
+
+| Cloud Storage | Notes |
+|:---:|:---:|
+| <img src="docs/images/cloud-storage.png" width="420" alt="Cloud Storage settings"> | <img src="docs/images/notes.png" width="420" alt="Notes and release notes"> |
+
+| Files | AI Assistant |
+|:---:|:---:|
+| <img src="docs/images/files.png" width="420" alt="Files panel with File Explorer"> | <img src="docs/images/ai-assistant.png" width="420" alt="AI Assistant window"> |
+
 ## Features
 
 - **Persistent Sidebar** — Windows AppBar that stays on screen edge, supports multi-monitor and per-monitor DPI
