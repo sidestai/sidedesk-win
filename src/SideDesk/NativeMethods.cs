@@ -276,6 +276,12 @@ namespace SideDesk
         [DllImport("user32.dll")]
         internal static extern short GetKeyState(int nVirtKey);
 
+        // 全局物理按键状态（跨进程）：最高位为 1 表示当下按住。用于检测其它软件的框选拖拽。
+        [DllImport("user32.dll")]
+        internal static extern short GetAsyncKeyState(int vKey);
+
+        internal const int VK_LBUTTON = 0x01;
+
         // 模拟按键（语音热键结束时向前台窗口焦点位置粘贴用）
         [DllImport("user32.dll")]
         internal static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);

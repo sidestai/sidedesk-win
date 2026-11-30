@@ -73,7 +73,14 @@ public sealed class AppBarHoverTimer : IDisposable
 
         bool inside = p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
         if (!inside && IsOverOwnProcessWindow(p)) inside = true;
-        if (!inside && _window.AppBarWidth == 0)
+
+        // 零宽收起态贴边有一条 2px 可命中矩形；其它软件按住左键框选截图拖到屏幕边缘时，
+        // 矩形命中与边缘触发都会把侧栏拽出来遮挡画面。故：零宽 + 尚未浮出 + 左键按下 → 一律不展开。
+        // 已浮出时不抑制，避免在浮出面板内按住拖拽（如拖卡片）被误收。
+        bool suppressExpand = _window.AppBarWidth == 0 && !_window.IsHoverExpanded && IsLeftButtonDown();
+        if (suppressExpand) inside = false;
+
+        if (!inside && _window.AppBarWidth == 0 && !suppressExpand)
         {
             var (_, monitor) = _window.GetTargetMonitorEx();
             inside = AppBarDockMode.IsAtEdge(_window.DockSide, monitor.rcMonitor, monitor.rcWork, p);
@@ -81,6 +88,10 @@ public sealed class AppBarHoverTimer : IDisposable
 
         _window.SetHoverExpanded(inside);
     }
+
+    /// <summary>全局左键是否处于按下状态（跨进程物理状态，用于识别其它软件的框选拖拽）。</summary>
+    private static bool IsLeftButtonDown() =>
+        (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) != 0;
 
     /// <summary>
     /// 光标是否落在本进程自有窗口上（菜单/下拉/提示等弹出层，或本程序其它窗）。
