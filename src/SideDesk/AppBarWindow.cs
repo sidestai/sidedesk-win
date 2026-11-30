@@ -47,6 +47,8 @@ namespace SideDesk
         private HwndSource? _hwndSource;
         private IntPtr _registeredHwnd = IntPtr.Zero; // 保存注册时的窗口句柄
         private bool _isHoverExpanded = false;
+        /// <summary>当前是否处于悬停浮出态（零宽模式判定「已展开」用，避免拖拽门控误收已浮出面板）。</summary>
+        internal bool IsHoverExpanded => _isHoverExpanded;
         private bool _allowZOrderChange = false; // 自身主动发起 Z 序变更（全屏让位）时置 true，PreventMoveHook 据此放行
         private bool _fullscreenYielded = false; // 当前是否因全屏应用而让位（沉底）中——退出通知据此决定是否恢复
         private IntPtr _yieldTriggerHwnd = IntPtr.Zero; // 触发本次让位的前台窗口——看门狗据此判断让位条件是否仍成立
