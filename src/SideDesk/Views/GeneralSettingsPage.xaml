@@ -11,16 +11,30 @@
         宽度输入的「失焦提交」由 EventSetter 转交行 VM（回车提交走 KeyBinding）。
     -->
     <UserControl.Resources>
-        <!-- 一个侧栏块（左侧栏 / 右侧栏）：宽度 + 浮动展开开关 + 浮动展开宽度 -->
+        <!-- 一个侧栏块（左侧栏 / 右侧栏）：自动隐藏 + 宽度 + 浮动展开开关 + 浮动展开宽度 -->
         <DataTemplate x:Key="DockSideTemplate">
             <Border Background="{DynamicResource BrushInputBG}"
                     BorderBrush="{DynamicResource BrushBorder}"
                     BorderThickness="1" CornerRadius="{DynamicResource CornerRadiusMedium}"
                     Padding="12" Margin="0,0,0,16">
                 <StackPanel>
-                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource BrushTextMain}"
-                               FontSize="{DynamicResource FontSizeNormal}" FontWeight="SemiBold"
-                               Margin="0,0,0,12"/>
+                    <!-- 标题 + 自动隐藏开关（#458：勾选 = 停靠宽度 0，取消 = 恢复 100） -->
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource BrushTextMain}"
+                                   FontSize="{DynamicResource FontSizeNormal}" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{l:T settings.autoHide}" Foreground="{DynamicResource BrushTextMuted}"
+                                       FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center"
+                                       Margin="0,0,8,0"/>
+                            <CheckBox Style="{StaticResource RaycastSwitchStyle}"
+                                      IsChecked="{Binding AutoHideOn, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </Grid>
                     <!-- 侧栏宽度 -->
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>

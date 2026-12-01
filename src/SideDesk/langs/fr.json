@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "Échec de l'application de la mise à jour et du redémarrage : {0}",
   "settings.autoBackupHint": "Une fois activé, sauvegarde automatiquement toute la configuration locale sur le serveur toutes les 30 minutes et une dernière fois à la fermeture",
   "settings.autoFillNameAndPath": "Après la sélection, le nom et le chemin sont remplis automatiquement",
+  "settings.autoHide": "Masquage automatique",
   "settings.autoLaunchHiddenBrowser": "Lancer automatiquement le navigateur masqué",
   "settings.automaticallyCheckAndDownload": "Détecter et télécharger automatiquement les mises à jour au démarrage",
   "settings.automaticallyRunSidedeskAfter": "Démarrer automatiquement sidest après la connexion à Windows",

@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "应用更新并重启失败: {0}",
   "settings.autoBackupHint": "开启后每 30 分钟自动把本地全部配置备份到服务器，并在退出时再同步一次",
   "settings.autoFillNameAndPath": "选择后自动填充名称与路径",
+  "settings.autoHide": "自动隐藏",
   "settings.autoLaunchHiddenBrowser": "自动拉起隐藏浏览器",
   "settings.automaticallyCheckAndDownload": "启动时自动检测和下载更新",
   "settings.automaticallyRunSidedeskAfter": "登录 Windows 后自动运行 SideDesk",
