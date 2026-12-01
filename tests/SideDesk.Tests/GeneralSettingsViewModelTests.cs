@@ -377,6 +377,62 @@ public class GeneralSettingsViewModelTests
     }
 
     [Fact]
+    public void 自动隐藏开关_勾选写零取消写恢复宽度()
+    {
+        var f = new Fixture();
+        f.Seam.Monitors.Add(Monitor(0, leftWidth: 120));
+        var vm = f.Build();
+        var left = vm.Monitors[0].Left;
+        Assert.False(left.AutoHideOn);
+
+        left.AutoHideOn = true;
+        Assert.Contains("width:0:True:0", f.Seam.Calls);
+        Assert.Equal("0", left.WidthText);
+        Assert.True(left.AutoHideOn);
+
+        left.AutoHideOn = false;
+        Assert.Contains($"width:0:True:{DockSideViewModel.AutoHideRestoreWidth}", f.Seam.Calls);
+        Assert.Equal("100", left.WidthText);
+        Assert.False(left.AutoHideOn);
+    }
+
+    [Fact]
+    public void 自动隐藏开关_由宽度推导与输入框同步()
+    {
+        var f = new Fixture();
+        f.Seam.Monitors.Add(Monitor(0, leftWidth: 0, rightWidth: 80));
+        var vm = f.Build();
+        Assert.True(vm.Monitors[0].Left.AutoHideOn);        // 存量零宽 = 已自动隐藏
+        Assert.False(vm.Monitors[0].Right.AutoHideOn);
+
+        var right = vm.Monitors[0].Right;
+        right.WidthText = "0";                              // 手输 0 尚未提交，开关跟随
+        Assert.True(right.AutoHideOn);
+
+        right.WidthText = "abc";                            // 非法提交回退当前值
+        right.ApplyWidth();
+        Assert.Equal("80", right.WidthText);
+        Assert.False(right.AutoHideOn);
+    }
+
+    [Fact]
+    public void 自动隐藏开关_左右独立且已隐藏时不重复写入()
+    {
+        var f = new Fixture();
+        f.Seam.Monitors.Add(Monitor(0, leftWidth: 120, rightWidth: 130));
+        var vm = f.Build();
+
+        vm.Monitors[0].Left.AutoHideOn = true;
+        Assert.Contains("width:0:True:0", f.Seam.Calls);
+        Assert.DoesNotContain("width:0:False:0", f.Seam.Calls);
+
+        vm.Monitors[0].Right.WidthText = "0";               // 宽度已是 0，再勾一次不写盘
+        vm.Monitors[0].Right.AutoHideOn = true;
+        Assert.DoesNotContain("width:0:False:0", f.Seam.Calls);
+        Assert.Equal("0", vm.Monitors[0].Right.WidthText);
+    }
+
+    [Fact]
     public void 浮动开关与浮动宽度_写设置并联动显隐()
     {
         var f = new Fixture();

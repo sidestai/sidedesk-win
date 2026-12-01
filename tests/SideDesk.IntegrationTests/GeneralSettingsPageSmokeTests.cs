@@ -218,7 +218,7 @@ public class GeneralSettingsPageSmokeTests
     }
 
     [Fact]
-    public void 侧栏块模板_宽度输入与浮动开关绑定到位()
+    public void 侧栏块模板_自动隐藏与宽度输入与浮动开关绑定到位()
     {
         Sta(() =>
         {
@@ -249,6 +249,12 @@ public class GeneralSettingsPageSmokeTests
             var toggle = Collect<CheckBox>(host)
                 .Single(c => PathOf(c, ToggleButton.IsCheckedProperty) == nameof(DockSideViewModel.HoverOn));
             Assert.Equal(BindingMode.TwoWay, BindingOperations.GetBinding(toggle, ToggleButton.IsCheckedProperty)!.Mode);
+
+            // 自动隐藏开关（#458）：与标题同行、双向绑到推导属性
+            var autoHide = Collect<CheckBox>(host)
+                .Single(c => PathOf(c, ToggleButton.IsCheckedProperty) == nameof(DockSideViewModel.AutoHideOn));
+            Assert.Equal(BindingMode.TwoWay, BindingOperations.GetBinding(autoHide, ToggleButton.IsCheckedProperty)!.Mode);
+            Assert.Equal(2, Collect<CheckBox>(host).Count);
         });
     }
 

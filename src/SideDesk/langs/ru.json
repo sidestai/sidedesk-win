@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "Не удалось применить обновление и перезапустить: {0}",
   "settings.autoBackupHint": "При включении автоматически создаёт резервную копию всех локальных настроек на сервере каждые 30 минут и ещё раз при выходе",
   "settings.autoFillNameAndPath": "После выбора имя и путь заполняются автоматически",
+  "settings.autoHide": "Автоматически скрывать",
   "settings.autoLaunchHiddenBrowser": "Автозапуск скрытого браузера",
   "settings.automaticallyCheckAndDownload": "Автоматически проверять и скачивать обновления при запуске",
   "settings.automaticallyRunSidedeskAfter": "Автоматически запускать sidest после входа в Windows",

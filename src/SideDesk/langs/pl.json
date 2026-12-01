@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "Nie udało się zastosować aktualizacji i uruchomić ponownie: {0}",
   "settings.autoBackupHint": "Po włączeniu automatycznie tworzy kopię zapasową wszystkich lokalnych ustawień na serwerze co 30 minut i jeszcze raz przy wyjściu",
   "settings.autoFillNameAndPath": "Po wyborze nazwa i ścieżka są wypełniane automatycznie",
+  "settings.autoHide": "Automatyczne ukrywanie",
   "settings.autoLaunchHiddenBrowser": "Automatycznie uruchamiaj ukrytą przeglądarkę",
   "settings.automaticallyCheckAndDownload": "Automatycznie sprawdzaj i pobieraj aktualizacje przy starcie",
   "settings.automaticallyRunSidedeskAfter": "Automatycznie uruchamiaj program sidest po zalogowaniu do systemu Windows",

@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "Güncelleme uygulanıp yeniden başlatılamadı: {0}",
   "settings.autoBackupHint": "Etkinleştirildiğinde tüm yerel ayarları her 30 dakikada bir sunucuya yedekler ve çıkışta bir kez daha eşitler",
   "settings.autoFillNameAndPath": "Seçimden sonra ad ve yol otomatik doldurulur",
+  "settings.autoHide": "Otomatik gizle",
   "settings.autoLaunchHiddenBrowser": "Gizli tarayıcıyı otomatik başlat",
   "settings.automaticallyCheckAndDownload": "Başlangıçta güncellemeleri otomatik denetle ve indir",
   "settings.automaticallyRunSidedeskAfter": "Windows'ta oturum açtıktan sonra sidest uygulamasını otomatik çalıştır",
