@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "Failed to apply the update and restart: {0}",
   "settings.autoBackupHint": "When enabled, backs up all local settings to the server every 30 minutes and once more on exit",
   "settings.autoFillNameAndPath": "Name and path are filled in automatically after selection",
+  "settings.autoHide": "Auto-hide",
   "settings.autoLaunchHiddenBrowser": "Auto-launch hidden browser",
   "settings.automaticallyCheckAndDownload": "Automatically check and download updates at startup",
   "settings.automaticallyRunSidedeskAfter": "Automatically run sidest after logging in to Windows",

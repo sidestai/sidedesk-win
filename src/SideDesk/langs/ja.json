@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "アップデートの適用と再起動に失敗: {0}",
   "settings.autoBackupHint": "有効にすると 30 分ごとにローカルの全設定をサーバーに自動バックアップし、終了時にもう一度同期します",
   "settings.autoFillNameAndPath": "選択後、名前とパスが自動入力されます",
+  "settings.autoHide": "自動的に隠す",
   "settings.autoLaunchHiddenBrowser": "非表示ブラウザーを自動起動",
   "settings.automaticallyCheckAndDownload": "起動時にアップデートを自動検出してダウンロード",
   "settings.automaticallyRunSidedeskAfter": "Windows にサインインした後、sidest を自動的に起動する",

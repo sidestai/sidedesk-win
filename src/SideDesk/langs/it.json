@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "Applicazione dell'aggiornamento e riavvio non riusciti: {0}",
   "settings.autoBackupHint": "Una volta attivato, esegue il backup di tutta la configurazione locale sul server ogni 30 minuti e un'ultima volta all'uscita",
   "settings.autoFillNameAndPath": "Dopo la selezione, nome e percorso vengono compilati automaticamente",
+  "settings.autoHide": "Nascondi automaticamente",
   "settings.autoLaunchHiddenBrowser": "Avvia automaticamente il browser nascosto",
   "settings.automaticallyCheckAndDownload": "Rileva e scarica automaticamente gli aggiornamenti all'avvio",
   "settings.automaticallyRunSidedeskAfter": "Avvia sidest automaticamente dopo l'accesso a Windows",

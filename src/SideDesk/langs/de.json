@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "Update konnte nicht angewendet und neu gestartet werden: {0}",
   "settings.autoBackupHint": "Sichert bei Aktivierung alle lokalen Einstellungen alle 30 Minuten automatisch auf den Server und beim Beenden noch einmal",
   "settings.autoFillNameAndPath": "Nach der Auswahl werden Name und Pfad automatisch ausgefüllt",
+  "settings.autoHide": "Automatisch ausblenden",
   "settings.autoLaunchHiddenBrowser": "Versteckten Browser automatisch starten",
   "settings.automaticallyCheckAndDownload": "Updates beim Start automatisch prüfen und herunterladen",
   "settings.automaticallyRunSidedeskAfter": "sidest nach dem Anmelden bei Windows automatisch starten",

@@ -1646,6 +1646,7 @@
   "自动": "common.auto",
   "自动拉起隐藏浏览器": "settings.autoLaunchHiddenBrowser",
   "自动播放": "nativePanel.autoplay",
+  "自动隐藏": "settings.autoHide",
   "自动（推荐）": "settings.voiceEngineAuto",
   "自定义": "common.custom",
   "自定义打卡": "nativePanel.customCheckIn",

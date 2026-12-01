@@ -1296,6 +1296,7 @@
   "settings.applyUpdateRestartFailed": "업데이트 적용 및 다시 시작 실패: {0}",
   "settings.autoBackupHint": "활성화하면 30분마다 로컬 전체 구성을 서버에 백업하고 종료 시 한 번 더 동기화합니다",
   "settings.autoFillNameAndPath": "선택 후 이름과 경로가 자동으로 입력됩니다",
+  "settings.autoHide": "자동 숨기기",
   "settings.autoLaunchHiddenBrowser": "숨김 브라우저 자동 실행",
   "settings.automaticallyCheckAndDownload": "시작 시 자동으로 업데이트를 확인하고 다운로드",
   "settings.automaticallyRunSidedeskAfter": "Windows 로그인 후 sidest 자동 실행",
